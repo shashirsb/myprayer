@@ -33,7 +33,7 @@ export function clickhouseSink(endpoint: string, user: string, password: string,
         method: 'POST', headers: { 'content-type': 'application/x-ndjson', authorization: basic(user, password) },
         body: rows.map(row => JSON.stringify(row)).join('\n'), signal: AbortSignal.timeout(10000),
       });
-      if (!response.ok) throw new Error('mart_rejected_' + response.status);
+      if (!response.ok) throw new Error('mart_rejected_' + response.status + '_ch' + (response.headers.get('x-clickhouse-exception-code') ?? 'none'));
     },
   };
 }

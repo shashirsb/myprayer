@@ -5,7 +5,15 @@ sx() { "${compose[@]}" exec -T "$@"; }
 mongo() { docker exec myp-ci-mongo mongosh --quiet "$@"; }
 evjson() { sx staff node src/verify-evidence.ts; }
 jget() { node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8"));const v=process.argv[1].split(".").reduce((a,k)=>a?.[k],j);console.log(typeof v==="object"?JSON.stringify(v):v)' "$1"; }
-wait_pending_zero() { for _ in $(seq 1 45); do [ "$(evjson | jget outboxPending)" = 0 ] && return 0; sleep 2; done; return 1; }
+mart_diagnostics() {
+  echo '--- diagnostics: forwarder log lines, mart exceptions, mart tables ---'
+  "${compose[@]}" logs --no-color --tail 400 staff 2>&1 | grep -E 'mart_forward_failed' | sort | uniq -c | tail -5 || true
+  docker exec myp-ci-ch clickhouse-client --user ci --password "$chpw" -q "SYSTEM FLUSH LOGS" 2>&1 || true
+  docker exec myp-ci-ch clickhouse-client --user ci --password "$chpw" -q "SELECT exception_code, substring(exception,1,240) FROM system.query_log WHERE exception_code != 0 ORDER BY event_time DESC LIMIT 3 FORMAT Vertical" 2>&1 || true
+  docker exec myp-ci-ch clickhouse-client --user ci --password "$chpw" -q "SHOW TABLES" 2>&1 || true
+  evjson || true
+}
+wait_pending_zero() { for _ in $(seq 1 45); do [ "$(evjson | jget outboxPending)" = 0 ] && return 0; sleep 2; done; mart_diagnostics; return 1; }
 
 step "seed a synthetic roster (isolated, repeatable) and keep the throwaway credentials inside the container"
 sx -e SYNTHETIC_CREDENTIALS_FILE=/tmp/syn.json staff node dev/seed.ts | tee "$tmp/seed1.json"

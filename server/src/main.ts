@@ -54,7 +54,7 @@ async function launch() {
       // Plain HTTP to ClickHouse is accepted only in development (the isolated CI stack); anything else needs HTTPS.
       const sink = clickhouseSink(process.env.CLICKHOUSE_URL, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '', fetch, mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only');
       let busy = false;
-      forwarder = setInterval(() => { if (busy) return; busy = true; void forwardOutbox(evidence, sink).catch(() => undefined).finally(() => { busy = false; }); }, 5000);
+      forwarder = setInterval(() => { if (busy) return; busy = true; void forwardOutbox(evidence, sink).catch(error => { console.error('mart_forward_failed ' + (error instanceof Error ? error.name + ':' + error.message.slice(0, 80) : 'unknown')); }).finally(() => { busy = false; }); }, 5000);
       forwarder.unref();
     }
     server.on('error', () => {
