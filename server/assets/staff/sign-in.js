@@ -89,6 +89,25 @@ action(password, 'submit', async () => {
   showPhoto(await request('/v1/password', data));
 }, 'Sign-in failed. Check your details and try again.');
 
+const otpSend = document.querySelector('#otp-send');
+action(otpSend, 'submit', async () => {
+  const data = Object.fromEntries([...new FormData(otpSend)].filter(([, value]) => String(value).trim() !== ''));
+  if (Boolean(data.login) === Boolean(data.phone)) throw new Error('Enter either your staff ID or your registered phone');
+  const result = await request('/v1/otp/request', data);
+  challengeId = result.id;
+  otpForm.reset();
+  demoCode.textContent = 'If the details match an account, a code has been sent to its registered phone.';
+  otpForm.hidden = false;
+}, 'The code could not be requested. Check your details and try again.');
+
+const devForm = document.querySelector('#dev-form');
+action(devForm, 'submit', async () => {
+  const data = Object.fromEntries(new FormData(devForm));
+  devForm.reset();
+  await request('/v1/dev/sign-in', data);
+  openWorkspace(await request('/v1/session'));
+}, 'Development sign-in failed.');
+
 const otpRequest = document.querySelector('#otp-request');
 action(otpRequest, 'submit', async () => {
   const result = await request('/v1/otp/request', Object.fromEntries(new FormData(otpRequest)));
@@ -158,6 +177,8 @@ action(restart, 'click', async () => {
 
 request('/v1/staff-config').then(config => {
   document.querySelector('#demo-options').hidden = !config.demoOtp;
+  document.querySelector('#otp-options').hidden = !config.otp || config.demoOtp;
+  document.querySelector('#dev-options').hidden = !config.devShortcut;
 }).catch(() => {});
 request('/v1/session').then(profile => {
   document.querySelector('#logout').hidden = false;

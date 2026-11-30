@@ -13,7 +13,8 @@ export type Account = {
   developmentTester?: boolean;
   assignments: Assignment[];
 };
-export type PrimaryProof = { accountId: string; receipt: string; method: 'password' | 'otp'; authenticatedAt: Date };
+export type Entry = 'username-password' | 'username-otp' | 'phone-otp';
+export type PrimaryProof = { accountId: string; receipt: string; method: 'password' | 'otp'; authenticatedAt: Date; entry?: Entry };
 export type Attempt = {
   id: string;
   key: string;
@@ -23,12 +24,13 @@ export type Attempt = {
   photoId: string;
   expiresAt: Date;
 };
-export type Session = { key: string; attemptId: string; accountId: string; assignmentId?: string; enrollment: string; expiresAt: Date };
+export type Session = { key: string; attemptId: string; accountId: string; assignmentId?: string; enrollment: string; expiresAt: Date; devShortcut?: boolean; verified?: { purpose: string; at: Date } };
 export type Audit = {
   attemptId: string;
   event: string;
   at: Date;
-  outcome: 'allowed' | 'denied' | 'pending';
+  outcome: 'allowed' | 'denied' | 'pending' | 'failed';
+  method?: string;
   reason?: string;
   actor?: string;
   assignmentId?: string;
@@ -58,6 +60,8 @@ export interface Store {
   session(key: string, now: Date): Promise<Session | null>;
   rotateSession(oldKey: string, session: Session, now: Date): Promise<boolean>;
   deleteSession(key: string): Promise<void>;
+  // Identity & Access step-up: records a fresh face/liveness verification on a session. Absent => step-up fails closed.
+  markVerified?(key: string, purpose: string, at: Date): Promise<boolean>;
   audit(event: Audit): Promise<void>;
 }
 export class AccessError extends Error {
@@ -82,7 +86,17 @@ const snapshot = (a: Assignment): Partial<Audit> => ({
   validFrom: a.validFrom.toISOString(), validUntil: a.validUntil?.toISOString(), grantedPermissions: grantedPermissions(a),
 });
 
-export function makeAccess(store: Store, providers: Providers, development: boolean, clock = () => new Date(), evidence?: EvidenceLog) {
+export type AccessOptions = {
+  // Release activation control: outside development the full sign-in flow is inert until the owner approves cutover.
+  fullAuth?: boolean;
+  // Development-only shared test login (no OTP, no camera). Never honoured outside development.
+  devShortcut?: boolean;
+};
+
+export function makeAccess(store: Store, providers: Providers, development: boolean, clock = () => new Date(), evidence?: EvidenceLog, options: AccessOptions = {}) {
+  const available = development || options.fullAuth === true;
+  const devShortcut = development && options.devShortcut === true;
+  const gate = () => { if (!available) throw new AccessError(503, 'full_authentication_not_enabled'); };
   async function eligibleAccount(id: string) {
     const account = await store.account(id);
     return account?.enabled && (!account.developmentTester || development) ? account : null;
@@ -99,6 +113,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       detail: {
         event: event.event,
         ...(event.permission ? { permission: event.permission } : {}),
+        ...(event.method ? { method: event.method } : {}),
         ...(event.requestedInstitution ? { requestedInstitution: event.requestedInstitution } : {}),
         ...(event.authorityReference ? { authorityReference: event.authorityReference } : {}),
         ...(event.validFrom ? { validFrom: event.validFrom } : {}),
@@ -112,17 +127,19 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     throw new AccessError(status, reason);
   }
   async function context(raw: string) {
+    gate();
     const now = clock();
     const session = raw && await store.session(keyOf(raw), now);
     if (!session) throw new AccessError(401, 'staff_session_required');
     const account = await eligibleAccount(session.accountId);
     if (!account) return deny(session.attemptId, 'access', 401, 'staff_session_required');
-    if (account.enrollment !== session.enrollment) return deny(session.attemptId, 'access', 401, 'photo_enrollment_changed', account.personId);
+    if ((account.enrollment ?? '') !== session.enrollment) return deny(session.attemptId, 'access', 401, 'photo_enrollment_changed', account.personId);
     const assignments = openAssignments(account, now);
     const assignment = assignments.find(item => item.id === session.assignmentId);
     return { session, account, assignments, assignment };
   }
   async function start(firstFactor: () => Promise<PrimaryProof>) {
+      gate();
       const id = randomUUID();
       const primary = await firstFactor().catch((error: unknown) =>
         deny(id, 'first_factor', error instanceof AccessError ? error.status : 503,
@@ -134,7 +151,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       }
       const account = await eligibleAccount(primary.accountId);
       if (!account) return deny(id, 'first_factor', 401, 'first_factor_rejected');
-      await record({ attemptId: id, actor: account.personId, event: 'first_factor', outcome: 'allowed' });
+      await record({ attemptId: id, actor: account.personId, event: 'first_factor', outcome: 'allowed', method: primary.entry ?? primary.method });
       if (!account.enrollment) return deny(id, 'photo', 403, 'photo_enrollment_required', account.personId);
       const raw = token();
       const photo = await providers.startPhoto(id, account.enrollment).catch(() =>
@@ -148,6 +165,59 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       return { attempt: raw, captureUrl: photo.captureUrl };
   }
   return {
+    available: () => available,
+    assertAvailable: gate,
+    devShortcut: () => devShortcut,
+    // Development-only: the shared test operator signs in with username + password alone. Evidence marks it as a shortcut.
+    async devSession(firstFactor: () => Promise<PrimaryProof>) {
+      if (!devShortcut) throw new AccessError(404, 'not_found');
+      const id = randomUUID();
+      const primary = await firstFactor().catch((error: unknown) =>
+        deny(id, 'dev_shortcut', error instanceof AccessError ? error.status : 503, error instanceof AccessError && error.status < 500 ? error.message : 'first_factor_unavailable'));
+      const account = await eligibleAccount(primary.accountId);
+      if (!account?.developmentTester) return deny(id, 'dev_shortcut', 403, 'development_operator_required', account?.personId);
+      const session = token();
+      await record({ attemptId: id, actor: account.personId, event: 'dev_shortcut', outcome: 'allowed', reason: 'development_only_no_otp_no_camera', method: 'username-password' });
+      await store.newSession({ key: keyOf(session), attemptId: id, accountId: account.id, enrollment: account.enrollment ?? '', expiresAt: after(clock(), sessionSeconds), devShortcut: true });
+      return { session, needsAssignment: true };
+    },
+    // Shared capability for other modules (e.g. counter printing): require a fresh face/liveness verification bound to this session.
+    async stepUpStart(raw: string, purpose: string) {
+      const { account, session } = await context(raw);
+      if (session.devShortcut) return { satisfied: true as const, bypass: true as const };
+      if (!account.enrollment) return deny(session.attemptId, 'step_up', 403, 'photo_enrollment_required', account.personId);
+      const id = randomUUID();
+      const photo = await providers.startPhoto(id, account.enrollment).catch(() => deny(session.attemptId, 'step_up', 503, 'photo_provider_unavailable', account.personId));
+      const raw2 = token();
+      if (!await store.newAttempt({ id, key: keyOf(raw2), primaryReceipt: keyOf('stepup:' + id), accountId: account.id, enrollment: account.enrollment, photoId: photo.id, expiresAt: after(clock(), attemptSeconds) })) {
+        return deny(session.attemptId, 'step_up', 503, 'step_up_unavailable', account.personId);
+      }
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'step_up', outcome: 'pending', reason: purpose.slice(0, 60) });
+      return { satisfied: false as const, attempt: raw2, captureUrl: photo.captureUrl };
+    },
+    async stepUpComplete(raw: string, attemptRaw: string, purpose: string, frames?: string[]) {
+      const { account, session } = await context(raw);
+      const attempt = attemptRaw && await store.consumeAttempt(keyOf(attemptRaw), clock());
+      if (!attempt || attempt.accountId !== account.id) throw new AccessError(401, 'photo_challenge_required');
+      const result = await providers.photoResult(attempt.photoId, attempt, frames).catch(() => deny(session.attemptId, 'step_up', 503, 'photo_provider_unavailable', account.personId));
+      if (result.attemptId !== attempt.id || result.photoId !== attempt.photoId || result.enrollment !== account.enrollment || result.liveness !== true || result.match !== true) {
+        return deny(session.attemptId, 'step_up', 403, 'photo_verification_failed', account.personId);
+      }
+      if (!store.markVerified) return deny(session.attemptId, 'step_up', 503, 'step_up_unavailable', account.personId);
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'step_up', outcome: 'allowed', reason: purpose.slice(0, 60) });
+      if (!await store.markVerified(keyOf(raw), purpose, clock())) throw new AccessError(401, 'staff_session_required');
+      return { verified: true };
+    },
+    // Other modules call this before a sensitive action. Fails closed when the verification is missing, stale or for another purpose.
+    async requireFreshVerification(raw: string, purpose: string, maxAgeSeconds = 120) {
+      const { account, session } = await context(raw);
+      if (session.devShortcut) return { actor: account.personId, bypass: true };
+      const v = session.verified;
+      if (!v || v.purpose !== purpose || clock().getTime() - v.at.getTime() > maxAgeSeconds * 1000) {
+        return deny(session.attemptId, 'step_up', 403, 'fresh_verification_required', account.personId, { reason: 'fresh_verification_required' });
+      }
+      return { actor: account.personId, bypass: false };
+    },
     start: (proof: string) => start(() => providers.primary(proof)),
     startVerified: start,
     async complete(raw: string, frames?: string[]) {
@@ -168,9 +238,15 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const assignmentId = !account.developmentTester && assignments.length === 1 ? assignments[0].id : undefined;
       const session = token();
       await record({ attemptId: attempt.id, actor: account.personId, event: 'session', outcome: 'allowed', ...(assignmentId ? snapshot(assignments.find(a => a.id === assignmentId)!) : {}) });
-      await store.newSession({
-        key: keyOf(session), attemptId: attempt.id, accountId: account.id, assignmentId, enrollment: attempt.enrollment, expiresAt: after(clock(), sessionSeconds),
-      });
+      try {
+        await store.newSession({
+          key: keyOf(session), attemptId: attempt.id, accountId: account.id, assignmentId, enrollment: attempt.enrollment, expiresAt: after(clock(), sessionSeconds),
+        });
+      } catch (error) {
+        // Evidence was written first (intent); a failed state change is recorded as such so the log never overstates what happened.
+        await record({ attemptId: attempt.id, actor: account.personId, event: 'session', outcome: 'failed', reason: 'session_store_failed' }).catch(() => undefined);
+        throw error;
+      }
       return { session, needsAssignment: !assignmentId };
     },
     async profile(raw: string) {
@@ -186,7 +262,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!selected) return deny(session.attemptId, 'assignment', 403, 'assignment_denied', account.personId, { requestedInstitution: assignmentId.slice(0, 120) });
       const next = token();
       await record({ attemptId: session.attemptId, actor: account.personId, event: 'assignment', outcome: 'allowed', ...snapshot(selected) });
-      if (!await store.rotateSession(keyOf(raw), { ...session, key: keyOf(next), assignmentId }, clock())) {
+      const rotated = await store.rotateSession(keyOf(raw), { ...session, key: keyOf(next), assignmentId }, clock()).catch(() => false);
+      if (!rotated) {
+        await record({ attemptId: session.attemptId, actor: account.personId, event: 'assignment', outcome: 'failed', reason: 'session_rotation_failed', ...snapshot(selected) }).catch(() => undefined);
         throw new AccessError(401, 'staff_session_required');
       }
       return next;
@@ -205,7 +283,12 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       return { actor: account.personId, assignment };
     },
     async logout(raw: string, pending = '') {
-      if (raw) await store.deleteSession(keyOf(raw));
+      if (raw) {
+        const current = await store.session(keyOf(raw), clock());
+        const account = current && await store.account(current.accountId);
+        if (current && account) await record({ attemptId: current.attemptId, actor: account.personId, event: 'logout', outcome: 'allowed' });
+        await store.deleteSession(keyOf(raw));
+      }
       if (pending) await store.consumeAttempt(keyOf(pending), clock());
     },
   };

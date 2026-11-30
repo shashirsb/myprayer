@@ -56,7 +56,7 @@ function fixture(development = false) {
     },
     async photoResult(id) { return photo.get(id)!; },
   };
-  return { access: makeAccess(store, providers, development, () => new Date(now)), account, audit, photo, providers, now };
+  return { access: makeAccess(store, providers, development, () => new Date(now), undefined, { fullAuth: true }), account, audit, photo, providers, now };
 }
 
 const scope = { institution: 'kabbalamma', station: 'counter-01' };
@@ -136,7 +136,7 @@ test('HTTP requires a complete staff session and a same-origin POST', async t =>
   assert.equal(signIn.status, 200);
   assert.match(await signIn.text(), /Continue with password/);
   assert.match((await fetch(base + '/staff/sign-in.js')).headers.get('content-type')!, /javascript/);
-  assert.deepEqual(await (await fetch(base + '/v1/staff-config')).json(), {demoOtp:false});
+  assert.deepEqual(await (await fetch(base + '/v1/staff-config')).json(), {demoOtp:false, devShortcut:false, fullAuth:true, otp:false, module:'Identity & Access'});
   assert.equal((await fetch(base + '/temple')).status, 401);
   assert.equal((await fetch(base + '/ministry')).status, 401);
   const start = await post('/v1/sign-in', {proof:'otp-proof'});
@@ -276,7 +276,7 @@ test('MyPrayer password and dummy OTP require photo verification and OTP is sing
   };
   const codes = new Map<string, {id:string;accountId:string;digest:string;expiresAt:Date}>();
   const store: import('../src/credentials.ts').CredentialStore = {
-    async find(field, value) { return staff[field]===value ? staff : null; },
+    async find(field, value) { return (staff as Record<string,string>)[field]===value ? staff : null; },
     async limit() { return true; },
     async issue(otp) { codes.set(otp.id,otp); },
     async consume(id,digest,date) {
@@ -290,13 +290,13 @@ test('MyPrayer password and dummy OTP require photo verification and OTP is sing
   await assert.rejects(credentials.password('operator','incorrect'), {status:401});
   const {attempt}=await access.startVerified(() => credentials.password('operator','test password for staging'));
   await assert.rejects(access.authorize(attempt,'ticket.print',scope), {status:401});
-  const demo=await credentials.requestOtp('demo-000001');
+  const demo=await credentials.requestOtp({phone:'demo-000001'});
   assert.match(demo.demoCode!, /^\d{6}$/);
   assert.notEqual(codes.get(demo.id)?.digest,demo.demoCode);
   const otp=await access.startVerified(() => credentials.verifyOtp(demo.id,demo.demoCode!));
   await assert.rejects(access.authorize(otp.attempt,'ticket.print',scope), {status:401});
   await assert.rejects(credentials.verifyOtp(demo.id,demo.demoCode!), {status:401});
-  await assert.rejects(credentialService(store,'synthetic-test-key',false).requestOtp('demo-000001'), {status:404});
+  await assert.rejects(credentialService(store,'synthetic-test-key',false).requestOtp({phone:'demo-000001'}), {status:404});
 });
 
 test('a password verifier may finish after the request started', async () => {

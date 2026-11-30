@@ -9,6 +9,7 @@ import type { Account, Attempt, Audit, Session, Store } from '../src/access.ts';
 import { credentialService, hashStaffPassword } from '../src/credentials.ts';
 import type { CredentialStore } from '../src/credentials.ts';
 import { accessServer } from '../src/http.ts';
+import { memoryEvidence, memoryMart } from '../src/evidence.ts';
 import { localPhoto } from '../src/local-photo.ts';
 import { oversightFilter } from '../src/oversight.ts';
 import type { OversightStore, TempleSummary } from '../src/oversight.ts';
@@ -33,6 +34,8 @@ function demoAssignments(): Assignment[] {
     make('temple-executive', 'executive-officer', { jurisdiction: 'ka-dist-demo' }),
     make('counter', 'cashier', { station: 'counter-demo-01' }, ['ticket.lookup', 'ticket.issue', 'refund.request']),
     make('contractor', 'works-contractor', { workOrderId: 'wo-demo-1' }),
+    make('auditor-state', 'ministry-auditor', { institution: 'ka-state-demo', caseId: 'audit-demo-1' }, ['audit.read', 'audit.export']),
+    make('auditor-temple', 'auditor', { caseId: 'audit-demo-2' }, ['audit.read', 'audit.export']),
   ];
 }
 const temples: TempleSummary[] = [
@@ -41,7 +44,7 @@ const temples: TempleSummary[] = [
   { id: 'demo-t3', name: 'Other District Temple (demo)', institution: 'other-demo', jurisdiction: 'ka-dist-other', stateScope: 'ka-state-demo', inspection: 'Current', exceptions: 1 },
 ];
 
-export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)): Promise<{ server: Server; audit: Audit[]; origin: string; password: string }> {
+export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)): Promise<{ server: Server; audit: Audit[]; origin: string; password: string; evidence: ReturnType<typeof memoryEvidence>; mart: ReturnType<typeof memoryMart> }> {
   const refusals = demoRefusals(env);
   if (refusals.length) throw new Error('Demo mode refused: ' + refusals.join('; '));
   const password = env.DEMO_PASSWORD ?? demoDefaultPassword;
@@ -55,6 +58,7 @@ export async function startDemo(env: Record<string, string | undefined> = proces
     async session(key, now) { const value = sessions.get(key); return value && value.expiresAt > now ? value : null; },
     async rotateSession(key, session, now) { if (!await this.session(key, now) || !sessions.delete(key)) return false; sessions.set(session.key, session); return true; },
     async deleteSession(key) { sessions.delete(key); },
+    async markVerified(key, purpose, at) { const v = sessions.get(key); if (!v) return false; sessions.set(key, { ...v, verified: { purpose, at } }); return true; },
     async audit(event) { audit.push(event); },
   };
   const credential = { accountId: account.id, login: demoLogin, passwordHash: await hashStaffPassword(password), demoOtpPhone: demoPhone };
@@ -72,9 +76,10 @@ export async function startDemo(env: Record<string, string | undefined> = proces
   const origin = 'http://localhost:' + port;
   // Controlled fixture: accepts a well-formed pair of camera JPEGs. It exists only in this launcher.
   const providers = localPhoto(new URL(origin), '/nonexistent', async () => true);
-  const server = accessServer(makeAccess(store, providers, true), origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true);
+  const evidence = memoryEvidence(); const mart = memoryMart();
+  const server = accessServer(makeAccess(store, providers, true, () => new Date(), evidence, { fullAuth: true, devShortcut: true }), origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence);
   await new Promise<void>(resolve => server.listen(port, '127.0.0.1', resolve));
-  return { server, audit, origin, password };
+  return { server, audit, origin, password, evidence, mart };
 }
 
 if (import.meta.main) {

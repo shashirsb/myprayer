@@ -59,6 +59,7 @@ function field(value: unknown, max: number) {
 }
 
 export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog) {
+  const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
       const path = req.url?.split('?')[0];
@@ -66,7 +67,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       const attempt = readCookie(req, attemptCookie);
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
-      if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp });
+      if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
       if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/sign-in.css' || path === '/staff/temple.css' || path === '/staff/drawer.js' || path === '/staff/drawer.css')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
@@ -134,11 +135,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.method !== 'POST') return respond(res, 404, { error: 'not_found' });
       if (req.headers.origin !== portalOrigin) throw new AccessError(403, 'origin_denied');
 
+      if (path !== '/v1/sign-out') access.assertAvailable();
       switch (path) {
         case '/v1/otp/request': {
           if (!credentials) throw new AccessError(404, 'not_found');
+          access.assertAvailable();
           const body = await json(req);
-          return respond(res, 200, await credentials.requestOtp(field(body.phone, 40)));
+          return respond(res, 200, await credentials.requestOtp({
+            login: body.login === undefined ? undefined : field(body.login, 160), phone: body.phone === undefined ? undefined : field(body.phone, 40),
+          }));
         }
         case '/v1/otp/verify':
         case '/v1/password': {
@@ -149,6 +154,30 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : credentials.verifyOtp(field(body.id, 40), field(body.code, 6)));
           await access.logout(session, attempt);
           return respond(res, 200, { captureUrl: outcome.captureUrl }, [cookie(staffCookie), cookie(attemptCookie, outcome.attempt, attemptSeconds)]);
+        }
+        case '/v1/dev/sign-in': {
+          if (!credentials || !access.devShortcut()) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const outcome = await access.devSession(() => credentials.password(field(body.login, 160), field(body.password, 256)));
+          await access.logout(session, attempt);
+          return respond(res, 200, { needsAssignment: outcome.needsAssignment }, [cookie(attemptCookie), cookie(staffCookie, outcome.session, sessionSeconds)]);
+        }
+        case '/v1/step-up/start': {
+          const body = await json(req);
+          const outcome = await access.stepUpStart(session, field(body.purpose, 60));
+          if (outcome.satisfied) return respond(res, 200, { satisfied: true });
+          return respond(res, 200, { captureUrl: outcome.captureUrl }, [cookie(attemptCookie, outcome.attempt, attemptSeconds)]);
+        }
+        case '/v1/step-up/complete': {
+          if (!attempt) throw new AccessError(401, 'photo_challenge_required');
+          const body = await json(req, 450000);
+          let frames: string[] | undefined;
+          if (body.frames !== undefined) {
+            if (!Array.isArray(body.frames) || body.frames.length !== 2) throw new AccessError(400, 'invalid_capture');
+            frames = body.frames.map(value => field(value, 210000));
+          }
+          const outcome = await access.stepUpComplete(session, attempt, field(body.purpose, 60), frames);
+          return respond(res, 200, outcome, [cookie(attemptCookie)]);
         }
         case '/v1/sign-in': {
           const body = await json(req);

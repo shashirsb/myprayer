@@ -11,9 +11,11 @@ export const lifecycleCoverage = [
   { action: 'session', implemented: true, note: 'session creation with assignment snapshot when automatic' },
   { action: 'assignment', implemented: true, note: 'explicit role selection with scope, validity window and granted permissions' },
   { action: 'authorize:*', implemented: true, note: 'allowed and denied authorization with the assignment in force' },
+  { action: 'logout', implemented: true, note: 'explicit logout; idle expiry of a session is not evidenced' },
   { action: 'audit.read / audit.export', implemented: true, note: 'reads and exports of this evidence are evidenced' },
   { action: 'roster import (assignment grant)', implemented: false, note: 'provision-staff.ts writes no evidence event yet' },
   { action: 'assignment revocation / expiry event', implemented: false, note: 'enforced when checked; no event is emitted when a roster changes' },
+  { action: 'session idle expiry', implemented: false, note: 'sessions expire by TTL index; no event is emitted' },
   { action: 'delegation grant / revoke', implemented: false, note: 'no delegation feature exists' },
   { action: 'grant approval / offboarding workflow', implemented: false, note: 'roles exist; no handlers' },
 ] as const;

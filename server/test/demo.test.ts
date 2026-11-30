@@ -76,7 +76,7 @@ test('demo operator: password and OTP still need the photo step, then every view
   assert.equal((await get('/temple', session)).status, 403);
   assert.equal((await get('/ministry', session)).status, 403);
   const profile = await (await get('/v1/session', session)).json() as { assignments: { id: string; workspace: string }[] };
-  assert.deepEqual(profile.assignments.map(a => a.id).sort(), ['contractor', 'counter', 'ministry-district', 'ministry-state', 'temple-executive']);
+  assert.deepEqual(profile.assignments.map(a => a.id).sort(), ['auditor-state', 'auditor-temple', 'contractor', 'counter', 'ministry-district', 'ministry-state', 'temple-executive']);
 
   const select = async (cookie: string, assignment: string) => {
     const response = await post('/v1/assignment', { assignment }, cookie);

@@ -39,6 +39,7 @@ export async function mongoStore(db: Db): Promise<Store> {
       return result.modifiedCount === 1;
     },
     async deleteSession(key) { await sessions.deleteOne({ key }); },
+    async markVerified(key, purpose, at) { return (await sessions.updateOne({ key }, { $set: { verified: { purpose, at } } })).modifiedCount === 1; },
     async audit(event) { await events.insertOne(event); },
   };
 }

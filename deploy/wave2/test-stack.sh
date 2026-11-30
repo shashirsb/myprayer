@@ -21,6 +21,7 @@ MONGODB_URI=mongodb://myp-ci-mongo:27017/?replicaSet=rs0
 MONGODB_DB=ci_staff
 PORTAL_ORIGIN=https://localhost:9443
 STAFF_CREDENTIAL_HMAC_KEY=$(openssl rand -hex 32)
+MYPRAYER_DEV_SHARED_LOGIN=enabled
 ENV
 docker tag myprayer-check mypci-staff
 "${compose[@]}" create --no-build staff
@@ -62,6 +63,30 @@ assert.match(otp.demoCode,/^\d{6}$/);
 assert.equal((await post('/v1/otp/verify',{id:otp.id,code:otp.demoCode})).status,200);
 assert.equal((await post('/v1/otp/verify',{id:otp.id,code:otp.demoCode})).status,401);
 JS
+
+# Identity & Access: durable evidence. Sign in through the dev shortcut, then confirm the chain survives a restart.
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+const origin = 'https://localhost:9443', base = 'http://127.0.0.1:8080';
+const post = (path, body, cookie = '') => fetch(base + path, {method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify(body)});
+const cfg = await (await fetch(base + '/v1/staff-config')).json();
+assert.equal(cfg.devShortcut, true);
+const r = await post('/v1/dev/sign-in', {login:'tester',password:process.env.CI_STAFF_PASSWORD});
+assert.equal(r.status, 200);
+const session = r.headers.getSetCookie().find(h=>h.startsWith('__Host-myp_session=')).split(';')[0];
+const profile = await (await fetch(base + '/v1/session', {headers:{cookie:session}})).json();
+assert.equal(profile.active, null);                      // explicit role selection is still required
+assert.equal((await post('/v1/access/check', {permission:'ticket.issue',institution:'x'}, session)).status, 403);
+JS
+before=$("${compose[@]}" exec -T staff node src/verify-evidence.ts)
+echo "evidence before restart: $before"
+"${compose[@]}" restart staff
+for i in {1..30}; do curl -fsS http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
+after=$("${compose[@]}" exec -T staff node src/verify-evidence.ts)
+echo "evidence after restart: $after"
+BEFORE="$before" AFTER="$after" node -e '
+const b=JSON.parse(process.env.BEFORE), a=JSON.parse(process.env.AFTER);
+if(!b.chainOk||!a.chainOk||b.events<3||a.events!==b.events||a.head!==b.head) { console.error("evidence not durable across restart"); process.exit(1); }'
 
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$tmp/key.pem" -out "$tmp/cert.pem" -days 1 -subj /CN=localhost >/dev/null 2>&1
 npm install --prefix "$tmp" --no-audit --no-fund puppeteer-core@24

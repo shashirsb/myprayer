@@ -5,6 +5,10 @@ import { makeAccess } from './access.ts';
 import { accessServer } from './http.ts';
 import { mongoOversight } from './oversight.ts';
 import { mongoStore } from './mongo.ts';
+import { startupRefusals } from './mode.ts';
+import { mongoEvidence } from './evidence-mongo.ts';
+import { forwardOutbox } from './evidence.ts';
+import { clickhouseSink } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
 
 function required(name: string) {
@@ -18,6 +22,8 @@ async function launch() {
   if (!['development', 'staging', 'production'].includes(mode) || (mode === 'development' && process.env.NODE_ENV === 'production')) {
     throw new Error('Invalid deployment environment');
   }
+  const refusals = startupRefusals(process.env);
+  if (refusals.length) throw new Error('Refused: ' + refusals.join('; '));
   const local = process.env.PHOTO_MODE === 'opencv';
   const origin = httpsOrigin(required('PORTAL_ORIGIN'));
   const providers = local ? localPhoto(origin, required('PHOTO_REFERENCE_DIR')) : httpsProviders(
@@ -33,15 +39,26 @@ async function launch() {
     const database = db.db(required('MONGODB_DB'));
     const key = required('STAFF_CREDENTIAL_HMAC_KEY');
     if (Buffer.byteLength(key) < 32) throw new Error('Credential HMAC key must have at least 32 bytes');
-    const [store, oversight, credentials] = await Promise.all([mongoStore(database), mongoOversight(database), mongoCredentials(database)]);
-    const server = accessServer(makeAccess(store, providers, mode === 'development'), origin.origin, oversight, credentialService(credentials, key, mode === 'development'), mode === 'development');
+    const [store, oversight, credentials, evidence] = await Promise.all([mongoStore(database), mongoOversight(database), mongoCredentials(database), mongoEvidence(database)]);
+    const server = accessServer(makeAccess(store, providers, mode === 'development', () => new Date(), evidence, {
+      fullAuth: process.env.MYPRAYER_FULL_AUTH === 'enabled', devShortcut: process.env.MYPRAYER_DEV_SHARED_LOGIN === 'enabled',
+    }), origin.origin, oversight,
+      credentialService(credentials, key, mode === 'development'), mode === 'development', evidence);
+    // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
+    let forwarder: NodeJS.Timeout | undefined;
+    if (process.env.CLICKHOUSE_URL) {
+      const sink = clickhouseSink(process.env.CLICKHOUSE_URL, required('CLICKHOUSE_USER'), required('CLICKHOUSE_PASSWORD'));
+      let busy = false;
+      forwarder = setInterval(() => { if (busy) return; busy = true; void forwardOutbox(evidence, sink).catch(() => undefined).finally(() => { busy = false; }); }, 5000);
+      forwarder.unref();
+    }
     server.on('error', () => {
       console.error('staff_access_listener_failed');
       void db.close().finally(() => { process.exitCode = 1; });
     });
     server.listen(port, '0.0.0.0');
     for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-      process.once(signal, () => server.close(() => { void db.close(); }));
+      process.once(signal, () => { clearInterval(forwarder); server.close(() => { void db.close(); }); });
     }
   } catch (error) {
     await db.close();

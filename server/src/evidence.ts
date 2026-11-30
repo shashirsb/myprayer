@@ -19,6 +19,11 @@ export interface EvidenceLog {
   append(input: EvidenceInput): Promise<EvidenceEvent>;
   all(): Promise<EvidenceEvent[]>;
 }
+// Outbox access for the forwarder. Durable implementations keep the outbox state in the same record as the event.
+export interface OutboxSource {
+  pending(limit: number): Promise<OutboxItem[]>;
+  settle(eventIds: string[], sent: boolean): Promise<void>;
+}
 export interface MartSink { write(rows: MartRow[]): Promise<void> }
 
 // Credentials, government-ID values and biometric material must never enter evidence.
@@ -85,18 +90,27 @@ export function memoryEvidence(options: { failOutboxFor?: (input: EvidenceInput)
     },
     async all() { return [...events]; },
   };
-  return log;
+  return Object.assign(log, {
+    async pending(limit: number) { return outbox.filter(i => i.status === 'pending').sort((a, b) => a.seq - b.seq).slice(0, limit); },
+    async settle(ids: string[], sent: boolean) {
+      for (const item of outbox) if (ids.includes(item.eventId)) { item.attempts++; if (sent) item.status = 'sent'; }
+    },
+  });
 }
 // Forward pending rows in sequence order. A failing sink leaves them pending for replay; the sink must be idempotent by event_id.
-export async function forwardOutbox(outbox: OutboxItem[], sink: MartSink, batch = 50) {
-  const pending = outbox.filter(item => item.status === 'pending').sort((a, b) => a.seq - b.seq).slice(0, batch);
+export async function forwardOutbox(source: OutboxSource | OutboxItem[], sink: MartSink, batch = 50) {
+  const src: OutboxSource = Array.isArray(source) ? {
+    async pending(limit) { return source.filter(i => i.status === 'pending').sort((a, b) => a.seq - b.seq).slice(0, limit); },
+    async settle(ids, sent) { for (const item of source) if (ids.includes(item.eventId)) { item.attempts++; if (sent) item.status = 'sent'; } },
+  } : source;
+  const pending = await src.pending(batch);
   if (!pending.length) return { sent: 0, failed: 0 };
-  for (const item of pending) item.attempts++;
+  const ids = pending.map(item => item.eventId);
   try {
     await sink.write(pending.map(item => item.row));
-    for (const item of pending) item.status = 'sent';
-    return { sent: pending.length, failed: 0 };
-  } catch { return { sent: 0, failed: pending.length }; }
+  } catch { await src.settle(ids, false); return { sent: 0, failed: pending.length }; }
+  await src.settle(ids, true);
+  return { sent: pending.length, failed: 0 };
 }
 // Compare the source chain with what the mart holds: missing, duplicate, out-of-order and altered rows.
 export function reconcileMart(events: EvidenceEvent[], received: MartRow[]) {

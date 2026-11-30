@@ -65,7 +65,7 @@ function fixture() {
 async function setup(failOutboxFor?: (i: EvidenceInput) => boolean) {
   const fx = fixture();
   const evidence = memoryEvidence({ failOutboxFor });
-  const access = makeAccess(fx.store, fx.providers, false, () => new Date(), evidence);
+  const access = makeAccess(fx.store, fx.providers, false, () => new Date(), evidence, { fullAuth: true });
   const login = async (who: string, assignment?: string) => {
     const { attempt } = await access.start(who);
     let { session } = await access.complete(attempt);
@@ -115,7 +115,7 @@ test('an auditor can reconstruct sign-in, verification, role selection, denials 
   const gaps = report.notImplemented.map(g => g.action);
   for (const missing of ['delegation grant / revoke', 'roster import (assignment grant)', 'assignment revocation / expiry event']) assert.ok((gaps as string[]).includes(missing), missing);
   // Nothing secret or biometric in the chain.
-  assert.doesNotMatch(JSON.stringify(events), /enr-cashier|password|otp|frames?"|\/9j\//i);
+  assert.doesNotMatch(JSON.stringify(events), /enr-cashier|\/9j\/|"(password|otp|code|frames?)":/i);
   // Every event carries the policy version and a hash link.
   assert.ok(events.every(e => e.policyVersion && e.hash.length === 64));
 });
