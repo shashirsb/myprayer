@@ -53,6 +53,10 @@ Session invalidation is by epoch: ending sessions raises the account's epoch and
 Policy values are unset or non-granting by default and reported in the audit pack (`policyDecisions`): `MYPRAYER_IDLE_SECONDS` and `maxDelegationDays` are unset until an operator configures them (a configured value is in force but not governance-approved; the proposed 900 s and 90 days are never applied automatically); the exception-owner fallback and the single-step end-session/offboarding permissions are engineering defaults awaiting governance approval.
 Genuinely unresolved (blueprint silent): see `blueprint-cross-check.md`, "Unresolved decisions". Not built: an approval chain for offboarding or delegation (the blueprint defines none), reassigning pending work on officer replacement (needs the work modules).
 
+## RBAC acceptance
+
+The role-by-role, account-by-account matrix (every role, every catalog permission, scope, approval, grant/revoke/expiry, tester switching, direct URL/API) is `server/test/rbac-matrix.test.ts`; results and findings are in `rbac-acceptance-matrix.md`.
+
 ## Needs a real camera and enrolment before cutover (not testable in this sandbox)
 1. Real enrolled staff reference images and the production verifier model on the target host.
 2. Live camera sign-in on target browsers/devices, including low light, glasses and masks, with measured false accept/reject rates.

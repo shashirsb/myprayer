@@ -155,7 +155,8 @@ export function roleDecision(assignment: Assignment, permission: string, resourc
   if (assignment.station !== undefined && assignment.station !== resource.station) return null;
   if (stationActions.has(permission) && !assignment.station) return null;
   if (assignment.shift !== undefined && assignment.shift !== resource.shift) return null;
-  if (assignment.caseId !== undefined && assignment.caseId !== resource.caseId) return null;
+  // A case binding limits case actions only. A standing permission held next to case permissions (e.g. a state dashboard read) has no case dimension.
+  if (assignment.caseId !== undefined && caseActions.has(permission) && assignment.caseId !== resource.caseId) return null;
   if (caseActions.has(permission) && !assignment.caseId) return null;
   if (assignment.workOrderId !== undefined && assignment.workOrderId !== resource.workOrderId) return null;
   if (assignedWorkRoles.has(assignment.role) && !assignment.workOrderId) return null;
