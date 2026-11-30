@@ -22,6 +22,8 @@ No packaged MongoDB/ClickHouse run has happened, so none of these is "validated"
 | Missing or contradictory pilot authority (acceptance) | partial | Decisions without a valid instrument are denied | Department authority register gap view not built |
 
 ## Role templates (s.4) vs `server/src/roles.ts`
+
+Full role-by-role acceptance results, and the classification of the five blueprint positions with no dedicated role (one alias to confirm, four future-module), are in `rbac-acceptance-matrix.md`.
 Templates present for state oversight reader, jurisdiction reviewer, sanctioner, governing-body member (committee/parishat/trustee), auditor, temple operating head
 (executive officer), access administrator, module supervisors, cashier, print operator, gate verifier, accountant and service workers, with separate action permissions
 (`ticket.print`, `ticket.reprint.approve`, `admission.redeem`, `refund.approve`). Seeded temporary and vendor roles carry expiry in the synthetic roster. Job titles grant nothing.

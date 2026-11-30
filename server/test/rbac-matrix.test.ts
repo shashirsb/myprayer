@@ -102,11 +102,25 @@ test('catalog: every blueprint role template exists, project-core and unknown ro
     'Ministry finance reviewer': 'ministry-finance-reviewer', 'Jurisdiction-level sanctioner': 'sanctioner',
   };
   for (const [position, role] of Object.entries(mapped)) assert.ok(roles.includes(role), 'blueprint position without a catalog role: ' + position);
-  // Positions named in the blueprint that have NO dedicated role. Reported as gaps; asserted so a future change must update the report.
-  const blueprintOnly = ['treasury liaison (s.2 Finance)', 'vendor coordinator (s.2 Procurement)', 'establishment clerk / roster coordinator as a distinct role (covered only by access-administrator)',
-    'accessibility attendant (covered only by volunteer)', 'security guard (covered only by crowd-worker)'];
-  assert.equal(blueprintOnly.length, 5);
-  notes.push(...blueprintOnly.map(item => 'Blueprint position with no dedicated catalog role: ' + item));
+  // Blueprint positions with no dedicated catalog role, each classified. None of these adds or widens a grant; the owner confirms the alias wording.
+  //   alias-to-confirm : the blueprint's explicit duties for the position are exactly an existing role's permissions (an alias; owner confirms the name only)
+  //   future-module    : the duties belong to a module that is not part of Wave 2 and the blueprint lists no portal permissions for the position
+  const reconciled: { position: string; section: string; class: 'alias-to-confirm' | 'future-module'; coveredBy?: string; basis: string }[] = [
+    { position: 'establishment clerk / roster coordinator', section: 's.2 Temple administration; s.3 "Invite staff or contractor"', class: 'alias-to-confirm', coveredBy: 'access-administrator',
+      basis: 'duties "maintain named workforce records, verify rosters, propose assignments and offboard staff" = staff.roster.read, staff.invite, staff.assignment.propose, staff.offboard, staff.session.end' },
+    { position: 'treasury liaison', section: 's.2 Finance and fund collection', class: 'future-module', basis: 'finance module (module 5 in the agreed order); the blueprint states no portal permission for this position' },
+    { position: 'vendor coordinator', section: 's.2 Procurement and contracts', class: 'future-module', basis: 'procurement module (not yet scheduled); distinct from the Wave 2 vendor-roster-sponsor, which is the vendor side of the roster workflow' },
+    { position: 'accessibility attendant', section: 's.2 Devotee help and grievances', class: 'future-module', basis: 'devotee-help module (not yet scheduled); "task-specific access" is not enumerated, so volunteer is not assumed' },
+    { position: 'security guard', section: 's.2 Gate and crowd operations', class: 'future-module', basis: 'gate/crowd module (modules 2-4 ticketing journey); gate-verifier and crowd-worker already hold the enumerated duties' },
+  ];
+  for (const item of reconciled) if (item.coveredBy) assert.ok(roles.includes(item.coveredBy), item.position);
+  assert.equal(reconciled.filter(item => item.class === 'alias-to-confirm').length, 1);
+  assert.equal(reconciled.filter(item => item.class === 'future-module').length, 4);
+  // The one Wave 2 alias really is the same permission set the blueprint lists for the duty.
+  assert.deepEqual([...roleTemplate('access-administrator')].sort(), ['staff.assignment.propose', 'staff.invite', 'staff.offboard', 'staff.roster.read', 'staff.session.end']);
+  // Wave 2 (Identity & Access) roles the blueprint enumerates are all present: administration, grant approval, enrolment, vendor and temple sponsors, module supervisor, device support.
+  for (const role of ['access-administrator', 'grant-approver', 'photo-enrollment-operator', 'vendor-roster-sponsor', 'temple-sponsor', 'module-supervisor', 'device-support']) assert.ok(roles.includes(role), role);
+  notes.push(...reconciled.map(item => 'Blueprint position "' + item.position + '" (' + item.section + '): ' + (item.class === 'alias-to-confirm' ? 'alias of ' + item.coveredBy + ' pending owner confirmation of the name' : 'future module, no grant') + '. ' + item.basis));
 
   const every = new Set(roles);
   for (const role of roles) assert.ok(roleTemplate(role).length > 0 && roleTemplate(role).every(p => /^[a-z]+(\.[a-z]+)+$/.test(p)), role);
@@ -546,6 +560,113 @@ test('HTTP: direct URLs and APIs per role through the super test user and the re
   assert.equal((await post('/v1/sign-out', {}, cookie)).status, 200);
   assert.equal((await get('/v1/session', cookie)).status, 401);
   notes.push('HTTP requests exercised against the real routes: ' + requests);
+});
+
+// ---- 6b. HTTP sign-in and session for every ordinary synthetic account ----
+// Authentication coverage (can this identity sign in, hold exactly its own session, and is it isolated from every other identity) is kept apart from
+// RBAC coverage (what the assignment allows), although both are asserted per account. The development shortcut is the only first factor that exists
+// for these accounts: they have no enrolled reference photo, so the full password + camera path is refused for them by design (asserted below).
+async function httpFor(t: test.TestContext, w: World, fullAuth: boolean, logins: Record<string, string>, oversight?: OversightStore) {
+  const hash = await hashStaffPassword('synthetic-http-test-password');
+  const credStore: CredentialStore = { find: async (f, v) => (f === 'login' && logins[v] ? { accountId: logins[v], login: v, passwordHash: hash } : null), async limit() { return true; }, async issue() {}, async consume() { return null; } };
+  const server = accessServer(w.access, origin, oversight, credentialService(credStore, 'k'.repeat(40), true), false, w.evidence).listen(0, '127.0.0.1');
+  t.after(() => { server.close(); });
+  await once(server, 'listening');
+  const address = server.address(); assert.ok(address && typeof address !== 'string');
+  const base = 'http://127.0.0.1:' + address.port;
+  void fullAuth;
+  return {
+    post: (path: string, body: unknown, cookie = '') => fetch(base + path, { method: 'POST', headers: { origin, cookie, 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+    get: (path: string, cookie = '') => fetch(base + path, { headers: { cookie }, redirect: 'manual' }),
+    cookieOf: (r: Response) => r.headers.getSetCookie().find(h => h.startsWith('__Host-myp_session='))?.split(';')[0] ?? '',
+  };
+}
+
+test('HTTP accounts: every ordinary synthetic account (role and requester personas) signs in over HTTP, holds only its own assignment and identity, and sees exactly its own routes and APIs', async t => {
+  const w = build();
+  const personas = w.roster.personas;
+  const logins = Object.fromEntries(personas.map(p => [p.login, p.account.id]));
+  const summaries: TempleSummary[] = w.roster.temples.map(x => ({ id: x.id, name: x.name, institution: x.institution, jurisdiction: x.jurisdiction, stateScope: x.stateScope, inspection: x.inspection, exceptions: x.exceptions }));
+  const oversight: OversightStore = { async list(assignment) { const f = oversightFilter(assignment); return f ? summaries.filter(x => Object.entries(f).every(([k, v]) => x[k as keyof TempleSummary] === v)) : []; } };
+  const http = await httpFor(t, w, false, logins, oversight);
+  const foreign = w.roster.superUser.assignments.filter(a => a.role === 'cashier' || a.role === 'state-oversight-reader').map(a => a.id);
+  let accounts = 0; let requesters = 0; let requests = 0; const identities = new Set<string>();
+  for (const persona of personas) {
+    const a = persona.account.assignments[0]; const role = persona.role; const template = roleTemplate(role); const r = row(role);
+    const ministry = isMinistryRole(role);
+    // --- authentication ---
+    assert.equal((await http.post('/v1/dev/sign-in', { login: persona.login, password: 'wrong-password-value' })).status, 401, persona.login);
+    assert.equal((await http.post('/v1/dev/sign-in', { login: persona.login.toUpperCase() + '-x', password: 'synthetic-http-test-password' })).status, 401);
+    const signed = await http.post('/v1/dev/sign-in', { login: persona.login, password: 'synthetic-http-test-password' });
+    assert.equal(signed.status, 200, persona.login); assert.deepEqual(await signed.json(), { needsAssignment: true });
+    let cookie = http.cookieOf(signed); assert.ok(cookie);
+    // No role chosen yet: only the selector's own data is available, and it lists exactly this account's assignment.
+    const bare = await (await http.get('/v1/session', cookie)).json() as { active: unknown; assignments: { id: string; role: string }[] };
+    assert.equal(bare.active, null); assert.deepEqual(bare.assignments.map(x => x.id), [a.id]); assert.equal(bare.assignments[0].role, role);
+    for (const path of ['/temple', '/ministry', '/audit', '/v1/audit/events', '/v1/audit/pack']) assert.equal((await http.get(path, cookie)).status, 403, persona.login + ' ' + path + ' before selection');
+    assert.equal((await http.post('/v1/access/check', { permission: template[0], institution: a.institution }, cookie)).status, 403);
+    // Another identity's assignment cannot be taken, and an unknown one cannot either.
+    for (const id of [...foreign, 'no-such-assignment']) if (id !== a.id) assert.equal((await http.post('/v1/assignment', { assignment: id }, cookie)).status, 403, persona.login + ' must not select ' + id);
+    // --- the intended assignment ---
+    const chosen = await http.post('/v1/assignment', { assignment: a.id }, cookie);
+    assert.equal(chosen.status, 200); const stale = cookie; cookie = http.cookieOf(chosen);
+    assert.equal((await http.get('/v1/session', stale)).status, 401, 'the pre-selection session is dead');
+    const active = (await (await http.get('/v1/session', cookie)).json() as { active: { id: string; role: string; workspace: string; permissions: string[]; institution: string } }).active;
+    assert.equal(active.id, a.id); assert.equal(active.role, role); assert.equal(active.workspace, ministry ? 'ministry' : 'temple'); assert.equal(active.institution, a.institution);
+    assert.deepEqual([...active.permissions].sort(), [...template].sort());
+    // --- RBAC through the account's own session: workspace routes, audit routes, representative API allow and deny ---
+    const want = async (path: string, ok: boolean) => { requests++; r.http++; assert.equal((await http.get(path, cookie)).status, ok ? 200 : 403, persona.login + ' ' + path); };
+    await want('/temple', !ministry); await want('/ministry', ministry); await want('/ministry?view=districts', ministry);
+    await want('/audit', template.includes('audit.read')); await want('/v1/audit/events', template.includes('audit.read')); await want('/v1/audit/pack', template.includes('audit.export'));
+    if (ministry) {
+      const html = await (await http.get('/ministry?view=districts', cookie)).text();
+      const visible = template.includes('oversight.jurisdiction.read') && a.jurisdiction ? summaries.filter(x => x.jurisdiction === a.jurisdiction)
+        : template.includes('oversight.state.read') ? summaries.filter(x => !a.jurisdiction || x.jurisdiction === a.jurisdiction) : [];
+      for (const x of summaries) assert.equal(html.includes(x.name), visible.includes(x), persona.login + ' district list for ' + x.name);
+    }
+    const station = a.station ? { station: a.station } : {};
+    const outside = catalog.find(p => !template.includes(p))!;
+    for (const p of template) {
+      const reachable = a.jurisdiction === undefined && a.shift === undefined && !needsCase(p) && !needsWorkOrder(role) && !isAuthorityPermission(p);
+      assert.equal((await http.post('/v1/access/check', { permission: p, institution: a.institution, ...station }, cookie)).status, reachable ? 200 : 403, persona.login + ' API ' + p);
+      assert.equal((await http.post('/v1/access/check', { permission: p, institution: 'syn-temple-z', ...station }, cookie)).status, 403);
+      requests += 2; r.http += 2;
+    }
+    assert.equal((await http.post('/v1/access/check', { permission: outside, institution: a.institution, ...station }, cookie)).status, 403, persona.login + ' permission of another role');
+    if (a.station) assert.equal((await http.post('/v1/access/check', { permission: template.find(needsStation) ?? template[0], institution: a.institution, station: 'syn-counter-99' }, cookie)).status, 403);
+    // Session scope: signing out ends exactly this session.
+    assert.equal((await http.post('/v1/sign-out', {}, cookie)).status, 200);
+    assert.equal((await http.get('/v1/session', cookie)).status, 401);
+    accounts++; if (persona.kind === 'requester') requesters++; identities.add(persona.account.personId);
+  }
+  assert.equal(accounts, personas.length); assert.equal(identities.size, personas.length, 'every account is its own identity');
+  // Evidence is attributed to each account's own identity, never to the tester.
+  const events = await w.evidence.all();
+  for (const persona of personas) {
+    assert.ok(events.some(e => e.action === 'assignment' && e.outcome === 'allowed' && e.actor === persona.account.personId && e.assignmentId === persona.account.assignments[0].id), 'selection evidence for ' + persona.login);
+  }
+  assert.ok(!events.some(e => e.actor === superAccountId), 'ordinary accounts never act as the super test user');
+  assert.equal(verifyChain(events).ok, true);
+  notes.push('HTTP accounts: ' + accounts + ' ordinary synthetic accounts (' + (accounts - requesters) + ' role personas, ' + requesters + ' requester personas), ' + requests + ' route/API requests over their own sessions');
+});
+
+test('HTTP accounts (authentication only): the full password + camera path is refused for ordinary synthetic accounts, which have no enrolled reference photo; no session is issued', async t => {
+  const w = build({ development: true, devShortcut: false });
+  w.advance(5000);   // the world's clock is frozen at build time; the credential service stamps real time, which must not be in the future
+  const personas = w.roster.personas;
+  const http = await httpFor(t, w, true, Object.fromEntries(personas.map(p => [p.login, p.account.id])));
+  let refused = 0;
+  for (const persona of personas) {
+    const r = await http.post('/v1/password', { login: persona.login, password: 'synthetic-http-test-password' });
+    assert.equal(r.status, 403, persona.login + ' first factor passes, then the photo step is refused: no enrolled reference photo');
+    assert.equal((await r.json() as { error?: string }).error, 'photo_enrollment_required');
+    assert.equal(http.cookieOf(r), '', 'no session cookie');
+    assert.equal((await http.post('/v1/dev/sign-in', { login: persona.login, password: 'synthetic-http-test-password' })).status, 404, 'no shortcut sign-in unless the launcher enables it');
+    refused++;
+  }
+  assert.equal(refused, personas.length);
+  assert.ok(personas.every(p => p.account.enrollment === null));
+  notes.push('Full-auth sign-in for ordinary synthetic accounts is genuinely infeasible without a real enrolled reference photo and camera: asserted as refused for all ' + refused + ' accounts (needs the owner\'s Mac with camera enrolment, at cutover)');
 });
 
 test('HTTP: the audit routes are scoped to the auditor\'s assignment and exports are themselves evidenced', async t => {

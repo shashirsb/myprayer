@@ -79,7 +79,7 @@ function openWorkspace(profile, choose = false) {
   const select = document.querySelector('#assignment-form select');
   select.replaceChildren();
   for (const item of profile.assignments) {
-    const label = [item.role, item.workspace, item.institution, item.station].filter(Boolean).join(' · ');
+    const label = [item.role, item.workspace, item.institution, item.jurisdiction, item.station, item.shift].filter(Boolean).join(' · ');
     select.add(new Option(label, item.id));
   }
   stage(assignment, 'Select the assignment you want to use.');

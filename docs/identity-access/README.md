@@ -55,7 +55,7 @@ Genuinely unresolved (blueprint silent): see `blueprint-cross-check.md`, "Unreso
 
 ## RBAC acceptance
 
-The role-by-role, account-by-account matrix (every role, every catalog permission, scope, approval, grant/revoke/expiry, tester switching, direct URL/API) is `server/test/rbac-matrix.test.ts`; results and findings are in `rbac-acceptance-matrix.md`.
+The role-by-role, account-by-account matrix (every role, every catalog permission, scope, approval, grant/revoke/expiry, tester switching, direct URL/API) is `server/test/rbac-matrix.test.ts`; results, the account-level HTTP coverage, the blueprint-position reconciliation and the browser selector coverage (`server/dev/browser/roster-ui.mjs`, all 143 assignments of the synthetic roster) are in `rbac-acceptance-matrix.md`.
 
 ## Needs a real camera and enrolment before cutover (not testable in this sandbox)
 1. Real enrolled staff reference images and the production verifier model on the target host.

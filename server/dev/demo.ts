@@ -16,6 +16,7 @@ import type { OversightStore, TempleSummary } from '../src/oversight.ts';
 import { developmentAssignments } from '../src/roles.ts';
 import type { Assignment } from '../src/roles.ts';
 import { demoRefusals } from './guard.ts';
+import { buildRoster } from './roster.ts';
 
 export const demoLogin = 'demo';
 export const demoPhone = 'demo-000001';
@@ -38,17 +39,20 @@ function demoAssignments(): Assignment[] {
     make('auditor-temple', 'auditor', { caseId: 'audit-demo-2' }, ['audit.read', 'audit.export']),
   ];
 }
-const temples: TempleSummary[] = [
+const demoTemples: TempleSummary[] = [
   { id: 'demo-t1', name: 'Kabbalamma Temple (demo)', institution: 'kabbalamma-demo', jurisdiction: 'ka-dist-demo', stateScope: 'ka-state-demo', inspection: 'Due', exceptions: 2 },
   { id: 'demo-t2', name: 'Sample Temple B (demo)', institution: 'sample-b-demo', jurisdiction: 'ka-dist-demo', stateScope: 'ka-state-demo', inspection: 'Current', exceptions: 0 },
   { id: 'demo-t3', name: 'Other District Temple (demo)', institution: 'other-demo', jurisdiction: 'ka-dist-other', stateScope: 'ka-state-demo', inspection: 'Current', exceptions: 1 },
 ];
 
+// MYPRAYER_DEMO_ROSTER=synthetic loads the seed's super test user (every role at every synthetic tenant) instead of the seven demo assignments.
+const syntheticRoster = (env: Record<string, string | undefined>) => env.MYPRAYER_DEMO_ROSTER === 'synthetic';
+
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)): Promise<{ server: Server; audit: Audit[]; origin: string; password: string; evidence: ReturnType<typeof memoryEvidence>; mart: ReturnType<typeof memoryMart> }> {
   const refusals = demoRefusals(env);
   if (refusals.length) throw new Error('Demo mode refused: ' + refusals.join('; '));
   const password = env.DEMO_PASSWORD ?? demoDefaultPassword;
-  const account: Account = { id: 'demo-account', personId: demoPerson, enabled: true, developmentTester: true, enrollment: 'demo-enrollment', assignments: demoAssignments() };
+  const account: Account = { id: 'demo-account', personId: demoPerson, enabled: true, developmentTester: true, enrollment: 'demo-enrollment', assignments: syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments() };
   const attempts = new Map<string, Attempt>(); const used = new Set<string>(); const sessions = new Map<string, Session>(); const audit: Audit[] = [];
   const store: Store = {
     account: async id => id === account.id ? account : null,
@@ -72,7 +76,7 @@ export async function startDemo(env: Record<string, string | undefined> = proces
     async consume(id, digest, now) { const otp = otps.get(id); if (!otp || otp.digest !== digest || otp.expiresAt <= now) return null; otps.delete(id); return otp; },
   };
   const oversight: OversightStore = {
-    async list(assignment) { const filter = oversightFilter(assignment); if (!filter) return []; return temples.filter(t => Object.entries(filter).every(([k, v]) => t[k as keyof TempleSummary] === v)); },
+    async list(assignment) { const filter = oversightFilter(assignment); if (!filter) return []; return (syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples).filter(t => Object.entries(filter).every(([k, v]) => t[k as keyof TempleSummary] === v)); },
   };
   if (port === 0) port = await new Promise<number>(resolve => { const probe = createProbe().listen(0, '127.0.0.1', () => { const { port: free } = probe.address() as { port: number }; probe.close(() => resolve(free)); }); });
   const origin = 'http://localhost:' + port;
