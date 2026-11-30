@@ -1,6 +1,6 @@
 {
  "register": "MyPrayer obligations and controls register",
- "version": "0.2.0",
+ "version": "0.3.0",
  "updated": "2026-11-30",
  "purpose": "Tracks legal and departmental obligations that MyPrayer controls are mapped to. It makes NO claim of government compliance or pilot readiness. Sources marked verified were read on the stated date from the stated URL; court-order status (stays, later orders, appeals) is unverified for every case. Formal verification and departmental confirmation happen after the complete build.",
  "classifications": [
@@ -1077,7 +1077,7 @@
     "server/test/lifecycle.test.ts::delegation: an acting officer",
     "server/test/lifecycle.test.ts::no delegation duration is assumed"
    ],
-   "note": "No maximum duration is assumed: the cap is an unset option. Approval chain for delegations, who may delegate which decisions, and re-delegation rules are unconfirmed; engineering default is no re-delegation and a delegable instrument for decision powers."
+   "note": "No maximum duration is assumed (option unset). Approval step for delegation is not defined by the blueprint; engineering default is none beyond a delegable instrument and no re-delegation."
   },
   {
    "category": "access",
@@ -1108,12 +1108,13 @@
     "verifiedOn": null,
     "verifiedHow": "Not verified. Owner-supplied illustrative blueprint; production authority, limits and routes are unconfirmed (blueprint s.6)"
    },
-   "implementation": "server/src/roles.ts roleDecision (Authority.institutions); server/src/access.ts authorize records remote_approval",
+   "implementation": "server/src/roles.ts roleDecision (Authority.institutions); server/src/access.ts authorize records remote_approval; exception routing in access.ts roster.confirm / reroute",
    "implementationState": "implemented",
    "tests": [
-    "server/test/lifecycle.test.ts::small-temple remote approval"
+    "server/test/lifecycle.test.ts::small-temple remote approval",
+    "server/test/lifecycle-roster.test.ts::exception routing"
    ],
-   "note": "Covers decisions only, never operations, never the approver's own request. Routing to a pending exception owner when no approver resolves is not yet built."
+   "note": "Decisions only, never operations, never own request. When no approver resolves, the request stays pending with an exception owner (temple operating head, else the department authority register); the owner rule is an assumption."
   },
   {
    "category": "access",
@@ -1144,12 +1145,13 @@
     "verifiedOn": null,
     "verifiedHow": "Not verified. Owner-supplied illustrative blueprint; production authority, limits and routes are unconfirmed (blueprint s.6)"
    },
-   "implementation": "server/src/roles.ts Assignment.contract; server/src/access.ts contractEligible",
-   "implementationState": "partial",
+   "implementation": "server/src/roles.ts Assignment.contract; server/src/access.ts roster.propose/confirm/approve/withdraw, contractEligible",
+   "implementationState": "implemented",
    "tests": [
-    "server/test/lifecycle.test.ts::assignment revocation and contract linkage"
+    "server/test/lifecycle.test.ts::assignment revocation and contract linkage",
+    "server/test/lifecycle-roster.test.ts::roster workflow"
    ],
-   "note": "Eligibility ends with the stored contract end date or roster flag; the vendor supervisor, temple supervisor and administrator workflows (propose, confirm, renew) are not built."
+   "note": "Workflow built against s.2/s.3 with engineering role names (temple-sponsor, vendor-roster-sponsor); production designations and the vendor roster source of truth are unconfirmed."
   },
   {
    "category": "access",
@@ -1186,6 +1188,44 @@
     "server/test/lifecycle.test.ts::print verification is bound to the worker"
    ],
    "note": "The capability exists; the counter print flow that calls it is a later module. Real-camera behaviour is untested."
+  },
+  {
+   "id": "ENG-lifecycle-evidence",
+   "category": "audit",
+   "classification": "engineering-recommendation",
+   "title": "Roster import, assignment expiry and idle expiry are evidenced once each",
+   "requirement": "Audit role grants, deactivation and expiry; evidence is retry-safe and not duplicated",
+   "source": {
+    "instrument": "Pray Roles and Responsibilities Blueprint, 25 November 2026 (project owner's document; illustrative roles, limits and routes)",
+    "issuingAuthority": "Project owner",
+    "reference": "s.4 Evidence",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified. Owner-supplied illustrative blueprint; production authority, limits and routes are unconfirmed (blueprint s.6)"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "server/src/roster-import.ts, access.ts sweepExpired and idle check, mongo.ts once-only marks",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/lifecycle-roster.test.ts::assignment expiry evidence",
+    "server/test/lifecycle-roster.test.ts::roster import evidence",
+    "server/test/lifecycle-roster.test.ts::idle expiry"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": "Unit-tested with in-memory stores. The Mongo once-only marks (positional array updates), the CLI import and the idle timeout value are not verified on a real MongoDB; the timeout is unset until configured."
   }
  ]
 }

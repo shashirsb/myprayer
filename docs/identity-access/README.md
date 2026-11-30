@@ -43,10 +43,15 @@ challenges are single-use, a store that cannot record it fails closed, and dev-s
 | Contractor linkage | `Assignment.contract` (vendor, roster entry, sponsor, end date, roster flag, duties) | enforced on every check | denial reason `contract_ended` |
 | Station-bound print verification | `access.requirePrintVerification(session, station)` | counter print flow (a later module) | `step_up` events |
 
+| Roster workflow (blueprint s.2, s.3) | `POST /v1/roster/propose`, `confirm`, `approve`, `reject`, `reroute`, `withdraw` | vendor sponsor (own contract only, no privileged powers) or clerk proposes; temple sponsor confirms duties; grant approver with a current instrument decides; three different people | `roster_proposed`, `roster_confirmed`, `roster_approved`, `roster_rejected`, `roster_routed`; retries by key write nothing twice |
+| Exception routing (s.3) | on confirm / `reroute` | when no approver can decide, the request is `exception`, owned by the temple operating head, or the department authority register if none; nothing is granted | `approval_exception` (pending) |
+| Roster import evidence | `src/roster-import.ts`, called by `provision-staff.ts` | trusted operator | `roster_import` per assignment, once, re-runnable |
+| Assignment expiry evidence | `access.sweepExpired()` (every 60 s in `main.ts`) | system | `assignment_expired` once per ended assignment (date or contract end) |
+| Idle session expiry | `MYPRAYER_IDLE_SECONDS` (30-86400; unset = off) | every request | `session_idle_expired` once per session |
+
 Session invalidation is by epoch: ending sessions raises the account's epoch and every older session fails with 401 `session_ended`.
-**Assumptions not approved:** no maximum acting-assignment length is built in (`maxDelegationDays` is an unset option); the delegation approval
-chain, offboarding steps, which roles may end sessions, and idle-session timeout are open until the department or owner confirms them.
-Not built: roster-import evidence, passive-expiry events, idle expiry, vendor/temple-supervisor roster workflows, routing to an exception owner when no approver resolves.
+Configurable policy values, all unset or non-granting by default: `maxDelegationDays`, `MYPRAYER_IDLE_SECONDS`, `exceptionOwnerPermission` (default `temple.operations.read`), the vendor-side privilege ban.
+Genuinely unresolved (blueprint silent): see `blueprint-cross-check.md`, "Unresolved decisions". Not built: an approval chain for offboarding or delegation (the blueprint defines none), reassigning pending work on officer replacement (needs the work modules).
 
 ## Needs a real camera and enrolment before cutover (not testable in this sandbox)
 1. Real enrolled staff reference images and the production verifier model on the target host.
@@ -64,6 +69,6 @@ Not built: roster-import evidence, passive-expiry events, idle expiry, vendor/te
 6. Rollback tested; owner approves the one merge and deploy.
 
 ## Local validation and the pending packaged run
-Local: `cd server && npm run check && npm test` (63 passing, 14 `todo` placeholders for later modules), the browser suite and screenshots in the demo (`npm run demo`).
+Local: `cd server && npm run check && npm test` (69 passing, 0 failing; 14 further `todo` placeholders for later modules are not counted), browser suites `server/dev/browser/test-ui.mjs` (8 checks) and `lifecycle-ui.mjs` (3 checks; starts its own demo on port 8091), run with puppeteer-core and `CHROME_BIN`.
 Pending, needs a Docker-capable machine: the packaged MongoDB + ClickHouse run (`bash deploy/wave2/test-stack.sh`, which sources `extended-checks.sh`).
 Operating notes for the ClickHouse mart: `docs/identity-access/clickhouse-operations.md`.

@@ -1,12 +1,13 @@
 import { MongoServerError } from 'mongodb';
 import type { Db } from 'mongodb';
-import type { Account, Attempt, Audit, Session, Store } from './access.ts';
+import type { Account, Attempt, Audit, RosterRequest, Session, Store } from './access.ts';
 
 export async function mongoStore(db: Db): Promise<Store> {
   const accounts = db.collection<Account>('staff_accounts');
   const attempts = db.collection<Attempt & { consumedAt?: Date }>('staff_sign_in_attempts');
   const sessions = db.collection<Session>('staff_sessions');
   const events = db.collection<Audit>('staff_access_events');
+  const requests = db.collection<RosterRequest>('staff_roster_requests');
   await Promise.all([
     accounts.createIndex({ id: 1 }, { unique: true }),
     attempts.createIndex({ key: 1 }, { unique: true }),
@@ -15,6 +16,8 @@ export async function mongoStore(db: Db): Promise<Store> {
     sessions.createIndex({ key: 1 }, { unique: true }),
     sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     events.createIndex({ attemptId: 1, at: 1 }),
+    requests.createIndex({ id: 1 }, { unique: true }),
+    requests.createIndex({ key: 1 }, { unique: true }),
   ]);
   return {
     account: id => accounts.findOne({ id }),
@@ -40,7 +43,28 @@ export async function mongoStore(db: Db): Promise<Store> {
     },
     async deleteSession(key) { await sessions.deleteOne({ key }); },
     async endSessions(accountId) { return (await accounts.updateOne({ id: accountId }, { $inc: { sessionEpoch: 1 } })).modifiedCount === 1; },
-    async addAssignment(accountId, assignment) { return (await accounts.updateOne({ id: accountId }, { $push: { assignments: assignment } })).modifiedCount === 1; },
+    // Idempotent by assignment id: a retry after a crash finds it already there and reports success without a duplicate.
+    async addAssignment(accountId, assignment) {
+      const added = await accounts.updateOne({ id: accountId, 'assignments.id': { $ne: assignment.id } }, { $push: { assignments: assignment } });
+      return added.modifiedCount === 1 || (await accounts.countDocuments({ id: accountId, 'assignments.id': assignment.id })) === 1;
+    },
+    async touchSession(key, at) { await sessions.updateOne({ key }, { $set: { lastSeen: at } }); },
+    async expireSession(key) { return (await sessions.deleteOne({ key })).deletedCount === 1; },
+    async expiredUnrecorded(now) {
+      return accounts.find({ assignments: { $elemMatch: { revoked: { $ne: true }, expiryRecorded: { $ne: true }, $or: [{ validUntil: { $lte: now } }, { 'contract.endsOn': { $lte: now } }] } } }).limit(500).toArray();
+    },
+    async markExpiryRecorded(accountId, assignmentId, recorded) {
+      const result = await accounts.updateOne({ id: accountId, assignments: { $elemMatch: { id: assignmentId, expiryRecorded: recorded ? { $ne: true } : true } } },
+        { $set: { 'assignments.$[a].expiryRecorded': recorded } }, { arrayFilters: [{ 'a.id': assignmentId }] });
+      return result.modifiedCount === 1;
+    },
+    async putRequest(request) {
+      try { await requests.insertOne({ ...request }); return request; }
+      catch (error) { if (error instanceof MongoServerError && error.code === 11000) { const existing = await requests.findOne({ key: request.key }); if (existing) return existing; } throw error; }
+    },
+    request: id => requests.findOne({ id }),
+    async moveRequest(id, from, patch) { return requests.findOneAndUpdate({ id, state: { $in: from } }, { $set: patch }, { returnDocument: 'after' }); },
+    holders: (permission, _now) => accounts.find({ enabled: true, 'assignments.permissions': permission }).limit(500).toArray(),
     async revokeAssignment(accountId, assignmentId) {
       return (await accounts.updateOne({ id: accountId }, { $set: { 'assignments.$[a].revoked': true } }, { arrayFilters: [{ 'a.id': assignmentId }] })).modifiedCount === 1;
     },

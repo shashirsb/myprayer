@@ -7,6 +7,8 @@ import { mongoStore } from './mongo.ts';
 import { hashStaffPassword, mongoCredentials } from './credentials.ts';
 import { grantedPermissions } from './roles.ts';
 import type { Assignment } from './roles.ts';
+import { mongoEvidence } from './evidence-mongo.ts';
+import { recordRosterImport } from './roster-import.ts';
 
 function identifier(value: unknown) {
   if (typeof value !== 'string' || !/^[a-zA-Z0-9_-]{1,120}$/.test(value)) throw Error('Invalid identifier');
@@ -65,10 +67,16 @@ async function provision() {
     const db = client.db(process.env.MONGODB_DB);
     await Promise.all([mongoStore(db), mongoCredentials(db)]);
     const accountId = randomUUID();
-    await client.withSession(session => session.withTransaction(async () => {
+    // Re-run after a failed evidence step: the account already exists with the same assignments, so only the evidence is written.
+    const existing = await db.collection('staff_accounts').findOne({ personId: row.personId });
+    const same = existing && JSON.stringify((existing.assignments as Assignment[]).map(a => a.id).sort()) === JSON.stringify(row.assignments.map(a => a.id).sort());
+    if (existing && !same) throw Error('Person already exists');
+    if (!existing) await client.withSession(session => session.withTransaction(async () => {
       await db.collection('staff_accounts').insertOne({id:accountId, personId:row.personId, enrollment:row.enrollment, enabled:true, assignments:row.assignments}, {session});
       await db.collection('staff_credentials').insertOne({accountId, login:row.login, passwordHash}, {session});
     }));
+    // After the commit: the import is evidenced (once per assignment; a failure here is reported and the import can be re-run safely).
+    await recordRosterImport(await mongoEvidence(db), row, 'operator:roster-import', new Date());
   } finally { await client.close(); }
 }
 if (import.meta.main) provision().catch(() => { console.error('Staff creation failed. Check the roster, enrollment, runtime configuration and duplicate login.'); process.exitCode = 1; });

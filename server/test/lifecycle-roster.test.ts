@@ -1,0 +1,198 @@
+// Remaining Identity & Access lifecycle: roster workflow (vendor sponsor -> temple sponsor -> grant approver), exception routing,
+// idle session expiry, assignment-expiry evidence and roster-import evidence, including retries and duplicates. Synthetic, in-memory.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { makeAccess } from '../src/access.ts';
+import type { Account, Assignment, Providers, RosterRequest, Session, Store } from '../src/access.ts';
+import { memoryEvidence } from '../src/evidence.ts';
+import { recordRosterImport } from '../src/roster-import.ts';
+
+const t0 = new Date('2026-11-30T10:00:00Z');
+const day = 86400000;
+const instrument = (permission: string, extra = {}) => ({ reference: 'ORDER-' + permission, permission, validFrom: new Date(t0.getTime() - day), validUntil: new Date(t0.getTime() + 60 * day), ...extra });
+const person = (id: string, ...assignments: Assignment[]): Account => ({ id, personId: id, enabled: true, enrollment: null, synthetic: true, assignments });
+const asg = (id: string, role: string, institution: string, permissions: string[], extra: Partial<Assignment> = {}): Assignment => ({ id, role, institution, permissions, validFrom: new Date(t0.getTime() - day), ...extra });
+const vendorContract = (extra = {}) => ({ vendor: 'vendor-1', rosterRef: 'ROSTER-1', sponsorInstitution: 'temple-a', endsOn: new Date(t0.getTime() + 30 * day), rosterActive: true, duties: ['counter'], ...extra });
+
+function world(accounts: Account[], options: { idleSeconds?: number } = {}, evidence = memoryEvidence()) {
+  let now = new Date(t0);
+  const byId = new Map(accounts.map(a => [a.id, a]));
+  const sessions = new Map<string, Session>();
+  const requests = new Map<string, RosterRequest>();
+  const counts = { touches: 0 };
+  const store: Store = {
+    account: async id => byId.get(id) ?? null, async newAttempt() { return true; }, async consumeAttempt() { return null; },
+    async newSession(s) { sessions.set(s.key, s); }, async session(k, d) { const v = sessions.get(k); return v && v.expiresAt > d ? v : null; },
+    async rotateSession(k, s) { const v = sessions.get(k); if (!v) return false; sessions.delete(k); sessions.set(s.key, { ...v, ...s }); return true; },
+    async deleteSession(k) { sessions.delete(k); }, async audit() {},
+    async endSessions(id) { const a = byId.get(id); if (!a) return false; a.sessionEpoch = (a.sessionEpoch ?? 0) + 1; return true; },
+    // idempotent by assignment id, like the Mongo store
+    async addAssignment(id, assignment) { const a = byId.get(id); if (!a) return false; if (!a.assignments.some(x => x.id === assignment.id)) a.assignments.push(assignment); return true; },
+    async revokeAssignment(id, aid) { const a = byId.get(id)?.assignments.find(x => x.id === aid); if (a) a.revoked = true; return !!a; },
+    async touchSession(k, at) { counts.touches++; const v = sessions.get(k); if (v) v.lastSeen = at; },
+    async expireSession(k) { return sessions.delete(k); },
+    async expiredUnrecorded(d) { return [...byId.values()].filter(a => a.assignments.some(x => !x.revoked && !x.expiryRecorded && ((x.validUntil && x.validUntil <= d) || (x.contract && x.contract.endsOn <= d)))); },
+    async markExpiryRecorded(id, aid, recorded) { const a = byId.get(id)?.assignments.find(x => x.id === aid); if (!a || !!a.expiryRecorded === recorded) return false; a.expiryRecorded = recorded; return true; },
+    async putRequest(r) { const same = [...requests.values()].find(x => x.key === r.key); if (same) return same; requests.set(r.id, { ...r }); return r; },
+    async request(id) { return requests.get(id) ?? null; },
+    async moveRequest(id, from, patch) { const r = requests.get(id); if (!r || !from.includes(r.state)) return null; Object.assign(r, patch); return r; },
+    async holders(permission) { return [...byId.values()].filter(a => a.enabled && a.assignments.some(x => x.permissions.includes(permission))); },
+  };
+  let n = 0;
+  const access = makeAccess(store, {} as Providers, true, () => now, evidence, { devShortcut: true, newId: () => 'id' + (++n), ...options });
+  const signIn = async (accountId: string, assignmentId?: string) => {
+    let { session } = await access.devSession(async () => ({ accountId, method: 'password' as const, receipt: 'r' + n++, authenticatedAt: now }));
+    if (assignmentId) session = await access.select(session, assignmentId);
+    return session;
+  };
+  return { access, evidence, signIn, byId, requests, sessions, counts, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
+}
+const cast = () => ({
+  vendor: person('vendor-sponsor', asg('vs@a', 'vendor-roster-sponsor', 'temple-a', ['roster.propose'], { contract: vendorContract() })),
+  sponsor: person('temple-sponsor', asg('ts@a', 'temple-sponsor', 'temple-a', ['roster.confirm'])),
+  approver: person('approver', asg('ga@a', 'grant-approver', 'temple-a', ['staff.assignment.approve'], { authority: [instrument('staff.assignment.approve')] })),
+  worker: person('worker'),
+  admin: person('admin', asg('aa@a', 'access-administrator', 'temple-a', ['staff.invite', 'staff.offboard'])),
+  head: person('eo', asg('eo@a', 'executive-officer', 'temple-a', ['temple.operations.read'])),
+});
+const proposal = (extra = {}) => ({ key: 'request-key-1', subjectAccountId: 'worker', role: 'cashier', permissions: ['ticket.lookup'], validUntil: new Date(t0.getTime() + 20 * day), station: 'counter-1',
+  contract: { rosterRef: 'ROSTER-1', duties: ['counter'], endsOn: new Date(t0.getTime() + 25 * day) }, ...extra });
+const events = async (w: ReturnType<typeof world>, action: string) => (await w.evidence.all()).filter(e => e.action === action && e.outcome !== 'denied');   // refusals are separate events, checked where they matter
+
+test('roster workflow: vendor proposes on its own contract, a different temple sponsor confirms, a different grant approver authorises; nothing is granted before that', async () => {
+  const c = cast(); const w = world([c.vendor, c.sponsor, c.approver, c.worker, c.admin, c.head]);
+  const vs = await w.signIn('vendor-sponsor', 'vs@a');
+  // Refused proposals: privileged powers, no own contract data, bad dates, unknown subject, a key that is not usable.
+  await assert.rejects(w.access.roster.propose(vs, proposal({ role: 'access-administrator', permissions: ['staff.invite'] })), { status: 403 });
+  await assert.rejects(w.access.roster.propose(vs, proposal({ contract: undefined })), { status: 403 });
+  await assert.rejects(w.access.roster.propose(vs, proposal({ validUntil: new Date(t0.getTime() + 26 * day) })), { status: 400 });     // beyond the contract end
+  await assert.rejects(w.access.roster.propose(vs, proposal({ subjectAccountId: 'nobody' })), { status: 403 });
+  await assert.rejects(w.access.roster.propose(vs, proposal({ key: 'x' })), { status: 400 });
+  await assert.rejects(w.access.roster.propose(vs, proposal({ permissions: ['ticket.print', 'not.a.permission'] })), { status: 400 });
+  assert.equal(c.worker.assignments.length, 0);
+  const first = await w.access.roster.propose(vs, proposal());
+  const retry = await w.access.roster.propose(vs, proposal());                                                                        // a retry with the same key
+  assert.equal(retry.requestId, first.requestId); assert.equal((await events(w, 'roster_proposed')).length, 1);
+  assert.equal(c.worker.assignments.length, 0);                                                                                       // proposing grants nothing
+  // Only the right people can move it.
+  const approverSession = await w.signIn('approver', 'ga@a');
+  await assert.rejects(w.access.roster.approve(approverSession, first.requestId), { status: 409 });                                  // not confirmed yet
+  await assert.rejects(w.access.roster.confirm(vs, first.requestId), { status: 403 });                                               // the vendor cannot confirm duties
+  const ts = await w.signIn('temple-sponsor', 'ts@a');
+  const confirmed = await w.access.roster.confirm(ts, first.requestId);
+  assert.equal(confirmed.state, 'confirmed');
+  assert.equal((await w.access.roster.confirm(ts, first.requestId)).state, 'confirmed');                                              // retry: no second event
+  assert.equal((await events(w, 'roster_confirmed')).length, 1);
+  await assert.rejects(w.access.roster.approve(ts, first.requestId), { status: 403 });                                               // the sponsor holds no decision power
+  const [one, two] = await Promise.all([w.access.roster.approve(approverSession, first.requestId), w.access.roster.approve(approverSession, first.requestId)]);
+  assert.equal(one.assignmentId, two.assignmentId);
+  assert.equal(c.worker.assignments.length, 1);                                                                                       // concurrent or repeated approval: one assignment
+  assert.equal((await events(w, 'roster_approved')).length, 1);
+  const granted = c.worker.assignments[0];
+  assert.equal(granted.contract?.vendor, 'vendor-1'); assert.equal(granted.validUntil!.getTime(), t0.getTime() + 20 * day);
+  const workerSession = await w.signIn('worker', granted.id);
+  await w.access.authorize(workerSession, 'ticket.lookup', { institution: 'temple-a', station: 'counter-1' });
+  await assert.rejects(w.access.authorize(workerSession, 'ticket.print', { institution: 'temple-a', station: 'counter-1' }), { status: 403 });   // not requested, not granted
+  // The vendor sponsor can withdraw only its own contract's worker; sessions end at once.
+  const other = person('vendor-2', asg('vs2@a', 'vendor-roster-sponsor', 'temple-a', ['roster.propose'], { contract: vendorContract({ vendor: 'vendor-2' }) })); w.byId.set('vendor-2', other);
+  await assert.rejects(w.access.roster.withdraw(await w.signIn('vendor-2', 'vs2@a'), 'worker', granted.id), { status: 403 });
+  await w.access.roster.withdraw(vs, 'worker', granted.id);
+  await assert.rejects(w.access.authorize(workerSession, 'ticket.lookup', { institution: 'temple-a', station: 'counter-1' }), { status: 401 });
+  assert.ok((await events(w, 'assignment_revoked')).some(e => e.reason === 'roster_change'));
+});
+
+test('independence: the same person cannot confirm and approve, and an approver cannot approve what they proposed', async () => {
+  const c = cast();
+  const both = person('both', asg('ts@a', 'temple-sponsor', 'temple-a', ['roster.confirm']), asg('ga@a', 'grant-approver', 'temple-a', ['staff.assignment.approve'], { authority: [instrument('staff.assignment.approve')] }));
+  const w = world([c.vendor, c.sponsor, both, c.approver, c.worker, c.head]);
+  const vs = await w.signIn('vendor-sponsor', 'vs@a');
+  const { requestId } = await w.access.roster.propose(vs, proposal());
+  await w.access.roster.confirm(await w.signIn('both', 'ts@a'), requestId);
+  await assert.rejects(w.access.roster.approve(await w.signIn('both', 'ga@a'), requestId), { status: 403 });                         // confirmer cannot also approve
+  assert.equal(c.worker.assignments.length, 0);
+  assert.ok((await events(w, 'roster_approved')).length === 0);
+  assert.ok((await w.evidence.all()).some(e => e.action === 'roster_approved' && e.outcome === 'denied' && e.reason === 'independent_approver_required'));
+  await w.access.roster.approve(await w.signIn('approver', 'ga@a'), requestId);                                                      // a different approver can
+  assert.equal(c.worker.assignments.length, 1);
+});
+
+test('exception routing: with no authorised approver the request stays pending with an owner, grants nothing, and resumes when an approver exists', async () => {
+  const c = cast();
+  const w = world([c.vendor, c.sponsor, c.worker, c.head]);                                                                         // no grant approver anywhere
+  const vs = await w.signIn('vendor-sponsor', 'vs@a');
+  const { requestId } = await w.access.roster.propose(vs, proposal());
+  const ts = await w.signIn('temple-sponsor', 'ts@a');
+  const result = await w.access.roster.confirm(ts, requestId);
+  assert.equal(result.state, 'exception'); assert.equal(result.exceptionOwner, 'eo');                                                // the temple operating head owns it
+  const exceptions = await events(w, 'approval_exception');
+  assert.equal(exceptions.length, 1); assert.equal(exceptions[0].outcome, 'pending'); assert.equal(exceptions[0].detail?.subject, 'eo');
+  assert.equal((await w.access.roster.reroute(ts, requestId)).state, 'exception');                                                    // still nobody
+  assert.equal(c.worker.assignments.length, 0);
+  // Without an operating head the owner is the department authority register.
+  const bare = cast(); bare.head.assignments = [];
+  const w2 = world([bare.vendor, bare.sponsor, bare.worker, bare.head]);
+  const r2 = await w2.access.roster.propose(await w2.signIn('vendor-sponsor', 'vs@a'), proposal({ key: 'request-key-2' }));
+  assert.equal((await w2.access.roster.confirm(await w2.signIn('temple-sponsor', 'ts@a'), r2.requestId)).exceptionOwner, 'department-authority-register');
+  // An approver is appointed: re-route moves it on, and approval then works. An expired instrument would not count.
+  w.byId.set('approver', c.approver);
+  assert.equal((await w.access.roster.reroute(ts, requestId)).state, 'confirmed');
+  await w.access.roster.approve(await w.signIn('approver', 'ga@a'), requestId);
+  assert.equal(c.worker.assignments.length, 1);
+  c.approver.assignments[0].authority![0].validUntil = new Date(t0.getTime() - 1);                                                  // lapsed instrument: no approver resolves
+  const w3 = world([cast().vendor, cast().sponsor, c.approver, cast().worker, cast().head]);
+  const r3 = await w3.access.roster.propose(await w3.signIn('vendor-sponsor', 'vs@a'), proposal({ key: 'request-key-3' }));
+  assert.equal((await w3.access.roster.confirm(await w3.signIn('temple-sponsor', 'ts@a'), r3.requestId)).state, 'exception');
+});
+
+test('idle expiry: configurable, off by default, ends the session once, and activity inside the window keeps it', async () => {
+  const mk = () => person('c', asg('c@a', 'cashier', 'temple-a', ['ticket.lookup']));
+  const off = world([mk()]);
+  const s0 = await off.signIn('c', 'c@a'); off.advance(3 * 3600000);
+  await off.access.authorize(s0, 'ticket.lookup', { institution: 'temple-a' });                                                    // no idle limit configured
+  const w = world([mk()], { idleSeconds: 600 });
+  const s = await w.signIn('c', 'c@a');
+  w.advance(500000); await w.access.authorize(s, 'ticket.lookup', { institution: 'temple-a' });                                      // within the window: kept, and lastSeen advances
+  assert.ok(w.counts.touches >= 1);
+  w.advance(500000); await w.access.authorize(s, 'ticket.lookup', { institution: 'temple-a' });
+  w.advance(601000);
+  await assert.rejects(w.access.authorize(s, 'ticket.lookup', { institution: 'temple-a' }), { status: 401 });
+  await assert.rejects(w.access.authorize(s, 'ticket.lookup', { institution: 'temple-a' }), { status: 401 });                       // a retry: still 401, still one event
+  assert.equal((await events(w, 'session_idle_expired')).length, 1);
+  const again = await w.signIn('c', 'c@a'); await w.access.authorize(again, 'ticket.lookup', { institution: 'temple-a' });
+  // Two concurrent requests on a stale session: exactly one event.
+  w.advance(601000);
+  await Promise.allSettled([w.access.authorize(again, 'ticket.lookup', { institution: 'temple-a' }), w.access.authorize(again, 'ticket.lookup', { institution: 'temple-a' })]);
+  assert.equal((await events(w, 'session_idle_expired')).length, 2);
+});
+
+test('assignment expiry evidence: one event per ended assignment, safe to repeat and to run concurrently, retried after a failed write', async () => {
+  const a = person('a', asg('x@a', 'cashier', 'temple-a', ['ticket.lookup'], { validUntil: new Date(t0.getTime() + day) }), asg('c@a', 'cashier', 'temple-a', ['ticket.lookup'], { contract: vendorContract({ endsOn: new Date(t0.getTime() + 2 * day) }) }),
+    asg('live@a', 'cashier', 'temple-a', ['ticket.lookup']), asg('rev@a', 'cashier', 'temple-a', ['ticket.lookup'], { validUntil: new Date(t0.getTime() + day), revoked: true }));
+  let failures = 1;
+  const flaky = memoryEvidence({ failOutboxFor: input => input.action === 'assignment_expired' && failures-- > 0 });
+  const w = world([a], {}, flaky);
+  assert.deepEqual(await w.access.sweepExpired(), { recorded: 0 });                                                                   // nothing ended yet
+  w.advance(3 * day);
+  await assert.rejects(w.access.sweepExpired());                                                                                       // the evidence write fails: nothing is lost
+  assert.ok(!a.assignments.some(x => x.expiryRecorded));                                                                               // the mark was released so the next run retries
+  const results = await Promise.all([w.access.sweepExpired(), w.access.sweepExpired()]);                                               // concurrent runs
+  assert.equal(results.reduce((n, r) => n + r.recorded, 0), 2);
+  assert.deepEqual(await w.access.sweepExpired(), { recorded: 0 });                                                                   // repeat: nothing new
+  const log = await events(w, 'assignment_expired');
+  assert.deepEqual(log.map(e => e.assignmentId).sort(), ['c@a', 'x@a']);                                                               // not the live one, not the revoked one
+  assert.ok(log.every(e => e.actor === 'system:lifecycle' && e.outcome === 'allowed' && e.detail?.subject === 'a'));
+  assert.deepEqual(log.map(e => e.reason).sort(), ['contract_ended', 'validity_ended']);
+});
+
+test('roster import evidence: one event per assignment, written once even if the import is re-run or partly failed', async () => {
+  const row = { personId: 'p1', assignments: [asg('a1', 'cashier', 'temple-a', ['ticket.lookup']), asg('a2', 'print-operator', 'temple-a', ['ticket.print'], { station: 'counter-1', validUntil: new Date(t0.getTime() + day) })] };
+  let failing = true;
+  const log = memoryEvidence({ failOutboxFor: input => failing && input.assignmentId === 'a2' });
+  await assert.rejects(recordRosterImport(log, row, 'operator:roster-import', t0));                                                  // a2 fails after a1 was written
+  failing = false;
+  assert.deepEqual(await recordRosterImport(log, row, 'operator:roster-import', t0), { written: 1 });                                  // re-run writes only the missing one
+  assert.deepEqual(await recordRosterImport(log, row, 'operator:roster-import', t0), { written: 0 });
+  const events = (await log.all()).filter(e => e.action === 'roster_import');
+  assert.equal(events.length, 2);
+  assert.ok(events.every(e => e.actorType === 'service' && e.detail?.subject === 'p1'));
+});

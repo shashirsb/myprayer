@@ -11,14 +11,15 @@ export const lifecycleCoverage = [
   { action: 'session', implemented: true, note: 'session creation with assignment snapshot when automatic' },
   { action: 'assignment', implemented: true, note: 'explicit role selection with scope, validity window and granted permissions' },
   { action: 'authorize:*', implemented: true, note: 'allowed and denied authorization with the assignment in force' },
-  { action: 'logout', implemented: true, note: 'explicit logout; idle expiry of a session is not evidenced' },
+  { action: 'logout', implemented: true, note: 'explicit logout' },
   { action: 'audit.read / audit.export', implemented: true, note: 'reads and exports of this evidence are evidenced' },
-  { action: 'roster import (assignment grant)', implemented: false, note: 'provision-staff.ts writes no evidence event yet' },
-  { action: 'assignment revocation / expiry event', implemented: true, note: 'revocation is an evidenced action that ends sessions; use of an expired, revoked or contract-ended assignment is denied with that reason; a passive expiry with no request emits no event' },
-  { action: 'session idle expiry', implemented: false, note: 'sessions expire by TTL index; no event is emitted' },
+  { action: 'roster import (assignment grant)', implemented: true, note: 'roster_import per assignment, written once; the CLI import is not exercised against a real MongoDB' },
+  { action: 'assignment revocation / expiry event', implemented: true, note: 'assignment_revoked on revocation; assignment_expired written once per ended assignment by a periodic sweep; use of a closed assignment is denied with the reason' },
+  { action: 'session idle expiry', implemented: true, note: 'session_idle_expired once per session when MYPRAYER_IDLE_SECONDS is set; off until the policy value is configured' },
+  { action: 'roster workflow (propose, confirm, approve, reject, reroute, withdraw)', implemented: true, note: 'vendor sponsor or clerk, temple sponsor and grant approver are separate people; an unresolvable approval stays pending with an exception owner (approval_exception)' },
   { action: 'delegation grant / revoke', implemented: true, note: 'acting assignments are evidenced; the maximum duration is unset pending the competent authority' },
   { action: 'session end (handover, transfer, offboarding)', implemented: true, note: 'sessions_ended with reason and subject' },
-  { action: 'grant approval / offboarding workflow', implemented: false, note: 'single-step revocation exists; the approval chain and offboarding steps await the confirmed policy' },
+  { action: 'offboarding approval chain / delegation approval', implemented: false, note: 'the blueprint defines no approval step for either; revocation and delegation are single-step with their own permissions' },
 ] as const;
 
 type Actor = { personId: string };

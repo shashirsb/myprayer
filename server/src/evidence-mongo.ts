@@ -13,6 +13,7 @@ export async function mongoEvidence(db: Db): Promise<EvidenceLog & OutboxSource>
     col.createIndex({ seq: 1 }, { unique: true }),
     col.createIndex({ id: 1 }, { unique: true }),
     col.createIndex({ 'outbox.status': 1, seq: 1 }),
+    col.createIndex({ action: 1, correlation: 1 }),
   ]);
   const strip = ({ outbox: _outbox, ...event }: Doc & { _id?: unknown }): EvidenceEvent => { const { _id, ...rest } = event as EvidenceEvent & { _id?: unknown }; return rest; };
   return {
@@ -30,6 +31,7 @@ export async function mongoEvidence(db: Db): Promise<EvidenceLog & OutboxSource>
       }
       throw new Error('Evidence append contention');
     },
+    async has(action: string, correlation: string) { return (await col.countDocuments({ action, correlation }, { limit: 1 })) > 0; },
     async all() { return (await col.find({}).sort({ seq: 1 }).toArray()).map(strip); },
     async pending(limit) {
       const docs = await col.find({ 'outbox.status': 'pending' }).sort({ seq: 1 }).limit(limit).toArray();

@@ -26,6 +26,8 @@ export type Assignment = Scope & {
   validFrom: Date;
   validUntil?: Date;
   revoked?: boolean;
+  // Set once the expiry evidence event has been written (makes the event once-only).
+  expiryRecorded?: boolean;
   authority?: Authority[];
   // Contracted workers: linked to the vendor, active roster entry and sponsoring temple. Access ends with the contract or roster eligibility.
   contract?: { vendor: string; rosterRef: string; sponsorInstitution: string; endsOn: Date; rosterActive: boolean; duties: string[] };
@@ -64,6 +66,8 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'access-administrator': ['staff.roster.read', 'staff.invite', 'staff.assignment.propose', 'staff.offboard', 'staff.session.end'],
   'grant-approver': ['staff.roster.read', 'staff.assignment.approve'],
   'photo-enrollment-operator': ['photo.enroll'],
+  'vendor-roster-sponsor': ['roster.propose'],
+  'temple-sponsor': ['roster.confirm'],
   'module-supervisor': ['module.tasks.read', 'module.tasks.assign'],
   'ritual-lead': ['ritual.schedule.propose', 'ritual.work.read', 'ritual.fulfil'],
   'ritual-worker': ['ritual.work.read', 'ritual.fulfil'],
@@ -125,6 +129,8 @@ function template(role: string): readonly string[] {
   return Object.hasOwn(roles, role) ? roles[role] : [];
 }
 
+// Powers a vendor-side proposer may never request for a worker: decisions, staff administration and roster powers.
+export const isPrivilegedPermission = (permission: string) => authorityActions.has(permission) || permission.startsWith('staff.') || permission.startsWith('roster.');
 export function grantedPermissions(assignment: Assignment): string[] {
   return template(assignment.role).filter(permission => assignment.permissions.includes(permission));
 }

@@ -58,6 +58,8 @@ export async function startDemo(env: Record<string, string | undefined> = proces
     async session(key, now) { const value = sessions.get(key); return value && value.expiresAt > now ? value : null; },
     async rotateSession(key, session, now) { if (!await this.session(key, now) || !sessions.delete(key)) return false; sessions.set(session.key, session); return true; },
     async deleteSession(key) { sessions.delete(key); },
+    async touchSession(key, at) { const v = sessions.get(key); if (v) v.lastSeen = at; },
+    async expireSession(key) { return sessions.delete(key); },
     async markVerified(key, purpose, at) { const v = sessions.get(key); if (!v) return false; sessions.set(key, { ...v, verified: { purpose, at } }); return true; },
     async audit(event) { audit.push(event); },
   };
@@ -77,7 +79,7 @@ export async function startDemo(env: Record<string, string | undefined> = proces
   // Controlled fixture: accepts a well-formed pair of camera JPEGs. It exists only in this launcher.
   const providers = localPhoto(new URL(origin), '/nonexistent', async () => true);
   const evidence = memoryEvidence(); const mart = memoryMart();
-  const server = accessServer(makeAccess(store, providers, true, () => new Date(), evidence, { fullAuth: true, devShortcut: true }), origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence);
+  const server = accessServer(makeAccess(store, providers, true, () => new Date(), evidence, { fullAuth: true, devShortcut: true, ...(env.MYPRAYER_IDLE_SECONDS ? { idleSeconds: Number(env.MYPRAYER_IDLE_SECONDS), touchSeconds: 1 } : {}) }), origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence);
   await new Promise<void>(resolve => server.listen(port, '127.0.0.1', resolve));
   return { server, audit, origin, password, evidence, mart };
 }

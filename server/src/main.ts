@@ -43,9 +43,13 @@ async function launch() {
     const key = required('STAFF_CREDENTIAL_HMAC_KEY');
     if (Buffer.byteLength(key) < 32) throw new Error('Credential HMAC key must have at least 32 bytes');
     const [store, oversight, credentials, evidence] = await Promise.all([mongoStore(database), mongoOversight(database), mongoCredentials(database), mongoEvidence(database)]);
-    const server = accessServer(makeAccess(store, providers, mode === 'development', () => new Date(), evidence, {
-      fullAuth: process.env.MYPRAYER_FULL_AUTH === 'enabled', devShortcut: process.env.MYPRAYER_DEV_SHARED_LOGIN === 'enabled',
-    }), origin.origin, oversight,
+    // Optional policy value: seconds of inactivity before a session ends. Unset means no idle limit (the blueprint gives none).
+    const idle = process.env.MYPRAYER_IDLE_SECONDS ? Number(process.env.MYPRAYER_IDLE_SECONDS) : undefined;
+    if (idle !== undefined && (!Number.isInteger(idle) || idle < 30 || idle > 86400)) throw new Error('Invalid idle timeout');
+    const access = makeAccess(store, providers, mode === 'development', () => new Date(), evidence, {
+      fullAuth: process.env.MYPRAYER_FULL_AUTH === 'enabled', devShortcut: process.env.MYPRAYER_DEV_SHARED_LOGIN === 'enabled', ...(idle ? { idleSeconds: idle } : {}),
+    });
+    const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; });
     // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
@@ -57,13 +61,16 @@ async function launch() {
       forwarder = setInterval(() => { if (busy) return; busy = true; void forwardOutbox(evidence, sink).then(r => { if (r.failed) console.error('mart_forward_failed ' + r.failed + ' ' + (r as { error?: string }).error); }).catch(() => undefined).finally(() => { busy = false; }); }, 5000);
       forwarder.unref();
     }
+    // Assignment expiry evidence: once per assignment, retried until written.
+    const sweeper = setInterval(() => { void access.sweepExpired().catch(() => console.error('expiry_sweep_failed')); }, 60000);
+    sweeper.unref();
     server.on('error', () => {
       console.error('staff_access_listener_failed');
       void db.close().finally(() => { process.exitCode = 1; });
     });
     server.listen(port, '0.0.0.0');
     for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-      process.once(signal, () => { clearInterval(forwarder); server.close(() => { void db.close(); }); });
+      process.once(signal, () => { clearInterval(forwarder); clearInterval(sweeper); server.close(() => { void db.close(); }); });
     }
   } catch (error) {
     await db.close();

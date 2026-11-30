@@ -18,6 +18,8 @@ export type OutboxItem = { eventId: string; seq: number; row: MartRow; status: '
 export interface EvidenceLog {
   append(input: EvidenceInput): Promise<EvidenceEvent>;
   all(): Promise<EvidenceEvent[]>;
+  // True when an event with this action and correlation exists. Lets importers write each event once even when re-run.
+  has?(action: string, correlation: string): Promise<boolean>;
 }
 // Outbox access for the forwarder. Durable implementations keep the outbox state in the same record as the event.
 export interface OutboxSource {
@@ -101,6 +103,7 @@ export function memoryEvidence(options: { failOutboxFor?: (input: EvidenceInput)
       return event;
     },
     async all() { return [...events]; },
+    async has(action: string, correlation: string) { return events.some(e => e.action === action && e.correlation === correlation); },
   };
   return Object.assign(log, {
     async pending(limit: number) { return outbox.filter(i => i.status === 'pending').sort((a, b) => a.seq - b.seq).slice(0, limit); },
