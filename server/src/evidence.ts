@@ -44,7 +44,7 @@ export function assertSafe(input: EvidenceInput) {
   scan({ ...input, at: undefined }, 'evidence');
 }
 const canonical = (value: unknown): string => Array.isArray(value) ? '[' + value.map(canonical).join(',') + ']'
-  : value && typeof value === 'object' ? '{' + Object.keys(value).sort().filter(k => (value as Record<string, unknown>)[k] !== undefined)
+  : value && typeof value === 'object' ? '{' + Object.keys(value).sort().filter(k => { const v = (value as Record<string, unknown>)[k]; return v !== undefined && v !== null; })
     .map(k => JSON.stringify(k) + ':' + canonical((value as Record<string, unknown>)[k])).join(',') + '}' : JSON.stringify(value);
 export const hashEvent = (event: Omit<EvidenceEvent, 'hash'>) => createHash('sha256').update(canonical(event)).digest('hex');
 

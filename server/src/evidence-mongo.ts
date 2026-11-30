@@ -21,7 +21,7 @@ export async function mongoEvidence(db: Db): Promise<EvidenceLog & OutboxSource>
         const head = await col.find({}, { projection: { seq: 1, hash: 1 } }).sort({ seq: -1 }).limit(1).next();
         const event = buildEvent(input, (head?.seq ?? 0) + 1, head?.hash ?? genesis);
         try {
-          await col.insertOne({ ...event, outbox: { status: 'pending', attempts: 0, row: toMartRow(event) } });
+          await col.insertOne({ ...(JSON.parse(JSON.stringify(event)) as EvidenceEvent), outbox: { status: 'pending', attempts: 0, row: toMartRow(event) } });
           return event;
         } catch (error) {
           if (error instanceof MongoServerError && error.code === 11000) continue;

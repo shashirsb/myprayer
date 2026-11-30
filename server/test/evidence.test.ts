@@ -33,6 +33,16 @@ test('credentials, government-ID values and biometric material are rejected from
   assert.equal(log.events.length, 0);
 });
 
+test('chain verification survives a database round trip that turns undefined into null', async () => {
+  const log = memoryEvidence();
+  for (let i = 0; i < 3; i++) await log.append({ ...base, action: 'r' + i, detail: { a: 'x' } });
+  // MongoDB's driver stores undefined as null by default; verification must not depend on that difference.
+  const trip = log.events.map(e => ({ ...e, reason: null, role: null, detail: { ...e.detail, gone: null } }) as unknown as typeof e);
+  assert.deepEqual(verifyChain(trip), { ok: true });
+  trip[1].outcome = 'denied';
+  assert.equal(verifyChain(trip).ok, false);
+});
+
 function fixture() {
   const now = new Date(Date.now() - 1000);
   const mk = (id: string, assignments: Account['assignments']): Account => ({ id, personId: 'person-' + id, enabled: true, enrollment: 'enr-' + id, assignments });
