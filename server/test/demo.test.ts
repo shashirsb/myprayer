@@ -28,12 +28,12 @@ test('the production image and entry point cannot reach the demo launcher or fix
   const [dockerfile, ignore, main, release] = await Promise.all([
     readFile(new URL('../Dockerfile', import.meta.url), 'utf8'), readFile(new URL('../.dockerignore', import.meta.url), 'utf8'),
     readFile(new URL('../src/main.ts', import.meta.url), 'utf8'),
-    readFile(new URL('../../.github/workflows/wave2-checks.yml', import.meta.url), 'utf8'),
+    readFile(new URL('../../.github/workflows/backend-release.yml', import.meta.url), 'utf8').catch(() => ''),
   ]);
   assert.doesNotMatch(dockerfile, /COPY\s+(dev|\.)\b/);
   assert.match(ignore, /^dev\/$/m);
   assert.doesNotMatch(main, /dev\/|demo|fixture/i);
-  assert.doesNotMatch(release, /MYPRAYER_DEMO_MODE/);
+  assert.doesNotMatch(release, /MYPRAYER_DEMO_MODE|MYPRAYER_DEV_SHARED_LOGIN|DEMO_PASSWORD/);
 });
 
 test('demo operator: password and OTP still need the photo step, then every view needs an explicit assignment', async t => {

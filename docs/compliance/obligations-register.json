@@ -1,0 +1,1009 @@
+{
+ "register": "MyPrayer obligations and controls register",
+ "version": "0.1.0",
+ "updated": "2026-11-30",
+ "purpose": "Tracks legal and departmental obligations that MyPrayer controls are mapped to. It makes NO claim of government compliance or pilot readiness. Sources marked verified were read on the stated date from the stated URL; court-order status (stays, later orders, appeals) is unverified for every case. Formal verification and departmental confirmation happen after the complete build.",
+ "classifications": [
+  "department-wide-control",
+  "named-temple-direction",
+  "engineering-recommendation",
+  "pending-departmental-legal-confirmation"
+ ],
+ "environmentNote": "Engineering environments (GCP VM myprayer-web, MongoDB Atlas) are distinct from any department-approved deployment profile.",
+ "items": [
+  {
+   "id": "RN-18.8-numbering",
+   "category": "finance",
+   "title": "System-generated unique sequential receipt numbers, duplicate blocking, marked reprints",
+   "requirement": "Receipts only via the system with unique, sequential, non-repeating numbers; duplicates blocked; reprints carry a prominent DUPLICATE/REPRINT legend with recorded reason and supervisor authorisation, logging operator and time",
+   "classification": "department-wide-control",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.8",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "Not built: ticketing module not started. Reprint separation of duties exists in role policy only (ticket.reprint approval by another person)",
+   "implementationState": "not-started",
+   "tests": [
+    "server/test/access.test.ts::separation of duties"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.9-qr",
+   "category": "finance",
+   "title": "QR code on each receipt verifiable against the central server",
+   "requirement": "QR on each receipt so devotees can verify against the central server",
+   "classification": "department-wide-control",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.9",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "Not built (ticketing module)",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.10-tamper-evident-log",
+   "category": "audit",
+   "title": "Write-once, append-only, tamper-evident transaction logs; record alteration attempts; flag offline entries",
+   "requirement": "Transmit transactions instantly; append-only hash-chained logs; record any attempt to alter/delete; sync offline entries and flag them",
+   "classification": "department-wide-control",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.10",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "server/src/evidence.ts hash-chained log, server/src/evidence-mongo.ts durable store. Working assumption: hash chaining meets 'tamper-evident'. Offline-entry flagging not built (no offline capture yet)",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/evidence.test.ts::evidence chain detects altered, deleted and reordered events"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.11-identity",
+   "category": "access",
+   "title": "Unique logins, no shared IDs, MFA/biometrics, role-based permissions, immediate disablement",
+   "requirement": "Unique logins only; MFA or biometrics; counter operator alone cannot cancel, modify or reprint; credentials disabled immediately on transfer/suspension/retirement",
+   "classification": "department-wide-control",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.11",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "server/src/access.ts + credentials.ts + roles.ts: password/OTP then live face check, role scope enforced server-side. Shared dev login exists in isolated development only. Disablement-on-transfer lifecycle events are not built",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/identity.test.ts",
+    "server/test/access.test.ts"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.16-18-reconciliation",
+   "category": "finance",
+   "title": "Automatic reconciliation, shift/day statements, exception reports",
+   "requirement": "Reconcile receipts against cash by counter, cashier, shift, service, institution; shift/day statements; exception reports on cancellations, refunds, offline collections, overrides",
+   "classification": "department-wide-control",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.16-18.18",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "Not built (fund collection module)",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.23-audit-trail",
+   "category": "audit",
+   "title": "Permanent audit trail of cashier, time, receipt number, mode, amount, modifications, approver; no deletion",
+   "requirement": "Maintain a permanent trail with no deletion",
+   "classification": "department-wide-control",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.23",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "Access-side events are implemented (evidence log with actor, role, assignment, scope, outcome, policy version, prior/next hash). Transaction fields (receipt number, mode, amount) await the ticketing module",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/evidence.test.ts"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.79-alerts",
+   "category": "audit",
+   "title": "Real-time red-flag alerts with escalation matrix",
+   "requirement": "Alerts for duplicate/out-of-sequence serials, voids, cash variances, odd-hour transactions, repeated failed logins, tampering attempts to EO/AC/DC and a central cell",
+   "classification": "department-wide-control",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.79",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "Data for failed-login and denial alerts exists in the evidence log; no alerting or escalation matrix built",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.80-dashboard",
+   "category": "audit",
+   "title": "Central dashboard drillable to counter level",
+   "requirement": "Real-time dashboard for the Commissioner and DCs drillable to counter level",
+   "classification": "department-wide-control",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.80",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "Ministry workspace and scoped drill-down drawers exist for synthetic data; audit evidence drill-down exists. Counter-level transaction dashboards not built",
+   "implementationState": "partial",
+   "tests": [
+    "deploy/wave2/test-ui.mjs"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.81-admin-logging",
+   "category": "audit",
+   "title": "Periodic independent security audits; log and review administrator/super-user actions",
+   "requirement": "Independent security audits and vulnerability testing; administrator actions logged and reviewed",
+   "classification": "department-wide-control",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.81",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "Audit reads and exports are themselves evidenced. Administrator/provisioning actions (roster import) are NOT evidenced yet; independent security audit not performed",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/evidence.test.ts::audit reads and exports"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.88-accounting",
+   "category": "finance",
+   "title": "Uniform double-entry accounting with standard chart of accounts",
+   "requirement": "Uniform double-entry accounting with a standard chart of accounts",
+   "classification": "department-wide-control",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.88",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "Not built; chart of accounts must come from the department",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.91-hosting-backup",
+   "category": "hosting",
+   "title": "Secure infrastructure (NIC or empanelled agency), immutable geo-redundant backups, source code custody and audit rights with the Department",
+   "requirement": "Host on NIC/empanelled infrastructure; immutable geographically redundant backups with DR; source code custody and audit rights vest in the Department; no fixed backup retention period is set by the order",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.91",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "Engineering environments (GCP VM, Atlas) are NOT the department-approved profile. Deployment profile, backup design and source custody are open departmental decisions",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.74-76-procurement",
+   "category": "procurement",
+   "title": "Transparent procurement, PO-GRN-invoice matching, QC units",
+   "requirement": "Procurement controls for the institutions' own purchasing",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.74-18.76",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "Not in scope of current modules; whether MyPrayer must support institutional procurement workflows is for the department",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.72-73-cctv",
+   "category": "hosting",
+   "title": "CCTV coverage and recording retention; access logs for secured areas",
+   "requirement": "Physical security and recordings retained for a prescribed period",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.72-18.73",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "Physical-security controls are outside the software scope; retention period is set 'by rules' not yet identified",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "RN-18.95-design-latitude",
+   "category": "hosting",
+   "title": "Authorities choose design and vendors",
+   "requirement": "Directions set objectives only; technology choice is left to the authorities",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "Rajesh Nayak, 2026:KHC:46926 (W.P. No. 6653 of 2025), general directions",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Para 18.95",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon (secondary reproduction of the judgment); not yet checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directions are addressed to the HR&CE Commissioner and the e-Governance Secretary for all institutions under the Act (para 18.4); how they bind a vendor product is for the department to confirm",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register",
+    "note": "Compliance reporting listed for 2.11.2026 per the order; later listings not checked"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
+   },
+   "owner": "Project owner (scope); engineering (implementation)",
+   "implementation": "Informational: product choices above are engineering recommendations until the department decides",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "MK-63-interim",
+   "category": "governance",
+   "title": "Melukote Management Committee: Commissioner's s.63 interim-stay examination limits and compliance of general directions",
+   "requirement": "Commissioner's examination on an interim application is prima facie only (paras 12.30, 12.33); general directions in W.P. No. 6653 of 2025 to be complied with within 4 weeks; compliance monitoring listed 24.11.2026",
+   "classification": "named-temple-direction",
+   "source": {
+    "instrument": "Melukote Management Committee, 2026:KHC:57919",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Order paras (ix)-(x) and 12.30-12.33, 14.1",
+    "url": "https://indiankanoon.org/doc/94567044/",
+    "verified": true,
+    "verifiedOn": "2026-11-30",
+    "verifiedHow": "Read on Indian Kanoon; final disposition read from the operative part; not checked against the certified copy"
+   },
+   "applicability": {
+    "scope": "Directed at a named temple/proceeding; relevant to MyPrayer only through its reiteration of the 6653/2025 general directions",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "Order date not recorded in this register"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Outcome of the 24.11.2026 listing not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "No product feature; tracked as context for the general directions",
+   "implementationState": "not-applicable",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "VS-valuables-reporting",
+   "category": "governance",
+   "title": "Vineeth S.: valuables reporting adopted into the general directions (para 18.42)",
+   "requirement": "Consolidated reporting on jewellery, gold, silver and valuables (inventory, loss/theft, pending proceedings, recovery), adopted from an order dated 02.12.2025",
+   "classification": "named-temple-direction",
+   "source": {
+    "instrument": "Vineeth S., 2025:KHC:50699 (order dated 02.12.2025, as adopted in Rajesh Nayak para 18.42)",
+    "issuingAuthority": "High Court of Karnataka",
+    "reference": "Rajesh Nayak para 18.42-18.51 (adoption); underlying order text not read in full",
+    "url": "https://indiankanoon.org/doc/128539222/",
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Only the adoption in Rajesh Nayak was read; the Vineeth S. judgment itself has not been verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": "02.12.2025 (as cited in Rajesh Nayak)"
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "Valuables inventory is not in the six planned modules; backlog candidate pending departmental decision",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "ACT-1997-accounts-audit",
+   "category": "finance",
+   "title": "Karnataka Hindu Religious Institutions and Charitable Endowments Act, 1997: accounts and audit provisions",
+   "requirement": "Account-keeping and audit provisions for institutions; exact sections to be identified from the official text",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "Karnataka Hindu Religious Institutions and Charitable Endowments Act, 1997 (Act 33 of 2001 on India Code)",
+    "issuingAuthority": "Government of Karnataka",
+    "reference": "Sections not identified",
+    "url": "https://itms.kar.nic.in/hrcehome/hrce_actrules.php?action=1",
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "Account controls depend on the identified sections; none claimed",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "ACT-1997-powers-commissioner",
+   "category": "governance",
+   "title": "Act of 1997: Commissioner's powers and revision (s.63 as discussed in Melukote)",
+   "requirement": "Commissioner's revision/suspension powers frame the case-review workflows",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "Act of 1997 s.63 (as discussed in 2026:KHC:57919)",
+    "issuingAuthority": "Government of Karnataka",
+    "reference": "s.63; Rule 17(4)-(5) as discussed",
+    "url": "https://indiankanoon.org/doc/94567044/",
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "Case review roles exist in the role policy; statutory mapping is unconfirmed",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/access.test.ts::case decisions reject self-approval"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "GOV-gazette-circulars",
+   "category": "governance",
+   "title": "Current Gazette orders and departmental circulars",
+   "requirement": "Gazette orders and circulars were not located; none are relied on",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "Not located",
+    "issuingAuthority": "HR&CE Department / Government of Karnataka",
+    "reference": "None identified",
+    "url": "https://itms.kar.nic.in/hrcehome/hrce_actrules.php?action=1",
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "None",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "ENG-procurement-gfr",
+   "category": "procurement",
+   "title": "Government procurement framework for acquiring this software",
+   "requirement": "Applicable Karnataka procurement rules for buying MyPrayer are a departmental matter",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "Not identified",
+    "issuingAuthority": "Government of Karnataka",
+    "reference": "Not identified",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "Not applicable to code; tracked for sign-off",
+   "implementationState": "not-applicable",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "ENG-gigw-accessibility",
+   "category": "accessibility",
+   "title": "GIGW / accessibility conformance for staff and public screens",
+   "requirement": "Government web guidelines and accessibility conformance; version and level to be set by the department",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "GIGW (version to be confirmed)",
+    "issuingAuthority": "Government of India / department",
+    "reference": "Not identified",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "Keyboard navigation, focus handling and image alternatives are tested in the browser checks; no conformance audit has been done and none is claimed",
+   "implementationState": "partial",
+   "tests": [
+    "deploy/wave2/test-ui.mjs"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "ENG-privacy",
+   "category": "privacy",
+   "title": "Personal-data handling for staff identity, face verification and devotee data",
+   "requirement": "Applicable data-protection law and departmental policy for biometric and personal data",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "Applicable data-protection law (to be identified by legal review)",
+    "issuingAuthority": "Government of India / department",
+    "reference": "Not identified",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "Biometric material and credentials are kept out of audit events and tested; retention, consent notice, data-subject processes and legal basis are undecided",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/evidence.test.ts::credentials, government-ID values and biometric material are rejected"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "ENG-records-retention",
+   "category": "retention",
+   "title": "Records retention periods for evidence, receipts and audit packs",
+   "requirement": "Retention periods to be set by the department; the order sets none for backups",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "Not identified",
+    "issuingAuthority": "Department",
+    "reference": "Not identified",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "Evidence is append-only with no deletion path in the application; retention policy undefined",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/evidence.test.ts"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "ENG-hosting-profile",
+   "category": "hosting",
+   "title": "Department-approved hosting profile versus current engineering environments",
+   "requirement": "Current GCP VM and MongoDB Atlas are engineering environments only; the approved deployment profile (e.g. NIC/empanelled agency) is a departmental decision",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "Rajesh Nayak para 18.91 (see RN-18.91-hosting-backup)",
+    "issuingAuthority": "High Court of Karnataka / department",
+    "reference": "18.91",
+    "url": "https://indiankanoon.org/doc/142250096/",
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "Release workflow is prepared but inactive and does not target a department-approved host",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "ENG-departmental-signoff",
+   "category": "signoff",
+   "title": "Departmental sign-off of requirements and release evidence",
+   "requirement": "Departmental confirmation of requirements and formal review of release evidence occur after the complete build",
+   "classification": "pending-departmental-legal-confirmation",
+   "source": {
+    "instrument": "Owner decision of 2026-11-30",
+    "issuingAuthority": "Project owner",
+    "reference": "n/a",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "No compliance or pilot-readiness claim is made before this review",
+   "implementationState": "not-started",
+   "tests": [],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "ENG-two-person-sensitive-changes",
+   "category": "access",
+   "title": "Independent approval for sensitive changes (engineering recommendation)",
+   "requirement": "Sensitive grants, refunds and reprints need an approver other than the initiator",
+   "classification": "engineering-recommendation",
+   "source": {
+    "instrument": "Roles blueprint (document not available to engineering); encoded as roles-blueprint-v2",
+    "issuingAuthority": "Project owner",
+    "reference": "n/a",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "server/src/roles.ts separation-of-duties checks",
+   "implementationState": "implemented",
+   "tests": [
+    "server/test/access.test.ts::separation of duties: a refund cannot be approved by its initiator"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "ENG-activation-gate",
+   "category": "access",
+   "title": "Full sign-in is inactive outside development until owner-approved cutover (engineering control)",
+   "requirement": "Production-like environments fail closed unless MYPRAYER_FULL_AUTH=enabled; shared dev login and demo mode refused outside development",
+   "classification": "engineering-recommendation",
+   "source": {
+    "instrument": "Owner decision of 2026-11-30",
+    "issuingAuthority": "Project owner",
+    "reference": "n/a",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "server/src/access.ts gate, server/src/mode.ts startup refusals",
+   "implementationState": "implemented",
+   "tests": [
+    "server/test/identity.test.ts::release activation",
+    "server/test/identity.test.ts::startup refuses demo mode"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  },
+  {
+   "id": "ENG-outbox-lineage",
+   "category": "audit",
+   "title": "Atomic evidence+outbox, retry, reconciliation to the shared mart (engineering control)",
+   "requirement": "Evidence and outbox entry are one record; failed forwarding is retried; mart reconciles missing, duplicate, out-of-order and altered rows",
+   "classification": "engineering-recommendation",
+   "source": {
+    "instrument": "Owner decision of 2026-11-30",
+    "issuingAuthority": "Project owner",
+    "reference": "n/a",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "implementation": "server/src/evidence-mongo.ts, evidence.ts, clickhouse.ts. Live ClickHouse and real Mongo behaviour are not verified in this sandbox",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/evidence.test.ts::queued, duplicate and out-of-order delivery"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": ""
+  }
+ ]
+}
