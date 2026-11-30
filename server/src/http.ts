@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises';
 import type { credentialService } from './credentials.ts';
 import type { OversightStore } from './oversight.ts';
 import { staffImage, templePage } from './temple.ts';
+import { auditPack, auditPage, auditRead } from './audit.ts';
+import type { EvidenceLog } from './evidence.ts';
 import { ministryImage, ministryPage } from './ministry.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -56,7 +58,7 @@ function field(value: unknown, max: number) {
   return value;
 }
 
-export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false) {
+export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog) {
   const server = createServer(async (req, res) => {
     try {
       const path = req.url?.split('?')[0];
@@ -65,7 +67,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/sign-in.css' || path === '/staff/temple.css' || path === '/staff/drawer.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/sign-in.css' || path === '/staff/temple.css' || path === '/staff/drawer.js' || path === '/staff/drawer.css')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -86,7 +88,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const { active } = await access.profile(session);
         if (active?.workspace !== 'temple') throw new AccessError(403, 'temple_assignment_required');
         const selected = new URLSearchParams(req.url?.split('?')[1]).get('area');
-        const content = templePage(active, selected);
+        const content = templePage(active, selected, new URLSearchParams(req.url?.split('?')[1]).get('permission'));
         if (!content) return respond(res, 404, {error:'not_found'});
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
@@ -101,16 +103,31 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const districts = query.get('view') === 'districts';
         const temples = districts && path === '/ministry' && oversight ? await oversight.list(active) : [];
         const content = path === '/ministry'
-          ? ministryPage(active, query.get('module'), districts, temples, query.get('temple'))
+          ? ministryPage(active, query.get('module'), districts, temples, query.get('temple'), query.get('detail'))
           : await ministryImage(path.slice('/ministry/art/'.length));
         if (content === null) return respond(res, 404, { error: 'not_found' });
         res.writeHead(200, {
           'content-type': typeof content === 'string' ? 'text/html; charset=utf-8' : 'image/jpeg',
           'cache-control': 'no-store',
           'x-content-type-options': 'nosniff',
-          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
         });
         return res.end(content);
+      }
+      if (req.method === 'GET' && evidence && (path === '/audit' || path === '/v1/audit/events' || path === '/v1/audit/pack')) {
+        const read = await auditRead(access, evidence, session, path === '/v1/audit/pack' ? 'audit.export' : 'audit.read');
+        if (path === '/v1/audit/pack') {
+          const pack = auditPack(read);
+          res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': 'attachment; filename="audit-pack.json"', 'x-content-type-options': 'nosniff' });
+          return res.end(JSON.stringify(pack));
+        }
+        if (path === '/v1/audit/events') return respond(res, 200, { chainOk: read.chain.ok, events: read.visible });
+        const selected = new URLSearchParams(req.url?.split('?')[1]).get('event');
+        const page = auditPage(read, selected === null ? null : Number(selected));
+        if (page === null) return respond(res, 404, { error: 'not_found' });
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
+        return res.end(page);
       }
       if (req.method === 'GET' && path === '/healthz') return respond(res, 200, { ok: true });
       if (req.method === 'GET' && path === '/v1/session') return respond(res, 200, await access.profile(session));
@@ -173,6 +190,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
     } catch (error) {
       if (error instanceof AccessError) return respond(res, error.status, { error: error.message });
+      if (error instanceof Error && 'status' in error && error.status === 403) return respond(res, 403, { error: error.message });
       console.error('staff_access_request_failed');
       return respond(res, 503, { error: 'access_service_unavailable' });
     }

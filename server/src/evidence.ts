@@ -1,0 +1,121 @@
+// Tamper-evident, append-only evidence log with an outbox for the shared analytics mart.
+// Working assumption (pending departmental review): hash-chaining satisfies the "write-once, append-only, tamper-evident" control.
+import { createHash, randomUUID } from 'node:crypto';
+
+export const genesis = '0'.repeat(64);
+export type Outcome = 'allowed' | 'denied' | 'pending' | 'failed';
+export type Detail = Record<string, string | number | boolean | string[] | undefined>;
+export type EvidenceInput = {
+  actor: string; actorType?: 'person' | 'service' | 'anonymous';
+  action: string; outcome: Outcome; reason?: string;
+  role?: string; assignmentId?: string; institution?: string; jurisdiction?: string; station?: string;
+  record?: string; recordVersion?: number; approvals?: string[]; corrects?: string; correlation?: string;
+  policyVersion: string; at: Date; detail?: Detail;
+};
+export type EvidenceEvent = Omit<EvidenceInput, 'at'> & { at: string; id: string; seq: number; prevHash: string; hash: string };
+export type MartRow = Record<string, string | number | null>;
+export type OutboxItem = { eventId: string; seq: number; row: MartRow; status: 'pending' | 'sent'; attempts: number };
+export interface EvidenceLog {
+  append(input: EvidenceInput): Promise<EvidenceEvent>;
+  all(): Promise<EvidenceEvent[]>;
+}
+export interface MartSink { write(rows: MartRow[]): Promise<void> }
+
+// Credentials, government-ID values and biometric material must never enter evidence.
+const forbiddenKey = /pass(word)?|otp|secret|token|biometric|template|photo|frame|face|aadhaar|aadhar|passport|licen[cs]e|govid|national.?id|pan.?card|enrol|credential|hmac|cookie/i;
+const forbiddenValue = [/\/9j\/[A-Za-z0-9+/]{20,}/, /\b\d{4}\s?\d{4}\s?\d{4}\b/, /\b[A-Z]{5}[0-9]{4}[A-Z]\b/];
+export function assertSafe(input: EvidenceInput) {
+  const scan = (value: unknown, path: string) => {
+    if (typeof value === 'string') {
+      if (forbiddenValue.some(pattern => pattern.test(value))) throw new Error('Evidence rejected: sensitive value in ' + path);
+    } else if (Array.isArray(value)) value.forEach((item, i) => scan(item, path + '[' + i + ']'));
+    else if (value && typeof value === 'object' && !(value instanceof Date)) {
+      for (const [key, item] of Object.entries(value)) {
+        if (forbiddenKey.test(key)) throw new Error('Evidence rejected: sensitive field ' + path + '.' + key);
+        scan(item, path + '.' + key);
+      }
+    }
+  };
+  scan({ ...input, at: undefined }, 'evidence');
+}
+const canonical = (value: unknown): string => Array.isArray(value) ? '[' + value.map(canonical).join(',') + ']'
+  : value && typeof value === 'object' ? '{' + Object.keys(value).sort().filter(k => (value as Record<string, unknown>)[k] !== undefined)
+    .map(k => JSON.stringify(k) + ':' + canonical((value as Record<string, unknown>)[k])).join(',') + '}' : JSON.stringify(value);
+export const hashEvent = (event: Omit<EvidenceEvent, 'hash'>) => createHash('sha256').update(canonical(event)).digest('hex');
+
+export function buildEvent(input: EvidenceInput, seq: number, prevHash: string): EvidenceEvent {
+  assertSafe(input);
+  const body = { ...input, at: input.at.toISOString(), id: randomUUID(), seq, prevHash };
+  return { ...body, hash: hashEvent(body) };
+}
+export function verifyChain(events: EvidenceEvent[]): { ok: boolean; brokenAt?: number; reason?: string } {
+  let prev = genesis;
+  for (const [index, event] of events.entries()) {
+    if (event.seq !== index + 1) return { ok: false, brokenAt: event.seq, reason: 'sequence_gap_or_reorder' };
+    if (event.prevHash !== prev) return { ok: false, brokenAt: event.seq, reason: 'previous_hash_mismatch' };
+    const { hash, ...rest } = event;
+    if (hashEvent(rest) !== hash) return { ok: false, brokenAt: event.seq, reason: 'content_altered' };
+    prev = hash;
+  }
+  return { ok: true };
+}
+export function toMartRow(event: EvidenceEvent): MartRow {
+  return {
+    event_id: event.id, seq: event.seq, occurred_at: event.at, actor: event.actor, actor_type: event.actorType ?? 'person',
+    role: event.role ?? null, assignment_id: event.assignmentId ?? null, institution: event.institution ?? null,
+    jurisdiction: event.jurisdiction ?? null, station: event.station ?? null, action: event.action, outcome: event.outcome,
+    reason: event.reason ?? null, record: event.record ?? null, record_version: event.recordVersion ?? null,
+    policy_version: event.policyVersion, prev_hash: event.prevHash, hash: event.hash, corrects: event.corrects ?? null,
+    approvals: JSON.stringify(event.approvals ?? []), correlation_id: event.correlation ?? null,
+  };
+}
+
+// In-memory log: the evidence append and its outbox entry happen together or not at all.
+export function memoryEvidence(options: { failOutboxFor?: (input: EvidenceInput) => boolean } = {}) {
+  const events: EvidenceEvent[] = [];
+  const outbox: OutboxItem[] = [];
+  const log: EvidenceLog & { events: EvidenceEvent[]; outbox: OutboxItem[] } = {
+    events, outbox,
+    async append(input) {
+      if (options.failOutboxFor?.(input)) throw new Error('Outbox unavailable');
+      const event = buildEvent(input, events.length + 1, events.at(-1)?.hash ?? genesis);
+      events.push(event);
+      outbox.push({ eventId: event.id, seq: event.seq, row: toMartRow(event), status: 'pending', attempts: 0 });
+      return event;
+    },
+    async all() { return [...events]; },
+  };
+  return log;
+}
+// Forward pending rows in sequence order. A failing sink leaves them pending for replay; the sink must be idempotent by event_id.
+export async function forwardOutbox(outbox: OutboxItem[], sink: MartSink, batch = 50) {
+  const pending = outbox.filter(item => item.status === 'pending').sort((a, b) => a.seq - b.seq).slice(0, batch);
+  if (!pending.length) return { sent: 0, failed: 0 };
+  for (const item of pending) item.attempts++;
+  try {
+    await sink.write(pending.map(item => item.row));
+    for (const item of pending) item.status = 'sent';
+    return { sent: pending.length, failed: 0 };
+  } catch { return { sent: 0, failed: pending.length }; }
+}
+// Compare the source chain with what the mart holds: missing, duplicate, out-of-order and altered rows.
+export function reconcileMart(events: EvidenceEvent[], received: MartRow[]) {
+  const byId = new Map<string, MartRow[]>();
+  for (const row of received) byId.set(String(row.event_id), [...(byId.get(String(row.event_id)) ?? []), row]);
+  const missing = events.filter(e => !byId.has(e.id)).map(e => e.seq);
+  const duplicates = [...byId.values()].filter(rows => rows.length > 1).length;
+  const altered = events.filter(e => byId.get(e.id)?.some(r => r.hash !== e.hash)).map(e => e.seq);
+  const seqs = received.map(r => Number(r.seq));
+  const outOfOrder = seqs.some((value, i) => i > 0 && value < seqs[i - 1]);
+  return { missing, duplicates, altered, outOfOrder, consistent: !missing.length && !altered.length };
+}
+export function memoryMart(): MartSink & { rows: Map<string, MartRow>; arrivals: MartRow[]; failNext: number } {
+  const mart = {
+    rows: new Map<string, MartRow>(), arrivals: [] as MartRow[], failNext: 0,
+    async write(rows: MartRow[]) {
+      if (mart.failNext > 0) { mart.failNext--; throw new Error('Mart unavailable'); }
+      for (const row of rows) { mart.arrivals.push(row); mart.rows.set(String(row.event_id), row); }
+    },
+  };
+  return mart;
+}

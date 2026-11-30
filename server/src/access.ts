@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+import type { EvidenceLog } from './evidence.ts';
 import type { Assignment, Resource } from './roles.ts';
 export type { Assignment, Scope } from './roles.ts';
 
@@ -36,6 +37,12 @@ export type Audit = {
   station?: string;
   policyVersion?: string;
   authorityReference?: string;
+  role?: string;
+  jurisdiction?: string;
+  validFrom?: string;
+  validUntil?: string;
+  grantedPermissions?: string[];
+  requestedInstitution?: string;
 };
 export type PhotoEvidence = { attemptId: string; photoId: string; enrollment: string; liveness: boolean; match: boolean };
 export interface Providers {
@@ -70,16 +77,38 @@ const openAssignments = (account: Account, now: Date) => account.assignments.fil
   item => !item.revoked && item.validFrom <= now && (!item.validUntil || item.validUntil > now) && grantedPermissions(item).length > 0,
 );
 
-export function makeAccess(store: Store, providers: Providers, development: boolean, clock = () => new Date()) {
+const snapshot = (a: Assignment): Partial<Audit> => ({
+  assignmentId: a.id, role: a.role, institution: a.institution, jurisdiction: a.jurisdiction, station: a.station,
+  validFrom: a.validFrom.toISOString(), validUntil: a.validUntil?.toISOString(), grantedPermissions: grantedPermissions(a),
+});
+
+export function makeAccess(store: Store, providers: Providers, development: boolean, clock = () => new Date(), evidence?: EvidenceLog) {
   async function eligibleAccount(id: string) {
     const account = await store.account(id);
     return account?.enabled && (!account.developmentTester || development) ? account : null;
   }
-  function record(event: Omit<Audit, 'at'>) {
-    return store.audit({ ...event, at: clock() });
+  async function record(event: Omit<Audit, 'at'>) {
+    const at = clock();
+    await store.audit({ ...event, at });
+    // Fail closed: if the evidence cannot be written, the request fails with it.
+    await evidence?.append({
+      actor: event.actor ?? 'anonymous', actorType: event.actor ? 'person' : 'anonymous',
+      action: event.event === 'authorization' && event.permission ? 'authorize:' + event.permission : event.event,
+      outcome: event.outcome, reason: event.reason, role: event.role, assignmentId: event.assignmentId, institution: event.institution,
+      jurisdiction: event.jurisdiction, station: event.station, correlation: event.attemptId, policyVersion: event.policyVersion ?? policyVersion, at,
+      detail: {
+        event: event.event,
+        ...(event.permission ? { permission: event.permission } : {}),
+        ...(event.requestedInstitution ? { requestedInstitution: event.requestedInstitution } : {}),
+        ...(event.authorityReference ? { authorityReference: event.authorityReference } : {}),
+        ...(event.validFrom ? { validFrom: event.validFrom } : {}),
+        ...(event.validUntil ? { validUntil: event.validUntil } : {}),
+        ...(event.grantedPermissions ? { grantedPermissions: event.grantedPermissions } : {}),
+      },
+    });
   }
-  async function deny(attemptId: string, event: string, status: number, reason: string, actor?: string): Promise<never> {
-    await record({ attemptId, event, outcome: 'denied', reason, actor });
+  async function deny(attemptId: string, event: string, status: number, reason: string, actor?: string, extra: Partial<Audit> = {}): Promise<never> {
+    await record({ attemptId, event, outcome: 'denied', reason, actor, ...extra });
     throw new AccessError(status, reason);
   }
   async function context(raw: string) {
@@ -138,7 +167,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!assignments.length) return deny(attempt.id, 'access', 403, 'no_active_assignment', account.personId);
       const assignmentId = !account.developmentTester && assignments.length === 1 ? assignments[0].id : undefined;
       const session = token();
-      await record({ attemptId: attempt.id, actor: account.personId, event: 'session', outcome: 'allowed', assignmentId });
+      await record({ attemptId: attempt.id, actor: account.personId, event: 'session', outcome: 'allowed', ...(assignmentId ? snapshot(assignments.find(a => a.id === assignmentId)!) : {}) });
       await store.newSession({
         key: keyOf(session), attemptId: attempt.id, accountId: account.id, assignmentId, enrollment: attempt.enrollment, expiresAt: after(clock(), sessionSeconds),
       });
@@ -154,9 +183,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     async select(raw: string, assignmentId: string) {
       const { account, session, assignments } = await context(raw);
       const selected = assignments.find(item => item.id === assignmentId);
-      if (!selected) return deny(session.attemptId, 'assignment', 403, 'assignment_denied', account.personId);
+      if (!selected) return deny(session.attemptId, 'assignment', 403, 'assignment_denied', account.personId, { requestedInstitution: assignmentId.slice(0, 120) });
       const next = token();
-      await record({ attemptId: session.attemptId, actor: account.personId, event: 'assignment', outcome: 'allowed', assignmentId });
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'assignment', outcome: 'allowed', ...snapshot(selected) });
       if (!await store.rotateSession(keyOf(raw), { ...session, key: keyOf(next), assignmentId }, clock())) {
         throw new AccessError(401, 'staff_session_required');
       }
@@ -166,12 +195,12 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const { account, session, assignment } = await context(raw);
       const decision = assignment && roleDecision(assignment, permission, resource, account.personId, clock());
       if (!assignment || !decision) {
-        return deny(session.attemptId, 'authorization', 403, 'permission_denied', account.personId);
+        return deny(session.attemptId, 'authorization', 403, 'permission_denied', account.personId,
+          { permission, requestedInstitution: resource.institution, ...(assignment ? snapshot(assignment) : {}) });
       }
       await record({
         attemptId: session.attemptId, actor: account.personId, event: 'authorization', outcome: 'allowed',
-        assignmentId: assignment.id, permission, institution: assignment.institution,
-        station: assignment.station, policyVersion, authorityReference: decision.authorityReference,
+        ...snapshot(assignment), permission, policyVersion, requestedInstitution: resource.institution, authorityReference: decision.authorityReference,
       });
       return { actor: account.personId, assignment };
     },

@@ -160,3 +160,12 @@ export function developmentAssignments(institution: string, jurisdiction: string
     ...(permissions.some(p => caseActions.has(p)) ? {caseId: 'development-case'} : {}),
   }));
 }
+
+// Read-only description of the extra checks a permission carries. Grants are unchanged.
+export function permissionConditions(permission: string): string[] {
+  return [
+    ...(stationActions.has(permission) ? ['Only at your assigned station'] : []),
+    ...(caseActions.has(permission) ? ['Only for your assigned case'] : []),
+    ...(authorityActions.has(permission) ? ['Needs a current authority instrument and a different initiator'] : []),
+  ];
+}
