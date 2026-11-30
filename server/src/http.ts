@@ -220,7 +220,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     } catch (error) {
       if (error instanceof AccessError) return respond(res, error.status, { error: error.message });
       if (error instanceof Error && 'status' in error && error.status === 403) return respond(res, 403, { error: error.message });
-      console.error('staff_access_request_failed');
+      // Error class and numeric code only: messages can carry connection or record details.
+      console.error('staff_access_request_failed', error instanceof Error ? error.name : typeof error, (error as { code?: unknown })?.code ?? '');
       return respond(res, 503, { error: 'access_service_unavailable' });
     }
   });
