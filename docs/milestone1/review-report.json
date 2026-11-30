@@ -1,0 +1,568 @@
+[
+ {
+  "name": "01-public-landing",
+  "label": "desktop",
+  "url": "http://localhost:8082/",
+  "images": [
+   {
+    "src": "assets/temple-hero.jpg",
+    "ok": true,
+    "nat": "813x599",
+    "shown": "792x399",
+    "fit": "cover",
+    "alt": "Monochrome temple gateway"
+   },
+   {
+    "src": "assets/temple-feature.jpg",
+    "ok": true,
+    "nat": "344x224",
+    "shown": "220x143",
+    "fit": "cover",
+    "alt": "Temple exterior"
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [
+   "404 http://localhost:8082/favicon.ico"
+  ],
+  "tabOrder": [
+   "A#brand:pray [outline]",
+   "BUTTON:Visit a temple [outline]",
+   "BUTTON:Services [outline]",
+   "BUTTON:Help [outline]",
+   "A:Staff login [outline]",
+   "INPUT#temple-search:Temple or location [outline]",
+   "BUTTON:Search [outline]",
+   "BUTTON:Darshan timings › [outline]",
+   "BUTTON:Sevas and meals › [outline]",
+   "BUTTON:Access and directions › [outline]",
+   "body"
+  ]
+ },
+ {
+  "name": "01-public-landing",
+  "label": "mobile",
+  "url": "http://localhost:8082/",
+  "images": [
+   {
+    "src": "assets/temple-hero.jpg",
+    "ok": true,
+    "nat": "813x599",
+    "shown": "281x214",
+    "fit": "cover",
+    "alt": "Monochrome temple gateway"
+   },
+   {
+    "src": "assets/temple-feature.jpg",
+    "ok": true,
+    "nat": "344x224",
+    "shown": "110x73",
+    "fit": "cover",
+    "alt": "Temple exterior"
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A#brand:pray [outline]",
+   "BUTTON:Visit a temple [outline]",
+   "BUTTON:Services [outline]",
+   "BUTTON:Help [outline]",
+   "A:Staff login [outline]",
+   "INPUT#temple-search:Temple or location [outline]",
+   "BUTTON:Search [outline]",
+   "BUTTON:Darshan timings › [outline]",
+   "BUTTON:Sevas and meals › [outline]",
+   "BUTTON:Access and directions › [outline]",
+   "body"
+  ]
+ },
+ {
+  "name": "02-public-staff-login-wave1",
+  "label": "desktop",
+  "url": "http://localhost:8082/#login",
+  "images": [
+   {
+    "src": "assets/temple-login.jpg",
+    "ok": true,
+    "nat": "770x896",
+    "shown": "720x513",
+    "fit": "cover",
+    "alt": "Black and white temple stone carvings"
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A#brand:pray [outline]",
+   "BUTTON:Visit a temple [outline]",
+   "BUTTON:Services [outline]",
+   "BUTTON:Help [outline]",
+   "A:Staff login [outline]",
+   "INPUT#staff-id: [outline]",
+   "INPUT#password: [outline]",
+   "BUTTON:Show password [outline]",
+   "BUTTON:Sign in [outline]",
+   "BUTTON:Forgot password? [outline]",
+   "BUTTON:Return to temple portal [outline]",
+   "body"
+  ]
+ },
+ {
+  "name": "02-public-staff-login-wave1",
+  "label": "mobile",
+  "url": "http://localhost:8082/#login",
+  "images": [
+   {
+    "src": "assets/temple-login.jpg",
+    "ok": true,
+    "nat": "770x896",
+    "shown": "390x175",
+    "fit": "cover",
+    "alt": "Black and white temple stone carvings"
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A#brand:pray [outline]",
+   "BUTTON:Visit a temple [outline]",
+   "BUTTON:Services [outline]",
+   "BUTTON:Help [outline]",
+   "A:Staff login [outline]",
+   "INPUT#staff-id: [outline]",
+   "INPUT#password: [outline]",
+   "BUTTON:Show password [outline]",
+   "BUTTON:Sign in [outline]",
+   "BUTTON:Forgot password? [outline]",
+   "BUTTON:Return to temple portal [outline]",
+   "body"
+  ]
+ },
+ {
+  "name": "03-staff-sign-in",
+  "label": "desktop",
+  "url": "http://localhost:8081/staff/sign-in",
+  "images": [
+   {
+    "src": "/staff/art/temple-login",
+    "ok": true,
+    "nat": "770x896",
+    "shown": "399x464",
+    "fit": "cover",
+    "alt": ""
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [
+   "401 http://localhost:8081/v1/session",
+   "404 http://localhost:8081/favicon.ico"
+  ],
+  "tabOrder": [
+   "INPUT: [outline]",
+   "BUTTON:Continue with password [outline]",
+   "body"
+  ]
+ },
+ {
+  "name": "03-staff-sign-in",
+  "label": "mobile",
+  "url": "http://localhost:8081/staff/sign-in",
+  "images": [
+   {
+    "src": "/staff/art/temple-login",
+    "ok": true,
+    "nat": "770x896",
+    "shown": "356x150",
+    "fit": "cover",
+    "alt": ""
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [
+   "401 http://localhost:8081/v1/session"
+  ],
+  "tabOrder": [
+   "INPUT: [outline]",
+   "BUTTON:Continue with password [outline]",
+   "body"
+  ]
+ },
+ {
+  "name": "04-ministry-state",
+  "label": "desktop",
+  "url": "http://localhost:8081/ministry",
+  "images": [
+   {
+    "src": "/ministry/art/hero",
+    "ok": true,
+    "nat": "778x240",
+    "shown": "866x234",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/ministry/art/performance",
+    "ok": true,
+    "nat": "435x145",
+    "shown": "427x154",
+    "fit": "cover",
+    "alt": ""
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A:pray [outline]",
+   "A:Overview [outline]",
+   "A:Districts [outline]",
+   "A:Modules [outline]",
+   "A:My assignment [outline]",
+   "A:Service performanceSee s [outline]",
+   "body"
+  ]
+ },
+ {
+  "name": "04-ministry-state",
+  "label": "mobile",
+  "url": "http://localhost:8081/ministry",
+  "images": [
+   {
+    "src": "/ministry/art/hero",
+    "ok": true,
+    "nat": "778x240",
+    "shown": "227x189",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/ministry/art/performance",
+    "ok": true,
+    "nat": "435x145",
+    "shown": "155x88",
+    "fit": "cover",
+    "alt": ""
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A:pray [outline]",
+   "A:Overview [outline]",
+   "A:Districts [outline]",
+   "A:Modules [outline]",
+   "A:My assignment [outline]",
+   "A:Service performanceSee s [outline]",
+   "body"
+  ]
+ },
+ {
+  "name": "05-ministry-district-drawer",
+  "label": "desktop",
+  "url": "http://localhost:8081/ministry?view=districts&module=registry",
+  "images": [
+   {
+    "src": "/ministry/art/hero",
+    "ok": true,
+    "nat": "778x240",
+    "shown": "866x234",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/ministry/art/registry",
+    "ok": true,
+    "nat": "461x154",
+    "shown": "427x154",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/ministry/art/inspections",
+    "ok": true,
+    "nat": "435x154",
+    "shown": "427x154",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/ministry/art/governance",
+    "ok": true,
+    "nat": "461x145",
+    "shown": "427x154",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/ministry/art/performance",
+    "ok": true,
+    "nat": "435x145",
+    "shown": "427x154",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/ministry/art/registry",
+    "ok": true,
+    "nat": "461x154",
+    "shown": "411x137",
+    "fit": "fill",
+    "alt": ""
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A:× [outline]"
+  ]
+ },
+ {
+  "name": "05-ministry-district-drawer",
+  "label": "mobile",
+  "url": "http://localhost:8081/ministry?view=districts&module=registry",
+  "images": [
+   {
+    "src": "/ministry/art/hero",
+    "ok": true,
+    "nat": "778x240",
+    "shown": "227x189",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/ministry/art/registry",
+    "ok": true,
+    "nat": "461x154",
+    "shown": "155x88",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/ministry/art/inspections",
+    "ok": true,
+    "nat": "435x154",
+    "shown": "155x88",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/ministry/art/governance",
+    "ok": true,
+    "nat": "461x145",
+    "shown": "155x88",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/ministry/art/performance",
+    "ok": true,
+    "nat": "435x145",
+    "shown": "155x88",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/ministry/art/registry",
+    "ok": true,
+    "nat": "461x154",
+    "shown": "341x114",
+    "fit": "fill",
+    "alt": ""
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A:× [outline]"
+  ]
+ },
+ {
+  "name": "06-temple-cashier",
+  "label": "desktop",
+  "url": "http://localhost:8081/temple",
+  "images": [
+   {
+    "src": "/staff/art/temple-hero",
+    "ok": true,
+    "nat": "813x599",
+    "shown": "649x189",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/staff/art/module-1",
+    "ok": true,
+    "nat": "456x233",
+    "shown": "1027x130",
+    "fit": "cover",
+    "alt": ""
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A:pray [outline]",
+   "A:Temple overview [outline]",
+   "A:My assignment [outline]",
+   "A:Ticket2 assigned permiss [outline]",
+   "body"
+  ]
+ },
+ {
+  "name": "06-temple-cashier",
+  "label": "mobile",
+  "url": "http://localhost:8081/temple",
+  "images": [
+   {
+    "src": "/staff/art/temple-hero",
+    "ok": true,
+    "nat": "813x599",
+    "shown": "218x159",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/staff/art/module-1",
+    "ok": true,
+    "nat": "456x233",
+    "shown": "332x80",
+    "fit": "cover",
+    "alt": ""
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A:pray [outline]",
+   "A:Temple overview [outline]",
+   "A:My assignment [outline]",
+   "A:Ticket2 assigned permiss [outline]",
+   "body"
+  ]
+ },
+ {
+  "name": "07-temple-drawer",
+  "label": "desktop",
+  "url": "http://localhost:8081/temple?area=ticket",
+  "images": [
+   {
+    "src": "/staff/art/temple-hero",
+    "ok": true,
+    "nat": "813x599",
+    "shown": "649x189",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/staff/art/module-1",
+    "ok": true,
+    "nat": "456x233",
+    "shown": "1027x130",
+    "fit": "cover",
+    "alt": ""
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A:× [outline]"
+  ]
+ },
+ {
+  "name": "07-temple-drawer",
+  "label": "mobile",
+  "url": "http://localhost:8081/temple?area=ticket",
+  "images": [
+   {
+    "src": "/staff/art/temple-hero",
+    "ok": true,
+    "nat": "813x599",
+    "shown": "218x159",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/staff/art/module-1",
+    "ok": true,
+    "nat": "456x233",
+    "shown": "332x80",
+    "fit": "cover",
+    "alt": ""
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A:× [outline]"
+  ]
+ },
+ {
+  "name": "08-contractor",
+  "label": "desktop",
+  "url": "http://localhost:8081/temple",
+  "images": [
+   {
+    "src": "/staff/art/temple-hero",
+    "ok": true,
+    "nat": "813x599",
+    "shown": "649x189",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/staff/art/module-6",
+    "ok": true,
+    "nat": "456x233",
+    "shown": "1027x130",
+    "fit": "cover",
+    "alt": ""
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A:pray [outline]",
+   "A:Temple overview [outline]",
+   "A:My assignment [outline]",
+   "A:Work2 assigned permissio [outline]",
+   "body"
+  ]
+ },
+ {
+  "name": "08-contractor",
+  "label": "mobile",
+  "url": "http://localhost:8081/temple",
+  "images": [
+   {
+    "src": "/staff/art/temple-hero",
+    "ok": true,
+    "nat": "813x599",
+    "shown": "218x159",
+    "fit": "cover",
+    "alt": ""
+   },
+   {
+    "src": "/staff/art/module-6",
+    "ok": true,
+    "nat": "456x233",
+    "shown": "332x80",
+    "fit": "cover",
+    "alt": ""
+   }
+  ],
+  "horizontalOverflow": false,
+  "failedRequests": [],
+  "tabOrder": [
+   "A:pray [outline]",
+   "A:Temple overview [outline]",
+   "A:My assignment [outline]",
+   "A:Work2 assigned permissio [outline]",
+   "body"
+  ]
+ },
+ {
+  "name": "dev-tester-needs-explicit-role",
+  "needsAssignment": true,
+  "profileActive": null
+ }
+]

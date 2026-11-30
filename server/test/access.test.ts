@@ -342,3 +342,83 @@ test('trusted roster import caps role grants and retains contractor scope and ex
   assert.throws(() => readRoster({...row,assignments:[a,a]}));
   assert.throws(() => readRoster({...row,assignments:[{...a,permissions:['ticket.print']}]}));
 });
+
+test('staff artwork is served from an allow-list and matches the approved site assets', async t => {
+  const {readFile} = await import('node:fs/promises');
+  const {access} = fixture();
+  const server = accessServer(access, 'https://portal.example.test').listen(0, '127.0.0.1');
+  t.after(() => { server.close(); });
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const base = 'http://127.0.0.1:' + address.port;
+  for (const name of ['temple-login', 'temple-hero', 'drawer-rangoli', 'module-1', 'module-2', 'module-3', 'module-4', 'module-5', 'module-6']) {
+    const response = await fetch(base + '/staff/art/' + name);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'image/jpeg');
+    const approved = await readFile(new URL('../../site/assets/' + name + '.jpg', import.meta.url));
+    assert.ok(Buffer.from(await response.arrayBuffer()).equals(approved), name + ' differs from site/assets');
+  }
+  for (const bad of ['unknown', '..%2Fsrc%2Fmain', '..%2F..%2Fpackage', 'module-7', 'sign-in']) {
+    assert.equal((await fetch(base + '/staff/art/' + bad)).status, 404);
+  }
+  const script = await fetch(base + '/staff/drawer.js');
+  assert.equal(script.status, 200);
+  assert.match(await script.text(), /Escape/);
+  const page = await fetch(base + '/staff/sign-in');
+  assert.match(page.headers.get('content-security-policy')!, /img-src 'self'/);
+  assert.match(await page.text(), /\/staff\/art\/temple-login/);
+});
+
+test('the Temple drawer is a modal dialog that disables the page behind it and keeps approved artwork only where it exists', async () => {
+  const {templePage} = await import('../src/temple.ts');
+  const active = {id:'c', role:'cashier', workspace:'temple' as const, institution:'kabbalamma', jurisdiction:'d', station:'counter-01',
+    permissions:['ticket.lookup', 'ticket.issue', 'support.request.read']} as Parameters<typeof templePage>[0];
+  const closed = templePage(active, null)!;
+  assert.doesNotMatch(closed, /inert|data-drawer/);
+  assert.match(closed, /staff\/art\/temple-hero/);
+  assert.match(closed, /<a data-opens-drawer href="\/temple\?area=ticket"><img src="\/staff\/art\/module-1"/);
+  assert.match(closed, /<a data-opens-drawer href="\/temple\?area=support"><strong>/);
+  const open = templePage(active, 'ticket')!;
+  assert.match(open, /<header inert>[\s\S]+<main inert>[\s\S]+role="dialog" aria-modal="true" aria-labelledby="area-title"[\s\S]+data-drawer-close href="\/temple"/);
+  assert.equal(templePage(active, 'finance'), null);
+});
+
+test('assignment lifecycle: future, expired and revoked assignments grant nothing, including contractors with a lapsed work order', async () => {
+  const {access, account, now} = fixture();
+  const {attempt} = await access.start('otp-proof');
+  const {session} = await access.complete(attempt);
+  assert.equal((await access.authorize(session, 'ticket.print', scope)).actor, 'staff-001');
+  const original = account.assignments[0];
+  account.assignments[0] = {...original, validUntil: new Date(now.getTime() - 1)};
+  await assert.rejects(access.authorize(session, 'ticket.print', scope), {status: 403});
+  account.assignments[0] = {...original, validFrom: new Date(now.getTime() + 60000)};
+  await assert.rejects(access.authorize(session, 'ticket.print', scope), {status: 403});
+  account.assignments[0] = {id: 'counter', role: 'works-contractor', institution: 'kabbalamma', workOrderId: 'wo-1',
+    permissions: ['work.order.submit'], validFrom: new Date(now.getTime() - 1000), validUntil: new Date(now.getTime() - 1)};
+  await assert.rejects(access.authorize(session, 'work.order.submit', {institution: 'kabbalamma', workOrderId: 'wo-1'}), {status: 403});
+  account.assignments[0] = {...original, revoked: true};
+  await assert.rejects(access.authorize(session, 'ticket.print', scope), {status: 403});
+  assert.equal((await access.profile(session)).active, null);
+});
+
+test('separation of duties: a refund cannot be approved by its initiator or without a current authority instrument', async () => {
+  const {access, account, now} = fixture();
+  const {attempt} = await access.start('otp-proof');
+  const {session} = await access.complete(attempt);
+  const authority = (validUntil: Date) => [{reference: 'DEMO-REFUND', permission: 'refund.approve', validFrom: new Date(now.getTime() - 1000), validUntil, maximumAmountMinor: 5000}];
+  const grant = (authorityList: ReturnType<typeof authority> | undefined) => {
+    account.assignments[0] = {id: 'counter', role: 'finance-approver', institution: 'kabbalamma', permissions: ['refund.approve'],
+      validFrom: new Date(now.getTime() - 1000), authority: authorityList};
+  };
+  const refund = {institution: 'kabbalamma', amountMinor: 4000};
+  grant(authority(new Date(now.getTime() + 60000)));
+  await assert.rejects(access.authorize(session, 'refund.approve', refund), {status: 403});
+  await assert.rejects(access.authorize(session, 'refund.approve', {...refund, initiatorPersonId: 'staff-001'}), {status: 403});
+  await assert.rejects(access.authorize(session, 'refund.approve', {...refund, initiatorPersonId: 'someone-else', amountMinor: 5001}), {status: 403});
+  assert.equal((await access.authorize(session, 'refund.approve', {...refund, initiatorPersonId: 'someone-else'})).actor, 'staff-001');
+  grant(undefined);
+  await assert.rejects(access.authorize(session, 'refund.approve', {...refund, initiatorPersonId: 'someone-else'}), {status: 403});
+  grant(authority(new Date(now.getTime() - 1)));
+  await assert.rejects(access.authorize(session, 'refund.approve', {...refund, initiatorPersonId: 'someone-else'}), {status: 403});
+});
