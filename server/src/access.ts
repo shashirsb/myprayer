@@ -88,9 +88,13 @@ export const sessionSeconds = 4 * 60 * 60;
 const keyOf = (value: string) => createHash('sha256').update(value).digest('hex');
 const token = () => randomBytes(32).toString('base64url');
 const after = (date: Date, seconds: number) => new Date(date.getTime() + seconds * 1000);
+const contractEligible = (item: Assignment, now: Date) => !item.contract || (item.contract.rosterActive && item.contract.endsOn > now && !!item.contract.rosterRef && !!item.contract.vendor);
 const openAssignments = (account: Account, now: Date) => account.assignments.filter(
-  item => !item.revoked && item.validFrom <= now && (!item.validUntil || item.validUntil > now) && grantedPermissions(item).length > 0,
+  item => !item.revoked && item.validFrom <= now && (!item.validUntil || item.validUntil > now) && contractEligible(item, now) && grantedPermissions(item).length > 0,
 );
+// Why a held assignment is no longer usable, for evidence (not for the caller).
+const closedReason = (item: Assignment | undefined, now: Date) => !item ? 'assignment_unknown' : item.revoked ? 'assignment_revoked' :
+  (item.validUntil && item.validUntil <= now) ? 'assignment_expired' : !contractEligible(item, now) ? 'contract_ended' : 'assignment_required';
 
 const snapshot = (a: Assignment): Partial<Audit> => ({
   assignmentId: a.id, role: a.role, institution: a.institution, jurisdiction: a.jurisdiction, station: a.station,
@@ -104,6 +108,9 @@ export type AccessOptions = {
   devShortcut?: boolean;
   // Identifier source; injectable so tests can force awkward ids. Defaults to random UUIDs.
   newId?: () => string;
+  // Longest acting assignment, in days. Unset until the competent authority's delegation rule is confirmed (roles blueprint s.4, s.6);
+  // a delegation is always bounded by the delegator's own end date and the authority instrument's validity.
+  maxDelegationDays?: number;
 };
 
 export function makeAccess(store: Store, providers: Providers, development: boolean, clock = () => new Date(), evidence?: EvidenceLog, options: AccessOptions = {}) {
@@ -188,6 +195,11 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const { account, session, assignment } = await context(raw);
     const decision = assignment && roleDecision(assignment, permission, resource, account.personId, clock());
     if (!assignment || !decision) {
+      const held = account.assignments.find(a => a.id === session.assignmentId);
+      if (!assignment && held) {
+        return deny(session.attemptId, 'authorization', 403, 'permission_denied', account.personId,
+          { permission, requestedInstitution: resource.institution, reason: closedReason(held, clock()), ...snapshot(held) });
+      }
       return deny(session.attemptId, 'authorization', 403, 'permission_denied', account.personId,
         { permission, requestedInstitution: resource.institution, ...(assignment ? snapshot(assignment) : {}) });
     }
@@ -199,7 +211,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     return { actor: account.personId, assignment };
   }
 
-  const maxDelegationDays = 90;   // product default pending the competent authority's rule (open question, roles blueprint s.4 "delegation constraints")
+  const maxDelegationDays = options.maxDelegationDays;
   const endReasons = ['counter_handover', 'staff_transfer', 'offboarding', 'suspension'] as const;
   const lifecycle = {
     // Ends every session of another person (counter handover, transfer, offboarding). Scoped: the actor needs staff.session.end at the
@@ -231,7 +243,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const own = grantedPermissions(assignment);
       if (!permissions.length || !permissions.every(p => own.includes(p))) return refuse(403, 'permission_not_held');
       const ends = request.validUntil;
-      if (!(ends instanceof Date) || !(ends.getTime() > now.getTime()) || ends.getTime() > now.getTime() + maxDelegationDays * 86400000 ||
+      if (!(ends instanceof Date) || !(ends.getTime() > now.getTime()) || (maxDelegationDays !== undefined && ends.getTime() > now.getTime() + maxDelegationDays * 86400000) ||
           (assignment.validUntil && ends > assignment.validUntil)) return refuse(400, 'invalid_end_date');
       const target = await store.account(request.toAccountId);
       if (!target?.enabled || target.personId === account.personId) return refuse(403, 'invalid_delegate');
@@ -248,6 +260,19 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!await store.addAssignment(target.id, delegated)) return refuse(503, 'lifecycle_unavailable');
       await record({ attemptId: session.attemptId, actor: account.personId, event: 'delegation_granted', outcome: 'allowed', subject: target.personId, ...snapshot(delegated), authorityReference: instrument });
       return { assignmentId: delegated.id };
+    },
+    // Ends a (non-acting) assignment before its date: offboarding, transfer, contract or roster end. Needs staff.offboard at that institution.
+    async revokeAssignment(raw: string, targetAccountId: string, assignmentId: string, reason: typeof endReasons[number]) {
+      const { account, session } = await context(raw);
+      if (!endReasons.includes(reason)) throw new AccessError(400, 'invalid_reason');
+      const target = await store.account(targetAccountId);
+      const held = target?.assignments.find(a => a.id === assignmentId && !a.delegation);
+      if (!target || !held || target.id === account.id) return deny(session.attemptId, 'assignment_revoked', 403, 'assignment_not_found', account.personId);
+      const decided = await authorize(raw, 'staff.offboard', { institution: held.institution, jurisdiction: held.jurisdiction });
+      if (!store.revokeAssignment || !store.endSessions) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
+      if (!await store.revokeAssignment(target.id, held.id) || !await store.endSessions(target.id)) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
+      await record({ attemptId: session.attemptId, actor: decided.actor, event: 'assignment_revoked', outcome: 'allowed', reason, subject: target.personId, ...snapshot(decided.assignment), assignmentId: held.id });
+      return { revoked: true as const };
     },
     // The delegator may withdraw an acting assignment at any time; otherwise the actor needs staff.offboard in that institution.
     async revokeDelegation(raw: string, toAccountId: string, assignmentId: string) {
@@ -319,6 +344,12 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         return deny(session.attemptId, 'step_up', 403, 'fresh_verification_required', account.personId, { reason: 'fresh_verification_required' });
       }
       return { actor: account.personId, bypass: false };
+    },
+    // Counter printing: the verification must be for this station, on this session, by the worker holding the counter assignment.
+    async requirePrintVerification(raw: string, station: string, maxAgeSeconds = 120) {
+      const { assignment, account, session } = await context(raw);
+      if (!assignment?.station || assignment.station !== station) return deny(session.attemptId, 'step_up', 403, 'station_mismatch', account.personId);
+      return this.requireFreshVerification(raw, 'print:' + station, maxAgeSeconds);
     },
     start: (proof: string) => start(() => providers.primary(proof)),
     startVerified: start,

@@ -14,10 +14,11 @@ export const lifecycleCoverage = [
   { action: 'logout', implemented: true, note: 'explicit logout; idle expiry of a session is not evidenced' },
   { action: 'audit.read / audit.export', implemented: true, note: 'reads and exports of this evidence are evidenced' },
   { action: 'roster import (assignment grant)', implemented: false, note: 'provision-staff.ts writes no evidence event yet' },
-  { action: 'assignment revocation / expiry event', implemented: false, note: 'enforced when checked; no event is emitted when a roster changes' },
+  { action: 'assignment revocation / expiry event', implemented: true, note: 'revocation is an evidenced action that ends sessions; use of an expired, revoked or contract-ended assignment is denied with that reason; a passive expiry with no request emits no event' },
   { action: 'session idle expiry', implemented: false, note: 'sessions expire by TTL index; no event is emitted' },
-  { action: 'delegation grant / revoke', implemented: false, note: 'no delegation feature exists' },
-  { action: 'grant approval / offboarding workflow', implemented: false, note: 'roles exist; no handlers' },
+  { action: 'delegation grant / revoke', implemented: true, note: 'acting assignments are evidenced; the maximum duration is unset pending the competent authority' },
+  { action: 'session end (handover, transfer, offboarding)', implemented: true, note: 'sessions_ended with reason and subject' },
+  { action: 'grant approval / offboarding workflow', implemented: false, note: 'single-step revocation exists; the approval chain and offboarding steps await the confirmed policy' },
 ] as const;
 
 type Actor = { personId: string };

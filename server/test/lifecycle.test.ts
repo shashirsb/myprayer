@@ -8,7 +8,7 @@ import { memoryEvidence } from '../src/evidence.ts';
 
 const t0 = new Date('2026-11-30T10:00:00Z');
 const day = 86400000;
-function world(accounts: Account[]) {
+function world(accounts: Account[], options: { maxDelegationDays?: number } = {}) {
   let now = new Date(t0);
   const byId = new Map(accounts.map(a => [a.id, a]));
   const sessions = new Map<string, Session>();
@@ -23,7 +23,7 @@ function world(accounts: Account[]) {
   };
   const evidence = memoryEvidence();
   let n = 0;
-  const access = makeAccess(store, {} as Providers, true, () => now, evidence, { devShortcut: true, newId: () => 'id' + (++n) });
+  const access = makeAccess(store, {} as Providers, true, () => now, evidence, { devShortcut: true, newId: () => 'id' + (++n), ...options });
   const signIn = async (accountId: string, assignmentId?: string) => {
     let { session } = await access.devSession(async () => ({ accountId, method: 'password' as const, receipt: 'r' + n++, authenticatedAt: now }));
     if (assignmentId) session = await access.select(session, assignmentId);
@@ -70,7 +70,7 @@ test('counter handover: the supervisor ends the outgoing cashier\'s sessions; th
 
 test('delegation: an acting officer gets a strict, time-boxed subset; decision powers need a delegable instrument; no re-delegation; expiry and revocation take effect immediately', async () => {
   const instrument = (extra = {}) => ({ reference: 'ORDER-1', permission: 'refund.approve', validFrom: new Date(t0.getTime() - day), validUntil: new Date(t0.getTime() + 30 * day), maximumAmountMinor: 5000, delegable: true, ...extra });
-  const boss = person('boss', asg('fin@a', 'finance-approver', 'temple-a', ['refund.approve', 'adjustment.approve'], { authority: [instrument(), { ...instrument({ permission: 'adjustment.approve', reference: 'ORDER-2', delegable: false }) }] }));
+  const boss = person('boss', asg('fin@a', 'finance-approver', 'temple-a', ['refund.approve', 'adjustment.approve'], { validUntil: new Date(t0.getTime() + 300 * day), authority: [instrument(), { ...instrument({ permission: 'adjustment.approve', reference: 'ORDER-2', delegable: false }) }] }));
   const acting = person('acting', asg('desk@a', 'ticketing-supervisor', 'temple-a', ['ticket.lookup']));
   const other = person('other', asg('x@a', 'cashier', 'temple-a', ['ticket.lookup']));
   const admin = person('admin', asg('acc@a', 'access-administrator', 'temple-a', ['staff.offboard']));
@@ -84,7 +84,7 @@ test('delegation: an acting officer gets a strict, time-boxed subset; decision p
   await assert.rejects(w.access.delegate(bossSession, req({ permissions: ['adjustment.approve'] })), { status: 403 });
   await assert.rejects(w.access.delegate(bossSession, req({ permissions: [] })), { status: 403 });
   await assert.rejects(w.access.delegate(bossSession, req({ validUntil: new Date(t0.getTime() - 1) })), { status: 400 });
-  await assert.rejects(w.access.delegate(bossSession, req({ validUntil: new Date(t0.getTime() + 91 * day) })), { status: 400 });
+  await assert.rejects(w.access.delegate(bossSession, req({ validUntil: new Date(t0.getTime() + 400 * day) })), { status: 400 });   // beyond the delegator's own assignment end (set below)
   await assert.rejects(w.access.delegate(bossSession, req({ instrument: ' ' })), { status: 400 });
   await assert.rejects(w.access.delegate(bossSession, req({ toAccountId: 'boss' })), { status: 403 });
   await assert.rejects(w.access.delegate(bossSession, req({ toAccountId: 'nobody' })), { status: 403 });
@@ -156,4 +156,76 @@ test('lifecycle operations fail closed when the store cannot perform them', asyn
   s = await access.select(s, 'sup@a');
   await assert.rejects(access.endSessions(s, 'tgt', { reason: 'offboarding', institution: 'temple-a' }), { status: 503 });
   await assert.rejects(access.delegate(s, { toAccountId: 'tgt', permissions: ['staff.session.end'], validUntil: new Date(t0.getTime() + day), instrument: 'Order 1' }), { status: 503 });
+});
+
+test('no delegation duration is assumed: only the delegator\'s own end date bounds it unless a cap is configured', async () => {
+  const mk = () => person('boss', asg('sup@a', 'ticketing-supervisor', 'temple-a', ['ticket.lookup'], { validUntil: new Date(t0.getTime() + 500 * day) }));
+  const acting = () => person('acting', asg('desk@a', 'cashier', 'temple-a', ['ticket.lookup']));
+  const request = (days: number) => ({ toAccountId: 'acting', permissions: ['ticket.lookup'], validUntil: new Date(t0.getTime() + days * day), instrument: 'Order 1' });
+  const open = world([mk(), acting()]);
+  const s1 = await open.signIn('boss', 'sup@a');
+  await open.access.delegate(s1, request(400));                                          // no cap configured: allowed
+  await assert.rejects(open.access.delegate(s1, request(600)), { status: 400 });          // but never beyond the delegator's own end
+  const capped = world([mk(), acting()], { maxDelegationDays: 30 });
+  const s2 = await capped.signIn('boss', 'sup@a');
+  await capped.access.delegate(s2, request(30));
+  await assert.rejects(capped.access.delegate(s2, request(31)), { status: 400 });         // a configured cap is enforced
+});
+
+test('assignment revocation and contract linkage: evidenced, immediate, and the reason is recorded when a closed assignment is used', async () => {
+  const contract = (extra = {}) => ({ vendor: 'vendor-x', rosterRef: 'ROSTER-7', sponsorInstitution: 'temple-a', endsOn: new Date(t0.getTime() + 10 * day), rosterActive: true, duties: ['clean'], ...extra });
+  const worker = person('worker', asg('c@a', 'cashier', 'temple-a', ['ticket.lookup'], { contract: contract() }));
+  const expiring = person('worker2', asg('c@a', 'cashier', 'temple-a', ['ticket.lookup'], { validUntil: new Date(t0.getTime() + day) }));
+  const admin = person('admin', asg('acc@a', 'access-administrator', 'temple-a', ['staff.offboard']));
+  const w = world([worker, expiring, admin]);
+  const ws = await w.signIn('worker', 'c@a');
+  await w.access.authorize(ws, 'ticket.lookup', { institution: 'temple-a' });
+  // Roster eligibility withdrawn (vendor roster entry inactive) => the assignment stops being usable at once.
+  worker.assignments[0].contract!.rosterActive = false;
+  await assert.rejects(w.access.authorize(ws, 'ticket.lookup', { institution: 'temple-a' }), { status: 403 });
+  await assert.rejects(w.signIn('worker', 'c@a'), { status: 403 });
+  worker.assignments[0].contract!.rosterActive = true;
+  await w.access.authorize(ws, 'ticket.lookup', { institution: 'temple-a' });
+  w.advance(11 * day);                                                                      // contract end date passes
+  await assert.rejects(w.access.authorize(ws, 'ticket.lookup', { institution: 'temple-a' }), { status: 401 });   // 4h session already over; fresh sign-in below
+  await assert.rejects(w.signIn('worker', 'c@a'), { status: 403 });
+  w.advance(-11 * day);
+  const es = await w.signIn('worker2', 'c@a');
+  w.advance(2 * day);
+  await assert.rejects(w.signIn('worker2', 'c@a'), { status: 403 });
+  w.advance(-2 * day);
+  // Explicit revocation by an access administrator ends sessions and is evidenced with the reason and subject.
+  const as = await w.signIn('admin', 'acc@a');
+  await assert.rejects(w.access.revokeAssignment(as, 'admin', 'acc@a', 'offboarding'), { status: 403 });   // not yourself
+  await assert.rejects(w.access.revokeAssignment(as, 'worker2', 'c@a', 'because' as never), { status: 400 });
+  await w.access.revokeAssignment(as, 'worker2', 'c@a', 'offboarding');
+  await assert.rejects(w.access.authorize(es, 'ticket.lookup', { institution: 'temple-a' }), { status: 401 });
+  const log = await w.evidence.all();
+  const done = log.find(e => e.action === 'assignment_revoked' && e.outcome === 'allowed');
+  assert.ok(done && done.actor === 'admin' && done.reason === 'offboarding' && done.detail?.subject === 'worker2' && done.assignmentId === 'c@a');
+  assert.ok(log.some(e => e.action === 'authorize:ticket.lookup' && e.outcome === 'denied' && e.reason === 'contract_ended'));
+});
+
+test('print verification is bound to the worker, the counter and the session', async () => {
+  const printer = person('printer', asg('p@a', 'print-operator', 'temple-a', ['ticket.print'], { station: 'counter-1' }));
+  const sessions = new Map<string, Session>();
+  const store: Store = {
+    account: async id => id === 'printer' ? printer : null, async newAttempt() { return true; }, async consumeAttempt() { return null; },
+    async newSession(s) { sessions.set(s.key, s); }, async session(k) { return sessions.get(k) ?? null; }, async rotateSession() { return true; }, async deleteSession() {}, async audit() {},
+  };
+  let now = new Date(t0);
+  const access = makeAccess(store, {} as Providers, true, () => now, memoryEvidence(), { devShortcut: false });
+  const raw = 'raw-token';
+  const { createHash } = await import('node:crypto');
+  const key = createHash('sha256').update(raw).digest('hex');
+  sessions.set(key, { key, attemptId: 'a1', accountId: 'printer', assignmentId: 'p@a', enrollment: '', expiresAt: new Date(t0.getTime() + 3600000), epoch: 0 });
+  await assert.rejects(access.requirePrintVerification(raw, 'counter-1'), { status: 403 });                    // nothing verified yet
+  sessions.get(key)!.verified = { purpose: 'print:counter-1', at: now };
+  assert.deepEqual(await access.requirePrintVerification(raw, 'counter-1'), { actor: 'printer', bypass: false });
+  await assert.rejects(access.requirePrintVerification(raw, 'counter-2'), { status: 403 });                    // another counter
+  sessions.get(key)!.verified = { purpose: 'print:counter-2', at: now };
+  await assert.rejects(access.requirePrintVerification(raw, 'counter-1'), { status: 403 });                    // verification for a different counter
+  sessions.get(key)!.verified = { purpose: 'print:counter-1', at: now };
+  now = new Date(now.getTime() + 121000);
+  await assert.rejects(access.requirePrintVerification(raw, 'counter-1'), { status: 403 });                    // stale: fresh challenge needed
 });

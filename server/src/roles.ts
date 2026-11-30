@@ -27,6 +27,8 @@ export type Assignment = Scope & {
   validUntil?: Date;
   revoked?: boolean;
   authority?: Authority[];
+  // Contracted workers: linked to the vendor, active roster entry and sponsoring temple. Access ends with the contract or roster eligibility.
+  contract?: { vendor: string; rosterRef: string; sponsorInstitution: string; endsOn: Date; rosterActive: boolean; duties: string[] };
   // Present on acting/delegated assignments. A delegated assignment can never be delegated again.
   delegation?: { fromPersonId: string; fromAssignmentId: string; instrument: string };
 };

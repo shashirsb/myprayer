@@ -226,6 +226,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           await access.revokeDelegation(session, field(body.account, 160), field(body.assignment, 160));
           return respond(res, 200, { revoked: true });
         }
+        case '/v1/lifecycle/revoke-assignment': {
+          const body = await json(req);
+          await access.revokeAssignment(session, field(body.account, 160), field(body.assignment, 160), field(body.reason, 40) as 'offboarding');
+          return respond(res, 200, { revoked: true });
+        }
         case '/v1/access/check': {
           const body = await json(req);
           await access.authorize(session, field(body.permission, 120), {

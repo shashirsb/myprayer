@@ -142,7 +142,7 @@ test('an auditor can reconstruct sign-in, verification, role selection, denials 
   // Gaps are explicit, not claimed.
   assert.deepEqual(report.delegationChanges, []);
   const gaps = report.notImplemented.map(g => g.action);
-  for (const missing of ['delegation grant / revoke', 'roster import (assignment grant)', 'assignment revocation / expiry event']) assert.ok((gaps as string[]).includes(missing), missing);
+  for (const missing of ['grant approval / offboarding workflow', 'roster import (assignment grant)', 'session idle expiry']) assert.ok((gaps as string[]).includes(missing), missing);
   // Nothing secret or biometric in the chain.
   assert.doesNotMatch(JSON.stringify(events), /enr-cashier|\/9j\/|"(password|otp|code|frames?)":/i);
   // Every event carries the policy version and a hash link.
@@ -216,7 +216,7 @@ test('audit reads and exports are scoped, access-controlled and themselves evide
   const pack = await (await get('/v1/audit/pack', auditor)).json() as ReturnType<typeof auditPack>;
   assert.equal(pack.manifest.fullChainVerified, true);
   assert.equal(pack.manifest.scopedContentIntact, true);
-  assert.ok(pack.lifecycleGaps.some(g => g.action === 'delegation grant / revoke'));
+  assert.ok(pack.lifecycleGaps.some(g => g.action === 'grant approval / offboarding workflow'));
   assert.doesNotMatch(JSON.stringify(pack), /enr-|password|\/9j\//);
   // The reads and the export are evidence.
   const reads = evidence.events.filter(e => e.action === 'audit.read' || e.action === 'audit.export');
