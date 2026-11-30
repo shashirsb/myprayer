@@ -152,14 +152,15 @@ evjson | jget chainOk | grep -qx true
 mongo ci_staff --eval 'JSON.stringify(db.staff_evidence.getIndexes().map(i=>i.name))' | grep -q "action_1_correlation_1"
 
 step "ClickHouse: outbox retry while the mart is down, delivery, duplicate handling and reconciliation"
-chq() { docker exec myp-ci-ch clickhouse-client --user ci --password "$chpw" "$@"; }
+. deploy/wave2/clickhouse-bootstrap.sh                                      # chq (no stdin), chsql (stdin), apply_mart_ddl (fail-fast)
 [ "$(evjson | jget outboxPending)" -gt 0 ]                                  # nothing could be delivered yet: durable queue
 docker run -d --name myp-ci-ch --network mypci_default -e CLICKHOUSE_USER=ci -e CLICKHOUSE_PASSWORD="$chpw" -e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1 clickhouse/clickhouse-server:24.8-alpine >/dev/null
 for _ in $(seq 1 60); do chq -q 'SELECT 1' >/dev/null 2>&1 && break; sleep 1; done
+[ "$(chq -q 'EXISTS TABLE myprayer_audit_events')" = 0 ]                  # the server is up and the table is deliberately absent
 sleep 12                                                                    # forwarder retries against a mart with no table yet
 [ "$(evjson | jget outboxPending)" -gt 0 ]
 sx staff node -e "import('./src/clickhouse.ts').then(m=>process.stdout.write(m.martDdl))" > "$tmp/ddl.sql"
-chq --multiquery < "$tmp/ddl.sql"
+apply_mart_ddl "$tmp/ddl.sql"                                              # fails fast if the DDL is empty or the table is not there afterwards
 wait_pending_zero
 events=$(evjson | jget events)
 final=$(chq -q 'SELECT count() FROM myprayer_audit_events FINAL')
