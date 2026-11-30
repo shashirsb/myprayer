@@ -4,7 +4,7 @@ import test from 'node:test';
 import { makeAccess } from '../src/access.ts';
 import type { Account, Attempt, Audit, PhotoEvidence, Providers, Session, Store } from '../src/access.ts';
 import { authorityAt, auditPack, auditRead, reconstruct } from '../src/audit.ts';
-import { buildEvent, forwardOutbox, genesis, memoryEvidence, memoryMart, reconcileMart, verifyChain } from '../src/evidence.ts';
+import { assertSafe, buildEvent, redactText, forwardOutbox, genesis, memoryEvidence, memoryMart, reconcileMart, verifyChain } from '../src/evidence.ts';
 import type { EvidenceInput } from '../src/evidence.ts';
 import { accessServer } from '../src/http.ts';
 
@@ -41,6 +41,25 @@ test('chain verification survives a database round trip that turns undefined int
   assert.deepEqual(verifyChain(trip), { ok: true });
   trip[1].outcome = 'denied';
   assert.equal(verifyChain(trip).ok, false);
+});
+
+// Regression for the intermittent 503: a random UUID whose last group is 12 decimal digits (about 1 in 285) used to look like a
+// government ID to the redaction guard, so a sign-in or authorization failed closed at random.
+test('structured identifiers with long digit runs are accepted; lookalike IDs in free text are still rejected', async () => {
+  const log = memoryEvidence();
+  for (const correlation of ['5dde71f8-3ba3-4f50-916d-123456789012', '00000000-0000-4000-8000-000000000000', '123456789012', 'ABCDE1234F']) {
+    await log.append({ ...base, correlation, record: correlation });
+  }
+  assert.equal(log.events.length, 4);
+  const { randomUUID } = await import('node:crypto');
+  for (let i = 0; i < 60000; i++) assertSafe({ ...base, correlation: randomUUID(), record: 'receipt-' + randomUUID() });   // ~200 of these end in 12 digits
+  await assert.rejects(log.append({ ...base, reason: 'applicant 1234 5678 9012' }), /Evidence rejected/);
+  await assert.rejects(log.append({ ...base, detail: { note: 'PAN ABCDE1234F' } }), /Evidence rejected/);
+  await assert.rejects(log.append({ ...base, correlation: 'has space' }), /malformed identifier/);
+  await assert.rejects(log.append({ ...base, actor: '/9j/' + 'A'.repeat(40) }), /malformed identifier/);
+  assert.equal(redactText('1234 5678 9012'), '[redacted]');
+  assert.equal(redactText('counter-01'), 'counter-01');
+  assert.equal(redactText('x'.repeat(300)).length, 120);
 });
 
 function fixture() {

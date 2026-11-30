@@ -106,16 +106,23 @@ export async function mongoCredentials(db: Db): Promise<CredentialStore> {
     find: (field, value) => credentials.findOne({[field]:value}),
     async limit(key, now, maximum) {
       const minute = Math.floor(now.getTime() / 60000);
-      try {
-        return !!await limits.findOneAndUpdate(
-          {_id: key + ':' + minute, count: {$lt:maximum}},
-          {$inc:{count:1}, $setOnInsert:{expiresAt:new Date((minute+2)*60000)}},
-          {upsert:true, returnDocument:'after'},
-        );
-      } catch (error) {
-        if (error instanceof MongoServerError && error.code === 11000) return false;
-        throw error;
+      const _id = key + ':' + minute;
+      // Two requests can race to create the first counter for a minute: the loser retries against the existing document
+      // instead of being treated as rate-limited.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          return !!await limits.findOneAndUpdate(
+            {_id, count: {$lt:maximum}},
+            {$inc:{count:1}, $setOnInsert:{expiresAt:new Date((minute+2)*60000)}},
+            {upsert:true, returnDocument:'after'},
+          );
+        } catch (error) {
+          if (!(error instanceof MongoServerError && error.code === 11000)) throw error;
+          const existing = await limits.findOne({_id});
+          if (existing && existing.count >= maximum) return false;
+        }
       }
+      return false;
     },
     async issue(otp) { await codes.insertOne(otp); },
     consume: (id, digest, now) => codes.findOneAndDelete({id,digest,expiresAt:{$gt:now}}),

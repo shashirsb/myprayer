@@ -6,6 +6,7 @@ import { accessServer } from './http.ts';
 import { mongoOversight } from './oversight.ts';
 import { mongoStore } from './mongo.ts';
 import { startupRefusals } from './mode.ts';
+import { syntheticPresent } from './leftover-guard.ts';
 import { mongoEvidence } from './evidence-mongo.ts';
 import { forwardOutbox } from './evidence.ts';
 import { clickhouseSink } from './clickhouse.ts';
@@ -37,17 +38,21 @@ async function launch() {
   try {
     await db.connect();
     const database = db.db(required('MONGODB_DB'));
+    // Outside development, synthetic data must be removed (see src/cutover.ts) before the service starts.
+    if (mode !== 'development' && await syntheticPresent(database)) { console.error('staff_access_refused: synthetic data present'); throw new Error('refused'); }
     const key = required('STAFF_CREDENTIAL_HMAC_KEY');
     if (Buffer.byteLength(key) < 32) throw new Error('Credential HMAC key must have at least 32 bytes');
     const [store, oversight, credentials, evidence] = await Promise.all([mongoStore(database), mongoOversight(database), mongoCredentials(database), mongoEvidence(database)]);
     const server = accessServer(makeAccess(store, providers, mode === 'development', () => new Date(), evidence, {
       fullAuth: process.env.MYPRAYER_FULL_AUTH === 'enabled', devShortcut: process.env.MYPRAYER_DEV_SHARED_LOGIN === 'enabled',
     }), origin.origin, oversight,
-      credentialService(credentials, key, mode === 'development'), mode === 'development', evidence);
+      credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
+      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; });
     // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
     let forwarder: NodeJS.Timeout | undefined;
     if (process.env.CLICKHOUSE_URL) {
-      const sink = clickhouseSink(process.env.CLICKHOUSE_URL, required('CLICKHOUSE_USER'), required('CLICKHOUSE_PASSWORD'));
+      // Plain HTTP to ClickHouse is accepted only in development (the isolated CI stack); anything else needs HTTPS.
+      const sink = clickhouseSink(process.env.CLICKHOUSE_URL, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '', fetch, mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only');
       let busy = false;
       forwarder = setInterval(() => { if (busy) return; busy = true; void forwardOutbox(evidence, sink).catch(() => undefined).finally(() => { busy = false; }); }, 5000);
       forwarder.unref();

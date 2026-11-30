@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+import { redactText } from './evidence.ts';
 import type { EvidenceLog } from './evidence.ts';
 import type { Assignment, Resource } from './roles.ts';
 export type { Assignment, Scope } from './roles.ts';
@@ -11,6 +12,8 @@ export type Account = {
   enabled: boolean;
   enrollment: string | null;
   developmentTester?: boolean;
+  // Synthetic fixture persona (isolated development only). Ineligible everywhere else.
+  synthetic?: boolean;
   assignments: Assignment[];
 };
 export type Entry = 'username-password' | 'username-otp' | 'phone-otp';
@@ -91,15 +94,21 @@ export type AccessOptions = {
   fullAuth?: boolean;
   // Development-only shared test login (no OTP, no camera). Never honoured outside development.
   devShortcut?: boolean;
+  // Identifier source; injectable so tests can force awkward ids. Defaults to random UUIDs.
+  newId?: () => string;
 };
 
 export function makeAccess(store: Store, providers: Providers, development: boolean, clock = () => new Date(), evidence?: EvidenceLog, options: AccessOptions = {}) {
   const available = development || options.fullAuth === true;
   const devShortcut = development && options.devShortcut === true;
+  const newId = options.newId ?? randomUUID;
   const gate = () => { if (!available) throw new AccessError(503, 'full_authentication_not_enabled'); };
+  // Synthetic personas seen so far; their evidence is tagged so the test actor is recorded separately from the selected role and scope.
+  const syntheticActors = new Set<string>();
   async function eligibleAccount(id: string) {
     const account = await store.account(id);
-    return account?.enabled && (!account.developmentTester || development) ? account : null;
+    if (account?.developmentTester || account?.synthetic) syntheticActors.add(account.personId);
+    return account?.enabled && ((!account.developmentTester && !account.synthetic) || development) ? account : null;
   }
   async function record(event: Omit<Audit, 'at'>) {
     const at = clock();
@@ -112,10 +121,11 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       jurisdiction: event.jurisdiction, station: event.station, correlation: event.attemptId, policyVersion: event.policyVersion ?? policyVersion, at,
       detail: {
         event: event.event,
+        ...(event.actor && syntheticActors.has(event.actor) ? { syntheticActor: true } : {}),
         ...(event.permission ? { permission: event.permission } : {}),
         ...(event.method ? { method: event.method } : {}),
-        ...(event.requestedInstitution ? { requestedInstitution: event.requestedInstitution } : {}),
-        ...(event.authorityReference ? { authorityReference: event.authorityReference } : {}),
+        ...(event.requestedInstitution ? { requestedInstitution: redactText(event.requestedInstitution) } : {}),
+        ...(event.authorityReference ? { authorityReference: redactText(event.authorityReference) } : {}),
         ...(event.validFrom ? { validFrom: event.validFrom } : {}),
         ...(event.validUntil ? { validUntil: event.validUntil } : {}),
         ...(event.grantedPermissions ? { grantedPermissions: event.grantedPermissions } : {}),
@@ -140,7 +150,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   }
   async function start(firstFactor: () => Promise<PrimaryProof>) {
       gate();
-      const id = randomUUID();
+      const id = newId();
       const primary = await firstFactor().catch((error: unknown) =>
         deny(id, 'first_factor', error instanceof AccessError ? error.status : 503,
           error instanceof AccessError && error.status < 500 ? error.message : 'first_factor_unavailable'),
@@ -171,11 +181,11 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // Development-only: the shared test operator signs in with username + password alone. Evidence marks it as a shortcut.
     async devSession(firstFactor: () => Promise<PrimaryProof>) {
       if (!devShortcut) throw new AccessError(404, 'not_found');
-      const id = randomUUID();
+      const id = newId();
       const primary = await firstFactor().catch((error: unknown) =>
         deny(id, 'dev_shortcut', error instanceof AccessError ? error.status : 503, error instanceof AccessError && error.status < 500 ? error.message : 'first_factor_unavailable'));
       const account = await eligibleAccount(primary.accountId);
-      if (!account?.developmentTester) return deny(id, 'dev_shortcut', 403, 'development_operator_required', account?.personId);
+      if (!account?.developmentTester && !account?.synthetic) return deny(id, 'dev_shortcut', 403, 'development_operator_required', account?.personId);
       const session = token();
       await record({ attemptId: id, actor: account.personId, event: 'dev_shortcut', outcome: 'allowed', reason: 'development_only_no_otp_no_camera', method: 'username-password' });
       await store.newSession({ key: keyOf(session), attemptId: id, accountId: account.id, enrollment: account.enrollment ?? '', expiresAt: after(clock(), sessionSeconds), devShortcut: true });
@@ -186,7 +196,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const { account, session } = await context(raw);
       if (session.devShortcut) return { satisfied: true as const, bypass: true as const };
       if (!account.enrollment) return deny(session.attemptId, 'step_up', 403, 'photo_enrollment_required', account.personId);
-      const id = randomUUID();
+      const id = newId();
       const photo = await providers.startPhoto(id, account.enrollment).catch(() => deny(session.attemptId, 'step_up', 503, 'photo_provider_unavailable', account.personId));
       const raw2 = token();
       if (!await store.newAttempt({ id, key: keyOf(raw2), primaryReceipt: keyOf('stepup:' + id), accountId: account.id, enrollment: account.enrollment, photoId: photo.id, expiresAt: after(clock(), attemptSeconds) })) {

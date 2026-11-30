@@ -27,21 +27,33 @@ export interface OutboxSource {
 export interface MartSink { write(rows: MartRow[]): Promise<void> }
 
 // Credentials, government-ID values and biometric material must never enter evidence.
+// Keys are checked everywhere. Value patterns are checked only in free text (reason, detail) because structured identifiers
+// (UUID correlation ids, receipt numbers) legitimately contain digit runs; those are format-checked instead.
 const forbiddenKey = /pass(word)?|otp|secret|token|biometric|template|photo|frame|face|aadhaar|aadhar|passport|licen[cs]e|govid|national.?id|pan.?card|enrol|credential|hmac|cookie/i;
-const forbiddenValue = [/\/9j\/[A-Za-z0-9+/]{20,}/, /\b\d{4}\s?\d{4}\s?\d{4}\b/, /\b[A-Z]{5}[0-9]{4}[A-Z]\b/];
+const forbiddenValue = [/\/9j\/[A-Za-z0-9+/]{20,}/, /(?<![\w-])\d{4}[ -]?\d{4}[ -]?\d{4}(?![\w-])/, /(?<![\w-])[A-Z]{5}[0-9]{4}[A-Z](?![\w-])/];
+const identifier = /^[\w.:@/-]{1,128}$/;
+const identifierFields = ['actor', 'action', 'role', 'assignmentId', 'institution', 'jurisdiction', 'station', 'record', 'corrects', 'correlation', 'policyVersion'] as const;
+const hasSensitiveText = (text: string) => forbiddenValue.some(pattern => pattern.test(text));
+// For request-derived text that must be recorded but may carry a lookalike value: redact instead of failing the request.
+export const redactText = (text: string, max = 120) => hasSensitiveText(text) || !/^[\w.:@/ ,-]*$/.test(text) ? '[redacted]' : text.slice(0, max);
 export function assertSafe(input: EvidenceInput) {
-  const scan = (value: unknown, path: string) => {
+  const scan = (value: unknown, path: string, free: boolean) => {
     if (typeof value === 'string') {
-      if (forbiddenValue.some(pattern => pattern.test(value))) throw new Error('Evidence rejected: sensitive value in ' + path);
-    } else if (Array.isArray(value)) value.forEach((item, i) => scan(item, path + '[' + i + ']'));
+      if (free && hasSensitiveText(value)) throw new Error('Evidence rejected: sensitive value in ' + path);
+    } else if (Array.isArray(value)) value.forEach((item, i) => scan(item, path + '[' + i + ']', free));
     else if (value && typeof value === 'object' && !(value instanceof Date)) {
       for (const [key, item] of Object.entries(value)) {
         if (forbiddenKey.test(key)) throw new Error('Evidence rejected: sensitive field ' + path + '.' + key);
-        scan(item, path + '.' + key);
+        scan(item, path + '.' + key, free || key === 'detail' || key === 'reason');
       }
     }
   };
-  scan({ ...input, at: undefined }, 'evidence');
+  scan({ ...input, at: undefined }, 'evidence', false);
+  for (const field of identifierFields) {
+    const value = input[field];
+    if (value !== undefined && (typeof value !== 'string' || !identifier.test(value) || value.startsWith('/9j/'))) throw new Error('Evidence rejected: malformed identifier ' + field);
+  }
+  for (const approval of input.approvals ?? []) if (!identifier.test(approval)) throw new Error('Evidence rejected: malformed identifier approvals');
 }
 const canonical = (value: unknown): string => Array.isArray(value) ? '[' + value.map(canonical).join(',') + ']'
   : value && typeof value === 'object' ? '{' + Object.keys(value).sort().filter(k => { const v = (value as Record<string, unknown>)[k]; return v !== undefined && v !== null; })

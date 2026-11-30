@@ -58,7 +58,7 @@ function field(value: unknown, max: number) {
   return value;
 }
 
-export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog) {
+export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>) {
   const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
@@ -129,6 +129,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
           'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
         return res.end(page);
+      }
+      // Readiness: dependencies (database, evidence indexes) answer. /healthz stays a pure liveness probe.
+      if (req.method === 'GET' && path === '/readyz') {
+        const ok = ready ? await ready().catch(() => false) : true;
+        return respond(res, ok ? 200 : 503, { ready: ok });
       }
       if (req.method === 'GET' && path === '/healthz') return respond(res, 200, { ok: true });
       if (req.method === 'GET' && path === '/v1/session') return respond(res, 200, await access.profile(session));

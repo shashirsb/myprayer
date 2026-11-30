@@ -12,6 +12,7 @@ try {
   const events = await log.all();
   const chain = verifyChain(events);
   const pending = (await log.pending(100000)).length;
-  console.log(JSON.stringify({ events: events.length, chainOk: chain.ok, head: events.at(-1)?.hash ?? null, outboxPending: pending }));
+  const indexes = (await client.db(name).collection('staff_evidence').indexes()).map(i => (i.name ?? '') + (i.unique ? ':unique' : ''));
+  console.log(JSON.stringify({ events: events.length, chainOk: chain.ok, head: events.at(-1)?.hash ?? null, outboxPending: pending, indexes }));
   process.exitCode = chain.ok ? 0 : 1;
 } catch { console.error('verify_evidence_failed'); process.exitCode = 2; } finally { await client.close(); }

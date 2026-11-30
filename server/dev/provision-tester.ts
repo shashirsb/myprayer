@@ -2,9 +2,10 @@
 import { access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MongoClient } from 'mongodb';
-import { hashStaffPassword, mongoCredentials } from './credentials.ts';
-import { mongoStore } from './mongo.ts';
-import { developmentAssignments } from './roles.ts';
+import { hashStaffPassword, mongoCredentials } from '../src/credentials.ts';
+import { mongoStore } from '../src/mongo.ts';
+import { developmentAssignments } from '../src/roles.ts';
+import { buildRoster, fixtureId } from './roster.ts';
 
 async function provision() {
   if (process.env.MYPRAYER_ENVIRONMENT !== 'development' || process.env.NODE_ENV === 'production') throw Error('Development only');
@@ -21,11 +22,15 @@ async function provision() {
     if (!process.env.MONGODB_DB) throw Error('Database required');
     const db = client.db(process.env.MONGODB_DB);
     await Promise.all([mongoStore(db), mongoCredentials(db)]);
+    // institution "synthetic" seeds the super test user with every role at every synthetic tenant (explicit selection, normal RBAC after).
+    const synthetic = institution === 'synthetic';
     await client.withSession(session => session.withTransaction(async () => {
-      await db.collection('staff_accounts').insertOne({id:'development-tester', personId:'development-tester',
-        enabled:true, developmentTester:true, enrollment, assignments:developmentAssignments(institution, jurisdiction)}, {session});
-      await db.collection('staff_credentials').insertOne({accountId:'development-tester', login:login.toLowerCase(),
-        demoOtpPhone:'demo-000001', passwordHash:hash}, {session});
+      const flags = { synthetic: true, fixtureId };
+      const account = synthetic ? { ...buildRoster().superUser, enrollment } : {id:'development-tester', personId:'development-tester',
+        enabled:true, developmentTester:true, ...flags, enrollment, assignments:developmentAssignments(institution, jurisdiction)};
+      await db.collection('staff_accounts').replaceOne({id:'development-tester'}, account, {session, upsert:true});
+      await db.collection('staff_credentials').replaceOne({accountId:'development-tester'}, {accountId:'development-tester', login:login.toLowerCase(),
+        demoOtpPhone:'demo-000001', passwordHash:hash, ...flags}, {session, upsert:true});
     }));
   } finally { await client.close(); }
 }

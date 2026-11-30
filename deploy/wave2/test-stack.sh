@@ -39,12 +39,14 @@ for i in {1..60}; do
   sleep 1
 done
 "${compose[@]}" up -d --no-build
+# Development tooling is deliberately not in the production image; copy it into the disposable test container only.
+"${compose[@]}" cp server/dev staff:/app/dev
 for i in {1..30}; do
   if curl -fsS http://127.0.0.1:8080/healthz >/dev/null; then break; fi
   sleep 1
 done
 export CI_STAFF_PASSWORD=$(openssl rand -hex 24)
-printf '%s' "$CI_STAFF_PASSWORD" | "${compose[@]}" exec -T staff node src/provision-tester.ts tester fixture temple district
+printf '%s' "$CI_STAFF_PASSWORD" | "${compose[@]}" exec -T staff node dev/provision-tester.ts tester fixture synthetic synthetic
 node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 const origin = 'https://localhost:9443';

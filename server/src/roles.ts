@@ -169,3 +169,12 @@ export function permissionConditions(permission: string): string[] {
     ...(authorityActions.has(permission) ? ['Needs a current authority instrument and a different initiator'] : []),
   ];
 }
+
+// Read-only views used by the synthetic roster, cutover checks and tests. They do not change any grant.
+export const allRoles = (): string[] => Object.keys(roles).filter(role => roles[role].length > 0);
+export const roleTemplate = (role: string): readonly string[] => template(role);
+export const isAuthorityPermission = (permission: string) => authorityActions.has(permission);
+export const needsStation = (permission: string) => stationActions.has(permission);
+export const needsCase = (permission: string) => caseActions.has(permission);
+export const needsWorkOrder = (role: string) => assignedWorkRoles.has(role);
+export const isMinistryRole = (role: string) => ministryRoles.has(role);

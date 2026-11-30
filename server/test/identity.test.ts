@@ -15,7 +15,7 @@ const key = 'synthetic-identity-test-key-0123456789';
 const phone = '+919800000001';
 const origin = 'https://portal.example.test';
 
-async function build(opts: { development?: boolean; fullAuth?: boolean; devShortcut?: boolean; delivery?: boolean; markVerified?: boolean } = {}) {
+async function build(opts: { development?: boolean; fullAuth?: boolean; devShortcut?: boolean; delivery?: boolean; markVerified?: boolean; newId?: () => string } = {}) {
   const development = opts.development ?? false;
   const now = new Date(Date.now() - 1000);
   const accounts: Record<string, Account> = {
@@ -45,7 +45,7 @@ async function build(opts: { development?: boolean; fullAuth?: boolean; devShort
     async photoResult(id) { return photos.get(id)!; },
   };
   const evidence = memoryEvidence();
-  const access = makeAccess(store, providers, development, () => new Date(), evidence, { fullAuth: opts.fullAuth, devShortcut: opts.devShortcut });
+  const access = makeAccess(store, providers, development, () => new Date(), evidence, { fullAuth: opts.fullAuth, devShortcut: opts.devShortcut, newId: opts.newId });
   const credential = { accountId: 'staff', login: 'asha', passwordHash: await hashStaffPassword('correct horse battery staple'), phone, phoneDigest: createHmac('sha256', key).update('phone:' + phone).digest('hex') };
   const tester = { accountId: 'tester', login: 'tester', passwordHash: await hashStaffPassword('shared dev test password') };
   const codes = new Map<string, { id: string; accountId: string; digest: string; expiresAt: Date; entry?: import('../src/access.ts').Entry }>();
@@ -248,4 +248,23 @@ test('shared face/liveness step-up: other modules require a fresh verification f
   assert.equal((await dev.access.requireFreshVerification(raw(ds), 'counter.print')).bypass, true);
   session = '';
   assert.ok(AccessError);
+});
+
+test('regression: ids made only of digits never turn a sign-in, denial or authorization into a 503', async t => {
+  let n = 0;
+  const ctx = await build({ development: false, fullAuth: true, newId: () => '00000000-0000-4000-8000-' + String(123456789012 + n++) });
+  const http = await serve(t, ctx, false);
+  const first = await http.post('/v1/password', { login: 'asha', password: 'correct horse battery staple' });
+  assert.equal(first.status, 200);
+  assert.equal((await http.post('/v1/password', { login: 'asha', password: 'wrong password value' })).status, 401);   // denial path records the id too
+  const session = http.cookieOf(await http.post('/v1/photo/complete', {}, http.cookieOf(first, '__Host-myp_attempt')), '__Host-myp_session');
+  assert.ok(session);
+  // Request-derived text that looks like a government ID is redacted in evidence, and the request still gets its real answer.
+  const denied = await http.post('/v1/assignment', { assignment: '123456789012' }, session);
+  assert.equal(denied.status, 403);
+  assert.equal((await http.post('/v1/access/check', { permission: 'ticket.issue', institution: '1234 5678 9012', station: 'counter-01' }, session)).status, 403);
+  const events = await ctx.evidence.all();
+  assert.ok(events.length >= 6 && events.some(e => e.correlation === '00000000-0000-4000-8000-123456789012'));
+  assert.ok(!JSON.stringify(events).includes('1234 5678 9012') && !JSON.stringify(events).includes('"requestedInstitution":"123456789012"'));
+  assert.ok(events.some(e => e.detail?.requestedInstitution === '[redacted]'));
 });
