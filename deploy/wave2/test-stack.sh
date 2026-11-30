@@ -13,6 +13,7 @@ cleanup() {
   docker network rm mypci_default >/dev/null 2>&1 || true
   rm -rf "$tmp"
 }
+trap 'echo "failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 trap cleanup EXIT
 mkdir "$MYPRAYER_ENROLLMENTS"
 docker run --rm myprayer-check /opt/vision/bin/python -c 'import cv2,numpy as np,sys; sys.stdout.buffer.write(cv2.imencode(".jpg",np.zeros((320,320,3),np.uint8))[1].tobytes())' > "$MYPRAYER_ENROLLMENTS/fixture.jpg"
