@@ -1,0 +1,59 @@
+# One CI-driven backend deploy on the approved merge. INERT until the owner sets the repository variable BACKEND_RELEASE_ENABLED=true
+# and the variables/secrets below. Creates no cloud resources: it ships an image to the existing VM over IAP SSH and switches blue/green.
+name: Backend release
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', 'deploy/release/**']
+  workflow_dispatch:
+    inputs:
+      action:
+        description: deploy or rollback
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+permissions:
+  contents: read
+  id-token: write
+concurrency: backend-release
+jobs:
+  release:
+    if: vars.BACKEND_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Tests gate the release
+        run: npm ci && npm run check && npm test
+        working-directory: server
+      - name: Stub-host release script test
+        run: bash deploy/release/test-release.sh
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Build image
+        if: inputs.action != 'rollback'
+        run: |
+          docker build -t "myprayer-staff:${GITHUB_SHA}" server
+          docker save "myprayer-staff:${GITHUB_SHA}" | gzip > image.tar.gz
+      - name: Deploy or roll back over IAP
+        env:
+          VM: ${{ vars.GCP_VM_NAME }}
+          ZONE: ${{ vars.GCP_ZONE }}
+          PORTAL_ORIGIN: ${{ vars.PORTAL_ORIGIN }}
+          ACTION: ${{ inputs.action || 'deploy' }}
+        run: |
+          set -euo pipefail
+          ssh_opts=(--zone "$ZONE" --tunnel-through-iap --quiet)
+          gcloud compute scp "${ssh_opts[@]}" deploy/release/remote-deploy.sh "$VM:/tmp/remote-deploy.sh"
+          if [ "$ACTION" = rollback ]; then
+            gcloud compute ssh "$VM" "${ssh_opts[@]}" --command "sudo PORTAL_ORIGIN='$PORTAL_ORIGIN' bash /tmp/remote-deploy.sh rollback"
+          else
+            gcloud compute scp "${ssh_opts[@]}" image.tar.gz "$VM:/tmp/image.tar.gz"
+            gcloud compute ssh "$VM" "${ssh_opts[@]}" --command "gunzip -f /tmp/image.tar.gz && sudo PORTAL_ORIGIN='$PORTAL_ORIGIN' bash /tmp/remote-deploy.sh deploy /tmp/image.tar '${GITHUB_SHA}'"
+          fi

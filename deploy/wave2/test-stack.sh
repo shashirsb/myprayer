@@ -81,7 +81,7 @@ JS
 before=$("${compose[@]}" exec -T staff node src/verify-evidence.ts)
 echo "evidence before restart: $before"
 "${compose[@]}" restart staff
-for i in {1..30}; do curl -fsS http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
+for _ in {1..30}; do curl -fsS http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
 after=$("${compose[@]}" exec -T staff node src/verify-evidence.ts)
 echo "evidence after restart: $after"
 BEFORE="$before" AFTER="$after" node -e '
