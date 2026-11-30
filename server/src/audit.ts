@@ -15,11 +15,11 @@ export const lifecycleCoverage = [
   { action: 'audit.read / audit.export', implemented: true, note: 'reads and exports of this evidence are evidenced' },
   { action: 'roster import (assignment grant)', implemented: true, note: 'roster_import per assignment, written once; the CLI import is not exercised against a real MongoDB' },
   { action: 'assignment revocation / expiry event', implemented: true, note: 'assignment_revoked on revocation; assignment_expired written once per ended assignment by a periodic sweep; use of a closed assignment is denied with the reason' },
-  { action: 'session idle expiry', implemented: true, note: 'session_idle_expired once per session when MYPRAYER_IDLE_SECONDS is set; off until the policy value is configured' },
-  { action: 'roster workflow (propose, confirm, approve, reject, reroute, withdraw)', implemented: true, note: 'vendor sponsor or clerk, temple sponsor and grant approver are separate people; an unresolvable approval stays pending with an exception owner (approval_exception)' },
-  { action: 'delegation grant / revoke', implemented: true, note: 'acting assignments are evidenced; the maximum duration is unset pending the competent authority' },
+  { action: 'session idle expiry', implemented: true, note: 'session_idle_expired once per session; applies only when an operator configures MYPRAYER_IDLE_SECONDS (unset = no idle limit). The proposed 900 seconds is not applied' },
+  { action: 'roster workflow (propose, confirm, approve, reject, reroute, withdraw)', implemented: true, note: 'vendor sponsor or clerk, temple sponsor and grant approver are separate people; an unresolvable approval stays pending, grants nothing, and is owned by a fallback exception owner (an engineering default, not an approved rule)' },
+  { action: 'delegation grant / revoke', implemented: true, note: 'acting assignments are evidenced; no maximum duration is applied unless configured (proposed 90 days is not applied)' },
   { action: 'session end (handover, transfer, offboarding)', implemented: true, note: 'sessions_ended with reason and subject' },
-  { action: 'offboarding approval chain / delegation approval', implemented: false, note: 'the blueprint defines no approval step for either; revocation and delegation are single-step with their own permissions' },
+  { action: 'offboarding approval chain / delegation approval', implemented: false, note: 'the blueprint defines no approval step; revocation and delegation are single-step engineering defaults awaiting governance approval' },
 ] as const;
 
 type Actor = { personId: string };
@@ -68,13 +68,30 @@ export async function auditRead(access: Access, evidence: EvidenceLog, session: 
     detail: { returned: visible.length, chainOk: chain.ok, filterHash: createHash('sha256').update(JSON.stringify({ i: assignment.institution, j: assignment.jurisdiction ?? '' })).digest('hex').slice(0, 16) } });
   return { active, visible, chain, headHash: all.at(-1)?.hash ?? null, totalInChain: all.length };
 }
-export function auditPack(read: Awaited<ReturnType<typeof auditRead>>, generatedAt = new Date()) {
+// Policy values and routes the blueprints do not settle. State vocabulary:
+//   unset                        - no value configured; the behaviour is off or unbounded as stated, nothing is granted by default
+//   configured-not-approved      - an operator set a value; it is in force but no governance body has approved it
+//   engineering-default          - built-in behaviour chosen by engineering; in force, awaiting governance approval
+//   awaiting-governance-decision - not built, or built only as the pending/no-grant fallback, until a decision exists
+export type EffectivePolicy = { idleSeconds?: number; maxDelegationDays?: number; exceptionOwnerPermission: string };
+export function policyDecisions(effective: EffectivePolicy) {
+  const configured = (value: number | undefined, unit: string) => value === undefined ? { state: 'unset' as const, configuredValue: null } : { state: 'configured-not-approved' as const, configuredValue: value + ' ' + unit };
+  return [
+    { id: 'idle-timeout', reference: 'roles blueprint s.5 item 3 (silent)', ...configured(effective.idleSeconds, 'seconds'), proposedValue: '900 seconds', proposedApplied: false, effect: 'unset: sessions end only at their 4-hour lifetime' },
+    { id: 'max-delegation-days', reference: 's.1 Administrator, s.4 Authority, s.6 (silent)', ...configured(effective.maxDelegationDays, 'days'), proposedValue: '90 days', proposedApplied: false, effect: 'unset: bounded only by the delegator\'s own end date and the instrument validity' },
+    { id: 'exception-owner', reference: 's.3 "exception owner" (no owner rule given)', state: 'engineering-default' as const, configuredValue: 'holder of ' + effective.exceptionOwnerPermission + ', else the department authority register', proposedValue: null, proposedApplied: false, effect: 'fallback only: the request stays pending and nothing is granted' },
+    { id: 'session-end and offboarding permissions', reference: 's.2 admin row, s.3 (no approval step defined)', state: 'engineering-default' as const, configuredValue: 'single step by staff.session.end / staff.offboard', proposedValue: null, proposedApplied: false, effect: 'in force; an approval chain, if governance defines one, is not built' },
+    { id: 'offboarding approval chain / delegation approval', reference: 's.2, s.3 (not defined)', state: 'awaiting-governance-decision' as const, configuredValue: null, proposedValue: null, proposedApplied: false, effect: 'not built' },
+  ];
+}
+export function auditPack(read: Awaited<ReturnType<typeof auditRead>>, generatedAt = new Date(), policy?: EffectivePolicy) {
   const contentIntact = read.visible.every(event => { const { hash, ...rest } = event; return hashEvent(rest) === hash; });
   return {
     manifest: { generatedAt: generatedAt.toISOString(), scope: { institution: read.active!.institution, jurisdiction: read.active!.jurisdiction ?? null, role: read.active!.role },
       events: read.visible.length, fullChainVerified: read.chain.ok, scopedContentIntact: contentIntact, chainHeadAtExport: read.headHash,
       note: 'Scoped packs omit out-of-scope events. Chain continuity is verified over the whole chain by the custodian; each included event is individually verifiable.' },
     lifecycleGaps: lifecycleCoverage.filter(item => !item.implemented),
+    ...(policy ? { policyDecisions: policyDecisions(policy) } : {}),
     events: read.visible,
   };
 }

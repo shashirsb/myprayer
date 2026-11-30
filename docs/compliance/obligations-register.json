@@ -1,6 +1,6 @@
 {
  "register": "MyPrayer obligations and controls register",
- "version": "0.3.0",
+ "version": "0.3.1",
  "updated": "2026-11-30",
  "purpose": "Tracks legal and departmental obligations that MyPrayer controls are mapped to. It makes NO claim of government compliance or pilot readiness. Sources marked verified were read on the stated date from the stated URL; court-order status (stays, later orders, appeals) is unverified for every case. Formal verification and departmental confirmation happen after the complete build.",
  "classifications": [
@@ -1040,7 +1040,7 @@
     "server/test/lifecycle.test.ts::counter handover",
     "server/test/lifecycle.test.ts::assignment revocation and contract linkage"
    ],
-   "note": "Which roles may end sessions, and the offboarding steps, are product assumptions awaiting the department."
+   "note": "Single-step session end and offboarding by staff.session.end / staff.offboard are engineering defaults awaiting governance approval; the blueprint defines no approval chain."
   },
   {
    "category": "access",
@@ -1077,7 +1077,7 @@
     "server/test/lifecycle.test.ts::delegation: an acting officer",
     "server/test/lifecycle.test.ts::no delegation duration is assumed"
    ],
-   "note": "No maximum duration is assumed (option unset). Approval step for delegation is not defined by the blueprint; engineering default is none beyond a delegable instrument and no re-delegation."
+   "note": "No maximum duration is applied unless an operator configures one (proposed 90 days is not applied). The blueprint defines no approval step for delegation; the engineering default is a delegable instrument and no re-delegation, awaiting governance approval."
   },
   {
    "category": "access",
@@ -1114,7 +1114,7 @@
     "server/test/lifecycle.test.ts::small-temple remote approval",
     "server/test/lifecycle-roster.test.ts::exception routing"
    ],
-   "note": "Decisions only, never operations, never own request. When no approver resolves, the request stays pending with an exception owner (temple operating head, else the department authority register); the owner rule is an assumption."
+   "note": "Decisions only, never operations, never own request. When no approver resolves, the request stays pending and grants nothing; the exception-owner rule (temple operating head, else the department authority register) is an engineering fallback awaiting governance approval, not an approved rule."
   },
   {
    "category": "access",
@@ -1221,11 +1221,12 @@
    "tests": [
     "server/test/lifecycle-roster.test.ts::assignment expiry evidence",
     "server/test/lifecycle-roster.test.ts::roster import evidence",
-    "server/test/lifecycle-roster.test.ts::idle expiry"
+    "server/test/lifecycle-roster.test.ts::idle expiry",
+    "server/test/lifecycle-roster.test.ts::policy decisions"
    ],
    "evidence": [],
    "postBuildReview": "required",
-   "note": "Unit-tested with in-memory stores. The Mongo once-only marks (positional array updates), the CLI import and the idle timeout value are not verified on a real MongoDB; the timeout is unset until configured."
+   "note": "Unit-tested with in-memory stores; the packaged script now covers real-MongoDB idempotency and atomicity but has not been run. The idle timeout is unset until an operator configures it; a configured value is in force but not governance-approved, and the proposed 900 seconds is not applied."
   }
  ]
 }

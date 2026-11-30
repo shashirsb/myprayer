@@ -144,6 +144,13 @@ done < "$tmp/logins.txt"
 curl -fsS http://127.0.0.1:8080/readyz >/dev/null
 evjson | tee "$tmp/ev2.json" | jget chainOk | grep -qx true
 
+step "lifecycle against real MongoDB: raced retries are idempotent, state moves are atomic, exceptions stay pending, evidence is written once"
+sx staff node dev/packaged-lifecycle.ts | tee "$tmp/lifecycle.txt"
+grep -q "packaged lifecycle checks passed" "$tmp/lifecycle.txt"
+evjson | jget chainOk | grep -qx true
+[ "$(mongo ci_staff --eval 'db.staff_roster_requests.countDocuments({})')" -ge 2 ]
+mongo ci_staff --eval 'JSON.stringify(db.staff_evidence.getIndexes().map(i=>i.name))' | grep -q "action_1_correlation_1"
+
 step "ClickHouse: outbox retry while the mart is down, delivery, duplicate handling and reconciliation"
 chq() { docker exec myp-ci-ch clickhouse-client --user ci --password "$chpw" "$@"; }
 [ "$(evjson | jget outboxPending)" -gt 0 ]                                  # nothing could be delivered yet: durable queue

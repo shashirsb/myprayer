@@ -196,3 +196,39 @@ test('roster import evidence: one event per assignment, written once even if the
   assert.equal(events.length, 2);
   assert.ok(events.every(e => e.actorType === 'service' && e.detail?.subject === 'p1'));
 });
+
+test('a missing approver, instrument or policy keeps the request pending and grants nothing', async () => {
+  const c = cast();
+  const noInstrument = person('weak', asg('ga@a', 'grant-approver', 'temple-a', ['staff.assignment.approve']));                          // approver role, but no authority instrument
+  const w = world([c.vendor, c.sponsor, noInstrument, c.worker, c.head]);
+  const { requestId } = await w.access.roster.propose(await w.signIn('vendor-sponsor', 'vs@a'), proposal());
+  const state = await w.access.roster.confirm(await w.signIn('temple-sponsor', 'ts@a'), requestId);
+  assert.equal(state.state, 'exception');                                                                                                // an approver without an instrument does not resolve
+  await assert.rejects(w.access.roster.approve(await w.signIn('weak', 'ga@a'), requestId), { status: 403 });
+  assert.equal(c.worker.assignments.length, 0);
+  assert.equal(w.requests.get(requestId)!.state, 'exception');
+  // Expired request: even a valid approver cannot grant it.
+  const ok = cast(); const w2 = world([ok.vendor, ok.sponsor, ok.approver, ok.worker, ok.head]);
+  const r2 = await w2.access.roster.propose(await w2.signIn('vendor-sponsor', 'vs@a'), proposal({ key: 'request-key-9', validUntil: new Date(t0.getTime() + day) }));
+  await w2.access.roster.confirm(await w2.signIn('temple-sponsor', 'ts@a'), r2.requestId);
+  const as = await w2.signIn('approver', 'ga@a');
+  w2.advance(2 * day);
+  await assert.rejects(w2.access.roster.approve(await w2.signIn('approver', 'ga@a'), r2.requestId), { status: 400 });
+  void as;
+  assert.equal(ok.worker.assignments.length, 0);
+});
+
+test('policy decisions are reported with their real state: unset, configured-not-approved, engineering default or awaiting a decision', async () => {
+  const { policyDecisions } = await import('../src/audit.ts');
+  const unset = policyDecisions({ exceptionOwnerPermission: 'temple.operations.read' });
+  const idle = unset.find(p => p.id === 'idle-timeout')!;
+  assert.equal(idle.state, 'unset'); assert.equal(idle.configuredValue, null); assert.equal(idle.proposedValue, '900 seconds'); assert.equal(idle.proposedApplied, false);
+  const set = policyDecisions({ idleSeconds: 600, maxDelegationDays: 30, exceptionOwnerPermission: 'temple.operations.read' });
+  assert.deepEqual([set.find(p => p.id === 'idle-timeout')!.state, set.find(p => p.id === 'idle-timeout')!.configuredValue], ['configured-not-approved', '600 seconds']);   // configured, not the proposed 900
+  assert.equal(set.find(p => p.id === 'max-delegation-days')!.configuredValue, '30 days');
+  assert.equal(set.find(p => p.id === 'exception-owner')!.state, 'engineering-default');
+  assert.equal(set.find(p => p.id === 'offboarding approval chain / delegation approval')!.state, 'awaiting-governance-decision');
+  assert.ok(set.every(p => p.proposedApplied === false));
+  const w = world([person('x')], { idleSeconds: 600 });
+  assert.equal(w.access.policy().idleSeconds, 600); assert.equal(w.access.policy().maxDelegationDays, undefined);
+});

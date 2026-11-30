@@ -26,13 +26,18 @@ Templates present for state oversight reader, jurisdiction reviewer, sanctioner,
 (executive officer), access administrator, module supervisors, cashier, print operator, gate verifier, accountant and service workers, with separate action permissions
 (`ticket.print`, `ticket.reprint.approve`, `admission.redeem`, `refund.approve`). Seeded temporary and vendor roles carry expiry in the synthetic roster. Job titles grant nothing.
 
-## Unresolved decisions (the blueprints are silent; nothing is granted by default)
-| # | Decision | Where it bites | Proposed default (not applied) |
-|---|---|---|---|
-| 1 | Maximum acting-assignment length | s.1 Administrator, s.4 Authority "delegation constraints", s.6 | Cap of 90 days via `maxDelegationDays`; today unset, bounded only by the delegator's end date |
-| 2 | Approval step for delegation and for offboarding | s.2 admin row ("authorised approver signs sensitive grants"), s.3 | Offboarding stays single-step by `staff.offboard`; delegation needs a delegable instrument only |
-| 3 | Idle session timeout | s.5 item 3, s.2 handover | 900 s via `MYPRAYER_IDLE_SECONDS`; today off |
-| 4 | Who is the exception owner | s.3 "exception owner" | Temple operating head (`temple.operations.read`), else department authority register |
-| 5 | Which roles may end sessions | s.2 last paragraph | Access administrator and ticketing supervisor, as built |
-| 6 | Recovery after a failed camera check | s.5 item 3 | Named supervisor re-verifies; needs the real-camera work |
-| 7 | Officer replacement reassigns pending work | s.3 last paragraph | Belongs to the modules that own the work items |
+## Policy state: what is configured, what is an engineering default, what awaits governance
+The audit pack carries `policyDecisions` with the same vocabulary. Nothing below grants authority by default; where a policy or approver is missing, the item stays pending.
+
+| Item | State | In force today | Proposed (not applied) | Blueprint reference |
+|---|---|---|---|---|
+| Idle session timeout | **unset** unless an operator configures `MYPRAYER_IDLE_SECONDS`; a configured value is *configured, not approved* | no idle limit (sessions end at their 4-hour lifetime) | 900 seconds | s.5 item 3 (silent) |
+| Maximum acting-assignment length | **unset** unless `maxDelegationDays` is configured | bounded by the delegator's end date and the instrument validity | 90 days | s.1, s.4, s.6 (silent) |
+| Exception owner when no approver resolves | **engineering default** (fallback) | request stays pending, nothing granted; owner is the holder of `temple.operations.read`, else the department authority register | none | s.3 "exception owner" (no rule given) |
+| Session end and offboarding by single permission (`staff.session.end`, `staff.offboard`) | **engineering default** | in force, evidenced | none | s.2 admin row, s.3 (no approval step defined) |
+| Approval chain for offboarding or delegation | **awaiting governance decision** | not built | none | s.2, s.3 |
+| Roster role designations (`temple-sponsor`, `vendor-roster-sponsor`) | engineering mapping | in force | none | s.2 contracted work, s.3 |
+| Recovery after a failed camera check | awaiting governance decision; needs the real-camera work | printing stays locked | named supervisor re-verifies | s.5 item 3 |
+| Officer replacement reassigns pending work | awaiting the work modules | not built | belongs to the modules that own work items | s.3 last paragraph |
+
+Scale note: the approver lookup reads at most 500 candidate accounts per query. If it ever truncated, the effect is a request routed to the fallback exception owner (pending, nothing granted), never a grant. Revisit with real roster sizes.

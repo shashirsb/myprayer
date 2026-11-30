@@ -119,7 +119,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.method === 'GET' && evidence && (path === '/audit' || path === '/v1/audit/events' || path === '/v1/audit/pack')) {
         const read = await auditRead(access, evidence, session, path === '/v1/audit/pack' ? 'audit.export' : 'audit.read');
         if (path === '/v1/audit/pack') {
-          const pack = auditPack(read);
+          const pack = auditPack(read, new Date(), access.policy());
           res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': 'attachment; filename="audit-pack.json"', 'x-content-type-options': 'nosniff' });
           return res.end(JSON.stringify(pack));
         }

@@ -594,6 +594,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     ...lifecycle,
     sweepExpired,
     roster,
+    // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
+    policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),
     async logout(raw: string, pending = '') {
       if (raw) {
         const current = await store.session(keyOf(raw), clock());

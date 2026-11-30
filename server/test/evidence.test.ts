@@ -216,6 +216,7 @@ test('audit reads and exports are scoped, access-controlled and themselves evide
   const pack = await (await get('/v1/audit/pack', auditor)).json() as ReturnType<typeof auditPack>;
   assert.equal(pack.manifest.fullChainVerified, true);
   assert.equal(pack.manifest.scopedContentIntact, true);
+  assert.ok(Array.isArray((pack as { policyDecisions?: unknown[] }).policyDecisions) && (pack as { policyDecisions: { proposedApplied: boolean }[] }).policyDecisions.every(p => p.proposedApplied === false));
   assert.ok(pack.lifecycleGaps.some(g => g.action === 'offboarding approval chain / delegation approval'));
   assert.doesNotMatch(JSON.stringify(pack), /enr-|password|\/9j\//);
   // The reads and the export are evidence.
