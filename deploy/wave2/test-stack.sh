@@ -6,6 +6,8 @@ tmp=$(mktemp -d)
 export MYPRAYER_ENV_FILE="$tmp/runtime.env" MYPRAYER_ENROLLMENTS="$tmp/refs"
 compose=(docker compose -p "$project" -f deploy/wave2/compose.yaml)
 cleanup() {
+  status=$?
+  if [ "$status" != 0 ]; then echo '--- staff container logs ---'; "${compose[@]}" logs --no-color --tail 40 staff 2>&1 || true; fi
   docker rm -f myp-ci-mongo >/dev/null 2>&1 || true
   "${compose[@]}" down >/dev/null 2>&1 || true
   docker network rm mypci_default >/dev/null 2>&1 || true

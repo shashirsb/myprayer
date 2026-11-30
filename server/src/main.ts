@@ -23,7 +23,7 @@ async function launch() {
     throw new Error('Invalid deployment environment');
   }
   const refusals = startupRefusals(process.env);
-  if (refusals.length) throw new Error('Refused: ' + refusals.join('; '));
+  if (refusals.length) { console.error('staff_access_refused: ' + refusals.join('; ')); throw new Error('refused'); }
   const local = process.env.PHOTO_MODE === 'opencv';
   const origin = httpsOrigin(required('PORTAL_ORIGIN'));
   const providers = local ? localPhoto(origin, required('PHOTO_REFERENCE_DIR')) : httpsProviders(
