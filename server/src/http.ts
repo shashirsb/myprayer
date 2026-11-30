@@ -93,7 +93,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (!content) return respond(res, 404, {error:'not_found'});
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
-          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
         });
         return res.end(content);
       }
@@ -111,7 +111,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           'content-type': typeof content === 'string' ? 'text/html; charset=utf-8' : 'image/jpeg',
           'cache-control': 'no-store',
           'x-content-type-options': 'nosniff',
-          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
         });
         return res.end(content);
       }

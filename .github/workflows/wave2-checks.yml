@@ -18,3 +18,12 @@ jobs:
       - run: docker build -t myprayer-check server
       - run: docker run --rm myprayer-check /opt/vision/bin/python photo-model/smoke.py
       - run: bash deploy/wave2/test-stack.sh
+      - name: Browser checks for imagery and drawer (local demo launcher, synthetic data)
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          npm install --prefix "$tmp" --no-audit --no-fund puppeteer-core@24
+          (cd server && MYPRAYER_DEMO_MODE=local MYPRAYER_ENVIRONMENT=development PORT=8090 node dev/demo.ts > "$tmp/demo.log" 2>&1 &)
+          for i in {1..20}; do curl -fsS http://localhost:8090/v1/staff-config >/dev/null 2>&1 && break; sleep 1; done
+          cp deploy/wave2/test-ui.mjs "$tmp/"
+          CHROME_BIN=$(command -v google-chrome) node "$tmp/test-ui.mjs"
