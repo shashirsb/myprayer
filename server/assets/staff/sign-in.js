@@ -33,6 +33,9 @@ async function request(path, data) {
 function stage(section, message) {
   for (const candidate of [firstFactor, photo, assignment]) candidate.hidden = candidate !== section;
   restart.hidden = section === firstFactor;
+  // Choosing a role and place gets its own illustration (original line art); other steps keep the temple photograph.
+  const art = document.querySelector('.login-art');
+  if (art) { art.src = section === assignment ? (matchMedia('(max-width:700px)').matches ? '/staff/art/role-select-wide' : '/staff/art/role-select') : '/staff/art/temple-login'; art.classList.toggle('vector', section === assignment); }
   status.textContent = message;
 }
 

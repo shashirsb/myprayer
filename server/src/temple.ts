@@ -10,10 +10,15 @@ const escape = (value: string) => value.replaceAll('&','&amp;').replaceAll('<','
 const areaArt: Record<string, string> = {
   ticket: 'module-1', admission: 'module-1', refund: 'module-1', donation: 'module-2', hundi: 'module-2', finance: 'module-2',
   adjustment: 'module-2', room: 'module-3', ritual: 'module-4', meal: 'module-5', work: 'module-6', asset: 'module-6', estate: 'module-6',
+  // Identity & Access illustrations (original line art, assets/staff/art/*.svg).
+  temple: 'temple', staff: 'staff', tariff: 'tariff', photo: 'photo', audit: 'audit', governance: 'governance', support: 'support',
+  device: 'device', queue: 'gate', incident: 'gate', visitor: 'gate', tender: 'tender', module: 'staff',
 };
+const vectorArt = new Set(['temple', 'staff', 'tariff', 'photo', 'audit', 'governance', 'support', 'device', 'gate', 'tender', 'role-select', 'role-select-wide']);
 const staffArt = new Set(['temple-login', 'temple-hero', 'drawer-rangoli', ...Object.values(areaArt)]);
-export async function staffImage(name: string) {
-  return staffArt.has(name) ? readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)) : null;
+export async function staffImage(name: string): Promise<{ body: Buffer; type: string } | null> {
+  if (vectorArt.has(name)) return { body: await readFile(new URL('../assets/staff/art/' + name + '.svg', import.meta.url)), type: 'image/svg+xml' };
+  return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }
 const title = (value: string) => value.replace(/[._-]/g,' ').replace(/^./, first => first.toUpperCase());
 

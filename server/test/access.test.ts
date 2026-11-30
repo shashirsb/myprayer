@@ -378,7 +378,7 @@ test('the Temple drawer is a modal dialog that disables the page behind it and k
   assert.doesNotMatch(closed, /inert|data-drawer/);
   assert.match(closed, /staff\/art\/temple-hero/);
   assert.match(closed, /<a data-opens-drawer href="\/temple\?area=ticket"><img src="\/staff\/art\/module-1"/);
-  assert.match(closed, /<a data-opens-drawer href="\/temple\?area=support"><strong>/);
+  assert.match(closed, /<a data-opens-drawer href="\/temple\?area=support"><img src="\/staff\/art\/support" alt=""><strong>/);
   const open = templePage(active, 'ticket')!;
   assert.match(open, /<header inert>[\s\S]+<main inert>[\s\S]+role="dialog" aria-modal="true" aria-labelledby="area-title"[\s\S]+data-drawer-close href="\/temple"/);
   assert.equal(templePage(active, 'finance'), null);

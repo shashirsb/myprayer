@@ -82,8 +82,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.method === 'GET' && path?.startsWith('/staff/art/')) {
         const art = await staffImage(path.slice('/staff/art/'.length));
         if (!art) return respond(res, 404, { error: 'not_found' });
-        res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' });
-        return res.end(art);
+        res.writeHead(200, { 'content-type': art.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff',
+          ...(art.type === 'image/svg+xml' ? { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } : {}) });
+        return res.end(art.body);
       }
       if (req.method === 'GET' && path === '/temple') {
         const { active } = await access.profile(session);
