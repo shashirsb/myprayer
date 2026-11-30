@@ -8,7 +8,7 @@ compose=(docker compose -p "$project" -f deploy/wave2/compose.yaml)
 cleanup() {
   status=$?
   if [ "$status" != 0 ]; then echo '--- staff container logs ---'; "${compose[@]}" logs --no-color --tail 40 staff 2>&1 || true; fi
-  docker rm -f myp-ci-mongo >/dev/null 2>&1 || true
+  docker rm -f myp-ci-mongo myp-ci-ch >/dev/null 2>&1 || true
   "${compose[@]}" down >/dev/null 2>&1 || true
   docker network rm mypci_default >/dev/null 2>&1 || true
   rm -rf "$tmp"
@@ -17,6 +17,7 @@ trap 'echo "failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 trap cleanup EXIT
 mkdir "$MYPRAYER_ENROLLMENTS"
 docker run --rm myprayer-check /opt/vision/bin/python -c 'import cv2,numpy as np,sys; sys.stdout.buffer.write(cv2.imencode(".jpg",np.zeros((320,320,3),np.uint8))[1].tobytes())' > "$MYPRAYER_ENROLLMENTS/fixture.jpg"
+chpw=$(openssl rand -hex 16)
 cat > "$MYPRAYER_ENV_FILE" <<ENV
 MYPRAYER_ENVIRONMENT=development
 NODE_ENV=development
@@ -25,6 +26,10 @@ MONGODB_DB=ci_staff
 PORTAL_ORIGIN=https://localhost:9443
 STAFF_CREDENTIAL_HMAC_KEY=$(openssl rand -hex 32)
 MYPRAYER_DEV_SHARED_LOGIN=enabled
+CLICKHOUSE_URL=http://myp-ci-ch:8123
+CLICKHOUSE_USER=ci
+CLICKHOUSE_PASSWORD=$chpw
+CLICKHOUSE_ALLOW_INSECURE_HTTP=development-only
 ENV
 docker tag myprayer-check mypci-staff
 "${compose[@]}" create --no-build staff
@@ -92,6 +97,8 @@ echo "evidence after restart: $after"
 BEFORE="$before" AFTER="$after" node -e '
 const b=JSON.parse(process.env.BEFORE), a=JSON.parse(process.env.AFTER);
 if(!b.chainOk||!a.chainOk||b.events<3||a.events!==b.events||a.head!==b.head) { console.error("evidence not durable across restart"); process.exit(1); }'
+
+source deploy/wave2/extended-checks.sh
 
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$tmp/key.pem" -out "$tmp/cert.pem" -days 1 -subj /CN=localhost >/dev/null 2>&1
 npm install --prefix "$tmp" --no-audit --no-fund puppeteer-core@24
