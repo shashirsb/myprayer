@@ -1,6 +1,6 @@
 {
  "register": "MyPrayer obligations and controls register",
- "version": "0.1.0",
+ "version": "0.2.0",
  "updated": "2026-11-30",
  "purpose": "Tracks legal and departmental obligations that MyPrayer controls are mapped to. It makes NO claim of government compliance or pilot readiness. Sources marked verified were read on the stated date from the stated URL; court-order status (stays, later orders, appeals) is unverified for every case. Formal verification and departmental confirmation happen after the complete build.",
  "classifications": [
@@ -903,13 +903,13 @@
    "requirement": "Sensitive grants, refunds and reprints need an approver other than the initiator",
    "classification": "engineering-recommendation",
    "source": {
-    "instrument": "Roles blueprint (document not available to engineering); encoded as roles-blueprint-v2",
+    "instrument": "Pray Roles and Responsibilities Blueprint, 25 November 2026; encoded as roles-blueprint-v2",
     "issuingAuthority": "Project owner",
-    "reference": "n/a",
+    "reference": "s.3, s.4 (Server enforcement), acceptance scenarios",
     "url": null,
     "verified": false,
     "verifiedOn": null,
-    "verifiedHow": "Not verified"
+    "verifiedHow": "Not verified. Owner-supplied illustrative blueprint; production authority, limits and routes are unconfirmed (blueprint s.6)"
    },
    "applicability": {
     "scope": "Not yet determined",
@@ -930,7 +930,7 @@
    ],
    "evidence": [],
    "postBuildReview": "required",
-   "note": ""
+   "note": "Blueprint now available to engineering; dual control compares underlying person IDs. Production approval routes remain unconfirmed."
   },
   {
    "id": "ENG-activation-gate",
@@ -1004,6 +1004,188 @@
    "evidence": [],
    "postBuildReview": "required",
    "note": ""
+  },
+  {
+   "category": "access",
+   "classification": "engineering-recommendation",
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "evidence": [],
+   "postBuildReview": "required",
+   "id": "ENG-lifecycle-session-end",
+   "title": "Counter handover, transfer and offboarding end the prior scoped session",
+   "requirement": "Staff transfers and counter handovers end the prior scoped session; old sessions are invalid and later actions denied",
+   "source": {
+    "instrument": "Pray Roles and Responsibilities Blueprint, 25 November 2026 (project owner's document; illustrative roles, limits and routes)",
+    "issuingAuthority": "Project owner",
+    "reference": "s.2 (contracted work), acceptance scenario \"Contractor expires or supervisor hands over the counter\"",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified. Owner-supplied illustrative blueprint; production authority, limits and routes are unconfirmed (blueprint s.6)"
+   },
+   "implementation": "server/src/access.ts lifecycle.endSessions, revokeAssignment; session epoch check",
+   "implementationState": "implemented",
+   "tests": [
+    "server/test/lifecycle.test.ts::counter handover",
+    "server/test/lifecycle.test.ts::assignment revocation and contract linkage"
+   ],
+   "note": "Which roles may end sessions, and the offboarding steps, are product assumptions awaiting the department."
+  },
+  {
+   "category": "access",
+   "classification": "engineering-recommendation",
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "evidence": [],
+   "postBuildReview": "required",
+   "id": "ENG-delegation-acting",
+   "title": "Acting officers: time-boxed subset of the delegator's own duties",
+   "requirement": "An acting officer only receives the declared duties for the appointment period; delegation constraints are stored with the authority",
+   "source": {
+    "instrument": "Pray Roles and Responsibilities Blueprint, 25 November 2026 (project owner's document; illustrative roles, limits and routes)",
+    "issuingAuthority": "Project owner",
+    "reference": "s.1 (Administrator), s.4 (Authority)",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified. Owner-supplied illustrative blueprint; production authority, limits and routes are unconfirmed (blueprint s.6)"
+   },
+   "implementation": "server/src/access.ts lifecycle.delegate / revokeDelegation; Authority.delegable",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/lifecycle.test.ts::delegation: an acting officer",
+    "server/test/lifecycle.test.ts::no delegation duration is assumed"
+   ],
+   "note": "No maximum duration is assumed: the cap is an unset option. Approval chain for delegations, who may delegate which decisions, and re-delegation rules are unconfirmed; engineering default is no re-delegation and a delegable instrument for decision powers."
+  },
+  {
+   "category": "access",
+   "classification": "engineering-recommendation",
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "evidence": [],
+   "postBuildReview": "required",
+   "id": "ENG-remote-approval",
+   "title": "Small-temple remote approver named by an authority instrument",
+   "requirement": "A temple with no onsite independent approver routes the case to its explicitly authorised remote approver",
+   "source": {
+    "instrument": "Pray Roles and Responsibilities Blueprint, 25 November 2026 (project owner's document; illustrative roles, limits and routes)",
+    "issuingAuthority": "Project owner",
+    "reference": "s.2 (opening paragraph), s.5 acceptance scenario \"Small temple has no onsite independent approver\"",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified. Owner-supplied illustrative blueprint; production authority, limits and routes are unconfirmed (blueprint s.6)"
+   },
+   "implementation": "server/src/roles.ts roleDecision (Authority.institutions); server/src/access.ts authorize records remote_approval",
+   "implementationState": "implemented",
+   "tests": [
+    "server/test/lifecycle.test.ts::small-temple remote approval"
+   ],
+   "note": "Covers decisions only, never operations, never the approver's own request. Routing to a pending exception owner when no approver resolves is not yet built."
+  },
+  {
+   "category": "access",
+   "classification": "engineering-recommendation",
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "evidence": [],
+   "postBuildReview": "required",
+   "id": "ENG-contract-roster-linkage",
+   "title": "Contract worker access ends with contract, roster eligibility or sponsor access",
+   "requirement": "Each worker has an individual record linked to the contractor roster entry, sponsoring temple, vendor, dates and duties; access ends when any lapses",
+   "source": {
+    "instrument": "Pray Roles and Responsibilities Blueprint, 25 November 2026 (project owner's document; illustrative roles, limits and routes)",
+    "issuingAuthority": "Project owner",
+    "reference": "s.2 (contracted work three parties)",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified. Owner-supplied illustrative blueprint; production authority, limits and routes are unconfirmed (blueprint s.6)"
+   },
+   "implementation": "server/src/roles.ts Assignment.contract; server/src/access.ts contractEligible",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/lifecycle.test.ts::assignment revocation and contract linkage"
+   ],
+   "note": "Eligibility ends with the stored contract end date or roster flag; the vendor supervisor, temple supervisor and administrator workflows (propose, confirm, renew) are not built."
+  },
+  {
+   "category": "access",
+   "classification": "engineering-recommendation",
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "Not verified"
+   },
+   "owner": "Project owner",
+   "evidence": [],
+   "postBuildReview": "required",
+   "id": "ENG-print-verification-binding",
+   "title": "Print verification bound to worker, counter and session",
+   "requirement": "Server checks a current verification bound to the worker, counter and session on each print; denied or failed check keeps printing locked",
+   "source": {
+    "instrument": "Pray Roles and Responsibilities Blueprint, 25 November 2026 (project owner's document; illustrative roles, limits and routes)",
+    "issuingAuthority": "Project owner",
+    "reference": "s.5 item 3",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified. Owner-supplied illustrative blueprint; production authority, limits and routes are unconfirmed (blueprint s.6)"
+   },
+   "implementation": "server/src/access.ts requirePrintVerification",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/lifecycle.test.ts::print verification is bound to the worker"
+   ],
+   "note": "The capability exists; the counter print flow that calls it is a later module. Real-camera behaviour is untested."
   }
  ]
 }

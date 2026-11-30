@@ -10,12 +10,13 @@ release evidence are post-build activities (owner decision of 2026-11-30).
 * Development shortcut (shared test login, no OTP/camera) for isolated development only.
 * Shared step-up verification other modules can require for sensitive actions (e.g. counter print).
 * Hash-chained evidence log with redaction guard, durable Mongo store, atomic event+outbox record, retrying forwarder and mart reconciliation, scoped audit read/export evidenced as access, drawer drill-down.
-* Obligations register v0.1.0 (28 items, all pending post-build review); ticketing journey acceptance spec (14 TODO items); release workflow and benchmark prepared, inactive.
+* Obligations register v0.2.0 (33 items, all pending post-build review); ticketing journey acceptance spec (14 TODO items); release workflow and benchmark prepared, inactive.
 
 ## Not done / not verified
 * Real camera and enrolment testing, OTP delivery provider, real ClickHouse and real MongoDB behaviour (sandbox cannot reach them; CI is the evidence).
-* Lifecycle events for roster import, revocation/expiry, delegation, grant approval and offboarding do not exist and are listed as gaps in every audit pack.
-* Approved mockups and the roles blueprint document were not available; imagery was checked functionally against repo artwork only.
+* Handover/session invalidation, assignment revocation, acting officers, remote small-temple approval and contractor roster linkage exist and are unit-tested; roster-import evidence, passive-expiry events, idle expiry, grant-approval and offboarding workflows are listed as gaps in every audit pack.
+* The roles blueprint and master blueprint are now available and are the build reference (`docs/identity-access/blueprint-cross-check.md`). The 13 reference PNGs in Drive were not reachable; original SVG illustrations in the site style are used instead.
+* Packaged MongoDB + ClickHouse run: pending (no container runtime available locally); the lifecycle code is unit-tested against in-memory stores only.
 
 ## Decisions needed from the department (tracked in the register)
 Approved hosting profile and backup/retention periods; applicable accounting sections and chart of accounts; procurement framework for buying MyPrayer;

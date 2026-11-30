@@ -33,6 +33,21 @@ Other modules (e.g. counter printing) call `access.requireFreshVerification(sess
 `POST /v1/step-up/start` and `/v1/step-up/complete` with the same camera capture. Verification is bound to the purpose and a time window,
 challenges are single-use, a store that cannot record it fails closed, and dev-shortcut sessions pass only by an explicit bypass.
 
+## Lifecycle (built, locally tested with synthetic data; see `blueprint-cross-check.md`)
+| Capability | API / method | Who may use it | Evidence |
+|---|---|---|---|
+| End another person's sessions (counter handover, transfer, offboarding, suspension) | `POST /v1/lifecycle/end-sessions`, `lifecycle.endSessions` | `staff.session.end` at that institution/station; target must hold an assignment there; not self | `sessions_ended` with reason and subject; denials evidenced |
+| Revoke an assignment before its date | `POST /v1/lifecycle/revoke-assignment` | `staff.offboard` at that institution; not self | `assignment_revoked`; sessions ended |
+| Acting officer (delegation) | `POST /v1/lifecycle/delegate`, `/revoke-delegation` | holder of the duties; strict subset, same scope, explicit end date, no re-delegation; decision powers need a delegable authority instrument | `delegation_granted` / `delegation_revoked`; denials as `delegation` |
+| Small-temple remote approval | `Authority.institutions` on the instrument | named approver; decisions only, never operations, never own request | `authorize:*` with `reason: remote_approval` |
+| Contractor linkage | `Assignment.contract` (vendor, roster entry, sponsor, end date, roster flag, duties) | enforced on every check | denial reason `contract_ended` |
+| Station-bound print verification | `access.requirePrintVerification(session, station)` | counter print flow (a later module) | `step_up` events |
+
+Session invalidation is by epoch: ending sessions raises the account's epoch and every older session fails with 401 `session_ended`.
+**Assumptions not approved:** no maximum acting-assignment length is built in (`maxDelegationDays` is an unset option); the delegation approval
+chain, offboarding steps, which roles may end sessions, and idle-session timeout are open until the department or owner confirms them.
+Not built: roster-import evidence, passive-expiry events, idle expiry, vendor/temple-supervisor roster workflows, routing to an exception owner when no approver resolves.
+
 ## Needs a real camera and enrolment before cutover (not testable in this sandbox)
 1. Real enrolled staff reference images and the production verifier model on the target host.
 2. Live camera sign-in on target browsers/devices, including low light, glasses and masks, with measured false accept/reject rates.
@@ -47,3 +62,8 @@ challenges are single-use, a store that cannot record it fails closed, and dev-s
 4. HTTPS origin live; `MYPRAYER_DEV_SHARED_LOGIN` and `MYPRAYER_DEMO_MODE` unset; `MYPRAYER_FULL_AUTH=enabled` set by the owner.
 5. Real-camera items above passed; evidence chain verified (`node src/verify-evidence.ts`); ClickHouse forwarding configured and reconciled.
 6. Rollback tested; owner approves the one merge and deploy.
+
+## Local validation and the pending packaged run
+Local: `cd server && npm run check && npm test` (63 passing, 14 `todo` placeholders for later modules), the browser suite and screenshots in the demo (`npm run demo`).
+Pending, needs a Docker-capable machine: the packaged MongoDB + ClickHouse run (`bash deploy/wave2/test-stack.sh`, which sources `extended-checks.sh`).
+Operating notes for the ClickHouse mart: `docs/identity-access/clickhouse-operations.md`.
