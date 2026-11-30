@@ -39,6 +39,11 @@ export async function mongoStore(db: Db): Promise<Store> {
       return result.modifiedCount === 1;
     },
     async deleteSession(key) { await sessions.deleteOne({ key }); },
+    async endSessions(accountId) { return (await accounts.updateOne({ id: accountId }, { $inc: { sessionEpoch: 1 } })).modifiedCount === 1; },
+    async addAssignment(accountId, assignment) { return (await accounts.updateOne({ id: accountId }, { $push: { assignments: assignment } })).modifiedCount === 1; },
+    async revokeAssignment(accountId, assignmentId) {
+      return (await accounts.updateOne({ id: accountId }, { $set: { 'assignments.$[a].revoked': true } }, { arrayFilters: [{ 'a.id': assignmentId }] })).modifiedCount === 1;
+    },
     async markVerified(key, purpose, at) { return (await sessions.updateOne({ key }, { $set: { verified: { purpose, at } } })).modifiedCount === 1; },
     async audit(event) { await events.insertOne(event); },
   };

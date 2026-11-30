@@ -14,6 +14,10 @@ export type Authority = {
   validFrom: Date;
   validUntil: Date;
   maximumAmountMinor?: number;
+  // Other institutions this instrument covers (e.g. a remote approver for a small temple). Approvals only; operations stay local.
+  institutions?: string[];
+  // Whether the holder may pass this decision power to an acting officer. Default: no.
+  delegable?: boolean;
 };
 export type Assignment = Scope & {
   id: string;
@@ -23,6 +27,8 @@ export type Assignment = Scope & {
   validUntil?: Date;
   revoked?: boolean;
   authority?: Authority[];
+  // Present on acting/delegated assignments. A delegated assignment can never be delegated again.
+  delegation?: { fromPersonId: string; fromAssignmentId: string; instrument: string };
 };
 
 // Pass resource data loaded by the business handler, including the underlying person ID.
@@ -53,13 +59,13 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
-  'access-administrator': ['staff.roster.read', 'staff.invite', 'staff.assignment.propose', 'staff.offboard'],
+  'access-administrator': ['staff.roster.read', 'staff.invite', 'staff.assignment.propose', 'staff.offboard', 'staff.session.end'],
   'grant-approver': ['staff.roster.read', 'staff.assignment.approve'],
   'photo-enrollment-operator': ['photo.enroll'],
   'module-supervisor': ['module.tasks.read', 'module.tasks.assign'],
   'ritual-lead': ['ritual.schedule.propose', 'ritual.work.read', 'ritual.fulfil'],
   'ritual-worker': ['ritual.work.read', 'ritual.fulfil'],
-  'ticketing-supervisor': ['ticket.lookup', 'ticket.availability.propose', 'ticket.reprint.approve', 'refund.request'],
+  'ticketing-supervisor': ['ticket.lookup', 'ticket.availability.propose', 'ticket.reprint.approve', 'refund.request', 'staff.session.end'],
   'cashier': ['ticket.lookup', 'ticket.issue', 'refund.request'],
   'print-operator': ['ticket.lookup', 'ticket.print', 'ticket.reprint.request'],
   'gate-verifier': ['admission.lookup', 'admission.redeem', 'admission.exception.record'],
@@ -121,6 +127,12 @@ export function grantedPermissions(assignment: Assignment): string[] {
   return template(assignment.role).filter(permission => assignment.permissions.includes(permission));
 }
 
+// A remote approver (e.g. a small temple with no on-site independent approver) is covered only by an explicit instrument naming the
+// institution, and only for approval-type decisions. Every other permission stays institution-bound.
+function remoteCover(assignment: Assignment, permission: string, resource: Resource) {
+  return authorityActions.has(permission) && !!assignment.authority?.some(g => g.permission === permission && g.institutions?.includes(resource.institution));
+}
+
 export function roleDecision(assignment: Assignment, permission: string, resource: Resource, personId: string, now: Date) {
   if (!template(assignment.role).includes(permission) || !assignment.permissions.includes(permission)) return null;
 
@@ -128,7 +140,7 @@ export function roleDecision(assignment: Assignment, permission: string, resourc
   // operating permissions remain institution-scoped even for an officer with multiple assignments.
   if (permission === 'oversight.jurisdiction.read') {
     if (!assignment.jurisdiction || assignment.jurisdiction !== resource.jurisdiction) return null;
-  } else if (assignment.institution !== resource.institution) {
+  } else if (assignment.institution !== resource.institution && !remoteCover(assignment, permission, resource)) {
     return null;
   }
   if (assignment.jurisdiction !== undefined && assignment.jurisdiction !== resource.jurisdiction) return null;
@@ -144,11 +156,12 @@ export function roleDecision(assignment: Assignment, permission: string, resourc
   if (!resource.initiatorPersonId || resource.initiatorPersonId === personId) return null;
   const authority = assignment.authority?.find(grant =>
     grant.permission === permission && grant.reference && grant.validFrom <= now && grant.validUntil > now &&
+    (resource.institution === assignment.institution || !!grant.institutions?.includes(resource.institution)) &&
     (grant.maximumAmountMinor === undefined ||
       (typeof resource.amountMinor === 'number' && Number.isSafeInteger(resource.amountMinor) &&
         resource.amountMinor >= 0 && resource.amountMinor <= grant.maximumAmountMinor)),
   );
-  return authority ? { authorityReference: authority.reference } : null;
+  return authority ? { authorityReference: authority.reference, remote: resource.institution !== assignment.institution } : null;
 }
 
 export function developmentAssignments(institution: string, jurisdiction: string): Assignment[] {

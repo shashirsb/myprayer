@@ -208,6 +208,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const next = await access.select(session, field(body.assignment, 120));
           return respond(res, 200, await access.profile(next), [cookie(staffCookie, next, sessionSeconds)]);
         }
+        // Identity & Access lifecycle (server-side scope and approval rules apply; each action is evidenced).
+        case '/v1/lifecycle/end-sessions': {
+          const body = await json(req);
+          await access.endSessions(session, field(body.account, 160), { reason: field(body.reason, 40) as never, institution: field(body.institution, 120), station: body.station === undefined ? undefined : field(body.station, 120) });
+          return respond(res, 200, { ended: true });
+        }
+        case '/v1/lifecycle/delegate': {
+          const body = await json(req);
+          if (!Array.isArray(body.permissions) || body.permissions.length > 20) throw new AccessError(400, 'invalid_request');
+          const result = await access.delegate(session, { toAccountId: field(body.account, 160), permissions: body.permissions.map(item => field(item, 120)), validUntil: new Date(field(body.validUntil, 40)), instrument: field(body.instrument, 200) });
+          return respond(res, 200, result);
+        }
+        case '/v1/lifecycle/revoke-delegation': {
+          const body = await json(req);
+          await access.revokeDelegation(session, field(body.account, 160), field(body.assignment, 160));
+          return respond(res, 200, { revoked: true });
+        }
         case '/v1/access/check': {
           const body = await json(req);
           await access.authorize(session, field(body.permission, 120), {

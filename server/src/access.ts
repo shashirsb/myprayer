@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
-import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+import { assignmentWorkspace, grantedPermissions, isAuthorityPermission, policyVersion, roleDecision } from './roles.ts';
 import { redactText } from './evidence.ts';
 import type { EvidenceLog } from './evidence.ts';
 import type { Assignment, Resource } from './roles.ts';
@@ -14,6 +14,8 @@ export type Account = {
   developmentTester?: boolean;
   // Synthetic fixture persona (isolated development only). Ineligible everywhere else.
   synthetic?: boolean;
+  // Bumped to end every session the account holds (handover, transfer, offboarding, suspension).
+  sessionEpoch?: number;
   assignments: Assignment[];
 };
 export type Entry = 'username-password' | 'username-otp' | 'phone-otp';
@@ -27,7 +29,7 @@ export type Attempt = {
   photoId: string;
   expiresAt: Date;
 };
-export type Session = { key: string; attemptId: string; accountId: string; assignmentId?: string; enrollment: string; expiresAt: Date; devShortcut?: boolean; verified?: { purpose: string; at: Date } };
+export type Session = { key: string; attemptId: string; accountId: string; assignmentId?: string; enrollment: string; expiresAt: Date; epoch?: number; devShortcut?: boolean; verified?: { purpose: string; at: Date } };
 export type Audit = {
   attemptId: string;
   event: string;
@@ -48,6 +50,8 @@ export type Audit = {
   validUntil?: string;
   grantedPermissions?: string[];
   requestedInstitution?: string;
+  // The other person a lifecycle action concerns (identifier only).
+  subject?: string;
 };
 export type PhotoEvidence = { attemptId: string; photoId: string; enrollment: string; liveness: boolean; match: boolean };
 export interface Providers {
@@ -65,6 +69,10 @@ export interface Store {
   deleteSession(key: string): Promise<void>;
   // Identity & Access step-up: records a fresh face/liveness verification on a session. Absent => step-up fails closed.
   markVerified?(key: string, purpose: string, at: Date): Promise<boolean>;
+  // Identity & Access lifecycle. Absent => the operation fails closed.
+  endSessions?(accountId: string): Promise<boolean>;
+  addAssignment?(accountId: string, assignment: Assignment): Promise<boolean>;
+  revokeAssignment?(accountId: string, assignmentId: string): Promise<boolean>;
   audit(event: Audit): Promise<void>;
 }
 export class AccessError extends Error {
@@ -125,6 +133,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         ...(event.permission ? { permission: event.permission } : {}),
         ...(event.method ? { method: event.method } : {}),
         ...(event.requestedInstitution ? { requestedInstitution: redactText(event.requestedInstitution) } : {}),
+        ...(event.subject ? { subject: event.subject } : {}),
         ...(event.authorityReference ? { authorityReference: redactText(event.authorityReference) } : {}),
         ...(event.validFrom ? { validFrom: event.validFrom } : {}),
         ...(event.validUntil ? { validUntil: event.validUntil } : {}),
@@ -144,6 +153,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const account = await eligibleAccount(session.accountId);
     if (!account) return deny(session.attemptId, 'access', 401, 'staff_session_required');
     if ((account.enrollment ?? '') !== session.enrollment) return deny(session.attemptId, 'access', 401, 'photo_enrollment_changed', account.personId);
+    if ((session.epoch ?? 0) < (account.sessionEpoch ?? 0)) return deny(session.attemptId, 'access', 401, 'session_ended', account.personId);
     const assignments = openAssignments(account, now);
     const assignment = assignments.find(item => item.id === session.assignmentId);
     return { session, account, assignments, assignment };
@@ -174,6 +184,88 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       await record({ attemptId: id, actor: account.personId, event: 'photo', outcome: 'pending' });
       return { attempt: raw, captureUrl: photo.captureUrl };
   }
+  async function authorize(raw: string, permission: string, resource: Resource) {
+    const { account, session, assignment } = await context(raw);
+    const decision = assignment && roleDecision(assignment, permission, resource, account.personId, clock());
+    if (!assignment || !decision) {
+      return deny(session.attemptId, 'authorization', 403, 'permission_denied', account.personId,
+        { permission, requestedInstitution: resource.institution, ...(assignment ? snapshot(assignment) : {}) });
+    }
+    await record({
+      attemptId: session.attemptId, actor: account.personId, event: 'authorization', outcome: 'allowed',
+      ...snapshot(assignment), permission, policyVersion, requestedInstitution: resource.institution, authorityReference: decision.authorityReference,
+      ...(decision.remote ? { reason: 'remote_approval' } : {}),
+    });
+    return { actor: account.personId, assignment };
+  }
+
+  const maxDelegationDays = 90;   // product default pending the competent authority's rule (open question, roles blueprint s.4 "delegation constraints")
+  const endReasons = ['counter_handover', 'staff_transfer', 'offboarding', 'suspension'] as const;
+  const lifecycle = {
+    // Ends every session of another person (counter handover, transfer, offboarding). Scoped: the actor needs staff.session.end at the
+    // institution (and station, where their assignment is station-bound) and the target must hold an assignment there.
+    async endSessions(raw: string, targetAccountId: string, request: { reason: typeof endReasons[number]; institution: string; station?: string }) {
+      const { account, session } = await context(raw);
+      if (!endReasons.includes(request.reason)) throw new AccessError(400, 'invalid_reason');
+      const target = await store.account(targetAccountId);
+      if (!target || target.id === account.id || !target.assignments.some(a => a.institution === request.institution)) {
+        return deny(session.attemptId, 'sessions_ended', 403, 'target_not_in_scope', account.personId, { requestedInstitution: request.institution });
+      }
+      const actor = await authorize(raw, 'staff.session.end', { institution: request.institution, station: request.station });
+      if (!store.endSessions) return deny(session.attemptId, 'sessions_ended', 503, 'lifecycle_unavailable', account.personId);
+      if (!await store.endSessions(target.id)) return deny(session.attemptId, 'sessions_ended', 503, 'lifecycle_unavailable', account.personId);
+      await record({ attemptId: session.attemptId, actor: actor.actor, event: 'sessions_ended', outcome: 'allowed', reason: request.reason, subject: target.personId, ...snapshot(actor.assignment), ...(request.station ? { station: request.station } : {}) });
+      return { ended: true as const };
+    },
+    // Acting/delegated assignment: a strict subset of the delegator's own granted permissions, same scope, explicit end date, no re-delegation.
+    // Decision powers also need a delegable authority instrument; the independent-approval rule still applies to the delegate.
+    async delegate(raw: string, request: { toAccountId: string; permissions: string[]; validUntil: Date; instrument: string }) {
+      const { account, session, assignment } = await context(raw);
+      const refuse = (status: number, reason: string) => deny(session.attemptId, 'delegation', status, reason, account.personId, assignment ? snapshot(assignment) : {});
+      if (!assignment) return refuse(403, 'assignment_required');
+      if (assignment.delegation) return refuse(403, 'redelegation_not_allowed');
+      const now = clock();
+      const instrument = request.instrument.trim();
+      if (instrument.length < 3 || instrument.length > 120) return refuse(400, 'instrument_required');
+      const permissions = [...new Set(request.permissions)];
+      const own = grantedPermissions(assignment);
+      if (!permissions.length || !permissions.every(p => own.includes(p))) return refuse(403, 'permission_not_held');
+      const ends = request.validUntil;
+      if (!(ends instanceof Date) || !(ends.getTime() > now.getTime()) || ends.getTime() > now.getTime() + maxDelegationDays * 86400000 ||
+          (assignment.validUntil && ends > assignment.validUntil)) return refuse(400, 'invalid_end_date');
+      const target = await store.account(request.toAccountId);
+      if (!target?.enabled || target.personId === account.personId) return refuse(403, 'invalid_delegate');
+      const authority: NonNullable<Assignment['authority']> = [];
+      for (const permission of permissions.filter(isAuthorityPermission)) {
+        const grant = assignment.authority?.find(g => g.permission === permission && g.delegable === true && g.reference && g.validFrom <= now && g.validUntil > now);
+        if (!grant) return refuse(403, 'authority_not_delegable');
+        authority.push({ ...grant, validUntil: grant.validUntil < ends ? grant.validUntil : ends, delegable: false });
+      }
+      if (!store.addAssignment) return refuse(503, 'lifecycle_unavailable');
+      const { id: _id, permissions: _p, validFrom: _f, validUntil: _u, authority: _a, revoked: _r, delegation: _d, ...scope } = assignment;
+      const delegated: Assignment = { ...scope, id: 'delegated:' + newId(), permissions, validFrom: now, validUntil: ends, ...(authority.length ? { authority } : {}),
+        delegation: { fromPersonId: account.personId, fromAssignmentId: assignment.id, instrument: redactText(instrument) } };
+      if (!await store.addAssignment(target.id, delegated)) return refuse(503, 'lifecycle_unavailable');
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'delegation_granted', outcome: 'allowed', subject: target.personId, ...snapshot(delegated), authorityReference: instrument });
+      return { assignmentId: delegated.id };
+    },
+    // The delegator may withdraw an acting assignment at any time; otherwise the actor needs staff.offboard in that institution.
+    async revokeDelegation(raw: string, toAccountId: string, assignmentId: string) {
+      const { account, session } = await context(raw);
+      const target = await store.account(toAccountId);
+      const delegated = target?.assignments.find(a => a.id === assignmentId && a.delegation);
+      if (!target || !delegated) return deny(session.attemptId, 'delegation_revoked', 403, 'delegation_not_found', account.personId);
+      let actor = account.personId, details: Partial<Audit> = {};
+      if (delegated.delegation!.fromPersonId !== account.personId) {
+        const decided = await authorize(raw, 'staff.offboard', { institution: delegated.institution, jurisdiction: delegated.jurisdiction });
+        actor = decided.actor; details = snapshot(decided.assignment);
+      }
+      if (!store.revokeAssignment || !store.endSessions) return deny(session.attemptId, 'delegation_revoked', 503, 'lifecycle_unavailable', account.personId);
+      if (!await store.revokeAssignment(target.id, delegated.id) || !await store.endSessions(target.id)) return deny(session.attemptId, 'delegation_revoked', 503, 'lifecycle_unavailable', account.personId);
+      await record({ attemptId: session.attemptId, actor, event: 'delegation_revoked', outcome: 'allowed', subject: target.personId, ...details, assignmentId: delegated.id });
+      return { revoked: true as const };
+    },
+  };
   return {
     available: () => available,
     assertAvailable: gate,
@@ -188,7 +280,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!account?.developmentTester && !account?.synthetic) return deny(id, 'dev_shortcut', 403, 'development_operator_required', account?.personId);
       const session = token();
       await record({ attemptId: id, actor: account.personId, event: 'dev_shortcut', outcome: 'allowed', reason: 'development_only_no_otp_no_camera', method: 'username-password' });
-      await store.newSession({ key: keyOf(session), attemptId: id, accountId: account.id, enrollment: account.enrollment ?? '', expiresAt: after(clock(), sessionSeconds), devShortcut: true });
+      await store.newSession({ key: keyOf(session), attemptId: id, accountId: account.id, enrollment: account.enrollment ?? '', expiresAt: after(clock(), sessionSeconds), epoch: account.sessionEpoch ?? 0, devShortcut: true });
       return { session, needsAssignment: true };
     },
     // Shared capability for other modules (e.g. counter printing): require a fresh face/liveness verification bound to this session.
@@ -250,7 +342,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       await record({ attemptId: attempt.id, actor: account.personId, event: 'session', outcome: 'allowed', ...(assignmentId ? snapshot(assignments.find(a => a.id === assignmentId)!) : {}) });
       try {
         await store.newSession({
-          key: keyOf(session), attemptId: attempt.id, accountId: account.id, assignmentId, enrollment: attempt.enrollment, expiresAt: after(clock(), sessionSeconds),
+          key: keyOf(session), attemptId: attempt.id, accountId: account.id, assignmentId, enrollment: attempt.enrollment, expiresAt: after(clock(), sessionSeconds), epoch: account.sessionEpoch ?? 0,
         });
       } catch (error) {
         // Evidence was written first (intent); a failed state change is recorded as such so the log never overstates what happened.
@@ -279,19 +371,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       }
       return next;
     },
-    async authorize(raw: string, permission: string, resource: Resource) {
-      const { account, session, assignment } = await context(raw);
-      const decision = assignment && roleDecision(assignment, permission, resource, account.personId, clock());
-      if (!assignment || !decision) {
-        return deny(session.attemptId, 'authorization', 403, 'permission_denied', account.personId,
-          { permission, requestedInstitution: resource.institution, ...(assignment ? snapshot(assignment) : {}) });
-      }
-      await record({
-        attemptId: session.attemptId, actor: account.personId, event: 'authorization', outcome: 'allowed',
-        ...snapshot(assignment), permission, policyVersion, requestedInstitution: resource.institution, authorityReference: decision.authorityReference,
-      });
-      return { actor: account.personId, assignment };
-    },
+    authorize,
+    ...lifecycle,
     async logout(raw: string, pending = '') {
       if (raw) {
         const current = await store.session(keyOf(raw), clock());
