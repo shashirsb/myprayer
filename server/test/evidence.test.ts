@@ -159,8 +159,8 @@ test('queued, duplicate and out-of-order delivery to the mart is retained and re
   const log = memoryEvidence();
   for (let i = 0; i < 6; i++) await log.append({ ...base, action: 'e' + i, institution: 'kabbalamma', jurisdiction: 'd1' });
   const mart = memoryMart();
-  mart.failNext = 1;
-  assert.deepEqual(await forwardOutbox(log.outbox, mart, 4), { sent: 0, failed: 4 });          // outage: nothing lost
+  mart.failNext = 3;                                                                            // the batch and two single-row retries fail: an outage
+  assert.deepEqual(await forwardOutbox(log.outbox, mart, 4), { sent: 0, failed: 4, error: 'Mart unavailable' });          // outage: nothing lost
   assert.ok(log.outbox.every(item => item.status === 'pending'));
   assert.deepEqual(await forwardOutbox(log.outbox, mart, 4), { sent: 4, failed: 0 });          // replay in sequence order
   assert.deepEqual(await forwardOutbox(log.outbox, mart, 4), { sent: 2, failed: 0 });

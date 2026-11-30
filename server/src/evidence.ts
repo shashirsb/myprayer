@@ -118,9 +118,21 @@ export async function forwardOutbox(source: OutboxSource | OutboxItem[], sink: M
   const pending = await src.pending(batch);
   if (!pending.length) return { sent: 0, failed: 0 };
   const ids = pending.map(item => item.eventId);
+  let error: string | undefined;
   try {
     await sink.write(pending.map(item => item.row));
-  } catch { await src.settle(ids, false); return { sent: 0, failed: pending.length }; }
+  } catch (first) {
+    error = first instanceof Error ? first.message.slice(0, 80) : 'unknown';
+    // One bad row must not block the rest of the batch: retry row by row; failures stay pending (attempts counted) for the next pass.
+    // Two consecutive failures mean the mart is down, so the rest of the batch is left pending without more requests.
+    let sent = 0, streak = 0;
+    for (const item of pending) {
+      if (streak >= 2) { await src.settle([item.eventId], false); continue; }
+      try { await sink.write([item.row]); await src.settle([item.eventId], true); sent++; streak = 0; }
+      catch (each) { streak++; await src.settle([item.eventId], false); error = each instanceof Error ? each.message.slice(0, 80) : 'unknown'; }
+    }
+    return { sent, failed: pending.length - sent, error };
+  }
   await src.settle(ids, true);
   return { sent: pending.length, failed: 0 };
 }
