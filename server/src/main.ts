@@ -10,6 +10,8 @@ import { syntheticPresent } from './leftover-guard.ts';
 import { mongoEvidence } from './evidence-mongo.ts';
 import { mongoTicketing } from './ticketing-mongo.ts';
 import { makeTicketing } from './ticketing.ts';
+import { mongoRegistry } from './registry-mongo.ts';
+import { makeRegistry } from './registry.ts';
 import { forwardOutbox } from './evidence.ts';
 import { clickhouseSink } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
@@ -51,10 +53,15 @@ async function launch() {
     const access = makeAccess(store, providers, mode === 'development', () => new Date(), evidence, {
       fullAuth: process.env.MYPRAYER_FULL_AUTH === 'enabled', devShortcut: process.env.MYPRAYER_DEV_SHARED_LOGIN === 'enabled', ...(idle ? { idleSeconds: idle } : {}),
     });
-    const ticketing = makeTicketing(await mongoTicketing(database, evidence), access);
+    const registryStore = await mongoRegistry(database, evidence);
+    // Compatibility backfill: insert-only registry records for pre-registry temples (see src/registry.ts). Idempotent; evidenced per insert.
+    const backfilled = await registryStore.backfill();
+    if (backfilled.length) console.log(JSON.stringify({ registryBackfill: backfilled.length }));
+    const registry = makeRegistry(registryStore, access);
+    const ticketing = makeTicketing(await mongoTicketing(database, evidence), access, registry);
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
-      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing);
+      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry);
     // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
     let forwarder: NodeJS.Timeout | undefined;
     if (process.env.CLICKHOUSE_URL) {

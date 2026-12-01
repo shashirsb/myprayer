@@ -129,6 +129,16 @@ const formErrors = {
   effective_date_passed: 'The proposed effective date has passed.',
   tariff_already_approved: 'This tariff is already approved.',
   staff_session_required: 'Your session has ended. Sign in again before submitting.',
+  ticketing_not_registered: 'This temple has no registry record. The Ministry registry must enable e-ticketing first.',
+  ticketing_disabled: 'E-ticketing is disabled for this temple.',
+  ticketing_suspended: 'E-ticketing is suspended for this temple.',
+  service_kind_not_enabled: 'This service type is not enabled for this temple.',
+  invalid_onboarding: 'Enter a permanent temple ID, a name, a jurisdiction in your scope and a reason.',
+  invalid_module_change: 'Choose an allowed module state, at least one service type unless disabling, a real change and a reason.',
+  temple_id_taken: 'That temple ID is already registered. Temple IDs are permanent and unique.',
+  change_already_pending: 'A change for this temple is already awaiting approval.',
+  change_already_decided: 'This change has already been decided.',
+  registry_changed_since_proposal: 'The temple record changed after this proposal. Propose the change again.',
 };
 
 document.addEventListener('submit', async event => {

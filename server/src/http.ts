@@ -3,6 +3,8 @@ import type { credentialService } from './credentials.ts';
 import type { OversightStore } from './oversight.ts';
 import { staffImage, templePage } from './temple.ts';
 import { catalogueUrl, ticketingDrawer } from './ticketing-drawer.ts';
+import { changeUrl, entryUrl, ministryRegistryDrawer, templeSettingsDrawer } from './registry-drawer.ts';
+import type { makeRegistry } from './registry.ts';
 import type { makeTicketing } from './ticketing.ts';
 import { auditPack, auditPage, auditRead } from './audit.ts';
 import type { EvidenceLog } from './evidence.ts';
@@ -60,7 +62,7 @@ function field(value: unknown, max: number) {
   return value;
 }
 
-export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>) {
+export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>) {
   const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
@@ -97,9 +99,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const id = query.get('item');
         const hasCatalogue = !!ticketing && active.permissions.some(p => p === 'tariff.read' || p === 'tariff.propose');
         let moduleDrawer: string | undefined;
-        if (ticketing && selected === 'tariff' && view) {
+        if (registry && selected === 'tariff' && view === 'settings') {
+          const { temple, changes } = await registry.temple(session, active.institution);
+          moduleDrawer = templeSettingsDrawer(temple, changes);
+        } else if (ticketing && selected === 'tariff' && view) {
           const entries = await ticketing.catalogue(session, id ?? undefined);
-          const rendered = ticketingDrawer(active.institution, active.permissions, entries, view, id);
+          const settings = registry ? await registry.settings(active.institution) : null;
+          const rendered = ticketingDrawer(active.institution, active.permissions, entries, view, id, settings?.ticketing ?? null, !!registry);
           if (!rendered) return respond(res, 404, { error: 'not_found' });
           moduleDrawer = rendered;
         }
@@ -117,8 +123,21 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const query = new URLSearchParams(req.url?.split('?')[1]);
         const districts = query.get('view') === 'districts';
         const temples = districts && path === '/ministry' && oversight ? await oversight.list(active) : [];
+        let registryDrawer: string | undefined;
+        if (registry && path === '/ministry' && query.get('module') === 'registry' && active.permissions.some(p => /^(registry\.|oversight\.jurisdiction\.read$)/.test(p))) {
+          const overview = await registry.overview(session);
+          const entry = query.get('entry'), change = query.get('change');
+          const rendered = ministryRegistryDrawer({
+            permissions: active.permissions, view: query.get('view'), temples: overview.temples, pending: overview.pending, jurisdictions: overview.jurisdictions,
+            scopeLabel: overview.scope.stateScope + (overview.scope.jurisdiction ? ' · ' + overview.scope.jurisdiction : ''),
+            temple: entry ? await registry.temple(session, entry) : undefined,
+            change: change ? await registry.pendingOnboarding(session, change) : undefined,
+          });
+          if (!rendered) return respond(res, 404, { error: 'not_found' });
+          registryDrawer = rendered;
+        }
         const content = path === '/ministry'
-          ? ministryPage(active, query.get('module'), districts, temples, query.get('temple'), query.get('detail'))
+          ? ministryPage(active, query.get('module'), districts, temples, query.get('temple'), query.get('detail'), registryDrawer)
           : await ministryImage(path.slice('/ministry/art/'.length));
         if (content === null) return respond(res, 404, { error: 'not_found' });
         res.writeHead(200, {
@@ -269,6 +288,22 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const approval = path.endsWith('/approve');
           const tariff = await (approval ? ticketing.approve(session, body) : ticketing.propose(session, body));
           return respond(res, approval ? 200 : 201, { tariff, drawerUrl: catalogueUrl + '&item=' + tariff.itemId });
+        }
+        case '/v1/registry/temples':
+        case '/v1/registry/changes':
+        case '/v1/registry/changes/approve': {
+          if (!registry) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/registry/temples') {
+            const result = await registry.proposeOnboarding(session, body);
+            return respond(res, 201, { ...result, drawerUrl: changeUrl(result.change) });
+          }
+          if (path === '/v1/registry/changes') {
+            const result = await registry.proposeTicketing(session, body);
+            return respond(res, 201, { ...result, drawerUrl: entryUrl(result.templeId) });
+          }
+          const result = await registry.approve(session, body);
+          return respond(res, 200, { ...result, drawerUrl: entryUrl(result.templeId) });
         }
         case '/v1/access/check': {
           const body = await json(req);

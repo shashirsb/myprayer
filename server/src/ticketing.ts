@@ -3,6 +3,8 @@ import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
 import { redactText } from './evidence.ts';
 import type { EvidenceInput } from './evidence.ts';
+import { ticketingRefusal } from './registry.ts';
+import type { TempleRecord } from './registry.ts';
 import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
 import type { Resource, Scope } from './roles.ts';
 
@@ -49,7 +51,10 @@ function minorUnits(value: unknown) {
 type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
 type Operation = { actor: Actor; at: Date; action: string; correlation: string };
 
-export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, clock = () => new Date()) {
+// Module settings come from the temple registry. Writes need ticketing in setup or live and the item's kind enabled; reads are never gated.
+export type ModuleSettings = { settings(institution: string): Promise<Pick<TempleRecord, 'ticketing'> | null> };
+
+export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, modules: ModuleSettings, clock = () => new Date()) {
   async function operation(session: string, action: string): Promise<Operation> {
     return { actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() };
   }
@@ -94,6 +99,18 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
     }
   }
 
+  async function gate(op: Operation, resource: TempleScope, kind: string, record?: string, proposalEventId?: string) {
+    const temple = await modules.settings(resource.institution);
+    const reason = ticketingRefusal(temple, kind);
+    if (reason) {
+      await store.record({
+        ...event(op, 'denied', resource, record, { ticketingState: temple?.ticketing.state ?? 'not_registered', kind, enabledKinds: temple?.ticketing.kinds ?? [] }),
+        reason, approvals: proposalEventId ? [proposalEventId] : undefined,
+      });
+      throw new AccessError(409, reason);
+    }
+  }
+
   return {
     async catalogue(session: string, itemId?: string): Promise<CatalogueEntry[]> {
       const op = await operation(session, 'ticketing.catalogue.read');
@@ -101,6 +118,14 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       const permission = scope && grantedPermissions(scope).includes('tariff.propose') ? 'tariff.propose' : 'tariff.read';
       const { resource } = await permit(op, permission, scope && templeScope(scope));
       const items = await store.list(resource, itemId);
+      // A direct reference to another temple's item reads as "not found" to the caller; the attempt is evidenced against the targeted temple.
+      if (itemId && !items.length) {
+        const foreign = idPattern.test(itemId) ? await store.item(itemId) : null;
+        if (foreign) {
+          await store.record({ ...event(op, 'denied', foreign, itemId, { assignmentInstitution: op.actor.assignment?.institution }), reason: 'temple_scope_mismatch' });
+          return [];
+        }
+      }
       const today = localDay(op.at);
       const entries = await Promise.all(items.map(async item => {
         const tariffs = itemId ? await store.revisions(item) : [];
@@ -118,6 +143,7 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       const name = clean(body.name, 120);
       const { kind } = body;
       if (!name || (kind !== 'darshan' && kind !== 'seva')) return refuse(op, 'invalid_item', 400);
+      await gate(op, resource, kind);
       const item: CatalogueItem = { id: randomUUID(), ...resource, kind, name };
       const audit = event(op, 'allowed', item, item.id, { kind });
       await persist(audit, () => store.create(item, audit));
@@ -133,6 +159,7 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       if (amountMinor === null || !proposalReason || !realDay(body.effectiveOn) || body.effectiveOn < localDay(op.at)) {
         return refuse(op, 'invalid_tariff', 400, item, itemId);
       }
+      await gate(op, item, item.kind, itemId);
       const tariff: NewTariff = {
         id: randomUUID(), itemId: item.id, ...templeScope(item), amountMinor,
         effectiveOn: body.effectiveOn, proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), proposalReason,
@@ -152,6 +179,8 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       if (!reason) return refuse(op, 'invalid_approval_reason', 400, tariff, tariffId, tariff.proposalEventId);
       if (tariff.approval) return refuse(op, 'tariff_already_approved', 409, tariff, tariffId, tariff.proposalEventId);
       if (tariff.effectiveOn < localDay(op.at)) return refuse(op, 'effective_date_passed', 409, tariff, tariffId, tariff.proposalEventId);
+      const item = await store.item(tariff.itemId);
+      await gate(op, tariff, item?.kind ?? 'unknown', tariffId, tariff.proposalEventId);
       const approval = { by: op.actor.personId, at: op.at.toISOString(), authorityReference: decision.authorityReference!, reason };
       const audit = {
         ...event(op, 'allowed', tariff, tariffId, { itemId: tariff.itemId, amountMinor: tariff.amountMinor, effectiveOn: tariff.effectiveOn,

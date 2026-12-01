@@ -19,12 +19,17 @@ import { demoRefusals } from './guard.ts';
 import { assignmentFor, buildRoster, temples } from './roster.ts';
 import { makeTicketing } from '../src/ticketing.ts';
 import { memoryTicketing } from './ticketing.ts';
+import { makeRegistry } from '../src/registry.ts';
+import { fixtureTemples, memoryRegistry } from './registry.ts';
+import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
 export const demoLogin = 'demo';
 export const demoPhone = 'demo-000001';
 export const demoDefaultPassword = 'Demo-Local-Only-2026';
 export const demoPerson = 'demo-operator';
 export const demoApprover = 'demo-tariff-approver';
+export const demoRegistryOperator = 'demo-registry-operator';
+export const demoRegistryApprover = 'demo-registry-approver';
 
 function demoAssignments(): Assignment[] {
   const template = Object.fromEntries(developmentAssignments('x', 'y').map(item => [item.role, item.permissions]));
@@ -64,7 +69,23 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     id: demoApprover, personId: demoApprover, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: approvalPlaces.map(place => assignmentFor('appointed-administrator', place)),
   };
-  const accounts = new Map([[account.id, account], [approver.id, approver]]);
+  // Registry personas: a state-wide operator and an approver holding one jurisdiction-bound assignment per district, so cross-district refusals are testable.
+  const ministryPlace = (stateScope: string, jurisdiction?: string) => ({ institution: stateScope, ...(jurisdiction ? { jurisdiction } : {}) });
+  const registryAssignment = (role: string, stateScope: string, jurisdiction?: string): Assignment => {
+    const base = assignmentFor(role, ministryPlace(stateScope, jurisdiction));
+    return { ...base, id: role + '@' + stateScope + (jurisdiction ? '@' + jurisdiction : '') };
+  };
+  const registryOperator: Account = {
+    id: demoRegistryOperator, personId: demoRegistryOperator, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: [registryAssignment('registry-operator', 'ka-state-demo'), registryAssignment('registry-operator', syntheticState),
+      registryAssignment('registry-operator', syntheticState, syntheticDistricts[1])],
+  };
+  const registryApprover: Account = {
+    id: demoRegistryApprover, personId: demoRegistryApprover, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: [registryAssignment('registry-approver', 'ka-state-demo', 'ka-dist-demo'), registryAssignment('registry-approver', 'ka-state-demo', 'ka-dist-other'),
+      ...syntheticDistricts.map(d => registryAssignment('registry-approver', syntheticState, d))],
+  };
+  const accounts = new Map([[account.id, account], [approver.id, approver], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover]]);
   const attempts = new Map<string, Attempt>(); const used = new Set<string>(); const sessions = new Map<string, Session>(); const audit: Audit[] = [];
   const store: Store = {
     account: async id => accounts.get(id) ?? null,
@@ -86,6 +107,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const credentials: CredentialStore = {
     async find(field, value) {
       if (field === 'login' && value === demoApprover) return approverCredential;
+      if (field === 'login' && (value === demoRegistryOperator || value === demoRegistryApprover)) return { accountId: value, login: value, passwordHash };
       return (field === 'login' ? credential.login : credential.demoOtpPhone) === value ? credential : null;
     },
     async limit(key, now, maximum) { const slot = key + ':' + Math.floor(now.getTime() / 60000); const count = (limits.get(slot) ?? 0) + 1; limits.set(slot, count); return count <= maximum; },
@@ -101,9 +123,11 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const access = makeAccess(store, providers, true, clock, evidence, {
     fullAuth: true, devShortcut: true, ...(env.MYPRAYER_IDLE_SECONDS ? { idleSeconds: Number(env.MYPRAYER_IDLE_SECONDS), touchSeconds: 1 } : {}),
   });
-  const ticketing = makeTicketing(memoryTicketing(evidence), access, clock);
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence, undefined, ticketing);
-  return { server, audit, origin, password, evidence, mart };
+  const registryStore = memoryRegistry(evidence, fixtureTemples(clock().toISOString()));
+  const registry = makeRegistry(registryStore, access, clock);
+  const ticketing = makeTicketing(memoryTicketing(evidence), access, registry, clock);
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence, undefined, ticketing, registry);
+  return { server, audit, origin, password, evidence, mart, registryStore };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {
@@ -129,6 +153,7 @@ if (import.meta.main) {
     console.log('LOCAL DEMO MODE: in-memory synthetic data only, fixture photo verifier. Never run this on a deployed host.');
     console.log('Open ' + origin + '/staff/sign-in  login: ' + demoLogin + '  password: ' + password + '  (or demo OTP ' + demoPhone + ')');
     console.log('Tariff approver login: ' + demoApprover + ' (same local demo password)');
+    console.log('Registry logins: ' + demoRegistryOperator + ', ' + demoRegistryApprover + ' (same local demo password)');
     console.log('Assignments: ' + demoAssignments().map(a => a.id).join(', '));
   }, error => { console.error(String(error instanceof Error ? error.message : error)); process.exitCode = 1; });
 }

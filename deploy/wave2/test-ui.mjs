@@ -126,6 +126,89 @@ await check('ticketing: temple officer proposes in the drawer and an independent
     await approverContext.close();
   }
 });
+
+await check('registry: operator onboards and proposes activation in the drawer; only an in-district approver can approve; temple staff cannot reach it', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
+  const [operator, outsider, approver, officer] = await Promise.all(contexts.map(c => c.newPage()));
+  const dialog = 'dialog[open]';
+  const opLogin = process.env.DEMO_REGISTRY_OPERATOR ?? 'demo-registry-operator', apLogin = process.env.DEMO_REGISTRY_APPROVER ?? 'demo-registry-approver';
+  const textOf = page => page.$eval(dialog, d => d.textContent.replace(/\s+/g, ' '));
+  const newId = 'browser-temple-' + Date.now().toString(36);
+  try {
+    await signIn(operator, 'registry-operator@ka-state-demo', opLogin);
+    await operator.goto(base + '/ministry', { waitUntil: 'load' });
+    const card = 'a.card[href*="module=registry"]';
+    await operator.click(card);
+    await operator.waitForSelector(dialog + ' a[href*="view=onboard"]');
+    // Onboarding: a taken identifier is refused by the server and explained in the form; a new one waits for approval.
+    await operator.click(dialog + ' a[href*="view=onboard"]');
+    await operator.waitForSelector(dialog + ' [name=id]');
+    await operator.type(dialog + ' [name=id]', 'kabbalamma-demo');
+    await operator.type(dialog + ' [name=name]', 'Duplicate probe');
+    await operator.type(dialog + ' [name=reason]', 'Synthetic duplicate');
+    await operator.click(dialog + ' button[type=submit]');
+    await operator.waitForFunction(s => document.querySelector(s + ' [data-form-error]')?.textContent.includes('already registered'), {}, dialog);
+    await operator.$eval(dialog + ' [name=id]', input => { input.value = ''; });
+    await operator.type(dialog + ' [name=id]', newId);
+    await operator.click(dialog + ' button[type=submit]');
+    await operator.waitForFunction(s => document.querySelector(s)?.textContent.includes('Awaiting approval'), {}, dialog);
+    assert.equal(await operator.$(dialog + ' form[action$="changes/approve"]'), null, 'the proposer has no approve control');
+    const onboardingUrl = operator.url();
+
+    // Activation proposal for a disabled temple: set-up with seva only.
+    await operator.goto(base + '/ministry?module=registry&entry=sample-b-demo', { waitUntil: 'load' });
+    await operator.waitForSelector(dialog + ' [name=state]');
+    await operator.select(dialog + ' [name=state]', 'setup');
+    await operator.click(dialog + ' [name=seva]');
+    await operator.type(dialog + ' [name=reason]', 'Synthetic activation');
+    await operator.click(dialog + ' button[type=submit]');
+    await operator.waitForFunction(s => document.querySelector(s)?.textContent.includes('Awaiting approval'), {}, dialog);
+    const entryUrl = operator.url();
+    await operator.keyboard.press('Escape');
+    assert.equal(await operator.evaluate(() => !document.querySelector('dialog[open]')), true);
+
+    // Approver whose assignment covers another district: the temple and the pending onboarding do not exist for it.
+    await signIn(outsider, 'registry-approver@ka-state-demo@ka-dist-other', apLogin);
+    assert.equal((await outsider.goto(entryUrl, { waitUntil: 'load' })).status(), 404);
+    assert.equal((await outsider.goto(onboardingUrl, { waitUntil: 'load' })).status(), 404);
+    await outsider.goto(base + '/ministry?module=registry', { waitUntil: 'load' });
+    const outsiderList = await textOf(outsider);
+    assert.ok(outsiderList.includes('Other District Temple') && !outsiderList.includes('Sample Temple B'), outsiderList.slice(0, 200));
+
+    // In-district approver: approves both; the drawer shows before/after and the new state.
+    await signIn(approver, 'registry-approver@ka-state-demo@ka-dist-demo', apLogin);
+    for (const [url, after] of [[entryUrl, 'Set-up (staff catalogue only) · seva'], [onboardingUrl, 'Approved']]) {
+      await approver.goto(url, { waitUntil: 'load' });
+      await approver.waitForSelector(dialog + ' form[action$="changes/approve"] [name=reason]');
+      await approver.type(dialog + ' form[action$="changes/approve"] [name=reason]', 'Synthetic decision');
+      await approver.click(dialog + ' form[action$="changes/approve"] button[type=submit]');
+      await approver.waitForFunction((s, text) => document.querySelector(s)?.textContent.includes(text) && !document.querySelector(s + ' form[action$="changes/approve"]'), {}, dialog, after);
+    }
+    const approved = await textOf(approver);
+    assert.match(approved, new RegExp(newId));
+    assert.match(approved, /Approved by\s*demo-registry-approver/);
+    await approver.goto(entryUrl, { waitUntil: 'load' });
+    const entry = await textOf(approver);
+    assert.match(entry, /E-ticketing\s*Set-up \(staff catalogue only\) · seva/);
+    assert.match(entry, /Before\s*Disabled\s*After\s*Set-up/);
+
+    // Temple staff: settings drawer for their own temple only; ministry registry and registry API refused server-side.
+    // The product throttles password sign-in to 5 per login per minute; earlier checks used the shared 'demo' login, so wait out the window once.
+    await signIn(officer, 'temple-executive').catch(async () => { await wait(61000); await signIn(officer, 'temple-executive'); });
+    await officer.click('a[data-opens-drawer][href*="view=catalogue"]');
+    await officer.waitForSelector(dialog + ' a[href*="view=settings"]');
+    await officer.click(dialog + ' a[href*="view=settings"]');
+    await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('Temple registry and modules'), {}, dialog);
+    const own = await textOf(officer);
+    assert.ok(own.includes('kabbalamma-demo') && !own.includes('sample-b-demo'));
+    assert.equal((await officer.goto(base + '/ministry?module=registry&entry=sample-b-demo', { waitUntil: 'load' })).status(), 403);
+    const api = await officer.evaluate(async () => (await fetch('/v1/registry/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ temple: 'kabbalamma-demo', state: 'disabled', reason: 'Probe' }) })).status);
+    assert.equal(api, 403);
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
 await browser.close();
 console.log(JSON.stringify(results, null, 1));
 if (results.some(r => !r.ok)) process.exit(1);

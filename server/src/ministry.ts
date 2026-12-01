@@ -18,7 +18,7 @@ export async function ministryImage(id: string) {
 
 type MinistryAssignment = { role: string; institution: string; jurisdiction?: string; permissions: string[] };
 
-export function ministryPage(assignment: MinistryAssignment, selectedId: string | null, districts: boolean, temples: TempleSummary[] = [], templeId: string | null = null, detail: string | null = null) {
+export function ministryPage(assignment: MinistryAssignment, selectedId: string | null, districts: boolean, temples: TempleSummary[] = [], templeId: string | null = null, detail: string | null = null, moduleOverride?: string) {
   const allowed = modules.filter(module => assignment.permissions.some(permission => module.permission.test(permission)));
   const selected = allowed.find(module => module.id === selectedId);
   if (selectedId && !selected) return null;
@@ -54,7 +54,7 @@ export function ministryPage(assignment: MinistryAssignment, selectedId: string 
     '<div class="queues"><section><h2>Needs attention</h2><p class="note">No review feed is connected.</p></section><section><h2>Upcoming reviews</h2><p class="note">No review schedule is connected.</p></section></div>'}
   <section id="modules"><h2>Oversight modules</h2>
   <div class="cards">${allowed.map(module => `<a class="card" data-opens-drawer href="/ministry?${districts ? 'view=districts&amp;' : ''}module=${module.id}"><img src="/ministry/art/${module.id}" alt=""><h3>${escape(module.title)}</h3><p>${escape(module.description)}</p></a>`).join('')}</div></section></main>
-  ${temple ? templeDrawer(temple, detail, jurisdictionRaw) : selected ? moduleDrawer(selected, districts, jurisdictionRaw) : ''}
+  ${temple ? templeDrawer(temple, detail, jurisdictionRaw) : selected ? moduleOverride ?? moduleDrawer(selected, districts, jurisdictionRaw) : ''}
   </body></html>`;
 }
 
