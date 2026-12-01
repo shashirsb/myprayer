@@ -12,7 +12,7 @@ const check = async (name, fn) => { try { await fn(); results.push({ name, ok: t
 // The demo must be OURS and healthy: it must still be running, answer /healthz, and survive a moment longer. Anything else (port taken, crash) fails the check outright.
 {
   let healthy = false;
-  for (let i = 0; i < 60 && demo.exitCode === null; i++) { try { if ((await fetch(base + '/healthz')).ok) { healthy = true; break; } } catch { /* starting */ } await wait(250); }
+  for (let i = 0; i < 60 && demo.exitCode === null; i++) { try { if ((await fetch(base + '/healthz', { signal: AbortSignal.timeout(2000) })).ok) { healthy = true; break; } } catch { /* starting */ } await wait(250); }
   await wait(750);
   if (!healthy || demo.exitCode !== null) { demo.kill(); throw new Error('own demo did not start on port ' + port + (demo.exitCode !== null ? ' (exited ' + demo.exitCode + ')' : ' (never healthy)')); }
 }
