@@ -1,0 +1,110 @@
+// Approved right-drawer interaction: a modal dialog with a nested stack, Back, Escape to close everything,
+// focus returned to the opener, and browser Back stepping through drawer levels without reloading the page.
+const find = selector => document.querySelector(selector);
+let stack = [];
+let dialog = null;
+let opener = null;
+let deepLinked = false;
+let closeTo = '';
+let ignorePop = 0;
+let pendingBase = '';
+
+async function load(url) {
+  try {
+    const response = await fetch(url, { credentials: 'same-origin', headers: { accept: 'text/html' } });
+    if (!response.ok) return null;
+    return new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('aside[data-drawer]')?.innerHTML ?? null;
+  } catch { return null; }
+}
+function render() {
+  const top = stack.at(-1);
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.className = 'drawer';
+    dialog.addEventListener('cancel', event => { event.preventDefault(); closeAll(); });
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const box = dialog.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeAll();
+    });
+    document.body.append(dialog);
+  }
+  dialog.innerHTML = top.html;
+  const heading = dialog.querySelector('h2');
+  if (heading) { dialog.setAttribute('aria-labelledby', heading.id); heading.tabIndex = -1; }
+  if (!dialog.open) dialog.showModal();
+  heading?.focus();
+}
+function closeDom() {
+  stack = [];
+  dialog?.close();
+  dialog?.remove();
+  dialog = null;
+  if (opener?.isConnected) opener.focus();
+  else { const title = find('h1'); if (title) { title.tabIndex = -1; title.focus(); } }
+  opener = null;
+}
+function closeAll() {
+  if (!stack.length) return;
+  const pushed = stack.length - (deepLinked ? 1 : 0);
+  closeDom();
+  if (pushed > 0) {
+    ignorePop++;
+    if (deepLinked) pendingBase = closeTo;
+    history.go(-pushed);
+  } else if (deepLinked) history.replaceState(null, '', closeTo);
+  deepLinked = false;
+}
+async function open(url, from) {
+  const html = await load(url);
+  if (!html) { location.assign(url); return; }
+  if (!stack.length) opener = from ?? document.activeElement;
+  stack.push({ url, html });
+  history.pushState({ drawer: stack.length }, '', url);
+  render();
+}
+async function back() {
+  if (stack.length > 1) { history.back(); return; }
+  const link = dialog?.querySelector('a[data-drawer-back]');
+  const html = link && await load(link.href);
+  if (html) { stack[0] = { url: link.href, html }; history.replaceState({ drawer: 1 }, '', link.href); render(); }
+}
+addEventListener('popstate', async event => {
+  if (ignorePop) {
+    ignorePop--;
+    if (pendingBase) { history.replaceState(null, '', pendingBase); pendingBase = ''; }
+    return;
+  }
+  const depth = event.state?.drawer ?? 0;
+  if (depth < stack.length) {
+    stack.length = depth;
+    if (depth === 0) closeDom(); else render();
+  } else if (depth > stack.length) {
+    const html = await load(location.href);
+    if (html) { stack.push({ url: location.href, html }); render(); }
+  }
+});
+document.addEventListener('click', event => {
+  if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target instanceof Element ? event.target.closest('a') : null;
+  if (!link) return;
+  if (link.matches('a[data-opens-drawer]')) { event.preventDefault(); open(link.href, link); }
+  else if (dialog?.contains(link)) {
+    event.preventDefault();
+    if (link.matches('[data-drawer-link]')) open(link.href);
+    else if (link.matches('[data-drawer-back]')) back();
+    else if (link.matches('[data-drawer-close]')) closeAll();
+    else location.assign(link.href);
+  }
+});
+// A deep link arrives with the drawer already rendered; upgrade it in place.
+const initial = find('aside[data-drawer]');
+if (initial) {
+  deepLinked = true;
+  closeTo = initial.querySelector('a[data-drawer-close]')?.href ?? location.pathname;
+  stack = [{ url: location.href, html: initial.innerHTML }];
+  initial.remove();
+  for (const part of document.querySelectorAll('header[inert], main[inert]')) part.removeAttribute('inert');
+  history.replaceState({ drawer: 1 }, '', location.href);
+  render();
+}

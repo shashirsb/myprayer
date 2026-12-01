@@ -4,5 +4,14 @@ a{color:inherit}header{background:white;display:flex;align-items:center;gap:2rem
 nav{display:flex;gap:1rem;flex-wrap:wrap}main{max-width:70rem;margin:2rem auto;padding:0 5vw}h1{font-size:clamp(2rem,5vw,3.6rem);margin:.3rem 0 1rem}h2{margin:1.6rem 0 .7rem}.institution{color:#585448}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:.5rem 1rem}dt{color:#5b574e}dd{margin:0;overflow-wrap:anywhere}
 .areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.8rem}.areas a{background:white;border:1px solid #cbc6b9;padding:1rem;border-radius:.5rem;text-decoration:none}.areas small{display:block;margin-top:.4rem}
-aside{position:fixed;inset:0 0 0 auto;width:max-content;min-width:min(24rem,100%);max-width:100%;overflow:auto;background:white;border-left:1px solid #b7b3a7;padding:2rem;box-shadow:-.3rem 0 1rem #0002}
+
 li{padding:.3rem}a:focus-visible{outline:3px solid #936e00}
+.hero{position:relative;isolation:isolate;min-height:190px;display:grid;align-content:center;border-bottom:1px solid #cbc6b9;margin-bottom:1rem}
+.hero img{position:absolute;right:0;top:0;width:62%;height:100%;object-fit:cover;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 42%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 42%)}
+.hero h1{margin:.2rem 0}.hero h2{margin:.2rem 0 1rem}
+.areas a{padding:.5rem}.areas img{display:block;width:100%;height:clamp(80px,11vw,130px);object-fit:cover;border-radius:.3rem;margin-bottom:.5rem}.areas strong,.areas small{margin-inline:.35rem}
+@media(max-width:640px){.hero{min-height:160px}.hero img{opacity:.4}}
+
+.areas img[src$='/temple'],.areas img[src$='/staff'],.areas img[src$='/tariff'],.areas img[src$='/photo'],.areas img[src$='/audit'],.areas img[src$='/governance'],.areas img[src$='/support'],.areas img[src$='/device'],.areas img[src$='/gate'],.areas img[src$='/tender']{background:#f1efe8;border:1px solid #e0dccf;height:auto;aspect-ratio:5/3}
+.brand{white-space:nowrap}
+@media(max-width:640px){header{gap:1rem}.areas img[src$='/temple'],.areas img[src$='/staff'],.areas img[src$='/tariff'],.areas img[src$='/photo'],.areas img[src$='/audit'],.areas img[src$='/governance'],.areas img[src$='/support'],.areas img[src$='/device'],.areas img[src$='/gate'],.areas img[src$='/tender']{aspect-ratio:auto;height:150px;object-fit:contain}}

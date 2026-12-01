@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import type { credentialService } from './credentials.ts';
 import type { OversightStore } from './oversight.ts';
-import { templePage } from './temple.ts';
+import { staffImage, templePage } from './temple.ts';
+import { auditPack, auditPage, auditRead } from './audit.ts';
+import type { EvidenceLog } from './evidence.ts';
 import { ministryImage, ministryPage } from './ministry.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -56,7 +58,8 @@ function field(value: unknown, max: number) {
   return value;
 }
 
-export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false) {
+export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>) {
+  const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
       const path = req.url?.split('?')[0];
@@ -64,27 +67,34 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       const attempt = readCookie(req, attemptCookie);
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
-      if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/sign-in.css' || path === '/staff/temple.css')) {
-        const [file, type] = path.endsWith('.js') ? ['sign-in.js', 'text/javascript']
+      if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/sign-in.css' || path === '/staff/temple.css' || path === '/staff/drawer.js' || path === '/staff/drawer.css')) {
+        const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
         res.writeHead(200, {
           'content-type': type + '; charset=utf-8', 'cache-control': 'no-store',
           'x-content-type-options': 'nosniff',
-          'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' blob: mediastream:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+          'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self' blob: mediastream:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         });
         return res.end(content);
+      }
+      if (req.method === 'GET' && path?.startsWith('/staff/art/')) {
+        const art = await staffImage(path.slice('/staff/art/'.length));
+        if (!art) return respond(res, 404, { error: 'not_found' });
+        res.writeHead(200, { 'content-type': art.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff',
+          ...(art.type === 'image/svg+xml' ? { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } : {}) });
+        return res.end(art.body);
       }
       if (req.method === 'GET' && path === '/temple') {
         const { active } = await access.profile(session);
         if (active?.workspace !== 'temple') throw new AccessError(403, 'temple_assignment_required');
         const selected = new URLSearchParams(req.url?.split('?')[1]).get('area');
-        const content = templePage(active, selected);
+        const content = templePage(active, selected, new URLSearchParams(req.url?.split('?')[1]).get('permission'));
         if (!content) return respond(res, 404, {error:'not_found'});
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
-          'content-security-policy': "default-src 'none'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
         });
         return res.end(content);
       }
@@ -95,27 +105,51 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const districts = query.get('view') === 'districts';
         const temples = districts && path === '/ministry' && oversight ? await oversight.list(active) : [];
         const content = path === '/ministry'
-          ? ministryPage(active, query.get('module'), districts, temples, query.get('temple'))
+          ? ministryPage(active, query.get('module'), districts, temples, query.get('temple'), query.get('detail'))
           : await ministryImage(path.slice('/ministry/art/'.length));
         if (content === null) return respond(res, 404, { error: 'not_found' });
         res.writeHead(200, {
           'content-type': typeof content === 'string' ? 'text/html; charset=utf-8' : 'image/jpeg',
           'cache-control': 'no-store',
           'x-content-type-options': 'nosniff',
-          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
         });
         return res.end(content);
+      }
+      if (req.method === 'GET' && evidence && (path === '/audit' || path === '/v1/audit/events' || path === '/v1/audit/pack')) {
+        const read = await auditRead(access, evidence, session, path === '/v1/audit/pack' ? 'audit.export' : 'audit.read');
+        if (path === '/v1/audit/pack') {
+          const pack = auditPack(read, new Date(), access.policy());
+          res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': 'attachment; filename="audit-pack.json"', 'x-content-type-options': 'nosniff' });
+          return res.end(JSON.stringify(pack));
+        }
+        if (path === '/v1/audit/events') return respond(res, 200, { chainOk: read.chain.ok, events: read.visible });
+        const selected = new URLSearchParams(req.url?.split('?')[1]).get('event');
+        const page = auditPage(read, selected === null ? null : Number(selected));
+        if (page === null) return respond(res, 404, { error: 'not_found' });
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
+        return res.end(page);
+      }
+      // Readiness: dependencies (database, evidence indexes) answer. /healthz stays a pure liveness probe.
+      if (req.method === 'GET' && path === '/readyz') {
+        const ok = ready ? await ready().catch(() => false) : true;
+        return respond(res, ok ? 200 : 503, { ready: ok });
       }
       if (req.method === 'GET' && path === '/healthz') return respond(res, 200, { ok: true });
       if (req.method === 'GET' && path === '/v1/session') return respond(res, 200, await access.profile(session));
       if (req.method !== 'POST') return respond(res, 404, { error: 'not_found' });
       if (req.headers.origin !== portalOrigin) throw new AccessError(403, 'origin_denied');
 
+      if (path !== '/v1/sign-out') access.assertAvailable();
       switch (path) {
         case '/v1/otp/request': {
           if (!credentials) throw new AccessError(404, 'not_found');
+          access.assertAvailable();
           const body = await json(req);
-          return respond(res, 200, await credentials.requestOtp(field(body.phone, 40)));
+          return respond(res, 200, await credentials.requestOtp({
+            login: body.login === undefined ? undefined : field(body.login, 160), phone: body.phone === undefined ? undefined : field(body.phone, 40),
+          }));
         }
         case '/v1/otp/verify':
         case '/v1/password': {
@@ -126,6 +160,30 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : credentials.verifyOtp(field(body.id, 40), field(body.code, 6)));
           await access.logout(session, attempt);
           return respond(res, 200, { captureUrl: outcome.captureUrl }, [cookie(staffCookie), cookie(attemptCookie, outcome.attempt, attemptSeconds)]);
+        }
+        case '/v1/dev/sign-in': {
+          if (!credentials || !access.devShortcut()) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const outcome = await access.devSession(() => credentials.password(field(body.login, 160), field(body.password, 256)));
+          await access.logout(session, attempt);
+          return respond(res, 200, { needsAssignment: outcome.needsAssignment }, [cookie(attemptCookie), cookie(staffCookie, outcome.session, sessionSeconds)]);
+        }
+        case '/v1/step-up/start': {
+          const body = await json(req);
+          const outcome = await access.stepUpStart(session, field(body.purpose, 60));
+          if (outcome.satisfied) return respond(res, 200, { satisfied: true });
+          return respond(res, 200, { captureUrl: outcome.captureUrl }, [cookie(attemptCookie, outcome.attempt, attemptSeconds)]);
+        }
+        case '/v1/step-up/complete': {
+          if (!attempt) throw new AccessError(401, 'photo_challenge_required');
+          const body = await json(req, 450000);
+          let frames: string[] | undefined;
+          if (body.frames !== undefined) {
+            if (!Array.isArray(body.frames) || body.frames.length !== 2) throw new AccessError(400, 'invalid_capture');
+            frames = body.frames.map(value => field(value, 210000));
+          }
+          const outcome = await access.stepUpComplete(session, attempt, field(body.purpose, 60), frames);
+          return respond(res, 200, outcome, [cookie(attemptCookie)]);
         }
         case '/v1/sign-in': {
           const body = await json(req);
@@ -151,6 +209,41 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const next = await access.select(session, field(body.assignment, 120));
           return respond(res, 200, await access.profile(next), [cookie(staffCookie, next, sessionSeconds)]);
         }
+        // Identity & Access lifecycle (server-side scope and approval rules apply; each action is evidenced).
+        case '/v1/lifecycle/end-sessions': {
+          const body = await json(req);
+          await access.endSessions(session, field(body.account, 160), { reason: field(body.reason, 40) as never, institution: field(body.institution, 120), station: body.station === undefined ? undefined : field(body.station, 120) });
+          return respond(res, 200, { ended: true });
+        }
+        case '/v1/lifecycle/delegate': {
+          const body = await json(req);
+          if (!Array.isArray(body.permissions) || body.permissions.length > 20) throw new AccessError(400, 'invalid_request');
+          const result = await access.delegate(session, { toAccountId: field(body.account, 160), permissions: body.permissions.map(item => field(item, 120)), validUntil: new Date(field(body.validUntil, 40)), instrument: field(body.instrument, 200) });
+          return respond(res, 200, result);
+        }
+        case '/v1/lifecycle/revoke-delegation': {
+          const body = await json(req);
+          await access.revokeDelegation(session, field(body.account, 160), field(body.assignment, 160));
+          return respond(res, 200, { revoked: true });
+        }
+        case '/v1/roster/propose': {
+          const body = await json(req);
+          const contract = body.contract && typeof body.contract === 'object' && !Array.isArray(body.contract) ? body.contract as Record<string, unknown> : undefined;
+          if (!Array.isArray(body.permissions) || body.permissions.length > 40 || (contract && (!Array.isArray(contract.duties) || contract.duties.length > 10))) throw new AccessError(400, 'invalid_request');
+          return respond(res, 200, await access.roster.propose(session, { key: field(body.key, 80), subjectAccountId: field(body.account, 160), role: field(body.role, 80), permissions: body.permissions.map(item => field(item, 120)),
+            validUntil: new Date(field(body.validUntil, 40)), ...(body.station === undefined ? {} : { station: field(body.station, 120) }), ...(body.renews === undefined ? {} : { renews: field(body.renews, 160) }),
+            ...(contract ? { contract: { rosterRef: field(contract.rosterRef, 80), duties: (contract.duties as unknown[]).map(d => field(d, 80)), endsOn: new Date(field(contract.endsOn, 40)) } } : {}) }));
+        }
+        case '/v1/roster/confirm': return respond(res, 200, await access.roster.confirm(session, field((await json(req)).request, 160)));
+        case '/v1/roster/approve': return respond(res, 200, await access.roster.approve(session, field((await json(req)).request, 160)));
+        case '/v1/roster/reject': return respond(res, 200, await access.roster.reject(session, field((await json(req)).request, 160)));
+        case '/v1/roster/reroute': return respond(res, 200, await access.roster.reroute(session, field((await json(req)).request, 160)));
+        case '/v1/roster/withdraw': { const body = await json(req); return respond(res, 200, await access.roster.withdraw(session, field(body.account, 160), field(body.assignment, 160))); }
+        case '/v1/lifecycle/revoke-assignment': {
+          const body = await json(req);
+          await access.revokeAssignment(session, field(body.account, 160), field(body.assignment, 160), field(body.reason, 40) as 'offboarding');
+          return respond(res, 200, { revoked: true });
+        }
         case '/v1/access/check': {
           const body = await json(req);
           await access.authorize(session, field(body.permission, 120), {
@@ -167,7 +260,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
     } catch (error) {
       if (error instanceof AccessError) return respond(res, error.status, { error: error.message });
-      console.error('staff_access_request_failed');
+      if (error instanceof Error && 'status' in error && error.status === 403) return respond(res, 403, { error: error.message });
+      // Error class and numeric code only: messages can carry connection or record details.
+      console.error('staff_access_request_failed', error instanceof Error ? error.name : typeof error, (error as { code?: unknown })?.code ?? '');
       return respond(res, 503, { error: 'access_service_unavailable' });
     }
   });

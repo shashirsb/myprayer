@@ -1,6 +1,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
-import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+import { assignmentWorkspace, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, policyVersion, roleDecision } from './roles.ts';
+import { redactText } from './evidence.ts';
+import type { EvidenceLog } from './evidence.ts';
 import type { Assignment, Resource } from './roles.ts';
 export type { Assignment, Scope } from './roles.ts';
 
@@ -10,9 +12,14 @@ export type Account = {
   enabled: boolean;
   enrollment: string | null;
   developmentTester?: boolean;
+  // Synthetic fixture persona (isolated development only). Ineligible everywhere else.
+  synthetic?: boolean;
+  // Bumped to end every session the account holds (handover, transfer, offboarding, suspension).
+  sessionEpoch?: number;
   assignments: Assignment[];
 };
-export type PrimaryProof = { accountId: string; receipt: string; method: 'password' | 'otp'; authenticatedAt: Date };
+export type Entry = 'username-password' | 'username-otp' | 'phone-otp';
+export type PrimaryProof = { accountId: string; receipt: string; method: 'password' | 'otp'; authenticatedAt: Date; entry?: Entry };
 export type Attempt = {
   id: string;
   key: string;
@@ -22,12 +29,22 @@ export type Attempt = {
   photoId: string;
   expiresAt: Date;
 };
-export type Session = { key: string; attemptId: string; accountId: string; assignmentId?: string; enrollment: string; expiresAt: Date };
+export type RosterState = 'proposed' | 'confirmed' | 'exception' | 'approved' | 'rejected';
+// Blueprint s.2/s.3: vendor sponsor or clerk proposes, temple sponsor confirms duties, designated grant approver authorises.
+export type RosterRequest = {
+  id: string; key: string; institution: string; jurisdiction?: string; station?: string;
+  subjectAccountId: string; subjectPersonId: string; role: string; permissions: string[]; validUntil: Date;
+  contract?: { vendor: string; rosterRef: string; duties: string[]; endsOn: Date };
+  renews?: string; proposedBy: string; state: RosterState; confirmedBy?: string; approvedBy?: string; rejectedBy?: string;
+  exceptionOwner?: string; assignmentId?: string; createdAt: Date;
+};
+export type Session = { key: string; attemptId: string; accountId: string; assignmentId?: string; enrollment: string; expiresAt: Date; lastSeen?: Date; epoch?: number; devShortcut?: boolean; verified?: { purpose: string; at: Date } };
 export type Audit = {
   attemptId: string;
   event: string;
   at: Date;
-  outcome: 'allowed' | 'denied' | 'pending';
+  outcome: 'allowed' | 'denied' | 'pending' | 'failed';
+  method?: string;
   reason?: string;
   actor?: string;
   assignmentId?: string;
@@ -36,6 +53,14 @@ export type Audit = {
   station?: string;
   policyVersion?: string;
   authorityReference?: string;
+  role?: string;
+  jurisdiction?: string;
+  validFrom?: string;
+  validUntil?: string;
+  grantedPermissions?: string[];
+  requestedInstitution?: string;
+  // The other person a lifecycle action concerns (identifier only).
+  subject?: string;
 };
 export type PhotoEvidence = { attemptId: string; photoId: string; enrollment: string; liveness: boolean; match: boolean };
 export interface Providers {
@@ -51,6 +76,23 @@ export interface Store {
   session(key: string, now: Date): Promise<Session | null>;
   rotateSession(oldKey: string, session: Session, now: Date): Promise<boolean>;
   deleteSession(key: string): Promise<void>;
+  // Identity & Access step-up: records a fresh face/liveness verification on a session. Absent => step-up fails closed.
+  markVerified?(key: string, purpose: string, at: Date): Promise<boolean>;
+  // Identity & Access lifecycle. Absent => the operation fails closed.
+  endSessions?(accountId: string): Promise<boolean>;
+  addAssignment?(accountId: string, assignment: Assignment): Promise<boolean>;
+  revokeAssignment?(accountId: string, assignmentId: string): Promise<boolean>;
+  // Idle expiry: deleting returns true only for the caller that actually removed the session, so the event is recorded once.
+  touchSession?(key: string, at: Date): Promise<void>;
+  expireSession?(key: string): Promise<boolean>;
+  // Expiry evidence: accounts whose assignments ended and have no expiry event yet; the mark makes the event once-only.
+  expiredUnrecorded?(now: Date): Promise<Account[]>;
+  markExpiryRecorded?(accountId: string, assignmentId: string, recorded: boolean): Promise<boolean>;
+  // Roster workflow. putRequest is idempotent by key; moveRequest is a compare-and-set on the state.
+  putRequest?(request: RosterRequest): Promise<RosterRequest>;
+  request?(id: string): Promise<RosterRequest | null>;
+  moveRequest?(id: string, from: RosterState[], patch: Partial<RosterRequest> & { state: RosterState }): Promise<RosterRequest | null>;
+  holders?(permission: string, now: Date): Promise<Account[]>;
   audit(event: Audit): Promise<void>;
 }
 export class AccessError extends Error {
@@ -66,35 +108,103 @@ export const sessionSeconds = 4 * 60 * 60;
 const keyOf = (value: string) => createHash('sha256').update(value).digest('hex');
 const token = () => randomBytes(32).toString('base64url');
 const after = (date: Date, seconds: number) => new Date(date.getTime() + seconds * 1000);
+const contractEligible = (item: Assignment, now: Date) => !item.contract || (item.contract.rosterActive && item.contract.endsOn > now && !!item.contract.rosterRef && !!item.contract.vendor);
 const openAssignments = (account: Account, now: Date) => account.assignments.filter(
-  item => !item.revoked && item.validFrom <= now && (!item.validUntil || item.validUntil > now) && grantedPermissions(item).length > 0,
+  item => !item.revoked && item.validFrom <= now && (!item.validUntil || item.validUntil > now) && contractEligible(item, now) && grantedPermissions(item).length > 0,
 );
+// Why a held assignment is no longer usable, for evidence (not for the caller).
+const closedReason = (item: Assignment | undefined, now: Date) => !item ? 'assignment_unknown' : item.revoked ? 'assignment_revoked' :
+  (item.validUntil && item.validUntil <= now) ? 'assignment_expired' : !contractEligible(item, now) ? 'contract_ended' : 'assignment_required';
 
-export function makeAccess(store: Store, providers: Providers, development: boolean, clock = () => new Date()) {
+const snapshot = (a: Assignment): Partial<Audit> => ({
+  assignmentId: a.id, role: a.role, institution: a.institution, jurisdiction: a.jurisdiction, station: a.station,
+  validFrom: a.validFrom.toISOString(), validUntil: a.validUntil?.toISOString(), grantedPermissions: grantedPermissions(a),
+});
+
+export type AccessOptions = {
+  // Release activation control: outside development the full sign-in flow is inert until the owner approves cutover.
+  fullAuth?: boolean;
+  // Development-only shared test login (no OTP, no camera). Never honoured outside development.
+  devShortcut?: boolean;
+  // Identifier source; injectable so tests can force awkward ids. Defaults to random UUIDs.
+  newId?: () => string;
+  // Longest acting assignment, in days. Unset until the competent authority's delegation rule is confirmed (roles blueprint s.4, s.6);
+  // a delegation is always bounded by the delegator's own end date and the authority instrument's validity.
+  maxDelegationDays?: number;
+  // Sessions idle longer than this are ended. Unset until the policy is confirmed (blueprint is silent); proposed default 900.
+  idleSeconds?: number;
+  // Seconds between lastSeen writes, to avoid a database write on every request.
+  touchSeconds?: number;
+  // Permission whose holder at the institution owns an approval that cannot resolve (blueprint s.3 "exception owner"). Proposed default temple.operations.read.
+  exceptionOwnerPermission?: string;
+};
+
+export function makeAccess(store: Store, providers: Providers, development: boolean, clock = () => new Date(), evidence?: EvidenceLog, options: AccessOptions = {}) {
+  const available = development || options.fullAuth === true;
+  const devShortcut = development && options.devShortcut === true;
+  const newId = options.newId ?? randomUUID;
+  const gate = () => { if (!available) throw new AccessError(503, 'full_authentication_not_enabled'); };
+  // Synthetic personas seen so far; their evidence is tagged so the test actor is recorded separately from the selected role and scope.
+  const syntheticActors = new Set<string>();
   async function eligibleAccount(id: string) {
     const account = await store.account(id);
-    return account?.enabled && (!account.developmentTester || development) ? account : null;
+    if (account?.developmentTester || account?.synthetic) syntheticActors.add(account.personId);
+    return account?.enabled && ((!account.developmentTester && !account.synthetic) || development) ? account : null;
   }
-  function record(event: Omit<Audit, 'at'>) {
-    return store.audit({ ...event, at: clock() });
+  async function record(event: Omit<Audit, 'at'>) {
+    const at = clock();
+    await store.audit({ ...event, at });
+    // Fail closed: if the evidence cannot be written, the request fails with it.
+    await evidence?.append({
+      actor: event.actor ?? 'anonymous', actorType: event.actor ? 'person' : 'anonymous',
+      action: event.event === 'authorization' && event.permission ? 'authorize:' + event.permission : event.event,
+      outcome: event.outcome, reason: event.reason, role: event.role, assignmentId: event.assignmentId, institution: event.institution,
+      jurisdiction: event.jurisdiction, station: event.station, correlation: event.attemptId, policyVersion: event.policyVersion ?? policyVersion, at,
+      detail: {
+        event: event.event,
+        ...(event.actor && syntheticActors.has(event.actor) ? { syntheticActor: true } : {}),
+        ...(event.permission ? { permission: event.permission } : {}),
+        ...(event.method ? { method: event.method } : {}),
+        ...(event.requestedInstitution ? { requestedInstitution: redactText(event.requestedInstitution) } : {}),
+        ...(event.subject ? { subject: event.subject } : {}),
+        ...(event.authorityReference ? { authorityReference: redactText(event.authorityReference) } : {}),
+        ...(event.validFrom ? { validFrom: event.validFrom } : {}),
+        ...(event.validUntil ? { validUntil: event.validUntil } : {}),
+        ...(event.grantedPermissions ? { grantedPermissions: event.grantedPermissions } : {}),
+      },
+    });
   }
-  async function deny(attemptId: string, event: string, status: number, reason: string, actor?: string): Promise<never> {
-    await record({ attemptId, event, outcome: 'denied', reason, actor });
+  async function deny(attemptId: string, event: string, status: number, reason: string, actor?: string, extra: Partial<Audit> = {}): Promise<never> {
+    await record({ attemptId, event, outcome: 'denied', reason, actor, ...extra });
     throw new AccessError(status, reason);
   }
   async function context(raw: string) {
+    gate();
     const now = clock();
     const session = raw && await store.session(keyOf(raw), now);
     if (!session) throw new AccessError(401, 'staff_session_required');
     const account = await eligibleAccount(session.accountId);
+    if (options.idleSeconds) {
+      const seen = session.lastSeen ?? new Date(session.expiresAt.getTime() - sessionSeconds * 1000);
+      if (now.getTime() - seen.getTime() > options.idleSeconds * 1000) {
+        if (store.expireSession ? await store.expireSession(keyOf(raw)) : (await store.deleteSession(keyOf(raw)), true)) {
+          await record({ attemptId: session.attemptId, actor: account?.personId, event: 'session_idle_expired', outcome: 'allowed', reason: 'idle_timeout' });
+        }
+        throw new AccessError(401, 'staff_session_required');
+      }
+      const touch = (options.touchSeconds ?? 30) * 1000;
+      if (store.touchSession && now.getTime() - seen.getTime() > touch) await store.touchSession(keyOf(raw), now);
+    }
     if (!account) return deny(session.attemptId, 'access', 401, 'staff_session_required');
-    if (account.enrollment !== session.enrollment) return deny(session.attemptId, 'access', 401, 'photo_enrollment_changed', account.personId);
+    if ((account.enrollment ?? '') !== session.enrollment) return deny(session.attemptId, 'access', 401, 'photo_enrollment_changed', account.personId);
+    if ((session.epoch ?? 0) < (account.sessionEpoch ?? 0)) return deny(session.attemptId, 'access', 401, 'session_ended', account.personId);
     const assignments = openAssignments(account, now);
     const assignment = assignments.find(item => item.id === session.assignmentId);
     return { session, account, assignments, assignment };
   }
   async function start(firstFactor: () => Promise<PrimaryProof>) {
-      const id = randomUUID();
+      gate();
+      const id = newId();
       const primary = await firstFactor().catch((error: unknown) =>
         deny(id, 'first_factor', error instanceof AccessError ? error.status : 503,
           error instanceof AccessError && error.status < 500 ? error.message : 'first_factor_unavailable'),
@@ -105,7 +215,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       }
       const account = await eligibleAccount(primary.accountId);
       if (!account) return deny(id, 'first_factor', 401, 'first_factor_rejected');
-      await record({ attemptId: id, actor: account.personId, event: 'first_factor', outcome: 'allowed' });
+      await record({ attemptId: id, actor: account.personId, event: 'first_factor', outcome: 'allowed', method: primary.entry ?? primary.method });
       if (!account.enrollment) return deny(id, 'photo', 403, 'photo_enrollment_required', account.personId);
       const raw = token();
       const photo = await providers.startPhoto(id, account.enrollment).catch(() =>
@@ -118,7 +228,317 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       await record({ attemptId: id, actor: account.personId, event: 'photo', outcome: 'pending' });
       return { attempt: raw, captureUrl: photo.captureUrl };
   }
+  async function authorize(raw: string, permission: string, resource: Resource) {
+    const { account, session, assignment } = await context(raw);
+    const decision = assignment && roleDecision(assignment, permission, resource, account.personId, clock());
+    if (!assignment || !decision) {
+      const held = account.assignments.find(a => a.id === session.assignmentId);
+      if (!assignment && held) {
+        return deny(session.attemptId, 'authorization', 403, 'permission_denied', account.personId,
+          { permission, requestedInstitution: resource.institution, reason: closedReason(held, clock()), ...snapshot(held) });
+      }
+      return deny(session.attemptId, 'authorization', 403, 'permission_denied', account.personId,
+        { permission, requestedInstitution: resource.institution, ...(assignment ? snapshot(assignment) : {}) });
+    }
+    await record({
+      attemptId: session.attemptId, actor: account.personId, event: 'authorization', outcome: 'allowed',
+      ...snapshot(assignment), permission, policyVersion, requestedInstitution: resource.institution, authorityReference: decision.authorityReference,
+      ...(decision.remote ? { reason: 'remote_approval' } : {}),
+    });
+    return { actor: account.personId, assignment };
+  }
+
+
+  // ---- Expiry evidence (system actor) ----
+  // Records one event per assignment that has ended (date or contract end) and not been recorded yet. Safe to run repeatedly and concurrently:
+  // the store's mark decides which caller records, and a failed record releases the mark so the next run retries.
+  async function sweepExpired() {
+    if (!store.expiredUnrecorded || !store.markExpiryRecorded) throw new AccessError(503, 'lifecycle_unavailable');
+    const now = clock();
+    let recorded = 0;
+    for (const account of await store.expiredUnrecorded(now)) {
+      for (const a of account.assignments) {
+        const ended = !a.revoked && ((a.validUntil && a.validUntil <= now) || (a.contract && a.contract.endsOn <= now));
+        if (!ended || a.expiryRecorded) continue;
+        if (!await store.markExpiryRecorded(account.id, a.id, true)) continue;
+        try {
+          await record({ attemptId: 'expiry:' + account.id + ':' + a.id, actor: 'system:lifecycle', event: 'assignment_expired', outcome: 'allowed',
+            reason: a.contract && a.contract.endsOn <= now && !(a.validUntil && a.validUntil <= now) ? 'contract_ended' : 'validity_ended', subject: account.personId, ...snapshot(a) });
+          recorded++;
+        } catch (error) { await store.markExpiryRecorded(account.id, a.id, false); throw error; }
+      }
+    }
+    return { recorded };
+  }
+
+  // ---- Roster workflow (roles blueprint s.2 contracted work, s.3 "Invite staff or contractor") ----
+  const rosterOps = () => { if (!store.putRequest || !store.request || !store.moveRequest || !store.holders) throw new AccessError(503, 'lifecycle_unavailable'); return { put: store.putRequest.bind(store), get: store.request.bind(store), move: store.moveRequest.bind(store), holders: store.holders.bind(store) }; };
+  const ownerPermission = options.exceptionOwnerPermission ?? 'temple.operations.read';
+  // Who can decide? Same checks the decision itself will make, evaluated for each holder. Nobody => pending with an exception owner.
+  async function resolveApprovers(request: RosterRequest, exclude: string[]) {
+    const now = clock();
+    const found = new Set<string>();
+    for (const account of await rosterOps().holders('staff.assignment.approve', now)) {
+      if (!account.enabled || exclude.includes(account.personId)) continue;
+      if (openAssignments(account, now).some(a => roleDecision(a, 'staff.assignment.approve', { institution: request.institution, initiatorPersonId: request.proposedBy }, account.personId, now))) found.add(account.personId);
+    }
+    return [...found];
+  }
+  async function exceptionOwner(institution: string) {
+    const now = clock();
+    const owners = new Set<string>();
+    for (const account of await rosterOps().holders(ownerPermission, now)) {
+      if (openAssignments(account, now).some(a => roleDecision(a, ownerPermission, { institution }, account.personId, now))) owners.add(account.personId);
+    }
+    return [...owners].sort()[0] ?? 'department-authority-register';
+  }
+  const roster = {
+    async propose(raw: string, input: { key: string; subjectAccountId: string; role: string; permissions: string[]; validUntil: Date; station?: string; renews?: string; contract?: { rosterRef: string; duties: string[]; endsOn: Date } }) {
+      const ops = rosterOps();
+      const { account, session, assignment } = await context(raw);
+      const refuse = (status: number, reason: string) => deny(session.attemptId, 'roster_proposed', status, reason, account.personId, assignment ? snapshot(assignment) : {});
+      if (!assignment) return refuse(403, 'assignment_required');
+      const own = grantedPermissions(assignment);
+      const vendorSide = own.includes('roster.propose');
+      if (!vendorSide && !own.includes('staff.invite')) return refuse(403, 'permission_denied');
+      const now = clock();
+      if (!/^[\w.:-]{8,80}$/.test(input.key)) return refuse(400, 'request_key_required');
+      const permissions = [...new Set(input.permissions)];
+      if (!permissions.length || grantedPermissions({ role: input.role, permissions } as Assignment).length !== permissions.length) return refuse(400, 'invalid_role_or_permissions');
+      if (!(input.validUntil instanceof Date) || !(input.validUntil > now)) return refuse(400, 'invalid_end_date');
+      if (vendorSide) {
+        const mine = assignment.contract;
+        if (!mine || !input.contract) return refuse(403, 'own_contract_required');
+        if (permissions.some(isPrivilegedPermission)) return refuse(403, 'privileged_grant_not_proposable');
+        if (!(input.contract.endsOn > now) || input.validUntil > input.contract.endsOn || !input.contract.rosterRef || !input.contract.duties?.length) return refuse(400, 'invalid_contract');
+      }
+      const target = await store.account(input.subjectAccountId);
+      if (!target?.enabled || target.personId === account.personId) return refuse(403, 'invalid_subject');
+      const contract = vendorSide ? { vendor: assignment.contract!.vendor, rosterRef: redactText(input.contract!.rosterRef), duties: input.contract!.duties.slice(0, 10).map(d => redactText(d)), endsOn: input.contract!.endsOn } : undefined;
+      const proposed: RosterRequest = { id: 'roster:' + newId(), key: account.personId + ':' + input.key, institution: assignment.institution, jurisdiction: assignment.jurisdiction, ...(input.station ? { station: input.station } : {}),
+        subjectAccountId: target.id, subjectPersonId: target.personId, role: input.role, permissions, validUntil: input.validUntil, ...(contract ? { contract } : {}),
+        ...(input.renews ? { renews: input.renews } : {}), proposedBy: account.personId, state: 'proposed', createdAt: now };
+      const saved = await ops.put(proposed);
+      if (saved.id === proposed.id) {
+        await record({ attemptId: session.attemptId, actor: account.personId, event: 'roster_proposed', outcome: 'pending', subject: target.personId, ...snapshot(assignment), authorityReference: saved.id });
+      }
+      return { requestId: saved.id, state: saved.state };            // a retry with the same key returns the same request and writes no second event
+    },
+    async confirm(raw: string, requestId: string) {
+      const ops = rosterOps();
+      const { account, session } = await context(raw);
+      const request = await ops.get(requestId);
+      if (!request) return deny(session.attemptId, 'roster_confirmed', 404, 'request_not_found', account.personId);
+      const actor = await authorize(raw, 'roster.confirm', { institution: request.institution });
+      if (actor.actor === request.proposedBy) return deny(session.attemptId, 'roster_confirmed', 403, 'independent_confirmer_required', actor.actor, snapshot(actor.assignment));
+      if (request.state !== 'proposed') return { requestId, state: request.state };          // retry: already moved on, nothing written twice
+      const approvers = await resolveApprovers(request, [request.proposedBy, actor.actor]);
+      const owner = approvers.length ? undefined : await exceptionOwner(request.institution);
+      const moved = await ops.move(requestId, ['proposed'], { state: approvers.length ? 'confirmed' : 'exception', confirmedBy: actor.actor, ...(owner ? { exceptionOwner: owner } : {}) });
+      if (!moved) return { requestId, state: (await ops.get(requestId))?.state ?? 'proposed' };
+      await record({ attemptId: session.attemptId, actor: actor.actor, event: 'roster_confirmed', outcome: 'allowed', subject: request.subjectPersonId, ...snapshot(actor.assignment), authorityReference: requestId });
+      if (owner) await record({ attemptId: session.attemptId, actor: 'system:lifecycle', event: 'approval_exception', outcome: 'pending', reason: 'no_authorised_approver', subject: owner, institution: request.institution, authorityReference: requestId });
+      return { requestId, state: moved.state, ...(owner ? { exceptionOwner: owner } : {}) };
+    },
+    // Authority decision. Needs the grant approver's current instrument (separation of duties, limits) and a person other than proposer and confirmer.
+    async approve(raw: string, requestId: string) {
+      const ops = rosterOps();
+      const { account, session } = await context(raw);
+      const request = await ops.get(requestId);
+      if (!request) return deny(session.attemptId, 'roster_approved', 404, 'request_not_found', account.personId);
+      const actor = await authorize(raw, 'staff.assignment.approve', { institution: request.institution, initiatorPersonId: request.proposedBy });
+      if (actor.actor === request.confirmedBy) return deny(session.attemptId, 'roster_approved', 403, 'independent_approver_required', actor.actor, snapshot(actor.assignment));
+      if (request.state === 'approved') return { requestId, state: 'approved' as const, assignmentId: request.assignmentId };      // retry
+      if (request.state !== 'confirmed' && request.state !== 'exception') return deny(session.attemptId, 'roster_approved', 409, 'request_not_confirmed', actor.actor, snapshot(actor.assignment));
+      if (!store.addAssignment) return deny(session.attemptId, 'roster_approved', 503, 'lifecycle_unavailable', actor.actor);
+      const now = clock();
+      if (request.validUntil <= now) return deny(session.attemptId, 'roster_approved', 400, 'request_expired', actor.actor, snapshot(actor.assignment));
+      const granted: Assignment = { id: 'granted:' + requestId, role: request.role, institution: request.institution, ...(request.jurisdiction ? { jurisdiction: request.jurisdiction } : {}),
+        ...(request.station ? { station: request.station } : {}), permissions: request.permissions, validFrom: now, validUntil: request.contract && request.contract.endsOn < request.validUntil ? request.contract.endsOn : request.validUntil,
+        ...(request.contract ? { contract: { ...request.contract, sponsorInstitution: request.institution, rosterActive: true } } : {}) };
+      if (!await store.addAssignment(request.subjectAccountId, granted)) return deny(session.attemptId, 'roster_approved', 503, 'lifecycle_unavailable', actor.actor);   // idempotent by assignment id
+      const moved = await ops.move(requestId, ['confirmed', 'exception'], { state: 'approved', approvedBy: actor.actor, assignmentId: granted.id });
+      if (moved) await record({ attemptId: session.attemptId, actor: actor.actor, event: 'roster_approved', outcome: 'allowed', subject: request.subjectPersonId, ...snapshot(granted), authorityReference: actor.assignment.authority?.find(g => g.permission === 'staff.assignment.approve')?.reference ?? requestId });
+      return { requestId, state: 'approved' as const, assignmentId: granted.id };
+    },
+    async reject(raw: string, requestId: string) {
+      const ops = rosterOps();
+      const { account, session } = await context(raw);
+      const request = await ops.get(requestId);
+      if (!request) return deny(session.attemptId, 'roster_rejected', 404, 'request_not_found', account.personId);
+      const actor = await authorize(raw, request.state === 'proposed' ? 'roster.confirm' : 'staff.assignment.approve', { institution: request.institution, initiatorPersonId: request.proposedBy });
+      const moved = await ops.move(requestId, ['proposed', 'confirmed', 'exception'], { state: 'rejected', rejectedBy: actor.actor });
+      if (moved) await record({ attemptId: session.attemptId, actor: actor.actor, event: 'roster_rejected', outcome: 'allowed', subject: request.subjectPersonId, ...snapshot(actor.assignment), authorityReference: requestId });
+      return { requestId, state: (moved ?? await ops.get(requestId))?.state };
+    },
+    // Re-evaluate routing after approvers change (a replaced officer, a new instrument). Moves exception -> confirmed when someone can now decide.
+    async reroute(raw: string, requestId: string) {
+      const ops = rosterOps();
+      const { account, session } = await context(raw);
+      const request = await ops.get(requestId);
+      if (!request) return deny(session.attemptId, 'roster_routed', 404, 'request_not_found', account.personId);
+      const actor = await authorize(raw, 'roster.confirm', { institution: request.institution });
+      if (request.state !== 'exception') return { requestId, state: request.state };
+      const approvers = await resolveApprovers(request, [request.proposedBy, request.confirmedBy ?? '']);
+      if (!approvers.length) return { requestId, state: 'exception' as const, exceptionOwner: request.exceptionOwner };
+      const moved = await ops.move(requestId, ['exception'], { state: 'confirmed' });
+      if (moved) await record({ attemptId: session.attemptId, actor: actor.actor, event: 'roster_routed', outcome: 'allowed', subject: request.subjectPersonId, ...snapshot(actor.assignment), authorityReference: requestId });
+      return { requestId, state: (moved ?? request).state };
+    },
+    // A vendor sponsor withdraws a worker on its own contract (roster change). Temple administrators use revokeAssignment.
+    async withdraw(raw: string, targetAccountId: string, assignmentId: string) {
+      const { account, session, assignment } = await context(raw);
+      const target = await store.account(targetAccountId);
+      const held = target?.assignments.find(a => a.id === assignmentId && a.contract);
+      if (!assignment?.contract || !grantedPermissions(assignment).includes('roster.propose') || !target || !held || held.contract!.vendor !== assignment.contract.vendor || held.institution !== assignment.institution) {
+        return deny(session.attemptId, 'assignment_revoked', 403, 'not_your_roster', account.personId, assignment ? snapshot(assignment) : {});
+      }
+      const decided = await authorize(raw, 'roster.propose', { institution: held.institution });
+      if (!store.revokeAssignment || !store.endSessions || !await store.revokeAssignment(target.id, held.id) || !await store.endSessions(target.id)) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
+      await record({ attemptId: session.attemptId, actor: decided.actor, event: 'assignment_revoked', outcome: 'allowed', reason: 'roster_change', subject: target.personId, ...snapshot(decided.assignment), assignmentId: held.id });
+      return { revoked: true as const };
+    },
+  };
+  const maxDelegationDays = options.maxDelegationDays;
+  const endReasons = ['counter_handover', 'staff_transfer', 'offboarding', 'suspension'] as const;
+  const lifecycle = {
+    // Ends every session of another person (counter handover, transfer, offboarding). Scoped: the actor needs staff.session.end at the
+    // institution (and station, where their assignment is station-bound) and the target must hold an assignment there.
+    async endSessions(raw: string, targetAccountId: string, request: { reason: typeof endReasons[number]; institution: string; station?: string }) {
+      const { account, session } = await context(raw);
+      if (!endReasons.includes(request.reason)) throw new AccessError(400, 'invalid_reason');
+      const target = await store.account(targetAccountId);
+      if (!target || target.id === account.id || !target.assignments.some(a => a.institution === request.institution)) {
+        return deny(session.attemptId, 'sessions_ended', 403, 'target_not_in_scope', account.personId, { requestedInstitution: request.institution });
+      }
+      const actor = await authorize(raw, 'staff.session.end', { institution: request.institution, station: request.station });
+      if (!store.endSessions) return deny(session.attemptId, 'sessions_ended', 503, 'lifecycle_unavailable', account.personId);
+      if (!await store.endSessions(target.id)) return deny(session.attemptId, 'sessions_ended', 503, 'lifecycle_unavailable', account.personId);
+      await record({ attemptId: session.attemptId, actor: actor.actor, event: 'sessions_ended', outcome: 'allowed', reason: request.reason, subject: target.personId, ...snapshot(actor.assignment), ...(request.station ? { station: request.station } : {}) });
+      return { ended: true as const };
+    },
+    // Acting/delegated assignment: a strict subset of the delegator's own granted permissions, same scope, explicit end date, no re-delegation.
+    // Decision powers also need a delegable authority instrument; the independent-approval rule still applies to the delegate.
+    async delegate(raw: string, request: { toAccountId: string; permissions: string[]; validUntil: Date; instrument: string }) {
+      const { account, session, assignment } = await context(raw);
+      const refuse = (status: number, reason: string) => deny(session.attemptId, 'delegation', status, reason, account.personId, assignment ? snapshot(assignment) : {});
+      if (!assignment) return refuse(403, 'assignment_required');
+      if (assignment.delegation) return refuse(403, 'redelegation_not_allowed');
+      const now = clock();
+      const instrument = request.instrument.trim();
+      if (instrument.length < 3 || instrument.length > 120) return refuse(400, 'instrument_required');
+      const permissions = [...new Set(request.permissions)];
+      const own = grantedPermissions(assignment);
+      if (!permissions.length || !permissions.every(p => own.includes(p))) return refuse(403, 'permission_not_held');
+      const ends = request.validUntil;
+      if (!(ends instanceof Date) || !(ends.getTime() > now.getTime()) || (maxDelegationDays !== undefined && ends.getTime() > now.getTime() + maxDelegationDays * 86400000) ||
+          (assignment.validUntil && ends > assignment.validUntil)) return refuse(400, 'invalid_end_date');
+      const target = await store.account(request.toAccountId);
+      if (!target?.enabled || target.personId === account.personId) return refuse(403, 'invalid_delegate');
+      const authority: NonNullable<Assignment['authority']> = [];
+      for (const permission of permissions.filter(isAuthorityPermission)) {
+        const grant = assignment.authority?.find(g => g.permission === permission && g.delegable === true && g.reference && g.validFrom <= now && g.validUntil > now);
+        if (!grant) return refuse(403, 'authority_not_delegable');
+        authority.push({ ...grant, validUntil: grant.validUntil < ends ? grant.validUntil : ends, delegable: false });
+      }
+      if (!store.addAssignment) return refuse(503, 'lifecycle_unavailable');
+      const { id: _id, permissions: _p, validFrom: _f, validUntil: _u, authority: _a, revoked: _r, delegation: _d, ...scope } = assignment;
+      const delegated: Assignment = { ...scope, id: 'delegated:' + newId(), permissions, validFrom: now, validUntil: ends, ...(authority.length ? { authority } : {}),
+        delegation: { fromPersonId: account.personId, fromAssignmentId: assignment.id, instrument: redactText(instrument) } };
+      if (!await store.addAssignment(target.id, delegated)) return refuse(503, 'lifecycle_unavailable');
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'delegation_granted', outcome: 'allowed', subject: target.personId, ...snapshot(delegated), authorityReference: instrument });
+      return { assignmentId: delegated.id };
+    },
+    // Ends a (non-acting) assignment before its date: offboarding, transfer, contract or roster end. Needs staff.offboard at that institution.
+    async revokeAssignment(raw: string, targetAccountId: string, assignmentId: string, reason: typeof endReasons[number]) {
+      const { account, session } = await context(raw);
+      if (!endReasons.includes(reason)) throw new AccessError(400, 'invalid_reason');
+      const target = await store.account(targetAccountId);
+      const held = target?.assignments.find(a => a.id === assignmentId && !a.delegation);
+      if (!target || !held || target.id === account.id) return deny(session.attemptId, 'assignment_revoked', 403, 'assignment_not_found', account.personId);
+      const decided = await authorize(raw, 'staff.offboard', { institution: held.institution, jurisdiction: held.jurisdiction });
+      if (!store.revokeAssignment || !store.endSessions) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
+      if (!await store.revokeAssignment(target.id, held.id) || !await store.endSessions(target.id)) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
+      await record({ attemptId: session.attemptId, actor: decided.actor, event: 'assignment_revoked', outcome: 'allowed', reason, subject: target.personId, ...snapshot(decided.assignment), assignmentId: held.id });
+      return { revoked: true as const };
+    },
+    // The delegator may withdraw an acting assignment at any time; otherwise the actor needs staff.offboard in that institution.
+    async revokeDelegation(raw: string, toAccountId: string, assignmentId: string) {
+      const { account, session } = await context(raw);
+      const target = await store.account(toAccountId);
+      const delegated = target?.assignments.find(a => a.id === assignmentId && a.delegation);
+      if (!target || !delegated) return deny(session.attemptId, 'delegation_revoked', 403, 'delegation_not_found', account.personId);
+      let actor = account.personId, details: Partial<Audit> = {};
+      if (delegated.delegation!.fromPersonId !== account.personId) {
+        const decided = await authorize(raw, 'staff.offboard', { institution: delegated.institution, jurisdiction: delegated.jurisdiction });
+        actor = decided.actor; details = snapshot(decided.assignment);
+      }
+      if (!store.revokeAssignment || !store.endSessions) return deny(session.attemptId, 'delegation_revoked', 503, 'lifecycle_unavailable', account.personId);
+      if (!await store.revokeAssignment(target.id, delegated.id) || !await store.endSessions(target.id)) return deny(session.attemptId, 'delegation_revoked', 503, 'lifecycle_unavailable', account.personId);
+      await record({ attemptId: session.attemptId, actor, event: 'delegation_revoked', outcome: 'allowed', subject: target.personId, ...details, assignmentId: delegated.id });
+      return { revoked: true as const };
+    },
+  };
   return {
+    available: () => available,
+    assertAvailable: gate,
+    devShortcut: () => devShortcut,
+    // Development-only: the shared test operator signs in with username + password alone. Evidence marks it as a shortcut.
+    async devSession(firstFactor: () => Promise<PrimaryProof>) {
+      if (!devShortcut) throw new AccessError(404, 'not_found');
+      const id = newId();
+      const primary = await firstFactor().catch((error: unknown) =>
+        deny(id, 'dev_shortcut', error instanceof AccessError ? error.status : 503, error instanceof AccessError && error.status < 500 ? error.message : 'first_factor_unavailable'));
+      const account = await eligibleAccount(primary.accountId);
+      if (!account?.developmentTester && !account?.synthetic) return deny(id, 'dev_shortcut', 403, 'development_operator_required', account?.personId);
+      const session = token();
+      await record({ attemptId: id, actor: account.personId, event: 'dev_shortcut', outcome: 'allowed', reason: 'development_only_no_otp_no_camera', method: 'username-password' });
+      await store.newSession({ key: keyOf(session), attemptId: id, accountId: account.id, enrollment: account.enrollment ?? '', expiresAt: after(clock(), sessionSeconds), epoch: account.sessionEpoch ?? 0, devShortcut: true });
+      return { session, needsAssignment: true };
+    },
+    // Shared capability for other modules (e.g. counter printing): require a fresh face/liveness verification bound to this session.
+    async stepUpStart(raw: string, purpose: string) {
+      const { account, session } = await context(raw);
+      if (session.devShortcut) return { satisfied: true as const, bypass: true as const };
+      if (!account.enrollment) return deny(session.attemptId, 'step_up', 403, 'photo_enrollment_required', account.personId);
+      const id = newId();
+      const photo = await providers.startPhoto(id, account.enrollment).catch(() => deny(session.attemptId, 'step_up', 503, 'photo_provider_unavailable', account.personId));
+      const raw2 = token();
+      if (!await store.newAttempt({ id, key: keyOf(raw2), primaryReceipt: keyOf('stepup:' + id), accountId: account.id, enrollment: account.enrollment, photoId: photo.id, expiresAt: after(clock(), attemptSeconds) })) {
+        return deny(session.attemptId, 'step_up', 503, 'step_up_unavailable', account.personId);
+      }
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'step_up', outcome: 'pending', reason: purpose.slice(0, 60) });
+      return { satisfied: false as const, attempt: raw2, captureUrl: photo.captureUrl };
+    },
+    async stepUpComplete(raw: string, attemptRaw: string, purpose: string, frames?: string[]) {
+      const { account, session } = await context(raw);
+      const attempt = attemptRaw && await store.consumeAttempt(keyOf(attemptRaw), clock());
+      if (!attempt || attempt.accountId !== account.id) throw new AccessError(401, 'photo_challenge_required');
+      const result = await providers.photoResult(attempt.photoId, attempt, frames).catch(() => deny(session.attemptId, 'step_up', 503, 'photo_provider_unavailable', account.personId));
+      if (result.attemptId !== attempt.id || result.photoId !== attempt.photoId || result.enrollment !== account.enrollment || result.liveness !== true || result.match !== true) {
+        return deny(session.attemptId, 'step_up', 403, 'photo_verification_failed', account.personId);
+      }
+      if (!store.markVerified) return deny(session.attemptId, 'step_up', 503, 'step_up_unavailable', account.personId);
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'step_up', outcome: 'allowed', reason: purpose.slice(0, 60) });
+      if (!await store.markVerified(keyOf(raw), purpose, clock())) throw new AccessError(401, 'staff_session_required');
+      return { verified: true };
+    },
+    // Other modules call this before a sensitive action. Fails closed when the verification is missing, stale or for another purpose.
+    async requireFreshVerification(raw: string, purpose: string, maxAgeSeconds = 120) {
+      const { account, session } = await context(raw);
+      if (session.devShortcut) return { actor: account.personId, bypass: true };
+      const v = session.verified;
+      if (!v || v.purpose !== purpose || clock().getTime() - v.at.getTime() > maxAgeSeconds * 1000) {
+        return deny(session.attemptId, 'step_up', 403, 'fresh_verification_required', account.personId, { reason: 'fresh_verification_required' });
+      }
+      return { actor: account.personId, bypass: false };
+    },
+    // Counter printing: the verification must be for this station, on this session, by the worker holding the counter assignment.
+    async requirePrintVerification(raw: string, station: string, maxAgeSeconds = 120) {
+      const { assignment, account, session } = await context(raw);
+      if (!assignment?.station || assignment.station !== station) return deny(session.attemptId, 'step_up', 403, 'station_mismatch', account.personId);
+      return this.requireFreshVerification(raw, 'print:' + station, maxAgeSeconds);
+    },
     start: (proof: string) => start(() => providers.primary(proof)),
     startVerified: start,
     async complete(raw: string, frames?: string[]) {
@@ -138,10 +558,16 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!assignments.length) return deny(attempt.id, 'access', 403, 'no_active_assignment', account.personId);
       const assignmentId = !account.developmentTester && assignments.length === 1 ? assignments[0].id : undefined;
       const session = token();
-      await record({ attemptId: attempt.id, actor: account.personId, event: 'session', outcome: 'allowed', assignmentId });
-      await store.newSession({
-        key: keyOf(session), attemptId: attempt.id, accountId: account.id, assignmentId, enrollment: attempt.enrollment, expiresAt: after(clock(), sessionSeconds),
-      });
+      await record({ attemptId: attempt.id, actor: account.personId, event: 'session', outcome: 'allowed', ...(assignmentId ? snapshot(assignments.find(a => a.id === assignmentId)!) : {}) });
+      try {
+        await store.newSession({
+          key: keyOf(session), attemptId: attempt.id, accountId: account.id, assignmentId, enrollment: attempt.enrollment, expiresAt: after(clock(), sessionSeconds), epoch: account.sessionEpoch ?? 0,
+        });
+      } catch (error) {
+        // Evidence was written first (intent); a failed state change is recorded as such so the log never overstates what happened.
+        await record({ attemptId: attempt.id, actor: account.personId, event: 'session', outcome: 'failed', reason: 'session_store_failed' }).catch(() => undefined);
+        throw error;
+      }
       return { session, needsAssignment: !assignmentId };
     },
     async profile(raw: string) {
@@ -154,29 +580,29 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     async select(raw: string, assignmentId: string) {
       const { account, session, assignments } = await context(raw);
       const selected = assignments.find(item => item.id === assignmentId);
-      if (!selected) return deny(session.attemptId, 'assignment', 403, 'assignment_denied', account.personId);
+      if (!selected) return deny(session.attemptId, 'assignment', 403, 'assignment_denied', account.personId, { requestedInstitution: assignmentId.slice(0, 120) });
       const next = token();
-      await record({ attemptId: session.attemptId, actor: account.personId, event: 'assignment', outcome: 'allowed', assignmentId });
-      if (!await store.rotateSession(keyOf(raw), { ...session, key: keyOf(next), assignmentId }, clock())) {
+      await record({ attemptId: session.attemptId, actor: account.personId, event: 'assignment', outcome: 'allowed', ...snapshot(selected) });
+      const rotated = await store.rotateSession(keyOf(raw), { ...session, key: keyOf(next), assignmentId }, clock()).catch(() => false);
+      if (!rotated) {
+        await record({ attemptId: session.attemptId, actor: account.personId, event: 'assignment', outcome: 'failed', reason: 'session_rotation_failed', ...snapshot(selected) }).catch(() => undefined);
         throw new AccessError(401, 'staff_session_required');
       }
       return next;
     },
-    async authorize(raw: string, permission: string, resource: Resource) {
-      const { account, session, assignment } = await context(raw);
-      const decision = assignment && roleDecision(assignment, permission, resource, account.personId, clock());
-      if (!assignment || !decision) {
-        return deny(session.attemptId, 'authorization', 403, 'permission_denied', account.personId);
-      }
-      await record({
-        attemptId: session.attemptId, actor: account.personId, event: 'authorization', outcome: 'allowed',
-        assignmentId: assignment.id, permission, institution: assignment.institution,
-        station: assignment.station, policyVersion, authorityReference: decision.authorityReference,
-      });
-      return { actor: account.personId, assignment };
-    },
+    authorize,
+    ...lifecycle,
+    sweepExpired,
+    roster,
+    // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
+    policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),
     async logout(raw: string, pending = '') {
-      if (raw) await store.deleteSession(keyOf(raw));
+      if (raw) {
+        const current = await store.session(keyOf(raw), clock());
+        const account = current && await store.account(current.accountId);
+        if (current && account) await record({ attemptId: current.attemptId, actor: account.personId, event: 'logout', outcome: 'allowed' });
+        await store.deleteSession(keyOf(raw));
+      }
       if (pending) await store.consumeAttempt(keyOf(pending), clock());
     },
   };

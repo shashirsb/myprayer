@@ -6,14 +6,18 @@ tmp=$(mktemp -d)
 export MYPRAYER_ENV_FILE="$tmp/runtime.env" MYPRAYER_ENROLLMENTS="$tmp/refs"
 compose=(docker compose -p "$project" -f deploy/wave2/compose.yaml)
 cleanup() {
-  docker rm -f myp-ci-mongo >/dev/null 2>&1 || true
+  status=$?
+  if [ "$status" != 0 ]; then echo '--- staff container logs ---'; "${compose[@]}" logs --no-color --tail 40 staff 2>&1 || true; fi
+  docker rm -f myp-ci-mongo myp-ci-ch >/dev/null 2>&1 || true
   "${compose[@]}" down >/dev/null 2>&1 || true
   docker network rm mypci_default >/dev/null 2>&1 || true
   rm -rf "$tmp"
 }
+trap 'echo "failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 trap cleanup EXIT
 mkdir "$MYPRAYER_ENROLLMENTS"
 docker run --rm myprayer-check /opt/vision/bin/python -c 'import cv2,numpy as np,sys; sys.stdout.buffer.write(cv2.imencode(".jpg",np.zeros((320,320,3),np.uint8))[1].tobytes())' > "$MYPRAYER_ENROLLMENTS/fixture.jpg"
+chpw=$(openssl rand -hex 16)
 cat > "$MYPRAYER_ENV_FILE" <<ENV
 MYPRAYER_ENVIRONMENT=development
 NODE_ENV=development
@@ -21,6 +25,11 @@ MONGODB_URI=mongodb://myp-ci-mongo:27017/?replicaSet=rs0
 MONGODB_DB=ci_staff
 PORTAL_ORIGIN=https://localhost:9443
 STAFF_CREDENTIAL_HMAC_KEY=$(openssl rand -hex 32)
+MYPRAYER_DEV_SHARED_LOGIN=enabled
+CLICKHOUSE_URL=http://myp-ci-ch:8123
+CLICKHOUSE_USER=ci
+CLICKHOUSE_PASSWORD=$chpw
+CLICKHOUSE_ALLOW_INSECURE_HTTP=development-only
 ENV
 docker tag myprayer-check mypci-staff
 "${compose[@]}" create --no-build staff
@@ -35,12 +44,14 @@ for i in {1..60}; do
   sleep 1
 done
 "${compose[@]}" up -d --no-build
+# Development tooling is deliberately not in the production image; copy it into the disposable test container only.
+"${compose[@]}" cp server/dev staff:/app/dev
 for i in {1..30}; do
   if curl -fsS http://127.0.0.1:8080/healthz >/dev/null; then break; fi
   sleep 1
 done
 export CI_STAFF_PASSWORD=$(openssl rand -hex 24)
-printf '%s' "$CI_STAFF_PASSWORD" | "${compose[@]}" exec -T staff node src/provision-tester.ts tester fixture temple district
+printf '%s' "$CI_STAFF_PASSWORD" | "${compose[@]}" exec -T staff node dev/provision-tester.ts tester fixture synthetic synthetic
 node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 const origin = 'https://localhost:9443';
@@ -63,7 +74,37 @@ assert.equal((await post('/v1/otp/verify',{id:otp.id,code:otp.demoCode})).status
 assert.equal((await post('/v1/otp/verify',{id:otp.id,code:otp.demoCode})).status,401);
 JS
 
+# Identity & Access: durable evidence. Sign in through the dev shortcut, then confirm the chain survives a restart.
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+const origin = 'https://localhost:9443', base = 'http://127.0.0.1:8080';
+const post = (path, body, cookie = '') => fetch(base + path, {method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify(body)});
+const cfg = await (await fetch(base + '/v1/staff-config')).json();
+assert.equal(cfg.devShortcut, true);
+const r = await post('/v1/dev/sign-in', {login:'tester',password:process.env.CI_STAFF_PASSWORD});
+assert.equal(r.status, 200);
+const session = r.headers.getSetCookie().find(h=>h.startsWith('__Host-myp_session=')).split(';')[0];
+const profile = await (await fetch(base + '/v1/session', {headers:{cookie:session}})).json();
+assert.equal(profile.active, null);                      // explicit role selection is still required
+assert.equal((await post('/v1/access/check', {permission:'ticket.issue',institution:'x'}, session)).status, 403);
+JS
+before=$("${compose[@]}" exec -T staff node src/verify-evidence.ts)
+echo "evidence before restart: $before"
+"${compose[@]}" restart staff
+for _ in {1..30}; do curl -fsS http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
+after=$("${compose[@]}" exec -T staff node src/verify-evidence.ts)
+echo "evidence after restart: $after"
+BEFORE="$before" AFTER="$after" node -e '
+const b=JSON.parse(process.env.BEFORE), a=JSON.parse(process.env.AFTER);
+if(!b.chainOk||!a.chainOk||b.events<3||a.events!==b.events||a.head!==b.head) { console.error("evidence not durable across restart"); process.exit(1); }'
+
+source deploy/wave2/extended-checks.sh
+
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$tmp/key.pem" -out "$tmp/cert.pem" -days 1 -subj /CN=localhost >/dev/null 2>&1
 npm install --prefix "$tmp" --no-audit --no-fund puppeteer-core@24
 cp deploy/wave2/test-browser.mjs "$tmp/"
-CHROME_BIN=$(command -v google-chrome) node "$tmp/test-browser.mjs"
+# Honour a Chrome the caller already chose (the full-suite runner exports CHROME_BIN); fall back to what is on PATH, and fail clearly when there is none.
+CHROME_BIN="${CHROME_BIN:-$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)}"
+[ -n "$CHROME_BIN" ] && [ -x "$CHROME_BIN" ] || { echo "no Chrome/Chromium found; set CHROME_BIN" >&2; exit 1; }
+export CHROME_BIN
+node "$tmp/test-browser.mjs"

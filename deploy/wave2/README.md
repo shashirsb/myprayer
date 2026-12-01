@@ -12,7 +12,7 @@ Staff links open password or development OTP sign-in. The internal camera flow a
 docker compose -f deploy/wave2/compose.yaml up -d --build
 read -rsp 'New test operator password: ' test_password
 printf '%s' "$test_password" | docker compose -f deploy/wave2/compose.yaml exec -T staff \
-  node src/provision-tester.ts tester enrollment-key temple-key district-key
+  node dev/provision-tester.ts tester enrollment-key synthetic synthetic
 unset test_password
 ```
 

@@ -1,0 +1,110 @@
+[
+ {
+  "name": "temple",
+  "viewport": "desktop",
+  "openedHref": "/temple?area=ticket",
+  "opened": {
+   "inDrawer": true,
+   "tag": "H2",
+   "text": "Ticket",
+   "bgInert": true
+  },
+  "tabsStayInDrawer": true,
+  "afterEscape": {
+   "drawer": false,
+   "focusHref": "/temple?area=ticket",
+   "url": "/temple"
+  },
+  "focusReturned": true
+ },
+ {
+  "name": "ministry-district",
+  "viewport": "desktop",
+  "openedHref": "/ministry?view=districts&module=registry",
+  "opened": {
+   "inDrawer": true,
+   "tag": "H2",
+   "text": "Temple registry",
+   "bgInert": true
+  },
+  "tabsStayInDrawer": true,
+  "afterEscape": {
+   "drawer": false,
+   "focusHref": "/ministry?view=districts&module=registry",
+   "url": "/ministry?view=districts"
+  },
+  "focusReturned": true
+ },
+ {
+  "name": "ministry-temple",
+  "viewport": "desktop",
+  "openedHref": "/ministry?view=districts&temple=t1",
+  "opened": {
+   "inDrawer": true,
+   "tag": "H2",
+   "text": "Kabbalamma Temple",
+   "bgInert": true
+  },
+  "tabsStayInDrawer": true,
+  "afterEscape": {
+   "drawer": false,
+   "focusHref": "/ministry?view=districts&temple=t1",
+   "url": "/ministry?view=districts"
+  },
+  "focusReturned": true
+ },
+ {
+  "name": "temple",
+  "viewport": "mobile",
+  "openedHref": "/temple?area=ticket",
+  "opened": {
+   "inDrawer": true,
+   "tag": "H2",
+   "text": "Ticket",
+   "bgInert": true
+  },
+  "tabsStayInDrawer": true,
+  "afterEscape": {
+   "drawer": false,
+   "focusHref": "/temple?area=ticket",
+   "url": "/temple"
+  },
+  "focusReturned": true
+ },
+ {
+  "name": "ministry-district",
+  "viewport": "mobile",
+  "openedHref": "/ministry?view=districts&module=registry",
+  "opened": {
+   "inDrawer": true,
+   "tag": "H2",
+   "text": "Temple registry",
+   "bgInert": true
+  },
+  "tabsStayInDrawer": true,
+  "afterEscape": {
+   "drawer": false,
+   "focusHref": "/ministry?view=districts&module=registry",
+   "url": "/ministry?view=districts"
+  },
+  "focusReturned": true
+ },
+ {
+  "name": "ministry-temple",
+  "viewport": "mobile",
+  "openedHref": "/ministry?view=districts&temple=t1",
+  "opened": {
+   "inDrawer": true,
+   "tag": "H2",
+   "text": "Kabbalamma Temple",
+   "bgInert": true
+  },
+  "tabsStayInDrawer": true,
+  "afterEscape": {
+   "drawer": false,
+   "focusHref": "/ministry?view=districts&temple=t1",
+   "url": "/ministry?view=districts"
+  },
+  "focusReturned": true
+ }
+]

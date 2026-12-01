@@ -3,12 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "start": "node src/main.ts",
     "check": "tsc --noEmit",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "test:tap": "node --test --test-reporter=tap test/*.test.ts",
+    "demo": "node dev/demo.ts"
   },
-  "dependencies": { "mongodb": "6.21.0" },
-  "devDependencies": { "@types/node": "26.6.6", "typescript": "5.9.3" }
+  "dependencies": {
+    "mongodb": "6.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "5.9.3"
+  }
 }

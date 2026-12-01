@@ -14,6 +14,10 @@ export type Authority = {
   validFrom: Date;
   validUntil: Date;
   maximumAmountMinor?: number;
+  // Other institutions this instrument covers (e.g. a remote approver for a small temple). Approvals only; operations stay local.
+  institutions?: string[];
+  // Whether the holder may pass this decision power to an acting officer. Default: no.
+  delegable?: boolean;
 };
 export type Assignment = Scope & {
   id: string;
@@ -22,7 +26,13 @@ export type Assignment = Scope & {
   validFrom: Date;
   validUntil?: Date;
   revoked?: boolean;
+  // Set once the expiry evidence event has been written (makes the event once-only).
+  expiryRecorded?: boolean;
   authority?: Authority[];
+  // Contracted workers: linked to the vendor, active roster entry and sponsoring temple. Access ends with the contract or roster eligibility.
+  contract?: { vendor: string; rosterRef: string; sponsorInstitution: string; endsOn: Date; rosterActive: boolean; duties: string[] };
+  // Present on acting/delegated assignments. A delegated assignment can never be delegated again.
+  delegation?: { fromPersonId: string; fromAssignmentId: string; instrument: string };
 };
 
 // Pass resource data loaded by the business handler, including the underlying person ID.
@@ -53,13 +63,15 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
-  'access-administrator': ['staff.roster.read', 'staff.invite', 'staff.assignment.propose', 'staff.offboard'],
+  'access-administrator': ['staff.roster.read', 'staff.invite', 'staff.assignment.propose', 'staff.offboard', 'staff.session.end'],
   'grant-approver': ['staff.roster.read', 'staff.assignment.approve'],
   'photo-enrollment-operator': ['photo.enroll'],
+  'vendor-roster-sponsor': ['roster.propose'],
+  'temple-sponsor': ['roster.confirm'],
   'module-supervisor': ['module.tasks.read', 'module.tasks.assign'],
   'ritual-lead': ['ritual.schedule.propose', 'ritual.work.read', 'ritual.fulfil'],
   'ritual-worker': ['ritual.work.read', 'ritual.fulfil'],
-  'ticketing-supervisor': ['ticket.lookup', 'ticket.availability.propose', 'ticket.reprint.approve', 'refund.request'],
+  'ticketing-supervisor': ['ticket.lookup', 'ticket.availability.propose', 'ticket.reprint.approve', 'refund.request', 'staff.session.end'],
   'cashier': ['ticket.lookup', 'ticket.issue', 'refund.request'],
   'print-operator': ['ticket.lookup', 'ticket.print', 'ticket.reprint.request'],
   'gate-verifier': ['admission.lookup', 'admission.redeem', 'admission.exception.record'],
@@ -117,8 +129,16 @@ function template(role: string): readonly string[] {
   return Object.hasOwn(roles, role) ? roles[role] : [];
 }
 
+// Powers a vendor-side proposer may never request for a worker: decisions, staff administration and roster powers.
+export const isPrivilegedPermission = (permission: string) => authorityActions.has(permission) || permission.startsWith('staff.') || permission.startsWith('roster.');
 export function grantedPermissions(assignment: Assignment): string[] {
   return template(assignment.role).filter(permission => assignment.permissions.includes(permission));
+}
+
+// A remote approver (e.g. a small temple with no on-site independent approver) is covered only by an explicit instrument naming the
+// institution, and only for approval-type decisions. Every other permission stays institution-bound.
+function remoteCover(assignment: Assignment, permission: string, resource: Resource) {
+  return authorityActions.has(permission) && !!assignment.authority?.some(g => g.permission === permission && g.institutions?.includes(resource.institution));
 }
 
 export function roleDecision(assignment: Assignment, permission: string, resource: Resource, personId: string, now: Date) {
@@ -128,14 +148,15 @@ export function roleDecision(assignment: Assignment, permission: string, resourc
   // operating permissions remain institution-scoped even for an officer with multiple assignments.
   if (permission === 'oversight.jurisdiction.read') {
     if (!assignment.jurisdiction || assignment.jurisdiction !== resource.jurisdiction) return null;
-  } else if (assignment.institution !== resource.institution) {
+  } else if (assignment.institution !== resource.institution && !remoteCover(assignment, permission, resource)) {
     return null;
   }
   if (assignment.jurisdiction !== undefined && assignment.jurisdiction !== resource.jurisdiction) return null;
   if (assignment.station !== undefined && assignment.station !== resource.station) return null;
   if (stationActions.has(permission) && !assignment.station) return null;
   if (assignment.shift !== undefined && assignment.shift !== resource.shift) return null;
-  if (assignment.caseId !== undefined && assignment.caseId !== resource.caseId) return null;
+  // A case binding limits case actions only. A standing permission held next to case permissions (e.g. a state dashboard read) has no case dimension.
+  if (assignment.caseId !== undefined && caseActions.has(permission) && assignment.caseId !== resource.caseId) return null;
   if (caseActions.has(permission) && !assignment.caseId) return null;
   if (assignment.workOrderId !== undefined && assignment.workOrderId !== resource.workOrderId) return null;
   if (assignedWorkRoles.has(assignment.role) && !assignment.workOrderId) return null;
@@ -144,11 +165,12 @@ export function roleDecision(assignment: Assignment, permission: string, resourc
   if (!resource.initiatorPersonId || resource.initiatorPersonId === personId) return null;
   const authority = assignment.authority?.find(grant =>
     grant.permission === permission && grant.reference && grant.validFrom <= now && grant.validUntil > now &&
+    (resource.institution === assignment.institution || !!grant.institutions?.includes(resource.institution)) &&
     (grant.maximumAmountMinor === undefined ||
       (typeof resource.amountMinor === 'number' && Number.isSafeInteger(resource.amountMinor) &&
         resource.amountMinor >= 0 && resource.amountMinor <= grant.maximumAmountMinor)),
   );
-  return authority ? { authorityReference: authority.reference } : null;
+  return authority ? { authorityReference: authority.reference, remote: resource.institution !== assignment.institution } : null;
 }
 
 export function developmentAssignments(institution: string, jurisdiction: string): Assignment[] {
@@ -160,3 +182,21 @@ export function developmentAssignments(institution: string, jurisdiction: string
     ...(permissions.some(p => caseActions.has(p)) ? {caseId: 'development-case'} : {}),
   }));
 }
+
+// Read-only description of the extra checks a permission carries. Grants are unchanged.
+export function permissionConditions(permission: string): string[] {
+  return [
+    ...(stationActions.has(permission) ? ['Only at your assigned station'] : []),
+    ...(caseActions.has(permission) ? ['Only for your assigned case'] : []),
+    ...(authorityActions.has(permission) ? ['Needs a current authority instrument and a different initiator'] : []),
+  ];
+}
+
+// Read-only views used by the synthetic roster, cutover checks and tests. They do not change any grant.
+export const allRoles = (): string[] => Object.keys(roles).filter(role => roles[role].length > 0);
+export const roleTemplate = (role: string): readonly string[] => template(role);
+export const isAuthorityPermission = (permission: string) => authorityActions.has(permission);
+export const needsStation = (permission: string) => stationActions.has(permission);
+export const needsCase = (permission: string) => caseActions.has(permission);
+export const needsWorkOrder = (role: string) => assignedWorkRoles.has(role);
+export const isMinistryRole = (role: string) => ministryRoles.has(role);

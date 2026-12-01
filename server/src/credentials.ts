@@ -3,14 +3,18 @@ import { promisify } from 'node:util';
 import type { Db } from 'mongodb';
 import { MongoServerError } from 'mongodb';
 import { AccessError } from './access.ts';
-import type { PrimaryProof } from './access.ts';
+import type { Entry, PrimaryProof } from './access.ts';
 
 const derive = promisify(scrypt);
 const otpLifetime = 180000;
-type Credential = { accountId: string; login: string; passwordHash?: string; demoOtpPhone?: string };
-type Otp = { id: string; accountId: string; digest: string; expiresAt: Date };
+// phone is the registered E.164 number used only for OTP delivery; phoneDigest = HMAC(phone) is the lookup key for phone + OTP.
+type Credential = { accountId: string; login: string; passwordHash?: string; demoOtpPhone?: string; phone?: string; phoneDigest?: string };
+type Otp = { id: string; accountId: string; digest: string; expiresAt: Date; entry?: Entry };
+// SMS/voice delivery belongs to Identity & Access. No provider is integrated yet: without one, real OTP requests fail closed.
+export interface OtpDelivery { send(phone: string, code: string): Promise<void> }
+const e164 = /^\+[1-9][0-9]{7,14}$/;
 export interface CredentialStore {
-  find(field: 'login' | 'demoOtpPhone', value: string): Promise<Credential | null>;
+  find(field: 'login' | 'demoOtpPhone' | 'phoneDigest', value: string): Promise<Credential | null>;
   limit(key: string, now: Date, maximum: number): Promise<boolean>;
   issue(otp: Otp): Promise<void>;
   consume(id: string, digest: string, now: Date): Promise<Otp | null>;
@@ -29,7 +33,7 @@ async function passwordMatches(password: string, stored: string | undefined) {
   return timingSafeEqual(actual, Buffer.from(hash, 'hex')) && valid;
 }
 
-export function credentialService(store: CredentialStore, key: string, development: boolean, clock = () => new Date()) {
+export function credentialService(store: CredentialStore, key: string, development: boolean, clock = () => new Date(), delivery?: OtpDelivery) {
   const hmac = (value: string) => createHmac('sha256', key).update(value).digest('hex');
   async function throttle(label: string, maximum: number) {
     if (!await store.limit(hmac(label), clock(), maximum)) throw new AccessError(429, 'retry_later');
@@ -44,27 +48,44 @@ export function credentialService(store: CredentialStore, key: string, developme
       await throttle('password:' + login, 5);
       const staff = await store.find('login', login);
       if (!await passwordMatches(password, staff?.passwordHash) || !staff) throw new AccessError(401, 'first_factor_rejected');
-      return proof(staff.accountId, 'password');
+      return { ...proof(staff.accountId, 'password'), entry: 'username-password' as Entry };
     },
-    async requestOtp(phone: string) {
+    otpAvailable: () => !!delivery || development,
+    async requestOtp(target: { login?: string; phone?: string }) {
+      const phone = target.phone?.trim();
+      const login = target.login?.trim().toLowerCase();
+      if (!!phone === !!login) throw new AccessError(400, 'login_or_phone_required');
       // Numbers in this reserved demo namespace never leave MyPrayer.
-      if (!development) throw new AccessError(404, 'not_found');
-      if (!/^demo-[0-9]{6}$/.test(phone)) throw new AccessError(400, 'demo_number_required');
-      await throttle('otp:send:' + phone, 3);
-      const staff = await store.find('demoOtpPhone', phone);
+      if (phone && /^demo-[0-9]{6}$/.test(phone)) {
+        if (!development) throw new AccessError(404, 'not_found');
+        await throttle('otp:send:' + phone, 3);
+        const staff = await store.find('demoOtpPhone', phone);
+        const id = randomBytes(24).toString('base64url');
+        if (!staff) return { id };
+        const demoCode = randomInt(0, 1000000).toString().padStart(6, '0');
+        await store.issue({ id, accountId: staff.accountId, digest: hmac(id + ':' + demoCode), expiresAt: new Date(clock().getTime() + otpLifetime), entry: 'phone-otp' });
+        return { id, demoCode };
+      }
+      if (phone && !e164.test(phone)) throw new AccessError(400, 'phone_format_invalid');
+      if (!delivery) throw new AccessError(503, 'otp_delivery_unavailable');
+      await throttle('otp:send:all', 200);
+      await throttle('otp:send:' + (phone ?? 'login:' + login), 3);
+      const staff = phone ? await store.find('phoneDigest', hmac('phone:' + phone)) : await store.find('login', login!);
       const id = randomBytes(24).toString('base64url');
-      if (!staff) return { id };
-      const demoCode = randomInt(0, 1000000).toString().padStart(6, '0');
-      await store.issue({ id, accountId: staff.accountId, digest: hmac(id + ':' + demoCode), expiresAt: new Date(clock().getTime() + otpLifetime) });
-      return { id, demoCode };
+      // Uniform response whether or not the account exists, so requests cannot enumerate staff.
+      if (!staff?.phone) return { id };
+      const code = randomInt(0, 1000000).toString().padStart(6, '0');
+      await store.issue({ id, accountId: staff.accountId, digest: hmac(id + ':' + code), expiresAt: new Date(clock().getTime() + otpLifetime), entry: phone ? 'phone-otp' : 'username-otp' });
+      await delivery.send(staff.phone, code).catch(() => { console.error('otp_delivery_failed'); });
+      return { id };
     },
     async verifyOtp(id: string, code: string) {
-      if (!development) throw new AccessError(404, 'not_found');
+      if (!delivery && !development) throw new AccessError(404, 'not_found');
       if (!/^[A-Za-z0-9_-]{32}$/.test(id) || !/^\d{6}$/.test(code)) throw new AccessError(401, 'first_factor_rejected');
       await throttle('otp:verify:' + id, 5);
       const verified = await store.consume(id, hmac(id + ':' + code), clock());
       if (!verified) throw new AccessError(401, 'first_factor_rejected');
-      return proof(verified.accountId, 'otp');
+      return { ...proof(verified.accountId, 'otp'), entry: verified.entry ?? 'phone-otp' };
     },
   };
 }
@@ -76,6 +97,7 @@ export async function mongoCredentials(db: Db): Promise<CredentialStore> {
   await Promise.all([
     credentials.createIndex({login:1}, {unique:true}),
     credentials.createIndex({demoOtpPhone:1}, {unique:true,sparse:true}),
+    credentials.createIndex({phoneDigest:1}, {unique:true,sparse:true}),
     codes.createIndex({id:1}, {unique:true}),
     codes.createIndex({expiresAt:1}, {expireAfterSeconds:0}),
     limits.createIndex({expiresAt:1}, {expireAfterSeconds:0}),
@@ -84,16 +106,23 @@ export async function mongoCredentials(db: Db): Promise<CredentialStore> {
     find: (field, value) => credentials.findOne({[field]:value}),
     async limit(key, now, maximum) {
       const minute = Math.floor(now.getTime() / 60000);
-      try {
-        return !!await limits.findOneAndUpdate(
-          {_id: key + ':' + minute, count: {$lt:maximum}},
-          {$inc:{count:1}, $setOnInsert:{expiresAt:new Date((minute+2)*60000)}},
-          {upsert:true, returnDocument:'after'},
-        );
-      } catch (error) {
-        if (error instanceof MongoServerError && error.code === 11000) return false;
-        throw error;
+      const _id = key + ':' + minute;
+      // Two requests can race to create the first counter for a minute: the loser retries against the existing document
+      // instead of being treated as rate-limited.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          return !!await limits.findOneAndUpdate(
+            {_id, count: {$lt:maximum}},
+            {$inc:{count:1}, $setOnInsert:{expiresAt:new Date((minute+2)*60000)}},
+            {upsert:true, returnDocument:'after'},
+          );
+        } catch (error) {
+          if (!(error instanceof MongoServerError && error.code === 11000)) throw error;
+          const existing = await limits.findOne({_id});
+          if (existing && existing.count >= maximum) return false;
+        }
       }
+      return false;
     },
     async issue(otp) { await codes.insertOne(otp); },
     consume: (id, digest, now) => codes.findOneAndDelete({id,digest,expiresAt:{$gt:now}}),

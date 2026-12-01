@@ -5,6 +5,11 @@ import { makeAccess } from './access.ts';
 import { accessServer } from './http.ts';
 import { mongoOversight } from './oversight.ts';
 import { mongoStore } from './mongo.ts';
+import { startupRefusals } from './mode.ts';
+import { syntheticPresent } from './leftover-guard.ts';
+import { mongoEvidence } from './evidence-mongo.ts';
+import { forwardOutbox } from './evidence.ts';
+import { clickhouseSink } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
 
 function required(name: string) {
@@ -18,6 +23,8 @@ async function launch() {
   if (!['development', 'staging', 'production'].includes(mode) || (mode === 'development' && process.env.NODE_ENV === 'production')) {
     throw new Error('Invalid deployment environment');
   }
+  const refusals = startupRefusals(process.env);
+  if (refusals.length) { console.error('staff_access_refused: ' + refusals.join('; ')); throw new Error('refused'); }
   const local = process.env.PHOTO_MODE === 'opencv';
   const origin = httpsOrigin(required('PORTAL_ORIGIN'));
   const providers = local ? localPhoto(origin, required('PHOTO_REFERENCE_DIR')) : httpsProviders(
@@ -31,17 +38,39 @@ async function launch() {
   try {
     await db.connect();
     const database = db.db(required('MONGODB_DB'));
+    // Outside development, synthetic data must be removed (see src/cutover.ts) before the service starts.
+    if (mode !== 'development' && await syntheticPresent(database)) { console.error('staff_access_refused: synthetic data present'); throw new Error('refused'); }
     const key = required('STAFF_CREDENTIAL_HMAC_KEY');
     if (Buffer.byteLength(key) < 32) throw new Error('Credential HMAC key must have at least 32 bytes');
-    const [store, oversight, credentials] = await Promise.all([mongoStore(database), mongoOversight(database), mongoCredentials(database)]);
-    const server = accessServer(makeAccess(store, providers, mode === 'development'), origin.origin, oversight, credentialService(credentials, key, mode === 'development'), mode === 'development');
+    const [store, oversight, credentials, evidence] = await Promise.all([mongoStore(database), mongoOversight(database), mongoCredentials(database), mongoEvidence(database)]);
+    // Optional policy value: seconds of inactivity before a session ends. Unset means no idle limit (the blueprint gives none).
+    const idle = process.env.MYPRAYER_IDLE_SECONDS ? Number(process.env.MYPRAYER_IDLE_SECONDS) : undefined;
+    if (idle !== undefined && (!Number.isInteger(idle) || idle < 30 || idle > 86400)) throw new Error('Invalid idle timeout');
+    const access = makeAccess(store, providers, mode === 'development', () => new Date(), evidence, {
+      fullAuth: process.env.MYPRAYER_FULL_AUTH === 'enabled', devShortcut: process.env.MYPRAYER_DEV_SHARED_LOGIN === 'enabled', ...(idle ? { idleSeconds: idle } : {}),
+    });
+    const server = accessServer(access, origin.origin, oversight,
+      credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
+      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; });
+    // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
+    let forwarder: NodeJS.Timeout | undefined;
+    if (process.env.CLICKHOUSE_URL) {
+      // Plain HTTP to ClickHouse is accepted only in development (the isolated CI stack); anything else needs HTTPS.
+      const sink = clickhouseSink(process.env.CLICKHOUSE_URL, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '', fetch, mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only');
+      let busy = false;
+      forwarder = setInterval(() => { if (busy) return; busy = true; void forwardOutbox(evidence, sink).then(r => { if (r.failed) console.error('mart_forward_failed ' + r.failed + ' ' + (r as { error?: string }).error); }).catch(() => undefined).finally(() => { busy = false; }); }, 5000);
+      forwarder.unref();
+    }
+    // Assignment expiry evidence: once per assignment, retried until written.
+    const sweeper = setInterval(() => { void access.sweepExpired().catch(() => console.error('expiry_sweep_failed')); }, 60000);
+    sweeper.unref();
     server.on('error', () => {
       console.error('staff_access_listener_failed');
       void db.close().finally(() => { process.exitCode = 1; });
     });
     server.listen(port, '0.0.0.0');
     for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-      process.once(signal, () => server.close(() => { void db.close(); }));
+      process.once(signal, () => { clearInterval(forwarder); clearInterval(sweeper); server.close(() => { void db.close(); }); });
     }
   } catch (error) {
     await db.close();
