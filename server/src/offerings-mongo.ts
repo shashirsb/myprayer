@@ -8,7 +8,8 @@ import type { CatalogueItem, OfferingReview } from './ticketing.ts';
 
 class Stop<T> extends Error { result: T; constructor(result: T) { super('stop'); this.result = result; } }
 
-export async function mongoOfferings(db: Db, evidence: Awaited<ReturnType<typeof mongoEvidence>>): Promise<OfferingStore> {
+// `beforeReviewWrite` is a test hook (replica-set race check only): it runs inside a review transaction after its snapshot read.
+export async function mongoOfferings(db: Db, evidence: Awaited<ReturnType<typeof mongoEvidence>>, hooks: { beforeReviewWrite?: () => Promise<void> } = {}): Promise<OfferingStore> {
   const definitions = db.collection<Definition>('ticketing_definitions');
   const versions = db.collection<DefinitionVersion>('ticketing_definition_versions');
   const items = db.collection<CatalogueItem>('ticketing_items');
@@ -20,6 +21,10 @@ export async function mongoOfferings(db: Db, evidence: Awaited<ReturnType<typeof
     items.createIndex({ institution: 1, definitionId: 1 }, { unique: true, name: 'one_instance_per_definition', partialFilterExpression: { definitionId: { $type: 'string' } } }),
     items.createIndex({ institution: 1, 'review.status': 1 }),
   ]);
+  // Submissions recorded before submission binding: name the pending submission explicitly (its latest submit event). Idempotent.
+  await items.updateMany({ 'review.status': 'submitted', 'review.submission': { $exists: false } }, [{ $set: { 'review.submission': {
+    $let: { vars: { last: { $last: { $filter: { input: '$review.history', cond: { $eq: ['$$this.action', 'submit'] } } } } }, in: '$$last.eventId' },
+  } } }]);
   const transaction = transactionRunner(db);
   const run = async <T>(body: (session: ClientSession) => Promise<T>): Promise<T> => {
     try { return await transaction(body); } catch (error) { if (error instanceof Stop) return error.result as T; throw error; }
@@ -74,16 +79,24 @@ export async function mongoOfferings(db: Db, evidence: Awaited<ReturnType<typeof
         throw error;
       }
     },
-    async review(item, from, to, entry, event, fenced) {
+    async review(item, from, to, entry, event, fenced, submission) {
       return run(async session => {
+        // Read first so the transaction's snapshot predates any concurrent decision or resubmission (test hook point).
+        await items.findOne({ id: item.id }, { session, projection: { _id: 1 } });
+        await hooks.beforeReviewWrite?.();
         if (fenced) await fence(item.institution, item.kind, session);
         const logged = await evidence.append(event, session);
         // Items from before this slice have no review and read as 'unreviewed'.
         const fromFilter: Filter<CatalogueItem> = from.includes('unreviewed')
           ? { $or: [{ 'review.status': { $in: from as OfferingReview['status'][] } }, { review: { $exists: false }, source: { $ne: 'statewide' as const } }] }
           : { 'review.status': { $in: from as OfferingReview['status'][] } };
-        const updated = await items.updateOne({ id: item.id, ...fromFilter },
-          [{ $set: { review: { status: to, history: { $concatArrays: [{ $ifNull: ['$review.history', []] }, [{ ...entry, eventId: logged.id }]] } } } }], { session });
+        // A decision applies only to the exact pending submission it names.
+        const bound: Filter<CatalogueItem> = submission !== undefined ? { 'review.submission': submission } : {};
+        const updated = await items.updateOne({ id: item.id, ...fromFilter, ...bound },
+          [{ $set: { review: {
+            status: to, history: { $concatArrays: [{ $ifNull: ['$review.history', []] }, [{ ...entry, eventId: logged.id }]] },
+            submission: fenced ? logged.id : { $ifNull: ['$review.submission', '$$REMOVE'] },
+          } } }], { session });
         if (!updated.modifiedCount) throw new Stop('conflict' as const);
         return 'saved' as const;
       });

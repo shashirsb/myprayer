@@ -10,8 +10,9 @@ import type { Resource, Scope } from './roles.ts';
 
 type TempleScope = Pick<Scope, 'institution' | 'jurisdiction'>;
 // Offering review state (see offerings.ts). Items written before the publication slice have no `review` and read as 'unreviewed'.
-export type ReviewEntry = { action: 'submit' | 'approve' | 'reject'; by: string; at: string; reason: string; eventId: string; authorityReference?: string };
-export type OfferingReview = { status: 'draft' | 'submitted' | 'approved' | 'rejected'; history: ReviewEntry[] };
+// A decision entry names the exact submission it decided (`submission` = that submission's evidence event ID).
+export type ReviewEntry = { action: 'submit' | 'approve' | 'reject'; by: string; at: string; reason: string; eventId: string; authorityReference?: string; submission?: string };
+export type OfferingReview = { status: 'draft' | 'submitted' | 'approved' | 'rejected'; history: ReviewEntry[]; submission?: string };
 export type CatalogueItem = TempleScope & {
   id: string; kind: 'darshan' | 'seva'; name: string;
   // 'local': drafted by the temple, offered only after its own Ministry approval. 'statewide': the temple's own instance of a

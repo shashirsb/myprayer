@@ -4,6 +4,7 @@ import test from 'node:test';
 import { demoApprover, demoCataloguePublisher, demoCatalogueReviewer, demoLogin, demoPerson } from '../dev/demo.ts';
 import { verifyChain } from '../src/evidence.ts';
 import { localDay } from '../src/ticketing.ts';
+import { currentSubmission } from '../src/offerings.ts';
 import { harness } from './demo-harness.ts';
 
 const today = () => localDay(new Date());
@@ -33,7 +34,9 @@ async function world() {
     return created.json().item.id as string;
   };
   const submit = (t: 'a' | 'b', item: string) => h.request('/v1/catalogue/offerings/submit', officer[t], { item, reason: 'Synthetic submission' });
-  const decide = (cookie: string, item: string, decision: string) => h.request('/v1/catalogue/offerings/review', cookie, { item, decision, reason: 'Synthetic review' });
+  // A reviewer decides the submission it is looking at; by default the one pending now.
+  const decide = (cookie: string, item: string, decision: string, submission = currentSubmission(h.ticketingStore.items.get(item)!) ?? 'none') =>
+    h.request('/v1/catalogue/offerings/review', cookie, { item, decision, submission, reason: 'Synthetic review' });
   const publicList = async (t: 'a' | 'b') => (await h.request('/v1/public/temples/' + code(t) + '/offerings')).json().offerings as { name: string; amountMinor: number; statewideCode?: string }[];
   return { h, officer, admin, reviewer, publisher, code, priced, local, submit, decide, publicList };
 }
@@ -94,7 +97,7 @@ test('local path: EO drafts and submits; an independent in-district reviewer app
   await w.priced('b', b, '99');
   assert.deepEqual([await w.publicList('a'), await w.publicList('b')], [[], []], 'draft offerings never list, even with a price');
   assert.match((await h.request('/temple?area=tariff&view=catalogue&item=' + a, w.officer.a)).text, /data-reason="offering_not_approved"/);
-  assert.equal((await w.decide(w.reviewer.d1, a, 'approve')).json().error, 'offering_not_submitted', 'nothing to decide before submission');
+  assert.equal((await w.decide(w.reviewer.d1, a, 'approve', '00000000-0000-4000-8000-000000000000')).json().error, 'offering_not_submitted', 'nothing to decide before submission');
   assert.equal((await w.submit('a', a)).status, 200);
   assert.equal((await w.submit('b', b)).status, 200);
   assert.equal((await w.submit('a', a)).json().error, 'invalid_offering_submission', 'already submitted');
@@ -217,6 +220,40 @@ test('two-temple isolation for offerings: cross-tenant reads, writes, reviews an
   const crossed = (await h.events()).filter(e => e.action === 'ticketing.offering.submit' && e.detail?.crossTenant);
   assert.equal(crossed.length, 1);
   assert.deepEqual([crossed[0].institution, crossed[0].record ?? null], ['syn-temple-a', null]);
+});
+
+test('stale decisions: an approval or rejection of an earlier submission never acts on a later resubmission, and is refused and audited', async () => {
+  const w = await world();
+  const { h } = w;
+  const item = await w.local('a', 'Resubmitted seva');
+  await w.priced('a', item, '12');
+  for (const stale of ['approve', 'reject'] as const) {
+    assert.equal((await w.submit('a', item)).status, 200);
+    const first = currentSubmission(h.ticketingStore.items.get(item)!)!;
+    assert.equal((await w.decide(w.reviewer.d1, item, 'reject', first)).status, 200);
+    assert.equal((await w.submit('a', item)).status, 200);
+    const second = currentSubmission(h.ticketingStore.items.get(item)!)!;
+    assert.notEqual(first, second);
+    // A decision prepared on the first submission arrives after the resubmission.
+    const late = await w.decide(w.reviewer.d1, item, stale, first);
+    assert.deepEqual([late.status, late.json().error], [409, 'offering_submission_changed'], stale);
+    const now = h.ticketingStore.items.get(item)!.review!;
+    assert.deepEqual([now.status, now.submission], ['submitted', second], stale + ': the new submission stays pending');
+    assert.deepEqual(await w.publicList('a'), []);
+    const events = await h.events();
+    assert.ok(!events.some(e => e.outcome === 'allowed' && e.action.startsWith('ticketing.offering.') && e.action !== 'ticketing.offering.submit' && e.approvals?.includes(first) && e.seq > events.find(x => x.id === second)!.seq), stale);
+    const refusal = events.filter(e => e.reason === 'offering_submission_changed').at(-1)!;
+    assert.deepEqual([refusal.outcome, refusal.detail?.submission, refusal.detail?.currentSubmission], ['denied', first, second]);
+    // Decide the current one so the loop can resubmit.
+    assert.equal((await w.decide(w.reviewer.d1, item, 'reject', second)).status, 200);
+  }
+  assert.equal((await w.submit('a', item)).status, 200);
+  assert.equal((await w.decide(w.reviewer.d1, item, 'approve')).status, 200);
+  const decision = (await h.events()).filter(e => e.action === 'ticketing.offering.approve' && e.outcome === 'allowed').at(-1)!;
+  const review = h.ticketingStore.items.get(item)!.review!;
+  assert.deepEqual(decision.approvals, [review.history.at(-1)!.submission]);
+  assert.equal(review.history.at(-1)!.submission, review.history.at(-2)!.eventId, 'the decision names the submission it decided');
+  assert.equal((await h.request('/v1/catalogue/offerings/review', w.reviewer.d1, { item, decision: 'approve', reason: 'No submission named' })).status, 400);
 });
 
 test('ministry queue respects scope: a reviewer sees and decides only temples in its jurisdiction', async () => {

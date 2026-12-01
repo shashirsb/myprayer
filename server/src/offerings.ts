@@ -32,13 +32,18 @@ export interface OfferingStore {
   // Temple writes: re-check the module gate inside the transaction (same fence as catalogue writes). 'conflict': already adopted.
   adopt(item: CatalogueItem, event: EvidenceInput): Promise<Write>;
   // Moves review status from one of `from` to `to`, appending `entry`. 'conflict': status moved. Submission is fenced; decisions are not.
-  review(item: CatalogueItem, from: string[], to: OfferingReview['status'], entry: Omit<ReviewEntry, 'eventId'>, event: EvidenceInput, fenced: boolean): Promise<Write>;
+  // Submission (`fenced`) starts a new submission whose ID is its evidence event ID, stored as `review.submission`. A decision passes
+  // `submission`: the write applies only if that exact submission is still the pending one. 'conflict': status or submission moved.
+  review(item: CatalogueItem, from: string[], to: OfferingReview['status'], entry: Omit<ReviewEntry, 'eventId'>, event: EvidenceInput, fenced: boolean, submission?: string): Promise<Write>;
   submitted(templeIds: string[]): Promise<CatalogueItem[]>;
   record(event: EvidenceInput): Promise<void>;
 }
 type Registry = Pick<RegistryStore, 'temple' | 'byCode' | 'list'>;
 
 export type ReviewStatus = OfferingReview['status'] | 'unreviewed' | 'not_required';
+// The pending submission's ID. Items submitted before submission binding fall back to their latest submit event (migrated in MongoDB).
+export const currentSubmission = (item: CatalogueItem) => item.review?.status === 'submitted'
+  ? item.review.submission ?? [...item.review.history].reverse().find(entry => entry.action === 'submit')?.eventId : undefined;
 export const reviewOf = (item: CatalogueItem): { status: ReviewStatus; history: ReviewEntry[] } =>
   item.source === 'statewide' ? { status: 'not_required', history: item.review?.history ?? [] } : item.review ?? { status: 'unreviewed', history: [] };
 
@@ -222,18 +227,25 @@ export function makeOfferings(store: OfferingStore, items: Pick<TicketingStore, 
       if (!item || !temple) return refuse(op, 'offering_not_found', 404);
       const place: Place = { id: temple.id, jurisdiction: temple.jurisdiction, stateScope: temple.stateScope };
       const review = reviewOf(item);
-      const submitter = [...review.history].reverse().find(entry => entry.action === 'submit')?.by;
+      // The decision is bound to one exact submission (its evidence event ID), named by the reviewer's form. Authorization, the
+      // evidence link and the transactional condition all use that same submission, never "the latest" one.
+      const requested = typeof body.submission === 'string' && idPattern.test(body.submission) ? body.submission : undefined;
+      const submitted = requested ? review.history.find(entry => entry.action === 'submit' && entry.eventId === requested) : undefined;
       const authority = await permit(op, 'catalogue.offering.review',
-        { institution: temple.stateScope, jurisdiction: temple.jurisdiction, initiatorPersonId: submitter ?? 'unsubmitted', amountMinor: 0 }, place, item.id);
+        { institution: temple.stateScope, jurisdiction: temple.jurisdiction, initiatorPersonId: submitted?.by ?? 'unknown-submission', amountMinor: 0 }, place, item.id);
       const reason = clean(body.reason, 250);
-      if (!outcome || !reason) return refuse(op, 'invalid_offering_decision', 400, place, item.id);
-      if (review.status !== 'submitted') return refuse(op, 'offering_not_submitted', 409, place, item.id, { reviewStatus: review.status });
-      const submitEvent = [...review.history].reverse().find(entry => entry.action === 'submit')?.eventId;
-      const audit = { ...event(op, 'allowed', place, item.id, { beforeStatus: 'submitted', afterStatus: outcome, kind: item.kind,
-        authorityReference: redactText(authority.authorityReference ?? ''), decisionReason: redactText(reason) }), approvals: submitEvent ? [submitEvent] : undefined };
+      if (!outcome || !reason || !requested) return refuse(op, 'invalid_offering_decision', 400, place, item.id);
+      const current = currentSubmission(item);
+      if (review.status !== 'submitted' || !submitted || current !== requested) {
+        return refuse(op, review.status === 'submitted' ? 'offering_submission_changed' : 'offering_not_submitted', 409, place, item.id,
+          { reviewStatus: review.status, submission: submitted ? requested : 'unknown', currentSubmission: current ?? 'none' });
+      }
+      const audit = { ...event(op, 'allowed', place, item.id, { beforeStatus: 'submitted', afterStatus: outcome, kind: item.kind, submission: requested,
+        authorityReference: redactText(authority.authorityReference ?? ''), decisionReason: redactText(reason) }), approvals: [requested] };
       const result = await persist(audit, () => store.review(item, ['submitted'], outcome,
-        { action: outcome === 'approved' ? 'approve' : 'reject', by: op.actor.personId, at: op.at.toISOString(), reason, authorityReference: authority.authorityReference }, audit, false));
-      if (result !== 'saved') return refuse(op, 'offering_review_changed', 409, place, item.id);
+        { action: outcome === 'approved' ? 'approve' : 'reject', by: op.actor.personId, at: op.at.toISOString(), reason, authorityReference: authority.authorityReference, submission: requested },
+        audit, false, requested));
+      if (result !== 'saved') return refuse(op, 'offering_submission_changed', 409, place, item.id, { submission: requested });
       return { item: item.id, templeId: temple.id };
     },
 

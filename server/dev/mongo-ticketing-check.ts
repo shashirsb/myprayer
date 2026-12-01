@@ -57,7 +57,9 @@ const actors: Record<string, any> = {
 const access = { activeActor: async (session: string) => actors[session] };
 const inject = { afterAppend: false };
 // Race hook: when set, the next catalogue/tariff transaction pauses after taking its snapshot and before its module fence.
-const race: { pause?: { reached: () => void; release: Promise<void> } } = {};
+const race: { pause?: { reached: () => void; release: Promise<void> }; review?: { reached: () => void; release: Promise<void> } } = {};
+// The submission a reviewer is looking at: the pending one, read from the database.
+const pendingSubmission = async (item: string) => (await db.collection('ticketing_items').findOne({ id: item }))?.review?.submission as string | undefined;
 
 // Builds the services the server uses, over a fresh connection, so persistence is read back through a new client.
 async function services(db: Db) {
@@ -72,7 +74,8 @@ async function services(db: Db) {
   const afterSnapshot = async () => { const p = race.pause; if (!p) return; race.pause = undefined; p.reached(); await p.release; };
   const ticketingStore = await mongoTicketing(db, evidence, { afterSnapshot });
   const ticketing = makeTicketing(ticketingStore, access, registry);
-  const offerings = makeOfferings(await mongoOfferings(db, evidence), ticketingStore, registryStore, access);
+  const beforeReviewWrite = async () => { const p = race.review; if (!p) return; race.review = undefined; p.reached(); await p.release; };
+  const offerings = makeOfferings(await mongoOfferings(db, evidence, { beforeReviewWrite }), ticketingStore, registryStore, access);
   return { evidence: real, registryStore, registry, ticketing, offerings };
 }
 const status = async (run: () => Promise<unknown>) => { try { await run(); return 200; } catch (error: any) { return error.status ?? String(error.message); } };
@@ -342,15 +345,15 @@ await check('publication on MongoDB: versioned statewide definition, independent
   await s.offerings.submit('officerA', { item: localA.id, reason: 'Submit A' });
   await s.offerings.submit('officerM', { item: localM.id, reason: 'Submit M' });
   assert.deepEqual(await listed(codeA), ['Archane (general):5000'], 'pending does not list');
-  assert.equal(await status(() => s.offerings.decide('reviewer2', { item: localA.id, decision: 'approve', reason: 'Other district' })), 403);
-  assert.equal(await status(() => s.offerings.decide('selfReviewer', { item: localA.id, decision: 'approve', reason: 'Self' })), 403);
-  const both = await Promise.all([status(() => s.offerings.decide('reviewer1', { item: localA.id, decision: 'approve', reason: 'R' })),
-    status(() => s.offerings.decide('reviewer1', { item: localA.id, decision: 'reject', reason: 'R' }))]);
+  assert.equal(await status(async () => s.offerings.decide('reviewer2', { item: localA.id, submission: await pendingSubmission(localA.id), decision: 'approve', reason: 'Other district' })), 403);
+  assert.equal(await status(async () => s.offerings.decide('selfReviewer', { item: localA.id, submission: await pendingSubmission(localA.id), decision: 'approve', reason: 'Self' })), 403);
+  const both = await Promise.all([status(async () => s.offerings.decide('reviewer1', { item: localA.id, submission: await pendingSubmission(localA.id), decision: 'approve', reason: 'R' })),
+    status(async () => s.offerings.decide('reviewer1', { item: localA.id, submission: await pendingSubmission(localA.id), decision: 'reject', reason: 'R' }))]);
   assert.deepEqual(both.sort(), [200, 409]);
-  await s.offerings.decide('reviewer1', { item: localM.id, decision: 'reject', reason: 'Incomplete' });
+  await s.offerings.decide('reviewer1', { item: localM.id, submission: await pendingSubmission(localM.id), decision: 'reject', reason: 'Incomplete' });
   assert.ok(!(await listed(codeM)).some(n => n.startsWith('Common Seva')), 'rejected does not list');
   await s.offerings.submit('officerM', { item: localM.id, reason: 'Resubmit' });
-  await s.offerings.decide('reviewer1', { item: localM.id, decision: 'approve', reason: 'Fixed' });
+  await s.offerings.decide('reviewer1', { item: localM.id, submission: await pendingSubmission(localM.id), decision: 'approve', reason: 'Fixed' });
   assert.deepEqual(await listed(codeM), ['Archane (general):6500', 'Common Seva:2200']);
   const storedM = await db.collection('ticketing_items').findOne({ id: localM.id });
   assert.deepEqual(storedM?.review.history.map((h: { action: string }) => h.action), ['submit', 'reject', 'submit', 'approve']);
@@ -375,6 +378,36 @@ await check('publication on MongoDB: versioned statewide definition, independent
   assert.ok(evts.some(e => e.action === 'ticketing.offering.approve' && e.reason === 'temple_scope_mismatch' && e.institution === templeA.institution));
   assert.ok(evts.some(e => e.action === 'ticketing.offering.approve' && e.reason === 'self_approval'));
   console.log(JSON.stringify({ publicA: await listed(codeA), publicM: await listed(codeM) }));
+});
+
+await check('stale offering decision on MongoDB: a decision delayed inside its transaction while the submission is rejected and resubmitted is refused; the new submission stays pending', async () => {
+  const item = await s.ticketing.create('officerA', { name: 'Interleaved seva', kind: 'seva' });
+  await s.offerings.submit('officerA', { item: item.id, reason: 'First submission' });
+  const first = (await pendingSubmission(item.id))!;
+  for (const stale of ['approve', 'reject'] as const) {
+    const firstNow = (await pendingSubmission(item.id))!;
+    let reached!: () => void; let release!: () => void;
+    const atWrite = new Promise<void>(resolve => { reached = resolve; });
+    race.review = { reached: () => reached(), release: new Promise<void>(resolve => { release = resolve; }) };
+    const delayed = status(() => s.offerings.decide('reviewer1', { item: item.id, submission: firstNow, decision: stale, reason: 'Delayed ' + stale }));
+    await atWrite;   // the delayed decision has passed its checks and holds a snapshot in which firstNow is pending
+    assert.equal(await status(() => s.offerings.decide('reviewer1', { item: item.id, submission: firstNow, decision: 'reject', reason: 'Decided first' })), 200);
+    await s.offerings.submit('officerA', { item: item.id, reason: 'Resubmission' });
+    const second = (await pendingSubmission(item.id))!;
+    release();
+    assert.equal(await delayed, 409, stale);
+    const stored = await db.collection('ticketing_items').findOne({ id: item.id });
+    assert.deepEqual([stored?.review.status, stored?.review.submission], ['submitted', second], stale + ': the resubmission stays pending');
+    const evts = await all();
+    const allowedOnFirst = evts.filter(e => e.outcome === 'allowed' && e.record === item.id && e.action !== 'ticketing.offering.submit' && e.approvals?.includes(firstNow));
+    assert.equal(allowedOnFirst.length, 1, stale + ': only the decision that committed first');
+    assert.equal(allowedOnFirst[0].detail?.decisionReason, 'Decided first');
+    const refusal = evts.filter(e => e.record === item.id && e.reason === 'offering_submission_changed').at(-1);
+    assert.deepEqual([refusal?.outcome, refusal?.detail?.submission], ['denied', firstNow]);
+    assert.equal((await db.collection('ticketing_items').findOne({ id: item.id }))?.review.history.filter((h: { action: string }) => h.action !== 'submit').length,
+      stale === 'approve' ? 1 : 2, stale + ': no extra decision entry');
+  }
+  assert.notEqual(first, await pendingSubmission(item.id));
 });
 
 await check('persistence: a new client reads the same registry, changes and audit chain; every event has an outbox row', async () => {

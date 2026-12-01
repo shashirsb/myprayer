@@ -155,6 +155,7 @@ const formErrors = {
   invalid_offering_decision: 'Enter a reason for the decision.',
   offering_not_submitted: 'This offering is not awaiting review.',
   offering_review_changed: 'The offering changed since it was opened. Reopen it and try again.',
+  offering_submission_changed: 'This offering was resubmitted after you opened it. Reopen it to review the current submission.',
 };
 
 document.addEventListener('submit', async event => {

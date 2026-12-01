@@ -1,5 +1,5 @@
 import { drawer, escapeHtml } from './drawer.ts';
-import { reviewOf } from './offerings.ts';
+import { currentSubmission, reviewOf } from './offerings.ts';
 import type { Definition, DefinitionVersion, Eligibility } from './offerings.ts';
 import type { TempleRecord } from './registry.ts';
 import type { CatalogueItem } from './ticketing.ts';
@@ -43,8 +43,10 @@ export function ministryCatalogueDrawer(options: {
     const entry = queue.find(q => q.item.id === offering);
     if (!entry || !reviewer) return null;
     const { item, temple } = entry;
+    // The form names the exact submission on screen; a later resubmission makes it stale and the server refuses it.
+    const submission = currentSubmission(item) ?? '';
     const decide = (decision: 'approve' | 'reject', label: string) =>
-      catalogueForm('offerings/review', hidden('item', item.id) + hidden('decision', decision) + reasonField, label, decision);
+      catalogueForm('offerings/review', hidden('item', item.id) + hidden('submission', submission) + hidden('decision', decision) + reasonField, label, decision);
     return drawer({ id: 'catalogue-title', title: item.name, subtitle: `${temple.name} · ${temple.registryCode}`, close, back: ministryCatalogueUrl,
       body: `<dl><dt>Temple</dt><dd>${escapeHtml(temple.name)} (${escapeHtml(temple.registryCode)})</dd><dt>Jurisdiction</dt><dd>${escapeHtml(temple.jurisdiction)}</dd>` +
         `<dt>Service type</dt><dd>${escapeHtml(item.kind)}</dd></dl>` + reviewHistory(item) +

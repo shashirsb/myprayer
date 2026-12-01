@@ -37,13 +37,15 @@ export function memoryOfferings(evidence: EvidenceLog, items: Map<string, Catalo
       items.set(item.id, copy(item));
       return 'saved';
     }),
-    review: (item, from, to, entry, event, fenced) => write(async () => {
+    review: (item, from, to, entry, event, fenced, submission) => write(async () => {
       if (fenced && !open(item.institution, item.kind)) return 'closed';
       const current = items.get(item.id);
       const status = current?.source === 'statewide' ? 'not_required' : current?.review?.status ?? 'unreviewed';
       if (!current || !from.includes(status)) return 'conflict';
+      if (submission !== undefined && current.review?.submission !== submission) return 'conflict';
       const logged = await evidence.append(event);
-      items.set(item.id, { ...current, review: { status: to, history: [...(current.review?.history ?? []), { ...entry, eventId: logged.id }] } });
+      items.set(item.id, { ...current, review: { status: to, history: [...(current.review?.history ?? []), { ...entry, eventId: logged.id }],
+        ...(fenced ? { submission: logged.id } : {}) } });
       return 'saved';
     }),
     async submitted(templeIds) { return [...items.values()].filter(i => templeIds.includes(i.institution) && i.review?.status === 'submitted').map(copy); },
