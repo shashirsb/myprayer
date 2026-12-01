@@ -129,4 +129,20 @@ NET_MISSING=1 run rollback && fail "rollback without the private network was acc
 grep -q 'cannot start the previous release' "$work/out" || fail "rollback network reason"
 
 # CLICKHOUSE_URL that is not https can never pass the check script (exit 3 path is in the script itself; asserted in server/test/release-private.test.ts).
+# ---------------- TAP verdict used by run-full-suite.sh (zero and nonzero results, Node 22 TAP and Node 24+ spec output) ----------------
+tap() { printf '# tests %s\n# suites 0\n# pass %s\n# fail %s\n# cancelled %s\n# skipped %s\n# todo %s\n# duration_ms 5\n' "$1" "$2" "$3" "$4" "$5" "$6" > "$work/t.tap"; }
+verdict() { bash "$here/tap-summary.sh" "$work/t.tap" "$1" > "$work/tap.out" 2>&1; echo $?; }
+tap 106 92 0 0 0 14; [ "$(verdict 0)" = 0 ] || fail "clean TAP run rejected"; grep -q 'counters: tests 106 pass 92 fail 0 cancelled 0 skipped 0 todo 14' "$work/tap.out" || fail "counters not reported"
+tap 106 90 2 0 0 14; [ "$(verdict 1)" = 1 ] || fail "failing tests accepted"; grep -q '2 failing' "$work/tap.out" || fail "failure reason"
+tap 106 92 0 0 0 14; [ "$(verdict 1)" = 1 ] || fail "nonzero test process status was ignored although counters look clean"; grep -q 'exited with status 1' "$work/tap.out" || fail "exit status reason"
+tap 106 91 0 1 0 14; [ "$(verdict 1)" = 1 ] || fail "cancelled test accepted"
+tap 106 91 0 0 1 14; [ "$(verdict 0)" = 1 ] || fail "skipped assertion accepted"; grep -q 'skipped assertions are not allowed' "$work/tap.out" || fail "skipped reason"
+tap 0 0 0 0 0 0;     [ "$(verdict 0)" = 1 ] || fail "zero tests accepted"
+printf 'ℹ tests 106\nℹ suites 0\nℹ pass 92\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 14\n' > "$work/t.tap"
+[ "$(verdict 0)" = 3 ] || fail "spec-reporter output must be reported as missing TAP counters, not read as success"; grep -q 'TAP counters missing' "$work/tap.out" || fail "missing-counter message"
+: > "$work/t.tap"; [ "$(verdict 0)" = 3 ] || fail "empty output with exit status 0 accepted"
+printf '# tests 5\n# pass 5\n' > "$work/t.tap"; [ "$(verdict 0)" = 3 ] || fail "partial counters accepted"; grep -q 'fail cancelled skipped todo' "$work/tap.out" || fail "missing counters not named"
+rm -f "$work/t.tap"; [ "$(verdict 0)" = 3 ] || fail "missing report accepted"
+printf 'ok 1 - a\n# tests 3\n# pass 3\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n    # fail 9\n' > "$work/t.tap"; [ "$(verdict 0)" = 0 ] || fail "indented text inside a test must not be read as a counter"
+
 echo "release script tests passed"

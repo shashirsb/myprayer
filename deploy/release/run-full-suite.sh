@@ -73,14 +73,13 @@ stage_server() {
   node -e 'process.exit(Number(process.versions.node.split(".")[0])>=22?0:1)' || { echo "Node 22 or newer is required"; return 1; }
   [ -d node_modules ] || npm ci --no-audit --no-fund || return 1
   npm run check || return 1
-  npm test > "$OUT/server-tests.tap" 2>&1; local rc=$?
-  grep -E '^# (tests|pass|fail|cancelled|skipped|todo)' "$OUT/server-tests.tap"
-  grep -E '^# fail 0$' "$OUT/server-tests.tap" >/dev/null && grep -E '^# cancelled 0$' "$OUT/server-tests.tap" >/dev/null || return 1
-  grep -E '^# skipped 0$' "$OUT/server-tests.tap" >/dev/null || { echo "skipped assertions are not allowed"; return 1; }
-  return $rc
+  # TAP is requested explicitly: Node 24+ prints a different summary ("ℹ fail 0") when the default reporter is redirected. The test process's own exit status is
+  # kept and judged together with the counters; missing counters fail clearly instead of being read as zero.
+  npm run test:tap > "$OUT/server-tests.tap" 2>&1; local trc=$?
+  bash "$repo/deploy/release/tap-summary.sh" "$OUT/server-tests.tap" "$trc"
 }
 run_stage server "type-check and full server suite (RBAC matrix included)" stage_server
-[ -f "$OUT/server-tests.tap" ] && note "    $(grep -E '^# (tests|pass|fail|skipped|todo)' "$OUT/server-tests.tap" | tr '\n' ' ')"
+note "    $(grep -E '^(counters:|TAP counters missing|NOT CLEAN)' "$OUT/server.log" | tr '\n' ' ' | cut -c1-300)"
 
 # ---- 2 release ------------------------------------------------------------------------------------------------------------------------------------------
 run_stage release "release script scenarios (stubbed host)" bash "$repo/deploy/release/test-release.sh"
