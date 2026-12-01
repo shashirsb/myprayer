@@ -90,3 +90,28 @@ test('the application never relaxes certificate validation itself', () => {
     assert.ok(!/rejectUnauthorized|NODE_TLS_REJECT_UNAUTHORIZED/.test(text), `${f} must not disable TLS verification`);
   }
 });
+
+// The ClickHouse request code of the Docker harness (sql_js in test-private-clickhouse.sh), run for real against a local HTTPS server with a long, multi-row answer.
+test('the harness request returns the full untouched body when asked, and folds and cuts it otherwise', async () => {
+  const js = execFileSync('bash', ['-c', `eval "$(sed -n '/^sql_js()/,/^}/p' ${JSON.stringify(join(release, 'test-private-clickhouse.sh'))})"; sql_js`], { encoding: 'utf8' });
+  assert.match(js, /process\.env\.F === '1'/);
+  const jsFile = join(dir, 'sql.mjs'); writeFileSync(jsFile, js);
+  const rows = Array.from({ length: 12 }, (_, i) => `GRANT SELECT ON default.table_${i} TO myprayer_app`).join('\n') + '\n';
+  assert.ok(rows.length > 400, 'the fixture answer is longer than the default cut');
+  let seen: { auth?: string; body: string } | undefined;
+  const server = createServer({ key: readFileSync(join(dir, 'good.key')), cert: readFileSync(join(dir, 'good.crt')) }, (req, res) => {
+    let body = ''; req.on('data', c => { body += c; }); req.on('end', () => { seen = { auth: req.headers.authorization, body }; res.writeHead(200).end(rows); });
+  });
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  const port = (server.address() as AddressInfo).port;
+  const run = (full: boolean) => new Promise<string>((resolve, reject) => execFile(process.execPath, [jsFile], { encoding: 'utf8', env: { PATH: process.env.PATH ?? '', NODE_EXTRA_CA_CERTS: join(dir, 'goodca.crt'), H: 'localhost', PORT: String(port), U: 'u', P: 'p', S: 'SHOW GRANTS FOR u', F: full ? '1' : '0' } },
+    (error, stdout, stderr) => error ? reject(new Error(stderr)) : resolve(stdout)));
+  try {
+    const full = await run(true);
+    assert.equal(full, '200 ' + rows + '\n', 'full mode: status, one space, the body exactly as sent (newlines kept, nothing cut), then console.log newline');
+    assert.equal((full.match(/GRANT /g) ?? []).length, 12, 'every grant row is present');
+    assert.equal(seen?.body, 'SHOW GRANTS FOR u'); assert.equal(seen?.auth, 'Basic ' + Buffer.from('u:p').toString('base64'));
+    const folded = (await run(false)).trimEnd();
+    assert.ok(!folded.includes('\n') && folded.length <= 204, 'default mode folds whitespace and cuts at 200 characters of body');
+  } finally { server.close(); }
+});

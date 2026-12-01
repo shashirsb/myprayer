@@ -12,15 +12,16 @@ bounded() { # seconds command...
   rm -f "$flag"; return "$rc"
 }
 
-# Is a Docker SERVER answering? The probe is the smallest server-side query, the engine version: `docker info` without a format also gathers plugin, network and
-# disk details and can hang on Docker Desktop while the engine itself is perfectly able to answer. Ready only when the query exits 0 within the bound AND prints a
-# non-empty numeric version. Sets DOCKER_VERSION on success and DOCKER_WHY on failure; DOCKER_LOG (optional) receives the raw output.
+# Is a Docker SERVER answering? The probe is `docker version --format '{{.Server.Version}}'`: it asks the engine for its version and nothing else. The `info` family
+# (plain, or with --format) also enumerates the CLI's plugins from the user's config, which took 33-104s on the owner's Mac while the engine answered the socket
+# instantly; `docker version` and `info` with a clean config both answered in 0s. Ready only when the query exits 0 within the bound AND prints a non-empty numeric version.
+# Sets DOCKER_VERSION on success and DOCKER_WHY on failure; DOCKER_LOG (optional) receives the raw output.
 docker_ready() {
   DOCKER_VERSION=""; DOCKER_WHY=""
   local secs=${DOCKER_PROBE_SECONDS:-20} out rc ver
   command -v docker >/dev/null 2>&1 || { DOCKER_WHY="docker command not found"; return 1; }
   out=$(mktemp "${TMPDIR:-/tmp}/dockerprobe.XXXXXX")
-  bounded "$secs" docker info --format '{{.ServerVersion}}' >"$out" 2>&1; rc=$?
+  bounded "$secs" docker version --format '{{.Server.Version}}' >"$out" 2>&1; rc=$?
   [ -z "${DOCKER_LOG:-}" ] || cp "$out" "$DOCKER_LOG" 2>/dev/null
   ver=$(tr -d '[:space:]' < "$out"); rm -f "$out"
   if [ "$rc" = 124 ]; then DOCKER_WHY="docker server did not answer the version query within ${secs}s (Docker Desktop not responding)"; return 1; fi

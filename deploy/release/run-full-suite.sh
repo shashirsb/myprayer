@@ -47,8 +47,8 @@ note "candidate: $sha  ($(git log -1 --format=%s | cut -c1-80))"
 note "bash $BASH_VERSION on $(uname -sm)"
 if [ -n "$(git status --porcelain)" ]; then note "WARNING: working tree is not clean; this run does not describe commit $sha"; dirty=1; else dirty=0; fi
 
-# Docker must answer within a bound; a hung daemon or credential helper is reported, never waited on forever. The probe is the formatted server-version query
-# (see lib-docker.sh); both integration stages stay mandatory and are NOT_RUN (status 2) only when no server answers.
+# Docker must answer within a bound; a hung daemon or credential helper is reported, never waited on forever. The probe is the server-version query (docker version --format ...)
+# (see lib-docker.sh for why not `docker info`); both integration stages stay mandatory and are NOT_RUN (status 2) only when no server answers.
 docker_ok=0; docker_why=""
 if [ "${SKIP_DOCKER:-}" = 1 ]; then docker_why="SKIP_DOCKER=1"
 elif DOCKER_LOG="$OUT/docker-info.log" docker_ready; then docker_ok=1; note "docker server $DOCKER_VERSION"

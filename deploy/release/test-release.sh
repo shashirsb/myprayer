@@ -147,16 +147,16 @@ printf '# tests 5\n# pass 5\n' > "$work/t.tap"; [ "$(verdict 0)" = 3 ] || fail "
 rm -f "$work/t.tap"; [ "$(verdict 0)" = 3 ] || fail "missing report accepted"
 printf 'ok 1 - a\n# tests 3\n# pass 3\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n    # fail 9\n' > "$work/t.tap"; [ "$(verdict 0)" = 0 ] || fail "indented text inside a test must not be read as a counter"
 
-# ---------------- Docker readiness probe used by run-full-suite.sh (formatted server-version query, bounded) ----------------
+# ---------------- Docker readiness probe used by run-full-suite.sh (docker version --format Server.Version, bounded) ----------------
 . "$here/lib-docker.sh"
 fakedocker="$work/fakedocker"; mkdir -p "$fakedocker"; flog="$work/fakedocker.log"
 cat > "$fakedocker/docker" <<'F'
 #!/bin/sh
 echo "$*" >> "$FAKE_DOCKER_LOG"
 case "$*" in
-  "info --format {{.ServerVersion}}")
+  "version --format {{.Server.Version}}")
     case "$FAKE_MODE" in ok) echo 29.9.3;; version_hang) exec sleep 30;; no_server) echo "Cannot connect to the Docker daemon" >&2; exit 1;; empty) ;; novalue) echo "<no value>";; esac ;;
-  "info") exec sleep 30 ;;   # the unformatted query hangs on the Mac's Docker Desktop even though the engine answers
+  "info"|"info --format {{.ServerVersion}}") exec sleep 30 ;;   # every `info` form took 33-104s on the Mac (CLI plugin enumeration) while the engine answered at once
   *) exit 1 ;;
 esac
 F
@@ -164,8 +164,8 @@ chmod +x "$fakedocker/docker"
 probe() { # mode -> prints "<rc>|<version>|<why>"; PATH holds only the fake docker and system tools
   : > "$flog"; ( export PATH="$fakedocker:/usr/bin:/bin" FAKE_MODE="$1" FAKE_DOCKER_LOG="$flog" DOCKER_PROBE_SECONDS=2; docker_ready; echo "$?|$DOCKER_VERSION|$DOCKER_WHY" ) 2>/dev/null; }
 r=$(probe ok);           [ "$r" = "0|29.9.3|" ] || fail "formatted query answering must mean ready: $r"
-[ "$(cat "$flog")" = "info --format {{.ServerVersion}}" ] || fail "the probe must use only the formatted server-version query, saw: $(cat "$flog")"
-t0=$(date +%s); r=$(probe ok); [ $(( $(date +%s) - t0 )) -le 3 ] || fail "a hanging unformatted info must not delay a probe that never calls it"
+[ "$(cat "$flog")" = "version --format {{.Server.Version}}" ] || fail "the probe must use only the server-version query, saw: $(cat "$flog")"
+t0=$(date +%s); r=$(probe ok); [ $(( $(date +%s) - t0 )) -le 3 ] || fail "slow info forms must not delay a probe that never calls them"
 r=$(probe version_hang); case "$r" in 124*) fail "wrong format";; 1\|\|*within\ 2s*) ;; *) fail "hanging version query must be not-ready with a timeout reason: $r";; esac
 r=$(probe no_server);    case "$r" in 1\|\|*"not reachable (version query exit 1)"*) ;; *) fail "no server must be not-ready: $r";; esac
 r=$(probe empty);        case "$r" in 1\|\|*"no usable version (got: empty)"*) ;; *) fail "exit 0 with an empty version must be not-ready: $r";; esac
@@ -173,7 +173,9 @@ r=$(probe novalue);      case "$r" in 1\|\|*"no usable version"*) ;; *) fail "a 
 r=$( export PATH="/usr/bin:/bin"; command -v docker >/dev/null 2>&1 && echo skip || { docker_ready; echo "$?|$DOCKER_WHY"; } ); case "$r" in skip) ;; "1|docker command not found") ;; *) fail "missing docker: $r";; esac
 # A not-ready probe maps to NOT_RUN (exit 2) for BOTH integration stages in the runner; a ready probe runs them (exercised by the runner itself).
 grep -q 'docker_ready; then docker_ok=1' "$here/run-full-suite.sh" && grep -q 'not_run clickhouse "$docker_why"; not_run packaged "$docker_why"' "$here/run-full-suite.sh" || fail "runner wiring of the probe"
-! grep -q 'docker info >' "$here/run-full-suite.sh" || fail "the runner must not call unformatted docker info"
+! grep -q 'docker info >' "$here/run-full-suite.sh" || fail "the runner must not call docker info"
+! grep -v '^[[:space:]]*#' "$here/lib-docker.sh" | grep -q 'docker info' || fail "the readiness probe must not use any docker info form"
+grep -v '^[[:space:]]*#' "$here/lib-docker.sh" | grep -q "docker version --format '{{.Server.Version}}'" || fail "the readiness probe must be docker version --format Server.Version"
 
 # ---------------- the Docker integration harness loads its production helpers before any Docker operation (no Docker needed here) ----------------
 harness_run() { # release-dir -> output in $work/h.out, docker calls in $work/h.log, status echoed
@@ -200,6 +202,18 @@ st=$(harness_run "$work/relcopy"); [ "$st" = 1 ] && grep -q "required helper 'se
 eval "$(sed -n '/^grants_ok()/,/^}/p;/^auth_rejected()/,/^}/p' "$here/test-private-clickhouse.sh")"
 t=default.myprayer_audit_events; u=myprayer_app
 grants_ok "200 GRANT SELECT, INSERT ON $t TO $u" $u $t || fail "ClickHouse's own privilege order (SELECT, INSERT) must be accepted"
+# the real shapes of the server's answer: the observed trailing space, a trailing newline, mixed surrounding whitespace, and the status line followed by a newline
+grants_ok "200 GRANT SELECT, INSERT ON $t TO $u " $u $t || fail "the observed answer with a trailing space must be accepted"
+grants_ok "$(printf '200 GRANT SELECT, INSERT ON %s TO %s\n' $t $u)" $u $t || fail "a trailing newline must be accepted"
+grants_ok "200 $(printf '\n\t GRANT SELECT, INSERT ON %s TO %s \t\n\n' $t $u)" $u $t || fail "surrounding whitespace of any kind must be accepted"
+grants_ok "$(printf '200\nGRANT SELECT, INSERT ON %s TO %s\n' $t $u)" $u $t || fail "status line followed by a newline must be accepted"
+grants_ok "200 $(printf 'GRANT SELECT, INSERT ON %s TO %s\nGRANT DROP TABLE ON %s TO %s\n' $t $u $t $u)" $u $t && fail "a second grant row (newline separated) was accepted"
+grants_ok "200 $(printf 'GRANT SELECT, INSERT ON %s TO %s\nGRANT SELECT ON *.* TO %s\n' $t $u $u)" $u $t && fail "a wildcard grant row was accepted"
+grants_ok "200 $(printf 'GRANT SELECT, INSERT ON %s TO %s\n\nsomething else' $t $u)" $u $t && fail "trailing text after the grant row was accepted"
+grants_ok "200 GRANT SELECT, INSERT ON $t TO $u WITH GRANT OPTION" $u $t && fail "WITH GRANT OPTION was accepted"
+grants_ok "200 GRANT SELECT, INSERT ON $t TO $u WITH GRANT OPTION " $u $t && fail "WITH GRANT OPTION plus whitespace was accepted"
+grants_ok "200 GRANT SELECT, INSERT ON $t TO ${u}2" $u $t && fail "a different user was accepted"
+grants_ok "200" $u $t && fail "an empty body was accepted"
 grants_ok "200 GRANT INSERT, SELECT ON $t TO $u" $u $t || fail "INSERT, SELECT must be accepted"
 grants_ok "200 GRANT SELECT, INSERT, DROP TABLE ON $t TO $u" $u $t && fail "an extra privilege was accepted"
 grants_ok "200 GRANT SELECT ON $t TO $u" $u $t && fail "a missing privilege was accepted"
@@ -211,5 +225,7 @@ auth_rejected "401 unauthorized: password" || fail "401 must count as rejected"
 auth_rejected "200 42" && fail "a success status was accepted as a rejection"
 auth_rejected "200 Authentication failed: password is incorrect" && fail "a success status with refusal-like text was accepted as a rejection"
 auth_rejected "403 Code: 497 ACCESS_DENIED Not enough privileges" && fail "an authorization denial is not an authentication refusal"
+grep -q 'SHOW GRANTS FOR $APP_USER" full)' "$here/test-private-clickhouse.sh" || fail "the exact-grants check must request the full, untruncated response"
+! grep -E 'SHOW GRANTS' "$here/test-private-clickhouse.sh" | grep -vq ' full)' || fail "every SHOW GRANTS request must ask for the full response"
 
 echo "release script tests passed"

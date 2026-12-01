@@ -48,13 +48,16 @@ echo "ok: key readable by the service identity only; directory traversable by th
 [ "$(docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' "$NETWORK" | xargs)" = "$CH_NAME" ] || fail "unexpected network members"
 echo "ok: no host port; only ClickHouse on the dedicated network"
 
-# ClickHouse lists privileges in its own order ("SELECT, INSERT"), so compare as a set: exactly INSERT and SELECT, on exactly one table, for exactly this user, one grant line.
+# ClickHouse lists privileges in its own order ("SELECT, INSERT"), so compare as a set: exactly INSERT and SELECT, on exactly one table, for exactly this user, one grant row,
+# accepting only surrounding whitespace (the server ends its answer with a newline).
 grants_ok() { # "<status> <body>" user table
   local r=$1 u=$2 t=$3 body privs
-  case "$r" in "200 "*) ;; *) return 1;; esac
-  body=${r#200 }
+  case "$r" in "200"[[:space:]]*) ;; *) return 1;; esac
+  body=${r#200}
+  body=${body#"${body%%[![:space:]]*}"}; body=${body%"${body##*[![:space:]]}"}      # surrounding whitespace only (leading/trailing spaces, tabs, newlines)
+  case "$body" in *$'\n'*|*$'\r'*) return 1;; esac                                  # exactly one row: an embedded newline means more output
   case "$body" in *"GRANT "*"GRANT "*) return 1;; esac
-  case "$body" in "GRANT "*" ON $t TO $u") ;; *) return 1;; esac
+  case "$body" in "GRANT "*" ON $t TO $u") ;; *) return 1;; esac                     # nothing after the user: no WITH GRANT OPTION, no second clause
   privs=${body#GRANT }; privs=${privs%% ON *}
   [ "$(printf '%s' "$privs" | tr -d ' ' | tr ',' '\n' | sort | tr '\n' ',')" = "INSERT,SELECT," ]
 }
@@ -87,15 +90,22 @@ docker run --rm --network "$NETWORK" "$NODE_IMAGE" node -e "fetch('http://$CH_NA
 echo "ok: the plain HTTP port does not exist"
 
 # Authorization, asserted over the SAME validated TLS path the application uses (trusted CA, valid hostname). No -k anywhere.
-sql() { # user password statement -> "<http status> <first 200 chars of body>"
-  docker run --rm -i --network "$NETWORK" -v "$ETC/pilot-tls/ca.crt:/ca.crt:ro" -e NODE_EXTRA_CA_CERTS=/ca.crt -e U="$1" -e P="$2" -e S="$3" -e H="$CH_NAME" "$NODE_IMAGE" node --input-type=module -e "
-const r=await fetch('https://'+process.env.H+':8443/',{method:'POST',headers:{authorization:'Basic '+Buffer.from(process.env.U+':'+process.env.P).toString('base64')},body:process.env.S});
-console.log(r.status+' '+(await r.text()).replace(/\\s+/g,' ').slice(0,200));"
+# The request itself, kept in a function of its own so server/test/release-private.test.ts can run exactly this code against a local HTTPS server.
+# Output: "<http status> <body>". Default: whitespace folded and cut at 200 characters (enough for an error code and message). F=1 (full): the body is returned
+# untouched, with its own newlines and no length limit, so an extra grant row can never be folded away or cut off.
+sql_js() { cat <<'JS'
+const r = await fetch('https://' + process.env.H + ':' + (process.env.PORT ?? 8443) + '/', { method: 'POST', headers: { authorization: 'Basic ' + Buffer.from(process.env.U + ':' + process.env.P).toString('base64') }, body: process.env.S });
+const text = await r.text();
+console.log(r.status + ' ' + (process.env.F === '1' ? text : text.replace(/\s+/g, ' ').slice(0, 200)));
+JS
+}
+sql() { # user password statement [full]  -> "<http status> <body>"
+  sql_js | docker run --rm -i --network "$NETWORK" -v "$ETC/pilot-tls/ca.crt:/ca.crt:ro" -e NODE_EXTRA_CA_CERTS=/ca.crt -e U="$1" -e P="$2" -e S="$3" -e F="$([ "${4:-}" = full ] && echo 1 || echo 0)" -e H="$CH_NAME" "$NODE_IMAGE" node --input-type=module -
 }
 apw=$(cat "$ETC/clickhouse-admin.pw")
 r=$(sql "$APP_USER" "$pw" "SELECT count() FROM myprayer_audit_events"); [ "${r%% *}" = 200 ] || fail "application login cannot read the mart: $r"
 echo "ok: application login can read the mart ($r)"
-r=$(sql myprayer_admin "$apw" "SHOW GRANTS FOR $APP_USER"); grants_ok "$r" "$APP_USER" default.myprayer_audit_events || fail "unexpected grants: $r"
+r=$(sql myprayer_admin "$apw" "SHOW GRANTS FOR $APP_USER" full); grants_ok "$r" "$APP_USER" default.myprayer_audit_events || fail "unexpected grants: $r"
 echo "ok: application login holds exactly INSERT and SELECT on the mart table ($r)"
 # A table that really exists but that the application login has no grant on, so the denial is an access decision and not "unknown table".
 r=$(sql myprayer_admin "$apw" "CREATE TABLE IF NOT EXISTS default.mp_other (a UInt8) ENGINE=Memory"); [ "${r%% *}" = 200 ] || fail "could not create the control table: $r"
