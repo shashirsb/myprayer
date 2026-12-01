@@ -53,7 +53,9 @@ run() { bash "$here/remote-deploy.sh" "$@" >"$work/out" 2>&1; }
 
 # Before cutover: full auth is NOT enabled, so protected routes must fail closed with 503.
 echo 'MYPRAYER_ENVIRONMENT=production' > "$ENV_FILE"; export PROTECTED=503
+rm -rf "$STATE_DIR"   # the first deploy must create its own state directory now that creation happens after the source-only guard
 run deploy "$work/image.tar" aaa111 || fail "first deploy"
+[ -d "$STATE_DIR" ] && [ "$(cat "$STATE_DIR/sha")" = aaa111 ] || fail "an executed deploy must create and use its own state directory"
 [ "$(cat "$STATE_DIR/sha")" = aaa111 ] && [ "$(cat "$STATE_DIR/port")" = 8081 ] || fail "state after first deploy"
 grep -q 8081 "$UPSTREAM_FILE" || fail "nginx not pointed at candidate"
 run deploy "$work/image.tar" bbb222 || fail "second deploy"

@@ -488,7 +488,7 @@ test('HTTP: direct URLs and APIs per role through the super test user and the re
     { id: 't3', name: 'Gamma Temple', institution: 'syn-temple-c', jurisdiction: 'syn-dist-2', stateScope: state, inspection: 'Current', exceptions: 0 },
   ];
   const oversight: OversightStore = { async list(assignment) { const f = oversightFilter(assignment); return f ? summaries.filter(s => Object.entries(f).every(([k, v]) => s[k as keyof TempleSummary] === v)) : []; } };
-  const server = accessServer(w.access, origin, oversight, credentialService(credStore, 'k'.repeat(40), true), true, w.evidence).listen(0, '127.0.0.1');
+  const server = accessServer(w.access, origin, oversight, credentialService(credStore, 'k'.repeat(40), true, w.now), true, w.evidence).listen(0, '127.0.0.1');
   t.after(() => { server.close(); });
   await once(server, 'listening');
   const address = server.address(); assert.ok(address && typeof address !== 'string');
@@ -569,7 +569,7 @@ test('HTTP: direct URLs and APIs per role through the super test user and the re
 async function httpFor(t: test.TestContext, w: World, fullAuth: boolean, logins: Record<string, string>, oversight?: OversightStore) {
   const hash = await hashStaffPassword('synthetic-http-test-password');
   const credStore: CredentialStore = { find: async (f, v) => (f === 'login' && logins[v] ? { accountId: logins[v], login: v, passwordHash: hash } : null), async limit() { return true; }, async issue() {}, async consume() { return null; } };
-  const server = accessServer(w.access, origin, oversight, credentialService(credStore, 'k'.repeat(40), true), false, w.evidence).listen(0, '127.0.0.1');
+  const server = accessServer(w.access, origin, oversight, credentialService(credStore, 'k'.repeat(40), true, w.now), false, w.evidence).listen(0, '127.0.0.1');
   t.after(() => { server.close(); });
   await once(server, 'listening');
   const address = server.address(); assert.ok(address && typeof address !== 'string');
@@ -650,9 +650,26 @@ test('HTTP accounts: every ordinary synthetic account (role and requester person
   notes.push('HTTP accounts: ' + accounts + ' ordinary synthetic accounts (' + (accounts - requesters) + ' role personas, ' + requesters + ' requester personas), ' + requests + ' route/API requests over their own sessions');
 });
 
+test('HTTP sign-in uses the one test clock: real elapsed time cannot make a first-factor proof "future" or stale, so the result does not depend on machine speed', async t => {
+  // Regression for a timing flake: the credential service used the wall clock while access used the frozen world clock, so once real time passed the frozen clock
+  // (about 5s in a slow run) the proof failed access.ts' authenticatedAt <= now check and sign-in returned 401 instead of the photo step's 403.
+  const w = build({ development: true, devShortcut: false });
+  const persona = w.roster.personas[0];
+  const http = await httpFor(t, w, true, { [persona.login]: persona.account.id });
+  const before = w.now().getTime();
+  await new Promise(resolve => setTimeout(resolve, 1200));   // real time passes; the world clock does not
+  assert.equal(w.now().getTime(), before);
+  for (let i = 0; i < 3; i++) {
+    const r = await http.post('/v1/password', { login: persona.login, password: 'synthetic-http-test-password' });
+    assert.equal(r.status, 403); assert.equal((await r.json() as { error?: string }).error, 'photo_enrollment_required');
+  }
+  w.advance(3_600_000);   // the world clock may move on explicitly, and the proof is still stamped by that same clock
+  const later = await http.post('/v1/password', { login: persona.login, password: 'synthetic-http-test-password' });
+  assert.equal(later.status, 403); assert.equal((await later.json() as { error?: string }).error, 'photo_enrollment_required');
+});
+
 test('HTTP accounts (authentication only): the full password + camera path is refused for ordinary synthetic accounts, which have no enrolled reference photo; no session is issued', async t => {
   const w = build({ development: true, devShortcut: false });
-  w.advance(5000);   // the world's clock is frozen at build time; the credential service stamps real time, which must not be in the future
   const personas = w.roster.personas;
   const http = await httpFor(t, w, true, Object.fromEntries(personas.map(p => [p.login, p.account.id])));
   let refused = 0;

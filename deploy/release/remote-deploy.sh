@@ -7,7 +7,9 @@
 # the co-located ClickHouse container), trust the private CA through NODE_EXTRA_CA_CERTS, and a deploy is refused unless (1) ClickHouse is running with no
 # published host port and nothing else is on that network, and (2) the candidate itself can reach ClickHouse over HTTPS with certificate validation, log in
 # as the application user and read the mart table. Rollback does not require ClickHouse: events keep queueing in the MongoDB outbox.
-set -euo pipefail
+#
+# Sourcing for tests: REMOTE_DEPLOY_SOURCE_ONLY=1 defines the functions and variables and nothing else. No directory is created, no required variable is demanded,
+# no command is run and the caller's shell options are untouched; everything with a side effect sits after the guard below.
 STATE_DIR=${STATE_DIR:-/var/lib/myprayer}
 UPSTREAM_FILE=${UPSTREAM_FILE:-/etc/nginx/myprayer-upstream.conf}
 ENV_FILE=${ENV_FILE:-/etc/myprayer/runtime.env}
@@ -15,8 +17,7 @@ ENROLLMENTS=${ENROLLMENTS:-/var/lib/myprayer/enrollments}
 NETWORK=${NETWORK:-myprayer-private}
 CH_NAME=${CH_NAME:-myprayer-clickhouse}
 CA_FILE=${CA_FILE:-/etc/myprayer/pilot-tls/ca.crt}
-PORTAL_ORIGIN=${PORTAL_ORIGIN:?PORTAL_ORIGIN required}
-mkdir -p "$STATE_DIR"
+PORTAL_ORIGIN=${PORTAL_ORIGIN:-}
 log() { echo "[release] $*"; }
 state() { cat "$STATE_DIR/$1" 2>/dev/null || true; }
 port_of() { [ "$1" = 8080 ] && echo 8081 || echo 8080; }
@@ -82,7 +83,11 @@ switch_and_verify() { # port sha prev_port
   [ -n "${3:-}" ] && point_nginx "$3"
   return 1
 }
-[ "${REMOTE_DEPLOY_SOURCE_ONLY:-}" = 1 ] && return 0 2>/dev/null
+if [ "${REMOTE_DEPLOY_SOURCE_ONLY:-}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
+# ---- everything below this line has side effects and runs only when the script is executed ----
+set -euo pipefail
+: "${PORTAL_ORIGIN:?PORTAL_ORIGIN required}"
+mkdir -p "$STATE_DIR"
 case "${1:-}" in
   deploy)
     tar=${2:?image tar}; sha=${3:?sha}

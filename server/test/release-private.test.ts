@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync, execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, execFile, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { martDdl } from '../src/clickhouse.ts';
 
@@ -26,7 +26,29 @@ function leaf(name: string, signer: string, san: string) {
 }
 ca('goodca'); ca('otherca'); leaf('good', 'goodca', 'DNS:localhost'); leaf('wrongname', 'goodca', 'DNS:some-other-host'); leaf('foreign', 'otherca', 'DNS:localhost');
 
-const script = execFileSync('bash', ['-c', `REMOTE_DEPLOY_SOURCE_ONLY=1 PORTAL_ORIGIN=https://x source ${join(release, 'remote-deploy.sh')}; mart_check_js`], { encoding: 'utf8' });
+// Sourcing remote-deploy.sh for the check script must be free of deployment side effects and must work unprivileged with no live directories. The fixture runs it with
+// a scrubbed environment, scratch paths that do not exist, no PORTAL_ORIGIN, and recording stubs for every command that could touch a host. Any call is a failure.
+const livePaths = ['/var/lib/myprayer', '/etc/myprayer', '/etc/nginx/myprayer-upstream.conf'];
+const existedBefore = livePaths.map(path => existsSync(path));
+const stubs = join(dir, 'stubs'), calls = join(dir, 'calls.log'); mkdirSync(stubs); writeFileSync(calls, '');
+for (const name of ['mkdir', 'docker', 'nginx', 'curl', 'chown', 'chmod', 'install', 'sudo', 'tee', 'rm', 'cp', 'mv', 'touch', 'systemctl', 'sleep']) {
+  writeFileSync(join(stubs, name), `#!/bin/sh\necho "${name} $*" >> "${calls}"\nexit 99\n`, { mode: 0o755 });
+}
+const absent = (name: string) => join(dir, 'absent', name);
+const sourceEnv = { PATH: stubs + ':' + dirname(process.execPath) + ':/usr/bin:/bin', HOME: dir, REMOTE_DEPLOY_SOURCE_ONLY: '1',
+  STATE_DIR: absent('state'), UPSTREAM_FILE: absent('upstream.conf'), ENV_FILE: absent('runtime.env'), ENROLLMENTS: absent('enrollments'), CA_FILE: absent('ca.crt') };
+const script = execFileSync('bash', ['-c', `source ${JSON.stringify(join(release, 'remote-deploy.sh'))}; mart_check_js`], { encoding: 'utf8', env: sourceEnv });
+test('sourcing remote-deploy.sh has no deployment side effects: no command run, no directory made, no variable required, caller options untouched', () => {
+  assert.match(script, /mart_url_not_https/);
+  assert.equal(readFileSync(calls, 'utf8'), '', 'no host command was invoked while sourcing');
+  for (const path of ['state', 'upstream.conf', 'runtime.env', 'enrollments', 'ca.crt']) assert.ok(!existsSync(absent(path)), path + ' must not be created');
+  assert.deepEqual(livePaths.map(path => existsSync(path)), existedBefore, 'no live host directory appeared');
+  const options = execFileSync('bash', ['-c', `source ${JSON.stringify(join(release, 'remote-deploy.sh'))}; case $- in *e*) echo errexit;; *) echo plain;; esac`], { encoding: 'utf8', env: sourceEnv }).trim();
+  assert.equal(options, 'plain', 'the caller shell keeps its own options');
+  const executed = spawnSync('bash', [join(release, 'remote-deploy.sh'), 'deploy', '/nonexistent.tar', 'sha'], { encoding: 'utf8', env: { ...sourceEnv, REMOTE_DEPLOY_SOURCE_ONLY: '' } });
+  assert.notEqual(executed.status, 0); assert.match(executed.stderr, /PORTAL_ORIGIN required/, 'executing still demands PORTAL_ORIGIN before doing anything');
+  assert.equal(readFileSync(calls, 'utf8'), '', 'a refused execution still touched nothing'); assert.ok(!existsSync(absent('state')));
+});
 const checkFile = join(dir, 'check.mjs'); writeFileSync(checkFile, script);
 
 async function withServer(cert: string, fn: (port: number) => Promise<void>) {
