@@ -147,4 +147,32 @@ printf '# tests 5\n# pass 5\n' > "$work/t.tap"; [ "$(verdict 0)" = 3 ] || fail "
 rm -f "$work/t.tap"; [ "$(verdict 0)" = 3 ] || fail "missing report accepted"
 printf 'ok 1 - a\n# tests 3\n# pass 3\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n    # fail 9\n' > "$work/t.tap"; [ "$(verdict 0)" = 0 ] || fail "indented text inside a test must not be read as a counter"
 
+# ---------------- Docker readiness probe used by run-full-suite.sh (formatted server-version query, bounded) ----------------
+. "$here/lib-docker.sh"
+fakedocker="$work/fakedocker"; mkdir -p "$fakedocker"; flog="$work/fakedocker.log"
+cat > "$fakedocker/docker" <<'F'
+#!/bin/sh
+echo "$*" >> "$FAKE_DOCKER_LOG"
+case "$*" in
+  "info --format {{.ServerVersion}}")
+    case "$FAKE_MODE" in ok) echo 29.9.3;; version_hang) exec sleep 30;; no_server) echo "Cannot connect to the Docker daemon" >&2; exit 1;; empty) ;; novalue) echo "<no value>";; esac ;;
+  "info") exec sleep 30 ;;   # the unformatted query hangs on the Mac's Docker Desktop even though the engine answers
+  *) exit 1 ;;
+esac
+F
+chmod +x "$fakedocker/docker"
+probe() { # mode -> prints "<rc>|<version>|<why>"; PATH holds only the fake docker and system tools
+  : > "$flog"; ( export PATH="$fakedocker:/usr/bin:/bin" FAKE_MODE="$1" FAKE_DOCKER_LOG="$flog" DOCKER_PROBE_SECONDS=2; docker_ready; echo "$?|$DOCKER_VERSION|$DOCKER_WHY" ) 2>/dev/null; }
+r=$(probe ok);           [ "$r" = "0|29.9.3|" ] || fail "formatted query answering must mean ready: $r"
+[ "$(cat "$flog")" = "info --format {{.ServerVersion}}" ] || fail "the probe must use only the formatted server-version query, saw: $(cat "$flog")"
+t0=$(date +%s); r=$(probe ok); [ $(( $(date +%s) - t0 )) -le 3 ] || fail "a hanging unformatted info must not delay a probe that never calls it"
+r=$(probe version_hang); case "$r" in 124*) fail "wrong format";; 1\|\|*within\ 2s*) ;; *) fail "hanging version query must be not-ready with a timeout reason: $r";; esac
+r=$(probe no_server);    case "$r" in 1\|\|*"not reachable (version query exit 1)"*) ;; *) fail "no server must be not-ready: $r";; esac
+r=$(probe empty);        case "$r" in 1\|\|*"no usable version (got: empty)"*) ;; *) fail "exit 0 with an empty version must be not-ready: $r";; esac
+r=$(probe novalue);      case "$r" in 1\|\|*"no usable version"*) ;; *) fail "a non-version answer must be not-ready: $r";; esac
+r=$( export PATH="/usr/bin:/bin"; command -v docker >/dev/null 2>&1 && echo skip || { docker_ready; echo "$?|$DOCKER_WHY"; } ); case "$r" in skip) ;; "1|docker command not found") ;; *) fail "missing docker: $r";; esac
+# A not-ready probe maps to NOT_RUN (exit 2) for BOTH integration stages in the runner; a ready probe runs them (exercised by the runner itself).
+grep -q 'docker_ready; then docker_ok=1' "$here/run-full-suite.sh" && grep -q 'not_run clickhouse "$docker_why"; not_run packaged "$docker_why"' "$here/run-full-suite.sh" || fail "runner wiring of the probe"
+! grep -q 'docker info >' "$here/run-full-suite.sh" || fail "the runner must not call unformatted docker info"
+
 echo "release script tests passed"

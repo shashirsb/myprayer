@@ -28,17 +28,8 @@ getv() { local n=$1; printf '%s' "${!n:-}"; }
 # A crash of the runner itself must never look like a result: without a recorded final status this guard records failure.
 trap 'rc=$?; [ -f "$OUT/final-status.txt" ] || { echo "1 $sha runner-crashed" > "$OUT/final-status.txt"; echo "FINAL EXIT STATUS: 1 (runner crashed before finishing; exit $rc)" | tee -a "$OUT/summary.txt"; exit 1; }' EXIT
 
-# Portable "run with a time limit" (macOS has no GNU timeout). Returns the command's status, or 124 when it had to be killed.
-bounded() { # seconds command...
-  local secs=$1 pid watcher rc flag; shift
-  flag=$(mktemp "${TMPDIR:-/tmp}/bounded.XXXXXX")
-  "$@" & pid=$!
-  ( sleep "$secs"; echo timeout > "$flag"; kill -TERM "$pid" 2>/dev/null; sleep 2; kill -KILL "$pid" 2>/dev/null ) >/dev/null 2>&1 & watcher=$!
-  wait "$pid" 2>/dev/null; rc=$?
-  kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
-  if [ -s "$flag" ]; then rc=124; fi
-  rm -f "$flag"; return "$rc"
-}
+# shellcheck source=lib-docker.sh
+. "$repo/deploy/release/lib-docker.sh"   # bounded() and docker_ready(): portable time limit and the bounded server-version probe
 free_port() { node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
 port_busy() { if node -e 'const s=require("net").createServer();s.on("error",()=>process.exit(1));s.listen(Number(process.argv[1]),"127.0.0.1",()=>s.close(()=>process.exit(0)))' "$1"; then return 1; else return 0; fi; }
 
@@ -56,16 +47,12 @@ note "candidate: $sha  ($(git log -1 --format=%s | cut -c1-80))"
 note "bash $BASH_VERSION on $(uname -sm)"
 if [ -n "$(git status --porcelain)" ]; then note "WARNING: working tree is not clean; this run does not describe commit $sha"; dirty=1; else dirty=0; fi
 
-# Docker must answer within a bound; a hung daemon or credential helper is reported, never waited on forever.
+# Docker must answer within a bound; a hung daemon or credential helper is reported, never waited on forever. The probe is the formatted server-version query
+# (see lib-docker.sh); both integration stages stay mandatory and are NOT_RUN (status 2) only when no server answers.
 docker_ok=0; docker_why=""
 if [ "${SKIP_DOCKER:-}" = 1 ]; then docker_why="SKIP_DOCKER=1"
-elif ! command -v docker >/dev/null 2>&1; then docker_why="docker command not found"
-else
-  bounded "${DOCKER_PROBE_SECONDS:-20}" docker info >"$OUT/docker-info.log" 2>&1; probe=$?
-  if [ "$probe" = 0 ]; then docker_ok=1
-  elif [ "$probe" = 124 ]; then docker_why="docker info did not answer within ${DOCKER_PROBE_SECONDS:-20}s (Docker Desktop not responding)"
-  else docker_why="docker info failed (exit $probe); see $OUT/docker-info.log"; fi
-fi
+elif DOCKER_LOG="$OUT/docker-info.log" docker_ready; then docker_ok=1; note "docker server $DOCKER_VERSION"
+else docker_why=$DOCKER_WHY; fi
 
 # ---- 1 server -----------------------------------------------------------------------------------------------------------------------------------------
 stage_server() {
