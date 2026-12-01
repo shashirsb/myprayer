@@ -7,6 +7,23 @@ mkdir -p "$work/bin" "$work/state"
 cat > "$work/bin/docker" <<'S'
 #!/usr/bin/env bash
 echo "docker $*" >> "$LOG"
+case "$1" in
+  network) # inspect [-f fmt] name
+    [ "${NET_MISSING:-}" = 1 ] && exit 1
+    case "$*" in *"-f"*) echo "${NET_MEMBERS:-myprayer-clickhouse myprayer-staff-8080}";; esac ;;
+  inspect)
+    case "$*" in
+      *State.Running*) echo "${CH_RUNNING:-true}";;
+      *NetworkMode*) echo "${CH_NETMODE:-myprayer-private}";;
+      *NetworkSettings.Ports*) echo "${CH_PORTS:-}";;
+      *PortBindings*) echo "${CH_BINDINGS:-}";;
+    esac ;;
+  exec) # the mart check script arrives on stdin and runs inside the candidate
+    cat > "$WORK/mart-check.js"
+    if [ -n "${MART_FAIL:-}" ]; then echo "$MART_FAIL" >&2; exit "${MART_EXIT:-5}"; fi
+    echo "${MART_ROWS:-0}" ;;
+esac
+exit 0
 S
 cat > "$work/bin/nginx" <<'S'
 #!/usr/bin/env bash
@@ -29,7 +46,7 @@ esac
 if [ $want_code = 1 ]; then printf '%s' "$status"; else echo "$body"; fi
 S
 chmod +x "$work/bin/"*
-export PATH="$work/bin:$PATH" LOG="$work/log" STATE_DIR="$work/state" UPSTREAM_FILE="$work/upstream.conf" ENV_FILE="$work/runtime.env" ENROLLMENTS="$work/enr" PORTAL_ORIGIN=https://portal.test WAIT=2 SETTLE=0
+export WORK="$work" PATH="$work/bin:$PATH" LOG="$work/log" STATE_DIR="$work/state" UPSTREAM_FILE="$work/upstream.conf" ENV_FILE="$work/runtime.env" ENROLLMENTS="$work/enr" PORTAL_ORIGIN=https://portal.test WAIT=2 SETTLE=0
 : > "$LOG"; touch "$work/image.tar"
 fail() { echo "FAIL: $*"; cat "$LOG"; exit 1; }
 run() { bash "$here/remote-deploy.sh" "$@" >"$work/out" 2>&1; }
@@ -65,4 +82,51 @@ PROTECTED=401 run rollback || fail "rollback"
 [ "$(cat "$STATE_DIR/sha")" = bbb222 ] || fail "rollback sha"
 grep -q 'myprayer-staff:bbb222' "$LOG" || fail "rollback did not start the previous image"
 rm -f "$STATE_DIR/previous"; PROTECTED=401 run rollback && fail "rollback without previous succeeded"
+# ---------------- private ClickHouse (CLICKHOUSE_URL configured) ----------------
+rm -rf "$STATE_DIR"/*; : > "$LOG"; export PROTECTED=503
+printf '%s\n' 'MYPRAYER_ENVIRONMENT=production' 'CLICKHOUSE_URL=https://myprayer-clickhouse:8443' 'CLICKHOUSE_USER=myprayer_app' 'CLICKHOUSE_PASSWORD=secret-not-logged' 'NODE_EXTRA_CA_CERTS=/etc/myprayer/ca.crt' > "$ENV_FILE"
+export CA_FILE="$work/ca.crt"; : > "$CA_FILE"
+run deploy "$work/image.tar" mmm111 || fail "deploy with private mart"
+grep -q -- '--network myprayer-private' "$LOG" || fail "staff container did not join the private network"
+grep -q -- "-v $CA_FILE:/etc/myprayer/ca.crt:ro" "$LOG" || fail "CA certificate not mounted read-only"
+grep -q 'docker exec -i myprayer-staff-8081 node' "$LOG" || fail "mart check did not run inside the candidate"
+grep -q 'new URL(process.env.CLICKHOUSE_URL' "$WORK/mart-check.js" && grep -q "mart_url_not_https" "$WORK/mart-check.js" || fail "mart check script content"
+grep -q 'mart reachable over validated TLS' "$work/out" || fail "mart check result not reported"
+! grep -q 'secret-not-logged' "$work/out" "$LOG" || fail "credential leaked into output or docker arguments"
+! grep -qE -- ' -p [^ ]*(8123|9000|8443|9440)|--publish' "$LOG" || fail "a ClickHouse port was published"
+[ "$(cat "$STATE_DIR/sha")" = mmm111 ] || fail "state after private deploy"
+
+# Without CLICKHOUSE_URL nothing about the network or CA changes (previous behaviour).
+cp "$ENV_FILE" "$work/env.private"; echo 'MYPRAYER_ENVIRONMENT=production' > "$ENV_FILE"; : > "$LOG"
+run deploy "$work/image.tar" nnn222 || fail "deploy without mart"
+! grep -q -- '--network' "$LOG" && ! grep -q 'docker exec' "$LOG" || fail "mart wiring leaked into a deploy without CLICKHOUSE_URL"
+cp "$work/env.private" "$ENV_FILE"
+
+# Failure modes: each one refuses BEFORE the switch; the live release, nginx upstream and state stay exactly as they were.
+live=$(cat "$UPSTREAM_FILE"); sha_before=$(cat "$STATE_DIR/sha")
+refuse() { # label env...
+  local label=$1; shift; : > "$LOG"
+  env "$@" bash "$here/remote-deploy.sh" deploy "$work/image.tar" bad999 >"$work/out" 2>&1 && fail "$label was accepted"
+  [ "$(cat "$UPSTREAM_FILE")" = "$live" ] && [ "$(cat "$STATE_DIR/sha")" = "$sha_before" ] || fail "$label changed live state"
+}
+refuse "missing private network" NET_MISSING=1;                                   grep -q 'private network myprayer-private is missing' "$work/out" || fail "missing network reason"
+refuse "foreign container on the private network" NET_MEMBERS="myprayer-clickhouse some-other-app"; grep -q 'unexpected container' "$work/out" || fail "foreign member reason"
+refuse "ClickHouse not running" CH_RUNNING=false;                                 grep -q 'is not running' "$work/out" || fail "not running reason"
+refuse "ClickHouse not on the private network" CH_NETMODE=bridge;                  grep -q 'not on myprayer-private only' "$work/out" || fail "network mode reason"
+refuse "ClickHouse publishing a host port" CH_PORTS='8123/tcp ';                    grep -q 'publishes a host port' "$work/out" || fail "published port reason"
+refuse "ClickHouse with a port binding" CH_BINDINGS='8123/tcp ';                    grep -q 'port binding' "$work/out" || fail "port binding reason"
+grep -q 'docker run' "$LOG" && fail "a candidate was started although the private mart was not ready"
+refuse "mart unreachable or certificate rejected" MART_FAIL=mart_unreachable_UNABLE_TO_VERIFY_LEAF_SIGNATURE MART_EXIT=5; grep -q 'mart_unreachable_UNABLE_TO_VERIFY_LEAF_SIGNATURE' "$work/out" || fail "tls reason"
+grep -q 'rm -f myprayer-staff-' "$LOG" || fail "rejected candidate was not removed"
+refuse "mart login or table rejected" MART_FAIL=mart_query_failed_404 MART_EXIT=4
+
+# Rollback does not need ClickHouse (the outbox keeps queueing), but does need the private network to start the previous release on it.
+echo 'MYPRAYER_ENVIRONMENT=production' > "$ENV_FILE"; run deploy "$work/image.tar" ppp333 || fail "setup for rollback"; cp "$work/env.private" "$ENV_FILE"
+: > "$LOG"; MART_FAIL=mart_unreachable_ECONNREFUSED CH_RUNNING=false run rollback || fail "rollback must not depend on ClickHouse being up"
+grep -q -- '--network myprayer-private' "$LOG" || fail "rollback did not start the previous release on the private network"
+! grep -q 'docker exec' "$LOG" || fail "rollback ran the mart check"
+NET_MISSING=1 run rollback && fail "rollback without the private network was accepted"
+grep -q 'cannot start the previous release' "$work/out" || fail "rollback network reason"
+
+# CLICKHOUSE_URL that is not https can never pass the check script (exit 3 path is in the script itself; asserted in server/test/release-private.test.ts).
 echo "release script tests passed"

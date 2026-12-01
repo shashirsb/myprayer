@@ -24,6 +24,9 @@ A single node means a restart is an outage for the mart only; the application ke
 * TLS on the HTTP interface (the sink refuses plain http outside development). Separate users: write-only insert user for the forwarder, read-only user for analysts and reconciliation, an admin user not used by the application. Passwords from the secret manager, not environment files.
 * Dedicated VPC subnet and service account with no project-wide roles; OS login and no password SSH. No outbound internet except package and monitoring endpoints.
 
+## Pilot deployment (co-located, private)
+The release deploys ClickHouse on the existing VM as described in `deploy/release/README.md` ("Private ClickHouse"): dedicated Docker network, no published port, HTTPS only with a private CA that the application validates, one application login limited to the mart table, memory capped. This is the agreed pilot compromise on the shared 8 GB VM; the sizing and dedicated-host advice above still applies before real volume.
+
 ## Backups and recovery
 * The MongoDB evidence log is the system of record; the mart can be rebuilt from it (`reconcileMart`). That is the primary recovery path and should be rehearsed.
 * Also schedule persistent-disk snapshots (daily) and ClickHouse native backups to a bucket with retention agreed with the department (the retention period is an open register item, `ENG-records-retention`).
