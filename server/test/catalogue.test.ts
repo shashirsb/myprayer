@@ -105,7 +105,7 @@ test('local path: EO drafts and submits; an independent in-district reviewer app
   assert.equal(queue1.text.match(/Common Seva/g)?.length, 2);
   const detail = await h.request('/ministry?module=catalogue&offering=' + a, w.reviewer.d1);
   assert.equal(detail.status, 200);
-  assert.doesNotMatch(detail.text, /10\.00|1000|99\.00|9900|Synthetic rate/);
+  assert.doesNotMatch(detail.text, /₹|amountMinor|Synthetic rate/, 'no price or tariff text in the reviewer view');
   assert.doesNotMatch((await h.request('/ministry?module=catalogue', w.reviewer.d2)).text, /Common Seva/);
   assert.equal((await h.request('/ministry?module=catalogue&offering=' + a, w.reviewer.d2)).status, 404);
 
@@ -203,11 +203,12 @@ test('two-temple isolation for offerings: cross-tenant reads, writes, reviews an
   const adopted = await h.request('/v1/catalogue/offerings/adopt', w.officer.a, { definition: published.json().definition, institution: 'syn-temple-b' });
   assert.equal(adopted.json().item.institution, 'syn-temple-a');
   // Public surfaces are keyed by registry code and show only that temple.
-  assert.ok(!JSON.stringify(await w.publicList('a')).includes('99'));
+  assert.ok(!(await w.publicList('a')).some(o => o.amountMinor === 9900));
 
   for (const [mine, theirs] of [['a', 'b'], ['b', 'a']] as const) {
     const auditor = await h.signIn(demoLogin, 'auditor@temple-' + mine);
-    const secrets = theirs === 'a' ? ['syn-temple-a', a, '1000'] : ['syn-temple-b', b, tariffB, '9900'];
+    // Prices are matched as the structured evidence field: bare digits also occur inside random IDs and hashes.
+    const secrets = theirs === 'a' ? ['syn-temple-a', a, '"amountMinor":1000'] : ['syn-temple-b', b, tariffB, '"amountMinor":9900'];
     for (const url of ['/v1/audit/events', '/v1/audit/pack']) {
       const text = (await h.request(url, auditor)).text;
       for (const secret of secrets) assert.ok(!text.includes(secret), `${url} for temple ${mine} exposes ${secret}`);

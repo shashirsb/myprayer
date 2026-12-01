@@ -307,7 +307,7 @@ await check('catalogue: statewide definition adopted and priced by the temple; l
     await reviewer.click(`${dialog} a[href="${offeringLink}"]`);
     await reviewer.waitForSelector(dialog + ' form[data-form="approve"] [name=reason]');
     const reviewText = await reviewer.$eval(dialog, d => d.textContent);
-    assert.ok(!/25\.00|2500|Synthetic local rate/.test(reviewText), 'the reviewer does not see the temple\'s prices');
+    assert.ok(!/₹|Synthetic local rate/.test(reviewText), 'the reviewer does not see the temple\'s prices');
     await submitForm(reviewer, 'data-form="approve"', { reason: 'Synthetic offering decision' });
     await reviewer.waitForFunction((s, name) => !document.querySelector(s)?.textContent.includes(name), {}, dialog, 'Browser local seva ' + stamp);
     const listed = await (await fetch(base + '/v1/public/temples/' + code + '/offerings')).json();

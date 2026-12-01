@@ -211,7 +211,8 @@ test('two-temple isolation: identical names and direct references never cross te
 
   // Audit views and exports: each temple sees its own staff's cross-tenant attempts (digest only) and nothing of the other temple.
   const secretsOf = (temple: 'a' | 'b') => temple === 'a'
-    ? ['syn-temple-a', itemA.item.id, tariffA.tariff.id, 'Temple A rate', '1000'] : ['syn-temple-b', itemB.item.id, tariffB.tariff.id, 'Temple B rate', '9900'];
+    // Prices are matched as the structured evidence field: bare digits also occur inside random IDs and hashes.
+    ? ['syn-temple-a', itemA.item.id, tariffA.tariff.id, 'Temple A rate', '"amountMinor":1000'] : ['syn-temple-b', itemB.item.id, tariffB.tariff.id, 'Temple B rate', '"amountMinor":9900'];
   for (const [mine, theirs] of [['a', 'b'], ['b', 'a']] as const) {
     const auditor = await h.signIn(demoLogin, 'auditor@temple-' + mine);
     const view = await h.request('/v1/audit/events', auditor);
