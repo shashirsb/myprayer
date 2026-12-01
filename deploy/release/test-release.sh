@@ -175,4 +175,41 @@ r=$( export PATH="/usr/bin:/bin"; command -v docker >/dev/null 2>&1 && echo skip
 grep -q 'docker_ready; then docker_ok=1' "$here/run-full-suite.sh" && grep -q 'not_run clickhouse "$docker_why"; not_run packaged "$docker_why"' "$here/run-full-suite.sh" || fail "runner wiring of the probe"
 ! grep -q 'docker info >' "$here/run-full-suite.sh" || fail "the runner must not call unformatted docker info"
 
+# ---------------- the Docker integration harness loads its production helpers before any Docker operation (no Docker needed here) ----------------
+harness_run() { # release-dir -> output in $work/h.out, docker calls in $work/h.log, status echoed
+  rm -f "$work/h.log"; : > "$work/h.log"; mkdir -p "$work/fakeh"
+  printf '#!/bin/sh\necho "$*" >> "%s"\nexit 1\n' "$work/h.log" > "$work/fakeh/docker"; chmod +x "$work/fakeh/docker"
+  ( cd "$work" && PATH="$work/fakeh:/usr/bin:/bin" bash "$1/test-private-clickhouse.sh" > "$work/h.out" 2>&1 ); echo $?
+}
+# 1. Real files: the production check (mart_check_js, from remote-deploy.sh) and the setup functions are present, and that is confirmed BEFORE the first Docker call.
+st=$(harness_run "$here"); [ "$st" != 0 ] || fail "harness cannot succeed against a docker that always fails"
+! grep -q 'command not found' "$work/h.out" || fail "harness hit an undefined command: $(grep 'command not found' "$work/h.out" | head -1)"
+grep -q 'ok: production helpers loaded (mart_check_js from remote-deploy.sh' "$work/h.out" || fail "harness did not confirm its helpers before starting: $(head -3 "$work/h.out")"
+[ -s "$work/h.log" ] || fail "with the helpers present the harness should have moved on to Docker"
+# 2. The production check missing from a copy: the harness stops with a clear message and makes NO Docker call at all (not even clean-up).
+rm -rf "$work/relcopy"; cp -R "$here" "$work/relcopy"
+sed -i.bak 's/^mart_check_js()/mart_check_js_renamed()/' "$work/relcopy/remote-deploy.sh"; grep -q '^mart_check_js_renamed()' "$work/relcopy/remote-deploy.sh" || fail "fixture: could not remove mart_check_js"
+st=$(harness_run "$work/relcopy"); [ "$st" = 1 ] || fail "harness without mart_check_js must fail cleanly (status $st)"
+grep -q "required helper 'mart_check_js' is not defined" "$work/h.out" || fail "missing helper not reported clearly: $(head -3 "$work/h.out")"
+[ ! -s "$work/h.log" ] || fail "a Docker operation ran before the helper check: $(cat "$work/h.log")"
+# 3. A setup function missing from host-setup.sh is caught the same way.
+rm -rf "$work/relcopy"; cp -R "$here" "$work/relcopy"; sed -i.bak 's/^setup_network()/setup_network_renamed()/' "$work/relcopy/host-setup.sh"
+st=$(harness_run "$work/relcopy"); [ "$st" = 1 ] && grep -q "required helper 'setup_network' is not defined" "$work/h.out" && [ ! -s "$work/h.log" ] || fail "missing setup function not caught before Docker"
+
+# ClickHouse answer parsing used by the Docker harness (no Docker needed): privileges as a set, authentication refusals, and a wrong user/table/extra grant.
+eval "$(sed -n '/^grants_ok()/,/^}/p;/^auth_rejected()/,/^}/p' "$here/test-private-clickhouse.sh")"
+t=default.myprayer_audit_events; u=myprayer_app
+grants_ok "200 GRANT SELECT, INSERT ON $t TO $u" $u $t || fail "ClickHouse's own privilege order (SELECT, INSERT) must be accepted"
+grants_ok "200 GRANT INSERT, SELECT ON $t TO $u" $u $t || fail "INSERT, SELECT must be accepted"
+grants_ok "200 GRANT SELECT, INSERT, DROP TABLE ON $t TO $u" $u $t && fail "an extra privilege was accepted"
+grants_ok "200 GRANT SELECT ON $t TO $u" $u $t && fail "a missing privilege was accepted"
+grants_ok "200 GRANT SELECT, INSERT ON default.other TO $u" $u $t && fail "a grant on another table was accepted"
+grants_ok "200 GRANT SELECT, INSERT ON $t TO $u GRANT DROP TABLE ON $t TO $u" $u $t && fail "an additional grant line was accepted"
+grants_ok "403 Code: 497 not allowed" $u $t && fail "an error response was accepted as grants"
+auth_rejected "403 Code: 516. DB::Exception: myprayer_app: Authentication failed: password is incorrect, or there is no user with such name." || fail "ClickHouse's 403/516 refusal must count as rejected"
+auth_rejected "401 unauthorized: password" || fail "401 must count as rejected"
+auth_rejected "200 42" && fail "a success status was accepted as a rejection"
+auth_rejected "200 Authentication failed: password is incorrect" && fail "a success status with refusal-like text was accepted as a rejection"
+auth_rejected "403 Code: 497 ACCESS_DENIED Not enough privileges" && fail "an authorization denial is not an authentication refusal"
+
 echo "release script tests passed"

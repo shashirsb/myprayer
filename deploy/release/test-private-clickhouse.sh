@@ -9,12 +9,30 @@ here=$(cd "$(dirname "$0")" && pwd); id=$$
 export MYPRAYER_HOST_ROOT=$(mktemp -d) MYPRAYER_HOST_TEST=1 MYPRAYER_TLS_FIX_VIA_DOCKER=1 NETWORK=mpt-net-$id CH_NAME=myprayer-clickhouse-t$id CH_READY_TRIES=120
 export CH_NETWORK_ALIAS=wrong-name-$id
 NODE_IMAGE=${NODE_IMAGE:-node:22-alpine}
-cleanup() { docker rm -f "$CH_NAME" >/dev/null 2>&1 || true; docker network rm "$NETWORK" >/dev/null 2>&1 || true
-  docker run --rm -v "$MYPRAYER_HOST_ROOT:/r" alpine sh -c 'rm -rf /r/* /r/.[!.]*' >/dev/null 2>&1 || true; rm -rf "$MYPRAYER_HOST_ROOT" 2>/dev/null || true; }
+# Docker clean-up only exists once something may have been started; before that, a failure must not touch Docker at all.
+started=0
+cleanup() {
+  if [ "$started" = 1 ]; then
+    docker rm -f "$CH_NAME" >/dev/null 2>&1 || true; docker network rm "$NETWORK" >/dev/null 2>&1 || true
+    docker run --rm -v "$MYPRAYER_HOST_ROOT:/r" alpine sh -c 'rm -rf /r/* /r/.[!.]*' >/dev/null 2>&1 || true
+  fi
+  rm -rf "$MYPRAYER_HOST_ROOT" 2>/dev/null || true
+}
 trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
+# The setup functions come from host-setup.sh; the validated-TLS check is the PRODUCTION one in remote-deploy.sh. Sourcing remote-deploy.sh in source-only mode defines its
+# functions and variables and has no side effects (no directories, no commands, no caller options). Everything required is verified BEFORE the first Docker operation.
 # shellcheck source=host-setup.sh
 source "$here/host-setup.sh"
+export REMOTE_DEPLOY_SOURCE_ONLY=1
+# shellcheck source=remote-deploy.sh
+source "$here/remote-deploy.sh"
+unset REMOTE_DEPLOY_SOURCE_ONLY
+for helper in mart_check_js setup_dirs setup_tls setup_network setup_clickhouse ch_identity apply_tls_ownership verify_tls_in_container; do
+  [ "$(type -t "$helper" 2>/dev/null)" = function ] || fail "required helper '$helper' is not defined (it comes from host-setup.sh or remote-deploy.sh); nothing was started"
+done
+echo "ok: production helpers loaded (mart_check_js from remote-deploy.sh, setup from host-setup.sh); no Docker operation has run yet"
+started=1
 setup_dirs; setup_tls; setup_network; setup_clickhouse
 ETC=$MYPRAYER_HOST_ROOT/etc/myprayer
 echo "ok: ClickHouse up on $NETWORK with TLS and the application user (service identity $CH_UID:$CH_GID could read its key; verified inside the container)"
@@ -30,6 +48,22 @@ echo "ok: key readable by the service identity only; directory traversable by th
 [ "$(docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' "$NETWORK" | xargs)" = "$CH_NAME" ] || fail "unexpected network members"
 echo "ok: no host port; only ClickHouse on the dedicated network"
 
+# ClickHouse lists privileges in its own order ("SELECT, INSERT"), so compare as a set: exactly INSERT and SELECT, on exactly one table, for exactly this user, one grant line.
+grants_ok() { # "<status> <body>" user table
+  local r=$1 u=$2 t=$3 body privs
+  case "$r" in "200 "*) ;; *) return 1;; esac
+  body=${r#200 }
+  case "$body" in *"GRANT "*"GRANT "*) return 1;; esac
+  case "$body" in "GRANT "*" ON $t TO $u") ;; *) return 1;; esac
+  privs=${body#GRANT }; privs=${privs%% ON *}
+  [ "$(printf '%s' "$privs" | tr -d ' ' | tr ',' '\n' | sort | tr '\n' ',')" = "INSERT,SELECT," ]
+}
+# A wrong password is refused with HTTP 401 or 403 (ClickHouse answers 403 with code 516) and never with a success status.
+auth_rejected() { # "<status> <body>"
+  case "${1%% *}" in 401|403) ;; *) return 1;; esac
+  case "$1" in *516*|*[Aa]uthentication*|*AUTHENTICATION_FAILED*|*[Pp]assword*) return 0;; esac
+  return 1
+}
 nodecheck() { # ca-mount(yes|no|other) url password
   local mount=() ; [ "$1" = yes ] && mount=(-v "$ETC/pilot-tls/ca.crt:/ca.crt:ro" -e NODE_EXTRA_CA_CERTS=/ca.crt)
   [ "$1" = other ] && mount=(-v "$ETC/other-ca.crt:/ca.crt:ro" -e NODE_EXTRA_CA_CERTS=/ca.crt)
@@ -61,11 +95,13 @@ console.log(r.status+' '+(await r.text()).replace(/\\s+/g,' ').slice(0,200));"
 apw=$(cat "$ETC/clickhouse-admin.pw")
 r=$(sql "$APP_USER" "$pw" "SELECT count() FROM myprayer_audit_events"); [ "${r%% *}" = 200 ] || fail "application login cannot read the mart: $r"
 echo "ok: application login can read the mart ($r)"
-r=$(sql myprayer_admin "$apw" "SHOW GRANTS FOR $APP_USER"); [ "$r" = "200 GRANT INSERT, SELECT ON default.myprayer_audit_events TO $APP_USER" ] || fail "unexpected grants: $r"
-echo "ok: application login holds exactly INSERT and SELECT on the mart table"
-for stmt in "DROP TABLE myprayer_audit_events" "CREATE TABLE default.x (a UInt8) ENGINE=Memory" "SELECT 1 FROM system.users LIMIT 1" "CREATE USER z" "TRUNCATE TABLE myprayer_audit_events" "SELECT 1 FROM default.some_other_table"; do
+r=$(sql myprayer_admin "$apw" "SHOW GRANTS FOR $APP_USER"); grants_ok "$r" "$APP_USER" default.myprayer_audit_events || fail "unexpected grants: $r"
+echo "ok: application login holds exactly INSERT and SELECT on the mart table ($r)"
+# A table that really exists but that the application login has no grant on, so the denial is an access decision and not "unknown table".
+r=$(sql myprayer_admin "$apw" "CREATE TABLE IF NOT EXISTS default.mp_other (a UInt8) ENGINE=Memory"); [ "${r%% *}" = 200 ] || fail "could not create the control table: $r"
+for stmt in "DROP TABLE myprayer_audit_events" "CREATE TABLE default.x (a UInt8) ENGINE=Memory" "SELECT 1 FROM system.users LIMIT 1" "CREATE USER z" "TRUNCATE TABLE myprayer_audit_events" "SELECT count() FROM default.mp_other"; do
   r=$(sql "$APP_USER" "$pw" "$stmt"); case "$r" in 403\ *ACCESS_DENIED*|403\ *"Not enough privileges"*) ;; *) fail "application login was not denied for: $stmt -> $r";; esac
 done
-echo "ok: application login is denied (403 ACCESS_DENIED) for DROP, CREATE, TRUNCATE, system.users, user management and any other table"
-r=$(sql "$APP_USER" "wrong-password" "SELECT 1"); [ "${r%% *}" = 516 ] || [ "${r%% *}" = 401 ] || fail "wrong password not rejected: $r"; echo "ok: wrong password rejected ($r)"
+echo "ok: application login is denied (403 ACCESS_DENIED) for DROP, CREATE, TRUNCATE, system.users, user management and another existing table"
+r=$(sql "$APP_USER" "wrong-password" "SELECT 1"); auth_rejected "$r" || fail "wrong password not rejected: $r"; echo "ok: wrong password rejected ($r)"
 echo "private ClickHouse tests passed"
