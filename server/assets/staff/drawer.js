@@ -78,7 +78,18 @@ addEventListener('popstate', async event => {
   const depth = event.state?.drawer ?? 0;
   if (depth < stack.length) {
     stack.length = depth;
-    if (depth === 0) closeDom(); else render();
+    if (depth === 0) closeDom();
+    else {
+      const entry = stack.at(-1);
+      if (entry.refresh) {
+        const html = await load(entry.url);
+        if (stack.at(-1) !== entry) return;
+        if (!html) { location.assign(entry.url); return; }
+        entry.html = html;
+        entry.refresh = false;
+      }
+      render();
+    }
   } else if (depth > stack.length) {
     const html = await load(location.href);
     if (html) { stack.push({ url: location.href, html }); render(); }
@@ -108,3 +119,46 @@ if (initial) {
   history.replaceState({ drawer: 1 }, '', location.href);
   render();
 }
+
+const formErrors = {
+  invalid_item: 'Enter a name and choose a service type.',
+  invalid_tariff: 'Enter a valid amount, a reason and an effective date on or after today in India.',
+  invalid_approval_reason: 'Enter a reason for the decision.',
+  permission_denied: 'Your active assignment cannot perform this action. Approval requires a different authorized person at this temple.',
+  effective_date_already_proposed: 'A tariff already exists for this effective date.',
+  effective_date_passed: 'The proposed effective date has passed.',
+  tariff_already_approved: 'This tariff is already approved.',
+  staff_session_required: 'Your session has ended. Sign in again before submitting.',
+};
+
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || !form.matches('[data-drawer-form]')) return;
+  event.preventDefault();
+  const submit = form.querySelector('button[type=submit]');
+  const error = form.querySelector('[data-form-error]');
+  const current = stack.at(-1);
+  if (!current || submit.disabled) return;
+  error.textContent = '';
+  submit.disabled = true;
+  try {
+    const response = await fetch(form.action, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+    const result = await response.json();
+    if (!response.ok) {
+      error.textContent = formErrors[result.error] ?? 'The change could not be saved. Try again.';
+      return;
+    }
+    for (const entry of stack) entry.refresh = true;
+    const html = await load(result.drawerUrl);
+    if (stack.at(-1) !== current) return;
+    if (!html) { location.assign(result.drawerUrl); return; }
+    stack[stack.length - 1] = { url: result.drawerUrl, html };
+    history.replaceState({ drawer: stack.length }, '', result.drawerUrl);
+    render();
+  } catch {
+    error.textContent = 'The result could not be confirmed. Reopen the drawer to check before retrying.';
+  } finally {
+    submit.disabled = false;
+  }
+});

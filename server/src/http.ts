@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises';
 import type { credentialService } from './credentials.ts';
 import type { OversightStore } from './oversight.ts';
 import { staffImage, templePage } from './temple.ts';
+import { catalogueUrl, ticketingDrawer } from './ticketing-drawer.ts';
+import type { makeTicketing } from './ticketing.ts';
 import { auditPack, auditPage, auditRead } from './audit.ts';
 import type { EvidenceLog } from './evidence.ts';
 import { ministryImage, ministryPage } from './ministry.ts';
@@ -58,7 +60,7 @@ function field(value: unknown, max: number) {
   return value;
 }
 
-export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>) {
+export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>) {
   const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
@@ -89,8 +91,19 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.method === 'GET' && path === '/temple') {
         const { active } = await access.profile(session);
         if (active?.workspace !== 'temple') throw new AccessError(403, 'temple_assignment_required');
-        const selected = new URLSearchParams(req.url?.split('?')[1]).get('area');
-        const content = templePage(active, selected, new URLSearchParams(req.url?.split('?')[1]).get('permission'));
+        const query = new URLSearchParams(req.url?.split('?')[1]);
+        const selected = query.get('area');
+        const view = query.get('view');
+        const id = query.get('item');
+        const hasCatalogue = !!ticketing && active.permissions.some(p => p === 'tariff.read' || p === 'tariff.propose');
+        let moduleDrawer: string | undefined;
+        if (ticketing && selected === 'tariff' && view) {
+          const entries = await ticketing.catalogue(session, id ?? undefined);
+          const rendered = ticketingDrawer(active.institution, active.permissions, entries, view, id);
+          if (!rendered) return respond(res, 404, { error: 'not_found' });
+          moduleDrawer = rendered;
+        }
+        const content = templePage(active, selected, query.get('permission'), hasCatalogue, moduleDrawer);
         if (!content) return respond(res, 404, {error:'not_found'});
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
@@ -243,6 +256,19 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const body = await json(req);
           await access.revokeAssignment(session, field(body.account, 160), field(body.assignment, 160), field(body.reason, 40) as 'offboarding');
           return respond(res, 200, { revoked: true });
+        }
+        case '/v1/ticketing/items':
+        case '/v1/ticketing/tariffs':
+        case '/v1/ticketing/tariffs/approve': {
+          if (!ticketing) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/ticketing/items') {
+            const item = await ticketing.create(session, body);
+            return respond(res, 201, { item, drawerUrl: catalogueUrl + '&item=' + item.id });
+          }
+          const approval = path.endsWith('/approve');
+          const tariff = await (approval ? ticketing.approve(session, body) : ticketing.propose(session, body));
+          return respond(res, approval ? 200 : 201, { tariff, drawerUrl: catalogueUrl + '&item=' + tariff.itemId });
         }
         case '/v1/access/check': {
           const body = await json(req);

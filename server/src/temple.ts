@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
+import { catalogueUrl } from './ticketing-drawer.ts';
 import { permissionConditions } from './roles.ts';
 import type { makeAccess } from './access.ts';
 
@@ -22,7 +23,7 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
 }
 const title = (value: string) => value.replace(/[._-]/g,' ').replace(/^./, first => first.toUpperCase());
 
-export function templePage(active: Active, selected: string | null, permission: string | null = null) {
+export function templePage(active: Active, selected: string | null, permission: string | null = null, hasCatalogue = false, moduleDrawer?: string) {
   const groups = new Map<string, string[]>();
   for (const permission of active.permissions) {
     const area = permission.split('.')[0];
@@ -43,8 +44,8 @@ export function templePage(active: Active, selected: string | null, permission: 
   <main${open ? ' inert' : ''}><section class="hero"><img src="/staff/art/temple-hero" alt=""><p class="institution">${escape(active.institution)}</p><h1>Temple workspace</h1>
   <h2>${escape(title(active.role))}</h2></section><dl>${scope}</dl><h2>Your access</h2>
   <section class="areas">${Array.from(groups, ([area,actions]) =>
-    `<a data-opens-drawer href="/temple?area=${encodeURIComponent(area)}">${areaArt[area] ? `<img src="/staff/art/${areaArt[area]}" alt="">` : ''}<strong>${escape(title(area))}</strong><small>${actions.length} assigned ${actions.length === 1 ? 'permission' : 'permissions'}</small></a>`).join('')}</section></main>
-  ${selected ? drawerFor(active, selected, permission, groups.get(selected)!, scope) : ''}</body></html>`;
+    `<a data-opens-drawer href="${area === 'tariff' && hasCatalogue ? escapeHtml(catalogueUrl) : '/temple?area=' + encodeURIComponent(area)}">${areaArt[area] ? `<img src="/staff/art/${areaArt[area]}" alt="">` : ''}<strong>${area === 'tariff' && hasCatalogue ? 'E-ticketing' : escape(title(area))}</strong><small>${actions.length} assigned ${actions.length === 1 ? 'permission' : 'permissions'}</small></a>`).join('')}</section></main>
+  ${moduleDrawer ?? (selected ? drawerFor(active, selected, permission, groups.get(selected)!, scope) : '')}</body></html>`;
 }
 
 function drawerFor(active: Active, area: string, permission: string | null, permissions: string[], scope: string) {

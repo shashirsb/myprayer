@@ -1,5 +1,5 @@
 import { MongoServerError } from 'mongodb';
-import type { Db } from 'mongodb';
+import type { ClientSession, Db } from 'mongodb';
 import { buildEvent, genesis, toMartRow } from './evidence.ts';
 import type { EvidenceEvent, EvidenceInput, EvidenceLog, OutboxItem, OutboxSource } from './evidence.ts';
 
@@ -7,7 +7,12 @@ type Doc = EvidenceEvent & { outbox: { status: 'pending' | 'sent'; attempts: num
 
 // Event and outbox state are ONE document, so "business evidence + outbox entry" commit atomically without a transaction.
 // The unique index on seq makes concurrent appenders retry against the new head, keeping the chain linear.
-export async function mongoEvidence(db: Db): Promise<EvidenceLog & OutboxSource> {
+export class EvidenceContention extends Error {}
+type MongoEvidence = EvidenceLog & OutboxSource & {
+  append(input: EvidenceInput, session?: ClientSession): Promise<EvidenceEvent>;
+};
+
+export async function mongoEvidence(db: Db): Promise<MongoEvidence> {
   const col = db.collection<Doc>('staff_evidence');
   await Promise.all([
     col.createIndex({ seq: 1 }, { unique: true }),
@@ -17,15 +22,19 @@ export async function mongoEvidence(db: Db): Promise<EvidenceLog & OutboxSource>
   ]);
   const strip = ({ outbox: _outbox, ...event }: Doc & { _id?: unknown }): EvidenceEvent => { const { _id, ...rest } = event as EvidenceEvent & { _id?: unknown }; return rest; };
   return {
-    async append(input: EvidenceInput) {
+    async append(input: EvidenceInput, session?: ClientSession) {
       for (let attempt = 0; attempt < 20; attempt++) {
-        const head = await col.find({}, { projection: { seq: 1, hash: 1 } }).sort({ seq: -1 }).limit(1).next();
+        const head = await col.find({}, { projection: { seq: 1, hash: 1 }, session }).sort({ seq: -1 }).limit(1).next();
         const event = buildEvent(input, (head?.seq ?? 0) + 1, head?.hash ?? genesis);
         try {
-          await col.insertOne({ ...(JSON.parse(JSON.stringify(event)) as EvidenceEvent), outbox: { status: 'pending', attempts: 0, row: toMartRow(event) } });
+          await col.insertOne({ ...(JSON.parse(JSON.stringify(event)) as EvidenceEvent), outbox: { status: 'pending', attempts: 0, row: toMartRow(event) } }, { session });
           return event;
         } catch (error) {
-          if (error instanceof MongoServerError && error.code === 11000) continue;
+          if (error instanceof MongoServerError && error.code === 11000) {
+            // The transaction must restart with a fresh snapshot before appending again.
+            if (session) throw new EvidenceContention();
+            continue;
+          }
           throw error;
         }
       }

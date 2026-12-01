@@ -1,0 +1,165 @@
+import { randomUUID } from 'node:crypto';
+import { AccessError } from './access.ts';
+import type { makeAccess } from './access.ts';
+import { redactText } from './evidence.ts';
+import type { EvidenceInput } from './evidence.ts';
+import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+import type { Resource, Scope } from './roles.ts';
+
+type TempleScope = Pick<Scope, 'institution' | 'jurisdiction'>;
+export type CatalogueItem = TempleScope & { id: string; kind: 'darshan' | 'seva'; name: string };
+export type Tariff = TempleScope & {
+  id: string; itemId: string; amountMinor: number; effectiveOn: string; proposedBy: string; proposedAt: string;
+  proposalReason: string; proposalEventId: string;
+  approval?: { by: string; at: string; reason: string; authorityReference: string };
+};
+export type CatalogueEntry = CatalogueItem & { tariffs: Tariff[]; effectiveTariffId: string | null };
+type NewTariff = Omit<Tariff, 'proposalEventId' | 'approval'>;
+type WriteResult = 'saved' | 'conflict';
+export interface TicketingStore {
+  list(scope: TempleScope, id?: string): Promise<CatalogueItem[]>;
+  revisions(item: CatalogueItem): Promise<Tariff[]>;
+  item(id: string): Promise<CatalogueItem | null>;
+  tariff(id: string): Promise<Tariff | null>;
+  record(event: EvidenceInput): Promise<void>;
+  create(item: CatalogueItem, event: EvidenceInput): Promise<void>;
+  propose(tariff: NewTariff, event: EvidenceInput): Promise<WriteResult>;
+  approve(tariff: Tariff, approval: NonNullable<Tariff['approval']>, event: EvidenceInput): Promise<WriteResult>;
+}
+
+const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+const indiaCalendar = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
+function localDay(date: Date) {
+  const parts = Object.fromEntries(indiaCalendar.formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+const templeScope = ({ institution, jurisdiction }: TempleScope): TempleScope => ({ institution, ...(jurisdiction ? { jurisdiction } : {}) });
+const realDay = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+const clean = (value: unknown, max: number) => typeof value === 'string' && value.trim().length <= max ? value.trim() : '';
+function minorUnits(value: unknown) {
+  if (typeof value !== 'string' || !/^\d{1,9}(?:\.\d{1,2})?$/.test(value)) return null;
+  const [rupees, fraction = ''] = value.split('.');
+  return Number(rupees) * 100 + Number(fraction.padEnd(2, '0'));
+}
+
+type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
+type Operation = { actor: Actor; at: Date; action: string; correlation: string };
+
+export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, clock = () => new Date()) {
+  async function operation(session: string, action: string): Promise<Operation> {
+    return { actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() };
+  }
+
+  function event(op: Operation, outcome: EvidenceInput['outcome'], resource?: TempleScope, record?: string, detail?: EvidenceInput['detail']): EvidenceInput {
+    const { actor: { personId, assignment, synthetic }, at, action, correlation } = op;
+    return {
+      actor: personId, role: assignment?.role, assignmentId: assignment?.id, institution: resource ? resource.institution : assignment?.institution,
+      jurisdiction: resource ? resource.jurisdiction : assignment?.jurisdiction, action, outcome, record, correlation, at, policyVersion,
+      detail: { ...detail, ...(synthetic ? { syntheticActor: true } : {}) },
+    };
+  }
+
+  async function refuse(op: Operation, reason: string, status: number, resource?: TempleScope, record?: string, proposalEventId?: string): Promise<never> {
+    await store.record({
+      ...event(op, 'denied', resource, record, { assignmentInstitution: op.actor.assignment?.institution }),
+      reason, approvals: proposalEventId ? [proposalEventId] : undefined,
+    });
+    throw new AccessError(status, status === 403 ? 'permission_denied' : reason);
+  }
+
+  async function permit<T extends Resource>(op: Operation, permission: string, resource: T | null | undefined, record?: string, proposalEventId?: string) {
+    const { assignment, personId } = op.actor;
+    if (assignment && resource) {
+      const decision = roleDecision(assignment, permission, resource, personId, op.at);
+      if (decision) return { resource, decision };
+    }
+    const reason = !assignment ? 'assignment_required'
+      : resource && (assignment.institution !== resource.institution || (assignment.jurisdiction && assignment.jurisdiction !== resource.jurisdiction))
+        ? 'temple_scope_mismatch'
+      : resource?.initiatorPersonId === personId && grantedPermissions(assignment).includes(permission) ? 'self_approval'
+      : 'permission_denied';
+    return refuse(op, reason, 403, resource ?? undefined, record, proposalEventId);
+  }
+
+  async function persist<T>(audit: EvidenceInput, write: () => Promise<T>) {
+    try { return await write(); }
+    catch (error) {
+      // A driver error can leave the commit result unknown. Keep that distinct from an audited refusal.
+      await store.record({ ...audit, outcome: 'failed', reason: 'write_unconfirmed' }).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  return {
+    async catalogue(session: string, itemId?: string): Promise<CatalogueEntry[]> {
+      const op = await operation(session, 'ticketing.catalogue.read');
+      const scope = op.actor.assignment;
+      const permission = scope && grantedPermissions(scope).includes('tariff.propose') ? 'tariff.propose' : 'tariff.read';
+      const { resource } = await permit(op, permission, scope && templeScope(scope));
+      const items = await store.list(resource, itemId);
+      const today = localDay(op.at);
+      const entries = await Promise.all(items.map(async item => {
+        const tariffs = itemId ? await store.revisions(item) : [];
+        const sorted = tariffs.sort((a, b) => b.effectiveOn.localeCompare(a.effectiveOn));
+        return { ...item, tariffs: sorted, effectiveTariffId: sorted.find(tariff => tariff.approval && tariff.effectiveOn <= today)?.id ?? null };
+      }));
+      await store.record(event(op, 'allowed', undefined, entries[0]?.id === itemId ? itemId : undefined, { count: entries.length }));
+      return entries;
+    },
+
+    async create(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.item.create');
+      const scope = op.actor.assignment;
+      const { resource } = await permit(op, 'tariff.propose', scope && templeScope(scope));
+      const name = clean(body.name, 120);
+      const { kind } = body;
+      if (!name || (kind !== 'darshan' && kind !== 'seva')) return refuse(op, 'invalid_item', 400);
+      const item: CatalogueItem = { id: randomUUID(), ...resource, kind, name };
+      const audit = event(op, 'allowed', item, item.id, { kind });
+      await persist(audit, () => store.create(item, audit));
+      return item;
+    },
+
+    async propose(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.tariff.propose');
+      const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
+      const { resource: item } = await permit(op, 'tariff.propose', itemId ? await store.item(itemId) : null, itemId);
+      const amountMinor = minorUnits(body.amount);
+      const proposalReason = clean(body.reason, 250);
+      if (amountMinor === null || !proposalReason || !realDay(body.effectiveOn) || body.effectiveOn < localDay(op.at)) {
+        return refuse(op, 'invalid_tariff', 400, item, itemId);
+      }
+      const tariff: NewTariff = {
+        id: randomUUID(), itemId: item.id, ...templeScope(item), amountMinor,
+        effectiveOn: body.effectiveOn, proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), proposalReason,
+      };
+      const audit = event(op, 'allowed', tariff, tariff.id, { itemId, amountMinor, effectiveOn: tariff.effectiveOn, proposalReason: redactText(proposalReason) });
+      if (await persist(audit, () => store.propose(tariff, audit)) === 'conflict') return refuse(op, 'effective_date_already_proposed', 409, tariff, itemId);
+      return { id: tariff.id, itemId: tariff.itemId };
+    },
+
+    async approve(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.tariff.approve');
+      const tariffId = typeof body.tariff === 'string' && idPattern.test(body.tariff) ? body.tariff : undefined;
+      const pending = tariffId ? await store.tariff(tariffId) : null;
+      const { resource: tariff, decision } = await permit(op, 'tariff.approve',
+        pending && { ...pending, initiatorPersonId: pending.proposedBy }, tariffId, pending?.proposalEventId);
+      const reason = clean(body.reason, 250);
+      if (!reason) return refuse(op, 'invalid_approval_reason', 400, tariff, tariffId, tariff.proposalEventId);
+      if (tariff.approval) return refuse(op, 'tariff_already_approved', 409, tariff, tariffId, tariff.proposalEventId);
+      if (tariff.effectiveOn < localDay(op.at)) return refuse(op, 'effective_date_passed', 409, tariff, tariffId, tariff.proposalEventId);
+      const approval = { by: op.actor.personId, at: op.at.toISOString(), authorityReference: decision.authorityReference!, reason };
+      const audit = {
+        ...event(op, 'allowed', tariff, tariffId, { itemId: tariff.itemId, amountMinor: tariff.amountMinor, effectiveOn: tariff.effectiveOn,
+          authorityReference: redactText(approval.authorityReference), decisionReason: redactText(reason) }),
+        approvals: [tariff.proposalEventId],
+      };
+      if (await persist(audit, () => store.approve(tariff, approval, audit)) === 'conflict') return refuse(op, 'tariff_already_approved', 409, tariff, tariffId, tariff.proposalEventId);
+      return { id: tariff.id, itemId: tariff.itemId };
+    },
+  };
+}

@@ -11,10 +11,10 @@ const check = async (name, fn) => { try { await fn(); results.push({ name, ok: t
 const imagesOk = page => page.evaluate(() => [...document.images].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 && i.naturalHeight > 0 })));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-async function signIn(page, assignment) {
+async function signIn(page, assignment, username = login) {
   await page.goto(base + '/staff/sign-in', { waitUntil: 'load' });
   await page.waitForSelector('#dev-form', { visible: true });
-  await page.type('#dev-form [name=login]', login); await page.type('#dev-form [name=password]', password);
+  await page.type('#dev-form [name=login]', username); await page.type('#dev-form [name=password]', password);
   await Promise.all([page.click('#dev-form button'), page.waitForSelector('#assignment-form select:not([hidden]) option', { })]);
   await page.select('#assignment-form select', assignment);
   await Promise.all([page.waitForNavigation({ waitUntil: 'load' }).catch(() => {}), page.click('#assignment-form button')]);
@@ -80,6 +80,51 @@ await check('auditor: evidence list opens an event in the drawer with lineage, a
   const status = await audit.evaluate(async () => (await fetch('/v1/audit/pack')).status); assert.equal(status, 200);
   const other = await (await browser.createBrowserContext()).newPage(); await other.goto(base + '/audit', { waitUntil: 'load' });
   assert.match(await other.content(), /staff_session_required|"error"/); await other.close();
+});
+await check('ticketing: temple officer proposes in the drawer and an independent administrator approves', async () => {
+  const proposerContext = await browser.createBrowserContext();
+  const approverContext = await browser.createBrowserContext();
+  const proposer = await proposerContext.newPage();
+  const approver = await approverContext.newPage();
+  const dialog = 'dialog[open]';
+  const opener = 'a[data-opens-drawer][href*="view=catalogue"]';
+  const title = 'Browser test darshan ' + Date.now();
+  try {
+    await signIn(proposer, 'temple-executive');
+    await proposer.click(opener);
+    await proposer.waitForSelector(dialog + ' a[href*="view=new"]');
+    await proposer.click(dialog + ' a[href*="view=new"]');
+    await proposer.waitForSelector(dialog + ' [name=name]');
+    await proposer.type(dialog + ' [name=name]', title);
+    await proposer.click(dialog + ' button[type=submit]');
+    await proposer.waitForSelector(dialog + ' [name=amount]');
+    await proposer.type(dialog + ' [name=amount]', '125.50');
+    const effectiveOn = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+    await proposer.$eval(dialog + ' [name=effectiveOn]', (input, date) => { input.value = date; }, effectiveOn);
+    await proposer.type(dialog + ' [name=reason]', 'Synthetic browser proposal');
+    await proposer.click(dialog + ' button[type=submit]');
+    await proposer.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Awaiting approval'), {}, dialog);
+    const url = proposer.url();
+    await proposer.click(dialog + ' [data-drawer-back]');
+    await proposer.waitForFunction((selector, name) => [...document.querySelectorAll(selector + ' a')].some(a => a.textContent.includes(name)), {}, dialog, title);
+    await proposer.keyboard.press('Escape');
+    assert.equal(await proposer.$eval(opener, element => document.activeElement === element), true);
+
+    const approverLogin = process.env.DEMO_TARIFF_APPROVER ?? 'demo-tariff-approver';
+    await signIn(approver, 'appointed-administrator@kabbalamma-demo', approverLogin);
+    await approver.goto(url, { waitUntil: 'load' });
+    await approver.waitForSelector(dialog + ' [name=reason]');
+    await approver.type(dialog + ' [name=reason]', 'Synthetic browser decision');
+    await approver.click(dialog + ' button[type=submit]');
+    await approver.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('125.50 · Approved'), {}, dialog);
+    const approved = await approver.$eval(dialog, panel => panel.textContent);
+    assert.match(approved, /Synthetic browser decision/);
+    assert.ok(approved.includes(effectiveOn));
+    assert.doesNotMatch(approved, /Awaiting approval/);
+  } finally {
+    await proposerContext.close();
+    await approverContext.close();
+  }
 });
 await browser.close();
 console.log(JSON.stringify(results, null, 1));

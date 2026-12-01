@@ -8,6 +8,8 @@ import { mongoStore } from './mongo.ts';
 import { startupRefusals } from './mode.ts';
 import { syntheticPresent } from './leftover-guard.ts';
 import { mongoEvidence } from './evidence-mongo.ts';
+import { mongoTicketing } from './ticketing-mongo.ts';
+import { makeTicketing } from './ticketing.ts';
 import { forwardOutbox } from './evidence.ts';
 import { clickhouseSink } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
@@ -49,9 +51,10 @@ async function launch() {
     const access = makeAccess(store, providers, mode === 'development', () => new Date(), evidence, {
       fullAuth: process.env.MYPRAYER_FULL_AUTH === 'enabled', devShortcut: process.env.MYPRAYER_DEV_SHARED_LOGIN === 'enabled', ...(idle ? { idleSeconds: idle } : {}),
     });
+    const ticketing = makeTicketing(await mongoTicketing(database, evidence), access);
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
-      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; });
+      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing);
     // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
     let forwarder: NodeJS.Timeout | undefined;
     if (process.env.CLICKHOUSE_URL) {

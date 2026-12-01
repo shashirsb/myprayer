@@ -10,3 +10,10 @@ dialog.drawer::backdrop{background:#0006}
 ul.links{list-style:none;padding:0;margin:0 0 16px}.links li{border-bottom:1px solid #ddd}.links a{display:block;padding:12px 4px;text-decoration:none}
 .drawer-head a:focus-visible,.links a:focus-visible{outline:3px solid #886600;outline-offset:2px}
 .drawer-heading h2:focus{outline:none}
+.drawer-body form[data-drawer-form]{display:grid;gap:.7rem;margin:.8rem 0}
+.drawer-body form[data-drawer-form] label{display:grid;gap:.3rem}
+.drawer-body form[data-drawer-form] :is(input,select,textarea,button){font:inherit;padding:.5rem;border:1px solid #8e897e;border-radius:.25rem}
+.drawer-body form[data-drawer-form] button{justify-self:start;background:#26241f;color:white;cursor:pointer}
+.drawer-body form[data-drawer-form] [role=alert]{color:#8a211d;margin:0}
+.drawer-body form[data-drawer-form] [role=alert]:empty{display:none}
+.tariff-revision{padding-bottom:.75rem;border-bottom:1px solid #ddd}

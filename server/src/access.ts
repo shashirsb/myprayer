@@ -591,6 +591,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       return next;
     },
     authorize,
+    async activeActor(raw: string) {
+      const { account, assignment } = await context(raw);
+      return { personId: account.personId, assignment, synthetic: !!(account.synthetic || account.developmentTester) };
+    },
     ...lifecycle,
     sweepExpired,
     roster,
