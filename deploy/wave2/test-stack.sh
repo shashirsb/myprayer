@@ -103,4 +103,8 @@ source deploy/wave2/extended-checks.sh
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$tmp/key.pem" -out "$tmp/cert.pem" -days 1 -subj /CN=localhost >/dev/null 2>&1
 npm install --prefix "$tmp" --no-audit --no-fund puppeteer-core@24
 cp deploy/wave2/test-browser.mjs "$tmp/"
-CHROME_BIN=$(command -v google-chrome) node "$tmp/test-browser.mjs"
+# Honour a Chrome the caller already chose (the full-suite runner exports CHROME_BIN); fall back to what is on PATH, and fail clearly when there is none.
+CHROME_BIN="${CHROME_BIN:-$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)}"
+[ -n "$CHROME_BIN" ] && [ -x "$CHROME_BIN" ] || { echo "no Chrome/Chromium found; set CHROME_BIN" >&2; exit 1; }
+export CHROME_BIN
+node "$tmp/test-browser.mjs"

@@ -1,15 +1,21 @@
 // Browser check for idle session expiry against a local demo started with a short idle limit (isolated development only).
-// Usage: node dev/browser/lifecycle-ui.mjs   (starts its own demo on port 8091; puppeteer-core must be resolvable; CHROME_BIN optional)
+// Usage: node dev/browser/lifecycle-ui.mjs   (starts its own demo on UI_PORT (default 8091); puppeteer-core must be resolvable; CHROME_BIN optional)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import puppeteer from 'puppeteer-core';
 
-const port = 8091, base = 'http://localhost:' + port;
+const port = Number(process.env.UI_PORT ?? 8091), base = 'http://localhost:' + port;
 const demo = spawn('node', ['dev/demo.ts'], { env: { ...process.env, MYPRAYER_DEMO_MODE: 'local', MYPRAYER_ENVIRONMENT: 'development', NODE_ENV: 'development', PORT: String(port), MYPRAYER_IDLE_SECONDS: '6' }, stdio: 'ignore' });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 const check = async (name, fn) => { try { await fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, error: String(e.message).slice(0, 300) }); } };
-await wait(4000);
+// The demo must be OURS and healthy: it must still be running, answer /healthz, and survive a moment longer. Anything else (port taken, crash) fails the check outright.
+{
+  let healthy = false;
+  for (let i = 0; i < 60 && demo.exitCode === null; i++) { try { if ((await fetch(base + '/healthz')).ok) { healthy = true; break; } } catch { /* starting */ } await wait(250); }
+  await wait(750);
+  if (!healthy || demo.exitCode !== null) { demo.kill(); throw new Error('own demo did not start on port ' + port + (demo.exitCode !== null ? ' (exited ' + demo.exitCode + ')' : ' (never healthy)')); }
+}
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_BIN ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
 try {
   const page = await (await browser.createBrowserContext()).newPage();

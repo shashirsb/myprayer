@@ -33,7 +33,7 @@ echo "ok: no host port; only ClickHouse on the dedicated network"
 nodecheck() { # ca-mount(yes|no|other) url password
   local mount=() ; [ "$1" = yes ] && mount=(-v "$ETC/pilot-tls/ca.crt:/ca.crt:ro" -e NODE_EXTRA_CA_CERTS=/ca.crt)
   [ "$1" = other ] && mount=(-v "$ETC/other-ca.crt:/ca.crt:ro" -e NODE_EXTRA_CA_CERTS=/ca.crt)
-  mart_check_js | docker run --rm -i --network "$NETWORK" "${mount[@]}" -e CLICKHOUSE_URL="$2" -e CLICKHOUSE_USER="$APP_USER" -e CLICKHOUSE_PASSWORD="$3" "$NODE_IMAGE" node --input-type=module - 2>&1
+  mart_check_js | docker run --rm -i --network "$NETWORK" ${mount[@]+"${mount[@]}"} -e CLICKHOUSE_URL="$2" -e CLICKHOUSE_USER="$APP_USER" -e CLICKHOUSE_PASSWORD="$3" "$NODE_IMAGE" node --input-type=module - 2>&1
 }
 pw=$(cat "$ETC/clickhouse-app.pw"); url=https://$CH_NAME:8443
 out=$(nodecheck yes "$url" "$pw") || fail "validated TLS check failed: $out"; [ "$out" = 0 ] || fail "fresh mart should hold 0 rows, got $out"
