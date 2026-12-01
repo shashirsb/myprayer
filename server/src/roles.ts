@@ -55,11 +55,15 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'sanctioner': ['government.case.review', 'government.case.decide'],
   'registry-operator': ['registry.propose'],
   'registry-approver': ['registry.approve'],
+  // Illustrative ticketing-journey roles (not yet confirmed against the blueprint): statewide darshan/seva definitions, and the
+  // jurisdictional review of a temple's own local offerings.
+  'catalogue-publisher': ['catalogue.definition.publish'],
+  'catalogue-reviewer': ['catalogue.offering.review'],
   'inspector': ['inspection.read', 'inspection.record', 'inspection.recommend'],
   'committee-member': ['governance.case.read', 'governance.case.vote'],
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve'],
-  'executive-officer': ['temple.operations.read', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request'],
+  'executive-officer': ['temple.operations.read', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
@@ -103,7 +107,7 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
 const ministryRoles = new Set([
   'ministry-finance-reviewer', 'ministry-auditor', 'state-oversight-reader', 'department-secretariat', 'hrice-commissioner', 'state-parishat-member',
   'deputy-commissioner', 'assistant-commissioner', 'district-parishat-member', 'jurisdiction-reviewer',
-  'sanctioner', 'registry-operator', 'registry-approver', 'inspector',
+  'sanctioner', 'registry-operator', 'registry-approver', 'inspector', 'catalogue-publisher', 'catalogue-reviewer',
 ]);
 
 export function assignmentWorkspace(role: string): 'ministry' | 'temple' {
@@ -117,7 +121,7 @@ const caseActions = new Set([
 ]);
 const authorityActions = new Set([
   'government.case.decide', 'governance.case.sign', 'registry.approve', 'staff.assignment.approve',
-  'ticket.reprint.approve', 'refund.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve',
+  'ticket.reprint.approve', 'refund.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve', 'catalogue.offering.review',
   'work.order.certify', 'tender.award', 'audit.finding.close',
 ]);
 const stationActions = new Set([

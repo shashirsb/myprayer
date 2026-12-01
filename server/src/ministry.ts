@@ -9,11 +9,14 @@ const modules = [
   { id: 'governance', title: 'Governance cases', description: 'Review assigned cases and decisions.', permission: /^(government\.case\.|governance\.case\.)/ },
   { id: 'performance', title: 'Service performance', description: 'See service indicators for your scope.', permission: /^oversight\./ },
   { id: 'audit', title: 'Reports & audit', description: 'Review authorized audit evidence.', permission: /^audit\./ },
+  { id: 'catalogue', title: 'Darshan & seva catalogue', description: 'Publish statewide definitions or review temple offerings.', permission: /^catalogue\./ },
 ];
 const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 export async function ministryImage(id: string) {
   if (id !== 'hero' && !modules.some(module => module.id === id)) return null;
-  return Buffer.from(await readFile(new URL('../assets/ministry/' + id + '.jpg.b64', import.meta.url), 'utf8'), 'base64');
+  // The catalogue card reuses the approved registry illustration until a dedicated one is supplied.
+  const file = id === 'catalogue' ? 'registry' : id;
+  return Buffer.from(await readFile(new URL('../assets/ministry/' + file + '.jpg.b64', import.meta.url), 'utf8'), 'base64');
 }
 
 type MinistryAssignment = { role: string; institution: string; jurisdiction?: string; permissions: string[] };

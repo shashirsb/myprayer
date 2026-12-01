@@ -146,6 +146,15 @@ const formErrors = {
   not_the_proposer: 'Only the person who proposed this change can withdraw it.',
   ticketing_not_configured: 'E-ticketing has been requested but not set up for this temple yet.',
   ticketing_retired: 'E-ticketing is retired for this temple.',
+  invalid_definition: 'Enter a permanent code (capitals, digits, hyphens), a name, a service type and a reason.',
+  definition_code_taken: 'That statewide code is already used in this state.',
+  definition_changed: 'The definition changed since it was opened. Reopen it and try again.',
+  definition_not_found: 'That statewide definition is not available.',
+  definition_already_adopted: 'This temple has already adopted that definition.',
+  invalid_offering_submission: 'Only a draft, rejected or unreviewed local offering can be submitted, with a reason.',
+  invalid_offering_decision: 'Enter a reason for the decision.',
+  offering_not_submitted: 'This offering is not awaiting review.',
+  offering_review_changed: 'The offering changed since it was opened. Reopen it and try again.',
 };
 
 document.addEventListener('submit', async event => {

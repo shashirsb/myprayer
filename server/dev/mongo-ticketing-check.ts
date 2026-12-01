@@ -13,6 +13,9 @@ import { mongoTicketing } from '../src/ticketing-mongo.ts';
 import { makeTicketing } from '../src/ticketing.ts';
 import { assignmentFor, temples } from './roster.ts';
 import { fixtureTemples } from './registry.ts';
+import { makeOfferings } from '../src/offerings.ts';
+import { mongoOfferings } from '../src/offerings-mongo.ts';
+import { localDay } from '../src/ticketing.ts';
 
 if (process.env.MYPRAYER_ENVIRONMENT === 'production' || process.env.NODE_ENV === 'production') throw new Error('development only');
 const uri = process.env.MONGODB_URI;
@@ -45,6 +48,10 @@ const actors: Record<string, any> = {
   approver1: { personId: 'syn-registry-approver', assignment: ministry('registry-approver', 'syn-dist-1'), synthetic: true },
   approver2: { personId: 'syn-registry-approver', assignment: ministry('registry-approver', 'syn-dist-2'), synthetic: true },
   operator2: { personId: 'syn-registry-operator-2', assignment: ministry('registry-operator'), synthetic: true },
+  publisher: { personId: 'syn-catalogue-publisher', assignment: ministry('catalogue-publisher'), synthetic: true },
+  reviewer1: { personId: 'syn-catalogue-reviewer', assignment: ministry('catalogue-reviewer', 'syn-dist-1'), synthetic: true },
+  reviewer2: { personId: 'syn-catalogue-reviewer', assignment: ministry('catalogue-reviewer', 'syn-dist-2'), synthetic: true },
+  selfReviewer: { personId: 'syn-executive-officer', assignment: ministry('catalogue-reviewer', 'syn-dist-1'), synthetic: true },
   operatorAsApprover: { personId: 'syn-registry-operator', assignment: ministry('registry-approver'), synthetic: true },
 };
 const access = { activeActor: async (session: string) => actors[session] };
@@ -63,8 +70,10 @@ async function services(db: Db) {
   const registryStore = await mongoRegistry(db, evidence);
   const registry = makeRegistry(registryStore, access);
   const afterSnapshot = async () => { const p = race.pause; if (!p) return; race.pause = undefined; p.reached(); await p.release; };
-  const ticketing = makeTicketing(await mongoTicketing(db, evidence, { afterSnapshot }), access, registry);
-  return { evidence: real, registryStore, registry, ticketing };
+  const ticketingStore = await mongoTicketing(db, evidence, { afterSnapshot });
+  const ticketing = makeTicketing(ticketingStore, access, registry);
+  const offerings = makeOfferings(await mongoOfferings(db, evidence), ticketingStore, registryStore, access);
+  return { evidence: real, registryStore, registry, ticketing, offerings };
 }
 const status = async (run: () => Promise<unknown>) => { try { await run(); return 200; } catch (error: any) { return error.status ?? String(error.message); } };
 
@@ -297,6 +306,77 @@ await check('reject and withdraw: scope-checked, audited, history retained, pend
   assert.deepEqual(actions, ['registry.module.request', 'registry.module.setup', 'registry.module.submit', 'registry.module.activation.reject', 'registry.module.submit', 'registry.module.activation.approve']);
 });
 
+await check('publication on MongoDB: versioned statewide definition, independent temple instances and prices, local review with history, legacy unreviewed, single eligibility rule', async () => {
+  // Temple A to active (Ministry two-person); temple M is active with seva (above).
+  const go = await s.registry.proposeTicketing('operator', { temple: templeA.institution, state: 'active', darshan: 'on', seva: 'on', reason: 'Activate A' });
+  await s.registry.approve('approver1', { change: go.change, reason: 'Synthetic decision' });
+  const def = await s.offerings.publish('publisher', { code: 'SW-ARCHANE', name: 'Archane', kind: 'seva', reason: 'Statewide' });
+  assert.equal(await status(() => s.offerings.publish('publisher', { code: 'SW-ARCHANE', name: 'Again', kind: 'seva', reason: 'Duplicate code' })), 409);
+  assert.equal(await status(() => s.offerings.publish('officerA', { code: 'SW-X', name: 'X', kind: 'seva', reason: 'Staff' })), 403);
+  const v2 = await s.offerings.publish('publisher', { definition: def.definition, name: 'Archane (general)', reason: 'Revision' });
+  assert.equal(v2.version, 2);
+  assert.deepEqual((await db.collection('ticketing_definition_versions').find({ definitionId: def.definition }).toArray()).map(v => v.version), [1, 2]);
+  const instA = await s.offerings.adopt('officerA', { definition: def.definition });
+  const instM = await s.offerings.adopt('officerM', { definition: def.definition });
+  assert.notEqual(instA.id, instM.id);
+  assert.equal(await status(() => s.offerings.adopt('officerA', { definition: def.definition })), 409, 'unique index one_instance_per_definition');
+  const today = localDay(new Date());
+  const price = async (officer: string, admin: string, item: string, amount: string) => {
+    const t = await s.ticketing.propose(officer, { item, amount, effectiveOn: today, reason: 'Synthetic rate' });
+    assert.equal(await status(() => s.ticketing.approve(admin, { tariff: t.id, reason: 'Synthetic decision' })), 200);
+  };
+  actors.adminM = { personId: 'syn-appointed-administrator-m', assignment: assignmentFor('appointed-administrator', { institution: 'syn-temple-m', jurisdiction: 'syn-dist-1' }), synthetic: true };
+  await price('officerA', 'adminA', instA.id, '50');
+  await price('officerM', 'adminM', instM.id, '65');
+  const codeA = (await s.registryStore.temple(templeA.institution))!.registryCode, codeM = (await s.registryStore.temple('syn-temple-m'))!.registryCode;
+  assert.deepEqual((await s.offerings.publicCatalogue(codeA))!.offerings.map(o => [o.name, o.amountMinor]), [['Archane (general)', 5000]]);
+  assert.deepEqual((await s.offerings.publicCatalogue(codeM))!.offerings.map(o => [o.name, o.amountMinor]), [['Archane (general)', 6500]]);
+
+  // Local offerings with identical names, different prices; pending and rejected never list; history kept.
+  const localA = await s.ticketing.create('officerA', { name: 'Common Seva', kind: 'seva' });
+  const localM = await s.ticketing.create('officerM', { name: 'Common Seva', kind: 'seva' });
+  await price('officerA', 'adminA', localA.id, '11');
+  await price('officerM', 'adminM', localM.id, '22');
+  const listed = async (code: string) => (await s.offerings.publicCatalogue(code))!.offerings.map(o => o.name + ':' + o.amountMinor).sort();
+  assert.deepEqual(await listed(codeA), ['Archane (general):5000']);
+  await s.offerings.submit('officerA', { item: localA.id, reason: 'Submit A' });
+  await s.offerings.submit('officerM', { item: localM.id, reason: 'Submit M' });
+  assert.deepEqual(await listed(codeA), ['Archane (general):5000'], 'pending does not list');
+  assert.equal(await status(() => s.offerings.decide('reviewer2', { item: localA.id, decision: 'approve', reason: 'Other district' })), 403);
+  assert.equal(await status(() => s.offerings.decide('selfReviewer', { item: localA.id, decision: 'approve', reason: 'Self' })), 403);
+  const both = await Promise.all([status(() => s.offerings.decide('reviewer1', { item: localA.id, decision: 'approve', reason: 'R' })),
+    status(() => s.offerings.decide('reviewer1', { item: localA.id, decision: 'reject', reason: 'R' }))]);
+  assert.deepEqual(both.sort(), [200, 409]);
+  await s.offerings.decide('reviewer1', { item: localM.id, decision: 'reject', reason: 'Incomplete' });
+  assert.ok(!(await listed(codeM)).some(n => n.startsWith('Common Seva')), 'rejected does not list');
+  await s.offerings.submit('officerM', { item: localM.id, reason: 'Resubmit' });
+  await s.offerings.decide('reviewer1', { item: localM.id, decision: 'approve', reason: 'Fixed' });
+  assert.deepEqual(await listed(codeM), ['Archane (general):6500', 'Common Seva:2200']);
+  const storedM = await db.collection('ticketing_items').findOne({ id: localM.id });
+  assert.deepEqual(storedM?.review.history.map((h: { action: string }) => h.action), ['submit', 'reject', 'submit', 'approve']);
+  assert.ok(!(await listed(codeA)).includes('Common Seva:2200') && !(await listed(codeM)).includes('Common Seva:1100'));
+
+  // Legacy item (inserted above, no review): unreviewed, unlisted even with an approved tariff; submittable through the legacy filter.
+  const legacy = await db.collection('ticketing_items').findOne({ id: '11111111-1111-4111-8111-111111111111' });
+  assert.equal(legacy?.review, undefined);
+  const eligibility = await s.offerings.eligibility('legacy-one', [legacy as never]);
+  assert.ok(eligibility[0].reasons.includes('offering_not_approved') && eligibility[0].reasons.includes('module_not_active'));
+  actors.officerLegacy = { personId: 'syn-executive-officer-legacy', assignment: assignmentFor('executive-officer', { institution: 'legacy-one', jurisdiction: 'syn-dist-1' }), synthetic: true };
+  assert.equal(await status(() => s.offerings.submit('officerLegacy', { item: legacy!.id, reason: 'Legacy submit' })), 200);
+  assert.equal((await db.collection('ticketing_items').findOne({ id: legacy!.id }))?.review.status, 'submitted');
+
+  // Withdrawal of the definition unlists both instances; temple records stay.
+  await s.offerings.withdrawDefinition('publisher', { definition: def.definition, reason: 'Withdraw' });
+  const approvedA = (await db.collection('ticketing_items').findOne({ id: localA.id }))?.review.status === 'approved';
+  assert.deepEqual(await listed(codeA), approvedA ? ['Common Seva:1100'] : [], 'only temple A\'s own local offering remains, if approved');
+  assert.ok(!(await listed(codeA)).some(n => n.startsWith('Archane')) && !(await listed(codeM)).some(n => n.startsWith('Archane')));
+  assert.equal(await db.collection('ticketing_items').countDocuments({ definitionId: def.definition }), 2);
+  const evts = await all();
+  assert.ok(evts.some(e => e.action === 'ticketing.offering.approve' && e.reason === 'temple_scope_mismatch' && e.institution === templeA.institution));
+  assert.ok(evts.some(e => e.action === 'ticketing.offering.approve' && e.reason === 'self_approval'));
+  console.log(JSON.stringify({ publicA: await listed(codeA), publicM: await listed(codeM) }));
+});
+
 await check('persistence: a new client reads the same registry, changes and audit chain; every event has an outbox row', async () => {
   // temple B changes: set-up, live, suspended, plus the activation whose first approval was rolled back and later committed (counted once).
   const second = new MongoClient(uri);
@@ -313,6 +393,9 @@ await check('persistence: a new client reads the same registry, changes and audi
     assert.equal(await db2.collection('staff_evidence').countDocuments({ 'outbox.status': { $ne: 'pending' } }), 0);
     const indexes = (await db2.collection('temple_registry').indexes()).map(i => i.name);
     assert.ok(indexes.includes('stable_temple_id') && indexes.includes('public_registry_code') && indexes.includes('external_ids'));
+    assert.ok((await db2.collection('ticketing_items').indexes()).some(i => i.name === 'one_instance_per_definition'));
+    assert.ok((await db2.collection('ticketing_definitions').indexes()).some(i => i.name === 'statewide_code'));
+    assert.equal((await s.offerings.versions((await db2.collection('ticketing_definitions').findOne({ code: 'SW-ARCHANE' }))!.id)).length, 2);
     assert.ok((await db2.collection('temple_registry_changes').indexes()).some(i => i.name === 'one_pending_change_per_temple'));
     console.log(JSON.stringify({ evidenceEvents: events.length, registry: await db2.collection('temple_registry').countDocuments(),
       changes: await db2.collection('temple_registry_changes').countDocuments() }));

@@ -1,55 +1,10 @@
 // Temple registry, onboarding, module lifecycle, EO module selector and two-temple isolation (synthetic data, in-memory demo stores).
 import assert from 'node:assert/strict';
-import type { IncomingMessage, ServerResponse } from 'node:http';
-import { Readable } from 'node:stream';
 import test from 'node:test';
-import { createDemo, demoApprover, demoLogin, demoPerson, demoRegistryApprover, demoRegistryOperator } from '../dev/demo.ts';
+import { demoApprover, demoLogin, demoPerson, demoRegistryApprover, demoRegistryOperator } from '../dev/demo.ts';
+import { harness } from './demo-harness.ts';
 import { verifyChain } from '../src/evidence.ts';
 import { backfillEvent, backfillRecord, digest, ticketingRefusal } from '../src/registry.ts';
-
-const origin = 'http://localhost:8090';
-export async function harness() {
-  const demo = await createDemo({ MYPRAYER_DEMO_MODE: 'local', MYPRAYER_ENVIRONMENT: 'development', MYPRAYER_DEMO_ROSTER: 'synthetic' }, origin);
-  const request = async (url: string, cookie = '', body?: object) => {
-    const req = Object.assign(Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []), {
-      url, method: body ? 'POST' : 'GET', headers: { cookie, origin, 'content-type': 'application/json' },
-    }) as IncomingMessage;
-    return new Promise<{ status: number; cookie: string; text: string; json: () => Record<string, any> }>(resolve => {
-      let status = 0, nextCookie = '';
-      const res = {
-        writeHead(code: number, headers: Record<string, string | string[]>) {
-          status = code;
-          const cookies = headers['set-cookie'];
-          nextCookie = Array.isArray(cookies) ? cookies.find(v => v.startsWith('__Host-myp_session=') && !v.includes('Max-Age=0;'))?.split(';')[0] ?? '' : '';
-        },
-        end(content: string | Buffer) { const text = String(content); resolve({ status, cookie: nextCookie, text, json: () => JSON.parse(text) }); },
-      } as unknown as ServerResponse;
-      demo.server.emit('request', req, res);
-    });
-  };
-  const signIn = async (login: string, assignment: string) => {
-    const auth = await request('/v1/dev/sign-in', '', { login, password: demo.password });
-    assert.equal(auth.status, 200, 'sign-in ' + login);
-    const selected = await request('/v1/assignment', auth.cookie, { assignment });
-    assert.equal(selected.status, 200, 'select ' + assignment);
-    return selected.cookie;
-  };
-  const events = () => demo.evidence.all();
-  const decide = async (change: string, verb = 'approve', assignment = 'registry-approver@syn-state@syn-dist-1') => {
-    const approver = await signIn(demoRegistryApprover, assignment);
-    return request('/v1/registry/changes/' + verb, approver, { change, reason: 'Synthetic decision' });
-  };
-  // Ministry two-person module change.
-  const enable = async (temple: string, state: string, kinds: string[]) => {
-    const operator = await signIn(demoRegistryOperator, 'registry-operator@syn-state');
-    const proposed = await request('/v1/registry/changes', operator, { temple, state, reason: 'Synthetic change', ...Object.fromEntries(kinds.map(k => [k, 'on'])) });
-    assert.equal(proposed.status, 201, proposed.text);
-    const decided = await decide(proposed.json().change);
-    assert.equal(decided.status, 200, decided.text);
-    return proposed.json().change as string;
-  };
-  return { ...demo, request, signIn, events, enable, decide };
-}
 
 test('registry onboarding: immutable internal ID, separate public registry code, external IDs kept; independent in-scope approval, reject and withdraw', async () => {
   const h = await harness();

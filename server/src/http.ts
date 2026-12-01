@@ -5,6 +5,8 @@ import { staffImage, templePage } from './temple.ts';
 import { catalogueUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { changeUrl, entryUrl, ministryRegistryDrawer, templeSettingsDrawer, templeSettingsUrl } from './registry-drawer.ts';
 import type { makeRegistry } from './registry.ts';
+import type { makeOfferings } from './offerings.ts';
+import { ministryCatalogueDrawer, ministryCatalogueUrl } from './catalogue-drawer.ts';
 import type { makeTicketing } from './ticketing.ts';
 import { auditPack, auditPage, auditRead } from './audit.ts';
 import type { EvidenceLog } from './evidence.ts';
@@ -62,7 +64,7 @@ function field(value: unknown, max: number) {
   return value;
 }
 
-export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>) {
+export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>) {
   const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
@@ -90,6 +92,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           ...(art.type === 'image/svg+xml' ? { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } : {}) });
         return res.end(art.body);
       }
+      // Public read surface: one temple's offerings by public registry code; only what the eligibility rule allows, only public fields.
+      if (req.method === 'GET' && offerings && path?.startsWith('/v1/public/temples/') && path.endsWith('/offerings')) {
+        const code = decodeURIComponent(path.slice('/v1/public/temples/'.length, -'/offerings'.length));
+        const catalogue = await offerings.publicCatalogue(code);
+        if (!catalogue) return respond(res, 404, { error: 'not_found' });
+        return respond(res, 200, catalogue);
+      }
       if (req.method === 'GET' && path === '/temple') {
         const { active } = await access.profile(session);
         if (active?.workspace !== 'temple') throw new AccessError(403, 'temple_assignment_required');
@@ -105,7 +114,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         } else if (ticketing && selected === 'tariff' && view) {
           const entries = await ticketing.catalogue(session, id ?? undefined);
           const settings = registry ? await registry.settings(active.institution) : null;
-          const rendered = ticketingDrawer(active.institution, active.permissions, entries, view, id, settings?.ticketing ?? null, !!registry);
+          // Eligibility comes from the single server-side rule (offerings.ts), for the caller's own temple only.
+          const extras = offerings ? {
+            eligibility: new Map((await offerings.eligibility(active.institution, entries)).map(e => [e.item.id, e])),
+            definitions: view === 'statewide' ? await offerings.definitionsFor(session) : [],
+          } : undefined;
+          const rendered = ticketingDrawer(active.institution, active.permissions, entries, view, id, settings?.ticketing ?? null, !!registry, extras);
           if (!rendered) return respond(res, 404, { error: 'not_found' });
           moduleDrawer = rendered;
         }
@@ -132,6 +146,20 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             scopeLabel: overview.scope.stateScope + (overview.scope.jurisdiction ? ' · ' + overview.scope.jurisdiction : ''),
             temple: entry ? await registry.temple(session, entry) : undefined,
             change: change ? await registry.pendingOnboarding(session, change) : undefined,
+          });
+          if (!rendered) return respond(res, 404, { error: 'not_found' });
+          registryDrawer = rendered;
+        }
+        if (offerings && path === '/ministry' && query.get('module') === 'catalogue' && active.permissions.some(p => p.startsWith('catalogue.'))) {
+          const reviewer = active.permissions.includes('catalogue.offering.review');
+          const definitions = active.permissions.includes('catalogue.definition.publish') ? await offerings.definitionsFor(session) : [];
+          const definitionId = query.get('definition');
+          const chosen = definitionId ? definitions.find(d => d.id === definitionId) : undefined;
+          if (definitionId && !chosen) return respond(res, 404, { error: 'not_found' });
+          const rendered = ministryCatalogueDrawer({
+            permissions: active.permissions, view: query.get('view'), definitions, queue: reviewer ? await offerings.queue(session) : [],
+            scopeLabel: active.institution + (active.jurisdiction ? ' · ' + active.jurisdiction : ''), offering: query.get('offering'),
+            definition: chosen ? { definition: chosen, versions: await offerings.versions(chosen.id) } : undefined,
           });
           if (!rendered) return respond(res, 404, { error: 'not_found' });
           registryDrawer = rendered;
@@ -316,6 +344,32 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : path.endsWith('/reject') ? await registry.reject(session, body) : await registry.withdraw(session, body);
           const { active } = await access.profile(session);
           return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? templeSettingsUrl : entryUrl(result.templeId) });
+        }
+        case '/v1/catalogue/definitions':
+        case '/v1/catalogue/definitions/withdraw':
+        case '/v1/catalogue/offerings/adopt':
+        case '/v1/catalogue/offerings/submit':
+        case '/v1/catalogue/offerings/review': {
+          if (!offerings) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/catalogue/definitions') {
+            const result = await offerings.publish(session, body);
+            return respond(res, 201, { ...result, drawerUrl: ministryCatalogueUrl + '&definition=' + result.definition });
+          }
+          if (path === '/v1/catalogue/definitions/withdraw') {
+            const result = await offerings.withdrawDefinition(session, body);
+            return respond(res, 200, { ...result, drawerUrl: ministryCatalogueUrl + '&definition=' + result.definition });
+          }
+          if (path === '/v1/catalogue/offerings/adopt') {
+            const item = await offerings.adopt(session, body);
+            return respond(res, 201, { item, drawerUrl: catalogueUrl + '&item=' + item.id });
+          }
+          if (path === '/v1/catalogue/offerings/submit') {
+            const result = await offerings.submit(session, body);
+            return respond(res, 200, { ...result, drawerUrl: catalogueUrl + '&item=' + result.item });
+          }
+          const result = await offerings.decide(session, body);
+          return respond(res, 200, { ...result, drawerUrl: ministryCatalogueUrl });
         }
         case '/v1/access/check': {
           const body = await json(req);

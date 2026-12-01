@@ -12,6 +12,8 @@ import { mongoTicketing } from './ticketing-mongo.ts';
 import { makeTicketing } from './ticketing.ts';
 import { mongoRegistry } from './registry-mongo.ts';
 import { makeRegistry } from './registry.ts';
+import { makeOfferings } from './offerings.ts';
+import { mongoOfferings } from './offerings-mongo.ts';
 import { forwardOutbox } from './evidence.ts';
 import { clickhouseSink } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
@@ -59,10 +61,12 @@ async function launch() {
     const backfilled = await registryStore.backfill();
     if (migrated.length || backfilled.length) console.log(JSON.stringify({ registryMigrated: migrated.length, registryBackfill: backfilled.length }));
     const registry = makeRegistry(registryStore, access);
-    const ticketing = makeTicketing(await mongoTicketing(database, evidence), access, registry);
+    const ticketingStore = await mongoTicketing(database, evidence);
+    const ticketing = makeTicketing(ticketingStore, access, registry);
+    const offerings = makeOfferings(await mongoOfferings(database, evidence), ticketingStore, registryStore, access);
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
-      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry);
+      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings);
     // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
     let forwarder: NodeJS.Timeout | undefined;
     if (process.env.CLICKHOUSE_URL) {

@@ -21,6 +21,8 @@ import { makeTicketing } from '../src/ticketing.ts';
 import { memoryTicketing } from './ticketing.ts';
 import { makeRegistry, ticketingRefusal } from '../src/registry.ts';
 import { fixtureTemples, memoryRegistry } from './registry.ts';
+import { makeOfferings } from '../src/offerings.ts';
+import { memoryOfferings } from './offerings.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
 export const demoLogin = 'demo';
@@ -30,6 +32,8 @@ export const demoPerson = 'demo-operator';
 export const demoApprover = 'demo-tariff-approver';
 export const demoRegistryOperator = 'demo-registry-operator';
 export const demoRegistryApprover = 'demo-registry-approver';
+export const demoCataloguePublisher = 'demo-catalogue-publisher';
+export const demoCatalogueReviewer = 'demo-catalogue-reviewer';
 
 function demoAssignments(): Assignment[] {
   const template = Object.fromEntries(developmentAssignments('x', 'y').map(item => [item.role, item.permissions]));
@@ -85,7 +89,18 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     assignments: [registryAssignment('registry-approver', 'ka-state-demo', 'ka-dist-demo'), registryAssignment('registry-approver', 'ka-state-demo', 'ka-dist-other'),
       ...syntheticDistricts.map(d => registryAssignment('registry-approver', syntheticState, d))],
   };
-  const accounts = new Map([[account.id, account], [approver.id, approver], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover]]);
+  // Catalogue personas (illustrative roles): a statewide publisher per state, and a reviewer holding one jurisdiction-bound assignment per district.
+  const cataloguePublisher: Account = {
+    id: demoCataloguePublisher, personId: demoCataloguePublisher, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: [registryAssignment('catalogue-publisher', 'ka-state-demo'), registryAssignment('catalogue-publisher', syntheticState)],
+  };
+  const catalogueReviewer: Account = {
+    id: demoCatalogueReviewer, personId: demoCatalogueReviewer, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: [registryAssignment('catalogue-reviewer', 'ka-state-demo', 'ka-dist-demo'), registryAssignment('catalogue-reviewer', 'ka-state-demo', 'ka-dist-other'),
+      ...syntheticDistricts.map(d => registryAssignment('catalogue-reviewer', syntheticState, d))],
+  };
+  const accounts = new Map([[account.id, account], [approver.id, approver], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
+    [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer]]);
   const attempts = new Map<string, Attempt>(); const used = new Set<string>(); const sessions = new Map<string, Session>(); const audit: Audit[] = [];
   const store: Store = {
     account: async id => accounts.get(id) ?? null,
@@ -107,7 +122,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const credentials: CredentialStore = {
     async find(field, value) {
       if (field === 'login' && value === demoApprover) return approverCredential;
-      if (field === 'login' && (value === demoRegistryOperator || value === demoRegistryApprover)) return { accountId: value, login: value, passwordHash };
+      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer].includes(value)) return { accountId: value, login: value, passwordHash };
       return (field === 'login' ? credential.login : credential.demoOtpPhone) === value ? credential : null;
     },
     async limit(key, now, maximum) { const slot = key + ':' + Math.floor(now.getTime() / 60000); const count = (limits.get(slot) ?? 0) + 1; limits.set(slot, count); return count <= maximum; },
@@ -126,9 +141,11 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const registryStore = memoryRegistry(evidence, fixtureTemples(clock().toISOString()));
   const registry = makeRegistry(registryStore, access, clock);
   const moduleOpen = (institution: string, kind: string) => !ticketingRefusal(registryStore.temples.get(institution) ?? null, kind);
-  const ticketing = makeTicketing(memoryTicketing(evidence, moduleOpen, registryStore.serial), access, registry, clock);
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence, undefined, ticketing, registry);
-  return { server, audit, origin, password, evidence, mart, registryStore };
+  const ticketingStore = memoryTicketing(evidence, moduleOpen, registryStore.serial);
+  const ticketing = makeTicketing(ticketingStore, access, registry, clock);
+  const offerings = makeOfferings(memoryOfferings(evidence, ticketingStore.items, registryStore.serial, moduleOpen), ticketingStore, registryStore, access, clock);
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence, undefined, ticketing, registry, offerings);
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {
@@ -155,6 +172,7 @@ if (import.meta.main) {
     console.log('Open ' + origin + '/staff/sign-in  login: ' + demoLogin + '  password: ' + password + '  (or demo OTP ' + demoPhone + ')');
     console.log('Tariff approver login: ' + demoApprover + ' (same local demo password)');
     console.log('Registry logins: ' + demoRegistryOperator + ', ' + demoRegistryApprover + ' (same local demo password)');
+    console.log('Catalogue logins: ' + demoCataloguePublisher + ', ' + demoCatalogueReviewer + ' (same local demo password)');
     console.log('Assignments: ' + demoAssignments().map(a => a.id).join(', '));
   }, error => { console.error(String(error instanceof Error ? error.message : error)); process.exitCode = 1; });
 }

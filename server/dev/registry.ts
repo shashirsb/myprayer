@@ -26,7 +26,8 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
     async jurisdictions(stateScope) { return [...new Set([...temples.values()].filter(t => t.stateScope === stateScope).map(t => t.jurisdiction))].sort(); },
     async externalIdTaken(id) { return [...temples.values()].some(t => t.externalIds.some(e => e.scheme === id.scheme && e.value === id.value)); },
     async change(id) { const c = changes.get(id); return c ? copy(c) : null; },
-    async changes(templeId) { return [...changes.values()].filter(c => c.templeId === templeId).sort((a, b) => b.proposedAt.localeCompare(a.proposedAt)).map(copy); },
+    // Newest first; insertion order breaks ties between changes proposed in the same millisecond.
+    async changes(templeId) { return [...changes.values()].filter(c => c.templeId === templeId).reverse().sort((a, b) => b.proposedAt.localeCompare(a.proposedAt)).map(copy); },
     async pending(scope) { return [...changes.values()].filter(c => c.status === 'pending' && inScope(scope, c)).map(copy); },
     async record(event) { await evidence.append(event); },
     propose: (change, event) => write(async () => {

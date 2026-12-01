@@ -4,7 +4,7 @@ import type { CatalogueItem, Tariff, TicketingStore } from '../src/ticketing.ts'
 
 // `open(institution, kind)` is the module gate evaluated synchronously inside each write, so it is atomic with the write.
 export function memoryTicketing(evidence: EvidenceLog, open: (institution: string, kind: string) => boolean = () => true,
-  serial?: <T>(run: () => Promise<T>) => Promise<T>): TicketingStore {
+  serial?: <T>(run: () => Promise<T>) => Promise<T>): TicketingStore & { items: Map<string, CatalogueItem>; write: <T>(run: () => Promise<T>) => Promise<T> } {
   const items = new Map<string, CatalogueItem>();
   const tariffs = new Map<string, Tariff>();
   let tail: Promise<unknown> = Promise.resolve();
@@ -15,6 +15,7 @@ export function memoryTicketing(evidence: EvidenceLog, open: (institution: strin
     return result;
   }
   return {
+    items, write,
     async list(scope, id) {
       return [...items.values()].filter(item => item.institution === scope.institution &&
         (!scope.jurisdiction || item.jurisdiction === scope.jurisdiction) && (!id || item.id === id))

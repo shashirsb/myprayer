@@ -63,7 +63,8 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
     jurisdictions: async stateScope => (await temples.distinct('jurisdiction', { stateScope })).sort(),
     externalIdTaken: async (id: ExternalId) => !!await temples.countDocuments({ externalIds: { $elemMatch: id } }, { limit: 1 }),
     change: id => changes.findOne({ id }, { projection: { _id: 0 } }),
-    changes: templeId => changes.find({ templeId }, { projection: { _id: 0 } }).sort({ proposedAt: -1 }).limit(50).toArray(),
+    // Newest first; the insertion-ordered _id breaks ties between changes proposed in the same millisecond.
+    changes: templeId => changes.find({ templeId }, { projection: { _id: 0 } }).sort({ proposedAt: -1, _id: -1 }).limit(50).toArray(),
     pending: scope => changes.find({ ...scoped(scope), status: 'pending' }, { projection: { _id: 0 } }).sort({ proposedAt: 1 }).limit(200).toArray(),
     async record(event) { await evidence.append(event); },
     async propose(change, event) {

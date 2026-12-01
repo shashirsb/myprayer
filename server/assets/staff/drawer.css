@@ -20,3 +20,5 @@ ul.links{list-style:none;padding:0;margin:0 0 16px}.links li{border-bottom:1px s
 .notice{border-left:4px solid #b8860b;background:#fbf6e6;padding:.6rem .8rem;margin:.6rem 0}
 .registry-change{padding-bottom:.75rem;border-bottom:1px solid #ddd}.registry-facts dt{color:#555}
 .drawer-body fieldset{border:1px solid #ccc;border-radius:.25rem;padding:.4rem .7rem}.drawer-body form[data-drawer-form] label.check{display:inline-flex;gap:.4rem;margin-right:1rem}
+.eligibility{border:1px solid #ccc;border-radius:.25rem;padding:.4rem .8rem;margin:.6rem 0}.eligibility[data-eligible=true]{border-color:#4a7a3a}
+.eligibility h3{margin:.2rem 0}.definition{padding-bottom:.6rem;border-bottom:1px solid #ddd}.review-history{font-size:.9em;color:#444}

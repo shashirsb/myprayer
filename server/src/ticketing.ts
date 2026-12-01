@@ -9,7 +9,15 @@ import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
 import type { Resource, Scope } from './roles.ts';
 
 type TempleScope = Pick<Scope, 'institution' | 'jurisdiction'>;
-export type CatalogueItem = TempleScope & { id: string; kind: 'darshan' | 'seva'; name: string };
+// Offering review state (see offerings.ts). Items written before the publication slice have no `review` and read as 'unreviewed'.
+export type ReviewEntry = { action: 'submit' | 'approve' | 'reject'; by: string; at: string; reason: string; eventId: string; authorityReference?: string };
+export type OfferingReview = { status: 'draft' | 'submitted' | 'approved' | 'rejected'; history: ReviewEntry[] };
+export type CatalogueItem = TempleScope & {
+  id: string; kind: 'darshan' | 'seva'; name: string;
+  // 'local': drafted by the temple, offered only after its own Ministry approval. 'statewide': the temple's own instance of a
+  // published statewide definition (common metadata); prices and schedules stay with the temple.
+  source?: 'local' | 'statewide'; definitionId?: string; definitionVersion?: number; review?: OfferingReview; createdBy?: string; createdAt?: string;
+};
 export type Tariff = TempleScope & {
   id: string; itemId: string; amountMinor: number; effectiveOn: string; proposedBy: string; proposedAt: string;
   proposalReason: string; proposalEventId: string;
@@ -34,7 +42,7 @@ export interface TicketingStore {
 
 const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const indiaCalendar = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
-function localDay(date: Date) {
+export function localDay(date: Date) {
   const parts = Object.fromEntries(indiaCalendar.formatToParts(date).map(({ type, value }) => [type, value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
@@ -152,7 +160,8 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       const { kind } = body;
       if (!name || (kind !== 'darshan' && kind !== 'seva')) return refuse(op, 'invalid_item', 400);
       await gate(op, resource, kind);
-      const item: CatalogueItem = { id: randomUUID(), ...resource, kind, name };
+      const item: CatalogueItem = { id: randomUUID(), ...resource, kind, name, source: 'local', review: { status: 'draft', history: [] },
+        createdBy: op.actor.personId, createdAt: op.at.toISOString() };
       const audit = event(op, 'allowed', item, item.id, { kind });
       if (await persist(audit, () => store.create(item, audit)) === 'closed') return closed(op, resource, kind);
       return item;

@@ -228,6 +228,96 @@ await check('registry: operator onboards and proposes activation in the drawer; 
     await Promise.all(contexts.map(c => c.close()));
   }
 });
+
+await check('catalogue: statewide definition adopted and priced by the temple; local offering submitted, reviewed in-district, then listed publicly', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4, 5].map(() => browser.createBrowserContext()));
+  const [publisher, officer, admin, outsider, reviewer] = await Promise.all(contexts.map(c => c.newPage()));
+  const dialog = 'dialog[open]';
+  const stamp = Date.now().toString(36).toUpperCase();
+  const patient = async (page, assignment, login) => signIn(page, assignment, login).catch(async () => { await wait(61000); await signIn(page, assignment, login); });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const submitForm = async (page, form, fields = {}) => {
+    for (const [name, value] of Object.entries(fields)) {
+      if (name === 'effectiveOn') await page.$eval(`${dialog} form[${form}] [name=effectiveOn]`, (input, v) => { input.value = v; }, value);
+      else await page.type(`${dialog} form[${form}] [name=${name}]`, value);
+    }
+    await page.click(`${dialog} form[${form}] button[type=submit]`);
+  };
+  try {
+    // Ministry publisher publishes a statewide definition.
+    await patient(publisher, 'catalogue-publisher@ka-state-demo', process.env.DEMO_CATALOGUE_PUBLISHER ?? 'demo-catalogue-publisher');
+    await publisher.goto(base + '/ministry', { waitUntil: 'load' });
+    await publisher.click('a.card[href*="module=catalogue"]');
+    await publisher.waitForSelector(dialog + ' a[href*="view=publish"]');
+    await publisher.click(dialog + ' a[href*="view=publish"]');
+    await publisher.waitForSelector(dialog + ' form[data-form="publish"] [name=code]');
+    await publisher.select(dialog + ' form[data-form="publish"] [name=kind]', 'darshan');
+    await submitForm(publisher, 'data-form="publish"', { code: 'SW-BROWSER-' + stamp, name: 'Browser darshan ' + stamp, reason: 'Synthetic statewide definition' });
+    await publisher.waitForFunction(s => document.querySelector(s + ' [data-definition-status="published"]'), {}, dialog);
+
+    // Temple officer adopts it; it is the temple's own record and is not listed until the temple's own price is approved.
+    await patient(officer, 'temple-executive');
+    const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
+    await officer.goto(base + '/temple?area=tariff&view=statewide', { waitUntil: 'load' });
+    await officer.waitForSelector(dialog + ' form[data-form="adopt"]');
+    const adoptForms = await officer.$$(dialog + ' section.definition');
+    let adopted = false;
+    for (const section of adoptForms) if ((await section.evaluate(el => el.textContent)).includes('Browser darshan ' + stamp)) { await (await section.$('button[type=submit]')).click(); adopted = true; break; }
+    assert.ok(adopted, 'definition offered for adoption');
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-review-status="not_required"]'), {}, dialog);
+    assert.ok(await officer.$(dialog + ' [data-reason="no_effective_tariff"]'));
+    await submitForm(officer, 'action$="/v1/ticketing/tariffs"', { amount: '45', effectiveOn: today, reason: 'Synthetic temple rate' });
+    await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('45.00 · Awaiting approval'), {}, dialog);
+    const adoptedUrl = officer.url();
+    await patient(admin, 'appointed-administrator@kabbalamma-demo', process.env.DEMO_TARIFF_APPROVER ?? 'demo-tariff-approver');
+    await admin.goto(adoptedUrl, { waitUntil: 'load' });
+    await submitForm(admin, 'action$="tariffs/approve"', { reason: 'Synthetic tariff decision' });
+    await admin.waitForFunction(s => document.querySelector(s + ' [data-eligible="true"]'), {}, dialog);
+    const publicAfterAdopt = await (await fetch(base + '/v1/public/temples/' + code + '/offerings')).json();
+    assert.ok(publicAfterAdopt.offerings.some(o => o.name === 'Browser darshan ' + stamp && o.amountMinor === 4500), JSON.stringify(publicAfterAdopt));
+
+    // Local offering: drafted, priced and submitted; it stays unlisted while pending.
+    await officer.goto(base + '/temple?area=tariff&view=new', { waitUntil: 'load' });
+    await officer.waitForSelector(dialog + ' [name=name]');
+    await officer.type(dialog + ' [name=name]', 'Browser local seva ' + stamp);
+    await officer.select(dialog + ' [name=kind]', 'seva');
+    await officer.click(dialog + ' button[type=submit]');
+    await officer.waitForSelector(dialog + ' form[data-form="submit"]');
+    await submitForm(officer, 'action$="/v1/ticketing/tariffs"', { amount: '25', effectiveOn: today, reason: 'Synthetic local rate' });
+    await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('25.00 · Awaiting approval'), {}, dialog);
+    const localUrl = officer.url();
+    await submitForm(officer, 'data-form="submit"', { reason: 'Synthetic local offering' });
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-review-status="submitted"]'), {}, dialog);
+    await admin.goto(localUrl, { waitUntil: 'load' });
+    await submitForm(admin, 'action$="tariffs/approve"', { reason: 'Synthetic tariff decision' });
+    await admin.waitForFunction(s => document.querySelector(s + ' [data-reason="offering_not_approved"]'), {}, dialog);
+    const pendingPublic = await (await fetch(base + '/v1/public/temples/' + code + '/offerings')).json();
+    assert.ok(!pendingPublic.offerings.some(o => o.name.startsWith('Browser local seva')), 'a pending offering is not public even with an approved price');
+
+    // Reviewers: another district sees nothing; the in-district reviewer approves for this temple only, without seeing prices.
+    await patient(outsider, 'catalogue-reviewer@ka-state-demo@ka-dist-other', process.env.DEMO_CATALOGUE_REVIEWER ?? 'demo-catalogue-reviewer');
+    await outsider.goto(base + '/ministry?module=catalogue', { waitUntil: 'load' });
+    assert.ok(!(await outsider.content()).includes('Browser local seva ' + stamp));
+    await patient(reviewer, 'catalogue-reviewer@ka-state-demo@ka-dist-demo', process.env.DEMO_CATALOGUE_REVIEWER ?? 'demo-catalogue-reviewer');
+    await reviewer.goto(base + '/ministry', { waitUntil: 'load' });
+    await reviewer.click('a.card[href*="module=catalogue"]');
+    await reviewer.waitForFunction((s, name) => [...document.querySelectorAll(s + ' a')].some(a => a.textContent.includes(name)), {}, dialog, 'Browser local seva ' + stamp);
+    const offeringLink = await reviewer.$$eval(dialog + ' a[href*="offering="]', (links, name) => links.find(a => a.textContent.includes(name))?.getAttribute('href'), 'Browser local seva ' + stamp);
+    assert.equal((await outsider.goto(base + offeringLink, { waitUntil: 'load' })).status(), 404);
+    await reviewer.click(`${dialog} a[href="${offeringLink}"]`);
+    await reviewer.waitForSelector(dialog + ' form[data-form="approve"] [name=reason]');
+    const reviewText = await reviewer.$eval(dialog, d => d.textContent);
+    assert.ok(!/25\.00|2500|Synthetic local rate/.test(reviewText), 'the reviewer does not see the temple\'s prices');
+    await submitForm(reviewer, 'data-form="approve"', { reason: 'Synthetic offering decision' });
+    await reviewer.waitForFunction((s, name) => !document.querySelector(s)?.textContent.includes(name), {}, dialog, 'Browser local seva ' + stamp);
+    const listed = await (await fetch(base + '/v1/public/temples/' + code + '/offerings')).json();
+    assert.ok(listed.offerings.some(o => o.name === 'Browser local seva ' + stamp && o.amountMinor === 2500), JSON.stringify(listed));
+    await officer.goto(localUrl, { waitUntil: 'load' });
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-eligible="true"]') && document.querySelector(s + ' [data-review-status="approved"]'), {}, dialog);
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
 await browser.close();
 console.log(JSON.stringify(results, null, 1));
 if (results.some(r => !r.ok)) process.exit(1);
