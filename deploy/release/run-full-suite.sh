@@ -25,6 +25,8 @@ run_stage() { # name description command...
 }
 not_run() { status[$1]=NOT_RUN; detail[$1]=$2; note ""; note "=== [$1] NOT_RUN: $2"; }
 
+# A crash of the runner itself must never look like a result: without a recorded final status this guard records failure.
+trap 'rc=$?; [ -f "$OUT/final-status.txt" ] || { echo "1 $sha runner-crashed-at-line-${LINENO}" > "$OUT/final-status.txt"; echo "FINAL EXIT STATUS: 1 (runner crashed before finishing)" | tee -a "$OUT/summary.txt"; exit 1; }' EXIT
 # ---- candidate identity: the exact commit, on a clean tree --------------------------------------------------------------------------------------------
 note "candidate: $sha  ($(git log -1 --format=%s | cut -c1-80))"
 if [ -n "$(git status --porcelain)" ]; then note "WARNING: working tree is not clean; this run does not describe commit $sha"; dirty=1; else dirty=0; fi
@@ -49,8 +51,8 @@ run_stage server "type-check and full server suite (RBAC matrix included)" stage
 run_stage release "release script scenarios (stubbed host)" bash "$repo/deploy/release/test-release.sh"
 
 # ---- 3 browser -----------------------------------------------------------------------------------------------------------------------------------------
-stage_browser() {
-  local tmp demo=; tmp=$(mktemp -d); trap 'kill "$demo" 2>/dev/null; rm -rf "$tmp"' RETURN
+stage_browser() (   # subshell: its cleanup trap cannot leak into the rest of the runner
+  tmp=$(mktemp -d); demo=; trap 'kill "$demo" 2>/dev/null; rm -rf "$tmp"' EXIT
   npm install --prefix "$tmp" --no-audit --no-fund puppeteer-core@24 >/dev/null || return 1
   cp "$repo"/deploy/wave2/test-ui.mjs "$repo"/server/dev/browser/{lifecycle-ui,roster-ui}.mjs "$tmp/"
   ( cd "$repo/server" && MYPRAYER_DEMO_MODE=local MYPRAYER_ENVIRONMENT=development NODE_ENV=development PORT=8090 exec node dev/demo.ts >"$tmp/demo.log" 2>&1 ) & demo=$!
@@ -58,7 +60,7 @@ stage_browser() {
   node "$tmp/test-ui.mjs" || return 1
   ( cd "$repo/server" && node "$tmp/lifecycle-ui.mjs" ) || return 1
   ( cd "$repo/server" && node "$tmp/roster-ui.mjs" ) || return 1
-}
+)
 if [ "${SKIP_BROWSER:-}" = 1 ]; then not_run browser "SKIP_BROWSER=1"; else
   for c in "${CHROME_BIN:-}" "$(command -v google-chrome 2>/dev/null)" "$(command -v chromium 2>/dev/null)" "$(command -v chromium-browser 2>/dev/null)" "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; do
     [ -n "$c" ] && [ -x "$c" ] && { CHROME_BIN=$c; break; }; done
