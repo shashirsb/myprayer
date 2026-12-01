@@ -199,7 +199,7 @@ rm -rf "$work/relcopy"; cp -R "$here" "$work/relcopy"; sed -i.bak 's/^setup_netw
 st=$(harness_run "$work/relcopy"); [ "$st" = 1 ] && grep -q "required helper 'setup_network' is not defined" "$work/h.out" && [ ! -s "$work/h.log" ] || fail "missing setup function not caught before Docker"
 
 # ClickHouse answer parsing used by the Docker harness (no Docker needed): privileges as a set, authentication refusals, and a wrong user/table/extra grant.
-eval "$(sed -n '/^grants_ok()/,/^}/p;/^auth_rejected()/,/^}/p' "$here/test-private-clickhouse.sh")"
+eval "$(sed -n '/^grants_ok()/,/^}/p;/^auth_rejected()/,/^}/p;/^access_denied()/,/^}/p' "$here/test-private-clickhouse.sh")"
 t=default.myprayer_audit_events; u=myprayer_app
 grants_ok "200 GRANT SELECT, INSERT ON $t TO $u" $u $t || fail "ClickHouse's own privilege order (SELECT, INSERT) must be accepted"
 # the real shapes of the server's answer: the observed trailing space, a trailing newline, mixed surrounding whitespace, and the status line followed by a newline
@@ -227,5 +227,35 @@ auth_rejected "200 Authentication failed: password is incorrect" && fail "a succ
 auth_rejected "403 Code: 497 ACCESS_DENIED Not enough privileges" && fail "an authorization denial is not an authentication refusal"
 grep -q 'SHOW GRANTS FOR $APP_USER" full)' "$here/test-private-clickhouse.sh" || fail "the exact-grants check must request the full, untruncated response"
 ! grep -E 'SHOW GRANTS' "$here/test-private-clickhouse.sh" | grep -vq ' full)' || fail "every SHOW GRANTS request must ask for the full response"
+
+# access_denied: the observed ClickHouse 24.8.14.39 answer and the 403 form are accepted; everything else is not
+acc="Code: 497. DB::Exception: myprayer_app: Not enough privileges. To execute this query, it's necessary to have the grant DROP TABLE ON default.myprayer_audit_events. (ACCESS_DENIED)"
+access_denied "500 $acc" || fail "the observed 500 + code 497 answer must be accepted"
+access_denied "403 $acc" || fail "403 + code 497 must be accepted"
+access_denied "500 $(printf '%s\n' "$acc")" || fail "a trailing newline must be accepted"
+access_denied "500 Code: 497. DB::Exception: x (ACCESS_DENIED) (version 24.8.14.39 (official build))" || fail "a version suffix must be accepted"
+access_denied "500 Internal Server Error" && fail "a generic 500 was accepted"
+access_denied "500" && fail "a bare 500 was accepted"
+access_denied "500 Code: 60. DB::Exception: Table default.x does not exist. (UNKNOWN_TABLE)" && fail "another ClickHouse code was accepted"
+access_denied "500 Code: 497. DB::Exception: something else (UNKNOWN_TABLE)" && fail "code 497 without ACCESS_DENIED was accepted"
+access_denied "500 Code: 516. DB::Exception: Authentication failed (AUTHENTICATION_FAILED)" && fail "an authentication failure was accepted as an authorization denial"
+access_denied "500 Not enough privileges (ACCESS_DENIED)" && fail "ACCESS_DENIED text without the 497 code was accepted"
+access_denied "500 Error text mentioning Code: 497. and (ACCESS_DENIED) in the middle" && fail "a 497 mention that is not the exception was accepted"
+for st in 200 201 204 301 302 400 401 404 502 503; do access_denied "$st $acc" && fail "status $st with a 497 body was accepted"; done
+access_denied "200 " && fail "an empty success was accepted"
+grep -q 'access_denied "$r"' "$here/test-private-clickhouse.sh" && grep -q '"$stmt" full)' "$here/test-private-clickhouse.sh" || fail "the denial loop must use access_denied on the full response"
+grep -q 'denial mismatches' "$here/test-private-clickhouse.sh" || fail "the denial loop must report every mismatch"
+grep -q '403\\ \*ACCESS_DENIED' "$here/test-private-clickhouse.sh" && fail "the old 403-only denial pattern is still present"
+
+# the real denial loop, run with a stubbed sql(): two statements are denied, three are not -> ONE failure message that lists every mismatch
+loopsrc=$(sed -n '/^bad=""/,/^\[ -z "\$bad" \]/p' "$here/test-private-clickhouse.sh")
+[ -n "$loopsrc" ] || fail "could not extract the denial loop"
+run_loop() { ( fail() { echo "FAILED:$1"; exit 1; }; APP_USER=app pw=x; sql() { eval "$STUB"; }; eval "$loopsrc"; echo LOOP_OK ); }
+okbody="Code: 497. DB::Exception: app: Not enough privileges. (ACCESS_DENIED)"
+STUB='echo "500 $okbody"'; out=$(okbody=$okbody STUB="$STUB" run_loop) || fail "all-denied loop failed: $out"; case "$out" in *LOOP_OK*) ;; *) fail "all-denied loop did not complete";; esac
+STUB='case "$3" in "CREATE USER z") echo "200 ";; "TRUNCATE TABLE"*) echo "500 Internal Server Error";; "SELECT count() FROM default.mp_other") echo "500 Code: 60. DB::Exception: x (UNKNOWN_TABLE)";; *) echo "403 $okbody";; esac'
+out=$(okbody=$okbody STUB="$STUB" run_loop) && fail "a loop with undenied statements passed"
+for m in "CREATE USER z" "TRUNCATE TABLE myprayer_audit_events" "default.mp_other"; do case "$out" in *"$m"*) ;; *) fail "the mismatch report omits: $m";; esac; done
+case "$out" in *"DROP TABLE"*) fail "a denied statement was reported as a mismatch";; esac
 
 echo "release script tests passed"

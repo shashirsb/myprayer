@@ -61,6 +61,16 @@ grants_ok() { # "<status> <body>" user table
   privs=${body#GRANT }; privs=${privs%% ON *}
   [ "$(printf '%s' "$privs" | tr -d ' ' | tr ',' '\n' | sort | tr '\n' ',')" = "INSERT,SELECT," ]
 }
+# An authorization denial is proven by ClickHouse's own answer, not by the HTTP status: the status is 403 or (ClickHouse 24.8) 500, and the body, taken from the
+# full untruncated response, must be the exception "Code: 497. DB::Exception: ..." ending in (ACCESS_DENIED). Any success status, any other code and a bare 500 fail.
+access_denied() { # "<status> <body>"
+  local r=$1 body
+  case "${r%% *}" in 403|500) ;; *) return 1;; esac
+  body=${r#* }; body=${body#"${body%%[![:space:]]*}"}
+  case "$body" in "Code: 497. DB::Exception:"*) ;; *) return 1;; esac
+  case "$body" in *"(ACCESS_DENIED)"*) return 0;; esac
+  return 1
+}
 # A wrong password is refused with HTTP 401 or 403 (ClickHouse answers 403 with code 516) and never with a success status.
 auth_rejected() { # "<status> <body>"
   case "${1%% *}" in 401|403) ;; *) return 1;; esac
@@ -109,9 +119,13 @@ r=$(sql myprayer_admin "$apw" "SHOW GRANTS FOR $APP_USER" full); grants_ok "$r" 
 echo "ok: application login holds exactly INSERT and SELECT on the mart table ($r)"
 # A table that really exists but that the application login has no grant on, so the denial is an access decision and not "unknown table".
 r=$(sql myprayer_admin "$apw" "CREATE TABLE IF NOT EXISTS default.mp_other (a UInt8) ENGINE=Memory"); [ "${r%% *}" = 200 ] || fail "could not create the control table: $r"
+bad=""
 for stmt in "DROP TABLE myprayer_audit_events" "CREATE TABLE default.x (a UInt8) ENGINE=Memory" "SELECT 1 FROM system.users LIMIT 1" "CREATE USER z" "TRUNCATE TABLE myprayer_audit_events" "SELECT count() FROM default.mp_other"; do
-  r=$(sql "$APP_USER" "$pw" "$stmt"); case "$r" in 403\ *ACCESS_DENIED*|403\ *"Not enough privileges"*) ;; *) fail "application login was not denied for: $stmt -> $r";; esac
+  r=$(sql "$APP_USER" "$pw" "$stmt" full)
+  access_denied "$r" || bad="$bad
+  NOT DENIED by ACCESS_DENIED (497): $stmt -> $(printf '%s' "$r" | tr '\n' ' ' | cut -c1-300)"
 done
-echo "ok: application login is denied (403 ACCESS_DENIED) for DROP, CREATE, TRUNCATE, system.users, user management and another existing table"
+[ -z "$bad" ] || fail "application login denial mismatches:$bad"
+echo "ok: application login is denied (ClickHouse code 497 ACCESS_DENIED) for DROP, CREATE, TRUNCATE, system.users, user management and another existing table"
 r=$(sql "$APP_USER" "wrong-password" "SELECT 1"); auth_rejected "$r" || fail "wrong password not rejected: $r"; echo "ok: wrong password rejected ($r)"
 echo "private ClickHouse tests passed"
