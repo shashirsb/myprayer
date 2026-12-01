@@ -61,9 +61,7 @@ setup_tls() {
   issue localhost "$TLS" 'DNS:localhost,IP:127.0.0.1'
   issue "$CH_NAME" "$CHTLS" "DNS:$CH_NAME"
   chmod 0644 "$CHTLS/server.crt"
-  # The ClickHouse image runs as uid 101 and must read its key; nothing else can.
-  chown 101:101 "$CHTLS/server.key" 2>/dev/null || true; chmod 0400 "$CHTLS/server.key"
-  [ "${MYPRAYER_HOST_TEST:-}" = 1 ] && chmod 0444 "$CHTLS/server.key"   # scratch directory on a developer machine: not root, uid 101 cannot be assigned
+  # Ownership and modes of the ClickHouse TLS directory are applied (and verified) in setup_clickhouse, once the image has told us its service identity.
   install -m 0644 "$TLS/ca.crt" "$LIB/pilot-ca.crt"          # public certificate only, for the owner's Mac
   if [ "${MYPRAYER_HOST_TEST:-}" != 1 ]; then
     install -m 0644 "$TLS/ca.crt" /usr/local/share/ca-certificates/myprayer-pilot-ca.crt && update-ca-certificates >/dev/null   # the release health check runs curl here
@@ -119,6 +117,43 @@ ch_write_config() {
 </clickhouse>
 X
 }
+# ---- ClickHouse TLS directory: service identity, ownership, verification ------------------------------------------------------------------------------
+# The mounted directory must be traversable by the ClickHouse service group and its key readable by the service user only. Nothing here ignores an error.
+# MYPRAYER_TLS_FIX_VIA_DOCKER=1 (tests on a developer machine without root) runs the same script as root in a throwaway container with the directory mounted.
+tls_run() { # script uid gid  -> runs with $1=dir
+  local script=$1
+  if [ "${MYPRAYER_TLS_FIX_VIA_DOCKER:-}" = 1 ]; then
+    docker run --rm -u 0 -v "$CHTLS:/t" "${HELPER_IMAGE:-alpine:3.20}" sh -ec "$script" _ /t "$2" "$3"
+  else
+    sh -ec "$script" _ "$CHTLS" "$2" "$3"
+  fi
+}
+ch_identity() { # sets CH_UID CH_GID from the image itself (never assumed)
+  CH_UID=$(docker run --rm --entrypoint id "$CH_IMAGE" -u clickhouse 2>/dev/null) && CH_GID=$(docker run --rm --entrypoint id "$CH_IMAGE" -g clickhouse 2>/dev/null) \
+    || { say "cannot read the clickhouse service identity from $CH_IMAGE"; return 1; }
+  case "$CH_UID$CH_GID" in ''|*[!0-9]*) say "unexpected service identity uid=$CH_UID gid=$CH_GID"; return 1;; esac
+  [ "$CH_UID" != 0 ] && [ "$CH_GID" != 0 ] || { say "refusing to run ClickHouse as root (uid=$CH_UID gid=$CH_GID)"; return 1; }
+}
+apply_tls_ownership() {
+  local fix='cd "$1" && chown 0:"$3" . && chmod 0750 . && chown 0:"$3" server.crt && chmod 0644 server.crt && chown "$2":"$3" server.key && chmod 0400 server.key'
+  tls_run "$fix" "$CH_UID" "$CH_GID" || { say "FAILED to set ownership/modes on $CHTLS (needs root, or MYPRAYER_TLS_FIX_VIA_DOCKER=1 in tests)"; return 1; }
+  local want="0:$CH_GID 750
+0:$CH_GID 644
+$CH_UID:$CH_GID 400" got
+  got=$(tls_run 'cd "$1" && stat -c "%u:%g %a" . server.crt server.key' "$CH_UID" "$CH_GID") || { say "cannot read back modes on $CHTLS"; return 1; }
+  [ "$got" = "$want" ] || { say "TLS directory ownership/modes are wrong. expected:"; echo "$want"; say "got:"; echo "$got"; return 1; }
+  chmod 0644 "$CHCONF/config.d/10-myprayer.xml" || { say "cannot make the ClickHouse config readable"; return 1; }
+}
+# From inside the RUNNING service container, as the service identity and as an unrelated identity. Same mount, same ids as release.
+verify_tls_in_container() {
+  local d=/etc/clickhouse-server/tls
+  docker exec -u "$CH_UID:$CH_GID" "$CH_NAME" sh -c "test -x $d && test -r $d/server.crt && test -r $d/server.key" \
+    || { say "service identity $CH_UID:$CH_GID cannot traverse $d or read its key inside the container"; return 1; }
+  if docker exec -u 65534:65534 "$CH_NAME" sh -c "test -r $d/server.key || test -x $d" 2>/dev/null; then
+    say "an unrelated identity (65534) can reach the TLS key or directory inside the container"; return 1
+  fi
+  [ "$(docker exec "$CH_NAME" stat -c '%u:%g %a' "$d/server.key")" = "$CH_UID:$CH_GID 400" ] || { say "key ownership/mode inside the container is not $CH_UID:$CH_GID 400"; return 1; }
+}
 setup_network() {
   docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK" >/dev/null
 }
@@ -127,17 +162,22 @@ setup_clickhouse() {
   [ -s "$ETC/clickhouse-admin.pw" ] || ( umask 077; hexkey > "$ETC/clickhouse-admin.pw" )
   [ -s "$ETC/clickhouse-app.pw" ] || ( umask 077; hexkey > "$ETC/clickhouse-app.pw" )
   ch_write_config
+  docker image inspect "$CH_IMAGE" >/dev/null 2>&1 || docker pull "$CH_IMAGE" >/dev/null
+  ch_identity; apply_tls_ownership
   if ! docker inspect "$CH_NAME" >/dev/null 2>&1; then
-    docker pull "$CH_IMAGE" >/dev/null
+    local extra_run=()
+    # Test hook only: a second DNS name for the same container, set when it first joins the network. Release never sets it.
+    [ -z "${CH_NETWORK_ALIAS:-}" ] || extra_run+=(--network-alias "$CH_NETWORK_ALIAS")
     # No -p / --publish: the only way in is the private network. The admin login exists only inside the container's data directory.
-    docker run -d --name "$CH_NAME" --network "$NETWORK" --restart unless-stopped --memory "$CH_MEMORY" --ulimit nofile=262144:262144 \
+    docker run -d --name "$CH_NAME" --network "$NETWORK" ${extra_run[@]+"${extra_run[@]}"} --restart unless-stopped --memory "$CH_MEMORY" --ulimit nofile=262144:262144 \
       -e CLICKHOUSE_USER=myprayer_admin -e CLICKHOUSE_PASSWORD="$(cat "$ETC/clickhouse-admin.pw")" -e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1 \
       -v "$CHDATA:/var/lib/clickhouse" -v "$CHCONF/config.d/10-myprayer.xml:/etc/clickhouse-server/config.d/10-myprayer.xml:ro" \
       -v "$CHTLS:/etc/clickhouse-server/tls:ro" "$CH_IMAGE" >/dev/null
   fi
   local ready= i
   for i in $(seq 1 "${CH_READY_TRIES:-90}"); do ch_admin -q 'SELECT 1' >/dev/null 2>&1 && { ready=1; break; }; sleep 1; done
-  [ -n "$ready" ] || { say "ClickHouse did not become ready"; return 1; }
+  [ -n "$ready" ] || { say "ClickHouse did not become ready"; docker logs --tail 15 "$CH_NAME" 2>&1 | sed -E 's/(password|PASSWORD)[^ ]*/\1=***/' ; return 1; }
+  verify_tls_in_container
   # Mart table plus the application login (INSERT and SELECT on that one table; no DDL, no other table, no user management).
   { mart_ddl | grep -v '^# MART_DDL_'; echo ';'
     echo "CREATE USER IF NOT EXISTS $APP_USER IDENTIFIED WITH sha256_password BY '$(cat "$ETC/clickhouse-app.pw")';"
