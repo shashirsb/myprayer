@@ -134,11 +134,18 @@ const formErrors = {
   ticketing_suspended: 'E-ticketing is suspended for this temple.',
   service_kind_not_enabled: 'This service type is not enabled for this temple.',
   invalid_onboarding: 'Enter a permanent temple ID, a name, a jurisdiction in your scope and a reason.',
-  invalid_module_change: 'Choose an allowed module state, at least one service type unless disabling, a real change and a reason.',
+  invalid_module_change: 'Choose an allowed module state, at least one service type unless retiring, a real change and a reason.',
   temple_id_taken: 'That temple ID is already registered. Temple IDs are permanent and unique.',
   change_already_pending: 'A change for this temple is already awaiting approval.',
   change_already_decided: 'This change has already been decided.',
   registry_changed_since_proposal: 'The temple record changed after this proposal. Propose the change again.',
+  registry_changed_since_read: 'The temple record changed. Reopen the drawer and try again.',
+  invalid_module_step: 'Choose at least one service type, give a reason and make a real change.',
+  invalid_decision_reason: 'Enter a reason for the decision.',
+  external_id_taken: 'That government code is already recorded for another temple.',
+  not_the_proposer: 'Only the person who proposed this change can withdraw it.',
+  ticketing_not_configured: 'E-ticketing has been requested but not set up for this temple yet.',
+  ticketing_retired: 'E-ticketing is retired for this temple.',
 };
 
 document.addEventListener('submit', async event => {

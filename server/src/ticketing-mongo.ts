@@ -2,9 +2,14 @@ import { MongoServerError } from 'mongodb';
 import type { ClientSession, Db } from 'mongodb';
 import { EvidenceContention } from './evidence-mongo.ts';
 import type { mongoEvidence } from './evidence-mongo.ts';
+import { writableStates } from './registry.ts';
+import type { TempleRecord } from './registry.ts';
 import type { CatalogueItem, Tariff, TicketingStore } from './ticketing.ts';
 
-export async function mongoTicketing(db: Db, evidence: Awaited<ReturnType<typeof mongoEvidence>>): Promise<TicketingStore> {
+class Closed extends Error {}
+// `afterSnapshot` is a test hook (replica-set race check only): it runs inside the transaction after the snapshot is taken and
+// before the module fence, to force a registry transition to commit in between.
+export async function mongoTicketing(db: Db, evidence: Awaited<ReturnType<typeof mongoEvidence>>, hooks: { afterSnapshot?: () => Promise<void> } = {}): Promise<TicketingStore> {
   const items = db.collection<CatalogueItem>('ticketing_items');
   const tariffs = db.collection<Tariff>('ticketing_tariffs');
   await Promise.all([
@@ -13,13 +18,24 @@ export async function mongoTicketing(db: Db, evidence: Awaited<ReturnType<typeof
     tariffs.createIndex({ id: 1 }, { unique: true }),
     tariffs.createIndex({ institution: 1, itemId: 1, effectiveOn: -1 }, { unique: true, name: 'one_revision_per_date' }),
   ]);
-  const transaction = async <T>(run: (session: ClientSession) => Promise<T>): Promise<T> => {
+  const registry = db.collection<TempleRecord>('temple_registry');
+  const transaction = async <T>(run: (session: ClientSession) => Promise<T>): Promise<T | 'closed'> => {
     for (let attempt = 0; ; attempt++) {
       try { return await db.client.withSession(session => session.withTransaction(() => run(session))); }
       catch (error) {
+        if (error instanceof Closed) return 'closed';
         if (!(error instanceof EvidenceContention) || attempt >= 19) throw error;
       }
     }
+  };
+  // Module fence: a conditional write to the temple's registry record. It matches only while the module allows the kind, and because it
+  // writes the record, a concurrent registry transition and this write conflict; whichever commits second re-runs on the new state.
+  const fence = async (institution: string, kind: string, session: ClientSession) => {
+    await registry.findOne({ id: institution }, { session, projection: { _id: 1 } });
+    await hooks.afterSnapshot?.();
+    const open = await registry.updateOne({ id: institution, 'ticketing.state': { $in: [...writableStates] }, 'ticketing.kinds': kind },
+      { $inc: { writeFence: 1 } }, { session });
+    if (!open.matchedCount) throw new Closed();
   };
 
   return {
@@ -31,14 +47,17 @@ export async function mongoTicketing(db: Db, evidence: Awaited<ReturnType<typeof
     tariff: id => tariffs.findOne({ id }, { projection: { _id: 0 } }),
     async record(event) { await evidence.append(event); },
     async create(item, event) {
-      await transaction(async session => {
+      return transaction(async session => {
+        await fence(item.institution, item.kind, session);
         await items.insertOne(item, { session, forceServerObjectId: true });
         await evidence.append(event, session);
+        return 'saved' as const;
       });
     },
-    async propose(tariff, event) {
+    async propose(tariff, event, kind) {
       try {
         return await transaction(async session => {
+          await fence(tariff.institution, kind, session);
           const proposal = await evidence.append(event, session);
           await tariffs.insertOne({ ...tariff, proposalEventId: proposal.id }, { session });
           return 'saved' as const;
@@ -48,8 +67,9 @@ export async function mongoTicketing(db: Db, evidence: Awaited<ReturnType<typeof
         throw error;
       }
     },
-    async approve(tariff, approval, event) {
+    async approve(tariff, approval, event, kind) {
       return transaction(async session => {
+        await fence(tariff.institution, kind, session);
         const updated = await tariffs.updateOne({ id: tariff.id, institution: tariff.institution, approval: { $exists: false } }, { $set: { approval } }, { session });
         if (!updated.modifiedCount) return 'conflict';
         await evidence.append(event, session);

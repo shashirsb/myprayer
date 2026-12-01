@@ -2,11 +2,14 @@
 import type { EvidenceLog } from '../src/evidence.ts';
 import type { CatalogueItem, Tariff, TicketingStore } from '../src/ticketing.ts';
 
-export function memoryTicketing(evidence: EvidenceLog): TicketingStore {
+// `open(institution, kind)` is the module gate evaluated synchronously inside each write, so it is atomic with the write.
+export function memoryTicketing(evidence: EvidenceLog, open: (institution: string, kind: string) => boolean = () => true,
+  serial?: <T>(run: () => Promise<T>) => Promise<T>): TicketingStore {
   const items = new Map<string, CatalogueItem>();
   const tariffs = new Map<string, Tariff>();
   let tail: Promise<unknown> = Promise.resolve();
   function write<T>(run: () => Promise<T>) {
+    if (serial) return serial(run);
     const result = tail.then(run);
     tail = result.catch(() => undefined);
     return result;
@@ -21,14 +24,19 @@ export function memoryTicketing(evidence: EvidenceLog): TicketingStore {
     async item(id) { return items.get(id) ?? null; },
     async tariff(id) { return tariffs.get(id) ?? null; },
     async record(event) { await evidence.append(event); },
-    create: (item, event) => write(async () => { await evidence.append(event); items.set(item.id, item); }),
-    propose: (tariff, event) => write(async () => {
+    create: (item, event) => write(async () => {
+      if (!open(item.institution, item.kind)) return 'closed' as const;
+      await evidence.append(event); items.set(item.id, item); return 'saved' as const;
+    }),
+    propose: (tariff, event, kind) => write(async () => {
+      if (!open(tariff.institution, kind)) return 'closed';
       if ([...tariffs.values()].some(t => t.itemId === tariff.itemId && t.effectiveOn === tariff.effectiveOn)) return 'conflict';
       const proposal = await evidence.append(event);
       tariffs.set(tariff.id, { ...tariff, proposalEventId: proposal.id });
       return 'saved';
     }),
-    approve: (tariff, approval, event) => write(async () => {
+    approve: (tariff, approval, event, kind) => write(async () => {
+      if (!open(tariff.institution, kind)) return 'closed';
       if (tariffs.get(tariff.id)?.approval) return 'conflict';
       await evidence.append(event);
       tariffs.set(tariff.id, { ...tariff, approval });

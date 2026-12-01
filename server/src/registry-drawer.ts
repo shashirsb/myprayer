@@ -1,6 +1,6 @@
 import { drawer, escapeHtml } from './drawer.ts';
 import { serviceKinds } from './registry.ts';
-import type { RegistryChange, TempleRecord, TicketingSettings } from './registry.ts';
+import type { ModuleState, RegistryChange, TempleRecord, TicketingSettings } from './registry.ts';
 
 export const registryUrl = '/ministry?module=registry';
 export const entryUrl = (id: string) => registryUrl + '&entry=' + encodeURIComponent(id);
@@ -10,29 +10,45 @@ const catalogueUrl = '/temple?area=tariff&view=catalogue';
 
 const link = (url: string, label: string) => `<a data-drawer-link href="${escapeHtml(url)}">${escapeHtml(label)} ›</a>`;
 const reasonField = '<label>Reason <textarea name="reason" maxlength="250" required></textarea></label>';
-const form = (endpoint: string, fields: string, label: string) =>
-  `<form data-drawer-form action="/v1/registry/${endpoint}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
-const stateLabel: Record<string, string> = { disabled: 'Disabled', setup: 'Set-up (staff catalogue only)', live: 'Live', suspended: 'Suspended', none: 'Not registered' };
+const form = (endpoint: string, fields: string, label: string, name = '') =>
+  `<form data-drawer-form${name ? ` data-form="${name}"` : ''} action="/v1/registry/${endpoint}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
+const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
+export const stateLabel: Record<string, string> = {
+  not_requested: 'Not requested', requested: 'Requested', configuring: 'Configuring (staff drafts only)', awaiting_approval: 'Awaiting Ministry approval',
+  active: 'Active', suspended: 'Suspended', retired: 'Retired', none: 'Not registered',
+  disabled: 'Not requested', setup: 'Configuring (staff drafts only)', live: 'Active',
+};
 export const describeSettings = (settings: TicketingSettings) =>
-  `${stateLabel[settings.state]}${settings.kinds.length ? ' · ' + settings.kinds.join(', ') : ''}`;
-const allowed: Record<string, string[]> = { disabled: ['setup'], setup: ['live', 'disabled'], live: ['suspended'], suspended: ['live', 'setup', 'disabled'] };
+  `${stateLabel[settings.state] ?? settings.state}${settings.kinds.length ? ' · ' + settings.kinds.join(', ') : ''}`;
+const ministryTargets: Record<string, ModuleState[]> = {
+  not_requested: ['configuring', 'retired'], requested: ['configuring', 'retired'], configuring: ['active', 'retired'], awaiting_approval: [],
+  active: ['suspended', 'retired'], suspended: ['active', 'configuring', 'retired'], retired: ['configuring'],
+};
+const kindBoxes = (current: readonly string[]) => serviceKinds.map(kind =>
+  `<label class="check"><input type="checkbox" name="${kind}"${current.includes(kind) ? ' checked' : ''}> ${kind === 'darshan' ? 'Darshan' : 'Seva'}</label>`).join('');
+const outcomeLabel = { pending: 'Awaiting decision', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' } as const;
+const kindLabel = { onboard: 'Onboarding', ticketing: 'Ministry module change', activation: 'Temple activation request' } as const;
 
-function changeSection(change: RegistryChange, canApprove: boolean) {
+function changeSection(change: RegistryChange, options: { decide?: boolean; withdraw?: boolean }) {
   const before = change.before ? describeSettings(change.before.ticketing) : 'No registry record';
   const after = change.kind === 'onboard' ? `New temple "${change.proposed.name}" · ${describeSettings(change.proposed.ticketing)}` : describeSettings(change.proposed.ticketing);
-  const status = change.status === 'pending' ? 'Awaiting approval' : 'Approved';
-  const decision = change.decision ? `<dt>Approved by</dt><dd>${escapeHtml(change.decision.by)}</dd><dt>Decision reason</dt><dd>${escapeHtml(change.decision.reason)}</dd>` +
-    `<dt>Authority</dt><dd>${escapeHtml(change.decision.authorityReference)}</dd>` : '';
-  const approve = change.status === 'pending' && canApprove
-    ? form('changes/approve', `<input type="hidden" name="change" value="${escapeHtml(change.id)}">${reasonField}`, 'Approve change') : '';
-  return `<section class="registry-change"><h3>${change.kind === 'onboard' ? 'Onboarding' : 'Ticketing module'} · ${status}</h3><dl>` +
+  const decision = change.decision ? `<dt>${escapeHtml(outcomeLabel[change.decision.outcome])} by</dt><dd>${escapeHtml(change.decision.by)}</dd>` +
+    `<dt>Reason</dt><dd>${escapeHtml(change.decision.reason)}</dd>` + (change.decision.authorityReference ? `<dt>Authority</dt><dd>${escapeHtml(change.decision.authorityReference)}</dd>` : '') : '';
+  const pending = change.status === 'pending';
+  const controls = (pending && options.decide ? form('changes/approve', hidden('change', change.id) + reasonField, 'Approve', 'approve') +
+    form('changes/reject', hidden('change', change.id) + reasonField, 'Reject', 'reject') : '') +
+    (pending && options.withdraw ? form('changes/withdraw', hidden('change', change.id) + reasonField, 'Withdraw', 'withdraw') : '');
+  return `<section class="registry-change" data-change-status="${change.status}"><h3>${kindLabel[change.kind]} · ${outcomeLabel[change.status]}</h3><dl>` +
     `<dt>Before</dt><dd>${escapeHtml(before)}</dd><dt>After</dt><dd>${escapeHtml(after)}</dd>` +
     `<dt>Proposed by</dt><dd>${escapeHtml(change.proposedBy)}</dd><dt>Proposed at</dt><dd>${escapeHtml(change.proposedAt)}</dd>` +
-    `<dt>Proposal reason</dt><dd>${escapeHtml(change.reason)}</dd>${decision}</dl>${approve}</section>`;
+    `<dt>Proposal reason</dt><dd>${escapeHtml(change.reason)}</dd>${decision}</dl>${controls}</section>`;
 }
 function facts(temple: TempleRecord) {
-  return `<dl class="registry-facts"><dt>Temple ID</dt><dd><code>${escapeHtml(temple.id)}</code></dd><dt>Jurisdiction</dt><dd>${escapeHtml(temple.jurisdiction)}</dd>` +
-    `<dt>State scope</dt><dd>${escapeHtml(temple.stateScope)}</dd><dt>E-ticketing</dt><dd data-ticketing-state="${escapeHtml(temple.ticketing.state)}">${escapeHtml(describeSettings(temple.ticketing))}</dd>` +
+  const external = temple.externalIds.length ? temple.externalIds.map(e => `${e.scheme}: ${e.value}`).join(', ') : 'None';
+  return `<dl class="registry-facts"><dt>Registry code</dt><dd><code data-registry-code>${escapeHtml(temple.registryCode)}</code></dd>` +
+    `<dt>Internal ID</dt><dd><code>${escapeHtml(temple.id)}</code></dd><dt>External IDs</dt><dd>${escapeHtml(external)}</dd>` +
+    `<dt>Jurisdiction</dt><dd>${escapeHtml(temple.jurisdiction)}</dd><dt>State scope</dt><dd>${escapeHtml(temple.stateScope)}</dd>` +
+    `<dt>E-ticketing</dt><dd data-ticketing-state="${escapeHtml(temple.ticketing.state)}">${escapeHtml(describeSettings(temple.ticketing))}</dd>` +
     `<dt>Record version</dt><dd>${temple.version}</dd><dt>Record origin</dt><dd>${escapeHtml(temple.origin)}</dd></dl>`;
 }
 
@@ -42,46 +58,63 @@ export function ministryRegistryDrawer(options: {
 }) {
   const { permissions, view, temples, pending, jurisdictions, scopeLabel, temple, change } = options;
   const propose = permissions.includes('registry.propose');
-  const approve = permissions.includes('registry.approve');
+  const decide = permissions.includes('registry.approve');
   const close = '/ministry';
   if (change) {
     return drawer({ id: 'registry-title', title: 'Onboarding ' + change.templeId, subtitle: change.jurisdiction, close, back: registryUrl,
-      body: `<dl class="registry-facts"><dt>Temple ID</dt><dd><code>${escapeHtml(change.templeId)}</code></dd></dl>` + changeSection(change, approve) });
+      body: `<dl class="registry-facts"><dt>Internal ID</dt><dd><code>${escapeHtml(change.templeId)}</code></dd></dl>` + changeSection(change, { decide, withdraw: propose }) });
   }
   if (temple) {
     const open = temple.changes.some(item => item.status === 'pending');
     const current = temple.temple.ticketing;
-    const options = [current.state, ...allowed[current.state]].filter((value, index, all) => all.indexOf(value) === index)
-      .map(value => `<option value="${value}"${value === current.state ? ' selected' : ''}>${escapeHtml(stateLabel[value])}</option>`).join('');
-    const kinds = serviceKinds.map(kind => `<label class="check"><input type="checkbox" name="${kind}"${current.kinds.includes(kind) ? ' checked' : ''}> ${kind === 'darshan' ? 'Darshan' : 'Seva'}</label>`).join('');
-    const proposal = propose && !open ? '<h3>Propose ticketing change</h3>' + form('changes', `<input type="hidden" name="temple" value="${escapeHtml(temple.temple.id)}">` +
-      `<label>Module state <select name="state">${options}</select></label><fieldset><legend>Service types offered</legend>${kinds}</fieldset>` + reasonField, 'Submit change')
-      : propose ? '<p class="note">A change is awaiting approval. A new change can be proposed after it is decided.</p>' : '';
-    const history = temple.changes.length ? temple.changes.map(item => changeSection(item, approve)).join('') : '<p>No registry changes yet.</p>';
-    return drawer({ id: 'registry-title', title: temple.temple.name, subtitle: `${temple.temple.jurisdiction} · ${temple.temple.stateScope}`, close, back: registryUrl,
+    const targets = [...(['configuring', 'active', 'suspended'].includes(current.state) ? [current.state] : []), ...(ministryTargets[current.state] ?? [])];
+    const select = targets.map(value => `<option value="${value}"${value === current.state ? ' selected' : ''}>${escapeHtml(stateLabel[value])}</option>`).join('');
+    const proposal = propose && !open && targets.length ? '<h3>Propose module change</h3>' + form('changes', hidden('temple', temple.temple.id) +
+      `<label>Module state <select name="state">${select}</select></label><fieldset><legend>Service types offered</legend>${kindBoxes(current.kinds)}</fieldset>` + reasonField, 'Submit change', 'propose')
+      : propose && open ? '<p class="note">A change is awaiting a decision. A new change can be proposed after it is decided or withdrawn.</p>' : '';
+    const history = temple.changes.length ? temple.changes.map(item => changeSection(item, { decide, withdraw: propose && item.kind !== 'activation' })).join('') : '<p>No registry changes yet.</p>';
+    return drawer({ id: 'registry-title', title: temple.temple.name, subtitle: `${temple.temple.registryCode} · ${temple.temple.jurisdiction}`, close, back: registryUrl,
       body: facts(temple.temple) + proposal + '<h3>Change history</h3>' + history });
   }
   if (view === 'onboard') {
     if (!propose) return null;
     const choices = jurisdictions.map(j => `<option value="${escapeHtml(j)}">${escapeHtml(j)}</option>`).join('');
-    const body = form('temples', '<label>Temple ID (permanent; lower-case letters, digits and hyphens) <input name="id" maxlength="64" pattern="[a-z0-9][a-z0-9-]{1,62}[a-z0-9]" required></label>' +
+    const body = form('temples', '<label>Internal temple ID (permanent; lower-case letters, digits and hyphens) <input name="id" maxlength="64" pattern="[a-z0-9][a-z0-9-]{1,62}[a-z0-9]" required></label>' +
       '<label>Temple name <input name="name" maxlength="120" required></label>' +
-      `<label>Jurisdiction <select name="jurisdiction">${choices}</select></label>` + reasonField, 'Submit onboarding');
-    return drawer({ id: 'registry-title', title: 'Onboard a temple', subtitle: scopeLabel, close, back: registryUrl, body });
+      '<label>Existing government code (optional) <input name="governmentCode" maxlength="40"></label>' +
+      `<label>Jurisdiction <select name="jurisdiction">${choices}</select></label>` + reasonField, 'Submit onboarding', 'onboard');
+    return drawer({ id: 'registry-title', title: 'Onboard a temple', subtitle: scopeLabel, close, back: registryUrl,
+      body: '<p class="note">The public registry code is issued when the onboarding is approved.</p>' + body });
   }
   if (view) return null;
-  const list = temples.length ? `<ul class="links">${temples.map(t => `<li>${link(entryUrl(t.id), `${t.name} · ${describeSettings(t.ticketing)}`)}</li>`).join('')}</ul>`
+  const list = temples.length ? `<ul class="links">${temples.map(t => `<li>${link(entryUrl(t.id), `${t.name} · ${t.registryCode} · ${describeSettings(t.ticketing)}`)}</li>`).join('')}</ul>`
     : '<p>No temples are registered in this scope.</p>';
-  const waiting = pending.length ? '<h3>Onboarding awaiting approval</h3><ul class="links">' +
-    pending.map(c => `<li>${link(changeUrl(c.id), `${c.proposed.name} (${c.templeId})`)}</li>`).join('') + '</ul>' : '';
+  const onboarding = pending.filter(c => c.kind === 'onboard');
+  const decisions = pending.filter(c => c.kind !== 'onboard');
+  const waiting = (onboarding.length ? '<h3>Onboarding awaiting a decision</h3><ul class="links">' +
+    onboarding.map(c => `<li>${link(changeUrl(c.id), `${c.proposed.name} (${c.templeId})`)}</li>`).join('') + '</ul>' : '') +
+    (decisions.length ? '<h3>Module changes awaiting a decision</h3><ul class="links">' +
+    decisions.map(c => `<li>${link(entryUrl(c.templeId), `${c.templeId} · ${kindLabel[c.kind]} → ${describeSettings(c.proposed.ticketing)}`)}</li>`).join('') + '</ul>' : '');
   return drawer({ id: 'registry-title', title: 'Temple registry', subtitle: scopeLabel, close,
     body: (propose ? `<p>${link(registryUrl + '&view=onboard', 'Onboard a temple')}</p>` : '') + list + waiting });
 }
 
-export function templeSettingsDrawer(temple: TempleRecord, changes: RegistryChange[]) {
-  const recent = changes.filter(c => c.kind === 'ticketing' || c.kind === 'onboard').slice(0, 5).map(c => changeSection(c, false)).join('');
+// Temple-side drawer: own temple only. The Executive Officer's module selector requests, saves and submits; only an independent Ministry
+// approval makes the module active.
+export function templeSettingsDrawer(temple: TempleRecord, changes: RegistryChange[], permissions: string[]) {
+  const selector = permissions.includes('registry.module.request');
+  const { state, kinds } = temple.ticketing;
+  let controls = '';
+  if (selector) {
+    if (state === 'not_requested' || state === 'retired') {
+      controls = '<h3>Request e-ticketing</h3>' + form('module/request', `<fieldset><legend>Service types</legend>${kindBoxes(kinds.length ? kinds : serviceKinds)}</fieldset>` + reasonField, 'Request module', 'request');
+    } else if (state === 'requested' || state === 'configuring') {
+      controls = '<h3>Module setup</h3>' + form('module/setup', `<fieldset><legend>Service types</legend>${kindBoxes(kinds)}</fieldset>` + reasonField, 'Save setup', 'setup') +
+        (state === 'configuring' ? '<h3>Submit for Ministry approval</h3><p class="note">The module stays inactive until an independent Ministry approver approves it.</p>' +
+          form('module/submit', reasonField, 'Submit for approval', 'submit') : '');
+    }
+  }
+  const history = changes.slice(0, 8).map(c => changeSection(c, { withdraw: selector && c.kind === 'activation' })).join('');
   return drawer({ id: 'registry-title', title: 'Temple registry and modules', subtitle: temple.name, close: '/temple', back: catalogueUrl,
-    body: facts(temple) + '<p class="note">Module changes are proposed and approved in the Ministry registry.</p>' +
-      '<h3>Recent changes</h3>' + (recent || '<p>No registry changes yet.</p>') });
+    body: facts(temple) + controls + '<h3>Recent changes</h3>' + (history || '<p>No registry changes yet.</p>') });
 }
-

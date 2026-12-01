@@ -14,8 +14,10 @@ const form = (endpoint: string, fields: string, label: string) =>
 
 const notices: Record<string, string> = {
   ticketing_not_registered: 'This temple has no registry record yet. Catalogue changes stay closed until the Ministry registry enables e-ticketing.',
-  ticketing_disabled: 'E-ticketing is disabled for this temple. Existing records stay visible; changes stay closed until the Ministry registry enables it.',
+  ticketing_disabled: 'E-ticketing has not been requested for this temple. Existing records stay visible; request the module from Registry and module settings.',
   ticketing_suspended: 'E-ticketing is suspended for this temple. Existing records stay visible; no changes can be made.',
+  ticketing_not_configured: 'E-ticketing has been requested for this temple. Save the module setup before drafting the catalogue.',
+  ticketing_retired: 'E-ticketing is retired for this temple. Existing records stay visible; no changes can be made.',
 };
 const kindLabel = (kind: string) => kind === 'darshan' ? 'Darshan' : 'Seva';
 

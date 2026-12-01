@@ -59,7 +59,7 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'committee-member': ['governance.case.read', 'governance.case.vote'],
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve'],
-  'executive-officer': ['temple.operations.read', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish'],
+  'executive-officer': ['temple.operations.read', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],

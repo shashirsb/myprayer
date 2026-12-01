@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
 import { catalogueUrl } from './ticketing-drawer.ts';
+const settingsUrl = '/temple?area=tariff&view=settings';
 import { permissionConditions } from './roles.ts';
 import type { makeAccess } from './access.ts';
 
@@ -44,7 +45,7 @@ export function templePage(active: Active, selected: string | null, permission: 
   <main${open ? ' inert' : ''}><section class="hero"><img src="/staff/art/temple-hero" alt=""><p class="institution">${escape(active.institution)}</p><h1>Temple workspace</h1>
   <h2>${escape(title(active.role))}</h2></section><dl>${scope}</dl><h2>Your access</h2>
   <section class="areas">${Array.from(groups, ([area,actions]) =>
-    `<a data-opens-drawer href="${area === 'tariff' && hasCatalogue ? escapeHtml(catalogueUrl) : '/temple?area=' + encodeURIComponent(area)}">${areaArt[area] ? `<img src="/staff/art/${areaArt[area]}" alt="">` : ''}<strong>${area === 'tariff' && hasCatalogue ? 'E-ticketing' : escape(title(area))}</strong><small>${actions.length} assigned ${actions.length === 1 ? 'permission' : 'permissions'}</small></a>`).join('')}</section></main>
+    `<a data-opens-drawer href="${area === 'tariff' && hasCatalogue ? escapeHtml(catalogueUrl) : area === 'registry' && hasCatalogue ? escapeHtml(settingsUrl) : '/temple?area=' + encodeURIComponent(area)}">${areaArt[area] ? `<img src="/staff/art/${areaArt[area]}" alt="">` : ''}<strong>${area === 'tariff' && hasCatalogue ? 'E-ticketing' : area === 'registry' && hasCatalogue ? 'Temple registry and modules' : escape(title(area))}</strong><small>${actions.length} assigned ${actions.length === 1 ? 'permission' : 'permissions'}</small></a>`).join('')}</section></main>
   ${moduleDrawer ?? (selected ? drawerFor(active, selected, permission, groups.get(selected)!, scope) : '')}</body></html>`;
 }
 

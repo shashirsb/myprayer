@@ -126,13 +126,16 @@ test('tariff approval: self-approval and out-of-scope approvers are rejected and
   const decisions = all.filter(e => e.action === 'ticketing.tariff.approve' && e.record === tariff);
   assert.deepEqual(decisions.map(e => [e.outcome, e.reason, e.actor, e.detail?.assignmentInstitution]), [
     ['denied', 'self_approval', demoPerson, 'syn-temple-a'],
-    ['denied', 'temple_scope_mismatch', demoApprover, 'syn-temple-b'],
     ['denied', 'permission_denied', demoPerson, 'syn-temple-a'],
   ]);
   assert.ok(decisions.every(e => e.institution === 'syn-temple-a'));
+  // Tenant boundary: the other temple's attempt is evidenced under its own temple, with only a digest of the reference it supplied.
+  const foreignAttempt = all.filter(e => e.action === 'ticketing.tariff.approve' && e.actor === demoApprover && e.reason === 'temple_scope_mismatch');
+  assert.equal(foreignAttempt.length, 1, 'the real tariff; the unknown ID is a plain permission_denied');
+  assert.ok(foreignAttempt.every(e => e.institution === 'syn-temple-b' && !e.record && e.detail?.crossTenant === true && typeof e.detail?.referenceDigest === 'string'));
   assert.equal(verifyChain(all).ok, true);
   await forwardOutbox(run.evidence, run.mart, 1000);
-  for (const event of decisions) assert.equal(run.mart.rows.get(event.id)?.outcome, 'denied');
+  for (const event of [...decisions, ...foreignAttempt]) assert.equal(run.mart.rows.get(event.id)?.outcome, 'denied');
 });
 
 todo('booking/payment: a duplicate payment callback does not create a second ticket', 'RN-18.8-numbering; RN-18.16-18-reconciliation');

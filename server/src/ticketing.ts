@@ -3,7 +3,7 @@ import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
 import { redactText } from './evidence.ts';
 import type { EvidenceInput } from './evidence.ts';
-import { ticketingRefusal } from './registry.ts';
+import { tenantEvent, ticketingRefusal } from './registry.ts';
 import type { TempleRecord } from './registry.ts';
 import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
 import type { Resource, Scope } from './roles.ts';
@@ -17,16 +17,19 @@ export type Tariff = TempleScope & {
 };
 export type CatalogueEntry = CatalogueItem & { tariffs: Tariff[]; effectiveTariffId: string | null };
 type NewTariff = Omit<Tariff, 'proposalEventId' | 'approval'>;
-type WriteResult = 'saved' | 'conflict';
+// 'closed': the temple's module settings no longer allow this write, decided inside the write transaction (see TicketingStore).
+type WriteResult = 'saved' | 'conflict' | 'closed';
 export interface TicketingStore {
   list(scope: TempleScope, id?: string): Promise<CatalogueItem[]>;
   revisions(item: CatalogueItem): Promise<Tariff[]>;
   item(id: string): Promise<CatalogueItem | null>;
   tariff(id: string): Promise<Tariff | null>;
   record(event: EvidenceInput): Promise<void>;
-  create(item: CatalogueItem, event: EvidenceInput): Promise<void>;
-  propose(tariff: NewTariff, event: EvidenceInput): Promise<WriteResult>;
-  approve(tariff: Tariff, approval: NonNullable<Tariff['approval']>, event: EvidenceInput): Promise<WriteResult>;
+  // Every write re-checks the module gate for (institution, kind) inside its own transaction and touches the temple's registry record,
+  // so it is linearized with any registry transition: a write cannot commit under settings that a committed transition has closed.
+  create(item: CatalogueItem, event: EvidenceInput): Promise<'saved' | 'closed'>;
+  propose(tariff: NewTariff, event: EvidenceInput, kind: string): Promise<WriteResult>;
+  approve(tariff: Tariff, approval: NonNullable<Tariff['approval']>, event: EvidenceInput, kind: string): Promise<WriteResult>;
 }
 
 const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
@@ -59,21 +62,26 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
     return { actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() };
   }
 
+  // Tenant-safe evidence: an attempt on another temple's record is recorded under the actor's own temple with only a digest of the
+  // reference, so neither temple's audit view or export carries the other temple's fields.
   function event(op: Operation, outcome: EvidenceInput['outcome'], resource?: TempleScope, record?: string, detail?: EvidenceInput['detail']): EvidenceInput {
-    const { actor: { personId, assignment, synthetic }, at, action, correlation } = op;
-    return {
-      actor: personId, role: assignment?.role, assignmentId: assignment?.id, institution: resource ? resource.institution : assignment?.institution,
-      jurisdiction: resource ? resource.jurisdiction : assignment?.jurisdiction, action, outcome, record, correlation, at, policyVersion,
-      detail: { ...detail, ...(synthetic ? { syntheticActor: true } : {}) },
-    };
+    const { at, action, correlation } = op;
+    return tenantEvent(op.actor, { action, outcome, record, correlation, at, policyVersion, detail },
+      resource ? { id: resource.institution, jurisdiction: resource.jurisdiction } : undefined);
   }
 
   async function refuse(op: Operation, reason: string, status: number, resource?: TempleScope, record?: string, proposalEventId?: string): Promise<never> {
-    await store.record({
-      ...event(op, 'denied', resource, record, { assignmentInstitution: op.actor.assignment?.institution }),
-      reason, approvals: proposalEventId ? [proposalEventId] : undefined,
-    });
+    const base = event(op, 'denied', resource, record, { assignmentInstitution: op.actor.assignment?.institution });
+    await store.record({ ...base, reason, approvals: proposalEventId && !base.detail?.crossTenant ? [proposalEventId] : undefined });
     throw new AccessError(status, status === 403 ? 'permission_denied' : reason);
+  }
+  // Called when the in-transaction gate found the module closed: report the current reason (the transition committed first).
+  async function closed(op: Operation, resource: TempleScope, kind: string, record?: string, proposalEventId?: string): Promise<never> {
+    const temple = await modules.settings(resource.institution);
+    const reason = ticketingRefusal(temple, kind) ?? 'ticketing_disabled';
+    await store.record({ ...event(op, 'denied', resource, record, { ticketingState: temple?.ticketing.state ?? 'not_registered', kind,
+      enabledKinds: temple?.ticketing.kinds ?? [], decidedInTransaction: true }), reason, approvals: proposalEventId ? [proposalEventId] : undefined });
+    throw new AccessError(409, reason);
   }
 
   async function permit<T extends Resource>(op: Operation, permission: string, resource: T | null | undefined, record?: string, proposalEventId?: string) {
@@ -122,7 +130,7 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       if (itemId && !items.length) {
         const foreign = idPattern.test(itemId) ? await store.item(itemId) : null;
         if (foreign) {
-          await store.record({ ...event(op, 'denied', foreign, itemId, { assignmentInstitution: op.actor.assignment?.institution }), reason: 'temple_scope_mismatch' });
+          await store.record({ ...event(op, 'denied', foreign, itemId), reason: 'temple_scope_mismatch' });
           return [];
         }
       }
@@ -146,7 +154,7 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       await gate(op, resource, kind);
       const item: CatalogueItem = { id: randomUUID(), ...resource, kind, name };
       const audit = event(op, 'allowed', item, item.id, { kind });
-      await persist(audit, () => store.create(item, audit));
+      if (await persist(audit, () => store.create(item, audit)) === 'closed') return closed(op, resource, kind);
       return item;
     },
 
@@ -165,7 +173,9 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
         effectiveOn: body.effectiveOn, proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), proposalReason,
       };
       const audit = event(op, 'allowed', tariff, tariff.id, { itemId, amountMinor, effectiveOn: tariff.effectiveOn, proposalReason: redactText(proposalReason) });
-      if (await persist(audit, () => store.propose(tariff, audit)) === 'conflict') return refuse(op, 'effective_date_already_proposed', 409, tariff, itemId);
+      const written = await persist(audit, () => store.propose(tariff, audit, item.kind));
+      if (written === 'closed') return closed(op, item, item.kind, itemId);
+      if (written === 'conflict') return refuse(op, 'effective_date_already_proposed', 409, tariff, itemId);
       return { id: tariff.id, itemId: tariff.itemId };
     },
 
@@ -187,7 +197,9 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
           authorityReference: redactText(approval.authorityReference), decisionReason: redactText(reason) }),
         approvals: [tariff.proposalEventId],
       };
-      if (await persist(audit, () => store.approve(tariff, approval, audit)) === 'conflict') return refuse(op, 'tariff_already_approved', 409, tariff, tariffId, tariff.proposalEventId);
+      const written = await persist(audit, () => store.approve(tariff, approval, audit, item?.kind ?? 'unknown'));
+      if (written === 'closed') return closed(op, tariff, item?.kind ?? 'unknown', tariffId, tariff.proposalEventId);
+      if (written === 'conflict') return refuse(op, 'tariff_already_approved', 409, tariff, tariffId, tariff.proposalEventId);
       return { id: tariff.id, itemId: tariff.itemId };
     },
   };

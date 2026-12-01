@@ -55,8 +55,9 @@ async function launch() {
     });
     const registryStore = await mongoRegistry(database, evidence);
     // Compatibility backfill: insert-only registry records for pre-registry temples (see src/registry.ts). Idempotent; evidenced per insert.
+    const migrated = await registryStore.migrate();
     const backfilled = await registryStore.backfill();
-    if (backfilled.length) console.log(JSON.stringify({ registryBackfill: backfilled.length }));
+    if (migrated.length || backfilled.length) console.log(JSON.stringify({ registryMigrated: migrated.length, registryBackfill: backfilled.length }));
     const registry = makeRegistry(registryStore, access);
     const ticketing = makeTicketing(await mongoTicketing(database, evidence), access, registry);
     const server = accessServer(access, origin.origin, oversight,

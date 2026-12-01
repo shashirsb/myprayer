@@ -1,62 +1,100 @@
 // In-memory registry store for the isolated staff demo and journey tests. Mirrors the MongoDB store's outcomes.
 import type { EvidenceLog } from '../src/evidence.ts';
-import { serviceKinds } from '../src/registry.ts';
-import type { RegistryChange, RegistryStore, TempleRecord, TicketingState } from '../src/registry.ts';
+import { registryCodeFor, serviceKinds } from '../src/registry.ts';
+import type { ApplyResult, ModuleState, RegistryChange, RegistryStore, TempleRecord } from '../src/registry.ts';
 import { temples as syntheticTemples, state as syntheticState, fixtureId } from './roster.ts';
 
 const inScope = (scope: { stateScope: string; jurisdiction?: string }, item: { stateScope: string; jurisdiction: string }) =>
   item.stateScope === scope.stateScope && (!scope.jurisdiction || item.jurisdiction === scope.jurisdiction);
 
-export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] = []): RegistryStore & { temples: Map<string, TempleRecord> } {
+// `serial` is the store's write queue; the in-memory ticketing store shares it so catalogue writes and registry transitions are linearized.
+export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] = []): RegistryStore & { temples: Map<string, TempleRecord>; serial: <T>(run: () => Promise<T>) => Promise<T> } {
   const temples = new Map<string, TempleRecord>(fixtures.map(t => [t.id, structuredClone(t)]));
   const changes = new Map<string, RegistryChange>();
+  const counters = new Map<string, number>();
+  for (const t of fixtures) counters.set(t.stateScope, Math.max(counters.get(t.stateScope) ?? 0, Number(t.registryCode.slice(-6))));
   let tail: Promise<unknown> = Promise.resolve();
   const write = <T>(run: () => Promise<T>) => { const result = tail.then(run); tail = result.catch(() => undefined); return result; };
   const copy = <T>(value: T) => structuredClone(value);
+  const hasPending = (templeId: string) => [...changes.values()].some(c => c.templeId === templeId && c.status === 'pending');
   return {
     temples,
+    serial: write,
     async temple(id) { const t = temples.get(id); return t ? copy(t) : null; },
+    async byCode(code) { const t = [...temples.values()].find(x => x.registryCode === code); return t ? copy(t) : null; },
     async list(scope) { return [...temples.values()].filter(t => inScope(scope, t)).sort((a, b) => a.name.localeCompare(b.name)).map(copy); },
     async jurisdictions(stateScope) { return [...new Set([...temples.values()].filter(t => t.stateScope === stateScope).map(t => t.jurisdiction))].sort(); },
+    async externalIdTaken(id) { return [...temples.values()].some(t => t.externalIds.some(e => e.scheme === id.scheme && e.value === id.value)); },
     async change(id) { const c = changes.get(id); return c ? copy(c) : null; },
     async changes(templeId) { return [...changes.values()].filter(c => c.templeId === templeId).sort((a, b) => b.proposedAt.localeCompare(a.proposedAt)).map(copy); },
     async pending(scope) { return [...changes.values()].filter(c => c.status === 'pending' && inScope(scope, c)).map(copy); },
     async record(event) { await evidence.append(event); },
     propose: (change, event) => write(async () => {
-      if ([...changes.values()].some(c => c.templeId === change.templeId && c.status === 'pending')) return 'conflict';
-      if (change.kind === 'onboard' && temples.has(change.templeId)) return 'conflict';
+      if (hasPending(change.templeId) || (change.kind === 'onboard' && temples.has(change.templeId))) return 'conflict';
       const proposal = await evidence.append(event);
       changes.set(change.id, { ...copy(change), proposalEventId: proposal.id });
       return 'saved';
     }),
-    approve: (change, decision, event, at) => write(async () => {
+    approve: (change, decision, event, at) => write(async (): Promise<ApplyResult> => {
       const current = changes.get(change.id);
       if (!current || current.status !== 'pending') return 'conflict';
-      if (change.kind === 'onboard' && temples.has(change.templeId)) return 'taken';
       const temple = temples.get(change.templeId);
-      if (change.kind === 'ticketing' && temple?.version !== change.baseVersion) return 'stale';
+      if (change.kind === 'onboard') {
+        if (temples.has(change.templeId)) return 'taken';
+        const ext = change.proposed.externalIds ?? [];
+        if ([...temples.values()].some(t => t.externalIds.some(e => ext.some(x => x.scheme === e.scheme && x.value === e.value)))) return 'taken';
+      } else if (temple?.version !== change.baseVersion || (change.kind === 'activation' && temple.ticketing.state !== 'awaiting_approval')) return 'stale';
       await evidence.append(event);
       changes.set(change.id, { ...current, status: 'approved', decision });
-      temples.set(change.templeId, change.kind === 'onboard'
-        ? { id: change.templeId, name: change.proposed.name!, jurisdiction: change.jurisdiction, stateScope: change.stateScope, status: 'active',
-            ticketing: copy(change.proposed.ticketing), version: 1, createdAt: at, updatedAt: at, origin: 'onboarding', lastChangeId: change.id }
-        : { ...temple!, ticketing: copy(change.proposed.ticketing), version: temple!.version + 1, updatedAt: at, lastChangeId: change.id });
+      if (change.kind === 'onboard') {
+        const seq = (counters.get(change.stateScope) ?? 0) + 1;
+        counters.set(change.stateScope, seq);
+        temples.set(change.templeId, { id: change.templeId, registryCode: registryCodeFor(change.stateScope, seq), externalIds: copy(change.proposed.externalIds ?? []),
+          name: change.proposed.name!, jurisdiction: change.jurisdiction, stateScope: change.stateScope, status: 'active',
+          ticketing: copy(change.proposed.ticketing), version: 1, createdAt: at, updatedAt: at, origin: 'onboarding', lastChangeId: change.id });
+      } else {
+        temples.set(change.templeId, { ...temple!, ticketing: copy(change.proposed.ticketing), version: temple!.version + 1, updatedAt: at, lastChangeId: change.id });
+      }
+      return 'saved';
+    }),
+    close: (change, decision, event, at) => write(async (): Promise<ApplyResult> => {
+      const current = changes.get(change.id);
+      if (!current || current.status !== 'pending') return 'conflict';
+      const temple = temples.get(change.templeId);
+      if (change.kind === 'activation' && (temple?.version !== change.baseVersion || temple.ticketing.state !== 'awaiting_approval')) return 'stale';
+      await evidence.append(event);
+      changes.set(change.id, { ...current, status: decision.outcome, decision });
+      if (change.kind === 'activation') temples.set(change.templeId, { ...temple!, ticketing: { ...temple!.ticketing, state: 'configuring' }, version: temple!.version + 1, updatedAt: at, lastChangeId: change.id });
+      return 'saved';
+    }),
+    step: (step, event) => write(async (): Promise<ApplyResult> => {
+      const temple = temples.get(step.templeId);
+      if (!temple || temple.version !== step.baseVersion) return 'stale';
+      if (step.submit && hasPending(step.templeId)) return 'conflict';
+      const logged = await evidence.append(event);
+      temples.set(step.templeId, { ...temple, ticketing: copy(step.ticketing), version: temple.version + 1, updatedAt: step.at });
+      if (step.submit) changes.set(step.submit.id, { ...copy(step.submit), proposalEventId: logged.id });
       return 'saved';
     }),
   };
 }
 
-// Local fixture state. Two synthetic temples in the same district exercise both module paths: A is in setup with both kinds, B is disabled.
-// The demo's own temple keeps the catalogue it already had in the tariff slice (setup, both kinds).
+// Local fixture state. Synthetic Temple A configuring with both kinds; B and C not requested. The demo temple keeps the drafting
+// ability it already had in the tariff slice (configuring, both kinds).
 export function fixtureTemples(at = new Date().toISOString()): TempleRecord[] {
-  const make = (id: string, name: string, jurisdiction: string, stateScope: string, state: TicketingState, synthetic: boolean): TempleRecord => ({
-    id, name, jurisdiction, stateScope, status: 'active', ticketing: { state, kinds: state === 'disabled' ? [] : [...serviceKinds] },
-    version: 1, createdAt: at, updatedAt: at, origin: 'fixture', ...(synthetic ? { synthetic: true, fixtureId } : {}),
-  });
+  const seq = new Map<string, number>();
+  const make = (id: string, name: string, jurisdiction: string, stateScope: string, state: ModuleState, synthetic: boolean, governmentCode?: string): TempleRecord => {
+    const n = (seq.get(stateScope) ?? 0) + 1; seq.set(stateScope, n);
+    return {
+      id, registryCode: registryCodeFor(stateScope, n), externalIds: governmentCode ? [{ scheme: 'government', value: governmentCode }] : [],
+      name, jurisdiction, stateScope, status: 'active', ticketing: { state, kinds: state === 'not_requested' ? [] : [...serviceKinds] },
+      version: 1, createdAt: at, updatedAt: at, origin: 'fixture', ...(synthetic ? { synthetic: true, fixtureId } : {}),
+    };
+  };
   return [
-    make('kabbalamma-demo', 'Kabbalamma Temple (demo)', 'ka-dist-demo', 'ka-state-demo', 'setup', false),
-    make('sample-b-demo', 'Sample Temple B (demo)', 'ka-dist-demo', 'ka-state-demo', 'disabled', false),
-    make('other-demo', 'Other District Temple (demo)', 'ka-dist-other', 'ka-state-demo', 'disabled', false),
-    ...syntheticTemples.map(t => make(t.institution, t.name, t.jurisdiction, syntheticState, t.institution === 'syn-temple-a' ? 'setup' : 'disabled', true)),
+    make('kabbalamma-demo', 'Kabbalamma Temple (demo)', 'ka-dist-demo', 'ka-state-demo', 'configuring', false, 'DEMO-GOV-0001'),
+    make('sample-b-demo', 'Sample Temple B (demo)', 'ka-dist-demo', 'ka-state-demo', 'not_requested', false),
+    make('other-demo', 'Other District Temple (demo)', 'ka-dist-other', 'ka-state-demo', 'not_requested', false),
+    ...syntheticTemples.map(t => make(t.institution, t.name, t.jurisdiction, syntheticState, t.institution === 'syn-temple-a' ? 'configuring' : 'not_requested', true)),
   ];
 }

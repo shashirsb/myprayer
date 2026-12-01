@@ -3,7 +3,7 @@ import type { credentialService } from './credentials.ts';
 import type { OversightStore } from './oversight.ts';
 import { staffImage, templePage } from './temple.ts';
 import { catalogueUrl, ticketingDrawer } from './ticketing-drawer.ts';
-import { changeUrl, entryUrl, ministryRegistryDrawer, templeSettingsDrawer } from './registry-drawer.ts';
+import { changeUrl, entryUrl, ministryRegistryDrawer, templeSettingsDrawer, templeSettingsUrl } from './registry-drawer.ts';
 import type { makeRegistry } from './registry.ts';
 import type { makeTicketing } from './ticketing.ts';
 import { auditPack, auditPage, auditRead } from './audit.ts';
@@ -101,7 +101,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         let moduleDrawer: string | undefined;
         if (registry && selected === 'tariff' && view === 'settings') {
           const { temple, changes } = await registry.temple(session, active.institution);
-          moduleDrawer = templeSettingsDrawer(temple, changes);
+          moduleDrawer = templeSettingsDrawer(temple, changes, active.permissions);
         } else if (ticketing && selected === 'tariff' && view) {
           const entries = await ticketing.catalogue(session, id ?? undefined);
           const settings = registry ? await registry.settings(active.institution) : null;
@@ -291,19 +291,31 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         case '/v1/registry/temples':
         case '/v1/registry/changes':
-        case '/v1/registry/changes/approve': {
+        case '/v1/registry/changes/approve':
+        case '/v1/registry/changes/reject':
+        case '/v1/registry/changes/withdraw':
+        case '/v1/registry/module/request':
+        case '/v1/registry/module/setup':
+        case '/v1/registry/module/submit': {
           if (!registry) throw new AccessError(404, 'not_found');
           const body = await json(req);
           if (path === '/v1/registry/temples') {
             const result = await registry.proposeOnboarding(session, body);
             return respond(res, 201, { ...result, drawerUrl: changeUrl(result.change) });
           }
+          if (path.startsWith('/v1/registry/module/')) {
+            const step = path.slice('/v1/registry/module/'.length);
+            const result = await (step === 'request' ? registry.request(session, body) : step === 'setup' ? registry.saveSetup(session, body) : registry.submit(session, body));
+            return respond(res, 200, { ...result, drawerUrl: templeSettingsUrl });
+          }
           if (path === '/v1/registry/changes') {
             const result = await registry.proposeTicketing(session, body);
             return respond(res, 201, { ...result, drawerUrl: entryUrl(result.templeId) });
           }
-          const result = await registry.approve(session, body);
-          return respond(res, 200, { ...result, drawerUrl: entryUrl(result.templeId) });
+          const result = path.endsWith('/approve') ? await registry.approve(session, body)
+            : path.endsWith('/reject') ? await registry.reject(session, body) : await registry.withdraw(session, body);
+          const { active } = await access.profile(session);
+          return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? templeSettingsUrl : entryUrl(result.templeId) });
         }
         case '/v1/access/check': {
           const body = await json(req);

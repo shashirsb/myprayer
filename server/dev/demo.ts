@@ -19,7 +19,7 @@ import { demoRefusals } from './guard.ts';
 import { assignmentFor, buildRoster, temples } from './roster.ts';
 import { makeTicketing } from '../src/ticketing.ts';
 import { memoryTicketing } from './ticketing.ts';
-import { makeRegistry } from '../src/registry.ts';
+import { makeRegistry, ticketingRefusal } from '../src/registry.ts';
 import { fixtureTemples, memoryRegistry } from './registry.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
@@ -125,7 +125,8 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   });
   const registryStore = memoryRegistry(evidence, fixtureTemples(clock().toISOString()));
   const registry = makeRegistry(registryStore, access, clock);
-  const ticketing = makeTicketing(memoryTicketing(evidence), access, registry, clock);
+  const moduleOpen = (institution: string, kind: string) => !ticketingRefusal(registryStore.temples.get(institution) ?? null, kind);
+  const ticketing = makeTicketing(memoryTicketing(evidence, moduleOpen, registryStore.serial), access, registry, clock);
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence, undefined, ticketing, registry);
   return { server, audit, origin, password, evidence, mart, registryStore };
 }

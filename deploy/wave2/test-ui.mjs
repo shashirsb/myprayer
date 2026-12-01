@@ -151,18 +151,18 @@ await check('registry: operator onboards and proposes activation in the drawer; 
     await operator.$eval(dialog + ' [name=id]', input => { input.value = ''; });
     await operator.type(dialog + ' [name=id]', newId);
     await operator.click(dialog + ' button[type=submit]');
-    await operator.waitForFunction(s => document.querySelector(s)?.textContent.includes('Awaiting approval'), {}, dialog);
+    await operator.waitForFunction(s => document.querySelector(s)?.textContent.includes('Awaiting decision'), {}, dialog);
     assert.equal(await operator.$(dialog + ' form[action$="changes/approve"]'), null, 'the proposer has no approve control');
     const onboardingUrl = operator.url();
 
     // Activation proposal for a disabled temple: set-up with seva only.
     await operator.goto(base + '/ministry?module=registry&entry=sample-b-demo', { waitUntil: 'load' });
     await operator.waitForSelector(dialog + ' [name=state]');
-    await operator.select(dialog + ' [name=state]', 'setup');
+    await operator.select(dialog + ' [name=state]', 'configuring');
     await operator.click(dialog + ' [name=seva]');
     await operator.type(dialog + ' [name=reason]', 'Synthetic activation');
     await operator.click(dialog + ' button[type=submit]');
-    await operator.waitForFunction(s => document.querySelector(s)?.textContent.includes('Awaiting approval'), {}, dialog);
+    await operator.waitForFunction(s => document.querySelector(s)?.textContent.includes('Awaiting decision'), {}, dialog);
     const entryUrl = operator.url();
     await operator.keyboard.press('Escape');
     assert.equal(await operator.evaluate(() => !document.querySelector('dialog[open]')), true);
@@ -177,20 +177,21 @@ await check('registry: operator onboards and proposes activation in the drawer; 
 
     // In-district approver: approves both; the drawer shows before/after and the new state.
     await signIn(approver, 'registry-approver@ka-state-demo@ka-dist-demo', apLogin);
-    for (const [url, after] of [[entryUrl, 'Set-up (staff catalogue only) · seva'], [onboardingUrl, 'Approved']]) {
+    for (const [url, after] of [[entryUrl, 'Configuring (staff drafts only) · seva'], [onboardingUrl, 'Approved']]) {
       await approver.goto(url, { waitUntil: 'load' });
       await approver.waitForSelector(dialog + ' form[action$="changes/approve"] [name=reason]');
       await approver.type(dialog + ' form[action$="changes/approve"] [name=reason]', 'Synthetic decision');
       await approver.click(dialog + ' form[action$="changes/approve"] button[type=submit]');
       await approver.waitForFunction((s, text) => document.querySelector(s)?.textContent.includes(text) && !document.querySelector(s + ' form[action$="changes/approve"]'), {}, dialog, after);
     }
+    assert.match(await textOf(approver), /Registry code\s*TR-KA-STATE-DEMO-\d{6}/, 'the onboarded temple received a public registry code');
     const approved = await textOf(approver);
     assert.match(approved, new RegExp(newId));
     assert.match(approved, /Approved by\s*demo-registry-approver/);
     await approver.goto(entryUrl, { waitUntil: 'load' });
     const entry = await textOf(approver);
-    assert.match(entry, /E-ticketing\s*Set-up \(staff catalogue only\) · seva/);
-    assert.match(entry, /Before\s*Disabled\s*After\s*Set-up/);
+    assert.match(entry, /E-ticketing\s*Configuring \(staff drafts only\) · seva/);
+    assert.match(entry, /Before\s*Not requested\s*After\s*Configuring/);
 
     // Temple staff: settings drawer for their own temple only; ministry registry and registry API refused server-side.
     // The product throttles password sign-in to 5 per login per minute; earlier checks used the shared 'demo' login, so wait out the window once.
@@ -203,8 +204,26 @@ await check('registry: operator onboards and proposes activation in the drawer; 
     assert.ok(own.includes('kabbalamma-demo') && !own.includes('sample-b-demo'));
     assert.equal((await officer.goto(base + '/ministry?module=registry&entry=sample-b-demo', { waitUntil: 'load' })).status(), 403);
     const api = await officer.evaluate(async () => (await fetch('/v1/registry/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ temple: 'kabbalamma-demo', state: 'disabled', reason: 'Probe' }) })).status);
+      body: JSON.stringify({ temple: 'kabbalamma-demo', state: 'retired', reason: 'Probe' }) })).status);
     assert.equal(api, 403);
+
+    // EO module selector: the officer submits its own temple's setup; it stays inactive until the in-district Ministry approver decides.
+    await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' });
+    await officer.waitForSelector(dialog + ' form[data-form="submit"] [name=reason]');
+    await officer.type(dialog + ' form[data-form="submit"] [name=reason]', 'Synthetic setup complete');
+    await officer.click(dialog + ' form[data-form="submit"] button[type=submit]');
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-ticketing-state="awaiting_approval"]') && document.querySelector(s + ' form[data-form="withdraw"]'), {}, dialog);
+    assert.equal(await officer.$(dialog + ' form[data-form="approve"]'), null, 'no approve control on the temple side');
+    await outsider.goto(base + '/ministry?module=registry&entry=kabbalamma-demo', { waitUntil: 'load' });
+    assert.equal((await outsider.goto(base + '/ministry?module=registry&entry=kabbalamma-demo', { waitUntil: 'load' })).status(), 404);
+    await approver.goto(base + '/ministry?module=registry&entry=kabbalamma-demo', { waitUntil: 'load' });
+    await approver.waitForSelector(dialog + ' form[data-form="approve"] [name=reason]');
+    await approver.type(dialog + ' form[data-form="approve"] [name=reason]', 'Synthetic activation decision');
+    await approver.click(dialog + ' form[data-form="approve"] button[type=submit]');
+    await approver.waitForFunction(s => document.querySelector(s + ' [data-ticketing-state="active"]'), {}, dialog);
+    await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' });
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-ticketing-state="active"]'), {}, dialog);
+    assert.match(await textOf(officer), /Temple activation request · Approved/);
   } finally {
     await Promise.all(contexts.map(c => c.close()));
   }
