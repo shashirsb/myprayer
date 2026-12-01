@@ -318,6 +318,64 @@ await check('catalogue: statewide definition adopted and priced by the temple; l
     await Promise.all(contexts.map(c => c.close()));
   }
 });
+
+await check('slots: the EO adds an IST slot in the drawer; counter holds are capped, idempotent and released; public availability follows', async () => {
+  const contexts = await Promise.all([1, 2].map(() => browser.createBrowserContext()));
+  const [officer, counter] = await Promise.all(contexts.map(c => c.newPage()));
+  const dialog = 'dialog[open]';
+  const patient = async (page, assignment, login) => signIn(page, assignment, login).catch(async () => { await wait(61000); await signIn(page, assignment, login); });
+  const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
+  try {
+    await patient(officer, 'temple-executive');
+    const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))?.getAttribute('href'));
+    assert.ok(itemHref, 'an approved, priced offering from the catalogue walkthrough');
+    await officer.goto(base + itemHref, { waitUntil: 'load' });
+    await officer.click(dialog + ' a[href*="view=slots"]');
+    await officer.waitForSelector(dialog + ' form[data-form="slot-create"] [name=date]');
+    const date = ist(1);
+    await officer.$eval(dialog + ' form[data-form="slot-create"] [name=date]', (input, v) => { input.value = v; }, date);
+    await officer.$eval(dialog + ' form[data-form="slot-create"] [name=start]', input => { input.value = '06:00'; });
+    await officer.$eval(dialog + ' form[data-form="slot-create"] [name=end]', input => { input.value = '07:00'; });
+    await officer.type(dialog + ' form[data-form="slot-create"] [name=capacity]', '2');
+    await officer.click(dialog + ' form[data-form="slot-create"] button[type=submit]');
+    await officer.waitForFunction((s, d) => [...document.querySelectorAll(s + ' [data-slot] a')].some(a => a.textContent.includes(d + ' 06:00')), {}, dialog, date);
+    const slotHref = await officer.$eval(dialog + ' [data-slot] a', a => a.getAttribute('href'));
+    const slotId = new URL(base + slotHref).searchParams.get('slot');
+
+    // Counter: hold 2 (the capacity), replay the same request, then a third place is refused.
+    await patient(counter, 'counter');
+    const hold = body => counter.evaluate(async b => { const r = await fetch('/v1/ticketing/holds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, body);
+    const first = await hold({ slot: slotId, quantity: 2, requestKey: 'browser-hold-0001' });
+    assert.equal(first.status, 201, JSON.stringify(first));
+    assert.equal(first.body.hold.unitAmountMinor, 2500);
+    const replay = await hold({ slot: slotId, quantity: 2, requestKey: 'browser-hold-0001' });
+    assert.deepEqual([replay.status, replay.body.hold.id], [200, first.body.hold.id]);
+    const sold = await hold({ slot: slotId, quantity: 1, requestKey: 'browser-hold-0002' });
+    assert.deepEqual([sold.status, sold.body.error], [409, 'slot_sold_out']);
+    const publicFull = await (await fetch(`${base}/v1/public/temples/${code}/availability?date=${date}`)).json();
+    assert.ok(publicFull.slots.some(x => x.name.startsWith('Browser local seva') && x.remaining === 0 && x.amountMinor === 2500), JSON.stringify(publicFull));
+
+    // The EO sees the held places in the slot drawer; a capacity below the held places is refused in the form.
+    await officer.goto(base + slotHref, { waitUntil: 'load' });
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-held]')?.textContent === '2', {}, dialog);
+    await officer.$eval(dialog + ' form[data-form="slot-capacity"] [name=capacity]', input => { input.value = '1'; });
+    await officer.type(dialog + ' form[data-form="slot-capacity"] [name=reason]', 'Too low');
+    await officer.click(dialog + ' form[data-form="slot-capacity"] button[type=submit]');
+    await officer.waitForFunction(s => document.querySelector(s + ' form[data-form="slot-capacity"] [data-form-error]')?.textContent.includes('cannot be lower'), {}, dialog);
+
+    // Release returns the places; public availability follows.
+    const released = await counter.evaluate(async id => (await fetch('/v1/ticketing/holds/release', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hold: id, reason: 'Devotee left' }) })).status, first.body.hold.id);
+    assert.equal(released, 200);
+    const publicOpen = await (await fetch(`${base}/v1/public/temples/${code}/availability?date=${date}`)).json();
+    assert.ok(publicOpen.slots.some(x => x.name.startsWith('Browser local seva') && x.remaining === 2));
+    await officer.goto(base + slotHref, { waitUntil: 'load' });
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-held]')?.textContent === '0' && document.querySelector(s + ' [data-hold-status="released"]'), {}, dialog);
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
 await browser.close();
 console.log(JSON.stringify(results, null, 1));
 if (results.some(r => !r.ok)) process.exit(1);

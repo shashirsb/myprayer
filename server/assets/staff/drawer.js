@@ -155,6 +155,11 @@ const formErrors = {
   invalid_offering_decision: 'Enter a reason for the decision.',
   offering_not_submitted: 'This offering is not awaiting review.',
   offering_review_changed: 'The offering changed since it was opened. Reopen it and try again.',
+  invalid_slot: 'Enter a date from today, a start before the end (IST) and a capacity from 1 to 10000.',
+  slot_already_exists: 'A slot already starts at that time for this offering.',
+  invalid_slot_change: 'Enter a capacity or a status change, and a reason.',
+  capacity_below_held: 'Capacity cannot be lower than the places already held.',
+  slot_changed: 'The slot changed since it was opened. Reopen it and try again.',
   offering_submission_changed: 'This offering was resubmitted after you opened it. Reopen it to review the current submission.',
 };
 

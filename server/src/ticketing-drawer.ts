@@ -84,5 +84,6 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     reviewHistory(item) + submit + eligibilityBlock(extras.eligibility.get(item.id)) + '</section>' : '';
   return drawer({ id: 'ticketing-title', title: item.name, subtitle: `${institution} · ${item.kind}`,
     // Tariffs first (the temple's own pricing decision), then the separate offering decision and its public-listing status.
-    body: notice + kindNotice + '<h3>Tariffs</h3>' + history + proposal + offering, close, back: catalogueUrl });
+    body: notice + kindNotice + '<h3>Tariffs</h3>' + history + proposal + offering +
+      `<p>${link(base + '&view=slots&item=' + encodeURIComponent(item.id), 'Slots and capacity')}</p>`, close, back: catalogueUrl });
 }

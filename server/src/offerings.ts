@@ -49,7 +49,9 @@ export const reviewOf = (item: CatalogueItem): { status: ReviewStatus; history: 
 
 // ---- The single eligibility rule. Every catalogue read or publication surface that shows an offering as offered uses this. ----
 export type Eligibility = { eligible: boolean; reasons: string[]; tariff: Tariff | null };
-export function offeringEligibility(input: { tenant: string; temple: TempleRecord | null; item: CatalogueItem; tariffs: Tariff[]; definition: Definition | null; now: Date }): Eligibility {
+// `on` (IST date) selects the tariff: the latest approved tariff effective on or before that date. Default: today. Slots and holds
+// pass the slot's own date (visit-date rule); the catalogue and its public listing use today.
+export function offeringEligibility(input: { tenant: string; temple: TempleRecord | null; item: CatalogueItem; tariffs: Tariff[]; definition: Definition | null; now: Date; on?: string }): Eligibility {
   const { tenant, temple, item, tariffs, definition, now } = input;
   const reasons: string[] = [];
   if (!temple || item.institution !== tenant || temple.id !== tenant) reasons.push('tenant_mismatch');
@@ -60,7 +62,7 @@ export function offeringEligibility(input: { tenant: string; temple: TempleRecor
       reasons.push('definition_not_applicable');
     }
   } else if (reviewOf(item).status !== 'approved') reasons.push('offering_not_approved');
-  const today = localDay(now);
+  const today = input.on ?? localDay(now);
   const tariff = [...tariffs].filter(t => t.itemId === item.id && t.institution === item.institution && t.approval && t.effectiveOn <= today)
     .sort((a, b) => b.effectiveOn.localeCompare(a.effectiveOn))[0] ?? null;
   if (!tariff) reasons.push('no_effective_tariff');

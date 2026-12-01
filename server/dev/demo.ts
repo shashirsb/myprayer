@@ -23,6 +23,8 @@ import { makeRegistry, ticketingRefusal } from '../src/registry.ts';
 import { fixtureTemples, memoryRegistry } from './registry.ts';
 import { makeOfferings } from '../src/offerings.ts';
 import { memoryOfferings } from './offerings.ts';
+import { makeSlots } from '../src/slots.ts';
+import { memorySlots } from './slots.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
 export const demoLogin = 'demo';
@@ -143,9 +145,18 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const moduleOpen = (institution: string, kind: string) => !ticketingRefusal(registryStore.temples.get(institution) ?? null, kind);
   const ticketingStore = memoryTicketing(evidence, moduleOpen, registryStore.serial);
   const ticketing = makeTicketing(ticketingStore, access, registry, clock);
-  const offerings = makeOfferings(memoryOfferings(evidence, ticketingStore.items, registryStore.serial, moduleOpen), ticketingStore, registryStore, access, clock);
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence, undefined, ticketing, registry, offerings);
-  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore };
+  const offeringStore = memoryOfferings(evidence, ticketingStore.items, registryStore.serial, moduleOpen);
+  const offerings = makeOfferings(offeringStore, ticketingStore, registryStore, access, clock);
+  const moduleActive = (institution: string, kind: string) => {
+    const temple = registryStore.temples.get(institution);
+    return temple?.ticketing.state === 'active' && !ticketingRefusal(temple, kind);
+  };
+  const slotStore = memorySlots(evidence, registryStore.serial, { writable: moduleOpen, active: moduleActive,
+    published: id => offeringStore.definitionsById.get(id)?.status === 'published' });
+  const holdSeconds = env.MYPRAYER_HOLD_SECONDS ? Number(env.MYPRAYER_HOLD_SECONDS) : undefined;
+  const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { clock, holdSeconds });
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence, undefined, ticketing, registry, offerings, slots);
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

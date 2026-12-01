@@ -14,6 +14,8 @@ import { mongoRegistry } from './registry-mongo.ts';
 import { makeRegistry } from './registry.ts';
 import { makeOfferings } from './offerings.ts';
 import { mongoOfferings } from './offerings-mongo.ts';
+import { makeSlots } from './slots.ts';
+import { mongoSlots } from './slots-mongo.ts';
 import { forwardOutbox } from './evidence.ts';
 import { clickhouseSink } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
@@ -63,10 +65,16 @@ async function launch() {
     const registry = makeRegistry(registryStore, access);
     const ticketingStore = await mongoTicketing(database, evidence);
     const ticketing = makeTicketing(ticketingStore, access, registry);
-    const offerings = makeOfferings(await mongoOfferings(database, evidence), ticketingStore, registryStore, access);
+    const offeringStore = await mongoOfferings(database, evidence);
+    const offerings = makeOfferings(offeringStore, ticketingStore, registryStore, access);
+    const holdSeconds = process.env.MYPRAYER_HOLD_SECONDS ? Number(process.env.MYPRAYER_HOLD_SECONDS) : undefined;
+    if (holdSeconds !== undefined && (!Number.isInteger(holdSeconds) || holdSeconds < 60 || holdSeconds > 3600)) throw new Error('Invalid hold duration');
+    const slots = makeSlots(await mongoSlots(database, evidence), ticketingStore, registryStore, offeringStore, access, { holdSeconds });
+    // Expiry sweep: each expired hold closes once and returns its places once (closeHold is conditional on status 'active').
+    setInterval(() => { slots.expireDue().catch(() => console.error('hold_expiry_failed')); }, 30_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
-      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings);
+      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots);
     // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
     let forwarder: NodeJS.Timeout | undefined;
     if (process.env.CLICKHOUSE_URL) {

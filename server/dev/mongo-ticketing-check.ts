@@ -16,6 +16,8 @@ import { fixtureTemples } from './registry.ts';
 import { makeOfferings } from '../src/offerings.ts';
 import { mongoOfferings } from '../src/offerings-mongo.ts';
 import { localDay } from '../src/ticketing.ts';
+import { makeSlots } from '../src/slots.ts';
+import { mongoSlots } from '../src/slots-mongo.ts';
 
 if (process.env.MYPRAYER_ENVIRONMENT === 'production' || process.env.NODE_ENV === 'production') throw new Error('development only');
 const uri = process.env.MONGODB_URI;
@@ -57,7 +59,17 @@ const actors: Record<string, any> = {
 const access = { activeActor: async (session: string) => actors[session] };
 const inject = { afterAppend: false };
 // Race hook: when set, the next catalogue/tariff transaction pauses after taking its snapshot and before its module fence.
-const race: { pause?: { reached: () => void; release: Promise<void> }; review?: { reached: () => void; release: Promise<void> } } = {};
+type Pause = { reached: () => void; release: Promise<void> };
+const race: { pause?: Pause; review?: Pause; capacity?: Pause } = {};
+const pauseAt = (point: 'pause' | 'review' | 'capacity') => {
+  let reached!: () => void; let release!: () => void;
+  const at = new Promise<void>(resolve => { reached = resolve; });
+  race[point] = { reached: () => reached(), release: new Promise<void>(resolve => { release = resolve; }) };
+  return { at, release: () => release() };
+};
+// Controllable clock for hold expiry.
+let offset = 0;
+const clock = () => new Date(Date.now() + offset);
 // The submission a reviewer is looking at: the pending one, read from the database.
 const pendingSubmission = async (item: string) => (await db.collection('ticketing_items').findOne({ id: item }))?.review?.submission as string | undefined;
 
@@ -75,8 +87,11 @@ async function services(db: Db) {
   const ticketingStore = await mongoTicketing(db, evidence, { afterSnapshot });
   const ticketing = makeTicketing(ticketingStore, access, registry);
   const beforeReviewWrite = async () => { const p = race.review; if (!p) return; race.review = undefined; p.reached(); await p.release; };
-  const offerings = makeOfferings(await mongoOfferings(db, evidence, { beforeReviewWrite }), ticketingStore, registryStore, access);
-  return { evidence: real, registryStore, registry, ticketing, offerings };
+  const offeringStore = await mongoOfferings(db, evidence, { beforeReviewWrite });
+  const offerings = makeOfferings(offeringStore, ticketingStore, registryStore, access);
+  const beforeCapacity = async () => { const p = race.capacity; if (!p) return; race.capacity = undefined; p.reached(); await p.release; };
+  const slots = makeSlots(await mongoSlots(db, evidence, { beforeCapacity }), ticketingStore, registryStore, offeringStore, access, { clock, holdSeconds: 600 });
+  return { evidence: real, registryStore, registry, ticketing, offerings, slots };
 }
 const status = async (run: () => Promise<unknown>) => { try { await run(); return 200; } catch (error: any) { return error.status ?? String(error.message); } };
 
@@ -410,6 +425,114 @@ await check('stale offering decision on MongoDB: a decision delayed inside its t
   assert.notEqual(first, await pendingSubmission(item.id));
 });
 
+// ---- Slots and holds ----
+let slotState: { itemA: string; itemM: string; slotA: string; slotM: string } | undefined;
+await check('slots on MongoDB: identical name and time in two temples, independent prices and inventory; unique start; cross-temple refused', async () => {
+  actors.cashierA = { personId: 'syn-cashier-a', assignment: assignmentFor('cashier', templeA), synthetic: true };
+  actors.cashierM = { personId: 'syn-cashier-m', assignment: assignmentFor('cashier', { institution: 'syn-temple-m', jurisdiction: 'syn-dist-1' }), synthetic: true };
+  const day = (n: number) => localDay(new Date(clock().getTime() + n * 86400_000));
+  const approvedOffering = async (officer: string, admin: string, amount: string) => {
+    const item = await s.ticketing.create(officer, { name: 'Morning Seva', kind: 'seva' });
+    const t = await s.ticketing.propose(officer, { item: item.id, amount, effectiveOn: day(0), reason: 'Synthetic rate' });
+    await s.ticketing.approve(admin, { tariff: t.id, reason: 'Synthetic decision' });
+    await s.offerings.submit(officer, { item: item.id, reason: 'Submit' });
+    await s.offerings.decide('reviewer1', { item: item.id, submission: await pendingSubmission(item.id), decision: 'approve', reason: 'Approve' });
+    return item.id;
+  };
+  const itemA = await approvedOffering('officerA', 'adminA', '30'), itemM = await approvedOffering('officerM', 'adminM', '60');
+  const slotA = await s.slots.createSlot('officerA', { item: itemA, date: day(1), start: '06:00', end: '07:00', capacity: '3' });
+  const slotM = await s.slots.createSlot('officerM', { item: itemM, date: day(1), start: '06:00', end: '07:00', capacity: '5' });
+  assert.equal(await status(() => s.slots.createSlot('officerA', { item: itemA, date: day(1), start: '06:00', end: '06:30', capacity: '3' })), 409, 'unique index one_slot_per_item_start');
+  assert.equal(await status(() => s.slots.createHold('cashierA', { slot: slotM.id, quantity: 1, requestKey: 'cross-temple-0001' })), 403);
+  const codeA = (await s.registryStore.temple(templeA.institution))!.registryCode, codeM = (await s.registryStore.temple('syn-temple-m'))!.registryCode;
+  const pa = (await s.slots.availability(codeA, day(1)))!.slots.filter(x => x.name === 'Morning Seva'), pm = (await s.slots.availability(codeM, day(1)))!.slots.filter(x => x.name === 'Morning Seva');
+  assert.deepEqual(pa.map(x => [x.start, x.remaining, x.amountMinor]), [['06:00', 3, 3000]]);
+  assert.deepEqual(pm.map(x => [x.start, x.remaining, x.amountMinor]), [['06:00', 5, 6000]]);
+  slotState = { itemA, itemM, slotA: slotA.id, slotM: slotM.id };
+});
+
+await check('last-place contention on MongoDB: ten concurrent holds for one remaining place grant exactly one; capacity enforced by the database', async () => {
+  const { slotA } = slotState!;
+  assert.equal(await status(() => s.slots.createHold('cashierA', { slot: slotA, quantity: 2, requestKey: 'contention-base-01' })), 200);
+  const results = await Promise.all(Array.from({ length: 10 }, (_, i) => status(() => s.slots.createHold('cashierA', { slot: slotA, quantity: 1, requestKey: 'contention-' + String(i).padStart(4, '0') }))));
+  assert.deepEqual(results.sort(), [200, 409, 409, 409, 409, 409, 409, 409, 409, 409]);
+  const slot = await db.collection('ticketing_slots').findOne({ id: slotA });
+  const active = await db.collection('ticketing_holds').find({ slotId: slotA, status: 'active' }).toArray();
+  assert.deepEqual([slot?.held, slot?.capacity, active.reduce((sum, h) => sum + h.quantity, 0)], [3, 3, 3]);
+  assert.equal((await all()).filter(e => e.action === 'ticketing.hold.create' && e.reason === 'slot_sold_out').length, 9);
+});
+
+await check('duplicate requests on MongoDB: concurrent retries with one key create one hold and one increment; a changed payload is refused', async () => {
+  const { slotM } = slotState!;
+  const burst = await Promise.all(Array.from({ length: 6 }, () => s.slots.createHold('cashierM', { slot: slotM, quantity: 2, requestKey: 'duplicate-key-0001' }).catch(e => e)));
+  assert.equal(new Set(burst.map(r => r.hold?.id)).size, 1, 'one hold');
+  assert.equal(burst.filter(r => r.replayed === false).length, 1);
+  assert.equal((await db.collection('ticketing_slots').findOne({ id: slotM }))?.held, 2, 'one increment');
+  assert.equal(await db.collection('ticketing_holds').countDocuments({ requestKey: 'duplicate-key-0001' }), 1);
+  const changed = await status(() => s.slots.createHold('cashierM', { slot: slotM, quantity: 3, requestKey: 'duplicate-key-0001' }));
+  assert.equal(changed, 409);
+  assert.equal((await all()).filter(e => e.reason === 'request_key_reused').length, 1);
+});
+
+await check('expiry races on MongoDB: concurrent sweeps and a release close each hold once and return places once; a lapsed place is re-held without overselling', async () => {
+  const { slotM } = slotState!;
+  const h1 = (await s.slots.createHold('cashierM', { slot: slotM, quantity: 1, requestKey: 'expiry-race-0001' })).hold;
+  await s.slots.createHold('cashierM', { slot: slotM, quantity: 2, requestKey: 'expiry-race-0002' });
+  assert.equal((await db.collection('ticketing_slots').findOne({ id: slotM }))?.held, 5);
+  offset += 601_000;
+  // The sweep is global: every active hold in any temple whose expiry has passed is due (temple A's contention holds too).
+  const dueBefore = await db.collection('ticketing_holds').countDocuments({ status: 'active', expiresAt: { $lte: clock().toISOString() } });
+  const outcome = await Promise.all([s.slots.expireDue(), s.slots.expireDue(), s.slots.expireDue(),
+    status(() => s.slots.releaseHold('cashierM', { hold: h1.id, reason: 'Released at expiry' }))]);
+  const closedBySweeps = (outcome[0] as number) + (outcome[1] as number) + (outcome[2] as number);
+  const releaseWon = outcome[3] === 200;
+  assert.equal(closedBySweeps + (releaseWon ? 1 : 0), dueBefore, 'every due hold closed exactly once');
+  assert.equal(await db.collection('ticketing_holds').countDocuments({ status: 'active', expiresAt: { $lte: clock().toISOString() } }), 0);
+  assert.equal((await db.collection('ticketing_slots').findOne({ id: slotM }))?.held, 0);
+  const expiries = (await all()).filter(e => e.action === 'ticketing.hold.expire');
+  assert.equal(new Set(expiries.map(e => e.record)).size, expiries.length, 'no double expiry');
+  // Fill, let it lapse, then a new hold sweeps first and takes the places.
+  await s.slots.createHold('cashierM', { slot: slotM, quantity: 5, requestKey: 'expiry-refill-0001' });
+  offset += 601_000;
+  assert.equal(await status(() => s.slots.createHold('cashierM', { slot: slotM, quantity: 5, requestKey: 'expiry-refill-0002' })), 200);
+  assert.equal((await db.collection('ticketing_slots').findOne({ id: slotM }))?.held, 5);
+});
+
+await check('price snapshot on MongoDB: an existing hold keeps its tariff after a newer tariff for the slot date is approved', async () => {
+  const { itemA, slotA } = slotState!;
+  offset += 601_000;   // let the contention holds lapse
+  const before = (await s.slots.createHold('cashierA', { slot: slotA, quantity: 1, requestKey: 'snapshot-0001' })).hold;
+  const day1 = localDay(new Date(clock().getTime() + 86400_000));
+  const t = await s.ticketing.propose('officerA', { item: itemA, amount: '35', effectiveOn: day1, reason: 'New rate' });
+  await s.ticketing.approve('adminA', { tariff: t.id, reason: 'Synthetic decision' });
+  const after = (await s.slots.createHold('cashierA', { slot: slotA, quantity: 1, requestKey: 'snapshot-0002' })).hold;
+  const stored = await db.collection('ticketing_holds').findOne({ id: before.id });
+  assert.deepEqual([stored?.unit.amountMinor, stored?.totalMinor, after.unitAmountMinor], [3000, 3000, 3500]);
+});
+
+await check('suspension during a hold on MongoDB (forced interleaving): the hold that read the old settings is refused; nothing held; existing holds kept and releasable', async () => {
+  const { slotM } = slotState!;
+  const before = await db.collection('ticketing_slots').findOne({ id: slotM });
+  offset += 601_000;
+  await s.slots.expireDue();
+  const kept = (await s.slots.createHold('cashierM', { slot: slotM, quantity: 1, requestKey: 'suspend-kept-0001' })).hold;
+  const pause = pauseAt('capacity');
+  const racing = status(() => s.slots.createHold('cashierM', { slot: slotM, quantity: 1, requestKey: 'suspend-race-0001' }));
+  await pause.at;   // the hold has passed eligibility and holds a snapshot in which temple M is active
+  const change = await s.registry.proposeTicketing('operator', { temple: 'syn-temple-m', state: 'suspended', seva: 'on', reason: 'Synthetic order' });
+  assert.equal(await status(() => s.registry.approve('approver1', { change: change.change, reason: 'Synthetic decision' })), 200);
+  pause.release();
+  assert.equal(await racing, 409);
+  assert.equal(await db.collection('ticketing_holds').countDocuments({ requestKey: 'suspend-race-0001' }), 0);
+  const refusal = (await all()).filter(e => e.action === 'ticketing.hold.create' && e.outcome === 'denied').at(-1);
+  assert.deepEqual([refusal?.reason, refusal?.detail?.decidedInTransaction], ['ticketing_suspended', true]);
+  assert.equal((await db.collection('ticketing_slots').findOne({ id: slotM }))?.held, 1, 'only the kept hold');
+  assert.equal((await db.collection('ticketing_holds').findOne({ id: kept.id }))?.status, 'active', 'existing hold preserved');
+  assert.equal(await status(() => s.slots.releaseHold('cashierM', { hold: kept.id, reason: 'Recovery' })), 200);
+  assert.equal((await db.collection('ticketing_slots').findOne({ id: slotM }))?.held, 0);
+  assert.ok(before);
+});
+
 await check('persistence: a new client reads the same registry, changes and audit chain; every event has an outbox row', async () => {
   // temple B changes: set-up, live, suspended, plus the activation whose first approval was rolled back and later committed (counted once).
   const second = new MongoClient(uri);
@@ -427,6 +550,14 @@ await check('persistence: a new client reads the same registry, changes and audi
     const indexes = (await db2.collection('temple_registry').indexes()).map(i => i.name);
     assert.ok(indexes.includes('stable_temple_id') && indexes.includes('public_registry_code') && indexes.includes('external_ids'));
     assert.ok((await db2.collection('ticketing_items').indexes()).some(i => i.name === 'one_instance_per_definition'));
+    assert.ok((await db2.collection('ticketing_holds').indexes()).some(i => i.name === 'idempotent_request_key'));
+    assert.ok((await db2.collection('ticketing_slots').indexes()).some(i => i.name === 'one_slot_per_item_start'));
+    // Every active hold's places are counted exactly once in its slot.
+    for (const slot of await db2.collection('ticketing_slots').find({}).toArray()) {
+      const active = await db2.collection('ticketing_holds').find({ slotId: slot.id, status: 'active' }).toArray();
+      assert.equal(slot.held, active.reduce((sum, h) => sum + h.quantity, 0), 'held matches active holds for slot ' + slot.id);
+      assert.ok(slot.held <= slot.capacity);
+    }
     assert.ok((await db2.collection('ticketing_definitions').indexes()).some(i => i.name === 'statewide_code'));
     assert.equal((await s.offerings.versions((await db2.collection('ticketing_definitions').findOne({ code: 'SW-ARCHANE' }))!.id)).length, 2);
     assert.ok((await db2.collection('temple_registry_changes').indexes()).some(i => i.name === 'one_pending_change_per_temple'));

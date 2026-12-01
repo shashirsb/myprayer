@@ -6,6 +6,9 @@ import { catalogueUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { changeUrl, entryUrl, ministryRegistryDrawer, templeSettingsDrawer, templeSettingsUrl } from './registry-drawer.ts';
 import type { makeRegistry } from './registry.ts';
 import type { makeOfferings } from './offerings.ts';
+import type { makeSlots } from './slots.ts';
+import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
+import { ticketingRefusal } from './registry.ts';
 import { ministryCatalogueDrawer, ministryCatalogueUrl } from './catalogue-drawer.ts';
 import type { makeTicketing } from './ticketing.ts';
 import { auditPack, auditPage, auditRead } from './audit.ts';
@@ -64,7 +67,7 @@ function field(value: unknown, max: number) {
   return value;
 }
 
-export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>) {
+export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>, slots?: ReturnType<typeof makeSlots>) {
   const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
@@ -93,6 +96,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return res.end(art.body);
       }
       // Public read surface: one temple's offerings by public registry code; only what the eligibility rule allows, only public fields.
+      if (req.method === 'GET' && slots && path?.startsWith('/v1/public/temples/') && path.endsWith('/availability')) {
+        const code = decodeURIComponent(path.slice('/v1/public/temples/'.length, -'/availability'.length));
+        const result = await slots.availability(code, new URLSearchParams(req.url?.split('?')[1]).get('date'));
+        if (!result) return respond(res, 404, { error: 'not_found' });
+        return respond(res, 200, result);
+      }
       if (req.method === 'GET' && offerings && path?.startsWith('/v1/public/temples/') && path.endsWith('/offerings')) {
         const code = decodeURIComponent(path.slice('/v1/public/temples/'.length, -'/offerings'.length));
         const catalogue = await offerings.publicCatalogue(code);
@@ -108,7 +117,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const id = query.get('item');
         const hasCatalogue = !!ticketing && active.permissions.some(p => p === 'tariff.read' || p === 'tariff.propose');
         let moduleDrawer: string | undefined;
-        if (registry && selected === 'tariff' && view === 'settings') {
+        if (slots && registry && selected === 'tariff' && (view === 'slots' || view === 'slot')) {
+          const temple = await registry.settings(active.institution);
+          if (view === 'slots') {
+            const { item, slots: list } = await slots.slotsFor(session, query.get('item') ?? '');
+            moduleDrawer = slotsDrawer(item, list, active.permissions, !ticketingRefusal(temple, item.kind));
+          } else {
+            const { slot, holds } = await slots.slotDetail(session, query.get('slot') ?? '');
+            moduleDrawer = slotDrawer(slot, holds, active.permissions, !ticketingRefusal(temple, slot.kind));
+          }
+        } else if (registry && selected === 'tariff' && view === 'settings') {
           const { temple, changes } = await registry.temple(session, active.institution);
           moduleDrawer = templeSettingsDrawer(temple, changes, active.permissions);
         } else if (ticketing && selected === 'tariff' && view) {
@@ -344,6 +362,26 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : path.endsWith('/reject') ? await registry.reject(session, body) : await registry.withdraw(session, body);
           const { active } = await access.profile(session);
           return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? templeSettingsUrl : entryUrl(result.templeId) });
+        }
+        case '/v1/ticketing/slots':
+        case '/v1/ticketing/slots/update':
+        case '/v1/ticketing/holds':
+        case '/v1/ticketing/holds/release': {
+          if (!slots) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/ticketing/slots') {
+            const slot = await slots.createSlot(session, body);
+            return respond(res, 201, { slot, drawerUrl: slotsUrl(slot.itemId) });
+          }
+          if (path === '/v1/ticketing/slots/update') {
+            const result = await slots.updateSlot(session, body);
+            return respond(res, 200, { ...result, drawerUrl: slotUrl(result.slot) });
+          }
+          if (path === '/v1/ticketing/holds') {
+            const result = await slots.createHold(session, body);
+            return respond(res, result.replayed ? 200 : 201, result);
+          }
+          return respond(res, 200, await slots.releaseHold(session, body));
         }
         case '/v1/catalogue/definitions':
         case '/v1/catalogue/definitions/withdraw':

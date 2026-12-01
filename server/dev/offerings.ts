@@ -4,11 +4,12 @@ import type { Definition, DefinitionVersion, OfferingStore } from '../src/offeri
 import type { CatalogueItem } from '../src/ticketing.ts';
 
 export function memoryOfferings(evidence: EvidenceLog, items: Map<string, CatalogueItem>, write: <T>(run: () => Promise<T>) => Promise<T>,
-  open: (institution: string, kind: string) => boolean): OfferingStore {
+  open: (institution: string, kind: string) => boolean): OfferingStore & { definitionsById: Map<string, Definition> } {
   const definitions = new Map<string, Definition>();
   const versions: DefinitionVersion[] = [];
   const copy = <T>(value: T) => structuredClone(value);
   return {
+    definitionsById: definitions,
     async definitions(stateScope) { return [...definitions.values()].filter(d => d.stateScope === stateScope).sort((a, b) => a.code.localeCompare(b.code)).map(copy); },
     async definition(id) { const d = definitions.get(id); return d ? copy(d) : null; },
     async versions(id) { return versions.filter(v => v.definitionId === id).map(copy); },
