@@ -1,4 +1,5 @@
 // Booking confirmation, synthetic payment callbacks and ticket/receipt issuance (synthetic data, in-memory demo stores).
+import { qrSvg } from '../src/qr-image.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demoLogin } from '../dev/demo.ts';
@@ -36,6 +37,10 @@ test('confirmation: a captured callback converts the hold once, moves its places
   const drawer = await h.request('/temple?area=ticket&view=hold&hold=' + held.id, w.cashier.a);
   assert.match(drawer.text, /data-receipt-number>TR-SYN-STATE-\d{6}\/TKT-\d{4}\/000001</);
   assert.match(drawer.text, /data-order-status="paid">paid<\/dd>/);
+  // The receipt's QR is rendered as an inline SVG image of the signed token (no script, no link, no token text in the image markup).
+  const issued = [...h.bookingStore.receiptsById.values()].find(r => r.orderId === order.id)!;
+  assert.ok(drawer.text.includes('<figure class="qr-image" data-qr-image>' + qrSvg(issued.qr, 'QR code for ticket ' + issued.number)));
+  assert.doesNotMatch(drawer.text.match(/<svg[\s\S]*?<\/svg>/)![0], /<script|href=|MPQ1\./);
   const events = await h.events();
   assert.ok(events.some(e => e.action === 'ticketing.receipt.issue' && e.institution === 'syn-temple-a' && e.detail?.number === receipt.number));
   assert.ok(events.some(e => e.action === 'payment.callback' && e.outcome === 'allowed' && e.detail?.outcome === 'booked'));

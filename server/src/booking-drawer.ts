@@ -1,4 +1,5 @@
 import { drawer, escapeHtml } from './drawer.ts';
+import { qrSvg } from './qr-image.ts';
 import type { Order, PaymentEvent, Receipt } from './bookings.ts';
 import type { Hold } from './slots.ts';
 
@@ -13,8 +14,8 @@ export function receiptSection(receipt: Receipt) {
     `<dt>Number</dt><dd data-receipt-number>${escapeHtml(receipt.number)}</dd><dt>Temple</dt><dd>${escapeHtml(receipt.templeName)} (${escapeHtml(receipt.registryCode)})</dd>` +
     `<dt>Offering</dt><dd>${escapeHtml(receipt.offeringName)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(receipt.slot.date)} ${escapeHtml(receipt.slot.start)}–${escapeHtml(receipt.slot.end)}</dd>` +
     `<dt>Quantity</dt><dd>${receipt.quantity}</dd><dt>Paid</dt><dd>${money(receipt.totalMinor)}</dd><dt>Issued</dt><dd>${escapeHtml(receipt.issuedAt)}</dd></dl>` +
-    // The QR content is this signed token; it verifies at /v1/public/temples/<registry code>/receipts/verify. Rendering it as a QR image
-    // needs a QR encoder dependency (owner decision); printing belongs to the print slice.
+    // The QR encodes this signed token; it verifies at /v1/public/temples/<registry code>/receipts/verify. Printing belongs to the print slice.
+    `<figure class="qr-image" data-qr-image>${qrSvg(receipt.qr, 'QR code for ticket ' + receipt.number)}<figcaption>Scan to verify</figcaption></figure>` +
     `<p>Verification code (QR content)</p><code class="qr-token" data-qr>${escapeHtml(receipt.qr)}</code></section>`;
 }
 

@@ -49,7 +49,7 @@ Capacity invariant: `held + booked ≤ capacity`. Holds, the capacity update and
 - Verification uses `GET /v1/public/receipts/verify?qr=…` or, bound to a temple, `/v1/public/temples/<code>/receipts/verify?qr=…`.
   - It returns `valid: false` for a modified token, an unknown receipt, or a token presented at another temple.
   - A valid token returns only: number, temple {registryCode, name}, offering name, kind, date, start, end, quantity, total, issuedAt and status. Internal IDs, institution IDs, order and payment data are not returned.
-- The drawer shows the receipt number and the token text. Rendering it as a QR image needs a QR encoder dependency, which hasn't been approved (see Open decisions).
+- The drawer shows the receipt number, the QR image and the token text. The QR is an inline SVG built from the module matrix of `qrcode-generator` 2.0.4 (MIT, no dependencies; approved by the owner on 2026-12-03), with error correction M and a 4-module quiet zone. The markup contains no script, link or token text.
 
 ## Configuration and gating
 
@@ -66,7 +66,7 @@ Capacity invariant: `held + booked ≤ capacity`. Holds, the capacity update and
 
 ## Open decisions
 
-- Approve a QR image encoder dependency, or render on a separate device.
 - Refund and reconciliation workflow for `captured_unfulfilled` orders (module 5).
 - Real provider integration: webhook authentication, provider order IDs and settlement.
 - Gate redemption states for receipts.
+- Print slice (owner requirement, 2026-12-03): for every ticket type, the print step asks for the number of tickets and prints them in one go. Each printed ticket gets its own ticket number (and QR) under the paid receipt; the count can't exceed the paid quantity, and a reprint is recorded and marked as such.
