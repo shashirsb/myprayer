@@ -1,5 +1,5 @@
 import { MongoServerError } from 'mongodb';
-import type { ClientSession, Db } from 'mongodb';
+import type { ClientSession, Db, UpdateFilter } from 'mongodb';
 import type { Booking, BookingStore, BookingTx, Order, PaymentEvent, Receipt } from './bookings.ts';
 import type { mongoEvidence } from './evidence-mongo.ts';
 import { transactionRunner } from './registry-mongo.ts';
@@ -52,7 +52,10 @@ export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof 
       return (await slots.updateOne({ id: slotId, held: { $gte: quantity } }, { $inc: { held: -quantity, booked: quantity } }, { session })).modifiedCount === 1;
     },
     async setOrder(id, from, patch) {
-      return (await orders.updateOne({ id, status: { $in: from } }, { $set: patch }, { session })).modifiedCount === 1;
+      // A key set to undefined is removed (e.g. the reason of an earlier failed attempt once the order is paid).
+      const set = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+      const unset = Object.fromEntries(Object.entries(patch).filter(([, v]) => v === undefined).map(([k]) => [k, '' as const])) as Record<string, ''>;
+      return (await orders.updateOne({ id, status: { $in: from } }, (Object.keys(unset).length ? { $set: set, $unset: unset } : { $set: set }) as UpdateFilter<Order>, { session })).modifiedCount === 1;
     },
     async nextNumber(institution, series) {
       const next = await counters.findOneAndUpdate({ _id: institution + '|' + series }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after', session });

@@ -168,7 +168,7 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
           await tx.insertReceipt({ id: receiptId, institution: hold.institution, jurisdiction: hold.jurisdiction, bookingId, orderId: order.id, registryCode, templeName: temple!.name,
             series, seq, number, qr: qrFor(registryCode, number, receiptId), issuedAt: at, quantity: hold.quantity, unitAmountMinor: hold.unit.amountMinor,
             totalMinor: hold.totalMinor, offeringName: hold.offering.name, kind: hold.offering.kind, slot: hold.slot });
-          if (!await tx.setOrder(order.id, ['pending', 'failed'], { status: 'paid', updatedAt: at, bookingId, receiptId })) throw new Retry();
+          if (!await tx.setOrder(order.id, ['pending', 'failed'], { status: 'paid', updatedAt: at, bookingId, receiptId, reason: undefined })) throw new Retry();
           await tx.append({ actor: 'payment:simulator', action: 'ticketing.receipt.issue', outcome: 'allowed', at: now, policyVersion, institution: hold.institution,
             jurisdiction: hold.jurisdiction, record: receiptId, detail: { number, series, seq, bookingId, orderId: order.id, holdId: hold.id, quantity: hold.quantity,
               totalMinor: hold.totalMinor, tariffId: hold.unit.tariffId } });

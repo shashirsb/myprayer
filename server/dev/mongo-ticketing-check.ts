@@ -294,7 +294,7 @@ await check('concurrent bursts: no catalogue or tariff write commits after a com
     const committed = await db.collection('ticketing_items').find({ institution: 'syn-temple-r', name: { $regex: '^' + label } }).toArray();
     const succeeded = outcomes.filter(o => o.status === 200), refused = outcomes.filter(o => o.status === 409);
     assert.equal(committed.length, succeeded.length, label + ': committed items = successes');
-    assert.equal(succeeded.length + refused.length, outcomes.length, label + ': every write either committed or was refused');
+    assert.equal(succeeded.length + refused.length, outcomes.length, label + ': every write either committed or was refused; others: ' + JSON.stringify(outcomes.filter(o => o.status !== 200 && o.status !== 409).map(o => String(o.status).slice(0, 300))));
     assert.ok(succeeded.length > 0 && refused.length > 0, label + ': the burst spans the transition');
     const allowed = events.filter(e => e.action === 'ticketing.item.create' && e.outcome === 'allowed' && committed.some(item => item.id === e.record));
     assert.equal(allowed.length, committed.length);
@@ -612,9 +612,12 @@ await check('booking on MongoDB: rollback of an injected failure leaves hold, ca
 await check('booking contention on MongoDB: concurrent captures of one order issue one receipt; concurrent captures of different orders get unique sequential numbers; places consumed once', async () => {
   const hold = await newHold('cashierA', bookingSlot, 1);
   const order = await s.bookings.createOrder('cashierA', { hold: hold.id });
+  assert.equal((await pay(order, { status: 'failed' })).result.body.outcome, 'failed_recorded');
   const same = await Promise.all(Array.from({ length: 5 }, () => pay(order)));
   assert.deepEqual(same.map(r => r.result.body.outcome).sort(), ['booked', 'duplicate_capture', 'duplicate_capture', 'duplicate_capture', 'duplicate_capture']);
   assert.equal(await db.collection('ticketing_receipts').countDocuments({ orderId: order.id }), 1);
+  const paid = await db.collection('ticketing_orders').findOne({ id: order.id });
+  assert.deepEqual([paid?.status, 'reason' in (paid ?? {})], ['paid', false], 'a paid order keeps no stale failure reason');
   const orders = await Promise.all(Array.from({ length: 5 }, async () => s.bookings.createOrder('cashierA', { hold: (await newHold('cashierA', bookingSlot, 1)).id })));
   const many = await Promise.all(orders.map(o => pay(o)));
   assert.ok(many.every(r => r.result.body.outcome === 'booked'));

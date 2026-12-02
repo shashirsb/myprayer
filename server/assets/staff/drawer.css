@@ -22,3 +22,6 @@ ul.links{list-style:none;padding:0;margin:0 0 16px}.links li{border-bottom:1px s
 .drawer-body fieldset{border:1px solid #ccc;border-radius:.25rem;padding:.4rem .7rem}.drawer-body form[data-drawer-form] label.check{display:inline-flex;gap:.4rem;margin-right:1rem}
 .eligibility{border:1px solid #ccc;border-radius:.25rem;padding:.4rem .8rem;margin:.6rem 0}.eligibility[data-eligible=true]{border-color:#4a7a3a}
 .eligibility h3{margin:.2rem 0}.definition{padding-bottom:.6rem;border-bottom:1px solid #ddd}.review-history{font-size:.9em;color:#444}
+
+.drawer-body .qr-token{display:block;font-size:13px;overflow-wrap:anywhere;word-break:break-all;background:#f6f4ee;padding:8px;border-radius:4px}
+.drawer-body .payment-events li{overflow-wrap:anywhere}

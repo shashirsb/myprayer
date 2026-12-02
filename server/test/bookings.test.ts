@@ -14,6 +14,9 @@ test('confirmation: a captured callback converts the hold once, moves its places
   assert.equal((await w.order('a', held.id)).id, order.id, 'one order per hold (idempotent)');
   // A newer tariff approved before payment does not change what is charged or booked.
   await w.price('a', w.item.a, '45', w.day(1));
+  // A failed attempt first: the order records the failure, and a later capture still books.
+  assert.equal((await w.capture('a', order, { status: 'failed' })).json().outcome, 'failed_recorded');
+  assert.deepEqual([h.bookingStore.orders.get(order.id)!.status, h.bookingStore.orders.get(order.id)!.reason], ['failed', 'payment_failed']);
   const paid = await w.capture('a', order);
   assert.deepEqual([paid.status, paid.json().outcome], [200, 'booked']);
   const slot = w.slotOf(w.slot.a);
@@ -22,6 +25,7 @@ test('confirmation: a captured callback converts the hold once, moves its places
   const [receipt] = w.receipts('a');
   assert.deepEqual([receipt.quantity, receipt.unitAmountMinor, receipt.totalMinor], [2, 3000, 6000]);
   assert.equal(h.bookingStore.orders.get(order.id)!.status, 'paid');
+  assert.equal('reason' in h.bookingStore.orders.get(order.id)!, false, 'a paid order keeps no stale failure reason');
   // Places are consumed once: the converted hold can neither be released nor expire; capacity cannot drop below booked.
   assert.equal((await h.request('/v1/ticketing/holds/release', w.cashier.a, { hold: held.id, reason: 'After booking' })).json().error, 'hold_not_active');
   h.advance(3600_000);
@@ -31,7 +35,7 @@ test('confirmation: a captured callback converts the hold once, moves its places
   // The counter drawer shows the receipt and its verification code.
   const drawer = await h.request('/temple?area=ticket&view=hold&hold=' + held.id, w.cashier.a);
   assert.match(drawer.text, /data-receipt-number>TR-SYN-STATE-\d{6}\/TKT-\d{4}\/000001</);
-  assert.match(drawer.text, /data-order-status="paid"/);
+  assert.match(drawer.text, /data-order-status="paid">paid<\/dd>/);
   const events = await h.events();
   assert.ok(events.some(e => e.action === 'ticketing.receipt.issue' && e.institution === 'syn-temple-a' && e.detail?.number === receipt.number));
   assert.ok(events.some(e => e.action === 'payment.callback' && e.outcome === 'allowed' && e.detail?.outcome === 'booked'));

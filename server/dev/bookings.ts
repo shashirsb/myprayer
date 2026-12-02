@@ -51,7 +51,9 @@ export function memoryBookings(evidence: EvidenceLog, serial: <T>(run: () => Pro
         async setOrder(id, from, patch) {
           const o = orders.get(id);
           if (!o || !from.includes(o.status)) return false;
-          orders.set(id, { ...o, ...patch });
+          const next = { ...o, ...patch } as Record<string, unknown>;
+          for (const [k, v] of Object.entries(patch)) if (v === undefined) delete next[k];
+          orders.set(id, next as typeof o);
           return true;
         },
         async nextNumber(institution, series) { const key = institution + '|' + series; const n = (counters.get(key) ?? 0) + 1; counters.set(key, n); return n; },
