@@ -17,6 +17,9 @@ import { makeOfferings } from '../src/offerings.ts';
 import { mongoOfferings } from '../src/offerings-mongo.ts';
 import { localDay } from '../src/ticketing.ts';
 import { makeSlots, startInstant } from '../src/slots.ts';
+import { makeBookings, signCallback } from '../src/bookings.ts';
+import { mongoBookings } from '../src/bookings-mongo.ts';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mongoSlots } from '../src/slots-mongo.ts';
 
 if (process.env.MYPRAYER_ENVIRONMENT === 'production' || process.env.NODE_ENV === 'production') throw new Error('development only');
@@ -60,8 +63,9 @@ const access = { activeActor: async (session: string) => actors[session] };
 const inject = { afterAppend: false };
 // Race hook: when set, the next catalogue/tariff transaction pauses after taking its snapshot and before its module fence.
 type Pause = { reached: () => void; release: Promise<void> };
-const race: { pause?: Pause; review?: Pause; capacity?: Pause } = {};
-const pauseAt = (point: 'pause' | 'review' | 'capacity') => {
+const race: { pause?: Pause; review?: Pause; capacity?: Pause; convert?: Pause } = {};
+const secrets = { qrSecret: randomBytes(32).toString('hex'), paymentSecret: randomBytes(32).toString('hex') };
+const pauseAt = (point: 'pause' | 'review' | 'capacity' | 'convert') => {
   let reached!: () => void; let release!: () => void;
   const at = new Promise<void>(resolve => { reached = resolve; });
   race[point] = { reached: () => reached(), release: new Promise<void>(resolve => { release = resolve; }) };
@@ -90,8 +94,12 @@ async function services(db: Db) {
   const offeringStore = await mongoOfferings(db, evidence, { beforeReviewWrite });
   const offerings = makeOfferings(offeringStore, ticketingStore, registryStore, access);
   const beforeCapacity = async () => { const p = race.capacity; if (!p) return; race.capacity = undefined; p.reached(); await p.release; };
-  const slots = makeSlots(await mongoSlots(db, evidence, { beforeCapacity }), ticketingStore, registryStore, offeringStore, access, { clock, holdSeconds: 600 });
-  return { evidence: real, registryStore, registry, ticketing, offerings, slots };
+  const slotStore = await mongoSlots(db, evidence, { beforeCapacity });
+  const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { clock, holdSeconds: 600 });
+  const beforeConvert = async () => { const p = race.convert; if (!p) return; race.convert = undefined; p.reached(); await p.release; };
+  const bookingStore = await mongoBookings(db, evidence, clock, { beforeConvert });
+  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...secrets, simulator: true });
+  return { evidence: real, registryStore, registry, ticketing, offerings, slots, bookings, bookingStore };
 }
 const status = async (run: () => Promise<unknown>) => { try { await run(); return 200; } catch (error: any) { return error.status ?? String(error.message); } };
 
@@ -565,6 +573,130 @@ await check('start boundary on MongoDB (forced interleaving): a hold that passed
   offset = 0;
 });
 
+// ---- Bookings, synthetic payment callbacks, tickets/receipts ----
+let bookingSlot = '';
+const pay = (order: { id: string; amountMinor: number; institution: string }, fields: Record<string, unknown> = {}, code?: string) => (async () => {
+  const temple = code ?? (await s.registryStore.temple(order.institution))!.registryCode;
+  const raw = JSON.stringify({ eventId: 'evt_' + randomUUID().replaceAll('-', ''), orderId: order.id, temple, amountMinor: order.amountMinor, currency: 'INR', status: 'captured', occurredAt: clock().toISOString(), ...fields });
+  return { raw, result: await s.bookings.callback(raw, signCallback(secrets.paymentSecret, raw)) };
+})();
+const newHold = async (cashier: string, slot: string, quantity = 1) => (await s.slots.createHold(cashier, { slot, quantity, requestKey: 'bk-' + randomUUID().slice(0, 18) })).hold;
+
+await check('booking on MongoDB: rollback of an injected failure leaves hold, capacity, order, numbering and events untouched; the same callback then books exactly once', async () => {
+  offset = 0;
+  const { itemA } = slotState!;
+  const slot = await s.slots.createSlot('officerA', { item: itemA, date: localDay(new Date(clock().getTime() + 3 * 86400_000)), start: '08:00', end: '09:00', capacity: '10' });
+  bookingSlot = slot.id;
+  const hold = await newHold('cashierA', slot.id, 2);
+  const order = await s.bookings.createOrder('cashierA', { hold: hold.id });
+  assert.equal(order.amountMinor, hold.totalMinor);
+  const counterBefore = await db.collection('ticketing_receipt_counters').countDocuments();
+  inject.afterAppend = true;   // throws inside the confirmation transaction after its first evidence write
+  const raw = JSON.stringify({ eventId: 'evt_rollback_0001', orderId: order.id, temple: (await s.registryStore.temple(templeA.institution))!.registryCode, amountMinor: order.amountMinor, currency: 'INR', status: 'captured', occurredAt: clock().toISOString() });
+  assert.match(String(await status(() => s.bookings.callback(raw, signCallback(secrets.paymentSecret, raw)))), /injected failure/);
+  assert.equal((await db.collection('ticketing_holds').findOne({ id: hold.id }))?.status, 'active');
+  assert.deepEqual([(await db.collection('ticketing_slots').findOne({ id: slot.id }))?.held, (await db.collection('ticketing_slots').findOne({ id: slot.id }))?.booked ?? 0], [2, 0]);
+  assert.equal((await db.collection('ticketing_orders').findOne({ id: order.id }))?.status, 'pending');
+  assert.equal(await db.collection('ticketing_bookings').countDocuments({ orderId: order.id }), 0);
+  assert.equal(await db.collection('ticketing_receipts').countDocuments({ orderId: order.id }), 0);
+  assert.equal(await db.collection('payment_events').countDocuments({ eventId: 'evt_rollback_0001' }), 0);
+  assert.equal(await db.collection('ticketing_receipt_counters').countDocuments(), counterBefore);
+  const retried = await s.bookings.callback(raw, signCallback(secrets.paymentSecret, raw));
+  assert.deepEqual([retried.status, retried.body.outcome], [200, 'booked']);
+  const slotNow = await db.collection('ticketing_slots').findOne({ id: slot.id });
+  assert.deepEqual([slotNow?.held, slotNow?.booked], [0, 2]);
+  const receipt = await db.collection('ticketing_receipts').findOne({ orderId: order.id });
+  assert.ok(receipt?.number.endsWith('/000001'));
+});
+
+await check('booking contention on MongoDB: concurrent captures of one order issue one receipt; concurrent captures of different orders get unique sequential numbers; places consumed once', async () => {
+  const hold = await newHold('cashierA', bookingSlot, 1);
+  const order = await s.bookings.createOrder('cashierA', { hold: hold.id });
+  const same = await Promise.all(Array.from({ length: 5 }, () => pay(order)));
+  assert.deepEqual(same.map(r => r.result.body.outcome).sort(), ['booked', 'duplicate_capture', 'duplicate_capture', 'duplicate_capture', 'duplicate_capture']);
+  assert.equal(await db.collection('ticketing_receipts').countDocuments({ orderId: order.id }), 1);
+  const orders = await Promise.all(Array.from({ length: 5 }, async () => s.bookings.createOrder('cashierA', { hold: (await newHold('cashierA', bookingSlot, 1)).id })));
+  const many = await Promise.all(orders.map(o => pay(o)));
+  assert.ok(many.every(r => r.result.body.outcome === 'booked'));
+  const seqs = (await db.collection('ticketing_receipts').find({ institution: templeA.institution }).toArray()).map(r => r.seq).sort((a, b) => a - b);
+  assert.deepEqual(seqs, [1, 2, 3, 4, 5, 6, 7]);
+  const slot = await db.collection('ticketing_slots').findOne({ id: bookingSlot });
+  assert.deepEqual([slot?.held, slot?.booked], [0, 8]);
+  // Duplicate number blocked by the unique index.
+  const existing = await db.collection('ticketing_receipts').findOne({ institution: templeA.institution, seq: 3 });
+  await assert.rejects(db.collection('ticketing_receipts').insertOne({ ...existing, _id: undefined, id: randomUUID(), bookingId: randomUUID() } as never), /E11000/);
+});
+
+await check('callbacks on MongoDB: duplicate replay, failed, late, amount and tenant mismatch are retained and evidenced; late capture never resurrects places', async () => {
+  const hold = await newHold('cashierA', bookingSlot, 1);
+  const order = await s.bookings.createOrder('cashierA', { hold: hold.id });
+  const failed = await pay(order, { status: 'failed' });
+  assert.equal(failed.result.body.outcome, 'failed_recorded');
+  const replay = await s.bookings.callback(failed.raw, signCallback(secrets.paymentSecret, failed.raw));
+  assert.deepEqual([replay.body.outcome, replay.body.replayed], ['failed_recorded', true]);
+  assert.equal((await pay(order, { amountMinor: order.amountMinor + 100 })).result.body.reason, 'amount_mismatch');
+  const codeM = (await s.registryStore.temple('syn-temple-m'))!.registryCode;
+  assert.equal((await pay(order, {}, codeM)).result.body.reason, 'tenant_mismatch');
+  assert.equal((await db.collection('ticketing_orders').findOne({ id: order.id }))?.status, 'failed');
+  offset += 601_000;
+  await s.slots.expireDue();
+  const before = await db.collection('ticketing_slots').findOne({ id: bookingSlot });
+  const late = await pay(order);
+  assert.deepEqual([late.result.body.outcome, late.result.body.reason], ['late_unfulfilled', 'hold_expired']);
+  const after = await db.collection('ticketing_slots').findOne({ id: bookingSlot });
+  assert.deepEqual([after?.held, after?.booked], [before?.held, before?.booked], 'no resurrected places');
+  assert.equal(await db.collection('ticketing_receipts').countDocuments({ orderId: order.id }), 0);
+  assert.deepEqual((await db.collection('payment_events').find({ orderId: order.id }).sort({ receivedAt: 1 }).toArray()).map(e => e.outcome),
+    ['failed_recorded', 'rejected', 'rejected', 'late_unfulfilled']);
+  const bad = await s.bookings.callback(failed.raw, '0'.repeat(64));
+  assert.equal(bad.status, 401);
+  const evts = (await all()).filter(e => e.action === 'payment.callback');
+  for (const reason of ['amount_mismatch', 'tenant_mismatch', 'hold_expired', 'signature_invalid']) assert.ok(evts.some(e => e.reason === reason), reason);
+  offset = 0;
+});
+
+await check('expiry racing confirmation on MongoDB (forced interleaving): the hold expires while a capture waits inside its transaction; the capture retries on a fresh clock and is late', async () => {
+  const hold = await newHold('cashierA', bookingSlot, 1);
+  const order = await s.bookings.createOrder('cashierA', { hold: hold.id });
+  const pause = pauseAt('convert');
+  const racing = pay(order);
+  await pause.at;   // the capture read the hold as active and unexpired
+  offset = Date.parse(hold.expiresAt) - Date.now() + 1;
+  assert.equal(await s.slots.expireDue(), 1, 'the sweep commits first');
+  pause.release();
+  const result = await racing;
+  assert.deepEqual([result.result.body.outcome, result.result.body.reason], ['late_unfulfilled', 'hold_expired']);
+  assert.equal((await db.collection('ticketing_holds').findOne({ id: hold.id }))?.status, 'expired');
+  assert.equal(await db.collection('ticketing_receipts').countDocuments({ orderId: order.id }), 0);
+  const slot = await db.collection('ticketing_slots').findOne({ id: bookingSlot });
+  assert.deepEqual([slot?.held, slot?.booked], [0, 8]);
+  offset = 0;
+});
+
+await check('tickets on MongoDB: two temples number independently; QR verifies with safe fields only; modified and foreign QRs fail', async () => {
+  const { itemM } = slotState!;
+  // Temple M was suspended by an earlier check; reactivate it through the Ministry two-person path.
+  const reactivate = await s.registry.proposeTicketing('operator', { temple: 'syn-temple-m', state: 'active', seva: 'on', reason: 'Resume after synthetic order' });
+  await s.registry.approve('approver1', { change: reactivate.change, reason: 'Synthetic decision' });
+  const slotM = await s.slots.createSlot('officerM', { item: itemM, date: localDay(new Date(clock().getTime() + 3 * 86400_000)), start: '08:00', end: '09:00', capacity: '5' });
+  const holdM = await newHold('cashierM', slotM.id, 1);
+  const orderM = await s.bookings.createOrder('cashierM', { hold: holdM.id });
+  assert.equal(await status(() => s.bookings.createOrder('cashierA', { hold: holdM.id })), 403, 'cross-temple order');
+  assert.equal((await pay(orderM)).result.body.outcome, 'booked');
+  const receiptM = await db.collection('ticketing_receipts').findOne({ orderId: orderM.id });
+  const receiptA = await db.collection('ticketing_receipts').findOne({ institution: templeA.institution, seq: 1 });
+  assert.ok(receiptM?.number.endsWith('/000001') && receiptM.number.startsWith('TR-SYN-STATE-'));
+  const codeA = (await s.registryStore.temple(templeA.institution))!.registryCode, codeM = (await s.registryStore.temple('syn-temple-m'))!.registryCode;
+  const ok = await s.bookings.verify(receiptA!.qr, codeA);
+  assert.equal(ok.valid, true);
+  assert.ok(!JSON.stringify(ok).includes(receiptA!.bookingId) && !JSON.stringify(ok).includes(templeA.institution));
+  assert.equal((await s.bookings.verify(receiptA!.qr, codeM)).valid, false, 'foreign temple');
+  const [p, body, mac] = receiptA!.qr.split('.');
+  assert.equal((await s.bookings.verify([p, body, (mac[0] === 'A' ? 'B' : 'A') + mac.slice(1)].join('.'), codeA)).valid, false, 'modified signature');
+  const changed = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, 'base64url').toString()), n: receiptM!.number })).toString('base64url');
+  assert.equal((await s.bookings.verify([p, changed, mac].join('.'), codeA)).valid, false, 'modified payload');
+});
+
 await check('persistence: a new client reads the same registry, changes and audit chain; every event has an outbox row', async () => {
   // temple B changes: set-up, live, suspended, plus the activation whose first approval was rolled back and later committed (counted once).
   const second = new MongoClient(uri);
@@ -584,11 +716,22 @@ await check('persistence: a new client reads the same registry, changes and audi
     assert.ok((await db2.collection('ticketing_items').indexes()).some(i => i.name === 'one_instance_per_definition'));
     assert.ok((await db2.collection('ticketing_holds').indexes()).some(i => i.name === 'idempotent_request_key'));
     assert.ok((await db2.collection('ticketing_slots').indexes()).some(i => i.name === 'one_slot_per_item_start'));
+    for (const [collection, index] of [['ticketing_receipts', 'receipt_number_per_series'], ['ticketing_receipts', 'one_receipt_per_booking'], ['payment_events', 'idempotent_payment_event'],
+      ['ticketing_orders', 'one_order_per_hold'], ['ticketing_bookings', 'one_booking_per_order']]) {
+      assert.ok((await db2.collection(collection).indexes()).some(i => i.name === index), index);
+    }
+    // Every booking has exactly one receipt; every slot's booked count equals its bookings.
+    for (const slot of await db2.collection('ticketing_slots').find({ booked: { $gt: 0 } }).toArray()) {
+      const booked = await db2.collection('ticketing_bookings').find({ slotId: slot.id }).toArray();
+      assert.equal(slot.booked, booked.reduce((sum, b) => sum + b.quantity, 0));
+      assert.ok(slot.held + slot.booked <= slot.capacity);
+    }
+    assert.equal(await db2.collection('ticketing_receipts').countDocuments(), await db2.collection('ticketing_bookings').countDocuments());
     // Every active hold's places are counted exactly once in its slot.
     for (const slot of await db2.collection('ticketing_slots').find({}).toArray()) {
       const active = await db2.collection('ticketing_holds').find({ slotId: slot.id, status: 'active' }).toArray();
       assert.equal(slot.held, active.reduce((sum, h) => sum + h.quantity, 0), 'held matches active holds for slot ' + slot.id);
-      assert.ok(slot.held <= slot.capacity);
+      assert.ok(slot.held + (slot.booked ?? 0) <= slot.capacity);
     }
     assert.ok((await db2.collection('ticketing_definitions').indexes()).some(i => i.name === 'statewide_code'));
     assert.equal((await s.offerings.versions((await db2.collection('ticketing_definitions').findOne({ code: 'SW-ARCHANE' }))!.id)).length, 2);

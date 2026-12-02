@@ -30,7 +30,7 @@ export function memorySlots(evidence: EvidenceLog, serial: <T>(run: () => Promis
       if (!guards.writable(slot.institution, slot.kind)) return 'closed' as const;
       const current = slotsById.get(slot.id);
       if (!current || current.version !== slot.version) return 'conflict' as const;
-      if (change.capacity !== undefined && current.held > change.capacity) return 'below_held' as const;
+      if (change.capacity !== undefined && current.held + (current.booked ?? 0) > change.capacity) return 'below_held' as const;
       await evidence.append(event);
       slotsById.set(slot.id, { ...current, ...change, version: current.version + 1, updatedAt: at });
       return 'saved' as const;
@@ -44,7 +44,7 @@ export function memorySlots(evidence: EvidenceLog, serial: <T>(run: () => Promis
       if (!slot || slot.status !== 'open') return { result: 'slot_closed' };
       // Fresh clock inside the serialized write: the slot must not have started.
       if (slotStart(slot) <= clock().toISOString()) return { result: 'slot_started' };
-      if (slot.held + hold.quantity > slot.capacity) return { result: 'sold_out' };
+      if (slot.held + (slot.booked ?? 0) + hold.quantity > slot.capacity) return { result: 'sold_out' };
       await evidence.append(event);
       slotsById.set(slot.id, { ...slot, held: slot.held + hold.quantity });
       holdsById.set(hold.id, copy(hold));

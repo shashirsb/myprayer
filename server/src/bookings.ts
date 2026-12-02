@@ -1,0 +1,291 @@
+// Booking confirmation, synthetic payment callbacks and ticket/receipt issuance (one document serves as ticket and receipt).
+// Payment is a local simulator only: no real provider, gate redemption, printing or refunds here (docs/modules/bookings.md).
+//
+// Flow: counter staff open a payment order for an active hold (amount = the hold's frozen total). The payment provider (here the
+// local simulator) posts an authenticated callback. A captured callback for a pending order converts the hold in one transaction:
+// module and definition fences, hold active and unexpired at a fresh clock, places moved from held to booked exactly once, booking,
+// tenant-scoped receipt number, signed QR, order marked paid, payment event and evidence. Anything else is recorded, never applied.
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { AccessError } from './access.ts';
+import type { makeAccess } from './access.ts';
+import type { EvidenceInput } from './evidence.ts';
+import type { RegistryStore } from './registry.ts';
+import { tenantEvent } from './registry.ts';
+import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+import type { Hold, PriceSnapshot, SlotStore } from './slots.ts';
+import { localDay } from './ticketing.ts';
+
+export type OrderStatus = 'pending' | 'paid' | 'failed' | 'captured_unfulfilled';
+export type Order = {
+  id: string; institution: string; jurisdiction?: string; holdId: string; slotId: string; itemId: string;
+  amountMinor: number; currency: 'INR'; status: OrderStatus; createdBy: string; createdAt: string; expiresAt: string; updatedAt: string;
+  bookingId?: string; receiptId?: string; reason?: string;
+};
+export type CallbackOutcome = 'booked' | 'failed_recorded' | 'duplicate_capture' | 'late_unfulfilled' | 'rejected' | 'ignored';
+export type PaymentEvent = {
+  eventId: string; digest: string; orderId?: string; institution?: string; status?: 'captured' | 'failed'; amountMinor?: number;
+  outcome: CallbackOutcome; reason?: string; receivedAt: string; bookingId?: string; receiptNumber?: string;
+};
+export type Booking = {
+  id: string; institution: string; jurisdiction?: string; orderId: string; holdId: string; slotId: string; itemId: string; quantity: number;
+  unit: PriceSnapshot; totalMinor: number; slot: Hold['slot']; offering: Hold['offering']; status: 'confirmed'; confirmedAt: string;
+};
+export type Receipt = {
+  id: string; institution: string; jurisdiction?: string; bookingId: string; orderId: string; registryCode: string; templeName: string;
+  series: string; seq: number; number: string; qr: string; issuedAt: string;
+  quantity: number; unitAmountMinor: number; totalMinor: number; offeringName: string; kind: string; slot: Hold['slot'];
+};
+
+// One unit of work. Conditional writes return false when their condition does not hold; any thrown error rolls everything back.
+export interface BookingTx {
+  now(): Date;   // a fresh clock read inside the transaction (re-read on every retry)
+  paymentEvent(eventId: string): Promise<PaymentEvent | null>;
+  order(id: string): Promise<Order | null>;
+  hold(id: string): Promise<Hold | null>;
+  fenceActive(institution: string, kind: string): Promise<boolean>;
+  fenceDefinition(id: string): Promise<boolean>;
+  convertHold(holdId: string, now: string): Promise<boolean>;   // active and expiresAt > now -> converted
+  moveCapacity(slotId: string, quantity: number): Promise<boolean>;   // held >= quantity -> held -= q, booked += q
+  setOrder(id: string, from: OrderStatus[], patch: Partial<Order>): Promise<boolean>;
+  nextNumber(institution: string, series: string): Promise<number>;
+  insertBooking(booking: Booking): Promise<void>;
+  insertReceipt(receipt: Receipt): Promise<void>;
+  insertPaymentEvent(event: PaymentEvent): Promise<void>;
+  append(event: EvidenceInput): Promise<void>;
+}
+export interface BookingStore {
+  transact<T>(run: (tx: BookingTx) => Promise<T>): Promise<T>;
+  createOrder(order: Order, event: EvidenceInput): Promise<'saved' | 'exists'>;
+  order(id: string): Promise<Order | null>;
+  orderForHold(holdId: string): Promise<Order | null>;
+  booking(id: string): Promise<Booking | null>;
+  receipt(id: string): Promise<Receipt | null>;
+  receiptForBooking(bookingId: string): Promise<Receipt | null>;
+  receipts(institution: string): Promise<Receipt[]>;
+  paymentEvents(orderId: string): Promise<PaymentEvent[]>;
+  record(event: EvidenceInput): Promise<void>;
+}
+
+class Retry extends Error {}
+const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+const eventIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
+const registryCodePattern = /^TR-[A-Z0-9-]+-\d{6}$/;
+const sha = (value: string) => createHash('sha256').update(value).digest('hex');
+const b64url = (value: string | Buffer) => Buffer.from(value).toString('base64url');
+const hmac = (secret: string, value: string) => createHmac('sha256', secret).update(value).digest();
+const sameMac = (a: Buffer, b: Buffer) => a.length === b.length && timingSafeEqual(a, b);
+export const signCallback = (secret: string, raw: string) => hmac(secret, raw).toString('hex');
+type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
+type Operation = { actor: Actor; at: Date; action: string; correlation: string };
+
+export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' | 'slot'>, registry: Pick<RegistryStore, 'temple' | 'byCode'>,
+  access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, options: { clock?: () => Date; qrSecret: string; paymentSecret: string; simulator?: boolean }) {
+  const clock = options.clock ?? (() => new Date());
+  if (options.qrSecret.length < 32 || options.paymentSecret.length < 32) throw new Error('Booking secrets must be at least 32 characters');
+  async function operation(session: string, action: string): Promise<Operation> {
+    return { actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() };
+  }
+  const event = (op: Operation, outcome: EvidenceInput['outcome'], place?: { id?: string; jurisdiction?: string }, record?: string, detail?: EvidenceInput['detail']): EvidenceInput =>
+    tenantEvent(op.actor, { action: op.action, outcome, record, correlation: op.correlation, at: op.at, policyVersion, detail }, place);
+  async function refuse(op: Operation, reason: string, status: number, place?: { id?: string; jurisdiction?: string }, record?: string, detail?: EvidenceInput['detail']): Promise<never> {
+    await store.record({ ...event(op, 'denied', place, record, { assignmentInstitution: op.actor.assignment?.institution, ...detail }), reason });
+    throw new AccessError(status, status === 403 ? 'permission_denied' : reason);
+  }
+  async function own<T extends { institution: string; jurisdiction?: string }>(op: Operation, permission: string, record: T | null, ref?: string) {
+    const { assignment, personId } = op.actor;
+    const resource = record && { institution: record.institution, jurisdiction: record.jurisdiction, ...(assignment?.station ? { station: assignment.station } : {}) };
+    if (record && assignment && roleDecision(assignment, permission, resource!, personId, op.at)) return record;
+    const reason = !assignment ? 'assignment_required' : !grantedPermissions(assignment).includes(permission) ? 'permission_denied' : record ? 'temple_scope_mismatch' : 'permission_denied';
+    return refuse(op, reason, 403, record ? { id: record.institution, jurisdiction: record.jurisdiction } : undefined, record ? ref : undefined);
+  }
+  // QR token: MPQ1.<payload>.<mac>, payload = {t: registry code, n: receipt number, r: receipt id}, mac = HMAC-SHA256 with the QR key.
+  const qrFor = (code: string, number: string, id: string) => {
+    const body = 'MPQ1.' + b64url(JSON.stringify({ t: code, n: number, r: id }));
+    return body + '.' + b64url(hmac(options.qrSecret, body));
+  };
+  const callbackEvidence = (detail: EvidenceInput['detail'], outcome: EvidenceInput['outcome'], at: Date, institution?: string, jurisdiction?: string, record?: string, reason?: string): EvidenceInput => ({
+    actor: 'payment:simulator', action: 'payment.callback', outcome, at, policyVersion, institution, jurisdiction, record, reason, detail,
+  });
+  const publicReceipt = (receipt: Receipt) => ({
+    number: receipt.number, temple: { registryCode: receipt.registryCode, name: receipt.templeName }, offering: receipt.offeringName, kind: receipt.kind,
+    date: receipt.slot.date, start: receipt.slot.start, end: receipt.slot.end, quantity: receipt.quantity, totalMinor: receipt.totalMinor, issuedAt: receipt.issuedAt, status: 'confirmed',
+  });
+
+  async function apply(raw: string, event: { eventId: string; orderId: string; temple: string; amountMinor: number; currency: string; status: 'captured' | 'failed' }) {
+    const digest = sha(raw);
+    const temple = await registry.byCode(event.temple);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await store.transact(async tx => {
+          const now = tx.now();
+          const at = now.toISOString();
+          const earlier = await tx.paymentEvent(event.eventId);
+          if (earlier) return { replay: true as const, earlier, sameDigest: earlier.digest === digest };
+          const order = await tx.order(event.orderId);
+          const base = { eventId: event.eventId, digest, orderId: event.orderId, status: event.status, amountMinor: event.amountMinor, receivedAt: at };
+          const detail = { eventIdDigest: sha(event.eventId).slice(0, 16), callbackStatus: event.status, amountMinor: event.amountMinor };
+          // Binding: the order must exist, belong to the temple the event names, and match amount and currency exactly.
+          const binding = !order ? 'order_not_found' : temple?.id !== order.institution ? 'tenant_mismatch'
+            : event.amountMinor !== order.amountMinor || event.currency !== order.currency ? 'amount_mismatch' : null;
+          if (binding || !order) {
+            const record: PaymentEvent = { ...base, institution: order?.institution, outcome: 'rejected', reason: binding! };
+            await tx.insertPaymentEvent(record);
+            await tx.append(callbackEvidence({ ...detail, ...(order ? { orderAmountMinor: order.amountMinor, claimedTemple: event.temple } : {}) }, 'denied', now, order?.institution, order?.jurisdiction, order?.id, binding!));
+            return { replay: false as const, record };
+          }
+          const finish = async (record: PaymentEvent, outcome: EvidenceInput['outcome'], extra: EvidenceInput['detail'] = {}) => {
+            await tx.insertPaymentEvent(record);
+            await tx.append(callbackEvidence({ ...detail, outcome: record.outcome, ...extra }, outcome, now, order.institution, order.jurisdiction, order.id, record.reason));
+            return { replay: false as const, record };
+          };
+          if (event.status === 'failed') {
+            if (order.status !== 'pending') return finish({ ...base, institution: order.institution, outcome: 'ignored', reason: 'order_already_' + order.status }, 'denied');
+            if (!await tx.setOrder(order.id, ['pending'], { status: 'failed', updatedAt: at, reason: 'payment_failed' })) throw new Retry();
+            return finish({ ...base, institution: order.institution, outcome: 'failed_recorded', reason: 'payment_failed' }, 'allowed');
+          }
+          if (order.status === 'paid' || order.status === 'captured_unfulfilled') {
+            return finish({ ...base, institution: order.institution, outcome: 'duplicate_capture', reason: 'order_already_' + order.status, bookingId: order.bookingId }, 'denied');
+          }
+          // Conversion: the hold must still be active and unexpired at this fresh clock, the module active with the kind enabled and,
+          // for a statewide instance, the definition still published. Expired or released places are never brought back.
+          const hold = await tx.hold(order.holdId);
+          const late = !hold ? 'hold_missing' : hold.status !== 'active' ? 'hold_' + hold.status : hold.expiresAt <= at ? 'hold_expired'
+            : !await tx.fenceActive(hold.institution, hold.offering.kind) ? 'module_closed'
+            : hold.offering.definitionId && hold.offering.source === 'statewide' && !await tx.fenceDefinition(hold.offering.definitionId) ? 'definition_closed'
+            : !await tx.convertHold(hold.id, at) ? 'hold_expired' : null;
+          if (late || !hold) {
+            if (!await tx.setOrder(order.id, ['pending', 'failed'], { status: 'captured_unfulfilled', updatedAt: at, reason: late! })) throw new Retry();
+            return finish({ ...base, institution: order.institution, outcome: 'late_unfulfilled', reason: late! }, 'denied');
+          }
+          if (!await tx.moveCapacity(hold.slotId, hold.quantity)) throw new Error('slot_held_invariant');
+          const bookingId = randomUUID(), receiptId = randomUUID();
+          const series = 'TKT-' + localDay(now).slice(0, 4);
+          const seq = await tx.nextNumber(order.institution, series);
+          const registryCode = temple!.registryCode;
+          const number = `${registryCode}/${series}/${String(seq).padStart(6, '0')}`;
+          await tx.insertBooking({ id: bookingId, institution: hold.institution, jurisdiction: hold.jurisdiction, orderId: order.id, holdId: hold.id, slotId: hold.slotId,
+            itemId: hold.itemId, quantity: hold.quantity, unit: hold.unit, totalMinor: hold.totalMinor, slot: hold.slot, offering: hold.offering, status: 'confirmed', confirmedAt: at });
+          await tx.insertReceipt({ id: receiptId, institution: hold.institution, jurisdiction: hold.jurisdiction, bookingId, orderId: order.id, registryCode, templeName: temple!.name,
+            series, seq, number, qr: qrFor(registryCode, number, receiptId), issuedAt: at, quantity: hold.quantity, unitAmountMinor: hold.unit.amountMinor,
+            totalMinor: hold.totalMinor, offeringName: hold.offering.name, kind: hold.offering.kind, slot: hold.slot });
+          if (!await tx.setOrder(order.id, ['pending', 'failed'], { status: 'paid', updatedAt: at, bookingId, receiptId })) throw new Retry();
+          await tx.append({ actor: 'payment:simulator', action: 'ticketing.receipt.issue', outcome: 'allowed', at: now, policyVersion, institution: hold.institution,
+            jurisdiction: hold.jurisdiction, record: receiptId, detail: { number, series, seq, bookingId, orderId: order.id, holdId: hold.id, quantity: hold.quantity,
+              totalMinor: hold.totalMinor, tariffId: hold.unit.tariffId } });
+          return finish({ ...base, institution: order.institution, outcome: 'booked', bookingId, receiptNumber: number }, 'allowed', { bookingId, receiptNumber: number });
+        });
+      } catch (error) {
+        if (!(error instanceof Retry) || attempt >= 3) throw error;
+      }
+    }
+  }
+
+  return {
+    simulatorEnabled: !!options.simulator,
+
+    async createOrder(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.order.create');
+      const holdId = typeof body.hold === 'string' && idPattern.test(body.hold) ? body.hold : undefined;
+      const hold = await own(op, 'ticket.issue', holdId ? await slots.hold(holdId) : null, holdId);
+      const place = { id: hold.institution, jurisdiction: hold.jurisdiction };
+      const existing = await store.orderForHold(hold.id);
+      if (existing) {
+        await store.record(event(op, 'allowed', place, existing.id, { holdId: hold.id, replay: true, status: existing.status }));
+        return existing;
+      }
+      if (hold.status !== 'active' || hold.expiresAt <= op.at.toISOString()) return refuse(op, 'hold_not_active', 409, place, hold.id, { holdStatus: hold.status });
+      const at = op.at.toISOString();
+      const order: Order = { id: randomUUID(), institution: hold.institution, jurisdiction: hold.jurisdiction, holdId: hold.id, slotId: hold.slotId, itemId: hold.itemId,
+        amountMinor: hold.totalMinor, currency: 'INR', status: 'pending', createdBy: op.actor.personId, createdAt: at, expiresAt: hold.expiresAt, updatedAt: at };
+      const audit = event(op, 'allowed', place, order.id, { holdId: hold.id, amountMinor: order.amountMinor, expiresAt: order.expiresAt });
+      if (await store.createOrder(order, audit) === 'exists') return (await store.orderForHold(hold.id))!;
+      return order;
+    },
+
+    // Authenticated provider callback (server to server; no staff session). The body is verified byte for byte before it is parsed.
+    async callback(raw: string, signature: string | undefined) {
+      const now = clock();
+      const expected = hmac(options.paymentSecret, raw);
+      const given = typeof signature === 'string' && /^[0-9a-f]{64}$/.test(signature) ? Buffer.from(signature, 'hex') : Buffer.alloc(0);
+      if (!sameMac(expected, given)) {
+        await store.record(callbackEvidence({ bodyDigest: sha(raw).slice(0, 16) }, 'denied', now, undefined, undefined, undefined, 'signature_invalid'));
+        return { status: 401, body: { error: 'signature_invalid' } };
+      }
+      let parsed: Record<string, unknown> = {};
+      try { const value = JSON.parse(raw); if (value && typeof value === 'object' && !Array.isArray(value)) parsed = value; } catch { /* rejected below */ }
+      const { eventId, orderId, temple, amountMinor, currency, status } = parsed;
+      if (typeof eventId !== 'string' || !eventIdPattern.test(eventId) || typeof orderId !== 'string' || !idPattern.test(orderId) || typeof temple !== 'string'
+        || !registryCodePattern.test(temple) || typeof amountMinor !== 'number' || !Number.isInteger(amountMinor) || amountMinor < 0 || amountMinor > 1e10
+        || currency !== 'INR' && currency !== 'USD' || (status !== 'captured' && status !== 'failed')) {
+        await store.record(callbackEvidence({ bodyDigest: sha(raw).slice(0, 16) }, 'denied', now, undefined, undefined, undefined, 'invalid_callback'));
+        return { status: 400, body: { error: 'invalid_callback' } };
+      }
+      const result = await apply(raw, { eventId, orderId, temple, amountMinor, currency, status });
+      if (result.replay) {
+        const order = result.earlier.orderId ? await store.order(result.earlier.orderId) : null;
+        if (!result.sameDigest) {
+          await store.record(callbackEvidence({ eventIdDigest: sha(eventId).slice(0, 16) }, 'denied', now, order?.institution, order?.jurisdiction, order?.id, 'event_id_reused'));
+          return { status: 409, body: { error: 'event_id_reused' } };
+        }
+        await store.record(callbackEvidence({ eventIdDigest: sha(eventId).slice(0, 16), replay: true, outcome: result.earlier.outcome }, 'allowed', now, order?.institution, order?.jurisdiction, order?.id));
+        return { status: 200, body: { outcome: result.earlier.outcome, reason: result.earlier.reason, replayed: true } };
+      }
+      return { status: 200, body: { outcome: result.record.outcome, reason: result.record.reason, replayed: false } };
+    },
+
+    // Development-only local simulator: builds and signs a callback for an order of the caller's own temple, then delivers it.
+    async simulate(session: string, body: Record<string, unknown>) {
+      if (!options.simulator) throw new AccessError(404, 'not_found');
+      const op = await operation(session, 'payment.simulator.pay');
+      const orderId = typeof body.order === 'string' && idPattern.test(body.order) ? body.order : undefined;
+      const order = await own(op, 'ticket.issue', orderId ? await store.order(orderId) : null, orderId);
+      const temple = await registry.temple(order.institution);
+      const payload = JSON.stringify({
+        eventId: typeof body.eventId === 'string' && eventIdPattern.test(body.eventId) ? body.eventId : 'sim_' + randomUUID().replaceAll('-', ''),
+        orderId: order.id, temple: temple!.registryCode, amountMinor: typeof body.amountMinor === 'number' ? body.amountMinor : order.amountMinor,
+        currency: 'INR', status: body.outcome === 'failed' ? 'failed' : 'captured', occurredAt: op.at.toISOString(),
+      });
+      return this.callback(payload, signCallback(options.paymentSecret, payload));
+    },
+
+    // The hold behind one of the caller's own orders (for the simulator's drawer link).
+    async holdForOrder(session: string, orderId: string) {
+      const op = await operation(session, 'ticketing.order.read');
+      const order = idPattern.test(orderId) ? await store.order(orderId) : null;
+      const { assignment, personId } = op.actor;
+      return order && assignment && roleDecision(assignment, 'ticket.lookup', { institution: order.institution, jurisdiction: order.jurisdiction,
+        ...(assignment.station ? { station: assignment.station } : {}) }, personId, op.at) ? order.holdId : null;
+    },
+
+    // ---- Staff views (own temple) ----
+    async holdView(session: string, holdId: string) {
+      const op = await operation(session, 'ticketing.hold.read');
+      const hold = await own(op, 'ticket.lookup', idPattern.test(holdId) ? await slots.hold(holdId) : null, holdId);
+      const order = await store.orderForHold(hold.id);
+      const receipt = order?.bookingId ? await store.receiptForBooking(order.bookingId) : null;
+      return { hold, order, receipt, events: order ? await store.paymentEvents(order.id) : [] };
+    },
+    async receiptView(session: string, receiptId: string) {
+      const op = await operation(session, 'ticketing.receipt.read');
+      return own(op, 'ticket.lookup', idPattern.test(receiptId) ? await store.receipt(receiptId) : null, receiptId);
+    },
+
+    // ---- Public verification: only safe receipt fields. `code` (optional) is the temple the verifier is at. ----
+    async verify(token: unknown, code?: string) {
+      const invalid = { valid: false as const };
+      if (typeof token !== 'string' || token.length > 600) return invalid;
+      const parts = token.split('.');
+      if (parts.length !== 3 || parts[0] !== 'MPQ1') return invalid;
+      const body = parts[0] + '.' + parts[1];
+      if (!sameMac(hmac(options.qrSecret, body), Buffer.from(parts[2], 'base64url'))) return invalid;
+      let payload: { t?: unknown; n?: unknown; r?: unknown } = {};
+      try { payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')); } catch { return invalid; }
+      if (typeof payload.t !== 'string' || typeof payload.n !== 'string' || typeof payload.r !== 'string' || !idPattern.test(payload.r)) return invalid;
+      if (code !== undefined && payload.t !== code) return invalid;
+      const temple = await registry.byCode(payload.t);
+      const receipt = await store.receipt(payload.r);
+      if (!temple || !receipt || receipt.institution !== temple.id || receipt.number !== payload.n || receipt.qr !== token) return invalid;
+      return { valid: true as const, receipt: publicReceipt(receipt) };
+    },
+  };
+}

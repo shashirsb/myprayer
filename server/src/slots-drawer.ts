@@ -31,6 +31,6 @@ export function slotDrawer(slot: Slot, holds: Hold[], permissions: string[], wri
   const rows = holds.map(h => `<li data-hold-status="${h.status}">${escapeHtml(h.id.slice(0, 8))} · ${h.quantity} × ${money(h.unit.amountMinor)} = ${money(h.totalMinor)} · ${h.status}` +
     ` · tariff from ${escapeHtml(h.unit.effectiveOn)} · expires ${escapeHtml(h.expiresAt)}</li>`).join('');
   return drawer({ id: 'slots-title', title: `${slot.date} ${slot.start}–${slot.end}`, subtitle: slot.status, close: '/temple', back: slotsUrl(slot.itemId),
-    body: `<dl><dt>Capacity</dt><dd data-capacity>${slot.capacity}</dd><dt>Held</dt><dd data-held>${slot.held}</dd><dt>Remaining</dt><dd data-remaining>${slot.capacity - slot.held}</dd>` +
-      `<dt>Status</dt><dd data-slot-status="${slot.status}">${slot.status}</dd></dl>` + capacity + toggle + '<h3>Holds</h3>' + (rows ? `<ul class="holds">${rows}</ul>` : '<p>No holds.</p>') });
+    body: `<dl><dt>Capacity</dt><dd data-capacity>${slot.capacity}</dd><dt>Held</dt><dd data-held>${slot.held}</dd><dt>Remaining</dt><dd data-remaining>${slot.capacity - slot.held - (slot.booked ?? 0)}</dd>` +
+      `<dt>Booked</dt><dd data-booked>${slot.booked ?? 0}</dd><dt>Status</dt><dd data-slot-status="${slot.status}">${slot.status}</dd></dl>` + capacity + toggle + '<h3>Holds</h3>' + (rows ? `<ul class="holds">${rows}</ul>` : '<p>No holds.</p>') });
 }

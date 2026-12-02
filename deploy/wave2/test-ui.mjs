@@ -376,6 +376,57 @@ await check('slots: the EO adds an IST slot in the drawer; counter holds are cap
     await Promise.all(contexts.map(c => c.close()));
   }
 });
+
+await check('booking: the counter opens a payment order in the drawer; a failed then a successful synthetic payment issue exactly one receipt whose QR verifies publicly', async () => {
+  const contexts = await Promise.all([1, 2].map(() => browser.createBrowserContext()));
+  const [counter, officer] = await Promise.all(contexts.map(c => c.newPage()));
+  const dialog = 'dialog[open]';
+  const patient = async (page, assignment, login) => signIn(page, assignment, login).catch(async () => { await wait(61000); await signIn(page, assignment, login); });
+  const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
+  try {
+    await patient(officer, 'temple-executive');
+    const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))?.getAttribute('href'));
+    const itemId = new URL(base + itemHref).searchParams.get('item');
+    await officer.goto(base + '/temple?area=tariff&view=slots&item=' + itemId, { waitUntil: 'load' });
+    const slotHref = await officer.$eval(dialog + ' [data-slot] a', a => a.getAttribute('href'));
+    const slotId = new URL(base + slotHref).searchParams.get('slot');
+
+    await patient(counter, 'counter');
+    const hold = await counter.evaluate(async slot => (await (await fetch('/v1/ticketing/holds', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slot, quantity: 1, requestKey: 'browser-booking-0001' }) })).json()).hold, slotId);
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    await counter.waitForSelector(dialog + ' form[data-form="order-create"] button[type=submit]');
+    await counter.click(dialog + ' form[data-form="order-create"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' [data-order-status="pending"]');
+    await counter.click(dialog + ' form[data-form="simulate-failed"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' [data-callback-outcome="failed_recorded"]');
+    await counter.click(dialog + ' form[data-form="simulate-captured"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' [data-receipt-number]');
+    const number = await counter.$eval(dialog + ' [data-receipt-number]', el => el.textContent);
+    const qr = await counter.$eval(dialog + ' [data-qr]', el => el.textContent);
+    assert.match(number, new RegExp('^' + code + '/TKT-\\d{4}/\\d{6}$'));
+    assert.ok(await counter.$(dialog + ' [data-order-status="paid"]'));
+    assert.equal(await counter.$(dialog + ' form[data-form="simulate-captured"]'), null, 'no further payment once paid');
+    assert.equal(await counter.$$eval(dialog + ' [data-receipt]', els => els.length), 1);
+
+    const verify = async (token, at = code) => (await fetch(`${base}/v1/public/temples/${at}/receipts/verify?qr=${encodeURIComponent(token)}`)).json();
+    const valid = await verify(qr);
+    assert.equal(valid.valid, true);
+    assert.equal(valid.receipt.number, number);
+    assert.ok(!JSON.stringify(valid).includes(hold.id), 'no internal IDs');
+    const [p, body, mac] = qr.split('.');
+    assert.equal((await verify([p, body, (mac[0] === 'A' ? 'B' : 'A') + mac.slice(1)].join('.'))).valid, false, 'modified QR');
+    assert.equal((await verify(qr, code.replace(/\d{6}$/, n => String(Number(n) + 1).padStart(6, '0')))).valid, false, 'QR presented at another temple');
+
+    // The slot now shows the place as booked, not held.
+    await officer.goto(base + slotHref, { waitUntil: 'load' });
+    await officer.waitForFunction(s => Number(document.querySelector(s + ' [data-booked]')?.textContent) >= 1, {}, dialog);
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
 await browser.close();
 console.log(JSON.stringify(results, null, 1));
 if (results.some(r => !r.ok)) process.exit(1);

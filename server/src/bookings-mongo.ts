@@ -1,0 +1,89 @@
+import { MongoServerError } from 'mongodb';
+import type { ClientSession, Db } from 'mongodb';
+import type { Booking, BookingStore, BookingTx, Order, PaymentEvent, Receipt } from './bookings.ts';
+import type { mongoEvidence } from './evidence-mongo.ts';
+import { transactionRunner } from './registry-mongo.ts';
+import type { Hold, Slot } from './slots.ts';
+
+const hidden = { projection: { _id: 0 } };
+// `beforeConvert` is a test hook (replica-set race checks only): it runs inside a callback transaction after the hold was read.
+export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof mongoEvidence>>, clock: () => Date = () => new Date(),
+  hooks: { beforeConvert?: () => Promise<void> } = {}): Promise<BookingStore> {
+  const orders = db.collection<Order>('ticketing_orders');
+  const events = db.collection<PaymentEvent>('payment_events');
+  const bookings = db.collection<Booking>('ticketing_bookings');
+  const receipts = db.collection<Receipt>('ticketing_receipts');
+  const counters = db.collection<{ _id: string; seq: number }>('ticketing_receipt_counters');
+  const holds = db.collection<Hold>('ticketing_holds');
+  const slots = db.collection<Slot>('ticketing_slots');
+  const registry = db.collection('temple_registry');
+  const definitions = db.collection('ticketing_definitions');
+  await Promise.all([
+    orders.createIndex({ id: 1 }, { unique: true }),
+    orders.createIndex({ holdId: 1 }, { unique: true, name: 'one_order_per_hold' }),
+    events.createIndex({ eventId: 1 }, { unique: true, name: 'idempotent_payment_event' }),
+    events.createIndex({ orderId: 1, receivedAt: 1 }),
+    bookings.createIndex({ id: 1 }, { unique: true }),
+    bookings.createIndex({ holdId: 1 }, { unique: true, name: 'one_booking_per_hold' }),
+    bookings.createIndex({ orderId: 1 }, { unique: true, name: 'one_booking_per_order' }),
+    receipts.createIndex({ id: 1 }, { unique: true }),
+    receipts.createIndex({ bookingId: 1 }, { unique: true, name: 'one_receipt_per_booking' }),
+    receipts.createIndex({ institution: 1, series: 1, seq: 1 }, { unique: true, name: 'receipt_number_per_series' }),
+    receipts.createIndex({ institution: 1, number: 1 }, { unique: true, name: 'receipt_number' }),
+  ]);
+  const transaction = transactionRunner(db);
+  const tx = (session: ClientSession): BookingTx => ({
+    now: () => clock(),
+    paymentEvent: eventId => events.findOne({ eventId }, { ...hidden, session }),
+    order: id => orders.findOne({ id }, { ...hidden, session }),
+    hold: id => holds.findOne({ id }, { ...hidden, session }),
+    async fenceActive(institution, kind) {
+      return (await registry.updateOne({ id: institution, 'ticketing.state': 'active', 'ticketing.kinds': kind }, { $inc: { writeFence: 1 } }, { session })).matchedCount === 1;
+    },
+    async fenceDefinition(id) {
+      return (await definitions.updateOne({ id, status: 'published' }, { $inc: { holdFence: 1 } }, { session })).matchedCount === 1;
+    },
+    async convertHold(holdId, now) {
+      await hooks.beforeConvert?.();
+      return (await holds.updateOne({ id: holdId, status: 'active', expiresAt: { $gt: now } },
+        { $set: { status: 'converted', closedAt: now, closedBy: 'payment:simulator', closedReason: 'booked' } }, { session })).modifiedCount === 1;
+    },
+    async moveCapacity(slotId, quantity) {
+      return (await slots.updateOne({ id: slotId, held: { $gte: quantity } }, { $inc: { held: -quantity, booked: quantity } }, { session })).modifiedCount === 1;
+    },
+    async setOrder(id, from, patch) {
+      return (await orders.updateOne({ id, status: { $in: from } }, { $set: patch }, { session })).modifiedCount === 1;
+    },
+    async nextNumber(institution, series) {
+      const next = await counters.findOneAndUpdate({ _id: institution + '|' + series }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after', session });
+      return next!.seq;
+    },
+    async insertBooking(booking) { await bookings.insertOne({ ...booking }, { session, forceServerObjectId: true }); },
+    async insertReceipt(receipt) { await receipts.insertOne({ ...receipt }, { session, forceServerObjectId: true }); },
+    async insertPaymentEvent(event) { await events.insertOne({ ...event }, { session, forceServerObjectId: true }); },
+    async append(event) { await evidence.append(event, session); },
+  });
+  return {
+    transact: run => transaction(session => run(tx(session))),
+    async createOrder(order, event) {
+      try {
+        await transaction(async session => {
+          await evidence.append(event, session);
+          await orders.insertOne({ ...order }, { session, forceServerObjectId: true });
+        });
+        return 'saved';
+      } catch (error) {
+        if (error instanceof MongoServerError && error.code === 11000 && String(error.message).includes('one_order_per_hold')) return 'exists';
+        throw error;
+      }
+    },
+    order: id => orders.findOne({ id }, hidden),
+    orderForHold: holdId => orders.findOne({ holdId }, hidden),
+    booking: id => bookings.findOne({ id }, hidden),
+    receipt: id => receipts.findOne({ id }, hidden),
+    receiptForBooking: bookingId => receipts.findOne({ bookingId }, hidden),
+    receipts: institution => receipts.find({ institution }, hidden).sort({ series: 1, seq: 1 }).limit(500).toArray(),
+    paymentEvents: orderId => events.find({ orderId }, hidden).sort({ receivedAt: 1 }).toArray(),
+    async record(event) { await evidence.append(event); },
+  };
+}

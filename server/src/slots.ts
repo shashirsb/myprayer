@@ -20,12 +20,14 @@ export type Slot = {
   id: string; institution: string; jurisdiction?: string; itemId: string; kind: 'darshan' | 'seva';
   // `startsAt`: the slot's start as an absolute instant (IST date + start time, stored in UTC ISO form). A slot takes no new holds
   // and is not offered publicly from this instant on.
-  date: string; start: string; end: string; startsAt: string; capacity: number; held: number; status: 'open' | 'closed'; version: number;
+  // Invariant: held (active holds) + booked (confirmed bookings) <= capacity. `booked` is absent on slots from before bookings (= 0).
+  date: string; start: string; end: string; startsAt: string; capacity: number; held: number; booked?: number; status: 'open' | 'closed'; version: number;
   createdBy: string; createdAt: string; updatedAt: string;
 };
 export type PriceSnapshot = { tariffId: string; amountMinor: number; effectiveOn: string; approvedBy: string; approvedAt: string; rule: 'approved_at_hold_effective_on_or_before_slot_date' };
 export type Hold = {
-  id: string; institution: string; jurisdiction?: string; slotId: string; itemId: string; quantity: number; status: 'active' | 'released' | 'expired';
+  // 'converted': confirmed into a booking (bookings.ts); its places moved from held to booked exactly once.
+  id: string; institution: string; jurisdiction?: string; slotId: string; itemId: string; quantity: number; status: 'active' | 'released' | 'expired' | 'converted';
   requestKey: string; requestDigest: string; unit: PriceSnapshot; totalMinor: number;
   slot: { date: string; start: string; end: string };
   offering: { name: string; kind: 'darshan' | 'seva'; source: 'local' | 'statewide'; definitionId?: string; definitionVersion?: number; approvedSubmission?: string };
@@ -269,7 +271,7 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
           // Places in holds that have passed their expiry but are not yet swept are already available.
           const lapsed = (await store.dueHolds(now.toISOString(), 1000, slot.id)).reduce((sum, h) => sum + h.quantity, 0);
           out.push({ name: item.name, kind: item.kind, date: slot.date, start: slot.start, end: slot.end,
-            remaining: Math.max(0, slot.capacity - slot.held + lapsed), amountMinor: eligibility.tariff!.amountMinor });
+            remaining: Math.max(0, slot.capacity - slot.held - (slot.booked ?? 0) + lapsed), amountMinor: eligibility.tariff!.amountMinor });
         }
       }
       return { temple: { registryCode: temple.registryCode, name: temple.name }, date, slots: out.sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name)) };

@@ -57,6 +57,15 @@ export async function harness(options: { startAt?: number } = {}) {
     assert.equal(decided.status, 200, decided.text);
     return proposed.json().change as string;
   };
-  return { ...demo, request, signIn, events, enable, decide, advance, freeze, clock };
+  // A raw POST with chosen headers and an exact body (server-to-server callbacks; no cookie or browser origin).
+  const post = (url: string, raw: string, headers: Record<string, string>) => {
+    const req = Object.assign(Readable.from([Buffer.from(raw)]), { url, method: 'POST', headers: { 'content-type': 'application/json', ...headers } }) as IncomingMessage;
+    return new Promise<{ status: number; json: () => Record<string, any> }>(resolve => {
+      let status = 0;
+      const res = { writeHead(code: number) { status = code; }, end(content: string | Buffer) { resolve({ status, json: () => JSON.parse(String(content)) }); } } as unknown as ServerResponse;
+      demo.server.emit('request', req, res);
+    });
+  };
+  return { ...demo, request, post, signIn, events, enable, decide, advance, freeze, clock };
 }
 

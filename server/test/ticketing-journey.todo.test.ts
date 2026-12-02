@@ -5,6 +5,8 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import { createDemo, demoApprover, demoLogin, demoPerson } from '../dev/demo.ts';
 import { forwardOutbox, verifyChain } from '../src/evidence.ts';
+import { signCallback } from '../src/bookings.ts';
+import { bookingWorld } from './booking-world.ts';
 
 const todo = (name: string, trace: string) => test.todo(name + ' [' + trace + ']');
 
@@ -138,10 +140,101 @@ test('tariff approval: self-approval and out-of-scope approvers are rejected and
   for (const event of [...decisions, ...foreignAttempt]) assert.equal(run.mart.rows.get(event.id)?.outcome, 'denied');
 });
 
-todo('booking/payment: a duplicate payment callback does not create a second ticket', 'RN-18.8-numbering; RN-18.16-18-reconciliation');
-todo('booking/payment: a failed or late callback is retained and replayed idempotently', 'RN-18.10-tamper-evident-log');
-todo('ticket/receipt: numbers are unique and sequential per series, and a duplicate number is blocked', 'RN-18.8-numbering');
-todo('ticket/receipt: the QR verifies against the server and an altered or foreign QR fails', 'RN-18.9-qr');
+test('booking/payment: a duplicate payment callback does not create a second ticket [RN-18.8-numbering; RN-18.16-18-reconciliation]', async () => {
+  const w = await bookingWorld();
+  const order = await w.order('a', (await w.hold('a', 2)).id);
+  const first = await w.capture('a', order);
+  assert.equal(first.json().outcome, 'booked');
+  // The same event delivered again (provider retry): replayed with its original outcome, nothing applied twice.
+  const replay = await w.h.post('/v1/payments/simulator/callback', first.raw, { 'x-myprayer-signature': signCallback(w.h.bookingSecrets.paymentSecret, first.raw) });
+  assert.deepEqual([replay.status, replay.json().outcome, replay.json().replayed], [200, 'booked', true]);
+  // A second, different capture for the same order, and concurrent duplicates.
+  const again = await Promise.all([w.capture('a', order), w.capture('a', order), w.capture('a', order)]);
+  assert.ok(again.every(r => r.json().outcome === 'duplicate_capture'));
+  assert.equal(w.receipts('a').length, 1, 'exactly one ticket/receipt');
+  assert.deepEqual([w.slotOf(w.slot.a).held, w.slotOf(w.slot.a).booked], [0, 2], 'places consumed once');
+  const events = await w.h.events();
+  assert.equal(events.filter(e => e.action === 'ticketing.receipt.issue').length, 1);
+  assert.equal(events.filter(e => e.action === 'payment.callback' && e.detail?.replay === true).length, 1);
+  assert.equal(events.filter(e => e.action === 'payment.callback' && e.reason === 'order_already_paid').length, 3);
+  // Reusing an event ID with a different body is refused, not replayed.
+  const reused = JSON.parse(first.raw);
+  const sameIdOtherBody = await w.callback({ ...reused, occurredAt: new Date(0).toISOString() });
+  assert.deepEqual([sameIdOtherBody.status, sameIdOtherBody.json().error], [409, 'event_id_reused']);
+});
+
+test('booking/payment: a failed or late callback is retained and replayed idempotently [RN-18.10-tamper-evident-log]', async () => {
+  const w = await bookingWorld();
+  const { h } = w;
+  const held = await w.hold('a', 1);
+  const order = await w.order('a', held.id);
+  const failed = await w.capture('a', order, { status: 'failed' });
+  assert.equal(failed.json().outcome, 'failed_recorded');
+  assert.equal(h.bookingStore.orders.get(order.id)!.status, 'failed');
+  assert.equal(h.slotStore.holdsById.get(held.id)!.status, 'active', 'a failed payment leaves the hold to its own expiry');
+  const failedAgain = await h.post('/v1/payments/simulator/callback', failed.raw, { 'x-myprayer-signature': signCallback(h.bookingSecrets.paymentSecret, failed.raw) });
+  assert.deepEqual([failedAgain.json().outcome, failedAgain.json().replayed], ['failed_recorded', true]);
+  // Late: the hold expires, then the capture arrives. Retained as captured-but-unfulfilled; the places are not brought back.
+  h.advance(601_000);
+  assert.equal(await h.slots.expireDue(), 1);
+  const late = await w.capture('a', order);
+  assert.deepEqual([late.json().outcome, late.json().reason], ['late_unfulfilled', 'hold_expired']);
+  const lateAgain = await h.post('/v1/payments/simulator/callback', late.raw, { 'x-myprayer-signature': signCallback(h.bookingSecrets.paymentSecret, late.raw) });
+  assert.deepEqual([lateAgain.json().outcome, lateAgain.json().replayed], ['late_unfulfilled', true]);
+  assert.deepEqual([w.slotOf(w.slot.a).held, w.slotOf(w.slot.a).booked ?? 0], [0, 0]);
+  assert.equal(h.bookingStore.orders.get(order.id)!.status, 'captured_unfulfilled');
+  assert.equal(w.receipts('a').length, 0);
+  const retained = [...h.bookingStore.events.values()].filter(e => e.orderId === order.id);
+  assert.deepEqual(retained.map(e => e.outcome), ['failed_recorded', 'late_unfulfilled']);
+  const evidence = (await h.events()).filter(e => e.action === 'payment.callback' && e.record === order.id);
+  assert.deepEqual(evidence.map(e => [e.outcome, e.reason ?? e.detail?.outcome]), [
+    ['allowed', 'payment_failed'], ['allowed', 'failed_recorded'], ['denied', 'hold_expired'], ['allowed', 'late_unfulfilled'],
+  ]);
+  assert.equal(verifyChain(await h.events()).ok, true);
+});
+
+test('ticket/receipt: numbers are unique and sequential per series, and a duplicate number is blocked [RN-18.8-numbering]', async () => {
+  const w = await bookingWorld({ capacity: 20 });
+  for (let i = 0; i < 4; i++) assert.equal((await w.capture('a', await w.order('a', (await w.hold('a', 1)).id))).json().outcome, 'booked');
+  assert.equal((await w.capture('b', await w.order('b', (await w.hold('b', 1)).id))).json().outcome, 'booked');
+  const a = w.receipts('a'), b = w.receipts('b');
+  assert.deepEqual(a.map(r => r.seq), [1, 2, 3, 4]);
+  assert.ok(a.every(r => r.number === `${w.code('a')}/${r.series}/${String(r.seq).padStart(6, '0')}`));
+  assert.equal(new Set(a.map(r => r.number)).size, 4);
+  assert.deepEqual(b.map(r => r.seq), [1], 'another temple has its own series');
+  // A second receipt with an existing number (or series position) is blocked by the store.
+  await assert.rejects(w.h.bookingStore.insertReceiptDirect({ ...a[1], id: '44444444-4444-4444-8444-444444444444', bookingId: '55555555-5555-4555-8555-555555555555' }), /duplicate receipt number/);
+  await assert.rejects(w.h.bookingStore.insertReceiptDirect({ ...a[1], id: '44444444-4444-4444-8444-444444444445', bookingId: '55555555-5555-4555-8555-555555555556', number: 'X' }), /duplicate receipt number/);
+  assert.equal(w.receipts('a').length, 4);
+});
+
+test('ticket/receipt: the QR verifies against the server and an altered or foreign QR fails [RN-18.9-qr]', async () => {
+  const w = await bookingWorld();
+  const { h } = w;
+  await w.capture('a', await w.order('a', (await w.hold('a', 2)).id));
+  await w.capture('b', await w.order('b', (await w.hold('b', 1)).id));
+  const [ra] = w.receipts('a'), [rb] = w.receipts('b');
+  const verify = async (qr: string, code?: string) => (await h.request((code ? `/v1/public/temples/${code}` : '/v1/public') + '/receipts/verify?qr=' + encodeURIComponent(qr))).json();
+  const valid = await verify(ra.qr, w.code('a'));
+  assert.equal(valid.valid, true);
+  assert.deepEqual(Object.keys(valid.receipt).sort(), ['date', 'end', 'issuedAt', 'kind', 'number', 'offering', 'quantity', 'start', 'status', 'temple', 'totalMinor']);
+  assert.deepEqual([valid.receipt.number, valid.receipt.quantity, valid.receipt.totalMinor, valid.receipt.temple.registryCode], [ra.number, 2, 6000, w.code('a')]);
+  const text = JSON.stringify(valid);
+  for (const secret of [ra.id, ra.bookingId, ra.orderId, 'syn-temple-a', 'demo-operator']) assert.ok(!text.includes(secret), 'unsafe field ' + secret);
+  assert.equal((await verify(ra.qr)).valid, true, 'the general endpoint also verifies');
+  // Altered: a changed payload, a changed signature, a truncated token.
+  const [prefix, payload, mac] = ra.qr.split('.');
+  const altered = JSON.parse(Buffer.from(payload, 'base64url').toString());
+  const forgedPayload = [prefix, Buffer.from(JSON.stringify({ ...altered, n: rb.number })).toString('base64url'), mac].join('.');
+  const flippedMac = [prefix, payload, (mac[0] === 'A' ? 'B' : 'A') + mac.slice(1)].join('.');
+  for (const bad of [forgedPayload, flippedMac, prefix + '.' + payload, 'not-a-qr', '']) assert.equal((await verify(bad, w.code('a'))).valid, false, bad.slice(0, 20));
+  // Foreign: another temple's genuine QR at this temple, and a QR signed by a different key (another environment).
+  assert.equal((await verify(rb.qr, w.code('a'))).valid, false);
+  assert.equal((await verify(rb.qr, w.code('b'))).valid, true);
+  const { createHmac } = await import('node:crypto');
+  const foreignKey = prefix + '.' + payload + '.' + createHmac('sha256', 'x'.repeat(64)).update(prefix + '.' + payload).digest('base64url');
+  assert.equal((await verify(foreignKey, w.code('a'))).valid, false);
+});
 todo('print: printing happens on a named counter and printer assigned to the cashier, with fresh face/liveness step-up', 'RN-18.11-identity');
 todo('print: an out-of-scope counter or unassigned cashier cannot print', 'RN-18.11-identity');
 todo('reprint: needs a recorded reason and independent supervisor approval, and carries a DUPLICATE/REPRINT mark', 'RN-18.8-numbering');

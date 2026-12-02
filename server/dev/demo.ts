@@ -25,6 +25,8 @@ import { makeOfferings } from '../src/offerings.ts';
 import { memoryOfferings } from './offerings.ts';
 import { makeSlots } from '../src/slots.ts';
 import { memorySlots } from './slots.ts';
+import { makeBookings } from '../src/bookings.ts';
+import { memoryBookings } from './bookings.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
 export const demoLogin = 'demo';
@@ -155,8 +157,13 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     published: id => offeringStore.definitionsById.get(id)?.status === 'published' });
   const holdSeconds = env.MYPRAYER_HOLD_SECONDS ? Number(env.MYPRAYER_HOLD_SECONDS) : undefined;
   const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { clock, holdSeconds });
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence, undefined, ticketing, registry, offerings, slots);
-  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots };
+  // Synthetic payment only: a local simulator with per-process secrets. No real payment provider is reachable from the demo.
+  const bookingSecrets = { qrSecret: randomBytes(32).toString('hex'), paymentSecret: randomBytes(32).toString('hex') };
+  const bookingStore = memoryBookings(evidence, registryStore.serial, { holds: slotStore.holdsById, slots: slotStore.slotsById, temples: registryStore.temples,
+    published: id => offeringStore.definitionsById.get(id)?.status === 'published', clock });
+  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...bookingSecrets, simulator: true });
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings);
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

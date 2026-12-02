@@ -7,6 +7,8 @@ import { changeUrl, entryUrl, ministryRegistryDrawer, templeSettingsDrawer, temp
 import type { makeRegistry } from './registry.ts';
 import type { makeOfferings } from './offerings.ts';
 import type { makeSlots } from './slots.ts';
+import type { makeBookings } from './bookings.ts';
+import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
 import { ticketingRefusal } from './registry.ts';
 import { ministryCatalogueDrawer, ministryCatalogueUrl } from './catalogue-drawer.ts';
@@ -67,7 +69,7 @@ function field(value: unknown, max: number) {
   return value;
 }
 
-export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>, slots?: ReturnType<typeof makeSlots>) {
+export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>, slots?: ReturnType<typeof makeSlots>, bookings?: ReturnType<typeof makeBookings>) {
   const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
@@ -96,6 +98,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return res.end(art.body);
       }
       // Public read surface: one temple's offerings by public registry code; only what the eligibility rule allows, only public fields.
+      // Public receipt verification: only safe receipt fields. The temple form also requires the QR to belong to that temple.
+      if (req.method === 'GET' && bookings && (path === '/v1/public/receipts/verify' || (path?.startsWith('/v1/public/temples/') && path.endsWith('/receipts/verify')))) {
+        const qr = new URLSearchParams(req.url?.split('?')[1]).get('qr');
+        const code = path === '/v1/public/receipts/verify' ? undefined : decodeURIComponent(path.slice('/v1/public/temples/'.length, -'/receipts/verify'.length));
+        return respond(res, 200, await bookings.verify(qr, code));
+      }
       if (req.method === 'GET' && slots && path?.startsWith('/v1/public/temples/') && path.endsWith('/availability')) {
         const code = decodeURIComponent(path.slice('/v1/public/temples/'.length, -'/availability'.length));
         const result = await slots.availability(code, new URLSearchParams(req.url?.split('?')[1]).get('date'));
@@ -117,7 +125,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const id = query.get('item');
         const hasCatalogue = !!ticketing && active.permissions.some(p => p === 'tariff.read' || p === 'tariff.propose');
         let moduleDrawer: string | undefined;
-        if (slots && registry && selected === 'tariff' && (view === 'slots' || view === 'slot')) {
+        if (bookings && selected === 'ticket' && view === 'hold') {
+          const { hold, order, receipt, events } = await bookings.holdView(session, query.get('hold') ?? '');
+          moduleDrawer = holdDrawer(hold, order, receipt, events, active.permissions, bookings.simulatorEnabled);
+        } else if (slots && registry && selected === 'tariff' && (view === 'slots' || view === 'slot')) {
           const temple = await registry.settings(active.institution);
           if (view === 'slots') {
             const { item, slots: list } = await slots.slotsFor(session, query.get('item') ?? '');
@@ -217,6 +228,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.method === 'GET' && path === '/healthz') return respond(res, 200, { ok: true });
       if (req.method === 'GET' && path === '/v1/session') return respond(res, 200, await access.profile(session));
       if (req.method !== 'POST') return respond(res, 404, { error: 'not_found' });
+      // Payment provider callback (server to server, no staff session or browser origin). Authenticated by an HMAC over the raw body.
+      if (path === '/v1/payments/simulator/callback' && bookings?.simulatorEnabled) {
+        if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
+        const chunks: Buffer[] = [];
+        let length = 0;
+        for await (const chunk of req) { length += chunk.length; if (length > 16384) throw new AccessError(413, 'request_too_large'); chunks.push(chunk); }
+        const signature = req.headers['x-myprayer-signature'];
+        const result = await bookings.callback(Buffer.concat(chunks).toString('utf8'), typeof signature === 'string' ? signature : undefined);
+        return respond(res, result.status, result.body);
+      }
       if (req.headers.origin !== portalOrigin) throw new AccessError(403, 'origin_denied');
 
       if (path !== '/v1/sign-out') access.assertAvailable();
@@ -362,6 +383,18 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : path.endsWith('/reject') ? await registry.reject(session, body) : await registry.withdraw(session, body);
           const { active } = await access.profile(session);
           return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? templeSettingsUrl : entryUrl(result.templeId) });
+        }
+        case '/v1/ticketing/orders':
+        case '/v1/dev/payment-simulator': {
+          if (!bookings) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/ticketing/orders') {
+            const order = await bookings.createOrder(session, body);
+            return respond(res, 201, { order, drawerUrl: holdUrl(order.holdId) });
+          }
+          const result = await bookings.simulate(session, body);
+          const order = typeof body.order === 'string' ? await bookings.holdForOrder(session, body.order) : null;
+          return respond(res, result.status, { ...result.body, ...(order ? { drawerUrl: holdUrl(order) } : {}) });
         }
         case '/v1/ticketing/slots':
         case '/v1/ticketing/slots/update':

@@ -16,6 +16,8 @@ import { makeOfferings } from './offerings.ts';
 import { mongoOfferings } from './offerings-mongo.ts';
 import { makeSlots } from './slots.ts';
 import { mongoSlots } from './slots-mongo.ts';
+import { makeBookings } from './bookings.ts';
+import { mongoBookings } from './bookings-mongo.ts';
 import { forwardOutbox } from './evidence.ts';
 import { clickhouseSink } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
@@ -69,12 +71,20 @@ async function launch() {
     const offerings = makeOfferings(offeringStore, ticketingStore, registryStore, access);
     const holdSeconds = process.env.MYPRAYER_HOLD_SECONDS ? Number(process.env.MYPRAYER_HOLD_SECONDS) : undefined;
     if (holdSeconds !== undefined && (!Number.isInteger(holdSeconds) || holdSeconds < 60 || holdSeconds > 3600)) throw new Error('Invalid hold duration');
-    const slots = makeSlots(await mongoSlots(database, evidence), ticketingStore, registryStore, offeringStore, access, { holdSeconds });
+    const slotStore = await mongoSlots(database, evidence);
+    const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { holdSeconds });
+    // Bookings need both keys. The local payment simulator is development/staging only and is refused in production.
+    const simulator = process.env.MYPRAYER_PAYMENT_SIMULATOR === 'on';
+    if (simulator && mode === 'production') throw new Error('Payment simulator is not allowed in production');
+    const bookings = process.env.MYPRAYER_QR_SECRET && process.env.MYPRAYER_PAYMENT_SECRET
+      ? makeBookings(await mongoBookings(database, evidence), slotStore, registryStore, access,
+        { qrSecret: process.env.MYPRAYER_QR_SECRET, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET, simulator })
+      : undefined;
     // Expiry sweep: each expired hold closes once and returns its places once (closeHold is conditional on status 'active').
     setInterval(() => { slots.expireDue().catch(() => console.error('hold_expiry_failed')); }, 30_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
-      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots);
+      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings);
     // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
     let forwarder: NodeJS.Timeout | undefined;
     if (process.env.CLICKHOUSE_URL) {

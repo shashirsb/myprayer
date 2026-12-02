@@ -65,11 +65,11 @@ export async function mongoSlots(db: Db, evidence: Awaited<ReturnType<typeof mon
     async updateSlot(slot, change, event, at) {
       return run(async session => {
         await fence(slot.institution, slot.kind, writableStates, session);
-        const filter = { id: slot.id, version: slot.version, ...(change.capacity !== undefined ? { held: { $lte: change.capacity } } : {}) };
+        const filter = { id: slot.id, version: slot.version, ...(change.capacity !== undefined ? { $expr: { $lte: [{ $add: ['$held', { $ifNull: ['$booked', 0] }] }, change.capacity] } } : {}) };
         const updated = await slots.updateOne(filter, { $set: { ...change, updatedAt: at }, $inc: { version: 1 } }, { session });
         if (!updated.modifiedCount) {
           const current = await slots.findOne({ id: slot.id }, { session });
-          throw new Stop(current && current.version === slot.version && change.capacity !== undefined && current.held > change.capacity ? 'below_held' as const : 'conflict' as const);
+          throw new Stop(current && current.version === slot.version && change.capacity !== undefined && current.held + (current.booked ?? 0) > change.capacity ? 'below_held' as const : 'conflict' as const);
         }
         await evidence.append(event, session);
         return 'saved' as const;
@@ -93,7 +93,7 @@ export async function mongoSlots(db: Db, evidence: Awaited<ReturnType<typeof mon
           // Capacity is enforced by the database: the increment applies only while held + quantity <= capacity on an open slot
           // that has not started.
           const taken = await slots.updateOne(
-            { id: hold.slotId, institution: hold.institution, status: 'open', startsAt: { $gt: now }, $expr: { $lte: [{ $add: ['$held', hold.quantity] }, '$capacity'] } },
+            { id: hold.slotId, institution: hold.institution, status: 'open', startsAt: { $gt: now }, $expr: { $lte: [{ $add: ['$held', { $ifNull: ['$booked', 0] }, hold.quantity] }, '$capacity'] } },
             { $inc: { held: hold.quantity } }, { session });
           if (!taken.modifiedCount) {
             const current = await slots.findOne({ id: hold.slotId }, { session });

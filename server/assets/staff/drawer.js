@@ -155,6 +155,7 @@ const formErrors = {
   invalid_offering_decision: 'Enter a reason for the decision.',
   offering_not_submitted: 'This offering is not awaiting review.',
   offering_review_changed: 'The offering changed since it was opened. Reopen it and try again.',
+  hold_not_active: 'This hold is no longer active.',
   invalid_slot: 'Enter a date from today, a start before the end (IST) and a capacity from 1 to 10000.',
   slot_already_exists: 'A slot already starts at that time for this offering.',
   invalid_slot_change: 'Enter a capacity or a status change, and a reason.',
