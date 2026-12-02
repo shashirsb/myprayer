@@ -3,6 +3,7 @@ import type { ClientSession, Db } from 'mongodb';
 import type { mongoEvidence } from './evidence-mongo.ts';
 import { writableStates } from './registry.ts';
 import { transactionRunner } from './registry-mongo.ts';
+import { startInstant } from './slots.ts';
 import type { Hold, HoldResult, Slot, SlotStore } from './slots.ts';
 
 class Stop<T> extends Error { result: T; constructor(result: T) { super('stop'); this.result = result; } }
@@ -22,6 +23,10 @@ export async function mongoSlots(db: Db, evidence: Awaited<ReturnType<typeof mon
     holds.createIndex({ status: 1, expiresAt: 1 }),
     holds.createIndex({ institution: 1, slotId: 1, createdAt: -1 }),
   ]);
+  // Slots written before start instants were stored: add `startsAt` (idempotent).
+  for (const slot of await slots.find({ startsAt: { $exists: false } }, { projection: { _id: 0, id: 1, date: 1, start: 1 } }).toArray()) {
+    await slots.updateOne({ id: slot.id, startsAt: { $exists: false } }, { $set: { startsAt: startInstant(slot.date, slot.start).toISOString() } });
+  }
   const transaction = transactionRunner(db);
   const run = async <T>(body: (session: ClientSession) => Promise<T>): Promise<T> => {
     try { return await transaction(body); } catch (error) { if (error instanceof Stop) return error.result as T; throw error; }
@@ -71,7 +76,7 @@ export async function mongoSlots(db: Db, evidence: Awaited<ReturnType<typeof mon
       });
     },
 
-    async createHold(hold, event, definitionId): Promise<HoldResult> {
+    async createHold(hold, event, clock, definitionId): Promise<HoldResult> {
       try {
         return await run(async (session): Promise<HoldResult> => {
           const earlier = await holds.findOne({ institution: hold.institution, requestKey: hold.requestKey }, { session, projection: { _id: 0 } });
@@ -83,13 +88,16 @@ export async function mongoSlots(db: Db, evidence: Awaited<ReturnType<typeof mon
             const published = await definitions.updateOne({ id: definitionId, status: 'published' }, { $inc: { holdFence: 1 } }, { session });
             if (!published.matchedCount) throw new Stop<HoldResult>({ result: 'definition_closed' });
           }
-          // Capacity is enforced by the database: the increment applies only while held + quantity <= capacity on an open slot.
+          // Fresh clock, read inside the transaction after any wait (and again on every retry): the slot must not have started.
+          const now = clock().toISOString();
+          // Capacity is enforced by the database: the increment applies only while held + quantity <= capacity on an open slot
+          // that has not started.
           const taken = await slots.updateOne(
-            { id: hold.slotId, institution: hold.institution, status: 'open', $expr: { $lte: [{ $add: ['$held', hold.quantity] }, '$capacity'] } },
+            { id: hold.slotId, institution: hold.institution, status: 'open', startsAt: { $gt: now }, $expr: { $lte: [{ $add: ['$held', hold.quantity] }, '$capacity'] } },
             { $inc: { held: hold.quantity } }, { session });
           if (!taken.modifiedCount) {
             const current = await slots.findOne({ id: hold.slotId }, { session });
-            throw new Stop<HoldResult>({ result: current?.status === 'open' ? 'sold_out' : 'slot_closed' });
+            throw new Stop<HoldResult>({ result: current?.status !== 'open' ? 'slot_closed' : (current.startsAt ?? '') <= now ? 'slot_started' : 'sold_out' });
           }
           await evidence.append(event, session);
           await holds.insertOne({ ...hold }, { session, forceServerObjectId: true });

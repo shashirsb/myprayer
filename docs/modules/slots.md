@@ -26,6 +26,14 @@ Fourth slice of the temple ticketing journey. No payment provider, ticket issue,
 
 Before the transaction, the offering must pass the **single eligibility rule** (`offeringEligibility`) for the slot's date. That rule requires the right tenant, an active module, an enabled kind, an approved offering or a published statewide definition, and a tariff in effect.
 
+## Start boundary
+- Every slot stores `startsAt`: its IST date and start time as an absolute instant (IST is UTC+05:30, no daylight saving). Slots stored before this change are given one at start-up.
+- **From the start instant on**, a slot is not listed in public availability and takes no new hold. At exactly the start instant it counts as started.
+- The hold transaction re-reads the clock **inside** the transaction, after any wait and on every retry, and its capacity update also matches only `startsAt > now`. A hold that passed its checks before the start but reaches the database after it is refused (`slot_started`).
+- A slot whose start has already passed cannot be created.
+- **Expiry is capped at the start:** `expiresAt = min(created + hold duration, startsAt)`.
+- A retried request returns the original hold unchanged and never extends it. Existing holds remain on record and releasable; the sweep closes them at their expiry (at the latest, the start).
+
 ## Price rule (effective date)
 - **Unit price:** the latest tariff that is **approved when the hold is created** and **effective on or before the slot's date** (IST). This is the visit-date rule.
 - **Snapshot:** it is copied into the hold as tariff ID, amount, effective date, approver and rule.
@@ -45,5 +53,4 @@ New slots and new holds are refused (`ticketing_suspended`, `service_kind_not_en
 1. Hold duration (600 s default), the maximum quantity per hold (10) and the capacity bounds (1–10000).
 2. Whether holds should also come from a public devotee flow (needs devotee identity and abuse controls) instead of the counter only.
 3. Whether a suspension should actively release open holds. Today they are kept for recovery and expire normally.
-4. Same-day slots: holds are allowed for any slot on today's date, including one whose start time has passed.
 5. Slot overlap across different offerings, and per-day temple-wide limits, are not modelled.

@@ -1,6 +1,7 @@
 // In-memory slot and hold store for the isolated demo and tests. Shares the registry's serial queue, so its checks and writes are atomic
 // with module transitions, and mirrors the MongoDB store's outcomes.
 import type { EvidenceLog } from '../src/evidence.ts';
+import { slotStart } from '../src/slots.ts';
 import type { Hold, HoldResult, Slot, SlotStore } from '../src/slots.ts';
 
 export function memorySlots(evidence: EvidenceLog, serial: <T>(run: () => Promise<T>) => Promise<T>, guards: {
@@ -34,13 +35,15 @@ export function memorySlots(evidence: EvidenceLog, serial: <T>(run: () => Promis
       slotsById.set(slot.id, { ...current, ...change, version: current.version + 1, updatedAt: at });
       return 'saved' as const;
     }),
-    createHold: (hold, event, definitionId) => serial(async (): Promise<HoldResult> => {
+    createHold: (hold, event, clock, definitionId) => serial(async (): Promise<HoldResult> => {
       const earlier = [...holdsById.values()].find(h => h.institution === hold.institution && h.requestKey === hold.requestKey);
       if (earlier) return { result: earlier.requestDigest === hold.requestDigest ? 'replay' : 'key_reused', hold: copy(earlier) };
       if (!guards.active(hold.institution, hold.offering.kind)) return { result: 'closed' };
       if (definitionId && !guards.published(definitionId)) return { result: 'definition_closed' };
       const slot = slotsById.get(hold.slotId);
       if (!slot || slot.status !== 'open') return { result: 'slot_closed' };
+      // Fresh clock inside the serialized write: the slot must not have started.
+      if (slotStart(slot) <= clock().toISOString()) return { result: 'slot_started' };
       if (slot.held + hold.quantity > slot.capacity) return { result: 'sold_out' };
       await evidence.append(event);
       slotsById.set(slot.id, { ...slot, held: slot.held + hold.quantity });

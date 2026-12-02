@@ -6,11 +6,14 @@ import { createDemo, demoRegistryApprover, demoRegistryOperator } from '../dev/d
 
 const origin = 'http://localhost:8090';
 // `advance(ms)` moves the demo clock forward (hold expiry tests); by default it follows real time.
-export async function harness() {
+// `freeze(ms)` pins the clock to an exact instant (start-boundary tests); `startAt` starts the whole demo frozen at that instant.
+export async function harness(options: { startAt?: number } = {}) {
   let offset = 0;
-  const clock = () => new Date(Date.now() + offset);
+  let fixed: number | undefined = options.startAt;
+  const clock = () => new Date(fixed ?? Date.now() + offset);
+  const freeze = (ms: number) => { fixed = ms; };
   const demo = await createDemo({ MYPRAYER_DEMO_MODE: 'local', MYPRAYER_ENVIRONMENT: 'development', MYPRAYER_DEMO_ROSTER: 'synthetic' }, origin, clock);
-  const advance = (ms: number) => { offset += ms; };
+  const advance = (ms: number) => { if (fixed !== undefined) fixed += ms; else offset += ms; };
   const request = async (url: string, cookie = '', body?: object) => {
     const req = Object.assign(Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []), {
       url, method: body ? 'POST' : 'GET', headers: { cookie, origin, 'content-type': 'application/json' },
@@ -54,6 +57,6 @@ export async function harness() {
     assert.equal(decided.status, 200, decided.text);
     return proposed.json().change as string;
   };
-  return { ...demo, request, signIn, events, enable, decide, advance, clock };
+  return { ...demo, request, signIn, events, enable, decide, advance, freeze, clock };
 }
 

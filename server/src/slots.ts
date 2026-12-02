@@ -18,7 +18,9 @@ import type { CatalogueItem, TicketingStore } from './ticketing.ts';
 
 export type Slot = {
   id: string; institution: string; jurisdiction?: string; itemId: string; kind: 'darshan' | 'seva';
-  date: string; start: string; end: string; capacity: number; held: number; status: 'open' | 'closed'; version: number;
+  // `startsAt`: the slot's start as an absolute instant (IST date + start time, stored in UTC ISO form). A slot takes no new holds
+  // and is not offered publicly from this instant on.
+  date: string; start: string; end: string; startsAt: string; capacity: number; held: number; status: 'open' | 'closed'; version: number;
   createdBy: string; createdAt: string; updatedAt: string;
 };
 export type PriceSnapshot = { tariffId: string; amountMinor: number; effectiveOn: string; approvedBy: string; approvedAt: string; rule: 'approved_at_hold_effective_on_or_before_slot_date' };
@@ -29,7 +31,10 @@ export type Hold = {
   offering: { name: string; kind: 'darshan' | 'seva'; source: 'local' | 'statewide'; definitionId?: string; definitionVersion?: number; approvedSubmission?: string };
   createdBy: string; createdAt: string; expiresAt: string; closedAt?: string; closedBy?: string; closedReason?: string;
 };
-export type HoldResult = { result: 'saved' } | { result: 'replay' | 'key_reused'; hold: Hold } | { result: 'sold_out' | 'slot_closed' | 'closed' | 'definition_closed' };
+export type HoldResult = { result: 'saved' } | { result: 'replay' | 'key_reused'; hold: Hold } | { result: 'sold_out' | 'slot_closed' | 'slot_started' | 'closed' | 'definition_closed' };
+// IST is UTC+05:30 with no daylight saving.
+export const startInstant = (date: string, start: string) => new Date(`${date}T${start}:00+05:30`);
+export const slotStart = (slot: Pick<Slot, 'date' | 'start'> & { startsAt?: string }) => slot.startsAt ?? startInstant(slot.date, slot.start).toISOString();
 export interface SlotStore {
   slots(institution: string, itemId?: string): Promise<Slot[]>;
   slot(id: string): Promise<Slot | null>;
@@ -38,8 +43,9 @@ export interface SlotStore {
   // Optimistic on `version`; capacity can never fall below what is held. 'below_held' when it would.
   updateSlot(slot: Slot, change: { capacity?: number; status?: Slot['status'] }, event: EvidenceInput, at: string): Promise<'saved' | 'conflict' | 'closed' | 'below_held'>;
   // One transaction: idempotency check by (institution, requestKey); module fence (active + kind); published-definition fence for a
-  // statewide instance; conditional capacity increment (held + quantity <= capacity, slot open); evidence; insert.
-  createHold(hold: Hold, event: EvidenceInput, definitionId?: string): Promise<HoldResult>;
+  // statewide instance; conditional capacity increment (held + quantity <= capacity, slot open, slot not started at `clock()` read
+  // inside the transaction, after any wait and on every retry); evidence; insert.
+  createHold(hold: Hold, event: EvidenceInput, clock: () => Date, definitionId?: string): Promise<HoldResult>;
   hold(id: string): Promise<Hold | null>;
   holds(institution: string, slotId?: string): Promise<Hold[]>;
   holdByKey(institution: string, requestKey: string): Promise<Hold | null>;
@@ -126,14 +132,14 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       const capacity = intIn(body.capacity, 1, 10000);
       const { date, start, end } = body;
       if (!realDay(date) || date < today || date > localDay(new Date(op.at.getTime() + 366 * 86400_000)) || typeof start !== 'string' || !timePattern.test(start)
-        || typeof end !== 'string' || !timePattern.test(end) || end <= start || capacity === null) {
+        || typeof end !== 'string' || !timePattern.test(end) || end <= start || capacity === null || startInstant(date, start).getTime() <= op.at.getTime()) {
         return refuse(op, 'invalid_slot', 400, place, item.id);
       }
       const refusal = ticketingRefusal(await registry.temple(item.institution), item.kind);
       if (refusal) return refuse(op, refusal, 409, place, item.id, { kind: item.kind });
       const at = op.at.toISOString();
       const slot: Slot = { id: randomUUID(), institution: item.institution, jurisdiction: item.jurisdiction, itemId: item.id, kind: item.kind,
-        date, start, end, capacity, held: 0, status: 'open', version: 1, createdBy: op.actor.personId, createdAt: at, updatedAt: at };
+        date, start, end, startsAt: startInstant(date, start).toISOString(), capacity, held: 0, status: 'open', version: 1, createdBy: op.actor.personId, createdAt: at, updatedAt: at };
       const audit = event(op, 'allowed', place, slot.id, { itemId: item.id, date, start, end, capacity });
       const result = await persist(audit, () => store.createSlot(slot, audit));
       if (result === 'conflict') return refuse(op, 'slot_already_exists', 409, place, item.id, { date, start });
@@ -180,7 +186,8 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       if (earlier) return replay(earlier);
       const item = await items.item(slot.itemId);
       if (!item) return refuse(op, 'offering_not_found', 409, place, slot.id);
-      if (slot.date < localDay(op.at)) return refuse(op, 'slot_in_past', 409, place, slot.id);
+      const startsAt = slotStart(slot);
+      if (startsAt <= op.at.toISOString()) return refuse(op, 'slot_started', 409, place, slot.id, { startsAt });
       const eligibility = await eligibilityOn(item, slot.date);
       if (!eligibility.eligible) return refuse(op, 'offering_not_eligible', 409, place, slot.id, { reasons: eligibility.reasons, slotDate: slot.date });
       // Reclaim this slot's expired holds first so their places can be held again.
@@ -195,16 +202,18 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
         slot: { date: slot.date, start: slot.start, end: slot.end },
         offering: { name: item.name, kind: item.kind, source: item.source ?? 'local', ...(item.definitionId ? { definitionId: item.definitionId, definitionVersion: item.definitionVersion } : {}),
           ...(item.review?.status === 'approved' ? { approvedSubmission: item.review.history.at(-1)?.submission } : {}) },
-        createdBy: op.actor.personId, createdAt: at, expiresAt: new Date(op.at.getTime() + holdSeconds * 1000).toISOString(),
+        // Expiry is capped at the slot's start: a hold never outlives the slot it reserves.
+        createdBy: op.actor.personId, createdAt: at, expiresAt: new Date(Math.min(op.at.getTime() + holdSeconds * 1000, Date.parse(startsAt))).toISOString(),
       };
       const audit = event(op, 'allowed', place, hold.id, { ...keyRef, slotId: slot.id, itemId: item.id, quantity, unitAmountMinor: tariff.amountMinor,
         totalMinor: hold.totalMinor, tariffId: tariff.id, effectiveOn: tariff.effectiveOn, slotDate: slot.date, expiresAt: hold.expiresAt });
-      const outcome = await persist(audit, () => store.createHold(hold, audit, item.source === 'statewide' ? item.definitionId : undefined));
+      const outcome = await persist(audit, () => store.createHold(hold, audit, clock, item.source === 'statewide' ? item.definitionId : undefined));
       switch (outcome.result) {
         case 'saved': return { hold: holdView(hold), replayed: false };
         case 'replay': case 'key_reused': return replay(outcome.hold);
         case 'sold_out': return refuse(op, 'slot_sold_out', 409, place, slot.id, { quantity });
         case 'slot_closed': return refuse(op, 'slot_closed', 409, place, slot.id);
+        case 'slot_started': return refuse(op, 'slot_started', 409, place, slot.id, { startsAt, decidedInTransaction: true });
         case 'definition_closed': return refuse(op, 'offering_not_eligible', 409, place, slot.id, { reasons: ['definition_not_applicable'], decidedInTransaction: true });
         default: {
           const temple = await registry.temple(slot.institution);
@@ -251,7 +260,8 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       const list = await items.list({ institution: temple.id, jurisdiction: temple.jurisdiction });
       const out: { name: string; kind: string; date: string; start: string; end: string; remaining: number; amountMinor: number }[] = [];
       for (const item of list) {
-        const slots = (await store.slots(temple.id, item.id)).filter(s => s.date === date && s.status === 'open');
+        // Only slots that have not started (full IST start instant, not just the date).
+        const slots = (await store.slots(temple.id, item.id)).filter(s => s.date === date && s.status === 'open' && slotStart(s) > now.toISOString());
         if (!slots.length || date < localDay(now)) continue;
         const eligibility = await eligibilityOn(item, date);
         if (!eligibility.eligible) continue;
