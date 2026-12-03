@@ -3,7 +3,8 @@ import qrcode from 'qrcode-generator';
 // Renders text as an inline SVG QR code (error correction M, 4-module quiet zone).
 // The SVG is built here from the module matrix rather than taken from the library's HTML helpers,
 // so the markup is fixed and contains no caller-provided text.
-export function qrSvg(text: string, label: string, sizePx = 240): string {
+// Each module is a whole number of pixels (default 4) so the edges stay sharp on screen and in print.
+export function qrSvg(text: string, label: string, modulePx = 4): string {
   const qr = qrcode(0, 'M');
   qr.addData(text, 'Byte');
   qr.make();
@@ -15,6 +16,6 @@ export function qrSvg(text: string, label: string, sizePx = 240): string {
     }
   }
   const safeLabel = label.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${sizePx}" height="${sizePx}" role="img" aria-label="${safeLabel}" shape-rendering="crispEdges">` +
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size * modulePx}" height="${size * modulePx}" role="img" aria-label="${safeLabel}" shape-rendering="crispEdges">` +
     `<rect width="${size}" height="${size}" fill="#fff"/><path fill="#000" d="${path}"/></svg>`;
 }

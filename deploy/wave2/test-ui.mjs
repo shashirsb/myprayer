@@ -409,7 +409,7 @@ await check('booking: the counter opens a payment order in the drawer; a failed 
     assert.match(number, new RegExp('^' + code + '/TKT-\\d{4}/\\d{6}$'));
     assert.ok(await counter.$(dialog + ' [data-order-status="paid"]'));
     const qrBox = await counter.$eval(dialog + ' [data-qr-image] svg', el => { const r = el.getBoundingClientRect(); return [r.width, r.height]; });
-    assert.ok(qrBox[0] >= 160 && Math.abs(qrBox[0] - qrBox[1]) < 1, 'QR image rendered square and legible: ' + qrBox);
+    assert.ok(qrBox[0] >= 160 && Math.abs(qrBox[0] - qrBox[1]) < 1 && qrBox[0] % 4 === 0, 'QR image rendered square, legible, whole pixels per module: ' + qrBox);
     if (process.env.QR_PNG) await (await counter.$(dialog + ' [data-qr-image] svg')).screenshot({ path: process.env.QR_PNG });
     assert.equal(await counter.$(dialog + ' form[data-form="simulate-captured"]'), null, 'no further payment once paid');
     assert.equal(await counter.$$eval(dialog + ' [data-receipt]', els => els.length), 1);
