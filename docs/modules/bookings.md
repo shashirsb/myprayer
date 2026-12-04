@@ -69,4 +69,4 @@ Capacity invariant: `held + booked ≤ capacity`. Holds, the capacity update and
 - Refund and reconciliation workflow for `captured_unfulfilled` orders (module 5).
 - Real provider integration: webhook authentication, provider order IDs and settlement.
 - Gate redemption states for receipts.
-- Print slice (owner requirement, 2026-12-03): for every ticket type, the print step asks for the number of tickets and prints them in one go. Each printed ticket gets its own ticket number (and QR) under the paid receipt; the count can't exceed the paid quantity, and a reprint is recorded and marked as such.
+- Printing and reprints: see `docs/modules/printing.md`. The receipt QR proves payment and is not an admission pass; each printed ticket has its own QR.

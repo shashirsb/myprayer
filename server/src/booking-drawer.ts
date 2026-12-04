@@ -14,13 +14,13 @@ export function receiptSection(receipt: Receipt) {
     `<dt>Number</dt><dd data-receipt-number>${escapeHtml(receipt.number)}</dd><dt>Temple</dt><dd>${escapeHtml(receipt.templeName)} (${escapeHtml(receipt.registryCode)})</dd>` +
     `<dt>Offering</dt><dd>${escapeHtml(receipt.offeringName)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(receipt.slot.date)} ${escapeHtml(receipt.slot.start)}–${escapeHtml(receipt.slot.end)}</dd>` +
     `<dt>Quantity</dt><dd>${receipt.quantity}</dd><dt>Paid</dt><dd>${money(receipt.totalMinor)}</dd><dt>Issued</dt><dd>${escapeHtml(receipt.issuedAt)}</dd></dl>` +
-    // The QR encodes this signed token; it verifies at /v1/public/temples/<registry code>/receipts/verify. Printing belongs to the print slice.
+    // The receipt QR proves payment; it is not an admission pass. Each printed ticket carries its own QR (src/printing.ts).
     `<figure class="qr-image" data-qr-image>${qrSvg(receipt.qr, 'QR code for ticket ' + receipt.number)}<figcaption>Scan to verify</figcaption></figure>` +
     `<p>Verification code (QR content)</p><code class="qr-token" data-qr>${escapeHtml(receipt.qr)}</code></section>`;
 }
 
 // Counter view of one hold of the caller's own temple: payment order, local simulator (development only) and the issued receipt.
-export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean) {
+export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean, printing = '') {
   const issue = permissions.includes('ticket.issue');
   const facts = `<dl><dt>Offering</dt><dd>${escapeHtml(hold.offering.name)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(hold.slot.date)} ${escapeHtml(hold.slot.start)}–${escapeHtml(hold.slot.end)}</dd>` +
     `<dt>Quantity</dt><dd>${hold.quantity}</dd><dt>Price</dt><dd>${hold.quantity} × ${money(hold.unit.amountMinor)} = ${money(hold.totalMinor)} (tariff from ${escapeHtml(hold.unit.effectiveOn)})</dd>` +
@@ -34,5 +34,5 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
   const log = events.length ? '<h3>Payment callbacks</h3><ul class="payment-events">' +
     events.map(e => `<li data-callback-outcome="${e.outcome}">${escapeHtml(e.receivedAt)} · ${escapeHtml(e.status ?? '')} · ${e.outcome}${e.reason ? ' · ' + escapeHtml(e.reason) : ''}</li>`).join('') + '</ul>' : '';
   return drawer({ id: 'booking-title', title: 'Hold ' + hold.id.slice(0, 8), subtitle: hold.offering.name, close: '/temple',
-    body: facts + create + pay + log + (receipt ? receiptSection(receipt) : '') });
+    body: facts + create + pay + log + (receipt ? receiptSection(receipt) + printing : '') });
 }

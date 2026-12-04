@@ -11,6 +11,22 @@ const check = async (name, fn) => { try { await fn(); results.push({ name, ok: t
 const imagesOk = page => page.evaluate(() => [...document.images].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 && i.naturalHeight > 0 })));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+
+// Optional labelled screenshots and PDFs for review (SHOTS=<dir>, COMMIT=<sha>); no-ops otherwise. Sign-in screens are never captured.
+const SHOTS = process.env.SHOTS, COMMIT = process.env.COMMIT ?? 'working tree';
+async function shot(page, file, step) {
+  if (!SHOTS) return;
+  await page.evaluate(label => {
+    const d = document.createElement('div'); d.id = '__shot_label'; d.textContent = label;
+    d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#111;color:#fff;font:600 14px/1.4 system-ui,sans-serif;padding:8px 12px;opacity:.92';
+    (document.querySelector('dialog[open]') ?? document.body).appendChild(d);
+  }, `${step} · commit ${COMMIT} · local Chrome, synthetic data only`);
+  await page.screenshot({ path: `${SHOTS}/${file}.png`, fullPage: true });
+  await page.evaluate(() => document.getElementById('__shot_label')?.remove());
+}
+// Print media PDF without "background graphics", as a default browser print would produce.
+const pdf = (page, file) => SHOTS ? page.pdf({ path: `${SHOTS}/${file}.pdf`, printBackground: false, preferCSSPageSize: true }) : null;
+
 async function signIn(page, assignment, username = login) {
   await page.goto(base + '/staff/sign-in', { waitUntil: 'load' });
   await page.waitForSelector('#dev-form', { visible: true });
@@ -426,6 +442,131 @@ await check('booking: the counter opens a payment order in the drawer; a failed 
     // The slot now shows the place as booked, not held.
     await officer.goto(base + slotHref, { waitUntil: 'load' });
     await officer.waitForFunction(s => Number(document.querySelector(s + ' [data-booked]')?.textContent) >= 1, {}, dialog);
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
+await check('printing: 5 paid darshan tickets print as 3 then 2 with distinct numbers and QRs; a sixth is refused; a reprint needs a reason and a different approver, carries the DUPLICATE watermark and voids the earlier QR', async () => {
+  const contexts = await Promise.all([1, 2, 3].map(() => browser.createBrowserContext()));
+  const [counter, officer, supervisor] = await Promise.all(contexts.map(c => c.newPage()));
+  await counter.setViewport({ width: 1280, height: 900 }); await supervisor.setViewport({ width: 1280, height: 900 });
+  const dialog = 'dialog[open]';
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  try {
+    await patient(officer, 'temple-executive');
+    const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))?.getAttribute('href'));
+    const item = new URL(base + itemHref).searchParams.get('item');
+    const slot = (await post(officer, '/v1/ticketing/slots', { item, date: ist(2), start: '10:00', end: '11:00', capacity: '12' })).body.slot.id;
+
+    // Counter: hold 5, pay through the local simulator, then print 3 of 5 in the drawer.
+    await patient(counter, 'counter');
+    const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 5, requestKey: 'browser-print-hold-01' })).body.hold;
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    await counter.click(dialog + ' form[data-form="order-create"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' form[data-form="simulate-captured"] button[type=submit]');
+    await counter.click(dialog + ' form[data-form="simulate-captured"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' form[data-form="ticket-print"]');
+    assert.equal(await counter.$eval(dialog + ' form[data-form="ticket-print"] [name=count]', el => [el.value, el.max].join('/')), '5/5');
+    await counter.$eval(dialog + ' form[data-form="ticket-print"] [name=count]', el => { el.value = '3'; });
+    await counter.$eval(dialog + ' [data-printing]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(counter, 'p1-print-form-before', 'Step 1: paid receipt for 5 tickets; cashier chooses to print 3 now');
+    await counter.click(dialog + ' form[data-form="ticket-print"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' [data-originals-printed="3"]');
+    const firstJob = await counter.$eval(dialog + ' [data-print-job="batch"] a', a => a.getAttribute('href'));
+    await counter.$eval(dialog + ' [data-printing]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(counter, 'p2-three-printed', 'Step 2: 3 of 5 originals issued; each has its own ticket number; print job ready');
+
+    // The print job opens once: 3 tickets, no watermark.
+    const printTab = await contexts[0].newPage(); await printTab.setViewport({ width: 900, height: 1000 });
+    await printTab.bringToFront();
+    await printTab.goto(base + firstJob, { waitUntil: 'load' });
+    const firstNumbers = await printTab.$$eval('[data-print-ticket]', els => els.map(e => e.getAttribute('data-print-ticket')));
+    assert.equal(firstNumbers.length, 3);
+    assert.equal(new Set(firstNumbers).size, 3);
+    assert.equal(await printTab.$('[data-watermark]'), null, 'originals have no watermark');
+    const qrs = await printTab.$$eval('[data-print-ticket] .qr svg', els => els.map(e => e.innerHTML));
+    assert.equal(new Set(qrs).size, 3, 'distinct QR per ticket');
+    await shot(printTab, 'p3-original-print-page', 'Step 3: printable originals (tickets 1–3 of 5), no watermark');
+    await pdf(printTab, 'p3-originals');
+    if (process.env.QR_PNG) await (await printTab.$('[data-print-ticket] .qr svg')).screenshot({ path: process.env.QR_PNG.replace('.png', '-original.png') });
+    await printTab.goto(base + firstJob, { waitUntil: 'load' });
+    assert.ok(await printTab.$('[data-print-refused]'), 'a print job opens only once');
+    assert.equal(await printTab.$('[data-print-ticket]'), null);
+
+    // Print the remaining 2 later; then all 5 originals are issued and a sixth is refused.
+    await counter.bringToFront();
+    await counter.reload({ waitUntil: 'load' });
+    await counter.waitForSelector(dialog + ' form[data-form="ticket-print"]');
+    assert.equal(await counter.$eval(dialog + ' form[data-form="ticket-print"] [name=count]', el => el.value), '2');
+    await counter.click(dialog + ' form[data-form="ticket-print"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' [data-originals-printed="5"]');
+    assert.equal(await counter.$(dialog + ' form[data-form="ticket-print"]'), null, 'no original print once all 5 are issued');
+    const numbers = await counter.$$eval(dialog + ' [data-ticket]', els => els.map(e => e.getAttribute('data-ticket')));
+    assert.deepEqual(numbers.map(n => n.split('-').at(-1)), ['1', '2', '3', '4', '5']);
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    const sixth = await post(counter, '/v1/ticketing/prints', { receipt, count: 1, requestKey: 'browser-sixth-0001' });
+    assert.deepEqual([sixth.status, sixth.body.error], [409, 'print_cap_reached']);
+    await counter.$eval(dialog + ' [data-printing]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(counter, 'p4-all-five-issued', 'Step 4: 2 more printed later (5 of 5); further originals refused, a replacement needs a reprint');
+
+    // Concurrent print requests from the browser against a second paid receipt of 2: exactly 2 originals.
+    const hold2 = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 2, requestKey: 'browser-print-hold-02' })).body.hold;
+    const order2 = (await post(counter, '/v1/ticketing/orders', { hold: hold2.id })).body.order;
+    await post(counter, '/v1/dev/payment-simulator', { order: order2.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold2.id, { waitUntil: 'load' });
+    const receipt2 = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    const burst = await counter.evaluate(async r => Promise.all(Array.from({ length: 6 }, (_, i) => fetch('/v1/ticketing/prints', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ receipt: r, count: 1, requestKey: 'browser-burst-' + String(i).padStart(4, '0') }) }).then(x => x.status))), receipt2);
+    assert.deepEqual(burst.filter(x => x === 201).length, 2, 'concurrent prints: ' + burst);
+    assert.deepEqual(burst.filter(x => x === 409).length, 4);
+
+    // Reprint request for ticket 1 (reason required), approved by the ticketing supervisor (a different person).
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    const first = numbers[0];
+    const row = `${dialog} tr[data-ticket="${first}"]`;
+    await counter.click(row + ' summary');
+    await counter.type(row + ' form[data-form="reprint-request"] [name=reason]', 'Ticket torn while handing over');
+    await counter.click(row + ' form[data-form="reprint-request"] button[type=submit]');
+    await counter.waitForSelector(`${row} [data-reprint-status="pending"]`);
+    await counter.$eval(row, el => el.scrollIntoView({ block: 'center' }));
+    await shot(counter, 'p5-reprint-requested', 'Step 5: reprint of ticket 1 requested with a reason; awaiting a different approver');
+
+    await patient(supervisor, 'ticketing-supervisor@kabbalamma-demo', 'demo-ticketing-supervisor');
+    await supervisor.goto(base + '/temple?area=ticket&view=reprints', { waitUntil: 'load' });
+    const item1 = `${dialog} li[data-reprint-request]`;
+    await supervisor.waitForSelector(item1);
+    assert.ok((await supervisor.$eval(item1, el => el.textContent)).includes(first));
+    await shot(supervisor, 'p6-approver-queue', 'Step 6: ticketing supervisor (different person) sees the request and reason');
+    await supervisor.click(item1 + ' form[data-form="reprint-approve"] button[type=submit]');
+    await supervisor.waitForSelector(dialog + ' [data-reprint-decided="approved"]');
+    await shot(supervisor, 'p7-approved', 'Step 7: reprint approved; earlier QRs for ticket 1 are now invalid');
+
+    // The approved duplicate opens once, with the DUPLICATE watermark; the original QR is void, the duplicate valid.
+    await counter.bringToFront();
+    await counter.reload({ waitUntil: 'load' });
+    await counter.waitForSelector(dialog + ' [data-print-job="reprint"] a');
+    const dupJob = await counter.$eval(dialog + ' [data-print-job="reprint"] a', a => a.getAttribute('href'));
+    assert.ok(await counter.$(`${row}[data-ticket-copy="2"]`));
+    await printTab.bringToFront();
+    await printTab.goto(base + dupJob, { waitUntil: 'load' });
+    assert.equal(await printTab.$$eval('[data-print-ticket]', els => els.length), 1);
+    assert.ok(await printTab.$('[data-print-ticket][data-print-copy="2"] [data-watermark]'), 'watermark present');
+    assert.match(await printTab.$eval('[data-duplicate-label]', el => el.textContent), /^DUPLICATE · copy 2/);
+    const box = await printTab.$eval('[data-watermark]', el => { const r = el.getBoundingClientRect(); const t = el.closest('.ticket'); return [r.width, r.height, t.clientWidth, t.clientHeight]; });
+    assert.ok(box[0] >= box[2] - 1 && box[1] >= box[3] - 1, 'watermark covers the whole ticket background: ' + box);
+    await shot(printTab, 'p8-duplicate-print-page', 'Step 8: approved duplicate of ticket 1 (copy 2) with the DUPLICATE background watermark');
+    await pdf(printTab, 'p8-duplicate');
+    if (process.env.QR_PNG) await (await printTab.$('[data-print-ticket] .qr svg')).screenshot({ path: process.env.QR_PNG.replace('.png', '-duplicate.png') });
+    // The printed QR images of ticket 1 (original and duplicate) are decoded and verified outside the browser when QR_PNG is set.
+    if (process.env.QR_PNG) { const { writeFile } = await import('node:fs/promises'); await writeFile(process.env.QR_PNG.replace('.png', '-code.txt'), code); }
+    await printTab.goto(base + dupJob, { waitUntil: 'load' });
+    assert.ok(await printTab.$('[data-print-refused]'), 'the duplicate print job also opens only once');
+    await printTab.close();
   } finally {
     await Promise.all(contexts.map(c => c.close()));
   }

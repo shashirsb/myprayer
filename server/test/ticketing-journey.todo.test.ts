@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import test from 'node:test';
-import { createDemo, demoApprover, demoLogin, demoPerson } from '../dev/demo.ts';
+import { createDemo, demoApprover, demoLogin, demoPerson, demoTicketingSupervisor } from '../dev/demo.ts';
 import { forwardOutbox, verifyChain } from '../src/evidence.ts';
 import { signCallback } from '../src/bookings.ts';
 import { bookingWorld } from './booking-world.ts';
@@ -236,9 +236,65 @@ test('ticket/receipt: the QR verifies against the server and an altered or forei
   assert.equal((await verify(foreignKey, w.code('a'))).valid, false);
 });
 todo('print: printing happens on a named counter and printer assigned to the cashier, with fresh face/liveness step-up', 'RN-18.11-identity');
-todo('print: an out-of-scope counter or unassigned cashier cannot print', 'RN-18.11-identity');
-todo('reprint: needs a recorded reason and independent supervisor approval, and carries a DUPLICATE/REPRINT mark', 'RN-18.8-numbering');
-todo('reprint: the operator cannot approve their own reprint', 'RN-18.11-identity; ENG-two-person-sensitive-changes');
+// Shared: one paid booking of `quantity` at temple A, all originals printed by the temple A cashier.
+async function printed(quantity: number) {
+  const w = await bookingWorld();
+  await w.capture('a', await w.order('a', (await w.hold('a', quantity)).id));
+  const [receipt] = w.receipts('a');
+  const r = await w.h.request('/v1/ticketing/prints', w.cashier.a, { receipt: receipt.id, count: quantity, requestKey: 'journey-print-0001' });
+  assert.equal(r.status, 201, r.text);
+  const tickets = [...w.h.printStore.ticketsById.values()].sort((x, y) => x.index - y.index);
+  return { w, receipt, tickets };
+}
+
+test('print: an out-of-scope counter or unassigned cashier cannot print [RN-18.11-identity]', async () => {
+  const w = await bookingWorld();
+  await w.capture('a', await w.order('a', (await w.hold('a', 2)).id));
+  const [receipt] = w.receipts('a');
+  const body = (key: string) => ({ receipt: receipt.id, count: 1, requestKey: key });
+  // Another temple's cashier, and staff of the same temple whose assignment has no print permission (a gate verifier, a ticketing supervisor).
+  const outsiders = [w.cashier.b, await w.h.signIn(demoLogin, 'gate-verifier@temple-a'), await w.h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-a')];
+  for (const [i, who] of outsiders.entries()) {
+    const r = await w.h.request('/v1/ticketing/prints', who, body('journey-outsider-' + i));
+    assert.deepEqual([r.status, r.json().error], [403, 'permission_denied'], 'outsider ' + i);
+  }
+  assert.equal(w.h.printStore.ticketsById.size, 0);
+  const denials = (await w.h.events()).filter(e => e.action === 'ticketing.ticket.print' && e.outcome === 'denied');
+  assert.equal(denials.length, 3);
+  assert.equal((await w.h.request('/v1/ticketing/prints', w.cashier.a, body('journey-insider-0'))).status, 201);
+});
+
+test('reprint: needs a recorded reason and independent supervisor approval, and carries a DUPLICATE/REPRINT mark [RN-18.8-numbering]', async () => {
+  const { w, tickets: [ticket] } = await printed(2);
+  const { h } = w;
+  const supervisor = await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-a');
+  assert.equal((await h.request('/v1/ticketing/reprints', w.cashier.a, { ticket: ticket.id })).json().error, 'reason_required');
+  const request = (await h.request('/v1/ticketing/reprints', w.cashier.a, { ticket: ticket.id, reason: 'Ticket damaged by rain' })).json().request;
+  assert.equal(h.printStore.ticketsById.get(ticket.id)!.copy, 1, 'a request alone changes nothing');
+  assert.equal((await h.request('/v1/ticketing/reprints/decide', supervisor, { request: request.id, decision: 'approve' })).status, 200);
+  const approval = (await h.events()).filter(e => e.action === 'ticketing.ticket.reprint.approve').at(-1)!;
+  assert.deepEqual([approval.detail?.reason, approval.detail?.requestedBy], ['Ticket damaged by rain', request.requestedBy]);
+  assert.notEqual(approval.actor, request.requestedBy, 'approved by a different person');
+  assert.match(String(approval.detail?.authorityReference), /^SYN-AUTH-ticketing-supervisor-ticket\.reprint\.approve$/);
+  const page = await h.request('/temple/print?reprint=' + request.id, w.cashier.a);
+  assert.match(page.text, /data-watermark/);
+  assert.match(page.text, /DUPLICATE · copy 2/);
+  const verify = async (qr: string) => (await h.request(`/v1/public/temples/${w.code('a')}/receipts/verify?qr=${encodeURIComponent(qr)}`)).json();
+  assert.equal((await verify(ticket.qr)).reason, 'superseded');
+  assert.equal((await verify(h.printStore.ticketsById.get(ticket.id)!.qr)).ticket.duplicate, true);
+});
+
+test('reprint: the operator cannot approve their own reprint [RN-18.11-identity; ENG-two-person-sensitive-changes]', async () => {
+  const { w, tickets: [ticket] } = await printed(1);
+  const { h } = w;
+  const request = (await h.request('/v1/ticketing/reprints', w.cashier.a, { ticket: ticket.id, reason: 'Ticket damaged by rain' })).json().request;
+  // The same person switches to their own supervisor assignment: refused, audited, nothing changes.
+  const self = await h.signIn(demoLogin, 'ticketing-supervisor@temple-a');
+  const r = await h.request('/v1/ticketing/reprints/decide', self, { request: request.id, decision: 'approve' });
+  assert.deepEqual([r.status, r.json().error], [403, 'self_approval_refused']);
+  assert.ok((await h.events()).some(e => e.action === 'ticketing.ticket.reprint.decide' && e.outcome === 'denied' && e.reason === 'self_approval_refused'));
+  assert.deepEqual([h.printStore.ticketsById.get(ticket.id)!.copy, h.printStore.reprintsById.get(request.id)!.status], [1, 'pending']);
+});
 todo('gate verification: a valid ticket admits once; a reused, refunded or other-temple ticket is refused', 'RN-18.9-qr');
 todo('gate verification: offline gate scans replay in order and are flagged for scrutiny', 'RN-18.10-tamper-evident-log');
 todo('refund/settlement: a refund is approved independently and reconciles to the counter, shift and day statements', 'RN-18.16-18-reconciliation');

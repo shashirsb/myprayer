@@ -121,6 +121,15 @@ if (initial) {
 }
 
 const formErrors = {
+  print_cap_reached: 'All paid tickets have already been printed, or fewer are left than requested. Replace a ticket with a reprint.',
+  invalid_count: 'Enter a number of tickets between 1 and the number left to print.',
+  request_key_reused: 'This print form is out of date. Reopen the drawer and try again.',
+  request_in_progress: 'This print request is already being processed. Reopen the drawer to check.',
+  reason_required: 'Enter a reason (at least 5 characters).',
+  reprint_pending: 'A reprint is already waiting for approval for this ticket.',
+  reprint_not_pending: 'This reprint request has already been decided.',
+  self_approval_refused: 'You requested this reprint. A different authorized person must decide it.',
+  ticket_changed: 'This ticket changed since the request was made. Ask for a new reprint.',
   invalid_item: 'Enter a name and choose a service type.',
   invalid_tariff: 'Enter a valid amount, a reason and an effective date on or after today in India.',
   invalid_approval_reason: 'Enter a reason for the decision.',
