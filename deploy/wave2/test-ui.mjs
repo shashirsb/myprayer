@@ -15,11 +15,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // therefore books a slot that starts at the next whole IST minute at least `leadMs` away, today, and waits for it to open.
 const istParts = ms => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` }; };
-const soonSlot = (leadMs, minutes) => {
-  const opensAt = Math.ceil((Date.now() + leadMs) / 60000) * 60000, closesAt = opensAt + minutes * 60000;
-  const start = istParts(opensAt), end = istParts(closesAt);
-  if (end.date !== start.date) throw new Error('the test slot would cross IST midnight; run again after 00:' + String(minutes + 3).padStart(2, '0') + ' IST');
-  return { date: start.date, start: start.time, end: end.time, opensAt, closesAt };
+// Slots cannot cross IST midnight: late in the evening a longer slot is shortened to end at 23:59 IST, keeping at least `minMinutes`.
+const soonSlot = (leadMs, minutes, minMinutes = Math.min(minutes, 10)) => {
+  const opensAt = Math.ceil((Date.now() + leadMs) / 60000) * 60000;
+  let closesAt = opensAt + minutes * 60000;
+  const start = istParts(opensAt);
+  if (istParts(closesAt).date !== start.date) closesAt = Date.parse(start.date + 'T23:59:00+05:30');
+  if (closesAt - opensAt < minMinutes * 60000 || istParts(closesAt).date !== start.date) throw new Error('too close to IST midnight for a ' + minMinutes + '-minute test slot; run again after 00:15 IST');
+  return { date: start.date, start: start.time, end: istParts(closesAt).time, opensAt, closesAt };
 };
 // Offline scans are confirmed only from an enrolled gate device: device support issues a one-time code, gate staff enter it in the
 // gate drawer, and the browser keeps its own private key (IndexedDB). `support` is a page signed in as device support.
@@ -1056,6 +1059,115 @@ await check('gate devices: device support issues a one-time code; the gate enrol
     for (const expected of ['ticketing.gate_device.enrollment_code:allowed:', 'ticketing.gate_device.enroll:denied:invalid_code', 'ticketing.gate_device.enroll:allowed:',
       'ticketing.gate_device.batch:allowed:', 'ticketing.gate_device.revoke:allowed:', 'ticketing.gate_device.batch:denied:device_revoked', 'ticketing.admission.replay:denied:signed_batch_required'])
       assert.ok(events.includes(expected), expected + ' in ' + events.join(' | '));
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
+await check('gate exceptions: a too-early ticket is requested at the gate and approved by a separate supervisor; a rejection needs a reason; a revoked device batch is quarantined and resolved; the visitor is admitted only on a fresh scan at a trusted gate', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4, 5].map(() => browser.createBrowserContext()));
+  const [counter, gate, support, supervisor, officer] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, gate, support, supervisor, officer]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = 'dialog[open]', box = dialog + ' [data-gate]';
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const scan = async qr => {
+    await gate.$eval(box + ' [data-gate-scan] [name=qr]', (el, v) => { el.value = v; }, qr);
+    await gate.$eval(box + ' [data-gate-result]', el => { el.textContent = ''; });
+    await gate.click(box + ' [data-gate-scan] button[type=submit]');
+    await gate.waitForFunction(s => (document.querySelector(s)?.textContent ?? '') !== '', {}, box + ' [data-gate-result]');
+    return gate.$eval(box + ' [data-gate-result]', el => [el.getAttribute('data-gate-outcome'), el.textContent]);
+  };
+  if (!process.env.ONLY) await wait(61000);
+  try {
+    await patient(counter, 'counter');
+    await patient(officer, 'temple-executive');
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => (links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))
+      ?? links.find(a => a.textContent.includes('publicly listed')))?.getAttribute('href'));
+    const window = soonSlot(150_000, 30);
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
+    const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 3, requestKey: 'browser-gx-hold-01' })).body.hold;
+    const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
+    await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    await counter.evaluate(async () => {
+      const frame = s => '/9j/' + btoa('synthetic-' + s).replace(/=+$/, '');
+      await fetch('/v1/step-up/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01' }) });
+      await fetch('/v1/step-up/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01', frames: [frame('front'), frame('turn')] }) });
+    });
+    const printed = await post(counter, '/v1/ticketing/prints', { receipt, count: 3, requestKey: 'browser-gx-print-01', printer: 'printer-demo-01' });
+    assert.equal(printed.status, 201, JSON.stringify(printed.body));
+    await counter.goto(base + '/v1/dev/test-printer/jobs/' + printed.body.job.id, { waitUntil: 'load' });
+    const qrs = await counter.$$eval('[data-qr-content]', els => els.map(e => e.getAttribute('data-qr-content')));
+    // 1. Before the slot: the gate is refused (too early) and requests a supervised exception with a reason.
+    await patient(gate, 'gate');
+    await gate.goto(base + '/temple?area=admission', { waitUntil: 'load' });
+    await gate.waitForSelector(box);
+    const [o1, t1] = await scan(qrs[0]);
+    assert.deepEqual([o1, /Too early/.test(t1)], ['refused', true]);
+    await gate.waitForSelector(box + ' [data-gate-exception]');
+    await gate.type(box + ' [data-gate-exception] [name=reason]', 'Elderly devotee cannot wait in the queue');
+    await shot(gate, 'ge1-request-form', 'Gate exceptions step 1: a ticket refused only for its booked slot (too early) offers "Request supervised exception" with a reason');
+    await gate.click(box + ' [data-gate-exception] button[type=submit]');
+    await gate.waitForSelector(box + ' [data-gate-result][data-exception-id]');
+    const exceptionId = await gate.$eval(box + ' [data-gate-result]', el => el.dataset.exceptionId);
+    assert.match(await gate.$eval(box + ' [data-gate-result]', el => el.textContent), /EXCEPTION REQUESTED · do not admit yet/);
+    await shot(gate, 'ge2-requested', 'Gate exceptions step 2: requested; the gate shows DO NOT ADMIT YET until a separate approver decides');
+    // A refused (used/superseded/receipt) ticket offers no exception: the receipt QR here.
+    const receiptQr = await post(gate, '/v1/admission/exceptions', { qr: 'not-a-ticket', reason: 'Trying an invalid code' });
+    assert.deepEqual([receiptQr.status, receiptQr.body.error], [409, 'invalid_code']);
+    // 2. The supervisor (a different person) sees the request and approves: admitted at once.
+    await patient(supervisor, 'ticketing-supervisor@kabbalamma-demo', 'demo-ticketing-supervisor');
+    await supervisor.goto(base + '/temple?area=admission', { waitUntil: 'load' });
+    const item = `${dialog} [data-exception="${exceptionId}"]`;
+    await supervisor.waitForSelector(item + '[data-exception-status="pending"]');
+    await supervisor.$eval(item, el => el.scrollIntoView({ block: 'start' }));
+    await shot(supervisor, 'ge3-pending', 'Gate exceptions step 3: the ticketing supervisor sees the pending request: ticket, booked slot, gate, requester and reason');
+    await supervisor.click(item + ' form[data-form="exception-approve"] button[type=submit]');
+    await supervisor.waitForSelector(item + '[data-exception-status="approved"]');
+    await supervisor.$eval(item, el => el.scrollIntoView({ block: 'start' }));
+    await shot(supervisor, 'ge4-approved', 'Gate exceptions step 4: approved by a separate approver; the ticket was rechecked and admitted in the same step');
+    assert.match(await scan(qrs[0]).then(r => r[1]), /already been used/);
+    await shot(gate, 'ge5-now-used', 'Gate exceptions step 5: the excepted ticket scanned again → DO NOT ADMIT, already used (one admission per ticket)');
+    // A rejection needs a reason.
+    const e3 = (await post(gate, '/v1/admission/exceptions', { qr: qrs[2], reason: 'Wants to enter early' })).body.exception;
+    const noReason = await post(supervisor, '/v1/admission/exceptions/decide', { exception: e3.id, decision: 'reject' });
+    assert.deepEqual([noReason.status, noReason.body.error], [400, 'reason_required']);
+    assert.equal((await post(supervisor, '/v1/admission/exceptions/decide', { exception: e3.id, decision: 'reject', note: 'Please wait for your slot' })).body.exception.status, 'rejected');
+    // 3. Quarantine: the gate browser is enrolled, then revoked; its offline batch is kept as evidence only.
+    await patient(support, 'device-support');
+    await support.goto(base + '/temple', { waitUntil: 'load' });
+    const deviceId = await enrollGate(support, gate, 'gate-demo-01');
+    assert.equal((await post(supervisor, '/v1/gate-devices/revoke', { device: deviceId, reason: 'Tablet reported stolen' })).status, 200);
+    await gate.click(box + ' [data-gate-offline]');
+    assert.equal((await scan(qrs[1]))[0], 'pending');
+    await gate.click(box + ' [data-gate-offline]');
+    await gate.click(box + ' [data-gate-replay]');
+    await gate.waitForFunction(s => /quarantined/.test(document.querySelector(s)?.textContent ?? ''), {}, box + ' [data-gate-result]');
+    await supervisor.reload({ waitUntil: 'load' });
+    await supervisor.waitForSelector(dialog + ' [data-quarantine-status="quarantined"]');
+    await supervisor.$eval(dialog + ' [data-quarantine]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(supervisor, 'ge6-quarantined', 'Gate exceptions step 6: the revoked device\'s offline batch is quarantined evidence: ticket numbers and device times only, nothing decided');
+    await supervisor.type(dialog + ' [data-quarantine-status="quarantined"] form[data-form="quarantine-resolve"] [name=reason]', 'Visitor sent to gate 1 for a fresh scan');
+    await supervisor.click(dialog + ' [data-quarantine-status="quarantined"] form[data-form="quarantine-resolve"] button[type=submit]');
+    await supervisor.waitForSelector(dialog + ' [data-quarantine-status="resolved"]');
+    await supervisor.$eval(dialog + ' [data-quarantine]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(supervisor, 'ge7-quarantine-resolved', 'Gate exceptions step 7: resolved with a reason; resolving never admits anyone');
+    // 4. A fresh scan of the current ticket at a trusted gate (online, by gate staff) decides normally once the slot is open.
+    await waitUntil(window.opensAt);
+    const fresh = await post(gate, '/v1/admission/scan', { qr: qrs[1], scanId: 'browser-gx-fresh-0001', deviceId: 'trusted-gate-online' });
+    assert.equal(fresh.body.outcome, 'admitted', JSON.stringify(fresh.body));
+    // Audit: request, decisions, refusals and the quarantine resolution.
+    const auditorCtx = await browser.createBrowserContext(); contexts.push(auditorCtx);
+    const auditor = await auditorCtx.newPage();
+    await patient(auditor, 'auditor-temple');
+    const events = await auditor.evaluate(async () => (await (await fetch('/v1/audit/events')).json()).events
+      .filter(e => e.action.startsWith('ticketing.admission.exception.') || e.action.startsWith('ticketing.gate_device.')).map(e => e.action + ':' + e.outcome + ':' + (e.reason ?? '')));
+    for (const x of ['ticketing.admission.exception.request:allowed:', 'ticketing.admission.exception.request:denied:invalid_code', 'ticketing.admission.exception.decide:allowed:',
+      'ticketing.admission.exception.decide:denied:reason_required', 'ticketing.gate_device.batch:denied:device_revoked', 'ticketing.gate_device.quarantine.resolve:allowed:'])
+      assert.ok(events.includes(x), x + ' in ' + events.join(' | '));
   } finally {
     await Promise.all(contexts.map(c => c.close()));
   }

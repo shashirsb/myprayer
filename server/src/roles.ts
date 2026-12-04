@@ -75,7 +75,7 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'module-supervisor': ['module.tasks.read', 'module.tasks.assign'],
   'ritual-lead': ['ritual.schedule.propose', 'ritual.work.read', 'ritual.fulfil'],
   'ritual-worker': ['ritual.work.read', 'ritual.fulfil'],
-  'ticketing-supervisor': ['ticket.lookup', 'ticket.availability.propose', 'ticket.reprint.approve', 'refund.request', 'staff.session.end', 'device.manage'],
+  'ticketing-supervisor': ['ticket.lookup', 'ticket.availability.propose', 'ticket.reprint.approve', 'refund.request', 'staff.session.end', 'device.manage', 'admission.exception.approve'],
   'cashier': ['ticket.lookup', 'ticket.issue', 'ticket.print', 'ticket.reprint.request', 'refund.request'],
   'print-operator': ['ticket.lookup', 'ticket.print', 'ticket.reprint.request'],
   'gate-verifier': ['admission.lookup', 'admission.redeem', 'admission.exception.record'],
@@ -121,7 +121,7 @@ const caseActions = new Set([
 ]);
 const authorityActions = new Set([
   'government.case.decide', 'governance.case.sign', 'registry.approve', 'staff.assignment.approve',
-  'ticket.reprint.approve', 'refund.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve', 'catalogue.offering.review',
+  'ticket.reprint.approve', 'admission.exception.approve', 'refund.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve', 'catalogue.offering.review',
   'work.order.certify', 'tender.award', 'audit.finding.close',
 ]);
 const stationActions = new Set([

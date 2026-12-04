@@ -133,11 +133,14 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const firstCashier = (syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments()).find(a => a.role === 'cashier');
   const prefix = syntheticRoster(env) ? 'syn-counter-' : 'counter-demo-';
   const firstGate = (syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments()).find(a => a.role === 'gate-verifier');
+  const firstSupervisor = (syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments()).find(a => a.role === 'ticketing-supervisor') ?? (syntheticRoster(env) ? undefined : assignmentFor('ticketing-supervisor', approvalPlaces[0]));
   const secondCounter: Account = {
     id: demoSecondCounter, personId: demoSecondCounter, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: [...cashierAt(firstCashier, prefix + '02', 'counter-02'), ...cashierAt(firstCashier, prefix + '03', 'counter-03'), ...cashierAt(firstCashier, prefix + '99', 'counter-99'),
       // Gate staff of the same temple at a second gate (gate device tests: a device enrolled at one gate is refused at another).
-      ...cashierAt(firstGate, syntheticRoster(env) ? 'syn-gate-02' : 'gate-demo-02', 'gate-02')],
+      ...cashierAt(firstGate, syntheticRoster(env) ? 'syn-gate-02' : 'gate-demo-02', 'gate-02'),
+      // A ticketing supervisor whose assignment is bound to that second gate (gate exception tests: refused for another gate's exceptions).
+      ...cashierAt(firstSupervisor, syntheticRoster(env) ? 'syn-gate-02' : 'gate-demo-02', 'gate-02')],
   };
   // Refund approver (illustrative finance-approver role): a different person from the cashiers and accountants who request refunds.
   const financeApprover: Account = {

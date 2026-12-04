@@ -27,6 +27,7 @@ export function gateDrawer(station: string, scans: Scan[], institution = '') {
     `<form data-gate-scan><label>Scan or enter the ticket QR <input name="qr" autocomplete="off" spellcheck="false" required></label><button type="submit">Check ticket</button></form>` +
     `<label class="gate-offline"><input type="checkbox" data-gate-offline> Connection lost (offline): record scans as pending; admit nobody until confirmed</label>` +
     `<div class="gate-result" data-gate-result aria-live="assertive" hidden></div>` +
+    `<p><a data-drawer-link href="/temple?area=admission&amp;view=exceptions">Gate exceptions</a></p>` +
     `<div data-gate-pending hidden><h3>Pending verification</h3><ul data-gate-queue></ul><button type="button" data-gate-replay>Reconnect and confirm pending scans</button></div>` +
     `<h3>Recent scans at this temple</h3>${rows ? `<ul class="gate-scans">${rows}</ul>` : '<p data-gate-empty>No scans yet.</p>'}</section>` });
 }

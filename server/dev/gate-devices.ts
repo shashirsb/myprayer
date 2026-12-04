@@ -1,14 +1,14 @@
 // In-memory gate device registry for the isolated demo and tests. Each check-and-write runs without an await in between, so it is atomic.
-import type { BatchRecord, Enrollment, GateDevice, GateDeviceStore } from '../src/gate-devices.ts';
+import type { BatchRecord, Enrollment, GateDevice, GateDeviceStore, Quarantine } from '../src/gate-devices.ts';
 import type { EvidenceLog } from '../src/evidence.ts';
 
 const copy = <T>(v: T): T => structuredClone(v);
-export function memoryGateDevices(evidence?: EvidenceLog): GateDeviceStore & { devicesById: Map<string, GateDevice>; enrollments: Map<string, Enrollment>; batches: Map<string, BatchRecord> } {
-  const devicesById = new Map<string, GateDevice>(), enrollments = new Map<string, Enrollment>(), batches = new Map<string, BatchRecord>();
+export function memoryGateDevices(evidence?: EvidenceLog): GateDeviceStore & { devicesById: Map<string, GateDevice>; enrollments: Map<string, Enrollment>; batches: Map<string, BatchRecord>; quarantines: Map<string, Quarantine> } {
+  const devicesById = new Map<string, GateDevice>(), enrollments = new Map<string, Enrollment>(), batches = new Map<string, BatchRecord>(), quarantines = new Map<string, Quarantine>();
   const key = (institution: string, id: string) => institution + '|' + id;
   const batchKey = (institution: string, deviceId: string, batchId: string) => [institution, deviceId, batchId].join('|');
   return {
-    devicesById, enrollments, batches,
+    devicesById, enrollments, batches, quarantines,
     async devices(institution) { return [...devicesById.values()].filter(d => d.institution === institution).map(copy); },
     async device(institution, id) { return copy(devicesById.get(key(institution, id)) ?? null); },
     async insertEnrollment(e) { enrollments.set(e.digest, copy(e)); },
@@ -41,5 +41,18 @@ export function memoryGateDevices(evidence?: EvidenceLog): GateDeviceStore & { d
       if (b) { b.status = 'decided'; b.results = copy(results); }
     },
     async record(event) { await evidence?.append(event); },
+    async quarantine(q) {
+      const existing = [...quarantines.values()].find(x => x.institution === q.institution && x.deviceId === q.deviceId && x.batchId === q.batchId);
+      if (existing) return copy(existing);
+      quarantines.set(q.id, copy(q));
+      return copy(q);
+    },
+    async quarantined(institution) { return [...quarantines.values()].filter(q => q.institution === institution).map(copy); },
+    async resolveQuarantine(institution, id, patch) {
+      const q = quarantines.get(id);
+      if (!q || q.institution !== institution || q.status !== 'quarantined') return false;
+      Object.assign(q, copy(patch));
+      return true;
+    },
   };
 }

@@ -17,7 +17,7 @@ const messages = {
 };
 // Why a signed batch was not accepted (its scans stay pending; nobody is admitted).
 const batchErrors = {
-  device_revoked: 'This gate device has been revoked. Its pending scans cannot be confirmed; ask a ticketing supervisor.',
+  device_revoked: 'This gate device has been revoked. Its batch was kept as quarantined evidence and nothing in it is decided. A supervisor resolves it; scan each visitor\'s current ticket again at a trusted gate.',
   unknown_device: 'This device is not enrolled at this temple. Enroll it with a code from device support.',
   device_gate_mismatch: 'This device is enrolled for another gate. Use it at its own gate or enroll it here.',
   invalid_signature: 'The batch signature did not verify. The scans stay pending; ask device support.',
@@ -122,7 +122,11 @@ document.addEventListener('submit', async event => {
   try {
     const r = await post('/v1/admission/scan', { qr, scanId: scan.scanId, deviceId: deviceId() });
     if (r.outcome === 'admitted') show(box, 'admitted', 'ADMIT 1', describe(r));
-    else show(box, 'refused', 'DO NOT ADMIT', (messages[r.reason] ?? r.reason) + (r.firstAdmission ? ` First admitted ${new Date(r.firstAdmission.at).toLocaleString()} at ${r.firstAdmission.gate}.` : '') + (describe(r) ? ' · ' + describe(r) : ''));
+    else {
+      show(box, 'refused', 'DO NOT ADMIT', (messages[r.reason] ?? r.reason) + (r.firstAdmission ? ` First admitted ${new Date(r.firstAdmission.at).toLocaleString()} at ${r.firstAdmission.gate}.` : '') + (describe(r) ? ' · ' + describe(r) : ''));
+      // Only a ticket refused for its booked slot can go to a supervised exception; every other refusal stands.
+      if (r.reason === 'too_early' || r.reason === 'too_late') offerException(box, qr);
+    }
   } catch {
     // No answer from the server: never admit on an unconfirmed scan. Keep it pending for replay.
     scan.seq = nextSeq();
@@ -131,6 +135,31 @@ document.addEventListener('submit', async event => {
     show(box, 'pending', 'PENDING VERIFICATION · do not admit yet', 'No answer from the server. The scan is kept and will be confirmed on reconnect.');
   }
   input.focus();
+});
+
+// Supervised exception request: a reason, then a separate authorized approver decides in the Gate exceptions drawer.
+const exceptionQr = new WeakMap();
+function offerException(box, qr) {
+  const result = box.querySelector('[data-gate-result]');
+  const form = document.createElement('form');
+  form.dataset.gateException = '';
+  form.innerHTML = '<label>Reason for a supervised exception <input name="reason" minlength="5" maxlength="300" required></label><button type="submit">Request supervised exception</button><p role="alert" data-form-error></p>';
+  exceptionQr.set(form, qr);
+  result.append(form);
+}
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || !form.matches('[data-gate-exception]')) return;
+  event.preventDefault();
+  const box = form.closest('[data-gate]'), error = form.querySelector('[data-form-error]');
+  try {
+    const { exception } = await post('/v1/admission/exceptions', { qr: exceptionQr.get(form), reason: form.querySelector('[name=reason]').value });
+    show(box, 'pending', 'EXCEPTION REQUESTED · do not admit yet', `Waiting for a separate authorized approver (Gate exceptions). Ticket ${exception.ticketNumber}; request expires ${new Date(exception.expiresAt).toLocaleTimeString()}.`);
+    box.querySelector('[data-gate-result]').dataset.exceptionId = exception.id;
+  } catch (e) {
+    error.textContent = { exception_pending: 'An exception for this ticket is already waiting for a decision.', within_window: 'The booked slot is open now: scan the ticket again.',
+      reason_required: 'Give a reason (at least 5 characters).' }[e.message] ?? (messages[e.message] ? 'Not eligible: ' + messages[e.message] : 'The request could not be recorded.');
+  }
 });
 
 document.addEventListener('click', async event => {

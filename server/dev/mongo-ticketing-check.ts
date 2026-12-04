@@ -1296,6 +1296,91 @@ await check('captured-but-unfulfilled and reconciliation on MongoDB: the late pa
   assert.ok(rows.length >= 1);
 });
 
+await check('gate exceptions on MongoDB: one pending request per ticket; concurrent approvals admit once; forced interleavings against redemption, refund and reprint; quarantined batch resolved without admission', async () => {
+  actors.supervisorA ??= { personId: 'syn-ticketing-supervisor-a', assignment: assignmentFor('ticketing-supervisor', templeA), synthetic: true };
+  actors.supportA ??= { personId: 'syn-device-support-a', assignment: assignmentFor('device-support', templeA), synthetic: true };
+  // One ticket per receipt (a refund covers a whole order), on a slot of its own, booked and printed before it starts.
+  const exSlot = (await s.slots.createSlot('officerA', { item: slotState!.itemA, date: localDay(new Date(clock().getTime() + 5 * 86400_000)), start: '14:00', end: '15:00', capacity: '10' })).id;
+  const one = async () => { verified('cashierA'); const receipt = await paidReceipt('cashierA', exSlot, 1);
+    await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 1, requestKey: printKey() });
+    return { receipt, ticket: (await ticketsOf(receipt.id))[0], order: (await db.collection('ticketing_orders').findOne({ id: receipt.orderId }))! }; };
+  const b: Awaited<ReturnType<typeof one>>[] = []; for (let i = 0; i < 7; i++) b.push(await one());
+  const { opensAt } = await slotWindow(exSlot);
+  const pin = (ms: number) => { gateTime.at = ms; gateTime.pinnedAt = Date.now(); gateTime.frozen = true; };
+  pin(opensAt - 10 * 60_000);
+  const request = (i: number) => s.admission.requestException('gateA', { qr: b[i].ticket.qr, reason: 'Arrived early with an elderly devotee' });
+  // Four concurrent requests for one ticket: one pending exception (also a partial unique index).
+  const reqs = await Promise.all(Array.from({ length: 4 }, () => status(() => request(6))));
+  assert.deepEqual(reqs.sort(), [200, 409, 409, 409]);
+  assert.equal(await db.collection('admission_exceptions').countDocuments({ ticketId: b[6].ticket.id, status: 'pending' }), 1);
+  const ex: Awaited<ReturnType<typeof request>>[] = [];
+  for (let i = 0; i < 6; i++) ex.push(await request(i));
+  // Five concurrent approvals: one admission.
+  const approvals = await Promise.all(Array.from({ length: 5 }, () => status(() => s.admission.decideException('supervisorA', { exception: ex[0].id, decision: 'approve' }))));
+  assert.deepEqual(approvals.sort(), [200, 409, 409, 409, 409]);
+  assert.equal(await db.collection('admission_scans').countDocuments({ ticketId: b[0].ticket.id, outcome: 'admitted' }), 1);
+  assert.equal(await status(() => s.admission.decideException('gateA', { exception: ex[1].id, decision: 'approve' })), 403, 'gate staff cannot approve');
+  // (1) Approval read the ticket and pauses before its conditional write; a normal scan admits at the opening instant; the approval re-reads: void.
+  pin(opensAt);
+  let pause = pauseAt('redeem');
+  const approving = status(() => s.admission.decideException('supervisorA', { exception: ex[1].id, decision: 'approve' }));
+  await pause.at;
+  race.redeem = undefined;
+  assert.equal((await gateScan('gateA', b[1].ticket.qr)).outcome, 'admitted');
+  pause.release();
+  assert.equal(await approving, 409);
+  assert.deepEqual([(await db.collection('admission_exceptions').findOne({ id: ex[1].id }))?.status, (await db.collection('admission_exceptions').findOne({ id: ex[1].id }))?.voidReason], ['void', 'already_admitted']);
+  // (2) A scan read the ticket and pauses; the approval admits; the scan re-reads: already admitted.
+  pause = pauseAt('redeem');
+  const scanning = gateScan('gateA', b[2].ticket.qr);
+  await pause.at;
+  assert.equal((await s.admission.decideException('supervisorA', { exception: ex[2].id, decision: 'approve' })).status, 'approved');
+  pause.release();
+  assert.equal((await scanning).reason, 'already_admitted');
+  // (3) Approval pauses; the refund is approved (tickets revoked); the approval re-reads: refunded, void. Never admitted and refunded.
+  const refund = await s.refunds.request('cashierA', { order: b[3].order.id, reason: 'Cannot attend' });
+  pause = pauseAt('redeem');
+  const approving3 = status(() => s.admission.decideException('supervisorA', { exception: ex[3].id, decision: 'approve' }));
+  await pause.at;
+  assert.equal((await s.refunds.decide('financeA', { refund: refund.id, decision: 'approve' })).status, 'refunded');
+  pause.release();
+  assert.equal(await approving3, 409);
+  assert.equal((await db.collection('admission_exceptions').findOne({ id: ex[3].id }))?.voidReason, 'refunded');
+  // (4) A reprint is approved first: the exception names the old copy and is void; an admitted ticket cannot be reprinted.
+  const r4 = await s.printing.requestReprint('cashierA', { ticket: b[4].ticket.id, reason: 'Torn in the queue' });
+  await s.printing.decideReprint('supervisorA', { request: r4.id, decision: 'approve' });
+  assert.equal(await status(() => s.admission.decideException('supervisorA', { exception: ex[4].id, decision: 'approve' })), 409);
+  assert.equal((await db.collection('admission_exceptions').findOne({ id: ex[4].id }))?.voidReason, 'superseded');
+  assert.equal(await status(() => s.printing.requestReprint('cashierA', { ticket: b[0].ticket.id, reason: 'After admission' })), 409);
+  // Rejection with a reason; then a repeat decision is refused.
+  await s.admission.decideException('supervisorA', { exception: ex[5].id, decision: 'reject', note: 'Wrong day booked' });
+  assert.equal(await status(() => s.admission.decideException('supervisorA', { exception: ex[5].id, decision: 'approve' })), 409);
+  assert.equal(await db.collection('ticketing_tickets').countDocuments({ admittedAt: { $exists: true }, status: 'refunded' }), 0);
+  for (const x of b) assert.ok(await db.collection('admission_scans').countDocuments({ ticketId: x.ticket.id, outcome: 'admitted' }) <= 1);
+  assert.ok((await db.collection('admission_exceptions').indexes()).some(i => i.name === 'one_pending_exception_per_ticket'));
+  // Quarantine: a revoked device's signed batch is stored once as evidence; resolving it admits nobody.
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const j = publicKey.export({ format: 'jwk' });
+  const { code } = await s.gateDevices.issueCode('supportA', { gate: 'syn-counter-01', name: 'Quarantine tablet' });
+  const device = await s.gateDevices.enroll('gateA', { code, publicKey: { kty: j.kty, crv: j.crv, x: j.x, y: j.y } });
+  await s.gateDevices.revoke('supervisorA', { device: device.id, reason: 'Tablet lost' });
+  const batch = { institution: templeA.institution, gate: 'syn-counter-01', deviceId: device.id, batchId: 'mquar-000001', batchSeq: 1,
+    scans: [{ scanId: 'mquar-scan-0001', seq: 1, qr: b[6].ticket.qr, scannedAt: new Date(opensAt - 60_000).toISOString() }] };
+  const body = { batch, signature: signWith('sha256', Buffer.from(batchMessage(batch)), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url') };
+  assert.equal(await status(() => s.gateDevices.submitBatch('gateA', body)), 403);
+  assert.equal(await status(() => s.gateDevices.submitBatch('gateA', body)), 403);
+  const quarantined = await db.collection('gate_device_quarantine').find({ deviceId: device.id }).toArray();
+  assert.equal(quarantined.length, 1);
+  assert.ok(!JSON.stringify(quarantined).includes(b[6].ticket.qr), 'no raw codes');
+  assert.equal(await db.collection('admission_scans').countDocuments({ scanId: 'mquar-scan-0001' }), 0);
+  const resolved = await Promise.all(Array.from({ length: 3 }, () => status(() => s.gateDevices.resolveQuarantine('supervisorA', { quarantine: quarantined[0].id, reason: 'Visitor rescanned at gate 1' }))));
+  assert.deepEqual(resolved.sort(), [200, 409, 409]);
+  assert.equal((await ticketDoc(b[6].ticket.id))?.admittedAt, undefined, 'resolution admits nobody');
+  const decided = (await all()).filter(e => e.action === 'ticketing.admission.exception.decide').map(e => e.outcome + ':' + (e.reason ?? ''));
+  for (const x of ['allowed:', 'denied:already_admitted', 'denied:refunded', 'denied:superseded', 'denied:exception_already_decided', 'denied:permission_denied']) assert.ok(decided.includes(x), x + ' in ' + decided.join(','));
+  await openGate(printSlot);
+});
+
 await check('persistence: a new client reads the same registry, changes and audit chain; every event has an outbox row', async () => {
   // temple B changes: set-up, live, suspended, plus the activation whose first approval was rolled back and later committed (counted once).
   const second = new MongoClient(uri);

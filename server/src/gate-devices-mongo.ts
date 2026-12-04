@@ -1,6 +1,6 @@
 import { MongoServerError } from 'mongodb';
 import type { ClientSession, Db } from 'mongodb';
-import type { BatchRecord, Enrollment, GateDevice, GateDeviceStore } from './gate-devices.ts';
+import type { BatchRecord, Enrollment, GateDevice, GateDeviceStore, Quarantine } from './gate-devices.ts';
 import type { EvidenceInput } from './evidence.ts';
 import { transactionRunner } from './registry-mongo.ts';
 
@@ -12,6 +12,7 @@ export async function mongoGateDevices(db: Db, evidence: Evidence): Promise<Gate
   const devices = db.collection<GateDevice>('gate_devices');
   const enrollments = db.collection<Enrollment & { expires: Date }>('gate_device_enrollments');
   const batches = db.collection<BatchRecord>('gate_device_batches');
+  const quarantine = db.collection<Quarantine>('gate_device_quarantine');
   await Promise.all([
     devices.createIndex({ institution: 1, id: 1 }, { unique: true, name: 'gate_device_per_temple' }),
     devices.createIndex({ institution: 1, gate: 1 }),
@@ -19,6 +20,8 @@ export async function mongoGateDevices(db: Db, evidence: Evidence): Promise<Gate
     enrollments.createIndex({ expires: 1 }, { expireAfterSeconds: 86400, name: 'enrollment_cleanup' }),
     batches.createIndex({ institution: 1, deviceId: 1, batchId: 1 }, { unique: true, name: 'batch_once' }),
     batches.createIndex({ institution: 1, deviceId: 1, batchSeq: 1 }, { unique: true, name: 'batch_number_once' }),
+    quarantine.createIndex({ institution: 1, deviceId: 1, batchId: 1 }, { unique: true, name: 'quarantine_once' }),
+    quarantine.createIndex({ institution: 1, status: 1, receivedAt: -1 }),
   ]);
   const transaction = transactionRunner(db);
   const duplicate = (error: unknown) => error instanceof MongoServerError && error.code === 11000;
@@ -54,5 +57,13 @@ export async function mongoGateDevices(db: Db, evidence: Evidence): Promise<Gate
       await batches.updateOne({ institution, deviceId, batchId }, { $set: { status: 'decided', results } });
     },
     async record(event) { await evidence.append(event); },
+    async quarantine(q) {
+      try { await quarantine.insertOne({ ...q }); return q; }
+      catch (error) { if (duplicate(error)) return (await quarantine.findOne({ institution: q.institution, deviceId: q.deviceId, batchId: q.batchId }, hidden))!; throw error; }
+    },
+    quarantined: institution => quarantine.find({ institution }, hidden).sort({ receivedAt: -1 }).limit(200).toArray(),
+    async resolveQuarantine(institution, id, patch) {
+      return (await quarantine.updateOne({ institution, id, status: 'quarantined' }, { $set: patch })).modifiedCount === 1;
+    },
   };
 }

@@ -27,6 +27,13 @@ export type BatchRecord = {
   institution: string; deviceId: string; batchId: string; batchSeq: number; messageDigest: string; gate: string; status: 'processing' | 'decided';
   receivedAt: string; by: string; flags: string[]; scanIds: string[]; results?: unknown[];
 };
+// A revoked device's correctly signed batch: kept as evidence only. Its scans are never decided; staff resolve the record with a reason,
+// and the visitor's current ticket must be scanned again at a trusted gate (online, or an active enrolled device) before any admission.
+export type Quarantine = {
+  id: string; institution: string; jurisdiction?: string; gate: string; deviceId: string; batchId: string; batchSeq: number; messageDigest: string;
+  receivedAt: string; by: string; scans: { scanId: string; seq: number; scannedAt: string; codeDigest: string; ticketNumber?: string }[];
+  status: 'quarantined' | 'resolved'; resolvedBy?: string; resolvedAt?: string; resolution?: string;
+};
 export interface GateDeviceStore {
   devices(institution: string): Promise<GateDevice[]>;
   device(institution: string, id: string): Promise<GateDevice | null>;
@@ -40,6 +47,10 @@ export interface GateDeviceStore {
   acceptBatch(record: BatchRecord): Promise<'accepted' | 'stale' | 'exists'>;
   finishBatch(institution: string, deviceId: string, batchId: string, results: unknown[]): Promise<void>;
   record(event: EvidenceInput): Promise<void>;
+  // One record per (temple, device, batch ID); returns the existing record for a resend.
+  quarantine(q: Quarantine): Promise<Quarantine>;
+  quarantined(institution: string): Promise<Quarantine[]>;
+  resolveQuarantine(institution: string, id: string, patch: Partial<Quarantine>): Promise<boolean>;
 }
 
 // The exact bytes a device signs (browser and server build the same string). Version tag first, then a JSON array in fixed order.
@@ -53,7 +64,9 @@ const gatePattern = /^[A-Za-z0-9_-]{3,64}$/, batchIdPattern = /^[A-Za-z0-9_-]{8,
 type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
 type Operation = { actor: Actor; at: Date; action: string; correlation: string };
 const explicit = new Set(['invalid_code', 'gate_mismatch', 'device_revoked', 'unknown_device', 'device_gate_mismatch', 'invalid_signature', 'batch_conflict',
-  'batch_out_of_order', 'batch_in_progress', 'invalid_batch', 'invalid_key', 'reason_required', 'stale_version', 'already_revoked', 'invalid_gate', 'invalid_name', 'signed_batch_required']);
+  'batch_out_of_order', 'batch_in_progress', 'invalid_batch', 'invalid_key', 'reason_required', 'stale_version', 'already_revoked', 'invalid_gate', 'invalid_name', 'signed_batch_required', 'already_resolved', 'gate_scope_mismatch']);
+// The ticket number a scanned code names (for the quarantine record only; never used to decide anything).
+const numberIn = (qr: string) => { try { const n = JSON.parse(Buffer.from(qr.split('.')[1] ?? '', 'base64url').toString('utf8')).n; return typeof n === 'string' ? n.slice(0, 80) : undefined; } catch { return undefined; } };
 const enrollmentSeconds = 10 * 60;
 
 export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, admission: Pick<ReturnType<typeof makeAdmission>, 'decideOffline'>,
@@ -126,6 +139,32 @@ export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<
       await store.record(event(op, 'allowed', device.id, { gate: device.gate, name: device.name, keyDigest: device.keyDigest.slice(0, 16) }));
       return view(device);
     },
+    // Quarantined batches of revoked devices in the caller's temple (exception approvers).
+    async quarantineQueue(session: string) {
+      const op = await operation(session, 'ticketing.gate_device.quarantine.read');
+      // Listing needs the permission in the caller's own temple (deciding anything is checked per record, with its gate).
+      const { assignment } = op.actor;
+      if (!assignment || !grantedPermissions(assignment).includes('admission.exception.approve')) return refuse(op, assignment ? 'permission_denied' : 'assignment_required', 403);
+      return (await store.quarantined(assignment.institution)).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+    },
+    // Resolve a quarantined record with an audit reason. Never admits: the current ticket must be scanned again at a trusted gate.
+    async resolveQuarantine(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.gate_device.quarantine.resolve');
+      const { assignment } = op.actor;
+      if (!assignment || !grantedPermissions(assignment).includes('admission.exception.approve')) return refuse(op, assignment ? 'permission_denied' : 'assignment_required', 403);
+      const id = String(body.quarantine ?? '').slice(0, 64), reason = text(body.reason, 5, 300);
+      if (!reason) return refuse(op, 'reason_required', 400, id);
+      const q = (await store.quarantined(assignment.institution)).find(x => x.id === id);
+      if (!q) return refuse(op, 'not_found', 404, undefined, { requested: id });
+      if (!roleDecision(assignment, 'admission.exception.approve', { institution: q.institution, jurisdiction: q.jurisdiction, station: q.gate, initiatorPersonId: q.by + ':quarantine', amountMinor: 0 }, op.actor.personId, op.at)) {
+        return refuse(op, assignment.station !== undefined && assignment.station !== q.gate ? 'gate_scope_mismatch' : 'permission_denied', 403, q.id, { gate: q.gate });
+      }
+      if (q.status !== 'quarantined') return refuse(op, 'already_resolved', 409, q.id);
+      const at = op.at.toISOString();
+      if (!await store.resolveQuarantine(q.institution, q.id, { status: 'resolved', resolvedBy: op.actor.personId, resolvedAt: at, resolution: reason })) return refuse(op, 'already_resolved', 409, q.id);
+      await store.record(event(op, 'allowed', q.id, { deviceId: q.deviceId, batchId: q.batchId, gate: q.gate, scans: q.scans.length, reason, admission: 'requires_fresh_scan_at_trusted_gate' }));
+      return { ...q, status: 'resolved' as const, resolvedBy: op.actor.personId, resolvedAt: at, resolution: reason };
+    },
     async revoke(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'ticketing.gate_device.revoke');
       const assignment = await require(op, 'device.manage');
@@ -160,11 +199,17 @@ export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<
       if (device.gate !== assignment.station || batch.gate !== device.gate || batch.institution !== device.institution) {
         return refuse(op, 'device_gate_mismatch', 403, device.id, { ...detail, deviceGate: device.gate, uploaderGate: assignment.station ?? '' });
       }
-      if (device.status !== 'active') return refuse(op, 'device_revoked', 403, device.id, detail);
       const message = batchMessage(batch);
       let valid = false;
       try { valid = verify('sha256', Buffer.from(message), { key: createPublicKey({ key: device.publicKey, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')); } catch { valid = false; }
       if (!valid) return refuse(op, 'invalid_signature', 403, device.id, detail);
+      if (device.status !== 'active') {
+        // Revoked: keep the authentic batch as quarantined evidence (no raw codes), decide nothing.
+        const q = await store.quarantine({ id: randomUUID(), institution: device.institution, jurisdiction: device.jurisdiction, gate: device.gate, deviceId: device.id, batchId: batch.batchId,
+          batchSeq: batch.batchSeq, messageDigest: sha(message), receivedAt: op.at.toISOString(), by: op.actor.personId, status: 'quarantined',
+          scans: [...batch.scans].sort((x, y) => x.seq - y.seq).map(s => ({ scanId: s.scanId, seq: s.seq, scannedAt: s.scannedAt, codeDigest: sha(s.qr).slice(0, 16), ...(numberIn(s.qr) ? { ticketNumber: numberIn(s.qr) } : {}) })) });
+        return refuse(op, 'device_revoked', 403, device.id, { ...detail, quarantineId: q.id, quarantine: q.status });
+      }
       // Ordering and idempotency by batch ID and batch number.
       const messageDigest = sha(message);
       const decideAll = (flags: string[]) => admission.decideOffline(session, { deviceId: device.id, scans: batch.scans }, { flags, batchId: batch.batchId });

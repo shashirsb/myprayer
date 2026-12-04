@@ -26,12 +26,20 @@ import { startInstant } from './slots.ts';
 export type ScanOutcome = 'admitted' | 'refused';
 export type ScanReason = 'receipt_not_admission' | 'invalid_code' | 'foreign_temple' | 'superseded' | 'already_admitted' | 'refunded' | 'too_early' | 'too_late';
 export type Scan = {
-  scanId: string; digest: string; institution: string; jurisdiction?: string; gate: string; deviceId: string; seq?: number; mode: 'online' | 'offline';
+  scanId: string; digest: string; institution: string; jurisdiction?: string; gate: string; deviceId: string; seq?: number; mode: 'online' | 'offline' | 'exception';
   codeDigest: string; ticketId?: string; ticketNumber?: string; copy?: number; outcome: ScanOutcome; reason?: ScanReason;
   scannedAt: string; receivedAt: string; by: string; flags: string[];
 };
 export type Admission = { admittedAt: string; admittedCopy: number; admittedBy: string; admittedGate: string; admittedScanId: string };
 
+// A supervised exception: gate staff ask to admit an otherwise valid ticket outside its booked window; a separate authorized approver
+// of the same temple and gate decides. Approval rechecks the ticket and consumes the admission in the same transaction.
+export type GateException = {
+  id: string; institution: string; jurisdiction?: string; gate: string; ticketId: string; ticketNumber: string; copy: number; copyId: string; amountMinor: number;
+  windowState: 'too_early' | 'too_late'; opensAt: string; closesAt: string; reason: string; requestedBy: string; requestedAt: string; expiresAt: string;
+  status: 'pending' | 'approved' | 'rejected' | 'void' | 'expired';
+  decidedBy?: string; decidedAt?: string; note?: string; voidReason?: string; scanId?: string; authorityReference?: string;
+};
 export interface AdmissionTx {
   now(): Date;
   scan(scanId: string): Promise<Scan | null>;
@@ -41,11 +49,17 @@ export interface AdmissionTx {
   redeem(ticketId: string, copy: number, copyId: string, admission: Admission): Promise<boolean>;
   lastSeq(institution: string, deviceId: string): Promise<number>;
   append(event: EvidenceInput): Promise<void>;
+  exception(id: string): Promise<GateException | null>;
+  // Fails with AccessError 409 `exception_pending` when the ticket already has a pending exception.
+  insertException(e: GateException): Promise<void>;
+  // Conditional on the current status; false when it changed meanwhile.
+  updateException(id: string, from: GateException['status'], patch: Partial<GateException>): Promise<boolean>;
 }
 export interface AdmissionStore {
   transact<T>(run: (tx: AdmissionTx) => Promise<T>): Promise<T>;
   recent(institution: string, limit: number): Promise<Scan[]>;
   record(event: EvidenceInput): Promise<void>;
+  exceptions(institution: string, limit: number): Promise<GateException[]>;
 }
 
 const scanIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
@@ -59,6 +73,9 @@ type Operation = { actor: Actor; at: Date; action: string; correlation: string }
 type Input = { scanId: string; qr: string; mode: 'online' | 'offline'; deviceId: string; seq?: number; scannedAt?: string; extraFlags?: string[]; batchId?: string };
 // Offline replay scrutiny thresholds.
 const lateMs = 10 * 60_000, skewMs = 2 * 60_000;
+// A supervised exception request is decided while the visitor waits at the gate; an undecided one expires after this long.
+const exceptionMs = 30 * 60_000;
+const ineligible = new Set<ScanReason>(['receipt_not_admission', 'invalid_code', 'foreign_temple', 'superseded', 'already_admitted', 'refunded']);
 // The booked window of a ticket as absolute instants (IST, the same rule as slot creation: src/slots.ts startInstant).
 export const admissionWindow = (slot: { date: string; start: string; end: string }) =>
   ({ opensAt: startInstant(slot.date, slot.start).toISOString(), closesAt: startInstant(slot.date, slot.end).toISOString() });
@@ -81,6 +98,18 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
     if (!assignment || !place || !roleDecision(assignment, 'admission.redeem', place, personId, op.at)) {
       const reason = !assignment ? 'assignment_required' : !grantedPermissions(assignment).includes('admission.redeem') ? 'permission_denied' : 'station_required';
       await store.record({ ...tenantEvent(op.actor, { action: op.action, outcome: 'denied', correlation: op.correlation, at: op.at, policyVersion }), reason });
+      throw new AccessError(403, 'permission_denied');
+    }
+    const temple = await registry.temple(assignment.institution);
+    if (!temple) throw new AccessError(403, 'permission_denied');
+    return { institution: assignment.institution, jurisdiction: assignment.jurisdiction, station: assignment.station!, code: temple.registryCode };
+  }
+  // Gate staff requesting an exception: admission.exception.record on a station-bound assignment of their temple.
+  async function exceptionGate(op: Operation) {
+    const { assignment, personId } = op.actor;
+    const place = assignment ? { institution: assignment.institution, jurisdiction: assignment.jurisdiction, ...(assignment.station ? { station: assignment.station } : {}) } : null;
+    if (!assignment || !place?.station || !roleDecision(assignment, 'admission.exception.record', place, personId, op.at)) {
+      await store.record({ ...tenantEvent(op.actor, { action: op.action, outcome: 'denied', correlation: op.correlation, at: op.at, policyVersion }), reason: assignment ? 'permission_denied' : 'assignment_required' });
       throw new AccessError(403, 'permission_denied');
     }
     const temple = await registry.temple(assignment.institution);
@@ -183,6 +212,132 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
       const scanId = typeof body.scanId === 'string' && scanIdPattern.test(body.scanId) ? body.scanId : 'srv-' + randomUUID().replaceAll('-', '');
       const deviceId = typeof body.deviceId === 'string' && scanIdPattern.test(body.deviceId) ? body.deviceId : 'online';
       return view(await redeemOne(op, place, { scanId, qr, mode: 'online', deviceId }));
+    },
+    // ---- Supervised exceptions (window only). ----
+    // Gate staff request one for a scanned ticket that is valid except for its booked window, with a reason. Every other refusal stays.
+    async requestException(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.admission.exception.request');
+      const place = await exceptionGate(op);
+      const qr = typeof body.qr === 'string' ? body.qr.trim() : '';
+      const reason = typeof body.reason === 'string' && body.reason.trim().length >= 5 && body.reason.trim().length <= 300 ? body.reason.trim() : null;
+      const placeRef = { id: place.institution, jurisdiction: place.jurisdiction };
+      const deny = async (why: string, status: number, record?: string, detail: EvidenceInput['detail'] = {}): Promise<never> => {
+        await store.record({ ...tenantEvent(op.actor, { action: op.action, outcome: 'denied', record, correlation: op.correlation, at: op.at, policyVersion, detail: { gate: place.station, codeDigest: sha(qr).slice(0, 16), ...detail } }, placeRef), reason: why });
+        throw new AccessError(status, why);
+      };
+      if (!reason) return deny('reason_required', 400);
+      const parsed = parse(qr, place.code);
+      if ('reason' in parsed) return deny(parsed.reason, 409);
+      return store.transact(async tx => {
+        const now = tx.now(), at = now.toISOString();
+        const ticket = await tx.ticket(parsed.ticketId);
+        const copyRecord = ticket?.copies.find(c => c.copy === parsed.copy && c.copyId === parsed.copyId);
+        const why: ScanReason | 'within_window' | null = !ticket || ticket.institution !== place.institution || ticket.number !== parsed.number || !copyRecord ? 'invalid_code'
+          : ticket.status === 'refunded' ? 'refunded' : ticket.copy !== parsed.copy ? 'superseded' : ticket.admittedAt ? 'already_admitted'
+          : windowState(ticket.slot, at) === 'open' ? 'within_window' : null;
+        if (why) {
+          await tx.append({ ...tenantEvent(op.actor, { action: op.action, outcome: 'denied', record: ticket && why !== 'invalid_code' ? ticket.id : undefined, correlation: op.correlation, at: now, policyVersion,
+            detail: { gate: place.station, codeDigest: sha(qr).slice(0, 16), ...(ticket && why !== 'invalid_code' ? { ticketNumber: ticket.number } : {}) } }, placeRef), reason: why });
+          return { refused: why };
+        }
+        const t = ticket!;
+        const e: GateException = { id: randomUUID(), institution: place.institution, jurisdiction: place.jurisdiction, gate: place.station, ticketId: t.id, ticketNumber: t.number,
+          copy: parsed.copy, copyId: parsed.copyId, amountMinor: t.unitAmountMinor, windowState: windowState(t.slot, at) as 'too_early' | 'too_late', ...admissionWindow(t.slot),
+          reason, requestedBy: op.actor.personId, requestedAt: at, expiresAt: new Date(now.getTime() + exceptionMs).toISOString(), status: 'pending' };
+        await tx.insertException(e);
+        await tx.append(tenantEvent(op.actor, { action: op.action, outcome: 'allowed', record: e.id, correlation: op.correlation, at: now, policyVersion,
+          detail: { ticketId: t.id, ticketNumber: t.number, gate: e.gate, windowState: e.windowState, opensAt: e.opensAt, closesAt: e.closesAt, reason } }, placeRef));
+        return { exception: e };
+      }).then(r => 'refused' in r ? deny(String(r.refused), 409) : r.exception!, async error => {
+        if (error instanceof AccessError && error.message === 'exception_pending') return deny('exception_pending', 409, parsed.ticketId);
+        throw error;
+      });
+    },
+    // A separate authorized approver of the same temple and gate approves (admitting at once) or rejects, with a note.
+    async decideException(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.admission.exception.decide');
+      const { assignment, personId } = op.actor;
+      const id = typeof body.exception === 'string' && idPattern.test(body.exception) ? body.exception : '';
+      const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
+      const note = typeof body.note === 'string' ? body.note.trim().slice(0, 300) : '';
+      const own = assignment ? { id: assignment.institution, jurisdiction: assignment.jurisdiction } : undefined;
+      const deny = async (why: string, status: number, record?: string, place = own, detail: EvidenceInput['detail'] = {}): Promise<never> => {
+        await store.record({ ...tenantEvent(op.actor, { action: op.action, outcome: 'denied', record, correlation: op.correlation, at: op.at, policyVersion, detail: { decision: decision ?? 'invalid', ...detail } }, place), reason: why });
+        throw new AccessError(status, why);
+      };
+      if (!assignment || !grantedPermissions(assignment).includes('admission.exception.approve')) return deny(assignment ? 'permission_denied' : 'assignment_required', 403);
+      if (!decision) return deny('invalid_decision', 400);
+      if (decision === 'reject' && note.length < 5) return deny('reason_required', 400, id);
+      const found = (await store.exceptions(assignment.institution, 500)).find(x => x.id === id) ?? null;
+      if (!found) return deny('not_found', 404, undefined, own, { requested: id });
+      const place = { id: found.institution, jurisdiction: found.jurisdiction };
+      const authority = roleDecision(assignment, 'admission.exception.approve', { institution: found.institution, jurisdiction: found.jurisdiction, station: found.gate,
+        initiatorPersonId: found.requestedBy, amountMinor: found.amountMinor }, personId, op.at);
+      if (!authority) {
+        const why = found.requestedBy === personId ? 'self_approval_refused' : assignment.station !== undefined && assignment.station !== found.gate ? 'gate_scope_mismatch' : 'permission_denied';
+        return deny(why, 403, found.id, place, { gate: found.gate });
+      }
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const result = await store.transact(async tx => {
+            const now = tx.now(), at = now.toISOString();
+            const e = await tx.exception(found.id);
+            if (!e || e.status !== 'pending') return { refused: 'exception_already_decided' as const, status: e?.status };
+            const base = { decidedBy: personId, decidedAt: at, authorityReference: authority.authorityReference ?? '' };
+            const event = (outcome: 'allowed' | 'denied', why?: string, extra: EvidenceInput['detail'] = {}) => tx.append({ ...tenantEvent(op.actor, { action: op.action, outcome, record: e.id, correlation: op.correlation,
+              at: now, policyVersion, detail: { decision, ticketId: e.ticketId, ticketNumber: e.ticketNumber, gate: e.gate, requestedBy: e.requestedBy, requestReason: e.reason,
+                windowState: e.windowState, authorityReference: base.authorityReference, ...(note ? { note } : {}), ...extra } }, place), ...(why ? { reason: why } : {}) });
+            if (e.expiresAt <= at) {
+              await tx.updateException(e.id, 'pending', { status: 'expired', ...base });
+              await event('denied', 'exception_expired');
+              return { refused: 'exception_expired' as const };
+            }
+            if (decision === 'reject') {
+              if (!await tx.updateException(e.id, 'pending', { status: 'rejected', ...base, note })) throw new Retry();
+              await event('allowed');
+              return { exception: { ...e, status: 'rejected' as const, ...base, note } };
+            }
+            // Approve: the ticket must still be the same current copy, not refunded, not admitted. Otherwise the exception is void.
+            const t = await tx.ticket(e.ticketId);
+            const why: ScanReason | null = !t ? 'invalid_code' : t.status === 'refunded' ? 'refunded' : t.copy !== e.copy || t.copyId !== e.copyId ? 'superseded' : t.admittedAt ? 'already_admitted' : null;
+            if (why) {
+              if (!await tx.updateException(e.id, 'pending', { status: 'void', ...base, voidReason: why })) throw new Retry();
+              await event('denied', why);
+              return { refused: why };
+            }
+            const scanId = 'exc-' + e.id.replaceAll('-', '');
+            if (!await tx.redeem(e.ticketId, e.copy, e.copyId, { admittedAt: at, admittedCopy: e.copy, admittedBy: personId, admittedGate: e.gate, admittedScanId: scanId })) throw new Retry();
+            if (!await tx.updateException(e.id, 'pending', { status: 'approved', ...base, note, scanId })) throw new Retry();
+            await tx.insertScan({ scanId, digest: sha('exception:' + e.id), institution: e.institution, jurisdiction: e.jurisdiction, gate: e.gate, deviceId: 'supervised-exception', mode: 'exception',
+              codeDigest: sha(e.ticketId).slice(0, 16), ticketId: e.ticketId, ticketNumber: e.ticketNumber, copy: e.copy, outcome: 'admitted', scannedAt: e.requestedAt, receivedAt: at, by: personId,
+              flags: ['supervised_exception', e.windowState] });
+            await tx.append({ ...tenantEvent(op.actor, { action: 'ticketing.admission.redeem', outcome: 'allowed', record: e.ticketId, correlation: op.correlation, at: now, policyVersion,
+              detail: { scanId, gate: e.gate, mode: 'exception', exceptionId: e.id, ticketNumber: e.ticketNumber, copy: String(e.copy), ...admissionWindow(t!.slot), decidedAt: at, flags: ['supervised_exception', e.windowState] } }, place) });
+            await event('allowed', undefined, { scanId });
+            return { exception: { ...e, status: 'approved' as const, ...base, note, scanId } };
+          });
+          if ('refused' in result) {
+            if (result.refused === 'exception_already_decided') return deny('exception_already_decided', 409, found.id, place, { status: result.status ?? 'unknown' });
+            throw new AccessError(409, String(result.refused));   // already evidenced inside the transaction
+          }
+          return result.exception;
+        } catch (error) {
+          if (!(error instanceof Retry) || attempt >= 3) throw error;
+        }
+      }
+    },
+    // Pending and recent exceptions of the caller's temple (gate staff and approvers).
+    async exceptionQueue(session: string) {
+      const op = await operation(session, 'ticketing.admission.exception.read');
+      const { assignment } = op.actor;
+      const perms = assignment ? grantedPermissions(assignment) : [];
+      if (!assignment || !(perms.includes('admission.exception.approve') || perms.includes('admission.exception.record'))) {
+        await store.record({ ...tenantEvent(op.actor, { action: op.action, outcome: 'denied', correlation: op.correlation, at: op.at, policyVersion }), reason: 'permission_denied' });
+        throw new AccessError(403, 'permission_denied');
+      }
+      const now = op.at.toISOString();
+      const list = (await store.exceptions(assignment.institution, 50)).map(e => e.status === 'pending' && e.expiresAt <= now ? { ...e, status: 'expired' as const } : e);
+      return { personId: op.actor.personId, canApprove: perms.includes('admission.exception.approve'), canRequest: perms.includes('admission.exception.record'), station: assignment.station, exceptions: list };
     },
     // Unsigned offline replay is no longer accepted: offline scans arrive as signed batches from an enrolled gate device
     // (src/gate-devices.ts). The attempt is audited and decides nothing.

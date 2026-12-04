@@ -15,6 +15,7 @@ import { martTotals, traceReceipt } from './lineage.ts';
 import type { makeDeviceAdmin } from './device-admin.ts';
 import { devicesDrawer, devicesUrl } from './device-view.ts';
 import type { makeGateDevices } from './gate-devices.ts';
+import { exceptionsDrawer, exceptionsUrl } from './exception-view.ts';
 import { lineagePage } from './lineage-view.ts';
 import type { MartRow } from './evidence.ts';
 import { refundSection, refundsDrawer, refundsUrl, settlementDrawer } from './refund-view.ts';
@@ -162,6 +163,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           moduleDrawer = refundsDrawer(await refunds.queue(session));
         } else if (refunds && selected === 'finance' && !query.get('permission') && active.permissions.includes('finance.reconcile')) {
           moduleDrawer = settlementDrawer(await refunds.reconcile(session, { from: query.get('from'), to: query.get('to') }));
+        } else if (admission && selected === 'admission' && !query.get('permission') && (view === 'exceptions' || !await admission.isGate(session))
+          && active.permissions.some(p => p === 'admission.exception.approve' || p === 'admission.exception.record')) {
+          const q = await admission.exceptionQueue(session);
+          moduleDrawer = exceptionsDrawer(q, q.canApprove && gateDevices ? await gateDevices.quarantineQueue(session) : null);
         } else if (admission && selected === 'admission' && !query.get('permission') && await admission.isGate(session)) {
           const gate = await admission.gateView(session);
           moduleDrawer = gateDrawer(gate.station, gate.scans, gate.institution);
@@ -444,6 +449,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const { active } = await access.profile(session);
           return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? templeSettingsUrl : entryUrl(result.templeId) });
         }
+        case '/v1/admission/exceptions':
+        case '/v1/admission/exceptions/decide': {
+          if (!admission) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/admission/exceptions') return respond(res, 201, { exception: await admission.requestException(session, body), drawerUrl: exceptionsUrl });
+          return respond(res, 200, { exception: await admission.decideException(session, body), drawerUrl: exceptionsUrl });
+        }
+        case '/v1/gate-devices/quarantine/resolve':
+          if (!gateDevices) throw new AccessError(404, 'not_found');
+          return respond(res, 200, { quarantine: await gateDevices.resolveQuarantine(session, await json(req)), drawerUrl: exceptionsUrl });
         case '/v1/gate-devices/codes':
         case '/v1/gate-devices/enroll':
         case '/v1/gate-devices/revoke':
