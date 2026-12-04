@@ -9,7 +9,7 @@ import type { makeOfferings } from './offerings.ts';
 import type { makeSlots } from './slots.ts';
 import type { makeBookings } from './bookings.ts';
 import type { makePrinting } from './printing.ts';
-import { printPage, printUsedPage, printingSection, reprintsDrawer, reprintsUrl } from './print-view.ts';
+import { printingSection, reprintsDrawer, reprintsUrl } from './print-view.ts';
 import { randomUUID as printKey } from 'node:crypto';
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
@@ -82,7 +82,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/sign-in.css' || path === '/staff/temple.css' || path === '/staff/drawer.js' || path === '/staff/drawer.css' || path === '/staff/print.css' || path === '/staff/print.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/sign-in.css' || path === '/staff/temple.css' || path === '/staff/drawer.js' || path === '/staff/drawer.css' || path === '/staff/print.css' || path === '/staff/step-up.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -119,24 +119,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (!catalogue) return respond(res, 404, { error: 'not_found' });
         return respond(res, 200, catalogue);
       }
-      // One-time print job page (originals batch or approved reprint). A used job shows a refusal page instead of the tickets.
-      if (req.method === 'GET' && printing && path === '/temple/print') {
-        const { active } = await access.profile(session);
-        if (active?.workspace !== 'temple') throw new AccessError(403, 'temple_assignment_required');
-        const query = new URLSearchParams(req.url?.split('?')[1]);
-        const headers = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
-          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'" };
-        try {
-          const job = await printing.printJob(session, { batch: query.get('batch'), reprint: query.get('reprint') });
-          res.writeHead(200, headers);
-          return res.end(printPage(job));
-        } catch (error) {
-          if (!(error instanceof AccessError) || error.status !== 409) throw error;
-          res.writeHead(409, headers);
-          return res.end(printUsedPage(error.message === 'print_job_used'
-            ? 'This print job has already been opened. To replace a lost or spoiled ticket, request a reprint; it needs a different person\'s approval and carries a DUPLICATE watermark.'
-            : 'This reprint has not been approved.'));
-        }
+      // Local test printer output (development demo only): what the test printer received for one print job of the own temple.
+      if (req.method === 'GET' && printing && path?.startsWith('/v1/dev/test-printer/jobs/')) {
+        const document = await printing.testPrinterOutput(session, path.slice('/v1/dev/test-printer/jobs/'.length));
+        if (!document) return respond(res, 404, { error: 'not_found' });
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+          'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
+        return res.end(document);
       }
       if (req.method === 'GET' && path === '/temple') {
         const { active } = await access.profile(session);
@@ -182,7 +171,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (!content) return respond(res, 404, {error:'not_found'});
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
-          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; media-src mediastream: blob:; frame-ancestors 'none'; base-uri 'none'",
         });
         return res.end(content);
       }
@@ -412,16 +401,24 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         case '/v1/ticketing/prints':
         case '/v1/ticketing/reprints':
-        case '/v1/ticketing/reprints/decide': {
+        case '/v1/ticketing/reprints/decide':
+        case '/v1/ticketing/reprints/print':
+        case '/v1/ticketing/print-jobs/retry':
+        case '/v1/dev/test-printer/next': {
           if (!printing || !bookings) throw new AccessError(404, 'not_found');
           const body = await json(req);
           if (path === '/v1/ticketing/reprints/decide') {
             const request = await printing.decideReprint(session, body);
             return respond(res, 200, { request, drawerUrl: reprintsUrl });
           }
-          const result = path === '/v1/ticketing/prints' ? await printing.printOriginals(session, body) : { request: await printing.requestReprint(session, body) };
-          const orderId = 'batch' in result ? result.batch.orderId : result.request.orderId;
+          if (path === '/v1/dev/test-printer/next') return respond(res, 200, await printing.scriptTestPrinter(session, body));
+          const result = path === '/v1/ticketing/prints' ? await printing.printOriginals(session, body)
+            : path === '/v1/ticketing/reprints/print' ? await printing.printReprint(session, body)
+            : path === '/v1/ticketing/print-jobs/retry' ? await printing.retryJob(session, body)
+            : { request: await printing.requestReprint(session, body) };
+          const orderId = 'batch' in result ? result.batch.orderId : 'request' in result ? result.request.orderId : result.job.orderId;
           const hold = await bookings.holdForOrder(session, orderId);
+          // A print job that reached the printer but failed is still a recorded job (2xx); the body carries its status.
           return respond(res, 'batch' in result && result.replayed ? 200 : 201, { ...result, ...(hold ? { drawerUrl: holdUrl(hold) } : {}) });
         }
         case '/v1/ticketing/orders':

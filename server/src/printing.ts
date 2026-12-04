@@ -6,8 +6,11 @@
 // Reprints: a replacement for an issued ticket is requested with a reason, then approved by a different authorized person. Approval
 // issues the next copy and, in the same transaction, makes every earlier copy's QR invalid: a ticket QR verifies only while its copy is
 // the ticket's current copy. Every reprint copy carries the DUPLICATE background watermark.
-// Print jobs render once: a batch (originals) or an approved reprint can be opened for printing one time; a lost or spoiled paper needs a
-// reprint. No gate redemption, printer integration or refunds here.
+// Printing goes only to an active printer assigned to the cashier's own counter (same temple), after a fresh face/liveness step-up for
+// that counter. Each print is a job: claim + job in one transaction, then the printer adapter; a failure before paper may be retried with
+// the same numbers and QRs, an unknown outcome may not (a replacement needs a reprint). Every allowed and refused action is evidenced.
+// Ticketing suspension does not stop printing or reprints of already-paid tickets (owner decision 2026-12-04); new bookings stay blocked.
+// No gate redemption or refunds here.
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
@@ -16,6 +19,9 @@ import type { Receipt } from './bookings.ts';
 import type { RegistryStore } from './registry.ts';
 import { tenantEvent } from './registry.ts';
 import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+import type { DeviceStore, Printer } from './devices.ts';
+import type { PrinterAdapter } from './printer-adapter.ts';
+import { printPage } from './print-view.ts';
 
 export type TicketCopy = { copy: number; copyId: string; source: 'original' | 'reprint'; issuedAt: string; issuedBy: string; reprintId?: string };
 export type Ticket = {
@@ -26,13 +32,20 @@ export type Ticket = {
 };
 export type PrintBatch = {
   id: string; institution: string; jurisdiction?: string; receiptId: string; orderId: string; requestKey: string; digest: string; count: number;
-  ticketIds: string[]; numbers: string[]; printedBy: string; at: string; rendered: boolean; renderedAt?: string; renderedBy?: string;
+  ticketIds: string[]; numbers: string[]; printedBy: string; at: string;
+};
+export type PrintJobStatus = 'sending' | 'printed' | 'failed_no_paper' | 'uncertain';
+export type PrintAttempt = { n: number; phase: 'sent' | 'printed' | 'failed' | 'unknown'; at: string; by: string; printerId: string; error?: string };
+export type PrintJob = {
+  id: string; institution: string; jurisdiction?: string; kind: 'original' | 'reprint'; receiptId: string; orderId: string; batchId?: string; reprintId?: string;
+  ticketIds: string[]; numbers: string[]; copies: number[]; counterId: string; printerId: string; requestedBy: string; createdAt: string; updatedAt: string;
+  status: PrintJobStatus; attempts: PrintAttempt[]; lastError?: string;
 };
 export type ReprintStatus = 'pending' | 'approved' | 'rejected';
 export type ReprintRequest = {
   id: string; institution: string; jurisdiction?: string; ticketId: string; ticketNumber: string; receiptId: string; orderId: string; fromCopy: number; amountMinor: number;
   reason: string; requestedBy: string; requestedAt: string; status: ReprintStatus; decidedBy?: string; decidedAt?: string; note?: string;
-  toCopy?: number; rendered: boolean; renderedAt?: string; renderedBy?: string;
+  toCopy?: number; dispatched: boolean; dispatchedAt?: string; jobId?: string;
 };
 
 // One unit of work; any thrown error rolls everything back. Conditional writes return false when their condition does not hold.
@@ -48,8 +61,10 @@ export interface PrintTx {
   insertReprint(request: ReprintRequest): Promise<'saved' | 'pending_exists'>;   // at most one pending request per ticket
   setReprint(id: string, from: ReprintStatus, patch: Partial<ReprintRequest>): Promise<boolean>;
   supersede(ticketId: string, fromCopy: number, next: TicketCopy, qr: string): Promise<boolean>;   // copy === fromCopy -> next copy
-  claimRender(kind: 'batch' | 'reprint', id: string, at: string, by: string): Promise<boolean>;   // rendered false -> true
-  batch(id: string): Promise<PrintBatch | null>;
+  claimReprintDispatch(id: string, at: string, jobId: string): Promise<boolean>;   // approved and not dispatched -> dispatched
+  insertJob(job: PrintJob): Promise<void>;
+  job(id: string): Promise<PrintJob | null>;
+  setJob(id: string, from: PrintJobStatus[], patch: Partial<PrintJob>, attempt: PrintAttempt): Promise<boolean>;   // status in from -> patch, attempt appended
   append(event: EvidenceInput): Promise<void>;
 }
 export interface PrintStore {
@@ -61,6 +76,8 @@ export interface PrintStore {
   batches(receiptId: string): Promise<PrintBatch[]>;
   reprint(id: string): Promise<ReprintRequest | null>;
   reprints(filter: { receiptId?: string; institution?: string; status?: ReprintStatus }): Promise<ReprintRequest[]>;
+  job(id: string): Promise<PrintJob | null>;
+  jobs(receiptId: string): Promise<PrintJob[]>;
   record(event: EvidenceInput): Promise<void>;
 }
 
@@ -80,8 +97,12 @@ export class PrintRefusal extends Error {
 }
 const Refusal = PrintRefusal;
 
-export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'byCode'>, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>,
-  options: { clock?: () => Date; qrSecret: string }) {
+type PrintAccess = Pick<ReturnType<typeof makeAccess>, 'activeActor' | 'requirePrintVerification' | 'stepUpStatus'>;
+// Refusal reasons returned as-is (they reveal nothing about another temple); other 403s are reported as permission_denied.
+const explicit = new Set(['self_approval_refused', 'fresh_verification_required', 'stale_verification', 'station_mismatch', 'counter_not_assigned',
+  'printer_not_assigned', 'counter_mismatch']);
+export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'byCode'>, access: PrintAccess, devices: DeviceStore, adapter: PrinterAdapter | undefined,
+  options: { clock?: () => Date; qrSecret: string; testPrinter?: { latest(jobId: string): { document: string } | undefined; script(printerId: string, outcome: never): void } }) {
   const clock = options.clock ?? (() => new Date());
   if (options.qrSecret.length < 32) throw new Error('QR secret must be at least 32 characters');
   async function operation(session: string, action: string): Promise<Operation> {
@@ -91,7 +112,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
     tenantEvent(op.actor, { action: op.action, outcome, record, correlation: op.correlation, at: op.at, policyVersion, detail }, place);
   async function refuse(op: Operation, reason: string, status: number, place?: { id?: string; jurisdiction?: string }, record?: string, detail?: EvidenceInput['detail']): Promise<never> {
     await store.record({ ...event(op, 'denied', place, record, { assignmentInstitution: op.actor.assignment?.institution, ...detail }), reason });
-    throw new AccessError(status, status === 403 && reason !== 'self_approval_refused' ? 'permission_denied' : reason);
+    throw new AccessError(status, status === 403 && !explicit.has(reason) ? 'permission_denied' : reason);
   }
   async function own<T extends { institution: string; jurisdiction?: string }>(op: Operation, permission: string, record: T | null, ref?: string) {
     const { assignment, personId } = op.actor;
@@ -120,6 +141,57 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
     }
   }
 
+  // Counter, printer and step-up gate for every print action (originals, duplicates, retries). Order: own counter -> printer on that
+  // counter -> fresh face/liveness for that counter. Each refusal is evidenced under the actor's own temple.
+  async function gate(session: string, op: Operation, record: { id: string; institution: string; jurisdiction?: string }, printerRef: unknown, counterRequired?: string) {
+    const place = { id: record.institution, jurisdiction: record.jurisdiction };
+    if (!adapter) return refuse(op, 'printer_unavailable', 503, place, record.id);
+    const station = op.actor.assignment?.station;
+    const counter = station ? await devices.counter(record.institution, station) : null;
+    if (!counter || counter.status !== 'active') return refuse(op, 'counter_not_assigned', 403, place, record.id, { station: station ?? '' });
+    if (counterRequired && counter.id !== counterRequired) return refuse(op, 'counter_mismatch', 403, place, record.id, { counter: counter.id, jobCounter: counterRequired });
+    const printerId = typeof printerRef === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(printerRef) ? printerRef : '';
+    const printer = printerId ? await devices.printer(record.institution, printerId) : null;
+    if (!printer || printer.counterId !== counter.id || printer.status !== 'active') {
+      return refuse(op, 'printer_not_assigned', 403, place, record.id, { counter: counter.id, printerRef: printerId.slice(0, 64) });
+    }
+    try {
+      const verified = await access.requirePrintVerification(session, counter.id);
+      return { counter, printer, verifiedAt: 'verifiedAt' in verified ? String(verified.verifiedAt) : '' };
+    } catch (error) {
+      if (error instanceof AccessError) return refuse(op, error.message, error.status, place, record.id, { counter: counter.id, printer: printer.id });
+      throw error;
+    }
+  }
+  // Sends one attempt of a job to the printer and records the outcome. Called only after a transaction moved the job to 'sending'.
+  async function dispatch(op: Operation, job: PrintJob, tickets: Ticket[], printer: Printer) {
+    const n = job.attempts.filter(a => a.phase === 'sent').length;
+    const document = printPage({ kind: job.kind, tickets, printedAt: op.at.toISOString(), printer: printer.name, jobId: job.id, attempt: n });
+    let result: Awaited<ReturnType<PrinterAdapter['send']>>;
+    try {
+      result = await adapter!.send({ jobId: job.id, attempt: n, printerId: printer.id, institution: job.institution, document, numbers: job.numbers, copies: job.copies });
+    } catch {
+      result = { outcome: 'unknown', error: 'adapter_error' };
+    }
+    const status: PrintJobStatus = result.outcome === 'printed' ? 'printed' : result.outcome === 'failed' ? 'failed_no_paper' : 'uncertain';
+    const error = result.outcome === 'printed' ? undefined : result.error;
+    const place = { id: job.institution, jurisdiction: job.jurisdiction };
+    return store.transact(async tx => {
+      const at = tx.now().toISOString();
+      const phase = result.outcome === 'printed' ? 'printed' as const : result.outcome === 'failed' ? 'failed' as const : 'unknown' as const;
+      if (!await tx.setJob(job.id, ['sending'], { status, updatedAt: at, ...(error ? { lastError: error } : {}) }, { n, phase, at, by: op.actor.personId, printerId: printer.id, ...(error ? { error } : {}) })) {
+        throw new Error('print_job_state');
+      }
+      await tx.append({ ...event(op, status === 'printed' ? 'allowed' : 'denied', place, job.id, { kind: job.kind, attempt: n, printer: printer.id, counter: job.counterId,
+        numbers: job.numbers, copies: job.copies.map(String), status }), action: 'ticketing.ticket.print.dispatch', ...(error ? { reason: status === 'uncertain' ? 'printer_outcome_unknown' : 'printer_failed_before_paper' } : {}) });
+      return (await tx.job(job.id))!;
+    });
+  }
+  const newJob = (op: Operation, at: string, base: Pick<PrintJob, 'institution' | 'jurisdiction' | 'kind' | 'receiptId' | 'orderId' | 'batchId' | 'reprintId'>, tickets: Ticket[], counter: string, printer: string): PrintJob => ({
+    id: randomUUID(), ...base, ticketIds: tickets.map(t => t.id), numbers: tickets.map(t => t.number), copies: tickets.map(t => t.copy), counterId: counter, printerId: printer,
+    requestedBy: op.actor.personId, createdAt: at, updatedAt: at, status: 'sending', attempts: [{ n: 1, phase: 'sent', at, by: op.actor.personId, printerId: printer }],
+  });
+
   return {
     // ---- Originals: print `count` tickets of a paid receipt now; the rest can be printed later, never more than the paid quantity. ----
     async printOriginals(session: string, body: Record<string, unknown>) {
@@ -132,13 +204,14 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
       if (!Number.isInteger(count) || count < 1 || count > receipt.quantity) return refuse(op, 'invalid_count', 400, place, receipt.id, { count: String(body.count).slice(0, 8), quantity: receipt.quantity });
       if (!requestKey) return refuse(op, 'invalid_request_key', 400, place, receipt.id);
       const digest = sha(JSON.stringify({ receipt: receipt.id, count }));
-      return guarded(op, place, receipt.id, async tx => {
+      const { counter, printer, verifiedAt } = await gate(session, op, receipt, body.printer);
+      const issued = await guarded(op, place, receipt.id, async tx => {
         const at = tx.now().toISOString();
         const earlier = await tx.batchByKey(receipt.institution, requestKey);
         if (earlier) {
           if (earlier.digest !== digest) throw new Refusal('request_key_reused', 409, { batchId: earlier.id });
           await tx.append(event(op, 'allowed', place, earlier.id, { replay: true, receiptId: receipt.id, count }));
-          return { batch: earlier, replayed: true };
+          return { batch: earlier, replayed: true, job: null as PrintJob | null, tickets: [] as Ticket[] };
         }
         const current = await tx.receipt(receipt.id);
         const printed = await tx.claimOriginals(receipt.id, count);
@@ -157,13 +230,64 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
             copies: [{ copy: 1, copyId, source: 'original', issuedAt: at, issuedBy: op.actor.personId }], issuedAt: at });
         }
         const batch: PrintBatch = { id: batchId, institution: receipt.institution, jurisdiction: receipt.jurisdiction, receiptId: receipt.id, orderId: receipt.orderId,
-          requestKey, digest, count, ticketIds: tickets.map(t => t.id), numbers: tickets.map(t => t.number), printedBy: op.actor.personId, at, rendered: false };
+          requestKey, digest, count, ticketIds: tickets.map(t => t.id), numbers: tickets.map(t => t.number), printedBy: op.actor.personId, at };
+        const job = newJob(op, at, { institution: receipt.institution, jurisdiction: receipt.jurisdiction, kind: 'original', receiptId: receipt.id, orderId: receipt.orderId, batchId },
+          tickets, counter.id, printer.id);
         await tx.insertTickets(tickets);
         await tx.insertBatch(batch);
+        await tx.insertJob(job);
         await tx.append(event(op, 'allowed', place, batchId, { receiptId: receipt.id, receiptNumber: receipt.number, count, numbers: batch.numbers,
-          originalsPrinted: printed, quantity: receipt.quantity }));
-        return { batch, replayed: false };
+          originalsPrinted: printed, quantity: receipt.quantity, jobId: job.id, counter: counter.id, printer: printer.id, stepUpVerifiedAt: verifiedAt }));
+        return { batch, replayed: false, job, tickets };
       });
+      if (!issued.job) return { batch: issued.batch, replayed: true, job: null };
+      return { batch: issued.batch, replayed: false, job: await dispatch(op, issued.job, issued.tickets, printer) };
+    },
+
+    // ---- The approved duplicate of a reprint: printed once through the same gate, then any failure is recovered through its job. ----
+    async printReprint(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.ticket.reprint.print');
+      const requestId = typeof body.request === 'string' && idPattern.test(body.request) ? body.request : undefined;
+      const request = await own(op, 'ticket.print', requestId ? await store.reprint(requestId) : null, requestId);
+      const place = { id: request.institution, jurisdiction: request.jurisdiction };
+      if (request.status !== 'approved') return refuse(op, 'reprint_not_approved', 409, place, request.id, { status: request.status });
+      const { counter, printer, verifiedAt } = await gate(session, op, request, body.printer);
+      const issued = await guarded(op, place, request.id, async tx => {
+        const at = tx.now().toISOString();
+        const ticket = (await tx.ticket(request.ticketId))!;
+        if (ticket.copy !== request.toCopy) throw new Refusal('ticket_changed', 409, { toCopy: request.toCopy ?? 0, currentCopy: ticket.copy });
+        const job = newJob(op, at, { institution: request.institution, jurisdiction: request.jurisdiction, kind: 'reprint', receiptId: request.receiptId, orderId: request.orderId,
+          reprintId: request.id }, [ticket], counter.id, printer.id);
+        if (!await tx.claimReprintDispatch(request.id, at, job.id)) throw new Refusal('reprint_already_printed', 409);
+        await tx.insertJob(job);
+        await tx.append(event(op, 'allowed', place, request.id, { ticketNumber: ticket.number, copy: ticket.copy, jobId: job.id, counter: counter.id, printer: printer.id, stepUpVerifiedAt: verifiedAt }));
+        return { job, ticket };
+      });
+      return { job: await dispatch(op, issued.job, [issued.ticket], printer) };
+    },
+
+    // ---- Recovery: a job that failed before any paper was produced is sent again with the same tickets, numbers and QRs. ----
+    // Only from the same counter, through the same gate. A printed job or an uncertain one (paper may exist) cannot be retried.
+    async retryJob(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.ticket.print.retry');
+      const jobId = typeof body.job === 'string' && idPattern.test(body.job) ? body.job : undefined;
+      const job = await own(op, 'ticket.print', jobId ? await store.job(jobId) : null, jobId);
+      const place = { id: job.institution, jurisdiction: job.jurisdiction };
+      if (job.status !== 'failed_no_paper') return refuse(op, job.status === 'uncertain' ? 'print_outcome_unknown_use_reprint' : 'print_job_not_retryable', 409, place, job.id, { status: job.status });
+      const { printer } = await gate(session, op, job, body.printer ?? job.printerId, job.counterId);
+      const claimed = await guarded(op, place, job.id, async tx => {
+        const at = tx.now().toISOString();
+        const tickets = await Promise.all(job.ticketIds.map(id => tx.ticket(id)));
+        // The job prints exactly the copies it was created for; a ticket replaced meanwhile is not printed from this job.
+        if (tickets.some((t, i) => !t || t.copy !== job.copies[i])) throw new Refusal('ticket_changed', 409);
+        const n = job.attempts.filter(a => a.phase === 'sent').length + 1;
+        if (!await tx.setJob(job.id, ['failed_no_paper'], { status: 'sending', updatedAt: at, printerId: printer.id }, { n, phase: 'sent', at, by: op.actor.personId, printerId: printer.id })) {
+          throw new Refusal('print_job_not_retryable', 409);
+        }
+        await tx.append(event(op, 'allowed', place, job.id, { kind: job.kind, attempt: n, numbers: job.numbers, printer: printer.id, counter: job.counterId }));
+        return { job: (await tx.job(job.id))!, tickets: tickets as Ticket[] };
+      });
+      return { job: await dispatch(op, claimed.job, claimed.tickets, printer) };
     },
 
     // ---- Reprint: request (reason required) -> approve or reject by a different authorized person. ----
@@ -178,7 +302,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         const at = tx.now().toISOString();
         const current = (await tx.ticket(ticket.id))!;
         const request: ReprintRequest = { id: randomUUID(), institution: ticket.institution, jurisdiction: ticket.jurisdiction, ticketId: ticket.id, ticketNumber: ticket.number,
-          receiptId: ticket.receiptId, orderId: ticket.orderId, fromCopy: current.copy, amountMinor: ticket.unitAmountMinor, reason, requestedBy: op.actor.personId, requestedAt: at, status: 'pending', rendered: false };
+          receiptId: ticket.receiptId, orderId: ticket.orderId, fromCopy: current.copy, amountMinor: ticket.unitAmountMinor, reason, requestedBy: op.actor.personId, requestedAt: at, status: 'pending', dispatched: false };
         if (await tx.insertReprint(request) === 'pending_exists') throw new Refusal('reprint_pending', 409, { ticketNumber: ticket.number });
         await tx.append(event(op, 'allowed', place, request.id, { ticketId: ticket.id, ticketNumber: ticket.number, fromCopy: current.copy, reason }));
         return request;
@@ -228,38 +352,35 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
       });
     },
 
-    // ---- Print jobs: a batch of originals or an approved reprint opens for printing once. ----
-    async printJob(session: string, ref: { batch?: string | null; reprint?: string | null }) {
-      const op = await operation(session, 'ticketing.ticket.print.render');
-      const kind = ref.batch ? 'batch' as const : 'reprint' as const;
-      const id = (ref.batch ?? ref.reprint ?? '');
-      const job = idPattern.test(id) ? kind === 'batch' ? await store.batch(id) : await store.reprint(id) : null;
-      const record = await own(op, 'ticket.print', job, id);
-      const place = { id: record.institution, jurisdiction: record.jurisdiction };
-      if (kind === 'reprint' && (record as ReprintRequest).status !== 'approved') return refuse(op, 'reprint_not_approved', 409, place, id);
-      return guarded(op, place, id, async tx => {
-        const at = tx.now().toISOString();
-        if (!await tx.claimRender(kind, id, at, op.actor.personId)) {
-          throw new Refusal('print_job_used', 409, { kind, renderedAt: (kind === 'batch' ? (await tx.batch(id))?.renderedAt : (await tx.reprint(id))?.renderedAt) ?? '' });
-        }
-        const ticketIds = kind === 'batch' ? (record as PrintBatch).ticketIds : [(record as ReprintRequest).ticketId];
-        const tickets = await Promise.all(ticketIds.map(t => tx.ticket(t)));
-        // Only a ticket's current copy prints. A batch ticket already replaced by a reprint, or a reprint overtaken by a later one, is listed, not printed.
-        const wanted = (t: Ticket) => kind === 'batch' ? t.copy === 1 : t.copy === (record as ReprintRequest).toCopy;
-        const printable = tickets.filter((t): t is Ticket => !!t && wanted(t));
-        const skipped = tickets.filter((t): t is Ticket => !!t && !wanted(t)).map(t => t.number);
-        await tx.append(event(op, 'allowed', place, id, { kind, numbers: printable.map(t => t.number), copies: printable.map(t => String(t.copy)), skipped }));
-        return { kind, id, tickets: printable, skipped, renderedAt: at };
-      });
-    },
-
     // ---- Staff views (own temple) ----
     async receiptPrinting(session: string, receipt: Receipt) {
       const op = await operation(session, 'ticketing.ticket.read');
       if (!may(op, 'ticket.lookup', receipt) && !may(op, 'ticket.print', receipt)) return null;
-      const [stored, tickets, batches, reprints] = await Promise.all([store.receipt(receipt.id), store.tickets(receipt.id), store.batches(receipt.id), store.reprints({ receiptId: receipt.id })]);
-      return { originalsPrinted: stored?.originalsPrinted ?? 0, tickets, batches, reprints,
-        can: { print: may(op, 'ticket.print', receipt), request: may(op, 'ticket.reprint.request', receipt) } };
+      const [stored, tickets, batches, reprints, jobs] = await Promise.all([store.receipt(receipt.id), store.tickets(receipt.id), store.batches(receipt.id),
+        store.reprints({ receiptId: receipt.id }), store.jobs(receipt.id)]);
+      const station = op.actor.assignment?.station;
+      const counter = station ? await devices.counter(receipt.institution, station) : null;
+      const printers = counter && counter.status === 'active' ? (await devices.printersFor(receipt.institution, counter.id)).filter(p => p.status === 'active') : [];
+      const stepUp = counter ? await access.stepUpStatus(session, 'print:' + counter.id) : { fresh: false as const };
+      return { originalsPrinted: stored?.originalsPrinted ?? 0, tickets, batches, reprints, jobs, counter, printers, stepUp, testPrinter: !!options.testPrinter,
+        can: { print: may(op, 'ticket.print', receipt) && !!adapter, request: may(op, 'ticket.reprint.request', receipt) } };
+    },
+    // ---- Local test printer (development only): what it printed for a job of the own temple, and scripted failures for its printers. ----
+    async testPrinterOutput(session: string, jobId: string) {
+      if (!options.testPrinter) throw new AccessError(404, 'not_found');
+      const op = await operation(session, 'ticketing.test_printer.read');
+      const job = await own(op, 'ticket.lookup', idPattern.test(jobId) ? await store.job(jobId) : null, jobId);
+      return options.testPrinter.latest(job.id)?.document ?? null;
+    },
+    async scriptTestPrinter(session: string, body: Record<string, unknown>) {
+      if (!options.testPrinter) throw new AccessError(404, 'not_found');
+      const op = await operation(session, 'ticketing.test_printer.script');
+      const institution = op.actor.assignment?.institution ?? '';
+      const printer = typeof body.printer === 'string' ? await devices.printer(institution, body.printer) : null;
+      const outcome = ['printed', 'jam_before_paper', 'offline', 'no_response'].includes(String(body.outcome)) ? String(body.outcome) : null;
+      if (!printer || !outcome || !may(op, 'ticket.print', printer)) throw new AccessError(404, 'not_found');
+      options.testPrinter.script(printer.id, outcome as never);
+      return { scripted: outcome, printer: printer.id };
     },
     async reprintQueue(session: string) {
       const op = await operation(session, 'ticketing.reprint.queue');

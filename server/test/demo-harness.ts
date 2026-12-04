@@ -18,15 +18,16 @@ export async function harness(options: { startAt?: number } = {}) {
     const req = Object.assign(Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []), {
       url, method: body ? 'POST' : 'GET', headers: { cookie, origin, 'content-type': 'application/json' },
     }) as IncomingMessage;
-    return new Promise<{ status: number; cookie: string; text: string; json: () => Record<string, any> }>(resolve => {
-      let status = 0, nextCookie = '';
+    return new Promise<{ status: number; cookie: string; attempt: string; text: string; json: () => Record<string, any> }>(resolve => {
+      let status = 0, nextCookie = '', attemptCookie = '';
       const res = {
         writeHead(code: number, headers: Record<string, string | string[]>) {
           status = code;
           const cookies = headers['set-cookie'];
           nextCookie = Array.isArray(cookies) ? cookies.find(v => v.startsWith('__Host-myp_session=') && !v.includes('Max-Age=0;'))?.split(';')[0] ?? '' : '';
+          attemptCookie = Array.isArray(cookies) ? cookies.find(v => v.startsWith('__Host-myp_attempt=') && !v.includes('Max-Age=0;'))?.split(';')[0] ?? '' : '';
         },
-        end(content: string | Buffer) { const text = String(content); resolve({ status, cookie: nextCookie, text, json: () => JSON.parse(text) }); },
+        end(content: string | Buffer) { const text = String(content); resolve({ status, cookie: nextCookie, attempt: attemptCookie, text, json: () => JSON.parse(text) }); },
       } as unknown as ServerResponse;
       demo.server.emit('request', req, res);
     });
@@ -66,6 +67,15 @@ export async function harness(options: { startAt?: number } = {}) {
       demo.server.emit('request', req, res);
     });
   };
-  return { ...demo, request, post, signIn, events, enable, decide, advance, freeze, clock };
+  // Face/liveness step-up through the identity endpoints with synthetic camera frames (the demo's fixture verifier accepts any
+  // well-formed pair of JPEG frames; malformed frames fail like a non-matching face). No biometric data is involved.
+  const syntheticFrame = (seed: string) => '/9j/' + Buffer.from('synthetic-frame-' + seed).toString('base64').replace(/=+$/, '');
+  const stepUp = async (session: string, purpose: string, ok = true) => {
+    const start = await request('/v1/step-up/start', session, { purpose });
+    assert.equal(start.status, 200, start.text);
+    assert.ok(start.attempt, 'a step-up challenge was issued (no shortcut for printing)');
+    return request('/v1/step-up/complete', session + '; ' + start.attempt, { purpose, frames: ok ? [syntheticFrame('front'), syntheticFrame('turn')] : ['not-a-jpeg', 'x'] });
+  };
+  return { ...demo, request, post, signIn, events, enable, decide, advance, freeze, clock, stepUp };
 }
 

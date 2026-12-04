@@ -499,7 +499,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // Shared capability for other modules (e.g. counter printing): require a fresh face/liveness verification bound to this session.
     async stepUpStart(raw: string, purpose: string) {
       const { account, session } = await context(raw);
-      if (session.devShortcut) return { satisfied: true as const, bypass: true as const };
+      // Counter printing ('print:<station>') always needs a real face/liveness capture, even on a development shortcut session.
+      if (session.devShortcut && !purpose.startsWith('print:')) return { satisfied: true as const, bypass: true as const };
       if (!account.enrollment) return deny(session.attemptId, 'step_up', 403, 'photo_enrollment_required', account.personId);
       const id = newId();
       const photo = await providers.startPhoto(id, account.enrollment).catch(() => deny(session.attemptId, 'step_up', 503, 'photo_provider_unavailable', account.personId));
@@ -526,12 +527,20 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // Other modules call this before a sensitive action. Fails closed when the verification is missing, stale or for another purpose.
     async requireFreshVerification(raw: string, purpose: string, maxAgeSeconds = 120) {
       const { account, session } = await context(raw);
-      if (session.devShortcut) return { actor: account.personId, bypass: true };
+      if (session.devShortcut && !purpose.startsWith('print:')) return { actor: account.personId, bypass: true };
       const v = session.verified;
       if (!v || v.purpose !== purpose || clock().getTime() - v.at.getTime() > maxAgeSeconds * 1000) {
-        return deny(session.attemptId, 'step_up', 403, 'fresh_verification_required', account.personId, { reason: 'fresh_verification_required' });
+        return deny(session.attemptId, 'step_up', 403, v && v.purpose === purpose ? 'stale_verification' : 'fresh_verification_required', account.personId, { reason: 'fresh_verification_required' });
       }
-      return { actor: account.personId, bypass: false };
+      return { actor: account.personId, bypass: false, verifiedAt: v.at.toISOString() };
+    },
+    // Step-up status for a purpose on this session (for drawers): when the last matching verification happened, if any.
+    async stepUpStatus(raw: string, purpose: string, maxAgeSeconds = 120) {
+      const { session } = await context(raw);
+      const v = session.verified;
+      if (!v || v.purpose !== purpose) return { fresh: false as const };
+      const until = new Date(v.at.getTime() + maxAgeSeconds * 1000);
+      return { fresh: until > clock(), verifiedAt: v.at.toISOString(), freshUntil: until.toISOString() };
     },
     // Counter printing: the verification must be for this station, on this session, by the worker holding the counter assignment.
     async requirePrintVerification(raw: string, station: string, maxAgeSeconds = 120) {

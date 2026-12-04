@@ -2,24 +2,25 @@
 // on the registry's serial queue against working copies, committing all writes and evidence together or none of them.
 import type { EvidenceInput, EvidenceLog } from '../src/evidence.ts';
 import type { Receipt } from '../src/bookings.ts';
-import type { PrintBatch, PrintStore, PrintTx, ReprintRequest, Ticket } from '../src/printing.ts';
+import type { PrintBatch, PrintJob, PrintStore, PrintTx, ReprintRequest, Ticket } from '../src/printing.ts';
 
 type StoredReceipt = Receipt & { originalsPrinted?: number };
 export function memoryPrinting(evidence: EvidenceLog, serial: <T>(run: () => Promise<T>) => Promise<T>, shared: { receipts: Map<string, Receipt>; clock: () => Date })
-  : PrintStore & { ticketsById: Map<string, Ticket>; batchesById: Map<string, PrintBatch>; reprintsById: Map<string, ReprintRequest> } {
+  : PrintStore & { ticketsById: Map<string, Ticket>; batchesById: Map<string, PrintBatch>; reprintsById: Map<string, ReprintRequest>; jobsById: Map<string, PrintJob> } {
   const tickets = new Map<string, Ticket>();
   const batches = new Map<string, PrintBatch>();
   const reprints = new Map<string, ReprintRequest>();
+  const jobs = new Map<string, PrintJob>();
   const receipts = shared.receipts as Map<string, StoredReceipt>;
   const copy = <T>(value: T) => structuredClone(value);
-  const maps = { tickets, batches, reprints, receipts } as Record<string, Map<string, unknown>>;
+  const maps = { tickets, batches, reprints, receipts, jobs } as Record<string, Map<string, unknown>>;
   const unique = (ticket: Ticket) => {
     for (const t of tickets.values()) {
       if ((t.institution === ticket.institution && t.number === ticket.number) || (t.receiptId === ticket.receiptId && t.index === ticket.index)) throw Object.assign(new Error('duplicate ticket'), { code: 11000 });
     }
   };
   return {
-    ticketsById: tickets, batchesById: batches, reprintsById: reprints,
+    ticketsById: tickets, batchesById: batches, reprintsById: reprints, jobsById: jobs,
     transact: run => serial(async () => {
       const snapshot = Object.fromEntries(Object.entries(maps).map(([k, m]) => [k, copy([...m.entries()])]));
       const staged: EvidenceInput[] = [];
@@ -52,14 +53,20 @@ export function memoryPrinting(evidence: EvidenceLog, serial: <T>(run: () => Pro
           tickets.set(id, { ...t, copy: next.copy, copyId: next.copyId, qr, copies: [...t.copies, next] });
           return true;
         },
-        async claimRender(kind, id, at, by) {
-          const map = (kind === 'batch' ? batches : reprints) as Map<string, { rendered: boolean }>;
-          const job = map.get(id);
-          if (!job || job.rendered) return false;
-          map.set(id, { ...job, rendered: true, renderedAt: at, renderedBy: by } as never);
+        async claimReprintDispatch(id, at, jobId) {
+          const r = reprints.get(id);
+          if (!r || r.status !== 'approved' || r.dispatched) return false;
+          reprints.set(id, { ...r, dispatched: true, dispatchedAt: at, jobId });
           return true;
         },
-        async batch(id) { const b = batches.get(id); return b ? copy(b) : null; },
+        async insertJob(job) { if (jobs.has(job.id)) throw Object.assign(new Error('duplicate job'), { code: 11000 }); jobs.set(job.id, copy(job)); },
+        async job(id) { const j = jobs.get(id); return j ? copy(j) : null; },
+        async setJob(id, from, patch, attempt) {
+          const j = jobs.get(id);
+          if (!j || !from.includes(j.status)) return false;
+          jobs.set(id, { ...j, ...patch, attempts: [...j.attempts, attempt] });
+          return true;
+        },
         async append(e) { staged.push(e); },
       };
       try {
@@ -81,6 +88,8 @@ export function memoryPrinting(evidence: EvidenceLog, serial: <T>(run: () => Pro
       return [...reprints.values()].filter(r => (!filter.receiptId || r.receiptId === filter.receiptId) && (!filter.institution || r.institution === filter.institution)
         && (!filter.status || r.status === filter.status)).sort((a, b) => a.requestedAt.localeCompare(b.requestedAt)).map(copy);
     },
+    async job(id) { const j = jobs.get(id); return j ? copy(j) : null; },
+    async jobs(receiptId) { return [...jobs.values()].filter(j => j.receiptId === receiptId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(copy); },
     async record(event) { await evidence.append(event); },
   };
 }

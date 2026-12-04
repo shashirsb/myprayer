@@ -221,11 +221,16 @@ test('print verification is bound to the worker, the counter and the session', a
   sessions.set(key, { key, attemptId: 'a1', accountId: 'printer', assignmentId: 'p@a', enrollment: '', expiresAt: new Date(t0.getTime() + 3600000), epoch: 0 });
   await assert.rejects(access.requirePrintVerification(raw, 'counter-1'), { status: 403 });                    // nothing verified yet
   sessions.get(key)!.verified = { purpose: 'print:counter-1', at: now };
-  assert.deepEqual(await access.requirePrintVerification(raw, 'counter-1'), { actor: 'printer', bypass: false });
+  assert.deepEqual(await access.requirePrintVerification(raw, 'counter-1'), { actor: 'printer', bypass: false, verifiedAt: now.toISOString() });
   await assert.rejects(access.requirePrintVerification(raw, 'counter-2'), { status: 403 });                    // another counter
   sessions.get(key)!.verified = { purpose: 'print:counter-2', at: now };
   await assert.rejects(access.requirePrintVerification(raw, 'counter-1'), { status: 403 });                    // verification for a different counter
   sessions.get(key)!.verified = { purpose: 'print:counter-1', at: now };
   now = new Date(now.getTime() + 121000);
   await assert.rejects(access.requirePrintVerification(raw, 'counter-1'), { status: 403 });                    // stale: fresh challenge needed
+  // A development shortcut session never skips the print step-up (other purposes keep the development bypass).
+  sessions.get(key)!.devShortcut = true;
+  sessions.get(key)!.verified = undefined;
+  await assert.rejects(access.requirePrintVerification(raw, 'counter-1'), { status: 403 });
+  assert.equal((await access.requireFreshVerification(raw, 'refund.approve')).bypass, true);
 });

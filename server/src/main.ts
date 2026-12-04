@@ -20,6 +20,8 @@ import { makeBookings } from './bookings.ts';
 import { mongoBookings } from './bookings-mongo.ts';
 import { makePrinting } from './printing.ts';
 import { mongoPrinting } from './printing-mongo.ts';
+import { mongoDevices } from './devices-mongo.ts';
+import { localTestPrinter } from './printer-adapter.ts';
 import { forwardOutbox } from './evidence.ts';
 import { clickhouseSink } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
@@ -82,12 +84,15 @@ async function launch() {
       ? makeBookings(await mongoBookings(database, evidence), slotStore, registryStore, access,
         { qrSecret: process.env.MYPRAYER_QR_SECRET, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET, simulator })
       : undefined;
+    // Printing needs a printer adapter. Only the local test printer exists; it is refused in production and off unless asked for.
+    if (process.env.MYPRAYER_TEST_PRINTER === 'local' && mode === 'production') throw new Error('The local test printer is not allowed in production');
+    const testPrinter = process.env.MYPRAYER_TEST_PRINTER === 'local' ? localTestPrinter() : undefined;
     // Expiry sweep: each expired hold closes once and returns its places once (closeHold is conditional on status 'active').
     setInterval(() => { slots.expireDue().catch(() => console.error('hold_expiry_failed')); }, 30_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,
-      bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, { qrSecret: process.env.MYPRAYER_QR_SECRET! }) : undefined);
+      bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, await mongoDevices(database), testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter }) : undefined);
     // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
     let forwarder: NodeJS.Timeout | undefined;
     if (process.env.CLICKHOUSE_URL) {

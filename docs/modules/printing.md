@@ -1,8 +1,8 @@
 # Ticket printing and reprints
 
-Scope: printing tickets for a paid receipt, and replacing an issued ticket through an approved reprint.
+Scope: printing tickets for a paid receipt on the cashier's own counter printer after a fresh face/liveness check, and replacing an issued ticket through an approved reprint.
 Out of scope:
-- printer and device integration, and step-up identity at the printer
+- real printer hardware (only a local test printer adapter exists)
 - gate redemption
 - refunds
 
@@ -16,9 +16,48 @@ Authority rules are illustrative. The owner's decisions (2026-12-03/04) are reco
 - A reprint needs a recorded reason and a different authorized approver.
 - Every reprint carries the DUPLICATE background watermark.
 - An approved reprint immediately invalidates every earlier QR for that ticket. Only the newest copy can be used at the gate.
+- Printing happens only on a printer assigned to the cashier's own counter in the same temple, after a fresh face/liveness check (2026-12-04).
+- Allowed and refused print actions are audited.
+- The ticketing supervisor stays the independent reprint approver.
+- **Suspension** (2026-12-04): while a temple's ticketing module is suspended, authorized cashiers may still print originals, and request, approve and print reprints, for tickets already paid for. Every control still applies: the paid-quantity cap, counter/printer, face/liveness, reprint approval and audit. New bookings remain blocked: no new holds, and a payment captured during suspension is recorded as late/unfulfilled without taking places.
+- **Gate (later slice):** only an individual ticket QR is an admission credential. The receipt QR proves payment only.
+
+## Counter, printer and face check (every print action)
+Originals, approved duplicates and retries all pass the same gate. Each refusal is evidenced under the actor's own temple with its reason, and nothing is claimed or written.
+1. **Counter.** The cashier's assignment `station` must be an active counter of the receipt's temple (`ticketing_counters`, unique per temple). Otherwise: 403 `counter_not_assigned`.
+2. **Printer.** The printer named in the request must be an active printer of that temple, assigned to that counter (`ticketing_printers`). Otherwise: 403 `printer_not_assigned`.
+   - A printer of another counter, another temple, or a disabled or unknown printer is refused the same way.
+   - A retry must come from the job's own counter (`counter_mismatch`).
+3. **Face/liveness step-up.** The existing identity mechanism (`/v1/step-up/start` and `/complete`, purpose `print:<counter>`) must have verified this session for this counter within the last 120 seconds.
+   - Missing returns `fresh_verification_required`; expired returns `stale_verification`.
+   - A failed face check, a check for another counter, or a check for another purpose does not count.
+   - Development-shortcut sessions do not skip this step-up (other purposes keep their development bypass).
+   - The drawer has a "Verify face to print" camera panel; tests use synthetic camera frames only.
+   - Allowed print evidence records the counter, the printer and `stepUpVerifiedAt`.
+
+## Print jobs and recovery
+- A print is a job (`ticketing_print_jobs`).
+  - Originals: the paid-quantity claim, the tickets, the batch and the job (status `sending`) commit together.
+  - Duplicates: an approved reprint is claimed for dispatch once (`dispatched`, unique index `one_job_per_reprint`), and its job commits with that claim.
+- The job is then sent to the printer adapter. Every attempt is recorded (`attempts`: sent / printed / failed / unknown), along with `ticketing.ticket.print.dispatch` evidence.
+  - `printed`: done.
+  - `failed_no_paper`: the printer failed before producing any paper (jam before feed, offline). The cashier can retry from the same counter through the same gate.
+    - A retry sends the same tickets, numbers and QRs. It doesn't claim originals again or issue new numbers.
+    - It is a conditional status change, so concurrent retries dispatch once.
+    - If a ticket was replaced by a reprint meanwhile, the job isn't retried (`ticket_changed`).
+  - `uncertain`: the printer gave no answer, or the adapter crashed, so paper may exist. It is never retried (`print_outcome_unknown_use_reprint`); a missing ticket is replaced through the reprint workflow.
+- If the process stops between the job commit and the printer's answer, the job stays `sending` and isn't retryable. That is the safe default, since paper may exist.
+
+## Local test printer (development only)
+- `src/printer-adapter.ts` `localTestPrinter` reaches no device. It keeps what it "printed" in memory (optionally `MYPRAYER_TEST_PRINTER_SPOOL`), and can be scripted to fail next: `jam_before_paper`, `offline` or `no_response`.
+- The demo uses it with synthetic counters and printers: counter 01 and 02 each have a printer, counter 03 has none.
+- The server uses it only with `MYPRAYER_TEST_PRINTER=local`, and refuses it in production. Without an adapter, printing returns 503 `printer_unavailable`.
+- Dev endpoints (own temple only):
+  - `GET /v1/dev/test-printer/jobs/<job>` shows the received document.
+  - `POST /v1/dev/test-printer/next {printer, outcome}` scripts the next outcome.
 
 ## Originals
-- `POST /v1/ticketing/prints {receipt, count, requestKey}` needs `ticket.print` in the receipt's temple, on a station-bound assignment.
+- `POST /v1/ticketing/prints {receipt, count, requestKey, printer}` needs `ticket.print` in the receipt's temple and the counter/printer/face gate above.
 - The cap is claimed with one conditional increment on the receipt: `originalsPrinted + count <= quantity`.
   - A run that would exceed it returns 409 `print_cap_reached`. It is evidenced with what was already printed and what remains.
   - Concurrent runs can't exceed the cap: the database decides, and a run that loses re-reads on the fresh state.
@@ -26,11 +65,9 @@ Authority rules are illustrative. The owner's decisions (2026-12-03/04) are reco
   - Unique indexes: `ticket_number` (temple + number) and `one_original_per_position` (receipt + n).
 - `requestKey` makes a run idempotent: the same key and count return the same batch. The same key with a different count returns 409 `request_key_reused`.
 
-## Print jobs (open once)
-- A run of originals, or an approved reprint, opens once at `/temple/print?batch=…` (or `?reprint=…`). Opening is a conditional claim, so concurrent opens render once.
-- A second opening shows a refusal page. A lost or spoiled ticket needs a reprint.
-- A run opened after one of its tickets was reprinted prints only the tickets still on their original copy.
-- Layout: one ticket per page (105 × 148 mm), never split across pages. The QR is vector and prints at 42 mm.
+## Printed document
+- One ticket per page (105 × 148 mm), never split across pages. The QR is vector and prints at 42 mm.
+- The browser print page from the previous slice has been removed: all printing goes through the counter printer gate.
 
 ## Reprints
 1. **Request.** `POST /v1/ticketing/reprints {ticket, reason}` needs `ticket.reprint.request`.
@@ -63,6 +100,11 @@ Authority rules are illustrative. The owner's decisions (2026-12-03/04) are reco
 - `ticketing-supervisor` approves.
 - The demo adds `demo-ticketing-supervisor`, a separate person.
 
+## Approved duplicate printing
+- `POST /v1/ticketing/reprints/print {request, printer}` needs `ticket.print` and the same gate.
+- It applies only to an approved reprint whose ticket is still on the approved copy.
+- It prints once (409 `reprint_already_printed` afterwards).
+
 ## Tests
 - `test/printing.test.ts`
 - 3 converted journey TODOs: out-of-scope print, reprint reason/approval/mark, no self-approval
@@ -78,6 +120,6 @@ Authority rules are illustrative. The owner's decisions (2026-12-03/04) are reco
 - Chrome walkthrough in `deploy/wave2/test-ui.mjs`.
 
 ## Open items
-- Named counter printers and face/liveness step-up before printing (journey TODO).
-- Gate redemption: admit once, on the current copy only.
-- Suspension behaviour: while ticketing is suspended, printing and reprints of already-paid tickets still work, because they serve devotees who have paid. Flag this if it should be blocked.
+- **Counter and printer setup:** there is no administration UI yet; counters and printers come from fixtures.
+- **Real printer adapters:** a real adapter must report "failed before paper" only when it can guarantee no paper was produced.
+- **Gate redemption:** admit once, on the current copy only, ticket QRs only.

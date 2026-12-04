@@ -21,6 +21,10 @@ import { makeBookings, signCallback } from '../src/bookings.ts';
 import { mongoBookings } from '../src/bookings-mongo.ts';
 import { makePrinting } from '../src/printing.ts';
 import { mongoPrinting } from '../src/printing-mongo.ts';
+import { mongoDevices } from '../src/devices-mongo.ts';
+import { localTestPrinter } from '../src/printer-adapter.ts';
+import { syntheticDevices } from './devices.ts';
+import { AccessError } from '../src/access.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mongoSlots } from '../src/slots-mongo.ts';
 
@@ -61,7 +65,20 @@ const actors: Record<string, any> = {
   selfReviewer: { personId: 'syn-executive-officer', assignment: ministry('catalogue-reviewer', 'syn-dist-1'), synthetic: true },
   operatorAsApprover: { personId: 'syn-registry-operator', assignment: ministry('registry-approver'), synthetic: true },
 };
-const access = { activeActor: async (session: string) => actors[session] };
+// Face/liveness step-up stand-in for the print gate (the real mechanism is exercised by the server and Chrome tests): a session counts as
+// verified for 'print:<counter>' for 120 seconds after `stepUps.set`.
+const stepUps = new Map<string, { purpose: string; at: number }>();
+const access = {
+  activeActor: async (session: string) => actors[session],
+  async requirePrintVerification(session: string, counter: string) {
+    const v = stepUps.get(session);
+    if (!v || v.purpose !== 'print:' + counter) throw new AccessError(403, 'fresh_verification_required');
+    if (clock().getTime() - v.at > 120_000) throw new AccessError(403, 'stale_verification');
+    return { actor: session, bypass: false as const, verifiedAt: new Date(v.at).toISOString() };
+  },
+  async stepUpStatus() { return { fresh: false as const }; },
+};
+const verified = (session: string, counter = 'syn-counter-01') => stepUps.set(session, { purpose: 'print:' + counter, at: clock().getTime() });
 const inject = { afterAppend: false };
 // Race hook: when set, the next catalogue/tariff transaction pauses after taking its snapshot and before its module fence.
 type Pause = { reached: () => void; release: Promise<void> };
@@ -103,8 +120,9 @@ async function services(db: Db) {
   const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...secrets, simulator: true });
   const hook = (point: 'claim' | 'supersede') => async () => { const p = race[point]; if (!p) return; race[point] = undefined; p.reached(); await p.release; };
   const printStore = await mongoPrinting(db, evidence, clock, { beforeClaim: hook('claim'), afterSupersede: hook('supersede') });
-  const printing = makePrinting(printStore, registryStore, access, { clock, qrSecret: secrets.qrSecret });
-  return { evidence: real, registryStore, registry, ticketing, offerings, slots, bookings, bookingStore, printing, printStore };
+  const testPrinter = localTestPrinter();
+  const printing = makePrinting(printStore, registryStore, access, await mongoDevices(db), testPrinter, { clock, qrSecret: secrets.qrSecret, testPrinter });
+  return { evidence: real, registryStore, registry, ticketing, offerings, slots, bookings, bookingStore, printing, printStore, testPrinter };
 }
 const status = async (run: () => Promise<unknown>) => { try { await run(); return 200; } catch (error: any) { return error.status ?? String(error.message); } };
 
@@ -720,50 +738,54 @@ await check('printing on MongoDB: 5 paid print as 3 then 2; a sixth original is 
   actors.supervisorA = { personId: 'syn-ticketing-supervisor-a', assignment: assignmentFor('ticketing-supervisor', templeA), synthetic: true };
   actors.supervisorM = { personId: 'syn-ticketing-supervisor-m', assignment: assignmentFor('ticketing-supervisor', { institution: 'syn-temple-m', jurisdiction: 'syn-dist-1' }), synthetic: true };
   actors.selfSupervisorA = { personId: 'syn-cashier-a', assignment: assignmentFor('ticketing-supervisor', templeA), synthetic: true };
+  const fixture = syntheticDevices([templeA.institution, 'syn-temple-m']);
+  await db.collection('ticketing_counters').insertMany(fixture.counters.map(c => ({ ...c })));
+  await db.collection('ticketing_printers').insertMany(fixture.printers.map(p => ({ ...p })));
+  verified('cashierA'); verified('cashierM');
   const { itemA } = slotState!;
   printSlot = (await s.slots.createSlot('officerA', { item: itemA, date: localDay(new Date(clock().getTime() + 4 * 86400_000)), start: '08:00', end: '09:00', capacity: '40' })).id;
   const receipt = await paidReceipt('cashierA', printSlot, 5);
-  const first = await s.printing.printOriginals('cashierA', { receipt: receipt.id, count: 3, requestKey: printKey() });
-  const second = await s.printing.printOriginals('cashierA', { receipt: receipt.id, count: 2, requestKey: printKey() });
+  const first = await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 3, requestKey: printKey() });
+  const second = await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 2, requestKey: printKey() });
   assert.deepEqual([...first.batch.numbers, ...second.batch.numbers], [1, 2, 3, 4, 5].map(i => receipt.number + '-' + i));
-  assert.equal(await status(() => s.printing.printOriginals('cashierA', { receipt: receipt.id, count: 1, requestKey: printKey() })), 409);
+  assert.equal(await status(() => s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 1, requestKey: printKey() })), 409);
   assert.equal((await db.collection('ticketing_receipts').findOne({ id: receipt.id }))?.originalsPrinted, 5);
   assert.equal(new Set((await ticketsOf(receipt.id)).map(t => t.qr)).size, 5);
   // Concurrency: two batches of 3 against 5, then six single prints against what is left.
   const other = await paidReceipt('cashierA', printSlot, 5);
-  const race2 = await Promise.all([3, 3].map(count => status(() => s.printing.printOriginals('cashierA', { receipt: other.id, count, requestKey: printKey() }))));
+  const race2 = await Promise.all([3, 3].map(count => status(() => s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: other.id, count, requestKey: printKey() }))));
   assert.deepEqual(race2.sort(), [200, 409]);
-  const singles = await Promise.all(Array.from({ length: 6 }, () => status(() => s.printing.printOriginals('cashierA', { receipt: other.id, count: 1, requestKey: printKey() }))));
+  const singles = await Promise.all(Array.from({ length: 6 }, () => status(() => s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: other.id, count: 1, requestKey: printKey() }))));
   assert.deepEqual(singles.filter(x => x === 200).length, 2);
   assert.deepEqual((await ticketsOf(other.id)).map(t => t.index), [1, 2, 3, 4, 5]);
   assert.equal((await db.collection('ticketing_receipts').findOne({ id: other.id }))?.originalsPrinted, 5);
   // Idempotency: the same key four times at once -> one batch.
   const third = await paidReceipt('cashierA', printSlot, 4);
   const key = printKey();
-  const same = await Promise.all(Array.from({ length: 4 }, () => s.printing.printOriginals('cashierA', { receipt: third.id, count: 2, requestKey: key }).catch(e => e)));
+  const same = await Promise.all(Array.from({ length: 4 }, () => s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: third.id, count: 2, requestKey: key }).catch(e => e)));
   const batches = same.filter(r => r.batch).map(r => r.batch.id);
   assert.equal(new Set(batches).size, 1, 'one batch');
   assert.ok(same.every(r => r.batch || r.status === 409), JSON.stringify(same.map(r => r.status ?? 'ok')));
   assert.equal((await ticketsOf(third.id)).length, 2);
-  assert.equal(await status(() => s.printing.printOriginals('cashierA', { receipt: third.id, count: 1, requestKey: key })), 409, 'reused key, different count');
+  assert.equal(await status(() => s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: third.id, count: 1, requestKey: key })), 409, 'reused key, different count');
 });
 
 await check('printing on MongoDB (forced interleaving): a print paused before its claim while another print takes the remaining originals is refused; rollback of an injected failure leaves no tickets', async () => {
   const receipt = await paidReceipt('cashierA', printSlot, 3);
   const pause = pauseAt('claim');
-  const slow = status(() => s.printing.printOriginals('cashierA', { receipt: receipt.id, count: 2, requestKey: printKey() }));
+  const slow = status(() => s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 2, requestKey: printKey() }));
   await pause.at;   // the slow print read the receipt with 0 printed and is about to claim 2
-  assert.equal(await status(() => s.printing.printOriginals('cashierA', { receipt: receipt.id, count: 2, requestKey: printKey() })), 200, 'the fast print commits first');
+  assert.equal(await status(() => s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 2, requestKey: printKey() })), 200, 'the fast print commits first');
   pause.release();
   assert.equal(await slow, 409, 'the paused print is refused on the fresh state');
   assert.deepEqual([(await db.collection('ticketing_receipts').findOne({ id: receipt.id }))?.originalsPrinted, (await ticketsOf(receipt.id)).length], [2, 2]);
   // Rollback: a failure after the batch's evidence write -> no tickets, no batch, no claim; the same key then succeeds once.
   const key = printKey();
   inject.afterAppend = true;
-  assert.match(String(await status(() => s.printing.printOriginals('cashierA', { receipt: receipt.id, count: 1, requestKey: key }))), /injected failure/);
+  assert.match(String(await status(() => s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 1, requestKey: key }))), /injected failure/);
   assert.deepEqual([(await db.collection('ticketing_receipts').findOne({ id: receipt.id }))?.originalsPrinted, (await ticketsOf(receipt.id)).length,
     await db.collection('ticketing_print_batches').countDocuments({ requestKey: key })], [2, 2, 0]);
-  assert.equal(await status(() => s.printing.printOriginals('cashierA', { receipt: receipt.id, count: 1, requestKey: key })), 200);
+  assert.equal(await status(() => s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 1, requestKey: key })), 200);
   assert.deepEqual((await ticketsOf(receipt.id)).map(t => t.index), [1, 2, 3]);
   // Unique indexes: no second ticket at a position or with an existing number.
   const [t1] = await ticketsOf(receipt.id);
@@ -773,7 +795,7 @@ await check('printing on MongoDB (forced interleaving): a print paused before it
 
 await check('reprints on MongoDB: reason required; one pending request per ticket under concurrency; self-approval and another temple refused; concurrent approvals give one copy', async () => {
   const receipt = await paidReceipt('cashierA', printSlot, 2);
-  await s.printing.printOriginals('cashierA', { receipt: receipt.id, count: 2, requestKey: printKey() });
+  await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 2, requestKey: printKey() });
   const [t1] = await ticketsOf(receipt.id);
   assert.equal(await status(() => s.printing.requestReprint('cashierA', { ticket: t1.id, reason: '' })), 400);
   const requests = await Promise.all(Array.from({ length: 5 }, () => s.printing.requestReprint('cashierA', { ticket: t1.id, reason: 'Torn at the counter' }).catch(e => e)));
@@ -793,7 +815,7 @@ await check('reprints on MongoDB: reason required; one pending request per ticke
 
 await check('reprint switch-over on MongoDB (forced interleaving): while an approval is uncommitted the old QR still verifies and the new one does not; at commit the old QR is void and the new one valid', async () => {
   const receipt = await paidReceipt('cashierA', printSlot, 1);
-  await s.printing.printOriginals('cashierA', { receipt: receipt.id, count: 1, requestKey: printKey() });
+  await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 1, requestKey: printKey() });
   const [t1] = await ticketsOf(receipt.id);
   const codeA = (await s.registryStore.temple(templeA.institution))!.registryCode;
   const request = await s.printing.requestReprint('cashierA', { ticket: t1.id, reason: 'Ink smudged' });
@@ -815,11 +837,14 @@ await check('reprint switch-over on MongoDB (forced interleaving): while an appr
   assert.equal(latest?.copy, 3);
   assert.equal((await s.printing.verify(now!.qr, codeA)).valid, false);
   assert.equal((await s.printing.verify(latest!.qr, codeA)).valid, true);
-  // Print jobs open once, even when opened concurrently; the duplicate renders with copy 3.
-  const opens = await Promise.all(Array.from({ length: 4 }, () => s.printing.printJob('cashierA', { reprint: again.id }).catch(e => e)));
-  const rendered = opens.filter(o => o.tickets);
-  assert.deepEqual([rendered.length, opens.filter(o => o.status === 409).length], [1, 3]);
-  assert.deepEqual(rendered[0].tickets.map((t: { copy: number }) => t.copy), [3]);
+  // The approved duplicate is dispatched once, even when printed concurrently; it prints copy 3 with the watermark.
+  verified('cashierA');
+  const sends = await Promise.all(Array.from({ length: 4 }, () => s.printing.printReprint('cashierA', { request: again.id, printer: 'syn-printer-01' }).catch(e => e)));
+  const sent = sends.filter(o => o.job);
+  assert.deepEqual([sent.length, sends.filter(o => o.status === 409).length], [1, 3]);
+  assert.deepEqual([sent[0].job.copies, sent[0].job.status], [[3], 'printed']);
+  assert.equal(await db.collection('ticketing_print_jobs').countDocuments({ reprintId: again.id }), 1);
+  assert.match(s.testPrinter.latest(sent[0].job.id)!.document, /data-watermark/);
 });
 
 await check('printing two temples on MongoDB: numbering per temple; another temple cannot print, request or verify', async () => {
@@ -827,9 +852,9 @@ await check('printing two temples on MongoDB: numbering per temple; another temp
   const slotM = await s.slots.createSlot('officerM', { item: itemM, date: localDay(new Date(clock().getTime() + 4 * 86400_000)), start: '08:00', end: '09:00', capacity: '5' });
   const rm = await paidReceipt('cashierM', slotM.id, 1);
   const ra = await paidReceipt('cashierA', printSlot, 1);
-  assert.equal(await status(() => s.printing.printOriginals('cashierM', { receipt: ra.id, count: 1, requestKey: printKey() })), 403);
-  await s.printing.printOriginals('cashierM', { receipt: rm.id, count: 1, requestKey: printKey() });
-  await s.printing.printOriginals('cashierA', { receipt: ra.id, count: 1, requestKey: printKey() });
+  assert.equal(await status(() => s.printing.printOriginals('cashierM', { printer: 'syn-printer-01', receipt: ra.id, count: 1, requestKey: printKey() })), 403);
+  await s.printing.printOriginals('cashierM', { printer: 'syn-printer-01', receipt: rm.id, count: 1, requestKey: printKey() });
+  await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: ra.id, count: 1, requestKey: printKey() });
   const [tm] = await ticketsOf(rm.id), [ta] = await ticketsOf(ra.id);
   assert.ok(tm.number.startsWith((await s.registryStore.temple('syn-temple-m'))!.registryCode));
   assert.equal(await status(() => s.printing.requestReprint('cashierM', { ticket: ta.id, reason: 'Cross-temple probe' })), 403);
@@ -837,6 +862,79 @@ await check('printing two temples on MongoDB: numbering per temple; another temp
   assert.equal((await s.printing.verify(ta.qr, codeM)).valid, false);
   const leaks = (await all()).filter(e => e.institution === 'syn-temple-m' && e.outcome === 'denied' && String(e.action).startsWith('ticketing.ticket'));
   assert.ok(leaks.length >= 2 && leaks.every(e => !JSON.stringify(e).includes(ta.number)));
+});
+
+await check('print gate on MongoDB: a station that is not a counter, another counter\'s printer, a missing or stale step-up are refused and evidenced; nothing is claimed or written', async () => {
+  const receipt = await paidReceipt('cashierA', printSlot, 2);
+  actors.cashierA99 = { ...actors.cashierA, assignment: { ...actors.cashierA.assignment, station: 'syn-counter-99' } };
+  actors.cashierA2 = { ...actors.cashierA, personId: 'syn-cashier-a2', assignment: { ...actors.cashierA.assignment, station: 'syn-counter-02' } };
+  verified('cashierA99', 'syn-counter-99'); verified('cashierA2', 'syn-counter-02');
+  const attempt = (who: string, printer: string) => s.printing.printOriginals(who, { printer, receipt: receipt.id, count: 1, requestKey: printKey() }).then(() => 'ok', e => e.message);
+  assert.equal(await attempt('cashierA99', 'syn-printer-01'), 'counter_not_assigned');
+  assert.equal(await attempt('cashierA2', 'syn-printer-01'), 'printer_not_assigned');
+  stepUps.delete('cashierA');
+  assert.equal(await attempt('cashierA', 'syn-printer-01'), 'fresh_verification_required');
+  verified('cashierA'); offset += 121_000;
+  assert.equal(await attempt('cashierA', 'syn-printer-01'), 'stale_verification');
+  offset = 0;
+  assert.deepEqual([(await db.collection('ticketing_receipts').findOne({ id: receipt.id }))?.originalsPrinted ?? 0, (await ticketsOf(receipt.id)).length,
+    await db.collection('ticketing_print_jobs').countDocuments({ receiptId: receipt.id })], [0, 0, 0]);
+  const reasons = (await all()).filter(e => e.action === 'ticketing.ticket.print' && e.outcome === 'denied' && e.record === receipt.id).map(e => e.reason);
+  assert.deepEqual(reasons.sort(), ['counter_not_assigned', 'fresh_verification_required', 'printer_not_assigned', 'stale_verification']);
+  verified('cashierA2', 'syn-counter-02');
+  assert.equal(await attempt('cashierA2', 'syn-printer-02'), 'ok', 'counter 02 prints on its own printer');
+});
+
+await check('print recovery on MongoDB: a job that fails before paper persists with its tickets and retries once under concurrency with the same numbers and QRs; an unknown outcome or adapter crash is never retried', async () => {
+  verified('cashierA');
+  const receipt = await paidReceipt('cashierA', printSlot, 3);
+  s.testPrinter.script('syn-printer-01', 'jam_before_paper');
+  const { job } = await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 3, requestKey: printKey() });
+  assert.equal(job!.status, 'failed_no_paper');
+  const stored = await db.collection('ticketing_print_jobs').findOne({ id: job!.id });
+  assert.deepEqual([stored?.status, stored?.attempts.map((a: { phase: string }) => a.phase)], ['failed_no_paper', ['sent', 'failed']]);
+  const before = (await ticketsOf(receipt.id)).map(t => [t.number, t.qr]);
+  assert.equal((await db.collection('ticketing_receipts').findOne({ id: receipt.id }))?.originalsPrinted, 3);
+  const retries = await Promise.all(Array.from({ length: 5 }, () => s.printing.retryJob('cashierA', { job: job!.id }).then(r => r.job.status, e => e.status)));
+  assert.deepEqual(retries.sort(), [409, 409, 409, 409, 'printed']);
+  const after = await db.collection('ticketing_print_jobs').findOne({ id: job!.id });
+  assert.deepEqual(after?.attempts.map((a: { phase: string }) => a.phase), ['sent', 'failed', 'sent', 'printed']);
+  assert.deepEqual((await ticketsOf(receipt.id)).map(t => [t.number, t.qr]), before, 'same tickets, numbers and QRs');
+  // Unknown outcome, and an adapter that throws: both become uncertain and are never retried.
+  s.testPrinter.script('syn-printer-01', 'no_response');
+  const other = await paidReceipt('cashierA', printSlot, 1);
+  const unknown = (await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: other.id, count: 1, requestKey: printKey() })).job!;
+  assert.equal(unknown.status, 'uncertain');
+  assert.equal(await status(() => s.printing.retryJob('cashierA', { job: unknown.id })), 409);
+  const send = s.testPrinter.send;
+  s.testPrinter.send = async () => { throw new Error('printer process crashed'); };
+  try {
+    const third = await paidReceipt('cashierA', printSlot, 1);
+    const crashed = (await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: third.id, count: 1, requestKey: printKey() })).job!;
+    assert.deepEqual([crashed.status, crashed.lastError], ['uncertain', 'adapter_error']);
+  } finally { s.testPrinter.send = send; }
+});
+
+await check('ticketing suspension on MongoDB: printing originals and approved duplicates of paid tickets continues with every control; new holds are refused', async () => {
+  verified('cashierM');
+  const { itemM } = slotState!;
+  const slotM = await s.slots.createSlot('officerM', { item: itemM, date: localDay(new Date(clock().getTime() + 5 * 86400_000)), start: '08:00', end: '09:00', capacity: '5' });
+  const receipt = await paidReceipt('cashierM', slotM.id, 2);
+  const suspend = await s.registry.proposeTicketing('operator', { temple: 'syn-temple-m', state: 'suspended', seva: 'on', reason: 'Synthetic suspension' });
+  await s.registry.approve('approver1', { change: suspend.change, reason: 'Synthetic decision' });
+  assert.equal((await s.registryStore.temple('syn-temple-m'))!.ticketing.state, 'suspended');
+  assert.equal(await status(() => s.slots.createHold('cashierM', { slot: slotM.id, quantity: 1, requestKey: 'suspended-m-0001' })), 409, 'no new booking');
+  stepUps.delete('cashierM');
+  assert.equal(await status(() => s.printing.printOriginals('cashierM', { printer: 'syn-printer-01', receipt: receipt.id, count: 2, requestKey: printKey() })), 403, 'step-up still required');
+  verified('cashierM');
+  const { job } = await s.printing.printOriginals('cashierM', { printer: 'syn-printer-01', receipt: receipt.id, count: 2, requestKey: printKey() });
+  assert.equal(job!.status, 'printed');
+  assert.equal(await status(() => s.printing.printOriginals('cashierM', { printer: 'syn-printer-01', receipt: receipt.id, count: 1, requestKey: printKey() })), 409, 'cap still applies');
+  const [t1] = await ticketsOf(receipt.id);
+  const request = await s.printing.requestReprint('cashierM', { ticket: t1.id, reason: 'Torn during suspension' });
+  await s.printing.decideReprint('supervisorM', { request: request.id, decision: 'approve' });
+  const duplicate = await s.printing.printReprint('cashierM', { request: request.id, printer: 'syn-printer-01' });
+  assert.deepEqual([duplicate.job.status, duplicate.job.copies], ['printed', [2]]);
 });
 
 await check('persistence: a new client reads the same registry, changes and audit chain; every event has an outbox row', async () => {
@@ -870,7 +968,7 @@ await check('persistence: a new client reads the same registry, changes and audi
     }
     assert.equal(await db2.collection('ticketing_receipts').countDocuments(), await db2.collection('ticketing_bookings').countDocuments());
     for (const [collection, index] of [['ticketing_tickets', 'ticket_number'], ['ticketing_tickets', 'one_original_per_position'], ['ticketing_print_batches', 'idempotent_print_batch'],
-      ['ticketing_reprints', 'one_pending_reprint_per_ticket']]) {
+      ['ticketing_reprints', 'one_pending_reprint_per_ticket'], ['ticketing_print_jobs', 'one_job_per_reprint'], ['ticketing_counters', 'counter_per_temple'], ['ticketing_printers', 'printer_per_temple']]) {
       assert.ok((await db2.collection(collection).indexes()).some(i => i.name === index), index);
     }
     // Originals never exceed the paid quantity; each ticket's copy history matches its current copy; one pending reprint per ticket at most.

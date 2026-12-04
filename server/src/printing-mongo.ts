@@ -3,7 +3,7 @@ import type { ClientSession, Db } from 'mongodb';
 import type { Receipt } from './bookings.ts';
 import type { mongoEvidence } from './evidence-mongo.ts';
 import { PrintRefusal } from './printing.ts';
-import type { PrintBatch, PrintStore, PrintTx, ReprintRequest, Ticket } from './printing.ts';
+import type { PrintBatch, PrintJob, PrintStore, PrintTx, ReprintRequest, Ticket } from './printing.ts';
 import { transactionRunner } from './registry-mongo.ts';
 
 const hidden = { projection: { _id: 0 } };
@@ -15,6 +15,7 @@ export async function mongoPrinting(db: Db, evidence: Awaited<ReturnType<typeof 
   const tickets = db.collection<Ticket>('ticketing_tickets');
   const batches = db.collection<PrintBatch>('ticketing_print_batches');
   const reprints = db.collection<ReprintRequest>('ticketing_reprints');
+  const jobs = db.collection<PrintJob>('ticketing_print_jobs');
   await Promise.all([
     tickets.createIndex({ id: 1 }, { unique: true }),
     tickets.createIndex({ institution: 1, number: 1 }, { unique: true, name: 'ticket_number' }),
@@ -25,6 +26,10 @@ export async function mongoPrinting(db: Db, evidence: Awaited<ReturnType<typeof 
     reprints.createIndex({ id: 1 }, { unique: true }),
     reprints.createIndex({ ticketId: 1 }, { unique: true, name: 'one_pending_reprint_per_ticket', partialFilterExpression: { status: 'pending' } }),
     reprints.createIndex({ institution: 1, status: 1, requestedAt: 1 }),
+    jobs.createIndex({ id: 1 }, { unique: true }),
+    jobs.createIndex({ receiptId: 1, createdAt: 1 }),
+    // A reprint is dispatched once: at most one job per reprint request.
+    jobs.createIndex({ reprintId: 1 }, { unique: true, name: 'one_job_per_reprint', partialFilterExpression: { kind: 'reprint' } }),
   ]);
   const transaction = transactionRunner(db);
   const duplicate = (error: unknown, index: string) => error instanceof MongoServerError && error.code === 11000 && String(error.message).includes(index);
@@ -59,11 +64,14 @@ export async function mongoPrinting(db: Db, evidence: Awaited<ReturnType<typeof 
       if (ok) await hooks.afterSupersede?.();
       return ok;
     },
-    async claimRender(kind, id, at, by) {
-      const collection = (kind === 'batch' ? batches : reprints) as typeof batches;
-      return (await collection.updateOne({ id, rendered: false }, { $set: { rendered: true, renderedAt: at, renderedBy: by } }, { session })).modifiedCount === 1;
+    async claimReprintDispatch(id, at, jobId) {
+      return (await reprints.updateOne({ id, status: 'approved', dispatched: false }, { $set: { dispatched: true, dispatchedAt: at, jobId } }, { session })).modifiedCount === 1;
     },
-    batch: id => batches.findOne({ id }, { ...hidden, session }),
+    async insertJob(job) { await jobs.insertOne({ ...job }, { session, forceServerObjectId: true }); },
+    job: id => jobs.findOne({ id }, { ...hidden, session }),
+    async setJob(id, from, patch, attempt) {
+      return (await jobs.updateOne({ id, status: { $in: from } }, { $set: patch, $push: { attempts: attempt } }, { session })).modifiedCount === 1;
+    },
     async append(event) { await evidence.append(event, session); },
   });
   return {
@@ -75,6 +83,8 @@ export async function mongoPrinting(db: Db, evidence: Awaited<ReturnType<typeof 
     batches: receiptId => batches.find({ receiptId }, hidden).sort({ at: 1 }).toArray(),
     reprint: id => reprints.findOne({ id }, hidden),
     reprints: filter => reprints.find(Object.fromEntries(Object.entries(filter).filter(([, v]) => v !== undefined)), hidden).sort({ requestedAt: 1 }).limit(500).toArray(),
+    job: id => jobs.findOne({ id }, hidden),
+    jobs: receiptId => jobs.find({ receiptId }, hidden).sort({ createdAt: 1 }).toArray(),
     async record(event) { await evidence.append(event); },
   };
 }

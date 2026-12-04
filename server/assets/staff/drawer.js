@@ -121,6 +121,16 @@ if (initial) {
 }
 
 const formErrors = {
+  fresh_verification_required: 'A fresh face check at this counter is required before printing. Use “Verify face to print”.',
+  stale_verification: 'The face check has expired (2 minutes). Verify your face again to print.',
+  counter_not_assigned: 'Your assignment has no counter at this temple, so it cannot print.',
+  printer_not_assigned: 'That printer is not assigned to your counter.',
+  counter_mismatch: 'This print job belongs to another counter.',
+  print_job_not_retryable: 'This print job cannot be retried.',
+  print_outcome_unknown_use_reprint: 'The printer may have produced paper. Replace a missing ticket through a reprint request.',
+  reprint_already_printed: 'This approved duplicate has already been printed.',
+  reprint_not_approved: 'This reprint has not been approved.',
+  printer_unavailable: 'No printer service is available.',
   print_cap_reached: 'All paid tickets have already been printed, or fewer are left than requested. Replace a ticket with a reprint.',
   invalid_count: 'Enter a number of tickets between 1 and the number left to print.',
   request_key_reused: 'This print form is out of date. Reopen the drawer and try again.',

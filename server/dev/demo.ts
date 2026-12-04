@@ -29,6 +29,8 @@ import { makeBookings } from '../src/bookings.ts';
 import { memoryBookings } from './bookings.ts';
 import { makePrinting } from '../src/printing.ts';
 import { memoryPrinting } from './printing.ts';
+import { memoryDevices, syntheticDevices } from './devices.ts';
+import { localTestPrinter } from '../src/printer-adapter.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
 export const demoLogin = 'demo';
@@ -41,6 +43,7 @@ export const demoRegistryApprover = 'demo-registry-approver';
 export const demoCataloguePublisher = 'demo-catalogue-publisher';
 export const demoCatalogueReviewer = 'demo-catalogue-reviewer';
 export const demoTicketingSupervisor = 'demo-ticketing-supervisor';
+export const demoSecondCounter = 'demo-second-counter';
 
 function demoAssignments(): Assignment[] {
   const template = Object.fromEntries(developmentAssignments('x', 'y').map(item => [item.role, item.permissions]));
@@ -111,7 +114,16 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     id: demoTicketingSupervisor, personId: demoTicketingSupervisor, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: approvalPlaces.map(place => assignmentFor('ticketing-supervisor', place)),
   };
-  const accounts = new Map([[account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
+  // Counter personas for printing refusals: the same temple's cashier role at counter 02 (has a printer), 03 (no printer) and 99 (no such
+  // counter). The synthetic roster's cashier works at counter 01; the demo roster's at counter-demo-01.
+  const cashierAt = (base: Assignment | undefined, station: string, suffix: string): Assignment[] => base ? [{ ...base, id: base.id + '@' + suffix, station }] : [];
+  const firstCashier = (syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments()).find(a => a.role === 'cashier');
+  const prefix = syntheticRoster(env) ? 'syn-counter-' : 'counter-demo-';
+  const secondCounter: Account = {
+    id: demoSecondCounter, personId: demoSecondCounter, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: [...cashierAt(firstCashier, prefix + '02', 'counter-02'), ...cashierAt(firstCashier, prefix + '03', 'counter-03'), ...cashierAt(firstCashier, prefix + '99', 'counter-99')],
+  };
+  const accounts = new Map([[account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
     [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer]]);
   const attempts = new Map<string, Attempt>(); const used = new Set<string>(); const sessions = new Map<string, Session>(); const audit: Audit[] = [];
   const store: Store = {
@@ -134,7 +146,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const credentials: CredentialStore = {
     async find(field, value) {
       if (field === 'login' && value === demoApprover) return approverCredential;
-      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor].includes(value)) return { accountId: value, login: value, passwordHash };
+      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter].includes(value)) return { accountId: value, login: value, passwordHash };
       return (field === 'login' ? credential.login : credential.demoOtpPhone) === value ? credential : null;
     },
     async limit(key, now, maximum) { const slot = key + ':' + Math.floor(now.getTime() / 60000); const count = (limits.get(slot) ?? 0) + 1; limits.set(slot, count); return count <= maximum; },
@@ -171,9 +183,14 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     published: id => offeringStore.definitionsById.get(id)?.status === 'published', clock });
   const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...bookingSecrets, simulator: true });
   const printStore = memoryPrinting(evidence, registryStore.serial, { receipts: bookingStore.receiptsById, clock });
-  const printing = makePrinting(printStore, registryStore, access, { clock, qrSecret: bookingSecrets.qrSecret });
+  // Synthetic counters and printers (counter 01 and 02 with a printer each, 03 without) and the local test printer: no device is reached.
+  const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster().temples.map(t => t.institution).concat(temples.map(t => t.institution)))
+    : syntheticDevices(demoTemples.map(t => t.institution), 'counter-demo-', 'printer-demo-');
+  const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers);
+  const testPrinter = localTestPrinter({ spool: env.MYPRAYER_TEST_PRINTER_SPOOL });
+  const printing = makePrinting(printStore, registryStore, access, devices, testPrinter, { clock, qrSecret: bookingSecrets.qrSecret, testPrinter });
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing);
-  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing };
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {
@@ -201,7 +218,7 @@ if (import.meta.main) {
     console.log('Tariff approver login: ' + demoApprover + ' (same local demo password)');
     console.log('Registry logins: ' + demoRegistryOperator + ', ' + demoRegistryApprover + ' (same local demo password)');
     console.log('Catalogue logins: ' + demoCataloguePublisher + ', ' + demoCatalogueReviewer + ' (same local demo password)');
-    console.log('Reprint approver login: ' + demoTicketingSupervisor + ' (same local demo password)');
+    console.log('Reprint approver login: ' + demoTicketingSupervisor + '; other-counter cashier: ' + demoSecondCounter + ' (same local demo password)');
     console.log('Assignments: ' + demoAssignments().map(a => a.id).join(', '));
   }, error => { console.error(String(error instanceof Error ? error.message : error)); process.exitCode = 1; });
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import test from 'node:test';
-import { createDemo, demoApprover, demoLogin, demoPerson, demoTicketingSupervisor } from '../dev/demo.ts';
+import { createDemo, demoApprover, demoLogin, demoPerson, demoSecondCounter, demoTicketingSupervisor } from '../dev/demo.ts';
 import { forwardOutbox, verifyChain } from '../src/evidence.ts';
 import { signCallback } from '../src/bookings.ts';
 import { bookingWorld } from './booking-world.ts';
@@ -235,32 +235,54 @@ test('ticket/receipt: the QR verifies against the server and an altered or forei
   const foreignKey = prefix + '.' + payload + '.' + createHmac('sha256', 'x'.repeat(64)).update(prefix + '.' + payload).digest('base64url');
   assert.equal((await verify(foreignKey, w.code('a'))).valid, false);
 });
-todo('print: printing happens on a named counter and printer assigned to the cashier, with fresh face/liveness step-up', 'RN-18.11-identity');
 // Shared: one paid booking of `quantity` at temple A, all originals printed by the temple A cashier.
 async function printed(quantity: number) {
   const w = await bookingWorld();
   await w.capture('a', await w.order('a', (await w.hold('a', quantity)).id));
   const [receipt] = w.receipts('a');
-  const r = await w.h.request('/v1/ticketing/prints', w.cashier.a, { receipt: receipt.id, count: quantity, requestKey: 'journey-print-0001' });
+  assert.equal((await w.h.stepUp(w.cashier.a, 'print:syn-counter-01')).status, 200);
+  const r = await w.h.request('/v1/ticketing/prints', w.cashier.a, { receipt: receipt.id, count: quantity, requestKey: 'journey-print-0001', printer: 'syn-printer-01' });
   assert.equal(r.status, 201, r.text);
   const tickets = [...w.h.printStore.ticketsById.values()].sort((x, y) => x.index - y.index);
   return { w, receipt, tickets };
 }
 
+test('print: printing happens on a named counter and printer assigned to the cashier, with fresh face/liveness step-up [RN-18.11-identity]', async () => {
+  const w = await bookingWorld();
+  await w.capture('a', await w.order('a', (await w.hold('a', 2)).id));
+  const [receipt] = w.receipts('a');
+  const print = (printer: string, key: string) => w.h.request('/v1/ticketing/prints', w.cashier.a, { receipt: receipt.id, count: 1, requestKey: key, printer });
+  assert.equal((await print('syn-printer-01', 'journey-named-0001')).json().error, 'fresh_verification_required', 'no face check yet');
+  assert.equal((await w.h.stepUp(w.cashier.a, 'print:syn-counter-01')).status, 200);
+  assert.equal((await print('syn-printer-02', 'journey-named-0002')).json().error, 'printer_not_assigned', 'printer of another counter');
+  const ok = await print('syn-printer-01', 'journey-named-0003');
+  assert.deepEqual([ok.status, ok.json().job.counterId, ok.json().job.printerId, ok.json().job.status], [201, 'syn-counter-01', 'syn-printer-01', 'printed']);
+  const allowed = (await w.h.events()).find(e => e.action === 'ticketing.ticket.print' && e.outcome === 'allowed')!;
+  assert.deepEqual([allowed.detail?.counter, allowed.detail?.printer, typeof allowed.detail?.stepUpVerifiedAt], ['syn-counter-01', 'syn-printer-01', 'string']);
+  w.h.advance(121_000);
+  assert.equal((await print('syn-printer-01', 'journey-named-0004')).json().error, 'stale_verification');
+});
+
 test('print: an out-of-scope counter or unassigned cashier cannot print [RN-18.11-identity]', async () => {
   const w = await bookingWorld();
   await w.capture('a', await w.order('a', (await w.hold('a', 2)).id));
   const [receipt] = w.receipts('a');
-  const body = (key: string) => ({ receipt: receipt.id, count: 1, requestKey: key });
+  const body = (key: string) => ({ receipt: receipt.id, count: 1, requestKey: key, printer: 'syn-printer-01' });
   // Another temple's cashier, and staff of the same temple whose assignment has no print permission (a gate verifier, a ticketing supervisor).
   const outsiders = [w.cashier.b, await w.h.signIn(demoLogin, 'gate-verifier@temple-a'), await w.h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-a')];
   for (const [i, who] of outsiders.entries()) {
     const r = await w.h.request('/v1/ticketing/prints', who, body('journey-outsider-' + i));
     assert.deepEqual([r.status, r.json().error], [403, 'permission_denied'], 'outsider ' + i);
   }
+  // Same temple, but out of scope at the counter: a station that is not a counter, or a counter without a printer.
+  const noCounter = await w.h.signIn(demoSecondCounter, 'cashier@temple-a@counter-99');
+  assert.equal((await w.h.request('/v1/ticketing/prints', noCounter, body('journey-outsider-3'))).json().error, 'counter_not_assigned');
+  const noPrinter = await w.h.signIn(demoSecondCounter, 'cashier@temple-a@counter-03');
+  assert.equal((await w.h.request('/v1/ticketing/prints', noPrinter, { ...body('journey-outsider-4'), printer: 'syn-printer-03' })).json().error, 'printer_not_assigned');
   assert.equal(w.h.printStore.ticketsById.size, 0);
   const denials = (await w.h.events()).filter(e => e.action === 'ticketing.ticket.print' && e.outcome === 'denied');
-  assert.equal(denials.length, 3);
+  assert.equal(denials.length, 5);
+  assert.equal((await w.h.stepUp(w.cashier.a, 'print:syn-counter-01')).status, 200);
   assert.equal((await w.h.request('/v1/ticketing/prints', w.cashier.a, body('journey-insider-0'))).status, 201);
 });
 
@@ -276,9 +298,11 @@ test('reprint: needs a recorded reason and independent supervisor approval, and 
   assert.deepEqual([approval.detail?.reason, approval.detail?.requestedBy], ['Ticket damaged by rain', request.requestedBy]);
   assert.notEqual(approval.actor, request.requestedBy, 'approved by a different person');
   assert.match(String(approval.detail?.authorityReference), /^SYN-AUTH-ticketing-supervisor-ticket\.reprint\.approve$/);
-  const page = await h.request('/temple/print?reprint=' + request.id, w.cashier.a);
-  assert.match(page.text, /data-watermark/);
-  assert.match(page.text, /DUPLICATE · copy 2/);
+  const duplicate = await h.request('/v1/ticketing/reprints/print', w.cashier.a, { request: request.id, printer: 'syn-printer-01' });
+  assert.equal(duplicate.status, 201, duplicate.text);
+  const page = h.testPrinter.latest(duplicate.json().job.id)!.document;
+  assert.match(page, /data-watermark/);
+  assert.match(page, /DUPLICATE · copy 2/);
   const verify = async (qr: string) => (await h.request(`/v1/public/temples/${w.code('a')}/receipts/verify?qr=${encodeURIComponent(qr)}`)).json();
   assert.equal((await verify(ticket.qr)).reason, 'superseded');
   assert.equal((await verify(h.printStore.ticketsById.get(ticket.id)!.qr)).ticket.duplicate, true);
