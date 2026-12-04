@@ -21,6 +21,7 @@ import { mongoBookings } from './bookings-mongo.ts';
 import { makePrinting } from './printing.ts';
 import { mongoPrinting } from './printing-mongo.ts';
 import { mongoDevices } from './devices-mongo.ts';
+import { makeDeviceAdmin } from './device-admin.ts';
 import { localTestPrinter } from './printer-adapter.ts';
 import { makeAdmission } from './admission.ts';
 import { mongoAdmission } from './admission-mongo.ts';
@@ -94,16 +95,26 @@ async function launch() {
     const testPrinter = process.env.MYPRAYER_TEST_PRINTER === 'local' ? localTestPrinter() : undefined;
     // Expiry sweep: each expired hold closes once and returns its places once (closeHold is conditional on status 'active').
     setInterval(() => { slots.expireDue().catch(() => console.error('hold_expiry_failed')); }, 30_000).unref();
+    // Counters and printers: one store for printing and for their administration (changes are evidenced in the same transaction).
+    const devices = await mongoDevices(database, evidence);
+    const staffAt = async (institution: string) => {
+      const now = new Date();
+      const holders = await database.collection<{ personId: string; enabled: boolean; assignments: { institution: string; station?: string; role: string; revoked?: boolean; validUntil?: Date }[] }>('staff_accounts')
+        .find({ enabled: true, assignments: { $elemMatch: { institution, station: { $exists: true } } } }, { projection: { _id: 0, personId: 1, assignments: 1 } }).limit(500).toArray();
+      return holders.flatMap(a => a.assignments.filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > now))
+        .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
+    };
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,
-      bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, await mongoDevices(database), testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter }) : undefined,
+      bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, devices, testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter }) : undefined,
       bookings ? makeAdmission(await mongoAdmission(database, evidence), registryStore, access, { qrSecret: process.env.MYPRAYER_QR_SECRET! }) : undefined,
       // Refunds need a refund provider; only the local synthetic one exists, and only with the local payment simulator (never in production).
       bookings && simulator ? makeRefunds(await mongoRefunds(database, evidence), access, localRefundProvider()) : undefined,
       // Auditor lineage and reporting reconciliation read the shared mart deduplicated (FINAL) when it is configured.
       process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
-        mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined);
+        mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,
+      bookings ? makeDeviceAdmin(devices, access, { staffAt }) : undefined);
     // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
     let forwarder: NodeJS.Timeout | undefined;
     if (process.env.CLICKHOUSE_URL) {

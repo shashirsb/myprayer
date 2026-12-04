@@ -1,0 +1,36 @@
+// Right-drawer page for counter and printer administration (temple workspace, area "device").
+import { drawer, escapeHtml } from './drawer.ts';
+import type { makeDeviceAdmin } from './device-admin.ts';
+
+export const devicesUrl = '/temple?area=device';
+type Overview = Awaited<ReturnType<ReturnType<typeof makeDeviceAdmin>['overview']>>;
+const hidden = (name: string, value: string | number) => `<input type="hidden" name="${name}" value="${escapeHtml(String(value))}">`;
+const form = (action: string, name: string, fields: string, label: string) =>
+  `<form data-drawer-form data-form="${name}" action="${action}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
+const reasonField = (label = 'Reason') => `<label>${label} <input type="text" name="reason" minlength="5" maxlength="300" required></label>`;
+const state = (s: string, why?: string) => s === 'active' ? 'Active' : 'Disabled' + (why ? ' · ' + escapeHtml(why) : '');
+
+export function devicesDrawer(o: Overview) {
+  const active = o.counters.filter(c => c.status === 'active');
+  const toggle = (kind: 'counter' | 'printer', d: { id: string; status: string; version: number }) => !o.canManage ? '' :
+    form('/v1/devices/status', `${kind}-${d.status === 'active' ? 'disable' : 'enable'}`, hidden('kind', kind) + hidden('id', d.id) + hidden('version', d.version) +
+      hidden('status', d.status === 'active' ? 'disabled' : 'active') + reasonField(), d.status === 'active' ? `Disable ${kind}` : `Re-enable ${kind}`);
+  const assign = (p: { id: string; status: string; version: number; counterId?: string }) => !o.canManage || p.status !== 'active' ? '' :
+    form('/v1/devices/printers/assign', 'printer-assign', hidden('printer', p.id) + hidden('version', p.version) +
+      `<label>${p.counterId ? 'Move to counter' : 'Assign to counter'} <select name="counter" required>${active.filter(c => c.id !== p.counterId)
+        .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.id)})</option>`).join('')}</select></label>` + reasonField(), p.counterId ? 'Move printer' : 'Assign printer');
+  const printer = (p: Overview['unassigned'][number]) => `<li data-printer="${escapeHtml(p.id)}" data-printer-status="${p.status}" data-printer-counter="${escapeHtml(p.counterId ?? '')}">` +
+    `<strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.id)}) · local test adapter · ${state(p.status, p.disabledReason)}${assign(p)}${toggle('printer', p)}</li>`;
+  const counters = o.counters.map(c => `<section class="device-counter" data-counter="${escapeHtml(c.id)}" data-counter-status="${c.status}">` +
+    `<h3>${escapeHtml(c.name)} <small>(${escapeHtml(c.id)})</small></h3><p>${state(c.status, c.disabledReason)}</p>` +
+    `<h4>Printers</h4>${c.printers.length ? `<ul>${c.printers.map(printer).join('')}</ul>` : '<p data-no-printer>No printer assigned: cashiers here cannot print.</p>'}` +
+    `<h4>Staff stationed here</h4>${c.staff.length ? `<ul data-staff>${c.staff.map(s => `<li>${escapeHtml(s.personId)} · ${escapeHtml(s.role)}</li>`).join('')}</ul>` : '<p data-no-staff>None. Staff reach a counter through their staff assignment.</p>'}` +
+    `${toggle('counter', c)}</section>`).join('');
+  const register = !o.canRegister ? '' : `<section data-device-register><h3>Register</h3>` +
+    form('/v1/devices/counters', 'counter-register', '<label>Counter ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required></label><label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label>', 'Register counter') +
+    form('/v1/devices/printers', 'printer-register', '<label>Printer ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required></label><label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label><p>Adapter: local test printer (real printer adapters are not yet approved).</p>', 'Register printer') + '</section>';
+  const body = `<div data-devices data-can-register="${o.canRegister}" data-can-manage="${o.canManage}">${register}` +
+    (o.unassigned.length ? `<section data-unassigned><h3>Printers not assigned to a counter</h3><ul>${o.unassigned.map(printer).join('')}</ul></section>` : '') +
+    `<h3>Counters (${o.counters.length})</h3>${counters || '<p>No counters registered.</p>'}</div>`;
+  return drawer({ id: 'devices-title', title: 'Counters and printers', subtitle: 'Register, assign and disable for this temple; every change is audited', close: '/temple', body });
+}

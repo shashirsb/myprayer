@@ -7,7 +7,8 @@ const base = process.env.DEMO_URL ?? 'http://localhost:8090';
 const login = process.env.DEMO_LOGIN ?? 'demo', password = process.env.DEMO_PASSWORD ?? 'Demo-Local-Only-2026';
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_BIN ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const results = [];
-const check = async (name, fn) => { try { await fn(); results.push({ name, ok: true }); } catch (error) { results.push({ name, ok: false, error: String(error.message).slice(0, 300) }); } };
+// ONLY=<text> runs just the checks whose name contains it (for focused local reruns); the full run is the default.
+const check = async (name, fn) => { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; try { await fn(); results.push({ name, ok: true }); } catch (error) { results.push({ name, ok: false, error: String(error.message).slice(0, 300) + (error.stack ? " @ " + (error.stack.split("\n").find(l => l.includes("test-ui.mjs")) ?? "").trim() : "") }); } };
 const imagesOk = page => page.evaluate(() => [...document.images].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 && i.naturalHeight > 0 })));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -830,6 +831,112 @@ await check('refunds: a paid booking refunded by an independent approver is refu
     await shot(auditor, 'l3-lineage-refund-gate', 'Lineage step 3: downstream — printing, refund request and independent approval, payout, and the gate refusing the refunded ticket');
     // A cashier cannot read lineage.
     assert.equal(await counter.evaluate(async n => (await fetch('/v1/audit/lineage?receipt=' + encodeURIComponent(n))).status, number), 403);
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+await check('devices: support registers a counter and printer; the supervisor assigns and disables in the drawer; the cashier prints only where administration allows; all audited', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
+  const [support, supervisor, counter, officer] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [support, supervisor, counter, officer]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = 'dialog[open]';
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const submit = async (page, formSel, fields) => {
+    for (const [name, value] of Object.entries(fields)) {
+      const el = await page.$(`${formSel} [name=${name}]`);
+      if ((await el.evaluate(e => e.tagName)) === 'SELECT') await page.select(`${formSel} [name=${name}]`, value); else { await el.click({ clickCount: 3 }); await el.type(value); }
+    }
+    await page.click(`${formSel} button[type=submit]`);
+    await wait(700);
+    const err = await page.$eval(`${formSel} [data-form-error]`, e => e.textContent).catch(() => '');
+    assert.equal(err, '', 'form error: ' + err);
+  };
+  const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
+  if (!process.env.ONLY) await wait(61000);   // a fresh sign-in window: earlier checks use the same demo login (5 sign-ins per minute)
+  try {
+    // 1. Device support registers a counter and a test printer in the drawer.
+    await patient(support, 'device-support');
+    await support.goto(base + '/temple?area=device', { waitUntil: 'load' });
+    await support.waitForSelector(dialog + ' [data-devices][data-can-register="true"]');
+    await submit(support, dialog + ' form[data-form="counter-register"]', { id: 'counter-demo-04', name: 'Counter 4 (east gate)' });
+    await support.waitForSelector(dialog + ' [data-counter="counter-demo-04"]');
+    await submit(support, dialog + ' form[data-form="printer-register"]', { id: 'printer-demo-09', name: 'Counter 1 spare test printer' });
+    await support.waitForSelector(dialog + ' [data-unassigned] [data-printer="printer-demo-09"]');
+    assert.equal(await support.$(dialog + ' form[data-form="printer-assign"]'), null, 'device support cannot assign');
+    await support.$eval(dialog + ' [data-unassigned]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(support, 'd1-registered', 'Devices step 1: device support registered Counter 4 and a spare test printer; the printer starts unassigned; no assign or disable controls for this role');
+    // A cashier has no device area.
+    await patient(counter, 'counter');
+    assert.equal((await counter.goto(base + '/temple?area=device', { waitUntil: 'load' })).status(), 404);
+    // 2. The ticketing supervisor assigns the new printer to Counter 1 and disables Counter 1's original printer.
+    await patient(supervisor, 'ticketing-supervisor@kabbalamma-demo', 'demo-ticketing-supervisor');
+    await supervisor.goto(base + '/temple?area=device', { waitUntil: 'load' });
+    await supervisor.waitForSelector(dialog + ' [data-devices][data-can-manage="true"]');
+    await submit(supervisor, `${dialog} [data-printer="printer-demo-09"] form[data-form="printer-assign"]`, { counter: 'counter-demo-01', reason: 'Spare printer for counter 1' });
+    await supervisor.waitForSelector(`${dialog} [data-counter="counter-demo-01"] [data-printer="printer-demo-09"]`);
+    await submit(supervisor, `${dialog} [data-printer="printer-demo-01"] form[data-form="printer-disable"]`, { reason: 'Paper feed jammed' });
+    await supervisor.waitForSelector(`${dialog} [data-printer="printer-demo-01"][data-printer-status="disabled"]`);
+    await supervisor.$eval(`${dialog} [data-counter="counter-demo-01"]`, el => el.scrollIntoView({ block: 'start' }));
+    await shot(supervisor, 'd2-assigned-disabled', 'Devices step 2: supervisor assigned the spare printer to Counter 1 and disabled the jammed printer, with reasons; the cashier stationed here is listed');
+    assert.ok(!(await supervisor.content()).includes('sample-b-demo'), 'another temple is not shown');
+    // 3. The cashier prints on the spare printer; the disabled printer is refused.
+    await patient(officer, 'temple-executive');
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => (links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))
+      ?? links.find(a => a.textContent.includes('publicly listed')))?.getAttribute('href'));
+    assert.ok(itemHref, 'a publicly listed offering exists (created by the catalogue checks)');
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: ist(5), start: '11:00', end: '12:00', capacity: '10' })).body.slot.id;
+    const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 2, requestKey: 'browser-device-hold-01' })).body.hold;
+    const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
+    await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    await counter.evaluate(async () => {
+      const frame = s => '/9j/' + btoa('synthetic-' + s).replace(/=+$/, '');
+      await fetch('/v1/step-up/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01' }) });
+      await fetch('/v1/step-up/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01', frames: [frame('front'), frame('turn')] }) });
+    });
+    await counter.reload({ waitUntil: 'load' });
+    const offeredPrinters = () => counter.$$eval(dialog + ' [name=printer]', els => els.flatMap(e => e.tagName === 'SELECT' ? [...e.options].map(o => o.value) : [e.value]));
+    const offered = await offeredPrinters();
+    assert.deepEqual(offered, ['printer-demo-09'], 'only the active printer of this counter is offered');
+    await counter.$eval(dialog + ' [data-printing]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(counter, 'd3-cashier-offered-spare', 'Devices step 3: at Counter 1 the cashier is offered only the spare printer (the jammed one is disabled)');
+    const refused = await post(counter, '/v1/ticketing/prints', { receipt, count: 1, requestKey: 'browser-device-print-01', printer: 'printer-demo-01' });
+    assert.deepEqual([refused.status, refused.body.error], [403, 'printer_not_assigned']);
+    const printed = await post(counter, '/v1/ticketing/prints', { receipt, count: 1, requestKey: 'browser-device-print-02', printer: 'printer-demo-09' });
+    assert.equal(printed.status, 201, JSON.stringify(printed.body));
+    const printTab = await contexts[2].newPage(); await printTab.setViewport({ width: 900, height: 900 });
+    await printTab.goto(base + '/v1/dev/test-printer/jobs/' + printed.body.job.id, { waitUntil: 'load' });
+    await shot(printTab, 'd4-printed-on-spare', 'Devices step 4: local test printer output from the spare printer at Counter 1 (ticket 1 of 2, original)');
+    await printTab.close();
+    // 4. The supervisor disables Counter 1: nothing prints there; re-enabling restores printing.
+    await supervisor.reload({ waitUntil: 'load' });
+    await submit(supervisor, `${dialog} [data-counter="counter-demo-01"] > form[data-form="counter-disable"]`, { reason: 'Cash audit at counter 1' });
+    await supervisor.waitForSelector(`${dialog} [data-counter="counter-demo-01"][data-counter-status="disabled"]`);
+    const blocked = await post(counter, '/v1/ticketing/prints', { receipt, count: 1, requestKey: 'browser-device-print-03', printer: 'printer-demo-09' });
+    assert.deepEqual([blocked.status, blocked.body.error], [403, 'counter_not_assigned']);
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    assert.deepEqual(await offeredPrinters(), []);
+    await counter.$eval(dialog + ' [data-printing]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(counter, 'd5-counter-disabled', 'Devices step 5: Counter 1 disabled by the supervisor — the cashier is offered no printer and the server refuses printing');
+    await submit(supervisor, `${dialog} [data-counter="counter-demo-01"] > form[data-form="counter-enable"]`, { reason: 'Cash audit complete' });
+    await submit(supervisor, `${dialog} [data-printer="printer-demo-01"] form[data-form="printer-enable"]`, { reason: 'Paper feed fixed' });
+    await supervisor.waitForSelector(`${dialog} [data-counter="counter-demo-01"][data-counter-status="active"]`);
+    const again = await post(counter, '/v1/ticketing/prints', { receipt, count: 1, requestKey: 'browser-device-print-04', printer: 'printer-demo-01' });
+    assert.equal(again.status, 201, JSON.stringify(again.body));
+    // 5. Audit: the temple auditor sees every device change with its reason.
+    const auditorCtx = await browser.createBrowserContext(); contexts.push(auditorCtx);   // its own context: no other signed-in session
+    const auditor = await auditorCtx.newPage(); await auditor.setViewport({ width: 1280, height: 900 });
+    await patient(auditor, 'auditor-temple');
+    const events = await auditor.evaluate(async () => (await (await fetch('/v1/audit/events')).json()).events.filter(e => e.action.startsWith('ticketing.device.')));
+    const summary = events.map(e => `${e.action}:${e.outcome}:${e.detail?.reason ?? ''}`);
+    for (const expected of ['ticketing.device.counter.register:allowed:', 'ticketing.device.printer.register:allowed:', 'ticketing.device.printer.assign:allowed:Spare printer for counter 1',
+      'ticketing.device.status:allowed:Paper feed jammed', 'ticketing.device.status:allowed:Cash audit at counter 1', 'ticketing.device.status:allowed:Cash audit complete', 'ticketing.device.status:allowed:Paper feed fixed'])
+      assert.ok(summary.includes(expected), expected + ' in ' + summary.join(' | '));
+    await supervisor.$eval(`${dialog} [data-counter="counter-demo-01"]`, el => el.scrollIntoView({ block: 'start' }));
+    await shot(supervisor, 'd6-restored', 'Devices step 6: counter and jammed printer re-enabled with reasons; printing resumed; all seven changes are in the audit trail');
   } finally {
     await Promise.all(contexts.map(c => c.close()));
   }

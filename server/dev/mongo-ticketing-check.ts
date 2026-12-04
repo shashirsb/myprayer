@@ -26,6 +26,7 @@ import { mongoBookings } from '../src/bookings-mongo.ts';
 import { makePrinting } from '../src/printing.ts';
 import { mongoPrinting } from '../src/printing-mongo.ts';
 import { mongoDevices } from '../src/devices-mongo.ts';
+import { makeDeviceAdmin } from '../src/device-admin.ts';
 import { localTestPrinter } from '../src/printer-adapter.ts';
 import { syntheticDevices } from './devices.ts';
 import { AccessError } from '../src/access.ts';
@@ -130,13 +131,15 @@ async function services(db: Db) {
   const hook = (point: 'claim' | 'supersede') => async () => { const p = race[point]; if (!p) return; race[point] = undefined; p.reached(); await p.release; };
   const printStore = await mongoPrinting(db, evidence, clock, { beforeClaim: hook('claim'), afterSupersede: hook('supersede') });
   const testPrinter = localTestPrinter();
-  const printing = makePrinting(printStore, registryStore, access, await mongoDevices(db), testPrinter, { clock, qrSecret: secrets.qrSecret, testPrinter });
+  const devices = await mongoDevices(db, evidence);
+  const deviceAdmin = makeDeviceAdmin(devices, access, { clock });
+  const printing = makePrinting(printStore, registryStore, access, devices, testPrinter, { clock, qrSecret: secrets.qrSecret, testPrinter });
   const admissionStore = await mongoAdmission(db, evidence, clock, { beforeRedeem: async () => { const p = race.redeem; if (!p) return; race.redeem = undefined; p.reached(); await p.release; } });
   const admission = makeAdmission(admissionStore, registryStore, access, { clock, qrSecret: secrets.qrSecret });
   const refundProvider = localRefundProvider();
   const refundStore = await mongoRefunds(db, evidence, clock, { beforeRevoke: async () => { const p = race.revoke; if (!p) return; race.revoke = undefined; p.reached(); await p.release; } });
   const refunds = makeRefunds(refundStore, access, refundProvider, { clock });
-  return { evidence: real, registryStore, registry, ticketing, offerings, slots, bookings, bookingStore, printing, printStore, testPrinter, admission, refunds, refundProvider };
+  return { evidence: real, registryStore, registry, ticketing, offerings, slots, bookings, bookingStore, printing, printStore, testPrinter, admission, refunds, refundProvider, devices, deviceAdmin };
 }
 const status = async (run: () => Promise<unknown>) => { try { await run(); return 200; } catch (error: any) { return error.status ?? String(error.message); } };
 
@@ -1239,6 +1242,48 @@ await check('persistence: a new client reads the same registry, changes and audi
     console.log(JSON.stringify({ evidenceEvents: events.length, registry: await db2.collection('temple_registry').countDocuments(),
       changes: await db2.collection('temple_registry_changes').countDocuments() }));
   } finally { await second.close(); }
+});
+
+await check('device administration on MongoDB: register, assign, move, disable; concurrent moves and registrations have one winner; a failed evidence append rolls the change back; another temple is refused', async () => {
+  s = await services(db);
+  actors.supportA = { personId: 'syn-device-support-a', assignment: assignmentFor('device-support', templeA), synthetic: true };
+  actors.supportM = { personId: 'syn-device-support-m', assignment: assignmentFor('device-support', { institution: 'syn-temple-m', jurisdiction: 'syn-dist-1' }), synthetic: true };
+  const printers = db.collection('ticketing_printers'), counters = db.collection('ticketing_counters');
+  const deviceEvents = async () => (await all()).filter(e => e.action.startsWith('ticketing.device.'));
+  const before = (await deviceEvents()).length;
+  // Concurrent registrations of the same ID: exactly one.
+  const regs = await Promise.all(Array.from({ length: 6 }, () => status(() => s.deviceAdmin.registerCounter('supportA', { id: 'syn-counter-07', name: 'Counter 7' }))));
+  assert.deepEqual(regs.sort(), [200, 409, 409, 409, 409, 409]);
+  assert.equal(await counters.countDocuments({ institution: templeA.institution, id: 'syn-counter-07' }), 1);
+  await s.deviceAdmin.registerCounter('supportA', { id: 'syn-counter-08', name: 'Counter 8' });
+  await s.deviceAdmin.registerPrinter('supportA', { id: 'syn-printer-07', name: 'Printer 7' });
+  assert.equal((await s.deviceAdmin.assignPrinter('supervisorA', { printer: 'syn-printer-07', counter: 'syn-counter-07', reason: 'Initial assignment', version: 1 })).version, 2);
+  // Concurrent moves from the same version: one commits, the rest are refused as stale.
+  const moves = await Promise.all(['syn-counter-08', 'syn-counter-03', 'syn-counter-08', 'syn-counter-03'].map(counter =>
+    status(() => s.deviceAdmin.assignPrinter('supervisorA', { printer: 'syn-printer-07', counter, reason: 'Concurrent move', version: 2 }))));
+  assert.deepEqual(moves.sort(), [200, 409, 409, 409]);
+  const moved = (await printers.findOne({ institution: templeA.institution, id: 'syn-printer-07' }))!;
+  assert.equal(moved.version, 3);
+  assert.equal((await deviceEvents()).filter(e => e.action === 'ticketing.device.printer.assign' && e.outcome === 'allowed' && e.detail?.reason === 'Concurrent move').length, 1);
+  // Disable with a failing evidence append: the transaction rolls back, so neither the change nor an event remains.
+  inject.afterAppend = true;
+  assert.notEqual(await status(() => s.deviceAdmin.setStatus('supervisorA', { kind: 'printer', id: 'syn-printer-07', status: 'disabled', reason: 'Rollback probe' })), 200);
+  assert.equal((await printers.findOne({ institution: templeA.institution, id: 'syn-printer-07' }))!.status, 'active');
+  assert.ok(!(await deviceEvents()).some(e => e.detail?.reason === 'Rollback probe' && e.outcome === 'allowed'));
+  await s.deviceAdmin.setStatus('supervisorA', { kind: 'printer', id: 'syn-printer-07', status: 'disabled', reason: 'Out of paper stock' });
+  assert.deepEqual([(await printers.findOne({ institution: templeA.institution, id: 'syn-printer-07' }))!.status, (await s.devices.printer(templeA.institution, 'syn-printer-07'))!.disabledReason], ['disabled', 'Out of paper stock']);
+  await s.deviceAdmin.setStatus('supervisorA', { kind: 'printer', id: 'syn-printer-07', status: 'active', reason: 'Stock arrived' });
+  assert.equal((await printers.findOne({ institution: templeA.institution, id: 'syn-printer-07' }))!.disabledReason, undefined);
+  // Another temple: temple M's supervisor acting on A's printer ID finds nothing; A is unchanged; the refusal is filed under M.
+  assert.equal(await status(() => s.deviceAdmin.setStatus('supervisorM', { kind: 'printer', id: 'syn-printer-07', status: 'disabled', reason: 'Cross temple' })), 404);
+  assert.equal((await printers.findOne({ institution: templeA.institution, id: 'syn-printer-07' }))!.status, 'active');
+  const crossDenial = (await deviceEvents()).at(-1)!;
+  assert.deepEqual([crossDenial.institution, crossDenial.outcome, crossDenial.reason], ['syn-temple-m', 'denied', 'not_found']);
+  assert.equal(await status(() => s.deviceAdmin.registerCounter('supervisorA', { id: 'syn-counter-09', name: 'Wrong role' })), 403);
+  const overview = await s.deviceAdmin.overview('supervisorA');
+  assert.ok(overview.counters.every(c => c.institution === templeA.institution));
+  assert.ok(verifyChain(await all()).ok);
+  console.log(JSON.stringify({ devices: { events: (await deviceEvents()).length - before, counters: overview.counters.length } }));
 });
 
 await check('burst writes: 240 appends with 64 in flight (plain refusals and evidenced transactions, two temples) all succeed; chain, outbox and business writes stay one-to-one', async () => {

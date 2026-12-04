@@ -37,6 +37,7 @@ import { makeRefunds } from '../src/refunds.ts';
 import { memoryRefunds } from './refunds.ts';
 import { localRefundProvider } from '../src/refund-provider.ts';
 import { forwardOutbox } from '../src/evidence.ts';
+import { makeDeviceAdmin } from '../src/device-admin.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
 export const demoLogin = 'demo';
@@ -65,6 +66,7 @@ function demoAssignments(): Assignment[] {
     make('gate', 'gate-verifier', { station: 'gate-demo-01' }),
     make('accounts', 'accountant', {}),
     make('counter', 'cashier', { station: 'counter-demo-01' }, ['ticket.lookup', 'ticket.issue', 'ticket.print', 'ticket.reprint.request', 'refund.request']),
+    make('device-support', 'device-support', {}),
     make('contractor', 'works-contractor', { workOrderId: 'wo-demo-1' }),
     make('auditor-state', 'ministry-auditor', { institution: 'ka-state-demo', caseId: 'audit-demo-1' }, ['audit.read', 'audit.export']),
     make('auditor-temple', 'auditor', { caseId: 'audit-demo-2' }, ['audit.read', 'audit.export']),
@@ -200,7 +202,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   // Synthetic counters and printers (counter 01 and 02 with a printer each, 03 without) and the local test printer: no device is reached.
   const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster().temples.map(t => t.institution).concat(temples.map(t => t.institution)))
     : syntheticDevices(demoTemples.map(t => t.institution), 'counter-demo-', 'printer-demo-');
-  const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers);
+  const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers, evidence);
   const testPrinter = localTestPrinter({ spool: env.MYPRAYER_TEST_PRINTER_SPOOL });
   const printing = makePrinting(printStore, registryStore, access, devices, testPrinter, { clock, qrSecret: bookingSecrets.qrSecret, testPrinter });
   // Gate redemption over the same tickets.
@@ -229,8 +231,13 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       async replay() { for (const item of evidence.outbox) item.status = 'pending'; return evidence.outbox.length; },
     },
   };
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting);
-  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting };
+  // Staff stationed at each counter, read from the staff assignments (the demo's in-memory accounts).
+  const staffAt = async (institution: string) => [...accounts.values()].flatMap(a => a.assignments
+    .filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > clock()))
+    .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
+  const deviceAdmin = makeDeviceAdmin(devices, access, { clock, staffAt });
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin);
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

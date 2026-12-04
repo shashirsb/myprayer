@@ -189,6 +189,14 @@ const formErrors = {
   capacity_below_held: 'Capacity cannot be lower than the places already held.',
   slot_changed: 'The slot changed since it was opened. Reopen it and try again.',
   offering_submission_changed: 'This offering was resubmitted after you opened it. Reopen it to review the current submission.',
+  device_exists: 'That ID is already registered at this temple.',
+  stale_version: 'Someone changed this device since you opened it. It has been refreshed; check it and try again.',
+  counter_disabled: 'That counter is disabled. Re-enable it first.',
+  printer_disabled: 'That printer is disabled. Re-enable it first.',
+  already_assigned: 'The printer is already assigned to that counter.',
+  no_change: 'It is already in that state.',
+  invalid_id: 'Use 3–40 lowercase letters, digits or hyphens.',
+  adapter_not_supported: 'Only the local test printer adapter is available.',
 };
 
 document.addEventListener('submit', async event => {

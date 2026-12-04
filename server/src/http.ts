@@ -12,6 +12,8 @@ import type { makePrinting } from './printing.ts';
 import type { makeAdmission } from './admission.ts';
 import type { makeRefunds } from './refunds.ts';
 import { martTotals, traceReceipt } from './lineage.ts';
+import type { makeDeviceAdmin } from './device-admin.ts';
+import { devicesDrawer, devicesUrl } from './device-view.ts';
 import { lineagePage } from './lineage-view.ts';
 import type { MartRow } from './evidence.ts';
 import { refundSection, refundsDrawer, refundsUrl, settlementDrawer } from './refund-view.ts';
@@ -81,7 +83,8 @@ function field(value: unknown, max: number) {
 
 export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>, slots?: ReturnType<typeof makeSlots>, bookings?: ReturnType<typeof makeBookings>, printing?: ReturnType<typeof makePrinting>, admission?: ReturnType<typeof makeAdmission>, refunds?: ReturnType<typeof makeRefunds> & { scriptProvider?(outcome: string): void },
   // The reporting mart as analysts read it (deduplicated). The demo adds local controls to forward, interrupt and replay delivery.
-  reporting?: { rows(): Promise<MartRow[]>; dev?: { forward(failNext?: number): Promise<{ sent: number; pending: number; error?: string }>; replay(): Promise<number> } }) {
+  reporting?: { rows(): Promise<MartRow[]>; dev?: { forward(failNext?: number): Promise<{ sent: number; pending: number; error?: string }>; replay(): Promise<number> } },
+  deviceAdmin?: ReturnType<typeof makeDeviceAdmin>) {
   const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
@@ -152,6 +155,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           moduleDrawer = holdDrawer(hold, order, receipt, events, active.permissions, bookings.simulatorEnabled,
             receipt && printed ? printingSection(receipt, printed, 'print-' + printKey().replaceAll('-', '').slice(0, 24)) : '',
             order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : '');
+        } else if (deviceAdmin && selected === 'device' && !query.get('permission') && active.permissions.some(p => p === 'device.register' || p === 'device.manage')) {
+          moduleDrawer = devicesDrawer(await deviceAdmin.overview(session));
         } else if (refunds && selected === 'refund' && !query.get('permission') && active.permissions.some(p => p === 'refund.approve' || p === 'refund.request')) {
           moduleDrawer = refundsDrawer(await refunds.queue(session));
         } else if (refunds && selected === 'finance' && !query.get('permission') && active.permissions.includes('finance.reconcile')) {
@@ -239,6 +244,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return res.end(content);
       }
       // Audit lineage of one booking and the reporting reconciliation, for an auditor of that temple (same scope rule as the audit pack).
+      if (req.method === 'GET' && deviceAdmin && path === '/v1/devices') return respond(res, 200, await deviceAdmin.overview(session));
       if (req.method === 'GET' && evidence && (path === '/v1/audit/lineage' || path === '/audit/lineage' || path === '/v1/audit/reporting')) {
         const read = await auditRead(access, evidence, session, 'audit.read');
         const query = new URLSearchParams(req.url?.split('?')[1]);
@@ -435,6 +441,18 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : path.endsWith('/reject') ? await registry.reject(session, body) : await registry.withdraw(session, body);
           const { active } = await access.profile(session);
           return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? templeSettingsUrl : entryUrl(result.templeId) });
+        }
+        case '/v1/devices/counters':
+        case '/v1/devices/printers':
+        case '/v1/devices/printers/assign':
+        case '/v1/devices/status': {
+          if (!deviceAdmin) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const result = path === '/v1/devices/counters' ? { counter: await deviceAdmin.registerCounter(session, body) }
+            : path === '/v1/devices/printers' ? { printer: await deviceAdmin.registerPrinter(session, body) }
+            : path === '/v1/devices/printers/assign' ? { printer: await deviceAdmin.assignPrinter(session, body) }
+            : { device: await deviceAdmin.setStatus(session, body) };
+          return respond(res, path.endsWith('/counters') || path.endsWith('/printers') ? 201 : 200, { ...result, drawerUrl: devicesUrl });
         }
         case '/v1/refunds/request':
         case '/v1/refunds/decide':
