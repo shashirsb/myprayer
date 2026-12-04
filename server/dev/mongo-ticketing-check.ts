@@ -102,6 +102,10 @@ const pauseAt = (point: 'pause' | 'review' | 'capacity' | 'convert' | 'claim' | 
 };
 // Controllable clock for hold expiry.
 let offset = 0;
+// The gate's server clock in these checks. Admission refuses scans outside the ticket's booked slot (IST, exact window), so gate checks
+// pin it inside the window of the slot they scan (openGate); booking and printing keep the ordinary clock. `frozen` stops it moving.
+const gateTime: { at?: number; pinnedAt?: number; frozen?: boolean } = {};
+const gateClock = () => gateTime.at === undefined ? clock() : new Date(gateTime.at + (gateTime.frozen ? 0 : Date.now() - gateTime.pinnedAt!));
 const clock = () => new Date(Date.now() + offset);
 // The submission a reviewer is looking at: the pending one, read from the database.
 const pendingSubmission = async (item: string) => (await db.collection('ticketing_items').findOne({ id: item }))?.review?.submission as string | undefined;
@@ -134,8 +138,8 @@ async function services(db: Db) {
   const devices = await mongoDevices(db, evidence);
   const deviceAdmin = makeDeviceAdmin(devices, access, { clock });
   const printing = makePrinting(printStore, registryStore, access, devices, testPrinter, { clock, qrSecret: secrets.qrSecret, testPrinter });
-  const admissionStore = await mongoAdmission(db, evidence, clock, { beforeRedeem: async () => { const p = race.redeem; if (!p) return; race.redeem = undefined; p.reached(); await p.release; } });
-  const admission = makeAdmission(admissionStore, registryStore, access, { clock, qrSecret: secrets.qrSecret });
+  const admissionStore = await mongoAdmission(db, evidence, gateClock, { beforeRedeem: async () => { const p = race.redeem; if (!p) return; race.redeem = undefined; p.reached(); await p.release; } });
+  const admission = makeAdmission(admissionStore, registryStore, access, { clock: gateClock, qrSecret: secrets.qrSecret });
   const refundProvider = localRefundProvider();
   const refundStore = await mongoRefunds(db, evidence, clock, { beforeRevoke: async () => { const p = race.revoke; if (!p) return; race.revoke = undefined; p.reached(); await p.release; } });
   const refunds = makeRefunds(refundStore, access, refundProvider, { clock });
@@ -963,11 +967,14 @@ const printedTickets = async (quantity: number) => {
   return { receipt, list: await ticketsOf(receipt.id) };
 };
 const ticketDoc = (id: string) => db.collection('ticketing_tickets').findOne({ id });
+const slotWindow = async (slotId: string) => { const slot = (await db.collection('ticketing_slots').findOne({ id: slotId }))!; return { opensAt: Date.parse(slot.startsAt), closesAt: Date.parse(`${slot.date}T${slot.end}:00+05:30`) }; };
+const openGate = async (slotId: string, offsetMs = 30 * 60_000, frozen = false) => { gateTime.at = (await slotWindow(slotId)).opensAt + offsetMs; gateTime.pinnedAt = Date.now(); gateTime.frozen = frozen; };
 
 await check('gate on MongoDB: concurrent scans of one ticket admit once; one admitted scan per ticket is also a unique index; a retried scan ID is idempotent; an injected failure rolls back', async () => {
   actors.gateA = { personId: 'syn-gate-a', assignment: assignmentFor('gate-verifier', templeA), synthetic: true };
   actors.gateA2 = { personId: 'syn-gate-a2', assignment: assignmentFor('gate-verifier', templeA), synthetic: true };
   actors.gateM = { personId: 'syn-gate-m', assignment: assignmentFor('gate-verifier', { institution: 'syn-temple-m', jurisdiction: 'syn-dist-1' }), synthetic: true };
+  await openGate(printSlot);
   const { list } = await printedTickets(3);
   const [t1, t2, t3] = list;
   const outcomes = await Promise.all(Array.from({ length: 10 }, (_, i) => gateScan(i % 2 ? 'gateA2' : 'gateA', t1.qr).then(r => r.outcome + ':' + (r.reason ?? ''))));
@@ -1036,7 +1043,12 @@ await check('scan racing reprint approval on MongoDB (forced interleavings): nev
 
 await check('offline replay on MongoDB: pending until replayed; processed in device order; idempotent; flags for late, gap and revocation; another temple refused', async () => {
   const { list: [t1, t2, t3] } = await printedTickets(3);
-  const at = (m: number) => new Date(clock().getTime() - m * 60_000).toISOString();
+  // The whole server moves into the booked window for this check (the reprint below must be issued after the offline scans).
+  const gateWas = { ...gateTime };
+  delete gateTime.at;
+  offset = (await slotWindow(printSlot)).opensAt + 30 * 60_000 - Date.now();
+  verified('cashierA');
+  const at = (m: number) => new Date(gateClock().getTime() - m * 60_000).toISOString();
   const queue = [{ scanId: 'moff-000003', seq: 3, qr: t1.qr, scannedAt: at(2) }, { scanId: 'moff-000001', seq: 1, qr: t1.qr, scannedAt: at(20) },
     { scanId: 'moff-000005', seq: 5, qr: t2.qr, scannedAt: at(1) }, { scanId: 'moff-000002', seq: 2, qr: t3.qr, scannedAt: at(3) }];
   assert.equal((await ticketDoc(t1.id))?.admittedAt, undefined);
@@ -1054,6 +1066,7 @@ await check('offline replay on MongoDB: pending until replayed; processed in dev
   assert.equal(foreign.results[0].reason, 'foreign_temple');
   const mEvents = (await all()).filter(e => e.institution === 'syn-temple-m' && e.action === 'ticketing.admission.redeem');
   assert.ok(mEvents.length >= 1 && mEvents.every(e => !JSON.stringify(e).includes(t2.number)));
+  offset = 0; Object.assign(gateTime, gateWas);
 });
 
 // ---- Refunds and settlement ----
@@ -1067,6 +1080,36 @@ const printedOrder = async (quantity: number) => {
   await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: quantity, requestKey: printKey() });
   return { receipt, list: await ticketsOf(receipt.id), order: (await db.collection('ticketing_orders').findOne({ id: receipt.orderId }))! };
 };
+
+await check('admission window on MongoDB: exact booked slot (IST) on the server clock — boundaries, offline replay after the window, one admission per ticket; refusals audited', async () => {
+  // Its own slot (the shared print slot is nearly full): booked and printed before the slot starts.
+  const windowSlot = (await s.slots.createSlot('officerA', { item: slotState!.itemA, date: localDay(new Date(clock().getTime() + 6 * 86400_000)), start: '10:00', end: '11:00', capacity: '10' })).id;
+  verified('cashierA');
+  const windowReceipt = await paidReceipt('cashierA', windowSlot, 4);
+  await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: windowReceipt.id, count: 4, requestKey: printKey() });
+  const [t1, t2, t3, t4] = await ticketsOf(windowReceipt.id);
+  const { opensAt, closesAt } = await slotWindow(windowSlot);
+  const pin = (ms: number) => { gateTime.at = ms; gateTime.pinnedAt = Date.now(); gateTime.frozen = true; };
+  pin(opensAt - 1);
+  assert.equal((await gateScan('gateA', t1.qr)).reason, 'too_early');
+  pin(opensAt);
+  assert.equal((await gateScan('gateA', t1.qr)).outcome, 'admitted');
+  pin(closesAt - 1);
+  assert.equal((await gateScan('gateA', t2.qr)).outcome, 'admitted');
+  pin(closesAt);
+  assert.equal((await gateScan('gateA', t3.qr)).reason, 'too_late');
+  assert.equal((await gateScan('gateA', t1.qr)).reason, 'already_admitted');
+  // Offline, recorded 2 minutes before the end, replayed 5 minutes after it: refused on the server clock and flagged.
+  pin(closesAt + 5 * 60_000);
+  const { results } = await s.admission.replay('gateA', { deviceId: 'mongo-window-device', scans: [{ scanId: 'mwin-000001', seq: 1, qr: t4.qr, scannedAt: new Date(closesAt - 2 * 60_000).toISOString() }] });
+  assert.deepEqual([results[0].reason, results[0].flags.includes('device_time_in_window')], ['too_late', true]);
+  assert.equal((await ticketDoc(t4.id))?.admittedAt, undefined);
+  assert.equal(await db.collection('admission_scans').countDocuments({ ticketId: t1.id, outcome: 'admitted' }), 1);
+  const refused = (await all()).filter(e => e.action === 'ticketing.admission.redeem' && (e.reason === 'too_early' || e.reason === 'too_late'));
+  assert.equal(refused.length, 3);
+  assert.ok(refused.every(e => e.detail?.opensAt === new Date(opensAt).toISOString() && e.detail?.closesAt === new Date(closesAt).toISOString() && typeof e.detail?.decidedAt === 'string'));
+  await openGate(printSlot);
+});
 
 await check('refund on MongoDB end to end: independent approval revokes receipt and tickets atomically; the gate refuses them; places return; one collection and one payout', async () => {
   actors.financeA = { personId: 'syn-finance-a', assignment: assignmentFor('finance-approver', templeA), synthetic: true };
@@ -1094,6 +1137,7 @@ await check('refund on MongoDB end to end: independent approval revokes receipt 
 await check('refund vs redemption on MongoDB (forced interleavings): never admitted and refunded', async () => {
   // (1) Approval read the tickets (none admitted) and pauses; an admission commits; the approval cannot revoke it and is refused.
   const a = await printedOrder(1);
+  await openGate(refundSlot);   // scans below happen inside the refund slot's booked window
   const r1 = await s.refunds.request('cashierA', { order: a.order.id, reason: 'Race one' });
   const pause = pauseAt('revoke');
   const approving = status(() => s.refunds.decide('financeA', { refund: r1.id, decision: 'approve' }));

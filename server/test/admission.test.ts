@@ -9,7 +9,7 @@ import { bookingWorld } from './booking-world.ts';
 import type { T } from './booking-world.ts';
 
 async function gateWorld() {
-  const w = await bookingWorld({ capacity: 60 });
+  const w = await bookingWorld({ capacity: 60, gate: true });
   const { h } = w;
   h.advance(61_000);   // sign-in is throttled to 5 per login per minute; the booking world already used 4
   const gate = { a: await h.signIn(demoLogin, 'gate-verifier@temple-a'), b: await h.signIn(demoLogin, 'gate-verifier@temple-b') };
@@ -26,9 +26,11 @@ async function gateWorld() {
     assert.equal(printed.status, 201, printed.text);
     return { receipt, list: [...h.printStore.ticketsById.values()].filter(x => x.receiptId === receipt.id).sort((a, b) => a.index - b.index) };
   };
+  // Scans in these tests happen inside the booked window: the first one moves the clock there (window tests set the clock themselves).
+  const inWindow = () => { if (h.clock().getTime() < Date.parse(w.slotOf(w.slot.a).startsAt)) w.toWindow(); };
   const scan = (t: T, qr: string, scanId = 'scan-online-' + String(++s).padStart(6, '0'), who = gate[t]) =>
-    h.request('/v1/admission/scan', who, { qr, scanId, deviceId: 'gate-device-' + t });
-  const replay = (t: T, scans: object[], deviceId = 'offline-device-' + t) => h.request('/v1/admission/replay', gate[t], { deviceId, scans });
+    (inWindow(), h.request('/v1/admission/scan', who, { qr, scanId, deviceId: 'gate-device-' + t }));
+  const replay = (t: T, scans: object[], deviceId = 'offline-device-' + t) => (inWindow(), h.request('/v1/admission/replay', gate[t], { deviceId, scans }));
   const reprint = async (ticketId: string, reason = 'Ticket torn at the gate queue') => {
     const request = (await h.request('/v1/ticketing/reprints', w.cashier.a, { ticket: ticketId, reason })).json().request;
     return { request, approve: () => h.request('/v1/ticketing/reprints/decide', supervisor, { request: request.id, decision: 'approve' }) };
@@ -64,6 +66,7 @@ test('a ticket admits once: the second scan is refused as already used, an onlin
 test('refusals: a receipt QR, a superseded copy, a refunded ticket (synthetic state), another temple\'s ticket and invalid codes are refused and audited', async () => {
   const w = await gateWorld();
   const { receipt, list: [t1, t2, t3] } = await w.tickets('a', 3);
+  const { list: [tb] } = await w.tickets('b', 1);   // booked before the slot starts (holds close at the start)
   const receiptQr = receipt.qr;
   assert.deepEqual([(await w.scan('a', receiptQr)).json().outcome, (await w.scan('a', receiptQr)).json().reason], ['refused', 'receipt_not_admission']);
   // Superseded: the reprint is approved; copy 1 is refused, copy 2 admits.
@@ -77,7 +80,6 @@ test('refusals: a receipt QR, a superseded copy, a refunded ticket (synthetic st
   assert.equal((await w.scan('a', t2.qr)).json().reason, 'refunded');
   assert.equal(w.current(t2.id).admittedAt, undefined);
   // Another temple's genuine ticket at this gate: refused without looking it up.
-  const { list: [tb] } = await w.tickets('b', 1);
   assert.equal((await w.scan('a', tb.qr)).json().reason, 'foreign_temple');
   assert.equal(w.current(tb.id).admittedAt, undefined);
   // Invalid: garbage, a changed signature, a changed payload, a truncated token, another key.
@@ -108,6 +110,7 @@ test('concurrent scans of one ticket at two gates admit exactly once', async () 
   const w = await gateWorld();
   const { list } = await w.tickets('a', 3);
   const second = await w.h.signIn(demoLogin, 'gate-verifier@temple-a');   // same role; a second device id
+  w.toWindow();
   for (const t of list) {
     const results = await Promise.all(Array.from({ length: 10 }, (_, i) => w.h.request('/v1/admission/scan', i % 2 ? second : w.gate.a,
       { qr: t.qr, scanId: `race-${t.index}-${String(i).padStart(4, '0')}`, deviceId: i % 2 ? 'gate-device-2' : 'gate-device-1' })));
@@ -150,6 +153,7 @@ test('a scan racing a reprint approval never yields two admissions, whichever co
 test('offline: scans are pending until replayed; replay is ordered, idempotent and flagged; revocation in the meantime is honoured', async () => {
   const w = await gateWorld();
   const { list: [t1, t2, t3, t4] } = await w.tickets('a', 4);
+  w.toWindow(20 * 60_000);   // 06:20 IST: every queued scan below was made inside the booked window
   const at = (minutesAgo: number) => new Date(w.h.clock().getTime() - minutesAgo * 60_000).toISOString();
   // Scanned while offline (nothing reaches the server, so nobody is admitted yet).
   const queue = [
@@ -205,4 +209,95 @@ test('two temples: a gate admits only its own temple\'s tickets; scan history an
   assert.doesNotMatch((await w.h.request('/temple?area=ticket', w.cashier.a)).text, /data-gate /);
   const bEvents = (await w.events()).filter(e => e.institution === 'syn-temple-b');
   assert.ok(bEvents.every(e => !JSON.stringify(e).includes(ta.number)));
+});
+
+// ---- Admission window: the booked slot, IST, exact (no grace period in the blueprint), decided on the server clock. ----
+test('window boundaries: refused 1 ms before the start, admitted at the start and 1 ms before the end, refused at the end; refusals audited with the window', async () => {
+  const w = await gateWorld();
+  const { list: [t1, t2, t3] } = await w.tickets('a', 3);
+  const slot = w.slotOf(w.slot.a);
+  const opensAt = Date.parse(slot.startsAt), closesAt = Date.parse(`${slot.date}T${slot.end}:00+05:30`);
+  assert.equal(closesAt - opensAt, 60 * 60_000, '06:00–07:00 IST');
+  assert.equal(new Date(opensAt).toISOString(), `${slot.date}T00:30:00.000Z`, 'IST is UTC+05:30');
+  const scan = (qr: string, id: string) => w.h.request('/v1/admission/scan', w.gate.a, { qr, scanId: id, deviceId: 'gate-device-window' });
+  w.h.freeze(opensAt - 1);
+  const early = (await scan(t1.qr, 'window-early-0001')).json();
+  assert.deepEqual([early.outcome, early.reason], ['refused', 'too_early']);
+  assert.deepEqual(early.window, { opensAt: new Date(opensAt).toISOString(), closesAt: new Date(closesAt).toISOString() });
+  assert.equal(w.current(t1.id).admittedAt, undefined, 'an early refusal does not use the ticket');
+  w.h.freeze(opensAt);
+  assert.equal((await scan(t1.qr, 'window-start-0001')).json().outcome, 'admitted', 'the start minute admits');
+  w.h.freeze(closesAt - 1);
+  assert.equal((await scan(t2.qr, 'window-end-00001')).json().outcome, 'admitted', 'the last millisecond admits');
+  w.h.freeze(closesAt);
+  const late = (await scan(t3.qr, 'window-late-0001')).json();
+  assert.deepEqual([late.outcome, late.reason], ['refused', 'too_late']);
+  // After the window an already admitted ticket is still reported as used (one admission per ticket is the stronger fact).
+  assert.equal((await scan(t1.qr, 'window-reuse-001')).json().reason, 'already_admitted');
+  assert.equal(w.admittedScans(t1.id).length, 1);
+  const refused = (await w.events()).filter(e => e.reason === 'too_early' || e.reason === 'too_late');
+  assert.deepEqual(refused.map(e => [e.reason, e.detail?.opensAt, e.detail?.closesAt, e.detail?.decidedAt]), [
+    ['too_early', new Date(opensAt).toISOString(), new Date(closesAt).toISOString(), new Date(opensAt - 1).toISOString()],
+    ['too_late', new Date(opensAt).toISOString(), new Date(closesAt).toISOString(), new Date(closesAt).toISOString()]]);
+  assert.ok(refused.every(e => e.outcome === 'denied' && e.institution === 'syn-temple-a'));
+  const drawer = (await w.h.request('/temple?area=admission', w.gate.a)).text;
+  assert.match(drawer, /Too early: this ticket admits only during its booked slot\./);
+  assert.match(drawer, /Too late: the booked slot for this ticket has ended\./);
+});
+
+test('window and offline replay: the server clock decides at replay; scans recorded inside the window but replayed after it are refused and flagged; device times are not trusted', async () => {
+  const w = await gateWorld();
+  const { list: [t1, t2, t3, t4] } = await w.tickets('a', 4);
+  const slot = w.slotOf(w.slot.a);
+  const opensAt = Date.parse(slot.startsAt), closesAt = Date.parse(`${slot.date}T${slot.end}:00+05:30`);
+  const iso = (ms: number) => new Date(ms).toISOString();
+  // A queue recorded offline: t1 and t2 inside the window, t3 with a device clock claiming the window while it was really before it.
+  const queue = [
+    { scanId: 'offwin-000001', seq: 1, qr: t1.qr, scannedAt: iso(closesAt - 5 * 60_000) },
+    { scanId: 'offwin-000002', seq: 2, qr: t2.qr, scannedAt: iso(closesAt - 60_000) },
+  ];
+  // Replayed 2 minutes after the window closed: refused as too late, flagged for a supervised exception later.
+  w.h.freeze(closesAt + 2 * 60_000);
+  const after = (await w.replay('a', queue)).json().results as { seq: number; outcome: string; reason: string; flags: string[] }[];
+  assert.deepEqual(after.map(r => [r.seq, r.reason, r.flags.includes('device_time_in_window')]), [[1, 'too_late', true], [2, 'too_late', true]]);
+  assert.equal(w.current(t1.id).admittedAt, undefined);
+  // Replaying again is idempotent: same decisions, no new evidence.
+  const before = (await w.events()).length;
+  assert.ok(((await w.replay('a', queue)).json().results as { replayed: boolean }[]).every(r => r.replayed));
+  assert.equal((await w.events()).length, before);
+  // A queue replayed inside the window admits, even if the device recorded it early: nobody entered on a pending scan, and the
+  // device clock is not trusted; the scan is flagged.
+  w.h.freeze(opensAt + 10 * 60_000);
+  const inside = (await w.replay('a', [
+    { scanId: 'offwin-000003', seq: 3, qr: t3.qr, scannedAt: iso(opensAt - 5 * 60_000) },
+    { scanId: 'offwin-000004', seq: 4, qr: t4.qr, scannedAt: iso(opensAt + 9 * 60_000) },
+  ], 'offline-device-a2')).json().results as { seq: number; outcome: string; flags: string[] }[];
+  assert.deepEqual(inside.map(r => [r.seq, r.outcome, r.flags.includes('device_time_outside_window')]), [[3, 'admitted', true], [4, 'admitted', false]]);
+  // A device clock claiming the window cannot get a late scan in: t1's queued scan is refused once the window has passed, whatever it says.
+  w.h.freeze(closesAt + 30 * 60_000);
+  const spoofed = (await w.replay('a', [{ scanId: 'offwin-000009', seq: 9, qr: t1.qr, scannedAt: iso(opensAt + 60_000) }], 'offline-device-a3')).json().results;
+  assert.equal(spoofed[0].reason, 'too_late');
+  const evidence = (await w.events()).filter(e => e.reason === 'too_late');
+  assert.ok(evidence.length === 3 && evidence.every(e => e.detail?.mode === 'offline' && (e.detail?.flags as string[]).includes('device_time_in_window')));
+  assert.deepEqual([w.admittedScans(t3.id).length, w.admittedScans(t4.id).length, w.admittedScans(t1.id).length], [1, 1, 0]);
+});
+
+test('window: concurrent scans at the opening instant admit once; a scan racing the closing instant is either admitted or too late, never both', async () => {
+  const w = await gateWorld();
+  const { list: [t1, t2] } = await w.tickets('a', 2);
+  const slot = w.slotOf(w.slot.a);
+  const opensAt = Date.parse(slot.startsAt), closesAt = Date.parse(`${slot.date}T${slot.end}:00+05:30`);
+  const second = await w.h.signIn(demoLogin, 'gate-verifier@temple-a');
+  w.h.freeze(opensAt);
+  const burst = await Promise.all(Array.from({ length: 8 }, (_, i) => w.h.request('/v1/admission/scan', i % 2 ? second : w.gate.a,
+    { qr: t1.qr, scanId: 'open-race-' + String(i).padStart(4, '0'), deviceId: 'gate-device-' + (i % 2) })));
+  assert.deepEqual(burst.map(r => r.json().outcome).filter(o => o === 'admitted').length, 1);
+  assert.equal(burst.filter(r => r.json().reason === 'already_admitted').length, 7);
+  // At the closing instant every concurrent scan of a fresh ticket is refused as too late; none admits.
+  w.h.freeze(closesAt);
+  const closing = await Promise.all(Array.from({ length: 6 }, (_, i) => w.h.request('/v1/admission/scan', w.gate.a,
+    { qr: t2.qr, scanId: 'close-race-' + String(i).padStart(4, '0'), deviceId: 'gate-device-c' })));
+  assert.ok(closing.every(r => r.json().reason === 'too_late'));
+  assert.equal(w.admittedScans(t2.id).length, 0);
+  assert.equal(w.admittedScans(t1.id).length, 1);
 });

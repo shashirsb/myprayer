@@ -11,6 +11,17 @@ const results = [];
 const check = async (name, fn) => { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; try { await fn(); results.push({ name, ok: true }); } catch (error) { results.push({ name, ok: false, error: String(error.message).slice(0, 300) + (error.stack ? " @ " + (error.stack.split("\n").find(l => l.includes("test-ui.mjs")) ?? "").trim() : "") }); } };
 const imagesOk = page => page.evaluate(() => [...document.images].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 && i.naturalHeight > 0 })));
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// Gate admission is limited to each ticket's booked slot (IST, exact window, server clock), and the demo runs on real time. A gate check
+// therefore books a slot that starts at the next whole IST minute at least `leadMs` away, today, and waits for it to open.
+const istParts = ms => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` }; };
+const soonSlot = (leadMs, minutes) => {
+  const opensAt = Math.ceil((Date.now() + leadMs) / 60000) * 60000, closesAt = opensAt + minutes * 60000;
+  const start = istParts(opensAt), end = istParts(closesAt);
+  if (end.date !== start.date) throw new Error('the test slot would cross IST midnight; run again after 00:' + String(minutes + 3).padStart(2, '0') + ' IST');
+  return { date: start.date, start: start.time, end: end.time, opensAt, closesAt };
+};
+const waitUntil = async ms => { const d = ms - Date.now(); if (d > 0) await wait(d + 1500); };
 
 
 // Optional labelled screenshots and PDFs for review (SHOTS=<dir>, COMMIT=<sha>); no-ops otherwise. Sign-in screens are never captured.
@@ -593,6 +604,7 @@ await check('printing: face check at the counter, a printer jam before paper rec
     await patient(other, 'counter@counter-03', 'demo-second-counter');
     await other.goto(base + '/temple?area=ticket&view=hold&hold=' + hold2.id, { waitUntil: 'load' });
     await other.waitForSelector(section + ' [data-print-blocked="printer"]');
+    assert.equal(await other.$eval(section + ' [data-print-blocked]', el => el.textContent), 'No active printer is assigned to Counter 3.');
     assert.equal(await other.$(section + ' form[data-form="ticket-print"]'), null);
     await focus(other, section);
     await shot(other, 'q10-counter-without-printer', 'Step 10: same temple, Counter 3 has no printer: printing is not offered (and refused by the server)');
@@ -625,7 +637,8 @@ await check('gate: one admission per ticket; reused, receipt, superseded and inv
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
     const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))?.getAttribute('href'));
-    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: ist(3), start: '07:00', end: '08:00', capacity: '10' })).body.slot.id;
+    const window = soonSlot(150_000, 60);   // today, opening in about 2–3 minutes, for an hour
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: window.date, start: window.start, end: window.end, capacity: '10' })).body.slot.id;
     await officerCtx.close();
     const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 4, requestKey: 'browser-gate-hold-01' })).body.hold;
     const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
@@ -645,7 +658,8 @@ await check('gate: one admission per ticket; reused, receipt, superseded and inv
     assert.equal(qrs.length, 4);
     await counter.goto(base + '/temple', { waitUntil: 'load' });   // the printer document's policy allows no requests
 
-    // Gate drawer: admit, then refuse reuse, a receipt QR and an invalid code.
+    // Gate drawer: admit, then refuse reuse, a receipt QR and an invalid code (inside the booked slot).
+    await waitUntil(window.opensAt);
     await patient(gate, 'gate');
     await gate.goto(base + '/temple?area=admission', { waitUntil: 'load' });
     await gate.waitForSelector(box);
@@ -835,6 +849,86 @@ await check('refunds: a paid booking refunded by an independent approver is refu
     await Promise.all(contexts.map(c => c.close()));
   }
 });
+await check('admission window: a ticket is refused before its booked slot, admitted inside it, refused after it; an offline scan replayed after the slot closes is refused and flagged', async () => {
+  const contexts = await Promise.all([1, 2, 3].map(() => browser.createBrowserContext()));
+  const [counter, gate, officer] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, gate, officer]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = 'dialog[open]', box = dialog + ' [data-gate]';
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const scan = async qr => {
+    await gate.$eval(box + ' [data-gate-scan] [name=qr]', (el, v) => { el.value = v; }, qr);
+    await gate.$eval(box + ' [data-gate-result]', el => { el.textContent = ''; });
+    await gate.click(box + ' [data-gate-scan] button[type=submit]');
+    await gate.waitForFunction(s => (document.querySelector(s)?.textContent ?? '') !== '', {}, box + ' [data-gate-result]');
+    return gate.$eval(box + ' [data-gate-result]', el => [el.getAttribute('data-gate-outcome'), el.textContent]);
+  };
+  if (!process.env.ONLY) await wait(61000);   // a fresh sign-in window for the shared demo login
+  try {
+    await patient(counter, 'counter');
+    await patient(officer, 'temple-executive');
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => (links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))
+      ?? links.find(a => a.textContent.includes('publicly listed')))?.getAttribute('href'));
+    assert.ok(itemHref, 'a publicly listed offering exists');
+    const window = soonSlot(120_000, 2);   // a 2-minute slot opening in about 2–3 minutes
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
+    const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 3, requestKey: 'browser-window-hold-01' })).body.hold;
+    const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
+    await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    await counter.evaluate(async () => {
+      const frame = s => '/9j/' + btoa('synthetic-' + s).replace(/=+$/, '');
+      await fetch('/v1/step-up/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01' }) });
+      await fetch('/v1/step-up/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01', frames: [frame('front'), frame('turn')] }) });
+    });
+    const printed = await post(counter, '/v1/ticketing/prints', { receipt, count: 3, requestKey: 'browser-window-print-01', printer: 'printer-demo-01' });
+    assert.equal(printed.status, 201, JSON.stringify(printed.body));
+    await counter.goto(base + '/v1/dev/test-printer/jobs/' + printed.body.job.id, { waitUntil: 'load' });
+    const qrs = await counter.$$eval('[data-qr-content]', els => els.map(e => e.getAttribute('data-qr-content')));
+    await patient(gate, 'gate');
+    await gate.goto(base + '/temple?area=admission', { waitUntil: 'load' });
+    await gate.waitForSelector(box);
+    // Before the slot: refused, nothing used.
+    assert.ok(Date.now() < window.opensAt - 5000, 'still before the slot');
+    const [e1, t1] = await scan(qrs[0]);
+    assert.deepEqual([e1, /Too early/.test(t1), t1.includes(window.start + '–' + window.end)], ['refused', true, true], t1);
+    await shot(gate, 'w1-too-early', `Window step 1: ticket scanned before its booked slot (${window.start}–${window.end} IST) → DO NOT ADMIT, too early; the ticket is not used`);
+    // Inside the slot: admitted (the same ticket that was refused early). Offline, ticket 2 is queued as pending.
+    await waitUntil(window.opensAt);
+    const [a1] = await scan(qrs[0]);
+    assert.equal(a1, 'admitted');
+    await gate.click(box + ' [data-gate-offline]');
+    const [p2] = await scan(qrs[1]);
+    assert.equal(p2, 'pending');
+    await shot(gate, 'w2-admitted-in-window', 'Window step 2: inside the booked slot the same ticket → ADMIT; then offline, ticket 2 is recorded as PENDING (nobody admitted)');
+    // After the slot: ticket 3 is too late online; the pending offline scan of ticket 2 is replayed and refused on the server clock.
+    await waitUntil(window.closesAt);
+    await gate.click(box + ' [data-gate-offline]');
+    const [l3, t3] = await scan(qrs[2]);
+    assert.deepEqual([l3, /Too late/.test(t3)], ['refused', true], t3);
+    assert.equal((await scan(qrs[0]))[0], 'refused', 'the admitted ticket stays used');
+    await shot(gate, 'w3-too-late', 'Window step 3: after the booked slot, ticket 3 → DO NOT ADMIT, too late; ticket 1 (admitted in the window) is reported as already used');
+    await gate.click(box + ' [data-gate-replay]');
+    await gate.waitForSelector(box + ' [data-replay-outcome]');
+    const replayed = await gate.$$eval(box + ' [data-replay-outcome]', els => els.map(e => e.getAttribute('data-replay-outcome') + ' ' + e.textContent));
+    assert.equal(replayed.length, 1);
+    assert.match(replayed[0], /^refused .*Too late.*device_time_in_window/, replayed[0]);
+    await shot(gate, 'w4-offline-replay-too-late', 'Window step 4: the offline scan made inside the slot is replayed after it closed → refused on the server clock, flagged device_time_in_window for a later supervised exception');
+    // Audit: the early and late refusals carry the window and the server decision time.
+    const auditorCtx = await browser.createBrowserContext(); contexts.push(auditorCtx);
+    const auditor = await auditorCtx.newPage();
+    await patient(auditor, 'auditor-temple');
+    const events = await auditor.evaluate(async () => (await (await fetch('/v1/audit/events')).json()).events.filter(e => e.action === 'ticketing.admission.redeem' && (e.reason === 'too_early' || e.reason === 'too_late')));
+    const mine = events.filter(e => e.detail?.opensAt === new Date(window.opensAt).toISOString());
+    assert.deepEqual(mine.map(e => e.reason), ['too_early', 'too_late', 'too_late'], JSON.stringify(mine.map(e => [e.reason, e.detail?.opensAt])));
+    assert.ok(mine.every(e => e.detail?.closesAt === new Date(window.closesAt).toISOString() && e.detail?.decidedAt));
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
 await check('devices: support registers a counter and printer; the supervisor assigns and disables in the drawer; the cashier prints only where administration allows; all audited', async () => {
   const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
   const [support, supervisor, counter, officer] = await Promise.all(contexts.map(c => c.newPage()));
@@ -919,8 +1013,9 @@ await check('devices: support registers a counter and printer; the supervisor as
     assert.deepEqual([blocked.status, blocked.body.error], [403, 'counter_not_assigned']);
     await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
     assert.deepEqual(await offeredPrinters(), []);
+    assert.match(await counter.$eval(dialog + ' [data-print-blocked]', el => el.dataset.printBlocked + ': ' + el.textContent), /^counter-disabled: Counter 1 is disabled\./);
     await counter.$eval(dialog + ' [data-printing]', el => el.scrollIntoView({ block: 'start' }));
-    await shot(counter, 'd5-counter-disabled', 'Devices step 5: Counter 1 disabled by the supervisor — the cashier is offered no printer and the server refuses printing');
+    await shot(counter, 'd5-counter-disabled', 'Devices step 5: Counter 1 disabled by the supervisor — the cashier sees "Counter 1 is disabled", is offered no printer, and the server refuses printing');
     await submit(supervisor, `${dialog} [data-counter="counter-demo-01"] > form[data-form="counter-enable"]`, { reason: 'Cash audit complete' });
     await submit(supervisor, `${dialog} [data-printer="printer-demo-01"] form[data-form="printer-enable"]`, { reason: 'Paper feed fixed' });
     await supervisor.waitForSelector(`${dialog} [data-counter="counter-demo-01"][data-counter-status="active"]`);

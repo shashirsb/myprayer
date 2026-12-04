@@ -9,6 +9,8 @@ const messages = {
   superseded: 'This copy was replaced by a reprint. Only the newest copy admits.',
   already_admitted: 'This ticket has already been used.',
   refunded: 'This ticket was refunded.',
+  too_early: 'Too early: this ticket admits only during its booked slot.',
+  too_late: 'Too late: the booked slot for this ticket has ended.',
   scan_id_reused: 'This scan conflicts with an earlier one; check it manually.',
 };
 const store = {

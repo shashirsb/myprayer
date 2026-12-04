@@ -142,6 +142,14 @@ test('print workflow on the local test adapter follows administration: new print
   assert.equal((await print(w.cashier.a, 'syn-printer-01')).json().error, 'counter_not_assigned');
   const drawer = (await h.request('/temple?area=ticket&view=hold&hold=' + [...h.bookingStore.orders.values()].find(o => o.receiptId === receipt.id)!.holdId, w.cashier.a)).text;
   assert.ok(!drawer.includes('syn-printer-01'), 'no printer offered at a disabled counter');
+  assert.match(drawer, /data-print-blocked="counter-disabled">Counter 1 is disabled\./, 'the cashier is told the counter itself is disabled');
+  assert.doesNotMatch(drawer, /No active printer is assigned/);
+  // An active counter with no printer keeps its own message (counter 3 has none).
+  const third = await h.signIn(demoSecondCounter, 'cashier@temple-a@counter-03');
+  const holdUrl = '/temple?area=ticket&view=hold&hold=' + [...h.bookingStore.orders.values()].find(o => o.receiptId === receipt.id)!.holdId;
+  const noPrinter = (await h.request(holdUrl, third)).text;
+  assert.match(noPrinter, /data-print-blocked="printer">No active printer is assigned to Counter 3\./);
+  assert.doesNotMatch(noPrinter, /is disabled/);
   await post('/v1/devices/status', supervisor.a, { kind: 'counter', id: 'syn-counter-01', status: 'active', reason: 'Audit complete' });
   assert.equal((await print(w.cashier.a, 'syn-printer-01')).status, 201);
   const printDenials = (await h.events()).filter(e => e.action === 'ticketing.ticket.print' && e.outcome === 'denied').map(e => e.reason);

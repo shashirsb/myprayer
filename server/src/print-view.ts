@@ -32,6 +32,7 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
     (remaining > 0 ? ` · ${remaining} left to print` : ' · all originals issued; a replacement needs an approved reprint') + '</p>';
   const ready = printing.can.print && !!printing.counter && printing.printers.length > 0;
   const place = !printing.counter ? '<p data-print-blocked="counter">This assignment has no counter at this temple, so it cannot print.</p>'
+    : printing.counter.status !== 'active' ? `<p data-print-blocked="counter-disabled">${escapeHtml(printing.counter.name)} is disabled. Printing is not possible until a ticketing supervisor re-enables it.</p>`
     : !printing.printers.length ? `<p data-print-blocked="printer">No active printer is assigned to ${escapeHtml(printing.counter.name)}.</p>`
     : `<p data-counter="${escapeHtml(printing.counter.id)}">Counter: <strong>${escapeHtml(printing.counter.name)}</strong></p>`;
   const purpose = printing.counter ? 'print:' + printing.counter.id : '';

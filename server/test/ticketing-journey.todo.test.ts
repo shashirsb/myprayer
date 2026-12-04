@@ -236,8 +236,8 @@ test('ticket/receipt: the QR verifies against the server and an altered or forei
   assert.equal((await verify(foreignKey, w.code('a'))).valid, false);
 });
 // Shared: one paid booking of `quantity` at temple A, all originals printed by the temple A cashier.
-async function printed(quantity: number) {
-  const w = await bookingWorld();
+async function printed(quantity: number, options: { gate?: boolean } = {}) {
+  const w = await bookingWorld(options);
   await w.capture('a', await w.order('a', (await w.hold('a', quantity)).id));
   const [receipt] = w.receipts('a');
   assert.equal((await w.h.stepUp(w.cashier.a, 'print:syn-counter-01')).status, 200);
@@ -320,7 +320,7 @@ test('reprint: the operator cannot approve their own reprint [RN-18.11-identity;
   assert.deepEqual([h.printStore.ticketsById.get(ticket.id)!.copy, h.printStore.reprintsById.get(request.id)!.status], [1, 'pending']);
 });
 test('gate verification: a valid ticket admits once; a reused, refunded or other-temple ticket is refused [RN-18.9-qr]', async () => {
-  const { w, tickets: [t1, t2] } = await printed(2);
+  const { w, tickets: [t1, t2] } = await printed(2, { gate: true });
   const { h } = w;
   await w.capture('b', await w.order('b', (await w.hold('b', 1)).id));
   const [rb] = w.receipts('b');
@@ -329,6 +329,7 @@ test('gate verification: a valid ticket admits once; a reused, refunded or other
   await h.request('/v1/ticketing/prints', w.cashier.b, { receipt: rb.id, count: 1, requestKey: 'journey-print-b-01', printer: 'syn-printer-01' });
   const tb = [...h.printStore.ticketsById.values()].find(t => t.receiptId === rb.id)!;
   const gate = await h.signIn(demoLogin, 'gate-verifier@temple-a');
+  w.toWindow();   // inside the booked slot (06:00–07:00 IST)
   const scan = async (qr: string) => (await h.request('/v1/admission/scan', gate, { qr, deviceId: 'journey-gate-01' })).json();
   assert.equal((await scan(t1.qr)).outcome, 'admitted');
   assert.equal((await scan(t1.qr)).reason, 'already_admitted');
@@ -341,12 +342,13 @@ test('gate verification: a valid ticket admits once; a reused, refunded or other
 });
 
 test('gate verification: offline gate scans replay in order and are flagged for scrutiny [RN-18.10-tamper-evident-log]', async () => {
-  const { w, tickets: [t1, t2] } = await printed(2);
+  const { w, tickets: [t1, t2] } = await printed(2, { gate: true });
   const { h } = w;
   const gate = await h.signIn(demoLogin, 'gate-verifier@temple-a');
+  w.toWindow(40 * 60_000);   // replayed at 06:40 IST; the queued scans below were made from 06:10 inside the window
   const at = (m: number) => new Date(h.clock().getTime() - m * 60_000).toISOString();
   const scans = [{ scanId: 'journey-off-02', seq: 2, qr: t2.qr, scannedAt: at(20) }, { scanId: 'journey-off-01', seq: 1, qr: t1.qr, scannedAt: at(30) },
-    { scanId: 'journey-off-03', seq: 3, qr: t1.qr, scannedAt: at(10) }];
+    { scanId: 'journey-off-03', seq: 3, qr: t1.qr, scannedAt: at(11) }];   // more than 10 minutes before the replay: late
   assert.equal((h.printStore.ticketsById.get(t1.id) as { admittedAt?: string }).admittedAt, undefined, 'nothing admitted while offline');
   const results = (await h.request('/v1/admission/replay', gate, { deviceId: 'journey-gate-device', scans })).json().results;
   assert.deepEqual(results.map((r: { seq: number; outcome: string }) => r.seq + ':' + r.outcome), ['1:admitted', '2:admitted', '3:refused']);
@@ -378,11 +380,15 @@ test('refund/settlement: a refund is approved independently and reconciles to th
   assert.deepEqual(report.exceptions.refundsCompleted.map(r => r.id), [refund.id]);
 });
 test('lineage: every step above is reconstructable by an auditor from the evidence chain and reaches the mart without duplicates [RN-18.23-audit-trail; ENG-outbox-lineage]', async () => {
-  const { w, receipt, tickets: [t1, t2] } = await printed(2);
+  const { w, receipt, tickets: [t1, t2] } = await printed(2, { gate: true });
   const { h } = w;
   const supervisor = await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-a');
   const gate = await h.signIn(demoLogin, 'gate-verifier@temple-a');
   const order = [...h.bookingStore.orders.values()].find(o => o.receiptId === receipt.id)!;
+  // A second booking of the same slot, booked and printed before the slot starts; it is admitted later, inside the window.
+  await w.capture('a', await w.order('a', (await w.hold('a', 1)).id));
+  const admittedReceipt = w.receipts('a').find(x => x.id !== receipt.id)!;
+  assert.equal((await h.request('/v1/ticketing/prints', w.cashier.a, { receipt: admittedReceipt.id, count: 1, requestKey: 'journey-lineage-admit', printer: 'syn-printer-01' })).status, 201);
   // A refused print (wrong printer), a reprint with independent approval, gate scans allowed and refused, a refund refused then approved.
   assert.equal((await h.request('/v1/ticketing/prints', w.cashier.a, { receipt: receipt.id, count: 1, requestKey: 'journey-lineage-over', printer: 'syn-printer-01' })).json().error, 'print_cap_reached');
   const reprint = (await h.request('/v1/ticketing/reprints', w.cashier.a, { ticket: t1.id, reason: 'Ticket damaged by rain' })).json().request;
@@ -398,11 +404,8 @@ test('lineage: every step above is reconstructable by an auditor from the eviden
   assert.equal((await h.request('/v1/refunds/decide', approver, { refund: refund.id, decision: 'approve' })).json().refund.status, 'refunded');
   assert.equal((await scan(h.printStore.ticketsById.get(t1.id)!.qr)).reason, 'refunded');
   assert.equal((await scan(t2.qr)).reason, 'refunded');
-  // A second booking is admitted, then a refund is refused under the default "no refund after admission" policy.
-  await w.capture('a', await w.order('a', (await w.hold('a', 1)).id));
-  const admittedReceipt = w.receipts('a').find(x => x.id !== receipt.id)!;
-  assert.equal((await h.stepUp(w.cashier.a, 'print:syn-counter-01')).status, 200);
-  assert.equal((await h.request('/v1/ticketing/prints', w.cashier.a, { receipt: admittedReceipt.id, count: 1, requestKey: 'journey-lineage-admit', printer: 'syn-printer-01' })).status, 201);
+  // The second booking is admitted inside its booked window, then a refund is refused under the default "no refund after admission" policy.
+  w.toWindow();
   const admittedTicket = [...h.printStore.ticketsById.values()].find(t => t.receiptId === admittedReceipt.id)!;
   assert.equal((await scan(admittedTicket.qr)).outcome, 'admitted');
   assert.equal((await scan(admittedTicket.qr)).reason, 'already_admitted');

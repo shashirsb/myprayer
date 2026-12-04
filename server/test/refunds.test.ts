@@ -8,7 +8,7 @@ import { demoFinanceApprover, demoLogin, demoSecondCounter } from '../dev/demo.t
 import { bookingWorld } from './booking-world.ts';
 import type { T } from './booking-world.ts';
 
-async function refundWorld(options: { startAt?: number } = {}) {
+async function refundWorld(options: { startAt?: number; gate?: boolean } = {}) {
   const w = await bookingWorld({ capacity: 60, ...options });
   const { h } = w;
   h.advance(61_000);   // sign-in is throttled to 5 per login per minute; the booking world used 4
@@ -87,11 +87,14 @@ test('end to end: a paid booking is refunded by an independent approver; its tic
 });
 
 test('redemption racing refund approval: never admitted and refunded; both commit orders occur; no refund once admitted (policy default)', async () => {
-  const w = await refundWorld();
+  const w = await refundWorld({ gate: true });
+  // Book and print everything before the slot starts (holds close at the start), then race inside the booked window.
+  const booked: { order: Awaited<ReturnType<typeof w.paid>>['order']; ticket: Awaited<ReturnType<typeof w.print>>[number] }[] = [];
+  for (let i = 0; i < 7; i++) { const { order, receipt } = await w.paid('a', 1); booked.push({ order, ticket: (await w.print('a', receipt.id, 1))[0] }); }
+  w.toWindow();
   const seen = new Set<string>();
   for (let i = 0; i < 6; i++) {
-    const { order, receipt } = await w.paid('a', 1);
-    const [ticket] = await w.print('a', receipt.id, 1);
+    const { order, ticket } = booked[i];
     const refund = (await w.request(order.id)).json().refund;
     const late = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
     const [scanned, approved] = await Promise.all([i % 2 ? w.scan(ticket.qr) : late(20).then(() => w.scan(ticket.qr)), i % 2 ? late(20).then(() => w.decide(refund.id)) : w.decide(refund.id)]);
@@ -109,8 +112,7 @@ test('redemption racing refund approval: never admitted and refunded; both commi
   }
   assert.deepEqual([...seen].sort(), ['admission-first', 'refund-first']);
   // A refund request for a booking whose ticket was admitted is refused up front.
-  const { order, receipt } = await w.paid('a', 1);
-  const [ticket] = await w.print('a', receipt.id, 1);
+  const { order, ticket } = booked[6];
   assert.equal((await w.scan(ticket.qr)).json().outcome, 'admitted');
   assert.equal((await w.request(order.id)).json().error, 'ticket_already_admitted');
 });

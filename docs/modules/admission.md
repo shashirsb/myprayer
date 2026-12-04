@@ -83,8 +83,30 @@ Reprints interact with admission as follows:
   - persistence invariants
 - Chrome walkthrough in `deploy/wave2/test-ui.mjs`.
 
+## Admission window (booked slot)
+- **Rule.** A ticket admits only during its booked slot, as frozen on the ticket: from the slot start (inclusive) to the slot end (exclusive), in IST, using the same IST rule as slot creation (`startInstant`, UTC+05:30). Slots never cross midnight.
+- **No grace period.** The blueprint sets none, so the pilot uses the exact booked window. A grace period, if one is wanted, is a policy decision for later. It would be one constant in `admissionWindow` plus tests.
+- **Server clock.** The decision always uses the server clock at redemption, in the same transaction as the conditional admission write. That includes offline replays; a device clock is never trusted.
+  - An offline scan the device recorded inside the window but replayed after it closes is refused `too_late` and flagged `device_time_in_window`, for a supervised exception in a later slice.
+  - An offline scan recorded outside the window but replayed inside it is admitted (nobody entered on a pending scan) and flagged `device_time_outside_window`.
+- **Reasons.**
+  - `too_early` and `too_late` are audited as denied `ticketing.admission.redeem` events, with `opensAt`, `closesAt` and `decidedAt` (server time).
+  - The gate shows "Too early: this ticket admits only during its booked slot." or "Too late: the booked slot for this ticket has ended.", together with the ticket's slot date and times.
+  - The more specific reasons come first: receipt, invalid, foreign, refunded, superseded, already admitted.
+- **One admission per ticket** is unchanged. An early refusal does not use the ticket, and an admitted ticket scanned after the window is reported as already used.
+- **Booking.** Holds already close at the slot start, so every admitted ticket was booked before its window opened.
+- **Tests.**
+  - `test/admission.test.ts`:
+    - boundaries: 1 ms before the start, at the start, 1 ms before the end, at the end
+    - offline replay timing: after the window; inside the window with an early device time; a spoofed device time
+    - concurrency at the opening and closing instants
+    - the drawer wording
+  - The existing gate, refund-race and journey tests now scan inside the booked window (fixture `bookingWorld({ gate: true })` and `toWindow()`).
+  - Replica-set check "admission window on MongoDB".
+  - Chrome walkthrough, screenshots w1–w4.
+- **Supervised exceptions** (admitting outside the window, or overriding a flagged replay) are left for a later slice.
+
 ## Open items
 - **Refunds:** the end-to-end refund case (refund approval sets the refunded state atomically) is carried into the refund slice.
-- **Admission rules beyond "once":** e.g. a slot date or time window at the gate.
 - **Offline signing:** gate device registry and signed offline scan batches (device keys).
 - **Exceptions:** `admission.exception.record` (supervised exceptions at the gate).

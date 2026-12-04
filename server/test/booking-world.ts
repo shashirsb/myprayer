@@ -8,7 +8,10 @@ import { localDay } from '../src/ticketing.ts';
 import { harness } from './demo-harness.ts';
 
 export type T = 'a' | 'b';
-export async function bookingWorld(options: { capacity?: number; startAt?: number } = {}) {
+// `gate: true` lays the world out for admission tests: the clock starts frozen at 04:00 IST on the next IST day and the slots are that same
+// day 06:00–07:00, so the 4-hour sessions are still valid when the admission window opens; `toWindow()` then moves the clock into it.
+export async function bookingWorld(options: { capacity?: number; startAt?: number; gate?: boolean } = {}) {
+  if (options.gate) options = { ...options, startAt: Date.parse(localDay(new Date(Date.now() + 86400_000)) + 'T04:00:00+05:30') };
   const h = await harness(options);
   await h.enable('syn-temple-a', 'active', ['darshan', 'seva']);
   await h.enable('syn-temple-b', 'configuring', ['darshan', 'seva']);
@@ -34,7 +37,7 @@ export async function bookingWorld(options: { capacity?: number; startAt?: numbe
   };
   const item = { a: await offering('a', 'Morning Darshan', '30'), b: await offering('b', 'Morning Darshan', '60') };
   const slotFor = async (t: T, capacity = options.capacity ?? 5, start = '06:00') => {
-    const created = await h.request('/v1/ticketing/slots', officer[t], { item: item[t], date: day(1), start, end: '07:00', capacity: String(capacity) });
+    const created = await h.request('/v1/ticketing/slots', officer[t], { item: item[t], date: day(options.gate ? 0 : 1), start, end: '07:00', capacity: String(capacity) });
     assert.equal(created.status, 201, created.text);
     return created.json().slot.id as string;
   };
@@ -59,5 +62,7 @@ export async function bookingWorld(options: { capacity?: number; startAt?: numbe
   const capture = (t: T, o: { id: string; amountMinor: number }, extra: Record<string, unknown> = {}) => callback({ orderId: o.id, temple: code(t), amountMinor: o.amountMinor, ...extra });
   const slotOf = (id: string) => h.slotStore.slotsById.get(id)!;
   const receipts = (t: T) => [...h.bookingStore.receiptsById.values()].filter(r => r.institution === 'syn-temple-' + t).sort((x, y) => x.seq - y.seq);
-  return { h, day, officer, admin, cashier, reviewer, code, price, item, slot, slotFor, hold, order, callback, capture, slotOf, receipts };
+  // Admission tests (`gate: true`): move the clock to `offsetMs` after the booked slot's start; the window opens at the start (IST).
+  const toWindow = (offsetMs = 60_000, slotId = slot.a) => h.freeze(Date.parse(slotOf(slotId).startsAt) + offsetMs);
+  return { h, day, officer, admin, cashier, reviewer, code, price, item, slot, slotFor, hold, order, callback, capture, slotOf, receipts, toWindow };
 }

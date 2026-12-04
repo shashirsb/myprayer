@@ -4,6 +4,12 @@
 // evidence and, when admitted, a conditional write on the ticket (current copy, not refunded, not yet admitted). A ticket admits once in
 // its lifetime, whichever copy was used, so a replacement copy can never create a second admission. Refused: receipt QRs, superseded
 // copies, already-admitted tickets, refunded tickets, another temple's tickets and anything that does not verify.
+// Admission window: a ticket admits only during its booked slot, from the slot's start (inclusive) to its end (exclusive), in IST, as
+// frozen on the ticket. No grace period: the blueprint sets none, so the pilot uses the exact booked window. The decision always uses the
+// server clock at redemption, also for offline replays (a device clock is not trusted); an offline scan the device recorded inside the
+// window but replayed after it closes is refused as too late and flagged `device_time_in_window` for a later supervised exception; one
+// the device recorded outside the window but replayed inside it is admitted (nobody entered on a pending scan) and flagged
+// `device_time_outside_window` for scrutiny.
 // Offline: a gate that loses its connection records scans as pending verification and admits nobody; when it reconnects it replays
 // them in device order and the server decides each one at that moment (so revocation in the meantime is honoured). Replays are
 // idempotent by scan ID and carry audit flags for scrutiny.
@@ -15,9 +21,10 @@ import type { Ticket } from './printing.ts';
 import type { RegistryStore } from './registry.ts';
 import { tenantEvent } from './registry.ts';
 import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+import { startInstant } from './slots.ts';
 
 export type ScanOutcome = 'admitted' | 'refused';
-export type ScanReason = 'receipt_not_admission' | 'invalid_code' | 'foreign_temple' | 'superseded' | 'already_admitted' | 'refunded';
+export type ScanReason = 'receipt_not_admission' | 'invalid_code' | 'foreign_temple' | 'superseded' | 'already_admitted' | 'refunded' | 'too_early' | 'too_late';
 export type Scan = {
   scanId: string; digest: string; institution: string; jurisdiction?: string; gate: string; deviceId: string; seq?: number; mode: 'online' | 'offline';
   codeDigest: string; ticketId?: string; ticketNumber?: string; copy?: number; outcome: ScanOutcome; reason?: ScanReason;
@@ -52,6 +59,13 @@ type Operation = { actor: Actor; at: Date; action: string; correlation: string }
 type Input = { scanId: string; qr: string; mode: 'online' | 'offline'; deviceId: string; seq?: number; scannedAt?: string };
 // Offline replay scrutiny thresholds.
 const lateMs = 10 * 60_000, skewMs = 2 * 60_000;
+// The booked window of a ticket as absolute instants (IST, the same rule as slot creation: src/slots.ts startInstant).
+export const admissionWindow = (slot: { date: string; start: string; end: string }) =>
+  ({ opensAt: startInstant(slot.date, slot.start).toISOString(), closesAt: startInstant(slot.date, slot.end).toISOString() });
+export const windowState = (slot: { date: string; start: string; end: string }, at: string): 'open' | 'too_early' | 'too_late' => {
+  const { opensAt, closesAt } = admissionWindow(slot);
+  return at < opensAt ? 'too_early' : at >= closesAt ? 'too_late' : 'open';
+};
 
 export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStore, 'temple'>, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>,
   options: { clock?: () => Date; qrSecret: string }) {
@@ -127,8 +141,13 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
               if (input.mode === 'offline' && ticket.copies.some(c => c.copy > parsed.copy && c.issuedAt > scannedAt)) flags.push('revoked_after_scan');
             }
             else if (ticket.admittedAt) reason = 'already_admitted';
+            else if (windowState(ticket.slot, receivedAt) !== 'open') {
+              reason = windowState(ticket.slot, receivedAt) as 'too_early' | 'too_late';
+              if (input.mode === 'offline' && windowState(ticket.slot, scannedAt) === 'open') flags.push('device_time_in_window');
+            }
             else if (!await tx.redeem(ticket.id, parsed.copy, parsed.copyId, { admittedAt: receivedAt, admittedCopy: parsed.copy, admittedBy: op.actor.personId,
               admittedGate: place.station, admittedScanId: input.scanId })) throw new Retry();
+            else if (input.mode === 'offline' && windowState(ticket.slot, scannedAt) !== 'open') flags.push('device_time_outside_window');
           }
           if (reason && input.mode === 'offline') flags.push('refused_after_offline_scan');
           const scan: Scan = { scanId: input.scanId, digest, institution: place.institution, jurisdiction: place.jurisdiction, gate: place.station, deviceId: input.deviceId,
@@ -137,7 +156,7 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
           await tx.insertScan(scan);
           await tx.append({ ...tenantEvent(op.actor, { action: 'ticketing.admission.redeem', outcome: reason ? 'denied' : 'allowed', record: ticket?.id ?? input.scanId,
             correlation: op.correlation, at: now, policyVersion, detail: { scanId: input.scanId, gate: place.station, deviceId: input.deviceId, mode: input.mode, codeDigest,
-              ...(ticket ? { ticketNumber: ticket.number, copy: String(scan.copy ?? ''), currentCopy: String(ticket.copy) } : {}),
+              ...(ticket ? { ticketNumber: ticket.number, copy: String(scan.copy ?? ''), currentCopy: String(ticket.copy), ...admissionWindow(ticket.slot), decidedAt: receivedAt } : {}),
               ...(input.seq !== undefined ? { seq: input.seq } : {}), scannedAt, flags } }, { id: place.institution, jurisdiction: place.jurisdiction }), ...(reason ? { reason } : {}) });
           return { scan, replayed: false, ticket: ticket ? (reason ? ticket : { ...ticket, admittedAt: receivedAt }) : null };
         });
@@ -151,6 +170,7 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
     // Describe the copy that was scanned (a superseded copy is reported as itself, not as the ticket's current copy).
     receivedAt: r.scan.receivedAt, ...(r.ticket ? { ticket: { ...publicTicket(r.ticket), copy: r.scan.copy ?? r.ticket.copy, duplicate: (r.scan.copy ?? r.ticket.copy) > 1 } } : {}),
     // For a reused ticket the gate sees when and where it was first admitted (same temple only).
+    ...(r.ticket && (r.scan.reason === 'too_early' || r.scan.reason === 'too_late') ? { window: admissionWindow(r.ticket.slot) } : {}),
     ...(r.scan.reason === 'already_admitted' && r.ticket ? { firstAdmission: { at: (r.ticket as Partial<Admission>).admittedAt, gate: (r.ticket as Partial<Admission>).admittedGate } } : {}),
   });
 
