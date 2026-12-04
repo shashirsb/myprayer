@@ -319,7 +319,44 @@ test('reprint: the operator cannot approve their own reprint [RN-18.11-identity;
   assert.ok((await h.events()).some(e => e.action === 'ticketing.ticket.reprint.decide' && e.outcome === 'denied' && e.reason === 'self_approval_refused'));
   assert.deepEqual([h.printStore.ticketsById.get(ticket.id)!.copy, h.printStore.reprintsById.get(request.id)!.status], [1, 'pending']);
 });
-todo('gate verification: a valid ticket admits once; a reused, refunded or other-temple ticket is refused', 'RN-18.9-qr');
-todo('gate verification: offline gate scans replay in order and are flagged for scrutiny', 'RN-18.10-tamper-evident-log');
+test('gate verification: a valid ticket admits once; a reused, refunded or other-temple ticket is refused [RN-18.9-qr]', async () => {
+  const { w, tickets: [t1, t2] } = await printed(2);
+  const { h } = w;
+  await w.capture('b', await w.order('b', (await w.hold('b', 1)).id));
+  const [rb] = w.receipts('b');
+  h.advance(61_000);
+  assert.equal((await h.stepUp(w.cashier.b, 'print:syn-counter-01')).status, 200);
+  await h.request('/v1/ticketing/prints', w.cashier.b, { receipt: rb.id, count: 1, requestKey: 'journey-print-b-01', printer: 'syn-printer-01' });
+  const tb = [...h.printStore.ticketsById.values()].find(t => t.receiptId === rb.id)!;
+  const gate = await h.signIn(demoLogin, 'gate-verifier@temple-a');
+  const scan = async (qr: string) => (await h.request('/v1/admission/scan', gate, { qr, deviceId: 'journey-gate-01' })).json();
+  assert.equal((await scan(t1.qr)).outcome, 'admitted');
+  assert.equal((await scan(t1.qr)).reason, 'already_admitted');
+  (h.printStore.ticketsById.get(t2.id) as { status?: string }).status = 'refunded';   // synthetic state; the refund slice sets it
+  assert.equal((await scan(t2.qr)).reason, 'refunded');
+  assert.equal((await scan(tb.qr)).reason, 'foreign_temple');
+  assert.equal((await scan(w.receipts('a')[0].qr)).reason, 'receipt_not_admission');
+  const outcomes = (await h.events()).filter(e => e.action === 'ticketing.admission.redeem').map(e => e.outcome + ':' + (e.reason ?? ''));
+  assert.deepEqual(outcomes, ['allowed:', 'denied:already_admitted', 'denied:refunded', 'denied:foreign_temple', 'denied:receipt_not_admission']);
+});
+
+test('gate verification: offline gate scans replay in order and are flagged for scrutiny [RN-18.10-tamper-evident-log]', async () => {
+  const { w, tickets: [t1, t2] } = await printed(2);
+  const { h } = w;
+  const gate = await h.signIn(demoLogin, 'gate-verifier@temple-a');
+  const at = (m: number) => new Date(h.clock().getTime() - m * 60_000).toISOString();
+  const scans = [{ scanId: 'journey-off-02', seq: 2, qr: t2.qr, scannedAt: at(20) }, { scanId: 'journey-off-01', seq: 1, qr: t1.qr, scannedAt: at(30) },
+    { scanId: 'journey-off-03', seq: 3, qr: t1.qr, scannedAt: at(10) }];
+  assert.equal((h.printStore.ticketsById.get(t1.id) as { admittedAt?: string }).admittedAt, undefined, 'nothing admitted while offline');
+  const results = (await h.request('/v1/admission/replay', gate, { deviceId: 'journey-gate-device', scans })).json().results;
+  assert.deepEqual(results.map((r: { seq: number; outcome: string }) => r.seq + ':' + r.outcome), ['1:admitted', '2:admitted', '3:refused']);
+  assert.ok(results.every((r: { flags: string[] }) => r.flags.includes('offline') && r.flags.includes('late_replay')));
+  const again = (await h.request('/v1/admission/replay', gate, { deviceId: 'journey-gate-device', scans })).json().results;
+  assert.ok(again.every((r: { replayed: boolean }) => r.replayed), 'idempotent');
+  const audited = (await h.events()).filter(e => e.action === 'ticketing.admission.redeem');
+  assert.equal(audited.length, 3);
+  assert.ok(audited.every(e => e.detail?.mode === 'offline' && (e.detail?.flags as string[]).includes('late_replay')));
+  assert.ok((await verifyChain(await h.evidence.all())).ok, 'the evidence chain verifies');
+});
 todo('refund/settlement: a refund is approved independently and reconciles to the counter, shift and day statements', 'RN-18.16-18-reconciliation');
 todo('lineage: every step above is reconstructable by an auditor from the evidence chain and reaches the mart without duplicates', 'RN-18.23-audit-trail; ENG-outbox-lineage');

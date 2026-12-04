@@ -25,6 +25,8 @@ import { mongoDevices } from '../src/devices-mongo.ts';
 import { localTestPrinter } from '../src/printer-adapter.ts';
 import { syntheticDevices } from './devices.ts';
 import { AccessError } from '../src/access.ts';
+import { makeAdmission } from '../src/admission.ts';
+import { mongoAdmission } from '../src/admission-mongo.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mongoSlots } from '../src/slots-mongo.ts';
 
@@ -82,9 +84,9 @@ const verified = (session: string, counter = 'syn-counter-01') => stepUps.set(se
 const inject = { afterAppend: false };
 // Race hook: when set, the next catalogue/tariff transaction pauses after taking its snapshot and before its module fence.
 type Pause = { reached: () => void; release: Promise<void> };
-const race: { pause?: Pause; review?: Pause; capacity?: Pause; convert?: Pause; claim?: Pause; supersede?: Pause } = {};
+const race: { pause?: Pause; review?: Pause; capacity?: Pause; convert?: Pause; claim?: Pause; supersede?: Pause; redeem?: Pause } = {};
 const secrets = { qrSecret: randomBytes(32).toString('hex'), paymentSecret: randomBytes(32).toString('hex') };
-const pauseAt = (point: 'pause' | 'review' | 'capacity' | 'convert' | 'claim' | 'supersede') => {
+const pauseAt = (point: 'pause' | 'review' | 'capacity' | 'convert' | 'claim' | 'supersede' | 'redeem') => {
   let reached!: () => void; let release!: () => void;
   const at = new Promise<void>(resolve => { reached = resolve; });
   race[point] = { reached: () => reached(), release: new Promise<void>(resolve => { release = resolve; }) };
@@ -122,7 +124,9 @@ async function services(db: Db) {
   const printStore = await mongoPrinting(db, evidence, clock, { beforeClaim: hook('claim'), afterSupersede: hook('supersede') });
   const testPrinter = localTestPrinter();
   const printing = makePrinting(printStore, registryStore, access, await mongoDevices(db), testPrinter, { clock, qrSecret: secrets.qrSecret, testPrinter });
-  return { evidence: real, registryStore, registry, ticketing, offerings, slots, bookings, bookingStore, printing, printStore, testPrinter };
+  const admissionStore = await mongoAdmission(db, evidence, clock, { beforeRedeem: async () => { const p = race.redeem; if (!p) return; race.redeem = undefined; p.reached(); await p.release; } });
+  const admission = makeAdmission(admissionStore, registryStore, access, { clock, qrSecret: secrets.qrSecret });
+  return { evidence: real, registryStore, registry, ticketing, offerings, slots, bookings, bookingStore, printing, printStore, testPrinter, admission };
 }
 const status = async (run: () => Promise<unknown>) => { try { await run(); return 200; } catch (error: any) { return error.status ?? String(error.message); } };
 
@@ -937,6 +941,108 @@ await check('ticketing suspension on MongoDB: printing originals and approved du
   assert.deepEqual([duplicate.job.status, duplicate.job.copies], ['printed', [2]]);
 });
 
+// ---- Gate redemption ----
+const gateScan = (who: string, qr: string, scanId = 'mscan-' + randomUUID().replaceAll('-', '').slice(0, 24)) => s.admission.scan(who, { qr, scanId, deviceId: 'mongo-gate-device' });
+const printedTickets = async (quantity: number) => {
+  verified('cashierA');
+  const receipt = await paidReceipt('cashierA', printSlot, quantity);
+  await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: quantity, requestKey: printKey() });
+  return { receipt, list: await ticketsOf(receipt.id) };
+};
+const ticketDoc = (id: string) => db.collection('ticketing_tickets').findOne({ id });
+
+await check('gate on MongoDB: concurrent scans of one ticket admit once; one admitted scan per ticket is also a unique index; a retried scan ID is idempotent; an injected failure rolls back', async () => {
+  actors.gateA = { personId: 'syn-gate-a', assignment: assignmentFor('gate-verifier', templeA), synthetic: true };
+  actors.gateA2 = { personId: 'syn-gate-a2', assignment: assignmentFor('gate-verifier', templeA), synthetic: true };
+  actors.gateM = { personId: 'syn-gate-m', assignment: assignmentFor('gate-verifier', { institution: 'syn-temple-m', jurisdiction: 'syn-dist-1' }), synthetic: true };
+  const { list } = await printedTickets(3);
+  const [t1, t2, t3] = list;
+  const outcomes = await Promise.all(Array.from({ length: 10 }, (_, i) => gateScan(i % 2 ? 'gateA2' : 'gateA', t1.qr).then(r => r.outcome + ':' + (r.reason ?? ''))));
+  assert.deepEqual([outcomes.filter(o => o === 'admitted:').length, outcomes.filter(o => o === 'refused:already_admitted').length], [1, 9], outcomes.join(','));
+  assert.equal(await db.collection('admission_scans').countDocuments({ ticketId: t1.id, outcome: 'admitted' }), 1);
+  const admitted = await db.collection('admission_scans').findOne({ ticketId: t1.id, outcome: 'admitted' });
+  await assert.rejects(db.collection('admission_scans').insertOne({ ...admitted, _id: undefined, scanId: 'probe-second-admission' } as never), /one_admission_per_ticket/);
+  // The same scan ID sent four times at once: one decision; the others replay it or are told it is in progress.
+  const same = await Promise.all(Array.from({ length: 4 }, () => gateScan('gateA', t2.qr, 'mscan-same-id-000001').then(r => (r.replayed ? 'replayed:' : 'decided:') + r.outcome, e => 'error:' + e.message)));
+  assert.equal(same.filter(x => x === 'decided:admitted').length, 1, same.join(','));
+  assert.ok(same.every(x => x === 'decided:admitted' || x === 'replayed:admitted' || x === 'error:scan_in_progress'), same.join(','));
+  assert.equal(await db.collection('admission_scans').countDocuments({ scanId: 'mscan-same-id-000001' }), 1);
+  // Rollback: a failure after the scan's evidence write leaves no scan and no admission; the same scan ID then admits once.
+  inject.afterAppend = true;
+  assert.match(String(await status(() => gateScan('gateA', t3.qr, 'mscan-rollback-0001'))), /injected failure/);
+  assert.deepEqual([(await ticketDoc(t3.id))?.admittedAt, await db.collection('admission_scans').countDocuments({ scanId: 'mscan-rollback-0001' })], [undefined, 0]);
+  assert.equal((await gateScan('gateA', t3.qr, 'mscan-rollback-0001')).outcome, 'admitted');
+});
+
+await check('gate refusals on MongoDB: receipt QR, superseded copy, refunded (synthetic state), another temple and invalid codes; each audited', async () => {
+  const { receipt, list: [t1, t2, t3] } = await printedTickets(3);
+  assert.equal((await gateScan('gateA', receipt.qr)).reason, 'receipt_not_admission');
+  const request = await s.printing.requestReprint('cashierA', { ticket: t1.id, reason: 'Torn in the queue' });
+  await s.printing.decideReprint('supervisorA', { request: request.id, decision: 'approve' });
+  assert.equal((await gateScan('gateA', t1.qr)).reason, 'superseded');
+  assert.equal((await gateScan('gateA', (await ticketDoc(t1.id))!.qr)).outcome, 'admitted');
+  await db.collection('ticketing_tickets').updateOne({ id: t2.id }, { $set: { status: 'refunded' } });   // synthetic refunded state
+  assert.equal((await gateScan('gateA', t2.qr)).reason, 'refunded');
+  assert.equal((await gateScan('gateA', 'MPT1.e30.AAAA')).reason, 'invalid_code');
+  assert.equal((await gateScan('gateA', t3.qr.slice(0, -2) + 'AA')).reason, 'invalid_code');
+  const reasons = (await all()).filter(e => e.action === 'ticketing.admission.redeem' && e.outcome === 'denied').map(e => e.reason);
+  for (const r of ['receipt_not_admission', 'superseded', 'refunded', 'invalid_code', 'already_admitted']) assert.ok(reasons.includes(r), r);
+});
+
+await check('scan racing reprint approval on MongoDB (forced interleavings): never two admissions', async () => {
+  // (1) The scan read the ticket (copy 1 current), then the approval commits copy 2; the scan's conditional write fails, it re-reads: superseded.
+  const { list: [a1, b1, c1] } = await printedTickets(3);
+  const r1 = await s.printing.requestReprint('cashierA', { ticket: a1.id, reason: 'Race one' });
+  const pause = pauseAt('redeem');
+  const scanning = gateScan('gateA', a1.qr);
+  await pause.at;
+  await s.printing.decideReprint('supervisorA', { request: r1.id, decision: 'approve' });
+  pause.release();
+  assert.equal((await scanning).reason, 'superseded');
+  assert.equal((await gateScan('gateA', (await ticketDoc(a1.id))!.qr)).outcome, 'admitted');
+  assert.equal(await db.collection('admission_scans').countDocuments({ ticketId: a1.id, outcome: 'admitted' }), 1);
+  // (2) The approval switched copies but has not committed; a scan of copy 1 arrives. It cannot admit: after the commit it is superseded.
+  const r2 = await s.printing.requestReprint('cashierA', { ticket: b1.id, reason: 'Race two' });
+  const hold2 = pauseAt('supersede');
+  const approving = s.printing.decideReprint('supervisorA', { request: r2.id, decision: 'approve' });
+  await hold2.at;
+  const racing = gateScan('gateA', b1.qr);
+  await new Promise(resolve => setTimeout(resolve, 150));
+  hold2.release();
+  await approving;
+  const raced = await racing;
+  assert.equal(raced.reason, 'superseded', JSON.stringify(raced));
+  assert.equal((await ticketDoc(b1.id))?.admittedAt, undefined, 'copy 1 did not admit');
+  // (3) The scan committed first: the approval is refused because the ticket is used; copy 1 stays the only copy.
+  const r3 = await s.printing.requestReprint('cashierA', { ticket: c1.id, reason: 'Race three' });
+  assert.equal((await gateScan('gateA', c1.qr)).outcome, 'admitted');
+  assert.equal(await status(() => s.printing.decideReprint('supervisorA', { request: r3.id, decision: 'approve' })), 409);
+  assert.equal((await ticketDoc(c1.id))?.copy, 1);
+  assert.equal(await status(() => s.printing.requestReprint('cashierA', { ticket: c1.id, reason: 'After use' })), 409);
+});
+
+await check('offline replay on MongoDB: pending until replayed; processed in device order; idempotent; flags for late, gap and revocation; another temple refused', async () => {
+  const { list: [t1, t2, t3] } = await printedTickets(3);
+  const at = (m: number) => new Date(clock().getTime() - m * 60_000).toISOString();
+  const queue = [{ scanId: 'moff-000003', seq: 3, qr: t1.qr, scannedAt: at(2) }, { scanId: 'moff-000001', seq: 1, qr: t1.qr, scannedAt: at(20) },
+    { scanId: 'moff-000005', seq: 5, qr: t2.qr, scannedAt: at(1) }, { scanId: 'moff-000002', seq: 2, qr: t3.qr, scannedAt: at(3) }];
+  assert.equal((await ticketDoc(t1.id))?.admittedAt, undefined);
+  const r = await s.printing.requestReprint('cashierA', { ticket: t3.id, reason: 'Replaced while the gate was offline' });
+  await s.printing.decideReprint('supervisorA', { request: r.id, decision: 'approve' });
+  const { results } = await s.admission.replay('gateA', { deviceId: 'mongo-offline-device', scans: queue });
+  assert.deepEqual(results.map(x => x.seq + ':' + x.outcome + ':' + (x.reason ?? '')), ['1:admitted:', '2:refused:superseded', '3:refused:already_admitted', '5:admitted:']);
+  const flags = Object.fromEntries(results.map(x => [x.seq, x.flags]));
+  assert.ok(flags[1].includes('late_replay') && flags[2].includes('revoked_after_scan') && flags[5].includes('sequence_gap'));
+  const again = await s.admission.replay('gateA', { deviceId: 'mongo-offline-device', scans: queue });
+  assert.ok(again.results.every(x => 'replayed' in x && x.replayed));
+  assert.equal(await db.collection('admission_scans').countDocuments({ deviceId: 'mongo-offline-device' }), 4);
+  // Another temple's gate replaying this temple's ticket: refused as foreign, nothing of temple A recorded under M.
+  const foreign = await s.admission.replay('gateM', { deviceId: 'mongo-offline-m', scans: [{ scanId: 'moff-m-000001', seq: 1, qr: t2.qr, scannedAt: at(1) }] });
+  assert.equal(foreign.results[0].reason, 'foreign_temple');
+  const mEvents = (await all()).filter(e => e.institution === 'syn-temple-m' && e.action === 'ticketing.admission.redeem');
+  assert.ok(mEvents.length >= 1 && mEvents.every(e => !JSON.stringify(e).includes(t2.number)));
+});
+
 await check('persistence: a new client reads the same registry, changes and audit chain; every event has an outbox row', async () => {
   // temple B changes: set-up, live, suspended, plus the activation whose first approval was rolled back and later committed (counted once).
   const second = new MongoClient(uri);
@@ -968,7 +1074,8 @@ await check('persistence: a new client reads the same registry, changes and audi
     }
     assert.equal(await db2.collection('ticketing_receipts').countDocuments(), await db2.collection('ticketing_bookings').countDocuments());
     for (const [collection, index] of [['ticketing_tickets', 'ticket_number'], ['ticketing_tickets', 'one_original_per_position'], ['ticketing_print_batches', 'idempotent_print_batch'],
-      ['ticketing_reprints', 'one_pending_reprint_per_ticket'], ['ticketing_print_jobs', 'one_job_per_reprint'], ['ticketing_counters', 'counter_per_temple'], ['ticketing_printers', 'printer_per_temple']]) {
+      ['ticketing_reprints', 'one_pending_reprint_per_ticket'], ['ticketing_print_jobs', 'one_job_per_reprint'], ['ticketing_counters', 'counter_per_temple'], ['ticketing_printers', 'printer_per_temple'],
+      ['admission_scans', 'idempotent_scan'], ['admission_scans', 'one_admission_per_ticket']]) {
       assert.ok((await db2.collection(collection).indexes()).some(i => i.name === index), index);
     }
     // Originals never exceed the paid quantity; each ticket's copy history matches its current copy; one pending reprint per ticket at most.
@@ -979,6 +1086,12 @@ await check('persistence: a new client reads the same registry, changes and audi
     for (const ticket of await db2.collection('ticketing_tickets').find().toArray()) {
       assert.deepEqual(ticket.copies.map((c: { copy: number }) => c.copy), Array.from({ length: ticket.copy }, (_, i) => i + 1));
     }
+    // Every admitted ticket has exactly one admitted scan, and that scan names the ticket's admission.
+    for (const ticket of await db2.collection('ticketing_tickets').find({ admittedAt: { $exists: true } }).toArray()) {
+      const admittedScans = await db2.collection('admission_scans').find({ ticketId: ticket.id, outcome: 'admitted' }).toArray();
+      assert.deepEqual([admittedScans.length, admittedScans[0]?.scanId], [1, ticket.admittedScanId]);
+    }
+    assert.equal(await db2.collection('admission_scans').countDocuments({ outcome: 'admitted' }), await db2.collection('ticketing_tickets').countDocuments({ admittedAt: { $exists: true } }));
     assert.equal((await db2.collection('ticketing_reprints').aggregate([{ $match: { status: 'pending' } }, { $group: { _id: '$ticketId', n: { $sum: 1 } } }, { $match: { n: { $gt: 1 } } }]).toArray()).length, 0);
     // Every active hold's places are counted exactly once in its slot.
     for (const slot of await db2.collection('ticketing_slots').find({}).toArray()) {

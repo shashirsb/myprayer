@@ -22,6 +22,8 @@ import { makePrinting } from './printing.ts';
 import { mongoPrinting } from './printing-mongo.ts';
 import { mongoDevices } from './devices-mongo.ts';
 import { localTestPrinter } from './printer-adapter.ts';
+import { makeAdmission } from './admission.ts';
+import { mongoAdmission } from './admission-mongo.ts';
 import { forwardOutbox } from './evidence.ts';
 import { clickhouseSink } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
@@ -92,7 +94,8 @@ async function launch() {
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,
-      bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, await mongoDevices(database), testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter }) : undefined);
+      bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, await mongoDevices(database), testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter }) : undefined,
+      bookings ? makeAdmission(await mongoAdmission(database, evidence), registryStore, access, { qrSecret: process.env.MYPRAYER_QR_SECRET! }) : undefined);
     // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
     let forwarder: NodeJS.Timeout | undefined;
     if (process.env.CLICKHOUSE_URL) {

@@ -40,7 +40,7 @@ export function templePage(active: Active, selected: string | null, permission: 
   const scope = fields.filter(([,value]) => value).map(([label,value]) =>
     '<dt>' + label + '</dt><dd>' + escape(value!) + '</dd>').join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Temple workspace · MyPrayer</title><link rel="stylesheet" href="/staff/temple.css"><link rel="stylesheet" href="/staff/drawer.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/step-up.js"></script></head><body>
+  <title>Temple workspace · MyPrayer</title><link rel="stylesheet" href="/staff/temple.css"><link rel="stylesheet" href="/staff/drawer.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/step-up.js"></script><script type="module" src="/staff/gate.js"></script></head><body>
   <header${open ? ' inert' : ''}><a class="brand" href="/temple">pray<span></span></a><nav><a href="/temple">Temple overview</a><a href="/staff/sign-in?manage">My assignment</a></nav></header>
   <main${open ? ' inert' : ''}><section class="hero"><img src="/staff/art/temple-hero" alt=""><p class="institution">${escape(active.institution)}</p><h1>Temple workspace</h1>
   <h2>${escape(title(active.role))}</h2></section><dl>${scope}</dl><h2>Your access</h2>

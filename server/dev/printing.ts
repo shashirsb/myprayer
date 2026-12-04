@@ -49,7 +49,7 @@ export function memoryPrinting(evidence: EvidenceLog, serial: <T>(run: () => Pro
         async setReprint(id, from, patch) { const r = reprints.get(id); if (!r || r.status !== from) return false; reprints.set(id, { ...r, ...patch }); return true; },
         async supersede(id, fromCopy, next, qr) {
           const t = tickets.get(id);
-          if (!t || t.copy !== fromCopy) return false;
+          if (!t || t.copy !== fromCopy || (t as { admittedAt?: string }).admittedAt) return false;
           tickets.set(id, { ...t, copy: next.copy, copyId: next.copyId, qr, copies: [...t.copies, next] });
           return true;
         },

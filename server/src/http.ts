@@ -9,6 +9,8 @@ import type { makeOfferings } from './offerings.ts';
 import type { makeSlots } from './slots.ts';
 import type { makeBookings } from './bookings.ts';
 import type { makePrinting } from './printing.ts';
+import type { makeAdmission } from './admission.ts';
+import { gateDrawer } from './admission-view.ts';
 import { printingSection, reprintsDrawer, reprintsUrl } from './print-view.ts';
 import { randomUUID as printKey } from 'node:crypto';
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
@@ -72,7 +74,7 @@ function field(value: unknown, max: number) {
   return value;
 }
 
-export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>, slots?: ReturnType<typeof makeSlots>, bookings?: ReturnType<typeof makeBookings>, printing?: ReturnType<typeof makePrinting>) {
+export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>, slots?: ReturnType<typeof makeSlots>, bookings?: ReturnType<typeof makeBookings>, printing?: ReturnType<typeof makePrinting>, admission?: ReturnType<typeof makeAdmission>) {
   const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
@@ -82,7 +84,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/sign-in.css' || path === '/staff/temple.css' || path === '/staff/drawer.js' || path === '/staff/drawer.css' || path === '/staff/print.css' || path === '/staff/step-up.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/sign-in.css' || path === '/staff/temple.css' || path === '/staff/drawer.js' || path === '/staff/drawer.css' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/gate.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -141,6 +143,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const printed = receipt && printing ? await printing.receiptPrinting(session, receipt) : null;
           moduleDrawer = holdDrawer(hold, order, receipt, events, active.permissions, bookings.simulatorEnabled,
             receipt && printed ? printingSection(receipt, printed, 'print-' + printKey().replaceAll('-', '').slice(0, 24)) : '');
+        } else if (admission && selected === 'admission' && !query.get('permission') && await admission.isGate(session)) {
+          const gate = await admission.gateView(session);
+          moduleDrawer = gateDrawer(gate.station, gate.scans);
         } else if (printing && selected === 'ticket' && view === 'reprints') {
           moduleDrawer = reprintsDrawer(await printing.reprintQueue(session));
         } else if (slots && registry && selected === 'tariff' && (view === 'slots' || view === 'slot')) {
@@ -398,6 +403,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : path.endsWith('/reject') ? await registry.reject(session, body) : await registry.withdraw(session, body);
           const { active } = await access.profile(session);
           return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? templeSettingsUrl : entryUrl(result.templeId) });
+        }
+        case '/v1/admission/scan':
+        case '/v1/admission/replay': {
+          if (!admission) throw new AccessError(404, 'not_found');
+          const body = await json(req, 200000);
+          return respond(res, 200, path === '/v1/admission/scan' ? await admission.scan(session, body) : await admission.replay(session, body));
         }
         case '/v1/ticketing/prints':
         case '/v1/ticketing/reprints':

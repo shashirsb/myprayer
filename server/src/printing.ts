@@ -301,6 +301,8 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
       return guarded(op, place, ticket.id, async tx => {
         const at = tx.now().toISOString();
         const current = (await tx.ticket(ticket.id))!;
+        // An admitted ticket has been used; it is not replaced (a replacement could never admit anyway).
+        if ((current as { admittedAt?: string }).admittedAt) throw new Refusal('ticket_already_admitted', 409, { ticketNumber: ticket.number });
         const request: ReprintRequest = { id: randomUUID(), institution: ticket.institution, jurisdiction: ticket.jurisdiction, ticketId: ticket.id, ticketNumber: ticket.number,
           receiptId: ticket.receiptId, orderId: ticket.orderId, fromCopy: current.copy, amountMinor: ticket.unitAmountMinor, reason, requestedBy: op.actor.personId, requestedAt: at, status: 'pending', dispatched: false };
         if (await tx.insertReprint(request) === 'pending_exists') throw new Refusal('reprint_pending', 409, { ticketNumber: ticket.number });
@@ -342,10 +344,15 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
           return { ...current, status: 'rejected' as const, decidedBy: op.actor.personId, decidedAt: at, note };
         }
         const ticket = (await tx.ticket(request.ticketId))!;
+        if ((ticket as { admittedAt?: string }).admittedAt) throw new Refusal('ticket_already_admitted', 409, { ticketNumber: ticket.number });
         const toCopy = request.fromCopy + 1, copyId = randomUUID();
         const next: TicketCopy = { copy: toCopy, copyId, source: 'reprint', issuedAt: at, issuedBy: op.actor.personId, reprintId: request.id };
         if (!await tx.setReprint(request.id, 'pending', { status: 'approved', decidedBy: op.actor.personId, decidedAt: at, note, toCopy })) throw new Refusal('reprint_not_pending', 409);
-        if (!await tx.supersede(ticket.id, request.fromCopy, next, qrFor(ticket, toCopy, copyId))) throw new Refusal('ticket_changed', 409, { fromCopy: request.fromCopy, currentCopy: ticket.copy });
+        // Conditional on the copy and on the ticket not being admitted: a scan committed first makes the approval fail here.
+        if (!await tx.supersede(ticket.id, request.fromCopy, next, qrFor(ticket, toCopy, copyId))) {
+          const now = await tx.ticket(ticket.id);
+          throw new Refusal((now as { admittedAt?: string } | null)?.admittedAt ? 'ticket_already_admitted' : 'ticket_changed', 409, { fromCopy: request.fromCopy, currentCopy: now?.copy ?? 0 });
+        }
         await tx.append({ ...event(op, 'allowed', place, request.id, { decision, ticketId: ticket.id, ticketNumber: ticket.number, fromCopy: request.fromCopy, toCopy,
           invalidatedCopies: Array.from({ length: request.fromCopy }, (_, i) => String(i + 1)), reason: request.reason, requestedBy: request.requestedBy, note, authorityReference }), action: 'ticketing.ticket.reprint.approve' });
         return { ...current, status: 'approved' as const, decidedBy: op.actor.personId, decidedAt: at, note, toCopy };

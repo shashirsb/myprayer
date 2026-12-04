@@ -601,6 +601,104 @@ await check('printing: face check at the counter, a printer jam before paper rec
     await Promise.all(contexts.map(c => c.close()));
   }
 });
+await check('gate: one admission per ticket; reused, receipt, superseded and invalid codes refused; offline scans pending until confirmed in order; concurrent scans admit once', async () => {
+  const contexts = await Promise.all([1, 2, 3].map(() => browser.createBrowserContext()));
+  const [counter, gate, supervisor] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, gate, supervisor]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = 'dialog[open]';
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const box = dialog + ' [data-gate]';
+  const scan = async qr => {
+    await gate.$eval(box + ' [data-gate-scan] [name=qr]', (el, v) => { el.value = v; }, qr);
+    await gate.$eval(box + ' [data-gate-result]', el => { el.textContent = ''; });
+    await gate.click(box + ' [data-gate-scan] button[type=submit]');
+    await gate.waitForFunction(s => (document.querySelector(s)?.textContent ?? '') !== '', {}, box + ' [data-gate-result]');
+    return gate.$eval(box + ' [data-gate-result]', el => [el.getAttribute('data-gate-outcome'), el.textContent]);
+  };
+  try {
+    // Setup through the product APIs: a paid receipt of 4 printed on Counter 1 after a face check (synthetic frames).
+    await patient(counter, 'counter');
+    const officerCtx = await browser.createBrowserContext(); const officer = await officerCtx.newPage();
+    await patient(officer, 'temple-executive');
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))?.getAttribute('href'));
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: ist(3), start: '07:00', end: '08:00', capacity: '10' })).body.slot.id;
+    await officerCtx.close();
+    const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 4, requestKey: 'browser-gate-hold-01' })).body.hold;
+    const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
+    await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    const receiptQr = await counter.$eval(dialog + ' [data-qr]', el => el.textContent);
+    await counter.evaluate(async () => {
+      const frame = s => '/9j/' + btoa('synthetic-' + s).replace(/=+$/, '');
+      await fetch('/v1/step-up/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01' }) });
+      await fetch('/v1/step-up/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01', frames: [frame('front'), frame('turn')] }) });
+    });
+    const printed = await post(counter, '/v1/ticketing/prints', { receipt, count: 4, requestKey: 'browser-gate-print-01', printer: 'printer-demo-01' });
+    assert.equal(printed.status, 201, JSON.stringify(printed.body));
+    await counter.goto(base + '/v1/dev/test-printer/jobs/' + printed.body.job.id, { waitUntil: 'load' });
+    const qrs = await counter.$$eval('[data-qr-content]', els => els.map(e => e.getAttribute('data-qr-content')));
+    assert.equal(qrs.length, 4);
+    await counter.goto(base + '/temple', { waitUntil: 'load' });   // the printer document's policy allows no requests
+
+    // Gate drawer: admit, then refuse reuse, a receipt QR and an invalid code.
+    await patient(gate, 'gate');
+    await gate.goto(base + '/temple?area=admission', { waitUntil: 'load' });
+    await gate.waitForSelector(box);
+    const [o1] = await scan(qrs[0]);
+    assert.equal(o1, 'admitted');
+    await shot(gate, 'g1-admit', 'Gate step 1: ticket 1 of 4 scanned online → ADMIT 1 (atomic, audited)');
+    const [o2, t2] = await scan(qrs[0]);
+    assert.deepEqual([o2, /already been used/.test(t2)], ['refused', true]);
+    await shot(gate, 'g2-reused-refused', 'Gate step 2: the same ticket again → DO NOT ADMIT, already used (first admission shown)');
+    const [o3, t3] = await scan(receiptQr);
+    assert.deepEqual([o3, /payment receipt/.test(t3)], ['refused', true]);
+    await shot(gate, 'g3-receipt-refused', 'Gate step 3: a payment receipt QR → DO NOT ADMIT; only an individual ticket QR admits');
+    assert.equal((await scan('not-a-ticket-code'))[0], 'refused');
+
+    // A reprint of ticket 2 is approved: the old copy is refused at the gate.
+    const req = await post(counter, '/v1/ticketing/reprints', { ticket: printed.body.batch.ticketIds[1], reason: 'Torn in the queue' });
+    await patient(supervisor, 'ticketing-supervisor@kabbalamma-demo', 'demo-ticketing-supervisor');
+    assert.equal((await post(supervisor, '/v1/ticketing/reprints/decide', { request: req.body.request.id, decision: 'approve' })).status, 200);
+    const [o4, t4] = await scan(qrs[1]);
+    assert.deepEqual([o4, /replaced by a reprint/.test(t4)], ['refused', true]);
+    await shot(gate, 'g4-superseded-refused', 'Gate step 4: ticket 2 was reprinted; the old copy → DO NOT ADMIT (superseded)');
+
+    // Offline: scans are recorded as pending and nobody is admitted; on reconnect they are confirmed in order.
+    await gate.click(box + ' [data-gate-offline]');
+    const [p1] = await scan(qrs[2]);
+    const [p2] = await scan(qrs[2]);
+    const [p3] = await scan(qrs[1]);
+    assert.deepEqual([p1, p2, p3], ['pending', 'pending', 'pending']);
+    assert.equal(await gate.$$eval(box + ' [data-pending-scan]', els => els.length), 3);
+    await shot(gate, 'g5-offline-pending', 'Gate step 5: offline — 3 scans recorded as PENDING VERIFICATION; nobody admitted yet');
+    await gate.click(box + ' [data-gate-offline]');
+    await gate.click(box + ' [data-gate-replay]');
+    await gate.waitForSelector(box + ' [data-replay-outcome]');
+    const replayed = await gate.$$eval(box + ' [data-replay-outcome]', els => els.map(e => e.getAttribute('data-replay-outcome') + ' ' + e.textContent));
+    assert.deepEqual(replayed.map(r => r.split(' ')[0]), ['admitted', 'refused', 'refused'], replayed.join(' | '));
+    assert.match(replayed[1], /already been used/);
+    assert.match(replayed[2], /replaced by a reprint/);
+    assert.doesNotMatch(replayed[0], /sequence_gap/, 'offline sequence starts at 1');
+    assert.doesNotMatch(replayed[2], /duplicate copy/, 'the scanned copy (1) is reported');
+    await shot(gate, 'g6-replay-confirmed', 'Gate step 6: reconnected — pending scans confirmed in device order: admit, already used, superseded');
+
+    // Concurrent scans of ticket 4 from the browser: exactly one admission.
+    const burst = await gate.evaluate(async qr => Promise.all(Array.from({ length: 6 }, (_, i) => fetch('/v1/admission/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ qr, scanId: 'browser-burst-scan-' + String(i).padStart(4, '0'), deviceId: 'browser-gate-burst' }) }).then(r => r.json()).then(j => j.outcome))), qrs[3]);
+    assert.deepEqual([burst.filter(o => o === 'admitted').length, burst.filter(o => o === 'refused').length], [1, 5], burst.join(','));
+    await gate.reload({ waitUntil: 'load' });
+    await gate.waitForSelector(box + ' [data-scan-outcome]');
+    const offlineRows = await gate.$$eval(box + ' [data-scan-mode="offline"] [data-scan-flags]', els => els.map(e => e.textContent));
+    assert.ok(offlineRows.length >= 3 && offlineRows.every(f => f.includes('offline')));
+    await shot(gate, 'g7-scan-history', 'Gate step 7: scan history for this temple, with offline flags; 6 concurrent scans of ticket 4 admitted once');
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
 await browser.close();
 console.log(JSON.stringify(results, null, 1));
 if (results.some(r => !r.ok)) process.exit(1);

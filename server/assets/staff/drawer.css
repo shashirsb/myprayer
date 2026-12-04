@@ -28,3 +28,10 @@ ul.links{list-style:none;padding:0;margin:0 0 16px}.links li{border-bottom:1px s
 .drawer-body .qr-image{margin:12px 0;display:inline-flex;flex-direction:column;align-items:center;gap:4px}
 .drawer-body .qr-image svg{display:block}
 .drawer-body .qr-image figcaption{font-size:13px}
+.drawer-body .gate-result{margin:12px 0;padding:14px;border-radius:6px;border:3px solid #111}
+.drawer-body .gate-result strong{display:block;font-size:24px;letter-spacing:.5px}
+.drawer-body .gate-result[data-gate-outcome="admitted"]{background:#e3f4e1;border-color:#1f6b2a}
+.drawer-body .gate-result[data-gate-outcome="refused"]{background:#fbe4e1;border-color:#9b2318}
+.drawer-body .gate-result[data-gate-outcome="pending"]{background:#fff4d6;border-color:#8a6400}
+.drawer-body .gate-offline{display:flex;gap:8px;align-items:flex-start;margin:10px 0}
+.drawer-body .gate-scans li,.drawer-body [data-gate-queue] li{margin:4px 0;overflow-wrap:anywhere}

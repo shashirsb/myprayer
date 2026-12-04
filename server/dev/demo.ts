@@ -31,6 +31,8 @@ import { makePrinting } from '../src/printing.ts';
 import { memoryPrinting } from './printing.ts';
 import { memoryDevices, syntheticDevices } from './devices.ts';
 import { localTestPrinter } from '../src/printer-adapter.ts';
+import { makeAdmission } from '../src/admission.ts';
+import { memoryAdmission } from './admission.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
 export const demoLogin = 'demo';
@@ -55,6 +57,7 @@ function demoAssignments(): Assignment[] {
     make('ministry-district', 'deputy-commissioner', { institution: 'ka-state-demo', jurisdiction: 'ka-dist-demo', caseId: 'case-demo-1' },
       ['oversight.jurisdiction.read', 'government.case.review']),
     make('temple-executive', 'executive-officer', { jurisdiction: 'ka-dist-demo' }),
+    make('gate', 'gate-verifier', { station: 'gate-demo-01' }),
     make('counter', 'cashier', { station: 'counter-demo-01' }, ['ticket.lookup', 'ticket.issue', 'ticket.print', 'ticket.reprint.request', 'refund.request']),
     make('contractor', 'works-contractor', { workOrderId: 'wo-demo-1' }),
     make('auditor-state', 'ministry-auditor', { institution: 'ka-state-demo', caseId: 'audit-demo-1' }, ['audit.read', 'audit.export']),
@@ -189,8 +192,11 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers);
   const testPrinter = localTestPrinter({ spool: env.MYPRAYER_TEST_PRINTER_SPOOL });
   const printing = makePrinting(printStore, registryStore, access, devices, testPrinter, { clock, qrSecret: bookingSecrets.qrSecret, testPrinter });
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing);
-  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access };
+  // Gate redemption over the same tickets.
+  const admissionStore = memoryAdmission(evidence, registryStore.serial, { tickets: printStore.ticketsById, clock });
+  const admission = makeAdmission(admissionStore, registryStore, access, { clock, qrSecret: bookingSecrets.qrSecret });
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission);
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

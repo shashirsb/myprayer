@@ -60,7 +60,7 @@ export async function mongoPrinting(db: Db, evidence: Awaited<ReturnType<typeof 
       return (await reprints.updateOne({ id, status: from }, { $set: patch }, { session })).modifiedCount === 1;
     },
     async supersede(ticketId, fromCopy, next, qr) {
-      const ok = (await tickets.updateOne({ id: ticketId, copy: fromCopy }, { $set: { copy: next.copy, copyId: next.copyId, qr }, $push: { copies: next } }, { session })).modifiedCount === 1;
+      const ok = (await tickets.updateOne({ id: ticketId, copy: fromCopy, admittedAt: { $exists: false } }, { $set: { copy: next.copy, copyId: next.copyId, qr }, $push: { copies: next } }, { session })).modifiedCount === 1;
       if (ok) await hooks.afterSupersede?.();
       return ok;
     },

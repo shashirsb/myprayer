@@ -98,7 +98,7 @@ function ticketCard(t: Ticket) {
     `<h1>${escapeHtml(t.offeringName)}</h1><dl><dt>Date and time</dt><dd>${escapeHtml(t.slot.date)} · ${escapeHtml(t.slot.start)}–${escapeHtml(t.slot.end)} IST</dd>` +
     `<dt>Admits</dt><dd>1 person · ticket ${t.index} of ${t.of}</dd><dt>Price</dt><dd>${money(t.unitAmountMinor)}</dd>` +
     `<dt>Ticket number</dt><dd class="number">${escapeHtml(t.number)}</dd><dt>Receipt</dt><dd>${escapeHtml(t.receiptNumber)}</dd></dl>` +
-    `<figure class="qr">${qrSvg(t.qr, 'QR code for ticket ' + t.number)}<figcaption>Scan to verify · valid only for this copy</figcaption></figure></div></article>`;
+    `<figure class="qr" data-qr-content="${escapeHtml(t.qr)}">${qrSvg(t.qr, 'QR code for ticket ' + t.number)}<figcaption>Scan to verify · valid only for this copy</figcaption></figure></div></article>`;
 }
 // The document sent to the printer: one ticket per page (105 x 148 mm). In development the local test printer keeps it for viewing.
 export function printPage(job: { kind: 'original' | 'reprint'; tickets: Ticket[]; printedAt: string; printer: string; jobId: string; attempt: number }) {

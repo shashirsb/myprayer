@@ -1,0 +1,27 @@
+// Gate drawer: scan (or type) a ticket QR, see ADMIT / DO NOT ADMIT, and, when the connection is lost, record scans as pending
+// verification and confirm them with the server on reconnect (assets/staff/gate.js). Nobody is admitted on a pending scan.
+import { drawer, escapeHtml } from './drawer.ts';
+import type { Scan } from './admission.ts';
+
+export const gateUrl = '/temple?area=admission';
+const ist = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(iso)) + ' IST';
+export const reasonText: Record<string, string> = {
+  receipt_not_admission: 'This is a payment receipt, not a ticket. Ask for the printed ticket.',
+  invalid_code: 'Not a valid ticket code.',
+  foreign_temple: 'This ticket is for another temple.',
+  superseded: 'This copy was replaced by a reprint. Only the newest copy admits.',
+  already_admitted: 'This ticket has already been used.',
+  refunded: 'This ticket was refunded.',
+};
+export function gateDrawer(station: string, scans: Scan[]) {
+  const rows = scans.map(s => `<li data-scan-outcome="${s.outcome}" data-scan-mode="${s.mode}"><strong>${s.outcome === 'admitted' ? 'Admitted' : 'Refused'}</strong>` +
+    `${s.ticketNumber ? ' · ' + escapeHtml(s.ticketNumber) + (s.copy && s.copy > 1 ? ' (copy ' + s.copy + ')' : '') : ''}${s.reason ? ' · ' + escapeHtml(reasonText[s.reason] ?? s.reason) : ''}` +
+    ` · ${escapeHtml(ist(s.receivedAt))} · gate ${escapeHtml(s.gate)}${s.flags.length ? ` · <span data-scan-flags>${s.flags.map(escapeHtml).join(', ')}</span>` : ''}</li>`).join('');
+  return drawer({ id: 'gate-title', title: 'Gate', subtitle: 'Admit one person per ticket, once', close: '/temple', body:
+    `<section class="gate" data-gate data-station="${escapeHtml(station)}">` +
+    `<form data-gate-scan><label>Scan or enter the ticket QR <input name="qr" autocomplete="off" spellcheck="false" required></label><button type="submit">Check ticket</button></form>` +
+    `<label class="gate-offline"><input type="checkbox" data-gate-offline> Connection lost (offline): record scans as pending; admit nobody until confirmed</label>` +
+    `<div class="gate-result" data-gate-result aria-live="assertive" hidden></div>` +
+    `<div data-gate-pending hidden><h3>Pending verification</h3><ul data-gate-queue></ul><button type="button" data-gate-replay>Reconnect and confirm pending scans</button></div>` +
+    `<h3>Recent scans at this temple</h3>${rows ? `<ul class="gate-scans">${rows}</ul>` : '<p data-gate-empty>No scans yet.</p>'}</section>` });
+}
