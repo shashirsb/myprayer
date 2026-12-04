@@ -74,8 +74,10 @@ const numberIn = (qr: string) => { try { const n = JSON.parse(Buffer.from(qr.spl
 const enrollmentSeconds = 10 * 60;
 
 export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, admission: Pick<ReturnType<typeof makeAdmission>, 'decideOffline'>,
-  options: { clock?: () => Date } = {}) {
+  options: { clock?: () => Date; registry?: { temple(id: string): Promise<{ jurisdiction?: string } | null> } } = {}) {
   const clock = options.clock ?? (() => new Date());
+  // A device (and any quarantine record) carries its temple's jurisdiction from the registry, not the issuer's assignment.
+  const templeJurisdiction = async (institution: string, fallback?: string) => (await options.registry?.temple(institution))?.jurisdiction ?? fallback;
   const operation = async (session: string, action: string): Promise<Operation> => ({ actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() });
   const own = (op: Operation) => op.actor.assignment ? { id: op.actor.assignment.institution, jurisdiction: op.actor.assignment.jurisdiction } : undefined;
   const event = (op: Operation, outcome: EvidenceInput['outcome'], record?: string, detail?: EvidenceInput['detail']): EvidenceInput =>
@@ -113,7 +115,7 @@ export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<
       if (!name) return refuse(op, 'invalid_name', 400, undefined, { gate });
       const code = randomBytes(9).toString('base64url').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10).padEnd(10, '7');
       const expiresAt = new Date(op.at.getTime() + enrollmentSeconds * 1000).toISOString();
-      await store.insertEnrollment({ digest: sha(assignment.institution + ':' + code), institution: assignment.institution, jurisdiction: assignment.jurisdiction, gate, name, createdBy: op.actor.personId, expiresAt });
+      await store.insertEnrollment({ digest: sha(assignment.institution + ':' + code), institution: assignment.institution, jurisdiction: await templeJurisdiction(assignment.institution, assignment.jurisdiction), gate, name, createdBy: op.actor.personId, expiresAt });
       await store.record(event(op, 'allowed', undefined, { gate, name, expiresAt }));
       return { code, gate, name, expiresAt };
     },

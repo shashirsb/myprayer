@@ -245,7 +245,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
   const deviceAdmin = makeDeviceAdmin(devices, access, { clock, staffAt });
   const gateDeviceStore = memoryGateDevices(evidence);
-  const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock });
+  const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock, registry: registryStore });
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices);
   return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices };
 }

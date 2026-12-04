@@ -6,6 +6,8 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import test from 'node:test';
 import { demoFinanceApprover, demoLogin, demoSecondCounter, demoTicketingSupervisor } from '../dev/demo.ts';
 import { batchMessage } from '../src/gate-devices.ts';
+import { makeAdmission } from '../src/admission.ts';
+import { assignmentFor } from '../dev/roster.ts';
 import { bookingWorld } from './booking-world.ts';
 import type { T } from './booking-world.ts';
 
@@ -241,4 +243,19 @@ test('quarantine: a revoked device\'s signed batch is kept as evidence only; sta
     assert.ok(audit.includes(x), x + ' in ' + audit.join(', '));
   const quarantined = (await w.h.events()).find(e => e.reason === 'device_revoked')!;
   assert.equal(quarantined.detail?.quarantineId, q.id);
+});
+
+test('scope: an exception carries the temple\'s jurisdiction from the registry, so a supervisor of that temple can approve a request from gate staff whose assignment names none', async () => {
+  const w = await world();
+  const { list: [t1] } = await w.tickets('a', 1);
+  // Gate staff whose assignment carries no jurisdiction (as in the local demo roster), requesting through the same admission service.
+  const { jurisdiction: _ignored, ...gateNoJurisdiction } = assignmentFor('gate-verifier', { institution: 'syn-temple-a', jurisdiction: 'syn-dist-1' });
+  const actor = { personId: 'syn-gate-without-jurisdiction', assignment: gateNoJurisdiction, synthetic: true };
+  const admission = makeAdmission(w.h.admissionStore, w.h.registryStore, { activeActor: async () => actor as never }, { clock: w.h.clock, qrSecret: w.h.bookingSecrets.qrSecret });
+  w.h.freeze(w.window().opensAt - 10 * 60_000);
+  const e = await admission.requestException('gate-session', { qr: t1.qr, reason: 'Arrived early for a family ritual' });
+  assert.equal(e.jurisdiction, w.h.registryStore.temples.get('syn-temple-a')!.jurisdiction, 'the temple\'s jurisdiction, not the requester\'s');
+  const approved = await w.decide(e.id, w.approver.a);
+  assert.equal(approved.status, 200, approved.text);
+  assert.deepEqual([approved.json().exception.status, w.admitted(t1.id).length], ['approved', 1]);
 });

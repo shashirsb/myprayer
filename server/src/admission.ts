@@ -114,7 +114,8 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
     }
     const temple = await registry.temple(assignment.institution);
     if (!temple) throw new AccessError(403, 'permission_denied');
-    return { institution: assignment.institution, jurisdiction: assignment.jurisdiction, station: assignment.station!, code: temple.registryCode };
+    // The temple's own jurisdiction (registry), not the requester's assignment, so the approver's scope check sees the temple.
+    return { institution: assignment.institution, jurisdiction: temple.jurisdiction ?? assignment.jurisdiction, station: assignment.station!, code: temple.registryCode };
   }
   // Parses and authenticates a scanned code. Never looks up another temple's records.
   function parse(qr: string, code: string): { reason: ScanReason } | { ticketId: string; number: string; copy: number; copyId: string } {

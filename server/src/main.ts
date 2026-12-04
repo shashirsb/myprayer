@@ -108,7 +108,7 @@ async function launch() {
     };
     const admission = bookings ? makeAdmission(await mongoAdmission(database, evidence), registryStore, access, { qrSecret: process.env.MYPRAYER_QR_SECRET! }) : undefined;
     // Gate devices: enrolled gate browsers upload signed batches of offline scans, decided by the admission service.
-    const gateDevices = admission ? makeGateDevices(await mongoGateDevices(database, evidence), access, admission) : undefined;
+    const gateDevices = admission ? makeGateDevices(await mongoGateDevices(database, evidence), access, admission, { registry: registryStore }) : undefined;
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,

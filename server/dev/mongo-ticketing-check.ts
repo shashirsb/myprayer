@@ -148,7 +148,7 @@ async function services(db: Db) {
   const refundStore = await mongoRefunds(db, evidence, clock, { beforeRevoke: async () => { const p = race.revoke; if (!p) return; race.revoke = undefined; p.reached(); await p.release; } });
   const refunds = makeRefunds(refundStore, access, refundProvider, { clock });
   const gateDeviceStore = await mongoGateDevices(db, evidence);
-  const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock: gateClock });
+  const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock: gateClock, registry: registryStore });
   return { evidence: real, registryStore, registry, ticketing, offerings, slots, bookings, bookingStore, printing, printStore, testPrinter, admission, refunds, refundProvider, devices, deviceAdmin, gateDevices };
 }
 const status = async (run: () => Promise<unknown>) => { try { await run(); return 200; } catch (error: any) { return error.status ?? String(error.message); } };

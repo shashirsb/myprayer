@@ -13,6 +13,7 @@ Local slice on synthetic data. The authority rules are illustrative. Built on th
   - a rejection needs a reason
   - a decided request cannot be decided again (`exception_already_decided`)
   - an undecided request expires after 30 minutes (`exception_expired`)
+- **Scope comes from the temple.** A request (and a gate device, and so any quarantine record) carries its temple's jurisdiction from the registry, not from the requester's assignment. Found in the Chrome run: demo gate staff have no jurisdiction on their assignment, and the supervisor's approval was refused.
 - **Approval is atomic.** In one transaction it rechecks that the request is still pending and that the ticket is still the same current copy, not refunded and not admitted.
   - If so, it consumes the admission with the same conditional write as a normal scan, and records an admitted scan (`mode: exception`, flags `supervised_exception` and the window state) and the evidence.
   - Otherwise the request becomes void, with the reason (`already_admitted`, `refunded`, `superseded`), and nothing is admitted.
