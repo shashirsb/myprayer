@@ -1,0 +1,45 @@
+// In-memory gate device registry for the isolated demo and tests. Each check-and-write runs without an await in between, so it is atomic.
+import type { BatchRecord, Enrollment, GateDevice, GateDeviceStore } from '../src/gate-devices.ts';
+import type { EvidenceLog } from '../src/evidence.ts';
+
+const copy = <T>(v: T): T => structuredClone(v);
+export function memoryGateDevices(evidence?: EvidenceLog): GateDeviceStore & { devicesById: Map<string, GateDevice>; enrollments: Map<string, Enrollment>; batches: Map<string, BatchRecord> } {
+  const devicesById = new Map<string, GateDevice>(), enrollments = new Map<string, Enrollment>(), batches = new Map<string, BatchRecord>();
+  const key = (institution: string, id: string) => institution + '|' + id;
+  const batchKey = (institution: string, deviceId: string, batchId: string) => [institution, deviceId, batchId].join('|');
+  return {
+    devicesById, enrollments, batches,
+    async devices(institution) { return [...devicesById.values()].filter(d => d.institution === institution).map(copy); },
+    async device(institution, id) { return copy(devicesById.get(key(institution, id)) ?? null); },
+    async insertEnrollment(e) { enrollments.set(e.digest, copy(e)); },
+    async enroll(digest, now, make) {
+      const e = enrollments.get(digest);
+      if (!e || e.usedAt || e.expiresAt <= now) return null;
+      const device = make(copy(e));
+      e.usedAt = now; e.deviceId = device.id;
+      devicesById.set(key(device.institution, device.id), copy(device));
+      return copy(device);
+    },
+    async revoke(institution, id, version, patch) {
+      const d = devicesById.get(key(institution, id));
+      if (!d || d.version !== version || d.status !== 'active') return false;
+      Object.assign(d, patch, { version: version + 1 });
+      return true;
+    },
+    async batch(institution, deviceId, batchId) { return copy(batches.get(batchKey(institution, deviceId, batchId)) ?? null); },
+    async acceptBatch(r) {
+      const k = batchKey(r.institution, r.deviceId, r.batchId);
+      if (batches.has(k)) return 'exists';
+      const d = devicesById.get(key(r.institution, r.deviceId));
+      if (!d || r.batchSeq <= d.lastBatchSeq) return 'stale';
+      d.lastBatchSeq = r.batchSeq;
+      batches.set(k, copy(r));
+      return 'accepted';
+    },
+    async finishBatch(institution, deviceId, batchId, results) {
+      const b = batches.get(batchKey(institution, deviceId, batchId));
+      if (b) { b.status = 'decided'; b.results = copy(results); }
+    },
+    async record(event) { await evidence?.append(event); },
+  };
+}

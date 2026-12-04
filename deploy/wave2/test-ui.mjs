@@ -21,6 +21,17 @@ const soonSlot = (leadMs, minutes) => {
   if (end.date !== start.date) throw new Error('the test slot would cross IST midnight; run again after 00:' + String(minutes + 3).padStart(2, '0') + ' IST');
   return { date: start.date, start: start.time, end: end.time, opensAt, closesAt };
 };
+// Offline scans are confirmed only from an enrolled gate device: device support issues a one-time code, gate staff enter it in the
+// gate drawer, and the browser keeps its own private key (IndexedDB). `support` is a page signed in as device support.
+async function enrollGate(support, gate, gateId) {
+  const issued = await support.evaluate(async g => { const r = await fetch('/v1/gate-devices/codes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gate: g, name: 'Browser tablet ' + g }) }); return r.json(); }, gateId);
+  assert.ok(issued.code, JSON.stringify(issued));
+  await gate.waitForSelector('dialog[open] [data-gate] [data-gate-enroll]:not([hidden])');
+  await gate.type('dialog[open] [data-gate] [data-gate-enroll] [name=code]', issued.code);
+  await gate.click('dialog[open] [data-gate] [data-gate-enroll] button[type=submit]');
+  await gate.waitForSelector('dialog[open] [data-gate] [data-gate-device-state][data-enrolled]');
+  return gate.$eval('dialog[open] [data-gate] [data-gate-device-state]', el => el.dataset.enrolled);
+}
 const waitUntil = async ms => { const d = ms - Date.now(); if (d > 0) await wait(d + 1500); };
 
 
@@ -682,7 +693,12 @@ await check('gate: one admission per ticket; reused, receipt, superseded and inv
     assert.deepEqual([o4, /replaced by a reprint/.test(t4)], ['refused', true]);
     await shot(gate, 'g4-superseded-refused', 'Gate step 4: ticket 2 was reprinted; the old copy → DO NOT ADMIT (superseded)');
 
-    // Offline: scans are recorded as pending and nobody is admitted; on reconnect they are confirmed in order.
+    // Offline: scans are recorded as pending and nobody is admitted; on reconnect they are confirmed in order, as a signed batch from
+    // this enrolled gate device.
+    const supportCtx = await browser.createBrowserContext(); contexts.push(supportCtx);
+    const support = await supportCtx.newPage();
+    await patient(support, 'device-support');
+    await enrollGate(support, gate, 'gate-demo-01');
     await gate.click(box + ' [data-gate-offline]');
     const [p1] = await scan(qrs[2]);
     const [p2] = await scan(qrs[2]);
@@ -895,6 +911,10 @@ await check('admission window: a ticket is refused before its booked slot, admit
     const [e1, t1] = await scan(qrs[0]);
     assert.deepEqual([e1, /Too early/.test(t1), t1.includes(window.start + '–' + window.end)], ['refused', true, true], t1);
     await shot(gate, 'w1-too-early', `Window step 1: ticket scanned before its booked slot (${window.start}–${window.end} IST) → DO NOT ADMIT, too early; the ticket is not used`);
+    const supportCtx = await browser.createBrowserContext(); contexts.push(supportCtx);
+    const support = await supportCtx.newPage();
+    await patient(support, 'device-support');
+    await enrollGate(support, gate, 'gate-demo-01');
     // Inside the slot: admitted (the same ticket that was refused early). Offline, ticket 2 is queued as pending.
     await waitUntil(window.opensAt);
     const [a1] = await scan(qrs[0]);
@@ -924,6 +944,118 @@ await check('admission window: a ticket is refused before its booked slot, admit
     const mine = events.filter(e => e.detail?.opensAt === new Date(window.opensAt).toISOString());
     assert.deepEqual(mine.map(e => e.reason), ['too_early', 'too_late', 'too_late'], JSON.stringify(mine.map(e => [e.reason, e.detail?.opensAt])));
     assert.ok(mine.every(e => e.detail?.closesAt === new Date(window.closesAt).toISOString() && e.detail?.decidedAt));
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
+await check('gate devices: device support issues a one-time code; the gate enrolls its browser; offline scans are confirmed only as a signed batch; a revoked device is refused and its scans stay pending; audited', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4, 5].map(() => browser.createBrowserContext()));
+  const [counter, gate, support, supervisor, officer] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, gate, support, supervisor, officer]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = 'dialog[open]', box = dialog + ' [data-gate]';
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const scan = async qr => {
+    await gate.$eval(box + ' [data-gate-scan] [name=qr]', (el, v) => { el.value = v; }, qr);
+    await gate.$eval(box + ' [data-gate-result]', el => { el.textContent = ''; });
+    await gate.click(box + ' [data-gate-scan] button[type=submit]');
+    await gate.waitForFunction(s => (document.querySelector(s)?.textContent ?? '') !== '', {}, box + ' [data-gate-result]');
+    return gate.$eval(box + ' [data-gate-result]', el => [el.getAttribute('data-gate-outcome'), el.textContent]);
+  };
+  if (!process.env.ONLY) await wait(61000);
+  try {
+    // Tickets for a slot that opens in about 2 minutes (admission is limited to the booked slot).
+    await patient(counter, 'counter');
+    await patient(officer, 'temple-executive');
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => (links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))
+      ?? links.find(a => a.textContent.includes('publicly listed')))?.getAttribute('href'));
+    const window = soonSlot(120_000, 30);
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
+    const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 3, requestKey: 'browser-gd-hold-01' })).body.hold;
+    const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
+    await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    await counter.evaluate(async () => {
+      const frame = s => '/9j/' + btoa('synthetic-' + s).replace(/=+$/, '');
+      await fetch('/v1/step-up/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01' }) });
+      await fetch('/v1/step-up/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01', frames: [frame('front'), frame('turn')] }) });
+    });
+    const printed = await post(counter, '/v1/ticketing/prints', { receipt, count: 3, requestKey: 'browser-gd-print-01', printer: 'printer-demo-01' });
+    assert.equal(printed.status, 201, JSON.stringify(printed.body));
+    await counter.goto(base + '/v1/dev/test-printer/jobs/' + printed.body.job.id, { waitUntil: 'load' });
+    const qrs = await counter.$$eval('[data-qr-content]', els => els.map(e => e.getAttribute('data-qr-content')));
+    // 1. Device support issues a one-time code in the counters and printers drawer.
+    await patient(support, 'device-support');
+    await support.goto(base + '/temple?area=device', { waitUntil: 'load' });
+    await support.waitForSelector(dialog + ' [data-gate-devices] form[data-gate-code-form]');
+    await support.type(dialog + ' form[data-gate-code-form] [name=gate]', 'gate-demo-01');
+    await support.type(dialog + ' form[data-gate-code-form] [name=name]', 'East gate tablet');
+    await support.click(dialog + ' form[data-gate-code-form] button[type=submit]');
+    await support.waitForSelector(dialog + ' [data-gate-code][data-code]');
+    const code = await support.$eval(dialog + ' [data-gate-code]', el => el.dataset.code);
+    await support.$eval(dialog + ' [data-gate-devices]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(support, 'gd1-code-issued', 'Gate devices step 1: device support issues a one-time enrollment code for gate-demo-01 (shown once, expires in 10 minutes)');
+    // 2. Gate staff enroll this browser: it generates its own key pair; only the public key is sent.
+    await patient(gate, 'gate');
+    await gate.goto(base + '/temple?area=admission', { waitUntil: 'load' });
+    await gate.waitForSelector(box + ' [data-gate-enroll]:not([hidden])');
+    assert.match(await gate.$eval(box + ' [data-gate-device-state]', el => el.textContent), /not enrolled/);
+    await gate.type(box + ' [data-gate-enroll] [name=code]', 'WRONGCODE1');
+    await gate.click(box + ' [data-gate-enroll] button[type=submit]');
+    await gate.waitForFunction(s => /not valid/.test(document.querySelector(s)?.textContent ?? ''), {}, box + ' [data-gate-enroll] [data-form-error]');
+    await gate.$eval(box + ' [data-gate-enroll] [name=code]', el => { el.value = ''; });
+    await gate.type(box + ' [data-gate-enroll] [name=code]', code);
+    await gate.click(box + ' [data-gate-enroll] button[type=submit]');
+    await gate.waitForSelector(box + ' [data-gate-device-state][data-enrolled]');
+    const deviceId = await gate.$eval(box + ' [data-gate-device-state]', el => el.dataset.enrolled);
+    assert.equal(await gate.evaluate(() => Object.keys(localStorage).some(k => localStorage.getItem(k)?.includes('"d"'))), false, 'no private key material in localStorage');
+    await shot(gate, 'gd2-enrolled', 'Gate devices step 2: the gate browser is enrolled for gate-demo-01 with its own key (a wrong code was refused first)');
+    // 3. Offline scans stay pending; on reconnect they are sent as one signed batch and decided by the server (inside the booked slot).
+    await waitUntil(window.opensAt);
+    await gate.click(box + ' [data-gate-offline]');
+    assert.deepEqual([(await scan(qrs[0]))[0], (await scan(qrs[1]))[0]], ['pending', 'pending']);
+    await gate.click(box + ' [data-gate-offline]');
+    await gate.click(box + ' [data-gate-replay]');
+    await gate.waitForSelector(box + ' [data-replay-outcome]');
+    const confirmed = await gate.$$eval(box + ' [data-replay-outcome]', els => els.map(e => e.getAttribute('data-replay-outcome') + ' ' + e.textContent));
+    assert.deepEqual(confirmed.map(r => r.split(' ')[0]), ['admitted', 'admitted'], confirmed.join(' | '));
+    assert.ok(confirmed.every(r => r.includes('signed_batch')));
+    assert.match(await gate.$eval(box + ' [data-gate-result]', el => el.textContent), new RegExp('Signed batch 1 from ' + deviceId));
+    await shot(gate, 'gd3-signed-batch-confirmed', 'Gate devices step 3: two offline scans confirmed as signed batch 1 from the enrolled device; decided by the server inside the booked slot');
+    // 4. The supervisor revokes the device in the drawer, with a reason.
+    await patient(supervisor, 'ticketing-supervisor@kabbalamma-demo', 'demo-ticketing-supervisor');
+    await supervisor.goto(base + '/temple?area=device', { waitUntil: 'load' });
+    const revokeForm = `${dialog} [data-gate-device="${deviceId}"] form[data-form="gate-device-revoke"]`;
+    await supervisor.waitForSelector(revokeForm);
+    await supervisor.type(revokeForm + ' [name=reason]', 'Tablet reported lost');
+    await supervisor.click(revokeForm + ' button[type=submit]');
+    await supervisor.waitForSelector(`${dialog} [data-gate-device="${deviceId}"][data-gate-device-status="revoked"]`);
+    await supervisor.$eval(`${dialog} [data-gate-device="${deviceId}"]`, el => el.scrollIntoView({ block: 'center' }));
+    await shot(supervisor, 'gd4-revoked', 'Gate devices step 4: the ticketing supervisor revokes the gate tablet with a reason');
+    // 5. The revoked device's next batch is refused; its scan stays pending and nobody is admitted.
+    await gate.click(box + ' [data-gate-offline]');
+    assert.equal((await scan(qrs[2]))[0], 'pending');
+    await gate.click(box + ' [data-gate-offline]');
+    await gate.click(box + ' [data-gate-replay]');
+    await gate.waitForFunction(s => /revoked/.test(document.querySelector(s)?.textContent ?? ''), {}, box + ' [data-gate-result]');
+    assert.equal(await gate.$$eval(box + ' [data-pending-scan]', els => els.length), 1, 'the scan stays pending');
+    assert.equal(await gate.$eval(box + ' [data-gate-pending]', el => el.dataset.batchError), 'device_revoked');
+    await shot(gate, 'gd5-revoked-batch-refused', 'Gate devices step 5: after revocation the device\'s signed batch is refused; the scan stays PENDING and nobody is admitted');
+    // Unsigned replay is closed for everyone.
+    const unsigned = await post(gate, '/v1/admission/replay', { deviceId, scans: [{ scanId: 'unsigned-000001', seq: 1, qr: qrs[2], scannedAt: new Date().toISOString() }] });
+    assert.deepEqual([unsigned.status, unsigned.body.error], [403, 'signed_batch_required']);
+    // 6. Audit: the code, the enrollment, the accepted batch, the revocation and the refusals.
+    const auditorCtx = await browser.createBrowserContext(); contexts.push(auditorCtx);
+    const auditor = await auditorCtx.newPage();
+    await patient(auditor, 'auditor-temple');
+    const events = await auditor.evaluate(async () => (await (await fetch('/v1/audit/events')).json()).events
+      .filter(e => e.action.startsWith('ticketing.gate_device.') || e.action === 'ticketing.admission.replay').map(e => e.action + ':' + e.outcome + ':' + (e.reason ?? '')));
+    for (const expected of ['ticketing.gate_device.enrollment_code:allowed:', 'ticketing.gate_device.enroll:denied:invalid_code', 'ticketing.gate_device.enroll:allowed:',
+      'ticketing.gate_device.batch:allowed:', 'ticketing.gate_device.revoke:allowed:', 'ticketing.gate_device.batch:denied:device_revoked', 'ticketing.admission.replay:denied:signed_batch_required'])
+      assert.ok(events.includes(expected), expected + ' in ' + events.join(' | '));
   } finally {
     await Promise.all(contexts.map(c => c.close()));
   }

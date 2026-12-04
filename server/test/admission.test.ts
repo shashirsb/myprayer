@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { demoLogin, demoTicketingSupervisor } from '../dev/demo.ts';
 import { bookingWorld } from './booking-world.ts';
 import type { T } from './booking-world.ts';
+import { signedReplay } from './signed-replay.ts';
 
 async function gateWorld() {
   const w = await bookingWorld({ capacity: 60, gate: true });
@@ -30,7 +31,9 @@ async function gateWorld() {
   const inWindow = () => { if (h.clock().getTime() < Date.parse(w.slotOf(w.slot.a).startsAt)) w.toWindow(); };
   const scan = (t: T, qr: string, scanId = 'scan-online-' + String(++s).padStart(6, '0'), who = gate[t]) =>
     (inWindow(), h.request('/v1/admission/scan', who, { qr, scanId, deviceId: 'gate-device-' + t }));
-  const replay = (t: T, scans: object[], deviceId = 'offline-device-' + t) => (inWindow(), h.request('/v1/admission/replay', gate[t], { deviceId, scans }));
+  // Offline replay goes through an enrolled gate device and a signed batch (one device per label).
+  const sendSigned = signedReplay(h);
+  const replay = (t: T, scans: object[], deviceId = 'offline-device-' + t) => (inWindow(), sendSigned(t, gate[t], deviceId, scans));
   const reprint = async (ticketId: string, reason = 'Ticket torn at the gate queue') => {
     const request = (await h.request('/v1/ticketing/reprints', w.cashier.a, { ticket: ticketId, reason })).json().request;
     return { request, approve: () => h.request('/v1/ticketing/reprints/decide', supervisor, { request: request.id, decision: 'approve' }) };
@@ -172,7 +175,7 @@ test('offline: scans are pending until replayed; replay is ordered, idempotent a
   const results = replayed.json().results as { scanId: string; seq: number; outcome: string; reason?: string; flags: string[] }[];
   assert.deepEqual(results.map(r => r.seq), [1, 2, 3, 6, 7], 'processed in device order');
   const bySeq = Object.fromEntries(results.map(r => [r.seq, r]));
-  assert.deepEqual([bySeq[1].outcome, bySeq[1].flags], ['admitted', ['offline', 'late_replay']]);
+  assert.deepEqual([bySeq[1].outcome, bySeq[1].flags], ['admitted', ['offline', 'signed_batch', 'late_replay']]);
   assert.deepEqual([bySeq[2].reason, bySeq[2].flags.includes('refused_after_offline_scan')], ['refunded', true]);
   assert.equal(bySeq[3].reason, 'already_admitted');
   assert.deepEqual([bySeq[6].reason, bySeq[6].flags.includes('sequence_gap'), bySeq[6].flags.includes('revoked_after_scan')], ['superseded', true, true]);

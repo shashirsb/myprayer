@@ -7,6 +7,7 @@ import { createDemo, demoApprover, demoFinanceApprover, demoLogin, demoPerson, d
 import { forwardOutbox, reconcileMart, verifyChain } from '../src/evidence.ts';
 import { signCallback } from '../src/bookings.ts';
 import { bookingWorld } from './booking-world.ts';
+import { signedReplay } from './signed-replay.ts';
 
 const todo = (name: string, trace: string) => test.todo(name + ' [' + trace + ']');
 
@@ -350,10 +351,11 @@ test('gate verification: offline gate scans replay in order and are flagged for 
   const scans = [{ scanId: 'journey-off-02', seq: 2, qr: t2.qr, scannedAt: at(20) }, { scanId: 'journey-off-01', seq: 1, qr: t1.qr, scannedAt: at(30) },
     { scanId: 'journey-off-03', seq: 3, qr: t1.qr, scannedAt: at(11) }];   // more than 10 minutes before the replay: late
   assert.equal((h.printStore.ticketsById.get(t1.id) as { admittedAt?: string }).admittedAt, undefined, 'nothing admitted while offline');
-  const results = (await h.request('/v1/admission/replay', gate, { deviceId: 'journey-gate-device', scans })).json().results;
+  const replay = signedReplay(h);   // offline scans are confirmed only through an enrolled gate device's signed batch
+  const results = (await replay('a', gate, 'journey-gate-device', scans)).json().results;
   assert.deepEqual(results.map((r: { seq: number; outcome: string }) => r.seq + ':' + r.outcome), ['1:admitted', '2:admitted', '3:refused']);
   assert.ok(results.every((r: { flags: string[] }) => r.flags.includes('offline') && r.flags.includes('late_replay')));
-  const again = (await h.request('/v1/admission/replay', gate, { deviceId: 'journey-gate-device', scans })).json().results;
+  const again = (await replay('a', gate, 'journey-gate-device', scans)).json().results;
   assert.ok(again.every((r: { replayed: boolean }) => r.replayed), 'idempotent');
   const audited = (await h.events()).filter(e => e.action === 'ticketing.admission.redeem');
   assert.equal(audited.length, 3);

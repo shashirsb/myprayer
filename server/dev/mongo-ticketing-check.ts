@@ -27,6 +27,10 @@ import { makePrinting } from '../src/printing.ts';
 import { mongoPrinting } from '../src/printing-mongo.ts';
 import { mongoDevices } from '../src/devices-mongo.ts';
 import { makeDeviceAdmin } from '../src/device-admin.ts';
+import { batchMessage, makeGateDevices } from '../src/gate-devices.ts';
+import { mongoGateDevices } from '../src/gate-devices-mongo.ts';
+import { generateKeyPairSync, sign as signWith } from 'node:crypto';
+import type { KeyObject } from 'node:crypto';
 import { localTestPrinter } from '../src/printer-adapter.ts';
 import { syntheticDevices } from './devices.ts';
 import { AccessError } from '../src/access.ts';
@@ -143,7 +147,9 @@ async function services(db: Db) {
   const refundProvider = localRefundProvider();
   const refundStore = await mongoRefunds(db, evidence, clock, { beforeRevoke: async () => { const p = race.revoke; if (!p) return; race.revoke = undefined; p.reached(); await p.release; } });
   const refunds = makeRefunds(refundStore, access, refundProvider, { clock });
-  return { evidence: real, registryStore, registry, ticketing, offerings, slots, bookings, bookingStore, printing, printStore, testPrinter, admission, refunds, refundProvider, devices, deviceAdmin };
+  const gateDeviceStore = await mongoGateDevices(db, evidence);
+  const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock: gateClock });
+  return { evidence: real, registryStore, registry, ticketing, offerings, slots, bookings, bookingStore, printing, printStore, testPrinter, admission, refunds, refundProvider, devices, deviceAdmin, gateDevices };
 }
 const status = async (run: () => Promise<unknown>) => { try { await run(); return 200; } catch (error: any) { return error.status ?? String(error.message); } };
 
@@ -967,6 +973,24 @@ const printedTickets = async (quantity: number) => {
   return { receipt, list: await ticketsOf(receipt.id) };
 };
 const ticketDoc = (id: string) => db.collection('ticketing_tickets').findOne({ id });
+// Offline scans are confirmed only through an enrolled gate device's signed batch: one device per (gate actor, label).
+const gateDeviceKeys = new Map<string, { id: string; key: KeyObject; seq: number; institution: string; gate: string }>();
+const signedReplay = async (who: string, label: string, scans: { scanId: string; seq: number; qr: string; scannedAt: string }[]) => {
+  let d = gateDeviceKeys.get(who + label);
+  if (!d) {
+    const { institution, station } = actors[who].assignment!;
+    const support = 'support@' + institution;
+    actors[support] ??= { personId: 'syn-device-support-' + institution, assignment: assignmentFor('device-support', { institution, jurisdiction: 'syn-dist-1' }), synthetic: true };
+    const { code } = await s.gateDevices.issueCode(support, { gate: station, name: 'Mongo device ' + label });
+    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const jwk = publicKey.export({ format: 'jwk' });
+    const device = await s.gateDevices.enroll(who, { code, publicKey: { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y } });
+    d = { id: device.id, key: privateKey, seq: 0, institution, gate: station! };
+    gateDeviceKeys.set(who + label, d);
+  }
+  const batch = { institution: d.institution, gate: d.gate, deviceId: d.id, batchId: 'mbatch-' + randomUUID().replaceAll('-', '').slice(0, 20), batchSeq: ++d.seq, scans };
+  return s.gateDevices.submitBatch(who, { batch, signature: signWith('sha256', Buffer.from(batchMessage(batch)), { key: d.key, dsaEncoding: 'ieee-p1363' }).toString('base64url') }) as Promise<{ results: any[]; replayed: boolean; flags: string[] }>;
+};
 const slotWindow = async (slotId: string) => { const slot = (await db.collection('ticketing_slots').findOne({ id: slotId }))!; return { opensAt: Date.parse(slot.startsAt), closesAt: Date.parse(`${slot.date}T${slot.end}:00+05:30`) }; };
 const openGate = async (slotId: string, offsetMs = 30 * 60_000, frozen = false) => { gateTime.at = (await slotWindow(slotId)).opensAt + offsetMs; gateTime.pinnedAt = Date.now(); gateTime.frozen = frozen; };
 
@@ -1054,15 +1078,15 @@ await check('offline replay on MongoDB: pending until replayed; processed in dev
   assert.equal((await ticketDoc(t1.id))?.admittedAt, undefined);
   const r = await s.printing.requestReprint('cashierA', { ticket: t3.id, reason: 'Replaced while the gate was offline' });
   await s.printing.decideReprint('supervisorA', { request: r.id, decision: 'approve' });
-  const { results } = await s.admission.replay('gateA', { deviceId: 'mongo-offline-device', scans: queue });
+  const { results } = await signedReplay('gateA', 'offline', queue);
   assert.deepEqual(results.map(x => x.seq + ':' + x.outcome + ':' + (x.reason ?? '')), ['1:admitted:', '2:refused:superseded', '3:refused:already_admitted', '5:admitted:']);
   const flags = Object.fromEntries(results.map(x => [x.seq, x.flags]));
   assert.ok(flags[1].includes('late_replay') && flags[2].includes('revoked_after_scan') && flags[5].includes('sequence_gap'));
-  const again = await s.admission.replay('gateA', { deviceId: 'mongo-offline-device', scans: queue });
+  const again = await signedReplay('gateA', 'offline', queue);
   assert.ok(again.results.every(x => 'replayed' in x && x.replayed));
-  assert.equal(await db.collection('admission_scans').countDocuments({ deviceId: 'mongo-offline-device' }), 4);
+  assert.equal(await db.collection('admission_scans').countDocuments({ deviceId: gateDeviceKeys.get('gateAoffline')!.id }), 4);
   // Another temple's gate replaying this temple's ticket: refused as foreign, nothing of temple A recorded under M.
-  const foreign = await s.admission.replay('gateM', { deviceId: 'mongo-offline-m', scans: [{ scanId: 'moff-m-000001', seq: 1, qr: t2.qr, scannedAt: at(1) }] });
+  const foreign = await signedReplay('gateM', 'offline-m', [{ scanId: 'moff-m-000001', seq: 1, qr: t2.qr, scannedAt: at(1) }]);
   assert.equal(foreign.results[0].reason, 'foreign_temple');
   const mEvents = (await all()).filter(e => e.institution === 'syn-temple-m' && e.action === 'ticketing.admission.redeem');
   assert.ok(mEvents.length >= 1 && mEvents.every(e => !JSON.stringify(e).includes(t2.number)));
@@ -1080,6 +1104,61 @@ const printedOrder = async (quantity: number) => {
   await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: quantity, requestKey: printKey() });
   return { receipt, list: await ticketsOf(receipt.id), order: (await db.collection('ticketing_orders').findOne({ id: receipt.orderId }))! };
 };
+
+await check('gate devices on MongoDB: one device per code under concurrent enrollment; one decision per batch under concurrent uploads; one batch per number; revoked, forged and foreign batches decide nothing', async () => {
+  // Its own slot (the shared print slot is nearly full), booked and printed before it starts; the gate clock sits inside its window.
+  const gdSlot = (await s.slots.createSlot('officerA', { item: slotState!.itemA, date: localDay(new Date(clock().getTime() + 6 * 86400_000)), start: '12:00', end: '13:00', capacity: '10' })).id;
+  verified('cashierA');
+  const gdReceipt = await paidReceipt('cashierA', gdSlot, 3);
+  await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: gdReceipt.id, count: 3, requestKey: printKey() });
+  const [t1, t2, t3] = await ticketsOf(gdReceipt.id);
+  await openGate(gdSlot);
+  actors.supportA ??= { personId: 'syn-device-support-a', assignment: assignmentFor('device-support', templeA), synthetic: true };
+  actors.supervisorA ??= { personId: 'syn-ticketing-supervisor-a', assignment: assignmentFor('ticketing-supervisor', templeA), synthetic: true };
+  const keyPair = () => { const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' }); const j = publicKey.export({ format: 'jwk' }); return { privateKey, jwk: { kty: j.kty, crv: j.crv, x: j.x, y: j.y } }; };
+  // Six concurrent enrollments with one code: exactly one device.
+  const { code } = await s.gateDevices.issueCode('supportA', { gate: 'syn-counter-01', name: 'Race tablet' });
+  const pairs = Array.from({ length: 6 }, keyPair);
+  const enrolled = await Promise.all(pairs.map(p => status(() => s.gateDevices.enroll('gateA', { code, publicKey: p.jwk }))));
+  assert.deepEqual(enrolled.sort(), [200, 400, 400, 400, 400, 400]);
+  const device = (await db.collection('gate_devices').find({ name: 'Race tablet' }).toArray());
+  assert.equal(device.length, 1);
+  const winner = pairs.find(p => p.jwk.x === device[0].publicKey.x)!;
+  const d = { id: device[0].id as string, institution: templeA.institution, gate: 'syn-counter-01' };
+  const signedBatch = (batchSeq: number, scans: { scanId: string; seq: number; qr: string; scannedAt: string }[], key = winner.privateKey, batchId = 'mrace-' + randomUUID().slice(0, 18)) => {
+    const batch = { ...d, deviceId: d.id, batchId, batchSeq, scans };
+    return { batch, signature: signWith('sha256', Buffer.from(batchMessage(batch)), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url') };
+  };
+  const at = new Date(gateClock().getTime() - 60_000).toISOString();
+  // The same batch uploaded five times at once: one decision; the rest are in progress or get the stored results.
+  const b1 = signedBatch(1, [{ scanId: 'mgd-000001', seq: 1, qr: t1.qr, scannedAt: at }]);
+  const uploads = await Promise.all(Array.from({ length: 5 }, () => s.gateDevices.submitBatch('gateA', b1).then(r => r.replayed ? 'replayed' : 'decided', e => e.message)));
+  assert.equal(uploads.filter(x => x === 'decided').length, 1, uploads.join(','));
+  assert.ok(uploads.every(x => ['decided', 'replayed', 'batch_in_progress'].includes(x)), uploads.join(','));
+  assert.equal(await db.collection('admission_scans').countDocuments({ ticketId: t1.id, outcome: 'admitted' }), 1);
+  // Two different batches with the same number at once: one is accepted, the other is out of order (or in progress).
+  const twin = await Promise.all([signedBatch(2, [{ scanId: 'mgd-000002', seq: 2, qr: t2.qr, scannedAt: at }]), signedBatch(2, [{ scanId: 'mgd-000003', seq: 3, qr: t3.qr, scannedAt: at }])]
+    .map(b => s.gateDevices.submitBatch('gateA', b).then(() => 'accepted', e => e.message)));
+  assert.deepEqual(twin.sort(), ['accepted', 'batch_out_of_order']);
+  assert.equal(await db.collection('gate_device_batches').countDocuments({ deviceId: d.id }), 2);
+  await assert.rejects(db.collection('gate_device_batches').insertOne({ institution: templeA.institution, deviceId: d.id, batchId: 'probe', batchSeq: 1 } as never), /batch_number_once/);
+  // Forged (another key), then revoked: nothing decided.
+  const forged = signedBatch(3, [{ scanId: 'mgd-000004', seq: 4, qr: t3.qr, scannedAt: at }], keyPair().privateKey);
+  assert.equal(await status(() => s.gateDevices.submitBatch('gateA', forged)), 403);
+  await s.gateDevices.revoke('supervisorA', { device: d.id, reason: 'Lost during the race test' });
+  assert.equal((await status(() => s.gateDevices.submitBatch('gateA', signedBatch(3, [{ scanId: 'mgd-000005', seq: 5, qr: t3.qr, scannedAt: at }])))), 403);
+  const decidedScans = await db.collection('admission_scans').countDocuments({ scanId: { $in: ['mgd-000004', 'mgd-000005'] } });
+  assert.equal(decidedScans, 0);
+  // Temple M's gate cannot use temple A's device.
+  actors.gateM ??= { personId: 'syn-gate-m', assignment: assignmentFor('gate-verifier', { institution: 'syn-temple-m', jurisdiction: 'syn-dist-1' }), synthetic: true };
+  assert.equal(await status(() => s.gateDevices.submitBatch('gateM', signedBatch(9, [{ scanId: 'mgd-000009', seq: 9, qr: t3.qr, scannedAt: at }]))), 403);
+  const denied = (await all()).filter(e => e.action === 'ticketing.gate_device.batch' && e.outcome === 'denied').map(e => e.institution + ':' + e.reason);
+  for (const r of ['syn-temple-a:invalid_signature', 'syn-temple-a:device_revoked', 'syn-temple-m:unknown_device']) assert.ok(denied.includes(r), r + ' in ' + denied.join(','));
+  for (const [collection, index] of [['gate_devices', 'gate_device_per_temple'], ['gate_device_enrollments', 'enrollment_code'], ['gate_device_batches', 'batch_once']]) {
+    assert.ok((await db.collection(collection).indexes()).some(i => i.name === index), index);
+  }
+  assert.ok(!JSON.stringify(await db.collection('gate_device_enrollments').find({}).toArray()).includes(code), 'codes are stored as digests only');
+});
 
 await check('admission window on MongoDB: exact booked slot (IST) on the server clock — boundaries, offline replay after the window, one admission per ticket; refusals audited', async () => {
   // Its own slot (the shared print slot is nearly full): booked and printed before the slot starts.
@@ -1101,7 +1180,7 @@ await check('admission window on MongoDB: exact booked slot (IST) on the server 
   assert.equal((await gateScan('gateA', t1.qr)).reason, 'already_admitted');
   // Offline, recorded 2 minutes before the end, replayed 5 minutes after it: refused on the server clock and flagged.
   pin(closesAt + 5 * 60_000);
-  const { results } = await s.admission.replay('gateA', { deviceId: 'mongo-window-device', scans: [{ scanId: 'mwin-000001', seq: 1, qr: t4.qr, scannedAt: new Date(closesAt - 2 * 60_000).toISOString() }] });
+  const { results } = await signedReplay('gateA', 'window', [{ scanId: 'mwin-000001', seq: 1, qr: t4.qr, scannedAt: new Date(closesAt - 2 * 60_000).toISOString() }]);
   assert.deepEqual([results[0].reason, results[0].flags.includes('device_time_in_window')], ['too_late', true]);
   assert.equal((await ticketDoc(t4.id))?.admittedAt, undefined);
   assert.equal(await db.collection('admission_scans').countDocuments({ ticketId: t1.id, outcome: 'admitted' }), 1);

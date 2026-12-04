@@ -12,6 +12,19 @@ const messages = {
   too_early: 'Too early: this ticket admits only during its booked slot.',
   too_late: 'Too late: the booked slot for this ticket has ended.',
   scan_id_reused: 'This scan conflicts with an earlier one; check it manually.',
+  too_early: 'Too early: this ticket admits only during its booked slot.',
+  too_late: 'Too late: the booked slot for this ticket has ended.',
+};
+// Why a signed batch was not accepted (its scans stay pending; nobody is admitted).
+const batchErrors = {
+  device_revoked: 'This gate device has been revoked. Its pending scans cannot be confirmed; ask a ticketing supervisor.',
+  unknown_device: 'This device is not enrolled at this temple. Enroll it with a code from device support.',
+  device_gate_mismatch: 'This device is enrolled for another gate. Use it at its own gate or enroll it here.',
+  invalid_signature: 'The batch signature did not verify. The scans stay pending; ask device support.',
+  batch_out_of_order: 'An earlier batch from this device must be confirmed first.',
+  batch_conflict: 'A different batch with the same ID was already received; check this device.',
+  batch_in_progress: 'This batch is being confirmed; try again in a moment.',
+  signed_batch_required: 'Offline scans can only be confirmed from an enrolled gate device.',
 };
 const store = {
   get(key, fallback) { try { const v = localStorage.getItem('myprayer.gate.' + key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
@@ -40,6 +53,46 @@ function renderQueue(box) {
     return li;
   }));
 }
+// ---- This browser as a gate device: a non-extractable ECDSA P-256 private key in IndexedDB, enrolled with a one-time code. ----
+function idb(mode, run) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('myprayer-gate', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('keys');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('keys', mode);
+      const request = run(tx.objectStore('keys'));
+      tx.oncomplete = () => resolve(request?.result);
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+const enrolledHere = box => { const d = store.get('enrolled', null); return d && d.gate === box.dataset.station && d.institution === box.dataset.institution ? d : null; };
+async function renderDevice(box) {
+  const state = box.querySelector('[data-gate-device-state]'), form = box.querySelector('[data-gate-enroll]');
+  if (!state) return;
+  const d = enrolledHere(box), key = d ? await idb('readonly', s => s.get('device')).catch(() => null) : null;
+  if (d && key) {
+    state.dataset.enrolled = d.id;
+    state.textContent = `This device is enrolled as ${d.name} (${d.id}) for gate ${d.gate}. Offline batches are signed with its own key.`;
+    form.hidden = true;
+  } else {
+    delete state.dataset.enrolled;
+    const other = store.get('enrolled', null);
+    state.textContent = other ? `This browser is enrolled for gate ${other.gate}, not this gate. Offline scans recorded here cannot be confirmed until it is enrolled here.`
+      : 'This device is not enrolled. Online scans work; offline scans can only be confirmed after enrollment.';
+    form.hidden = false;
+  }
+}
+const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+// The exact message the server verifies (src/gate-devices.ts batchMessage).
+const batchMessage = b => 'MPGB1\n' + JSON.stringify([b.institution, b.gate, b.deviceId, b.batchId, b.batchSeq, b.scans.map(s => [s.scanId, s.seq, s.qr, s.scannedAt])]);
+async function signBatch(batch) {
+  const key = await idb('readonly', s => s.get('device'));
+  if (!key) throw Object.assign(new Error('not_enrolled'), { status: 0 });
+  return b64url(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(batchMessage(batch))));
+}
+
 async function post(url, body) {
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });
   const result = await response.json().catch(() => ({}));
@@ -88,20 +141,40 @@ document.addEventListener('click', async event => {
   if (!queue.length) return;
   button.disabled = true;
   try {
-    const { results } = await post('/v1/admission/replay', { deviceId: deviceId(), scans: queue });
+    // One signed batch at a time, kept until the server answers, so a retry resends exactly the same batch.
+    let outbox = store.get('outbox', null);
+    if (!outbox) {
+      const device = enrolledHere(box);
+      if (!device) { show(box, 'pending', 'Pending scans kept', batchErrors.signed_batch_required + ' Enroll this device for this gate first.'); return; }
+      const batchSeq = store.get('batchSeq', 0) + 1;
+      store.set('batchSeq', batchSeq);
+      const batch = { institution: box.dataset.institution, gate: box.dataset.station, deviceId: device.id, batchId: 'batch-' + id(), batchSeq,
+        scans: queue.map(({ scanId, seq, qr, scannedAt }) => ({ scanId, seq, qr, scannedAt })) };
+      outbox = { batch, signature: await signBatch(batch) };
+      store.set('outbox', outbox);
+    }
+    let answer;
+    try { answer = await post('/v1/admission/batches', outbox); }
+    catch (error) {
+      if (error.status) { show(box, 'refused', 'Batch not accepted · scans stay pending', batchErrors[error.message] ?? error.message); box.querySelector('[data-gate-pending]').dataset.batchError = error.message; return; }
+      throw error;
+    }
+    store.set('outbox', null);
+    const { results } = answer;
     const decided = new Set(results.map(r => r.scanId));
-    store.set('queue', queue.filter(s => !decided.has(s.scanId)));
+    store.set('queue', store.get('queue', []).filter(s => !decided.has(s.scanId)));
     const list = box.querySelector('[data-gate-queue]');
     renderQueue(box);
     box.querySelector('[data-gate-pending]').hidden = false;
+    delete box.querySelector('[data-gate-pending]').dataset.batchError;
     list.replaceChildren(...results.map(r => {
       const li = document.createElement('li');
       li.dataset.replayOutcome = r.outcome;
       li.textContent = `#${r.seq ?? '?'} · ${r.outcome === 'admitted' ? 'CONFIRMED · ADMIT 1' : 'DO NOT ADMIT · ' + (messages[r.reason] ?? r.reason)}${describe(r) ? ' · ' + describe(r) : ''}${r.flags?.length ? ' · flags: ' + r.flags.join(', ') : ''}`;
       return li;
     }));
-    show(box, results.every(r => r.outcome === 'admitted') ? 'admitted' : 'refused', `Confirmed ${results.length} pending scan${results.length === 1 ? '' : 's'}`,
-      `${results.filter(r => r.outcome === 'admitted').length} admitted, ${results.filter(r => r.outcome !== 'admitted').length} refused. Flagged for review where marked.`);
+    show(box, results.every(r => r.outcome === 'admitted') ? 'admitted' : 'refused', `Confirmed ${results.length} pending scan${results.length === 1 ? '' : 's'}${answer.replayed ? ' (already confirmed earlier)' : ''}`,
+      `${results.filter(r => r.outcome === 'admitted').length} admitted, ${results.filter(r => r.outcome !== 'admitted').length} refused. Signed batch ${outbox.batch.batchSeq} from ${outbox.batch.deviceId}. Flagged for review where marked.`);
   } catch {
     show(box, 'pending', 'Still offline', 'The pending scans are kept. Try again when the connection returns.');
   } finally {
@@ -109,11 +182,45 @@ document.addEventListener('click', async event => {
   }
 });
 
+// Gate staff enroll this browser with a one-time code: the key pair is generated here; only the public key is sent.
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || !form.matches('[data-gate-enroll]')) return;
+  event.preventDefault();
+  const box = form.closest('[data-gate]'), error = form.querySelector('[data-form-error]');
+  error.textContent = '';
+  try {
+    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+    const { kty, crv, x, y } = await crypto.subtle.exportKey('jwk', pair.publicKey);
+    const { device } = await post('/v1/gate-devices/enroll', { code: form.querySelector('[name=code]').value, publicKey: { kty, crv, x, y } });
+    await idb('readwrite', s => s.put(pair.privateKey, 'device'));
+    store.set('enrolled', { id: device.id, gate: device.gate, institution: box.dataset.institution, name: device.name });
+    store.set('batchSeq', 0); store.set('outbox', null);
+    form.reset();
+    await renderDevice(box);
+  } catch (e) {
+    error.textContent = { invalid_code: 'That code is not valid (wrong, used or expired).', gate_mismatch: 'That code is for another gate.' }[e.message] ?? 'Enrollment failed. Try again.';
+  }
+});
+// Device support issues a one-time enrollment code (shown once) in the counters and printers drawer.
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || !form.matches('[data-gate-code-form]')) return;
+  event.preventDefault();
+  const out = form.querySelector('[data-gate-code]'), error = form.querySelector('[data-form-error]');
+  error.textContent = ''; out.textContent = '';
+  try {
+    const r = await post('/v1/gate-devices/codes', { gate: form.querySelector('[name=gate]').value, name: form.querySelector('[name=name]').value });
+    out.dataset.code = r.code;
+    out.textContent = `Code for ${r.name} at gate ${r.gate}: ${r.code} (expires ${new Date(r.expiresAt).toLocaleTimeString()}). It is shown only once.`;
+  } catch (e) { error.textContent = e.message === 'invalid_gate' ? 'Enter the gate ID, e.g. gate-demo-01.' : 'The code could not be issued.'; }
+});
+
 document.addEventListener('change', event => {
   const box = event.target.closest?.('[data-gate]');
   if (box && event.target.matches('[data-gate-offline]')) renderQueue(box);
 });
 const initial = document.querySelector('[data-gate]');
-if (initial) renderQueue(initial);
-new MutationObserver(() => { const box = document.querySelector('[data-gate]:not([data-gate-ready])'); if (box) { box.dataset.gateReady = '1'; renderQueue(box); } })
+if (initial) { initial.dataset.gateReady = '1'; renderQueue(initial); renderDevice(initial); }
+new MutationObserver(() => { const box = document.querySelector('[data-gate]:not([data-gate-ready])'); if (box) { box.dataset.gateReady = '1'; renderQueue(box); renderDevice(box); } })
   .observe(document.body, { childList: true, subtree: true });

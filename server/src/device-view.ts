@@ -1,16 +1,19 @@
 // Right-drawer page for counter and printer administration (temple workspace, area "device").
 import { drawer, escapeHtml } from './drawer.ts';
 import type { makeDeviceAdmin } from './device-admin.ts';
+import type { makeGateDevices } from './gate-devices.ts';
 
 export const devicesUrl = '/temple?area=device';
 type Overview = Awaited<ReturnType<ReturnType<typeof makeDeviceAdmin>['overview']>>;
+type GateOverview = Awaited<ReturnType<ReturnType<typeof makeGateDevices>['overview']>>;
+const ist = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST';
 const hidden = (name: string, value: string | number) => `<input type="hidden" name="${name}" value="${escapeHtml(String(value))}">`;
 const form = (action: string, name: string, fields: string, label: string) =>
   `<form data-drawer-form data-form="${name}" action="${action}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
 const reasonField = (label = 'Reason') => `<label>${label} <input type="text" name="reason" minlength="5" maxlength="300" required></label>`;
 const state = (s: string, why?: string) => s === 'active' ? 'Active' : 'Disabled' + (why ? ' · ' + escapeHtml(why) : '');
 
-export function devicesDrawer(o: Overview) {
+export function devicesDrawer(o: Overview, g: GateOverview | null = null) {
   const active = o.counters.filter(c => c.status === 'active');
   const toggle = (kind: 'counter' | 'printer', d: { id: string; status: string; version: number }) => !o.canManage ? '' :
     form('/v1/devices/status', `${kind}-${d.status === 'active' ? 'disable' : 'enable'}`, hidden('kind', kind) + hidden('id', d.id) + hidden('version', d.version) +
@@ -29,7 +32,16 @@ export function devicesDrawer(o: Overview) {
   const register = !o.canRegister ? '' : `<section data-device-register><h3>Register</h3>` +
     form('/v1/devices/counters', 'counter-register', '<label>Counter ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required></label><label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label>', 'Register counter') +
     form('/v1/devices/printers', 'printer-register', '<label>Printer ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required></label><label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label><p>Adapter: local test printer (real printer adapters are not yet approved).</p>', 'Register printer') + '</section>';
-  const body = `<div data-devices data-can-register="${o.canRegister}" data-can-manage="${o.canManage}">${register}` +
+  // Gate devices: browsers enrolled at one gate with their own key; they sign the offline scan batches they upload.
+  const gates = g ? `<section data-gate-devices><h3>Gate devices</h3>` +
+    (g.devices.length ? `<ul>${g.devices.map(d => `<li data-gate-device="${escapeHtml(d.id)}" data-gate-device-status="${d.status}"><strong>${escapeHtml(d.name)}</strong> · gate ${escapeHtml(d.gate)} · ` +
+      `${d.status === 'active' ? 'Active' : 'Revoked · ' + escapeHtml(d.revokedReason ?? '')} · enrolled ${escapeHtml(ist(d.enrolledAt))} · key ${escapeHtml(d.keyDigest)} · last batch ${d.lastBatchSeq}` +
+      (g.canManage && d.status === 'active' ? form('/v1/gate-devices/revoke', 'gate-device-revoke', hidden('device', d.id) + hidden('version', d.version) + reasonField(), 'Revoke device') : '') + '</li>').join('')}</ul>`
+      : '<p data-no-gate-devices>No gate devices enrolled. Offline scans can only be confirmed from an enrolled device.</p>') +
+    (g.canRegister ? `<form data-gate-code-form><label>Gate <input name="gate" pattern="[A-Za-z0-9_-]{3,64}" required></label><label>Device name <input name="name" minlength="3" maxlength="60" required></label>` +
+      `<button type="submit">Issue one-time enrollment code</button><output data-gate-code></output><p role="alert" data-form-error></p></form>` +
+      '<p>The code is shown once and expires in 10 minutes. Gate staff at that gate enter it on the device to enroll it.</p>' : '') + '</section>' : '';
+  const body = `<div data-devices data-can-register="${o.canRegister}" data-can-manage="${o.canManage}">${register}${gates}` +
     (o.unassigned.length ? `<section data-unassigned><h3>Printers not assigned to a counter</h3><ul>${o.unassigned.map(printer).join('')}</ul></section>` : '') +
     `<h3>Counters (${o.counters.length})</h3>${counters || '<p>No counters registered.</p>'}</div>`;
   return drawer({ id: 'devices-title', title: 'Counters and printers', subtitle: 'Register, assign and disable for this temple; every change is audited', close: '/temple', body });

@@ -108,5 +108,5 @@ Reprints interact with admission as follows:
 
 ## Open items
 - **Refunds:** the end-to-end refund case (refund approval sets the refunded state atomically) is carried into the refund slice.
-- **Offline signing:** gate device registry and signed offline scan batches (device keys).
+- **Offline signing:** done; see `gate-devices.md` (offline scans are confirmed only as signed batches from enrolled devices).
 - **Exceptions:** `admission.exception.record` (supervised exceptions at the gate).

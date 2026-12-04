@@ -15,12 +15,15 @@ export const reasonText: Record<string, string> = {
   too_early: 'Too early: this ticket admits only during its booked slot.',
   too_late: 'Too late: the booked slot for this ticket has ended.',
 };
-export function gateDrawer(station: string, scans: Scan[]) {
+export function gateDrawer(station: string, scans: Scan[], institution = '') {
   const rows = scans.map(s => `<li data-scan-outcome="${s.outcome}" data-scan-mode="${s.mode}"><strong>${s.outcome === 'admitted' ? 'Admitted' : 'Refused'}</strong>` +
     `${s.ticketNumber ? ' · ' + escapeHtml(s.ticketNumber) + (s.copy && s.copy > 1 ? ' (copy ' + s.copy + ')' : '') : ''}${s.reason ? ' · ' + escapeHtml(reasonText[s.reason] ?? s.reason) : ''}` +
     ` · ${escapeHtml(ist(s.receivedAt))} · gate ${escapeHtml(s.gate)}${s.flags.length ? ` · <span data-scan-flags>${s.flags.map(escapeHtml).join(', ')}</span>` : ''}</li>`).join('');
   return drawer({ id: 'gate-title', title: 'Gate', subtitle: 'Admit one person per ticket, once', close: '/temple', body:
-    `<section class="gate" data-gate data-station="${escapeHtml(station)}">` +
+    `<section class="gate" data-gate data-station="${escapeHtml(station)}" data-institution="${escapeHtml(institution)}">` +
+    // This browser as a gate device: enrolled with a one-time code from device support; it signs the offline batches it uploads.
+    `<div data-gate-device-box><p data-gate-device-state>Checking this device…</p>` +
+    `<form data-gate-enroll hidden><label>Enrollment code <input name="code" autocomplete="off" spellcheck="false" required></label><button type="submit">Enroll this device for gate ${escapeHtml(station)}</button><p role="alert" data-form-error></p></form></div>` +
     `<form data-gate-scan><label>Scan or enter the ticket QR <input name="qr" autocomplete="off" spellcheck="false" required></label><button type="submit">Check ticket</button></form>` +
     `<label class="gate-offline"><input type="checkbox" data-gate-offline> Connection lost (offline): record scans as pending; admit nobody until confirmed</label>` +
     `<div class="gate-result" data-gate-result aria-live="assertive" hidden></div>` +

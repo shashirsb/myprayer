@@ -14,6 +14,7 @@ import type { makeRefunds } from './refunds.ts';
 import { martTotals, traceReceipt } from './lineage.ts';
 import type { makeDeviceAdmin } from './device-admin.ts';
 import { devicesDrawer, devicesUrl } from './device-view.ts';
+import type { makeGateDevices } from './gate-devices.ts';
 import { lineagePage } from './lineage-view.ts';
 import type { MartRow } from './evidence.ts';
 import { refundSection, refundsDrawer, refundsUrl, settlementDrawer } from './refund-view.ts';
@@ -84,7 +85,7 @@ function field(value: unknown, max: number) {
 export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>, slots?: ReturnType<typeof makeSlots>, bookings?: ReturnType<typeof makeBookings>, printing?: ReturnType<typeof makePrinting>, admission?: ReturnType<typeof makeAdmission>, refunds?: ReturnType<typeof makeRefunds> & { scriptProvider?(outcome: string): void },
   // The reporting mart as analysts read it (deduplicated). The demo adds local controls to forward, interrupt and replay delivery.
   reporting?: { rows(): Promise<MartRow[]>; dev?: { forward(failNext?: number): Promise<{ sent: number; pending: number; error?: string }>; replay(): Promise<number> } },
-  deviceAdmin?: ReturnType<typeof makeDeviceAdmin>) {
+  deviceAdmin?: ReturnType<typeof makeDeviceAdmin>, gateDevices?: ReturnType<typeof makeGateDevices>) {
   const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
@@ -156,14 +157,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             receipt && printed ? printingSection(receipt, printed, 'print-' + printKey().replaceAll('-', '').slice(0, 24)) : '',
             order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : '');
         } else if (deviceAdmin && selected === 'device' && !query.get('permission') && active.permissions.some(p => p === 'device.register' || p === 'device.manage')) {
-          moduleDrawer = devicesDrawer(await deviceAdmin.overview(session));
+          moduleDrawer = devicesDrawer(await deviceAdmin.overview(session), gateDevices ? await gateDevices.overview(session) : null);
         } else if (refunds && selected === 'refund' && !query.get('permission') && active.permissions.some(p => p === 'refund.approve' || p === 'refund.request')) {
           moduleDrawer = refundsDrawer(await refunds.queue(session));
         } else if (refunds && selected === 'finance' && !query.get('permission') && active.permissions.includes('finance.reconcile')) {
           moduleDrawer = settlementDrawer(await refunds.reconcile(session, { from: query.get('from'), to: query.get('to') }));
         } else if (admission && selected === 'admission' && !query.get('permission') && await admission.isGate(session)) {
           const gate = await admission.gateView(session);
-          moduleDrawer = gateDrawer(gate.station, gate.scans);
+          moduleDrawer = gateDrawer(gate.station, gate.scans, gate.institution);
         } else if (printing && selected === 'ticket' && view === 'reprints') {
           moduleDrawer = reprintsDrawer(await printing.reprintQueue(session));
         } else if (slots && registry && selected === 'tariff' && (view === 'slots' || view === 'slot')) {
@@ -245,6 +246,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       // Audit lineage of one booking and the reporting reconciliation, for an auditor of that temple (same scope rule as the audit pack).
       if (req.method === 'GET' && deviceAdmin && path === '/v1/devices') return respond(res, 200, await deviceAdmin.overview(session));
+      if (req.method === 'GET' && gateDevices && path === '/v1/gate-devices') return respond(res, 200, await gateDevices.overview(session));
       if (req.method === 'GET' && evidence && (path === '/v1/audit/lineage' || path === '/audit/lineage' || path === '/v1/audit/reporting')) {
         const read = await auditRead(access, evidence, session, 'audit.read');
         const query = new URLSearchParams(req.url?.split('?')[1]);
@@ -441,6 +443,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : path.endsWith('/reject') ? await registry.reject(session, body) : await registry.withdraw(session, body);
           const { active } = await access.profile(session);
           return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? templeSettingsUrl : entryUrl(result.templeId) });
+        }
+        case '/v1/gate-devices/codes':
+        case '/v1/gate-devices/enroll':
+        case '/v1/gate-devices/revoke':
+        case '/v1/admission/batches': {
+          if (!gateDevices) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/gate-devices/codes') return respond(res, 201, await gateDevices.issueCode(session, body));
+          if (path === '/v1/gate-devices/enroll') return respond(res, 201, { device: await gateDevices.enroll(session, body) });
+          if (path === '/v1/gate-devices/revoke') return respond(res, 200, { device: await gateDevices.revoke(session, body), drawerUrl: devicesUrl });
+          return respond(res, 200, await gateDevices.submitBatch(session, body));
         }
         case '/v1/devices/counters':
         case '/v1/devices/printers':

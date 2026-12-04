@@ -38,6 +38,8 @@ import { memoryRefunds } from './refunds.ts';
 import { localRefundProvider } from '../src/refund-provider.ts';
 import { forwardOutbox } from '../src/evidence.ts';
 import { makeDeviceAdmin } from '../src/device-admin.ts';
+import { makeGateDevices } from '../src/gate-devices.ts';
+import { memoryGateDevices } from './gate-devices.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
 export const demoLogin = 'demo';
@@ -130,9 +132,12 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const cashierAt = (base: Assignment | undefined, station: string, suffix: string): Assignment[] => base ? [{ ...base, id: base.id + '@' + suffix, station }] : [];
   const firstCashier = (syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments()).find(a => a.role === 'cashier');
   const prefix = syntheticRoster(env) ? 'syn-counter-' : 'counter-demo-';
+  const firstGate = (syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments()).find(a => a.role === 'gate-verifier');
   const secondCounter: Account = {
     id: demoSecondCounter, personId: demoSecondCounter, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
-    assignments: [...cashierAt(firstCashier, prefix + '02', 'counter-02'), ...cashierAt(firstCashier, prefix + '03', 'counter-03'), ...cashierAt(firstCashier, prefix + '99', 'counter-99')],
+    assignments: [...cashierAt(firstCashier, prefix + '02', 'counter-02'), ...cashierAt(firstCashier, prefix + '03', 'counter-03'), ...cashierAt(firstCashier, prefix + '99', 'counter-99'),
+      // Gate staff of the same temple at a second gate (gate device tests: a device enrolled at one gate is refused at another).
+      ...cashierAt(firstGate, syntheticRoster(env) ? 'syn-gate-02' : 'gate-demo-02', 'gate-02')],
   };
   // Refund approver (illustrative finance-approver role): a different person from the cashiers and accountants who request refunds.
   const financeApprover: Account = {
@@ -236,8 +241,10 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     .filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > clock()))
     .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
   const deviceAdmin = makeDeviceAdmin(devices, access, { clock, staffAt });
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin);
-  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin };
+  const gateDeviceStore = memoryGateDevices(evidence);
+  const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock });
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices);
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

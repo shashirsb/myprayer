@@ -56,7 +56,7 @@ const sameMac = (a: Buffer, b: Buffer) => a.length === b.length && timingSafeEqu
 class Retry extends Error {}
 type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
 type Operation = { actor: Actor; at: Date; action: string; correlation: string };
-type Input = { scanId: string; qr: string; mode: 'online' | 'offline'; deviceId: string; seq?: number; scannedAt?: string };
+type Input = { scanId: string; qr: string; mode: 'online' | 'offline'; deviceId: string; seq?: number; scannedAt?: string; extraFlags?: string[]; batchId?: string };
 // Offline replay scrutiny thresholds.
 const lateMs = 10 * 60_000, skewMs = 2 * 60_000;
 // The booked window of a ticket as absolute instants (IST, the same rule as slot creation: src/slots.ts startInstant).
@@ -119,7 +119,7 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
           const scannedAt = input.mode === 'offline' && input.scannedAt ? input.scannedAt : receivedAt;
           const flags: string[] = [];
           if (input.mode === 'offline') {
-            flags.push('offline');
+            flags.push('offline', ...(input.extraFlags ?? []));
             const age = now.getTime() - Date.parse(scannedAt);
             if (age > lateMs) flags.push('late_replay');
             if (age < -skewMs) flags.push('device_clock_ahead');
@@ -157,7 +157,7 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
           await tx.append({ ...tenantEvent(op.actor, { action: 'ticketing.admission.redeem', outcome: reason ? 'denied' : 'allowed', record: ticket?.id ?? input.scanId,
             correlation: op.correlation, at: now, policyVersion, detail: { scanId: input.scanId, gate: place.station, deviceId: input.deviceId, mode: input.mode, codeDigest,
               ...(ticket ? { ticketNumber: ticket.number, copy: String(scan.copy ?? ''), currentCopy: String(ticket.copy), ...admissionWindow(ticket.slot), decidedAt: receivedAt } : {}),
-              ...(input.seq !== undefined ? { seq: input.seq } : {}), scannedAt, flags } }, { id: place.institution, jurisdiction: place.jurisdiction }), ...(reason ? { reason } : {}) });
+              ...(input.seq !== undefined ? { seq: input.seq } : {}), ...(input.batchId ? { batchId: input.batchId } : {}), scannedAt, flags } }, { id: place.institution, jurisdiction: place.jurisdiction }), ...(reason ? { reason } : {}) });
           return { scan, replayed: false, ticket: ticket ? (reason ? ticket : { ...ticket, admittedAt: receivedAt }) : null };
         });
       } catch (error) {
@@ -184,8 +184,18 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
       const deviceId = typeof body.deviceId === 'string' && scanIdPattern.test(body.deviceId) ? body.deviceId : 'online';
       return view(await redeemOne(op, place, { scanId, qr, mode: 'online', deviceId }));
     },
-    // Offline replay: scans a gate recorded as pending while disconnected, decided now, in device order, each idempotent by scan ID.
+    // Unsigned offline replay is no longer accepted: offline scans arrive as signed batches from an enrolled gate device
+    // (src/gate-devices.ts). The attempt is audited and decides nothing.
     async replay(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.admission.replay');
+      await gate(op);
+      await store.record({ ...tenantEvent(op.actor, { action: op.action, outcome: 'denied', correlation: op.correlation, at: op.at, policyVersion,
+        detail: { deviceId: typeof body.deviceId === 'string' ? body.deviceId.slice(0, 64) : '', scans: Array.isArray(body.scans) ? body.scans.length : 0 } }), reason: 'signed_batch_required' });
+      throw new AccessError(403, 'signed_batch_required');
+    },
+    // Decides the offline scans of a verified batch (called only by the gate device service after signature, device and order checks):
+    // in device order, each idempotent by scan ID, against the server clock and the latest ticket state.
+    async decideOffline(session: string, body: Record<string, unknown>, verified: { flags: string[]; batchId: string }) {
       const op = await operation(session, 'ticketing.admission.replay');
       const place = await gate(op);
       const deviceId = typeof body.deviceId === 'string' && scanIdPattern.test(body.deviceId) ? body.deviceId : null;
@@ -196,7 +206,7 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
         const s = raw as Record<string, unknown>;
         if (typeof s.scanId !== 'string' || !scanIdPattern.test(s.scanId) || typeof s.qr !== 'string' || !Number.isSafeInteger(s.seq) || (s.seq as number) < 1
           || typeof s.scannedAt !== 'string' || Number.isNaN(Date.parse(s.scannedAt))) throw new AccessError(400, 'invalid_replay');
-        inputs.push({ scanId: s.scanId, qr: s.qr.trim(), mode: 'offline', deviceId, seq: s.seq as number, scannedAt: new Date(s.scannedAt).toISOString() });
+        inputs.push({ scanId: s.scanId, qr: s.qr.trim(), mode: 'offline', deviceId, seq: s.seq as number, scannedAt: new Date(s.scannedAt).toISOString(), extraFlags: verified.flags, batchId: verified.batchId });
       }
       inputs.sort((a, b) => a.seq! - b.seq!);
       const results = [];
@@ -212,7 +222,7 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
     async gateView(session: string) {
       const op = await operation(session, 'ticketing.admission.read');
       const place = await gate(op);
-      return { station: place.station, scans: await store.recent(place.institution, 15) };
+      return { station: place.station, institution: place.institution, scans: await store.recent(place.institution, 15) };
     },
     // Whether the caller works a gate (for the temple workspace).
     async isGate(session: string) {
