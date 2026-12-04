@@ -30,7 +30,7 @@ export function memoryPrinting(evidence: EvidenceLog, serial: <T>(run: () => Pro
         async batchByKey(institution, key) { const b = [...batches.values()].find(x => x.institution === institution && x.requestKey === key); return b ? copy(b) : null; },
         async claimOriginals(id, count) {
           const r = receipts.get(id);
-          if (!r || (r.originalsPrinted ?? 0) + count > r.quantity) return null;
+          if (!r || r.status === 'refunded' || (r.originalsPrinted ?? 0) + count > r.quantity) return null;
           receipts.set(id, { ...r, originalsPrinted: (r.originalsPrinted ?? 0) + count });
           return (r.originalsPrinted ?? 0) + count;
         },

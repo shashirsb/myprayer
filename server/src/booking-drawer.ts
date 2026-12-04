@@ -20,7 +20,7 @@ export function receiptSection(receipt: Receipt) {
 }
 
 // Counter view of one hold of the caller's own temple: payment order, local simulator (development only) and the issued receipt.
-export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean, printing = '') {
+export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean, printing = '', refund = '') {
   const issue = permissions.includes('ticket.issue');
   const facts = `<dl><dt>Offering</dt><dd>${escapeHtml(hold.offering.name)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(hold.slot.date)} ${escapeHtml(hold.slot.start)}–${escapeHtml(hold.slot.end)}</dd>` +
     `<dt>Quantity</dt><dd>${hold.quantity}</dd><dt>Price</dt><dd>${hold.quantity} × ${money(hold.unit.amountMinor)} = ${money(hold.totalMinor)} (tariff from ${escapeHtml(hold.unit.effectiveOn)})</dd>` +
@@ -34,5 +34,5 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
   const log = events.length ? '<h3>Payment callbacks</h3><ul class="payment-events">' +
     events.map(e => `<li data-callback-outcome="${e.outcome}">${escapeHtml(e.receivedAt)} · ${escapeHtml(e.status ?? '')} · ${e.outcome}${e.reason ? ' · ' + escapeHtml(e.reason) : ''}</li>`).join('') + '</ul>' : '';
   return drawer({ id: 'booking-title', title: 'Hold ' + hold.id.slice(0, 8), subtitle: hold.offering.name, close: '/temple',
-    body: facts + create + pay + log + (receipt ? receiptSection(receipt) + printing : '') });
+    body: facts + create + pay + log + refund + (receipt ? receiptSection(receipt) + printing : '') });
 }

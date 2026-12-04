@@ -215,6 +215,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         }
         const current = await tx.receipt(receipt.id);
         const printed = await tx.claimOriginals(receipt.id, count);
+        if (printed === null && current?.status === 'refunded') throw new Refusal('receipt_refunded', 409);
         if (printed === null) {
           throw new Refusal('print_cap_reached', 409, { quantity: receipt.quantity, alreadyPrinted: current?.originalsPrinted ?? 0, requested: count,
             remaining: receipt.quantity - (current?.originalsPrinted ?? 0) });
@@ -255,6 +256,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
       const issued = await guarded(op, place, request.id, async tx => {
         const at = tx.now().toISOString();
         const ticket = (await tx.ticket(request.ticketId))!;
+        if ((ticket as { status?: string }).status === 'refunded') throw new Refusal('ticket_refunded', 409);
         if (ticket.copy !== request.toCopy) throw new Refusal('ticket_changed', 409, { toCopy: request.toCopy ?? 0, currentCopy: ticket.copy });
         const job = newJob(op, at, { institution: request.institution, jurisdiction: request.jurisdiction, kind: 'reprint', receiptId: request.receiptId, orderId: request.orderId,
           reprintId: request.id }, [ticket], counter.id, printer.id);
@@ -279,6 +281,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         const at = tx.now().toISOString();
         const tickets = await Promise.all(job.ticketIds.map(id => tx.ticket(id)));
         // The job prints exactly the copies it was created for; a ticket replaced meanwhile is not printed from this job.
+        if (tickets.some(t => (t as { status?: string } | null)?.status === 'refunded')) throw new Refusal('ticket_refunded', 409);
         if (tickets.some((t, i) => !t || t.copy !== job.copies[i])) throw new Refusal('ticket_changed', 409);
         const n = job.attempts.filter(a => a.phase === 'sent').length + 1;
         if (!await tx.setJob(job.id, ['failed_no_paper'], { status: 'sending', updatedAt: at, printerId: printer.id }, { n, phase: 'sent', at, by: op.actor.personId, printerId: printer.id })) {
@@ -303,6 +306,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         const current = (await tx.ticket(ticket.id))!;
         // An admitted ticket has been used; it is not replaced (a replacement could never admit anyway).
         if ((current as { admittedAt?: string }).admittedAt) throw new Refusal('ticket_already_admitted', 409, { ticketNumber: ticket.number });
+        if ((current as { status?: string }).status === 'refunded') throw new Refusal('ticket_refunded', 409, { ticketNumber: ticket.number });
         const request: ReprintRequest = { id: randomUUID(), institution: ticket.institution, jurisdiction: ticket.jurisdiction, ticketId: ticket.id, ticketNumber: ticket.number,
           receiptId: ticket.receiptId, orderId: ticket.orderId, fromCopy: current.copy, amountMinor: ticket.unitAmountMinor, reason, requestedBy: op.actor.personId, requestedAt: at, status: 'pending', dispatched: false };
         if (await tx.insertReprint(request) === 'pending_exists') throw new Refusal('reprint_pending', 409, { ticketNumber: ticket.number });
@@ -345,6 +349,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         }
         const ticket = (await tx.ticket(request.ticketId))!;
         if ((ticket as { admittedAt?: string }).admittedAt) throw new Refusal('ticket_already_admitted', 409, { ticketNumber: ticket.number });
+        if ((ticket as { status?: string }).status === 'refunded') throw new Refusal('ticket_refunded', 409, { ticketNumber: ticket.number });
         const toCopy = request.fromCopy + 1, copyId = randomUUID();
         const next: TicketCopy = { copy: toCopy, copyId, source: 'reprint', issuedAt: at, issuedBy: op.actor.personId, reprintId: request.id };
         if (!await tx.setReprint(request.id, 'pending', { status: 'approved', decidedBy: op.actor.personId, decidedAt: at, note, toCopy })) throw new Refusal('reprint_not_pending', 409);

@@ -699,6 +699,111 @@ await check('gate: one admission per ticket; reused, receipt, superseded and inv
     await Promise.all(contexts.map(c => c.close()));
   }
 });
+await check('refunds: a paid booking refunded by an independent approver is refused at the gate; a declined payout is retried once; a captured payment without a booking is refunded; the settlement statement balances', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
+  const [counter, approver, gate, accounts] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, approver, gate, accounts]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = 'dialog[open]';
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const focus = async (page, selector) => page.$eval(selector, el => el.scrollIntoView({ block: 'start' }));
+  try {
+    await patient(counter, 'counter');
+    const officerCtx = await browser.createBrowserContext(); const officer = await officerCtx.newPage();
+    await patient(officer, 'temple-executive');
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))?.getAttribute('href'));
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: ist(4), start: '09:00', end: '10:00', capacity: '12' })).body.slot.id;
+    await officerCtx.close();
+    const paidHold = async (quantity, key) => {
+      const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity, requestKey: key })).body.hold;
+      const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
+      return { hold, order };
+    };
+    // A paid booking of 2, printed on Counter 1 (face check with synthetic frames via the identity endpoints).
+    const one = await paidHold(2, 'browser-refund-hold-01');
+    await post(counter, '/v1/dev/payment-simulator', { order: one.order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + one.hold.id, { waitUntil: 'load' });
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    await counter.evaluate(async () => {
+      const frame = s => '/9j/' + btoa('synthetic-' + s).replace(/=+$/, '');
+      await fetch('/v1/step-up/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01' }) });
+      await fetch('/v1/step-up/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01', frames: [frame('front'), frame('turn')] }) });
+    });
+    const printed = await post(counter, '/v1/ticketing/prints', { receipt, count: 2, requestKey: 'browser-refund-print-01', printer: 'printer-demo-01' });
+    await counter.goto(base + '/v1/dev/test-printer/jobs/' + printed.body.job.id, { waitUntil: 'load' });
+    const qrs = await counter.$$eval('[data-qr-content]', els => els.map(e => e.getAttribute('data-qr-content')));
+    // Refund request in the hold drawer: a reason is required.
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + one.hold.id, { waitUntil: 'load' });
+    await counter.waitForSelector(dialog + ' form[data-form="refund-request"]');
+    await counter.type(dialog + ' form[data-form="refund-request"] [name=reason]', 'Devotee cannot travel');
+    await focus(counter, dialog + ' [data-refunds]');
+    await shot(counter, 'r1-refund-request', 'Refund step 1: cashier requests a full refund of a paid booking (2 tickets) with a reason');
+    await counter.click(dialog + ' form[data-form="refund-request"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' [data-refund-status="pending"]');
+    // Independent approval by the finance approver (a different person) in the refund queue.
+    await patient(approver, 'finance-approver@kabbalamma-demo', 'demo-finance-approver');
+    await approver.goto(base + '/temple?area=refund', { waitUntil: 'load' });
+    await approver.waitForSelector(dialog + ' [data-refund-status="pending"] form[data-form="refund-approve"]');
+    await shot(approver, 'r2-approver-queue', 'Refund step 2: finance approver (independent) sees the request, amount and reason');
+    await approver.click(dialog + ' [data-refund-status="pending"] form[data-form="refund-approve"] button[type=submit]');
+    await approver.waitForSelector(dialog + ' [data-refund-status="refunded"]');
+    await shot(approver, 'r3-refunded', 'Refund step 3: approved; tickets cancelled in the same step and the synthetic payout completed');
+    // The refunded tickets are refused at the gate.
+    await patient(gate, 'gate');
+    await gate.goto(base + '/temple?area=admission', { waitUntil: 'load' });
+    await gate.$eval(dialog + ' [data-gate-scan] [name=qr]', (el, v) => { el.value = v; }, qrs[0]);
+    await gate.click(dialog + ' [data-gate-scan] button[type=submit]');
+    await gate.waitForSelector(dialog + ' [data-gate-result][data-gate-outcome="refused"]');
+    assert.match(await gate.$eval(dialog + ' [data-gate-result]', el => el.textContent), /refunded/);
+    await shot(gate, 'r4-gate-refused-refunded', 'Refund step 4: the refunded ticket is scanned at the gate → DO NOT ADMIT (refunded)');
+    // A payout the provider declines: the refund stays approved and failed; a retry pays out once.
+    const two = await paidHold(1, 'browser-refund-hold-02');
+    await post(counter, '/v1/dev/payment-simulator', { order: two.order.id, outcome: 'captured' });
+    const req2 = await post(counter, '/v1/refunds/request', { order: two.order.id, reason: 'Booked twice by mistake' });
+    await post(approver, '/v1/dev/refund-provider/next', { outcome: 'decline' });
+    await approver.goto(base + '/temple?area=refund', { waitUntil: 'load' });
+    await approver.click(`${dialog} [data-refund-item="${req2.body.refund.id}"] form[data-form="refund-approve"] button[type=submit]`);
+    await approver.waitForSelector(`${dialog} [data-refund-item="${req2.body.refund.id}"][data-refund-status="failed"] form[data-form="refund-retry"]`);
+    await shot(approver, 'r5-payout-declined', 'Refund step 5: the synthetic provider declined the payout; the refund is approved and offers a safe retry');
+    const retries = await approver.evaluate(async id => Promise.all(Array.from({ length: 3 }, () => fetch('/v1/refunds/retry', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refund: id }) }).then(r => r.status))), req2.body.refund.id);
+    assert.ok(retries.includes(200), retries.join(','));
+    await approver.reload({ waitUntil: 'load' });
+    await approver.waitForSelector(`${dialog} [data-refund-item="${req2.body.refund.id}"][data-refund-status="refunded"]`);
+    // A payment captured after its hold was released: no booking; it is refunded too.
+    const three = await paidHold(1, 'browser-refund-hold-03');
+    assert.equal((await post(counter, '/v1/ticketing/holds/release', { hold: three.hold.id, reason: 'Devotee left the queue' })).status, 200);
+    await post(counter, '/v1/dev/payment-simulator', { order: three.order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + three.hold.id, { waitUntil: 'load' });
+    await counter.waitForSelector(dialog + ' [data-order-status="captured_unfulfilled"]');
+    await counter.type(dialog + ' form[data-form="refund-request"] [name=reason]', 'Paid after the hold was released');
+    await focus(counter, dialog + ' [data-refunds]');
+    await shot(counter, 'r6-unfulfilled-refund', 'Refund step 6: payment captured with no booking (hold released) → refund requested');
+    await counter.click(dialog + ' form[data-form="refund-request"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' [data-refund-status="pending"]');
+    // The accountant's statement before and after the last approval.
+    await patient(accounts, 'accounts');
+    await accounts.goto(base + '/temple?area=finance', { waitUntil: 'load' });
+    await accounts.waitForSelector(dialog + ' [data-settlement-totals]');
+    assert.ok((await accounts.$$eval(dialog + ' [data-exceptions="unfulfilled"] li', els => els.length)) >= 1);
+    await approver.reload({ waitUntil: 'load' });
+    await approver.click(`${dialog} [data-refund-status="pending"] form[data-form="refund-approve"] button[type=submit]`);
+    await approver.waitForFunction(s => !document.querySelector(s), {}, `${dialog} [data-refund-status="pending"]`);
+    await accounts.reload({ waitUntil: 'load' });
+    await accounts.waitForSelector(dialog + ' [data-settlement-checks="balanced"]');
+    assert.equal(await accounts.$$eval(dialog + ' [data-exceptions="unfulfilled"] li', els => els.length), 0);
+    const totals = await accounts.$eval(dialog + ' [data-settlement-totals]', el => [Number(el.dataset.gross), Number(el.dataset.refunds), Number(el.dataset.net)]);
+    assert.equal(totals[0] - totals[1], totals[2]);
+    assert.ok(totals[1] >= one.order.amountMinor + two.order.amountMinor + three.order.amountMinor);
+    await shot(accounts, 'r7-settlement', 'Refund step 7: settlement statement for today (IST): gross, refunds, net by counter and shift; balanced; exceptions cleared');
+    await accounts.$eval(dialog + ' [data-exceptions="completed"]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(accounts, 'r8-settlement-exceptions', 'Refund step 8: exception report — refunds paid out today with reasons; no captured payment left unrefunded');
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
 await browser.close();
 console.log(JSON.stringify(results, null, 1));
 if (results.some(r => !r.ok)) process.exit(1);

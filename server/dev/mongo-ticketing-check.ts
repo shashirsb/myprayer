@@ -27,6 +27,9 @@ import { syntheticDevices } from './devices.ts';
 import { AccessError } from '../src/access.ts';
 import { makeAdmission } from '../src/admission.ts';
 import { mongoAdmission } from '../src/admission-mongo.ts';
+import { makeRefunds } from '../src/refunds.ts';
+import { mongoRefunds } from '../src/refunds-mongo.ts';
+import { localRefundProvider } from '../src/refund-provider.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mongoSlots } from '../src/slots-mongo.ts';
 
@@ -84,9 +87,9 @@ const verified = (session: string, counter = 'syn-counter-01') => stepUps.set(se
 const inject = { afterAppend: false };
 // Race hook: when set, the next catalogue/tariff transaction pauses after taking its snapshot and before its module fence.
 type Pause = { reached: () => void; release: Promise<void> };
-const race: { pause?: Pause; review?: Pause; capacity?: Pause; convert?: Pause; claim?: Pause; supersede?: Pause; redeem?: Pause } = {};
+const race: { pause?: Pause; review?: Pause; capacity?: Pause; convert?: Pause; claim?: Pause; supersede?: Pause; redeem?: Pause; revoke?: Pause } = {};
 const secrets = { qrSecret: randomBytes(32).toString('hex'), paymentSecret: randomBytes(32).toString('hex') };
-const pauseAt = (point: 'pause' | 'review' | 'capacity' | 'convert' | 'claim' | 'supersede' | 'redeem') => {
+const pauseAt = (point: 'pause' | 'review' | 'capacity' | 'convert' | 'claim' | 'supersede' | 'redeem' | 'revoke') => {
   let reached!: () => void; let release!: () => void;
   const at = new Promise<void>(resolve => { reached = resolve; });
   race[point] = { reached: () => reached(), release: new Promise<void>(resolve => { release = resolve; }) };
@@ -126,7 +129,10 @@ async function services(db: Db) {
   const printing = makePrinting(printStore, registryStore, access, await mongoDevices(db), testPrinter, { clock, qrSecret: secrets.qrSecret, testPrinter });
   const admissionStore = await mongoAdmission(db, evidence, clock, { beforeRedeem: async () => { const p = race.redeem; if (!p) return; race.redeem = undefined; p.reached(); await p.release; } });
   const admission = makeAdmission(admissionStore, registryStore, access, { clock, qrSecret: secrets.qrSecret });
-  return { evidence: real, registryStore, registry, ticketing, offerings, slots, bookings, bookingStore, printing, printStore, testPrinter, admission };
+  const refundProvider = localRefundProvider();
+  const refundStore = await mongoRefunds(db, evidence, clock, { beforeRevoke: async () => { const p = race.revoke; if (!p) return; race.revoke = undefined; p.reached(); await p.release; } });
+  const refunds = makeRefunds(refundStore, access, refundProvider, { clock });
+  return { evidence: real, registryStore, registry, ticketing, offerings, slots, bookings, bookingStore, printing, printStore, testPrinter, admission, refunds, refundProvider };
 }
 const status = async (run: () => Promise<unknown>) => { try { await run(); return 200; } catch (error: any) { return error.status ?? String(error.message); } };
 
@@ -1043,6 +1049,123 @@ await check('offline replay on MongoDB: pending until replayed; processed in dev
   assert.ok(mEvents.length >= 1 && mEvents.every(e => !JSON.stringify(e).includes(t2.number)));
 });
 
+// ---- Refunds and settlement ----
+const refundOf = (id: string) => db.collection('ticketing_refunds').findOne({ id });
+const ledgerOf = (orderId: string) => db.collection('settlement_ledger').find({ orderId }).toArray();
+let refundSlot = '';
+const printedOrder = async (quantity: number) => {
+  if (!refundSlot) refundSlot = (await s.slots.createSlot('officerA', { item: slotState!.itemA, date: localDay(new Date(clock().getTime() + 7 * 86400_000)), start: '08:00', end: '09:00', capacity: '60' })).id;
+  verified('cashierA');
+  const receipt = await paidReceipt('cashierA', refundSlot, quantity);
+  await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: quantity, requestKey: printKey() });
+  return { receipt, list: await ticketsOf(receipt.id), order: (await db.collection('ticketing_orders').findOne({ id: receipt.orderId }))! };
+};
+
+await check('refund on MongoDB end to end: independent approval revokes receipt and tickets atomically; the gate refuses them; places return; one collection and one payout', async () => {
+  actors.financeA = { personId: 'syn-finance-a', assignment: assignmentFor('finance-approver', templeA), synthetic: true };
+  actors.financeM = { personId: 'syn-finance-m', assignment: assignmentFor('finance-approver', { institution: 'syn-temple-m', jurisdiction: 'syn-dist-1' }), synthetic: true };
+  actors.selfFinanceA = { personId: 'syn-cashier-a', assignment: assignmentFor('finance-approver', templeA), synthetic: true };
+  actors.accountantA = { personId: 'syn-accountant-a', assignment: assignmentFor('accountant', templeA), synthetic: true };
+  const { receipt, list, order } = await printedOrder(2);
+  const bookedBefore = (await db.collection('ticketing_slots').findOne({ id: refundSlot }))?.booked;
+  const refund = await s.refunds.request('cashierA', { order: order.id, reason: 'Devotee cannot attend' });
+  assert.equal(await status(() => s.refunds.decide('selfFinanceA', { refund: refund.id, decision: 'approve' })), 403);
+  assert.equal(await status(() => s.refunds.decide('financeM', { refund: refund.id, decision: 'approve' })), 403);
+  const done = await s.refunds.decide('financeA', { refund: refund.id, decision: 'approve' });
+  assert.equal(done.status, 'refunded');
+  assert.deepEqual((await db.collection('ticketing_tickets').find({ receiptId: receipt.id }).toArray()).map(t => t.status), ['refunded', 'refunded']);
+  assert.equal((await db.collection('ticketing_receipts').findOne({ id: receipt.id }))?.status, 'refunded');
+  for (const t of list) assert.equal((await gateScan('gateA', t.qr)).reason, 'refunded');
+  assert.equal((await db.collection('ticketing_slots').findOne({ id: refundSlot }))?.booked, bookedBefore - 2);
+  assert.deepEqual((await ledgerOf(order.id)).map(e => e.kind).sort(), ['collection', 'refund']);
+  assert.ok((await all()).some(e => e.action === 'refund.decide' && e.record === refund.id && e.reason === 'self_approval_refused'));
+  // The other temple's attempt is filed under that temple (cross-tenant), naming nothing of temple A's order.
+  const cross = (await all()).filter(e => e.action === 'refund.decide' && e.reason === 'temple_scope_mismatch' && e.institution === 'syn-temple-m');
+  assert.ok(cross.length >= 1 && cross.every(e => !JSON.stringify(e).includes(order.id)));
+});
+
+await check('refund vs redemption on MongoDB (forced interleavings): never admitted and refunded', async () => {
+  // (1) Approval read the tickets (none admitted) and pauses; an admission commits; the approval cannot revoke it and is refused.
+  const a = await printedOrder(1);
+  const r1 = await s.refunds.request('cashierA', { order: a.order.id, reason: 'Race one' });
+  const pause = pauseAt('revoke');
+  const approving = status(() => s.refunds.decide('financeA', { refund: r1.id, decision: 'approve' }));
+  await pause.at;
+  assert.equal((await gateScan('gateA', a.list[0].qr)).outcome, 'admitted');
+  pause.release();
+  assert.equal(await approving, 409);
+  assert.deepEqual([(await refundOf(r1.id))?.status, (await db.collection('ticketing_tickets').findOne({ id: a.list[0].id }))?.status, (await ledgerOf(a.order.id)).length], ['pending', undefined, 1]);
+  // (2) A scan read the ticket and pauses; the approval commits; the scan's conditional write fails and it re-reads: refunded.
+  const b = await printedOrder(1);
+  const r2 = await s.refunds.request('cashierA', { order: b.order.id, reason: 'Race two' });
+  const hold = pauseAt('redeem');
+  const scanning = gateScan('gateA', b.list[0].qr);
+  await hold.at;
+  assert.equal((await s.refunds.decide('financeA', { refund: r2.id, decision: 'approve' })).status, 'refunded');
+  hold.release();
+  assert.equal((await scanning).reason, 'refunded');
+  assert.equal((await db.collection('ticketing_tickets').findOne({ id: b.list[0].id }))?.admittedAt, undefined);
+  assert.equal(await db.collection('ticketing_tickets').countDocuments({ admittedAt: { $exists: true }, status: 'refunded' }), 0);
+});
+
+await check('refund idempotency on MongoDB: concurrent requests and approvals decide once; declined and lost-response payouts retried concurrently pay out and record once; rollback leaves nothing', async () => {
+  const { order, receipt } = await printedOrder(2);
+  const requests = await Promise.all(Array.from({ length: 5 }, () => s.refunds.request('cashierA', { order: order.id, reason: 'Concurrent request' }).then(r => r.id, e => e.message)));
+  assert.equal(requests.filter(x => x === 'refund_exists').length, 4, requests.join(','));
+  assert.equal(await db.collection('ticketing_refunds').countDocuments({ orderId: order.id }), 1);
+  const refundId = requests.find(x => x !== 'refund_exists')!;
+  // Rollback first: a failure inside the approval transaction leaves tickets, receipt, slot, order and refund unchanged.
+  const bookedBefore = (await db.collection('ticketing_slots').findOne({ id: refundSlot }))?.booked;
+  inject.afterAppend = true;
+  assert.match(String(await status(() => s.refunds.decide('financeA', { refund: refundId, decision: 'approve' }))), /injected failure/);
+  assert.deepEqual([(await refundOf(refundId))?.status, (await db.collection('ticketing_receipts').findOne({ id: receipt.id }))?.status,
+    await db.collection('ticketing_tickets').countDocuments({ receiptId: receipt.id, status: 'refunded' }), (await db.collection('ticketing_slots').findOne({ id: refundSlot }))?.booked,
+    (await db.collection('ticketing_orders').findOne({ id: order.id }))?.status], ['pending', undefined, 0, bookedBefore, 'paid']);
+  s.refundProvider.script('decline');
+  const approvals = await Promise.all(Array.from({ length: 3 }, () => status(() => s.refunds.decide('financeA', { refund: refundId, decision: 'approve' }))));
+  assert.deepEqual(approvals.sort(), [200, 409, 409]);
+  assert.equal((await refundOf(refundId))?.status, 'failed');
+  await Promise.all(Array.from({ length: 5 }, () => status(() => s.refunds.retry('financeA', { refund: refundId }))));
+  assert.equal((await refundOf(refundId))?.status, 'refunded');
+  assert.equal([...s.refundProvider.payouts.values()].filter(p => p.orderId === order.id).length, 1);
+  assert.equal((await ledgerOf(order.id)).filter(e => e.kind === 'refund').length, 1);
+  const payout = (await ledgerOf(order.id)).find(e => e.kind === 'refund')!;
+  await assert.rejects(db.collection('settlement_ledger').insertOne({ ...payout, _id: undefined, id: randomUUID() } as never), /one_payout_per_refund/);
+  // Lost response after payout: failed, then a retry completes with the same payout.
+  const other = await printedOrder(1);
+  const r = await s.refunds.request('cashierA', { order: other.order.id, reason: 'Lost response' });
+  s.refundProvider.script('timeout_after_payout');
+  assert.equal((await s.refunds.decide('financeA', { refund: r.id, decision: 'approve' })).status, 'failed');
+  assert.equal((await s.refunds.retry('financeA', { refund: r.id })).status, 'refunded');
+  assert.equal([...s.refundProvider.payouts.values()].filter(p => p.orderId === other.order.id).length, 1);
+  assert.equal((await ledgerOf(other.order.id)).filter(e => e.kind === 'refund').length, 1);
+});
+
+await check('captured-but-unfulfilled and reconciliation on MongoDB: the late payment is a collection and an exception until refunded; the statement balances by counter, shift and day', async () => {
+  const hold = await newHold('cashierA', refundSlot, 1);
+  const order = await s.bookings.createOrder('cashierA', { hold: hold.id });
+  offset = Date.parse(hold.expiresAt) - Date.now() + 1000;
+  assert.equal((await pay(order)).result.body.outcome, 'late_unfulfilled');
+  offset = 0;
+  assert.deepEqual((await ledgerOf(order.id)).map(e => e.kind + ':' + e.fulfilment), ['collection:unfulfilled']);
+  let report = await s.refunds.reconcile('accountantA', {});
+  assert.ok(report.exceptions.unfulfilledNotRefunded.some(o => o.orderId === order.id));
+  const refund = await s.refunds.request('cashierA', { order: order.id, reason: 'Paid after the hold expired' });
+  assert.equal((await s.refunds.decide('financeA', { refund: refund.id, decision: 'approve' })).status, 'refunded');
+  report = await s.refunds.reconcile('accountantA', {});
+  assert.ok(!report.exceptions.unfulfilledNotRefunded.some(o => o.orderId === order.id));
+  assert.deepEqual([report.checks.collectionsMatchPayments, report.checks.refundsMatchPayouts], [true, true]);
+  // Independent recomputation from the database: ledger totals per counter and shift for today.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(clock());
+  const rows = await db.collection('settlement_ledger').aggregate([{ $match: { institution: templeA.institution, businessDay: today } },
+    { $group: { _id: { c: '$counter', s: '$shift' }, gross: { $sum: { $cond: [{ $eq: ['$kind', 'collection'] }, '$amountMinor', 0] } }, refunds: { $sum: { $cond: [{ $eq: ['$kind', 'refund'] }, '$amountMinor', 0] } } } }]).toArray();
+  for (const row of rows) {
+    const mine = report.byDayCounterShift.find(r => r.key === `${today}|${row._id.c}|${row._id.s}`)!;
+    assert.deepEqual([mine.gross, mine.refunds, mine.net], [row.gross, row.refunds, row.gross - row.refunds]);
+  }
+  assert.ok(rows.length >= 1);
+});
+
 await check('persistence: a new client reads the same registry, changes and audit chain; every event has an outbox row', async () => {
   // temple B changes: set-up, live, suspended, plus the activation whose first approval was rolled back and later committed (counted once).
   const second = new MongoClient(uri);
@@ -1066,16 +1189,18 @@ await check('persistence: a new client reads the same registry, changes and audi
       ['ticketing_orders', 'one_order_per_hold'], ['ticketing_bookings', 'one_booking_per_order']]) {
       assert.ok((await db2.collection(collection).indexes()).some(i => i.name === index), index);
     }
-    // Every booking has exactly one receipt; every slot's booked count equals its bookings.
+    // Every booking has exactly one receipt; every slot's booked count equals its bookings that were not refunded (refunds return places).
+    const refundedOrders = new Set((await db2.collection('ticketing_orders').find({ status: { $in: ['refunding', 'refunded'] }, bookingId: { $exists: true } }).toArray()).map(o => o.id));
     for (const slot of await db2.collection('ticketing_slots').find({ booked: { $gt: 0 } }).toArray()) {
-      const booked = await db2.collection('ticketing_bookings').find({ slotId: slot.id }).toArray();
+      const booked = (await db2.collection('ticketing_bookings').find({ slotId: slot.id }).toArray()).filter(b => !refundedOrders.has(b.orderId));
       assert.equal(slot.booked, booked.reduce((sum, b) => sum + b.quantity, 0));
       assert.ok(slot.held + slot.booked <= slot.capacity);
     }
     assert.equal(await db2.collection('ticketing_receipts').countDocuments(), await db2.collection('ticketing_bookings').countDocuments());
     for (const [collection, index] of [['ticketing_tickets', 'ticket_number'], ['ticketing_tickets', 'one_original_per_position'], ['ticketing_print_batches', 'idempotent_print_batch'],
       ['ticketing_reprints', 'one_pending_reprint_per_ticket'], ['ticketing_print_jobs', 'one_job_per_reprint'], ['ticketing_counters', 'counter_per_temple'], ['ticketing_printers', 'printer_per_temple'],
-      ['admission_scans', 'idempotent_scan'], ['admission_scans', 'one_admission_per_ticket']]) {
+      ['admission_scans', 'idempotent_scan'], ['admission_scans', 'one_admission_per_ticket'], ['ticketing_refunds', 'one_open_refund_per_order'],
+      ['settlement_ledger', 'one_collection_per_order'], ['settlement_ledger', 'one_payout_per_refund']]) {
       assert.ok((await db2.collection(collection).indexes()).some(i => i.name === index), index);
     }
     // Originals never exceed the paid quantity; each ticket's copy history matches its current copy; one pending reprint per ticket at most.
@@ -1086,6 +1211,11 @@ await check('persistence: a new client reads the same registry, changes and audi
     for (const ticket of await db2.collection('ticketing_tickets').find().toArray()) {
       assert.deepEqual(ticket.copies.map((c: { copy: number }) => c.copy), Array.from({ length: ticket.copy }, (_, i) => i + 1));
     }
+    // Settlement: one collection per captured payment, one payout per completed refund, never a ticket both admitted and refunded.
+    const captured = await db2.collection('payment_events').find({ status: 'captured', outcome: { $in: ['booked', 'late_unfulfilled'] } }).toArray();
+    assert.equal(await db2.collection('settlement_ledger').countDocuments({ kind: 'collection' }), captured.length);
+    assert.equal(await db2.collection('settlement_ledger').countDocuments({ kind: 'refund' }), await db2.collection('ticketing_refunds').countDocuments({ status: 'refunded' }));
+    assert.equal(await db2.collection('ticketing_tickets').countDocuments({ admittedAt: { $exists: true }, status: 'refunded' }), 0);
     // Every admitted ticket has exactly one admitted scan, and that scan names the ticket's admission.
     for (const ticket of await db2.collection('ticketing_tickets').find({ admittedAt: { $exists: true } }).toArray()) {
       const admittedScans = await db2.collection('admission_scans').find({ ticketId: ticket.id, outcome: 'admitted' }).toArray();

@@ -4,6 +4,7 @@ import type { Booking, BookingStore, BookingTx, Order, PaymentEvent, Receipt } f
 import type { mongoEvidence } from './evidence-mongo.ts';
 import { transactionRunner } from './registry-mongo.ts';
 import type { Hold, Slot } from './slots.ts';
+import type { LedgerEntry } from './settlement.ts';
 
 const hidden = { projection: { _id: 0 } };
 // `beforeConvert` is a test hook (replica-set race checks only): it runs inside a callback transaction after the hold was read.
@@ -18,6 +19,7 @@ export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof 
   const slots = db.collection<Slot>('ticketing_slots');
   const registry = db.collection('temple_registry');
   const definitions = db.collection('ticketing_definitions');
+  const ledger = db.collection<LedgerEntry>('settlement_ledger');
   await Promise.all([
     orders.createIndex({ id: 1 }, { unique: true }),
     orders.createIndex({ holdId: 1 }, { unique: true, name: 'one_order_per_hold' }),
@@ -30,6 +32,11 @@ export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof 
     receipts.createIndex({ bookingId: 1 }, { unique: true, name: 'one_receipt_per_booking' }),
     receipts.createIndex({ institution: 1, series: 1, seq: 1 }, { unique: true, name: 'receipt_number_per_series' }),
     receipts.createIndex({ institution: 1, number: 1 }, { unique: true, name: 'receipt_number' }),
+    ledger.createIndex({ id: 1 }, { unique: true }),
+    // A payment is collected once and a refund paid out once, whatever the retries.
+    ledger.createIndex({ orderId: 1 }, { unique: true, name: 'one_collection_per_order', partialFilterExpression: { kind: 'collection' } }),
+    ledger.createIndex({ refundId: 1 }, { unique: true, name: 'one_payout_per_refund', partialFilterExpression: { kind: 'refund' } }),
+    ledger.createIndex({ institution: 1, businessDay: 1 }),
   ]);
   const transaction = transactionRunner(db);
   const tx = (session: ClientSession): BookingTx => ({
@@ -64,6 +71,7 @@ export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof 
     async insertBooking(booking) { await bookings.insertOne({ ...booking }, { session, forceServerObjectId: true }); },
     async insertReceipt(receipt) { await receipts.insertOne({ ...receipt }, { session, forceServerObjectId: true }); },
     async insertPaymentEvent(event) { await events.insertOne({ ...event }, { session, forceServerObjectId: true }); },
+    async insertLedger(entry) { await ledger.insertOne({ ...entry }, { session, forceServerObjectId: true }); },
     async append(event) { await evidence.append(event, session); },
   });
   return {

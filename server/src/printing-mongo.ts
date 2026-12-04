@@ -40,7 +40,7 @@ export async function mongoPrinting(db: Db, evidence: Awaited<ReturnType<typeof 
     async claimOriginals(receiptId, count) {
       await hooks.beforeClaim?.();
       const after = await receipts.findOneAndUpdate(
-        { id: receiptId, $expr: { $lte: [{ $add: [{ $ifNull: ['$originalsPrinted', 0] }, count] }, '$quantity'] } },
+        { id: receiptId, status: { $ne: 'refunded' }, $expr: { $lte: [{ $add: [{ $ifNull: ['$originalsPrinted', 0] }, count] }, '$quantity'] } },
         { $inc: { originalsPrinted: count } }, { returnDocument: 'after', session, projection: { originalsPrinted: 1 } });
       return after ? after.originalsPrinted! : null;
     },

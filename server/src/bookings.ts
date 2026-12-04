@@ -14,12 +14,16 @@ import { tenantEvent } from './registry.ts';
 import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
 import type { Hold, PriceSnapshot, SlotStore } from './slots.ts';
 import { localDay } from './ticketing.ts';
+import { istDay, shiftOf } from './settlement.ts';
+import type { LedgerEntry } from './settlement.ts';
 
-export type OrderStatus = 'pending' | 'paid' | 'failed' | 'captured_unfulfilled';
+export type OrderStatus = 'pending' | 'paid' | 'failed' | 'captured_unfulfilled' | 'refunding' | 'refunded';
 export type Order = {
   id: string; institution: string; jurisdiction?: string; holdId: string; slotId: string; itemId: string;
   amountMinor: number; currency: 'INR'; status: OrderStatus; createdBy: string; createdAt: string; expiresAt: string; updatedAt: string;
   bookingId?: string; receiptId?: string; reason?: string;
+  // Attribution for settlement: the counter, shift and service of the cashier who opened the order.
+  counter?: string; shift?: string; service?: string; refundId?: string;
 };
 export type CallbackOutcome = 'booked' | 'failed_recorded' | 'duplicate_capture' | 'late_unfulfilled' | 'rejected' | 'ignored';
 export type PaymentEvent = {
@@ -34,6 +38,7 @@ export type Receipt = {
   id: string; institution: string; jurisdiction?: string; bookingId: string; orderId: string; registryCode: string; templeName: string;
   series: string; seq: number; number: string; qr: string; issuedAt: string;
   quantity: number; unitAmountMinor: number; totalMinor: number; offeringName: string; kind: string; slot: Hold['slot'];
+  status?: 'refunded'; refundedAt?: string;
 };
 
 // One unit of work. Conditional writes return false when their condition does not hold; any thrown error rolls everything back.
@@ -51,6 +56,7 @@ export interface BookingTx {
   insertBooking(booking: Booking): Promise<void>;
   insertReceipt(receipt: Receipt): Promise<void>;
   insertPaymentEvent(event: PaymentEvent): Promise<void>;
+  insertLedger(entry: LedgerEntry): Promise<void>;
   append(event: EvidenceInput): Promise<void>;
 }
 export interface BookingStore {
@@ -108,7 +114,7 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
   });
   const publicReceipt = (receipt: Receipt) => ({
     number: receipt.number, temple: { registryCode: receipt.registryCode, name: receipt.templeName }, offering: receipt.offeringName, kind: receipt.kind,
-    date: receipt.slot.date, start: receipt.slot.start, end: receipt.slot.end, quantity: receipt.quantity, totalMinor: receipt.totalMinor, issuedAt: receipt.issuedAt, status: 'confirmed',
+    date: receipt.slot.date, start: receipt.slot.start, end: receipt.slot.end, quantity: receipt.quantity, totalMinor: receipt.totalMinor, issuedAt: receipt.issuedAt, status: receipt.status ?? 'confirmed',
   });
 
   async function apply(raw: string, event: { eventId: string; orderId: string; temple: string; amountMinor: number; currency: string; status: 'captured' | 'failed' }) {
@@ -153,8 +159,14 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
             : !await tx.fenceActive(hold.institution, hold.offering.kind) ? 'module_closed'
             : hold.offering.definitionId && hold.offering.source === 'statewide' && !await tx.fenceDefinition(hold.offering.definitionId) ? 'definition_closed'
             : !await tx.convertHold(hold.id, at) ? 'hold_expired' : null;
+          // Every captured payment is a collection in the settlement ledger, fulfilled or not (an unfulfilled one awaits a refund).
+          const collection = (fulfilment: LedgerEntry['fulfilment'], receiptNumber?: string): LedgerEntry => ({ id: randomUUID(), institution: order.institution,
+            jurisdiction: order.jurisdiction, kind: 'collection', amountMinor: order.amountMinor, currency: 'INR', orderId: order.id, ...(receiptNumber ? { receiptNumber } : {}),
+            fulfilment, counter: order.counter ?? 'unassigned', cashier: order.createdBy, shift: order.shift ?? shiftOf(undefined, now), service: order.service ?? (hold?.offering.name ?? ''),
+            businessDay: istDay(now), at, source: 'payment:simulator' });
           if (late || !hold) {
             if (!await tx.setOrder(order.id, ['pending', 'failed'], { status: 'captured_unfulfilled', updatedAt: at, reason: late! })) throw new Retry();
+            await tx.insertLedger(collection('unfulfilled'));
             return finish({ ...base, institution: order.institution, outcome: 'late_unfulfilled', reason: late! }, 'denied');
           }
           if (!await tx.moveCapacity(hold.slotId, hold.quantity)) throw new Error('slot_held_invariant');
@@ -169,6 +181,7 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
             series, seq, number, qr: qrFor(registryCode, number, receiptId), issuedAt: at, quantity: hold.quantity, unitAmountMinor: hold.unit.amountMinor,
             totalMinor: hold.totalMinor, offeringName: hold.offering.name, kind: hold.offering.kind, slot: hold.slot });
           if (!await tx.setOrder(order.id, ['pending', 'failed'], { status: 'paid', updatedAt: at, bookingId, receiptId, reason: undefined })) throw new Retry();
+          await tx.insertLedger(collection('booked', number));
           await tx.append({ actor: 'payment:simulator', action: 'ticketing.receipt.issue', outcome: 'allowed', at: now, policyVersion, institution: hold.institution,
             jurisdiction: hold.jurisdiction, record: receiptId, detail: { number, series, seq, bookingId, orderId: order.id, holdId: hold.id, quantity: hold.quantity,
               totalMinor: hold.totalMinor, tariffId: hold.unit.tariffId } });
@@ -196,7 +209,8 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
       if (hold.status !== 'active' || hold.expiresAt <= op.at.toISOString()) return refuse(op, 'hold_not_active', 409, place, hold.id, { holdStatus: hold.status });
       const at = op.at.toISOString();
       const order: Order = { id: randomUUID(), institution: hold.institution, jurisdiction: hold.jurisdiction, holdId: hold.id, slotId: hold.slotId, itemId: hold.itemId,
-        amountMinor: hold.totalMinor, currency: 'INR', status: 'pending', createdBy: op.actor.personId, createdAt: at, expiresAt: hold.expiresAt, updatedAt: at };
+        amountMinor: hold.totalMinor, currency: 'INR', status: 'pending', createdBy: op.actor.personId, createdAt: at, expiresAt: hold.expiresAt, updatedAt: at,
+        counter: op.actor.assignment?.station ?? 'unassigned', shift: shiftOf(op.actor.assignment?.shift, op.at), service: hold.offering.name };
       const audit = event(op, 'allowed', place, order.id, { holdId: hold.id, amountMinor: order.amountMinor, expiresAt: order.expiresAt });
       if (await store.createOrder(order, audit) === 'exists') return (await store.orderForHold(hold.id))!;
       return order;

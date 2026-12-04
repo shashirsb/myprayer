@@ -35,3 +35,8 @@ ul.links{list-style:none;padding:0;margin:0 0 16px}.links li{border-bottom:1px s
 .drawer-body .gate-result[data-gate-outcome="pending"]{background:#fff4d6;border-color:#8a6400}
 .drawer-body .gate-offline{display:flex;gap:8px;align-items:flex-start;margin:10px 0}
 .drawer-body .gate-scans li,.drawer-body [data-gate-queue] li{margin:4px 0;overflow-wrap:anywhere}
+.drawer-body table.settlement{width:100%;border-collapse:collapse;margin:6px 0 14px;font-size:14px}
+.drawer-body table.settlement th,.drawer-body table.settlement td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}
+.drawer-body table.settlement td:nth-last-child(-n+3),.drawer-body table.settlement th:nth-last-child(-n+3){text-align:right}
+.drawer-body [data-settlement-checks="balanced"]{color:#1f6b2a;font-weight:600}
+.drawer-body [data-settlement-checks="mismatch"]{color:#9b2318;font-weight:600}

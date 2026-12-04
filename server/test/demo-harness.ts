@@ -76,6 +76,8 @@ export async function harness(options: { startAt?: number } = {}) {
     assert.ok(start.attempt, 'a step-up challenge was issued (no shortcut for printing)');
     return request('/v1/step-up/complete', session + '; ' + start.attempt, { purpose, frames: ok ? [syntheticFrame('front'), syntheticFrame('turn')] : ['not-a-jpeg', 'x'] });
   };
-  return { ...demo, request, post, signIn, events, enable, decide, advance, freeze, clock, stepUp };
+  // Forget cached sessions (after a large clock jump, sessions expire like real ones; sign in again).
+  const resetSessions = () => sessions.clear();
+  return { ...demo, request, post, signIn, events, enable, decide, advance, freeze, clock, stepUp, resetSessions };
 }
 

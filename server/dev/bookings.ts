@@ -3,18 +3,20 @@
 import type { EvidenceInput, EvidenceLog } from '../src/evidence.ts';
 import type { Booking, BookingStore, BookingTx, Order, PaymentEvent, Receipt } from '../src/bookings.ts';
 import type { Hold, Slot } from '../src/slots.ts';
+import type { LedgerEntry } from '../src/settlement.ts';
 import type { TempleRecord } from '../src/registry.ts';
 
 export function memoryBookings(evidence: EvidenceLog, serial: <T>(run: () => Promise<T>) => Promise<T>, shared: {
   holds: Map<string, Hold>; slots: Map<string, Slot>; temples: Map<string, TempleRecord>; published(definitionId: string): boolean; clock: () => Date;
-}): BookingStore & { orders: Map<string, Order>; receiptsById: Map<string, Receipt>; events: Map<string, PaymentEvent>; insertReceiptDirect(receipt: Receipt): Promise<void> } {
+}): BookingStore & { orders: Map<string, Order>; receiptsById: Map<string, Receipt>; events: Map<string, PaymentEvent>; ledger: Map<string, LedgerEntry>; bookingsById: Map<string, Booking>; insertReceiptDirect(receipt: Receipt): Promise<void> } {
   const orders = new Map<string, Order>();
   const events = new Map<string, PaymentEvent>();
   const bookings = new Map<string, Booking>();
   const receipts = new Map<string, Receipt>();
   const counters = new Map<string, number>();
+  const ledger = new Map<string, LedgerEntry>();
   const copy = <T>(value: T) => structuredClone(value);
-  const maps = { orders, events, bookings, receipts, counters, holds: shared.holds, slots: shared.slots } as Record<string, Map<string, unknown>>;
+  const maps = { orders, events, bookings, receipts, counters, ledger, holds: shared.holds, slots: shared.slots } as Record<string, Map<string, unknown>>;
   // The same uniqueness rules as the MongoDB indexes.
   const assertReceiptUnique = (receipt: Receipt) => {
     for (const r of receipts.values()) {
@@ -24,7 +26,7 @@ export function memoryBookings(evidence: EvidenceLog, serial: <T>(run: () => Pro
     }
   };
   return {
-    orders, receiptsById: receipts, events,
+    orders, receiptsById: receipts, events, ledger, bookingsById: bookings,
     async insertReceiptDirect(receipt) { await serial(async () => { assertReceiptUnique(receipt); receipts.set(receipt.id, copy(receipt)); }); },
     transact: run => serial(async () => {
       const snapshot = Object.fromEntries(Object.entries(maps).map(([k, m]) => [k, copy([...m.entries()])]));
@@ -60,6 +62,10 @@ export function memoryBookings(evidence: EvidenceLog, serial: <T>(run: () => Pro
         async insertBooking(b) { if ([...bookings.values()].some(x => x.holdId === b.holdId || x.orderId === b.orderId)) throw new Error('duplicate booking'); bookings.set(b.id, copy(b)); },
         async insertReceipt(r) { assertReceiptUnique(r); receipts.set(r.id, copy(r)); },
         async insertPaymentEvent(e) { if (events.has(e.eventId)) throw new Error('duplicate payment event'); events.set(e.eventId, copy(e)); },
+        async insertLedger(entry) {
+          if ([...ledger.values()].some(x => (entry.kind === 'collection' && x.kind === 'collection' && x.orderId === entry.orderId) || (entry.kind === 'refund' && x.kind === 'refund' && x.refundId === entry.refundId))) throw Object.assign(new Error('duplicate ledger entry'), { code: 11000 });
+          ledger.set(entry.id, copy(entry));
+        },
         async append(e) { staged.push(e); },
       };
       try {
