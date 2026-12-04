@@ -46,7 +46,7 @@ Local slice on synthetic data. The authority rules are illustrative. Built on th
   - quarantine
 - Replica-set check "gate exceptions on MongoDB":
   - concurrent requests and concurrent approvals
-  - forced interleavings: approval paused vs scan, scan paused vs approval, approval paused vs refund
+  - forced interleavings: approval paused vs scan, scan paused vs approval, approval paused vs refund, approval paused vs reprint (void, superseded; the old copy is never admitted)
   - reprint first
-  - quarantine stored once and resolved without admission
+  - quarantine stored once; concurrent gate-side clears record once; resolved without admission
 - Chrome walkthrough, screenshots ge1–ge7 (ge6a: gate staff clear the revoked device's pending scan).

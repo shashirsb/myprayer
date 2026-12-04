@@ -1304,7 +1304,7 @@ await check('gate exceptions on MongoDB: one pending request per ticket; concurr
   const one = async () => { verified('cashierA'); const receipt = await paidReceipt('cashierA', exSlot, 1);
     await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 1, requestKey: printKey() });
     return { receipt, ticket: (await ticketsOf(receipt.id))[0], order: (await db.collection('ticketing_orders').findOne({ id: receipt.orderId }))! }; };
-  const b: Awaited<ReturnType<typeof one>>[] = []; for (let i = 0; i < 7; i++) b.push(await one());
+  const b: Awaited<ReturnType<typeof one>>[] = []; for (let i = 0; i < 8; i++) b.push(await one());
   const { opensAt } = await slotWindow(exSlot);
   const pin = (ms: number) => { gateTime.at = ms; gateTime.pinnedAt = Date.now(); gateTime.frozen = true; };
   pin(opensAt - 10 * 60_000);
@@ -1315,6 +1315,7 @@ await check('gate exceptions on MongoDB: one pending request per ticket; concurr
   assert.equal(await db.collection('admission_exceptions').countDocuments({ ticketId: b[6].ticket.id, status: 'pending' }), 1);
   const ex: Awaited<ReturnType<typeof request>>[] = [];
   for (let i = 0; i < 6; i++) ex.push(await request(i));
+  const ex7 = await request(7);   // for the forced reprint interleaving below
   // Five concurrent approvals: one admission.
   const approvals = await Promise.all(Array.from({ length: 5 }, () => status(() => s.admission.decideException('supervisorA', { exception: ex[0].id, decision: 'approve' }))));
   assert.deepEqual(approvals.sort(), [200, 409, 409, 409, 409]);
@@ -1352,6 +1353,16 @@ await check('gate exceptions on MongoDB: one pending request per ticket; concurr
   assert.equal(await status(() => s.admission.decideException('supervisorA', { exception: ex[4].id, decision: 'approve' })), 409);
   assert.equal((await db.collection('admission_exceptions').findOne({ id: ex[4].id }))?.voidReason, 'superseded');
   assert.equal(await status(() => s.printing.requestReprint('cashierA', { ticket: b[0].ticket.id, reason: 'After admission' })), 409);
+  // (4b) Forced: the approval read the ticket (copy 1) and pauses before its conditional write; a reprint approval commits copy 2;
+  // the approval's conditional write fails, it re-reads: superseded, void. The old copy is never admitted.
+  const r7 = await s.printing.requestReprint('cashierA', { ticket: b[7].ticket.id, reason: 'Torn while waiting' });
+  pause = pauseAt('redeem');
+  const approving7 = status(() => s.admission.decideException('supervisorA', { exception: ex7.id, decision: 'approve' }));
+  await pause.at;
+  await s.printing.decideReprint('supervisorA', { request: r7.id, decision: 'approve' });
+  pause.release();
+  assert.equal(await approving7, 409);
+  assert.deepEqual([(await db.collection('admission_exceptions').findOne({ id: ex7.id }))?.voidReason, (await ticketDoc(b[7].ticket.id))?.admittedAt, (await ticketDoc(b[7].ticket.id))?.copy], ['superseded', undefined, 2]);
   // Rejection with a reason; then a repeat decision is refused.
   await s.admission.decideException('supervisorA', { exception: ex[5].id, decision: 'reject', note: 'Wrong day booked' });
   assert.equal(await status(() => s.admission.decideException('supervisorA', { exception: ex[5].id, decision: 'approve' })), 409);
@@ -1373,6 +1384,10 @@ await check('gate exceptions on MongoDB: one pending request per ticket; concurr
   assert.equal(quarantined.length, 1);
   assert.ok(!JSON.stringify(quarantined).includes(b[6].ticket.qr), 'no raw codes');
   assert.equal(await db.collection('admission_scans').countDocuments({ scanId: 'mquar-scan-0001' }), 0);
+  // Gate staff clear the device's pending scans: three concurrent clears record once; nothing admitted; the record stays quarantined.
+  const clears = await Promise.all(Array.from({ length: 3 }, () => status(() => s.gateDevices.clearQuarantineLocal('gateA', { device: device.id, batch: 'mquar-000001', reason: 'Visitor sent for a fresh scan' }))));
+  assert.deepEqual(clears.sort(), [200, 409, 409]);
+  assert.deepEqual([(await db.collection('gate_device_quarantine').findOne({ id: quarantined[0].id }))?.status, (await ticketDoc(b[6].ticket.id))?.admittedAt], ['quarantined', undefined]);
   const resolved = await Promise.all(Array.from({ length: 3 }, () => status(() => s.gateDevices.resolveQuarantine('supervisorA', { quarantine: quarantined[0].id, reason: 'Visitor rescanned at gate 1' }))));
   assert.deepEqual(resolved.sort(), [200, 409, 409]);
   assert.equal((await ticketDoc(b[6].ticket.id))?.admittedAt, undefined, 'resolution admits nobody');
