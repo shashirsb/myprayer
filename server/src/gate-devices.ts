@@ -33,6 +33,8 @@ export type Quarantine = {
   id: string; institution: string; jurisdiction?: string; gate: string; deviceId: string; batchId: string; batchSeq: number; messageDigest: string;
   receivedAt: string; by: string; scans: { scanId: string; seq: number; scannedAt: string; codeDigest: string; ticketNumber?: string }[];
   status: 'quarantined' | 'resolved'; resolvedBy?: string; resolvedAt?: string; resolution?: string;
+  // Gate staff cleared the batch's pending scans on the device (audited, with a reason); independent of the resolution, admits nobody.
+  localClearedBy?: string; localClearedAt?: string; localClearReason?: string;
 };
 export interface GateDeviceStore {
   devices(institution: string): Promise<GateDevice[]>;
@@ -51,6 +53,8 @@ export interface GateDeviceStore {
   quarantine(q: Quarantine): Promise<Quarantine>;
   quarantined(institution: string): Promise<Quarantine[]>;
   resolveQuarantine(institution: string, id: string, patch: Partial<Quarantine>): Promise<boolean>;
+  // Records the device-side clearing once; false if already recorded.
+  clearQuarantineLocal(institution: string, id: string, patch: Partial<Quarantine>): Promise<boolean>;
 }
 
 // The exact bytes a device signs (browser and server build the same string). Version tag first, then a JSON array in fixed order.
@@ -64,7 +68,7 @@ const gatePattern = /^[A-Za-z0-9_-]{3,64}$/, batchIdPattern = /^[A-Za-z0-9_-]{8,
 type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
 type Operation = { actor: Actor; at: Date; action: string; correlation: string };
 const explicit = new Set(['invalid_code', 'gate_mismatch', 'device_revoked', 'unknown_device', 'device_gate_mismatch', 'invalid_signature', 'batch_conflict',
-  'batch_out_of_order', 'batch_in_progress', 'invalid_batch', 'invalid_key', 'reason_required', 'stale_version', 'already_revoked', 'invalid_gate', 'invalid_name', 'signed_batch_required', 'already_resolved', 'gate_scope_mismatch']);
+  'batch_out_of_order', 'batch_in_progress', 'invalid_batch', 'invalid_key', 'reason_required', 'stale_version', 'already_revoked', 'invalid_gate', 'invalid_name', 'signed_batch_required', 'already_resolved', 'gate_scope_mismatch', 'already_cleared']);
 // The ticket number a scanned code names (for the quarantine record only; never used to decide anything).
 const numberIn = (qr: string) => { try { const n = JSON.parse(Buffer.from(qr.split('.')[1] ?? '', 'base64url').toString('utf8')).n; return typeof n === 'string' ? n.slice(0, 80) : undefined; } catch { return undefined; } };
 const enrollmentSeconds = 10 * 60;
@@ -146,6 +150,23 @@ export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<
       const { assignment } = op.actor;
       if (!assignment || !grantedPermissions(assignment).includes('admission.exception.approve')) return refuse(op, assignment ? 'permission_denied' : 'assignment_required', 403);
       return (await store.quarantined(assignment.institution)).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+    },
+    // Gate staff at the device's own gate clear the batch's pending scans on that device, with a reason. This is the record of the
+    // device-side queue being emptied: it admits nobody and does not resolve the quarantine (an approver does that). The visitors' current
+    // tickets must be scanned again at a trusted gate. The device is identified by its ID and the batch ID it sent.
+    async clearQuarantineLocal(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.gate_device.quarantine.clear_local');
+      const assignment = await require(op, 'admission.redeem');
+      const deviceId = String(body.device ?? '').slice(0, 64), batchId = String(body.batch ?? '').slice(0, 64), reason = text(body.reason, 5, 300);
+      if (!reason) return refuse(op, 'reason_required', 400, deviceId, { batchId });
+      const q = (await store.quarantined(assignment.institution)).find(x => x.deviceId === deviceId && x.batchId === batchId);
+      if (!q) return refuse(op, 'not_found', 404, undefined, { deviceId, batchId });
+      if (q.gate !== assignment.station) return refuse(op, 'gate_scope_mismatch', 403, q.id, { gate: q.gate });
+      if (q.localClearedAt) return refuse(op, 'already_cleared', 409, q.id);
+      const at = op.at.toISOString();
+      if (!await store.clearQuarantineLocal(q.institution, q.id, { localClearedBy: op.actor.personId, localClearedAt: at, localClearReason: reason })) return refuse(op, 'already_cleared', 409, q.id);
+      await store.record(event(op, 'allowed', q.id, { deviceId, batchId, gate: q.gate, scans: q.scans.length, reason, admission: 'requires_fresh_scan_at_trusted_gate' }));
+      return { quarantine: q.id, cleared: q.scans.map(s => s.scanId), admission: 'requires_fresh_scan_at_trusted_gate' };
     },
     // Resolve a quarantined record with an audit reason. Never admits: the current ticket must be scanned again at a trusted gate.
     async resolveQuarantine(session: string, body: Record<string, unknown>) {

@@ -48,6 +48,12 @@ export function memoryGateDevices(evidence?: EvidenceLog): GateDeviceStore & { d
       return copy(q);
     },
     async quarantined(institution) { return [...quarantines.values()].filter(q => q.institution === institution).map(copy); },
+    async clearQuarantineLocal(institution, id, patch) {
+      const q = quarantines.get(id);
+      if (!q || q.institution !== institution || q.localClearedAt) return false;
+      Object.assign(q, copy(patch));
+      return true;
+    },
     async resolveQuarantine(institution, id, patch) {
       const q = quarantines.get(id);
       if (!q || q.institution !== institution || q.status !== 'quarantined') return false;

@@ -62,6 +62,9 @@ export async function mongoGateDevices(db: Db, evidence: Evidence): Promise<Gate
       catch (error) { if (duplicate(error)) return (await quarantine.findOne({ institution: q.institution, deviceId: q.deviceId, batchId: q.batchId }, hidden))!; throw error; }
     },
     quarantined: institution => quarantine.find({ institution }, hidden).sort({ receivedAt: -1 }).limit(200).toArray(),
+    async clearQuarantineLocal(institution, id, patch) {
+      return (await quarantine.updateOne({ institution, id, localClearedAt: { $exists: false } }, { $set: patch })).modifiedCount === 1;
+    },
     async resolveQuarantine(institution, id, patch) {
       return (await quarantine.updateOne({ institution, id, status: 'quarantined' }, { $set: patch })).modifiedCount === 1;
     },

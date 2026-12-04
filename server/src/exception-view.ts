@@ -31,6 +31,7 @@ export function exceptionsDrawer(q: { personId: string; canApprove: boolean; can
     '<p>Kept as evidence only: nothing in them is decided. Resolving a record never admits anyone; scan the visitor\'s current ticket again at a trusted gate.</p>' +
     (quarantines.length ? `<ul>${quarantines.map(r => `<li data-quarantine-id="${escapeHtml(r.id)}" data-quarantine-status="${r.status}"><strong>${escapeHtml(r.deviceId)}</strong> · gate ${escapeHtml(r.gate)} · batch ${r.batchSeq} · received ${escapeHtml(ist(r.receivedAt))}` +
       `<ul>${r.scans.map(s => `<li>#${s.seq} · ${escapeHtml(s.ticketNumber ?? 'unreadable code')} · scanned ${escapeHtml(ist(s.scannedAt))} (device time)</li>`).join('')}</ul>` +
+      (r.localClearedAt ? `<p data-local-cleared>Pending scans cleared on the device by ${escapeHtml(r.localClearedBy ?? '')} · ${escapeHtml(r.localClearReason ?? '')}</p>` : '') +
       (r.status === 'resolved' ? `<p data-resolved>Resolved by ${escapeHtml(r.resolvedBy ?? '')} · ${escapeHtml(r.resolution ?? '')}</p>`
         : form('/v1/gate-devices/quarantine/resolve', 'quarantine-resolve', hidden('quarantine', r.id) + '<label>Resolution <input type="text" name="reason" minlength="5" maxlength="300" required></label>', 'Resolve (no admission)')) + '</li>').join('')}</ul>`
       : '<p data-no-quarantine>Nothing quarantined.</p>') + '</section>';

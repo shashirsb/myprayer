@@ -19,6 +19,7 @@ async function world() {
   h.advance(61_000);
   const approver = { a: await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-a'), b: await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-b') };
   const otherGateApprover = await h.signIn(demoSecondCounter, 'ticketing-supervisor@temple-a@gate-02');
+  const otherGate = await h.signIn(demoSecondCounter, 'gate-verifier@temple-a@gate-02');   // gate staff of the same temple at another gate
   let k = 0;
   const tickets = async (t: T, quantity = 1) => {
     const order = await w.order(t, (await w.hold(t, quantity)).id);
@@ -36,7 +37,7 @@ async function world() {
   const admitted = (id: string) => [...h.admissionStore.scans.values()].filter(x => x.ticketId === id && x.outcome === 'admitted');
   const window = () => { const slot = w.slotOf(w.slot.a); return { opensAt: Date.parse(slot.startsAt), closesAt: Date.parse(`${slot.date}T${slot.end}:00+05:30`) }; };
   const events = async (action: string) => (await h.events()).filter(e => e.action === action);
-  return { ...w, gate, self, support, approver, otherGateApprover, tickets, scan, request, decide, ticket, admitted, window, events };
+  return { ...w, gate, self, support, approver, otherGateApprover, otherGate, tickets, scan, request, decide, ticket, admitted, window, events };
 }
 
 test('exception: a ticket refused only for its booked slot is requested with a reason, approved by a separate approver, and admitted once; audited', async () => {
@@ -209,6 +210,15 @@ test('quarantine: a revoked device\'s signed batch is kept as evidence only; sta
   const forged = await w.h.request('/v1/admission/batches', w.gate.a, { batch: { ...batch, batchId: 'gx-batch-000002' }, signature });
   assert.equal(forged.json().error, 'invalid_signature');
   assert.equal(w.h.gateDeviceStore.quarantines.size, 1);
+  // Gate staff at the device's gate clear the device's pending scans, with a reason: audited, admits nobody, does not resolve the record.
+  const clear = (who: string, body: object) => w.h.request('/v1/gate-devices/quarantine/clear', who, { device: device.id, batch: batch.batchId, ...body });
+  assert.equal((await clear(w.gate.a, {})).json().error, 'reason_required');
+  assert.equal((await clear(w.otherGate, { reason: 'Not my gate' })).json().error, 'gate_scope_mismatch');
+  assert.equal((await clear(w.gate.a, { batch: 'gx-batch-unknown', reason: 'Unknown batch' })).status, 404);
+  const cleared = await clear(w.gate.a, { reason: 'Device revoked; visitors sent for a fresh scan' });
+  assert.deepEqual([cleared.status, cleared.json().cleared, cleared.json().admission], [200, scans.map(s => s.scanId), 'requires_fresh_scan_at_trusted_gate']);
+  assert.equal((await clear(w.gate.a, { reason: 'Clear again' })).json().error, 'already_cleared');
+  assert.deepEqual([w.h.gateDeviceStore.quarantines.get(q.id)!.status, w.admitted(t1.id).length], ['quarantined', 0], 'clearing neither resolves nor admits');
   // Resolution: an approver of the temple and gate, with a reason; never admits.
   const resolve = (who: string, reason?: string) => w.h.request('/v1/gate-devices/quarantine/resolve', who, { quarantine: q.id, ...(reason ? { reason } : {}) });
   assert.equal((await resolve(w.approver.a)).json().error, 'reason_required');
@@ -221,10 +231,12 @@ test('quarantine: a revoked device\'s signed batch is kept as evidence only; sta
   assert.deepEqual([w.admitted(t1.id).length, w.admitted(t2.id).length], [0, 0], 'resolution admits nobody');
   const page = (await w.h.request('/temple?area=admission&view=exceptions', w.approver.a)).text;
   assert.match(page, new RegExp(`data-quarantine-id="${q.id}" data-quarantine-status="resolved"`));
+  assert.match(page, /data-local-cleared>Pending scans cleared on the device by [^<]+ · Device revoked; visitors sent for a fresh scan/);
   // A fresh scan of the current ticket at a trusted gate decides normally.
   assert.equal((await w.scan(t1.qr)).json().outcome, 'admitted');
   const audit = (await w.h.events()).filter(e => e.action.startsWith('ticketing.gate_device.')).map(e => e.action.split('.').slice(2).join('.') + ':' + e.outcome + ':' + (e.reason ?? ''));
-  for (const x of ['batch:denied:device_revoked', 'batch:denied:invalid_signature', 'quarantine.resolve:denied:reason_required', 'quarantine.resolve:denied:permission_denied',
+  for (const x of ['batch:denied:device_revoked', 'batch:denied:invalid_signature', 'quarantine.clear_local:allowed:', 'quarantine.clear_local:denied:reason_required',
+    'quarantine.clear_local:denied:gate_scope_mismatch', 'quarantine.clear_local:denied:already_cleared', 'quarantine.resolve:denied:reason_required', 'quarantine.resolve:denied:permission_denied',
     'quarantine.resolve:denied:not_found', 'quarantine.resolve:denied:gate_scope_mismatch', 'quarantine.resolve:allowed:', 'quarantine.resolve:denied:already_resolved'])
     assert.ok(audit.includes(x), x + ' in ' + audit.join(', '));
   const quarantined = (await w.h.events()).find(e => e.reason === 'device_revoked')!;

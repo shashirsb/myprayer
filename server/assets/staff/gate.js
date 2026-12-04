@@ -137,6 +137,35 @@ document.addEventListener('submit', async event => {
   input.focus();
 });
 
+// A revoked device's batch is quarantined evidence: nothing in it is decided. Gate staff may clear these pending scans from this device
+// with a reason (audited; admits nobody); each visitor's current ticket is then scanned again online at a trusted gate.
+function offerClear(box, batch) {
+  const result = box.querySelector('[data-gate-result]');
+  const form = document.createElement('form');
+  form.dataset.gateClearQuarantine = '';
+  form.innerHTML = '<label>Reason for clearing these pending scans <input name="reason" minlength="5" maxlength="300" required></label><button type="submit">Clear pending scans (no admission)</button><p role="alert" data-form-error></p>';
+  form.dataset.device = batch.deviceId; form.dataset.batch = batch.batchId;
+  result.append(form);
+}
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || !form.matches('[data-gate-clear-quarantine]')) return;
+  event.preventDefault();
+  const box = form.closest('[data-gate]'), error = form.querySelector('[data-form-error]');
+  try {
+    const r = await post('/v1/gate-devices/quarantine/clear', { device: form.dataset.device, batch: form.dataset.batch, reason: form.querySelector('[name=reason]').value });
+    const cleared = new Set(r.cleared);
+    store.set('queue', store.get('queue', []).filter(s => !cleared.has(s.scanId)));
+    store.set('outbox', null);
+    renderQueue(box);
+    delete box.querySelector('[data-gate-pending]').dataset.batchError;
+    show(box, 'pending', `Cleared ${cleared.size} pending scan${cleared.size === 1 ? '' : 's'} · nobody admitted`, 'Scan each visitor\'s current ticket again online at a trusted gate. The quarantined batch stays on record for a supervisor.');
+    box.querySelector('[data-gate-result]').dataset.cleared = String(cleared.size);
+  } catch (e) {
+    error.textContent = { reason_required: 'Give a reason (at least 5 characters).', already_cleared: 'Already cleared.', gate_scope_mismatch: 'This batch belongs to another gate.' }[e.message] ?? 'Could not clear the pending scans.';
+  }
+});
+
 // Supervised exception request: a reason, then a separate authorized approver decides in the Gate exceptions drawer.
 const exceptionQr = new WeakMap();
 function offerException(box, qr) {
@@ -185,7 +214,12 @@ document.addEventListener('click', async event => {
     let answer;
     try { answer = await post('/v1/admission/batches', outbox); }
     catch (error) {
-      if (error.status) { show(box, 'refused', 'Batch not accepted · scans stay pending', batchErrors[error.message] ?? error.message); box.querySelector('[data-gate-pending]').dataset.batchError = error.message; return; }
+      if (error.status) {
+        show(box, 'refused', 'Batch not accepted · scans stay pending', batchErrors[error.message] ?? error.message);
+        box.querySelector('[data-gate-pending]').dataset.batchError = error.message;
+        if (error.message === 'device_revoked') offerClear(box, outbox.batch);
+        return;
+      }
       throw error;
     }
     store.set('outbox', null);

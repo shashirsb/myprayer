@@ -25,12 +25,17 @@ Local slice on synthetic data. The authority rules are illustrative. Built on th
 ## Quarantined batches of revoked devices
 - **What is kept.** A revoked device's batch is still checked against the device's key. A forged one is simply refused (`invalid_signature`). An authentic one is kept as quarantined evidence: the device, gate, batch, receipt time and uploader, and per scan the scan ID, device time, code digest and ticket number. No raw ticket codes are kept. A resend is the same record.
 - **Nothing is decided.** The uploader gets `device_revoked`, and the gate says the batch was quarantined.
+- **Clearing the gate's pending scans.** Gate staff at the device's own gate (`admission.redeem`) can clear the batch's pending scans from that device, with a reason (`POST /v1/gate-devices/quarantine/clear`).
+  - This is audited (`ticketing.gate_device.quarantine.clear_local`) and recorded on the quarantine record.
+  - It admits nobody and does not resolve the record.
+  - Another gate is refused (`gate_scope_mismatch`), and a repeat is refused (`already_cleared`).
+  - The gate then tells staff to scan each visitor's current ticket again online.
 - **Resolution.** Approvers (`admission.exception.approve`, same temple; refused for another gate) resolve a record with a reason. **Resolving never admits.** The visitor's current ticket must be scanned again at a trusted gate: online by gate staff, or by an active enrolled device. Repeat resolutions are refused (`already_resolved`).
 
 ## Audit
 - **Exceptions:** `ticketing.admission.exception.request` and `.decide`, allowed and denied with reasons.
 - **Admission:** the `ticketing.admission.redeem` event carries the exception ID.
-- **Quarantine:** `ticketing.gate_device.batch` denied `device_revoked` (with the quarantine ID), and `ticketing.gate_device.quarantine.resolve`.
+- **Quarantine:** `ticketing.gate_device.batch` denied `device_revoked` (with the quarantine ID), `ticketing.gate_device.quarantine.clear_local` and `ticketing.gate_device.quarantine.resolve`.
 
 ## Tests
 - `test/gate-exceptions.test.ts`:
@@ -44,4 +49,4 @@ Local slice on synthetic data. The authority rules are illustrative. Built on th
   - forced interleavings: approval paused vs scan, scan paused vs approval, approval paused vs refund
   - reprint first
   - quarantine stored once and resolved without admission
-- Chrome walkthrough, screenshots ge1–ge7.
+- Chrome walkthrough, screenshots ge1–ge7 (ge6a: gate staff clear the revoked device's pending scan).

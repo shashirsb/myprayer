@@ -32,7 +32,8 @@ test('confirmation: a captured callback converts the hold once, moves its places
   h.advance(3600_000);
   assert.equal(await h.slots.expireDue(), 0);
   assert.equal((await h.request('/v1/ticketing/slots/update', w.officer.a, { slot: w.slot.a, capacity: '1', reason: 'Too low' })).json().error, 'capacity_below_held');
-  assert.equal((await h.request(`/v1/public/temples/${w.code('a')}/availability?date=${w.day(1)}`)).json().slots[0].remaining, 3);
+  // The slot's own date: an hour later "tomorrow" can already be another day (between 23:00 and 24:00 IST).
+  assert.equal((await h.request(`/v1/public/temples/${w.code('a')}/availability?date=${w.slotOf(w.slot.a).date}`)).json().slots[0].remaining, 3);
   // The counter drawer shows the receipt and its verification code.
   const drawer = await h.request('/temple?area=ticket&view=hold&hold=' + held.id, w.cashier.a);
   assert.match(drawer.text, /data-receipt-number>TR-SYN-STATE-\d{6}\/TKT-\d{4}\/000001</);

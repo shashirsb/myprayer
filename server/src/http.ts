@@ -456,6 +456,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (path === '/v1/admission/exceptions') return respond(res, 201, { exception: await admission.requestException(session, body), drawerUrl: exceptionsUrl });
           return respond(res, 200, { exception: await admission.decideException(session, body), drawerUrl: exceptionsUrl });
         }
+        case '/v1/gate-devices/quarantine/clear':
+          if (!gateDevices) throw new AccessError(404, 'not_found');
+          return respond(res, 200, await gateDevices.clearQuarantineLocal(session, await json(req)));
         case '/v1/gate-devices/quarantine/resolve':
           if (!gateDevices) throw new AccessError(404, 'not_found');
           return respond(res, 200, { quarantine: await gateDevices.resolveQuarantine(session, await json(req)), drawerUrl: exceptionsUrl });

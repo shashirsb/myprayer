@@ -1146,6 +1146,13 @@ await check('gate exceptions: a too-early ticket is requested at the gate and ap
     await gate.click(box + ' [data-gate-offline]');
     await gate.click(box + ' [data-gate-replay]');
     await gate.waitForFunction(s => /quarantined/.test(document.querySelector(s)?.textContent ?? ''), {}, box + ' [data-gate-result]');
+    // Gate staff clear the device's pending scan with a reason (audited; nobody admitted; the record stays for the supervisor).
+    await gate.waitForSelector(box + ' form[data-gate-clear-quarantine]');
+    await gate.type(box + ' form[data-gate-clear-quarantine] [name=reason]', 'Device revoked; visitor sent for a fresh scan');
+    await gate.click(box + ' form[data-gate-clear-quarantine] button[type=submit]');
+    await gate.waitForSelector(box + ' [data-gate-result][data-cleared="1"]');
+    assert.equal(await gate.$$eval(box + ' [data-pending-scan]', els => els.length), 0, 'the device queue is empty');
+    await shot(gate, 'ge6a-gate-cleared', 'Gate exceptions step 6a: gate staff clear the revoked device\'s pending scan with a reason — nobody admitted; scan the current ticket again at a trusted gate');
     await supervisor.reload({ waitUntil: 'load' });
     await supervisor.waitForSelector(dialog + ' [data-quarantine-status="quarantined"]');
     await supervisor.$eval(dialog + ' [data-quarantine]', el => el.scrollIntoView({ block: 'start' }));
@@ -1153,6 +1160,7 @@ await check('gate exceptions: a too-early ticket is requested at the gate and ap
     await supervisor.type(dialog + ' [data-quarantine-status="quarantined"] form[data-form="quarantine-resolve"] [name=reason]', 'Visitor sent to gate 1 for a fresh scan');
     await supervisor.click(dialog + ' [data-quarantine-status="quarantined"] form[data-form="quarantine-resolve"] button[type=submit]');
     await supervisor.waitForSelector(dialog + ' [data-quarantine-status="resolved"]');
+    assert.match(await supervisor.$eval(dialog + ' [data-quarantine-status="resolved"]', el => el.textContent), /Pending scans cleared on the device by .* · Device revoked; visitor sent for a fresh scan/);
     await supervisor.$eval(dialog + ' [data-quarantine]', el => el.scrollIntoView({ block: 'start' }));
     await shot(supervisor, 'ge7-quarantine-resolved', 'Gate exceptions step 7: resolved with a reason; resolving never admits anyone');
     // 4. A fresh scan of the current ticket at a trusted gate (online, by gate staff) decides normally once the slot is open.
@@ -1166,7 +1174,7 @@ await check('gate exceptions: a too-early ticket is requested at the gate and ap
     const events = await auditor.evaluate(async () => (await (await fetch('/v1/audit/events')).json()).events
       .filter(e => e.action.startsWith('ticketing.admission.exception.') || e.action.startsWith('ticketing.gate_device.')).map(e => e.action + ':' + e.outcome + ':' + (e.reason ?? '')));
     for (const x of ['ticketing.admission.exception.request:allowed:', 'ticketing.admission.exception.request:denied:invalid_code', 'ticketing.admission.exception.decide:allowed:',
-      'ticketing.admission.exception.decide:denied:reason_required', 'ticketing.gate_device.batch:denied:device_revoked', 'ticketing.gate_device.quarantine.resolve:allowed:'])
+      'ticketing.admission.exception.decide:denied:reason_required', 'ticketing.gate_device.batch:denied:device_revoked', 'ticketing.gate_device.quarantine.clear_local:allowed:', 'ticketing.gate_device.quarantine.resolve:allowed:'])
       assert.ok(events.includes(x), x + ' in ' + events.join(' | '));
   } finally {
     await Promise.all(contexts.map(c => c.close()));
