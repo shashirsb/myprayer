@@ -28,7 +28,7 @@ import { makeRefunds } from './refunds.ts';
 import { mongoRefunds } from './refunds-mongo.ts';
 import { localRefundProvider } from './refund-provider.ts';
 import { forwardOutbox } from './evidence.ts';
-import { clickhouseSink } from './clickhouse.ts';
+import { clickhouseSink, readMart } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
 
 function required(name: string) {
@@ -100,7 +100,10 @@ async function launch() {
       bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, await mongoDevices(database), testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter }) : undefined,
       bookings ? makeAdmission(await mongoAdmission(database, evidence), registryStore, access, { qrSecret: process.env.MYPRAYER_QR_SECRET! }) : undefined,
       // Refunds need a refund provider; only the local synthetic one exists, and only with the local payment simulator (never in production).
-      bookings && simulator ? makeRefunds(await mongoRefunds(database, evidence), access, localRefundProvider()) : undefined);
+      bookings && simulator ? makeRefunds(await mongoRefunds(database, evidence), access, localRefundProvider()) : undefined,
+      // Auditor lineage and reporting reconciliation read the shared mart deduplicated (FINAL) when it is configured.
+      process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
+        mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined);
     // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
     let forwarder: NodeJS.Timeout | undefined;
     if (process.env.CLICKHOUSE_URL) {

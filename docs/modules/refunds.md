@@ -5,7 +5,7 @@ Scope:
 - a settlement ledger
 - reconciliation statements with exception reports (RN-18.16-18-reconciliation)
 
-Out of scope: real payment providers, cash drawers, and evidence lineage into the reporting database (the remaining journey TODO).
+Out of scope: real payment providers, cash drawers. Evidence lineage into the reporting mart is covered in `lineage.md`; these policy defaults are listed for production review in `refund-policy-review.md`.
 
 Authority rules are illustrative.
 

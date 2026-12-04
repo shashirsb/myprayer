@@ -36,6 +36,7 @@ import { memoryAdmission } from './admission.ts';
 import { makeRefunds } from '../src/refunds.ts';
 import { memoryRefunds } from './refunds.ts';
 import { localRefundProvider } from '../src/refund-provider.ts';
+import { forwardOutbox } from '../src/evidence.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
 export const demoLogin = 'demo';
@@ -210,8 +211,26 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     ledger: bookingStore.ledger, bookings: bookingStore.bookingsById, tickets: printStore.ticketsById, slots: slotStore.slotsById, clock });
   const refundProvider = localRefundProvider();
   const refunds = Object.assign(makeRefunds(refundStore, access, refundProvider, { clock }), { scriptProvider: (outcome: string) => refundProvider.script(outcome as never) });
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds);
-  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds };
+  // Local reporting mart (same contract as the ClickHouse sink: idempotent by event_id). Delivery is driven explicitly in the demo.
+  const reporting = {
+    rows: async () => [...mart.rows.values()],
+    dev: {
+      async forward(failNext = 0) {
+        mart.failNext = failNext;
+        let sent = 0, error: string | undefined;
+        for (let round = 0; round < 1000; round++) {
+          const result = await forwardOutbox(evidence, mart, 50);
+          sent += result.sent; error = result.error ?? error;
+          if (!result.sent && !result.failed) break;
+          if (result.failed) break;   // interrupted: leave the rest pending, as a stopped forwarder would
+        }
+        return { sent, pending: (await evidence.pending(1_000_000)).length, ...(error ? { error } : {}) };
+      },
+      async replay() { for (const item of evidence.outbox) item.status = 'pending'; return evidence.outbox.length; },
+    },
+  };
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting);
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

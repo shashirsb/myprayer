@@ -11,6 +11,9 @@ import type { makeBookings } from './bookings.ts';
 import type { makePrinting } from './printing.ts';
 import type { makeAdmission } from './admission.ts';
 import type { makeRefunds } from './refunds.ts';
+import { martTotals, traceReceipt } from './lineage.ts';
+import { lineagePage } from './lineage-view.ts';
+import type { MartRow } from './evidence.ts';
 import { refundSection, refundsDrawer, refundsUrl, settlementDrawer } from './refund-view.ts';
 import { gateDrawer } from './admission-view.ts';
 import { printingSection, reprintsDrawer, reprintsUrl } from './print-view.ts';
@@ -76,7 +79,9 @@ function field(value: unknown, max: number) {
   return value;
 }
 
-export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>, slots?: ReturnType<typeof makeSlots>, bookings?: ReturnType<typeof makeBookings>, printing?: ReturnType<typeof makePrinting>, admission?: ReturnType<typeof makeAdmission>, refunds?: ReturnType<typeof makeRefunds> & { scriptProvider?(outcome: string): void }) {
+export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>, slots?: ReturnType<typeof makeSlots>, bookings?: ReturnType<typeof makeBookings>, printing?: ReturnType<typeof makePrinting>, admission?: ReturnType<typeof makeAdmission>, refunds?: ReturnType<typeof makeRefunds> & { scriptProvider?(outcome: string): void },
+  // The reporting mart as analysts read it (deduplicated). The demo adds local controls to forward, interrupt and replay delivery.
+  reporting?: { rows(): Promise<MartRow[]>; dev?: { forward(failNext?: number): Promise<{ sent: number; pending: number; error?: string }>; replay(): Promise<number> } }) {
   const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
@@ -232,6 +237,25 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
         });
         return res.end(content);
+      }
+      // Audit lineage of one booking and the reporting reconciliation, for an auditor of that temple (same scope rule as the audit pack).
+      if (req.method === 'GET' && evidence && (path === '/v1/audit/lineage' || path === '/audit/lineage' || path === '/v1/audit/reporting')) {
+        const read = await auditRead(access, evidence, session, 'audit.read');
+        const query = new URLSearchParams(req.url?.split('?')[1]);
+        const mart = reporting ? await reporting.rows().catch(() => null) : null;
+        const totals = mart && read.active ? martTotals(read.visible, mart, read.active.institution) : null;
+        if (path === '/v1/audit/reporting') return respond(res, 200, { chainOk: read.chain.ok, totals, martConnected: !!mart });
+        const trace = traceReceipt(read.visible, query.get('receipt') ?? '', mart ?? undefined);
+        if (!trace) return respond(res, 404, { error: 'not_found' });
+        if (path === '/v1/audit/lineage') return respond(res, 200, { chainOk: read.chain.ok, trace, totals });
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
+        return res.end(lineagePage(read.active!.institution, read.chain.ok, trace, totals));
+      }
+      if (req.method === 'POST' && reporting?.dev && (path === '/v1/dev/mart/forward' || path === '/v1/dev/mart/replay')) {
+        await access.profile(session);   // a signed-in session only; demo-only controls
+        const body = await json(req);
+        return respond(res, 200, path === '/v1/dev/mart/forward' ? await reporting.dev.forward(typeof body.failNext === 'number' ? body.failNext : 0) : { replayMarked: await reporting.dev.replay() });
       }
       if (req.method === 'GET' && evidence && (path === '/audit' || path === '/v1/audit/events' || path === '/v1/audit/pack')) {
         const read = await auditRead(access, evidence, session, path === '/v1/audit/pack' ? 'audit.export' : 'audit.read');

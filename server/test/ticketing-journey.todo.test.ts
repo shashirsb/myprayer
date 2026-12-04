@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import { createDemo, demoApprover, demoFinanceApprover, demoLogin, demoPerson, demoSecondCounter, demoTicketingSupervisor } from '../dev/demo.ts';
-import { forwardOutbox, verifyChain } from '../src/evidence.ts';
+import { forwardOutbox, reconcileMart, verifyChain } from '../src/evidence.ts';
 import { signCallback } from '../src/bookings.ts';
 import { bookingWorld } from './booking-world.ts';
 
@@ -377,4 +377,78 @@ test('refund/settlement: a refund is approved independently and reconciles to th
   assert.deepEqual([report.checks.collectionsMatchPayments, report.checks.refundsMatchPayouts], [true, true]);
   assert.deepEqual(report.exceptions.refundsCompleted.map(r => r.id), [refund.id]);
 });
-todo('lineage: every step above is reconstructable by an auditor from the evidence chain and reaches the mart without duplicates', 'RN-18.23-audit-trail; ENG-outbox-lineage');
+test('lineage: every step above is reconstructable by an auditor from the evidence chain and reaches the mart without duplicates [RN-18.23-audit-trail; ENG-outbox-lineage]', async () => {
+  const { w, receipt, tickets: [t1, t2] } = await printed(2);
+  const { h } = w;
+  const supervisor = await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-a');
+  const gate = await h.signIn(demoLogin, 'gate-verifier@temple-a');
+  const order = [...h.bookingStore.orders.values()].find(o => o.receiptId === receipt.id)!;
+  // A refused print (wrong printer), a reprint with independent approval, gate scans allowed and refused, a refund refused then approved.
+  assert.equal((await h.request('/v1/ticketing/prints', w.cashier.a, { receipt: receipt.id, count: 1, requestKey: 'journey-lineage-over', printer: 'syn-printer-01' })).json().error, 'print_cap_reached');
+  const reprint = (await h.request('/v1/ticketing/reprints', w.cashier.a, { ticket: t1.id, reason: 'Ticket damaged by rain' })).json().request;
+  assert.equal((await h.request('/v1/ticketing/reprints/decide', supervisor, { request: reprint.id, decision: 'approve' })).status, 200);
+  assert.equal((await h.request('/v1/ticketing/reprints/print', w.cashier.a, { request: reprint.id, printer: 'syn-printer-01' })).status, 201);
+  const scan = async (qr: string) => (await h.request('/v1/admission/scan', gate, { qr, deviceId: 'journey-lineage-gate' })).json();
+  assert.equal((await scan(t1.qr)).reason, 'superseded');
+  h.advance(61_000);
+  const self = await h.signIn(demoLogin, 'finance-approver@temple-a');
+  const approver = await h.signIn(demoFinanceApprover, 'finance-approver@temple-a');
+  const refund = (await h.request('/v1/refunds/request', w.cashier.a, { order: order.id, reason: 'Devotee cannot attend' })).json().refund;
+  assert.equal((await h.request('/v1/refunds/decide', self, { refund: refund.id, decision: 'approve' })).json().error, 'self_approval_refused');
+  assert.equal((await h.request('/v1/refunds/decide', approver, { refund: refund.id, decision: 'approve' })).json().refund.status, 'refunded');
+  assert.equal((await scan(h.printStore.ticketsById.get(t1.id)!.qr)).reason, 'refunded');
+  assert.equal((await scan(t2.qr)).reason, 'refunded');
+  // A second booking is admitted, then a refund is refused under the default "no refund after admission" policy.
+  await w.capture('a', await w.order('a', (await w.hold('a', 1)).id));
+  const admittedReceipt = w.receipts('a').find(x => x.id !== receipt.id)!;
+  assert.equal((await h.stepUp(w.cashier.a, 'print:syn-counter-01')).status, 200);
+  assert.equal((await h.request('/v1/ticketing/prints', w.cashier.a, { receipt: admittedReceipt.id, count: 1, requestKey: 'journey-lineage-admit', printer: 'syn-printer-01' })).status, 201);
+  const admittedTicket = [...h.printStore.ticketsById.values()].find(t => t.receiptId === admittedReceipt.id)!;
+  assert.equal((await scan(admittedTicket.qr)).outcome, 'admitted');
+  assert.equal((await scan(admittedTicket.qr)).reason, 'already_admitted');
+  const admittedOrder = [...h.bookingStore.orders.values()].find(o => o.receiptId === admittedReceipt.id)!;
+  assert.equal((await h.request('/v1/refunds/request', w.cashier.a, { order: admittedOrder.id, reason: 'Changed plans' })).json().error, 'ticket_already_admitted');
+
+  // Delivery to the mart is interrupted part way, resumed, then fully replayed: no event is missing or counted twice.
+  assert.equal((await h.request('/v1/dev/mart/forward', w.cashier.a, { failNext: 0 })).status, 200);
+  const before = h.mart.rows.size;
+  await h.request('/v1/ticketing/reprints', w.cashier.a, { ticket: t2.id, reason: 'After refund' });   // one more (refused) event
+  assert.ok((await h.request('/v1/dev/mart/forward', w.cashier.a, { failNext: 2 })).json().pending > 0, 'interrupted delivery leaves events pending');
+  assert.equal((await h.request('/v1/dev/mart/forward', w.cashier.a, {})).json().pending, 0, 'resumed');
+  assert.ok((await h.request('/v1/dev/mart/replay', w.cashier.a, {})).json().replayMarked > before);
+  assert.equal((await h.request('/v1/dev/mart/forward', w.cashier.a, {})).json().pending, 0, 'replayed');
+  const all = await h.evidence.all();
+  const delivered = reconcileMart(all, [...h.mart.rows.values()]);
+  assert.deepEqual([delivered.missing.length, delivered.altered.length, h.mart.rows.size], [0, 0, all.length]);
+  assert.ok(h.mart.arrivals.length > h.mart.rows.size, 'the replay re-sent rows; the mart kept one per event');
+
+  // The auditor of temple A traces the receipt from catalogue and tariff approval to settlement, refusals included.
+  const auditor = await h.signIn(demoLogin, 'auditor@temple-a');
+  const r = await h.request('/v1/audit/lineage?receipt=' + encodeURIComponent(receipt.number), auditor);
+  assert.equal(r.status, 200, r.text);
+  const { trace, chainOk, totals } = r.json();
+  assert.equal(chainOk, true);
+  const actions = trace.steps.map((s: { action: string; outcome: string }) => s.action + ':' + s.outcome);
+  for (const step of ['ticketing.offering.approve:allowed', 'ticketing.tariff.approve:allowed', 'ticketing.slot.create:allowed', 'ticketing.hold.create:allowed',
+    'ticketing.order.create:allowed', 'payment.callback:allowed', 'ticketing.receipt.issue:allowed', 'ticketing.ticket.print:allowed', 'ticketing.ticket.print:denied',
+    'ticketing.ticket.reprint.approve:allowed', 'ticketing.admission.redeem:denied', 'refund.decide:denied', 'refund.process:allowed'])
+    assert.ok(actions.includes(step), step + ' in ' + actions.join(', '));
+  assert.deepEqual(['catalogue', 'tariff', 'slot', 'booking', 'payment', 'print', 'reprint', 'gate', 'refund', 'settlement'].filter(s => !trace.stages.includes(s)), []);
+  assert.ok(trace.refused >= 5);
+  assert.ok(!actions.includes('ticketing.admission.redeem:allowed'), 'the other booking of the same slot is not pulled in');
+  assert.ok(trace.allIntact && trace.steps.every((s: { inMart: boolean }) => s.inMart));
+  assert.deepEqual(trace.mart, { missing: 0, altered: 0, consistent: true });
+  assert.equal(totals.matches, true);
+  assert.ok(!JSON.stringify(trace).includes('syn-temple-b'));
+  const second = (await h.request('/v1/audit/lineage?receipt=' + encodeURIComponent(admittedReceipt.number), auditor)).json().trace;
+  const secondActions = second.steps.map((s: { action: string; outcome: string; reason: string | null }) => s.action + ':' + s.outcome + ':' + (s.reason ?? ''));
+  for (const step of ['ticketing.admission.redeem:allowed:', 'ticketing.admission.redeem:denied:already_admitted', 'refund.request:denied:ticket_already_admitted'])
+    assert.ok(secondActions.includes(step), step + ' in ' + secondActions.join(', '));
+  assert.ok(!second.steps.some((s: { record: string }) => s.record === refund.id), 'the traces of two bookings do not bleed into each other');
+  // Settlement: the ledger holds one collection and one payout for this order, equal and opposite.
+  const ledger = [...h.bookingStore.ledger.values()].filter(e => e.orderId === order.id);
+  assert.deepEqual(ledger.map(e => e.kind).sort(), ['collection', 'refund']);
+  // Another temple's auditor cannot trace it; a cashier cannot read lineage at all.
+  assert.equal((await h.request('/v1/audit/lineage?receipt=' + encodeURIComponent(receipt.number), await h.signIn(demoLogin, 'auditor@temple-b'))).status, 404);
+  assert.equal((await h.request('/v1/audit/lineage?receipt=' + encodeURIComponent(receipt.number), w.cashier.a)).status, 403);
+});

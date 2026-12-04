@@ -699,7 +699,7 @@ await check('gate: one admission per ticket; reused, receipt, superseded and inv
     await Promise.all(contexts.map(c => c.close()));
   }
 });
-await check('refunds: a paid booking refunded by an independent approver is refused at the gate; a declined payout is retried once; a captured payment without a booking is refunded; the settlement statement balances', async () => {
+await check('refunds: a paid booking refunded by an independent approver is refused at the gate; a declined payout is retried once; a captured payment without a booking is refunded; the settlement statement balances; an auditor traces it through the mart', async () => {
   const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
   const [counter, approver, gate, accounts] = await Promise.all(contexts.map(c => c.newPage()));
   for (const p of [counter, approver, gate, accounts]) await p.setViewport({ width: 1280, height: 900 });
@@ -800,6 +800,36 @@ await check('refunds: a paid booking refunded by an independent approver is refu
     await shot(accounts, 'r7-settlement', 'Refund step 7: settlement statement for today (IST): gross, refunds, net by counter and shift; balanced; exceptions cleared');
     await accounts.$eval(dialog + ' [data-exceptions="completed"]', el => el.scrollIntoView({ block: 'start' }));
     await shot(accounts, 'r8-settlement-exceptions', 'Refund step 8: exception report — refunds paid out today with reasons; no captured payment left unrefunded');
+
+    // Lineage: deliver the outbox to the local mart with an interruption, resume, replay everything, then trace the refunded booking.
+    const lineageCtx = await browser.createBrowserContext(); const auditor = await lineageCtx.newPage();
+    await auditor.setViewport({ width: 1280, height: 900 });
+    contexts.push(lineageCtx);
+    await patient(auditor, 'auditor-temple');
+    const interrupted = (await post(auditor, '/v1/dev/mart/forward', { failNext: 3 })).body;
+    assert.ok(interrupted.pending > 0 && interrupted.error, 'delivery interrupted with events left pending');
+    assert.equal((await post(auditor, '/v1/dev/mart/forward', {})).body.pending, 0);
+    assert.ok((await post(auditor, '/v1/dev/mart/replay', {})).body.replayMarked > 0);
+    assert.equal((await post(auditor, '/v1/dev/mart/forward', {})).body.pending, 0);
+    const number = await auditor.evaluate(async id => (await (await fetch('/v1/audit/events')).json()).events
+      .find(e => e.action === 'ticketing.receipt.issue' && e.record === id)?.detail?.number, receipt);
+    assert.ok(number, 'the receipt is in this temple auditor\'s evidence');
+    await auditor.goto(base + '/audit/lineage?receipt=' + encodeURIComponent(number), { waitUntil: 'load' });
+    await auditor.waitForSelector(dialog + ' [data-lineage]');
+    const summary = await auditor.$eval(dialog + ' [data-lineage]', el => ({ ...el.dataset }));
+    assert.deepEqual([summary.chain, summary.mart], ['verified', 'complete']);
+    const stages = await auditor.$$eval(dialog + ' [data-lineage-stage]', els => els.map(e => e.dataset.lineageStage));
+    for (const stage of ['catalogue', 'tariff', 'slot', 'booking', 'payment', 'print', 'refund', 'settlement', 'gate']) assert.ok(stages.includes(stage), stage + ' in ' + stages);
+    assert.ok(await auditor.$(dialog + ' [data-step-outcome="denied"]'), 'refused steps are part of the trace');
+    assert.equal(await auditor.$(dialog + ' [data-step-missing]'), null);
+    assert.equal(await auditor.$eval(dialog + ' [data-mart-totals]', el => el.dataset.martTotals), 'match');
+    await shot(auditor, 'l1-lineage-summary', 'Lineage step 1: temple auditor traces the refunded booking; chain verified, every step delivered to the mart after an interrupted delivery and a full replay; totals match');
+    await auditor.$eval(dialog + ' [data-lineage-stage="tariff"]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(auditor, 'l2-lineage-approvals', 'Lineage step 2: upstream — offering (catalogue) approval and tariff proposal/approval behind the booking');
+    await auditor.$eval(dialog + ' [data-lineage-stage="refund"]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(auditor, 'l3-lineage-refund-gate', 'Lineage step 3: downstream — printing, refund request and independent approval, payout, and the gate refusing the refunded ticket');
+    // A cashier cannot read lineage.
+    assert.equal(await counter.evaluate(async n => (await fetch('/v1/audit/lineage?receipt=' + encodeURIComponent(n))).status, number), 403);
   } finally {
     await Promise.all(contexts.map(c => c.close()));
   }

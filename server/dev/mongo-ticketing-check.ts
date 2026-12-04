@@ -7,6 +7,9 @@ import type { Db } from 'mongodb';
 import { verifyChain } from '../src/evidence.ts';
 import type { EvidenceEvent } from '../src/evidence.ts';
 import { mongoEvidence } from '../src/evidence-mongo.ts';
+import { forwardOutbox, memoryMart, reconcileMart } from '../src/evidence.ts';
+import type { MartRow, OutboxSource } from '../src/evidence.ts';
+import { martTotals, traceReceipt } from '../src/lineage.ts';
 import { mongoRegistry } from '../src/registry-mongo.ts';
 import { digest, makeRegistry } from '../src/registry.ts';
 import { mongoTicketing } from '../src/ticketing-mongo.ts';
@@ -1235,6 +1238,44 @@ await check('persistence: a new client reads the same registry, changes and audi
     console.log(JSON.stringify({ evidenceEvents: events.length, registry: await db2.collection('temple_registry').countDocuments(),
       changes: await db2.collection('temple_registry_changes').countDocuments() }));
   } finally { await second.close(); }
+});
+
+await check('lineage into the mart from the MongoDB outbox: interrupted delivery resumes, a full replay adds nothing, totals reconcile, and an auditor traces a refunded booking', async () => {
+  s = await services(db);   // the persistence check left `s` on its own, now closed, client
+  const outbox = s.evidence as unknown as OutboxSource;
+  const mart = memoryMart();
+  let writes = 0;
+  // Writes 3-5 fail: the batch and its first two row retries, so the forwarder treats the mart as down. Write 6 lands but its
+  // acknowledgement is lost, so those rows are sent again later.
+  const flaky = { async write(rows: MartRow[]) { ++writes; if (writes >= 3 && writes <= 5) throw new Error('connection reset');
+    await mart.write(rows); if (writes === 6) throw new Error('response lost'); } };
+  const drain = async (sink: { write(rows: MartRow[]): Promise<void> }) => { for (;;) { const r = await forwardOutbox(outbox, sink, 25); if (!r.sent || r.failed) return r; } };
+  assert.ok((await drain(flaky)).failed, 'the mart goes down at the third batch and the forwarder stops');
+  const left = await db.collection('staff_evidence').countDocuments({ 'outbox.status': 'pending' });
+  assert.ok(left > 0, 'undelivered events stay pending in the same documents as the evidence');
+  for (let run = 0; run < 5 && await db.collection('staff_evidence').countDocuments({ 'outbox.status': 'pending' }); run++) await drain(flaky);
+  assert.equal(await db.collection('staff_evidence').countDocuments({ 'outbox.status': 'pending' }), 0);
+  assert.ok(mart.arrivals.length > mart.rows.size, 'the lost acknowledgement caused re-sent rows, collapsed by event_id');
+  const events = await all();
+  assert.deepEqual(reconcileMart(events, [...mart.rows.values()]), { missing: [], duplicates: 0, altered: [], outOfOrder: false, consistent: true });
+  // Full replay: mark every outbox row pending again (as after restoring the mart) and forward; the mart still holds one row per event.
+  const arrivals = mart.arrivals.length;
+  await db.collection('staff_evidence').updateMany({}, { $set: { 'outbox.status': 'pending' } });
+  await drain(mart);
+  assert.equal(mart.arrivals.length, arrivals + events.length);
+  assert.equal(mart.rows.size, events.length);
+  assert.equal(reconcileMart(events, [...mart.rows.values()]).consistent, true);
+  for (const institution of new Set(events.map(e => e.institution).filter((i): i is string => !!i))) assert.equal(martTotals(events, mart.arrivals, institution).matches, true, institution);
+  // The refunded booking: from the tariff and offering approvals through payment, print, gate refusal, refund and payout.
+  const refund = (await db.collection('ticketing_refunds').findOne({ status: 'refunded', kind: 'booking' }))!;
+  const order = (await db.collection('ticketing_orders').findOne({ id: refund.orderId }))!;
+  const receipt = (await db.collection('ticketing_receipts').findOne({ id: order.receiptId }))!;
+  const trace = traceReceipt(events, receipt.number, [...mart.rows.values()])!;
+  const stages = trace.stages;
+  for (const stage of ['catalogue', 'tariff', 'slot', 'booking', 'payment', 'refund', 'settlement']) assert.ok(stages.includes(stage as never), stage + ' in ' + stages.join(','));
+  assert.ok(trace.allIntact && trace.mart!.consistent && trace.mart!.missing === 0);
+  assert.ok(trace.steps.every(step => events.find(e => e.seq === step.seq)!.institution === trace.institution), 'one temple only');
+  console.log(JSON.stringify({ lineage: { receipt: receipt.number, steps: trace.steps.length, refused: trace.refused, stages, martRows: mart.rows.size, arrivals: mart.arrivals.length } }));
 });
 
 await db.dropDatabase();
