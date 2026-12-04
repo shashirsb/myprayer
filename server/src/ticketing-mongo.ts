@@ -1,6 +1,6 @@
 import { MongoServerError } from 'mongodb';
 import type { ClientSession, Db } from 'mongodb';
-import { EvidenceContention } from './evidence-mongo.ts';
+import { EvidenceContention, retryContended, transactionGate } from './evidence-mongo.ts';
 import type { mongoEvidence } from './evidence-mongo.ts';
 import { writableStates } from './registry.ts';
 import type { TempleRecord } from './registry.ts';
@@ -20,13 +20,8 @@ export async function mongoTicketing(db: Db, evidence: Awaited<ReturnType<typeof
   ]);
   const registry = db.collection<TempleRecord>('temple_registry');
   const transaction = async <T>(run: (session: ClientSession) => Promise<T>): Promise<T | 'closed'> => {
-    for (let attempt = 0; ; attempt++) {
-      try { return await db.client.withSession(session => session.withTransaction(() => run(session))); }
-      catch (error) {
-        if (error instanceof Closed) return 'closed';
-        if (!(error instanceof EvidenceContention) || attempt >= 19) throw error;
-      }
-    }
+    try { return await retryContended(() => transactionGate(() => db.client.withSession(session => session.withTransaction(() => run(session)))), error => error instanceof EvidenceContention); }
+    catch (error) { if (error instanceof Closed) return 'closed'; throw error; }
   };
   // Module fence: a conditional write to the temple's registry record. It matches only while the module allows the kind, and because it
   // writes the record, a concurrent registry transition and this write conflict; whichever commits second re-runs on the new state.

@@ -26,6 +26,18 @@ Local slice on synthetic data. It reuses the existing staff evidence chain, the 
 ## Local controls (demo only)
 `POST /v1/dev/mart/forward {failNext}` and `POST /v1/dev/mart/replay` drive delivery to the in-memory mart in the local demo. They exist only in `dev/demo.ts`. In `src/main.ts`, lineage and reporting read the shared mart through `readMart` when `CLICKHOUSE_URL` is configured.
 
+## Burst writes on the evidence chain
+All temples share one linear chain: a global `seq`, previous hashes, and the outbox in the same document, with temple scoping applied when read. Every append therefore competes for the same head. Before this change, a plain append retried 20 times back to back and then failed with `Evidence append contention`. Under a burst (`dev/evidence-stress.ts`, 64 in flight) about 2% of calls failed. The chain stayed intact, so this was a liveness failure, not a safety one. The fix (`src/evidence-mongo.ts`) changes only the retry and scheduling. The chain format, hashing, outbox and indexes are unchanged.
+- **Plain appends** (refusals are evidenced this way) from one process go through one lane, so they never race each other.
+- **Contention retries** use jittered exponential backoff (2 ms doubling to a 200 ms cap) within a 20 s time budget, replacing the fixed 20 attempts. This applies to plain appends and to every transaction runner.
+- **Evidenced transactions** are bounded to 4 in flight per process (`MYPRAYER_EVIDENCE_TX_IN_FLIGHT`), served first come, first served. They commit one at a time on the head anyway. Running more at once only multiplied write conflicts, which the driver retries internally without backoff. The bound is a semaphore, not a lock, so a paused transaction (as in the race tests) does not stop the others.
+- **Tests:** `test/evidence-contention.test.ts` for the policy; the replica-set check "burst writes" (240 appends, 64 in flight); and the repeatable stress command:
+  `MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' node dev/evidence-stress.ts <rounds> <in-flight> <per-round> <processes>`
+- **Still open:** a single chain caps throughput for all temples combined (about 100 evidenced writes per second locally with 3 processes). Per-temple chains would lift that, but they change auditor verification and the mart's `seq`, so they are a design decision, not part of this fix.
+
+## Real ClickHouse harness
+`deploy/wave2/clickhouse-lineage-local.sh` starts the repo's pinned `clickhouse/clickhouse-server:24.8-alpine` on 127.0.0.1 with throwaway credentials and runs `server/dev/clickhouse-lineage-check.ts`. That check covers the contract DDL, the production `clickhouseSink` with an outage and a lost acknowledgement, `readMart` FINAL compared event for event with MongoDB, a full replay plus `OPTIMIZE ... FINAL`, and temple-scoped totals compared with MongoDB. It exits 2 with `BLOCKED` when the image is not present locally.
+
 ## Not verified locally
 Live ClickHouse was not run. ClickHouse is not on conda-forge, the official download host is blocked from this workspace, and the embedded `chdb` package needs owner approval. The ClickHouse DDL, the HTTP sink and the `FINAL` read are therefore unexercised. Everything above runs against the in-memory mart with the same idempotent-by-`event_id` contract, and against the real MongoDB outbox on 8.3.7 and 7.0.34 replica sets.
 

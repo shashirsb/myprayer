@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { MongoClient } from 'mongodb';
 import type { Db } from 'mongodb';
 import { verifyChain } from '../src/evidence.ts';
+import { transactionRunner } from '../src/registry-mongo.ts';
 import type { EvidenceEvent } from '../src/evidence.ts';
 import { mongoEvidence } from '../src/evidence-mongo.ts';
 import { forwardOutbox, memoryMart, reconcileMart } from '../src/evidence.ts';
@@ -1238,6 +1239,35 @@ await check('persistence: a new client reads the same registry, changes and audi
     console.log(JSON.stringify({ evidenceEvents: events.length, registry: await db2.collection('temple_registry').countDocuments(),
       changes: await db2.collection('temple_registry_changes').countDocuments() }));
   } finally { await second.close(); }
+});
+
+await check('burst writes: 240 appends with 64 in flight (plain refusals and evidenced transactions, two temples) all succeed; chain, outbox and business writes stay one-to-one', async () => {
+  s = await services(db);
+  const scratch = db.collection<{ id: string }>('stress_business');
+  const before = (await all()).length;
+  const tx = transactionRunner(db);
+  let next = 0; const failures: string[] = []; const ids: string[] = [];
+  const at = new Date();
+  const worker = async () => {
+    for (let i = next++; i < 240; i = next++) {
+      const id = randomUUID(), institution = i % 2 ? templeB.institution : 'syn-temple-a';
+      try {
+        if (i % 3 === 0) await s.evidence.append({ actor: 'syn-burst', action: 'synthetic.burst.refusal', outcome: 'denied', reason: 'synthetic', institution, record: id, policyVersion: 'syn', at });
+        else { await tx(async session => { await scratch.insertOne({ id }, { session }); await (s.evidence as unknown as { append(i: unknown, s: unknown): Promise<unknown> }).append({ actor: 'syn-burst', action: 'synthetic.burst.write', outcome: 'allowed', institution, record: id, policyVersion: 'syn', at }, session); }); ids.push(id); }
+      } catch (error) { failures.push((error as Error).message); }
+    }
+  };
+  await Promise.all(Array.from({ length: 64 }, worker));
+  assert.deepEqual(failures, []);
+  const events = await all();
+  assert.equal(events.length, before + 240);
+  assert.equal(verifyChain(events).ok, true);
+  assert.equal(new Set(events.map(e => e.id)).size, events.length);
+  const writes = events.filter(e => e.action === 'synthetic.burst.write');
+  assert.deepEqual(writes.map(e => e.record).sort(), ids.sort(), 'each committed write has exactly one event');
+  assert.equal(await scratch.countDocuments(), ids.length);
+  assert.equal(await db.collection('staff_evidence').countDocuments({ 'outbox.row': { $exists: true } }), events.length, 'one outbox row per event');
+  await scratch.drop();
 });
 
 await check('lineage into the mart from the MongoDB outbox: interrupted delivery resumes, a full replay adds nothing, totals reconcile, and an auditor traces a refunded booking', async () => {

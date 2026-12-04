@@ -1,6 +1,6 @@
 import { MongoServerError } from 'mongodb';
 import type { ClientSession, Db } from 'mongodb';
-import { EvidenceContention } from './evidence-mongo.ts';
+import { EvidenceContention, retryContended, transactionGate } from './evidence-mongo.ts';
 import type { mongoEvidence } from './evidence-mongo.ts';
 import { backfillEvent, backfillRecord, codeSequence, legacyStates, migrationEvent, registryCodeFor } from './registry.ts';
 import type { BackfillSource, ExternalId, RegistryChange, RegistryStore, TempleRecord } from './registry.ts';
@@ -11,10 +11,7 @@ type Evidence = Awaited<ReturnType<typeof mongoEvidence>>;
 // Restart the whole transaction with a fresh snapshot when the evidence chain head moved.
 export function transactionRunner(db: Db) {
   return async <T>(run: (session: ClientSession) => Promise<T>): Promise<T> => {
-    for (let attempt = 0; ; attempt++) {
-      try { return await db.client.withSession(session => session.withTransaction(() => run(session))); }
-      catch (error) { if (!(error instanceof EvidenceContention) || attempt >= 19) throw error; }
-    }
+    return retryContended(() => transactionGate(() => db.client.withSession(session => session.withTransaction(() => run(session)))), error => error instanceof EvidenceContention);
   };
 }
 class Abort<T> extends Error { result: T; constructor(result: T) { super('abort'); this.result = result; } }
