@@ -39,11 +39,17 @@ Validation of 0245b08 from a fresh clone: suite 182/182 ×3, MongoDB 8.3.7 48/48
 - **Evidence chain.** The shared chain is kept; the measured pilot limits are recorded; per-temple chains are deferred (`lineage.md`).
 - **Refunds.** The 34f4db2 defaults are carried forward for local acceptance, for production policy review (`refund-policy-review.md`).
 - **Printing.** Physical printer integration is the final phase. The local test printer adapter stays for acceptance, and the Mac thermal printer simulator waits until core ticketing is finished.
-- **ClickHouse.** Local only, never cloud, staging or production. Acceptance stays pending until `deploy/wave2/clickhouse-lineage-local.sh` passes against the pinned `clickhouse/clickhouse-server:24.8-alpine` on a local Docker host. In the build workspace the image pull is refused by the egress proxy, because `registry-1.docker.io` is not allowlisted.
+- **ClickHouse.** Local only, never cloud, staging or production. Local acceptance passed on 2026-12-05 (checklist below). In the build workspace the image pull is refused by the egress proxy, because `registry-1.docker.io` is not allowlisted.
 
 ## Remaining checklist
-- [ ] **Real ClickHouse acceptance (local).** Run `deploy/wave2/clickhouse-lineage-local.sh` where the pinned image is available.
-- [ ] **Local Docker demo on the Mac.** Run `deploy/local-demo/up.sh`; it should end with READY, with the stack check and both search checks passing.
+- [x] **Real ClickHouse acceptance (local): passed 2026-12-05 on Shashi's Mac.** `deploy/wave2/clickhouse-lineage-local.sh` at 394ebe0, against real ClickHouse 24.8.14.39 (cached pinned image), with MongoDB 9.0.4 (local atlas-local), synthetic data; exit 0, 6 of 6 steps:
+  - 240-event burst
+  - contract table `ReplacingMergeTree`, sorted by `event_id`, merges stopped
+  - an injected outage left 160 pending; resumed after 49 requests
+  - `FINAL` 240 of 240, event for event; raw 280, so exactly the 40 rows of the lost-acknowledgement request were stored twice
+  - full replay: raw 520 before the merge, 240 after `OPTIMIZE … FINAL`
+  - totals by temple, action and outcome equal MongoDB (8 groups; 120 and 120 per temple)
+- [x] **Local Docker demo on the Mac: passed 2026-12-05** (`e984541`; its application code is identical to 394ebe0's). READY; MongoDB 9.0.4 with driver 6.21.0; 9 of 9 logins; 9 of 9 audit events in the real ClickHouse; `$search` top `syn-offering-1`; `$vectorSearch` order 1, 4, 3 (scores 1, 0.9969, 0.5).
 - [ ] **Booked-day limit for exceptions.** A policy decision, then one check plus tests if adopted.
 - [ ] **Pilot load test** on representative hardware, against the recorded shared-chain limits. Per-temple chains only if the test shows a need and the verifier and mart migration are designed.
 - [ ] **Production refund policy decisions** (`refund-policy-review.md`).
