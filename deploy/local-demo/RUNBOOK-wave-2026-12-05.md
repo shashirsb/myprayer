@@ -6,22 +6,20 @@ The running demo (`myprayer-local` on 127.0.0.1:8090, built from `~/claude/mypra
 - `mongodb/mongodb-atlas-local:9.0.4@sha256:3c6b6df4…d4243771`
 - `clickhouse/clickhouse-server:24.8-alpine@sha256:b002e56e…614feb5`
 
-## 0. Files (in `~/claude/myprayer/wave-<commit>/`)
-- `myprayer-wave-<commit>.bundle`: git bundle of branch `wave-integrated-ticketing` (5cc926b..wave head)
-- `MyPrayer-Thermal-Printer-Simulator.zip`: your existing file in `~/Documents/ChatGPT/myprayer/PrintPilotDelivery/` (not re-shipped)
-- `SHA256SUMS.txt`
+## 0. Files (in `~/claude/myprayer/wave-2026-12-05/`)
+- `myprayer-wave-2026-12-05-full.bundle`: git bundle with the whole history of branch `wave-integrated-ticketing` (the head commit is named in SHA256SUMS.txt and the handoff report; on top of 5cc926b)
+- `SHA256SUMS.txt`, results and screenshots
+- The thermal printer simulator stays in `~/Documents/ChatGPT/myprayer/PrintPilotDelivery/` (not re-shipped).
 
-## 1. Verify and check out (new folder; the demo checkout is not changed)
+## 1. Verify and check out (a new folder; the demo checkout is not changed)
 ```
-cd ~/claude/myprayer/wave-<commit>
+cd ~/claude/myprayer/wave-2026-12-05
 shasum -a 256 -c SHA256SUMS.txt
-git clone ../myprayer-local-layout-5cc926b myprayer-wave      # the layout checkout as the base (ad09b44 = 5cc926b's changes)
-cd myprayer-wave
-git fetch ../myprayer-wave-<commit>.bundle wave-integrated-ticketing:wave-integrated-ticketing
-git checkout wave-integrated-ticketing
-git log --oneline -8                                            # expect the wave commits on top of 5cc926b
+git bundle verify myprayer-wave-2026-12-05-full.bundle
+git clone -b wave-integrated-ticketing myprayer-wave-2026-12-05-full.bundle myprayer-wave
+cd myprayer-wave && git log --oneline -8          # the wave commits (newest first) down to 0124cf6, then 5cc926b (the layout redesign)
 ```
-The bundle's base is `5cc926b`. If `git fetch` reports a missing prerequisite, fetch from the full bundle `myprayer-wave-<commit>-full.bundle` instead (it has the whole history).
+`ad09b44` in the demo's layout checkout carries the same changes as 5cc926b, on 394ebe0. The wave builds on 5cc926b itself.
 
 ## 2. Start the isolated stack
 ```
@@ -69,7 +67,7 @@ For the agent tests with the simulator, run the agent test file from the checkou
 ```
 MYPRAYER_PROJECT=myprayer-wave ./down.sh                          # stop; data kept
 docker compose -p myprayer-wave -f compose.yaml down -v           # remove only the wave project's containers and volumes
-docker image rm myprayer-local-web:<wave commit>                  # optional: the wave's web image only
+docker image rm myprayer-local-web:<head commit, 7 characters>                  # optional: the wave's web image only
 ```
 `-p myprayer-wave` limits every command to the wave project. The demo project `myprayer-local`, its volumes and the pinned images are not affected.
 
