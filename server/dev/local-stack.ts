@@ -31,13 +31,15 @@ import { mongoPrinting } from '../src/printing-mongo.ts';
 import { makePrinting } from '../src/printing.ts';
 import { mongoDevices } from '../src/devices-mongo.ts';
 import { makeDeviceAdmin } from '../src/device-admin.ts';
-import { localTestPrinter } from '../src/printer-adapter.ts';
+import { localTestPrinter, routingAdapter } from '../src/printer-adapter.ts';
 import { mongoAdmission } from '../src/admission-mongo.ts';
 import { makeAdmission } from '../src/admission.ts';
 import { mongoRefunds } from '../src/refunds-mongo.ts';
 import { makeRefunds } from '../src/refunds.ts';
 import { localRefundProvider } from '../src/refund-provider.ts';
 import { mongoPolicies } from '../src/policy-mongo.ts';
+import { mongoPrintAgents } from '../src/print-agent-mongo.ts';
+import { makePrintAgents } from '../src/print-agent.ts';
 import { makePolicies } from '../src/policy.ts';
 import { mongoGateDevices } from '../src/gate-devices-mongo.ts';
 import { makeGateDevices } from '../src/gate-devices.ts';
@@ -124,7 +126,8 @@ export async function startLocalStack(env: Env = process.env) {
   const bookings = makeBookings(await mongoBookings(db, evidence), slotStore, registryStore, access, { ...secrets, simulator: true });
   const devices = await mongoDevices(db, evidence);
   const testPrinter = localTestPrinter();
-  const printing = makePrinting(await mongoPrinting(db, evidence), registryStore, access, devices, testPrinter, { qrSecret: secrets.qrSecret, testPrinter });
+  const printAgents = makePrintAgents(await mongoPrintAgents(db, evidence), devices, access);
+  const printing = makePrinting(await mongoPrinting(db, evidence), registryStore, access, devices, routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), { qrSecret: secrets.qrSecret, testPrinter });
   const policies = makePolicies(await mongoPolicies(db, evidence), access, { registry: registryStore });
   const admission = makeAdmission(await mongoAdmission(db, evidence), registryStore, access, { qrSecret: secrets.qrSecret, policies });
   const gateDevices = makeGateDevices(await mongoGateDevices(db, evidence), access, admission, { registry: registryStore });
@@ -167,7 +170,7 @@ export async function startLocalStack(env: Env = process.env) {
   };
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence,
     async () => { await db.command({ ping: 1 }); return true; }, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting,
-    deviceAdmin, gateDevices, () => forwarder.status(), policies);
+    deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents);
   if (env.MYPRAYER_DEMO_FORWARDER !== 'off') forwarder.start(Number(env.MYPRAYER_OUTBOX_INTERVAL_MS ?? 3000));
   setInterval(() => { slots.expireDue().catch(() => console.error('hold_expiry_failed')); }, 30_000).unref();
   const host = env.MYPRAYER_LISTEN_HOST ?? '127.0.0.1';

@@ -9,6 +9,7 @@ import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { counterPage, counterUrl } from './counter-view.ts';
 import { staffPage } from './staff-view.ts';
 import type { makePolicies } from './policy.ts';
+import type { makePrintAgents } from './print-agent.ts';
 import { policiesPage, policiesUrl } from './policy-view.ts';
 import { changeUrl, entryUrl, ministryRegistryDrawer, templeSettingsDrawer, templeSettingsUrl } from './registry-drawer.ts';
 import type { makeRegistry } from './registry.ts';
@@ -145,7 +146,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   reporting?: { rows(): Promise<MartRow[]>; dev?: { forward(failNext?: number): Promise<{ sent: number; pending: number; error?: string }>; replay(): Promise<number> } },
   deviceAdmin?: ReturnType<typeof makeDeviceAdmin>, gateDevices?: ReturnType<typeof makeGateDevices>,
   // Outbox forwarder status (aggregates only), served to loopback callers only (opt-in; see docs/modules/outbox-forwarder.md).
-  outboxStatus?: () => Promise<object>, policies?: ReturnType<typeof makePolicies>) {
+  outboxStatus?: () => Promise<object>, policies?: ReturnType<typeof makePolicies>, printAgents?: ReturnType<typeof makePrintAgents>) {
   const entryNote = 'Identity & Access';
   const pageCsp = "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; media-src mediastream: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
   const html = (res: ServerResponse, content: string, status = 200) => {
@@ -345,7 +346,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'devices' && !b) {
           if (!deviceAdmin || !caps.devices) return notFound();
-          return page(devicesDrawer(await deviceAdmin.overview(session), gateDevices ? await gateDevices.overview(session) : null), undefined, ['/staff/gate.js']);
+          return page(devicesDrawer(await deviceAdmin.overview(session), gateDevices ? await gateDevices.overview(session) : null,
+            printAgents ? await printAgents.status(active.institution) : null), undefined, ['/staff/gate.js']);
         }
         if (a === 'policies' && !b) {
           if (!policies || !caps.policies) return notFound();
@@ -514,6 +516,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const signature = req.headers['x-myprayer-signature'];
         const result = await bookings.callback(Buffer.concat(chunks).toString('utf8'), typeof signature === 'string' ? signature : undefined);
         return respond(res, result.status, result.body);
+      }
+      // Print agents (server to server, no staff session or browser origin). Enrollment by one-time code; then a bearer token.
+      if (path?.startsWith('/v1/print-agent/') && printAgents) {
+        if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
+        const body = await json(req);
+        const auth = req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{40,64})$/)?.[1];
+        if (path === '/v1/print-agent/enroll') return respond(res, 201, await printAgents.enroll(body));
+        if (path === '/v1/print-agent/lease') return respond(res, 200, await printAgents.lease(auth));
+        if (path === '/v1/print-agent/dispatching') return respond(res, 200, await printAgents.dispatching(auth, body));
+        if (path === '/v1/print-agent/report') return respond(res, 200, await printAgents.report(auth, body));
+        return respond(res, 404, { error: 'not_found' });
       }
       if (req.headers.origin !== portalOrigin) throw new AccessError(403, 'origin_denied');
 
@@ -684,6 +697,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/gate-devices/quarantine/resolve':
           if (!gateDevices) throw new AccessError(404, 'not_found');
           return respond(res, 200, { quarantine: await gateDevices.resolveQuarantine(session, await json(req)), drawerUrl: exceptionsUrl });
+        case '/v1/devices/printers/agent-code': {
+          if (!printAgents) throw new AccessError(404, 'not_found');
+          return respond(res, 201, await printAgents.issueCode(session, await json(req)));
+        }
         case '/v1/gate-devices/codes':
         case '/v1/gate-devices/codes/cancel':
         case '/v1/gate-devices/rotate':

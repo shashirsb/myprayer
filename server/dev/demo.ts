@@ -30,7 +30,7 @@ import { memoryBookings } from './bookings.ts';
 import { makePrinting } from '../src/printing.ts';
 import { memoryPrinting } from './printing.ts';
 import { memoryDevices, syntheticDevices } from './devices.ts';
-import { localTestPrinter } from '../src/printer-adapter.ts';
+import { localTestPrinter, routingAdapter } from '../src/printer-adapter.ts';
 import { makeAdmission } from '../src/admission.ts';
 import { memoryAdmission } from './admission.ts';
 import { makeRefunds } from '../src/refunds.ts';
@@ -41,6 +41,8 @@ import { makeDeviceAdmin } from '../src/device-admin.ts';
 import { makeGateDevices } from '../src/gate-devices.ts';
 import { makeForwarder, memoryForwarderState } from '../src/outbox-forwarder.ts';
 import { memoryPolicies } from './policies.ts';
+import { memoryPrintAgents } from './print-agents.ts';
+import { makePrintAgents } from '../src/print-agent.ts';
 import { makePolicies } from '../src/policy.ts';
 import { memoryGateDevices } from './gate-devices.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
@@ -234,7 +236,10 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   // Synthetic counters and printers (counter 01 and 02 with a printer each, 03 without) and the local test printer: no device is reached.
   const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers, evidence);
   const testPrinter = localTestPrinter({ spool: env.MYPRAYER_TEST_PRINTER_SPOOL });
-  const printing = makePrinting(printStore, registryStore, access, devices, testPrinter, { clock, qrSecret: bookingSecrets.qrSecret, testPrinter });
+  // ESC/POS printers are reached through enrolled print agents (the reference agent and the thermal printer simulator, locally).
+  const printAgentStore = memoryPrintAgents(evidence);
+  const printAgents = makePrintAgents(printAgentStore, devices, access, { clock, timings: env.MYPRAYER_AGENT_TIMINGS ? JSON.parse(env.MYPRAYER_AGENT_TIMINGS) : undefined });
+  const printing = makePrinting(printStore, registryStore, access, devices, routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), { clock, qrSecret: bookingSecrets.qrSecret, testPrinter });
   // Gate redemption over the same tickets.
   const admissionStore = memoryAdmission(evidence, registryStore.serial, { tickets: printStore.ticketsById, clock });
   // Versioned refund and gate-exception policies (pilot defaults until a temple approves its own version).
@@ -276,8 +281,8 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   if (env.MYPRAYER_DEMO_FORWARDER === 'on') forwarder.start(2000);
   const gateDeviceStore = memoryGateDevices(evidence);
   const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock, registry: registryStore });
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies);
-  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies };
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents);
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

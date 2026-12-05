@@ -24,9 +24,11 @@ import { mongoDevices } from './devices-mongo.ts';
 import { makeDeviceAdmin } from './device-admin.ts';
 import { makeGateDevices } from './gate-devices.ts';
 import { mongoPolicies } from './policy-mongo.ts';
+import { mongoPrintAgents } from './print-agent-mongo.ts';
+import { makePrintAgents } from './print-agent.ts';
 import { makePolicies } from './policy.ts';
 import { mongoGateDevices } from './gate-devices-mongo.ts';
-import { localTestPrinter } from './printer-adapter.ts';
+import { localTestPrinter, routingAdapter } from './printer-adapter.ts';
 import { makeAdmission } from './admission.ts';
 import { mongoAdmission } from './admission-mongo.ts';
 import { makeRefunds } from './refunds.ts';
@@ -110,6 +112,8 @@ async function launch() {
         .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
     };
     // Versioned refund and gate-exception policies. Outside development only production-signed-off versions apply (none exist yet).
+    // ESC/POS print agents only when explicitly enabled (local and pilot validation); otherwise printing is unchanged.
+    const printAgents = bookings && process.env.MYPRAYER_PRINT_AGENTS === 'enabled' ? makePrintAgents(await mongoPrintAgents(database, evidence), devices, access) : undefined;
     const policies = bookings ? makePolicies(await mongoPolicies(database, evidence), access, { registry: registryStore, production: mode !== 'development' }) : undefined;
     const admission = bookings ? makeAdmission(await mongoAdmission(database, evidence), registryStore, access, { qrSecret: process.env.MYPRAYER_QR_SECRET!, policies }) : undefined;
     // Gate devices: enrolled gate browsers upload signed batches of offline scans, decided by the admission service.
@@ -122,7 +126,8 @@ async function launch() {
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,
-      bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, devices, testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter }) : undefined,
+      bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, devices,
+        printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter }) : undefined,
       admission,
       // Refunds need a refund provider; only the local synthetic one exists, and only with the local payment simulator (never in production).
       bookings && simulator ? makeRefunds(await mongoRefunds(database, evidence), access, localRefundProvider(), { policies, registry: registryStore }) : undefined,
@@ -130,7 +135,7 @@ async function launch() {
       process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
         mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,
       bookings ? makeDeviceAdmin(devices, access, { staffAt }) : undefined, gateDevices,
-      process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies);
+      process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies, printAgents);
     // Scheduled forwarding to the shared mart (src/outbox-forwarder.ts): one forwarder at a time across processes (lease), backoff
     // across restarts on mart outages, monitoring of pending count and oldest pending age. Without CLICKHOUSE_URL events stay queued
     // durably and the status reports not_configured.

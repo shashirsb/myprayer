@@ -169,7 +169,10 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
     const document = printPage({ kind: job.kind, tickets, printedAt: op.at.toISOString(), printer: printer.name, jobId: job.id, attempt: n });
     let result: Awaited<ReturnType<PrinterAdapter['send']>>;
     try {
-      result = await adapter!.send({ jobId: job.id, attempt: n, printerId: printer.id, institution: job.institution, document, numbers: job.numbers, copies: job.copies });
+      result = await adapter!.send({ jobId: job.id, attempt: n, printerId: printer.id, institution: job.institution, document, numbers: job.numbers, copies: job.copies,
+        adapter: printer.adapter, ...(printer.dots ? { dots: printer.dots } : {}),
+        tickets: tickets.map(t => ({ templeName: t.templeName, registryCode: t.registryCode, offeringName: t.offeringName, kind: t.kind, date: t.slot.date, start: t.slot.start,
+          end: t.slot.end, number: t.number, index: t.index, of: t.of, copy: t.copy, qr: t.qr, amountMinor: t.unitAmountMinor, issuedAt: t.issuedAt })) });
     } catch {
       result = { outcome: 'unknown', error: 'adapter_error' };
     }

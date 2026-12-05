@@ -1,5 +1,5 @@
 // Counter and printer administration for one temple (docs/modules/devices.md). Uses the existing temple-scoped roles:
-//   device-support       device.register  register counters and printers (local test adapter only until a real adapter is approved)
+//   device-support       device.register  register counters and printers (local test adapter, or an ESC/POS print agent) and issue agent codes
 //   ticketing-supervisor device.manage    assign a printer to a counter (or move it), disable and re-enable counters and printers
 // Everything is looked up by the actor's own temple, so another temple's counter or printer answers exactly like a missing one.
 // Every allowed and refused action is evidenced; refusals are filed under the actor's own temple. Changes are conditional on the
@@ -110,13 +110,15 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
       const id = typeof body.id === 'string' && idPattern.test(body.id) ? body.id : null, name = text(body.name, 3, 60);
       if (!id) return refuse(op, 'invalid_id', 400);
       if (!name) return refuse(op, 'invalid_name', 400, id);
-      const adapter = body.adapter ?? 'local-test';
-      if (adapter !== 'local-test') return refuse(op, 'adapter_not_supported', 400, id, { adapter: String(adapter).slice(0, 40) });
+      const adapter = body.adapter === undefined || body.adapter === '' ? 'local-test' : body.adapter;
+      if (adapter !== 'local-test' && adapter !== 'escpos-agent') return refuse(op, 'adapter_not_supported', 400, id, { adapter: String(adapter).slice(0, 40) });
+      const dots = adapter === 'escpos-agent' ? Number(body.dots ?? 576) : undefined;
+      if (dots !== undefined && dots !== 512 && dots !== 576) return refuse(op, 'invalid_dots', 400, id, { adapter });
       return run(op, id, {}, async tx => {
         const at = op.at.toISOString();
-        const printer: Printer = { institution, id, name, status: 'active', adapter: 'local-test', version: 1, registeredBy: op.actor.personId, updatedAt: at };
+        const printer: Printer = { institution, id, name, status: 'active', adapter, ...(dots ? { dots } : {}), version: 1, registeredBy: op.actor.personId, updatedAt: at };
         if (!await tx.insertPrinter(printer)) throw new Refusal('device_exists', 409);
-        await tx.append(event(op, 'allowed', id, { name, adapter: 'local-test' }));
+        await tx.append(event(op, 'allowed', id, { name, adapter, ...(dots ? { dots } : {}) }));
         return printer;
       });
     },

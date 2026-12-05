@@ -7,12 +7,13 @@ import { createDemo, demoRegistryApprover, demoRegistryOperator } from '../dev/d
 const origin = 'http://localhost:8090';
 // `advance(ms)` moves the demo clock forward (hold expiry tests); by default it follows real time.
 // `freeze(ms)` pins the clock to an exact instant (start-boundary tests); `startAt` starts the whole demo frozen at that instant.
-export async function harness(options: { startAt?: number } = {}) {
+export async function harness(options: { startAt?: number; agentTimings?: object } = {}) {
   let offset = 0;
   let fixed: number | undefined = options.startAt;
   const clock = () => new Date(fixed ?? Date.now() + offset);
   const freeze = (ms: number) => { fixed = ms; };
-  const demo = await createDemo({ MYPRAYER_DEMO_MODE: 'local', MYPRAYER_ENVIRONMENT: 'development', MYPRAYER_DEMO_ROSTER: 'synthetic' }, origin, clock);
+  const demo = await createDemo({ MYPRAYER_DEMO_MODE: 'local', MYPRAYER_ENVIRONMENT: 'development', MYPRAYER_DEMO_ROSTER: 'synthetic',
+    ...(options.agentTimings ? { MYPRAYER_AGENT_TIMINGS: JSON.stringify(options.agentTimings) } : {}) }, origin, clock);
   const advance = (ms: number) => { if (fixed !== undefined) fixed += ms; else offset += ms; };
   type Reply = { status: number; cookie: string; attempt: string; text: string; json: () => Record<string, any>; location?: string };
   // GET requests follow redirects like a browser (legacy query URLs redirect to their stable paths, which then authorize as usual).

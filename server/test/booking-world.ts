@@ -10,7 +10,7 @@ import { harness } from './demo-harness.ts';
 export type T = 'a' | 'b';
 // `gate: true` lays the world out for admission tests: the clock starts frozen at 04:00 IST on the next IST day and the slots are that same
 // day 06:00–07:00, so the 4-hour sessions are still valid when the admission window opens; `toWindow()` then moves the clock into it.
-export async function bookingWorld(options: { capacity?: number; startAt?: number; gate?: boolean } = {}) {
+export async function bookingWorld(options: { capacity?: number; startAt?: number; gate?: boolean; agentTimings?: object } = {}) {
   if (options.gate) options = { ...options, startAt: Date.parse(localDay(new Date(Date.now() + 86400_000)) + 'T04:00:00+05:30') };
   const h = await harness(options);
   await h.enable('syn-temple-a', 'active', ['darshan', 'seva']);

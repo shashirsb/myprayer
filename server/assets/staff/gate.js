@@ -336,6 +336,21 @@ document.addEventListener('submit', async event => {
   } catch (e) { error.textContent = e.message === 'invalid_gate' ? 'Enter the gate ID, e.g. gate-demo-01.' : 'The code could not be issued.'; }
 });
 
+// Device support issues a one-time print agent enrollment code for an ESC/POS printer (shown once, 10 minutes).
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || !form.matches('[data-agent-code-form]')) return;
+  event.preventDefault();
+  const out = form.querySelector('[data-agent-code]'), error = form.querySelector('[data-form-error]');
+  error.textContent = ''; out.textContent = '';
+  try {
+    const r = await post('/v1/devices/printers/agent-code', { printer: form.querySelector('[name=printer]').value });
+    out.dataset.code = r.code;
+    out.textContent = `Agent code for printer ${r.printer}: ${r.code} (temple ${r.institution}, expires ${new Date(r.expiresAt).toLocaleTimeString()}). It is shown only once. ` +
+      'Enter it in the print agent on the counter PC (docs/modules/printer-agent.md).';
+  } catch (e) { error.textContent = e.message === 'adapter_not_agent' ? 'This printer uses the local test adapter.' : 'The code could not be issued.'; }
+});
+
 document.addEventListener('change', event => {
   const box = event.target.closest?.('[data-gate]');
   if (box && event.target.matches('[data-gate-offline]')) renderQueue(box);
