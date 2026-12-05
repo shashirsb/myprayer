@@ -23,6 +23,14 @@ Validation of 0245b08 from a fresh clone: suite 182/182 ×3, MongoDB 8.3.7 48/48
 ## Later fix to earlier work
 - **Gate-device batches (from 21397aa).** Concurrent uploads of one batch could each take the recovery path while it was still being processed, so all of them re-ran the decisions. Admission safety held: scans are idempotent by scan ID, so nobody was admitted twice. The "one decision per batch" contract did not hold. Found by a fresh-clone MongoDB 7.0.34 run; fixed by answering `batch_in_progress` for a minute and then allowing one atomic recovery claim; tests added.
 
+- **ClickHouse read path (from the lineage slice).** `readMart` selected only `event_id, seq, hash`. The auditor's per-temple totals also need `institution, action, outcome`, so with a real ClickHouse the totals panel would always have shown a mismatch. The in-memory demo hid this because its mart holds full rows, and the lineage check used its own query. Found when the Chrome suite first ran over the local Docker stack; the query is fixed and a unit test added.
+
+## Local Docker demo (`deploy/local-demo`)
+- **What it is.** A laptop stack for the owner's own browser testing on Docker Desktop: MongoDB 9.0.4 (`mongodb/mongodb-atlas-local`, pinned by digest, with `mongot`), the cached ClickHouse 24.8-alpine, and the web app with the demo's accounts. Synthetic data only, everything on `127.0.0.1`, Compose project `myprayer-local`.
+- **One command:** `deploy/local-demo/up.sh`. It also runs `$search` and `$vectorSearch` checks. See `deploy/local-demo/README.md`.
+- **Same wiring as production, local fixtures.** The launcher (`dev/local-stack.ts`) uses `src/main.ts`'s module wiring, with the demo's fixture photo verifier, payment simulator, refund provider and test printer. A fail-closed guard (`dev/local-stack-guard.ts`) refuses anything but local hosts and a `myprayer_local_*` database.
+- **Validated in the build workspace** over MongoDB 8.3.7, using a test-only ClickHouse HTTP stand-in: Chrome 20/20, the stack check, and the guard tests. Docker itself, MongoDB 9.0.4, `mongot` and the real ClickHouse are first exercised on the Mac.
+
 ## Owner decisions recorded
 - **Admission window.** The exact booked slot is the local pilot window; there is no grace period (`admission.md`).
 - **Exceptions.** The 30-minute expiry is kept for the local pilot. The booked-day limit is an open policy decision (`gate-exceptions.md`).
@@ -33,6 +41,7 @@ Validation of 0245b08 from a fresh clone: suite 182/182 ×3, MongoDB 8.3.7 48/48
 
 ## Remaining checklist
 - [ ] **Real ClickHouse acceptance (local).** Run `deploy/wave2/clickhouse-lineage-local.sh` where the pinned image is available.
+- [ ] **Local Docker demo on the Mac.** Run `deploy/local-demo/up.sh`; it should end with READY, with the stack check and both search checks passing.
 - [ ] **Booked-day limit for exceptions.** A policy decision, then one check plus tests if adopted.
 - [ ] **Pilot load test** on representative hardware, against the recorded shared-chain limits. Per-temple chains only if the test shows a need and the verifier and mart migration are designed.
 - [ ] **Production refund policy decisions** (`refund-policy-review.md`).

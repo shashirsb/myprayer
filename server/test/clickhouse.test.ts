@@ -26,8 +26,15 @@ test('a failing mart leaves rows pending; delivery later is idempotent and in or
   assert.throws(() => clickhouseSink('http://ch.internal:8123', 'u', 'p'), /HTTPS/);
   assert.doesNotThrow(() => clickhouseSink('http://ch.internal:8123', 'u', 'p', fetch, true));
   assert.match(martDdl, /ReplacingMergeTree/);
-  const rows = await readMart('https://ch.example', 'u', 'p', false, (async (url: URL) => { assert.match(String(url), /FINAL/); return new Response('{"event_id":"e1","seq":1,"hash":"h"}\n'); }) as never);
+  const rows = await readMart('https://ch.example', 'u', 'p', false, (async (url: URL) => {
+    const query = url.searchParams.get('query')!;
+    assert.match(query, /FINAL/);
+    // The auditor's per-temple totals need institution, action and outcome as well as the delivery fields.
+    for (const column of ['event_id', 'seq', 'hash', 'institution', 'action', 'outcome']) assert.match(query, new RegExp('\\b' + column + '\\b'));
+    return new Response('{"event_id":"e1","seq":1,"hash":"h","institution":"t1","action":"x","outcome":"allowed"}\n');
+  }) as never);
   assert.equal(rows.length, 1);
+  assert.equal(rows[0].institution, 't1');
 });
 
 test('one poison row does not block delivery of the others and is reported without row contents', async () => {

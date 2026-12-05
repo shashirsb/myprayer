@@ -1,2 +1,7 @@
 benchmark.json
 .synthetic/
+
+# Local Docker demo: generated secrets and results (deploy/local-demo/up.sh)
+deploy/local-demo/.env
+deploy/local-demo/.demo-login
+deploy/local-demo/.last-*.json

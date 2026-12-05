@@ -55,6 +55,7 @@ export const demoCatalogueReviewer = 'demo-catalogue-reviewer';
 export const demoTicketingSupervisor = 'demo-ticketing-supervisor';
 export const demoSecondCounter = 'demo-second-counter';
 export const demoFinanceApprover = 'demo-finance-approver';
+export { demoAssignments, demoTemples };
 
 function demoAssignments(): Assignment[] {
   const template = Object.fromEntries(developmentAssignments('x', 'y').map(item => [item.role, item.permissions]));
@@ -88,9 +89,8 @@ function requireLocal(env: Record<string, string | undefined>) {
   const refusals = demoRefusals(env);
   if (refusals.length) throw new Error('Demo mode refused: ' + refusals.join('; '));
 }
-export async function createDemo(env: Record<string, string | undefined>, origin: string, clock = () => new Date()) {
-  requireLocal(env);
-  const password = env.DEMO_PASSWORD ?? demoDefaultPassword;
+// The demo's synthetic people and fixtures, shared by the in-memory demo and the local Docker stack (dev/local-stack.ts).
+export function demoPersonas(env: Record<string, string | undefined>) {
   const account: Account = { id: 'demo-account', personId: demoPerson, enabled: true, developmentTester: true, enrollment: 'demo-enrollment', assignments: syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments() };
   const approvalPlaces = syntheticRoster(env) ? temples.slice(0, 2) : demoTemples.slice(0, 2);
   const approver: Account = {
@@ -150,6 +150,17 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   };
   const accounts = new Map([[account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
     [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer]]);
+  const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster().temples.map(t => t.institution).concat(temples.map(t => t.institution)))
+    : syntheticDevices(demoTemples.map(t => t.institution), 'counter-demo-', 'printer-demo-');
+  const oversightTemples: TempleSummary[] = syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples;
+  const extraLogins = [demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover];
+  return { account, accounts, extraLogins, deviceFixture, oversightTemples };
+}
+
+export async function createDemo(env: Record<string, string | undefined>, origin: string, clock = () => new Date()) {
+  requireLocal(env);
+  const password = env.DEMO_PASSWORD ?? demoDefaultPassword;
+  const { account, accounts, deviceFixture } = demoPersonas(env);
   const attempts = new Map<string, Attempt>(); const used = new Set<string>(); const sessions = new Map<string, Session>(); const audit: Audit[] = [];
   const store: Store = {
     account: async id => accounts.get(id) ?? null,
@@ -165,6 +176,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     async audit(event) { audit.push(event); },
   };
   const passwordHash = await hashStaffPassword(password);
+  const approver = accounts.get(demoApprover)!;
   const credential = { accountId: account.id, login: demoLogin, passwordHash, demoOtpPhone: demoPhone };
   const approverCredential = { accountId: approver.id, login: demoApprover, passwordHash };
   const otps = new Map<string, { id: string; accountId: string; digest: string; expiresAt: Date }>(); const limits = new Map<string, number>();
@@ -209,8 +221,6 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...bookingSecrets, simulator: true });
   const printStore = memoryPrinting(evidence, registryStore.serial, { receipts: bookingStore.receiptsById, clock });
   // Synthetic counters and printers (counter 01 and 02 with a printer each, 03 without) and the local test printer: no device is reached.
-  const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster().temples.map(t => t.institution).concat(temples.map(t => t.institution)))
-    : syntheticDevices(demoTemples.map(t => t.institution), 'counter-demo-', 'printer-demo-');
   const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers, evidence);
   const testPrinter = localTestPrinter({ spool: env.MYPRAYER_TEST_PRINTER_SPOOL });
   const printing = makePrinting(printStore, registryStore, access, devices, testPrinter, { clock, qrSecret: bookingSecrets.qrSecret, testPrinter });

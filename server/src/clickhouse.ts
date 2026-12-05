@@ -18,7 +18,8 @@ const basic = (user: string, password: string) => 'Basic ' + Buffer.from(user + 
 // Reads the deduplicated mart (FINAL) so reconciliation compares what analysts would see.
 export async function readMart(endpoint: string, user: string, password: string, insecureDevelopment = false, fetcher: typeof fetch = fetch): Promise<MartRow[]> {
   const url = clickhouseUrl(endpoint, insecureDevelopment);
-  url.searchParams.set('query', 'SELECT event_id, seq, hash FROM myprayer_audit_events FINAL ORDER BY seq FORMAT JSONEachRow');
+  // institution, action and outcome feed the auditor's per-temple totals (lineage.ts martTotals); event_id, seq and hash the delivery check.
+  url.searchParams.set('query', 'SELECT event_id, seq, hash, institution, action, outcome FROM myprayer_audit_events FINAL ORDER BY seq FORMAT JSONEachRow');
   const response = await fetcher(url, { headers: { authorization: basic(user, password) }, signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error('mart_read_failed_' + response.status);
   return (await response.text()).split('\n').filter(Boolean).map(line => JSON.parse(line) as MartRow);
