@@ -283,7 +283,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const found = new Set<string>();
     for (const account of await rosterOps().holders('staff.assignment.approve', now)) {
       if (!account.enabled || exclude.includes(account.personId)) continue;
-      if (openAssignments(account, now).some(a => roleDecision(a, 'staff.assignment.approve', { institution: request.institution, initiatorPersonId: request.proposedBy }, account.personId, now))) found.add(account.personId);
+      if (openAssignments(account, now).some(a => roleDecision(a, 'staff.assignment.approve', { institution: request.institution, jurisdiction: request.jurisdiction, initiatorPersonId: request.proposedBy, amountMinor: 0 }, account.personId, now))) found.add(account.personId);
     }
     return [...found];
   }
@@ -332,7 +332,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const { account, session } = await context(raw);
       const request = await ops.get(requestId);
       if (!request) return deny(session.attemptId, 'roster_confirmed', 404, 'request_not_found', account.personId);
-      const actor = await authorize(raw, 'roster.confirm', { institution: request.institution });
+      const actor = await authorize(raw, 'roster.confirm', { institution: request.institution, jurisdiction: request.jurisdiction });
       if (actor.actor === request.proposedBy) return deny(session.attemptId, 'roster_confirmed', 403, 'independent_confirmer_required', actor.actor, snapshot(actor.assignment));
       if (request.state !== 'proposed') return { requestId, state: request.state };          // retry: already moved on, nothing written twice
       const approvers = await resolveApprovers(request, [request.proposedBy, actor.actor]);
@@ -349,7 +349,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const { account, session } = await context(raw);
       const request = await ops.get(requestId);
       if (!request) return deny(session.attemptId, 'roster_approved', 404, 'request_not_found', account.personId);
-      const actor = await authorize(raw, 'staff.assignment.approve', { institution: request.institution, initiatorPersonId: request.proposedBy });
+      const actor = await authorize(raw, 'staff.assignment.approve', { institution: request.institution, jurisdiction: request.jurisdiction, initiatorPersonId: request.proposedBy, amountMinor: 0 });
       if (actor.actor === request.confirmedBy) return deny(session.attemptId, 'roster_approved', 403, 'independent_approver_required', actor.actor, snapshot(actor.assignment));
       if (request.state === 'approved') return { requestId, state: 'approved' as const, assignmentId: request.assignmentId };      // retry
       if (request.state !== 'confirmed' && request.state !== 'exception') return deny(session.attemptId, 'roster_approved', 409, 'request_not_confirmed', actor.actor, snapshot(actor.assignment));
@@ -369,7 +369,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const { account, session } = await context(raw);
       const request = await ops.get(requestId);
       if (!request) return deny(session.attemptId, 'roster_rejected', 404, 'request_not_found', account.personId);
-      const actor = await authorize(raw, request.state === 'proposed' ? 'roster.confirm' : 'staff.assignment.approve', { institution: request.institution, initiatorPersonId: request.proposedBy });
+      const actor = await authorize(raw, request.state === 'proposed' ? 'roster.confirm' : 'staff.assignment.approve', { institution: request.institution, jurisdiction: request.jurisdiction, initiatorPersonId: request.proposedBy, amountMinor: 0 });
       const moved = await ops.move(requestId, ['proposed', 'confirmed', 'exception'], { state: 'rejected', rejectedBy: actor.actor });
       if (moved) await record({ attemptId: session.attemptId, actor: actor.actor, event: 'roster_rejected', outcome: 'allowed', subject: request.subjectPersonId, ...snapshot(actor.assignment), authorityReference: requestId });
       return { requestId, state: (moved ?? await ops.get(requestId))?.state };
@@ -380,7 +380,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const { account, session } = await context(raw);
       const request = await ops.get(requestId);
       if (!request) return deny(session.attemptId, 'roster_routed', 404, 'request_not_found', account.personId);
-      const actor = await authorize(raw, 'roster.confirm', { institution: request.institution });
+      const actor = await authorize(raw, 'roster.confirm', { institution: request.institution, jurisdiction: request.jurisdiction });
       if (request.state !== 'exception') return { requestId, state: request.state };
       const approvers = await resolveApprovers(request, [request.proposedBy, request.confirmedBy ?? '']);
       if (!approvers.length) return { requestId, state: 'exception' as const, exceptionOwner: request.exceptionOwner };
@@ -396,7 +396,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!assignment?.contract || !grantedPermissions(assignment).includes('roster.propose') || !target || !held || held.contract!.vendor !== assignment.contract.vendor || held.institution !== assignment.institution) {
         return deny(session.attemptId, 'assignment_revoked', 403, 'not_your_roster', account.personId, assignment ? snapshot(assignment) : {});
       }
-      const decided = await authorize(raw, 'roster.propose', { institution: held.institution });
+      const decided = await authorize(raw, 'roster.propose', { institution: held.institution, jurisdiction: held.jurisdiction });
       if (!store.revokeAssignment || !store.endSessions || !await store.revokeAssignment(target.id, held.id) || !await store.endSessions(target.id)) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
       await record({ attemptId: session.attemptId, actor: decided.actor, event: 'assignment_revoked', outcome: 'allowed', reason: 'roster_change', subject: target.personId, ...snapshot(decided.assignment), assignmentId: held.id });
       return { revoked: true as const };
@@ -404,7 +404,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   };
   // Staff and roster page. What each holder sees is scoped to the active assignment's temple and to what they may act on:
   //   staff.roster.read             every assignment at the temple and every roster request there
-  //   roster.confirm / staff.assignment.approve / staff.invite / staff.assignment.propose  the requests they may act on (or proposed)
+  //   roster.confirm / staff.assignment.approve / staff.invite / staff.assignment.propose  the requests they may act on, proposed or decided
   //   staff.session.end             station-bound (counter and gate) assignments only, for counter handover
   //   roster.propose (vendor side)  only workers on the sponsor's own contract and the requests it proposed
   // Contract roster references and duties are shown to roster readers and the owning vendor only. The read is evidenced.
@@ -425,7 +425,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     if (!store.requestsAt || !store.staffAt) return deny(session.attemptId, 'roster_read', 503, 'lifecycle_unavailable', account.personId);
     const vendor = assignment.contract?.vendor;
     const requests = (await store.requestsAt(assignment.institution)).filter(r =>
-      caps.read || r.proposedBy === account.personId || (caps.confirm && ['proposed', 'exception'].includes(r.state)) || (caps.approve && ['confirmed', 'exception'].includes(r.state)))
+      caps.read || r.proposedBy === account.personId || [r.confirmedBy, r.approvedBy, r.rejectedBy].includes(account.personId)
+      || (caps.confirm && ['proposed', 'exception'].includes(r.state)) || (caps.approve && ['confirmed', 'exception'].includes(r.state)))
       .filter(r => !caps.vendor || caps.read || r.proposedBy === account.personId)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 100)
       .map(r => ({ id: r.id, state: r.state, subjectAccountId: r.subjectAccountId, subject: r.subjectPersonId, role: r.role, permissions: r.permissions, station: r.station,
@@ -454,7 +455,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!target || target.id === account.id || !target.assignments.some(a => a.institution === request.institution)) {
         return deny(session.attemptId, 'sessions_ended', 403, 'target_not_in_scope', account.personId, { requestedInstitution: request.institution });
       }
-      const actor = await authorize(raw, 'staff.session.end', { institution: request.institution, station: request.station });
+      const actor = await authorize(raw, 'staff.session.end', { institution: request.institution, jurisdiction: target.assignments.find(a => a.institution === request.institution && a.jurisdiction)?.jurisdiction, station: request.station });
       if (!store.endSessions) return deny(session.attemptId, 'sessions_ended', 503, 'lifecycle_unavailable', account.personId);
       if (!await store.endSessions(target.id)) return deny(session.attemptId, 'sessions_ended', 503, 'lifecycle_unavailable', account.personId);
       await record({ attemptId: session.attemptId, actor: actor.actor, event: 'sessions_ended', outcome: 'allowed', reason: request.reason, subject: target.personId, ...snapshot(actor.assignment), ...(request.station ? { station: request.station } : {}) });

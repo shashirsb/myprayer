@@ -272,10 +272,27 @@ test('staff and roster page view: each role sees only its scope at its own templ
   assert.equal((await w.access.rosterView(approver)).requests.length, 0);
   await w.access.roster.confirm(sponsor, requestId);
   assert.deepEqual((await w.access.rosterView(approver)).requests.map(r => r.state), ['confirmed']);
+  assert.deepEqual((await w.access.rosterView(sponsor)).requests.map(r => r.state), ['confirmed'], 'the sponsor still sees what it decided');
 
   // No roster or lifecycle permission: refused and evidenced.
   await assert.rejects(w.access.rosterView(await w.signIn('cashier-a', 'cash@a')), { status: 403 });
   const all = await w.evidence.all();
   assert.ok(all.some(e => e.action === 'roster_read' && e.outcome === 'denied' && e.actor === 'cashier-a'));
   assert.ok(all.filter(e => e.action === 'roster_read' && e.outcome === 'allowed').length >= 6);
+});
+
+test('roster workflow with jurisdiction-bound assignments and amount-limited instruments: confirm, approve and end sessions succeed in scope, and stay refused in another jurisdiction', async () => {
+  const j = { jurisdiction: 'dist-1' };
+  const admin = person('admin-j', asg('aa@a', 'access-administrator', 'temple-a', ['staff.invite', 'staff.session.end', 'staff.roster.read'], j));
+  const sponsor = person('sponsor-j', asg('ts@a', 'temple-sponsor', 'temple-a', ['roster.confirm'], j));
+  const approver = person('approver-j', asg('ga@a', 'grant-approver', 'temple-a', ['staff.assignment.approve'], { ...j, authority: [instrument('staff.assignment.approve', { maximumAmountMinor: 5_000_000 })] }));
+  const elsewhere = person('sponsor-other', asg('ts@a2', 'temple-sponsor', 'temple-a', ['roster.confirm'], { jurisdiction: 'dist-2' }));
+  const worker = person('worker-j', asg('w@a', 'cashier', 'temple-a', ['ticket.lookup'], { ...j, station: 'counter-1' }));
+  const w = world([admin, sponsor, approver, elsewhere, worker]);
+  const a = await w.signIn('admin-j', 'aa@a');
+  const { requestId } = await w.access.roster.propose(a, proposal({ subjectAccountId: 'worker-j', contract: undefined, key: 'jurisdiction-key-1' }));
+  await assert.rejects(w.access.roster.confirm(await w.signIn('sponsor-other', 'ts@a2'), requestId), { status: 403 });
+  assert.equal((await w.access.roster.confirm(await w.signIn('sponsor-j', 'ts@a'), requestId)).state, 'confirmed');
+  assert.equal((await w.access.roster.approve(await w.signIn('approver-j', 'ga@a'), requestId)).state, 'approved');
+  assert.deepEqual(await w.access.endSessions(a, 'worker-j', { reason: 'counter_handover', institution: 'temple-a', station: 'counter-1' }), { ended: true });
 });

@@ -50,10 +50,11 @@ Validation of 0245b08 from a fresh clone: suite 182/182 ×3, MongoDB 8.3.7 48/48
   - full replay: raw 520 before the merge, 240 after `OPTIMIZE … FINAL`
   - totals by temple, action and outcome equal MongoDB (8 groups; 120 and 120 per temple)
 - [x] **Local Docker demo on the Mac: passed 2026-12-05** (`e984541`; its application code is identical to 394ebe0's). READY; MongoDB 9.0.4 with driver 6.21.0; 9 of 9 logins; 9 of 9 audit events in the real ClickHouse; `$search` top `syn-offering-1`; `$vectorSearch` order 1, 4, 3 (scores 1, 0.9969, 0.5).
-- [ ] **Booked-day limit for exceptions.** A policy decision, then one check plus tests if adopted.
-- [ ] **Pilot load test** on representative hardware, against the recorded shared-chain limits. Per-temple chains only if the test shows a need and the verifier and mart migration are designed.
-- [ ] **Production refund policy decisions** (`refund-policy-review.md`).
-- [ ] **Forwarder operations.** Route `outbox_alert` lines and `/internal/outbox-status` (or `dev/outbox-status.ts`) into the pilot's monitoring; confirm the thresholds (lagging 5 min, stalled 15 min, failing after 3 failures) and the backoff cap (5 min).
-- [ ] **Gate devices.** Key rotation, and a list of enrollment codes with cancellation.
-- [ ] **Final phase.** Physical printer integration and the real printer adapter, then the Mac thermal printer simulator, after core ticketing.
+- [~] **Booked-day limit for exceptions.** Implemented as a versioned, effective-dated temple policy. The conservative pilot default (booked IST day only) is checked at request and at approval (`docs/modules/policies.md`). The production decision is open.
+- [~] **Pilot load test.** A local synthetic run passed on 2026-12-05 against real ClickHouse 24.8.14.39: two temples, steady and burst profiles, a mart outage, invariants and exact reconciliation (`docs/modules/pilot-load.md`, `dev/pilot-load.ts`). A run on representative pilot hardware is still open.
+- [~] **Production refund policy decisions.** Refund policy is now versioned and enforced (cut-off, suspension rule). The pilot defaults are labelled and never production-active. The remaining choices for sign-off are listed in `docs/modules/policies.md`.
+- [~] **Forwarder operations.** Alert rules, thresholds with rationale and routing were exercised on a local test sink (`docs/modules/pilot-load.md`). Wiring into the pilot's real monitoring is open.
+- [x] **Gate devices.** Enrollment codes are listed and cancellable; audited key rotation with retired-key handling (`docs/modules/gate-devices.md`).
+- [~] **Final phase, printing.** ESC/POS print agents on the Windows pilot contract, tested against the thermal printer simulator over TCP (`docs/modules/printer-agent.md`). No physical printer tested.
+- [x] **Counter holds, roster and lifecycle pages** (`docs/modules/counter-and-roster.md`).
 - [ ] **Owner review and acceptance** of the branch; any push or merge only on the owner's instruction.

@@ -32,6 +32,12 @@ const pages = [
   ['registry', 'demo-registry-approver', 'registry-approver@ka-state-demo@ka-dist-demo', '/ministry/registry'],
   ['registry-temple', 'demo-registry-approver', 'registry-approver@ka-state-demo@ka-dist-demo', '/ministry/registry/temples/kabbalamma-demo'],
   ['ministry-catalogue', 'demo-catalogue-publisher', 'catalogue-publisher@ka-state-demo', '/ministry/catalogue'],
+  // Integrated wave pages.
+  ['counter-board', 'demo', 'counter', '/temple/counter'],
+  ['staff-roster', 'demo-access-admin', 'demo-t1', '/temple/staff'],
+  ['staff-handover', 'demo-ticketing-supervisor', 'demo-t1', '/temple/staff'],
+  ['policies', 'demo', 'temple-executive', '/temple/policies'],
+  ['policies-approver', 'demo-tariff-approver', 'demo-t1', '/temple/policies'],
 ];
 const widths = [320, 390, 768, 1024, 1440, 1920];
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_BIN ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
