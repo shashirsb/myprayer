@@ -110,6 +110,13 @@ export function memoryEvidence(options: { failOutboxFor?: (input: EvidenceInput)
     async settle(ids: string[], sent: boolean) {
       for (const item of outbox) if (ids.includes(item.eventId)) { item.attempts++; if (sent) item.status = 'sent'; }
     },
+    // Monitoring: how many rows wait for the mart and since when (the oldest pending event's time).
+    async stats() {
+      const pending = outbox.filter(i => i.status === 'pending');
+      const oldest = pending.reduce<OutboxItem | undefined>((a, b) => !a || b.seq < a.seq ? b : a, undefined);
+      const at = oldest ? events.find(e => e.id === oldest.eventId)?.at : undefined;
+      return { pending: pending.length, ...(oldest ? { oldestPendingSeq: oldest.seq, oldestPendingAt: at } : {}) };
+    },
   });
 }
 // Forward pending rows in sequence order. A failing sink leaves them pending for replay; the sink must be idempotent by event_id.

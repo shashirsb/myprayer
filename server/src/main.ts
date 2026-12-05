@@ -30,7 +30,8 @@ import { mongoAdmission } from './admission-mongo.ts';
 import { makeRefunds } from './refunds.ts';
 import { mongoRefunds } from './refunds-mongo.ts';
 import { localRefundProvider } from './refund-provider.ts';
-import { forwardOutbox } from './evidence.ts';
+import { makeForwarder } from './outbox-forwarder.ts';
+import { mongoForwarderState } from './outbox-forwarder-mongo.ts';
 import { clickhouseSink, readMart } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
 
@@ -109,6 +110,11 @@ async function launch() {
     const admission = bookings ? makeAdmission(await mongoAdmission(database, evidence), registryStore, access, { qrSecret: process.env.MYPRAYER_QR_SECRET! }) : undefined;
     // Gate devices: enrolled gate browsers upload signed batches of offline scans, decided by the admission service.
     const gateDevices = admission ? makeGateDevices(await mongoGateDevices(database, evidence), access, admission, { registry: registryStore }) : undefined;
+    // Plain HTTP to ClickHouse is accepted only in development (the isolated CI stack); anything else needs HTTPS.
+    const forwarder = makeForwarder({ source: evidence, store: await mongoForwarderState(database),
+      sink: process.env.CLICKHOUSE_URL ? clickhouseSink(process.env.CLICKHOUSE_URL, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '', fetch,
+        mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') : undefined,
+      log: line => (line.event === 'outbox_alert' ? console.error : console.log)(JSON.stringify(line)) });
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,
@@ -119,16 +125,12 @@ async function launch() {
       // Auditor lineage and reporting reconciliation read the shared mart deduplicated (FINAL) when it is configured.
       process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
         mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,
-      bookings ? makeDeviceAdmin(devices, access, { staffAt }) : undefined, gateDevices);
-    // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
-    let forwarder: NodeJS.Timeout | undefined;
-    if (process.env.CLICKHOUSE_URL) {
-      // Plain HTTP to ClickHouse is accepted only in development (the isolated CI stack); anything else needs HTTPS.
-      const sink = clickhouseSink(process.env.CLICKHOUSE_URL, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '', fetch, mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only');
-      let busy = false;
-      forwarder = setInterval(() => { if (busy) return; busy = true; void forwardOutbox(evidence, sink).then(r => { if (r.failed) console.error('mart_forward_failed ' + r.failed + ' ' + (r as { error?: string }).error); }).catch(() => undefined).finally(() => { busy = false; }); }, 5000);
-      forwarder.unref();
-    }
+      bookings ? makeDeviceAdmin(devices, access, { staffAt }) : undefined, gateDevices,
+      process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined);
+    // Scheduled forwarding to the shared mart (src/outbox-forwarder.ts): one forwarder at a time across processes (lease), backoff
+    // across restarts on mart outages, monitoring of pending count and oldest pending age. Without CLICKHOUSE_URL events stay queued
+    // durably and the status reports not_configured.
+    if (process.env.CLICKHOUSE_URL) forwarder.start(Number(process.env.MYPRAYER_OUTBOX_INTERVAL_MS ?? 5000));
     // Assignment expiry evidence: once per assignment, retried until written.
     const sweeper = setInterval(() => { void access.sweepExpired().catch(() => console.error('expiry_sweep_failed')); }, 60000);
     sweeper.unref();
@@ -138,7 +140,7 @@ async function launch() {
     });
     server.listen(port, '0.0.0.0');
     for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-      process.once(signal, () => { clearInterval(forwarder); clearInterval(sweeper); server.close(() => { void db.close(); }); });
+      process.once(signal, () => { clearInterval(sweeper); void forwarder.stop().finally(() => server.close(() => { void db.close(); })); });
     }
   } catch (error) {
     await db.close();

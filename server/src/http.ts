@@ -86,7 +86,9 @@ function field(value: unknown, max: number) {
 export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>, slots?: ReturnType<typeof makeSlots>, bookings?: ReturnType<typeof makeBookings>, printing?: ReturnType<typeof makePrinting>, admission?: ReturnType<typeof makeAdmission>, refunds?: ReturnType<typeof makeRefunds> & { scriptProvider?(outcome: string): void },
   // The reporting mart as analysts read it (deduplicated). The demo adds local controls to forward, interrupt and replay delivery.
   reporting?: { rows(): Promise<MartRow[]>; dev?: { forward(failNext?: number): Promise<{ sent: number; pending: number; error?: string }>; replay(): Promise<number> } },
-  deviceAdmin?: ReturnType<typeof makeDeviceAdmin>, gateDevices?: ReturnType<typeof makeGateDevices>) {
+  deviceAdmin?: ReturnType<typeof makeDeviceAdmin>, gateDevices?: ReturnType<typeof makeGateDevices>,
+  // Outbox forwarder status (aggregates only), served to loopback callers only (opt-in; see docs/modules/outbox-forwarder.md).
+  outboxStatus?: () => Promise<object>) {
   const entryNote = 'Identity & Access';
   const server = createServer(async (req, res) => {
     try {
@@ -291,6 +293,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return respond(res, ok ? 200 : 503, { ready: ok });
       }
       if (req.method === 'GET' && path === '/healthz') return respond(res, 200, { ok: true });
+      if (req.method === 'GET' && path === '/internal/outbox-status') {
+        // Only a direct loopback connection with no proxy forwarding headers (a reverse proxy would make every caller look local).
+        const remote = req.socket?.remoteAddress ?? '';
+        const direct = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote) && !req.headers['x-forwarded-for'] && !req.headers.forwarded && !req.headers['x-real-ip'];
+        if (!outboxStatus || !direct) return respond(res, 404, { error: 'not_found' });
+        return respond(res, 200, await outboxStatus());
+      }
       if (req.method === 'GET' && path === '/v1/session') return respond(res, 200, await access.profile(session));
       if (req.method !== 'POST') return respond(res, 404, { error: 'not_found' });
       // Payment provider callback (server to server, no staff session or browser origin). Authenticated by an HMAC over the raw body.

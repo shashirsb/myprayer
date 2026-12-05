@@ -1,0 +1,39 @@
+# Ticketing handoff: state of the local branch
+
+Branch `ticketing-tariff-slice`; local only. Nothing has been pushed, merged or deployed, and no GitHub Actions or production systems were used. All data is synthetic, and all services ran in the local workspace: the in-memory demo, MongoDB replica sets 8.3.7 and 7.0.34, and headless Chrome.
+
+## Provenance of commit 9f34a17 (recorded at the owner's request, 2026-12-05)
+| | |
+|---|---|
+| Commit | `9f34a17d8249fbcd5e6a46a2800f062c48a73fe5`, "Add supervised gate exceptions and quarantine for revoked-device batches" |
+| Parent | `21397aa3c66fa08f62b46f7ae925cda27c4b922b`, "Add temple-scoped gate device registry and signed offline scan batches" |
+| Made | 2026-12-04 22:52 IST, author "Claude", with the same `Claude-Session` trailer as the surrounding commits |
+| How it was found | It was already on the branch when the owner's request for exactly this slice arrived (2026-12-04 23:04 IST). It was not made in the conversation that received that request, and it appeared while 21397aa's fresh-clone evidence run was still in progress. |
+| What was done | Not trusted unseen. It was reviewed against every requirement of the request, kept, and validated from fresh clones like any new work. The gaps and one defect found were fixed in the follow-up commits below. |
+
+**Follow-up fixes on top of 9f34a17:**
+| Commit | Parent | Fix |
+|---|---|---|
+| `3750f0ce7be1f435f362d984dce471b81beee00b` | 9f34a17 | Gate staff can clear a revoked device's pending scans with an audited reason. 9f34a17 left them stuck on the gate browser. Also fixes a latent bookings-test date shift between 23:00 and 24:00 IST, which predates 9f34a17. |
+| `f9758dd6b4d90768da33ec934c2ce6d6bd1751c7` | 3750f0c | A forced MongoDB interleaving of exception approval against reprint approval (9f34a17 tested only the two sequential orders); concurrent gate-side clears. |
+| `0245b08c97b288542c4359c3de49609d1da9ebcc` | f9758dd | **Defect found in Chrome.** Exceptions took their jurisdiction from the requesting gate staff's assignment. In the local demo roster that assignment has none, so the supervisor's approval was refused. Exceptions and gate-device codes now take the temple's jurisdiction from the registry, with a regression test that fails without the fix. |
+
+Validation of 0245b08 from a fresh clone: suite 182/182 ×3, MongoDB 8.3.7 48/48 ×4, MongoDB 7.0.34 48/48 ×3, Chrome 20/20 (report `claude/ticketing-gate-exceptions-validation.md` in the project).
+
+## Owner decisions recorded
+- **Admission window.** The exact booked slot is the local pilot window; there is no grace period (`admission.md`).
+- **Exceptions.** The 30-minute expiry is kept for the local pilot. The booked-day limit is an open policy decision (`gate-exceptions.md`).
+- **Evidence chain.** The shared chain is kept; the measured pilot limits are recorded; per-temple chains are deferred (`lineage.md`).
+- **Refunds.** The 34f4db2 defaults are carried forward for local acceptance, for production policy review (`refund-policy-review.md`).
+- **Printing.** Physical printer integration is the final phase. The local test printer adapter stays for acceptance, and the Mac thermal printer simulator waits until core ticketing is finished.
+- **ClickHouse.** Local only, never cloud, staging or production. Acceptance stays pending until `deploy/wave2/clickhouse-lineage-local.sh` passes against the pinned `clickhouse/clickhouse-server:24.8-alpine` on a local Docker host. In the build workspace the image pull is refused by the egress proxy, because `registry-1.docker.io` is not allowlisted.
+
+## Remaining checklist
+- [ ] **Real ClickHouse acceptance (local).** Run `deploy/wave2/clickhouse-lineage-local.sh` where the pinned image is available.
+- [ ] **Booked-day limit for exceptions.** A policy decision, then one check plus tests if adopted.
+- [ ] **Pilot load test** on representative hardware, against the recorded shared-chain limits. Per-temple chains only if the test shows a need and the verifier and mart migration are designed.
+- [ ] **Production refund policy decisions** (`refund-policy-review.md`).
+- [ ] **Forwarder operations.** Route `outbox_alert` lines and `/internal/outbox-status` (or `dev/outbox-status.ts`) into the pilot's monitoring; confirm the thresholds (lagging 5 min, stalled 15 min, failing after 3 failures) and the backoff cap (5 min).
+- [ ] **Gate devices.** Key rotation, and a list of enrollment codes with cancellation.
+- [ ] **Final phase.** Physical printer integration and the real printer adapter, then the Mac thermal printer simulator, after core ticketing.
+- [ ] **Owner review and acceptance** of the branch; any push or merge only on the owner's instruction.

@@ -51,3 +51,8 @@ Local slice on synthetic data. The authority rules are illustrative. Built on th
   - reprint first
   - quarantine stored once; concurrent gate-side clears record once; resolved without admission
 - Chrome walkthrough, screenshots ge1–ge7 (ge6a: gate staff clear the revoked device's pending scan).
+
+## Policy decisions (owner, 2026-12-05)
+- **30-minute expiry kept** for the local pilot: an undecided request expires after 30 minutes (`exception_expired`).
+- **Booked-day limit: open policy decision, not implemented.** Should an exception be allowed only on the ticket's booked IST day, or for any day? Today the request needs only a ticket that is otherwise valid and outside its window, so an approver could admit a ticket on a later day. If the limit is adopted, it would be one check at request and at approval (refusal `outside_booked_day`) plus tests.
+

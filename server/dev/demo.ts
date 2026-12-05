@@ -39,6 +39,7 @@ import { localRefundProvider } from '../src/refund-provider.ts';
 import { forwardOutbox } from '../src/evidence.ts';
 import { makeDeviceAdmin } from '../src/device-admin.ts';
 import { makeGateDevices } from '../src/gate-devices.ts';
+import { makeForwarder, memoryForwarderState } from '../src/outbox-forwarder.ts';
 import { memoryGateDevices } from './gate-devices.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
@@ -244,10 +245,15 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     .filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > clock()))
     .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
   const deviceAdmin = makeDeviceAdmin(devices, access, { clock, staffAt });
+  // Outbox forwarder over the local mart (same contract as ClickHouse). Not started automatically: the demo drives delivery explicitly
+  // (lineage walkthrough); set MYPRAYER_DEMO_FORWARDER=on to run it on a schedule. Its status is served to loopback callers.
+  const forwarderState = memoryForwarderState();
+  const forwarder = makeForwarder({ source: evidence, sink: mart, store: forwarderState, clock });
+  if (env.MYPRAYER_DEMO_FORWARDER === 'on') forwarder.start(2000);
   const gateDeviceStore = memoryGateDevices(evidence);
   const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock, registry: registryStore });
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices);
-  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices };
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status());
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

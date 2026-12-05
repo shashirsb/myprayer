@@ -37,7 +37,7 @@ export async function retryContended<T>(step: () => Promise<T>, contended: (erro
     }
   }
 }
-type MongoEvidence = EvidenceLog & OutboxSource & {
+type MongoEvidence = EvidenceLog & OutboxSource & { stats(): Promise<{ pending: number; oldestPendingSeq?: number; oldestPendingAt?: string }>;
   append(input: EvidenceInput, session?: ClientSession): Promise<EvidenceEvent>;
 };
 
@@ -80,6 +80,14 @@ export async function mongoEvidence(db: Db): Promise<MongoEvidence> {
     },
     async settle(ids, sent) {
       await col.updateMany({ id: { $in: ids } }, sent ? { $set: { 'outbox.status': 'sent' }, $inc: { 'outbox.attempts': 1 } } : { $inc: { 'outbox.attempts': 1 } });
+    },
+    // Monitoring: pending count and the oldest pending event (uses the outbox.status + seq index).
+    async stats() {
+      const [pending, oldest] = await Promise.all([
+        col.countDocuments({ 'outbox.status': 'pending' }),
+        col.find({ 'outbox.status': 'pending' }, { projection: { _id: 0, seq: 1, at: 1 } }).sort({ seq: 1 }).limit(1).next(),
+      ]);
+      return { pending, ...(oldest ? { oldestPendingSeq: oldest.seq, oldestPendingAt: new Date(oldest.at as unknown as string).toISOString() } : {}) };
     },
   };
 }
