@@ -168,6 +168,37 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       return { slot: slot.id };
     },
 
+    // Counter board: the actor's own temple only (ticket.issue there). Open, eligible slots from today (IST) for `days` days with their
+    // remaining places, and the temple's active holds. Read-only: holds past expiry are shown as expired-pending-sweep, not closed here.
+    async counterBoard(session: string, query: { days?: number } = {}) {
+      const op = await operation(session, 'ticketing.counter.read');
+      const { assignment, personId } = op.actor;
+      const place = assignment ? { institution: assignment.institution, jurisdiction: assignment.jurisdiction, ...(assignment.station ? { station: assignment.station } : {}) } : null;
+      if (!assignment || !place || !roleDecision(assignment, 'ticket.issue', place, personId, op.at)) {
+        return refuse(op, !assignment ? 'assignment_required' : !grantedPermissions(assignment).includes('ticket.issue') ? 'permission_denied' : 'station_required', 403);
+      }
+      const now = op.at.toISOString();
+      const today = localDay(op.at);
+      const last = localDay(new Date(op.at.getTime() + Math.max(1, Math.min(query.days ?? 7, 14)) * 86400_000));
+      const eligible = new Map<string, Promise<{ eligible: boolean; tariff?: { amountMinor: number } | null }>>();
+      const rows = [];
+      for (const slot of (await store.slots(assignment.institution)).filter(s => s.status === 'open' && slotStart(s) > now && s.date >= today && s.date <= last)) {
+        const key = slot.itemId + '|' + slot.date;
+        if (!eligible.has(key)) eligible.set(key, items.item(slot.itemId).then(async item => item ? eligibilityOn(item, slot.date) : { eligible: false }));
+        const e = await eligible.get(key)!;
+        if (!e.eligible) continue;
+        const item = await items.item(slot.itemId);
+        rows.push({ slot: slot.id, item: slot.itemId, name: item!.name, kind: slot.kind, date: slot.date, start: slot.start, end: slot.end,
+          capacity: slot.capacity, remaining: Math.max(0, slot.capacity - slot.held - (slot.booked ?? 0)), unitAmountMinor: e.tariff?.amountMinor ?? 0 });
+      }
+      rows.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
+      const holds = (await store.holds(assignment.institution)).filter(h => h.status === 'active')
+        .map(h => ({ ...holdView(h), name: h.offering.name, slot: h.slot, createdBy: h.createdBy, createdAt: h.createdAt, expired: h.expiresAt <= now }))
+        .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
+      await store.record(event(op, 'allowed', { id: assignment.institution, jurisdiction: assignment.jurisdiction }, undefined, { slots: rows.length, activeHolds: holds.length }));
+      return { slots: rows, holds, holdSeconds };
+    },
+
     // Counter hold. Idempotent by request key: the same key and payload returns the same hold; a different payload is refused.
     async createHold(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'ticketing.hold.create');

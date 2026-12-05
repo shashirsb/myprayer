@@ -219,3 +219,11 @@ a.btn.btn-secondary{color:var(--ink)}a.btn.btn-secondary:hover{background:var(--
 /* Section headings inside full pages (promoted from the drawer's h3/h4) */
 .page-body h2{font-size:22px;margin:28px 0 10px}.page-body h2:first-child{margin-top:0}.page-body h3{font-size:var(--t-lg);margin:20px 0 8px}
 .page-body .section-head h2{margin:0}
+/* Inline row forms (counter holds, roster decisions): compact controls inside table cells. */
+form.inline-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;max-width:none}
+form.inline-form [data-form-error]{flex-basis:100%;margin:0}
+form.inline-form [data-form-error]:empty{display:none}
+form.inline-form input{min-width:0;width:min(160px,100%)}
+form.inline-form select{min-width:4.5em}
+.muted{color:var(--ink-2);font-size:var(--t-xs)}
+.state-list{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}

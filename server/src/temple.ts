@@ -23,7 +23,7 @@ export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^.
 
 // What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
 export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean;
-  exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean };
+  exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean; staff?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -62,7 +62,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
 }
 export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', place: displayName, role: title(active.role) });
 export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { drawer?: string; scripts?: string[] } = {}) {
-  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav(caps), current, main, ...options });
+  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav(caps), current, main, staff: !!caps.staff, ...options });
 }
 
 function scopeLine(active: Active) {

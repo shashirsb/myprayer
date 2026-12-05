@@ -198,6 +198,35 @@ const formErrors = {
   print_cap_reached: 'All paid tickets have already been printed, or fewer are left than requested. Replace a ticket with a reprint.',
   invalid_count: 'Enter a number of tickets between 1 and the number left to print.',
   request_key_reused: 'This print form is out of date. Reload the page and try again.',
+  slot_sold_out: 'Not enough places are left in this slot. Reload to see what remains.',
+  slot_started: 'This slot has already started and takes no new holds.',
+  slot_closed: 'This slot is closed.',
+  invalid_hold: 'Choose between 1 and 10 places.',
+  offering_not_eligible: 'This offering cannot be sold for that date (tariff, review or module state).',
+  invalid_release: 'Give a reason for releasing the hold.',
+  request_not_found: 'This request no longer exists. Reload the page.',
+  request_not_confirmed: 'The temple sponsor must confirm this request first.',
+  request_expired: 'The requested end date has passed. Propose a new request.',
+  independent_confirmer_required: 'A different person from the proposer must confirm.',
+  independent_approver_required: 'A different person from the proposer and the confirmer must approve.',
+  invalid_role_or_permissions: 'Choose a role and only permissions that role can hold.',
+  invalid_end_date: 'Choose an end date in the future, within the allowed period.',
+  invalid_subject: 'Choose another enabled staff account (not yourself).',
+  request_key_required: 'This form is out of date. Reload the page and try again.',
+  own_contract_required: 'Vendor proposals need your own active contract.',
+  privileged_grant_not_proposable: 'A vendor cannot propose decision or staff-administration powers.',
+  invalid_contract: 'Give the roster reference, duties and a contract end date after the assignment end.',
+  target_not_in_scope: 'That person has no assignment at this temple.',
+  assignment_not_found: 'That assignment no longer exists or is an acting assignment.',
+  delegation_not_found: 'That acting assignment no longer exists.',
+  invalid_reason: 'Choose a reason.',
+  not_your_roster: 'Only workers on your own contract can be withdrawn.',
+  redelegation_not_allowed: 'An acting assignment cannot be delegated again.',
+  permission_not_held: 'You can only delegate permissions your assignment holds.',
+  authority_not_delegable: 'Your authority instrument does not allow delegating this decision power.',
+  instrument_required: 'Give the delegation instrument (order or letter reference).',
+  invalid_delegate: 'Choose another enabled staff account (not yourself).',
+  lifecycle_unavailable: 'Staff changes are not available in this environment.',
   request_in_progress: 'This print request is already being processed. Reload the page to check.',
   reason_required: 'Enter a reason (at least 5 characters).',
   reprint_pending: 'A reprint is already waiting for approval for this ticket.',
@@ -255,6 +284,25 @@ const formErrors = {
   adapter_not_supported: 'Only the local test printer adapter is available.',
 };
 
+// Form fields to JSON. Plain names map to strings (as before); `name[]` collects every checked or filled value into an array;
+// `a.b` nests into an object; `data-split=","` turns one text field into a trimmed list.
+function formBody(form) {
+  const body = {};
+  for (const el of form.elements) {
+    if (!el.name || el.disabled || el.type === 'submit' || el.type === 'button') continue;
+    const many = el.name.endsWith('[]');
+    const path = el.name.replace(/\[\]$/, '').split('.');
+    let target = body;
+    for (const part of path.slice(0, -1)) target = target[part] ??= {};
+    const last = path.at(-1);
+    if (many) target[last] ??= [];
+    if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) continue;
+    const value = el.dataset.split ? el.value.split(el.dataset.split).map(v => v.trim()).filter(Boolean) : el.value;
+    if (many) target[last].push(value); else target[last] = value;
+  }
+  return body;
+}
+
 document.addEventListener('submit', async event => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.matches('[data-drawer-form]')) return;
@@ -268,7 +316,7 @@ document.addEventListener('submit', async event => {
   submit.disabled = true;
   try {
     const response = await fetch(form.action, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      body: JSON.stringify(formBody(form)) });
     const result = await response.json();
     if (!response.ok) {
       error.textContent = formErrors[result.error] ?? 'The change could not be saved. Try again.';

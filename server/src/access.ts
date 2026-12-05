@@ -93,6 +93,9 @@ export interface Store {
   request?(id: string): Promise<RosterRequest | null>;
   moveRequest?(id: string, from: RosterState[], patch: Partial<RosterRequest> & { state: RosterState }): Promise<RosterRequest | null>;
   holders?(permission: string, now: Date): Promise<Account[]>;
+  // Read views for the Staff and roster page (one institution; bounded). Absent => the page reports the roster as unavailable.
+  requestsAt?(institution: string): Promise<RosterRequest[]>;
+  staffAt?(institution: string): Promise<Account[]>;
   audit(event: Audit): Promise<void>;
 }
 export class AccessError extends Error {
@@ -399,6 +402,46 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       return { revoked: true as const };
     },
   };
+  // Staff and roster page. What each holder sees is scoped to the active assignment's temple and to what they may act on:
+  //   staff.roster.read             every assignment at the temple and every roster request there
+  //   roster.confirm / staff.assignment.approve / staff.invite / staff.assignment.propose  the requests they may act on (or proposed)
+  //   staff.session.end             station-bound (counter and gate) assignments only, for counter handover
+  //   roster.propose (vendor side)  only workers on the sponsor's own contract and the requests it proposed
+  // Contract roster references and duties are shown to roster readers and the owning vendor only. The read is evidenced.
+  async function rosterView(raw: string) {
+    const { account, session, assignment } = await context(raw);
+    if (!assignment) return deny(session.attemptId, 'roster_read', 403, 'assignment_required', account.personId);
+    const now = clock();
+    const own = grantedPermissions(assignment);
+    const place = { institution: assignment.institution, jurisdiction: assignment.jurisdiction, ...(assignment.station ? { station: assignment.station } : {}) };
+    const can = (permission: string) => own.includes(permission) && !!roleDecision(assignment, permission, place, account.personId, now);
+    const caps = {
+      read: can('staff.roster.read'), propose: can('staff.invite') || can('roster.propose'), vendor: can('roster.propose'), confirm: can('roster.confirm'),
+      approve: own.includes('staff.assignment.approve'), endSessions: can('staff.session.end'), offboard: can('staff.offboard'),
+    };
+    if (!Object.values(caps).some(Boolean)) {
+      return deny(session.attemptId, 'roster_read', 403, 'permission_denied', account.personId, { requestedInstitution: assignment.institution, ...snapshot(assignment) });
+    }
+    if (!store.requestsAt || !store.staffAt) return deny(session.attemptId, 'roster_read', 503, 'lifecycle_unavailable', account.personId);
+    const vendor = assignment.contract?.vendor;
+    const requests = (await store.requestsAt(assignment.institution)).filter(r =>
+      caps.read || r.proposedBy === account.personId || (caps.confirm && ['proposed', 'exception'].includes(r.state)) || (caps.approve && ['confirmed', 'exception'].includes(r.state)))
+      .filter(r => !caps.vendor || caps.read || r.proposedBy === account.personId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 100)
+      .map(r => ({ id: r.id, state: r.state, subjectAccountId: r.subjectAccountId, subject: r.subjectPersonId, role: r.role, permissions: r.permissions, station: r.station,
+        validUntil: r.validUntil, proposedBy: r.proposedBy, confirmedBy: r.confirmedBy, approvedBy: r.approvedBy, rejectedBy: r.rejectedBy, exceptionOwner: r.exceptionOwner,
+        renews: r.renews, createdAt: r.createdAt, ...(r.contract && (caps.read || r.contract.vendor === vendor) ? { contract: r.contract } : {}) }));
+    const staff = (await store.staffAt(assignment.institution)).filter(a => a.enabled).flatMap(a => a.assignments
+      .filter(x => x.institution === assignment.institution && !x.revoked && x.validFrom <= now && (!x.validUntil || x.validUntil > now))
+      .filter(x => caps.read || caps.offboard || (caps.endSessions && !!x.station) || (caps.vendor && x.contract?.vendor === vendor))
+      .map(x => ({ accountId: a.id, person: a.personId, assignmentId: x.id, role: x.role, station: x.station, validUntil: x.validUntil, self: a.id === account.id,
+        ...(x.delegation ? { delegatedBy: x.delegation.fromPersonId } : {}),
+        ...(x.contract && (caps.read || x.contract.vendor === vendor) ? { contract: { vendor: x.contract.vendor, rosterRef: x.contract.rosterRef, endsOn: x.contract.endsOn } } : {}) })))
+      .sort((a, b) => (a.station ?? '~').localeCompare(b.station ?? '~') || a.person.localeCompare(b.person) || a.role.localeCompare(b.role));
+    await record({ attemptId: session.attemptId, actor: account.personId, event: 'roster_read', outcome: 'allowed', ...snapshot(assignment), requestedInstitution: assignment.institution });
+    return { institution: assignment.institution, caps, requests, staff, delegable: own, maxDelegationDays: options.maxDelegationDays,
+      self: { accountId: account.id, person: account.personId, assignmentId: assignment.id, delegated: !!assignment.delegation, validUntil: assignment.validUntil } };
+  }
   const maxDelegationDays = options.maxDelegationDays;
   const endReasons = ['counter_handover', 'staff_transfer', 'offboarding', 'suspension'] as const;
   const lifecycle = {
@@ -607,6 +650,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     ...lifecycle,
     sweepExpired,
     roster,
+    rosterView,
     // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
     policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),
     async logout(raw: string, pending = '') {

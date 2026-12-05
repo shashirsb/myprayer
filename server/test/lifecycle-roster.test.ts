@@ -37,6 +37,8 @@ function world(accounts: Account[], options: { idleSeconds?: number } = {}, evid
     async request(id) { return requests.get(id) ?? null; },
     async moveRequest(id, from, patch) { const r = requests.get(id); if (!r || !from.includes(r.state)) return null; Object.assign(r, patch); return r; },
     async holders(permission) { return [...byId.values()].filter(a => a.enabled && a.assignments.some(x => x.permissions.includes(permission))); },
+    async requestsAt(institution) { return [...requests.values()].filter(r => r.institution === institution); },
+    async staffAt(institution) { return [...byId.values()].filter(a => a.assignments.some(x => x.institution === institution)); },
   };
   let n = 0;
   const access = makeAccess(store, {} as Providers, true, () => now, evidence, { devShortcut: true, newId: () => 'id' + (++n), ...options });
@@ -231,4 +233,49 @@ test('policy decisions are reported with their real state: unset, configured-not
   assert.ok(set.every(p => p.proposedApplied === false));
   const w = world([person('x')], { idleSeconds: 600 });
   assert.equal(w.access.policy().idleSeconds, 600); assert.equal(w.access.policy().maxDelegationDays, undefined);
+});
+
+test('staff and roster page view: each role sees only its scope at its own temple; contract details only to roster readers and the owning vendor; reads are evidenced', async () => {
+  const c = cast();
+  const reader = person('reader', asg('rr@a', 'grant-approver', 'temple-a', ['staff.roster.read']));
+  const supervisor = person('supervisor', asg('sup@a', 'ticketing-supervisor', 'temple-a', ['staff.session.end']));
+  const cashierA = person('cashier-a', asg('cash@a', 'cashier', 'temple-a', ['ticket.issue'], { station: 'counter-1' }), asg('eo-like@b', 'executive-officer', 'temple-b', ['temple.operations.read']));
+  const otherVendor = person('other-vendor', asg('ov@a', 'vendor-roster-sponsor', 'temple-a', ['roster.propose'], { contract: vendorContract({ vendor: 'vendor-2', rosterRef: 'ROSTER-2' }) }));
+  const contractor = person('contractor', asg('ct@a', 'cashier', 'temple-a', ['ticket.lookup'], { station: 'counter-2', contract: vendorContract() }));
+  const w = world([c.vendor, c.sponsor, c.approver, c.worker, c.admin, c.head, reader, supervisor, cashierA, otherVendor, contractor]);
+  const vs = await w.signIn('vendor-sponsor', 'vs@a');
+  const { requestId } = await w.access.roster.propose(vs, proposal());
+
+  const full = await w.access.rosterView(await w.signIn('reader', 'rr@a'));
+  assert.equal(full.caps.read, true);
+  assert.ok(full.requests.some(r => r.id === requestId && r.contract?.rosterRef === 'ROSTER-1'));
+  assert.ok(full.staff.some(s => s.person === 'cashier-a' && s.station === 'counter-1'));
+  assert.ok(!full.staff.some(s => s.role === 'executive-officer' && s.person === 'cashier-a'), 'another temple\'s assignment of the same person is not shown');
+
+  // Station staff only for a supervisor (counter handover), and no roster requests.
+  const sup = await w.access.rosterView(await w.signIn('supervisor', 'sup@a'));
+  assert.deepEqual(sup.staff.map(s => s.station).sort(), ['counter-1', 'counter-2']);
+  assert.equal(sup.requests.length, 0);
+  assert.ok(!sup.staff.some(s => s.contract), 'contract details are hidden from a supervisor');
+
+  // A vendor sees its own workers and requests; another vendor sees neither.
+  const own = await w.access.rosterView(vs);
+  assert.deepEqual(own.staff.filter(s => !s.self).map(s => s.person), ['contractor']);
+  assert.deepEqual(own.requests.map(r => r.id), [requestId]);
+  const other = await w.access.rosterView(await w.signIn('other-vendor', 'ov@a'));
+  assert.deepEqual([other.staff.filter(s => !s.self).length, other.requests.length], [0, 0]);
+
+  // Deciders see what they can act on: the sponsor the proposed request, the approver nothing until it is confirmed.
+  const sponsor = await w.signIn('temple-sponsor', 'ts@a');
+  assert.deepEqual((await w.access.rosterView(sponsor)).requests.map(r => r.state), ['proposed']);
+  const approver = await w.signIn('approver', 'ga@a');
+  assert.equal((await w.access.rosterView(approver)).requests.length, 0);
+  await w.access.roster.confirm(sponsor, requestId);
+  assert.deepEqual((await w.access.rosterView(approver)).requests.map(r => r.state), ['confirmed']);
+
+  // No roster or lifecycle permission: refused and evidenced.
+  await assert.rejects(w.access.rosterView(await w.signIn('cashier-a', 'cash@a')), { status: 403 });
+  const all = await w.evidence.all();
+  assert.ok(all.some(e => e.action === 'roster_read' && e.outcome === 'denied' && e.actor === 'cashier-a'));
+  assert.ok(all.filter(e => e.action === 'roster_read' && e.outcome === 'allowed').length >= 6);
 });

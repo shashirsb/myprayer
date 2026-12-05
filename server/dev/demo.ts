@@ -55,6 +55,10 @@ export const demoCatalogueReviewer = 'demo-catalogue-reviewer';
 export const demoTicketingSupervisor = 'demo-ticketing-supervisor';
 export const demoSecondCounter = 'demo-second-counter';
 export const demoFinanceApprover = 'demo-finance-approver';
+// Staff and roster personas (illustrative roles; three different people so propose -> confirm -> approve keeps separation of duties).
+export const demoAccessAdmin = 'demo-access-admin';
+export const demoTempleSponsor = 'demo-temple-sponsor';
+export const demoGrantApprover = 'demo-grant-approver';
 export { demoAssignments, demoTemples };
 
 function demoAssignments(): Assignment[] {
@@ -148,12 +152,17 @@ export function demoPersonas(env: Record<string, string | undefined>) {
     id: demoFinanceApprover, personId: demoFinanceApprover, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: approvalPlaces.map(place => assignmentFor('finance-approver', place)),
   };
-  const accounts = new Map([[account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
+  const persona = (id: string, role: string): Account => ({ id, personId: id, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: approvalPlaces.map(place => assignmentFor(role, place)) });
+  const accessAdmin = persona(demoAccessAdmin, 'access-administrator');
+  const templeSponsor = persona(demoTempleSponsor, 'temple-sponsor');
+  const grantApprover = persona(demoGrantApprover, 'grant-approver');
+  const accounts = new Map([[accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
     [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer]]);
   const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster().temples.map(t => t.institution).concat(temples.map(t => t.institution)))
     : syntheticDevices(demoTemples.map(t => t.institution), 'counter-demo-', 'printer-demo-');
   const oversightTemples: TempleSummary[] = syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples;
-  const extraLogins = [demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover];
+  const extraLogins = [demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover];
   return { account, accounts, extraLogins, deviceFixture, oversightTemples };
 }
 
@@ -183,7 +192,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const credentials: CredentialStore = {
     async find(field, value) {
       if (field === 'login' && value === demoApprover) return approverCredential;
-      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover].includes(value)) return { accountId: value, login: value, passwordHash };
+      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover].includes(value)) return { accountId: value, login: value, passwordHash };
       return (field === 'login' ? credential.login : credential.demoOtpPhone) === value ? credential : null;
     },
     async limit(key, now, maximum) { const slot = key + ':' + Math.floor(now.getTime() / 60000); const count = (limits.get(slot) ?? 0) + 1; limits.set(slot, count); return count <= maximum; },
@@ -291,6 +300,7 @@ if (import.meta.main) {
     console.log('Tariff approver login: ' + demoApprover + ' (same local demo password)');
     console.log('Registry logins: ' + demoRegistryOperator + ', ' + demoRegistryApprover + ' (same local demo password)');
     console.log('Catalogue logins: ' + demoCataloguePublisher + ', ' + demoCatalogueReviewer + ' (same local demo password)');
+    console.log('Staff and roster logins: ' + demoAccessAdmin + ' (propose), ' + demoTempleSponsor + ' (confirm), ' + demoGrantApprover + ' (approve) (same local demo password)');
     console.log('Reprint approver login: ' + demoTicketingSupervisor + '; other-counter cashier: ' + demoSecondCounter + '; refund approver: ' + demoFinanceApprover + ' (same local demo password)');
     console.log('Assignments: ' + demoAssignments().map(a => a.id).join(', '));
   }, error => { console.error(String(error instanceof Error ? error.message : error)); process.exitCode = 1; });

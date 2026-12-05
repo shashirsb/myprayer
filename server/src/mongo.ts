@@ -65,6 +65,8 @@ export async function mongoStore(db: Db): Promise<Store> {
     request: id => requests.findOne({ id }),
     async moveRequest(id, from, patch) { return requests.findOneAndUpdate({ id, state: { $in: from } }, { $set: patch }, { returnDocument: 'after' }); },
     holders: (permission, _now) => accounts.find({ enabled: true, 'assignments.permissions': permission }).limit(500).toArray(),
+    requestsAt: institution => requests.find({ institution }).sort({ createdAt: -1 }).limit(200).toArray(),
+    staffAt: institution => accounts.find({ 'assignments.institution': institution }).limit(500).toArray(),
     async revokeAssignment(accountId, assignmentId) {
       return (await accounts.updateOne({ id: accountId }, { $set: { 'assignments.$[a].revoked': true } }, { arrayFilters: [{ 'a.id': assignmentId }] })).modifiedCount === 1;
     },

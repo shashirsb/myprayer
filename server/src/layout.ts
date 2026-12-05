@@ -51,17 +51,18 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup) {
 }
 
 export type ShellContext = { workspace: 'temple' | 'ministry'; workspaceLabel: string; place: string; role: string };
-export function identityGroup(workspace: 'temple' | 'ministry'): NavGroup {
+export function identityGroup(workspace: 'temple' | 'ministry', staff = false): NavGroup {
   return { id: 'identity', label: 'Identity & Access', icon: 'identity', links: [
     { label: 'Your access', href: '/' + workspace + '/access' },
+    ...(staff ? [{ label: 'Staff and roster', href: '/' + workspace + '/staff' }] : []),
     { label: 'My assignment', href: '/staff/sign-in?manage' },
     { label: 'Sign out', href: '/staff/sign-in?signout' },
   ] };
 }
 
 // The page frame. `main` is already-rendered content; `drawer` an optional aside rendered after it (deep link).
-export function shell(options: { title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string }) {
-  const { title, context, nav, current, main, drawer, scripts = [], mainClass } = options;
+export function shell(options: { title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean }) {
+  const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false } = options;
   const home = '/' + context.workspace;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
@@ -71,7 +72,7 @@ export function shell(options: { title: string; context: ShellContext; nav: NavG
 <a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a><span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
 <p class="topbar-context"><span class="topbar-place">${escapeHtml(context.place)}</span><span class="topbar-role">${escapeHtml(context.role)}</span></p>
 <nav class="topbar-account" aria-label="Account"><a href="/staff/sign-in?manage">My assignment</a><a href="/staff/sign-in?signout">Sign out</a></nav></header>
-<div class="frame">${sidebar(nav, current, identityGroup(context.workspace))}<div class="scrim" data-scrim hidden></div>
+<div class="frame">${sidebar(nav, current, identityGroup(context.workspace, staff))}<div class="scrim" data-scrim hidden></div>
 <main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${main}</main></div>
 <footer class="footer"><p>MyPrayer · Karnataka HRI&amp;CE · local synthetic build</p></footer>
 ${drawer ?? ''}</body></html>`;

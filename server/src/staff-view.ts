@@ -1,0 +1,112 @@
+// Staff and roster page (temple workspace). Renders the scoped view from access.rosterView and posts to the existing roster and
+// lifecycle endpoints; every rule (scope, separation of duties, authority instruments, idempotency, session ending) stays in access.ts.
+// Each propose form carries a request key minted for this page load, so a retried submission returns the same request.
+import { randomBytes } from 'node:crypto';
+import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
+import { chip, table } from './layout.ts';
+import { roleTemplate } from './roles.ts';
+
+type View = {
+  caps: { read: boolean; propose: boolean; vendor: boolean; confirm: boolean; approve: boolean; endSessions: boolean; offboard: boolean };
+  requests: { id: string; state: string; subjectAccountId: string; subject: string; role: string; permissions: string[]; station?: string; validUntil: Date;
+    proposedBy: string; confirmedBy?: string; approvedBy?: string; rejectedBy?: string; exceptionOwner?: string; createdAt: Date; contract?: { rosterRef: string; duties: string[]; endsOn: Date } }[];
+  staff: { accountId: string; person: string; assignmentId: string; role: string; station?: string; validUntil?: Date; self: boolean; delegatedBy?: string; contract?: { vendor: string; rosterRef: string; endsOn: Date } }[];
+  delegable: string[]; maxDelegationDays?: number;
+  self: { accountId: string; person: string; assignmentId: string; delegated: boolean; validUntil?: Date };
+};
+export const staffUrl = '/temple/staff';
+// Counter and gate roles offered in the propose form (the roster this page manages). Vendors may only propose non-privileged roles.
+const counterRoles = ['cashier', 'print-operator', 'gate-verifier', 'ticketing-supervisor', 'accountant'];
+const day = (d?: Date) => d ? new Date(d).toISOString().slice(0, 10) : '—';
+const key = () => 'ros-' + randomBytes(12).toString('base64url');
+const stateTone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { approved: 'ok', confirmed: 'neutral', proposed: 'neutral', exception: 'warn', rejected: 'danger' };
+const form = (name: string, action: string, fields: string, label: string, extra = '') =>
+  `<form class="inline-form" data-drawer-form data-form="${name}" action="${action}" method="post"${extra}>${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
+const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
+const reasonSelect = (label: string, options: string[]) => `<label><span class="sr-only">${label}</span><select name="reason" required>` +
+  options.map(o => `<option value="${o}">${o.replaceAll('_', ' ')}</option>`).join('') + '</select></label>';
+
+function proposeForm(view: View) {
+  const accounts = [...new Map(view.staff.filter(s => !s.self).map(s => [s.accountId, s.person])).entries()];
+  const permissions = [...new Set(counterRoles.flatMap(r => [...roleTemplate(r)]))].sort();
+  const cashier = new Set(roleTemplate('cashier'));
+  const nextYear = new Date(Date.now() + 180 * 86400_000).toISOString().slice(0, 10);
+  return `<form data-drawer-form data-form="roster-propose" action="/v1/roster/propose" method="post">${hidden('key', key())}` +
+    `<label>Staff account <input name="account" required maxlength="160" list="staff-accounts" autocomplete="off" spellcheck="false"></label>` +
+    `<datalist id="staff-accounts">${accounts.map(([id, person]) => `<option value="${escapeHtml(id)}">${escapeHtml(person)}</option>`).join('')}</datalist>` +
+    `<label>Role <select name="role">${counterRoles.map(r => `<option value="${r}"${r === 'cashier' ? ' selected' : ''}>${r}</option>`).join('')}</select></label>` +
+    `<fieldset><legend>Permissions (only ones the role can hold)</legend>${permissions.map(p =>
+      `<label class="check"><input type="checkbox" name="permissions[]" value="${p}"${cashier.has(p) ? ' checked' : ''}> ${p}</label>`).join('')}</fieldset>` +
+    `<label>Counter or gate (station) <input name="station" maxlength="120" placeholder="counter-demo-02" autocomplete="off" spellcheck="false"></label>` +
+    `<label>Assignment ends <input type="date" name="validUntil" required value="${nextYear}"></label>` +
+    (view.caps.vendor ? `<fieldset><legend>Contract</legend><label>Roster reference <input name="contract.rosterRef" required maxlength="80"></label>` +
+      `<label>Duties (comma separated) <input name="contract.duties" data-split="," required maxlength="400"></label>` +
+      `<label>Contract ends <input type="date" name="contract.endsOn" required></label></fieldset>` : '') +
+    `<button type="submit">Propose assignment</button><p role="alert" data-form-error></p></form>`;
+}
+
+function requestActions(view: View, r: View['requests'][number]) {
+  const out: string[] = [];
+  if (view.caps.confirm && r.state === 'proposed' && r.proposedBy !== view.self.person) out.push(form('roster-confirm', '/v1/roster/confirm', hidden('request', r.id), 'Confirm'));
+  if (view.caps.approve && (r.state === 'confirmed' || r.state === 'exception') && r.confirmedBy !== view.self.person && r.proposedBy !== view.self.person)
+    out.push(form('roster-approve', '/v1/roster/approve', hidden('request', r.id), 'Approve'));
+  if ((view.caps.confirm && r.state === 'proposed') || (view.caps.approve && (r.state === 'confirmed' || r.state === 'exception')))
+    out.push(form('roster-reject', '/v1/roster/reject', hidden('request', r.id), 'Reject'));
+  if (view.caps.confirm && r.state === 'exception') out.push(form('roster-reroute', '/v1/roster/reroute', hidden('request', r.id), 'Re-route'));
+  return out.join('');
+}
+
+function staffActions(view: View, s: View['staff'][number], institution: string) {
+  const out: string[] = [];
+  if (s.self) return '<span class="muted">You</span>';
+  if (view.caps.endSessions) out.push(form('end-sessions', '/v1/lifecycle/end-sessions', hidden('account', s.accountId) + hidden('institution', institution) +
+    (s.station ? hidden('station', s.station) : '') + reasonSelect('Reason for ending sessions of ' + s.person, ['counter_handover', 'staff_transfer', 'suspension', 'offboarding']), 'End sessions'));
+  if (view.caps.offboard && !s.delegatedBy) out.push(form('revoke-assignment', '/v1/lifecycle/revoke-assignment', hidden('account', s.accountId) + hidden('assignment', s.assignmentId) +
+    reasonSelect('Reason for ending assignment ' + s.assignmentId, ['offboarding', 'staff_transfer', 'suspension', 'counter_handover']), 'End assignment'));
+  if (s.delegatedBy && (s.delegatedBy === view.self.person || view.caps.offboard)) out.push(form('revoke-delegation', '/v1/lifecycle/revoke-delegation', hidden('account', s.accountId) + hidden('assignment', s.assignmentId), 'Withdraw acting assignment'));
+  if (view.caps.vendor && s.contract) out.push(form('roster-withdraw', '/v1/roster/withdraw', hidden('account', s.accountId) + hidden('assignment', s.assignmentId), 'Withdraw from roster'));
+  return out.join('');
+}
+
+function delegateForm(view: View) {
+  if (view.self.delegated) return '<p class="note">You are acting under a delegation, which cannot be delegated again.</p>';
+  const accounts = [...new Map(view.staff.filter(s => !s.self).map(s => [s.accountId, s.person])).entries()];
+  const max = new Date(Date.now() + (view.maxDelegationDays ?? 30) * 86400_000).toISOString().slice(0, 10);
+  return `<form data-drawer-form data-form="delegate" action="/v1/lifecycle/delegate" method="post">` +
+    `<label>Acting for you <select name="account" required>${accounts.map(([id, person]) => `<option value="${escapeHtml(id)}">${escapeHtml(person)}</option>`).join('')}</select></label>` +
+    `<fieldset><legend>Permissions to delegate</legend>${view.delegable.map(p => `<label class="check"><input type="checkbox" name="permissions[]" value="${escapeHtml(p)}"> ${escapeHtml(p)}</label>`).join('')}</fieldset>` +
+    `<label>Ends <input type="date" name="validUntil" required max="${max}"></label>` +
+    `<label>Instrument (order or letter reference) <input name="instrument" required minlength="3" maxlength="120" autocomplete="off"></label>` +
+    `<button type="submit">Delegate</button><p role="alert" data-form-error></p></form>`;
+}
+
+export function staffPage(templeName: string, institution: string, view: View | { unavailable: true }): Panel {
+  if ('unavailable' in view) return panel({ id: 'page-title', title: 'Staff and roster', subtitle: templeName, close: '/temple',
+    body: '<p class="note" data-roster-unavailable>Staff changes are not available in this environment (no roster store).</p>' });
+  const scope = view.caps.read ? 'All staff assignments at this temple.' : view.caps.vendor ? 'Workers on your own contract.' : view.caps.endSessions ? 'Counter and gate staff (station assignments) at this temple.' : 'Requests awaiting your decision.';
+  const requests = table({
+    caption: 'Roster requests', attrs: 'data-roster-requests',
+    head: ['Requested', 'Person', 'Role and station', 'Ends', 'State', 'Decision'],
+    rows: view.requests.map(r => [escapeHtml(day(r.createdAt)), escapeHtml(r.subject),
+      `${escapeHtml(r.role)}${r.station ? ` <span class="muted">${escapeHtml(r.station)}</span>` : ''}${r.contract ? `<br><span class="muted">contract ${escapeHtml(r.contract.rosterRef)}</span>` : ''}`,
+      escapeHtml(day(r.validUntil)),
+      `<span data-request-state="${escapeHtml(r.state)}" data-request="${escapeHtml(r.id)}">${chip(r.state, stateTone[r.state] ?? 'neutral')}</span><br><span class="muted">by ${escapeHtml(r.proposedBy)}` +
+        `${r.confirmedBy ? ', confirmed ' + escapeHtml(r.confirmedBy) : ''}${r.approvedBy ? ', approved ' + escapeHtml(r.approvedBy) : ''}${r.rejectedBy ? ', rejected ' + escapeHtml(r.rejectedBy) : ''}` +
+        `${r.exceptionOwner ? ', exception owner ' + escapeHtml(r.exceptionOwner) : ''}</span>`,
+      requestActions(view, r)]),
+    empty: 'No roster requests.',
+  });
+  const staff = table({
+    caption: 'Staff assignments', attrs: 'data-roster-staff',
+    head: ['Person', 'Role', 'Counter or gate', 'Ends', 'Actions'],
+    rows: view.staff.map(s => [escapeHtml(s.person), `${escapeHtml(s.role)}${s.delegatedBy ? ` <span class="muted">acting for ${escapeHtml(s.delegatedBy)}</span>` : ''}` +
+      `${s.contract ? `<br><span class="muted">${escapeHtml(s.contract.vendor)} · ${escapeHtml(s.contract.rosterRef)}</span>` : ''}`,
+      escapeHtml(s.station ?? '—'), escapeHtml(day(s.validUntil)), `<div data-staff-actions="${escapeHtml(s.assignmentId)}">${staffActions(view, s, institution)}</div>`]),
+    empty: 'No staff in your view.',
+  });
+  return panel({ id: 'page-title', title: 'Staff and roster', subtitle: templeName, close: '/temple',
+    body: `<p class="note">${escapeHtml(scope)} Proposals need a different person to confirm and an independent grant approver; ending sessions or an assignment signs the person out everywhere. Every action is evidenced.</p>` +
+      (view.caps.propose ? `<h3>Propose an assignment</h3>${proposeForm(view)}` : '') +
+      `<h3>Roster requests</h3>${requests}<h3>Staff</h3>${staff}` +
+      `<h3>Delegate your assignment</h3>${delegateForm(view)}` });
+}

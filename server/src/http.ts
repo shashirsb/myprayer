@@ -6,6 +6,8 @@ import type { TempleCaps } from './temple.ts';
 import type { Panel } from './drawer.ts';
 import { drawer as panel } from './drawer.ts';
 import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
+import { counterPage, counterUrl } from './counter-view.ts';
+import { staffPage } from './staff-view.ts';
 import { changeUrl, entryUrl, ministryRegistryDrawer, templeSettingsDrawer, templeSettingsUrl } from './registry-drawer.ts';
 import type { makeRegistry } from './registry.ts';
 import type { makeOfferings } from './offerings.ts';
@@ -133,7 +135,7 @@ function counterPanel(templeName: string) {
     body: '<p class="note">Open a hold to take payment, issue the receipt, print the tickets on this counter\'s printer and request a reprint or refund.</p>' +
       '<form class="filters" method="get" action="/temple/counter" data-hold-lookup role="search" aria-label="Open a hold"><label>Hold reference <input name="hold" required maxlength="64" spellcheck="false" autocomplete="off"></label>' +
       '<button type="submit">Open hold</button></form>' +
-      '<p class="note">Holds are created by the booking channel (<code>POST /v1/ticketing/holds</code>); there is no screen to create one here yet.</p>' });
+      '<p class="note">Holds are created at the counter by cashiers (ticket.issue).</p>' });
 }
 
 export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>, slots?: ReturnType<typeof makeSlots>, bookings?: ReturnType<typeof makeBookings>, printing?: ReturnType<typeof makePrinting>, admission?: ReturnType<typeof makeAdmission>, refunds?: ReturnType<typeof makeRefunds> & { scriptProvider?(outcome: string): void },
@@ -161,6 +163,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       exceptions: !!admission && has('admission.exception.approve', 'admission.exception.record'),
       refunds: !!refunds && has('refund.approve', 'refund.request'), finance: !!refunds && has('finance.reconcile'),
       devices: !!deviceAdmin && has('device.register', 'device.manage'), audit: !!evidence && has('audit.read'),
+      // Staff and roster page: any roster or staff-lifecycle permission (the service scopes what each one sees).
+      staff: has('staff.roster.read', 'staff.invite', 'staff.assignment.approve', 'roster.propose', 'roster.confirm', 'staff.session.end', 'staff.offboard'),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
     return { active, caps, groups, name: record?.name ?? active.institution };
@@ -296,6 +300,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!caps.counter) return notFound();
           const hold = query.get('hold');
           if (hold) { res.writeHead(302, { location: holdUrl(hold.trim()), 'cache-control': 'no-store' }); return res.end(); }
+          // Cashiers (ticket.issue) get the counter board; other counter roles keep the hold lookup.
+          if (slots && active.permissions.includes('ticket.issue')) return page(counterPage(name, await slots.counterBoard(session), true));
           return page(counterPanel(name));
         }
         if (a === 'counter' && b === 'holds' && c && !d) {
@@ -337,6 +343,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (a === 'devices' && !b) {
           if (!deviceAdmin || !caps.devices) return notFound();
           return page(devicesDrawer(await deviceAdmin.overview(session), gateDevices ? await gateDevices.overview(session) : null), undefined, ['/staff/gate.js']);
+        }
+        if (a === 'staff' && !b) {
+          if (!caps.staff) return notFound();
+          const view = await access.rosterView(session).catch(error => {
+            if (error instanceof AccessError && error.status === 503) return { unavailable: true as const };
+            throw error;
+          });
+          return page(staffPage(name, active.institution, view));
         }
         if (a === 'access' && !c) {
           if (!b) return page(accessPanel(active, name));
@@ -751,9 +765,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           if (path === '/v1/ticketing/holds') {
             const result = await slots.createHold(session, body);
-            return respond(res, result.replayed ? 200 : 201, result);
+            return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: holdUrl(result.hold.id) });
           }
-          return respond(res, 200, await slots.releaseHold(session, body));
+          return respond(res, 200, { ...await slots.releaseHold(session, body), drawerUrl: counterUrl });
         }
         case '/v1/catalogue/definitions':
         case '/v1/catalogue/definitions/withdraw':
