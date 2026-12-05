@@ -6,7 +6,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import test from 'node:test';
 import { demoLogin, demoSecondCounter, demoTicketingSupervisor } from '../dev/demo.ts';
-import { batchMessage } from '../src/gate-devices.ts';
+import { batchMessage, retiredKeyGraceSeconds, rotationMessage } from '../src/gate-devices.ts';
 import { bookingWorld } from './booking-world.ts';
 import type { T } from './booking-world.ts';
 
@@ -239,4 +239,136 @@ test('revocation and scope: a revoked device, another gate or another temple can
   assert.match(page, new RegExp(`data-gate-device="${d.id}" data-gate-device-status="revoked"`));
   assert.match(page, /Tablet lost at gate 1/);
   assert.ok(!page.includes(db.id));
+});
+
+test('enrollment codes: outstanding codes are listed (never the code itself) and can be cancelled with a reason; cancelled, used, expired or foreign codes are refused; cancel and enroll race to exactly one winner', async () => {
+  const w = await world();
+  const { h } = w;
+  const issue = async (t: T = 'a', name = 'Spare tablet') => (await h.request('/v1/gate-devices/codes', w.support[t], { gate: 'syn-counter-01', name })).json();
+  const one = await issue(), two = await issue('a', 'Second tablet'), foreign = await issue('b', 'Temple B tablet');
+  const overview = (await h.request('/v1/gate-devices', w.support.a)).json();
+  assert.equal(overview.codes.length, 2, 'only this temple\'s outstanding codes');
+  assert.ok(!JSON.stringify(overview).includes(one.code) && !JSON.stringify(overview).includes(two.code), 'codes are never shown again');
+  const ref = (name: string) => overview.codes.find((c: { name: string }) => c.name === name).ref as string;
+  assert.match((await h.request('/temple/devices', w.support.a)).text, new RegExp(`data-enrollment-code="${ref('Spare tablet')}"`));
+
+  // Refusals: reason, role, another temple's code (answers like a missing one).
+  assert.equal((await h.request('/v1/gate-devices/codes/cancel', w.support.a, { code: ref('Spare tablet') })).json().error, 'reason_required');
+  assert.equal((await h.request('/v1/gate-devices/codes/cancel', w.gate.a, { code: ref('Spare tablet'), reason: 'Not mine to cancel' })).status, 403);
+  const foreignRef = (await h.request('/v1/gate-devices', w.support.b)).json().codes[0].ref;
+  assert.equal((await h.request('/v1/gate-devices/codes/cancel', w.support.a, { code: foreignRef, reason: 'Other temple code' })).status, 404);
+
+  // Cancel by a supervisor (device.manage); a duplicate cancel is refused; the cancelled code cannot enroll.
+  const cancelled = await h.request('/v1/gate-devices/codes/cancel', w.supervisor, { code: ref('Spare tablet'), reason: 'Tablet not delivered' });
+  assert.deepEqual([cancelled.status, cancelled.json().status, cancelled.json().drawerUrl], [200, 'cancelled', '/temple/devices']);
+  assert.equal((await h.request('/v1/gate-devices/codes/cancel', w.support.a, { code: ref('Spare tablet'), reason: 'Cancel again' })).json().error, 'code_not_outstanding');
+  const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const jwk = publicKey.export({ format: 'jwk' });
+  const key = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y };
+  assert.equal((await h.request('/v1/gate-devices/enroll', w.gate.a, { code: one.code, publicKey: key })).json().error, 'invalid_code');
+
+  // Concurrent cancel and enrollment of the same code: exactly one wins; the other is refused.
+  const [c, e] = await Promise.all([h.request('/v1/gate-devices/codes/cancel', w.support.a, { code: ref('Second tablet'), reason: 'Race with enrollment' }),
+    h.request('/v1/gate-devices/enroll', w.gate.a, { code: two.code, publicKey: key })]);
+  assert.equal([c.status === 200, e.status === 201].filter(Boolean).length, 1, `cancel ${c.status} enroll ${e.status}`);
+  // Concurrent duplicate cancels of a fresh code: one 200, one 409.
+  await issue('a', 'Third tablet');
+  const third = (await h.request('/v1/gate-devices', w.support.a)).json().codes.find((x: { name: string }) => x.name === 'Third tablet').ref;
+  const both = await Promise.all([1, 2].map(i => h.request('/v1/gate-devices/codes/cancel', w.support.a, { code: third, reason: 'Duplicate cancel ' + i })));
+  assert.deepEqual(both.map(r => r.status).sort(), [200, 409]);
+  // An expired code is not outstanding and cannot be cancelled; temple B's code is untouched.
+  await issue('a', 'Fourth tablet');
+  const fourth = (await h.request('/v1/gate-devices', w.support.a)).json().codes.find((x: { name: string }) => x.name === 'Fourth tablet').ref;
+  h.advance(11 * 60_000);
+  assert.equal((await h.request('/v1/gate-devices', w.support.a)).json().codes.length, 0);
+  assert.equal((await h.request('/v1/gate-devices/codes/cancel', w.support.a, { code: fourth, reason: 'Expired already' })).json().error, 'code_not_outstanding');
+  assert.equal([...h.gateDeviceStore.enrollments.values()].find(x => x.institution === 'syn-temple-b')!.cancelledAt, undefined);
+  void foreign;
+  const evidence = await w.events('ticketing.gate_device.enrollment_code.cancel');
+  assert.equal(evidence.filter(x => x.outcome === 'allowed').length, 1 + (c.status === 200 ? 1 : 0) + 1);
+  for (const r of ['reason_required', 'permission_denied', 'not_found', 'code_not_outstanding']) assert.ok(evidence.some(x => x.reason === r), r);
+});
+
+test('key rotation: the enrolled device proves both keys; batches it signed before rotating stay valid under the retired key; the old key cannot sign new numbers; retries, races and scope are handled; audited', async () => {
+  const w = await world();
+  const { h } = w;
+  const [t1, t2, t3] = await w.tickets('a', 3);
+  const d = await w.enroll();
+  w.toWindow();
+  assert.equal((await w.upload(w.signed(d, 1, [w.scan(t1.qr)]))).status, 200);
+  const backlog = w.signed(d, 2, [w.scan(t2.qr)]);              // signed offline with the old key, not yet uploaded
+  const next = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const jwk = next.publicKey.export({ format: 'jwk' });
+  const newKey = { kty: jwk.kty, crv: jwk.crv, x: jwk.x as string, y: jwk.y as string };
+  const rotation = (over: Partial<{ rotationId: string; keyVersion: number; nextBatchSeq: number; oldKey: typeof d.privateKey; newPriv: typeof d.privateKey; publicKey: typeof newKey }> = {}) => {
+    const r = { rotationId: 'rot-0000001', keyVersion: 1, nextBatchSeq: 3, publicKey: newKey, oldKey: d.privateKey, newPriv: next.privateKey, ...over };
+    const message = Buffer.from(rotationMessage({ institution: d.institution, gate: d.gate, deviceId: d.id, ...r }));
+    return { device: d.id, rotationId: r.rotationId, keyVersion: r.keyVersion, nextBatchSeq: r.nextBatchSeq, publicKey: r.publicKey,
+      oldSignature: sign('sha256', message, { key: r.oldKey, dsaEncoding: 'ieee-p1363' }).toString('base64url'),
+      newSignature: sign('sha256', message, { key: r.newPriv, dsaEncoding: 'ieee-p1363' }).toString('base64url') };
+  };
+  const rotate = (body: object, who = w.gate.a) => h.request('/v1/gate-devices/rotate', who, body);
+
+  // Refusals before any change: wrong old key, scope (other gate, other temple, no admission role), bad numbers, reusing the current key.
+  const stranger = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey;
+  assert.equal((await rotate(rotation({ oldKey: stranger }))).json().error, 'invalid_signature');
+  assert.equal((await rotate(rotation({ newPriv: stranger }))).json().error, 'invalid_signature', 'possession of the new key is proved too');
+  assert.equal((await rotate(rotation(), w.otherGate)).json().error, 'device_gate_mismatch');
+  assert.equal((await rotate(rotation(), w.gate.b)).json().error, 'unknown_device');
+  assert.equal((await rotate(rotation(), w.supervisor)).status, 403);
+  assert.equal((await rotate(rotation({ nextBatchSeq: 1 }))).json().error, 'invalid_rotation');
+  assert.equal((await rotate(rotation({ keyVersion: 2 }))).json().error, 'stale_version');
+  const currentJwk = h.gateDeviceStore.devicesById.get('syn-temple-a|' + d.id)!.publicKey;
+  assert.equal((await rotate(rotation({ publicKey: { ...currentJwk }, newPriv: d.privateKey }))).json().error, 'key_reused');
+  assert.equal(h.gateDeviceStore.devicesById.get('syn-temple-a|' + d.id)!.keyVersion ?? 1, 1, 'nothing changed');
+
+  // Two different rotations race from the same key version: exactly one wins.
+  const other = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const ojwk = other.publicKey.export({ format: 'jwk' });
+  const [r1, r2] = await Promise.all([rotate(rotation()), rotate(rotation({ rotationId: 'rot-0000002', publicKey: { kty: ojwk.kty, crv: ojwk.crv, x: ojwk.x as string, y: ojwk.y as string }, newPriv: other.privateKey }))]);
+  assert.deepEqual([r1.status, r2.status].sort(), [200, 409]);
+  const winner = r1.status === 200 ? { body: r1, priv: next.privateKey, id: 'rot-0000001' } : { body: r2, priv: other.privateKey, id: 'rot-0000002' };
+  assert.deepEqual([winner.body.json().device.keyVersion, winner.body.json().device.keyFromSeq], [2, 3]);
+  // A retry of the winning rotation answers the same and changes nothing.
+  const retry = await rotate(winner.id === 'rot-0000001' ? rotation() : rotation({ rotationId: 'rot-0000002', publicKey: { kty: ojwk.kty, crv: ojwk.crv, x: ojwk.x as string, y: ojwk.y as string }, newPriv: other.privateKey }));
+  assert.deepEqual([retry.status, retry.json().device.replayed, retry.json().device.keyVersion], [200, true, 2]);
+
+  // The backlog signed with the old key (batch 2 < 3) is accepted; the old key cannot sign batch 3; the new key can.
+  const accepted = await w.upload(backlog);
+  assert.equal(accepted.status, 200, accepted.text);
+  assert.equal(accepted.json().results[0].outcome, 'admitted');
+  assert.equal((await w.upload(w.signed(d, 3, [w.scan(t3.qr)]))).json().error, 'invalid_signature');
+  const fresh = await w.upload(w.signed({ ...d, privateKey: winner.priv }, 3, [w.scan(t3.qr)]));
+  assert.equal(fresh.status, 200, fresh.text);
+  const rotated = (await w.events('ticketing.gate_device.rotate_key')).filter(e => e.outcome === 'allowed');
+  assert.equal(rotated.length, 2, 'the rotation and its replay');
+  assert.equal(rotated[0].detail?.oldKeyVersion, 1);
+  assert.ok((await w.events('ticketing.gate_device.batch')).some(e => e.outcome === 'allowed' && e.detail?.retiredKey === true && e.detail?.batchSeq === 2));
+  assert.match((await h.request('/temple/devices', w.supervisor)).text, /data-key-version="2"/);
+});
+
+test('key rotation: a retired key\'s batch after the grace period is kept as quarantined evidence, never decided; revocation still stops every key', async () => {
+  const w = await world();
+  const { h } = w;
+  const [t1, t2] = await w.tickets('a', 2);
+  const d = await w.enroll();
+  w.toWindow();
+  const late = w.signed(d, 1, [w.scan(t1.qr)]);                   // signed with key v1, kept offline
+  const next = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const jwk = next.publicKey.export({ format: 'jwk' });
+  const message = Buffer.from(rotationMessage({ institution: d.institution, gate: d.gate, deviceId: d.id, rotationId: 'rot-grace-01', keyVersion: 1, nextBatchSeq: 2, publicKey: { x: jwk.x as string, y: jwk.y as string } }));
+  const body = { device: d.id, rotationId: 'rot-grace-01', keyVersion: 1, nextBatchSeq: 2, publicKey: { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y },
+    oldSignature: sign('sha256', message, { key: d.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url'), newSignature: sign('sha256', message, { key: next.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url') };
+  assert.equal((await h.request('/v1/gate-devices/rotate', w.gate.a, body)).status, 200);
+  h.advance(retiredKeyGraceSeconds * 1000 + 60_000);
+  h.resetSessions();
+  const gate = await h.signIn(demoLogin, 'gate-verifier@temple-a');
+  const refused = await w.upload(late, gate);
+  assert.equal(refused.json().error, 'retired_key_expired');
+  assert.equal((w.h.printStore.ticketsById.get(t1.id) as { admittedAt?: string }).admittedAt, undefined, 'nothing decided');
+  assert.equal([...h.gateDeviceStore.quarantines.values()].filter(q => q.deviceId === d.id).length, 1, 'kept as quarantined evidence');
+  // Revocation stops the current key too.
+  const supervisor = await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-a');
+  assert.equal((await h.request('/v1/gate-devices/revoke', supervisor, { device: d.id, reason: 'Rotated device retired' })).status, 200);
+  assert.equal((await w.upload(w.signed({ ...d, privateKey: next.privateKey }, 2, [w.scan(t2.qr)]), gate)).json().error, 'device_revoked');
 });

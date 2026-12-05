@@ -12,9 +12,22 @@ export function memoryGateDevices(evidence?: EvidenceLog): GateDeviceStore & { d
     async devices(institution) { return [...devicesById.values()].filter(d => d.institution === institution).map(copy); },
     async device(institution, id) { return copy(devicesById.get(key(institution, id)) ?? null); },
     async insertEnrollment(e) { enrollments.set(e.digest, copy(e)); },
+    async enrollmentsAt(institution) { return [...enrollments.values()].filter(e => e.institution === institution).map(copy); },
+    async cancelEnrollment(institution, digest, now, patch) {
+      const e = enrollments.get(digest);
+      if (!e || e.institution !== institution || e.usedAt || e.cancelledAt || e.expiresAt <= now) return false;
+      Object.assign(e, patch);
+      return true;
+    },
+    async rotateKey(institution, id, version, patch) {
+      const d = devicesById.get(key(institution, id));
+      if (!d || d.version !== version || d.status !== 'active') return false;
+      Object.assign(d, copy(patch), { version: version + 1 });
+      return true;
+    },
     async enroll(digest, now, make) {
       const e = enrollments.get(digest);
-      if (!e || e.usedAt || e.expiresAt <= now) return null;
+      if (!e || e.usedAt || e.cancelledAt || e.expiresAt <= now) return null;
       const device = make(copy(e));
       e.usedAt = now; e.deviceId = device.id;
       devicesById.set(key(device.institution, device.id), copy(device));

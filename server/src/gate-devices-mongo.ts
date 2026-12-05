@@ -29,11 +29,18 @@ export async function mongoGateDevices(db: Db, evidence: Evidence): Promise<Gate
     devices: institution => devices.find({ institution }, hidden).toArray(),
     device: (institution, id) => devices.findOne({ institution, id }, hidden),
     async insertEnrollment(e) { await enrollments.insertOne({ ...e, expires: new Date(e.expiresAt) }); },
+    enrollmentsAt: institution => enrollments.find({ institution }, { projection: { _id: 0, expires: 0 } }).sort({ expiresAt: -1 }).limit(200).toArray(),
+    async cancelEnrollment(institution, digest, now, patch) {
+      return (await enrollments.updateOne({ institution, digest, usedAt: { $exists: false }, cancelledAt: { $exists: false }, expiresAt: { $gt: now } }, { $set: patch })).modifiedCount === 1;
+    },
+    async rotateKey(institution, id, version, patch) {
+      return (await devices.updateOne({ institution, id, version, status: 'active' }, { $set: { ...patch, version: version + 1 } })).modifiedCount === 1;
+    },
     enroll: (digest, now, make) => transaction(async session => {
-      const e = await enrollments.findOne({ digest, usedAt: { $exists: false }, expiresAt: { $gt: now } }, { ...hidden, session });
+      const e = await enrollments.findOne({ digest, usedAt: { $exists: false }, cancelledAt: { $exists: false }, expiresAt: { $gt: now } }, { ...hidden, session });
       if (!e) return null;
       const device = make(e);
-      const used = await enrollments.updateOne({ digest, usedAt: { $exists: false } }, { $set: { usedAt: now, deviceId: device.id } }, { session });
+      const used = await enrollments.updateOne({ digest, usedAt: { $exists: false }, cancelledAt: { $exists: false } }, { $set: { usedAt: now, deviceId: device.id } }, { session });
       if (used.modifiedCount !== 1) return null;
       await devices.insertOne({ ...device }, { session });
       return device;

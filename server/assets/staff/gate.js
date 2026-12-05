@@ -74,8 +74,16 @@ async function renderDevice(box) {
   const d = enrolledHere(box), key = d ? await idb('readonly', s => s.get('device')).catch(() => null) : null;
   if (d && key) {
     state.dataset.enrolled = d.id;
-    state.textContent = `This device is enrolled as ${d.name} (${d.id}) for gate ${d.gate}. Offline batches are signed with its own key.`;
+    state.dataset.keyVersion = String(d.keyVersion ?? 1);
+    state.textContent = `This device is enrolled as ${d.name} (${d.id}) for gate ${d.gate}. Offline batches are signed with its own key (version ${d.keyVersion ?? 1}).`;
     form.hidden = true;
+    if (!box.querySelector('[data-gate-rotate]')) {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: store.get('rotation', null) ? 'Finish key rotation' : 'Rotate this device\'s key' });
+      button.dataset.gateRotate = '';
+      const status = Object.assign(document.createElement('p'), { role: 'status' });
+      status.dataset.gateRotateStatus = '';
+      state.after(button, status);
+    }
   } else {
     delete state.dataset.enrolled;
     const other = store.get('enrolled', null);
@@ -92,6 +100,52 @@ async function signBatch(batch) {
   if (!key) throw Object.assign(new Error('not_enrolled'), { status: 0 });
   return b64url(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(batchMessage(batch))));
 }
+
+// Key rotation (src/gate-devices.ts rotationMessage). The new non-extractable key is kept as 'pending-key' until the server confirms, so a
+// retry after a lost answer resends the same rotation; batches already signed (lower numbers) stay valid under the retired key.
+const rotationMessage = r => 'MPGR1\n' + JSON.stringify([r.institution, r.gate, r.deviceId, r.rotationId, r.keyVersion, r.nextBatchSeq, [r.publicKey.x, r.publicKey.y]]);
+const rotateErrors = { stale_version: 'The key was already rotated from another request. Reload the page.', device_revoked: 'This device is revoked.',
+  invalid_signature: 'The rotation could not be verified with this device\'s current key.', device_gate_mismatch: 'This device is enrolled at another gate.',
+  invalid_rotation: 'The rotation request was not valid. Try again.', key_reused: 'A key cannot be reused.' };
+document.addEventListener('click', async event => {
+  const button = event.target.closest?.('[data-gate-rotate]');
+  if (!button) return;
+  const box = button.closest('[data-gate]'), status = box.querySelector('[data-gate-rotate-status]'), d = enrolledHere(box);
+  if (!d) return;
+  button.disabled = true; status.textContent = 'Rotating the device key…';
+  try {
+    let pending = store.get('rotation', null);
+    if (!pending) {
+      if (store.get('outbox', null)) { status.textContent = 'Upload the pending batch first, then rotate the key.'; return; }
+      const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+      const { kty, crv, x, y } = await crypto.subtle.exportKey('jwk', pair.publicKey);
+      await idb('readwrite', s => s.put(pair.privateKey, 'pending-key'));
+      pending = { rotationId: 'rot-' + id(), keyVersion: d.keyVersion ?? 1, nextBatchSeq: store.get('batchSeq', 0) + 1, publicKey: { kty, crv, x, y } };
+      store.set('rotation', pending);
+    }
+    const message = new TextEncoder().encode(rotationMessage({ institution: box.dataset.institution, gate: d.gate, deviceId: d.id, ...pending }));
+    const [oldKey, newKey] = await Promise.all([idb('readonly', s => s.get('device')), idb('readonly', s => s.get('pending-key'))]);
+    const sign = key => crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, message).then(b64url);
+    const [oldSignature, newSignature] = await Promise.all([sign(oldKey), sign(newKey)]);
+    let device;
+    try { ({ device } = await post('/v1/gate-devices/rotate', { device: d.id, ...pending, oldSignature, newSignature })); }
+    catch (error) {
+      // Refused (not a network failure): drop the pending key; a lost answer keeps it so the retry is the same rotation.
+      if (error.status) { store.set('rotation', null); await idb('readwrite', s => s.delete('pending-key')); }
+      status.textContent = rotateErrors[error.message] ?? (error.status ? 'The key could not be rotated.' : 'No answer. The rotation is kept; try again when online.');
+      return;
+    }
+    await idb('readwrite', s => { s.put(newKey, 'device'); return s.delete('pending-key'); });
+    store.set('enrolled', { ...d, keyVersion: device.keyVersion });
+    store.set('rotation', null);
+    status.dataset.rotated = String(device.keyVersion);
+    status.textContent = `Key rotated to version ${device.keyVersion}. Batches from number ${device.keyFromSeq} are signed with the new key.`;
+    button.textContent = 'Rotate this device\'s key';
+    box.querySelector('[data-gate-device-state]').dataset.keyVersion = String(device.keyVersion);
+  } catch {
+    status.textContent = 'The key could not be rotated on this device.';
+  } finally { button.disabled = false; }
+});
 
 async function post(url, body) {
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });
@@ -201,6 +255,7 @@ document.addEventListener('click', async event => {
   try {
     // One signed batch at a time, kept until the server answers, so a retry resends exactly the same batch.
     let outbox = store.get('outbox', null);
+    if (!outbox && store.get('rotation', null)) { show(box, 'pending', 'Pending scans kept', 'Finish the key rotation first, then confirm the pending scans.'); return; }
     if (!outbox) {
       const device = enrolledHere(box);
       if (!device) { show(box, 'pending', 'Pending scans kept', batchErrors.signed_batch_required + ' Enroll this device for this gate first.'); return; }
@@ -257,7 +312,8 @@ document.addEventListener('submit', async event => {
     const { kty, crv, x, y } = await crypto.subtle.exportKey('jwk', pair.publicKey);
     const { device } = await post('/v1/gate-devices/enroll', { code: form.querySelector('[name=code]').value, publicKey: { kty, crv, x, y } });
     await idb('readwrite', s => s.put(pair.privateKey, 'device'));
-    store.set('enrolled', { id: device.id, gate: device.gate, institution: box.dataset.institution, name: device.name });
+    store.set('enrolled', { id: device.id, gate: device.gate, institution: box.dataset.institution, name: device.name, keyVersion: device.keyVersion ?? 1 });
+    store.set('rotation', null);
     store.set('batchSeq', 0); store.set('outbox', null);
     form.reset();
     await renderDevice(box);

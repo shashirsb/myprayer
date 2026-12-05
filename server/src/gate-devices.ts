@@ -21,8 +21,13 @@ export type GateDevice = {
   publicKey: { kty: 'EC'; crv: 'P-256'; x: string; y: string }; keyDigest: string;
   enrolledBy: string; enrolledAt: string; lastBatchSeq: number; version: number;
   revokedBy?: string; revokedAt?: string; revokedReason?: string;
+  // Key rotation (absent on devices enrolled before rotation existed = key version 1 from batch 1). The current key signs batches numbered
+  // keyFromSeq and later; each retired key keeps the batch numbers it was used for, accepted until `acceptUntil` (offline backlog).
+  keyVersion?: number; keyFromSeq?: number; lastRotationId?: string;
+  retiredKeys?: { keyVersion: number; publicKey: GateDevice['publicKey']; keyDigest: string; fromSeq: number; untilSeq: number; retiredAt: string; acceptUntil: string }[];
 };
-export type Enrollment = { digest: string; institution: string; jurisdiction?: string; gate: string; name: string; createdBy: string; expiresAt: string; usedAt?: string; deviceId?: string };
+export type Enrollment = { digest: string; institution: string; jurisdiction?: string; gate: string; name: string; createdBy: string; expiresAt: string; usedAt?: string; deviceId?: string;
+  cancelledAt?: string; cancelledBy?: string; cancelReason?: string };
 export type BatchRecord = {
   institution: string; deviceId: string; batchId: string; batchSeq: number; messageDigest: string; gate: string; status: 'processing' | 'decided';
   receivedAt: string; by: string; flags: string[]; scanIds: string[]; results?: unknown[]; claimedAt?: string;
@@ -40,6 +45,13 @@ export interface GateDeviceStore {
   devices(institution: string): Promise<GateDevice[]>;
   device(institution: string, id: string): Promise<GateDevice | null>;
   insertEnrollment(e: Enrollment): Promise<void>;
+  // Codes issued in the temple (bounded); the caller filters outstanding ones.
+  enrollmentsAt(institution: string): Promise<Enrollment[]>;
+  // Cancels a code only while it is unused, uncancelled and unexpired at `now`; false otherwise. Enrollment refuses a cancelled code,
+  // and of a concurrent cancel and enrollment exactly one succeeds.
+  cancelEnrollment(institution: string, digest: string, now: string, patch: Pick<Enrollment, 'cancelledAt' | 'cancelledBy' | 'cancelReason'>): Promise<boolean>;
+  // Compare-and-set on the device version (active devices only): the new key replaces the current one, which joins retiredKeys.
+  rotateKey(institution: string, id: string, version: number, patch: Partial<GateDevice>): Promise<boolean>;
   // Marks the code used and creates the device in one step; null if the code is unknown, used or expired at `now`.
   enroll(digest: string, now: string, device: (e: Enrollment) => GateDevice): Promise<GateDevice | null>;
   revoke(institution: string, id: string, version: number, patch: Partial<GateDevice>): Promise<boolean>;
@@ -60,6 +72,10 @@ export interface GateDeviceStore {
 }
 
 // The exact bytes a device signs (browser and server build the same string). Version tag first, then a JSON array in fixed order.
+// Key rotation message, signed by both the current key (possession of the enrolled key) and the new key (possession of the new one).
+export function rotationMessage(r: { institution: string; gate: string; deviceId: string; rotationId: string; keyVersion: number; nextBatchSeq: number; publicKey: { x: string; y: string } }) {
+  return 'MPGR1\n' + JSON.stringify([r.institution, r.gate, r.deviceId, r.rotationId, r.keyVersion, r.nextBatchSeq, [r.publicKey.x, r.publicKey.y]]);
+}
 export function batchMessage(b: { institution: string; gate: string; deviceId: string; batchId: string; batchSeq: number; scans: { scanId: string; seq: number; qr: string; scannedAt: string }[] }) {
   return 'MPGB1\n' + JSON.stringify([b.institution, b.gate, b.deviceId, b.batchId, b.batchSeq, b.scans.map(s => [s.scanId, s.seq, s.qr, s.scannedAt])]);
 }
@@ -69,11 +85,25 @@ const text = (value: unknown, min: number, max: number) => typeof value === 'str
 const gatePattern = /^[A-Za-z0-9_-]{3,64}$/, batchIdPattern = /^[A-Za-z0-9_-]{8,64}$/, scanIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
 type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
 type Operation = { actor: Actor; at: Date; action: string; correlation: string };
-const explicit = new Set(['invalid_code', 'gate_mismatch', 'device_revoked', 'unknown_device', 'device_gate_mismatch', 'invalid_signature', 'batch_conflict',
+const explicit = new Set(['code_not_outstanding', 'invalid_rotation', 'key_reused', 'retired_key_expired', 'invalid_code', 'gate_mismatch', 'device_revoked', 'unknown_device', 'device_gate_mismatch', 'invalid_signature', 'batch_conflict',
   'batch_out_of_order', 'batch_in_progress', 'invalid_batch', 'invalid_key', 'reason_required', 'stale_version', 'already_revoked', 'invalid_gate', 'invalid_name', 'signed_batch_required', 'already_resolved', 'gate_scope_mismatch', 'already_cleared']);
 // The ticket number a scanned code names (for the quarantine record only; never used to decide anything).
 const numberIn = (qr: string) => { try { const n = JSON.parse(Buffer.from(qr.split('.')[1] ?? '', 'base64url').toString('utf8')).n; return typeof n === 'string' ? n.slice(0, 80) : undefined; } catch { return undefined; } };
 const enrollmentSeconds = 10 * 60;
+// How long a retired key's signatures are still accepted for the batch numbers it covered (an offline backlog uploaded late).
+// Pilot default, flagged for sign-off in docs/modules/gate-devices.md.
+export const retiredKeyGraceSeconds = 7 * 86400;
+const rotationIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
+const keyDigestOf = (key: { crv: string; x: string; y: string }) => sha(JSON.stringify([key.crv, key.x, key.y]));
+const verifyWith = (key: GateDevice['publicKey'], message: string, signature: string) => {
+  try { return verify('sha256', Buffer.from(message), { key: createPublicKey({ key, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')); } catch { return false; }
+};
+// The key that must have signed batch number `seq`: the current key from keyFromSeq on, otherwise the retired key covering it.
+export function keyForBatch(d: GateDevice, seq: number) {
+  if (seq >= (d.keyFromSeq ?? 1)) return { key: d.publicKey, keyVersion: d.keyVersion ?? 1, retired: null };
+  const r = (d.retiredKeys ?? []).find(k => seq >= k.fromSeq && seq <= k.untilSeq);
+  return r ? { key: r.publicKey, keyVersion: r.keyVersion, retired: r } : null;
+}
 
 export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, admission: Pick<ReturnType<typeof makeAdmission>, 'decideOffline'>,
   options: { clock?: () => Date; registry?: { temple(id: string): Promise<{ jurisdiction?: string } | null> }; resumeAfterMs?: number } = {}) {
@@ -99,7 +129,7 @@ export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<
     return refuse(op, op.actor.assignment ? 'permission_denied' : 'assignment_required', 403, undefined, { permission });
   }
   const view = (d: GateDevice) => ({ id: d.id, gate: d.gate, name: d.name, status: d.status, enrolledAt: d.enrolledAt, enrolledBy: d.enrolledBy, lastBatchSeq: d.lastBatchSeq,
-    keyDigest: d.keyDigest.slice(0, 16), version: d.version, ...(d.status === 'revoked' ? { revokedAt: d.revokedAt, revokedReason: d.revokedReason } : {}) });
+    keyDigest: d.keyDigest.slice(0, 16), version: d.version, keyVersion: d.keyVersion ?? 1, keyFromSeq: d.keyFromSeq ?? 1, retiredKeys: (d.retiredKeys ?? []).length, ...(d.status === 'revoked' ? { revokedAt: d.revokedAt, revokedReason: d.revokedReason } : {}) });
 
   return {
     async overview(session: string) {
@@ -107,7 +137,75 @@ export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<
       const assignment = op.actor.assignment;
       const canRegister = allowedHere(op, 'device.register'), canManage = allowedHere(op, 'device.manage');
       if (!canRegister && !canManage) return refuse(op, assignment ? 'permission_denied' : 'assignment_required', 403);
-      return { canRegister, canManage, devices: (await store.devices(assignment!.institution)).sort((a, b) => a.gate.localeCompare(b.gate) || a.enrolledAt.localeCompare(b.enrolledAt)).map(view) };
+      const now = op.at.toISOString();
+      // Outstanding one-time codes: unused, uncancelled, unexpired. The code itself is never stored; the reference is its digest prefix.
+      const codes = (await store.enrollmentsAt(assignment!.institution)).filter(e => !e.usedAt && !e.cancelledAt && e.expiresAt > now)
+        .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt)).map(e => ({ ref: e.digest.slice(0, 16), gate: e.gate, name: e.name, createdBy: e.createdBy, expiresAt: e.expiresAt }));
+      return { canRegister, canManage, codes, devices: (await store.devices(assignment!.institution)).sort((a, b) => a.gate.localeCompare(b.gate) || a.enrolledAt.localeCompare(b.enrolledAt)).map(view) };
+    },
+    // Cancel an outstanding code (device support or supervisors of the code's own temple), with a reason. A code of another temple, a used,
+    // expired or already cancelled code is refused; a concurrent enrollment and cancellation cannot both succeed.
+    async cancelCode(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.gate_device.enrollment_code.cancel');
+      const assignment = op.actor.assignment;
+      if (!allowedHere(op, 'device.register') && !allowedHere(op, 'device.manage')) return refuse(op, assignment ? 'permission_denied' : 'assignment_required', 403);
+      const ref = typeof body.code === 'string' && /^[0-9a-f]{16}$/.test(body.code) ? body.code : '';
+      const reason = text(body.reason, 5, 300);
+      if (!reason) return refuse(op, 'reason_required', 400, ref || undefined);
+      const e = ref ? (await store.enrollmentsAt(assignment!.institution)).find(x => x.digest.startsWith(ref)) : undefined;
+      if (!e) return refuse(op, 'not_found', 404, undefined, { requested: ref });
+      const now = op.at.toISOString();
+      if (!await store.cancelEnrollment(e.institution, e.digest, now, { cancelledAt: now, cancelledBy: op.actor.personId, cancelReason: reason })) {
+        return refuse(op, 'code_not_outstanding', 409, ref, { gate: e.gate, used: !!e.usedAt, cancelled: !!e.cancelledAt, expired: e.expiresAt <= now });
+      }
+      await store.record(event(op, 'allowed', ref, { gate: e.gate, name: e.name, reason, issuedBy: e.createdBy, expiresAt: e.expiresAt }));
+      return { code: ref, gate: e.gate, status: 'cancelled' as const };
+    },
+    // Key rotation, initiated by the enrolled device itself (gate staff at the device's own gate and temple). The device proves possession
+    // of its current key and of the new one; it names the first batch number the new key will sign, so batches it already signed offline
+    // with the old key (lower numbers) are still accepted for the grace period. Revoked devices cannot rotate. Idempotent by rotation ID.
+    async rotateKey(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.gate_device.rotate_key');
+      const assignment = await require(op, 'admission.redeem');
+      const deviceId = String(body.device ?? '').slice(0, 64), rotationId = typeof body.rotationId === 'string' && rotationIdPattern.test(body.rotationId) ? body.rotationId : '';
+      const jwk = body.publicKey as Record<string, unknown> | undefined;
+      const oldSignature = typeof body.oldSignature === 'string' && b64url.test(body.oldSignature) ? body.oldSignature : '';
+      const newSignature = typeof body.newSignature === 'string' && b64url.test(body.newSignature) ? body.newSignature : '';
+      const keyVersion = Number(body.keyVersion), nextBatchSeq = Number(body.nextBatchSeq);
+      let key: GateDevice['publicKey'];
+      try {
+        if (!jwk || jwk.kty !== 'EC' || jwk.crv !== 'P-256' || typeof jwk.x !== 'string' || typeof jwk.y !== 'string' || !b64url.test(jwk.x) || !b64url.test(jwk.y) || 'd' in jwk) throw new Error();
+        key = { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y };
+        createPublicKey({ key, format: 'jwk' });
+      } catch { return refuse(op, 'invalid_key', 400, deviceId || undefined); }
+      if (!rotationId || !oldSignature || !newSignature || !Number.isSafeInteger(keyVersion) || !Number.isSafeInteger(nextBatchSeq)) return refuse(op, 'invalid_rotation', 400, deviceId || undefined);
+      const device = await store.device(assignment.institution, deviceId);
+      if (!device) return refuse(op, 'unknown_device', 403, undefined, { deviceId });
+      if (device.gate !== assignment.station) return refuse(op, 'device_gate_mismatch', 403, device.id, { deviceGate: device.gate, uploaderGate: assignment.station ?? '' });
+      if (device.status !== 'active') return refuse(op, 'device_revoked', 403, device.id);
+      const newDigest = keyDigestOf(key);
+      const detail = { rotationId, keyVersion, nextBatchSeq, newKeyDigest: newDigest.slice(0, 16) };
+      // A retry of a completed rotation answers with the same result and changes nothing.
+      if (device.lastRotationId === rotationId) {
+        if (device.keyDigest !== newDigest) return refuse(op, 'invalid_rotation', 409, device.id, { ...detail, reason: 'rotation_id_reused' });
+        await store.record(event(op, 'allowed', device.id, { ...detail, replayed: true }));
+        return { ...view(device), replayed: true };
+      }
+      const current = device.keyVersion ?? 1;
+      if (keyVersion !== current) return refuse(op, 'stale_version', 409, device.id, { ...detail, currentKeyVersion: current });
+      if (nextBatchSeq < device.lastBatchSeq + 1 || nextBatchSeq > device.lastBatchSeq + 1001) return refuse(op, 'invalid_rotation', 400, device.id, { ...detail, lastBatchSeq: device.lastBatchSeq });
+      if (newDigest === device.keyDigest || (device.retiredKeys ?? []).some(k => k.keyDigest === newDigest)) return refuse(op, 'key_reused', 409, device.id, detail);
+      const message = rotationMessage({ institution: device.institution, gate: device.gate, deviceId: device.id, rotationId, keyVersion, nextBatchSeq, publicKey: key });
+      if (!verifyWith(device.publicKey, message, oldSignature) || !verifyWith(key, message, newSignature)) return refuse(op, 'invalid_signature', 403, device.id, detail);
+      const at = op.at.toISOString();
+      const retired = { keyVersion: current, publicKey: device.publicKey, keyDigest: device.keyDigest, fromSeq: device.keyFromSeq ?? 1, untilSeq: nextBatchSeq - 1, retiredAt: at,
+        acceptUntil: new Date(op.at.getTime() + retiredKeyGraceSeconds * 1000).toISOString() };
+      const patch: Partial<GateDevice> = { publicKey: key, keyDigest: newDigest, keyVersion: current + 1, keyFromSeq: nextBatchSeq, lastRotationId: rotationId,
+        retiredKeys: [...(device.retiredKeys ?? []), retired].filter(k => k.untilSeq >= k.fromSeq).slice(-5) };
+      if (!await store.rotateKey(device.institution, device.id, device.version, patch)) return refuse(op, 'stale_version', 409, device.id, detail);
+      await store.record(event(op, 'allowed', device.id, { ...detail, gate: device.gate, oldKeyDigest: device.keyDigest.slice(0, 16), oldKeyVersion: current, newKeyVersion: current + 1,
+        retiredKeyAcceptUntil: retired.acceptUntil }));
+      return view({ ...device, ...patch, version: device.version + 1 });
     },
     // One-time code (shown once) to enroll one device at one gate of the issuer's temple; valid for 10 minutes.
     async issueCode(session: string, body: Record<string, unknown>) {
@@ -226,14 +324,17 @@ export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<
         return refuse(op, 'device_gate_mismatch', 403, device.id, { ...detail, deviceGate: device.gate, uploaderGate: assignment.station ?? '' });
       }
       const message = batchMessage(batch);
-      let valid = false;
-      try { valid = verify('sha256', Buffer.from(message), { key: createPublicKey({ key: device.publicKey, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')); } catch { valid = false; }
-      if (!valid) return refuse(op, 'invalid_signature', 403, device.id, detail);
-      if (device.status !== 'active') {
+      // The batch number selects the key: the current key, or the retired key that covered that number before a rotation.
+      const signer = keyForBatch(device, batch.batchSeq);
+      if (!signer || !verifyWith(signer.key, message, signature)) return refuse(op, 'invalid_signature', 403, device.id, { ...detail, keyVersion: signer?.keyVersion ?? 0 });
+      const retiredExpired = !!signer.retired && signer.retired.acceptUntil <= op.at.toISOString();
+      if (device.status !== 'active' || retiredExpired) {
         // Revoked: keep the authentic batch as quarantined evidence (no raw codes), decide nothing.
         const q = await store.quarantine({ id: randomUUID(), institution: device.institution, jurisdiction: device.jurisdiction, gate: device.gate, deviceId: device.id, batchId: batch.batchId,
           batchSeq: batch.batchSeq, messageDigest: sha(message), receivedAt: op.at.toISOString(), by: op.actor.personId, status: 'quarantined',
           scans: [...batch.scans].sort((x, y) => x.seq - y.seq).map(s => ({ scanId: s.scanId, seq: s.seq, scannedAt: s.scannedAt, codeDigest: sha(s.qr).slice(0, 16), ...(numberIn(s.qr) ? { ticketNumber: numberIn(s.qr) } : {}) })) });
+        // A retired key's batch arriving after its grace period is authentic but too late to decide: kept as quarantined evidence the same way.
+        if (device.status === 'active') return refuse(op, 'retired_key_expired', 403, device.id, { ...detail, keyVersion: signer.keyVersion, quarantineId: q.id, quarantine: q.status });
         return refuse(op, 'device_revoked', 403, device.id, { ...detail, quarantineId: q.id, quarantine: q.status });
       }
       // Ordering and idempotency by batch ID and batch number.
@@ -261,7 +362,7 @@ export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<
         status: 'processing', receivedAt: op.at.toISOString(), by: op.actor.personId, flags, scanIds: batch.scans.map(s => s.scanId) });
       if (accepted === 'exists') return refuse(op, 'batch_in_progress', 409, device.id, detail);
       if (accepted === 'stale') return refuse(op, 'batch_out_of_order', 409, device.id, { ...detail, lastBatchSeq: device.lastBatchSeq });
-      await store.record(event(op, 'allowed', device.id, { ...detail, flags }));
+      await store.record(event(op, 'allowed', device.id, { ...detail, flags, keyVersion: signer.keyVersion, ...(signer.retired ? { retiredKey: true } : {}) }));
       const { results } = await decideAll(['signed_batch', ...flags]);
       await store.finishBatch(device.institution, device.id, batch.batchId, results);
       return { batchId: batch.batchId, batchSeq: batch.batchSeq, replayed: false, flags, results };

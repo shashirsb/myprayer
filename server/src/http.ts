@@ -668,12 +668,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!gateDevices) throw new AccessError(404, 'not_found');
           return respond(res, 200, { quarantine: await gateDevices.resolveQuarantine(session, await json(req)), drawerUrl: exceptionsUrl });
         case '/v1/gate-devices/codes':
+        case '/v1/gate-devices/codes/cancel':
+        case '/v1/gate-devices/rotate':
         case '/v1/gate-devices/enroll':
         case '/v1/gate-devices/revoke':
         case '/v1/admission/batches': {
           if (!gateDevices) throw new AccessError(404, 'not_found');
           const body = await json(req);
           if (path === '/v1/gate-devices/codes') return respond(res, 201, await gateDevices.issueCode(session, body));
+          if (path === '/v1/gate-devices/codes/cancel') return respond(res, 200, { ...await gateDevices.cancelCode(session, body), drawerUrl: devicesUrl });
+          if (path === '/v1/gate-devices/rotate') { const device = await gateDevices.rotateKey(session, body); return respond(res, 200, { device }); }
           if (path === '/v1/gate-devices/enroll') return respond(res, 201, { device: await gateDevices.enroll(session, body) });
           if (path === '/v1/gate-devices/revoke') return respond(res, 200, { device: await gateDevices.revoke(session, body), drawerUrl: devicesUrl });
           return respond(res, 200, await gateDevices.submitBatch(session, body));

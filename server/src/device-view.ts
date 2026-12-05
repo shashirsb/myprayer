@@ -35,9 +35,15 @@ export function devicesDrawer(o: Overview, g: GateOverview | null = null) {
   // Gate devices: browsers enrolled at one gate with their own key; they sign the offline scan batches they upload.
   const gates = g ? `<section data-gate-devices><h3>Gate devices</h3>` +
     (g.devices.length ? `<ul>${g.devices.map(d => `<li data-gate-device="${escapeHtml(d.id)}" data-gate-device-status="${d.status}"><strong>${escapeHtml(d.name)}</strong> · gate ${escapeHtml(d.gate)} · ` +
-      `${d.status === 'active' ? 'Active' : 'Revoked · ' + escapeHtml(d.revokedReason ?? '')} · enrolled ${escapeHtml(ist(d.enrolledAt))} · key ${escapeHtml(d.keyDigest)} · last batch ${d.lastBatchSeq}` +
+      `${d.status === 'active' ? 'Active' : 'Revoked · ' + escapeHtml(d.revokedReason ?? '')} · enrolled ${escapeHtml(ist(d.enrolledAt))} · <span data-key-version="${d.keyVersion}">key v${d.keyVersion} ${escapeHtml(d.keyDigest)}</span>` +
+      `${d.retiredKeys ? ` (${d.retiredKeys} retired, accepted for their earlier batches during the grace period)` : ''} · last batch ${d.lastBatchSeq}` +
       (g.canManage && d.status === 'active' ? form('/v1/gate-devices/revoke', 'gate-device-revoke', hidden('device', d.id) + hidden('version', d.version) + reasonField(), 'Revoke device') : '') + '</li>').join('')}</ul>`
       : '<p data-no-gate-devices>No gate devices enrolled. Offline scans can only be confirmed from an enrolled device.</p>') +
+    // Outstanding one-time codes (the code itself is never stored: the reference is a digest prefix). Either device role can cancel one.
+    `<h4>Outstanding enrollment codes</h4>` + (g.codes.length ? `<ul data-enrollment-codes>${g.codes.map(c => `<li data-enrollment-code="${escapeHtml(c.ref)}">` +
+      `<strong>${escapeHtml(c.name)}</strong> · gate ${escapeHtml(c.gate)} · issued by ${escapeHtml(c.createdBy)} · expires ${escapeHtml(ist(c.expiresAt))} · ref ${escapeHtml(c.ref)}` +
+      form('/v1/gate-devices/codes/cancel', 'gate-code-cancel', hidden('code', c.ref) + reasonField('Reason for cancelling'), 'Cancel code') + '</li>').join('')}</ul>`
+      : '<p data-no-enrollment-codes>None outstanding.</p>') +
     (g.canRegister ? `<form data-gate-code-form><label>Gate <input name="gate" pattern="[A-Za-z0-9_-]{3,64}" required></label><label>Device name <input name="name" minlength="3" maxlength="60" required></label>` +
       `<button type="submit">Issue one-time enrollment code</button><output data-gate-code></output><p role="alert" data-form-error></p></form>` +
       '<p>The code is shown once and expires in 10 minutes. Gate staff at that gate enter it on the device to enroll it.</p>' : '') + '</section>' : '';
