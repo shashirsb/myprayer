@@ -1,12 +1,11 @@
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Hold, Slot } from './slots.ts';
 import type { CatalogueItem } from './ticketing.ts';
+import { chip, table } from './layout.ts';
 
-const base = '/temple?area=tariff';
-export const slotsUrl = (itemId: string) => base + '&view=slots&item=' + encodeURIComponent(itemId);
-export const slotUrl = (slotId: string) => base + '&view=slot&slot=' + encodeURIComponent(slotId);
-const itemUrl = (itemId: string) => base + '&view=catalogue&item=' + encodeURIComponent(itemId);
-const link = (url: string, label: string) => `<a data-drawer-link href="${escapeHtml(url)}">${escapeHtml(label)} ›</a>`;
+const itemUrl = (itemId: string) => '/temple/catalogue/items/' + encodeURIComponent(itemId);
+export const slotsUrl = (itemId: string) => itemUrl(itemId) + '/slots';
+export const slotUrl = (slotId: string) => '/temple/slots/' + encodeURIComponent(slotId);
 const form = (endpoint: string, name: string, fields: string, label: string) =>
   `<form data-drawer-form data-form="${name}" action="/v1/ticketing/${endpoint}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
 const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
@@ -14,12 +13,14 @@ const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'curren
 
 // Own temple only (the server already scoped `item` and `slots` to the caller's temple).
 export function slotsDrawer(item: CatalogueItem, slots: Slot[], permissions: string[], writable: boolean) {
-  const rows = slots.map(s => `<li data-slot="${escapeHtml(s.id)}">${link(slotUrl(s.id), `${s.date} ${s.start}–${s.end} · ${s.held}/${s.capacity} held · ${s.status}`)}</li>`).join('');
+  // Each row opens the slot in the drawer (a compact edit that keeps this table in place).
+  const rows = slots.map(s => [`<a data-opens-drawer data-slot="${escapeHtml(s.id)}" href="${escapeHtml(slotUrl(s.id))}">${escapeHtml(s.date)} ${escapeHtml(s.start)}–${escapeHtml(s.end)}</a>`,
+    String(s.capacity), String(s.held), String(s.booked ?? 0), String(Math.max(0, s.capacity - s.held - (s.booked ?? 0))), chip(s.status, s.status === 'open' ? 'ok' : 'neutral')]);
   const create = permissions.includes('slot.configure') && writable ? '<h3>Add a slot (IST)</h3>' + form('slots', 'slot-create', hidden('item', item.id) +
     '<label>Date <input name="date" type="date" required></label><label>Start <input name="start" type="time" required></label>' +
     '<label>End <input name="end" type="time" required></label><label>Capacity <input name="capacity" inputmode="numeric" pattern="[0-9]{1,5}" required></label>', 'Add slot') : '';
-  return drawer({ id: 'slots-title', title: 'Slots: ' + item.name, subtitle: item.kind, close: '/temple', back: itemUrl(item.id),
-    body: (rows ? `<ul class="links">${rows}</ul>` : '<p>No slots yet.</p>') + create });
+  return drawer({ id: 'slots-title', title: 'Slots: ' + item.name, subtitle: item.kind + ' · times in IST', close: '/temple', back: itemUrl(item.id), backLabel: item.name,
+    body: table({ caption: 'Slots', head: ['Date and time (IST)', 'Capacity', 'Held', 'Booked', 'Remaining', 'Status'], rows, numeric: [1, 2, 3, 4], empty: 'No slots yet.', attrs: 'data-slots' }) + create });
 }
 
 export function slotDrawer(slot: Slot, holds: Hold[], permissions: string[], writable: boolean) {
@@ -30,7 +31,7 @@ export function slotDrawer(slot: Slot, holds: Hold[], permissions: string[], wri
     '<label>Reason <textarea name="reason" maxlength="250" required></textarea></label>', slot.status === 'open' ? 'Close slot' : 'Reopen slot') : '';
   const rows = holds.map(h => `<li data-hold-status="${h.status}">${escapeHtml(h.id.slice(0, 8))} · ${h.quantity} × ${money(h.unit.amountMinor)} = ${money(h.totalMinor)} · ${h.status}` +
     ` · tariff from ${escapeHtml(h.unit.effectiveOn)} · expires ${escapeHtml(h.expiresAt)}</li>`).join('');
-  return drawer({ id: 'slots-title', title: `${slot.date} ${slot.start}–${slot.end}`, subtitle: slot.status, close: '/temple', back: slotsUrl(slot.itemId),
+  return drawer({ id: 'slots-title', title: `${slot.date} ${slot.start}–${slot.end}`, subtitle: slot.status, close: slotsUrl(slot.itemId),
     body: `<dl><dt>Capacity</dt><dd data-capacity>${slot.capacity}</dd><dt>Held</dt><dd data-held>${slot.held}</dd><dt>Remaining</dt><dd data-remaining>${slot.capacity - slot.held - (slot.booked ?? 0)}</dd>` +
       `<dt>Booked</dt><dd data-booked>${slot.booked ?? 0}</dd><dt>Status</dt><dd data-slot-status="${slot.status}">${slot.status}</dd></dl>` + capacity + toggle + '<h3>Holds</h3>' + (rows ? `<ul class="holds">${rows}</ul>` : '<p>No holds.</p>') });
 }

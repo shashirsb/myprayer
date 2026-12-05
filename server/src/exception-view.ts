@@ -4,7 +4,7 @@ import { drawer, escapeHtml } from './drawer.ts';
 import type { GateException } from './admission.ts';
 import type { Quarantine } from './gate-devices.ts';
 
-export const exceptionsUrl = '/temple?area=admission&view=exceptions';
+export const exceptionsUrl = '/temple/gate/exceptions';
 const ist = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST';
 const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
 const form = (action: string, name: string, fields: string, label: string) =>

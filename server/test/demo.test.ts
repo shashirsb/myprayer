@@ -88,7 +88,7 @@ test('demo operator: password and OTP still need the photo step, then every view
   assert.equal((await get('/temple', current)).status, 403);
   assert.equal((await get('/ministry', session)).status, 401); // old token rotated out
   current = await select(current, 'ministry-district');
-  const district = await (await get('/ministry?view=districts', current)).text();
+  const district = await (await get('/ministry/districts', current)).text();
   assert.match(district, /Kabbalamma Temple \(demo\)/);
   assert.match(district, /Sample Temple B \(demo\)/);
   assert.doesNotMatch(district, /Other District Temple/);

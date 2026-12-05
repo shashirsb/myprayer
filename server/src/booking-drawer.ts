@@ -3,7 +3,7 @@ import { qrSvg } from './qr-image.ts';
 import type { Order, PaymentEvent, Receipt } from './bookings.ts';
 import type { Hold } from './slots.ts';
 
-export const holdUrl = (holdId: string) => '/temple?area=ticket&view=hold&hold=' + encodeURIComponent(holdId);
+export const holdUrl = (holdId: string) => '/temple/counter/holds/' + encodeURIComponent(holdId);
 const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
 const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
 const form = (action: string, name: string, fields: string, label: string) =>
@@ -33,6 +33,7 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
       form('/v1/dev/payment-simulator', 'simulate-failed', hidden('order', order.id) + hidden('outcome', 'failed'), 'Simulate failed payment') : '';
   const log = events.length ? '<h3>Payment callbacks</h3><ul class="payment-events">' +
     events.map(e => `<li data-callback-outcome="${e.outcome}">${escapeHtml(e.receivedAt)} · ${escapeHtml(e.status ?? '')} · ${e.outcome}${e.reason ? ' · ' + escapeHtml(e.reason) : ''}</li>`).join('') + '</ul>' : '';
-  return drawer({ id: 'booking-title', title: 'Hold ' + hold.id.slice(0, 8), subtitle: hold.offering.name, close: '/temple',
-    body: facts + create + pay + log + refund + (receipt ? receiptSection(receipt) + printing : '') });
+  return drawer({ id: 'booking-title', title: 'Hold ' + hold.id.slice(0, 8), subtitle: hold.offering.name, close: '/temple/counter', back: '/temple/counter', backLabel: 'Counter',
+    // Two columns on a wide page: the order and its payment on the left, the receipt and printing on the right.
+    body: `<div class="split"><div>${facts + create + pay + log + refund}</div>${receipt ? `<div>${receiptSection(receipt) + printing}</div>` : ''}</div>` });
 }

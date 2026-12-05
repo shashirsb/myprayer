@@ -14,20 +14,28 @@ export async function harness(options: { startAt?: number } = {}) {
   const freeze = (ms: number) => { fixed = ms; };
   const demo = await createDemo({ MYPRAYER_DEMO_MODE: 'local', MYPRAYER_ENVIRONMENT: 'development', MYPRAYER_DEMO_ROSTER: 'synthetic' }, origin, clock);
   const advance = (ms: number) => { if (fixed !== undefined) fixed += ms; else offset += ms; };
-  const request = async (url: string, cookie = '', body?: object) => {
+  type Reply = { status: number; cookie: string; attempt: string; text: string; json: () => Record<string, any>; location?: string };
+  // GET requests follow redirects like a browser (legacy query URLs redirect to their stable paths, which then authorize as usual).
+  const request = async (url: string, cookie = '', body?: object, hops = 0): Promise<Reply> => {
+    const reply = await once(url, cookie, body);
+    if (!body && reply.status === 302 && reply.location && hops < 3) return request(reply.location, cookie, undefined, hops + 1);
+    return reply;
+  };
+  const once = async (url: string, cookie = '', body?: object) => {
     const req = Object.assign(Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []), {
       url, method: body ? 'POST' : 'GET', headers: { cookie, origin, 'content-type': 'application/json' },
     }) as IncomingMessage;
-    return new Promise<{ status: number; cookie: string; attempt: string; text: string; json: () => Record<string, any> }>(resolve => {
-      let status = 0, nextCookie = '', attemptCookie = '';
+    return new Promise<Reply>(resolve => {
+      let status = 0, nextCookie = '', attemptCookie = '', location: string | undefined;
       const res = {
         writeHead(code: number, headers: Record<string, string | string[]>) {
           status = code;
+          location = typeof headers.location === 'string' ? headers.location : undefined;
           const cookies = headers['set-cookie'];
           nextCookie = Array.isArray(cookies) ? cookies.find(v => v.startsWith('__Host-myp_session=') && !v.includes('Max-Age=0;'))?.split(';')[0] ?? '' : '';
           attemptCookie = Array.isArray(cookies) ? cookies.find(v => v.startsWith('__Host-myp_attempt=') && !v.includes('Max-Age=0;'))?.split(';')[0] ?? '' : '';
         },
-        end(content: string | Buffer) { const text = String(content); resolve({ status, cookie: nextCookie, attempt: attemptCookie, text, json: () => JSON.parse(text) }); },
+        end(content: string | Buffer = '') { const text = String(content); resolve({ status, cookie: nextCookie, attempt: attemptCookie, text, json: () => JSON.parse(text), location }); },
       } as unknown as ServerResponse;
       demo.server.emit('request', req, res);
     });

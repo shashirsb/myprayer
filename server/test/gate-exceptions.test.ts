@@ -55,7 +55,7 @@ test('exception: a ticket refused only for its booked slot is requested with a r
   assert.equal((await w.request(t1.qr)).json().error, 'exception_pending', 'one pending request per ticket');
   const approved = await w.decide(e.id, w.approver.a, 'approve', 'Family with an elderly devotee');
   assert.equal(approved.status, 200, approved.text);
-  assert.deepEqual([approved.json().exception.status, approved.json().drawerUrl], ['approved', '/temple?area=admission&view=exceptions']);
+  assert.deepEqual([approved.json().exception.status, approved.json().drawerUrl], ['approved', '/temple/gate/exceptions']);
   assert.ok(w.ticket(t1.id).admittedAt, 'admitted at decision time');
   const [scan] = w.admitted(t1.id);
   assert.deepEqual([scan.mode, scan.gate, scan.flags], ['exception', 'syn-counter-01', ['supervised_exception', 'too_early']]);

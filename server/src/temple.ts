@@ -1,65 +1,140 @@
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
-import { catalogueUrl } from './ticketing-drawer.ts';
-const settingsUrl = '/temple?area=tariff&view=settings';
+import type { Panel } from './drawer.ts';
+import { art, cardRow, hero, section, shell, table } from './layout.ts';
+import type { Card, NavGroup, ShellContext } from './layout.ts';
 import { permissionConditions } from './roles.ts';
 import type { makeAccess } from './access.ts';
 
 type Profile = Awaited<ReturnType<ReturnType<typeof makeAccess>['profile']>>;
 type Active = NonNullable<Profile['active']>;
-const escape = (value: string) => value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-// Approved Wave 1 module artwork. Areas without an approved illustration render without one.
-const areaArt: Record<string, string> = {
-  ticket: 'module-1', admission: 'module-1', refund: 'module-1', donation: 'module-2', hundi: 'module-2', finance: 'module-2',
-  adjustment: 'module-2', room: 'module-3', ritual: 'module-4', meal: 'module-5', work: 'module-6', asset: 'module-6', estate: 'module-6',
-  // Identity & Access illustrations (original line art, assets/staff/art/*.svg).
-  temple: 'temple', staff: 'staff', tariff: 'tariff', photo: 'photo', audit: 'audit', governance: 'governance', support: 'support',
-  device: 'device', queue: 'gate', incident: 'gate', visitor: 'gate', tender: 'tender', module: 'staff',
-};
-const vectorArt = new Set(['temple', 'staff', 'tariff', 'photo', 'audit', 'governance', 'support', 'device', 'gate', 'tender', 'role-select', 'role-select-wide']);
-const staffArt = new Set(['temple-login', 'temple-hero', 'drawer-rangoli', ...Object.values(areaArt)]);
+
+// Approved art served from /staff/art/<name> (public, decorative). Ministry illustrations are reused on temple surfaces where the subject
+// fits (docs/design/LAYOUT.md §2.1); they are stored base64 under assets/ministry.
+const staffArt = new Set(['temple-login', 'temple-hero', 'drawer-rangoli', 'print-counter', 'module-1', 'module-2', 'module-3', 'module-4', 'module-5', 'module-6']);
+const ministryArt = new Set(['hero', 'registry', 'inspections', 'governance', 'performance', 'finance', 'audit']);
 export async function staffImage(name: string): Promise<{ body: Buffer; type: string } | null> {
-  if (vectorArt.has(name)) return { body: await readFile(new URL('../assets/staff/art/' + name + '.svg', import.meta.url)), type: 'image/svg+xml' };
+  if (name.startsWith('ministry-') && ministryArt.has(name.slice('ministry-'.length))) {
+    return { body: Buffer.from(await readFile(new URL('../assets/ministry/' + name.slice('ministry-'.length) + '.jpg.b64', import.meta.url), 'utf8'), 'base64'), type: 'image/jpeg' };
+  }
   return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }
-const title = (value: string) => value.replace(/[._-]/g,' ').replace(/^./, first => first.toUpperCase());
+export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
 
-export function templePage(active: Active, selected: string | null, permission: string | null = null, hasCatalogue = false, moduleDrawer?: string) {
+// What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
+export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean;
+  exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean };
+
+export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
   for (const permission of active.permissions) {
     const area = permission.split('.')[0];
-    const actions = groups.get(area) ?? [];
-    actions.push(permission);
-    groups.set(area, actions);
+    groups.set(area, [...(groups.get(area) ?? []), permission]);
   }
-  if (selected && !groups.has(selected)) return null;
-  if (permission && !(selected && groups.get(selected)!.includes(permission))) return null;
-  const open = !!selected;
-  const fields = [['Institution',active.institution],['Jurisdiction',active.jurisdiction],['Station',active.station],
-    ['Shift',active.shift],['Case',active.caseId],['Work order',active.workOrderId]];
-  const scope = fields.filter(([,value]) => value).map(([label,value]) =>
-    '<dt>' + label + '</dt><dd>' + escape(value!) + '</dd>').join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Temple workspace · MyPrayer</title><link rel="stylesheet" href="/staff/temple.css"><link rel="stylesheet" href="/staff/drawer.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/step-up.js"></script><script type="module" src="/staff/gate.js"></script></head><body>
-  <header${open ? ' inert' : ''}><a class="brand" href="/temple">pray<span></span></a><nav><a href="/temple">Temple overview</a><a href="/staff/sign-in?manage">My assignment</a></nav></header>
-  <main${open ? ' inert' : ''}><section class="hero"><img src="/staff/art/temple-hero" alt=""><p class="institution">${escape(active.institution)}</p><h1>Temple workspace</h1>
-  <h2>${escape(title(active.role))}</h2></section><dl>${scope}</dl><h2>Your access</h2>
-  <section class="areas">${Array.from(groups, ([area,actions]) =>
-    `<a data-opens-drawer href="${area === 'tariff' && hasCatalogue ? escapeHtml(catalogueUrl) : area === 'registry' && hasCatalogue ? escapeHtml(settingsUrl) : '/temple?area=' + encodeURIComponent(area)}">${areaArt[area] ? `<img src="/staff/art/${areaArt[area]}" alt="">` : ''}<strong>${area === 'tariff' && hasCatalogue ? 'E-ticketing' : area === 'registry' && hasCatalogue ? 'Temple registry and modules' : escape(title(area))}</strong><small>${actions.length} assigned ${actions.length === 1 ? 'permission' : 'permissions'}</small></a>`).join('')}</section></main>
-  ${moduleDrawer ?? (selected ? drawerFor(active, selected, permission, groups.get(selected)!, scope) : '')}</body></html>`;
+  return groups;
 }
 
-function drawerFor(active: Active, area: string, permission: string | null, permissions: string[], scope: string) {
-  const base = '/temple';
-  const areaUrl = base + '?area=' + encodeURIComponent(area);
-  if (!permission) {
-    return drawer({ id: 'area-title', title: title(area), close: base, subtitle: active.institution, body:
-      `<ul class="links">${permissions.map(p => `<li><a data-drawer-link href="${escapeHtml(areaUrl + '&permission=' + encodeURIComponent(p))}">${escapeHtml(title(p))} ›</a></li>`).join('')}</ul>` +
-      `<h3>Assigned scope</h3><dl>${scope}</dl>` });
+export function templeNav(caps: TempleCaps): NavGroup[] {
+  const nav: NavGroup[] = [{ id: 'overview', label: 'Overview', icon: 'overview', href: '/temple', exact: true }];
+  if (caps.catalogue) nav.push({ id: 'eticketing', label: 'E-ticketing', icon: 'ticketing', match: ['/temple/catalogue', '/temple/slots', '/temple/settings'], links: [
+    { label: 'Setup and catalogue', href: '/temple/catalogue', match: ['/temple/catalogue/items', '/temple/slots'] },
+    ...(caps.addItem ? [{ label: 'Add item', href: '/temple/catalogue/new' }] : []),
+    ...(caps.statewide ? [{ label: 'Statewide definitions', href: '/temple/catalogue/statewide' }] : []),
+    ...(caps.registry ? [{ label: 'Registry and modules', href: '/temple/settings' }] : []),
+  ] });
+  if (caps.counter || caps.reprints) nav.push({ id: 'counter', label: 'Counter', icon: 'counter', links: [
+    ...(caps.counter ? [{ label: 'Counter', href: '/temple/counter' }] : []),
+    ...(caps.reprints ? [{ label: 'Reprint approvals', href: '/temple/reprints' }] : []),
+  ] });
+  if (caps.gate || caps.exceptions) nav.push({ id: 'gate', label: 'Gate', icon: 'gate', links: [
+    ...(caps.gate ? [{ label: 'Gate scanner', href: '/temple/gate', match: ['/temple/gate?'] }] : []),
+    ...(caps.exceptions ? [{ label: 'Gate exceptions', href: '/temple/gate/exceptions' }] : []),
+  ] });
+  if (caps.refunds || caps.finance) nav.push({ id: 'refunds', label: 'Refunds and settlement', icon: 'refunds', links: [
+    ...(caps.refunds ? [{ label: 'Refunds', href: '/temple/refunds' }] : []),
+    ...(caps.finance ? [{ label: 'Settlement', href: '/temple/finance' }] : []),
+  ] });
+  if (caps.devices) nav.push({ id: 'devices', label: 'Devices', icon: 'devices', href: '/temple/devices' });
+  if (caps.audit) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', match: ['/audit'], links: [
+    { label: 'Audit evidence', href: '/audit', match: ['/audit?'] }, { label: 'Lineage', href: '/audit/lineage' },
+  ] });
+  return nav;
+}
+export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', place: displayName, role: title(active.role) });
+export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { drawer?: string; scripts?: string[] } = {}) {
+  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav(caps), current, main, ...options });
+}
+
+function scopeLine(active: Active) {
+  return [['Jurisdiction', active.jurisdiction], ['Station', active.station], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
+    .filter(([, v]) => v).map(([k, v]) => `${k}: <strong>${escapeHtml(v!)}</strong>`).join(' · ');
+}
+
+// Overview: hero, next steps for this role (links, no permission counts), and illustrated cards for the built modules it can reach.
+export function templeOverview(active: Active, caps: TempleCaps, displayName: string) {
+  const cards: Card[] = [];
+  const steps: [string, string, string][] = [];
+  if (caps.catalogue) {
+    cards.push({ id: 'eticketing', href: '/temple/catalogue', title: 'E-ticketing', description: 'Darshan and seva catalogue, tariffs, slots and module setup.', art: art.eticketing, icon: 'ticketing' });
+    steps.push(['/temple/catalogue', 'Continue e-ticketing setup', 'See which step is next: module approval, tariffs, Ministry review or slots.']);
   }
+  if (caps.counter || caps.reprints) {
+    cards.push({ id: 'counter', href: caps.counter ? '/temple/counter' : '/temple/reprints', title: 'Counter', description: 'Payment orders, receipts, printing and reprints.', art: art.counter, icon: 'counter' });
+    if (caps.reprints) steps.push(['/temple/reprints', 'Review reprint requests', 'Approve or reject duplicates requested at the counters.']);
+    if (caps.counter) steps.push(['/temple/counter', 'Open a counter hold', 'Take payment, issue the receipt and print the tickets.']);
+  }
+  if (caps.gate || caps.exceptions) {
+    cards.push({ id: 'gate', href: caps.gate ? '/temple/gate' : '/temple/gate/exceptions', title: 'Gate and admission', description: 'Scan tickets, confirm offline scans and decide exceptions.', art: art.gate, icon: 'gate' });
+    if (caps.gate) steps.push(['/temple/gate', 'Open the gate scanner', 'Admit one person per ticket, inside its booked slot.']);
+    if (caps.exceptions) steps.push(['/temple/gate/exceptions', 'Check gate exceptions', 'Requests outside the booked slot and quarantined batches.']);
+  }
+  if (caps.refunds || caps.finance) {
+    cards.push({ id: 'refunds', href: caps.refunds ? '/temple/refunds' : '/temple/finance', title: 'Refunds and settlement', description: 'Independent refund decisions and the daily settlement statement.', art: art.refunds, icon: 'refunds' });
+    if (caps.refunds) steps.push(['/temple/refunds', 'Work the refund queue', 'Approve, reject or retry refunds for this temple.']);
+    if (caps.finance) steps.push(['/temple/finance', 'Reconcile today', 'Gross, refunds and net by day, counter, shift, cashier and service.']);
+  }
+  if (caps.devices) {
+    cards.push({ id: 'devices', href: '/temple/devices', title: 'Devices', description: 'Counters, printers and enrolled gate devices.', icon: 'devices' });
+    steps.push(['/temple/devices', 'Manage devices', 'Register, assign, disable and enroll; every change is audited.']);
+  }
+  if (caps.audit) {
+    cards.push({ id: 'audit', href: '/audit', title: 'Audit and lineage', description: 'Evidence for this temple and the trace of any booking.', art: art.audit, icon: 'audit' });
+    steps.push(['/audit', 'Review audit evidence', 'Filter events, open one, or trace a receipt.']);
+  }
+  steps.push(['/temple/access', 'Your access', 'Every permission of this assignment and its conditions.']);
+  const scope = scopeLine(active);
+  return `<div class="overview">${hero({ eyebrow: displayName, title: 'Temple workspace', image: art.templeHero, id: 'page-title',
+      lines: [`<strong>${escapeHtml(title(active.role))}</strong>`, ...(scope ? [scope] : [])] })}` +
+    section('Next steps', `<ul class="next-steps">${steps.map(([href, label, text]) => `<li><a href="${escapeHtml(href)}">${escapeHtml(label)}</a><p>${escapeHtml(text)}</p></li>`).join('')}</ul>`) +
+    (cards.length ? section('Modules', cardRow(cards)) : section('Modules', '<p class="empty">No operational modules are built for this assignment yet. Your permissions are listed under Your access.</p>')) +
+    '</div>';
+}
+
+// Identity & Access → Your access: every permission area of this assignment (built modules and areas without screens yet).
+export function accessPanel(active: Active, displayName: string, workspace: 'temple' | 'ministry' = 'temple') {
+  const groups = groupsOf(active);
+  const base = '/' + workspace + '/access';
+  const rows = Array.from(groups, ([area, permissions]) => [`<a href="${escapeHtml(base + '/' + encodeURIComponent(area))}">${escapeHtml(title(area))}</a>`,
+    permissions.map(p => escapeHtml(title(p))).join(', ')]);
+  const scope = [['Institution', displayName], ['Jurisdiction', active.jurisdiction], ['Station', active.station], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
+    .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v!)}</dd>`).join('');
+  return drawer({ id: 'page-title', title: 'Your access', subtitle: title(active.role), close: '/' + workspace, back: '/' + workspace, backLabel: 'Overview',
+    body: section('Assigned scope', `<dl>${scope}</dl>`) + section('Permissions by area', table({ caption: 'Permissions by area', head: ['Area', 'Permissions'], rows, empty: 'No permissions.' })) +
+      '<p class="note">Role changes and staff lifecycle actions are handled by the Identity &amp; Access administrators; they have no screens here yet.</p>' });
+}
+export function areaPanel(active: Active, area: string, displayName: string, workspace: 'temple' | 'ministry' = 'temple'): Panel | null {
+  const permissions = groupsOf(active).get(area);
+  if (!permissions) return null;
+  const base = '/' + workspace + '/access/' + encodeURIComponent(area);
+  return drawer({ id: 'page-title', title: title(area), subtitle: displayName, close: '/' + workspace, back: '/' + workspace + '/access', backLabel: 'Your access',
+    body: `<ul class="links">${permissions.map(p => `<li><a data-opens-drawer href="${escapeHtml(base + '?permission=' + encodeURIComponent(p))}">${escapeHtml(title(p))} ›</a></li>`).join('')}</ul>` +
+      '<p class="note">Open a permission to see the conditions it is granted under.</p>' });
+}
+export function permissionPanel(active: Active, area: string, permission: string, workspace: 'temple' | 'ministry' = 'temple'): Panel | null {
+  const permissions = groupsOf(active).get(area);
+  if (!permissions?.includes(permission)) return null;
   const conditions = permissionConditions(permission);
-  return drawer({ id: 'permission-title', title: title(permission), subtitle: title(area), close: base, back: areaUrl, body:
+  return drawer({ id: 'permission-title', title: title(permission), subtitle: title(area), close: '/' + workspace + '/access/' + encodeURIComponent(area), body:
     `<p>Granted by your <strong>${escapeHtml(title(active.role))}</strong> assignment.</p><h3>Conditions</h3>` +
-    (conditions.length ? `<ul>${conditions.map(c => '<li>' + escapeHtml(c) + '</li>').join('')}</ul>` : '<p>Applies within your assigned institution.</p>') +
-    `<h3>Assigned scope</h3><dl>${scope}</dl>` });
+    (conditions.length ? `<ul>${conditions.map(c => '<li>' + escapeHtml(c) + '</li>').join('')}</ul>` : '<p>Applies within your assigned institution.</p>') });
 }

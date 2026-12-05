@@ -4,8 +4,8 @@ import { drawer, escapeHtml } from './drawer.ts';
 import type { Order } from './bookings.ts';
 import type { makeRefunds, Refund } from './refunds.ts';
 
-export const refundsUrl = '/temple?area=refund';
-export const settlementUrl = (from?: string, to?: string) => '/temple?area=finance' + (from ? '&from=' + from : '') + (to ? '&to=' + to : '');
+export const refundsUrl = '/temple/refunds';
+export const settlementUrl = (from?: string, to?: string) => '/temple/finance' + (from ? '?from=' + from + (to ? '&to=' + to : '') : to ? '?to=' + to : '');
 const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
 const ist = (iso?: string) => iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST' : '';
 const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
@@ -38,7 +38,7 @@ export function refundsDrawer(queue: Queue) {
     const last = r.attempts.filter(a => a.outcome !== 'sent').at(-1);
     return `<li data-refund-item="${escapeHtml(r.id)}" data-refund-status="${r.status}"><dl><dt>Amount</dt><dd>${money(r.amountMinor)} (${r.kind === 'booking' ? 'booking ' + escapeHtml(r.receiptNumber ?? '') : 'captured payment without booking'})</dd>` +
       `<dt>Status</dt><dd>${escapeHtml(statusText[r.status])}${last?.error ? ' (' + escapeHtml(last.error) + ')' : ''}</dd><dt>Reason</dt><dd>${escapeHtml(r.reason)}</dd>` +
-      `<dt>Requested</dt><dd>${escapeHtml(ist(r.requestedAt))} at ${escapeHtml(r.counter)}</dd></dl>${actions}</li>`;
+      `<dt>Requested</dt><dd>${escapeHtml(ist(r.requestedAt))} at ${escapeHtml(r.counter)}</dd></dl>${actions && r.status === 'pending' ? '<p class="consequence">Approving cancels every ticket of this order and pays out the amount once; a refunded ticket is refused at the gate.</p>' : ''}${actions}</li>`;
   };
   const open = queue.refunds.filter(r => r.status === 'pending' || r.status === 'processing' || r.status === 'failed');
   const closed = queue.refunds.filter(r => r.status === 'refunded' || r.status === 'rejected').slice(-15).reverse();
@@ -49,14 +49,16 @@ export function refundsDrawer(queue: Queue) {
 
 type Report = Awaited<ReturnType<ReturnType<typeof makeRefunds>['reconcile']>>;
 const table = (title: string, rows: Report['byCashier'], keyLabel: string[], split = (k: string) => [k]) =>
-  `<h3>${title}</h3><table class="settlement" data-settlement="${escapeHtml(title)}"><thead><tr>${keyLabel.map(l => `<th>${l}</th>`).join('')}<th>Gross</th><th>Refunds</th><th>Net</th></tr></thead><tbody>` +
-  rows.map(r => `<tr>${split(r.key).map(k => `<td>${escapeHtml(k)}</td>`).join('')}<td>${money(r.gross)}</td><td>${money(r.refunds)}</td><td data-net>${money(r.net)}</td></tr>`).join('') + '</tbody></table>';
+  `<h3>${title}</h3><div class="table-wrap"><table class="settlement" data-settlement="${escapeHtml(title)}"><caption class="sr-only">${escapeHtml(title)}</caption><thead><tr>${keyLabel.map(l => `<th scope="col">${l}</th>`).join('')}<th scope="col">Gross</th><th scope="col">Refunds</th><th scope="col">Net</th></tr></thead><tbody>` +
+  rows.map(r => `<tr>${split(r.key).map(k => `<td>${escapeHtml(k)}</td>`).join('')}<td>${money(r.gross)}</td><td>${money(r.refunds)}</td><td data-net>${money(r.net)}</td></tr>`).join('') + '</tbody></table></div>';
 export function settlementDrawer(report: Report) {
   const ok = report.checks.collectionsMatchPayments && report.checks.refundsMatchPayouts;
   const ex = report.exceptions;
   const list = (title: string, items: string[], name: string) => `<h4>${title} (${items.length})</h4>${items.length ? `<ul data-exceptions="${name}">${items.map(i => `<li>${i}</li>`).join('')}</ul>` : '<p>None.</p>'}`;
+  const range = `<form class="filters filters-inline" method="get" action="/temple/finance" data-settlement-range><label>From (IST) <input type="date" name="from" value="${escapeHtml(report.from)}"></label>` +
+    `<label>To (IST) <input type="date" name="to" value="${escapeHtml(report.to)}"></label><button type="submit" class="btn-secondary">Show statement</button></form>`;
   return drawer({ id: 'settlement-title', title: 'Settlement', subtitle: `${report.from}${report.to !== report.from ? ' to ' + report.to : ''} (IST business days)`, close: '/temple', body:
-    `<dl class="settlement-totals" data-settlement-totals data-gross="${report.totals.gross}" data-refunds="${report.totals.refunds}" data-net="${report.totals.net}">` +
+    range + `<dl class="settlement-totals" data-settlement-totals data-gross="${report.totals.gross}" data-refunds="${report.totals.refunds}" data-net="${report.totals.net}">` +
     `<dt>Gross collections</dt><dd>${money(report.totals.gross)}</dd><dt>Refunds paid out</dt><dd>${money(report.totals.refunds)}</dd><dt>Net</dt><dd><strong>${money(report.totals.net)}</strong></dd></dl>` +
     `<p data-settlement-checks="${ok ? 'balanced' : 'mismatch'}">${ok ? 'Balanced: ledger collections equal captured payments and ledger refunds equal completed payouts.'
       : `Mismatch: ledger collections ${money(report.totals.gross)} vs captured ${money(report.checks.capturedTotal)}; ledger refunds ${money(report.totals.refunds)} vs payouts ${money(report.checks.refundedTotal)}.`}</p>` +

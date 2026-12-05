@@ -29,13 +29,16 @@ const soonSlot = (leadMs, minutes, minMinutes = Math.min(minutes, 10)) => {
 async function enrollGate(support, gate, gateId) {
   const issued = await support.evaluate(async g => { const r = await fetch('/v1/gate-devices/codes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gate: g, name: 'Browser tablet ' + g }) }); return r.json(); }, gateId);
   assert.ok(issued.code, JSON.stringify(issued));
-  await gate.waitForSelector('dialog[open] [data-gate] [data-gate-enroll]:not([hidden])');
-  await gate.type('dialog[open] [data-gate] [data-gate-enroll] [name=code]', issued.code);
-  await gate.click('dialog[open] [data-gate] [data-gate-enroll] button[type=submit]');
-  await gate.waitForSelector('dialog[open] [data-gate] [data-gate-device-state][data-enrolled]');
-  return gate.$eval('dialog[open] [data-gate] [data-gate-device-state]', el => el.dataset.enrolled);
+  await gate.waitForSelector('#main [data-gate] [data-gate-enroll]:not([hidden])');
+  await gate.type('#main [data-gate] [data-gate-enroll] [name=code]', issued.code);
+  await gate.click('#main [data-gate] [data-gate-enroll] button[type=submit]');
+  await gate.waitForSelector('#main [data-gate] [data-gate-device-state][data-enrolled]');
+  return gate.$eval('#main [data-gate] [data-gate-device-state]', el => el.dataset.enrolled);
 }
 const waitUntil = async ms => { const d = ms - Date.now(); if (d > 0) await wait(d + 1500); };
+// Full-page navigation by clicking a link (primary workflows are pages; see docs/design/LAYOUT.md).
+const go = (page, selector) => Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click(selector)]);
+const main = '#main';
 
 
 // Optional labelled screenshots and PDFs for review (SHOTS=<dir>, COMMIT=<sha>); no-ops otherwise. Sign-in screens are never captured.
@@ -70,34 +73,48 @@ for (const [label, viewport] of [['desktop', { width: 1280, height: 800 }], ['mo
     const imgs = await imagesOk(page); assert.ok(imgs.length && imgs.every(i => i.ok), JSON.stringify(imgs));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); assert.equal(overflow, false);
   });
-  await check(label + ': temple workspace shows module imagery and the drawer opens, drills down, goes Back, and Escape restores focus', async () => {
+  await check(label + ': temple workspace: overview art loads, the sidebar reaches every module, and the contextual drawer keeps the page (Back, Escape, focus)', async () => {
     await signIn(page, 'temple-executive');
-    assert.match(page.url(), /\/temple/);
+    assert.match(page.url(), /\/temple$/);
     const imgs = await imagesOk(page); assert.ok(imgs.length >= 1 && imgs.every(i => i.ok), JSON.stringify(imgs));
-    const trigger = await page.$('a[data-opens-drawer]'); assert.ok(trigger, 'drawer trigger');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('h1').length), 1, 'one h1');
+    const narrow = viewport.width < 960;
+    if (narrow) {
+      // Off-canvas navigation: the menu button opens it, focus moves in, Escape closes it and focus returns to the button.
+      assert.equal(await page.$eval('#sidebar', el => el.getBoundingClientRect().right <= 0), true, 'sidebar starts off-canvas');
+      await page.focus('[data-menu-button]'); await page.keyboard.press('Enter'); await wait(250);
+      assert.equal(await page.evaluate(() => document.querySelector('#sidebar').contains(document.activeElement)), true, 'focus moves into the sidebar');
+      await page.keyboard.press('Escape'); await wait(250);
+      assert.equal(await page.evaluate(() => document.activeElement?.matches('[data-menu-button]') && !document.body.classList.contains('nav-open')), true, 'Escape closes the sidebar');
+      await page.click('[data-menu-button]'); await wait(250);
+    }
+    await page.click('#sidebar [data-nav-group="identity"] summary'); await wait(150);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('#sidebar a[href="/temple/access"]')]);
+    assert.equal(await page.$eval('#sidebar a[aria-current=page]', a => a.getAttribute('href')), '/temple/access', 'active navigation state');
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('main a[href="/temple/access/tariff"]')]);
+    const pageUrl = page.url();
+    const trigger = await page.$('main a[data-opens-drawer]'); assert.ok(trigger, 'drawer trigger');
     const scrollBefore = await page.evaluate(() => { scrollTo(0, 40); return scrollY; });
     await trigger.focus(); await page.keyboard.press('Enter');
     await page.waitForSelector('dialog[open]', { visible: true });
-    assert.equal(await page.evaluate(() => !!document.querySelector('dialog[open]') && document.activeElement.closest('dialog') !== null), true, 'focus moves into the drawer');
-    const url1 = page.url();
-    await page.click('dialog[open] a[data-drawer-link]'); await wait(400);
-    assert.notEqual(page.url(), url1, 'drill-down pushes a level');
-    assert.equal(await page.evaluate(() => !!document.querySelector('dialog[open] [data-drawer-back]')), true);
-    await page.click('dialog[open] [data-drawer-back]'); await wait(400);
-    assert.equal(page.url(), url1, 'Back returns to the first level');
-    assert.equal(await page.evaluate(() => scrollY), scrollBefore, 'page scroll preserved');
-    await page.click('dialog[open] a[data-drawer-link]'); await wait(300);
+    assert.equal(await page.evaluate(() => document.activeElement.closest('dialog') !== null), true, 'focus moves into the drawer');
+    assert.notEqual(page.url(), pageUrl, 'the drawer has its own URL');
     await page.goBack(); await wait(400);
-    assert.equal(page.url(), url1, 'browser Back steps out one level');
+    assert.equal(page.url(), pageUrl, 'browser Back closes the drawer');
+    assert.equal(await page.evaluate(() => !document.querySelector('dialog[open]')), true);
+    await trigger.focus(); await page.keyboard.press('Enter'); await page.waitForSelector('dialog[open]', { visible: true });
     await page.keyboard.press('Escape'); await wait(300);
     assert.equal(await page.evaluate(() => !document.querySelector('dialog[open]')), true, 'Escape closes');
+    assert.equal(page.url(), pageUrl);
     assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-opens-drawer')), true, 'focus returns to the trigger');
+    assert.equal(await page.evaluate(() => scrollY), scrollBefore, 'page scroll preserved');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, 'no horizontal page overflow');
   });
-  await check(label + ': deep link renders a drawer without script state and no uncaught errors', async () => {
-    await page.goto(base + '/temple', { waitUntil: 'load' });
-    const href = await page.$eval('a[data-opens-drawer]', a => a.getAttribute('href'));
+  await check(label + ': deep link renders the contextual drawer over its page without script state and no uncaught errors', async () => {
+    await page.goto(base + '/temple/access/tariff', { waitUntil: 'load' });
+    const href = await page.$eval('main a[data-opens-drawer]', a => a.getAttribute('href'));
     await page.goto(base + href, { waitUntil: 'load' }); await wait(400);
-    assert.equal(await page.evaluate(() => !!document.querySelector('dialog[open], [data-drawer]')), true);
+    assert.equal(await page.evaluate(() => !!document.querySelector('dialog[open]') && !!document.querySelector('main h1')), true);
     assert.deepEqual(errors, []);
   });
   await page.close();
@@ -107,8 +124,8 @@ await check('ministry: district view imagery loads and the temple drawer drills 
   await signIn(ministry, 'ministry-district');
   assert.match(ministry.url(), /\/ministry/);
   const imgs = await imagesOk(ministry); assert.ok(imgs.every(i => i.ok), JSON.stringify(imgs));
-  await ministry.goto(base + '/ministry?view=districts', { waitUntil: 'load' });
-  const opener = await ministry.$('a[data-opens-drawer]'); assert.ok(opener, 'temple row opener');
+  await ministry.goto(base + '/ministry/districts', { waitUntil: 'load' });
+  const opener = await ministry.$('main a[data-opens-drawer]'); assert.ok(opener, 'temple row opener');
   await opener.click(); await ministry.waitForSelector('dialog[open]', { visible: true });
   const links = await ministry.$$('dialog[open] a[data-drawer-link]'); assert.ok(links.length > 0);
 });
@@ -117,28 +134,27 @@ await check('auditor: evidence list opens an event in the drawer with lineage, a
   await signIn(audit, 'auditor-state');
   await audit.goto(base + '/audit', { waitUntil: 'load' });
   assert.match(await audit.content(), /Chain verified/);
-  await audit.click('a[data-opens-drawer]'); await audit.waitForSelector('dialog[open]', { visible: true });
+  await audit.click('main a[data-opens-drawer]'); await audit.waitForSelector('dialog[open]', { visible: true });
   assert.match(await audit.$eval('dialog[open]', d => d.textContent), /Lineage/);
   const status = await audit.evaluate(async () => (await fetch('/v1/audit/pack')).status); assert.equal(status, 200);
   const other = await (await browser.createBrowserContext()).newPage(); await other.goto(base + '/audit', { waitUntil: 'load' });
   assert.match(await other.content(), /staff_session_required|"error"/); await other.close();
 });
-await check('ticketing: temple officer proposes in the drawer and an independent administrator approves', async () => {
+await check('ticketing: temple officer proposes on the item page and an independent administrator approves', async () => {
   const proposerContext = await browser.createBrowserContext();
   const approverContext = await browser.createBrowserContext();
   const proposer = await proposerContext.newPage();
   const approver = await approverContext.newPage();
-  const dialog = 'dialog[open]';
-  const opener = 'a[data-opens-drawer][href*="view=catalogue"]';
+  const dialog = main;
   const title = 'Browser test darshan ' + Date.now();
   try {
     await signIn(proposer, 'temple-executive');
-    await proposer.click(opener);
-    await proposer.waitForSelector(dialog + ' a[href*="view=new"]');
-    await proposer.click(dialog + ' a[href*="view=new"]');
+    await go(proposer, 'a[data-card="eticketing"]');
+    assert.equal(await proposer.$eval('#sidebar a[aria-current=page]', a => a.getAttribute('href')), '/temple/catalogue');
+    await go(proposer, dialog + ' a[href="/temple/catalogue/new"]');
     await proposer.waitForSelector(dialog + ' form[action$="/v1/ticketing/items"] [name=name]');
     await proposer.type(dialog + ' form[action$="/v1/ticketing/items"] [name=name]', title);
-    await proposer.click(dialog + ' form[action$="/v1/ticketing/items"] button[type=submit]');
+    await Promise.all([proposer.waitForNavigation({ waitUntil: 'load' }), proposer.click(dialog + ' form[action$="/v1/ticketing/items"] button[type=submit]')]);
     await proposer.waitForSelector(dialog + ' form[action$="/v1/ticketing/tariffs"] [name=amount]');
     await proposer.type(dialog + ' form[action$="/v1/ticketing/tariffs"] [name=amount]', '125.50');
     const effectiveOn = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
@@ -146,11 +162,13 @@ await check('ticketing: temple officer proposes in the drawer and an independent
     await proposer.type(dialog + ' form[action$="/v1/ticketing/tariffs"] [name=reason]', 'Synthetic browser proposal');
     await proposer.click(dialog + ' form[action$="/v1/ticketing/tariffs"] button[type=submit]');
     await proposer.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Awaiting approval'), {}, dialog);
+    assert.equal(await proposer.$eval('[data-page-status]', el => el.textContent), 'Saved', 'the in-place update is announced');
     const url = proposer.url();
-    await proposer.click(dialog + ' [data-drawer-back]');
+    assert.match(url, /\/temple\/catalogue\/items\/[0-9a-f-]+$/, 'stable item URL');
+    await go(proposer, dialog + ' .crumb a');
     await proposer.waitForFunction((selector, name) => [...document.querySelectorAll(selector + ' a')].some(a => a.textContent.includes(name)), {}, dialog, title);
-    await proposer.keyboard.press('Escape');
-    assert.equal(await proposer.$eval(opener, element => document.activeElement === element), true);
+    await proposer.goBack({ waitUntil: 'load' });
+    assert.equal(proposer.url(), url, 'browser Back returns to the item page');
 
     const approverLogin = process.env.DEMO_TARIFF_APPROVER ?? 'demo-tariff-approver';
     await signIn(approver, 'appointed-administrator@kabbalamma-demo', approverLogin);
@@ -169,21 +187,20 @@ await check('ticketing: temple officer proposes in the drawer and an independent
   }
 });
 
-await check('registry: operator onboards and proposes activation in the drawer; only an in-district approver can approve; temple staff cannot reach it', async () => {
+await check('registry: operator onboards and proposes activation on the registry pages; only an in-district approver can approve; temple staff cannot reach it', async () => {
   const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
   const [operator, outsider, approver, officer] = await Promise.all(contexts.map(c => c.newPage()));
-  const dialog = 'dialog[open]';
+  const dialog = main;
   const opLogin = process.env.DEMO_REGISTRY_OPERATOR ?? 'demo-registry-operator', apLogin = process.env.DEMO_REGISTRY_APPROVER ?? 'demo-registry-approver';
   const textOf = page => page.$eval(dialog, d => d.textContent.replace(/\s+/g, ' '));
   const newId = 'browser-temple-' + Date.now().toString(36);
   try {
     await signIn(operator, 'registry-operator@ka-state-demo', opLogin);
     await operator.goto(base + '/ministry', { waitUntil: 'load' });
-    const card = 'a.card[href*="module=registry"]';
-    await operator.click(card);
-    await operator.waitForSelector(dialog + ' a[href*="view=onboard"]');
+    await go(operator, 'a.card[href="/ministry/registry"]');
+    await operator.waitForSelector(dialog + ' a[href="/ministry/registry/onboard"]');
     // Onboarding: a taken identifier is refused by the server and explained in the form; a new one waits for approval.
-    await operator.click(dialog + ' a[href*="view=onboard"]');
+    await go(operator, dialog + ' a[href="/ministry/registry/onboard"]');
     await operator.waitForSelector(dialog + ' form[data-form="onboard"] [name=id]');
     await operator.type(dialog + ' form[data-form="onboard"] [name=id]', 'kabbalamma-demo');
     await operator.type(dialog + ' form[data-form="onboard"] [name=name]', 'Duplicate probe');
@@ -192,7 +209,7 @@ await check('registry: operator onboards and proposes activation in the drawer; 
     await operator.waitForFunction(s => document.querySelector(s + ' [data-form-error]')?.textContent.includes('already registered'), {}, dialog);
     await operator.$eval(dialog + ' form[data-form="onboard"] [name=id]', input => { input.value = ''; });
     await operator.type(dialog + ' form[data-form="onboard"] [name=id]', newId);
-    await operator.click(dialog + ' form[data-form="onboard"] button[type=submit]');
+    await Promise.all([operator.waitForNavigation({ waitUntil: 'load' }), operator.click(dialog + ' form[data-form="onboard"] button[type=submit]')]);
     await operator.waitForFunction(s => document.querySelector(s)?.textContent.includes('Awaiting decision'), {}, dialog);
     assert.equal(await operator.$(dialog + ' form[action$="changes/approve"]'), null, 'the proposer has no approve control');
     const onboardingUrl = operator.url();
@@ -206,8 +223,7 @@ await check('registry: operator onboards and proposes activation in the drawer; 
     await operator.click(dialog + ' form[data-form="propose"] button[type=submit]');
     await operator.waitForFunction(s => document.querySelector(s)?.textContent.includes('Awaiting decision'), {}, dialog);
     const entryUrl = operator.url();
-    await operator.keyboard.press('Escape');
-    assert.equal(await operator.evaluate(() => !document.querySelector('dialog[open]')), true);
+    assert.match(entryUrl, /\/ministry\/registry\/temples\/sample-b-demo$/, 'legacy entry URL redirected to its stable path');
 
     // Approver whose assignment covers another district: the temple and the pending onboarding do not exist for it.
     await signIn(outsider, 'registry-approver@ka-state-demo@ka-dist-other', apLogin);
@@ -238,9 +254,8 @@ await check('registry: operator onboards and proposes activation in the drawer; 
     // Temple staff: settings drawer for their own temple only; ministry registry and registry API refused server-side.
     // The product throttles password sign-in to 5 per login per minute; earlier checks used the shared 'demo' login, so wait out the window once.
     await signIn(officer, 'temple-executive').catch(async () => { await wait(61000); await signIn(officer, 'temple-executive'); });
-    await officer.click('a[data-opens-drawer][href*="view=catalogue"]');
-    await officer.waitForSelector(dialog + ' a[href*="view=settings"]');
-    await officer.click(dialog + ' a[href*="view=settings"]');
+    await go(officer, 'a[data-card="eticketing"]');
+    await go(officer, dialog + ' a[href="/temple/settings"]');
     await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('Temple registry and modules'), {}, dialog);
     const own = await textOf(officer);
     assert.ok(own.includes('kabbalamma-demo') && !own.includes('sample-b-demo'));
@@ -274,7 +289,7 @@ await check('registry: operator onboards and proposes activation in the drawer; 
 await check('catalogue: statewide definition adopted and priced by the temple; local offering submitted, reviewed in-district, then listed publicly', async () => {
   const contexts = await Promise.all([1, 2, 3, 4, 5].map(() => browser.createBrowserContext()));
   const [publisher, officer, admin, outsider, reviewer] = await Promise.all(contexts.map(c => c.newPage()));
-  const dialog = 'dialog[open]';
+  const dialog = main;
   const stamp = Date.now().toString(36).toUpperCase();
   const patient = async (page, assignment, login) => signIn(page, assignment, login).catch(async () => { await wait(61000); await signIn(page, assignment, login); });
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -289,9 +304,9 @@ await check('catalogue: statewide definition adopted and priced by the temple; l
     // Ministry publisher publishes a statewide definition.
     await patient(publisher, 'catalogue-publisher@ka-state-demo', process.env.DEMO_CATALOGUE_PUBLISHER ?? 'demo-catalogue-publisher');
     await publisher.goto(base + '/ministry', { waitUntil: 'load' });
-    await publisher.click('a.card[href*="module=catalogue"]');
-    await publisher.waitForSelector(dialog + ' a[href*="view=publish"]');
-    await publisher.click(dialog + ' a[href*="view=publish"]');
+    await go(publisher, 'a.card[href="/ministry/catalogue"]');
+    await publisher.waitForSelector(dialog + ' a[href="/ministry/catalogue/publish"]');
+    await go(publisher, dialog + ' a[href="/ministry/catalogue/publish"]');
     await publisher.waitForSelector(dialog + ' form[data-form="publish"] [name=code]');
     await publisher.select(dialog + ' form[data-form="publish"] [name=kind]', 'darshan');
     await submitForm(publisher, 'data-form="publish"', { code: 'SW-BROWSER-' + stamp, name: 'Browser darshan ' + stamp, reason: 'Synthetic statewide definition' });
@@ -342,11 +357,11 @@ await check('catalogue: statewide definition adopted and priced by the temple; l
     assert.ok(!(await outsider.content()).includes('Browser local seva ' + stamp));
     await patient(reviewer, 'catalogue-reviewer@ka-state-demo@ka-dist-demo', process.env.DEMO_CATALOGUE_REVIEWER ?? 'demo-catalogue-reviewer');
     await reviewer.goto(base + '/ministry', { waitUntil: 'load' });
-    await reviewer.click('a.card[href*="module=catalogue"]');
+    await go(reviewer, 'a.card[href="/ministry/catalogue"]');
     await reviewer.waitForFunction((s, name) => [...document.querySelectorAll(s + ' a')].some(a => a.textContent.includes(name)), {}, dialog, 'Browser local seva ' + stamp);
-    const offeringLink = await reviewer.$$eval(dialog + ' a[href*="offering="]', (links, name) => links.find(a => a.textContent.includes(name))?.getAttribute('href'), 'Browser local seva ' + stamp);
+    const offeringLink = await reviewer.$$eval(dialog + ' a[href*="/catalogue/offerings/"]', (links, name) => links.find(a => a.textContent.includes(name))?.getAttribute('href'), 'Browser local seva ' + stamp);
     assert.equal((await outsider.goto(base + offeringLink, { waitUntil: 'load' })).status(), 404);
-    await reviewer.click(`${dialog} a[href="${offeringLink}"]`);
+    await go(reviewer, `${dialog} a[href="${offeringLink}"]`);
     await reviewer.waitForSelector(dialog + ' form[data-form="approve"] [name=reason]');
     const reviewText = await reviewer.$eval(dialog, d => d.textContent);
     assert.ok(!/₹|Synthetic local rate/.test(reviewText), 'the reviewer does not see the temple\'s prices');
@@ -361,30 +376,35 @@ await check('catalogue: statewide definition adopted and priced by the temple; l
   }
 });
 
-await check('slots: the EO adds an IST slot in the drawer; counter holds are capped, idempotent and released; public availability follows', async () => {
+await check('slots: the EO adds an IST slot on the slots page and edits it in the drawer; counter holds are capped, idempotent and released; public availability follows', async () => {
   const contexts = await Promise.all([1, 2].map(() => browser.createBrowserContext()));
   const [officer, counter] = await Promise.all(contexts.map(c => c.newPage()));
-  const dialog = 'dialog[open]';
+  const dialog = main;
   const patient = async (page, assignment, login) => signIn(page, assignment, login).catch(async () => { await wait(61000); await signIn(page, assignment, login); });
   const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
   try {
     await patient(officer, 'temple-executive');
     const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))?.getAttribute('href'));
+    assert.match(officer.url(), /\/temple\/catalogue$/, 'legacy catalogue URL redirected');
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
     assert.ok(itemHref, 'an approved, priced offering from the catalogue walkthrough');
     await officer.goto(base + itemHref, { waitUntil: 'load' });
-    await officer.click(dialog + ' a[href*="view=slots"]');
-    await officer.waitForSelector(dialog + ' form[data-form="slot-create"] [name=date]');
+    await go(officer, main + ' a[href$="/slots"]');
+    await officer.waitForSelector(main + ' form[data-form="slot-create"] [name=date]');
     const date = ist(1);
-    await officer.$eval(dialog + ' form[data-form="slot-create"] [name=date]', (input, v) => { input.value = v; }, date);
-    await officer.$eval(dialog + ' form[data-form="slot-create"] [name=start]', input => { input.value = '06:00'; });
-    await officer.$eval(dialog + ' form[data-form="slot-create"] [name=end]', input => { input.value = '07:00'; });
-    await officer.type(dialog + ' form[data-form="slot-create"] [name=capacity]', '2');
-    await officer.click(dialog + ' form[data-form="slot-create"] button[type=submit]');
-    await officer.waitForFunction((s, d) => [...document.querySelectorAll(s + ' [data-slot] a')].some(a => a.textContent.includes(d + ' 06:00')), {}, dialog, date);
-    const slotHref = await officer.$eval(dialog + ' [data-slot] a', a => a.getAttribute('href'));
-    const slotId = new URL(base + slotHref).searchParams.get('slot');
+    await officer.$eval(main + ' form[data-form="slot-create"] [name=date]', (input, v) => { input.value = v; }, date);
+    await officer.$eval(main + ' form[data-form="slot-create"] [name=start]', input => { input.value = '06:00'; });
+    await officer.$eval(main + ' form[data-form="slot-create"] [name=end]', input => { input.value = '07:00'; });
+    await officer.type(main + ' form[data-form="slot-create"] [name=capacity]', '2');
+    await officer.click(main + ' form[data-form="slot-create"] button[type=submit]');
+    await officer.waitForFunction((s, d) => [...document.querySelectorAll(s + ' a[data-slot]')].some(a => a.textContent.includes(d + ' 06:00')), {}, main, date);
+    const slotHref = await officer.$$eval(main + ' a[data-slot]', (links, d) => links.find(a => a.textContent.includes(d + ' 06:00')).getAttribute('href'), date);
+    const slotId = slotHref.split('/').pop();
+    // The slot opens in the drawer over the slots table; Escape returns to the same table with focus on the row link.
+    await officer.click(`${main} a[href="${slotHref}"]`); await officer.waitForSelector('dialog[open] [data-capacity]');
+    await officer.keyboard.press('Escape'); await wait(300);
+    assert.equal(await officer.evaluate(h => document.activeElement?.getAttribute('href') === h && !document.querySelector('dialog[open]'), slotHref), true, 'focus returns to the slot row');
 
     // Counter: hold 2 (the capacity), replay the same request, then a third place is refused.
     await patient(counter, 'counter');
@@ -401,11 +421,11 @@ await check('slots: the EO adds an IST slot in the drawer; counter holds are cap
 
     // The EO sees the held places in the slot drawer; a capacity below the held places is refused in the form.
     await officer.goto(base + slotHref, { waitUntil: 'load' });
-    await officer.waitForFunction(s => document.querySelector(s + ' [data-held]')?.textContent === '2', {}, dialog);
-    await officer.$eval(dialog + ' form[data-form="slot-capacity"] [name=capacity]', input => { input.value = '1'; });
-    await officer.type(dialog + ' form[data-form="slot-capacity"] [name=reason]', 'Too low');
-    await officer.click(dialog + ' form[data-form="slot-capacity"] button[type=submit]');
-    await officer.waitForFunction(s => document.querySelector(s + ' form[data-form="slot-capacity"] [data-form-error]')?.textContent.includes('cannot be lower'), {}, dialog);
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-held]')?.textContent === '2', {}, 'dialog[open]');
+    await officer.$eval('dialog[open] form[data-form="slot-capacity"] [name=capacity]', input => { input.value = '1'; });
+    await officer.type('dialog[open] form[data-form="slot-capacity"] [name=reason]', 'Too low');
+    await officer.click('dialog[open] form[data-form="slot-capacity"] button[type=submit]');
+    await officer.waitForFunction(s => document.querySelector(s + ' form[data-form="slot-capacity"] [data-form-error]')?.textContent.includes('cannot be lower'), {}, 'dialog[open]');
 
     // Release returns the places; public availability follows.
     const released = await counter.evaluate(async id => (await fetch('/v1/ticketing/holds/release', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hold: id, reason: 'Devotee left' }) })).status, first.body.hold.id);
@@ -413,7 +433,7 @@ await check('slots: the EO adds an IST slot in the drawer; counter holds are cap
     const publicOpen = await (await fetch(`${base}/v1/public/temples/${code}/availability?date=${date}`)).json();
     assert.ok(publicOpen.slots.some(x => x.name.startsWith('Browser local seva') && x.remaining === 2));
     await officer.goto(base + slotHref, { waitUntil: 'load' });
-    await officer.waitForFunction(s => document.querySelector(s + ' [data-held]')?.textContent === '0' && document.querySelector(s + ' [data-hold-status="released"]'), {}, dialog);
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-held]')?.textContent === '0' && document.querySelector(s + ' [data-hold-status="released"]'), {}, 'dialog[open]');
   } finally {
     await Promise.all(contexts.map(c => c.close()));
   }
@@ -422,18 +442,18 @@ await check('slots: the EO adds an IST slot in the drawer; counter holds are cap
 await check('booking: the counter opens a payment order in the drawer; a failed then a successful synthetic payment issue exactly one receipt whose QR verifies publicly', async () => {
   const contexts = await Promise.all([1, 2].map(() => browser.createBrowserContext()));
   const [counter, officer] = await Promise.all(contexts.map(c => c.newPage()));
-  const dialog = 'dialog[open]';
+  const dialog = main;
   const patient = async (page, assignment, login) => signIn(page, assignment, login).catch(async () => { await wait(61000); await signIn(page, assignment, login); });
   const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
   try {
     await patient(officer, 'temple-executive');
     const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))?.getAttribute('href'));
-    const itemId = new URL(base + itemHref).searchParams.get('item');
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    const itemId = itemHref.split('/').pop();
     await officer.goto(base + '/temple?area=tariff&view=slots&item=' + itemId, { waitUntil: 'load' });
-    const slotHref = await officer.$eval(dialog + ' [data-slot] a', a => a.getAttribute('href'));
-    const slotId = new URL(base + slotHref).searchParams.get('slot');
+    const slotHref = await officer.$eval(main + ' a[data-slot]', a => a.getAttribute('href'));
+    const slotId = slotHref.split('/').pop();
 
     await patient(counter, 'counter');
     const hold = await counter.evaluate(async slot => (await (await fetch('/v1/ticketing/holds', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -467,7 +487,7 @@ await check('booking: the counter opens a payment order in the drawer; a failed 
 
     // The slot now shows the place as booked, not held.
     await officer.goto(base + slotHref, { waitUntil: 'load' });
-    await officer.waitForFunction(s => Number(document.querySelector(s + ' [data-booked]')?.textContent) >= 1, {}, dialog);
+    await officer.waitForFunction(s => Number(document.querySelector(s + ' [data-booked]')?.textContent) >= 1, {}, 'dialog[open]');
   } finally {
     await Promise.all(contexts.map(c => c.close()));
   }
@@ -477,7 +497,7 @@ await check('printing: face check at the counter, a printer jam before paper rec
   const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
   const [counter, officer, supervisor, other] = await Promise.all(contexts.map(c => c.newPage()));
   for (const p of [counter, supervisor, other]) await p.setViewport({ width: 1280, height: 900 });
-  const dialog = 'dialog[open]';
+  const dialog = main;
   const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
   const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
   const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
@@ -499,8 +519,8 @@ await check('printing: face check at the counter, a printer jam before paper rec
     await patient(officer, 'temple-executive');
     const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))?.getAttribute('href'));
-    const item = new URL(base + itemHref).searchParams.get('item');
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    const item = itemHref.split('/').pop();
     const slot = (await post(officer, '/v1/ticketing/slots', { item, date: ist(2), start: '10:00', end: '11:00', capacity: '12' })).body.slot.id;
 
     // Counter: hold 5 and pay through the local simulator.
@@ -632,7 +652,7 @@ await check('gate: one admission per ticket; reused, receipt, superseded and inv
   const contexts = await Promise.all([1, 2, 3].map(() => browser.createBrowserContext()));
   const [counter, gate, supervisor] = await Promise.all(contexts.map(c => c.newPage()));
   for (const p of [counter, gate, supervisor]) await p.setViewport({ width: 1280, height: 900 });
-  const dialog = 'dialog[open]';
+  const dialog = main;
   const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
   const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
   const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
@@ -650,9 +670,9 @@ await check('gate: one admission per ticket; reused, receipt, superseded and inv
     const officerCtx = await browser.createBrowserContext(); const officer = await officerCtx.newPage();
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
     const window = soonSlot(150_000, 60);   // today, opening in about 2–3 minutes, for an hour
-    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: window.date, start: window.start, end: window.end, capacity: '10' })).body.slot.id;
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: window.date, start: window.start, end: window.end, capacity: '10' })).body.slot.id;
     await officerCtx.close();
     const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 4, requestKey: 'browser-gate-hold-01' })).body.hold;
     const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
@@ -737,7 +757,7 @@ await check('refunds: a paid booking refunded by an independent approver is refu
   const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
   const [counter, approver, gate, accounts] = await Promise.all(contexts.map(c => c.newPage()));
   for (const p of [counter, approver, gate, accounts]) await p.setViewport({ width: 1280, height: 900 });
-  const dialog = 'dialog[open]';
+  const dialog = main;
   const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
   const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
   const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
@@ -747,8 +767,8 @@ await check('refunds: a paid booking refunded by an independent approver is refu
     const officerCtx = await browser.createBrowserContext(); const officer = await officerCtx.newPage();
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))?.getAttribute('href'));
-    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: ist(4), start: '09:00', end: '10:00', capacity: '12' })).body.slot.id;
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: ist(4), start: '09:00', end: '10:00', capacity: '12' })).body.slot.id;
     await officerCtx.close();
     const paidHold = async (quantity, key) => {
       const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity, requestKey: key })).body.hold;
@@ -872,7 +892,7 @@ await check('admission window: a ticket is refused before its booked slot, admit
   const contexts = await Promise.all([1, 2, 3].map(() => browser.createBrowserContext()));
   const [counter, gate, officer] = await Promise.all(contexts.map(c => c.newPage()));
   for (const p of [counter, gate, officer]) await p.setViewport({ width: 1280, height: 900 });
-  const dialog = 'dialog[open]', box = dialog + ' [data-gate]';
+  const dialog = main, box = dialog + ' [data-gate]';
   const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
   const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
   const scan = async qr => {
@@ -887,11 +907,11 @@ await check('admission window: a ticket is refused before its booked slot, admit
     await patient(counter, 'counter');
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => (links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))
-      ?? links.find(a => a.textContent.includes('publicly listed')))?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))
+      ?? rows.find(r => r.textContent.includes('Publicly listed')))?.querySelector('a')?.getAttribute('href'));
     assert.ok(itemHref, 'a publicly listed offering exists');
     const window = soonSlot(120_000, 2);   // a 2-minute slot opening in about 2–3 minutes
-    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
     const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 3, requestKey: 'browser-window-hold-01' })).body.hold;
     const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
     await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
@@ -956,7 +976,7 @@ await check('gate devices: device support issues a one-time code; the gate enrol
   const contexts = await Promise.all([1, 2, 3, 4, 5].map(() => browser.createBrowserContext()));
   const [counter, gate, support, supervisor, officer] = await Promise.all(contexts.map(c => c.newPage()));
   for (const p of [counter, gate, support, supervisor, officer]) await p.setViewport({ width: 1280, height: 900 });
-  const dialog = 'dialog[open]', box = dialog + ' [data-gate]';
+  const dialog = main, box = dialog + ' [data-gate]';
   const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
   const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
   const scan = async qr => {
@@ -972,10 +992,10 @@ await check('gate devices: device support issues a one-time code; the gate enrol
     await patient(counter, 'counter');
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => (links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))
-      ?? links.find(a => a.textContent.includes('publicly listed')))?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))
+      ?? rows.find(r => r.textContent.includes('Publicly listed')))?.querySelector('a')?.getAttribute('href'));
     const window = soonSlot(120_000, 30);
-    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
     const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 3, requestKey: 'browser-gd-hold-01' })).body.hold;
     const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
     await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
@@ -1068,7 +1088,7 @@ await check('gate exceptions: a too-early ticket is requested at the gate and ap
   const contexts = await Promise.all([1, 2, 3, 4, 5].map(() => browser.createBrowserContext()));
   const [counter, gate, support, supervisor, officer] = await Promise.all(contexts.map(c => c.newPage()));
   for (const p of [counter, gate, support, supervisor, officer]) await p.setViewport({ width: 1280, height: 900 });
-  const dialog = 'dialog[open]', box = dialog + ' [data-gate]';
+  const dialog = main, box = dialog + ' [data-gate]';
   const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
   const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
   const scan = async qr => {
@@ -1083,10 +1103,10 @@ await check('gate exceptions: a too-early ticket is requested at the gate and ap
     await patient(counter, 'counter');
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => (links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))
-      ?? links.find(a => a.textContent.includes('publicly listed')))?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))
+      ?? rows.find(r => r.textContent.includes('Publicly listed')))?.querySelector('a')?.getAttribute('href'));
     const window = soonSlot(150_000, 30);
-    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
     const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 3, requestKey: 'browser-gx-hold-01' })).body.hold;
     const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
     await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
@@ -1185,7 +1205,7 @@ await check('devices: support registers a counter and printer; the supervisor as
   const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
   const [support, supervisor, counter, officer] = await Promise.all(contexts.map(c => c.newPage()));
   for (const p of [support, supervisor, counter, officer]) await p.setViewport({ width: 1280, height: 900 });
-  const dialog = 'dialog[open]';
+  const dialog = main;
   const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
   const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
   const submit = async (page, formSel, fields) => {
@@ -1229,10 +1249,10 @@ await check('devices: support registers a counter and printer; the supervisor as
     // 3. The cashier prints on the spare printer; the disabled printer is refused.
     await patient(officer, 'temple-executive');
     await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
-    const itemHref = await officer.$$eval(dialog + ' a[href*="item="]', links => (links.find(a => a.textContent.includes('Browser local seva') && a.textContent.includes('publicly listed'))
-      ?? links.find(a => a.textContent.includes('publicly listed')))?.getAttribute('href'));
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))
+      ?? rows.find(r => r.textContent.includes('Publicly listed')))?.querySelector('a')?.getAttribute('href'));
     assert.ok(itemHref, 'a publicly listed offering exists (created by the catalogue checks)');
-    const slot = (await post(officer, '/v1/ticketing/slots', { item: new URL(base + itemHref).searchParams.get('item'), date: ist(5), start: '11:00', end: '12:00', capacity: '10' })).body.slot.id;
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: ist(5), start: '11:00', end: '12:00', capacity: '10' })).body.slot.id;
     const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 2, requestKey: 'browser-device-hold-01' })).body.hold;
     const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
     await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });

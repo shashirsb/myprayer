@@ -19,8 +19,13 @@ export function lineagePage(institution: string, chainOk: boolean, trace: NonNul
     `<dt>Reporting mart</dt><dd>${trace.mart ? `${trace.steps.length - trace.mart.missing} of ${trace.steps.length} steps delivered, ${trace.mart.altered} altered` : 'not connected'}</dd>` +
     (totals ? `<dt>Mart totals</dt><dd data-mart-totals="${totals.matches ? 'match' : 'mismatch'}">${totals.martEvents} events for this temple; counts by action and outcome ${totals.matches ? 'match' : 'DO NOT match'} the source (${totals.sourceEvents}); ${totals.notYetDelivered} newer event(s) not yet delivered</dd>` : '') +
     `</dl>${groups}`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Audit lineage · MyPrayer</title><link rel="stylesheet" href="/staff/temple.css"><link rel="stylesheet" href="/staff/drawer.css"><script type="module" src="/staff/drawer.js"></script></head><body>
-  <header inert><a class="brand" href="/audit">pray<span></span></a><nav><a href="/audit">Audit evidence</a><a href="/staff/sign-in?manage">My assignment</a></nav></header>
-  <main inert><p class="institution">${escapeHtml(institution)}</p><h1>Audit lineage</h1></main>
-  ${drawer({ id: 'lineage-title', title: 'Lineage of ' + trace.receiptNumber, subtitle: 'From catalogue and tariff approval to settlement, including refused actions', close: '/audit', body })}</body></html>`;
+  return drawer({ id: 'page-title', title: 'Lineage of ' + trace.receiptNumber, subtitle: 'From catalogue and tariff approval to settlement, including refused actions · ' + institution,
+    close: '/audit', back: '/audit/lineage', backLabel: 'Trace another receipt', body: lookupForm(trace.receiptNumber) + body });
+}
+// Receipt lookup (GET): the trace page for a receipt number of the auditor's own scope.
+export const lookupForm = (value = '') => `<form class="filters filters-inline" method="get" action="/audit/lineage" data-lineage-lookup role="search" aria-label="Trace a receipt">` +
+  `<label>Receipt number <input name="receipt" value="${escapeHtml(value)}" required maxlength="80" spellcheck="false"></label><button type="submit" class="btn-secondary">Trace</button></form>`;
+export function lineageLookup(institution: string, notFound = false) {
+  return drawer({ id: 'page-title', title: 'Trace a receipt', subtitle: institution, close: '/audit', back: '/audit', backLabel: 'Audit evidence',
+    body: (notFound ? '<p class="notice" role="alert">No receipt with that number is in your scope.</p>' : '<p class="note">Enter a receipt number to trace its booking from catalogue and tariff approval through payment, printing, the gate, refunds and settlement.</p>') + lookupForm() });
 }

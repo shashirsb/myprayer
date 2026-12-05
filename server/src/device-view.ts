@@ -3,7 +3,7 @@ import { drawer, escapeHtml } from './drawer.ts';
 import type { makeDeviceAdmin } from './device-admin.ts';
 import type { makeGateDevices } from './gate-devices.ts';
 
-export const devicesUrl = '/temple?area=device';
+export const devicesUrl = '/temple/devices';
 type Overview = Awaited<ReturnType<ReturnType<typeof makeDeviceAdmin>['overview']>>;
 type GateOverview = Awaited<ReturnType<ReturnType<typeof makeGateDevices>['overview']>>;
 const ist = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST';
@@ -43,6 +43,6 @@ export function devicesDrawer(o: Overview, g: GateOverview | null = null) {
       '<p>The code is shown once and expires in 10 minutes. Gate staff at that gate enter it on the device to enroll it.</p>' : '') + '</section>' : '';
   const body = `<div data-devices data-can-register="${o.canRegister}" data-can-manage="${o.canManage}">${register}${gates}` +
     (o.unassigned.length ? `<section data-unassigned><h3>Printers not assigned to a counter</h3><ul>${o.unassigned.map(printer).join('')}</ul></section>` : '') +
-    `<h3>Counters (${o.counters.length})</h3>${counters || '<p>No counters registered.</p>'}</div>`;
+    `<h3>Counters (${o.counters.length})</h3>${counters ? `<div class="device-counters">${counters}</div>` : '<p>No counters registered.</p>'}</div>`;
   return drawer({ id: 'devices-title', title: 'Counters and printers', subtitle: 'Register, assign and disable for this temple; every change is audited', close: '/temple', body });
 }

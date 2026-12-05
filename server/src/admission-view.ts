@@ -3,7 +3,7 @@
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Scan } from './admission.ts';
 
-export const gateUrl = '/temple?area=admission';
+export const gateUrl = '/temple/gate';
 const ist = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(iso)) + ' IST';
 export const reasonText: Record<string, string> = {
   receipt_not_admission: 'This is a payment receipt, not a ticket. Ask for the printed ticket.',
@@ -27,7 +27,7 @@ export function gateDrawer(station: string, scans: Scan[], institution = '') {
     `<form data-gate-scan><label>Scan or enter the ticket QR <input name="qr" autocomplete="off" spellcheck="false" required></label><button type="submit">Check ticket</button></form>` +
     `<label class="gate-offline"><input type="checkbox" data-gate-offline> Connection lost (offline): record scans as pending; admit nobody until confirmed</label>` +
     `<div class="gate-result" data-gate-result aria-live="assertive" hidden></div>` +
-    `<p><a data-drawer-link href="/temple?area=admission&amp;view=exceptions">Gate exceptions</a></p>` +
+    `<p><a href="/temple/gate/exceptions">Gate exceptions</a></p>` +
     `<div data-gate-pending hidden><h3>Pending verification</h3><ul data-gate-queue></ul><button type="button" data-gate-replay>Reconnect and confirm pending scans</button></div>` +
     `<h3>Recent scans at this temple</h3>${rows ? `<ul class="gate-scans">${rows}</ul>` : '<p data-gate-empty>No scans yet.</p>'}</section>` });
 }

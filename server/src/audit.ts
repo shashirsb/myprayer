@@ -1,4 +1,5 @@
 import { drawer, escapeHtml } from './drawer.ts';
+import { chip, table } from './layout.ts';
 import { createHash } from 'node:crypto';
 import { hashEvent, verifyChain } from './evidence.ts';
 import type { EvidenceEvent, EvidenceLog } from './evidence.ts';
@@ -96,19 +97,37 @@ export function auditPack(read: Awaited<ReturnType<typeof auditRead>>, generated
   };
 }
 
-export function auditPage(read: Awaited<ReturnType<typeof auditRead>>, selected: number | null) {
-  const rows = [...read.visible].reverse().slice(0, 200);
+// Audit evidence page: a filtered table of the latest events in scope (outcome, action contains, actor contains); a row opens the event in
+// the drawer, so closing it returns to the same filtered table, scroll position and row.
+export type AuditFilters = { outcome?: string; action?: string; actor?: string };
+export function auditPage(read: Awaited<ReturnType<typeof auditRead>>, selected: number | null, filters: AuditFilters = {}) {
   const event = selected === null ? null : read.visible.find(item => item.seq === selected);
   if (selected !== null && !event) return null;
-  const index = event ? read.visible.indexOf(event) : -1;
-  const link = (e: EvidenceEvent | undefined, label: string) => e ? `<li><a data-drawer-link href="/audit?event=${e.seq}">${label}: #${e.seq} ${escapeHtml(e.action)} ›</a></li>` : `<li class="note">${label}: none in your scope</li>`;
+  const query = (extra: Record<string, string> = {}) => {
+    const q = new URLSearchParams(Object.entries({ ...filters, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
+    return '/audit' + (q ? '?' + q : '');
+  };
+  const contains = (value: string | undefined, needle?: string) => !needle || (value ?? '').toLowerCase().includes(needle.toLowerCase());
+  const matching = read.visible.filter(e => (!filters.outcome || e.outcome === filters.outcome) && contains(e.action, filters.action) && contains(e.actor, filters.actor));
+  const rows = [...matching].reverse().slice(0, 200);
+  const outcomes = [...new Set(read.visible.map(e => e.outcome))].sort();
+  const filterForm = `<form class="filters filters-inline" method="get" action="/audit" data-audit-filters role="search" aria-label="Filter audit events">` +
+    `<label>Outcome <select name="outcome"><option value="">Any</option>${outcomes.map(o => `<option${o === filters.outcome ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></label>` +
+    `<label>Action contains <input name="action" value="${escapeHtml(filters.action ?? '')}" maxlength="80"></label>` +
+    `<label>Actor contains <input name="actor" value="${escapeHtml(filters.actor ?? '')}" maxlength="80"></label>` +
+    `<button type="submit" class="btn-secondary">Filter</button>${filters.outcome || filters.action || filters.actor ? ' <a href="/audit">Clear filters</a>' : ''}</form>`;
+  const tableHtml = table({ caption: 'Audit events', head: ['#', 'Time', 'Action', 'Outcome', 'Actor', 'Role', 'Record'], numeric: [0], empty: 'No events match these filters.', attrs: 'data-audit-events',
+    rows: rows.map(e => [`<a data-opens-drawer data-event="${e.seq}" href="${escapeHtml(query({ event: String(e.seq) }))}">#${e.seq}</a>`, escapeHtml(e.at), escapeHtml(e.action),
+      chip(e.outcome, e.outcome === 'allowed' ? 'ok' : e.outcome === 'denied' ? 'danger' : 'neutral'), escapeHtml(e.actor), escapeHtml(e.role ?? ''), escapeHtml(e.record ?? '')]) });
+  const panel = drawer({ id: 'page-title', title: 'Audit evidence', subtitle: read.active!.institution, close: '/audit',
+    actions: `<a class="btn btn-secondary" href="/v1/audit/pack">Export audit pack</a><a class="btn btn-secondary" href="/audit/lineage">Trace a receipt</a>`,
+    body: `<p data-chain="${read.chain.ok ? 'verified' : 'failed'}">${chip(read.chain.ok ? 'Chain verified' : 'Chain FAILED verification', read.chain.ok ? 'ok' : 'danger')} ` +
+      `${read.visible.length} events in your scope · showing the latest ${rows.length} of ${matching.length} matching</p>` + filterForm + `<div class="table-scroll">${tableHtml}</div>` });
+  if (!event) return { panel };
+  const index = read.visible.indexOf(event);
+  const link = (e: EvidenceEvent | undefined, label: string) => e ? `<li><a data-drawer-link href="${escapeHtml(query({ event: String(e.seq) }))}">${label}: #${e.seq} ${escapeHtml(e.action)} ›</a></li>` : `<li class="note">${label}: none in your scope</li>`;
   const field = (name: string, value: unknown) => value === undefined || value === null || value === '' ? '' : `<dt>${name}</dt><dd>${escapeHtml(Array.isArray(value) ? value.join(', ') : String(value))}</dd>`;
-  const body = event ? `<dl>${field('Actor', event.actor)}${field('Time', event.at)}${field('Outcome', event.outcome)}${field('Reason', event.reason)}${field('Role', event.role)}${field('Assignment', event.assignmentId)}${field('Institution', event.institution)}${field('Jurisdiction', event.jurisdiction)}${field('Station', event.station)}${field('Record', event.record)}${field('Policy', event.policyVersion)}${field('Corrects', event.corrects)}${field('Hash', event.hash)}${field('Previous hash', event.prevHash)}${Object.entries(event.detail ?? {}).map(([k, v]) => field(k, v)).join('')}</dl><h3>Lineage</h3><ul class="links">${link(read.visible[index - 1], 'Previous')}${link(read.visible[index + 1], 'Next')}</ul>` : '';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Audit evidence · MyPrayer</title><link rel="stylesheet" href="/staff/temple.css"><link rel="stylesheet" href="/staff/drawer.css"><script type="module" src="/staff/drawer.js"></script></head><body>
-  <header${event ? ' inert' : ''}><a class="brand" href="/audit">pray<span></span></a><nav><a href="/audit">Audit evidence</a><a href="/staff/sign-in?manage">My assignment</a></nav></header>
-  <main${event ? ' inert' : ''}><p class="institution">${escapeHtml(read.active!.institution)}</p><h1>Audit evidence</h1>
-  <p>Chain ${read.chain.ok ? 'verified' : 'FAILED verification'} · ${read.visible.length} events in your scope · <a href="/v1/audit/pack">Export audit pack</a></p>
-  <section class="areas">${rows.map(e => `<a data-opens-drawer href="/audit?event=${e.seq}"><strong>#${e.seq} ${escapeHtml(e.action)}</strong><small>${escapeHtml(e.outcome)} · ${escapeHtml(e.actor)}</small></a>`).join('')}</section></main>
-  ${event ? drawer({ id: 'event-title', title: '#' + event.seq + ' ' + event.action, subtitle: event.at, close: '/audit', body }) : ''}</body></html>`;
+  const body = `<dl>${field('Actor', event.actor)}${field('Time', event.at)}${field('Outcome', event.outcome)}${field('Reason', event.reason)}${field('Role', event.role)}${field('Assignment', event.assignmentId)}${field('Institution', event.institution)}${field('Jurisdiction', event.jurisdiction)}${field('Station', event.station)}${field('Record', event.record)}${field('Policy', event.policyVersion)}${field('Corrects', event.corrects)}${field('Hash', event.hash)}${field('Previous hash', event.prevHash)}${Object.entries(event.detail ?? {}).map(([k, v]) => field(k, v)).join('')}</dl><h3>Lineage</h3><ul class="links">${link(read.visible[index - 1], 'Previous')}${link(read.visible[index + 1], 'Next')}</ul>`;
+  return { panel, drawer: drawer({ id: 'event-title', title: '#' + event.seq + ' ' + event.action, subtitle: event.at, close: query(), body }) };
 }
 export type { Actor };

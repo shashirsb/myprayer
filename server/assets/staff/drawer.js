@@ -1,5 +1,6 @@
-// Approved right-drawer interaction: a modal dialog with a nested stack, Back, Escape to close everything,
-// focus returned to the opener, and browser Back stepping through drawer levels without reloading the page.
+// Shell behaviour (docs/design/LAYOUT.md): the sidebar menu, in-page forms, and the contextual right drawer. The drawer is a modal dialog
+// with a nested stack, Back, Escape to close everything, focus returned to the opener, and browser Back stepping through drawer levels
+// without reloading the page; the page underneath keeps its filters, scroll position and focus, and is refreshed in place after an edit.
 const find = selector => document.querySelector(selector);
 let stack = [];
 let dialog = null;
@@ -8,13 +9,58 @@ let deepLinked = false;
 let closeTo = '';
 let ignorePop = 0;
 let pendingBase = '';
+let dirty = false;
+let baseUrl = location.href;
 
-async function load(url) {
+// ---- Sidebar: collapsible on desktop (remembered), off-canvas below 960px ----
+const app = document.body;
+const menuButton = find('[data-menu-button]');
+const narrow = () => matchMedia('(max-width: 959px)').matches;
+const remember = value => { try { localStorage.setItem('myp-nav', value); } catch { /* storage unavailable */ } };
+try { if (!narrow() && localStorage.getItem('myp-nav') === 'collapsed') app.classList.add('nav-collapsed'); } catch { /* storage unavailable */ }
+function syncMenu() { menuButton?.setAttribute('aria-expanded', String(narrow() ? app.classList.contains('nav-open') : !app.classList.contains('nav-collapsed'))); }
+function closeNav(focusButton = true) {
+  if (!app.classList.contains('nav-open')) return;
+  app.classList.remove('nav-open'); find('[data-scrim]')?.setAttribute('hidden', ''); syncMenu();
+  if (focusButton) menuButton?.focus();
+}
+menuButton?.addEventListener('click', () => {
+  if (narrow()) {
+    const open = app.classList.toggle('nav-open');
+    if (open) { find('[data-scrim]')?.removeAttribute('hidden'); (find('#sidebar [aria-current=page]') ?? find('#sidebar a, #sidebar summary'))?.focus(); }
+    else find('[data-scrim]')?.setAttribute('hidden', '');
+  } else {
+    remember(app.classList.toggle('nav-collapsed') ? 'collapsed' : 'open');
+  }
+  syncMenu();
+});
+find('[data-scrim]')?.addEventListener('click', () => closeNav());
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && app.classList.contains('nav-open') && !dialog) closeNav(); });
+addEventListener('resize', () => { if (!narrow()) closeNav(false); syncMenu(); });
+syncMenu();
+
+async function fetchDoc(url) {
   try {
     const response = await fetch(url, { credentials: 'same-origin', headers: { accept: 'text/html' } });
     if (!response.ok) return null;
-    return new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('aside[data-drawer]')?.innerHTML ?? null;
+    return new DOMParser().parseFromString(await response.text(), 'text/html');
   } catch { return null; }
+}
+async function load(url) { return (await fetchDoc(url))?.querySelector('aside[data-drawer]')?.innerHTML ?? null; }
+// Re-render the page in place (same URL): main and sidebar are replaced, scroll position and the focused control are kept.
+async function refreshMain(url = location.href, message = '') {
+  const doc = await fetchDoc(url);
+  const main = doc?.querySelector('main#main');
+  if (!main) { location.assign(url); return; }
+  const scroll = scrollY;
+  const active = document.activeElement;
+  const key = active && active !== document.body ? (active.getAttribute('href') ?? (active.name ? `[name="${active.name}"]` : null)) : null;
+  find('main#main').innerHTML = main.innerHTML;
+  const nav = doc.querySelector('#sidebar'); if (nav && find('#sidebar')) find('#sidebar').innerHTML = nav.innerHTML;
+  scrollTo(0, scroll);
+  const again = key && (find(`main#main a[href="${CSS.escape(key)}"]`) ?? (key.startsWith('[') ? find('main#main ' + key) : null));
+  if (again) again.focus({ preventScroll: true });
+  const status = find('[data-page-status]'); if (status && message) status.textContent = message;
 }
 function render() {
   const top = stack.at(-1);
@@ -40,9 +86,17 @@ function closeDom() {
   dialog?.close();
   dialog?.remove();
   dialog = null;
+  const href = opener?.getAttribute?.('href');
   if (opener?.isConnected) opener.focus();
-  else { const title = find('h1'); if (title) { title.tabIndex = -1; title.focus(); } }
+  else { const title = find('main h1'); if (title) { title.tabIndex = -1; title.focus(); } }
   opener = null;
+  // An edit in the drawer may change the page underneath: refresh it in place once the URL has settled, keeping scroll and focus.
+  if (dirty) {
+    dirty = false;
+    setTimeout(() => refreshMain(baseUrl, 'Updated').then(() => {
+      const again = href && find(`main#main a[href="${CSS.escape(href)}"]`); if (again) again.focus({ preventScroll: true });
+    }), 50);
+  }
 }
 function closeAll() {
   if (!stack.length) return;
@@ -58,7 +112,7 @@ function closeAll() {
 async function open(url, from) {
   const html = await load(url);
   if (!html) { location.assign(url); return; }
-  if (!stack.length) opener = from ?? document.activeElement;
+  if (!stack.length) { opener = from ?? document.activeElement; baseUrl = location.href; }
   stack.push({ url, html });
   history.pushState({ drawer: stack.length }, '', url);
   render();
@@ -113,6 +167,8 @@ const initial = find('aside[data-drawer]');
 if (initial) {
   deepLinked = true;
   closeTo = initial.querySelector('a[data-drawer-close]')?.href ?? location.pathname;
+  opener = find(`main#main a[data-opens-drawer][href="${CSS.escape(location.pathname + location.search)}"]`);
+  baseUrl = closeTo;
   stack = [{ url: location.href, html: initial.innerHTML }];
   initial.remove();
   for (const part of document.querySelectorAll('header[inert], main[inert]')) part.removeAttribute('inert');
@@ -141,8 +197,8 @@ const formErrors = {
   refund_not_approved: 'This refund has not been approved.',
   print_cap_reached: 'All paid tickets have already been printed, or fewer are left than requested. Replace a ticket with a reprint.',
   invalid_count: 'Enter a number of tickets between 1 and the number left to print.',
-  request_key_reused: 'This print form is out of date. Reopen the drawer and try again.',
-  request_in_progress: 'This print request is already being processed. Reopen the drawer to check.',
+  request_key_reused: 'This print form is out of date. Reload the page and try again.',
+  request_in_progress: 'This print request is already being processed. Reload the page to check.',
   reason_required: 'Enter a reason (at least 5 characters).',
   reprint_pending: 'A reprint is already waiting for approval for this ticket.',
   reprint_not_pending: 'This reprint request has already been decided.',
@@ -166,7 +222,7 @@ const formErrors = {
   change_already_pending: 'A change for this temple is already awaiting approval.',
   change_already_decided: 'This change has already been decided.',
   registry_changed_since_proposal: 'The temple record changed after this proposal. Propose the change again.',
-  registry_changed_since_read: 'The temple record changed. Reopen the drawer and try again.',
+  registry_changed_since_read: 'The temple record changed. Reload the page and try again.',
   invalid_module_step: 'Choose at least one service type, give a reason and make a real change.',
   invalid_decision_reason: 'Enter a reason for the decision.',
   external_id_taken: 'That government code is already recorded for another temple.',
@@ -205,8 +261,9 @@ document.addEventListener('submit', async event => {
   event.preventDefault();
   const submit = form.querySelector('button[type=submit]');
   const error = form.querySelector('[data-form-error]');
+  const inDrawer = !!dialog?.contains(form);
   const current = stack.at(-1);
-  if (!current || submit.disabled) return;
+  if ((inDrawer && !current) || submit.disabled) return;
   error.textContent = '';
   submit.disabled = true;
   try {
@@ -217,6 +274,14 @@ document.addEventListener('submit', async event => {
       error.textContent = formErrors[result.error] ?? 'The change could not be saved. Try again.';
       return;
     }
+    if (!inDrawer) {
+      // Full page: the same page is refreshed in place (scroll kept, "Saved" announced); another page is navigated to.
+      const target = new URL(result.drawerUrl ?? location.href, location.href);
+      if (target.pathname + target.search === location.pathname + location.search) await refreshMain(target.href, 'Saved');
+      else location.assign(target.href);
+      return;
+    }
+    dirty = true;
     for (const entry of stack) entry.refresh = true;
     const html = await load(result.drawerUrl);
     if (stack.at(-1) !== current) return;
@@ -225,7 +290,7 @@ document.addEventListener('submit', async event => {
     history.replaceState({ drawer: stack.length }, '', result.drawerUrl);
     render();
   } catch {
-    error.textContent = 'The result could not be confirmed. Reopen the drawer to check before retrying.';
+    error.textContent = 'The result could not be confirmed. Reload the page to check before retrying.';
   } finally {
     submit.disabled = false;
   }

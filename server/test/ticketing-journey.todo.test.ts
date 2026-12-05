@@ -54,7 +54,10 @@ async function journey() {
   const propose = async (cookie: string, id: string) => {
     const result = await request('/v1/ticketing/tariffs', cookie, { item: id, amount: '125.50', effectiveOn, reason: 'Fictitious proposal' });
     assert.equal(result.status, 201);
-    return (JSON.parse(result.html) as { tariff: { id: string } }).tariff.id;
+    const body = JSON.parse(result.html) as { tariff: { id: string }; drawerUrl: string };
+    // After a proposal the page returns to the item's own stable page.
+    assert.equal(body.drawerUrl, '/temple/catalogue/items/' + encodeURIComponent(id));
+    return body.tariff.id;
   };
   const approve = (cookie: string, tariff: string) => request('/v1/ticketing/tariffs/approve', cookie, { tariff, reason: 'Fictitious review' });
   return { request, signIn, add, propose, approve, evidence, mart, effectiveOn, setTime: (ms: number) => { now = new Date(boundary + ms); } };
@@ -77,7 +80,7 @@ test('tariff approval: a tariff change needs an approver other than its proposer
   assert.equal(invalid.status, 400);
 
   const pending = await run.request(drawerUrl, reviewer);
-  assert.match(pending.html, /<aside data-drawer.*Awaiting approval/s);
+  assert.match(pending.html, /<main id="main".*<h1 id="ticketing-title".*Awaiting approval/s);
   assert.match(pending.html, /Temple service &lt;sample&gt;/);
   const decisions = await Promise.all([run.approve(reviewer, tariff), run.approve(reviewer, tariff)]);
   assert.deepEqual(decisions.map(result => result.status).sort(), [200, 409]);

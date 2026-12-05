@@ -1,0 +1,37 @@
+/* Public visitor pages on the shared tokens (docs/design/LAYOUT.md §3.3, §7). Applies to the shipped visitor routes only
+   (#visit, #search, #service/*); the Wave 1 staff prototype pages are not shown when the staff service is present. */
+body:is(.visit,.search,.service){font:var(--size,16px)/1.5 var(--font,Georgia,serif);color:var(--ink,#151515);background:var(--surface,#fdfdfd);min-height:100vh;display:flex;flex-direction:column}
+body:is(.visit,.search,.service) #page{flex:1;outline:none}
+.skip{position:absolute;left:8px;top:-60px;z-index:50;background:#151515;color:#fff;padding:8px 12px;border-radius:6px}.skip:focus{top:8px}
+body:is(.visit,.search,.service) #nav{position:sticky;top:0;z-index:20;height:var(--header,56px);min-height:0;padding:0 var(--gutter,24px);gap:8px;flex-wrap:nowrap;border-bottom:1px solid var(--line-strong,#b9b5aa);background:var(--panel,#fff)}
+body:is(.visit,.search,.service) #brand{font-size:28px;letter-spacing:-.5px;margin-right:auto;line-height:1}
+body:is(.visit,.search,.service) .public-links{display:flex;align-items:stretch;height:100%;margin-left:auto}
+body:is(.visit,.search,.service) #nav .navlink{font-size:var(--t-md,16px);padding:0 14px;height:100%}
+body:is(.visit,.search,.service) #nav .staff-login-link{background:var(--ink,#151515);color:#fff;height:auto;align-self:center;padding:8px 14px;border-radius:var(--radius-s,6px);margin-left:8px;border-bottom:0}
+.public-menu{display:none;margin-left:auto;background:var(--panel,#fff);color:var(--ink,#151515);border:1px solid var(--line-strong,#b9b5aa);min-height:40px;padding:6px 14px;border-radius:var(--radius-s,6px)}
+body:is(.visit,.search,.service) .feature-hero{height:auto;min-height:clamp(320px,34vw,460px);padding:24px var(--gutter,24px)}
+body:is(.visit,.search,.service) .hero-copy{margin-left:0;width:min(52%,40rem);transform:none}
+body:is(.visit,.search,.service) .feature-hero h1{font-size:var(--t-hero,48px);letter-spacing:-.5px}
+body:is(.visit,.search,.service) .feature-hero .eyebrow{font-size:var(--t-lg,18px);color:var(--ink-2,#4f4b44);margin-bottom:12px}
+body:is(.visit,.search,.service) .feature-hero p{font-size:var(--t-lg,18px)}
+body.visit .featured{margin:0 var(--gutter,24px);padding:24px 0}
+body.visit .featured h2{font-size:var(--t-h2,24px);margin:4px 0 12px}
+body.visit .featured-links button{font-size:var(--t-md,16px)}
+body:is(.search,.service) .mock-workspace{padding:24px var(--gutter,24px) 48px;max-width:none}
+body:is(.search,.service) .mock-workspace h1{font-size:var(--t-h1,32px)}
+body.search .directory-result{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px;margin-top:16px}
+.public-footer{border-top:1px solid var(--line,#d8d5cc);padding:16px var(--gutter,24px);color:var(--ink-2,#4f4b44);font-size:var(--t-xs,13px);background:var(--panel,#fff)}
+.public-footer p{margin:0}
+body:not(:is(.visit,.search,.service)) .public-footer{display:none}
+@media (max-width:899px){
+  .public-menu{display:inline-flex;align-items:center}
+  body:is(.visit,.search,.service) .public-links{display:none;position:absolute;top:var(--header,56px);left:0;right:0;height:auto;flex-direction:column;align-items:stretch;background:var(--panel,#fff);border-bottom:1px solid var(--line-strong,#b9b5aa);box-shadow:0 12px 20px #0002;padding:8px var(--gutter,16px)}
+  body:is(.visit,.search,.service) .public-links.open{display:flex}
+  body:is(.visit,.search,.service) .public-links .dropdown{height:auto}
+  body:is(.visit,.search,.service) #nav .navlink{height:44px;width:100%;justify-content:space-between;padding:0 4px;border-bottom:1px solid var(--line,#d8d5cc)}
+  body:is(.visit,.search,.service) .public-links .menu{position:static;box-shadow:none;border:0;padding:0 0 8px 12px;min-width:0}
+  body:is(.visit,.search,.service) #nav .staff-login-link{width:auto;align-self:flex-start;margin:12px 0 4px}
+  body:is(.visit,.search,.service) .hero-copy{width:100%}
+  body:is(.visit,.search,.service) .hero-art{opacity:.35;width:100%;height:100%;object-position:center;-webkit-mask-image:none;mask-image:none}
+}
+@media (max-width:599px){body.visit .featured{flex-direction:column;align-items:flex-start}body.visit .featured img{width:100%;height:auto;aspect-ratio:5/2}body.visit .featured>div{border-left:0;padding-left:0}}

@@ -4,12 +4,15 @@ import type { TicketingSettings } from './registry.ts';
 import type { CatalogueEntry, Tariff } from './ticketing.ts';
 import { catalogueForm, eligibilityBlock, reviewHistory } from './catalogue-drawer.ts';
 import { reviewOf } from './offerings.ts';
+import { reviewLabel } from './catalogue-drawer.ts';
+import { chip, table } from './layout.ts';
+import { stateLabel } from './registry-drawer.ts';
 import type { Definition, Eligibility } from './offerings.ts';
 
-const base = '/temple?area=tariff';
-export const catalogueUrl = base + '&view=catalogue';
-const itemUrl = (id: string) => catalogueUrl + '&item=' + encodeURIComponent(id);
-const link = (url: string, label: string) => `<a data-drawer-link href="${escapeHtml(url)}">${escapeHtml(label)} ›</a>`;
+export const catalogueUrl = '/temple/catalogue';
+export const itemUrl = (id: string) => catalogueUrl + '/items/' + encodeURIComponent(id);
+const settingsUrl = '/temple/settings';
+const link = (url: string, label: string) => `<a href="${escapeHtml(url)}">${escapeHtml(label)} ›</a>`;
 const amount = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
 const reasonField = '<label>Reason <textarea name="reason" maxlength="250" required></textarea></label>';
 const form = (endpoint: string, fields: string, label: string) =>
@@ -32,13 +35,13 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
   const kinds = registryOn ? settings?.kinds ?? [] : ['darshan', 'seva'];
   const writable = (kind?: string) => !registryOn || !ticketingRefusal(settings && { ticketing: settings }, kind);
   const propose = permissions.includes('tariff.propose');
-  const close = '/temple';
+  const close = catalogueUrl;
   const notice = closed ? `<p class="notice" data-module-notice="${closed}">${notices[closed]}</p>` : '';
-  const settingsLink = registryOn ? `<p>${link(base + '&view=settings', 'Registry and module settings')}</p>` : '';
+  const settingsLink = registryOn ? `<p>${link(settingsUrl, 'Registry and module settings')}</p>` : '';
   if (view === 'new' && propose && writable() && kinds.length) {
     const body = form('items', '<label>Item name <input name="name" maxlength="120" required></label>' +
       `<label>Service type <select name="kind">${kinds.map(kind => `<option value="${kind}">${kindLabel(kind)}</option>`).join('')}</select></label>`, 'Create item');
-    return drawer({ id: 'ticketing-title', title: 'New darshan or seva item', subtitle: institution, body, close, back: catalogueUrl });
+    return drawer({ id: 'ticketing-title', title: 'New darshan or seva item', subtitle: institution, body, close, back: catalogueUrl, backLabel: 'Setup and catalogue' });
   }
   if (view === 'statewide' && extras) {
     const adopted = new Set(entries.map(e => e.definitionId).filter(Boolean));
@@ -47,18 +50,38 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
         ? catalogueForm('offerings/adopt', `<input type="hidden" name="definition" value="${escapeHtml(d.id)}">`, 'Adopt for this temple', 'adopt') : '';
       return `<section class="definition"><h3>${escapeHtml(d.name)}</h3><p><code>${escapeHtml(d.code)}</code> · ${escapeHtml(kindLabel(d.kind))} · v${d.version}${adopted.has(d.id) ? ' · adopted' : ''}</p>${adopt}</section>`;
     }).join('');
-    return drawer({ id: 'ticketing-title', title: 'Statewide darshan and seva definitions', subtitle: institution, close, back: catalogueUrl,
+    return drawer({ id: 'ticketing-title', title: 'Statewide darshan and seva definitions', subtitle: institution, close, back: catalogueUrl, backLabel: 'Setup and catalogue',
       body: '<p class="note">Adopting creates this temple\'s own offering. Its prices are set and approved by this temple.</p>' + (rows || '<p>No statewide definitions are published for this state.</p>') });
   }
   if (view !== 'catalogue') return null;
   if (!id) {
     const listed = (itemId: string) => extras?.eligibility.get(itemId)?.eligible;
-    const list = entries.length ? `<ul class="links">${entries.map(item => `<li>${link(itemUrl(item.id), item.name + ' · ' + item.kind +
-      (extras ? ' · ' + (listed(item.id) ? 'publicly listed' : 'not listed') : ''))}</li>`).join('')}</ul>`
-      : '<p>No darshan or seva items yet.</p>';
-    const body = notice + (propose && !closed ? `<p>${link(base + '&view=new', 'Add item')}</p>` : '') +
-      (extras ? `<p>${link(base + '&view=statewide', 'Statewide definitions')}</p>` : '') + list + settingsLink + `<p>${link(base, 'Assigned permissions')}</p>`;
-    return drawer({ id: 'ticketing-title', title: 'Darshan and seva catalogue', subtitle: institution, body, close });
+    // The tariff in effect today: from the item's tariffs when loaded, else from the eligibility rule (which resolves it for listing).
+    const inEffect = (item: CatalogueEntry) => item.tariffs.find(x => x.id === item.effectiveTariffId) ?? extras?.eligibility.get(item.id)?.tariff ?? null;
+    const amountOf = (item: CatalogueEntry) => { const t = inEffect(item); return t ? amount(t.amountMinor) : '—'; };
+    const rows = entries.map(item => {
+      const review = reviewOf(item).status;
+      return [`<a href="${escapeHtml(itemUrl(item.id))}">${escapeHtml(item.name)}</a>`, escapeHtml(kindLabel(item.kind)), amountOf(item),
+        chip(reviewLabel[review] ?? review, review === 'approved' || review === 'not_required' ? 'ok' : review === 'rejected' ? 'danger' : review === 'submitted' ? 'warn' : 'neutral'),
+        extras ? (listed(item.id) ? chip('Publicly listed', 'ok') : chip('Not listed')) : '—',
+        `<a href="${escapeHtml(itemUrl(item.id) + '/slots')}">Slots</a>`];
+    });
+    // Setup progress from existing data only (registry state, tariffs, Ministry review and public listing); the first open step is "Next".
+    const state = settings?.state ?? (registryOn ? 'none' : 'active');
+    const steps: { label: string; done: boolean; text: string; href: string }[] = registryOn ? [
+      { label: 'Module approved by the Ministry', done: state === 'active', text: stateLabel[state] ?? state, href: settingsUrl },
+    ] : [];
+    steps.push({ label: 'Items with an approved tariff in effect', done: entries.some(e => inEffect(e)), text: `${entries.filter(e => inEffect(e)).length} of ${entries.length} items`, href: catalogueUrl + '#items' });
+    if (extras) steps.push({ label: 'Offerings publicly listed', done: entries.some(e => listed(e.id)), text: `${entries.filter(e => listed(e.id)).length} listed`, href: catalogueUrl + '#items' });
+    steps.push({ label: 'Slots open for booking', done: false, text: 'Add IST slots to each listed offering', href: entries.find(e => listed(e.id)) ? itemUrl(entries.find(e => listed(e.id))!.id) + '/slots' : catalogueUrl + '#items' });
+    const next = steps.findIndex(x => !x.done);
+    const progress = `<h2 class="sr-only">Setup progress</h2><ol class="steps" data-setup-progress>${steps.map((x, i) => `<li${i === next ? ' data-step-next' : ''} data-step-done="${x.done}"><strong>${escapeHtml(x.label)}</strong>` +
+      `${x.done ? chip('Done', 'ok') : i === next ? chip('Next', 'warn') : chip('Open')} <a href="${escapeHtml(x.href)}">${escapeHtml(x.text)}</a></li>`).join('')}</ol>`;
+    const actions = (propose && !closed ? `<a class="btn" href="${catalogueUrl}/new">Add item</a>` : '') + (extras ? `<a class="btn btn-secondary" href="${catalogueUrl}/statewide">Statewide definitions</a>` : '');
+    const body = notice + progress + `<h2 id="items">Darshan and seva items</h2>` +
+      table({ caption: 'Darshan and seva items', head: ['Name', 'Type', 'Tariff in effect', 'Offering review', 'Public listing', ''], rows, numeric: [2], empty: 'No darshan or seva items yet.', attrs: 'data-catalogue-items' }) +
+      settingsLink + `<p>${link('/temple/access/tariff', 'Assigned permissions')}</p>`;
+    return drawer({ id: 'ticketing-title', title: 'Darshan and seva catalogue', subtitle: institution, body, close, actions });
   }
 
   const item = entries[0];
@@ -85,5 +108,5 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
   return drawer({ id: 'ticketing-title', title: item.name, subtitle: `${institution} · ${item.kind}`,
     // Tariffs first (the temple's own pricing decision), then the separate offering decision and its public-listing status.
     body: notice + kindNotice + '<h3>Tariffs</h3>' + history + proposal + offering +
-      `<p>${link(base + '&view=slots&item=' + encodeURIComponent(item.id), 'Slots and capacity')}</p>`, close, back: catalogueUrl });
+      `<p>${link(itemUrl(item.id) + '/slots', 'Slots and capacity')}</p>`, close, back: catalogueUrl, backLabel: 'Setup and catalogue' });
 }

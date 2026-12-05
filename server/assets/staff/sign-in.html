@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff sign-in · Identity &amp; Access · Pray</title><link rel="stylesheet" href="/staff/sign-in.css"><script type="module" src="/staff/sign-in.js"></script>
-</head><body><header>pray<span aria-hidden="true"></span></header>
-<main>
-<img class="login-art" src="/staff/art/temple-login" alt="">
-<div class="login-panel">
+<title>Staff sign-in · Identity &amp; Access · MyPrayer</title><link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/sign-in.js"></script>
+</head><body class="signin"><a class="skip" href="#main">Skip to content</a><header class="topbar"><a class="brand" href="/staff/sign-in">pray<span class="brand-mark" aria-hidden="true"></span></a><span class="topbar-workspace">Identity &amp; Access</span></header>
+<div class="signin-frame">
+<div class="signin-art"><img class="login-art" src="/staff/art/temple-login" alt=""></div>
+<main id="main" class="signin-panel" tabindex="-1"><div>
+<p class="eyebrow">Karnataka · HRI&amp;CE</p>
 <h1>Staff sign-in</h1>
 <p id="status" role="status">Sign in to verify your identity and open your workspace.</p>
 <section id="first-factor">
@@ -49,5 +50,6 @@
 </section>
 <button id="restart" type="button" hidden>Start over</button>
 <button id="logout" type="button" hidden>Sign out</button>
+</div></main>
 </div>
-</main></body></html>
+<footer class="footer"><p>MyPrayer · Karnataka HRI&amp;CE · local synthetic build</p></footer></body></html>

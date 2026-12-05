@@ -26,7 +26,7 @@ test('registration and assignment: device support registers, the ticketing super
   assert.equal(printerOf('syn-temple-a', 'syn-printer-04')!.counterId, undefined, 'registered printers start unassigned');
   const assign = await post('/v1/devices/printers/assign', supervisor.a, { printer: 'syn-printer-04', counter: 'syn-counter-04', reason: 'New east counter', version: 1 });
   assert.equal(assign.status, 200, assign.text);
-  assert.equal(assign.json().drawerUrl, '/temple?area=device');
+  assert.equal(assign.json().drawerUrl, '/temple/devices');
   assert.equal(printerOf('syn-temple-a', 'syn-printer-04')!.counterId, 'syn-counter-04');
   assert.equal((await post('/v1/devices/printers/assign', supervisor.a, { printer: 'syn-printer-04', counter: 'syn-counter-03', reason: 'Counter 3 had none' })).status, 200);
   assert.equal(printerOf('syn-temple-a', 'syn-printer-04')!.counterId, 'syn-counter-03');

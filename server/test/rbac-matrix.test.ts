@@ -498,7 +498,7 @@ test('HTTP: direct URLs and APIs per role through the super test user and the re
   const cookieOf = (r: Response) => r.headers.getSetCookie().find(h => h.startsWith('__Host-myp_session='))!.split(';')[0];
 
   // Unauthenticated, forged and role-less requests.
-  const routes = ['/temple', '/ministry', '/audit', '/v1/audit/events', '/v1/audit/pack', '/v1/session', '/ministry?view=districts', '/temple?area=ticket'];
+  const routes = ['/temple', '/ministry', '/audit', '/v1/audit/events', '/v1/audit/pack', '/v1/session', '/ministry/districts', '/temple/access/ticket'];
   const forged = '__Host-myp_session=' + 'x'.repeat(43);
   for (const r of routes) { assert.equal((await get(r)).status, 401, r + ' without a session'); assert.equal((await get(r, forged)).status, 401, r + ' with a forged session'); }
   assert.equal((await post('/v1/access/check', { permission: 'ticket.issue', institution: 'syn-temple-a' }, forged)).status, 401);
@@ -526,7 +526,7 @@ test('HTTP: direct URLs and APIs per role through the super test user and the re
     const expect = (path: string, ok: boolean, label = '') => get(path, cookie).then(res => { requests++; r.http++; assert.equal(res.status, ok ? 200 : 403, role + ' ' + a.id + ' ' + path + label); return res; });
     await expect('/temple', !ministry);
     await expect('/ministry', ministry);
-    await expect('/ministry?view=districts', ministry);
+    await expect('/ministry/districts', ministry);
     await expect('/audit', template.includes('audit.read'));
     await expect('/v1/audit/events', template.includes('audit.read'));
     await expect('/v1/audit/pack', template.includes('audit.export'));
@@ -548,7 +548,7 @@ test('HTTP: direct URLs and APIs per role through the super test user and the re
     }
     // The district view lists exactly the temples the assignment may see (jurisdiction read: its district; state read: all; neither: none).
     if (ministry) {
-      const html = await (await get('/ministry?view=districts', cookie)).text();
+      const html = await (await get('/ministry/districts', cookie)).text();
       const visible = template.includes('oversight.jurisdiction.read') && a.jurisdiction ? summaries.filter(s => s.jurisdiction === a.jurisdiction)
         : template.includes('oversight.state.read') ? summaries.filter(s => !a.jurisdiction || s.jurisdiction === a.jurisdiction) : [];
       for (const s of summaries) assert.equal(html.includes(s.name), visible.includes(s), role + ' ' + a.id + ' district list for ' + s.name);
@@ -616,10 +616,10 @@ test('HTTP accounts: every ordinary synthetic account (role and requester person
     assert.deepEqual([...active.permissions].sort(), [...template].sort());
     // --- RBAC through the account's own session: workspace routes, audit routes, representative API allow and deny ---
     const want = async (path: string, ok: boolean) => { requests++; r.http++; assert.equal((await http.get(path, cookie)).status, ok ? 200 : 403, persona.login + ' ' + path); };
-    await want('/temple', !ministry); await want('/ministry', ministry); await want('/ministry?view=districts', ministry);
+    await want('/temple', !ministry); await want('/ministry', ministry); await want('/ministry/districts', ministry);
     await want('/audit', template.includes('audit.read')); await want('/v1/audit/events', template.includes('audit.read')); await want('/v1/audit/pack', template.includes('audit.export'));
     if (ministry) {
-      const html = await (await http.get('/ministry?view=districts', cookie)).text();
+      const html = await (await http.get('/ministry/districts', cookie)).text();
       const visible = template.includes('oversight.jurisdiction.read') && a.jurisdiction ? summaries.filter(x => x.jurisdiction === a.jurisdiction)
         : template.includes('oversight.state.read') ? summaries.filter(x => !a.jurisdiction || x.jurisdiction === a.jurisdiction) : [];
       for (const x of summaries) assert.equal(html.includes(x.name), visible.includes(x), persona.login + ' district list for ' + x.name);

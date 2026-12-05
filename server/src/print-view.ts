@@ -5,7 +5,7 @@ import type { Counter, Printer } from './devices.ts';
 import type { PrintBatch, PrintJob, ReprintRequest, Ticket } from './printing.ts';
 import { qrSvg } from './qr-image.ts';
 
-export const reprintsUrl = '/temple?area=ticket&view=reprints';
+export const reprintsUrl = '/temple/reprints';
 const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
 const ist = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST';
 const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
@@ -66,7 +66,7 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
   }).join('');
   return `<section class="printing" data-printing><h3>Ticket printing</h3>${status}${place}${stepUp}${print}${duplicates}` +
     (jobs ? `<h4>Print jobs</h4><ul class="print-jobs">${jobs}</ul>` : '') +
-    (rows ? `<h4>Issued tickets</h4><table class="tickets"><thead><tr><th>Ticket number</th><th>Position</th><th>Copy</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '') + '</section>';
+    (rows ? `<h4>Issued tickets</h4><div class="table-wrap"><table class="tickets"><caption class="sr-only">Issued tickets</caption><thead><tr><th scope="col">Ticket number</th><th scope="col">Position</th><th scope="col">Copy</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : '') + '</section>';
 }
 
 // Ticketing supervisor: pending reprint requests of the own temple; approve (optional note) or reject (reason required).
