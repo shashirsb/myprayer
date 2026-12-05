@@ -25,6 +25,8 @@ Validation of 0245b08 from a fresh clone: suite 182/182 ×3, MongoDB 8.3.7 48/48
 
 - **ClickHouse read path (from the lineage slice).** `readMart` selected only `event_id, seq, hash`. The auditor's per-temple totals also need `institution, action, outcome`, so with a real ClickHouse the totals panel would always have shown a mismatch. The in-memory demo hid this because its mart holds full rows, and the lineage check used its own query. Found when the Chrome suite first ran over the local Docker stack; the query is fixed and a unit test added.
 
+- **ClickHouse lineage check timing (first Mac run, 2026-12-05).** Against real ClickHouse 24.8.14.39 the check failed at "the re-sent batch is stored twice until merged". The raw count was taken after background merges had already collapsed the duplicates: the `FINAL` read (240 of 240, event for event) passed, so raw equalled 240. The check now stops merges on its scratch table until the explicit merge step. It asserts that exactly the rows of the request whose acknowledgement was lost are stored twice, then starts merges for `OPTIMIZE … FINAL`. Against a stand-in, the old check fails exactly as on the Mac, the new one passes, and the new one still fails when a retry doesn't insert. No product code changed.
+
 ## Local Docker demo (`deploy/local-demo`)
 - **What it is.** A laptop stack for the owner's own browser testing on Docker Desktop: MongoDB 9.0.4 (`mongodb/mongodb-atlas-local`, pinned by digest, with `mongot`), the cached ClickHouse 24.8-alpine, and the web app with the demo's accounts. Synthetic data only, everything on `127.0.0.1`, Compose project `myprayer-local`.
 - **One command:** `deploy/local-demo/up.sh`. It also runs `$search` and `$vectorSearch` checks. See `deploy/local-demo/README.md`.

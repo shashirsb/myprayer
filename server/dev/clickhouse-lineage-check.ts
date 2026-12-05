@@ -58,15 +58,23 @@ try {
   await step('contract DDL in a scratch ClickHouse database', async () => {
     await sql('CREATE DATABASE ' + chDb);
     await sql(martDdl, chDb);
-    return { version, engine: rowsOf(await sql(`SELECT engine, sorting_key FROM system.tables WHERE database = '${chDb}' AND name = 'myprayer_audit_events' FORMAT JSONEachRow`))[0] };
+    // Background merges on this scratch table are stopped until the explicit merge step: ReplacingMergeTree collapses duplicates
+    // whenever parts merge, so a raw count taken after a merge could no longer show the re-sent rows (first Mac run, 2026-12-05).
+    await sql('SYSTEM STOP MERGES ' + chDb + '.myprayer_audit_events');
+    return { version, mergesStopped: true, engine: rowsOf(await sql(`SELECT engine, sorting_key FROM system.tables WHERE database = '${chDb}' AND name = 'myprayer_audit_events' FORMAT JSONEachRow`))[0] };
   });
   // Delivery through the production sink with an injected outage and a lost acknowledgement (the request is really sent).
   let calls = 0;
+  const lostAck: string[] = [];   // event ids stored by the INSERT whose response was lost; they must be re-sent
   const flakyFetch: typeof fetch = async (input, init) => {
     calls++;
     if (calls >= 3 && calls <= 5) throw new TypeError('fetch failed (injected outage)');
     const response = await fetch(input, init);
-    if (calls === 7) throw new TypeError('fetch failed (injected: response lost after the INSERT)');
+    if (calls === 7) {
+      if (!response.ok) throw new Error('the request chosen for the lost acknowledgement was rejected: ' + response.status);
+      lostAck.push(...String(init?.body ?? '').split('\n').filter(Boolean).map(line => String(JSON.parse(line).event_id)));
+      throw new TypeError('fetch failed (injected: response lost after the INSERT)');
+    }
     return response;
   };
   const sink = clickhouseSink(endpoint, chUser, chPassword, flakyFetch, true);
@@ -89,8 +97,14 @@ try {
     assert.deepEqual([check.missing, check.duplicates, check.altered, final.length], [[], 0, [], events.length]);
     assert.deepEqual(final.map(r => String(r.event_id)).sort(), events.map(e => e.id).sort());
     const raw = await rawCount();
-    assert.ok(raw > events.length, 'the re-sent batch is stored twice until merged');
-    return { events: events.length, finalRows: final.length, rawRows: raw };
+    // The retry really inserted again: exactly the rows of the request whose acknowledgement was lost are stored twice (merges are
+    // stopped, so nothing has collapsed them yet), and no other event is duplicated.
+    const twice = rowsOf(await sql('SELECT event_id, count() AS n FROM myprayer_audit_events GROUP BY event_id HAVING n > 1 ORDER BY event_id FORMAT JSONEachRow', chDb));
+    assert.ok(lostAck.length > 0, 'a request lost its acknowledgement');
+    assert.deepEqual(twice.map(r => String(r.event_id)), [...lostAck].sort(), 'the re-sent rows are stored twice until merged (raw ' + raw + ', events ' + events.length + ')');
+    assert.ok(twice.every(r => Number(r.n) === 2), 'each re-sent row is stored exactly twice');
+    assert.equal(raw, events.length + lostAck.length);
+    return { events: events.length, finalRows: final.length, rawRows: raw, resentStoredTwice: lostAck.length };
   });
   await step('full replay: FINAL still equals MongoDB; OPTIMIZE FINAL merges the stored rows down to one per event', async () => {
     await db.collection('staff_evidence').updateMany({}, { $set: { 'outbox.status': 'pending' } });
@@ -100,6 +114,8 @@ try {
     const final = await finalRows();
     assert.equal(reconcileMart(events, final).consistent, true);
     assert.equal(final.length, events.length);
+    assert.ok(rawBefore > events.length, 'the full replay is stored again until merged');
+    await sql('SYSTEM START MERGES ' + chDb + '.myprayer_audit_events');
     await sql('OPTIMIZE TABLE myprayer_audit_events FINAL', chDb);
     const rawAfter = await rawCount();
     assert.equal(rawAfter, events.length);
