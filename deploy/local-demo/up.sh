@@ -5,7 +5,7 @@
 # Existing containers, images and volumes of other projects are not touched. Stop with ./down.sh (data is kept).
 set -euo pipefail
 cd "$(dirname "$0")"
-project=myprayer-local
+project=${MYPRAYER_PROJECT:-myprayer-local}
 compose=(docker compose -p "$project" -f compose.yaml)
 say() { printf '%s\n' "$*"; }
 fail() { printf 'FAILED: %s\n' "$*" >&2; exit 1; }
@@ -21,7 +21,8 @@ if [ ! -f .env ]; then
   { echo "MONGO_PASSWORD=$(openssl rand -hex 18)"
     echo "CLICKHOUSE_PASSWORD=$(openssl rand -hex 18)"
     echo "DEMO_PASSWORD=Local-$(openssl rand -hex 10)"
-    echo "MYPRAYER_PORT=${MYPRAYER_PORT:-8090}"; } > .env
+    echo "MYPRAYER_PORT=${MYPRAYER_PORT:-8090}"
+    echo "MYPRAYER_MONGO_PORT=${MYPRAYER_MONGO_PORT:-27029}"; } > .env
 fi
 sed -i.bak "/^MYPRAYER_COMMIT=/d" .env && rm -f .env.bak && echo "MYPRAYER_COMMIT=$commit" >> .env
 set -a; . ./.env; set +a

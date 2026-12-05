@@ -1,5 +1,6 @@
 # MyPrayer local Docker demo (Docker Desktop on a laptop). Synthetic data only; nothing here is reachable beyond 127.0.0.1.
-# Started by ./up.sh, which writes .env (generated passwords) and .demo-login. Separate Compose project: myprayer-local.
+# Started by ./up.sh, which writes .env (generated passwords) and .demo-login. Separate Compose project: myprayer-local (or
+# MYPRAYER_PROJECT for a second, isolated stack from another checkout: its own containers and volumes).
 name: myprayer-local
 services:
   mongo:
@@ -10,7 +11,7 @@ services:
       MONGODB_INITDB_ROOT_USERNAME: myprayer
       MONGODB_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?run ./up.sh}
     ports:
-      - "127.0.0.1:27029:27017"        # optional: Compass / mongosh from the Mac
+      - "127.0.0.1:${MYPRAYER_MONGO_PORT:-27029}:27017"        # optional: Compass / mongosh from the Mac (another port for a second project)
     volumes:
       - mongo-db:/data/db
       - mongo-config:/data/configdb

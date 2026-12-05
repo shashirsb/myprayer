@@ -55,3 +55,36 @@ Temple-scoped registry of gate devices (`src/gate-devices.ts`; stores `dev/gate-
 ## Later
 - Supervised exceptions for refused batches (for example a revoked device's pending scans).
 - Device key rotation, and an enrollment-code list with cancellation.
+
+## Enrollment codes: list and cancel (wave 2026-12-05)
+- **Listing.** The Devices page lists outstanding one-time codes: unused, uncancelled and unexpired. It shows gate, device name, issuer, expiry and a reference (the first 16 hex characters of the code digest). The code itself is never stored or shown again.
+- **Cancelling.** Device support (`device.register`) or a supervisor (`device.manage`) of the same temple can cancel a code with a reason (`POST /v1/gate-devices/codes/cancel`, evidenced as `ticketing.gate_device.enrollment_code.cancel`).
+  - Refused when the code was already used, cancelled or has expired (`code_not_outstanding`, 409).
+  - Another temple's code answers like a missing one (404).
+  - Cancel and enrollment are conditional writes on the same record (in MongoDB, enrollment is a transaction whose update also requires the code to be uncancelled). Of a concurrent cancel and enrollment exactly one succeeds; of two concurrent cancels exactly one succeeds.
+
+## Key rotation (wave 2026-12-05)
+- **Who.** The enrolled device rotates its own key (`POST /v1/gate-devices/rotate`), through gate staff at the device's own gate and temple (`admission.redeem`). Supervisors and support cannot rotate (they do not hold the device key).
+  - Another temple's device answers `unknown_device`; another gate gets `device_gate_mismatch`. A revoked device cannot rotate.
+- **What the device sends:**
+  - a new P-256 public key
+  - a rotation ID
+  - the current key version
+  - `nextBatchSeq`: the first batch number the new key will sign
+  - two ECDSA signatures over `MPGR1\n[institution, gate, device, rotationId, keyVersion, nextBatchSeq, [x, y]]`, one by the current key and one by the new key (possession of both)
+- **Server checks:**
+  - both signatures
+  - the key version (compare-and-set on the device version; of two concurrent rotations one wins, the other gets `stale_version`)
+  - `nextBatchSeq` within last accepted + 1 … + 1001
+  - the new key is not the current key or a retired key (`key_reused`)
+- **Retries.** Idempotent by rotation ID: a retry returns the same device with `replayed`. The browser keeps the new key as `pending-key` until the server confirms, so a lost answer resends the same rotation.
+- **Old keys.**
+  - The retired key is kept with its batch range (`fromSeq … nextBatchSeq − 1`). Batches numbered in that range, signed offline before the rotation, are still accepted until `acceptUntil`: **7 days, a pilot default to confirm**.
+  - After that, such a batch is authentic but too late: it is kept as quarantined evidence (`retired_key_expired`), and decides nothing.
+  - The old key cannot sign batch numbers from `nextBatchSeq` on (`invalid_signature`).
+  - Revocation still stops every key (`device_revoked`, quarantined as before).
+- **Audit.** `ticketing.gate_device.rotate_key` records old and new key digest prefixes, versions, `nextBatchSeq` and the retired key's acceptance limit. Batch events carry the key version and `retiredKey` when an old key signed them.
+- **Tests:** `server/test/gate-devices.test.ts`:
+  - listing and cancel (refusals, the cancel/enroll race, duplicate cancels, expiry, another temple)
+  - rotation (wrong old or new key, scope, numbers, key reuse, the rotation race, the replay, backlog accepted under the retired key, the old key refused for new numbers)
+  - grace expiry quarantined; revocation after rotation

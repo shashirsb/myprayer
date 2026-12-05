@@ -3,5 +3,5 @@
 # To delete this demo's data as well (only this project's volumes): docker compose -p myprayer-local -f compose.yaml down -v
 set -euo pipefail
 cd "$(dirname "$0")"
-docker compose -p myprayer-local -f compose.yaml stop
+docker compose -p "${MYPRAYER_PROJECT:-myprayer-local}" -f compose.yaml stop
 echo "Stopped (data kept). Start again with: $(pwd)/up.sh"
