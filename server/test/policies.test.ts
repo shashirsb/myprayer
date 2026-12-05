@@ -59,8 +59,9 @@ test('policy versions: proposed by the EO, approved by an independent administra
   const late = (await propose({ key: key(), kind: 'refund', effectiveFrom: at(1), reason: 'Close refunds an hour before', parameters: { requestCutoffMinutesBeforeStart: '60', allowDuringSuspension: 'true' } })).json().policy;
   h.advance(5 * 60_000);
   const decided = (await h.request('/v1/policies/decide', w.admin.a, { policy: late.id, decision: 'approve' })).json().policy;
-  assert.equal(decided.effectiveFrom, h.clock().toISOString());
-  assert.ok(decided.effectiveFrom > decided.requestedEffectiveFrom);
+  // Effective from the approval instant (the demo clock follows real time, so compare with the instants around the call).
+  assert.equal(decided.effectiveFrom, decided.decidedAt);
+  assert.ok(decided.effectiveFrom > decided.requestedEffectiveFrom && decided.effectiveFrom <= h.clock().toISOString());
 
   const events = await h.events();
   assert.equal(events.filter(e => e.action === 'policy.propose' && e.outcome === 'allowed').length, 3, 'retries write no second event');
