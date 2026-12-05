@@ -36,6 +36,16 @@ export function memoryTicketing(evidence: EvidenceLog, open: (institution: strin
       tariffs.set(tariff.id, { ...tariff, proposalEventId: proposal.id });
       return 'saved';
     }),
+    settings: (item, patch, event, kind) => write(async () => {
+      if (!open(item.institution, kind)) return 'closed';
+      const current = items.get(item.id);
+      if (!current || (current.settingsVersion ?? 0) !== (item.settingsVersion ?? 0)) return 'conflict';
+      await evidence.append(event);
+      const next = { ...current, ...patch, settingsVersion: (current.settingsVersion ?? 0) + 1 };
+      if (!next.pendingSetting) delete next.pendingSetting;
+      items.set(item.id, next);
+      return 'saved';
+    }),
     approve: (tariff, approval, event, kind) => write(async () => {
       if (!open(tariff.institution, kind)) return 'closed';
       if (tariffs.get(tariff.id)?.approval) return 'conflict';

@@ -7,14 +7,16 @@ import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
 import { chip, table } from './layout.ts';
 
 type Board = {
-  slots: { slot: string; name: string; kind: string; date: string; start: string; end: string; capacity: number; remaining: number; unitAmountMinor: number }[];
-  holds: { id: string; name: string; quantity: number; totalMinor: number; expiresAt: string; expired: boolean; createdBy: string; slot: { date: string; start: string; end: string } }[];
+  slots: { slot: string; name: string; kind: string; date: string; start: string; end: string; capacity: number; remaining: number; unitAmountMinor: number; imageRequired?: boolean }[];
+  holds: { id: string; name: string; quantity: number; totalMinor: number; expiresAt: string; expired: boolean; createdBy: string; slot: { date: string; start: string; end: string }; imageRequired?: boolean }[];
   holdSeconds: number;
 };
 const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
 const istTime = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 export const counterUrl = '/temple/counter';
 const key = () => 'ctr-' + randomBytes(12).toString('base64url');
+// Shown before the hold is made: tickets for this offering need one receipt photo attached at the counter before they are issued.
+const photoChip = (required?: boolean) => required ? ' ' + chip('Photo required', 'warn').replace('<span', '<span data-photo-required') : '';
 
 function holdForm(slot: Board['slots'][number]) {
   const max = Math.min(10, slot.remaining);
@@ -30,7 +32,7 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
   const slots = table({
     caption: 'Open slots with remaining places', attrs: 'data-counter-slots',
     head: ['Date', 'Time (IST)', 'Offering', 'Price', 'Remaining', 'Hold places'], numeric: [3, 4],
-    rows: board.slots.map(s => [escapeHtml(s.date), `${escapeHtml(s.start)}–${escapeHtml(s.end)}`, `${escapeHtml(s.name)} <span class="muted">${escapeHtml(s.kind)}</span>`,
+    rows: board.slots.map(s => [escapeHtml(s.date), `${escapeHtml(s.start)}–${escapeHtml(s.end)}`, `${escapeHtml(s.name)} <span class="muted">${escapeHtml(s.kind)}</span>${photoChip(s.imageRequired)}`,
       money(s.unitAmountMinor), `<span data-remaining>${s.remaining}</span> of ${s.capacity}`, holdForm(s)]),
     empty: 'No open slots in the next 7 days. Slots are added by the executive officer on the catalogue pages.',
   });
@@ -39,7 +41,7 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
     head: ['Hold', 'Offering and slot', 'Places', 'Total', 'Expires (IST)', 'Release'], numeric: [2, 3],
     rows: board.holds.map(h => [
       `<a href="/temple/counter/holds/${encodeURIComponent(h.id)}" data-hold="${escapeHtml(h.id)}">${escapeHtml(h.id.slice(0, 8))}</a>`,
-      `${escapeHtml(h.name)}<br><span class="muted">${escapeHtml(h.slot.date)} ${escapeHtml(h.slot.start)}–${escapeHtml(h.slot.end)}</span>`,
+      `${escapeHtml(h.name)}${photoChip(h.imageRequired)}<br><span class="muted">${escapeHtml(h.slot.date)} ${escapeHtml(h.slot.start)}–${escapeHtml(h.slot.end)}</span>`,
       String(h.quantity), money(h.totalMinor),
       h.expired ? chip('Expired, places return at the next sweep', 'warn') : escapeHtml(istTime(h.expiresAt)),
       canRelease && !h.expired ? `<form class="inline-form" data-drawer-form data-form="hold-release" action="/v1/ticketing/holds/release" method="post">` +

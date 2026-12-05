@@ -76,6 +76,16 @@ export async function harness(options: { startAt?: number; agentTimings?: object
       demo.server.emit('request', req, res);
     });
   };
+  // Binary request (receipt image upload, image and A4 reads) with the staff cookie and browser origin; returns the raw body and headers.
+  const raw = (url: string, cookie: string, body?: Buffer, contentType = 'image/jpeg') => {
+    const req = Object.assign(Readable.from(body ? [body] : []), { url, method: body ? 'POST' : 'GET', headers: { cookie, origin, ...(body ? { 'content-type': contentType } : {}) } }) as IncomingMessage;
+    return new Promise<{ status: number; headers: Record<string, unknown>; body: Buffer; text: string; json: () => Record<string, any> }>(resolve => {
+      let status = 0, headers: Record<string, unknown> = {};
+      const res = { writeHead(code: number, h: Record<string, unknown> = {}) { status = code; headers = h; },
+        end(content: string | Buffer = '') { const b = Buffer.from(content); resolve({ status, headers, body: b, text: b.toString('utf8'), json: () => JSON.parse(b.toString('utf8')) }); } } as unknown as ServerResponse;
+      demo.server.emit('request', req, res);
+    });
+  };
   // Face/liveness step-up through the identity endpoints with synthetic camera frames (the demo's fixture verifier accepts any
   // well-formed pair of JPEG frames; malformed frames fail like a non-matching face). No biometric data is involved.
   const syntheticFrame = (seed: string) => '/9j/' + Buffer.from('synthetic-frame-' + seed).toString('base64').replace(/=+$/, '');
@@ -87,6 +97,6 @@ export async function harness(options: { startAt?: number; agentTimings?: object
   };
   // Forget cached sessions (after a large clock jump, sessions expire like real ones; sign in again).
   const resetSessions = () => sessions.clear();
-  return { ...demo, request, post, signIn, events, enable, decide, advance, freeze, clock, stepUp, resetSessions };
+  return { ...demo, request, post, raw, signIn, events, enable, decide, advance, freeze, clock, stepUp, resetSessions };
 }
 

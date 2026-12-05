@@ -2,25 +2,26 @@
 // on the registry's serial queue against working copies, committing all writes and evidence together or none of them.
 import type { EvidenceInput, EvidenceLog } from '../src/evidence.ts';
 import type { Receipt } from '../src/bookings.ts';
-import type { PrintBatch, PrintJob, PrintStore, PrintTx, ReprintRequest, Ticket } from '../src/printing.ts';
+import type { ImageObject, PrintBatch, PrintJob, PrintStore, PrintTx, ReprintRequest, Ticket } from '../src/printing.ts';
 
 type StoredReceipt = Receipt & { originalsPrinted?: number };
 export function memoryPrinting(evidence: EvidenceLog, serial: <T>(run: () => Promise<T>) => Promise<T>, shared: { receipts: Map<string, Receipt>; clock: () => Date })
-  : PrintStore & { ticketsById: Map<string, Ticket>; batchesById: Map<string, PrintBatch>; reprintsById: Map<string, ReprintRequest>; jobsById: Map<string, PrintJob> } {
+  : PrintStore & { imageObjects: Map<string, ImageObject>; ticketsById: Map<string, Ticket>; batchesById: Map<string, PrintBatch>; reprintsById: Map<string, ReprintRequest>; jobsById: Map<string, PrintJob> } {
   const tickets = new Map<string, Ticket>();
   const batches = new Map<string, PrintBatch>();
   const reprints = new Map<string, ReprintRequest>();
   const jobs = new Map<string, PrintJob>();
+  const imageObjects = new Map<string, ImageObject>();
   const receipts = shared.receipts as Map<string, StoredReceipt>;
   const copy = <T>(value: T) => structuredClone(value);
-  const maps = { tickets, batches, reprints, receipts, jobs } as Record<string, Map<string, unknown>>;
+  const maps = { tickets, batches, reprints, receipts, jobs, imageObjects } as Record<string, Map<string, unknown>>;
   const unique = (ticket: Ticket) => {
     for (const t of tickets.values()) {
       if ((t.institution === ticket.institution && t.number === ticket.number) || (t.receiptId === ticket.receiptId && t.index === ticket.index)) throw Object.assign(new Error('duplicate ticket'), { code: 11000 });
     }
   };
   return {
-    ticketsById: tickets, batchesById: batches, reprintsById: reprints, jobsById: jobs,
+    imageObjects, ticketsById: tickets, batchesById: batches, reprintsById: reprints, jobsById: jobs,
     transact: run => serial(async () => {
       const snapshot = Object.fromEntries(Object.entries(maps).map(([k, m]) => [k, copy([...m.entries()])]));
       const staged: EvidenceInput[] = [];
@@ -30,7 +31,7 @@ export function memoryPrinting(evidence: EvidenceLog, serial: <T>(run: () => Pro
         async batchByKey(institution, key) { const b = [...batches.values()].find(x => x.institution === institution && x.requestKey === key); return b ? copy(b) : null; },
         async claimOriginals(id, count) {
           const r = receipts.get(id);
-          if (!r || r.status === 'refunded' || (r.originalsPrinted ?? 0) + count > r.quantity) return null;
+          if (!r || r.status === 'refunded' || (r.originalsPrinted ?? 0) + count > r.quantity || (r.imageRequired && !r.image)) return null;
           receipts.set(id, { ...r, originalsPrinted: (r.originalsPrinted ?? 0) + count });
           return (r.originalsPrinted ?? 0) + count;
         },
@@ -68,6 +69,19 @@ export function memoryPrinting(evidence: EvidenceLog, serial: <T>(run: () => Pro
           return true;
         },
         async append(e) { staged.push(e); },
+        async attachImage(receiptId, expected, image) {
+          const r = receipts.get(receiptId);
+          if (!r || r.status === 'refunded' || (r.originalsPrinted ?? 0) > 0) return { result: 'locked' };
+          if ((r.image?.version ?? 0) !== expected) return { result: 'conflict' };
+          const tracked = imageObjects.get(image.key);
+          if (!tracked || tracked.state !== 'pending') return { result: 'conflict' };
+          const at = shared.clock().toISOString();
+          imageObjects.set(image.key, { ...tracked, state: 'referenced', updatedAt: at });
+          const old = r.image?.key;
+          if (old && imageObjects.has(old)) imageObjects.set(old, { ...imageObjects.get(old)!, state: 'retired', updatedAt: at });
+          receipts.set(receiptId, { ...r, image: copy(image) });
+          return { result: 'saved', ...(old ? { retired: old } : {}) };
+        },
       };
       try {
         const result = await run(tx);
@@ -79,6 +93,19 @@ export function memoryPrinting(evidence: EvidenceLog, serial: <T>(run: () => Pro
       }
     }),
     async receipt(id) { const r = receipts.get(id); return r ? copy(r) : null; },
+    async trackImageObject(object) { await serial(async () => { imageObjects.set(object.key, copy(object)); }); },
+    claimImageObject: (key, from, at, createdBefore) => serial(async () => {
+      const o = imageObjects.get(key);
+      if (!o || !from.includes(o.state) || (o.state === 'pending' && createdBefore && o.createdAt >= createdBefore)) return false;
+      if ([...receipts.values()].some(r => r.image?.key === key)) return false;
+      imageObjects.set(key, { ...o, state: 'deleting', updatedAt: at });
+      return true;
+    }),
+    async forgetImageObject(key) { await serial(async () => { if (imageObjects.get(key)?.state === 'deleting') imageObjects.delete(key); }); },
+    async sweepableImageObjects(pendingBefore, limit) {
+      return [...imageObjects.values()].filter(o => o.state === 'retired' || o.state === 'deleting' || (o.state === 'pending' && o.createdAt < pendingBefore)).slice(0, limit).map(copy);
+    },
+    async imageObject(key) { const o = imageObjects.get(key); return o ? copy(o) : null; },
     async ticket(id) { const t = tickets.get(id); return t ? copy(t) : null; },
     async tickets(receiptId) { return [...tickets.values()].filter(t => t.receiptId === receiptId).sort((a, b) => a.index - b.index).map(copy); },
     async batch(id) { const b = batches.get(id); return b ? copy(b) : null; },

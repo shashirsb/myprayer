@@ -62,6 +62,18 @@ export async function mongoTicketing(db: Db, evidence: Awaited<ReturnType<typeof
         throw error;
       }
     },
+    async settings(item, patch, event, kind) {
+      return transaction(async session => {
+        await fence(item.institution, kind, session);
+        const version = item.settingsVersion ?? 0;
+        const { pendingSetting, ...set } = patch;
+        const updated = await items.updateOne({ id: item.id, institution: item.institution, ...(version ? { settingsVersion: version } : { $or: [{ settingsVersion: 0 }, { settingsVersion: { $exists: false } }] }) },
+          { $set: { ...set, ...(pendingSetting ? { pendingSetting } : {}), settingsVersion: version + 1 }, ...('pendingSetting' in patch && !pendingSetting ? { $unset: { pendingSetting: '' } } : {}) }, { session });
+        if (!updated.modifiedCount) return 'conflict';
+        await evidence.append(event, session);
+        return 'saved' as const;
+      });
+    },
     async approve(tariff, approval, event, kind) {
       return transaction(async session => {
         await fence(tariff.institution, kind, session);

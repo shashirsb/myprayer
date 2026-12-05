@@ -30,7 +30,9 @@ export type Hold = {
   id: string; institution: string; jurisdiction?: string; slotId: string; itemId: string; quantity: number; status: 'active' | 'released' | 'expired' | 'converted';
   requestKey: string; requestDigest: string; unit: PriceSnapshot; totalMinor: number;
   slot: { date: string; start: string; end: string };
-  offering: { name: string; kind: 'darshan' | 'seva'; source: 'local' | 'statewide'; definitionId?: string; definitionVersion?: number; approvedSubmission?: string };
+  offering: { name: string; kind: 'darshan' | 'seva'; source: 'local' | 'statewide'; definitionId?: string; definitionVersion?: number; approvedSubmission?: string;
+    // "Image attachment required?" as in effect when the hold was made; the receipt keeps it (later catalogue changes do not apply).
+    imageRequired?: boolean };
   createdBy: string; createdAt: string; expiresAt: string; closedAt?: string; closedBy?: string; closedReason?: string;
 };
 export type HoldResult = { result: 'saved' } | { result: 'replay' | 'key_reused'; hold: Hold } | { result: 'sold_out' | 'slot_closed' | 'slot_started' | 'closed' | 'definition_closed' };
@@ -189,11 +191,12 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
         if (!e.eligible) continue;
         const item = await items.item(slot.itemId);
         rows.push({ slot: slot.id, item: slot.itemId, name: item!.name, kind: slot.kind, date: slot.date, start: slot.start, end: slot.end,
-          capacity: slot.capacity, remaining: Math.max(0, slot.capacity - slot.held - (slot.booked ?? 0)), unitAmountMinor: e.tariff?.amountMinor ?? 0 });
+          capacity: slot.capacity, remaining: Math.max(0, slot.capacity - slot.held - (slot.booked ?? 0)), unitAmountMinor: e.tariff?.amountMinor ?? 0,
+          imageRequired: !!item!.imageAttachmentRequired });
       }
       rows.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
       const holds = (await store.holds(assignment.institution)).filter(h => h.status === 'active')
-        .map(h => ({ ...holdView(h), name: h.offering.name, slot: h.slot, createdBy: h.createdBy, createdAt: h.createdAt, expired: h.expiresAt <= now }))
+        .map(h => ({ ...holdView(h), name: h.offering.name, slot: h.slot, createdBy: h.createdBy, createdAt: h.createdAt, expired: h.expiresAt <= now, imageRequired: !!h.offering.imageRequired }))
         .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
       await store.record(event(op, 'allowed', { id: assignment.institution, jurisdiction: assignment.jurisdiction }, undefined, { slots: rows.length, activeHolds: holds.length }));
       return { slots: rows, holds, holdSeconds };
@@ -233,7 +236,7 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
         unit: { tariffId: tariff.id, amountMinor: tariff.amountMinor, effectiveOn: tariff.effectiveOn, approvedBy: tariff.approval!.by, approvedAt: tariff.approval!.at,
           rule: 'approved_at_hold_effective_on_or_before_slot_date' },
         slot: { date: slot.date, start: slot.start, end: slot.end },
-        offering: { name: item.name, kind: item.kind, source: item.source ?? 'local', ...(item.definitionId ? { definitionId: item.definitionId, definitionVersion: item.definitionVersion } : {}),
+        offering: { name: item.name, kind: item.kind, source: item.source ?? 'local', ...(item.imageAttachmentRequired ? { imageRequired: true } : {}), ...(item.definitionId ? { definitionId: item.definitionId, definitionVersion: item.definitionVersion } : {}),
           ...(item.review?.status === 'approved' ? { approvedSubmission: item.review.history.at(-1)?.submission } : {}) },
         // Expiry is capped at the slot's start: a hold never outlives the slot it reserves.
         createdBy: op.actor.personId, createdAt: at, expiresAt: new Date(Math.min(op.at.getTime() + holdSeconds * 1000, Date.parse(startsAt))).toISOString(),

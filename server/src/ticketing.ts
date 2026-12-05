@@ -18,6 +18,12 @@ export type CatalogueItem = TempleScope & {
   // 'local': drafted by the temple, offered only after its own Ministry approval. 'statewide': the temple's own instance of a
   // published statewide definition (common metadata); prices and schedules stay with the temple.
   source?: 'local' | 'statewide'; definitionId?: string; definitionVersion?: number; review?: OfferingReview; createdBy?: string; createdAt?: string;
+  // "Image attachment required?" (absent = No). The value in effect is copied into each hold, and from there onto its order and receipt,
+  // so a later change never alters an existing transaction. A change to an offering that is (or has been) submitted for review needs an
+  // independent approver with authority (tariff.approve), like a tariff; a draft changes directly and goes through its catalogue review.
+  imageAttachmentRequired?: boolean;
+  settingsVersion?: number;
+  pendingSetting?: { imageAttachmentRequired: boolean; proposedBy: string; proposedAt: string; reason: string; eventId?: string };
 };
 export type Tariff = TempleScope & {
   id: string; itemId: string; amountMinor: number; effectiveOn: string; proposedBy: string; proposedAt: string;
@@ -39,6 +45,8 @@ export interface TicketingStore {
   create(item: CatalogueItem, event: EvidenceInput): Promise<'saved' | 'closed'>;
   propose(tariff: NewTariff, event: EvidenceInput, kind: string): Promise<WriteResult>;
   approve(tariff: Tariff, approval: NonNullable<Tariff['approval']>, event: EvidenceInput, kind: string): Promise<WriteResult>;
+  // Compare-and-set on settingsVersion (absent = 0): applies the patch and bumps the version, or 'conflict'.
+  settings(item: CatalogueItem, patch: Partial<CatalogueItem>, event: EvidenceInput, kind: string): Promise<WriteResult>;
 }
 
 const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
@@ -47,6 +55,8 @@ export function localDay(date: Date) {
   const parts = Object.fromEntries(indiaCalendar.formatToParts(date).map(({ type, value }) => [type, value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
+// Yes/No form values; absent = No.
+export const yesNo = (v: unknown) => v === undefined || v === '' || v === 'no' || v === false ? false : v === 'yes' || v === true ? true : null;
 const templeScope = ({ institution, jurisdiction }: TempleScope): TempleScope => ({ institution, ...(jurisdiction ? { jurisdiction } : {}) });
 const realDay = (value: unknown): value is string => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -161,11 +171,59 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       const { kind } = body;
       if (!name || (kind !== 'darshan' && kind !== 'seva')) return refuse(op, 'invalid_item', 400);
       await gate(op, resource, kind);
+      const imageRequired = yesNo(body.imageAttachmentRequired);
+      if (imageRequired === null) return refuse(op, 'invalid_item', 400);
       const item: CatalogueItem = { id: randomUUID(), ...resource, kind, name, source: 'local', review: { status: 'draft', history: [] },
-        createdBy: op.actor.personId, createdAt: op.at.toISOString() };
-      const audit = event(op, 'allowed', item, item.id, { kind });
+        createdBy: op.actor.personId, createdAt: op.at.toISOString(), imageAttachmentRequired: imageRequired, settingsVersion: 0 };
+      const audit = event(op, 'allowed', item, item.id, { kind, imageAttachmentRequired: imageRequired });
       if (await persist(audit, () => store.create(item, audit)) === 'closed') return closed(op, resource, kind);
       return item;
+    },
+
+    // Edit "Image attachment required?". The executive officer (tariff.propose, own temple) changes it. A draft or rejected local offering
+    // changes at once (it is reviewed again before sale); any other offering records a pending change that an independent appointed
+    // administrator with authority approves or rejects (decideSetting). One pending change at a time; the value in effect is unchanged
+    // until approval. Existing holds, orders and receipts keep the value they were made under.
+    async changeSetting(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.item.setting.propose');
+      const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
+      const found = itemId ? await store.item(itemId) : null;
+      const { resource: item } = await permit(op, 'tariff.propose', found, itemId);
+      const value = yesNo(body.imageAttachmentRequired);
+      const reason = clean(body.reason, 250);
+      if (value === null) return refuse(op, 'invalid_setting', 400, item, item.id);
+      if (!reason) return refuse(op, 'invalid_setting_reason', 400, item, item.id);
+      if (item.pendingSetting) return refuse(op, 'setting_change_pending', 409, item, item.id);
+      if (!!item.imageAttachmentRequired === value) return refuse(op, 'setting_unchanged', 409, item, item.id);
+      await gate(op, item, item.kind, item.id);
+      const direct = item.source !== 'statewide' && (item.review?.status === 'draft' || item.review?.status === 'rejected');
+      const detail = { kind: item.kind, from: !!item.imageAttachmentRequired, to: value, applied: direct, decisionReason: redactText(reason) };
+      const audit = event(op, 'allowed', item, item.id, detail);
+      const patch: Partial<CatalogueItem> = direct ? { imageAttachmentRequired: value }
+        : { pendingSetting: { imageAttachmentRequired: value, proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), reason } };
+      const written = await persist(audit, () => store.settings(item, patch, audit, item.kind));
+      if (written === 'closed') return closed(op, item, item.kind, item.id);
+      if (written === 'conflict') return refuse(op, 'setting_changed_meanwhile', 409, item, item.id);
+      return { id: item.id, imageAttachmentRequired: direct ? value : !!item.imageAttachmentRequired, pending: direct ? null : value, applied: direct };
+    },
+    async decideSetting(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.item.setting.decide');
+      const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
+      const found = itemId ? await store.item(itemId) : null;
+      const pending = found?.pendingSetting;
+      const { resource: item, decision: authority } = await permit(op, 'tariff.approve', found && { ...found, initiatorPersonId: pending?.proposedBy ?? 'none', amountMinor: 0 }, itemId);
+      const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
+      const reason = clean(body.reason, 250);
+      if (!decision || !reason) return refuse(op, 'invalid_approval_reason', 400, item, item.id);
+      if (!pending) return refuse(op, 'no_setting_change_pending', 409, item, item.id);
+      await gate(op, item, item.kind, item.id);
+      const audit = event(op, 'allowed', item, item.id, { kind: item.kind, decision, from: !!item.imageAttachmentRequired, to: pending.imageAttachmentRequired,
+        proposedBy: pending.proposedBy, authorityReference: redactText(authority.authorityReference ?? ''), decisionReason: redactText(reason) });
+      const patch: Partial<CatalogueItem> = { pendingSetting: undefined, ...(decision === 'approve' ? { imageAttachmentRequired: pending.imageAttachmentRequired } : {}) };
+      const written = await persist(audit, () => store.settings(item, patch, audit, item.kind));
+      if (written === 'closed') return closed(op, item, item.kind, item.id);
+      if (written === 'conflict') return refuse(op, 'setting_changed_meanwhile', 409, item, item.id);
+      return { id: item.id, decision, imageAttachmentRequired: decision === 'approve' ? pending.imageAttachmentRequired : !!item.imageAttachmentRequired };
     },
 
     async propose(session: string, body: Record<string, unknown>) {

@@ -23,6 +23,7 @@ export function receiptSection(receipt: Receipt) {
 export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean, printing = '', refund = '') {
   const issue = permissions.includes('ticket.issue');
   const facts = `<dl><dt>Offering</dt><dd>${escapeHtml(hold.offering.name)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(hold.slot.date)} ${escapeHtml(hold.slot.start)}–${escapeHtml(hold.slot.end)}</dd>` +
+    (hold.offering.imageRequired ? `<dt>Receipt photo</dt><dd data-photo-required-hold>Required: attach one photo after payment, before tickets are printed</dd>` : '') +
     `<dt>Quantity</dt><dd>${hold.quantity}</dd><dt>Price</dt><dd>${hold.quantity} × ${money(hold.unit.amountMinor)} = ${money(hold.totalMinor)} (tariff from ${escapeHtml(hold.unit.effectiveOn)})</dd>` +
     `<dt>Hold</dt><dd data-hold-status="${hold.status}">${hold.status} · expires ${escapeHtml(hold.expiresAt)}</dd>` +
     (order ? `<dt>Payment order</dt><dd data-order-status="${order.status}">${order.status}${order.reason ? ' · ' + escapeHtml(order.reason) : ''}</dd>` : '') + '</dl>';

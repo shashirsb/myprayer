@@ -39,7 +39,14 @@ export type Receipt = {
   series: string; seq: number; number: string; qr: string; issuedAt: string;
   quantity: number; unitAmountMinor: number; totalMinor: number; offeringName: string; kind: string; slot: Hold['slot'];
   status?: 'refunded'; refundedAt?: string;
+  // From the hold's offering snapshot: one image must be attached before tickets are issued (src/receipt-images.ts).
+  imageRequired?: boolean;
+  // The attached receipt image (metadata only; the cleaned bytes are stored separately and served only to authorized staff of the temple).
+  image?: ReceiptImage;
 };
+// `key`: the durable, opaque object key in private object storage (src/object-store.ts). No image bytes are ever stored in MongoDB.
+export type ReceiptImage = { key: string; version: number; contentType: 'image/jpeg'; size: number; width: number; height: number; sha256: string;
+  attachedBy: string; attachedAt: string };
 
 // One unit of work. Conditional writes return false when their condition does not hold; any thrown error rolls everything back.
 export interface BookingTx {
@@ -179,7 +186,7 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
             itemId: hold.itemId, quantity: hold.quantity, unit: hold.unit, totalMinor: hold.totalMinor, slot: hold.slot, offering: hold.offering, status: 'confirmed', confirmedAt: at });
           await tx.insertReceipt({ id: receiptId, institution: hold.institution, jurisdiction: hold.jurisdiction, bookingId, orderId: order.id, registryCode, templeName: temple!.name,
             series, seq, number, qr: qrFor(registryCode, number, receiptId), issuedAt: at, quantity: hold.quantity, unitAmountMinor: hold.unit.amountMinor,
-            totalMinor: hold.totalMinor, offeringName: hold.offering.name, kind: hold.offering.kind, slot: hold.slot });
+            totalMinor: hold.totalMinor, offeringName: hold.offering.name, kind: hold.offering.kind, slot: hold.slot, ...(hold.offering.imageRequired ? { imageRequired: true } : {}) });
           if (!await tx.setOrder(order.id, ['pending', 'failed'], { status: 'paid', updatedAt: at, bookingId, receiptId, reason: undefined })) throw new Retry();
           await tx.insertLedger(collection('booked', number));
           await tx.append({ actor: 'payment:simulator', action: 'ticketing.receipt.issue', outcome: 'allowed', at: now, policyVersion, institution: hold.institution,

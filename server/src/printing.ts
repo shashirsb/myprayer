@@ -15,13 +15,17 @@ import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto
 import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
 import type { EvidenceInput } from './evidence.ts';
-import type { Receipt } from './bookings.ts';
+import type { Receipt, ReceiptImage } from './bookings.ts';
 import type { RegistryStore } from './registry.ts';
 import { tenantEvent } from './registry.ts';
 import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
 import type { DeviceStore, Printer } from './devices.ts';
 import type { PrinterAdapter } from './printer-adapter.ts';
 import { printPage } from './print-view.ts';
+import { imageLimits, processReceiptImage, receiptImageBudget } from './receipt-image-process.ts';
+import { ObjectStoreError } from './object-store.ts';
+import type { ObjectStore } from './object-store.ts';
+import { a4ReceiptPage } from './receipt-a4-view.ts';
 
 export type TicketCopy = { copy: number; copyId: string; source: 'original' | 'reprint'; issuedAt: string; issuedBy: string; reprintId?: string };
 export type Ticket = {
@@ -66,8 +70,21 @@ export interface PrintTx {
   job(id: string): Promise<PrintJob | null>;
   setJob(id: string, from: PrintJobStatus[], patch: Partial<PrintJob>, attempt: PrintAttempt): Promise<boolean>;   // status in from -> patch, attempt appended
   append(event: EvidenceInput): Promise<void>;
+  // Receipt image reference: set image (version expected -> expected + 1) only while no original ticket is printed and the receipt is not
+  // refunded, and only if the new object is still tracked as 'pending'; in the same unit of work the new object becomes 'referenced' and
+  // the replaced one 'retired'. Returns the retired key for deletion after commit.
+  attachImage(receiptId: string, expectedVersion: number, image: ReceiptImage): Promise<{ result: 'saved' | 'conflict' | 'locked'; retired?: string }>;
 }
+// Lifecycle of every object written to object storage. An object is deleted only after a conditional claim ('deleting') that succeeds
+// only while no receipt references its key, so a referenced image is never deleted and a receipt never points at a deleted object.
+export type ImageObjectState = 'pending' | 'referenced' | 'retired' | 'deleting';
+export type ImageObject = { key: string; institution: string; receiptId: string; state: ImageObjectState; createdAt: string; updatedAt: string };
 export interface PrintStore {
+  trackImageObject(object: ImageObject): Promise<void>;
+  claimImageObject(key: string, from: ImageObjectState[], at: string, createdBefore?: string): Promise<boolean>;
+  forgetImageObject(key: string): Promise<void>;
+  sweepableImageObjects(pendingBefore: string, limit: number): Promise<ImageObject[]>;
+  imageObject(key: string): Promise<ImageObject | null>;
   transact<T>(run: (tx: PrintTx) => Promise<T>): Promise<T>;
   receipt(id: string): Promise<(Receipt & { originalsPrinted?: number }) | null>;
   ticket(id: string): Promise<Ticket | null>;
@@ -102,7 +119,7 @@ type PrintAccess = Pick<ReturnType<typeof makeAccess>, 'activeActor' | 'requireP
 const explicit = new Set(['self_approval_refused', 'fresh_verification_required', 'stale_verification', 'station_mismatch', 'counter_not_assigned',
   'printer_not_assigned', 'counter_mismatch']);
 export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'byCode'>, access: PrintAccess, devices: DeviceStore, adapter: PrinterAdapter | undefined,
-  options: { clock?: () => Date; qrSecret: string; testPrinter?: { latest(jobId: string): { document: string } | undefined; script(printerId: string, outcome: never): void } }) {
+  options: { clock?: () => Date; qrSecret: string; images?: ObjectStore; testPrinter?: { latest(jobId: string): { document: string } | undefined; script(printerId: string, outcome: never): void } }) {
   const clock = options.clock ?? (() => new Date());
   if (options.qrSecret.length < 32) throw new Error('QR secret must be at least 32 characters');
   async function operation(session: string, action: string): Promise<Operation> {
@@ -126,6 +143,24 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
     return !!assignment && !!roleDecision(assignment, permission, { institution: record.institution, jurisdiction: record.jurisdiction,
       ...(assignment.station ? { station: assignment.station } : {}) }, personId, op.at);
   };
+  const images = options.images;
+  // Delete an object that no receipt references: claim it (conditional), delete it from object storage, then forget it. A failure at any
+  // step leaves it claimed or tracked for the sweeper; deleting a missing object succeeds, so a retry is safe.
+  async function release(key: string, from: ImageObjectState[], createdBefore?: string) {
+    if (!images) return false;
+    try {
+      if (!await store.claimImageObject(key, from, clock().toISOString(), createdBefore)) return false;
+      await images.delete(key);
+      await store.forgetImageObject(key);
+      return true;
+    } catch { return false; }
+  }
+  // Receipt image and A4 receipt: staff of the receipt's temple who may issue, look up or handle reprints of its tickets.
+  async function viewable(op: Operation, receiptId?: string) {
+    const receipt = receiptId ? await store.receipt(receiptId) : null;
+    if (receipt && ['ticket.print', 'ticket.lookup', 'ticket.reprint.request', 'ticket.reprint.approve'].some(p => may(op, p, receipt))) return receipt;
+    return own(op, 'ticket.print', receipt, receiptId);
+  }
   // Ticket QR: MPT1.<payload>.<mac>, payload = {t: registry code, n: ticket number, k: ticket id, c: copy, i: copy id}.
   const qrFor = (ticket: Pick<Ticket, 'registryCode' | 'number' | 'id'>, copy: number, copyId: string) => {
     const body = 'MPT1.' + b64url(JSON.stringify({ t: ticket.registryCode, n: ticket.number, k: ticket.id, c: copy, i: copyId }));
@@ -206,6 +241,9 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
       if (!Number.isInteger(count) || count < 1 || count > receipt.quantity) return refuse(op, 'invalid_count', 400, place, receipt.id, { count: String(body.count).slice(0, 8), quantity: receipt.quantity });
       if (!requestKey) return refuse(op, 'invalid_request_key', 400, place, receipt.id);
+      // An offering marked "Image attachment required?" (snapshot on the receipt): no original is issued until one image is attached.
+      // Checked here for an early answer and again atomically when the originals are claimed. The paid order and receipt stay as they are.
+      if (receipt.imageRequired && !receipt.image && !(receipt as { originalsPrinted?: number }).originalsPrinted) return refuse(op, 'receipt_image_required', 409, place, receipt.id);
       const digest = sha(JSON.stringify({ receipt: receipt.id, count }));
       const { counter, printer, verifiedAt } = await gate(session, op, receipt, body.printer);
       const issued = await guarded(op, place, receipt.id, async tx => {
@@ -219,6 +257,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         const current = await tx.receipt(receipt.id);
         const printed = await tx.claimOriginals(receipt.id, count);
         if (printed === null && current?.status === 'refunded') throw new Refusal('receipt_refunded', 409);
+        if (printed === null && current?.imageRequired && !current.image) throw new Refusal('receipt_image_required', 409);
         if (printed === null) {
           throw new Refusal('print_cap_reached', 409, { quantity: receipt.quantity, alreadyPrinted: current?.originalsPrinted ?? 0, requested: count,
             remaining: receipt.quantity - (current?.originalsPrinted ?? 0) });
@@ -241,7 +280,8 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         await tx.insertBatch(batch);
         await tx.insertJob(job);
         await tx.append(event(op, 'allowed', place, batchId, { receiptId: receipt.id, receiptNumber: receipt.number, count, numbers: batch.numbers,
-          originalsPrinted: printed, quantity: receipt.quantity, jobId: job.id, counter: counter.id, printer: printer.id, stepUpVerifiedAt: verifiedAt }));
+          originalsPrinted: printed, quantity: receipt.quantity, jobId: job.id, counter: counter.id, printer: printer.id, stepUpVerifiedAt: verifiedAt,
+          ...(current?.image ? { imageVersion: current.image.version, imageDigest: current.image.sha256.slice(0, 16) } : {}) }));
         return { batch, replayed: false, job, tickets };
       });
       if (!issued.job) return { batch: issued.batch, replayed: true, job: null };
@@ -378,6 +418,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
       const printers = counter && counter.status === 'active' ? (await devices.printersFor(receipt.institution, counter.id)).filter(p => p.status === 'active') : [];
       const stepUp = counter ? await access.stepUpStatus(session, 'print:' + counter.id) : { fresh: false as const };
       return { originalsPrinted: stored?.originalsPrinted ?? 0, tickets, batches, reprints, jobs, counter, printers, stepUp, testPrinter: !!options.testPrinter,
+        image: { required: !!stored?.imageRequired, current: stored?.image ?? null, locked: (stored?.originalsPrinted ?? 0) > 0 || stored?.status === 'refunded' },
         can: { print: may(op, 'ticket.print', receipt) && !!adapter, request: may(op, 'ticket.reprint.request', receipt) } };
     },
     // ---- Local test printer (development only): what it printed for a job of the own temple, and scripted failures for its printers. ----
@@ -397,6 +438,110 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
       options.testPrinter.script(printer.id, outcome as never);
       return { scripted: outcome, printer: printer.id };
     },
+    // ---- Receipt image (one per receipt/order): attached by the ticket issuer (ticket.print) of the receipt's temple, before the first
+    // original is printed. The upload is validated, decoded, oriented, downscaled to the A4 image box at print resolution and re-encoded
+    // (src/receipt-image-process.ts); only that copy is kept, in private object storage under a new opaque key. MongoDB keeps the key and
+    // non-binary metadata. The same result again is a replay; a different image replaces the current one until issuance, then it is
+    // locked. Order: track the key as pending -> write the object -> reference it in one transaction (CAS) -> delete the replaced object.
+    // Any failure leaves either the old reference intact or an unreferenced pending object for the sweeper; never a broken reference.
+    async attachImage(session: string, receiptRef: unknown, declaredType: string, data: Buffer) {
+      const op = await operation(session, 'ticketing.receipt.image.attach');
+      const receiptId = typeof receiptRef === 'string' && idPattern.test(receiptRef) ? receiptRef : undefined;
+      const receipt = await own(op, 'ticket.print', receiptId ? await store.receipt(receiptId) : null, receiptId);
+      const place = { id: receipt.institution, jurisdiction: receipt.jurisdiction };
+      if (!receipt.imageRequired) return refuse(op, 'image_not_required', 409, place, receipt.id);
+      if (receipt.status === 'refunded') return refuse(op, 'receipt_refunded', 409, place, receipt.id);
+      if ((receipt.originalsPrinted ?? 0) > 0) return refuse(op, 'receipt_image_locked', 409, place, receipt.id, { imageVersion: receipt.image?.version ?? 0 });
+      if (!images) return refuse(op, 'image_storage_unavailable', 503, place, receipt.id);
+      const processed = processReceiptImage(data, declaredType);
+      if ('refused' in processed) {
+        const status = processed.refused === 'image_too_large' ? 413 : processed.refused === 'unsupported_image_type' || processed.refused === 'unsupported_image_encoding' ? 415 : 400;
+        return refuse(op, processed.refused, status, place, receipt.id, { size: data.length, declaredType: declaredType.slice(0, 40) });
+      }
+      const facts = { receiptNumber: receipt.number, contentType: processed.contentType, storedBytes: processed.bytes.length, width: processed.width, height: processed.height,
+        quality: processed.quality, uploadBytes: processed.source.size, uploadWidth: processed.source.width, uploadHeight: processed.source.height,
+        uploadType: processed.source.contentType, orientation: processed.source.orientation, imageDigest: processed.sha256.slice(0, 16) };
+      if (receipt.image?.sha256 === processed.sha256) {
+        await store.record(event(op, 'allowed', place, receipt.id, { ...facts, imageVersion: receipt.image.version, replay: true }));
+        return { image: receipt.image, replayed: true, orderId: receipt.orderId };
+      }
+      const at = op.at.toISOString();
+      const key = `receipt-images/v1/${randomUUID()}.jpg`;
+      await store.trackImageObject({ key, institution: receipt.institution, receiptId: receipt.id, state: 'pending', createdAt: at, updatedAt: at });
+      try {
+        await images.put(key, processed.bytes, processed.contentType);
+      } catch (error) {
+        await release(key, ['pending']);
+        if (error instanceof ObjectStoreError) return refuse(op, 'image_storage_unavailable', 503, place, receipt.id, { storeError: error.message.slice(0, 60) });
+        throw error;
+      }
+      const version = (receipt.image?.version ?? 0) + 1;
+      const image: ReceiptImage = { key, version, contentType: processed.contentType, size: processed.bytes.length, width: processed.width,
+        height: processed.height, sha256: processed.sha256, attachedBy: op.actor.personId, attachedAt: at };
+      let outcome: Awaited<ReturnType<PrintTx['attachImage']>>;
+      try {
+        outcome = await store.transact(async tx => {
+          const result = await tx.attachImage(receipt.id, receipt.image?.version ?? 0, image);
+          if (result.result === 'saved') await tx.append(event(op, 'allowed', place, receipt.id, { ...facts, imageVersion: version, replaced: !!receipt.image }));
+          return result;
+        });
+      } catch (error) {
+        if (error instanceof PrintRefusal) outcome = { result: 'conflict' };
+        // Otherwise the commit outcome is unknown: the object stays 'pending' (or became 'referenced'); the sweeper deletes it only if
+        // nothing references it, so the error never leaves a broken reference.
+        else throw error;
+      }
+      if (outcome.result !== 'saved') {
+        await release(key, ['pending']);
+        return refuse(op, outcome.result === 'locked' ? 'receipt_image_locked' : 'receipt_image_changed_meanwhile', 409, place, receipt.id);
+      }
+      if (outcome.retired) await release(outcome.retired, ['retired']);
+      return { image, replayed: false, orderId: receipt.orderId };
+    },
+    // The current image's bytes from object storage, for staff of the receipt's temple who may issue, look up or reprint its tickets.
+    async receiptImage(session: string, receiptRef: unknown) {
+      const op = await operation(session, 'ticketing.receipt.image.read');
+      const receiptId = typeof receiptRef === 'string' && idPattern.test(receiptRef) ? receiptRef : undefined;
+      const receipt = await viewable(op, receiptId);
+      const place = { id: receipt.institution, jurisdiction: receipt.jurisdiction };
+      if (!receipt.image) return refuse(op, 'receipt_image_missing', 404, place, receipt.id);
+      if (!images) return refuse(op, 'image_storage_unavailable', 503, place, receipt.id);
+      let object: Awaited<ReturnType<ObjectStore['get']>>;
+      try { object = await images.get(receipt.image.key); }
+      catch (error) { if (error instanceof ObjectStoreError) return refuse(op, 'image_storage_unavailable', 503, place, receipt.id); throw error; }
+      if (!object) return refuse(op, 'receipt_image_object_missing', 404, place, receipt.id, { imageVersion: receipt.image.version });
+      await store.record(event(op, 'allowed', place, receipt.id, { imageVersion: receipt.image.version, imageDigest: receipt.image.sha256.slice(0, 16) }));
+      return { contentType: receipt.image.contentType, data: object.body, version: receipt.image.version };
+    },
+    // Deletes unreferenced objects: retired (replaced) ones, claims left in 'deleting', and pending ones older than the cutoff (an upload
+    // whose reference was never written). Each deletion first claims the object, which fails while any receipt references its key.
+    async sweepImageObjects(pendingOlderThanMs = 15 * 60_000) {
+      if (!images) return { deleted: 0 };
+      const cutoff = new Date(clock().getTime() - pendingOlderThanMs).toISOString();
+      let deleted = 0;
+      for (const object of await store.sweepableImageObjects(cutoff, 200)) {
+        if (await release(object.key, ['pending', 'retired', 'deleting'], object.state === 'pending' ? cutoff : undefined)) deleted++;
+      }
+      return { deleted };
+    },
+    imageLimits, receiptImageBudget,
+
+    // A4 receipt with the attached image (regular laser/inkjet printer, browser print or Print to PDF). Available once the image is
+    // locked by issuance; shows the receipt details, its payment-proof QR and the issued ticket numbers with their current copy (so an
+    // approved reprint is reflected), never a ticket admission QR. Not sent to ESC/POS. Each rendering is audited.
+    async a4Receipt(session: string, receiptRef: unknown) {
+      const op = await operation(session, 'ticketing.receipt.a4.view');
+      const receiptId = typeof receiptRef === 'string' && idPattern.test(receiptRef) ? receiptRef : undefined;
+      const receipt = await viewable(op, receiptId);
+      const place = { id: receipt.institution, jurisdiction: receipt.jurisdiction };
+      if (!receipt.image) return refuse(op, 'receipt_image_missing', 409, place, receipt.id);
+      if (!(receipt.originalsPrinted ?? 0)) return refuse(op, 'tickets_not_issued', 409, place, receipt.id);
+      const tickets = await store.tickets(receipt.id);
+      await store.record(event(op, 'allowed', place, receipt.id, { receiptNumber: receipt.number, imageVersion: receipt.image.version,
+        imageDigest: receipt.image.sha256.slice(0, 16), tickets: tickets.length, copies: tickets.map(t => String(t.copy)) }));
+      return a4ReceiptPage({ receipt, image: receipt.image, tickets, printedAt: op.at.toISOString(), printedBy: op.actor.personId });
+    },
+
     async reprintQueue(session: string) {
       const op = await operation(session, 'ticketing.reprint.queue');
       const assignment = op.actor.assignment;

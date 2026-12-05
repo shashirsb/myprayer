@@ -148,7 +148,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   // Outbox forwarder status (aggregates only), served to loopback callers only (opt-in; see docs/modules/outbox-forwarder.md).
   outboxStatus?: () => Promise<object>, policies?: ReturnType<typeof makePolicies>, printAgents?: ReturnType<typeof makePrintAgents>) {
   const entryNote = 'Identity & Access';
-  const pageCsp = "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; media-src mediastream: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+  const pageCsp = "default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; media-src mediastream: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
   const html = (res: ServerResponse, content: string, status = 200) => {
     res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': pageCsp });
     return res.end(content);
@@ -203,7 +203,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/gate.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -246,6 +246,19 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (!document) return respond(res, 404, { error: 'not_found' });
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
           'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
+        return res.end(document);
+      }
+      // Receipt image (cleaned bytes) and the A4 receipt with photo: staff of the receipt's temple only; each read is audited; never cached.
+      if (req.method === 'GET' && printing && /^\/v1\/ticketing\/receipts\/[^/]+\/image$/.test(path ?? '')) {
+        const image = await printing.receiptImage(session, decodeURIComponent(path!.split('/')[4]));
+        res.writeHead(200, { 'content-type': image.contentType, 'content-length': image.data.length, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
+          'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox" });
+        return res.end(image.data);
+      }
+      if (req.method === 'GET' && printing && /^\/temple\/receipts\/[^/]+\/a4$/.test(path ?? '')) {
+        const document = await printing.a4Receipt(session, decodeURIComponent(path!.split('/')[3]));
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
+          'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
         return res.end(document);
       }
       // Legacy query URLs (before the sidebar layout) redirect to their stable paths before authorization; the target authorizes as usual.
@@ -316,7 +329,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const refundInfo = order && refunds ? await refunds.forOrder(session, order) : null;
           return page(holdDrawer(hold, order, receipt, events, active.permissions, bookings.simulatorEnabled,
             receipt && printed ? printingSection(receipt, printed, 'print-' + printKey().replaceAll('-', '').slice(0, 24)) : '',
-            order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : ''), undefined, ['/staff/step-up.js']);
+            order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : ''), undefined, ['/staff/step-up.js', '/staff/receipt-image.js']);
         }
         if (a === 'reprints' && !b) {
           if (!printing || !t.groups.has('ticket')) return notFound();
@@ -643,6 +656,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           await access.revokeAssignment(session, field(body.account, 160), field(body.assignment, 160), field(body.reason, 40) as 'offboarding');
           return respond(res, 200, { revoked: true });
         }
+        case '/v1/ticketing/items/setting':
+        case '/v1/ticketing/items/setting/decide': {
+          if (!ticketing) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const result = await (path.endsWith('/decide') ? ticketing.decideSetting(session, body) : ticketing.changeSetting(session, body));
+          return respond(res, 200, { setting: result, drawerUrl: itemUrl(result.id) });
+        }
         case '/v1/ticketing/items':
         case '/v1/ticketing/tariffs':
         case '/v1/ticketing/tariffs/approve': {
@@ -752,6 +772,26 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!admission) throw new AccessError(404, 'not_found');
           const body = await json(req, 200000);
           return respond(res, 200, path === '/v1/admission/scan' ? await admission.scan(session, body) : await admission.replay(session, body));
+        }
+        case '/v1/ticketing/receipts/image': {
+          // Raw image body (not JSON): read at most the size limit plus one byte, so an oversized upload is refused (and audited) without
+          // buffering it. The upload is validated, decoded and re-encoded server-side (src/receipt-image-process.ts); it is never stored.
+          if (!printing || !bookings) throw new AccessError(404, 'not_found');
+          const declared = req.headers['content-type']?.split(';')[0].trim().toLowerCase() ?? '';
+          const chunks: Buffer[] = [];
+          let length = 0;
+          const cap = printing.imageLimits.maxBytes + 1;
+          for await (const chunk of req as AsyncIterable<Buffer>) {
+            const room = cap - length;
+            if (room <= 0) break;
+            chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+            length += Math.min(chunk.length, room);
+          }
+          const receiptRef = new URL(req.url ?? '', 'http://local').searchParams.get('receipt');
+          const result = await printing.attachImage(session, receiptRef, declared, Buffer.concat(chunks));
+          const receipt = await bookings.holdForOrder(session, result.orderId);
+          return respond(res, result.replayed ? 200 : 201, { image: { version: result.image.version, width: result.image.width, height: result.image.height,
+            size: result.image.size, contentType: result.image.contentType }, replayed: result.replayed, ...(receipt ? { drawerUrl: holdUrl(receipt) } : {}) });
         }
         case '/v1/ticketing/prints':
         case '/v1/ticketing/reprints':

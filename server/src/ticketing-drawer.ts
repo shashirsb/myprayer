@@ -26,6 +26,12 @@ const notices: Record<string, string> = {
   ticketing_retired: 'E-ticketing is retired for this temple. Existing records stay visible; no changes can be made.',
 };
 const kindLabel = (kind: string) => kind === 'darshan' ? 'Darshan' : 'Seva';
+// "Image attachment required?" Yes/No; existing and new offerings default to No.
+const imageQuestion = (current = false, name = 'imageAttachmentRequired') => `<fieldset class="yes-no" data-image-setting><legend>Image attachment required?</legend>` +
+  `<label><input type="radio" name="${name}" value="no"${current ? '' : ' checked'}> No</label>` +
+  `<label><input type="radio" name="${name}" value="yes"${current ? ' checked' : ''}> Yes</label>` +
+  `<p class="note">Yes: the counter must attach one photo to each receipt before tickets are issued. It prints on the A4 receipt.</p></fieldset>`;
+const yesNoLabel = (v?: boolean) => v ? 'Yes' : 'No';
 
 // settings: the temple's registry module settings; registryOn: whether a registry is wired (always, outside isolated unit wiring).
 export type CatalogueExtras = { eligibility: Map<string, Eligibility>; definitions: Definition[] };
@@ -40,14 +46,14 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
   const settingsLink = registryOn ? `<p>${link(settingsUrl, 'Registry and module settings')}</p>` : '';
   if (view === 'new' && propose && writable() && kinds.length) {
     const body = form('items', '<label>Item name <input name="name" maxlength="120" required></label>' +
-      `<label>Service type <select name="kind">${kinds.map(kind => `<option value="${kind}">${kindLabel(kind)}</option>`).join('')}</select></label>`, 'Create item');
+      `<label>Service type <select name="kind">${kinds.map(kind => `<option value="${kind}">${kindLabel(kind)}</option>`).join('')}</select></label>` + imageQuestion(), 'Create item');
     return drawer({ id: 'ticketing-title', title: 'New darshan or seva item', subtitle: institution, body, close, back: catalogueUrl, backLabel: 'Setup and catalogue' });
   }
   if (view === 'statewide' && extras) {
     const adopted = new Set(entries.map(e => e.definitionId).filter(Boolean));
     const rows = extras.definitions.map(d => {
       const adopt = propose && !adopted.has(d.id) && writable(d.kind)
-        ? catalogueForm('offerings/adopt', `<input type="hidden" name="definition" value="${escapeHtml(d.id)}">`, 'Adopt for this temple', 'adopt') : '';
+        ? catalogueForm('offerings/adopt', `<input type="hidden" name="definition" value="${escapeHtml(d.id)}">` + imageQuestion(), 'Adopt for this temple', 'adopt') : '';
       return `<section class="definition"><h3>${escapeHtml(d.name)}</h3><p><code>${escapeHtml(d.code)}</code> · ${escapeHtml(kindLabel(d.kind))} · v${d.version}${adopted.has(d.id) ? ' · adopted' : ''}</p>${adopt}</section>`;
     }).join('');
     return drawer({ id: 'ticketing-title', title: 'Statewide darshan and seva definitions', subtitle: institution, close, back: catalogueUrl, backLabel: 'Setup and catalogue',
@@ -100,6 +106,18 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     '<label>Amount (INR) <input name="amount" inputmode="decimal" pattern="[0-9]{1,9}(\\.[0-9]{1,2})?" required></label>' +
     '<label>Effective from (IST) <input name="effectiveOn" type="date" required></label>' + reasonField, 'Submit proposal') : '';
   const history = item.tariffs.length ? item.tariffs.map(revision).join('') : '<p>No tariffs proposed yet.</p>';
+  // Receipt photo setting: the value in effect, any pending change awaiting an independent approver, and the edit/decision forms.
+  const pending = item.pendingSetting;
+  const direct = item.source !== 'statewide' && (item.review?.status === 'draft' || item.review?.status === 'rejected');
+  const settingEdit = propose && open && !pending ? form('items/setting', `<input type="hidden" name="item" value="${escapeHtml(item.id)}">` + imageQuestion(!!item.imageAttachmentRequired) + reasonField,
+    direct ? 'Save setting' : 'Propose setting change') : '';
+  const settingDecide = pending && open && permissions.includes('tariff.approve') ? ['approve', 'reject'].map(decision => form('items/setting/decide',
+    `<input type="hidden" name="item" value="${escapeHtml(item.id)}"><input type="hidden" name="decision" value="${decision}">` + reasonField,
+    decision === 'approve' ? 'Approve setting change' : 'Reject setting change')).join('') : '';
+  const settingSection = `<section class="receipt-setting" data-receipt-setting><h3>Receipt photo</h3><dl><dt>Image attachment required?</dt><dd data-image-required="${!!item.imageAttachmentRequired}">${yesNoLabel(item.imageAttachmentRequired)}</dd>` +
+    (pending ? `<dt>Pending change</dt><dd data-image-pending="${pending.imageAttachmentRequired}">${yesNoLabel(pending.imageAttachmentRequired)} · proposed by ${escapeHtml(pending.proposedBy)} · ${escapeHtml(pending.reason)}</dd>` : '') + '</dl>' +
+    `<p class="note">${direct ? 'This offering has not been approved for sale, so a change applies at once.' : 'A change needs approval by an appointed administrator other than the proposer.'} Existing orders and receipts keep the setting they were made under.</p>` +
+    settingEdit + settingDecide + '</section>';
   const status = reviewOf(item).status;
   const submit = permissions.includes('catalogue.offering.submit') && open && item.source !== 'statewide' && ['draft', 'rejected', 'unreviewed'].includes(status)
     ? catalogueForm('offerings/submit', `<input type="hidden" name="item" value="${escapeHtml(item.id)}">` + reasonField, 'Submit for Ministry review', 'submit') : '';
@@ -107,6 +125,6 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     reviewHistory(item) + submit + eligibilityBlock(extras.eligibility.get(item.id)) + '</section>' : '';
   return drawer({ id: 'ticketing-title', title: item.name, subtitle: `${institution} · ${item.kind}`,
     // Tariffs first (the temple's own pricing decision), then the separate offering decision and its public-listing status.
-    body: notice + kindNotice + '<h3>Tariffs</h3>' + history + proposal + offering +
+    body: notice + kindNotice + '<h3>Tariffs</h3>' + history + proposal + settingSection + offering +
       `<p>${link(itemUrl(item.id) + '/slots', 'Slots and capacity')}</p>`, close, back: catalogueUrl, backLabel: 'Setup and catalogue' });
 }

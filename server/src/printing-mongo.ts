@@ -3,7 +3,7 @@ import type { ClientSession, Db } from 'mongodb';
 import type { Receipt } from './bookings.ts';
 import type { mongoEvidence } from './evidence-mongo.ts';
 import { PrintRefusal } from './printing.ts';
-import type { PrintBatch, PrintJob, PrintStore, PrintTx, ReprintRequest, Ticket } from './printing.ts';
+import type { ImageObject, PrintBatch, PrintJob, PrintStore, PrintTx, ReprintRequest, Ticket } from './printing.ts';
 import { transactionRunner } from './registry-mongo.ts';
 
 const hidden = { projection: { _id: 0 } };
@@ -16,7 +16,12 @@ export async function mongoPrinting(db: Db, evidence: Awaited<ReturnType<typeof 
   const batches = db.collection<PrintBatch>('ticketing_print_batches');
   const reprints = db.collection<ReprintRequest>('ticketing_reprints');
   const jobs = db.collection<PrintJob>('ticketing_print_jobs');
+  // Receipt image objects: key and lifecycle state only (the bytes are in private object storage, src/object-store.ts).
+  const imageObjects = db.collection<ImageObject>('ticketing_receipt_image_objects');
   await Promise.all([
+    imageObjects.createIndex({ key: 1 }, { unique: true }),
+    imageObjects.createIndex({ state: 1, createdAt: 1 }),
+    receipts.createIndex({ 'image.key': 1 }, { sparse: true, name: 'receipt_image_key' }),
     tickets.createIndex({ id: 1 }, { unique: true }),
     tickets.createIndex({ institution: 1, number: 1 }, { unique: true, name: 'ticket_number' }),
     tickets.createIndex({ receiptId: 1, index: 1 }, { unique: true, name: 'one_original_per_position' }),
@@ -40,7 +45,8 @@ export async function mongoPrinting(db: Db, evidence: Awaited<ReturnType<typeof 
     async claimOriginals(receiptId, count) {
       await hooks.beforeClaim?.();
       const after = await receipts.findOneAndUpdate(
-        { id: receiptId, status: { $ne: 'refunded' }, $expr: { $lte: [{ $add: [{ $ifNull: ['$originalsPrinted', 0] }, count] }, '$quantity'] } },
+        { id: receiptId, status: { $ne: 'refunded' }, $expr: { $lte: [{ $add: [{ $ifNull: ['$originalsPrinted', 0] }, count] }, '$quantity'] },
+          $or: [{ imageRequired: { $ne: true } }, { image: { $exists: true } }] },
         { $inc: { originalsPrinted: count } }, { returnDocument: 'after', session, projection: { originalsPrinted: 1 } });
       return after ? after.originalsPrinted! : null;
     },
@@ -73,10 +79,37 @@ export async function mongoPrinting(db: Db, evidence: Awaited<ReturnType<typeof 
       return (await jobs.updateOne({ id, status: { $in: from } }, { $set: patch, $push: { attempts: attempt } }, { session })).modifiedCount === 1;
     },
     async append(event) { await evidence.append(event, session); },
+    async attachImage(receiptId, expected, image) {
+      const current = await receipts.findOne({ id: receiptId }, { session, projection: { _id: 0, image: 1, originalsPrinted: 1, status: 1 } });
+      if (!current || current.status === 'refunded' || (current.originalsPrinted ?? 0) > 0) return { result: 'locked' };
+      const at = clock().toISOString();
+      const tracked = await imageObjects.updateOne({ key: image.key, state: 'pending' }, { $set: { state: 'referenced', updatedAt: at } }, { session });
+      if (!tracked.modifiedCount) return { result: 'conflict' };
+      const updated = await receipts.updateOne({ id: receiptId, status: { $ne: 'refunded' }, $and: [
+        { $or: [{ originalsPrinted: { $exists: false } }, { originalsPrinted: 0 }] },
+        expected ? { 'image.version': expected } : { image: { $exists: false } }] }, { $set: { image } }, { session });
+      if (!updated.modifiedCount) throw new PrintRefusal('receipt_image_changed_meanwhile', 409);   // rolls the tracking update back
+      const old = current.image?.key;
+      if (old) await imageObjects.updateOne({ key: old }, { $set: { state: 'retired', updatedAt: at } }, { session });
+      return { result: 'saved', ...(old ? { retired: old } : {}) };
+    },
   });
   return {
     transact: run => transaction(session => run(tx(session))),
     receipt: id => receipts.findOne({ id }, hidden),
+    async trackImageObject(object) { await imageObjects.insertOne({ ...object }, { forceServerObjectId: true }); },
+    async claimImageObject(key, from, at, createdBefore) {
+      return transaction(async session => {
+        if (await receipts.findOne({ 'image.key': key }, { session, projection: { _id: 1 } })) return false;
+        const filter = createdBefore ? { key, $or: [{ state: { $in: from.filter(x => x !== 'pending') } }, ...(from.includes('pending') ? [{ state: 'pending' as const, createdAt: { $lt: createdBefore } }] : [])] }
+          : { key, state: { $in: from } };
+        return (await imageObjects.updateOne(filter, { $set: { state: 'deleting', updatedAt: at } }, { session })).modifiedCount === 1;
+      });
+    },
+    async forgetImageObject(key) { await imageObjects.deleteOne({ key, state: 'deleting' }); },
+    sweepableImageObjects: (pendingBefore, limit) => imageObjects.find({ $or: [{ state: { $in: ['retired', 'deleting'] } }, { state: 'pending', createdAt: { $lt: pendingBefore } }] },
+      hidden).limit(limit).toArray(),
+    imageObject: key => imageObjects.findOne({ key }, hidden),
     ticket: id => tickets.findOne({ id }, hidden),
     tickets: receiptId => tickets.find({ receiptId }, hidden).sort({ index: 1 }).toArray(),
     batch: id => batches.findOne({ id }, hidden),

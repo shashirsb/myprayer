@@ -29,6 +29,7 @@ import { mongoBookings } from '../src/bookings-mongo.ts';
 import { makeBookings } from '../src/bookings.ts';
 import { mongoPrinting } from '../src/printing-mongo.ts';
 import { makePrinting } from '../src/printing.ts';
+import { s3ConfigFromEnv, s3ObjectStore } from '../src/object-store.ts';
 import { mongoDevices } from '../src/devices-mongo.ts';
 import { makeDeviceAdmin } from '../src/device-admin.ts';
 import { localTestPrinter, routingAdapter } from '../src/printer-adapter.ts';
@@ -127,7 +128,13 @@ export async function startLocalStack(env: Env = process.env) {
   const devices = await mongoDevices(db, evidence);
   const testPrinter = localTestPrinter();
   const printAgents = makePrintAgents(await mongoPrintAgents(db, evidence), devices, access);
-  const printing = makePrinting(await mongoPrinting(db, evidence), registryStore, access, devices, routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), { qrSecret: secrets.qrSecret, testPrinter });
+  // Receipt images: private S3-compatible object storage (MYPRAYER_OBJECT_STORE_*; local MinIO in development). Without it, attaching a
+  // receipt image is refused (image_storage_unavailable); nothing falls back to MongoDB.
+  const objectConfig = s3ConfigFromEnv(env, true);
+  const images = objectConfig ? s3ObjectStore(objectConfig) : undefined;
+  if (images) await images.ensureBucket();
+  const printing = makePrinting(await mongoPrinting(db, evidence), registryStore, access, devices, routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), { qrSecret: secrets.qrSecret, testPrinter, images });
+  if (images) setInterval(() => { void printing.sweepImageObjects().catch(() => console.error('image_sweep_failed')); }, 60_000).unref();
   const policies = makePolicies(await mongoPolicies(db, evidence), access, { registry: registryStore });
   const admission = makeAdmission(await mongoAdmission(db, evidence), registryStore, access, { qrSecret: secrets.qrSecret, policies });
   const gateDevices = makeGateDevices(await mongoGateDevices(db, evidence), access, admission, { registry: registryStore });
@@ -179,12 +186,13 @@ export async function startLocalStack(env: Env = process.env) {
     process.once(signal, () => { void forwarder.stop().finally(() => server.close(() => { void client.close(); })); });
   }
   const build = await db.admin().command({ buildInfo: 1 });
-  return { server, client, db, origin, seeded, mongoVersion: String(build.version), forwarder };
+  const receiptImageStore = objectConfig ? `s3 ${objectConfig.endpoint}/${objectConfig.bucket} (private)` : 'none: attaching receipt images is refused';
+  return { server, client, db, origin, seeded, mongoVersion: String(build.version), forwarder, receiptImageStore };
 }
 
 if (import.meta.main) {
-  startLocalStack().then(({ origin, seeded, mongoVersion }) => {
-    console.log(JSON.stringify({ event: 'local_stack_ready', origin, mongoVersion, seeded }));
+  startLocalStack().then(({ origin, seeded, mongoVersion, receiptImageStore }) => {
+    console.log(JSON.stringify({ event: 'local_stack_ready', origin, mongoVersion, seeded, receiptImageStore }));
     console.log('LOCAL STACK: synthetic data only, fixture photo verifier, local test printer. Never run this on a deployed host.');
     console.log('Open ' + origin + '/staff/sign-in  (logins and password: see the .demo-login file next to compose.yaml)');
   }, error => { console.error(String(error instanceof Error ? error.message : error)); process.exitCode = 1; });

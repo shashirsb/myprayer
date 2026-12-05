@@ -1,6 +1,7 @@
 // Printing views: the printing section of the counter's hold drawer, the reprint approval drawer, and the one-time printable ticket page.
 import { drawer, escapeHtml } from './drawer.ts';
-import type { Receipt } from './bookings.ts';
+import type { Receipt, ReceiptImage } from './bookings.ts';
+import { a4Url, imageUrl } from './receipt-a4-view.ts';
 import type { Counter, Printer } from './devices.ts';
 import type { PrintBatch, PrintJob, ReprintRequest, Ticket } from './printing.ts';
 import { qrSvg } from './qr-image.ts';
@@ -15,7 +16,35 @@ const form = (action: string, name: string, fields: string, label: string) =>
 type Printing = {
   originalsPrinted: number; tickets: Ticket[]; batches: PrintBatch[]; reprints: ReprintRequest[]; jobs: PrintJob[]; counter: Counter | null; printers: Printer[];
   stepUp: { fresh: boolean; verifiedAt?: string; freshUntil?: string }; testPrinter: boolean; can: { print: boolean; request: boolean };
+  image?: { required: boolean; current: ReceiptImage | null; locked: boolean };
 };
+
+// Receipt photo (offering marked "Image attachment required?"): one image per receipt, attached before the first original is printed.
+// Take photo (live camera on phone or desktop; the device's camera picker when live capture is unavailable) or choose from the gallery
+// or files; the browser shows a preview to retake or replace before uploading. The server validates, strips metadata and keeps it private.
+export function receiptImageSection(receipt: Receipt, image: NonNullable<Printing['image']>, canAttach: boolean, originalsPrinted: number) {
+  if (!image.required) return '';
+  const current = image.current;
+  const state = image.locked ? 'locked' : current ? 'attached' : 'missing';
+  const status = state === 'missing' ? '<p class="notice" data-image-status-text>A photo is required for this receipt. Attach one before printing tickets. Payment is complete; this order stays open until then.</p>'
+    : state === 'attached' ? `<p data-image-status-text>Photo attached (version ${current!.version}). You can still replace it until tickets are printed.</p>`
+    : `<p data-image-status-text>${current ? `Photo locked: tickets were issued with version ${current.version}.` : 'No photo was attached.'}</p>`;
+  const figure = current ? `<figure class="receipt-photo" data-image-current="${current.version}"><img src="${escapeHtml(imageUrl(receipt.id, current.version))}" alt="Photo attached to receipt ${escapeHtml(receipt.number)}" width="${current.width}" height="${current.height}" loading="lazy">` +
+    `<figcaption>${current.width} × ${current.height} · ${Math.round(current.size / 1024)} KB · attached ${escapeHtml(ist(current.attachedAt))} by ${escapeHtml(current.attachedBy)}</figcaption></figure>` : '';
+  const capture = canAttach && !image.locked ? `<div class="image-capture" data-image-capture data-upload-url="/v1/ticketing/receipts/image?receipt=${encodeURIComponent(receipt.id)}">` +
+    `<div class="image-actions"><button type="button" data-image-camera>Take photo</button>` +
+    `<label class="btn btn-secondary file-pick">Choose from gallery or files<input type="file" accept="image/jpeg,image/png,image/*" data-image-file></label>` +
+    `<input type="file" accept="image/*" capture="environment" data-image-camera-fallback hidden></div>` +
+    `<div class="image-live" data-image-live hidden><video data-image-video playsinline muted aria-label="Live camera preview"></video>` +
+    `<div class="image-actions"><button type="button" data-image-shoot>Capture</button><button type="button" class="btn-secondary" data-image-cancel>Cancel</button></div></div>` +
+    `<div class="image-preview" data-image-preview hidden><img data-image-preview-img alt="Preview of the photo to attach"><p data-image-preview-info></p>` +
+    `<div class="image-actions"><button type="button" data-image-attach>${current ? 'Replace attached photo' : 'Attach photo'}</button><button type="button" class="btn-secondary" data-image-retake>Retake or choose another</button></div></div>` +
+    `<p class="note">JPEG or PNG, up to 5 MB. Location and camera details are removed before it is stored.</p>` +
+    `<p role="alert" data-image-error></p><p aria-live="polite" data-image-progress></p></div>` : '';
+  const a4 = current && originalsPrinted > 0
+    ? `<p><a class="btn" href="${escapeHtml(a4Url(receipt.id))}" target="_blank" rel="noopener" data-a4-link>Print receipt with photo (A4)</a> <span class="muted">Regular A4 printer or Save as PDF. Thermal tickets are unaffected.</span></p>` : '';
+  return `<section class="receipt-image" data-receipt-image data-image-state="${state}"><h3>Receipt photo</h3>${status}${figure}${capture}${a4}</section>`;
+}
 const jobLabels: Record<PrintJob['status'], string> = {
   sending: 'Sending to printer', printed: 'Printed', failed_no_paper: 'Failed before any paper was produced',
   uncertain: 'Outcome unknown: paper may have been produced',
@@ -42,7 +71,10 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
     `<button type="button" data-step-up-start>${printing.stepUp.fresh ? 'Verify face again' : 'Verify face to print'}</button>` +
     `<div data-step-up-panel hidden><video data-step-up-preview playsinline muted aria-label="Live camera preview"></video><p data-step-up-instruction aria-live="polite"></p>` +
     `<button type="button" data-step-up-capture>Start camera</button></div><p role="alert" data-step-up-error></p></div>` : '';
-  const print = ready && remaining > 0
+  const imageMissing = !!printing.image?.required && !printing.image.current && remaining > 0;
+  const print = ready && remaining > 0 && imageMissing
+    ? `<p class="notice" data-print-blocked="image">Attach the receipt photo above before printing tickets.</p><button type="button" disabled>Print tickets</button>`
+    : ready && remaining > 0
     ? `<form data-drawer-form data-form="ticket-print" action="/v1/ticketing/prints" method="post">${hidden('receipt', receipt.id)}${hidden('requestKey', requestKey)}` +
       `<label>Number of tickets to print <input type="number" name="count" min="1" max="${remaining}" value="${remaining}" required></label>${printerChoice(printing.printers)}` +
       `<button type="submit">Print tickets</button><p role="alert" data-form-error></p></form>` : '';
@@ -64,7 +96,8 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
     return `<tr data-ticket="${escapeHtml(t.number)}" data-ticket-copy="${t.copy}"><td>${escapeHtml(t.number)}</td><td>${t.index} of ${t.of}</td>` +
       `<td>${t.copy === 1 ? 'Original' : `Duplicate · copy ${t.copy}`}</td><td>${action}</td></tr>`;
   }).join('');
-  return `<section class="printing" data-printing><h3>Ticket printing</h3>${status}${place}${stepUp}${print}${duplicates}` +
+  const photo = printing.image ? receiptImageSection(receipt, printing.image, printing.can.print, printing.originalsPrinted) : '';
+  return photo + `<section class="printing" data-printing><h3>Ticket printing</h3>${status}${place}${stepUp}${print}${duplicates}` +
     (jobs ? `<h4>Print jobs</h4><ul class="print-jobs">${jobs}</ul>` : '') +
     (rows ? `<h4>Issued tickets</h4><div class="table-wrap"><table class="tickets"><caption class="sr-only">Issued tickets</caption><thead><tr><th scope="col">Ticket number</th><th scope="col">Position</th><th scope="col">Copy</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : '') + '</section>';
 }

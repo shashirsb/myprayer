@@ -20,6 +20,7 @@ import { makeBookings } from './bookings.ts';
 import { mongoBookings } from './bookings-mongo.ts';
 import { makePrinting } from './printing.ts';
 import { mongoPrinting } from './printing-mongo.ts';
+import { s3ConfigFromEnv, s3ObjectStore } from './object-store.ts';
 import { mongoDevices } from './devices-mongo.ts';
 import { makeDeviceAdmin } from './device-admin.ts';
 import { makeGateDevices } from './gate-devices.ts';
@@ -123,11 +124,17 @@ async function launch() {
       sink: process.env.CLICKHOUSE_URL ? clickhouseSink(process.env.CLICKHOUSE_URL, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '', fetch,
         mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') : undefined,
       log: line => (line.event === 'outbox_alert' ? console.error : console.log)(JSON.stringify(line)) });
+    // Receipt images live only in private S3-compatible object storage (MYPRAYER_OBJECT_STORE_*); without it attaching is refused.
+    const objectConfig = s3ConfigFromEnv(process.env, mode === 'development');
+    const images = objectConfig ? s3ObjectStore(objectConfig) : undefined;
+    const printing = bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, devices,
+      printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter, images }) : undefined;
+    // Unreferenced receipt-image objects (replaced, or uploads whose reference was never written) are deleted by a periodic sweep.
+    if (printing && images) setInterval(() => { void printing.sweepImageObjects().catch(() => console.error('image_sweep_failed')); }, 60_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,
-      bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, devices,
-        printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter }) : undefined,
+      printing,
       admission,
       // Refunds need a refund provider; only the local synthetic one exists, and only with the local payment simulator (never in production).
       bookings && simulator ? makeRefunds(await mongoRefunds(database, evidence), access, localRefundProvider(), { policies, registry: registryStore }) : undefined,

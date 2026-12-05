@@ -13,7 +13,7 @@ import { ministryScope, tenantEvent, ticketingRefusal } from './registry.ts';
 import type { RegistryStore, TempleRecord } from './registry.ts';
 import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision } from './roles.ts';
 import type { Resource } from './roles.ts';
-import { localDay } from './ticketing.ts';
+import { localDay, yesNo } from './ticketing.ts';
 import type { CatalogueItem, OfferingReview, ReviewEntry, Tariff, TicketingStore } from './ticketing.ts';
 
 export type Definition = {
@@ -189,11 +189,14 @@ export function makeOfferings(store: OfferingStore, items: Pick<TicketingStore, 
       if (!definition || definition.stateScope !== temple!.stateScope || definition.status !== 'published') return refuse(op, 'definition_not_found', 404, place);
       const refusal = ticketingRefusal(temple, definition.kind);
       if (refusal) return refuse(op, refusal, 409, place, undefined, { ticketingState: temple!.ticketing.state, kind: definition.kind });
+      const imageRequired = yesNo(body.imageAttachmentRequired);
+      if (imageRequired === null) return refuse(op, 'invalid_setting', 400, place);
       const item: CatalogueItem = {
         id: randomUUID(), institution: temple!.id, jurisdiction: temple!.jurisdiction, kind: definition.kind, name: definition.name,
         source: 'statewide', definitionId: definition.id, definitionVersion: definition.version, createdBy: op.actor.personId, createdAt: op.at.toISOString(),
+        imageAttachmentRequired: imageRequired, settingsVersion: 0,
       };
-      const audit = event(op, 'allowed', place, item.id, { definitionId: definition.id, definitionCode: definition.code, definitionVersion: definition.version, kind: item.kind });
+      const audit = event(op, 'allowed', place, item.id, { definitionId: definition.id, definitionCode: definition.code, definitionVersion: definition.version, kind: item.kind, imageAttachmentRequired: imageRequired });
       const result = await persist(audit, () => store.adopt(item, audit));
       if (result === 'closed') return closedRefusal(op, temple, item, item.id);
       if (result === 'conflict') return refuse(op, 'definition_already_adopted', 409, place, undefined, { definitionId: definition.id });

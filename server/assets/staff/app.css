@@ -231,3 +231,19 @@ form.inline-form select{min-width:4.5em}
 .policy-current{border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;background:var(--panel)}
 .policy-current h3{margin-top:0}
 label.check{display:flex;gap:8px;align-items:center}
+
+/* Receipt photo at the counter (src/print-view.ts receiptImageSection; assets/staff/receipt-image.js). */
+.receipt-image { margin: 0 0 1.25rem; }
+.receipt-image .image-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
+.receipt-image .file-pick { position: relative; overflow: hidden; cursor: pointer; }
+.receipt-image .file-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.receipt-image .file-pick:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+.receipt-image video, .receipt-image .image-preview img, .receipt-photo img { display: block; max-width: 100%; max-height: 320px; width: auto; height: auto; border-radius: 6px; background: #000; }
+.receipt-photo { margin: .5rem 0; }
+.receipt-photo figcaption { font-size: .85em; opacity: .8; margin-top: .25rem; }
+.receipt-image .file-pick { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 16px; border: 1px solid var(--ink); border-radius: var(--radius-s); background: var(--panel); color: var(--ink); font-weight: 400; }
+@media (pointer:coarse) { .receipt-image .file-pick { min-height: var(--touch); } }
+fieldset.yes-no { border: 1px solid var(--line-strong, #bbb); border-radius: var(--radius-s); padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+fieldset.yes-no legend { padding: 0 4px; font-weight: 600; }
+fieldset.yes-no label { display: inline-flex; gap: 6px; align-items: center; }
+fieldset.yes-no .note { flex-basis: 100%; margin: 4px 0 0; }

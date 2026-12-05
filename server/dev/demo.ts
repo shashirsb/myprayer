@@ -29,6 +29,7 @@ import { makeBookings } from '../src/bookings.ts';
 import { memoryBookings } from './bookings.ts';
 import { makePrinting } from '../src/printing.ts';
 import { memoryPrinting } from './printing.ts';
+import { memoryObjectStore } from '../src/object-store.ts';
 import { memoryDevices, syntheticDevices } from './devices.ts';
 import { localTestPrinter, routingAdapter } from '../src/printer-adapter.ts';
 import { makeAdmission } from '../src/admission.ts';
@@ -239,7 +240,9 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   // ESC/POS printers are reached through enrolled print agents (the reference agent and the thermal printer simulator, locally).
   const printAgentStore = memoryPrintAgents(evidence);
   const printAgents = makePrintAgents(printAgentStore, devices, access, { clock, timings: env.MYPRAYER_AGENT_TIMINGS ? JSON.parse(env.MYPRAYER_AGENT_TIMINGS) : undefined });
-  const printing = makePrinting(printStore, registryStore, access, devices, routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), { clock, qrSecret: bookingSecrets.qrSecret, testPrinter });
+  // Receipt images: in-process private object store for the isolated demo (the local stack and production use S3-compatible storage).
+  const imageObjects = memoryObjectStore();
+  const printing = makePrinting(printStore, registryStore, access, devices, routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), { clock, qrSecret: bookingSecrets.qrSecret, testPrinter, images: imageObjects });
   // Gate redemption over the same tickets.
   const admissionStore = memoryAdmission(evidence, registryStore.serial, { tickets: printStore.ticketsById, clock });
   // Versioned refund and gate-exception policies (pilot defaults until a temple approves its own version).
@@ -282,7 +285,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const gateDeviceStore = memoryGateDevices(evidence);
   const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock, registry: registryStore });
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents);
-  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {
