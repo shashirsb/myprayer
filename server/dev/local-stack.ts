@@ -37,6 +37,8 @@ import { makeAdmission } from '../src/admission.ts';
 import { mongoRefunds } from '../src/refunds-mongo.ts';
 import { makeRefunds } from '../src/refunds.ts';
 import { localRefundProvider } from '../src/refund-provider.ts';
+import { mongoPolicies } from '../src/policy-mongo.ts';
+import { makePolicies } from '../src/policy.ts';
 import { mongoGateDevices } from '../src/gate-devices-mongo.ts';
 import { makeGateDevices } from '../src/gate-devices.ts';
 import { makeForwarder } from '../src/outbox-forwarder.ts';
@@ -123,10 +125,11 @@ export async function startLocalStack(env: Env = process.env) {
   const devices = await mongoDevices(db, evidence);
   const testPrinter = localTestPrinter();
   const printing = makePrinting(await mongoPrinting(db, evidence), registryStore, access, devices, testPrinter, { qrSecret: secrets.qrSecret, testPrinter });
-  const admission = makeAdmission(await mongoAdmission(db, evidence), registryStore, access, { qrSecret: secrets.qrSecret });
+  const policies = makePolicies(await mongoPolicies(db, evidence), access, { registry: registryStore });
+  const admission = makeAdmission(await mongoAdmission(db, evidence), registryStore, access, { qrSecret: secrets.qrSecret, policies });
   const gateDevices = makeGateDevices(await mongoGateDevices(db, evidence), access, admission, { registry: registryStore });
   const refundProvider = localRefundProvider();
-  const refunds = Object.assign(makeRefunds(await mongoRefunds(db, evidence), access, refundProvider), { scriptProvider: (outcome: string) => refundProvider.script(outcome as never) });
+  const refunds = Object.assign(makeRefunds(await mongoRefunds(db, evidence), access, refundProvider, { policies, registry: registryStore }), { scriptProvider: (outcome: string) => refundProvider.script(outcome as never) });
   const staffAt = async (institution: string) => {
     const now = new Date();
     const holders = await db.collection<{ personId: string; assignments: { institution: string; station?: string; role: string; revoked?: boolean; validUntil?: Date }[] }>('staff_accounts')
@@ -164,7 +167,7 @@ export async function startLocalStack(env: Env = process.env) {
   };
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence,
     async () => { await db.command({ ping: 1 }); return true; }, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting,
-    deviceAdmin, gateDevices, () => forwarder.status());
+    deviceAdmin, gateDevices, () => forwarder.status(), policies);
   if (env.MYPRAYER_DEMO_FORWARDER !== 'off') forwarder.start(Number(env.MYPRAYER_OUTBOX_INTERVAL_MS ?? 3000));
   setInterval(() => { slots.expireDue().catch(() => console.error('hold_expiry_failed')); }, 30_000).unref();
   const host = env.MYPRAYER_LISTEN_HOST ?? '127.0.0.1';

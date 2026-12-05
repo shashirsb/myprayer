@@ -40,6 +40,8 @@ import { forwardOutbox } from '../src/evidence.ts';
 import { makeDeviceAdmin } from '../src/device-admin.ts';
 import { makeGateDevices } from '../src/gate-devices.ts';
 import { makeForwarder, memoryForwarderState } from '../src/outbox-forwarder.ts';
+import { memoryPolicies } from './policies.ts';
+import { makePolicies } from '../src/policy.ts';
 import { memoryGateDevices } from './gate-devices.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
@@ -235,12 +237,15 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const printing = makePrinting(printStore, registryStore, access, devices, testPrinter, { clock, qrSecret: bookingSecrets.qrSecret, testPrinter });
   // Gate redemption over the same tickets.
   const admissionStore = memoryAdmission(evidence, registryStore.serial, { tickets: printStore.ticketsById, clock });
-  const admission = makeAdmission(admissionStore, registryStore, access, { clock, qrSecret: bookingSecrets.qrSecret });
+  // Versioned refund and gate-exception policies (pilot defaults until a temple approves its own version).
+  const policyStore = memoryPolicies(evidence);
+  const policies = makePolicies(policyStore, access, { clock, registry: registryStore });
+  const admission = makeAdmission(admissionStore, registryStore, access, { clock, qrSecret: bookingSecrets.qrSecret, policies });
   // Refunds through a local synthetic refund provider (no money moves) and settlement over the same ledger.
   const refundStore = memoryRefunds(evidence, registryStore.serial, { orders: bookingStore.orders, receipts: bookingStore.receiptsById, events: bookingStore.events,
     ledger: bookingStore.ledger, bookings: bookingStore.bookingsById, tickets: printStore.ticketsById, slots: slotStore.slotsById, clock });
   const refundProvider = localRefundProvider();
-  const refunds = Object.assign(makeRefunds(refundStore, access, refundProvider, { clock }), { scriptProvider: (outcome: string) => refundProvider.script(outcome as never) });
+  const refunds = Object.assign(makeRefunds(refundStore, access, refundProvider, { clock, policies, registry: registryStore }), { scriptProvider: (outcome: string) => refundProvider.script(outcome as never) });
   // Local reporting mart (same contract as the ClickHouse sink: idempotent by event_id). Delivery is driven explicitly in the demo.
   const reporting = {
     rows: async () => [...mart.rows.values()],
@@ -271,8 +276,8 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   if (env.MYPRAYER_DEMO_FORWARDER === 'on') forwarder.start(2000);
   const gateDeviceStore = memoryGateDevices(evidence);
   const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock, registry: registryStore });
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status());
-  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState };
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies);
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

@@ -14,6 +14,8 @@ import type { makeAccess } from './access.ts';
 import type { Order, PaymentEvent, Receipt } from './bookings.ts';
 import type { EvidenceInput } from './evidence.ts';
 import type { Ticket } from './printing.ts';
+import type { AppliedPolicy, makePolicies } from './policy.ts';
+import { startInstant } from './slots.ts';
 import { tenantEvent } from './registry.ts';
 import type { RefundProvider } from './refund-provider.ts';
 import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
@@ -27,6 +29,8 @@ export type Refund = {
   receiptId?: string; receiptNumber?: string; slotId?: string; quantity?: number; reason: string; requestedBy: string; requestedAt: string; status: RefundStatus;
   open?: true; decidedBy?: string; decidedAt?: string; note?: string; authorityReference?: string; attempts: RefundAttempt[]; providerRef?: string; refundedAt?: string;
   counter: string; cashier: string; shift: string; service: string;
+  // The refund policy version the request was made under (src/policy.ts); a later decision keeps it.
+  policy?: AppliedPolicy;
 };
 type GateTicket = Ticket & { admittedAt?: string; status?: 'refunded' };
 
@@ -69,7 +73,7 @@ class Retry extends Error {}
 // Reasons returned as-is (none reveals another temple); other 403s are reported as permission_denied.
 const explicit = new Set(['self_approval_refused']);
 
-export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, provider: RefundProvider, options: { clock?: () => Date } = {}) {
+export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, provider: RefundProvider, options: { policies?: Pick<ReturnType<typeof makePolicies>, 'resolve' | 'recorded'>; registry?: { temple(id: string): Promise<{ ticketing: { state: string } } | null> }; clock?: () => Date } = {}) {
   const clock = options.clock ?? (() => new Date());
   async function operation(session: string, action: string): Promise<Operation> {
     return { actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() };
@@ -154,6 +158,18 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
       const reason = text(body.reason, 5, 300);
       if (!reason) return refuse(op, 'reason_required', 400, place, order.id);
       const receipt = order.receiptId ? await store.receipt(order.receiptId) : null;
+      // The refund policy in effect now (versioned, effective-dated; pilot default when the temple has none). Fails closed in production
+      // when no signed-off version is in effect.
+      const policy = options.policies ? await options.policies.resolve(order.institution, 'refund', op.at) : null;
+      if (options.policies && !policy) return refuse(op, 'policy_not_signed_off', 409, place, order.id, { kind: 'refund' });
+      const policyDetail = policy ? { policyKind: 'refund', policyVersion: policy.applied.version, policySource: policy.applied.source } : {};
+      if (policy && !policy.parameters.allowDuringSuspension && (await options.registry?.temple(order.institution))?.ticketing.state === 'suspended') {
+        return refuse(op, 'refunds_suspended_by_policy', 409, place, order.id, policyDetail);
+      }
+      if (policy && receipt && policy.parameters.requestCutoffMinutesBeforeStart !== null) {
+        const closesAt = startInstant(receipt.slot.date, receipt.slot.start).getTime() - policy.parameters.requestCutoffMinutesBeforeStart * 60_000;
+        if (op.at.getTime() >= closesAt) return refuse(op, 'refund_window_closed', 409, place, order.id, { ...policyDetail, closesAt: new Date(closesAt).toISOString() });
+      }
       return guarded(op, place, order.id, async tx => {
         const at = tx.now().toISOString();
         const current = (await tx.order(order.id))!;
@@ -163,9 +179,9 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
         const refund: Refund = { id: randomUUID(), institution: order.institution, jurisdiction: order.jurisdiction, orderId: order.id, kind, amountMinor: current.amountMinor, currency: 'INR',
           ...(kind === 'booking' ? { receiptId: receipt!.id, receiptNumber: receipt!.number, slotId: current.slotId, quantity: receipt!.quantity } : {}),
           reason, requestedBy: op.actor.personId, requestedAt: at, status: 'pending', open: true, attempts: [],
-          counter: current.counter ?? 'unassigned', cashier: current.createdBy, shift: current.shift ?? 'unassigned', service: current.service ?? '' };
+          counter: current.counter ?? 'unassigned', cashier: current.createdBy, shift: current.shift ?? 'unassigned', service: current.service ?? '', ...(policy ? { policy: policy.applied } : {}) };
         if (await tx.insertRefund(refund) === 'open_exists') throw new RefundRefusal('refund_exists', 409);
-        await tx.append(event(op, 'allowed', place, refund.id, { orderId: order.id, kind, amountMinor: refund.amountMinor, reason }));
+        await tx.append(event(op, 'allowed', place, refund.id, { orderId: order.id, kind, amountMinor: refund.amountMinor, reason, ...policyDetail }));
         return refund;
       });
     },
@@ -180,6 +196,13 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
       if (!decision) return refuse(op, 'invalid_decision', 400, place, refund.id);
       const note = text(body.note, decision === 'reject' ? 5 : 0, 300) ?? (decision === 'approve' && (body.note === undefined || body.note === '') ? '' : null);
       if (note === null) return refuse(op, 'reason_required', 400, place, refund.id, { decision });
+      // An approval keeps the policy version the request was made under (an in-flight request is not re-judged by a newer version).
+      if (decision === 'approve' && options.policies && refund.policy) {
+        const params = await options.policies.recorded(refund.institution, 'refund', refund.policy);
+        if (params && !params.allowDuringSuspension && (await options.registry?.temple(refund.institution))?.ticketing.state === 'suspended') {
+          return refuse(op, 'refunds_suspended_by_policy', 409, place, refund.id, { policyKind: 'refund', policyVersion: refund.policy.version });
+        }
+      }
       const decided = await guarded(op, place, refund.id, async tx => {
         const at = tx.now().toISOString();
         const current = await tx.refund(refund.id);

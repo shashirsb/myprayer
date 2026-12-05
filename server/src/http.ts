@@ -8,6 +8,8 @@ import { drawer as panel } from './drawer.ts';
 import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { counterPage, counterUrl } from './counter-view.ts';
 import { staffPage } from './staff-view.ts';
+import type { makePolicies } from './policy.ts';
+import { policiesPage, policiesUrl } from './policy-view.ts';
 import { changeUrl, entryUrl, ministryRegistryDrawer, templeSettingsDrawer, templeSettingsUrl } from './registry-drawer.ts';
 import type { makeRegistry } from './registry.ts';
 import type { makeOfferings } from './offerings.ts';
@@ -143,7 +145,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   reporting?: { rows(): Promise<MartRow[]>; dev?: { forward(failNext?: number): Promise<{ sent: number; pending: number; error?: string }>; replay(): Promise<number> } },
   deviceAdmin?: ReturnType<typeof makeDeviceAdmin>, gateDevices?: ReturnType<typeof makeGateDevices>,
   // Outbox forwarder status (aggregates only), served to loopback callers only (opt-in; see docs/modules/outbox-forwarder.md).
-  outboxStatus?: () => Promise<object>) {
+  outboxStatus?: () => Promise<object>, policies?: ReturnType<typeof makePolicies>) {
   const entryNote = 'Identity & Access';
   const pageCsp = "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; media-src mediastream: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
   const html = (res: ServerResponse, content: string, status = 200) => {
@@ -165,6 +167,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       devices: !!deviceAdmin && has('device.register', 'device.manage'), audit: !!evidence && has('audit.read'),
       // Staff and roster page: any roster or staff-lifecycle permission (the service scopes what each one sees).
       staff: has('staff.roster.read', 'staff.invite', 'staff.assignment.approve', 'roster.propose', 'roster.confirm', 'staff.session.end', 'staff.offboard'),
+      policies: !!policies && has('policy.propose', 'policy.approve', 'refund.approve', 'refund.request', 'admission.exception.approve', 'temple.operations.read', 'finance.reconcile'),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
     return { active, caps, groups, name: record?.name ?? active.institution };
@@ -343,6 +346,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (a === 'devices' && !b) {
           if (!deviceAdmin || !caps.devices) return notFound();
           return page(devicesDrawer(await deviceAdmin.overview(session), gateDevices ? await gateDevices.overview(session) : null), undefined, ['/staff/gate.js']);
+        }
+        if (a === 'policies' && !b) {
+          if (!policies || !caps.policies) return notFound();
+          return page(policiesPage(name, await policies.view(session)));
         }
         if (a === 'staff' && !b) {
           if (!caps.staff) return notFound();
@@ -594,6 +601,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const body = await json(req);
           await access.revokeDelegation(session, field(body.account, 160), field(body.assignment, 160));
           return respond(res, 200, { revoked: true });
+        }
+        case '/v1/policies/propose':
+        case '/v1/policies/decide': {
+          if (!policies) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/policies/propose') {
+            const proposed = await policies.propose(session, body);
+            return respond(res, 'replayed' in proposed ? 200 : 201, { policy: proposed, drawerUrl: policiesUrl });
+          }
+          return respond(res, 200, { policy: await policies.decide(session, body), drawerUrl: policiesUrl });
         }
         case '/v1/roster/propose': {
           const body = await json(req);

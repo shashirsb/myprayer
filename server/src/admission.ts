@@ -19,6 +19,8 @@ import type { makeAccess } from './access.ts';
 import type { EvidenceInput } from './evidence.ts';
 import type { Ticket } from './printing.ts';
 import type { RegistryStore } from './registry.ts';
+import type { AppliedPolicy, makePolicies } from './policy.ts';
+import { localDay } from './ticketing.ts';
 import { tenantEvent } from './registry.ts';
 import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
 import { startInstant } from './slots.ts';
@@ -39,6 +41,8 @@ export type GateException = {
   windowState: 'too_early' | 'too_late'; opensAt: string; closesAt: string; reason: string; requestedBy: string; requestedAt: string; expiresAt: string;
   status: 'pending' | 'approved' | 'rejected' | 'void' | 'expired';
   decidedBy?: string; decidedAt?: string; note?: string; voidReason?: string; scanId?: string; authorityReference?: string;
+  // The exception policy version the request was made under (src/policy.ts); the approval re-checks the booked-day limit with it.
+  policy?: AppliedPolicy & { bookedDayOnly: boolean; expiryMinutes: number };
 };
 export interface AdmissionTx {
   now(): Date;
@@ -85,7 +89,7 @@ export const windowState = (slot: { date: string; start: string; end: string }, 
 };
 
 export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStore, 'temple'>, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>,
-  options: { clock?: () => Date; qrSecret: string }) {
+  options: { policies?: Pick<ReturnType<typeof makePolicies>, 'resolve'>; clock?: () => Date; qrSecret: string }) {
   const clock = options.clock ?? (() => new Date());
   if (options.qrSecret.length < 32) throw new Error('QR secret must be at least 32 characters');
   async function operation(session: string, action: string): Promise<Operation> {
@@ -229,13 +233,19 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
       if (!reason) return deny('reason_required', 400);
       const parsed = parse(qr, place.code);
       if ('reason' in parsed) return deny(parsed.reason, 409);
+      // The exception policy in effect now (pilot default: 30-minute expiry; booked IST day only). Production without a signed-off
+      // version: refused.
+      const policy = options.policies ? await options.policies.resolve(place.institution, 'gate_exception', op.at) : null;
+      if (options.policies && !policy) return deny('policy_not_signed_off', 409);
+      const expiryMinutes = policy?.parameters.expiryMinutes ?? exceptionMs / 60_000;
       return store.transact(async tx => {
         const now = tx.now(), at = now.toISOString();
         const ticket = await tx.ticket(parsed.ticketId);
         const copyRecord = ticket?.copies.find(c => c.copy === parsed.copy && c.copyId === parsed.copyId);
-        const why: ScanReason | 'within_window' | null = !ticket || ticket.institution !== place.institution || ticket.number !== parsed.number || !copyRecord ? 'invalid_code'
+        const why: ScanReason | 'within_window' | 'outside_booked_day' | null = !ticket || ticket.institution !== place.institution || ticket.number !== parsed.number || !copyRecord ? 'invalid_code'
           : ticket.status === 'refunded' ? 'refunded' : ticket.copy !== parsed.copy ? 'superseded' : ticket.admittedAt ? 'already_admitted'
-          : windowState(ticket.slot, at) === 'open' ? 'within_window' : null;
+          : windowState(ticket.slot, at) === 'open' ? 'within_window'
+          : policy?.parameters.bookedDayOnly && localDay(now) !== ticket.slot.date ? 'outside_booked_day' : null;
         if (why) {
           await tx.append({ ...tenantEvent(op.actor, { action: op.action, outcome: 'denied', record: ticket && why !== 'invalid_code' ? ticket.id : undefined, correlation: op.correlation, at: now, policyVersion,
             detail: { gate: place.station, codeDigest: sha(qr).slice(0, 16), ...(ticket && why !== 'invalid_code' ? { ticketNumber: ticket.number } : {}) } }, placeRef), reason: why });
@@ -244,10 +254,12 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
         const t = ticket!;
         const e: GateException = { id: randomUUID(), institution: place.institution, jurisdiction: place.jurisdiction, gate: place.station, ticketId: t.id, ticketNumber: t.number,
           copy: parsed.copy, copyId: parsed.copyId, amountMinor: t.unitAmountMinor, windowState: windowState(t.slot, at) as 'too_early' | 'too_late', ...admissionWindow(t.slot),
-          reason, requestedBy: op.actor.personId, requestedAt: at, expiresAt: new Date(now.getTime() + exceptionMs).toISOString(), status: 'pending' };
+          reason, requestedBy: op.actor.personId, requestedAt: at, expiresAt: new Date(now.getTime() + expiryMinutes * 60_000).toISOString(), status: 'pending',
+          ...(policy ? { policy: { ...policy.applied, bookedDayOnly: policy.parameters.bookedDayOnly, expiryMinutes } } : {}) };
         await tx.insertException(e);
         await tx.append(tenantEvent(op.actor, { action: op.action, outcome: 'allowed', record: e.id, correlation: op.correlation, at: now, policyVersion,
-          detail: { ticketId: t.id, ticketNumber: t.number, gate: e.gate, windowState: e.windowState, opensAt: e.opensAt, closesAt: e.closesAt, reason } }, placeRef));
+          detail: { ticketId: t.id, ticketNumber: t.number, gate: e.gate, windowState: e.windowState, opensAt: e.opensAt, closesAt: e.closesAt, reason, expiresAt: e.expiresAt,
+            ...(e.policy ? { policyKind: 'gate_exception', policyVersion: e.policy.version, policySource: e.policy.source, bookedDayOnly: e.policy.bookedDayOnly } : {}) } }, placeRef));
         return { exception: e };
       }).then(r => 'refused' in r ? deny(String(r.refused), 409) : r.exception!, async error => {
         if (error instanceof AccessError && error.message === 'exception_pending') return deny('exception_pending', 409, parsed.ticketId);
@@ -300,7 +312,9 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
             }
             // Approve: the ticket must still be the same current copy, not refunded, not admitted. Otherwise the exception is void.
             const t = await tx.ticket(e.ticketId);
-            const why: ScanReason | null = !t ? 'invalid_code' : t.status === 'refunded' ? 'refunded' : t.copy !== e.copy || t.copyId !== e.copyId ? 'superseded' : t.admittedAt ? 'already_admitted' : null;
+            // The booked-day limit of the request's own policy version is checked again at approval (IST day of the decision).
+            const why: ScanReason | 'outside_booked_day' | null = !t ? 'invalid_code' : t.status === 'refunded' ? 'refunded' : t.copy !== e.copy || t.copyId !== e.copyId ? 'superseded' : t.admittedAt ? 'already_admitted'
+              : e.policy?.bookedDayOnly && localDay(now) !== t.slot.date ? 'outside_booked_day' : null;
             if (why) {
               if (!await tx.updateException(e.id, 'pending', { status: 'void', ...base, voidReason: why })) throw new Retry();
               await event('denied', why);

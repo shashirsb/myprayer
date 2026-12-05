@@ -241,6 +241,7 @@ document.addEventListener('submit', async event => {
     box.querySelector('[data-gate-result]').dataset.exceptionId = exception.id;
   } catch (e) {
     error.textContent = { exception_pending: 'An exception for this ticket is already waiting for a decision.', within_window: 'The booked slot is open now: scan the ticket again.',
+      outside_booked_day: 'Exceptions are allowed only on the ticket\'s booked day (temple policy).', policy_not_signed_off: 'No signed-off exception policy is in effect.',
       reason_required: 'Give a reason (at least 5 characters).' }[e.message] ?? (messages[e.message] ? 'Not eligible: ' + messages[e.message] : 'The request could not be recorded.');
   }
 });

@@ -227,3 +227,7 @@ form.inline-form input{min-width:0;width:min(160px,100%)}
 form.inline-form select{min-width:4.5em}
 .muted{color:var(--ink-2);font-size:var(--t-xs)}
 .state-list{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+.policy-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));margin:12px 0}
+.policy-current{border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;background:var(--panel)}
+.policy-current h3{margin-top:0}
+label.check{display:flex;gap:8px;align-items:center}

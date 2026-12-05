@@ -62,8 +62,8 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'inspector': ['inspection.read', 'inspection.record', 'inspection.recommend'],
   'committee-member': ['governance.case.read', 'governance.case.vote'],
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
-  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve'],
-  'executive-officer': ['temple.operations.read', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure'],
+  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve'],
+  'executive-officer': ['temple.operations.read', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
@@ -121,7 +121,7 @@ const caseActions = new Set([
 ]);
 const authorityActions = new Set([
   'government.case.decide', 'governance.case.sign', 'registry.approve', 'staff.assignment.approve',
-  'ticket.reprint.approve', 'admission.exception.approve', 'refund.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve', 'catalogue.offering.review',
+  'ticket.reprint.approve', 'admission.exception.approve', 'refund.approve', 'policy.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve', 'catalogue.offering.review',
   'work.order.certify', 'tender.award', 'audit.finding.close',
 ]);
 const stationActions = new Set([
@@ -142,7 +142,7 @@ export function grantedPermissions(assignment: Assignment): string[] {
 // A remote approver (e.g. a small temple with no on-site independent approver) is covered only by an explicit instrument naming the
 // institution, and only for approval-type decisions. Every other permission stays institution-bound.
 function remoteCover(assignment: Assignment, permission: string, resource: Resource) {
-  return permission !== 'tariff.approve' && authorityActions.has(permission) && !!assignment.authority?.some(g => g.permission === permission && g.institutions?.includes(resource.institution));
+  return permission !== 'tariff.approve' && permission !== 'policy.approve' && authorityActions.has(permission) && !!assignment.authority?.some(g => g.permission === permission && g.institutions?.includes(resource.institution));
 }
 
 export function roleDecision(assignment: Assignment, permission: string, resource: Resource, personId: string, now: Date) {

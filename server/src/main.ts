@@ -23,6 +23,8 @@ import { mongoPrinting } from './printing-mongo.ts';
 import { mongoDevices } from './devices-mongo.ts';
 import { makeDeviceAdmin } from './device-admin.ts';
 import { makeGateDevices } from './gate-devices.ts';
+import { mongoPolicies } from './policy-mongo.ts';
+import { makePolicies } from './policy.ts';
 import { mongoGateDevices } from './gate-devices-mongo.ts';
 import { localTestPrinter } from './printer-adapter.ts';
 import { makeAdmission } from './admission.ts';
@@ -107,7 +109,9 @@ async function launch() {
       return holders.flatMap(a => a.assignments.filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > now))
         .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
     };
-    const admission = bookings ? makeAdmission(await mongoAdmission(database, evidence), registryStore, access, { qrSecret: process.env.MYPRAYER_QR_SECRET! }) : undefined;
+    // Versioned refund and gate-exception policies. Outside development only production-signed-off versions apply (none exist yet).
+    const policies = bookings ? makePolicies(await mongoPolicies(database, evidence), access, { registry: registryStore, production: mode !== 'development' }) : undefined;
+    const admission = bookings ? makeAdmission(await mongoAdmission(database, evidence), registryStore, access, { qrSecret: process.env.MYPRAYER_QR_SECRET!, policies }) : undefined;
     // Gate devices: enrolled gate browsers upload signed batches of offline scans, decided by the admission service.
     const gateDevices = admission ? makeGateDevices(await mongoGateDevices(database, evidence), access, admission, { registry: registryStore }) : undefined;
     // Plain HTTP to ClickHouse is accepted only in development (the isolated CI stack); anything else needs HTTPS.
@@ -121,12 +125,12 @@ async function launch() {
       bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, devices, testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter }) : undefined,
       admission,
       // Refunds need a refund provider; only the local synthetic one exists, and only with the local payment simulator (never in production).
-      bookings && simulator ? makeRefunds(await mongoRefunds(database, evidence), access, localRefundProvider()) : undefined,
+      bookings && simulator ? makeRefunds(await mongoRefunds(database, evidence), access, localRefundProvider(), { policies, registry: registryStore }) : undefined,
       // Auditor lineage and reporting reconciliation read the shared mart deduplicated (FINAL) when it is configured.
       process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
         mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,
       bookings ? makeDeviceAdmin(devices, access, { staffAt }) : undefined, gateDevices,
-      process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined);
+      process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies);
     // Scheduled forwarding to the shared mart (src/outbox-forwarder.ts): one forwarder at a time across processes (lease), backoff
     // across restarts on mart outages, monitoring of pending count and oldest pending age. Without CLICKHOUSE_URL events stay queued
     // durably and the status reports not_configured.
