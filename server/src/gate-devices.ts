@@ -25,7 +25,7 @@ export type GateDevice = {
 export type Enrollment = { digest: string; institution: string; jurisdiction?: string; gate: string; name: string; createdBy: string; expiresAt: string; usedAt?: string; deviceId?: string };
 export type BatchRecord = {
   institution: string; deviceId: string; batchId: string; batchSeq: number; messageDigest: string; gate: string; status: 'processing' | 'decided';
-  receivedAt: string; by: string; flags: string[]; scanIds: string[]; results?: unknown[];
+  receivedAt: string; by: string; flags: string[]; scanIds: string[]; results?: unknown[]; claimedAt?: string;
 };
 // A revoked device's correctly signed batch: kept as evidence only. Its scans are never decided; staff resolve the record with a reason,
 // and the visitor's current ticket must be scanned again at a trusted gate (online, or an active enrolled device) before any admission.
@@ -48,6 +48,8 @@ export interface GateDeviceStore {
   // (or when the batch ID already exists).
   acceptBatch(record: BatchRecord): Promise<'accepted' | 'stale' | 'exists'>;
   finishBatch(institution: string, deviceId: string, batchId: string, results: unknown[]): Promise<void>;
+  // Claims an accepted but unfinished batch for recovery, only if nobody has worked on it since `staleBefore`; false otherwise.
+  claimResume(institution: string, deviceId: string, batchId: string, staleBefore: string, now: string): Promise<boolean>;
   record(event: EvidenceInput): Promise<void>;
   // One record per (temple, device, batch ID); returns the existing record for a resend.
   quarantine(q: Quarantine): Promise<Quarantine>;
@@ -74,8 +76,9 @@ const numberIn = (qr: string) => { try { const n = JSON.parse(Buffer.from(qr.spl
 const enrollmentSeconds = 10 * 60;
 
 export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, admission: Pick<ReturnType<typeof makeAdmission>, 'decideOffline'>,
-  options: { clock?: () => Date; registry?: { temple(id: string): Promise<{ jurisdiction?: string } | null> } } = {}) {
+  options: { clock?: () => Date; registry?: { temple(id: string): Promise<{ jurisdiction?: string } | null> }; resumeAfterMs?: number } = {}) {
   const clock = options.clock ?? (() => new Date());
+  const resumeAfterMs = options.resumeAfterMs ?? 60_000;
   // A device (and any quarantine record) carries its temple's jurisdiction from the registry, not the issuer's assignment.
   const templeJurisdiction = async (institution: string, fallback?: string) => (await options.registry?.temple(institution))?.jurisdiction ?? fallback;
   const operation = async (session: string, action: string): Promise<Operation> => ({ actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() });
@@ -243,7 +246,11 @@ export function makeGateDevices(store: GateDeviceStore, access: Pick<ReturnType<
           await store.record(event(op, 'allowed', device.id, { ...detail, replayed: true }));
           return { batchId: batch.batchId, batchSeq: batch.batchSeq, replayed: true, flags: existing.flags, results: existing.results };
         }
-        // Accepted before but not finished (e.g. the server stopped): decide again; every scan is idempotent by its ID.
+        // Accepted but not finished. While another request may still be deciding it (accepted or claimed within the last minute), the
+        // answer is "in progress": exactly one request decides a batch. After that it counts as interrupted (e.g. the server stopped) and
+        // one request claims it atomically and decides again; every scan is idempotent by its ID.
+        const staleBefore = new Date(op.at.getTime() - resumeAfterMs).toISOString();
+        if (!await store.claimResume(device.institution, device.id, batch.batchId, staleBefore, op.at.toISOString())) return refuse(op, 'batch_in_progress', 409, device.id, detail);
         const { results } = await decideAll(['signed_batch', ...existing.flags]);
         await store.finishBatch(device.institution, device.id, batch.batchId, results);
         await store.record(event(op, 'allowed', device.id, { ...detail, resumed: true }));

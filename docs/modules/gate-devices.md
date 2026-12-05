@@ -29,7 +29,7 @@ Temple-scoped registry of gate devices (`src/gate-devices.ts`; stores `dev/gate-
      - The same batch ID with different content is refused (`batch_conflict`).
 - **Idempotency.**
   - Resending an accepted batch returns its stored results (`replayed: true`) and decides nothing again.
-  - A batch accepted but interrupted before it finished is decided again on resend (every scan is idempotent by scan ID).
+  - A batch accepted but not yet finished answers `batch_in_progress` for one minute, since another request may still be deciding it. After that it counts as interrupted (for example, the server stopped): exactly one resend claims it atomically and decides it again, and every scan is idempotent by scan ID. This was corrected in the forwarder commit. Before, concurrent resends of a batch still in processing each re-ran the decisions. Admission safety held, but the "one decision per batch" contract did not; it showed up once on MongoDB 7.0.34.
   - Concurrent uploads of one batch produce one decision; the others get `batch_in_progress` or the stored results.
   - The same scans under a new batch ID are idempotent by scan ID.
 - **Decisions.** The admission service decides each scan, in device order, against the server clock and the latest ticket state, with the admission window and one admission per ticket as before. Scans carry the flags `offline` and `signed_batch` (plus any window or replay flags), and the audit records the batch ID and device ID.

@@ -1134,6 +1134,12 @@ await check('gate devices on MongoDB: one device per code under concurrent enrol
   const b1 = signedBatch(1, [{ scanId: 'mgd-000001', seq: 1, qr: t1.qr, scannedAt: at }]);
   const uploads = await Promise.all(Array.from({ length: 5 }, () => s.gateDevices.submitBatch('gateA', b1).then(r => r.replayed ? 'replayed' : 'decided', e => e.message)));
   assert.equal(uploads.filter(x => x === 'decided').length, 1, uploads.join(','));
+  // An interrupted batch (accepted, never finished) is recovered by exactly one of several concurrent resends after a minute.
+  await db.collection('gate_device_batches').insertOne({ institution: templeA.institution, deviceId: 'syn-stuck-device', batchId: 'mstuck-direct', batchSeq: 999, messageDigest: 'x', gate: 'syn-counter-01',
+    status: 'processing', receivedAt: new Date(Date.now() - 120_000).toISOString(), by: 'syn', flags: [], scanIds: [] } as never);
+  const store = await mongoGateDevices(db, s.evidence as never);
+  const won = await Promise.all(Array.from({ length: 5 }, () => store.claimResume(templeA.institution, 'syn-stuck-device', 'mstuck-direct', new Date(Date.now() - 60_000).toISOString(), new Date().toISOString())));
+  assert.deepEqual(won.filter(Boolean).length, 1, 'one claim wins');
   assert.ok(uploads.every(x => ['decided', 'replayed', 'batch_in_progress'].includes(x)), uploads.join(','));
   assert.equal(await db.collection('admission_scans').countDocuments({ ticketId: t1.id, outcome: 'admitted' }), 1);
   // Two different batches with the same number at once: one is accepted, the other is out of order (or in progress).

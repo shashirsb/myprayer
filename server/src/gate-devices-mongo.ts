@@ -53,6 +53,11 @@ export async function mongoGateDevices(db: Db, evidence: Evidence): Promise<Gate
         });
       } catch (error) { if (duplicate(error)) return 'exists'; throw error; }
     },
+    async claimResume(institution, deviceId, batchId, staleBefore, now) {
+      const r = await batches.updateOne({ institution, deviceId, batchId, status: 'processing',
+        $or: [{ claimedAt: { $lte: staleBefore } }, { claimedAt: { $exists: false }, receivedAt: { $lte: staleBefore } }] }, { $set: { claimedAt: now } });
+      return r.modifiedCount === 1;
+    },
     async finishBatch(institution, deviceId, batchId, results) {
       await batches.updateOne({ institution, deviceId, batchId }, { $set: { status: 'decided', results } });
     },

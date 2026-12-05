@@ -174,7 +174,33 @@ test('ordering and idempotency: batches apply in batch order; a resent batch ret
   const race = await Promise.all(Array.from({ length: 5 }, () => w.upload(b6)));
   assert.equal(race.filter(r => r.status === 200 && r.json().replayed === false).length, 1);
   assert.ok(race.every(r => r.status === 200 || r.json().error === 'batch_in_progress'));
+  assert.ok(!race.some(r => r.status === 200 && r.json().resumed), 'nobody resumes a batch another request is deciding');
   assert.equal([...w.h.admissionStore.scans.values()].filter(x => x.ticketId === t5.id && x.outcome === 'admitted').length, 1);
+});
+
+test('interrupted batch: accepted but never finished (server stopped) — "in progress" for a minute, then exactly one resend recovers it, even when resends race', async () => {
+  const w = await world();
+  const [t1] = await w.tickets('a', 1);
+  const d = await w.enroll();
+  w.toWindow();
+  const b1 = w.signed(d, 1, [w.scan(t1.qr)]);
+  // The server accepted the batch and stopped before deciding it.
+  const store = w.h.gateDeviceStore;
+  assert.equal(await store.acceptBatch({ institution: d.institution, deviceId: d.id, batchId: b1.batch.batchId, batchSeq: 1,
+    messageDigest: (await import('node:crypto')).createHash('sha256').update((await import('../src/gate-devices.ts')).batchMessage(b1.batch)).digest('hex'),
+    gate: d.gate, status: 'processing', receivedAt: w.h.clock().toISOString(), by: 'syn-gate', flags: [], scanIds: b1.batch.scans.map(x => x.scanId) }), 'accepted');
+  // Within a minute another request may still be deciding it: in progress, nothing decided.
+  w.h.advance(30_000);
+  assert.equal((await w.upload(b1)).json().error, 'batch_in_progress');
+  assert.equal(w.h.admissionStore.scans.size, 0);
+  // After a minute: concurrent resends; exactly one claims and decides it; the rest are in progress or get the stored results.
+  w.h.advance(31_000);
+  const resends = await Promise.all(Array.from({ length: 4 }, () => w.upload(b1)));
+  assert.equal(resends.filter(r => r.status === 200 && r.json().resumed).length, 1);
+  assert.ok(resends.every(r => (r.status === 200 && (r.json().resumed || r.json().replayed)) || r.json().error === 'batch_in_progress'));
+  assert.equal([...w.h.admissionStore.scans.values()].filter(x => x.ticketId === t1.id && x.outcome === 'admitted').length, 1);
+  const later = (await w.upload(b1)).json();
+  assert.deepEqual([later.replayed, later.results[0].outcome], [true, 'admitted']);
 });
 
 test('revocation and scope: a revoked device, another gate or another temple cannot confirm scans; they stay pending; refusals audited under the uploader\'s temple', async () => {

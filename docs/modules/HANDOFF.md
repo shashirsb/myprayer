@@ -20,6 +20,9 @@ Branch `ticketing-tariff-slice`; local only. Nothing has been pushed, merged or 
 
 Validation of 0245b08 from a fresh clone: suite 182/182 ×3, MongoDB 8.3.7 48/48 ×4, MongoDB 7.0.34 48/48 ×3, Chrome 20/20 (report `claude/ticketing-gate-exceptions-validation.md` in the project).
 
+## Later fix to earlier work
+- **Gate-device batches (from 21397aa).** Concurrent uploads of one batch could each take the recovery path while it was still being processed, so all of them re-ran the decisions. Admission safety held: scans are idempotent by scan ID, so nobody was admitted twice. The "one decision per batch" contract did not hold. Found by a fresh-clone MongoDB 7.0.34 run; fixed by answering `batch_in_progress` for a minute and then allowing one atomic recovery claim; tests added.
+
 ## Owner decisions recorded
 - **Admission window.** The exact booked slot is the local pilot window; there is no grace period (`admission.md`).
 - **Exceptions.** The 30-minute expiry is kept for the local pilot. The booked-day limit is an open policy decision (`gate-exceptions.md`).

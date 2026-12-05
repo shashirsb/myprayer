@@ -36,6 +36,12 @@ export function memoryGateDevices(evidence?: EvidenceLog): GateDeviceStore & { d
       batches.set(k, copy(r));
       return 'accepted';
     },
+    async claimResume(institution, deviceId, batchId, staleBefore, now) {
+      const b = batches.get(batchKey(institution, deviceId, batchId));
+      if (!b || b.status !== 'processing' || (b.claimedAt ?? b.receivedAt) > staleBefore) return false;
+      b.claimedAt = now;
+      return true;
+    },
     async finishBatch(institution, deviceId, batchId, results) {
       const b = batches.get(batchKey(institution, deviceId, batchId));
       if (b) { b.status = 'decided'; b.results = copy(results); }
