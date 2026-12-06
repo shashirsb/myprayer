@@ -55,11 +55,15 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'sanctioner': ['government.case.review', 'government.case.decide'],
   'registry-operator': ['registry.propose'],
   'registry-approver': ['registry.approve'],
+  // Illustrative ticketing-journey roles (not yet confirmed against the blueprint): statewide darshan/seva definitions, and the
+  // jurisdictional review of a temple's own local offerings.
+  'catalogue-publisher': ['catalogue.definition.publish'],
+  'catalogue-reviewer': ['catalogue.offering.review'],
   'inspector': ['inspection.read', 'inspection.record', 'inspection.recommend'],
   'committee-member': ['governance.case.read', 'governance.case.vote'],
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
-  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign'],
-  'executive-officer': ['temple.operations.read', 'staff.assignment.propose', 'tariff.propose', 'temple.publish'],
+  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve'],
+  'executive-officer': ['temple.operations.read', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
@@ -71,8 +75,8 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'module-supervisor': ['module.tasks.read', 'module.tasks.assign'],
   'ritual-lead': ['ritual.schedule.propose', 'ritual.work.read', 'ritual.fulfil'],
   'ritual-worker': ['ritual.work.read', 'ritual.fulfil'],
-  'ticketing-supervisor': ['ticket.lookup', 'ticket.availability.propose', 'ticket.reprint.approve', 'refund.request', 'staff.session.end'],
-  'cashier': ['ticket.lookup', 'ticket.issue', 'refund.request'],
+  'ticketing-supervisor': ['ticket.lookup', 'ticket.availability.propose', 'ticket.reprint.approve', 'refund.request', 'staff.session.end', 'device.manage', 'admission.exception.approve'],
+  'cashier': ['ticket.lookup', 'ticket.issue', 'ticket.print', 'ticket.reprint.request', 'refund.request'],
   'print-operator': ['ticket.lookup', 'ticket.print', 'ticket.reprint.request'],
   'gate-verifier': ['admission.lookup', 'admission.redeem', 'admission.exception.record'],
   'crowd-worker': ['queue.task.read', 'incident.report'],
@@ -103,7 +107,7 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
 const ministryRoles = new Set([
   'ministry-finance-reviewer', 'ministry-auditor', 'state-oversight-reader', 'department-secretariat', 'hrice-commissioner', 'state-parishat-member',
   'deputy-commissioner', 'assistant-commissioner', 'district-parishat-member', 'jurisdiction-reviewer',
-  'sanctioner', 'registry-operator', 'registry-approver', 'inspector',
+  'sanctioner', 'registry-operator', 'registry-approver', 'inspector', 'catalogue-publisher', 'catalogue-reviewer',
 ]);
 
 export function assignmentWorkspace(role: string): 'ministry' | 'temple' {
@@ -117,7 +121,7 @@ const caseActions = new Set([
 ]);
 const authorityActions = new Set([
   'government.case.decide', 'governance.case.sign', 'registry.approve', 'staff.assignment.approve',
-  'ticket.reprint.approve', 'refund.approve', 'adjustment.approve', 'room.block.approve',
+  'ticket.reprint.approve', 'admission.exception.approve', 'refund.approve', 'policy.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve', 'catalogue.offering.review',
   'work.order.certify', 'tender.award', 'audit.finding.close',
 ]);
 const stationActions = new Set([
@@ -138,7 +142,7 @@ export function grantedPermissions(assignment: Assignment): string[] {
 // A remote approver (e.g. a small temple with no on-site independent approver) is covered only by an explicit instrument naming the
 // institution, and only for approval-type decisions. Every other permission stays institution-bound.
 function remoteCover(assignment: Assignment, permission: string, resource: Resource) {
-  return authorityActions.has(permission) && !!assignment.authority?.some(g => g.permission === permission && g.institutions?.includes(resource.institution));
+  return permission !== 'tariff.approve' && permission !== 'policy.approve' && authorityActions.has(permission) && !!assignment.authority?.some(g => g.permission === permission && g.institutions?.includes(resource.institution));
 }
 
 export function roleDecision(assignment: Assignment, permission: string, resource: Resource, personId: string, now: Date) {

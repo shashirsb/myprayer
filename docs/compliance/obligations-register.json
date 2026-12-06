@@ -39,7 +39,7 @@
     "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
    },
    "owner": "Project owner (scope); engineering (implementation)",
-   "implementation": "Not built: ticketing module not started. Reprint separation of duties exists in role policy only (ticket.reprint approval by another person)",
+   "implementation": "Receipt numbering and reprints are pending. Reprint separation of duties exists in role policy only (ticket.reprint approval by another person)",
    "implementationState": "not-started",
    "tests": [
     "server/test/access.test.ts::separation of duties"
@@ -900,7 +900,7 @@
    "id": "ENG-two-person-sensitive-changes",
    "category": "access",
    "title": "Independent approval for sensitive changes (engineering recommendation)",
-   "requirement": "Sensitive grants, refunds and reprints need an approver other than the initiator",
+   "requirement": "Sensitive grants, tariff changes, refunds and reprints need an approver other than the initiator",
    "classification": "engineering-recommendation",
    "source": {
     "instrument": "Pray Roles and Responsibilities Blueprint, 25 November 2026; encoded as roles-blueprint-v2",
@@ -923,10 +923,11 @@
     "note": "Not verified"
    },
    "owner": "Project owner",
-   "implementation": "server/src/roles.ts separation-of-duties checks",
+   "implementation": "server/src/roles.ts separation-of-duties checks. Tariff approval uses this policy with authenticated person IDs, same-temple scope, a current authority instrument and linked audit evidence.",
    "implementationState": "implemented",
    "tests": [
-    "server/test/access.test.ts::separation of duties: a refund cannot be approved by its initiator"
+    "server/test/access.test.ts::separation of duties: a refund cannot be approved by its initiator",
+    "server/test/ticketing-journey.todo.test.ts::tariff approval: self-approval and out-of-scope approvers are rejected and evidenced"
    ],
    "evidence": [],
    "postBuildReview": "required",

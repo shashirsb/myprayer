@@ -1,5 +1,6 @@
-// Approved right-drawer interaction: a modal dialog with a nested stack, Back, Escape to close everything,
-// focus returned to the opener, and browser Back stepping through drawer levels without reloading the page.
+// Shell behaviour (docs/design/LAYOUT.md): the sidebar menu, in-page forms, and the contextual right drawer. The drawer is a modal dialog
+// with a nested stack, Back, Escape to close everything, focus returned to the opener, and browser Back stepping through drawer levels
+// without reloading the page; the page underneath keeps its filters, scroll position and focus, and is refreshed in place after an edit.
 const find = selector => document.querySelector(selector);
 let stack = [];
 let dialog = null;
@@ -8,13 +9,58 @@ let deepLinked = false;
 let closeTo = '';
 let ignorePop = 0;
 let pendingBase = '';
+let dirty = false;
+let baseUrl = location.href;
 
-async function load(url) {
+// ---- Sidebar: collapsible on desktop (remembered), off-canvas below 960px ----
+const app = document.body;
+const menuButton = find('[data-menu-button]');
+const narrow = () => matchMedia('(max-width: 959px)').matches;
+const remember = value => { try { localStorage.setItem('myp-nav', value); } catch { /* storage unavailable */ } };
+try { if (!narrow() && localStorage.getItem('myp-nav') === 'collapsed') app.classList.add('nav-collapsed'); } catch { /* storage unavailable */ }
+function syncMenu() { menuButton?.setAttribute('aria-expanded', String(narrow() ? app.classList.contains('nav-open') : !app.classList.contains('nav-collapsed'))); }
+function closeNav(focusButton = true) {
+  if (!app.classList.contains('nav-open')) return;
+  app.classList.remove('nav-open'); find('[data-scrim]')?.setAttribute('hidden', ''); syncMenu();
+  if (focusButton) menuButton?.focus();
+}
+menuButton?.addEventListener('click', () => {
+  if (narrow()) {
+    const open = app.classList.toggle('nav-open');
+    if (open) { find('[data-scrim]')?.removeAttribute('hidden'); (find('#sidebar [aria-current=page]') ?? find('#sidebar a, #sidebar summary'))?.focus(); }
+    else find('[data-scrim]')?.setAttribute('hidden', '');
+  } else {
+    remember(app.classList.toggle('nav-collapsed') ? 'collapsed' : 'open');
+  }
+  syncMenu();
+});
+find('[data-scrim]')?.addEventListener('click', () => closeNav());
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && app.classList.contains('nav-open') && !dialog) closeNav(); });
+addEventListener('resize', () => { if (!narrow()) closeNav(false); syncMenu(); });
+syncMenu();
+
+async function fetchDoc(url) {
   try {
     const response = await fetch(url, { credentials: 'same-origin', headers: { accept: 'text/html' } });
     if (!response.ok) return null;
-    return new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('aside[data-drawer]')?.innerHTML ?? null;
+    return new DOMParser().parseFromString(await response.text(), 'text/html');
   } catch { return null; }
+}
+async function load(url) { return (await fetchDoc(url))?.querySelector('aside[data-drawer]')?.innerHTML ?? null; }
+// Re-render the page in place (same URL): main and sidebar are replaced, scroll position and the focused control are kept.
+async function refreshMain(url = location.href, message = '') {
+  const doc = await fetchDoc(url);
+  const main = doc?.querySelector('main#main');
+  if (!main) { location.assign(url); return; }
+  const scroll = scrollY;
+  const active = document.activeElement;
+  const key = active && active !== document.body ? (active.getAttribute('href') ?? (active.name ? `[name="${active.name}"]` : null)) : null;
+  find('main#main').innerHTML = main.innerHTML;
+  const nav = doc.querySelector('#sidebar'); if (nav && find('#sidebar')) find('#sidebar').innerHTML = nav.innerHTML;
+  scrollTo(0, scroll);
+  const again = key && (find(`main#main a[href="${CSS.escape(key)}"]`) ?? (key.startsWith('[') ? find('main#main ' + key) : null));
+  if (again) again.focus({ preventScroll: true });
+  const status = find('[data-page-status]'); if (status && message) status.textContent = message;
 }
 function render() {
   const top = stack.at(-1);
@@ -40,9 +86,17 @@ function closeDom() {
   dialog?.close();
   dialog?.remove();
   dialog = null;
+  const href = opener?.getAttribute?.('href');
   if (opener?.isConnected) opener.focus();
-  else { const title = find('h1'); if (title) { title.tabIndex = -1; title.focus(); } }
+  else { const title = find('main h1'); if (title) { title.tabIndex = -1; title.focus(); } }
   opener = null;
+  // An edit in the drawer may change the page underneath: refresh it in place once the URL has settled, keeping scroll and focus.
+  if (dirty) {
+    dirty = false;
+    setTimeout(() => refreshMain(baseUrl, 'Updated').then(() => {
+      const again = href && find(`main#main a[href="${CSS.escape(href)}"]`); if (again) again.focus({ preventScroll: true });
+    }), 50);
+  }
 }
 function closeAll() {
   if (!stack.length) return;
@@ -58,7 +112,7 @@ function closeAll() {
 async function open(url, from) {
   const html = await load(url);
   if (!html) { location.assign(url); return; }
-  if (!stack.length) opener = from ?? document.activeElement;
+  if (!stack.length) { opener = from ?? document.activeElement; baseUrl = location.href; }
   stack.push({ url, html });
   history.pushState({ drawer: stack.length }, '', url);
   render();
@@ -78,7 +132,18 @@ addEventListener('popstate', async event => {
   const depth = event.state?.drawer ?? 0;
   if (depth < stack.length) {
     stack.length = depth;
-    if (depth === 0) closeDom(); else render();
+    if (depth === 0) closeDom();
+    else {
+      const entry = stack.at(-1);
+      if (entry.refresh) {
+        const html = await load(entry.url);
+        if (stack.at(-1) !== entry) return;
+        if (!html) { location.assign(entry.url); return; }
+        entry.html = html;
+        entry.refresh = false;
+      }
+      render();
+    }
   } else if (depth > stack.length) {
     const html = await load(location.href);
     if (html) { stack.push({ url: location.href, html }); render(); }
@@ -102,9 +167,188 @@ const initial = find('aside[data-drawer]');
 if (initial) {
   deepLinked = true;
   closeTo = initial.querySelector('a[data-drawer-close]')?.href ?? location.pathname;
+  opener = find(`main#main a[data-opens-drawer][href="${CSS.escape(location.pathname + location.search)}"]`);
+  baseUrl = closeTo;
   stack = [{ url: location.href, html: initial.innerHTML }];
   initial.remove();
   for (const part of document.querySelectorAll('header[inert], main[inert]')) part.removeAttribute('inert');
   history.replaceState({ drawer: 1 }, '', location.href);
   render();
 }
+
+const formErrors = {
+  fresh_verification_required: 'A fresh face check at this counter is required before printing. Use “Verify face to print”.',
+  stale_verification: 'The face check has expired (2 minutes). Verify your face again to print.',
+  counter_not_assigned: 'Your assignment has no counter at this temple, so it cannot print.',
+  printer_not_assigned: 'That printer is not assigned to your counter.',
+  counter_mismatch: 'This print job belongs to another counter.',
+  print_job_not_retryable: 'This print job cannot be retried.',
+  print_outcome_unknown_use_reprint: 'The printer may have produced paper. Replace a missing ticket through a reprint request.',
+  reprint_already_printed: 'This approved duplicate has already been printed.',
+  reprint_not_approved: 'This reprint has not been approved.',
+  printer_unavailable: 'No printer service is available.',
+  receipt_refunded: 'This receipt was refunded; its tickets cannot be printed.',
+  ticket_refunded: 'This ticket was refunded.',
+  ticket_already_admitted: 'A ticket of this booking has already been used at the gate.',
+  refund_exists: 'A refund for this order already exists.',
+  order_not_refundable: 'Only a paid order or a captured payment without a booking can be refunded.',
+  refund_not_pending: 'This refund has already been decided.',
+  refund_already_completed: 'This refund has already been paid out.',
+  refund_not_approved: 'This refund has not been approved.',
+  print_cap_reached: 'All paid tickets have already been printed, or fewer are left than requested. Replace a ticket with a reprint.',
+  invalid_count: 'Enter a number of tickets between 1 and the number left to print.',
+  request_key_reused: 'This print form is out of date. Reload the page and try again.',
+  slot_sold_out: 'Not enough places are left in this slot. Reload to see what remains.',
+  slot_started: 'This slot has already started and takes no new holds.',
+  slot_closed: 'This slot is closed.',
+  invalid_hold: 'Choose between 1 and 10 places.',
+  offering_not_eligible: 'This offering cannot be sold for that date (tariff, review or module state).',
+  invalid_release: 'Give a reason for releasing the hold.',
+  request_not_found: 'This request no longer exists. Reload the page.',
+  request_not_confirmed: 'The temple sponsor must confirm this request first.',
+  request_expired: 'The requested end date has passed. Propose a new request.',
+  independent_confirmer_required: 'A different person from the proposer must confirm.',
+  independent_approver_required: 'A different person from the proposer and the confirmer must approve.',
+  invalid_role_or_permissions: 'Choose a role and only permissions that role can hold.',
+  invalid_end_date: 'Choose an end date in the future, within the allowed period.',
+  invalid_subject: 'Choose another enabled staff account (not yourself).',
+  request_key_required: 'This form is out of date. Reload the page and try again.',
+  own_contract_required: 'Vendor proposals need your own active contract.',
+  privileged_grant_not_proposable: 'A vendor cannot propose decision or staff-administration powers.',
+  invalid_contract: 'Give the roster reference, duties and a contract end date after the assignment end.',
+  target_not_in_scope: 'That person has no assignment at this temple.',
+  assignment_not_found: 'That assignment no longer exists or is an acting assignment.',
+  delegation_not_found: 'That acting assignment no longer exists.',
+  invalid_reason: 'Choose a reason.',
+  not_your_roster: 'Only workers on your own contract can be withdrawn.',
+  redelegation_not_allowed: 'An acting assignment cannot be delegated again.',
+  permission_not_held: 'You can only delegate permissions your assignment holds.',
+  authority_not_delegable: 'Your authority instrument does not allow delegating this decision power.',
+  instrument_required: 'Give the delegation instrument (order or letter reference).',
+  invalid_delegate: 'Choose another enabled staff account (not yourself).',
+  lifecycle_unavailable: 'Staff changes are not available in this environment.',
+  invalid_policy: 'This form is out of date. Reload the page and try again.',
+  invalid_policy_parameters: 'One of the values is outside the allowed range.',
+  invalid_effective_from: 'Choose a start in the future (IST). Policies never apply retroactively.',
+  policy_already_decided: 'This version has already been decided.',
+  policy_not_signed_off: 'No production-signed-off policy is in effect: requests are refused.',
+  refund_window_closed: 'The refund window for this booking has closed under the temple\'s refund policy.',
+  refunds_suspended_by_policy: 'Refunds are paused while ticketing is suspended (temple refund policy).',
+  outside_booked_day: 'Exceptions are allowed only on the ticket\'s booked day (temple gate-exception policy).',
+  code_not_outstanding: 'That code was already used, cancelled or has expired.',
+  request_in_progress: 'This print request is already being processed. Reload the page to check.',
+  reason_required: 'Enter a reason (at least 5 characters).',
+  reprint_pending: 'A reprint is already waiting for approval for this ticket.',
+  reprint_not_pending: 'This reprint request has already been decided.',
+  self_approval_refused: 'You requested this reprint. A different authorized person must decide it.',
+  ticket_changed: 'This ticket changed since the request was made. Ask for a new reprint.',
+  invalid_item: 'Enter a name and choose a service type.',
+  invalid_tariff: 'Enter a valid amount, a reason and an effective date on or after today in India.',
+  invalid_approval_reason: 'Enter a reason for the decision.',
+  permission_denied: 'Your active assignment cannot perform this action. Approval requires a different authorized person at this temple.',
+  effective_date_already_proposed: 'A tariff already exists for this effective date.',
+  effective_date_passed: 'The proposed effective date has passed.',
+  tariff_already_approved: 'This tariff is already approved.',
+  staff_session_required: 'Your session has ended. Sign in again before submitting.',
+  ticketing_not_registered: 'This temple has no registry record. The Ministry registry must enable e-ticketing first.',
+  ticketing_disabled: 'E-ticketing is disabled for this temple.',
+  ticketing_suspended: 'E-ticketing is suspended for this temple.',
+  service_kind_not_enabled: 'This service type is not enabled for this temple.',
+  invalid_onboarding: 'Enter a permanent temple ID, a name, a jurisdiction in your scope and a reason.',
+  invalid_module_change: 'Choose an allowed module state, at least one service type unless retiring, a real change and a reason.',
+  temple_id_taken: 'That temple ID is already registered. Temple IDs are permanent and unique.',
+  change_already_pending: 'A change for this temple is already awaiting approval.',
+  change_already_decided: 'This change has already been decided.',
+  registry_changed_since_proposal: 'The temple record changed after this proposal. Propose the change again.',
+  registry_changed_since_read: 'The temple record changed. Reload the page and try again.',
+  invalid_module_step: 'Choose at least one service type, give a reason and make a real change.',
+  invalid_decision_reason: 'Enter a reason for the decision.',
+  external_id_taken: 'That government code is already recorded for another temple.',
+  not_the_proposer: 'Only the person who proposed this change can withdraw it.',
+  ticketing_not_configured: 'E-ticketing has been requested but not set up for this temple yet.',
+  ticketing_retired: 'E-ticketing is retired for this temple.',
+  invalid_definition: 'Enter a permanent code (capitals, digits, hyphens), a name, a service type and a reason.',
+  definition_code_taken: 'That statewide code is already used in this state.',
+  definition_changed: 'The definition changed since it was opened. Reopen it and try again.',
+  definition_not_found: 'That statewide definition is not available.',
+  definition_already_adopted: 'This temple has already adopted that definition.',
+  invalid_offering_submission: 'Only a draft, rejected or unreviewed local offering can be submitted, with a reason.',
+  invalid_offering_decision: 'Enter a reason for the decision.',
+  offering_not_submitted: 'This offering is not awaiting review.',
+  offering_review_changed: 'The offering changed since it was opened. Reopen it and try again.',
+  hold_not_active: 'This hold is no longer active.',
+  invalid_slot: 'Enter a date from today, a start before the end (IST) and a capacity from 1 to 10000.',
+  slot_already_exists: 'A slot already starts at that time for this offering.',
+  invalid_slot_change: 'Enter a capacity or a status change, and a reason.',
+  capacity_below_held: 'Capacity cannot be lower than the places already held.',
+  slot_changed: 'The slot changed since it was opened. Reopen it and try again.',
+  offering_submission_changed: 'This offering was resubmitted after you opened it. Reopen it to review the current submission.',
+  device_exists: 'That ID is already registered at this temple.',
+  stale_version: 'Someone changed this device since you opened it. It has been refreshed; check it and try again.',
+  counter_disabled: 'That counter is disabled. Re-enable it first.',
+  printer_disabled: 'That printer is disabled. Re-enable it first.',
+  already_assigned: 'The printer is already assigned to that counter.',
+  no_change: 'It is already in that state.',
+  invalid_id: 'Use 3–40 lowercase letters, digits or hyphens.',
+  adapter_not_supported: 'Only the local test printer adapter is available.',
+};
+
+// Form fields to JSON. Plain names map to strings (as before); `name[]` collects every checked or filled value into an array;
+// `a.b` nests into an object; `data-split=","` turns one text field into a trimmed list.
+function formBody(form) {
+  const body = {};
+  for (const el of form.elements) {
+    if (!el.name || el.disabled || el.type === 'submit' || el.type === 'button') continue;
+    const many = el.name.endsWith('[]');
+    const path = el.name.replace(/\[\]$/, '').split('.');
+    let target = body;
+    for (const part of path.slice(0, -1)) target = target[part] ??= {};
+    const last = path.at(-1);
+    if (many) target[last] ??= [];
+    if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) continue;
+    const value = el.dataset.split ? el.value.split(el.dataset.split).map(v => v.trim()).filter(Boolean) : el.value;
+    if (many) target[last].push(value); else target[last] = value;
+  }
+  return body;
+}
+
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || !form.matches('[data-drawer-form]')) return;
+  event.preventDefault();
+  const submit = form.querySelector('button[type=submit]');
+  const error = form.querySelector('[data-form-error]');
+  const inDrawer = !!dialog?.contains(form);
+  const current = stack.at(-1);
+  if ((inDrawer && !current) || submit.disabled) return;
+  error.textContent = '';
+  submit.disabled = true;
+  try {
+    const response = await fetch(form.action, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(formBody(form)) });
+    const result = await response.json();
+    if (!response.ok) {
+      error.textContent = formErrors[result.error] ?? 'The change could not be saved. Try again.';
+      return;
+    }
+    if (!inDrawer) {
+      // Full page: the same page is refreshed in place (scroll kept, "Saved" announced); another page is navigated to.
+      const target = new URL(result.drawerUrl ?? location.href, location.href);
+      if (target.pathname + target.search === location.pathname + location.search) await refreshMain(target.href, 'Saved');
+      else location.assign(target.href);
+      return;
+    }
+    dirty = true;
+    for (const entry of stack) entry.refresh = true;
+    const html = await load(result.drawerUrl);
+    if (stack.at(-1) !== current) return;
+    if (!html) { location.assign(result.drawerUrl); return; }
+    stack[stack.length - 1] = { url: result.drawerUrl, html };
+    history.replaceState({ drawer: stack.length }, '', result.drawerUrl);
+    render();
+  } catch {
+    error.textContent = 'The result could not be confirmed. Reload the page to check before retrying.';
+  } finally {
+    submit.disabled = false;
+  }
+});

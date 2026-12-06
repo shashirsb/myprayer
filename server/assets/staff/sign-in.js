@@ -34,8 +34,7 @@ function stage(section, message) {
   for (const candidate of [firstFactor, photo, assignment]) candidate.hidden = candidate !== section;
   restart.hidden = section === firstFactor;
   // Choosing a role and place gets its own illustration (original line art); other steps keep the temple photograph.
-  const art = document.querySelector('.login-art');
-  if (art) { art.src = section === assignment ? (matchMedia('(max-width:700px)').matches ? '/staff/art/role-select-wide' : '/staff/art/role-select') : '/staff/art/temple-login'; art.classList.toggle('vector', section === assignment); }
+  // One art panel for every step (docs/design/LAYOUT.md §2.1): the picture does not change mid-flow.
   status.textContent = message;
 }
 
@@ -76,12 +75,23 @@ function openWorkspace(profile, choose = false) {
     else throw new Error('Unknown workspace');
     return;
   }
+  // Grouped by workspace; temples show their registry display name next to the code when the server knows it.
   const select = document.querySelector('#assignment-form select');
   select.replaceChildren();
-  for (const item of profile.assignments) {
-    const label = [item.role, item.workspace, item.institution, item.jurisdiction, item.station, item.shift].filter(Boolean).join(' · ');
-    select.add(new Option(label, item.id));
+  const roleName = role => role.replace(/[._-]/g, ' ').replace(/^./, c => c.toUpperCase());
+  for (const workspace of ['temple', 'ministry']) {
+    const items = profile.assignments.filter(item => item.workspace === workspace);
+    if (!items.length) continue;
+    const group = document.createElement('optgroup');
+    group.label = workspace === 'temple' ? 'Temple workspace' : 'Ministry oversight';
+    for (const item of items) {
+      const place = item.displayName && item.displayName !== item.institution ? `${item.displayName} (${item.institution})` : item.institution;
+      const label = [roleName(item.role), place, item.jurisdiction, item.station, item.shift].filter(Boolean).join(' · ');
+      group.append(new Option(label, item.id));
+    }
+    select.append(group);
   }
+  for (const item of profile.assignments.filter(item => !['temple', 'ministry'].includes(item.workspace))) select.add(new Option([roleName(item.role), item.institution].join(' · '), item.id));
   stage(assignment, 'Select the assignment you want to use.');
 }
 
@@ -183,9 +193,14 @@ request('/v1/staff-config').then(config => {
   document.querySelector('#otp-options').hidden = !config.otp || config.demoOtp;
   document.querySelector('#dev-options').hidden = !config.devShortcut;
 }).catch(() => {});
-request('/v1/session').then(profile => {
-  document.querySelector('#logout').hidden = false;
-  openWorkspace(profile, location.search === '?manage');
-}).catch(() => {});
+// Sign out from any workspace (sidebar and top bar link to ?signout).
+if (location.search === '?signout') {
+  request('/v1/sign-out', {}).catch(() => {}).finally(() => location.replace('/staff/sign-in'));
+} else {
+  request('/v1/session').then(profile => {
+    document.querySelector('#logout').hidden = false;
+    openWorkspace(profile, location.search === '?manage');
+  }).catch(() => {});
+}
 
 action(document.querySelector('#logout'), 'click', async () => { await request('/v1/sign-out', {}); location.replace('/staff/sign-in'); }, 'Sign-out failed. Try again.');

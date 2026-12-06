@@ -37,6 +37,7 @@ const page = document.getElementById('page');
 const drawer = document.getElementById('drawer-root');
 const drawerStack = [];
 const publicRoutes = ['visit', 'login', 'search', 'service'];
+let publicNavOpen = false;
 const visitorServices = ['Darshan timings', 'Sevas and meals', 'Access and directions', 'Visitor help'];
 const ticketTools = [
   ['Manage availability', 'Set and update date-wise time slots and ticket limits.', '10:00 am · 11:00 am · 12:00 pm'],
@@ -88,6 +89,7 @@ function readRoute() {
 }
 
 function go(path) {
+  publicNavOpen = false;
   if (route !== path) {
     location.hash = path;
     return;
@@ -124,11 +126,16 @@ function renderNav() {
   const moduleLinks = modules.map(({title}, i) => [title, 'module/' + i]);
   const brand = `<a id="brand" href="#${isPublic ? 'visit' : 'home'}">${isPublic || onOverview ? 'pray' : 'myprayer'}${onOverview ? '<span class="karnataka-mark" aria-hidden="true"></span>' : ''}</a>`;
   if (isPublic) {
-    nav.innerHTML = brand + '<span class="right"></span>'
+    // Shared public header (docs/design/LAYOUT.md §3.3): brand with the Karnataka mark; below 900px the links collapse behind Menu.
+    const staffService = !!document.querySelector('meta[name="myprayer-staff-service"]');
+    nav.innerHTML = `<a id="brand" href="#visit">pray<span class="brand-mark" aria-hidden="true"></span></a>`
+      + `<button type="button" class="public-menu" data-public-menu aria-expanded="${publicNavOpen}" aria-controls="public-links">Menu</button>`
+      + `<div class="public-links${publicNavOpen ? ' open' : ''}" id="public-links">`
       + menu('visit', 'Visit a temple', [['Kabbalamma Temple', 'visit'], ['Temple directory', 'search']], route === 'visit' || route === 'search')
       + menu('services', 'Services', visitorServices.slice(0, 3).map((name, i) => [name, 'service/' + i]), route.startsWith('service/'))
       + menu('help', 'Help', [['Visitor help', 'service/3']])
-      + routeLink('Staff login', 'login', route === 'login', route === 'login' ? '' : 'staff-login-link');
+      + (staffService ? '<a class="navlink staff-login-link" href="/staff/sign-in">Staff login</a>' : routeLink('Staff login', 'login', route === 'login', route === 'login' ? '' : 'staff-login-link'))
+      + '</div>';
     return;
   }
   nav.innerHTML = brand + '<span class="right"></span>'
@@ -406,6 +413,12 @@ const actions = {
 
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
+  if (button?.matches('[data-public-menu]')) {
+    publicNavOpen = !publicNavOpen;
+    renderNav();
+    nav.querySelector('[data-public-menu]')?.focus();
+    return;
+  }
   if (button?.dataset.menu) {
     activeMenu = activeMenu === button.dataset.menu ? '' : button.dataset.menu;
     renderNav();
@@ -451,6 +464,7 @@ document.addEventListener('change', event => {
 });
 
 window.addEventListener('hashchange', () => {
+  publicNavOpen = false;
   route = readRoute();
   if (route !== 'print') sampleVerified = false;
   activeMenu = '';

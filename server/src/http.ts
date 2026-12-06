@@ -1,10 +1,43 @@
 import { readFile } from 'node:fs/promises';
 import type { credentialService } from './credentials.ts';
 import type { OversightStore } from './oversight.ts';
-import { staffImage, templePage } from './temple.ts';
+import { accessPanel, areaPanel, groupsOf, permissionPanel, staffImage, templeOverview, templeShell } from './temple.ts';
+import type { TempleCaps } from './temple.ts';
+import type { Panel } from './drawer.ts';
+import { drawer as panel } from './drawer.ts';
+import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
+import { counterPage, counterUrl } from './counter-view.ts';
+import { staffPage } from './staff-view.ts';
+import type { makePolicies } from './policy.ts';
+import type { makePrintAgents } from './print-agent.ts';
+import { policiesPage, policiesUrl } from './policy-view.ts';
+import { changeUrl, entryUrl, ministryRegistryDrawer, templeSettingsDrawer, templeSettingsUrl } from './registry-drawer.ts';
+import type { makeRegistry } from './registry.ts';
+import type { makeOfferings } from './offerings.ts';
+import type { makeSlots } from './slots.ts';
+import type { makeBookings } from './bookings.ts';
+import type { makePrinting } from './printing.ts';
+import type { makeAdmission } from './admission.ts';
+import type { makeRefunds } from './refunds.ts';
+import { martTotals, traceReceipt } from './lineage.ts';
+import type { makeDeviceAdmin } from './device-admin.ts';
+import { devicesDrawer, devicesUrl } from './device-view.ts';
+import type { makeGateDevices } from './gate-devices.ts';
+import { exceptionsDrawer, exceptionsUrl } from './exception-view.ts';
+import { lineageLookup, lineagePage } from './lineage-view.ts';
+import type { MartRow } from './evidence.ts';
+import { refundSection, refundsDrawer, refundsUrl, settlementDrawer } from './refund-view.ts';
+import { gateDrawer } from './admission-view.ts';
+import { printingSection, reprintsDrawer, reprintsUrl } from './print-view.ts';
+import { randomUUID as printKey } from 'node:crypto';
+import { holdDrawer, holdUrl } from './booking-drawer.ts';
+import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
+import { ticketingRefusal } from './registry.ts';
+import { definitionUrl, ministryCatalogueDrawer, ministryCatalogueUrl } from './catalogue-drawer.ts';
+import type { makeTicketing } from './ticketing.ts';
 import { auditPack, auditPage, auditRead } from './audit.ts';
 import type { EvidenceLog } from './evidence.ts';
-import { ministryImage, ministryPage } from './ministry.ts';
+import { districtsPanel, ministryImage, ministryNav, ministryOverview, ministryShell, modulePanel, scopeOf, templeDrawer } from './ministry.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AccessError, attemptSeconds, sessionSeconds } from './access.ts';
@@ -58,8 +91,110 @@ function field(value: unknown, max: number) {
   return value;
 }
 
-export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>) {
+// Stable paths for the query URLs used before the sidebar layout (docs/design/LAYOUT.md §4.1). Pure mapping: no authorization here.
+export function legacyUrl(path: string, q: URLSearchParams): string | null {
+  const enc = (value: string | null) => encodeURIComponent(value ?? '');
+  if (path === '/temple') {
+    const area = q.get('area'), view = q.get('view'), permission = q.get('permission');
+    if (!area) return null;
+    if (permission) return '/temple/access/' + enc(area) + '?permission=' + enc(permission);
+    if (area === 'tariff') {
+      if (view === 'catalogue') return q.get('item') ? itemUrl(q.get('item')!) : catalogueUrl;
+      if (view === 'new' || view === 'statewide') return catalogueUrl + '/' + view;
+      if (view === 'settings') return '/temple/settings';
+      if (view === 'slots') return slotsUrl(q.get('item') ?? '');
+      if (view === 'slot') return slotUrl(q.get('slot') ?? '');
+    }
+    if (area === 'ticket' && view === 'hold') return holdUrl(q.get('hold') ?? '');
+    if (area === 'ticket' && view === 'reprints') return '/temple/reprints';
+    if (area === 'admission') return view === 'exceptions' ? '/temple/gate/exceptions' : '/temple/gate';
+    if (area === 'refund') return '/temple/refunds';
+    if (area === 'finance') return '/temple/finance' + (q.get('from') || q.get('to') ? '?' + new URLSearchParams([...(q.get('from') ? [['from', q.get('from')!]] : []), ...(q.get('to') ? [['to', q.get('to')!]] : [])]).toString() : '');
+    if (area === 'device') return '/temple/devices';
+    return '/temple/access/' + enc(area);
+  }
+  const module = q.get('module'), view = q.get('view');
+  if (view === 'districts' && !module) {
+    const temple = q.get('temple'), detail = q.get('detail');
+    return '/ministry/districts' + (temple ? '/' + enc(temple) + (detail ? '?detail=' + enc(detail) : '') : '');
+  }
+  if (module === 'registry') {
+    if (q.get('entry')) return entryUrl(q.get('entry')!);
+    if (q.get('change')) return changeUrl(q.get('change')!);
+    return '/ministry/registry' + (view === 'onboard' ? '/onboard' : '');
+  }
+  if (module === 'catalogue') {
+    if (q.get('definition')) return definitionUrl(q.get('definition')!);
+    if (q.get('offering')) return '/ministry/catalogue/offerings/' + enc(q.get('offering'));
+    return ministryCatalogueUrl + (view === 'publish' ? '/publish' : '');
+  }
+  if (module === 'audit') return '/audit';
+  if (module) return '/ministry/modules/' + enc(module);
+  return null;
+}
+// Counter landing: holds are created by the sales channel (API only today); the cashier opens one by its reference.
+function counterPanel(templeName: string) {
+  return panel({ id: 'page-title', title: 'Counter', subtitle: templeName, close: '/temple',
+    body: '<p class="note">Open a hold to take payment, issue the receipt, print the tickets on this counter\'s printer and request a reprint or refund.</p>' +
+      '<form class="filters" method="get" action="/temple/counter" data-hold-lookup role="search" aria-label="Open a hold"><label>Hold reference <input name="hold" required maxlength="64" spellcheck="false" autocomplete="off"></label>' +
+      '<button type="submit">Open hold</button></form>' +
+      '<p class="note">Holds are created at the counter by cashiers (ticket.issue).</p>' });
+}
+
+export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin: string, oversight?: OversightStore, credentials?: ReturnType<typeof credentialService>, demoOtp = false, evidence?: EvidenceLog, ready?: () => Promise<boolean>, ticketing?: ReturnType<typeof makeTicketing>, registry?: ReturnType<typeof makeRegistry>, offerings?: ReturnType<typeof makeOfferings>, slots?: ReturnType<typeof makeSlots>, bookings?: ReturnType<typeof makeBookings>, printing?: ReturnType<typeof makePrinting>, admission?: ReturnType<typeof makeAdmission>, refunds?: ReturnType<typeof makeRefunds> & { scriptProvider?(outcome: string): void },
+  // The reporting mart as analysts read it (deduplicated). The demo adds local controls to forward, interrupt and replay delivery.
+  reporting?: { rows(): Promise<MartRow[]>; dev?: { forward(failNext?: number): Promise<{ sent: number; pending: number; error?: string }>; replay(): Promise<number> } },
+  deviceAdmin?: ReturnType<typeof makeDeviceAdmin>, gateDevices?: ReturnType<typeof makeGateDevices>,
+  // Outbox forwarder status (aggregates only), served to loopback callers only (opt-in; see docs/modules/outbox-forwarder.md).
+  outboxStatus?: () => Promise<object>, policies?: ReturnType<typeof makePolicies>, printAgents?: ReturnType<typeof makePrintAgents>) {
   const entryNote = 'Identity & Access';
+  const pageCsp = "default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; media-src mediastream: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+  const html = (res: ServerResponse, content: string, status = 200) => {
+    res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': pageCsp });
+    return res.end(content);
+  };
+  // The temple workspace of the active assignment: what it can reach (each flag mirrors the check of its route below) and its display name.
+  async function templeFor(session: string) {
+    const { active } = await access.profile(session);
+    if (active?.workspace !== 'temple') throw new AccessError(403, 'temple_assignment_required');
+    const groups = groupsOf(active);
+    const has = (...permissions: string[]) => permissions.some(p => active.permissions.includes(p));
+    const caps: TempleCaps = {
+      catalogue: !!ticketing && groups.has('tariff'), addItem: has('tariff.propose'), statewide: !!offerings && !!ticketing && groups.has('tariff'),
+      registry: !!registry && groups.has('tariff'), counter: !!bookings && groups.has('ticket'), reprints: !!printing && has('ticket.reprint.approve'),
+      gate: !!admission && groups.has('admission') && await admission.isGate(session),
+      exceptions: !!admission && has('admission.exception.approve', 'admission.exception.record'),
+      refunds: !!refunds && has('refund.approve', 'refund.request'), finance: !!refunds && has('finance.reconcile'),
+      devices: !!deviceAdmin && has('device.register', 'device.manage'), audit: !!evidence && has('audit.read'),
+      // Staff and roster page: any roster or staff-lifecycle permission (the service scopes what each one sees).
+      staff: has('staff.roster.read', 'staff.invite', 'staff.assignment.approve', 'roster.propose', 'roster.confirm', 'staff.session.end', 'staff.offboard'),
+      policies: !!policies && has('policy.propose', 'policy.approve', 'refund.approve', 'refund.request', 'admission.exception.approve', 'temple.operations.read', 'finance.reconcile'),
+    };
+    const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
+    return { active, caps, groups, name: record?.name ?? active.institution };
+  }
+  async function ministryFor(session: string) {
+    const { active } = await access.profile(session);
+    if (active?.workspace !== 'ministry') throw new AccessError(403, 'ministry_assignment_required');
+    const caps = {
+      districts: !!oversight, registry: !!registry && active.permissions.some(p => /^(registry\.|oversight\.jurisdiction\.read$)/.test(p)), onboard: active.permissions.includes('registry.propose'),
+      catalogue: !!offerings && active.permissions.some(p => p.startsWith('catalogue.')), publish: active.permissions.includes('catalogue.definition.publish'),
+      review: active.permissions.includes('catalogue.offering.review'),
+    };
+    return { active, caps, nav: ministryNav(active, caps) };
+  }
+  // Audit pages render inside the shell of the auditor's own workspace.
+  async function auditShell(session: string, current: string, main: Panel, side?: Panel) {
+    const { active } = await access.profile(session);
+    if (active?.workspace === 'ministry') {
+      const m = await ministryFor(session);
+      return ministryShell(m.active, m.nav, current, main.options.title, main.page(), { drawer: side?.drawer() });
+    }
+    const t = await templeFor(session);
+    // Audit and lineage pages name the temple by its registry display name.
+    main.options.subtitle = main.options.subtitle?.replace(t.active.institution, t.name);
+    return templeShell(t.active, t.caps, t.name, current, main.options.title, main.page(), { drawer: side?.drawer() });
+  }
   const server = createServer(async (req, res) => {
     try {
       const path = req.url?.split('?')[0];
@@ -68,7 +203,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/sign-in.css' || path === '/staff/temple.css' || path === '/staff/drawer.js' || path === '/staff/drawer.css')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -86,35 +221,265 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           ...(art.type === 'image/svg+xml' ? { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } : {}) });
         return res.end(art.body);
       }
-      if (req.method === 'GET' && path === '/temple') {
-        const { active } = await access.profile(session);
-        if (active?.workspace !== 'temple') throw new AccessError(403, 'temple_assignment_required');
-        const selected = new URLSearchParams(req.url?.split('?')[1]).get('area');
-        const content = templePage(active, selected, new URLSearchParams(req.url?.split('?')[1]).get('permission'));
-        if (!content) return respond(res, 404, {error:'not_found'});
-        res.writeHead(200, {
-          'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
-          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
-        });
-        return res.end(content);
+      // Public read surface: one temple's offerings by public registry code; only what the eligibility rule allows, only public fields.
+      // Public receipt verification: only safe receipt fields. The temple form also requires the QR to belong to that temple.
+      if (req.method === 'GET' && bookings && (path === '/v1/public/receipts/verify' || (path?.startsWith('/v1/public/temples/') && path.endsWith('/receipts/verify')))) {
+        const qr = new URLSearchParams(req.url?.split('?')[1]).get('qr');
+        const code = path === '/v1/public/receipts/verify' ? undefined : decodeURIComponent(path.slice('/v1/public/temples/'.length, -'/receipts/verify'.length));
+        return respond(res, 200, printing && qr?.startsWith('MPT1.') ? await printing.verify(qr, code) : await bookings.verify(qr, code));
       }
-      if (req.method === 'GET' && (path === '/ministry' || path?.startsWith('/ministry/art/'))) {
+      if (req.method === 'GET' && slots && path?.startsWith('/v1/public/temples/') && path.endsWith('/availability')) {
+        const code = decodeURIComponent(path.slice('/v1/public/temples/'.length, -'/availability'.length));
+        const result = await slots.availability(code, new URLSearchParams(req.url?.split('?')[1]).get('date'));
+        if (!result) return respond(res, 404, { error: 'not_found' });
+        return respond(res, 200, result);
+      }
+      if (req.method === 'GET' && offerings && path?.startsWith('/v1/public/temples/') && path.endsWith('/offerings')) {
+        const code = decodeURIComponent(path.slice('/v1/public/temples/'.length, -'/offerings'.length));
+        const catalogue = await offerings.publicCatalogue(code);
+        if (!catalogue) return respond(res, 404, { error: 'not_found' });
+        return respond(res, 200, catalogue);
+      }
+      // Local test printer output (development demo only): what the test printer received for one print job of the own temple.
+      if (req.method === 'GET' && printing && path?.startsWith('/v1/dev/test-printer/jobs/')) {
+        const document = await printing.testPrinterOutput(session, path.slice('/v1/dev/test-printer/jobs/'.length));
+        if (!document) return respond(res, 404, { error: 'not_found' });
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+          'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
+        return res.end(document);
+      }
+      // Receipt image (cleaned bytes) and the A4 receipt with photo: staff of the receipt's temple only; each read is audited; never cached.
+      if (req.method === 'GET' && printing && /^\/v1\/ticketing\/receipts\/[^/]+\/image$/.test(path ?? '')) {
+        const image = await printing.receiptImage(session, decodeURIComponent(path!.split('/')[4]));
+        res.writeHead(200, { 'content-type': image.contentType, 'content-length': image.data.length, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
+          'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox" });
+        return res.end(image.data);
+      }
+      if (req.method === 'GET' && printing && /^\/temple\/receipts\/[^/]+\/a4$/.test(path ?? '')) {
+        const document = await printing.a4Receipt(session, decodeURIComponent(path!.split('/')[3]));
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
+          'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
+        return res.end(document);
+      }
+      // Legacy query URLs (before the sidebar layout) redirect to their stable paths before authorization; the target authorizes as usual.
+      if (req.method === 'GET' && (path === '/temple' || path === '/ministry')) {
+        const moved = legacyUrl(path, new URLSearchParams(req.url?.split('?')[1]));
+        if (moved) { res.writeHead(302, { location: moved, 'cache-control': 'no-store' }); return res.end(); }
+      }
+      if (req.method === 'GET' && (path === '/temple' || path?.startsWith('/temple/'))) {
+        const t = await templeFor(session);
+        const { active, caps, name } = t;
+        const query = new URLSearchParams(req.url?.split('?')[1]);
+        const current = req.url ?? path;
+        const [, , a, b, c, d, e] = path.split('/');
+        const notFound = () => respond(res, 404, { error: 'not_found' });
+        const page = (panel: Panel, drawerPanel?: Panel, scripts?: string[]) =>
+          html(res, templeShell(active, caps, name, current, panel.options.title, panel.page(), { drawer: drawerPanel?.drawer(), scripts }));
+        if (!a) return html(res, templeShell(active, caps, name, current, 'Overview', templeOverview(active, caps, name)));
+        // E-ticketing pages: the services authorize first (403 without the permission), then the page needs the tariff area (404), as before.
+        if (a === 'catalogue' && !e) {
+          if (!ticketing) return notFound();
+          const view = !b ? 'catalogue' : b === 'new' && !c ? 'new' : b === 'statewide' && !c ? 'statewide' : b === 'items' && c && !d ? 'catalogue' : b === 'items' && c && d === 'slots' ? 'slots' : null;
+          if (!view) return notFound();
+          const itemId = b === 'items' ? decodeURIComponent(c) : null;
+          if (view === 'slots') {
+            if (!slots || !registry) return notFound();
+            const temple = await registry.settings(active.institution);
+            const { item, slots: list } = await slots.slotsFor(session, itemId ?? '');
+            if (!t.groups.has('tariff')) return notFound();
+            return page(slotsDrawer(item, list, active.permissions, !ticketingRefusal(temple, item.kind)));
+          }
+          const entries = await ticketing.catalogue(session, itemId ?? undefined);
+          const settings = registry ? await registry.settings(active.institution) : null;
+          const extras = offerings ? {
+            eligibility: new Map((await offerings.eligibility(active.institution, entries)).map(x => [x.item.id, x])),
+            definitions: view === 'statewide' ? await offerings.definitionsFor(session) : [],
+          } : undefined;
+          const rendered = ticketingDrawer(name, active.permissions, entries, view, itemId, settings?.ticketing ?? null, !!registry, extras);
+          return rendered && t.groups.has('tariff') ? page(rendered) : notFound();
+        }
+        if (a === 'slots' && b && !c) {
+          if (!slots || !registry) return notFound();
+          const temple = await registry.settings(active.institution);
+          const { slot, holds } = await slots.slotDetail(session, decodeURIComponent(b));
+          const { item, slots: list } = await slots.slotsFor(session, slot.itemId);
+          if (!t.groups.has('tariff')) return notFound();
+          const writable = !ticketingRefusal(temple, slot.kind);
+          return page(slotsDrawer(item, list, active.permissions, !ticketingRefusal(temple, item.kind)), slotDrawer(slot, holds, active.permissions, writable));
+        }
+        if (a === 'settings' && !b) {
+          if (!registry) return notFound();
+          const { temple, changes } = await registry.temple(session, active.institution);
+          if (!t.groups.has('tariff')) return notFound();
+          return page(templeSettingsDrawer(temple, changes, active.permissions));
+        }
+        if (a === 'counter' && !b) {
+          if (!caps.counter) return notFound();
+          const hold = query.get('hold');
+          if (hold) { res.writeHead(302, { location: holdUrl(hold.trim()), 'cache-control': 'no-store' }); return res.end(); }
+          // Cashiers (ticket.issue) get the counter board; other counter roles keep the hold lookup.
+          if (slots && active.permissions.includes('ticket.issue')) return page(counterPage(name, await slots.counterBoard(session), true));
+          return page(counterPanel(name));
+        }
+        if (a === 'counter' && b === 'holds' && c && !d) {
+          if (!bookings) return notFound();
+          const { hold, order, receipt, events } = await bookings.holdView(session, decodeURIComponent(c));
+          if (!t.groups.has('ticket')) return notFound();
+          const printed = receipt && printing ? await printing.receiptPrinting(session, receipt) : null;
+          const refundInfo = order && refunds ? await refunds.forOrder(session, order) : null;
+          return page(holdDrawer(hold, order, receipt, events, active.permissions, bookings.simulatorEnabled,
+            receipt && printed ? printingSection(receipt, printed, 'print-' + printKey().replaceAll('-', '').slice(0, 24)) : '',
+            order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : ''), undefined, ['/staff/step-up.js', '/staff/receipt-image.js']);
+        }
+        if (a === 'reprints' && !b) {
+          if (!printing || !t.groups.has('ticket')) return notFound();
+          return page(reprintsDrawer(await printing.reprintQueue(session)));
+        }
+        if (a === 'gate' && !b) {
+          if (!admission || !t.groups.has('admission')) return notFound();
+          if (!caps.gate) {
+            if (caps.exceptions) { res.writeHead(302, { location: exceptionsUrl, 'cache-control': 'no-store' }); return res.end(); }
+            return notFound();
+          }
+          const gate = await admission.gateView(session);
+          return page(gateDrawer(gate.station, gate.scans, gate.institution), undefined, ['/staff/gate.js']);
+        }
+        if (a === 'gate' && b === 'exceptions' && !c) {
+          if (!admission || !caps.exceptions) return notFound();
+          const q = await admission.exceptionQueue(session);
+          return page(exceptionsDrawer(q, q.canApprove && gateDevices ? await gateDevices.quarantineQueue(session) : null), undefined, ['/staff/gate.js']);
+        }
+        if (a === 'refunds' && !b) {
+          if (!refunds || !caps.refunds) return notFound();
+          return page(refundsDrawer(await refunds.queue(session)));
+        }
+        if (a === 'finance' && !b) {
+          if (!refunds || !caps.finance) return notFound();
+          return page(settlementDrawer(await refunds.reconcile(session, { from: query.get('from'), to: query.get('to') })));
+        }
+        if (a === 'devices' && !b) {
+          if (!deviceAdmin || !caps.devices) return notFound();
+          return page(devicesDrawer(await deviceAdmin.overview(session), gateDevices ? await gateDevices.overview(session) : null,
+            printAgents ? await printAgents.status(active.institution) : null), undefined, ['/staff/gate.js']);
+        }
+        if (a === 'policies' && !b) {
+          if (!policies || !caps.policies) return notFound();
+          return page(policiesPage(name, await policies.view(session)));
+        }
+        if (a === 'staff' && !b) {
+          if (!caps.staff) return notFound();
+          const view = await access.rosterView(session).catch(error => {
+            if (error instanceof AccessError && error.status === 503) return { unavailable: true as const };
+            throw error;
+          });
+          return page(staffPage(name, active.institution, view));
+        }
+        if (a === 'access' && !c) {
+          if (!b) return page(accessPanel(active, name));
+          const area = decodeURIComponent(b);
+          const areaPage = areaPanel(active, area, name);
+          if (!areaPage) return notFound();
+          const permission = query.get('permission');
+          if (!permission) return page(areaPage);
+          const detail = permissionPanel(active, area, permission);
+          return detail ? page(areaPage, detail) : notFound();
+        }
+        return notFound();
+      }
+      if (req.method === 'GET' && path?.startsWith('/ministry/art/')) {
         const { active } = await access.profile(session);
         if (active?.workspace !== 'ministry') throw new AccessError(403, 'ministry_assignment_required');
+        const image = await ministryImage(path.slice('/ministry/art/'.length));
+        if (image === null) return respond(res, 404, { error: 'not_found' });
+        res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+        return res.end(image);
+      }
+      if (req.method === 'GET' && (path === '/ministry' || path?.startsWith('/ministry/'))) {
+        const m = await ministryFor(session);
+        const { active, nav, caps } = m;
         const query = new URLSearchParams(req.url?.split('?')[1]);
-        const districts = query.get('view') === 'districts';
-        const temples = districts && path === '/ministry' && oversight ? await oversight.list(active) : [];
-        const content = path === '/ministry'
-          ? ministryPage(active, query.get('module'), districts, temples, query.get('temple'), query.get('detail'))
-          : await ministryImage(path.slice('/ministry/art/'.length));
-        if (content === null) return respond(res, 404, { error: 'not_found' });
-        res.writeHead(200, {
-          'content-type': typeof content === 'string' ? 'text/html; charset=utf-8' : 'image/jpeg',
-          'cache-control': 'no-store',
-          'x-content-type-options': 'nosniff',
-          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
-        });
-        return res.end(content);
+        const current = req.url ?? path;
+        const [, , a, b, c, d] = path.split('/');
+        const notFound = () => respond(res, 404, { error: 'not_found' });
+        const page = (panel: Panel, drawerPanel?: Panel) => html(res, ministryShell(active, nav, current, panel.options.title, panel.page(), { drawer: drawerPanel?.drawer() }));
+        if (!a) return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts)));
+        if (a === 'districts' && !c) {
+          if (!oversight) return notFound();
+          const temples = await oversight.list(active);
+          const list = districtsPanel(active, temples);
+          if (!b) return page(list);
+          const temple = temples.find(item => item.id === decodeURIComponent(b));
+          const detail = query.get('detail');
+          if (!temple || (detail && !['inspection', 'exceptions'].includes(detail))) return notFound();
+          return page(list, templeDrawer(temple, detail));
+        }
+        if (a === 'registry' && !d) {
+          if (!registry || !caps.registry) return notFound();
+          const overview = await registry.overview(session);
+          const view = b === 'onboard' && !c ? 'onboard' : null;
+          if (b && b !== 'onboard' && !((b === 'temples' || b === 'changes') && c)) return notFound();
+          const rendered = ministryRegistryDrawer({
+            permissions: active.permissions, view, temples: overview.temples, pending: overview.pending, jurisdictions: overview.jurisdictions,
+            scopeLabel: overview.scope.stateScope + (overview.scope.jurisdiction ? ' · ' + overview.scope.jurisdiction : ''),
+            temple: b === 'temples' ? await registry.temple(session, decodeURIComponent(c)) : undefined,
+            change: b === 'changes' ? await registry.pendingOnboarding(session, decodeURIComponent(c)) : undefined,
+          });
+          return rendered ? page(rendered) : notFound();
+        }
+        if (a === 'catalogue' && !d) {
+          if (!offerings || !caps.catalogue) return notFound();
+          const reviewer = active.permissions.includes('catalogue.offering.review');
+          const definitions = active.permissions.includes('catalogue.definition.publish') ? await offerings.definitionsFor(session) : [];
+          if (b && !((b === 'publish' && !c) || ((b === 'definitions' || b === 'offerings') && c))) return notFound();
+          const definitionId = b === 'definitions' ? decodeURIComponent(c) : null;
+          const chosen = definitionId ? definitions.find(x => x.id === definitionId) : undefined;
+          if (definitionId && !chosen) return notFound();
+          const rendered = ministryCatalogueDrawer({
+            permissions: active.permissions, view: b === 'publish' ? 'publish' : null, definitions, queue: reviewer ? await offerings.queue(session) : [],
+            scopeLabel: active.institution + (active.jurisdiction ? ' · ' + active.jurisdiction : ''), offering: b === 'offerings' ? decodeURIComponent(c) : null,
+            definition: chosen ? { definition: chosen, versions: await offerings.versions(chosen.id) } : undefined,
+          });
+          return rendered ? page(rendered) : notFound();
+        }
+        if (a === 'modules' && b && !c) {
+          const rendered = modulePanel(active, b);
+          return rendered ? page(rendered) : notFound();
+        }
+        if (a === 'access' && !c) {
+          const profile = { ...active, permissions: active.permissions } as Parameters<typeof accessPanel>[0];
+          if (!b) return page(accessPanel(profile, scopeOf(active), 'ministry'));
+          const area = decodeURIComponent(b);
+          const areaPage = areaPanel(profile, area, scopeOf(active), 'ministry');
+          if (!areaPage) return notFound();
+          const permission = query.get('permission');
+          if (!permission) return page(areaPage);
+          const detail = permissionPanel(profile, area, permission, 'ministry');
+          return detail ? page(areaPage, detail) : notFound();
+        }
+        return notFound();
+      }
+      // Audit lineage of one booking and the reporting reconciliation, for an auditor of that temple (same scope rule as the audit pack).
+      if (req.method === 'GET' && deviceAdmin && path === '/v1/devices') return respond(res, 200, await deviceAdmin.overview(session));
+      if (req.method === 'GET' && gateDevices && path === '/v1/gate-devices') return respond(res, 200, await gateDevices.overview(session));
+      if (req.method === 'GET' && evidence && (path === '/v1/audit/lineage' || path === '/audit/lineage' || path === '/v1/audit/reporting')) {
+        const read = await auditRead(access, evidence, session, 'audit.read');
+        const query = new URLSearchParams(req.url?.split('?')[1]);
+        if (path === '/audit/lineage' && !query.get('receipt')) return html(res, await auditShell(session, req.url ?? path, lineageLookup(read.active!.institution)));
+        const mart = reporting ? await reporting.rows().catch(() => null) : null;
+        const totals = mart && read.active ? martTotals(read.visible, mart, read.active.institution) : null;
+        if (path === '/v1/audit/reporting') return respond(res, 200, { chainOk: read.chain.ok, totals, martConnected: !!mart });
+        const trace = traceReceipt(read.visible, query.get('receipt') ?? '', mart ?? undefined);
+        if (!trace) {
+          if (path === '/audit/lineage') return html(res, await auditShell(session, req.url ?? path, lineageLookup(read.active!.institution, true)), 404);
+          return respond(res, 404, { error: 'not_found' });
+        }
+        if (path === '/v1/audit/lineage') return respond(res, 200, { chainOk: read.chain.ok, trace, totals });
+        return html(res, await auditShell(session, req.url ?? path, lineagePage(read.active!.institution, read.chain.ok, trace, totals)));
+      }
+      if (req.method === 'POST' && reporting?.dev && (path === '/v1/dev/mart/forward' || path === '/v1/dev/mart/replay')) {
+        await access.profile(session);   // a signed-in session only; demo-only controls
+        const body = await json(req);
+        return respond(res, 200, path === '/v1/dev/mart/forward' ? await reporting.dev.forward(typeof body.failNext === 'number' ? body.failNext : 0) : { replayMarked: await reporting.dev.replay() });
       }
       if (req.method === 'GET' && evidence && (path === '/audit' || path === '/v1/audit/events' || path === '/v1/audit/pack')) {
         const read = await auditRead(access, evidence, session, path === '/v1/audit/pack' ? 'audit.export' : 'audit.read');
@@ -124,12 +489,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return res.end(JSON.stringify(pack));
         }
         if (path === '/v1/audit/events') return respond(res, 200, { chainOk: read.chain.ok, events: read.visible });
-        const selected = new URLSearchParams(req.url?.split('?')[1]).get('event');
-        const page = auditPage(read, selected === null ? null : Number(selected));
-        if (page === null) return respond(res, 404, { error: 'not_found' });
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
-          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
-        return res.end(page);
+        const query = new URLSearchParams(req.url?.split('?')[1]);
+        const selected = query.get('event');
+        const filters = { outcome: query.get('outcome') ?? undefined, action: query.get('action')?.slice(0, 80) || undefined, actor: query.get('actor')?.slice(0, 80) || undefined };
+        const rendered = auditPage(read, selected === null ? null : Number(selected), filters);
+        if (rendered === null) return respond(res, 404, { error: 'not_found' });
+        return html(res, await auditShell(session, req.url ?? path, rendered.panel, rendered.drawer));
       }
       // Readiness: dependencies (database, evidence indexes) answer. /healthz stays a pure liveness probe.
       if (req.method === 'GET' && path === '/readyz') {
@@ -137,8 +502,45 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return respond(res, ok ? 200 : 503, { ready: ok });
       }
       if (req.method === 'GET' && path === '/healthz') return respond(res, 200, { ok: true });
-      if (req.method === 'GET' && path === '/v1/session') return respond(res, 200, await access.profile(session));
+      if (req.method === 'GET' && path === '/internal/outbox-status') {
+        // Only a direct loopback connection with no proxy forwarding headers (a reverse proxy would make every caller look local).
+        const remote = req.socket?.remoteAddress ?? '';
+        const direct = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote) && !req.headers['x-forwarded-for'] && !req.headers.forwarded && !req.headers['x-real-ip'];
+        if (!outboxStatus || !direct) return respond(res, 404, { error: 'not_found' });
+        return respond(res, 200, await outboxStatus());
+      }
+      if (req.method === 'GET' && path === '/v1/session') {
+        // Temple assignments carry the registry display name for the assignment chooser (names only; scope is unchanged).
+        const profile = await access.profile(session);
+        const names = new Map<string, string>();
+        if (registry) for (const a of profile.assignments) if (a.workspace === 'temple' && !names.has(a.institution)) {
+          const record = await registry.settings(a.institution).catch(() => null);
+          if (record?.name) names.set(a.institution, record.name);
+        }
+        return respond(res, 200, { ...profile, assignments: profile.assignments.map(a => names.has(a.institution) ? { ...a, displayName: names.get(a.institution) } : a) });
+      }
       if (req.method !== 'POST') return respond(res, 404, { error: 'not_found' });
+      // Payment provider callback (server to server, no staff session or browser origin). Authenticated by an HMAC over the raw body.
+      if (path === '/v1/payments/simulator/callback' && bookings?.simulatorEnabled) {
+        if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
+        const chunks: Buffer[] = [];
+        let length = 0;
+        for await (const chunk of req) { length += chunk.length; if (length > 16384) throw new AccessError(413, 'request_too_large'); chunks.push(chunk); }
+        const signature = req.headers['x-myprayer-signature'];
+        const result = await bookings.callback(Buffer.concat(chunks).toString('utf8'), typeof signature === 'string' ? signature : undefined);
+        return respond(res, result.status, result.body);
+      }
+      // Print agents (server to server, no staff session or browser origin). Enrollment by one-time code; then a bearer token.
+      if (path?.startsWith('/v1/print-agent/') && printAgents) {
+        if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
+        const body = await json(req);
+        const auth = req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{40,64})$/)?.[1];
+        if (path === '/v1/print-agent/enroll') return respond(res, 201, await printAgents.enroll(body));
+        if (path === '/v1/print-agent/lease') return respond(res, 200, await printAgents.lease(auth));
+        if (path === '/v1/print-agent/dispatching') return respond(res, 200, await printAgents.dispatching(auth, body));
+        if (path === '/v1/print-agent/report') return respond(res, 200, await printAgents.report(auth, body));
+        return respond(res, 404, { error: 'not_found' });
+      }
       if (req.headers.origin !== portalOrigin) throw new AccessError(403, 'origin_denied');
 
       if (path !== '/v1/sign-out') access.assertAvailable();
@@ -226,6 +628,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           await access.revokeDelegation(session, field(body.account, 160), field(body.assignment, 160));
           return respond(res, 200, { revoked: true });
         }
+        case '/v1/policies/propose':
+        case '/v1/policies/decide': {
+          if (!policies) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/policies/propose') {
+            const proposed = await policies.propose(session, body);
+            return respond(res, 'replayed' in proposed ? 200 : 201, { policy: proposed, drawerUrl: policiesUrl });
+          }
+          return respond(res, 200, { policy: await policies.decide(session, body), drawerUrl: policiesUrl });
+        }
         case '/v1/roster/propose': {
           const body = await json(req);
           const contract = body.contract && typeof body.contract === 'object' && !Array.isArray(body.contract) ? body.contract as Record<string, unknown> : undefined;
@@ -243,6 +655,223 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const body = await json(req);
           await access.revokeAssignment(session, field(body.account, 160), field(body.assignment, 160), field(body.reason, 40) as 'offboarding');
           return respond(res, 200, { revoked: true });
+        }
+        case '/v1/ticketing/items/setting':
+        case '/v1/ticketing/items/setting/decide': {
+          if (!ticketing) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const result = await (path.endsWith('/decide') ? ticketing.decideSetting(session, body) : ticketing.changeSetting(session, body));
+          return respond(res, 200, { setting: result, drawerUrl: itemUrl(result.id) });
+        }
+        case '/v1/ticketing/items':
+        case '/v1/ticketing/tariffs':
+        case '/v1/ticketing/tariffs/approve': {
+          if (!ticketing) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/ticketing/items') {
+            const item = await ticketing.create(session, body);
+            return respond(res, 201, { item, drawerUrl: itemUrl(item.id) });
+          }
+          const approval = path.endsWith('/approve');
+          const tariff = await (approval ? ticketing.approve(session, body) : ticketing.propose(session, body));
+          return respond(res, approval ? 200 : 201, { tariff, drawerUrl: itemUrl(tariff.itemId) });
+        }
+        case '/v1/registry/temples':
+        case '/v1/registry/changes':
+        case '/v1/registry/changes/approve':
+        case '/v1/registry/changes/reject':
+        case '/v1/registry/changes/withdraw':
+        case '/v1/registry/module/request':
+        case '/v1/registry/module/setup':
+        case '/v1/registry/module/submit': {
+          if (!registry) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/registry/temples') {
+            const result = await registry.proposeOnboarding(session, body);
+            return respond(res, 201, { ...result, drawerUrl: changeUrl(result.change) });
+          }
+          if (path.startsWith('/v1/registry/module/')) {
+            const step = path.slice('/v1/registry/module/'.length);
+            const result = await (step === 'request' ? registry.request(session, body) : step === 'setup' ? registry.saveSetup(session, body) : registry.submit(session, body));
+            return respond(res, 200, { ...result, drawerUrl: templeSettingsUrl });
+          }
+          if (path === '/v1/registry/changes') {
+            const result = await registry.proposeTicketing(session, body);
+            return respond(res, 201, { ...result, drawerUrl: entryUrl(result.templeId) });
+          }
+          const result = path.endsWith('/approve') ? await registry.approve(session, body)
+            : path.endsWith('/reject') ? await registry.reject(session, body) : await registry.withdraw(session, body);
+          const { active } = await access.profile(session);
+          return respond(res, 200, { ...result, drawerUrl: active?.workspace === 'temple' ? templeSettingsUrl : entryUrl(result.templeId) });
+        }
+        case '/v1/admission/exceptions':
+        case '/v1/admission/exceptions/decide': {
+          if (!admission) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/admission/exceptions') return respond(res, 201, { exception: await admission.requestException(session, body), drawerUrl: exceptionsUrl });
+          return respond(res, 200, { exception: await admission.decideException(session, body), drawerUrl: exceptionsUrl });
+        }
+        case '/v1/gate-devices/quarantine/clear':
+          if (!gateDevices) throw new AccessError(404, 'not_found');
+          return respond(res, 200, await gateDevices.clearQuarantineLocal(session, await json(req)));
+        case '/v1/gate-devices/quarantine/resolve':
+          if (!gateDevices) throw new AccessError(404, 'not_found');
+          return respond(res, 200, { quarantine: await gateDevices.resolveQuarantine(session, await json(req)), drawerUrl: exceptionsUrl });
+        case '/v1/devices/printers/agent-code': {
+          if (!printAgents) throw new AccessError(404, 'not_found');
+          return respond(res, 201, await printAgents.issueCode(session, await json(req)));
+        }
+        case '/v1/gate-devices/codes':
+        case '/v1/gate-devices/codes/cancel':
+        case '/v1/gate-devices/rotate':
+        case '/v1/gate-devices/enroll':
+        case '/v1/gate-devices/revoke':
+        case '/v1/admission/batches': {
+          if (!gateDevices) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/gate-devices/codes') return respond(res, 201, await gateDevices.issueCode(session, body));
+          if (path === '/v1/gate-devices/codes/cancel') return respond(res, 200, { ...await gateDevices.cancelCode(session, body), drawerUrl: devicesUrl });
+          if (path === '/v1/gate-devices/rotate') { const device = await gateDevices.rotateKey(session, body); return respond(res, 200, { device }); }
+          if (path === '/v1/gate-devices/enroll') return respond(res, 201, { device: await gateDevices.enroll(session, body) });
+          if (path === '/v1/gate-devices/revoke') return respond(res, 200, { device: await gateDevices.revoke(session, body), drawerUrl: devicesUrl });
+          return respond(res, 200, await gateDevices.submitBatch(session, body));
+        }
+        case '/v1/devices/counters':
+        case '/v1/devices/printers':
+        case '/v1/devices/printers/assign':
+        case '/v1/devices/status': {
+          if (!deviceAdmin) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const result = path === '/v1/devices/counters' ? { counter: await deviceAdmin.registerCounter(session, body) }
+            : path === '/v1/devices/printers' ? { printer: await deviceAdmin.registerPrinter(session, body) }
+            : path === '/v1/devices/printers/assign' ? { printer: await deviceAdmin.assignPrinter(session, body) }
+            : { device: await deviceAdmin.setStatus(session, body) };
+          return respond(res, path.endsWith('/counters') || path.endsWith('/printers') ? 201 : 200, { ...result, drawerUrl: devicesUrl });
+        }
+        case '/v1/refunds/request':
+        case '/v1/refunds/decide':
+        case '/v1/refunds/retry':
+        case '/v1/dev/refund-provider/next': {
+          if (!refunds || !bookings) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/dev/refund-provider/next') {
+            if (!refunds.scriptProvider || !['refunded', 'decline', 'timeout_after_payout'].includes(String(body.outcome))) throw new AccessError(404, 'not_found');
+            refunds.scriptProvider(String(body.outcome));
+            return respond(res, 200, { scripted: body.outcome });
+          }
+          if (path === '/v1/refunds/request') {
+            const refund = await refunds.request(session, body);
+            const hold = await bookings.holdForOrder(session, refund.orderId);
+            return respond(res, 201, { refund, ...(hold ? { drawerUrl: holdUrl(hold) } : {}) });
+          }
+          const refund = path === '/v1/refunds/decide' ? await refunds.decide(session, body) : await refunds.retry(session, body);
+          return respond(res, 200, { refund, drawerUrl: refundsUrl });
+        }
+        case '/v1/admission/scan':
+        case '/v1/admission/replay': {
+          if (!admission) throw new AccessError(404, 'not_found');
+          const body = await json(req, 200000);
+          return respond(res, 200, path === '/v1/admission/scan' ? await admission.scan(session, body) : await admission.replay(session, body));
+        }
+        case '/v1/ticketing/receipts/image': {
+          // Raw image body (not JSON): read at most the size limit plus one byte, so an oversized upload is refused (and audited) without
+          // buffering it. The upload is validated, decoded and re-encoded server-side (src/receipt-image-process.ts); it is never stored.
+          if (!printing || !bookings) throw new AccessError(404, 'not_found');
+          const declared = req.headers['content-type']?.split(';')[0].trim().toLowerCase() ?? '';
+          const chunks: Buffer[] = [];
+          let length = 0;
+          const cap = printing.imageLimits.maxBytes + 1;
+          for await (const chunk of req as AsyncIterable<Buffer>) {
+            const room = cap - length;
+            if (room <= 0) break;
+            chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+            length += Math.min(chunk.length, room);
+          }
+          const receiptRef = new URL(req.url ?? '', 'http://local').searchParams.get('receipt');
+          const result = await printing.attachImage(session, receiptRef, declared, Buffer.concat(chunks));
+          const receipt = await bookings.holdForOrder(session, result.orderId);
+          return respond(res, result.replayed ? 200 : 201, { image: { version: result.image.version, width: result.image.width, height: result.image.height,
+            size: result.image.size, contentType: result.image.contentType }, replayed: result.replayed, ...(receipt ? { drawerUrl: holdUrl(receipt) } : {}) });
+        }
+        case '/v1/ticketing/prints':
+        case '/v1/ticketing/reprints':
+        case '/v1/ticketing/reprints/decide':
+        case '/v1/ticketing/reprints/print':
+        case '/v1/ticketing/print-jobs/retry':
+        case '/v1/dev/test-printer/next': {
+          if (!printing || !bookings) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/ticketing/reprints/decide') {
+            const request = await printing.decideReprint(session, body);
+            return respond(res, 200, { request, drawerUrl: reprintsUrl });
+          }
+          if (path === '/v1/dev/test-printer/next') return respond(res, 200, await printing.scriptTestPrinter(session, body));
+          const result = path === '/v1/ticketing/prints' ? await printing.printOriginals(session, body)
+            : path === '/v1/ticketing/reprints/print' ? await printing.printReprint(session, body)
+            : path === '/v1/ticketing/print-jobs/retry' ? await printing.retryJob(session, body)
+            : { request: await printing.requestReprint(session, body) };
+          const orderId = 'batch' in result ? result.batch.orderId : 'request' in result ? result.request.orderId : result.job.orderId;
+          const hold = await bookings.holdForOrder(session, orderId);
+          // A print job that reached the printer but failed is still a recorded job (2xx); the body carries its status.
+          return respond(res, 'batch' in result && result.replayed ? 200 : 201, { ...result, ...(hold ? { drawerUrl: holdUrl(hold) } : {}) });
+        }
+        case '/v1/ticketing/orders':
+        case '/v1/dev/payment-simulator': {
+          if (!bookings) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/ticketing/orders') {
+            const order = await bookings.createOrder(session, body);
+            return respond(res, 201, { order, drawerUrl: holdUrl(order.holdId) });
+          }
+          const result = await bookings.simulate(session, body);
+          const order = typeof body.order === 'string' ? await bookings.holdForOrder(session, body.order) : null;
+          return respond(res, result.status, { ...result.body, ...(order ? { drawerUrl: holdUrl(order) } : {}) });
+        }
+        case '/v1/ticketing/slots':
+        case '/v1/ticketing/slots/update':
+        case '/v1/ticketing/holds':
+        case '/v1/ticketing/holds/release': {
+          if (!slots) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/ticketing/slots') {
+            const slot = await slots.createSlot(session, body);
+            return respond(res, 201, { slot, drawerUrl: slotsUrl(slot.itemId) });
+          }
+          if (path === '/v1/ticketing/slots/update') {
+            const result = await slots.updateSlot(session, body);
+            return respond(res, 200, { ...result, drawerUrl: slotUrl(result.slot) });
+          }
+          if (path === '/v1/ticketing/holds') {
+            const result = await slots.createHold(session, body);
+            return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: holdUrl(result.hold.id) });
+          }
+          return respond(res, 200, { ...await slots.releaseHold(session, body), drawerUrl: counterUrl });
+        }
+        case '/v1/catalogue/definitions':
+        case '/v1/catalogue/definitions/withdraw':
+        case '/v1/catalogue/offerings/adopt':
+        case '/v1/catalogue/offerings/submit':
+        case '/v1/catalogue/offerings/review': {
+          if (!offerings) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          if (path === '/v1/catalogue/definitions') {
+            const result = await offerings.publish(session, body);
+            return respond(res, 201, { ...result, drawerUrl: definitionUrl(result.definition) });
+          }
+          if (path === '/v1/catalogue/definitions/withdraw') {
+            const result = await offerings.withdrawDefinition(session, body);
+            return respond(res, 200, { ...result, drawerUrl: definitionUrl(result.definition) });
+          }
+          if (path === '/v1/catalogue/offerings/adopt') {
+            const item = await offerings.adopt(session, body);
+            return respond(res, 201, { item, drawerUrl: itemUrl(item.id) });
+          }
+          if (path === '/v1/catalogue/offerings/submit') {
+            const result = await offerings.submit(session, body);
+            return respond(res, 200, { ...result, drawerUrl: itemUrl(result.item) });
+          }
+          const result = await offerings.decide(session, body);
+          return respond(res, 200, { ...result, drawerUrl: ministryCatalogueUrl });
         }
         case '/v1/access/check': {
           const body = await json(req);

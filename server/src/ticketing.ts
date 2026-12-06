@@ -1,0 +1,274 @@
+import { randomUUID } from 'node:crypto';
+import { AccessError } from './access.ts';
+import type { makeAccess } from './access.ts';
+import { redactText } from './evidence.ts';
+import type { EvidenceInput } from './evidence.ts';
+import { tenantEvent, ticketingRefusal } from './registry.ts';
+import type { TempleRecord } from './registry.ts';
+import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+import type { Resource, Scope } from './roles.ts';
+
+type TempleScope = Pick<Scope, 'institution' | 'jurisdiction'>;
+// Offering review state (see offerings.ts). Items written before the publication slice have no `review` and read as 'unreviewed'.
+// A decision entry names the exact submission it decided (`submission` = that submission's evidence event ID).
+export type ReviewEntry = { action: 'submit' | 'approve' | 'reject'; by: string; at: string; reason: string; eventId: string; authorityReference?: string; submission?: string };
+export type OfferingReview = { status: 'draft' | 'submitted' | 'approved' | 'rejected'; history: ReviewEntry[]; submission?: string };
+export type CatalogueItem = TempleScope & {
+  id: string; kind: 'darshan' | 'seva'; name: string;
+  // 'local': drafted by the temple, offered only after its own Ministry approval. 'statewide': the temple's own instance of a
+  // published statewide definition (common metadata); prices and schedules stay with the temple.
+  source?: 'local' | 'statewide'; definitionId?: string; definitionVersion?: number; review?: OfferingReview; createdBy?: string; createdAt?: string;
+  // "Image attachment required?" (absent = No). The value in effect is copied into each hold, and from there onto its order and receipt,
+  // so a later change never alters an existing transaction. A change to an offering that is (or has been) submitted for review needs an
+  // independent approver with authority (tariff.approve), like a tariff; a draft changes directly and goes through its catalogue review.
+  imageAttachmentRequired?: boolean;
+  settingsVersion?: number;
+  pendingSetting?: { imageAttachmentRequired: boolean; proposedBy: string; proposedAt: string; reason: string; eventId?: string };
+};
+export type Tariff = TempleScope & {
+  id: string; itemId: string; amountMinor: number; effectiveOn: string; proposedBy: string; proposedAt: string;
+  proposalReason: string; proposalEventId: string;
+  approval?: { by: string; at: string; reason: string; authorityReference: string };
+};
+export type CatalogueEntry = CatalogueItem & { tariffs: Tariff[]; effectiveTariffId: string | null };
+type NewTariff = Omit<Tariff, 'proposalEventId' | 'approval'>;
+// 'closed': the temple's module settings no longer allow this write, decided inside the write transaction (see TicketingStore).
+type WriteResult = 'saved' | 'conflict' | 'closed';
+export interface TicketingStore {
+  list(scope: TempleScope, id?: string): Promise<CatalogueItem[]>;
+  revisions(item: CatalogueItem): Promise<Tariff[]>;
+  item(id: string): Promise<CatalogueItem | null>;
+  tariff(id: string): Promise<Tariff | null>;
+  record(event: EvidenceInput): Promise<void>;
+  // Every write re-checks the module gate for (institution, kind) inside its own transaction and touches the temple's registry record,
+  // so it is linearized with any registry transition: a write cannot commit under settings that a committed transition has closed.
+  create(item: CatalogueItem, event: EvidenceInput): Promise<'saved' | 'closed'>;
+  propose(tariff: NewTariff, event: EvidenceInput, kind: string): Promise<WriteResult>;
+  approve(tariff: Tariff, approval: NonNullable<Tariff['approval']>, event: EvidenceInput, kind: string): Promise<WriteResult>;
+  // Compare-and-set on settingsVersion (absent = 0): applies the patch and bumps the version, or 'conflict'.
+  settings(item: CatalogueItem, patch: Partial<CatalogueItem>, event: EvidenceInput, kind: string): Promise<WriteResult>;
+}
+
+const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+const indiaCalendar = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
+export function localDay(date: Date) {
+  const parts = Object.fromEntries(indiaCalendar.formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+// Yes/No form values; absent = No.
+export const yesNo = (v: unknown) => v === undefined || v === '' || v === 'no' || v === false ? false : v === 'yes' || v === true ? true : null;
+const templeScope = ({ institution, jurisdiction }: TempleScope): TempleScope => ({ institution, ...(jurisdiction ? { jurisdiction } : {}) });
+const realDay = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+const clean = (value: unknown, max: number) => typeof value === 'string' && value.trim().length <= max ? value.trim() : '';
+function minorUnits(value: unknown) {
+  if (typeof value !== 'string' || !/^\d{1,9}(?:\.\d{1,2})?$/.test(value)) return null;
+  const [rupees, fraction = ''] = value.split('.');
+  return Number(rupees) * 100 + Number(fraction.padEnd(2, '0'));
+}
+
+type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
+type Operation = { actor: Actor; at: Date; action: string; correlation: string };
+
+// Module settings come from the temple registry. Writes need ticketing in setup or live and the item's kind enabled; reads are never gated.
+export type ModuleSettings = { settings(institution: string): Promise<Pick<TempleRecord, 'ticketing'> | null> };
+
+export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, modules: ModuleSettings, clock = () => new Date()) {
+  async function operation(session: string, action: string): Promise<Operation> {
+    return { actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() };
+  }
+
+  // Tenant-safe evidence: an attempt on another temple's record is recorded under the actor's own temple with only a digest of the
+  // reference, so neither temple's audit view or export carries the other temple's fields.
+  function event(op: Operation, outcome: EvidenceInput['outcome'], resource?: TempleScope, record?: string, detail?: EvidenceInput['detail']): EvidenceInput {
+    const { at, action, correlation } = op;
+    return tenantEvent(op.actor, { action, outcome, record, correlation, at, policyVersion, detail },
+      resource ? { id: resource.institution, jurisdiction: resource.jurisdiction } : undefined);
+  }
+
+  async function refuse(op: Operation, reason: string, status: number, resource?: TempleScope, record?: string, proposalEventId?: string): Promise<never> {
+    const base = event(op, 'denied', resource, record, { assignmentInstitution: op.actor.assignment?.institution });
+    await store.record({ ...base, reason, approvals: proposalEventId && !base.detail?.crossTenant ? [proposalEventId] : undefined });
+    throw new AccessError(status, status === 403 ? 'permission_denied' : reason);
+  }
+  // Called when the in-transaction gate found the module closed: report the current reason (the transition committed first).
+  async function closed(op: Operation, resource: TempleScope, kind: string, record?: string, proposalEventId?: string): Promise<never> {
+    const temple = await modules.settings(resource.institution);
+    const reason = ticketingRefusal(temple, kind) ?? 'ticketing_disabled';
+    await store.record({ ...event(op, 'denied', resource, record, { ticketingState: temple?.ticketing.state ?? 'not_registered', kind,
+      enabledKinds: temple?.ticketing.kinds ?? [], decidedInTransaction: true }), reason, approvals: proposalEventId ? [proposalEventId] : undefined });
+    throw new AccessError(409, reason);
+  }
+
+  async function permit<T extends Resource>(op: Operation, permission: string, resource: T | null | undefined, record?: string, proposalEventId?: string) {
+    const { assignment, personId } = op.actor;
+    if (assignment && resource) {
+      const decision = roleDecision(assignment, permission, resource, personId, op.at);
+      if (decision) return { resource, decision };
+    }
+    const reason = !assignment ? 'assignment_required'
+      : resource && (assignment.institution !== resource.institution || (assignment.jurisdiction && assignment.jurisdiction !== resource.jurisdiction))
+        ? 'temple_scope_mismatch'
+      : resource?.initiatorPersonId === personId && grantedPermissions(assignment).includes(permission) ? 'self_approval'
+      : 'permission_denied';
+    return refuse(op, reason, 403, resource ?? undefined, record, proposalEventId);
+  }
+
+  async function persist<T>(audit: EvidenceInput, write: () => Promise<T>) {
+    try { return await write(); }
+    catch (error) {
+      // A driver error can leave the commit result unknown. Keep that distinct from an audited refusal.
+      await store.record({ ...audit, outcome: 'failed', reason: 'write_unconfirmed' }).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  async function gate(op: Operation, resource: TempleScope, kind: string, record?: string, proposalEventId?: string) {
+    const temple = await modules.settings(resource.institution);
+    const reason = ticketingRefusal(temple, kind);
+    if (reason) {
+      await store.record({
+        ...event(op, 'denied', resource, record, { ticketingState: temple?.ticketing.state ?? 'not_registered', kind, enabledKinds: temple?.ticketing.kinds ?? [] }),
+        reason, approvals: proposalEventId ? [proposalEventId] : undefined,
+      });
+      throw new AccessError(409, reason);
+    }
+  }
+
+  return {
+    async catalogue(session: string, itemId?: string): Promise<CatalogueEntry[]> {
+      const op = await operation(session, 'ticketing.catalogue.read');
+      const scope = op.actor.assignment;
+      const permission = scope && grantedPermissions(scope).includes('tariff.propose') ? 'tariff.propose' : 'tariff.read';
+      const { resource } = await permit(op, permission, scope && templeScope(scope));
+      const items = await store.list(resource, itemId);
+      // A direct reference to another temple's item reads as "not found" to the caller; the attempt is evidenced against the targeted temple.
+      if (itemId && !items.length) {
+        const foreign = idPattern.test(itemId) ? await store.item(itemId) : null;
+        if (foreign) {
+          await store.record({ ...event(op, 'denied', foreign, itemId), reason: 'temple_scope_mismatch' });
+          return [];
+        }
+      }
+      const today = localDay(op.at);
+      const entries = await Promise.all(items.map(async item => {
+        const tariffs = itemId ? await store.revisions(item) : [];
+        const sorted = tariffs.sort((a, b) => b.effectiveOn.localeCompare(a.effectiveOn));
+        return { ...item, tariffs: sorted, effectiveTariffId: sorted.find(tariff => tariff.approval && tariff.effectiveOn <= today)?.id ?? null };
+      }));
+      await store.record(event(op, 'allowed', undefined, entries[0]?.id === itemId ? itemId : undefined, { count: entries.length }));
+      return entries;
+    },
+
+    async create(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.item.create');
+      const scope = op.actor.assignment;
+      const { resource } = await permit(op, 'tariff.propose', scope && templeScope(scope));
+      const name = clean(body.name, 120);
+      const { kind } = body;
+      if (!name || (kind !== 'darshan' && kind !== 'seva')) return refuse(op, 'invalid_item', 400);
+      await gate(op, resource, kind);
+      const imageRequired = yesNo(body.imageAttachmentRequired);
+      if (imageRequired === null) return refuse(op, 'invalid_item', 400);
+      const item: CatalogueItem = { id: randomUUID(), ...resource, kind, name, source: 'local', review: { status: 'draft', history: [] },
+        createdBy: op.actor.personId, createdAt: op.at.toISOString(), imageAttachmentRequired: imageRequired, settingsVersion: 0 };
+      const audit = event(op, 'allowed', item, item.id, { kind, imageAttachmentRequired: imageRequired });
+      if (await persist(audit, () => store.create(item, audit)) === 'closed') return closed(op, resource, kind);
+      return item;
+    },
+
+    // Edit "Image attachment required?". The executive officer (tariff.propose, own temple) changes it. A draft or rejected local offering
+    // changes at once (it is reviewed again before sale); any other offering records a pending change that an independent appointed
+    // administrator with authority approves or rejects (decideSetting). One pending change at a time; the value in effect is unchanged
+    // until approval. Existing holds, orders and receipts keep the value they were made under.
+    async changeSetting(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.item.setting.propose');
+      const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
+      const found = itemId ? await store.item(itemId) : null;
+      const { resource: item } = await permit(op, 'tariff.propose', found, itemId);
+      const value = yesNo(body.imageAttachmentRequired);
+      const reason = clean(body.reason, 250);
+      if (value === null) return refuse(op, 'invalid_setting', 400, item, item.id);
+      if (!reason) return refuse(op, 'invalid_setting_reason', 400, item, item.id);
+      if (item.pendingSetting) return refuse(op, 'setting_change_pending', 409, item, item.id);
+      if (!!item.imageAttachmentRequired === value) return refuse(op, 'setting_unchanged', 409, item, item.id);
+      await gate(op, item, item.kind, item.id);
+      const direct = item.source !== 'statewide' && (item.review?.status === 'draft' || item.review?.status === 'rejected');
+      const detail = { kind: item.kind, from: !!item.imageAttachmentRequired, to: value, applied: direct, decisionReason: redactText(reason) };
+      const audit = event(op, 'allowed', item, item.id, detail);
+      const patch: Partial<CatalogueItem> = direct ? { imageAttachmentRequired: value }
+        : { pendingSetting: { imageAttachmentRequired: value, proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), reason } };
+      const written = await persist(audit, () => store.settings(item, patch, audit, item.kind));
+      if (written === 'closed') return closed(op, item, item.kind, item.id);
+      if (written === 'conflict') return refuse(op, 'setting_changed_meanwhile', 409, item, item.id);
+      return { id: item.id, imageAttachmentRequired: direct ? value : !!item.imageAttachmentRequired, pending: direct ? null : value, applied: direct };
+    },
+    async decideSetting(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.item.setting.decide');
+      const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
+      const found = itemId ? await store.item(itemId) : null;
+      const pending = found?.pendingSetting;
+      const { resource: item, decision: authority } = await permit(op, 'tariff.approve', found && { ...found, initiatorPersonId: pending?.proposedBy ?? 'none', amountMinor: 0 }, itemId);
+      const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
+      const reason = clean(body.reason, 250);
+      if (!decision || !reason) return refuse(op, 'invalid_approval_reason', 400, item, item.id);
+      if (!pending) return refuse(op, 'no_setting_change_pending', 409, item, item.id);
+      await gate(op, item, item.kind, item.id);
+      const audit = event(op, 'allowed', item, item.id, { kind: item.kind, decision, from: !!item.imageAttachmentRequired, to: pending.imageAttachmentRequired,
+        proposedBy: pending.proposedBy, authorityReference: redactText(authority.authorityReference ?? ''), decisionReason: redactText(reason) });
+      const patch: Partial<CatalogueItem> = { pendingSetting: undefined, ...(decision === 'approve' ? { imageAttachmentRequired: pending.imageAttachmentRequired } : {}) };
+      const written = await persist(audit, () => store.settings(item, patch, audit, item.kind));
+      if (written === 'closed') return closed(op, item, item.kind, item.id);
+      if (written === 'conflict') return refuse(op, 'setting_changed_meanwhile', 409, item, item.id);
+      return { id: item.id, decision, imageAttachmentRequired: decision === 'approve' ? pending.imageAttachmentRequired : !!item.imageAttachmentRequired };
+    },
+
+    async propose(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.tariff.propose');
+      const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
+      const { resource: item } = await permit(op, 'tariff.propose', itemId ? await store.item(itemId) : null, itemId);
+      const amountMinor = minorUnits(body.amount);
+      const proposalReason = clean(body.reason, 250);
+      if (amountMinor === null || !proposalReason || !realDay(body.effectiveOn) || body.effectiveOn < localDay(op.at)) {
+        return refuse(op, 'invalid_tariff', 400, item, itemId);
+      }
+      await gate(op, item, item.kind, itemId);
+      const tariff: NewTariff = {
+        id: randomUUID(), itemId: item.id, ...templeScope(item), amountMinor,
+        effectiveOn: body.effectiveOn, proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), proposalReason,
+      };
+      const audit = event(op, 'allowed', tariff, tariff.id, { itemId, amountMinor, effectiveOn: tariff.effectiveOn, proposalReason: redactText(proposalReason) });
+      const written = await persist(audit, () => store.propose(tariff, audit, item.kind));
+      if (written === 'closed') return closed(op, item, item.kind, itemId);
+      if (written === 'conflict') return refuse(op, 'effective_date_already_proposed', 409, tariff, itemId);
+      return { id: tariff.id, itemId: tariff.itemId };
+    },
+
+    async approve(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.tariff.approve');
+      const tariffId = typeof body.tariff === 'string' && idPattern.test(body.tariff) ? body.tariff : undefined;
+      const pending = tariffId ? await store.tariff(tariffId) : null;
+      const { resource: tariff, decision } = await permit(op, 'tariff.approve',
+        pending && { ...pending, initiatorPersonId: pending.proposedBy }, tariffId, pending?.proposalEventId);
+      const reason = clean(body.reason, 250);
+      if (!reason) return refuse(op, 'invalid_approval_reason', 400, tariff, tariffId, tariff.proposalEventId);
+      if (tariff.approval) return refuse(op, 'tariff_already_approved', 409, tariff, tariffId, tariff.proposalEventId);
+      if (tariff.effectiveOn < localDay(op.at)) return refuse(op, 'effective_date_passed', 409, tariff, tariffId, tariff.proposalEventId);
+      const item = await store.item(tariff.itemId);
+      await gate(op, tariff, item?.kind ?? 'unknown', tariffId, tariff.proposalEventId);
+      const approval = { by: op.actor.personId, at: op.at.toISOString(), authorityReference: decision.authorityReference!, reason };
+      const audit = {
+        ...event(op, 'allowed', tariff, tariffId, { itemId: tariff.itemId, amountMinor: tariff.amountMinor, effectiveOn: tariff.effectiveOn,
+          authorityReference: redactText(approval.authorityReference), decisionReason: redactText(reason) }),
+        approvals: [tariff.proposalEventId],
+      };
+      const written = await persist(audit, () => store.approve(tariff, approval, audit, item?.kind ?? 'unknown'));
+      if (written === 'closed') return closed(op, tariff, item?.kind ?? 'unknown', tariffId, tariff.proposalEventId);
+      if (written === 'conflict') return refuse(op, 'tariff_already_approved', 409, tariff, tariffId, tariff.proposalEventId);
+      return { id: tariff.id, itemId: tariff.itemId };
+    },
+  };
+}

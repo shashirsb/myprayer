@@ -5,16 +5,61 @@ import puppeteer from 'puppeteer-core';
 
 const base = process.env.DEMO_URL ?? 'http://localhost:8090';
 const login = process.env.DEMO_LOGIN ?? 'demo', password = process.env.DEMO_PASSWORD ?? 'Demo-Local-Only-2026';
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_BIN ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_BIN ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const results = [];
-const check = async (name, fn) => { try { await fn(); results.push({ name, ok: true }); } catch (error) { results.push({ name, ok: false, error: String(error.message).slice(0, 300) }); } };
+// ONLY=<text> runs just the checks whose name contains it (for focused local reruns); the full run is the default.
+const check = async (name, fn) => { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; try { await fn(); results.push({ name, ok: true }); } catch (error) { results.push({ name, ok: false, error: String(error.message).slice(0, 300) + (error.stack ? " @ " + (error.stack.split("\n").find(l => l.includes("test-ui.mjs")) ?? "").trim() : "") }); } };
 const imagesOk = page => page.evaluate(() => [...document.images].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 && i.naturalHeight > 0 })));
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// Gate admission is limited to each ticket's booked slot (IST, exact window, server clock), and the demo runs on real time. A gate check
+// therefore books a slot that starts at the next whole IST minute at least `leadMs` away, today, and waits for it to open.
+const istParts = ms => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` }; };
+// Slots cannot cross IST midnight: late in the evening a longer slot is shortened to end at 23:59 IST, keeping at least `minMinutes`.
+const soonSlot = (leadMs, minutes, minMinutes = Math.min(minutes, 10)) => {
+  const opensAt = Math.ceil((Date.now() + leadMs) / 60000) * 60000;
+  let closesAt = opensAt + minutes * 60000;
+  const start = istParts(opensAt);
+  if (istParts(closesAt).date !== start.date) closesAt = Date.parse(start.date + 'T23:59:00+05:30');
+  if (closesAt - opensAt < minMinutes * 60000 || istParts(closesAt).date !== start.date) throw new Error('too close to IST midnight for a ' + minMinutes + '-minute test slot; run again after 00:15 IST');
+  return { date: start.date, start: start.time, end: istParts(closesAt).time, opensAt, closesAt };
+};
+// Offline scans are confirmed only from an enrolled gate device: device support issues a one-time code, gate staff enter it in the
+// gate drawer, and the browser keeps its own private key (IndexedDB). `support` is a page signed in as device support.
+async function enrollGate(support, gate, gateId) {
+  const issued = await support.evaluate(async g => { const r = await fetch('/v1/gate-devices/codes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gate: g, name: 'Browser tablet ' + g }) }); return r.json(); }, gateId);
+  assert.ok(issued.code, JSON.stringify(issued));
+  await gate.waitForSelector('#main [data-gate] [data-gate-enroll]:not([hidden])');
+  await gate.type('#main [data-gate] [data-gate-enroll] [name=code]', issued.code);
+  await gate.click('#main [data-gate] [data-gate-enroll] button[type=submit]');
+  await gate.waitForSelector('#main [data-gate] [data-gate-device-state][data-enrolled]');
+  return gate.$eval('#main [data-gate] [data-gate-device-state]', el => el.dataset.enrolled);
+}
+const waitUntil = async ms => { const d = ms - Date.now(); if (d > 0) await wait(d + 1500); };
+// Full-page navigation by clicking a link (primary workflows are pages; see docs/design/LAYOUT.md).
+const go = (page, selector) => Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click(selector)]);
+const main = '#main';
 
-async function signIn(page, assignment) {
+
+// Optional labelled screenshots and PDFs for review (SHOTS=<dir>, COMMIT=<sha>); no-ops otherwise. Sign-in screens are never captured.
+const SHOTS = process.env.SHOTS, COMMIT = process.env.COMMIT ?? 'working tree';
+async function shot(page, file, step) {
+  if (!SHOTS) return;
+  await page.evaluate(label => {
+    const d = document.createElement('div'); d.id = '__shot_label'; d.textContent = label;
+    d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#111;color:#fff;font:600 14px/1.4 system-ui,sans-serif;padding:8px 12px;opacity:.92';
+    (document.querySelector('dialog[open]') ?? document.body).appendChild(d);
+  }, `${step} · commit ${COMMIT} · local Chrome, synthetic data only`);
+  await page.screenshot({ path: `${SHOTS}/${file}.png`, fullPage: true });
+  await page.evaluate(() => document.getElementById('__shot_label')?.remove());
+}
+// Print media PDF without "background graphics", as a default browser print would produce.
+const pdf = (page, file) => SHOTS ? page.pdf({ path: `${SHOTS}/${file}.pdf`, printBackground: false, preferCSSPageSize: true }) : null;
+
+async function signIn(page, assignment, username = login) {
   await page.goto(base + '/staff/sign-in', { waitUntil: 'load' });
   await page.waitForSelector('#dev-form', { visible: true });
-  await page.type('#dev-form [name=login]', login); await page.type('#dev-form [name=password]', password);
+  await page.type('#dev-form [name=login]', username); await page.type('#dev-form [name=password]', password);
   await Promise.all([page.click('#dev-form button'), page.waitForSelector('#assignment-form select:not([hidden]) option', { })]);
   await page.select('#assignment-form select', assignment);
   await Promise.all([page.waitForNavigation({ waitUntil: 'load' }).catch(() => {}), page.click('#assignment-form button')]);
@@ -28,34 +73,48 @@ for (const [label, viewport] of [['desktop', { width: 1280, height: 800 }], ['mo
     const imgs = await imagesOk(page); assert.ok(imgs.length && imgs.every(i => i.ok), JSON.stringify(imgs));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); assert.equal(overflow, false);
   });
-  await check(label + ': temple workspace shows module imagery and the drawer opens, drills down, goes Back, and Escape restores focus', async () => {
+  await check(label + ': temple workspace: overview art loads, the sidebar reaches every module, and the contextual drawer keeps the page (Back, Escape, focus)', async () => {
     await signIn(page, 'temple-executive');
-    assert.match(page.url(), /\/temple/);
+    assert.match(page.url(), /\/temple$/);
     const imgs = await imagesOk(page); assert.ok(imgs.length >= 1 && imgs.every(i => i.ok), JSON.stringify(imgs));
-    const trigger = await page.$('a[data-opens-drawer]'); assert.ok(trigger, 'drawer trigger');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('h1').length), 1, 'one h1');
+    const narrow = viewport.width < 960;
+    if (narrow) {
+      // Off-canvas navigation: the menu button opens it, focus moves in, Escape closes it and focus returns to the button.
+      assert.equal(await page.$eval('#sidebar', el => el.getBoundingClientRect().right <= 0), true, 'sidebar starts off-canvas');
+      await page.focus('[data-menu-button]'); await page.keyboard.press('Enter'); await wait(250);
+      assert.equal(await page.evaluate(() => document.querySelector('#sidebar').contains(document.activeElement)), true, 'focus moves into the sidebar');
+      await page.keyboard.press('Escape'); await wait(250);
+      assert.equal(await page.evaluate(() => document.activeElement?.matches('[data-menu-button]') && !document.body.classList.contains('nav-open')), true, 'Escape closes the sidebar');
+      await page.click('[data-menu-button]'); await wait(250);
+    }
+    await page.click('#sidebar [data-nav-group="identity"] summary'); await wait(150);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('#sidebar a[href="/temple/access"]')]);
+    assert.equal(await page.$eval('#sidebar a[aria-current=page]', a => a.getAttribute('href')), '/temple/access', 'active navigation state');
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('main a[href="/temple/access/tariff"]')]);
+    const pageUrl = page.url();
+    const trigger = await page.$('main a[data-opens-drawer]'); assert.ok(trigger, 'drawer trigger');
     const scrollBefore = await page.evaluate(() => { scrollTo(0, 40); return scrollY; });
     await trigger.focus(); await page.keyboard.press('Enter');
     await page.waitForSelector('dialog[open]', { visible: true });
-    assert.equal(await page.evaluate(() => !!document.querySelector('dialog[open]') && document.activeElement.closest('dialog') !== null), true, 'focus moves into the drawer');
-    const url1 = page.url();
-    await page.click('dialog[open] a[data-drawer-link]'); await wait(400);
-    assert.notEqual(page.url(), url1, 'drill-down pushes a level');
-    assert.equal(await page.evaluate(() => !!document.querySelector('dialog[open] [data-drawer-back]')), true);
-    await page.click('dialog[open] [data-drawer-back]'); await wait(400);
-    assert.equal(page.url(), url1, 'Back returns to the first level');
-    assert.equal(await page.evaluate(() => scrollY), scrollBefore, 'page scroll preserved');
-    await page.click('dialog[open] a[data-drawer-link]'); await wait(300);
+    assert.equal(await page.evaluate(() => document.activeElement.closest('dialog') !== null), true, 'focus moves into the drawer');
+    assert.notEqual(page.url(), pageUrl, 'the drawer has its own URL');
     await page.goBack(); await wait(400);
-    assert.equal(page.url(), url1, 'browser Back steps out one level');
+    assert.equal(page.url(), pageUrl, 'browser Back closes the drawer');
+    assert.equal(await page.evaluate(() => !document.querySelector('dialog[open]')), true);
+    await trigger.focus(); await page.keyboard.press('Enter'); await page.waitForSelector('dialog[open]', { visible: true });
     await page.keyboard.press('Escape'); await wait(300);
     assert.equal(await page.evaluate(() => !document.querySelector('dialog[open]')), true, 'Escape closes');
+    assert.equal(page.url(), pageUrl);
     assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-opens-drawer')), true, 'focus returns to the trigger');
+    assert.equal(await page.evaluate(() => scrollY), scrollBefore, 'page scroll preserved');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, 'no horizontal page overflow');
   });
-  await check(label + ': deep link renders a drawer without script state and no uncaught errors', async () => {
-    await page.goto(base + '/temple', { waitUntil: 'load' });
-    const href = await page.$eval('a[data-opens-drawer]', a => a.getAttribute('href'));
+  await check(label + ': deep link renders the contextual drawer over its page without script state and no uncaught errors', async () => {
+    await page.goto(base + '/temple/access/tariff', { waitUntil: 'load' });
+    const href = await page.$eval('main a[data-opens-drawer]', a => a.getAttribute('href'));
     await page.goto(base + href, { waitUntil: 'load' }); await wait(400);
-    assert.equal(await page.evaluate(() => !!document.querySelector('dialog[open], [data-drawer]')), true);
+    assert.equal(await page.evaluate(() => !!document.querySelector('dialog[open]') && !!document.querySelector('main h1')), true);
     assert.deepEqual(errors, []);
   });
   await page.close();
@@ -65,8 +124,8 @@ await check('ministry: district view imagery loads and the temple drawer drills 
   await signIn(ministry, 'ministry-district');
   assert.match(ministry.url(), /\/ministry/);
   const imgs = await imagesOk(ministry); assert.ok(imgs.every(i => i.ok), JSON.stringify(imgs));
-  await ministry.goto(base + '/ministry?view=districts', { waitUntil: 'load' });
-  const opener = await ministry.$('a[data-opens-drawer]'); assert.ok(opener, 'temple row opener');
+  await ministry.goto(base + '/ministry/districts', { waitUntil: 'load' });
+  const opener = await ministry.$('main a[data-opens-drawer]'); assert.ok(opener, 'temple row opener');
   await opener.click(); await ministry.waitForSelector('dialog[open]', { visible: true });
   const links = await ministry.$$('dialog[open] a[data-drawer-link]'); assert.ok(links.length > 0);
 });
@@ -75,11 +134,1179 @@ await check('auditor: evidence list opens an event in the drawer with lineage, a
   await signIn(audit, 'auditor-state');
   await audit.goto(base + '/audit', { waitUntil: 'load' });
   assert.match(await audit.content(), /Chain verified/);
-  await audit.click('a[data-opens-drawer]'); await audit.waitForSelector('dialog[open]', { visible: true });
+  await audit.click('main a[data-opens-drawer]'); await audit.waitForSelector('dialog[open]', { visible: true });
   assert.match(await audit.$eval('dialog[open]', d => d.textContent), /Lineage/);
   const status = await audit.evaluate(async () => (await fetch('/v1/audit/pack')).status); assert.equal(status, 200);
   const other = await (await browser.createBrowserContext()).newPage(); await other.goto(base + '/audit', { waitUntil: 'load' });
   assert.match(await other.content(), /staff_session_required|"error"/); await other.close();
+});
+await check('ticketing: temple officer proposes on the item page and an independent administrator approves', async () => {
+  const proposerContext = await browser.createBrowserContext();
+  const approverContext = await browser.createBrowserContext();
+  const proposer = await proposerContext.newPage();
+  const approver = await approverContext.newPage();
+  const dialog = main;
+  const title = 'Browser test darshan ' + Date.now();
+  try {
+    await signIn(proposer, 'temple-executive');
+    await go(proposer, 'a[data-card="eticketing"]');
+    assert.equal(await proposer.$eval('#sidebar a[aria-current=page]', a => a.getAttribute('href')), '/temple/catalogue');
+    await go(proposer, dialog + ' a[href="/temple/catalogue/new"]');
+    await proposer.waitForSelector(dialog + ' form[action$="/v1/ticketing/items"] [name=name]');
+    await proposer.type(dialog + ' form[action$="/v1/ticketing/items"] [name=name]', title);
+    await Promise.all([proposer.waitForNavigation({ waitUntil: 'load' }), proposer.click(dialog + ' form[action$="/v1/ticketing/items"] button[type=submit]')]);
+    await proposer.waitForSelector(dialog + ' form[action$="/v1/ticketing/tariffs"] [name=amount]');
+    await proposer.type(dialog + ' form[action$="/v1/ticketing/tariffs"] [name=amount]', '125.50');
+    const effectiveOn = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+    await proposer.$eval(dialog + ' form[action$="/v1/ticketing/tariffs"] [name=effectiveOn]', (input, date) => { input.value = date; }, effectiveOn);
+    await proposer.type(dialog + ' form[action$="/v1/ticketing/tariffs"] [name=reason]', 'Synthetic browser proposal');
+    await proposer.click(dialog + ' form[action$="/v1/ticketing/tariffs"] button[type=submit]');
+    await proposer.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Awaiting approval'), {}, dialog);
+    assert.equal(await proposer.$eval('[data-page-status]', el => el.textContent), 'Saved', 'the in-place update is announced');
+    const url = proposer.url();
+    assert.match(url, /\/temple\/catalogue\/items\/[0-9a-f-]+$/, 'stable item URL');
+    await go(proposer, dialog + ' .crumb a');
+    await proposer.waitForFunction((selector, name) => [...document.querySelectorAll(selector + ' a')].some(a => a.textContent.includes(name)), {}, dialog, title);
+    await proposer.goBack({ waitUntil: 'load' });
+    assert.equal(proposer.url(), url, 'browser Back returns to the item page');
+
+    const approverLogin = process.env.DEMO_TARIFF_APPROVER ?? 'demo-tariff-approver';
+    await signIn(approver, 'appointed-administrator@kabbalamma-demo', approverLogin);
+    await approver.goto(url, { waitUntil: 'load' });
+    await approver.waitForSelector(dialog + ' form[action$="tariffs/approve"] [name=reason]');
+    await approver.type(dialog + ' form[action$="tariffs/approve"] [name=reason]', 'Synthetic browser decision');
+    await approver.click(dialog + ' form[action$="tariffs/approve"] button[type=submit]');
+    await approver.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('125.50 · Approved'), {}, dialog);
+    const approved = await approver.$eval(dialog, panel => panel.textContent);
+    assert.match(approved, /Synthetic browser decision/);
+    assert.ok(approved.includes(effectiveOn));
+    assert.doesNotMatch(approved, /Awaiting approval/);
+  } finally {
+    await proposerContext.close();
+    await approverContext.close();
+  }
+});
+
+await check('registry: operator onboards and proposes activation on the registry pages; only an in-district approver can approve; temple staff cannot reach it', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
+  const [operator, outsider, approver, officer] = await Promise.all(contexts.map(c => c.newPage()));
+  const dialog = main;
+  const opLogin = process.env.DEMO_REGISTRY_OPERATOR ?? 'demo-registry-operator', apLogin = process.env.DEMO_REGISTRY_APPROVER ?? 'demo-registry-approver';
+  const textOf = page => page.$eval(dialog, d => d.textContent.replace(/\s+/g, ' '));
+  const newId = 'browser-temple-' + Date.now().toString(36);
+  try {
+    await signIn(operator, 'registry-operator@ka-state-demo', opLogin);
+    await operator.goto(base + '/ministry', { waitUntil: 'load' });
+    await go(operator, 'a.card[href="/ministry/registry"]');
+    await operator.waitForSelector(dialog + ' a[href="/ministry/registry/onboard"]');
+    // Onboarding: a taken identifier is refused by the server and explained in the form; a new one waits for approval.
+    await go(operator, dialog + ' a[href="/ministry/registry/onboard"]');
+    await operator.waitForSelector(dialog + ' form[data-form="onboard"] [name=id]');
+    await operator.type(dialog + ' form[data-form="onboard"] [name=id]', 'kabbalamma-demo');
+    await operator.type(dialog + ' form[data-form="onboard"] [name=name]', 'Duplicate probe');
+    await operator.type(dialog + ' form[data-form="onboard"] [name=reason]', 'Synthetic duplicate');
+    await operator.click(dialog + ' form[data-form="onboard"] button[type=submit]');
+    await operator.waitForFunction(s => document.querySelector(s + ' [data-form-error]')?.textContent.includes('already registered'), {}, dialog);
+    await operator.$eval(dialog + ' form[data-form="onboard"] [name=id]', input => { input.value = ''; });
+    await operator.type(dialog + ' form[data-form="onboard"] [name=id]', newId);
+    await Promise.all([operator.waitForNavigation({ waitUntil: 'load' }), operator.click(dialog + ' form[data-form="onboard"] button[type=submit]')]);
+    await operator.waitForFunction(s => document.querySelector(s)?.textContent.includes('Awaiting decision'), {}, dialog);
+    assert.equal(await operator.$(dialog + ' form[action$="changes/approve"]'), null, 'the proposer has no approve control');
+    const onboardingUrl = operator.url();
+
+    // Activation proposal for a disabled temple: set-up with seva only.
+    await operator.goto(base + '/ministry?module=registry&entry=sample-b-demo', { waitUntil: 'load' });
+    await operator.waitForSelector(dialog + ' form[data-form="propose"] [name=state]');
+    await operator.select(dialog + ' form[data-form="propose"] [name=state]', 'configuring');
+    await operator.click(dialog + ' form[data-form="propose"] [name=seva]');
+    await operator.type(dialog + ' form[data-form="propose"] [name=reason]', 'Synthetic activation');
+    await operator.click(dialog + ' form[data-form="propose"] button[type=submit]');
+    await operator.waitForFunction(s => document.querySelector(s)?.textContent.includes('Awaiting decision'), {}, dialog);
+    const entryUrl = operator.url();
+    assert.match(entryUrl, /\/ministry\/registry\/temples\/sample-b-demo$/, 'legacy entry URL redirected to its stable path');
+
+    // Approver whose assignment covers another district: the temple and the pending onboarding do not exist for it.
+    await signIn(outsider, 'registry-approver@ka-state-demo@ka-dist-other', apLogin);
+    assert.equal((await outsider.goto(entryUrl, { waitUntil: 'load' })).status(), 404);
+    assert.equal((await outsider.goto(onboardingUrl, { waitUntil: 'load' })).status(), 404);
+    await outsider.goto(base + '/ministry?module=registry', { waitUntil: 'load' });
+    const outsiderList = await textOf(outsider);
+    assert.ok(outsiderList.includes('Other District Temple') && !outsiderList.includes('Sample Temple B'), outsiderList.slice(0, 200));
+
+    // In-district approver: approves both; the drawer shows before/after and the new state.
+    await signIn(approver, 'registry-approver@ka-state-demo@ka-dist-demo', apLogin);
+    for (const [url, after] of [[entryUrl, 'Configuring (staff drafts only) · seva'], [onboardingUrl, 'Approved']]) {
+      await approver.goto(url, { waitUntil: 'load' });
+      await approver.waitForSelector(dialog + ' form[action$="changes/approve"] [name=reason]');
+      await approver.type(dialog + ' form[action$="changes/approve"] [name=reason]', 'Synthetic decision');
+      await approver.click(dialog + ' form[action$="changes/approve"] button[type=submit]');
+      await approver.waitForFunction((s, text) => document.querySelector(s)?.textContent.includes(text) && !document.querySelector(s + ' form[action$="changes/approve"]'), {}, dialog, after);
+    }
+    assert.match(await textOf(approver), /Registry code\s*TR-KA-STATE-DEMO-\d{6}/, 'the onboarded temple received a public registry code');
+    const approved = await textOf(approver);
+    assert.match(approved, new RegExp(newId));
+    assert.match(approved, /Approved by\s*demo-registry-approver/);
+    await approver.goto(entryUrl, { waitUntil: 'load' });
+    const entry = await textOf(approver);
+    assert.match(entry, /E-ticketing\s*Configuring \(staff drafts only\) · seva/);
+    assert.match(entry, /Before\s*Not requested\s*After\s*Configuring/);
+
+    // Temple staff: settings drawer for their own temple only; ministry registry and registry API refused server-side.
+    // The product throttles password sign-in to 5 per login per minute; earlier checks used the shared 'demo' login, so wait out the window once.
+    await signIn(officer, 'temple-executive').catch(async () => { await wait(61000); await signIn(officer, 'temple-executive'); });
+    await go(officer, 'a[data-card="eticketing"]');
+    await go(officer, dialog + ' a[href="/temple/settings"]');
+    await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('Temple registry and modules'), {}, dialog);
+    const own = await textOf(officer);
+    assert.ok(own.includes('kabbalamma-demo') && !own.includes('sample-b-demo'));
+    assert.equal((await officer.goto(base + '/ministry?module=registry&entry=sample-b-demo', { waitUntil: 'load' })).status(), 403);
+    const api = await officer.evaluate(async () => (await fetch('/v1/registry/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ temple: 'kabbalamma-demo', state: 'retired', reason: 'Probe' }) })).status);
+    assert.equal(api, 403);
+
+    // EO module selector: the officer submits its own temple's setup; it stays inactive until the in-district Ministry approver decides.
+    await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' });
+    await officer.waitForSelector(dialog + ' form[data-form="submit"] [name=reason]');
+    await officer.type(dialog + ' form[data-form="submit"] [name=reason]', 'Synthetic setup complete');
+    await officer.click(dialog + ' form[data-form="submit"] button[type=submit]');
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-ticketing-state="awaiting_approval"]') && document.querySelector(s + ' form[data-form="withdraw"]'), {}, dialog);
+    assert.equal(await officer.$(dialog + ' form[data-form="approve"]'), null, 'no approve control on the temple side');
+    await outsider.goto(base + '/ministry?module=registry&entry=kabbalamma-demo', { waitUntil: 'load' });
+    assert.equal((await outsider.goto(base + '/ministry?module=registry&entry=kabbalamma-demo', { waitUntil: 'load' })).status(), 404);
+    await approver.goto(base + '/ministry?module=registry&entry=kabbalamma-demo', { waitUntil: 'load' });
+    await approver.waitForSelector(dialog + ' form[data-form="approve"] [name=reason]');
+    await approver.type(dialog + ' form[data-form="approve"] [name=reason]', 'Synthetic activation decision');
+    await approver.click(dialog + ' form[data-form="approve"] button[type=submit]');
+    await approver.waitForFunction(s => document.querySelector(s + ' [data-ticketing-state="active"]'), {}, dialog);
+    await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' });
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-ticketing-state="active"]'), {}, dialog);
+    assert.match(await textOf(officer), /Temple activation request · Approved/);
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
+await check('catalogue: statewide definition adopted and priced by the temple; local offering submitted, reviewed in-district, then listed publicly', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4, 5].map(() => browser.createBrowserContext()));
+  const [publisher, officer, admin, outsider, reviewer] = await Promise.all(contexts.map(c => c.newPage()));
+  const dialog = main;
+  const stamp = Date.now().toString(36).toUpperCase();
+  const patient = async (page, assignment, login) => signIn(page, assignment, login).catch(async () => { await wait(61000); await signIn(page, assignment, login); });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const submitForm = async (page, form, fields = {}) => {
+    for (const [name, value] of Object.entries(fields)) {
+      if (name === 'effectiveOn') await page.$eval(`${dialog} form[${form}] [name=effectiveOn]`, (input, v) => { input.value = v; }, value);
+      else await page.type(`${dialog} form[${form}] [name=${name}]`, value);
+    }
+    await page.click(`${dialog} form[${form}] button[type=submit]`);
+  };
+  try {
+    // Ministry publisher publishes a statewide definition.
+    await patient(publisher, 'catalogue-publisher@ka-state-demo', process.env.DEMO_CATALOGUE_PUBLISHER ?? 'demo-catalogue-publisher');
+    await publisher.goto(base + '/ministry', { waitUntil: 'load' });
+    await go(publisher, 'a.card[href="/ministry/catalogue"]');
+    await publisher.waitForSelector(dialog + ' a[href="/ministry/catalogue/publish"]');
+    await go(publisher, dialog + ' a[href="/ministry/catalogue/publish"]');
+    await publisher.waitForSelector(dialog + ' form[data-form="publish"] [name=code]');
+    await publisher.select(dialog + ' form[data-form="publish"] [name=kind]', 'darshan');
+    await submitForm(publisher, 'data-form="publish"', { code: 'SW-BROWSER-' + stamp, name: 'Browser darshan ' + stamp, reason: 'Synthetic statewide definition' });
+    await publisher.waitForFunction(s => document.querySelector(s + ' [data-definition-status="published"]'), {}, dialog);
+
+    // Temple officer adopts it; it is the temple's own record and is not listed until the temple's own price is approved.
+    await patient(officer, 'temple-executive');
+    const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
+    await officer.goto(base + '/temple?area=tariff&view=statewide', { waitUntil: 'load' });
+    await officer.waitForSelector(dialog + ' form[data-form="adopt"]');
+    const adoptForms = await officer.$$(dialog + ' section.definition');
+    let adopted = false;
+    for (const section of adoptForms) if ((await section.evaluate(el => el.textContent)).includes('Browser darshan ' + stamp)) { await (await section.$('button[type=submit]')).click(); adopted = true; break; }
+    assert.ok(adopted, 'definition offered for adoption');
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-review-status="not_required"]'), {}, dialog);
+    assert.ok(await officer.$(dialog + ' [data-reason="no_effective_tariff"]'));
+    await submitForm(officer, 'action$="/v1/ticketing/tariffs"', { amount: '45', effectiveOn: today, reason: 'Synthetic temple rate' });
+    await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('45.00 · Awaiting approval'), {}, dialog);
+    const adoptedUrl = officer.url();
+    await patient(admin, 'appointed-administrator@kabbalamma-demo', process.env.DEMO_TARIFF_APPROVER ?? 'demo-tariff-approver');
+    await admin.goto(adoptedUrl, { waitUntil: 'load' });
+    await submitForm(admin, 'action$="tariffs/approve"', { reason: 'Synthetic tariff decision' });
+    await admin.waitForFunction(s => document.querySelector(s + ' [data-eligible="true"]'), {}, dialog);
+    const publicAfterAdopt = await (await fetch(base + '/v1/public/temples/' + code + '/offerings')).json();
+    assert.ok(publicAfterAdopt.offerings.some(o => o.name === 'Browser darshan ' + stamp && o.amountMinor === 4500), JSON.stringify(publicAfterAdopt));
+
+    // Local offering: drafted, priced and submitted; it stays unlisted while pending.
+    await officer.goto(base + '/temple?area=tariff&view=new', { waitUntil: 'load' });
+    await officer.waitForSelector(dialog + ' form[action$="/v1/ticketing/items"] [name=name]');
+    await officer.type(dialog + ' form[action$="/v1/ticketing/items"] [name=name]', 'Browser local seva ' + stamp);
+    await officer.select(dialog + ' form[action$="/v1/ticketing/items"] [name=kind]', 'seva');
+    await officer.click(dialog + ' form[action$="/v1/ticketing/items"] button[type=submit]');
+    await officer.waitForSelector(dialog + ' form[data-form="submit"]');
+    await submitForm(officer, 'action$="/v1/ticketing/tariffs"', { amount: '25', effectiveOn: today, reason: 'Synthetic local rate' });
+    await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('25.00 · Awaiting approval'), {}, dialog);
+    const localUrl = officer.url();
+    await submitForm(officer, 'data-form="submit"', { reason: 'Synthetic local offering' });
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-review-status="submitted"]'), {}, dialog);
+    await admin.goto(localUrl, { waitUntil: 'load' });
+    await submitForm(admin, 'action$="tariffs/approve"', { reason: 'Synthetic tariff decision' });
+    await admin.waitForFunction(s => document.querySelector(s + ' [data-reason="offering_not_approved"]'), {}, dialog);
+    const pendingPublic = await (await fetch(base + '/v1/public/temples/' + code + '/offerings')).json();
+    assert.ok(!pendingPublic.offerings.some(o => o.name.startsWith('Browser local seva')), 'a pending offering is not public even with an approved price');
+
+    // Reviewers: another district sees nothing; the in-district reviewer approves for this temple only, without seeing prices.
+    await patient(outsider, 'catalogue-reviewer@ka-state-demo@ka-dist-other', process.env.DEMO_CATALOGUE_REVIEWER ?? 'demo-catalogue-reviewer');
+    await outsider.goto(base + '/ministry?module=catalogue', { waitUntil: 'load' });
+    assert.ok(!(await outsider.content()).includes('Browser local seva ' + stamp));
+    await patient(reviewer, 'catalogue-reviewer@ka-state-demo@ka-dist-demo', process.env.DEMO_CATALOGUE_REVIEWER ?? 'demo-catalogue-reviewer');
+    await reviewer.goto(base + '/ministry', { waitUntil: 'load' });
+    await go(reviewer, 'a.card[href="/ministry/catalogue"]');
+    await reviewer.waitForFunction((s, name) => [...document.querySelectorAll(s + ' a')].some(a => a.textContent.includes(name)), {}, dialog, 'Browser local seva ' + stamp);
+    const offeringLink = await reviewer.$$eval(dialog + ' a[href*="/catalogue/offerings/"]', (links, name) => links.find(a => a.textContent.includes(name))?.getAttribute('href'), 'Browser local seva ' + stamp);
+    assert.equal((await outsider.goto(base + offeringLink, { waitUntil: 'load' })).status(), 404);
+    await go(reviewer, `${dialog} a[href="${offeringLink}"]`);
+    await reviewer.waitForSelector(dialog + ' form[data-form="approve"] [name=reason]');
+    const reviewText = await reviewer.$eval(dialog, d => d.textContent);
+    assert.ok(!/₹|Synthetic local rate/.test(reviewText), 'the reviewer does not see the temple\'s prices');
+    await submitForm(reviewer, 'data-form="approve"', { reason: 'Synthetic offering decision' });
+    await reviewer.waitForFunction((s, name) => !document.querySelector(s)?.textContent.includes(name), {}, dialog, 'Browser local seva ' + stamp);
+    const listed = await (await fetch(base + '/v1/public/temples/' + code + '/offerings')).json();
+    assert.ok(listed.offerings.some(o => o.name === 'Browser local seva ' + stamp && o.amountMinor === 2500), JSON.stringify(listed));
+    await officer.goto(localUrl, { waitUntil: 'load' });
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-eligible="true"]') && document.querySelector(s + ' [data-review-status="approved"]'), {}, dialog);
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
+await check('slots: the EO adds an IST slot on the slots page and edits it in the drawer; counter holds are capped, idempotent and released; public availability follows', async () => {
+  const contexts = await Promise.all([1, 2].map(() => browser.createBrowserContext()));
+  const [officer, counter] = await Promise.all(contexts.map(c => c.newPage()));
+  const dialog = main;
+  const patient = async (page, assignment, login) => signIn(page, assignment, login).catch(async () => { await wait(61000); await signIn(page, assignment, login); });
+  const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
+  try {
+    await patient(officer, 'temple-executive');
+    const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    assert.match(officer.url(), /\/temple\/catalogue$/, 'legacy catalogue URL redirected');
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    assert.ok(itemHref, 'an approved, priced offering from the catalogue walkthrough');
+    await officer.goto(base + itemHref, { waitUntil: 'load' });
+    await go(officer, main + ' a[href$="/slots"]');
+    await officer.waitForSelector(main + ' form[data-form="slot-create"] [name=date]');
+    const date = ist(1);
+    await officer.$eval(main + ' form[data-form="slot-create"] [name=date]', (input, v) => { input.value = v; }, date);
+    await officer.$eval(main + ' form[data-form="slot-create"] [name=start]', input => { input.value = '06:00'; });
+    await officer.$eval(main + ' form[data-form="slot-create"] [name=end]', input => { input.value = '07:00'; });
+    await officer.type(main + ' form[data-form="slot-create"] [name=capacity]', '2');
+    await officer.click(main + ' form[data-form="slot-create"] button[type=submit]');
+    await officer.waitForFunction((s, d) => [...document.querySelectorAll(s + ' a[data-slot]')].some(a => a.textContent.includes(d + ' 06:00')), {}, main, date);
+    const slotHref = await officer.$$eval(main + ' a[data-slot]', (links, d) => links.find(a => a.textContent.includes(d + ' 06:00')).getAttribute('href'), date);
+    const slotId = slotHref.split('/').pop();
+    // The slot opens in the drawer over the slots table; Escape returns to the same table with focus on the row link.
+    await officer.click(`${main} a[href="${slotHref}"]`); await officer.waitForSelector('dialog[open] [data-capacity]');
+    await officer.keyboard.press('Escape'); await wait(300);
+    assert.equal(await officer.evaluate(h => document.activeElement?.getAttribute('href') === h && !document.querySelector('dialog[open]'), slotHref), true, 'focus returns to the slot row');
+
+    // Counter: hold 2 (the capacity), replay the same request, then a third place is refused.
+    await patient(counter, 'counter');
+    const hold = body => counter.evaluate(async b => { const r = await fetch('/v1/ticketing/holds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, body);
+    const first = await hold({ slot: slotId, quantity: 2, requestKey: 'browser-hold-0001' });
+    assert.equal(first.status, 201, JSON.stringify(first));
+    assert.equal(first.body.hold.unitAmountMinor, 2500);
+    const replay = await hold({ slot: slotId, quantity: 2, requestKey: 'browser-hold-0001' });
+    assert.deepEqual([replay.status, replay.body.hold.id], [200, first.body.hold.id]);
+    const sold = await hold({ slot: slotId, quantity: 1, requestKey: 'browser-hold-0002' });
+    assert.deepEqual([sold.status, sold.body.error], [409, 'slot_sold_out']);
+    const publicFull = await (await fetch(`${base}/v1/public/temples/${code}/availability?date=${date}`)).json();
+    assert.ok(publicFull.slots.some(x => x.name.startsWith('Browser local seva') && x.remaining === 0 && x.amountMinor === 2500), JSON.stringify(publicFull));
+
+    // The EO sees the held places in the slot drawer; a capacity below the held places is refused in the form.
+    await officer.goto(base + slotHref, { waitUntil: 'load' });
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-held]')?.textContent === '2', {}, 'dialog[open]');
+    await officer.$eval('dialog[open] form[data-form="slot-capacity"] [name=capacity]', input => { input.value = '1'; });
+    await officer.type('dialog[open] form[data-form="slot-capacity"] [name=reason]', 'Too low');
+    await officer.click('dialog[open] form[data-form="slot-capacity"] button[type=submit]');
+    await officer.waitForFunction(s => document.querySelector(s + ' form[data-form="slot-capacity"] [data-form-error]')?.textContent.includes('cannot be lower'), {}, 'dialog[open]');
+
+    // Release returns the places; public availability follows.
+    const released = await counter.evaluate(async id => (await fetch('/v1/ticketing/holds/release', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hold: id, reason: 'Devotee left' }) })).status, first.body.hold.id);
+    assert.equal(released, 200);
+    const publicOpen = await (await fetch(`${base}/v1/public/temples/${code}/availability?date=${date}`)).json();
+    assert.ok(publicOpen.slots.some(x => x.name.startsWith('Browser local seva') && x.remaining === 2));
+    await officer.goto(base + slotHref, { waitUntil: 'load' });
+    await officer.waitForFunction(s => document.querySelector(s + ' [data-held]')?.textContent === '0' && document.querySelector(s + ' [data-hold-status="released"]'), {}, 'dialog[open]');
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
+await check('booking: the counter opens a payment order in the drawer; a failed then a successful synthetic payment issue exactly one receipt whose QR verifies publicly', async () => {
+  const contexts = await Promise.all([1, 2].map(() => browser.createBrowserContext()));
+  const [counter, officer] = await Promise.all(contexts.map(c => c.newPage()));
+  const dialog = main;
+  const patient = async (page, assignment, login) => signIn(page, assignment, login).catch(async () => { await wait(61000); await signIn(page, assignment, login); });
+  const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
+  try {
+    await patient(officer, 'temple-executive');
+    const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    const itemId = itemHref.split('/').pop();
+    await officer.goto(base + '/temple?area=tariff&view=slots&item=' + itemId, { waitUntil: 'load' });
+    const slotHref = await officer.$eval(main + ' a[data-slot]', a => a.getAttribute('href'));
+    const slotId = slotHref.split('/').pop();
+
+    await patient(counter, 'counter');
+    const hold = await counter.evaluate(async slot => (await (await fetch('/v1/ticketing/holds', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slot, quantity: 1, requestKey: 'browser-booking-0001' }) })).json()).hold, slotId);
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    await counter.waitForSelector(dialog + ' form[data-form="order-create"] button[type=submit]');
+    await counter.click(dialog + ' form[data-form="order-create"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' [data-order-status="pending"]');
+    await counter.click(dialog + ' form[data-form="simulate-failed"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' [data-callback-outcome="failed_recorded"]');
+    await counter.click(dialog + ' form[data-form="simulate-captured"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' [data-receipt-number]');
+    const number = await counter.$eval(dialog + ' [data-receipt-number]', el => el.textContent);
+    const qr = await counter.$eval(dialog + ' [data-qr]', el => el.textContent);
+    assert.match(number, new RegExp('^' + code + '/TKT-\\d{4}/\\d{6}$'));
+    assert.ok(await counter.$(dialog + ' [data-order-status="paid"]'));
+    const qrBox = await counter.$eval(dialog + ' [data-qr-image] svg', el => { const r = el.getBoundingClientRect(); return [r.width, r.height]; });
+    assert.ok(qrBox[0] >= 160 && Math.abs(qrBox[0] - qrBox[1]) < 1 && qrBox[0] % 4 === 0, 'QR image rendered square, legible, whole pixels per module: ' + qrBox);
+    if (process.env.QR_PNG) await (await counter.$(dialog + ' [data-qr-image] svg')).screenshot({ path: process.env.QR_PNG });
+    assert.equal(await counter.$(dialog + ' form[data-form="simulate-captured"]'), null, 'no further payment once paid');
+    assert.equal(await counter.$$eval(dialog + ' [data-receipt]', els => els.length), 1);
+
+    const verify = async (token, at = code) => (await fetch(`${base}/v1/public/temples/${at}/receipts/verify?qr=${encodeURIComponent(token)}`)).json();
+    const valid = await verify(qr);
+    assert.equal(valid.valid, true);
+    assert.equal(valid.receipt.number, number);
+    assert.ok(!JSON.stringify(valid).includes(hold.id), 'no internal IDs');
+    const [p, body, mac] = qr.split('.');
+    assert.equal((await verify([p, body, (mac[0] === 'A' ? 'B' : 'A') + mac.slice(1)].join('.'))).valid, false, 'modified QR');
+    assert.equal((await verify(qr, code.replace(/\d{6}$/, n => String(Number(n) + 1).padStart(6, '0')))).valid, false, 'QR presented at another temple');
+
+    // The slot now shows the place as booked, not held.
+    await officer.goto(base + slotHref, { waitUntil: 'load' });
+    await officer.waitForFunction(s => Number(document.querySelector(s + ' [data-booked]')?.textContent) >= 1, {}, 'dialog[open]');
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
+await check('printing: face check at the counter, a printer jam before paper recovered by retry, 3 then 2 originals, a reprint approved by the supervisor printed as a watermarked duplicate, and a counter without a printer cannot print', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
+  const [counter, officer, supervisor, other] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, supervisor, other]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = main;
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const section = dialog + ' [data-printing]';
+  const focus = async (page, selector) => page.$eval(selector, el => el.scrollIntoView({ block: 'start' }));
+  // The drawer's face check: start, camera (Chrome's synthetic fake device), front frame, turned frame, then the drawer reloads verified.
+  const faceCheck = async page => {
+    await page.click(section + ' [data-step-up-start]');
+    await page.waitForSelector(section + ' [data-step-up-panel]:not([hidden])');
+    for (const label of ['Capture front view', 'Verify my face']) {
+      await page.click(section + ' [data-step-up-capture]');
+      await page.waitForFunction((s, l) => document.querySelector(s)?.textContent === l, {}, section + ' [data-step-up-capture]', label);
+    }
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click(section + ' [data-step-up-capture]')]);
+    await page.waitForSelector(section + ' [data-step-up-state="fresh"]');
+  };
+  const jobStatus = async (page, kind) => page.$$eval(section + ` [data-print-job-kind="${kind}"]`, els => els.map(e => e.getAttribute('data-print-job-status')));
+  try {
+    await patient(officer, 'temple-executive');
+    const code = await officer.goto(base + '/temple?area=tariff&view=settings', { waitUntil: 'load' }).then(() => officer.$eval('[data-registry-code]', el => el.textContent));
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    const item = itemHref.split('/').pop();
+    const slot = (await post(officer, '/v1/ticketing/slots', { item, date: ist(2), start: '10:00', end: '11:00', capacity: '12' })).body.slot.id;
+
+    // Counter: hold 5 and pay through the local simulator.
+    await patient(counter, 'counter');
+    const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 5, requestKey: 'browser-print-hold-01' })).body.hold;
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    await counter.click(dialog + ' form[data-form="order-create"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' form[data-form="simulate-captured"] button[type=submit]');
+    await counter.click(dialog + ' form[data-form="simulate-captured"] button[type=submit]');
+    await counter.waitForSelector(section + ' form[data-form="ticket-print"]');
+    assert.ok(await counter.$(section + ' [data-step-up-state="required"]'));
+    assert.equal(await counter.$eval(section + ' [data-printer]', el => el.getAttribute('data-printer')), 'printer-demo-01');
+    // Without a face check the print is refused (and audited); nothing is issued.
+    await counter.$eval(section + ' form[data-form="ticket-print"] [name=count]', el => { el.value = '3'; });
+    await counter.click(section + ' form[data-form="ticket-print"] button[type=submit]');
+    await counter.waitForFunction(s => document.querySelector(s)?.textContent.length > 0, {}, section + ' form[data-form="ticket-print"] [data-form-error]');
+    assert.match(await counter.$eval(section + ' form[data-form="ticket-print"] [data-form-error]', el => el.textContent), /face/i);
+    assert.ok(await counter.$(section + ' [data-originals-printed="0"]'));
+    await focus(counter, section);
+    await shot(counter, 'q1-print-refused-without-face-check', 'Step 1: paid receipt for 5; printing is refused until a fresh face check at this counter');
+
+    // Face check with the (synthetic) camera, then a printer jam before any paper is produced.
+    await faceCheck(counter);
+    await focus(counter, section);
+    await shot(counter, 'q2-face-verified', 'Step 2: face and liveness verified at Counter 1 (synthetic camera); valid for 2 minutes');
+    assert.equal((await post(counter, '/v1/dev/test-printer/next', { printer: 'printer-demo-01', outcome: 'jam_before_paper' })).status, 200);
+    await counter.$eval(section + ' form[data-form="ticket-print"] [name=count]', el => { el.value = '3'; });
+    await counter.click(section + ' form[data-form="ticket-print"] button[type=submit]');
+    await counter.waitForSelector(section + ' [data-print-job-status="failed_no_paper"] form[data-form="print-retry"]');
+    assert.ok(await counter.$(section + ' [data-originals-printed="3"]'));
+    await focus(counter, section + ' .print-jobs');
+    await shot(counter, 'q3-jam-before-paper', 'Step 3: printer jammed before any paper; tickets 1–3 issued once, job offers a retry with the same numbers and QRs');
+    await counter.click(section + ' [data-print-job-status="failed_no_paper"] form[data-form="print-retry"] button[type=submit]');
+    await counter.waitForFunction(s => [...document.querySelectorAll(s)].every(e => e.getAttribute('data-print-job-status') === 'printed'), {}, section + ' [data-print-job-kind="original"]');
+    assert.ok(await counter.$(section + ' [data-originals-printed="3"]'), 'the retry issued nothing new');
+    await focus(counter, section + ' .print-jobs');
+    await shot(counter, 'q4-retry-printed', 'Step 4: retry printed the same 3 tickets (attempt 2); nothing new issued');
+
+    // What the test printer produced: tickets 1–3, originals without a watermark.
+    const outputHref = await counter.$eval(section + ' [data-print-job-kind="original"] [data-test-printer-output]', a => a.getAttribute('href'));
+    const printTab = await contexts[0].newPage(); await printTab.setViewport({ width: 900, height: 1000 });
+    await printTab.goto(base + outputHref, { waitUntil: 'load' });
+    assert.equal(await printTab.$$eval('[data-print-ticket]', els => els.length), 3);
+    assert.equal(await printTab.$('[data-watermark]'), null);
+    await shot(printTab, 'q5-test-printer-originals', 'Step 5: local test printer output for the retried job: tickets 1–3 of 5, originals, no watermark');
+    await pdf(printTab, 'q5-originals');
+    if (process.env.QR_PNG) await (await printTab.$('[data-print-ticket] .qr svg')).screenshot({ path: process.env.QR_PNG.replace('.png', '-original.png') });
+    await printTab.close();
+
+    // The remaining 2 later; then the cap holds. Concurrent prints from the browser respect it too.
+    await counter.bringToFront();
+    await counter.reload({ waitUntil: 'load' });
+    if (await counter.$(section + ' [data-step-up-state="required"]')) await faceCheck(counter);
+    await counter.click(section + ' form[data-form="ticket-print"] button[type=submit]');
+    await counter.waitForSelector(section + ' [data-originals-printed="5"]');
+    assert.equal(await counter.$(section + ' form[data-form="ticket-print"]'), null);
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    const sixth = await post(counter, '/v1/ticketing/prints', { receipt, count: 1, requestKey: 'browser-sixth-0001', printer: 'printer-demo-01' });
+    assert.deepEqual([sixth.status, sixth.body.error], [409, 'print_cap_reached']);
+    const hold2 = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 2, requestKey: 'browser-print-hold-02' })).body.hold;
+    const order2 = (await post(counter, '/v1/ticketing/orders', { hold: hold2.id })).body.order;
+    await post(counter, '/v1/dev/payment-simulator', { order: order2.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold2.id, { waitUntil: 'load' });
+    if (await counter.$(section + ' [data-step-up-state="required"]')) await faceCheck(counter);
+    const receipt2 = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    const burst = await counter.evaluate(async r => Promise.all(Array.from({ length: 6 }, (_, i) => fetch('/v1/ticketing/prints', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ receipt: r, count: 1, requestKey: 'browser-burst-' + String(i).padStart(4, '0'), printer: 'printer-demo-01' }) }).then(x => x.status))), receipt2);
+    assert.equal(burst.filter(x => x === 201).length, 2, 'concurrent prints: ' + burst);
+    assert.equal(burst.filter(x => x === 409).length, 4);
+
+    // Reprint of ticket 1: reason, then the ticketing supervisor (a different person) approves.
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    const first = (await counter.$$eval(section + ' [data-ticket]', els => els.map(e => e.getAttribute('data-ticket'))))[0];
+    const row = `${section} tr[data-ticket="${first}"]`;
+    await counter.click(row + ' summary');
+    await counter.type(row + ' form[data-form="reprint-request"] [name=reason]', 'Ticket torn while handing over');
+    await counter.click(row + ' form[data-form="reprint-request"] button[type=submit]');
+    await counter.waitForSelector(`${row} [data-reprint-status="pending"]`);
+    await patient(supervisor, 'ticketing-supervisor@kabbalamma-demo', 'demo-ticketing-supervisor');
+    await supervisor.goto(base + '/temple?area=ticket&view=reprints', { waitUntil: 'load' });
+    await supervisor.waitForSelector(dialog + ' li[data-reprint-request]');
+    await shot(supervisor, 'q6-approver-queue', 'Step 6: ticketing supervisor (different person) sees the reprint request and its reason');
+    await supervisor.click(dialog + ' li[data-reprint-request] form[data-form="reprint-approve"] button[type=submit]');
+    await supervisor.waitForSelector(dialog + ' [data-reprint-decided="approved"]');
+
+    // The approved duplicate prints on the counter printer after a fresh face check, with the DUPLICATE watermark.
+    await counter.bringToFront();
+    await counter.reload({ waitUntil: 'load' });
+    await counter.waitForSelector(section + ' form[data-form="reprint-print"]');
+    if (await counter.$(section + ' [data-step-up-state="required"]')) {
+      await focus(counter, section);
+      await shot(counter, 'q7-face-check-expired', 'Step 7: the earlier face check has expired; a fresh one is required before the duplicate prints');
+      await faceCheck(counter);
+    }
+    await counter.click(section + ' form[data-form="reprint-print"] button[type=submit]');
+    await counter.waitForSelector(section + ' [data-print-job-kind="reprint"][data-print-job-status="printed"]');
+    assert.ok(await counter.$(`${row}[data-ticket-copy="2"]`));
+    assert.equal(await counter.$(section + ' form[data-form="reprint-print"]'), null, 'the duplicate prints once');
+    await focus(counter, section + ' .print-jobs');
+    await shot(counter, 'q8-duplicate-printed', 'Step 8: approved duplicate of ticket 1 (copy 2) printed on Counter 1 test printer');
+    const dupHref = await counter.$eval(section + ' [data-print-job-kind="reprint"] [data-test-printer-output]', a => a.getAttribute('href'));
+    const dupTab = await contexts[0].newPage(); await dupTab.setViewport({ width: 900, height: 1000 });
+    await dupTab.goto(base + dupHref, { waitUntil: 'load' });
+    assert.ok(await dupTab.$('[data-print-ticket][data-print-copy="2"] [data-watermark]'));
+    assert.match(await dupTab.$eval('[data-duplicate-label]', el => el.textContent), /^DUPLICATE · copy 2/);
+    await shot(dupTab, 'q9-test-printer-duplicate', 'Step 9: test printer output of the duplicate: DUPLICATE background watermark, copy 2, new QR');
+    await pdf(dupTab, 'q9-duplicate');
+    if (process.env.QR_PNG) {
+      await (await dupTab.$('[data-print-ticket] .qr svg')).screenshot({ path: process.env.QR_PNG.replace('.png', '-duplicate.png') });
+      const { writeFile } = await import('node:fs/promises'); await writeFile(process.env.QR_PNG.replace('.png', '-code.txt'), code);
+    }
+    await dupTab.close();
+
+    // A cashier of the same temple at a counter without a printer cannot print.
+    await patient(other, 'counter@counter-03', 'demo-second-counter');
+    await other.goto(base + '/temple?area=ticket&view=hold&hold=' + hold2.id, { waitUntil: 'load' });
+    await other.waitForSelector(section + ' [data-print-blocked="printer"]');
+    assert.equal(await other.$eval(section + ' [data-print-blocked]', el => el.textContent), 'No active printer is assigned to Counter 3.');
+    assert.equal(await other.$(section + ' form[data-form="ticket-print"]'), null);
+    await focus(other, section);
+    await shot(other, 'q10-counter-without-printer', 'Step 10: same temple, Counter 3 has no printer: printing is not offered (and refused by the server)');
+    const refused = await post(other, '/v1/ticketing/prints', { receipt: receipt2, count: 1, requestKey: 'browser-counter3-0001', printer: 'printer-demo-01' });
+    assert.deepEqual([refused.status, refused.body.error], [403, 'printer_not_assigned']);
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+await check('gate: one admission per ticket; reused, receipt, superseded and invalid codes refused; offline scans pending until confirmed in order; concurrent scans admit once', async () => {
+  const contexts = await Promise.all([1, 2, 3].map(() => browser.createBrowserContext()));
+  const [counter, gate, supervisor] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, gate, supervisor]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = main;
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const box = dialog + ' [data-gate]';
+  const scan = async qr => {
+    await gate.$eval(box + ' [data-gate-scan] [name=qr]', (el, v) => { el.value = v; }, qr);
+    await gate.$eval(box + ' [data-gate-result]', el => { el.textContent = ''; });
+    await gate.click(box + ' [data-gate-scan] button[type=submit]');
+    await gate.waitForFunction(s => (document.querySelector(s)?.textContent ?? '') !== '', {}, box + ' [data-gate-result]');
+    return gate.$eval(box + ' [data-gate-result]', el => [el.getAttribute('data-gate-outcome'), el.textContent]);
+  };
+  try {
+    // Setup through the product APIs: a paid receipt of 4 printed on Counter 1 after a face check (synthetic frames).
+    await patient(counter, 'counter');
+    const officerCtx = await browser.createBrowserContext(); const officer = await officerCtx.newPage();
+    await patient(officer, 'temple-executive');
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    const window = soonSlot(150_000, 60);   // today, opening in about 2–3 minutes, for an hour
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: window.date, start: window.start, end: window.end, capacity: '10' })).body.slot.id;
+    await officerCtx.close();
+    const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 4, requestKey: 'browser-gate-hold-01' })).body.hold;
+    const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
+    await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    const receiptQr = await counter.$eval(dialog + ' [data-qr]', el => el.textContent);
+    await counter.evaluate(async () => {
+      const frame = s => '/9j/' + btoa('synthetic-' + s).replace(/=+$/, '');
+      await fetch('/v1/step-up/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01' }) });
+      await fetch('/v1/step-up/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01', frames: [frame('front'), frame('turn')] }) });
+    });
+    const printed = await post(counter, '/v1/ticketing/prints', { receipt, count: 4, requestKey: 'browser-gate-print-01', printer: 'printer-demo-01' });
+    assert.equal(printed.status, 201, JSON.stringify(printed.body));
+    await counter.goto(base + '/v1/dev/test-printer/jobs/' + printed.body.job.id, { waitUntil: 'load' });
+    const qrs = await counter.$$eval('[data-qr-content]', els => els.map(e => e.getAttribute('data-qr-content')));
+    assert.equal(qrs.length, 4);
+    await counter.goto(base + '/temple', { waitUntil: 'load' });   // the printer document's policy allows no requests
+
+    // Gate drawer: admit, then refuse reuse, a receipt QR and an invalid code (inside the booked slot).
+    await waitUntil(window.opensAt);
+    await patient(gate, 'gate');
+    await gate.goto(base + '/temple?area=admission', { waitUntil: 'load' });
+    await gate.waitForSelector(box);
+    const [o1] = await scan(qrs[0]);
+    assert.equal(o1, 'admitted');
+    await shot(gate, 'g1-admit', 'Gate step 1: ticket 1 of 4 scanned online → ADMIT 1 (atomic, audited)');
+    const [o2, t2] = await scan(qrs[0]);
+    assert.deepEqual([o2, /already been used/.test(t2)], ['refused', true]);
+    await shot(gate, 'g2-reused-refused', 'Gate step 2: the same ticket again → DO NOT ADMIT, already used (first admission shown)');
+    const [o3, t3] = await scan(receiptQr);
+    assert.deepEqual([o3, /payment receipt/.test(t3)], ['refused', true]);
+    await shot(gate, 'g3-receipt-refused', 'Gate step 3: a payment receipt QR → DO NOT ADMIT; only an individual ticket QR admits');
+    assert.equal((await scan('not-a-ticket-code'))[0], 'refused');
+
+    // A reprint of ticket 2 is approved: the old copy is refused at the gate.
+    const req = await post(counter, '/v1/ticketing/reprints', { ticket: printed.body.batch.ticketIds[1], reason: 'Torn in the queue' });
+    await patient(supervisor, 'ticketing-supervisor@kabbalamma-demo', 'demo-ticketing-supervisor');
+    assert.equal((await post(supervisor, '/v1/ticketing/reprints/decide', { request: req.body.request.id, decision: 'approve' })).status, 200);
+    const [o4, t4] = await scan(qrs[1]);
+    assert.deepEqual([o4, /replaced by a reprint/.test(t4)], ['refused', true]);
+    await shot(gate, 'g4-superseded-refused', 'Gate step 4: ticket 2 was reprinted; the old copy → DO NOT ADMIT (superseded)');
+
+    // Offline: scans are recorded as pending and nobody is admitted; on reconnect they are confirmed in order, as a signed batch from
+    // this enrolled gate device.
+    const supportCtx = await browser.createBrowserContext(); contexts.push(supportCtx);
+    const support = await supportCtx.newPage();
+    await patient(support, 'device-support');
+    await enrollGate(support, gate, 'gate-demo-01');
+    await gate.click(box + ' [data-gate-offline]');
+    const [p1] = await scan(qrs[2]);
+    const [p2] = await scan(qrs[2]);
+    const [p3] = await scan(qrs[1]);
+    assert.deepEqual([p1, p2, p3], ['pending', 'pending', 'pending']);
+    assert.equal(await gate.$$eval(box + ' [data-pending-scan]', els => els.length), 3);
+    await shot(gate, 'g5-offline-pending', 'Gate step 5: offline — 3 scans recorded as PENDING VERIFICATION; nobody admitted yet');
+    await gate.click(box + ' [data-gate-offline]');
+    await gate.click(box + ' [data-gate-replay]');
+    await gate.waitForSelector(box + ' [data-replay-outcome]');
+    const replayed = await gate.$$eval(box + ' [data-replay-outcome]', els => els.map(e => e.getAttribute('data-replay-outcome') + ' ' + e.textContent));
+    assert.deepEqual(replayed.map(r => r.split(' ')[0]), ['admitted', 'refused', 'refused'], replayed.join(' | '));
+    assert.match(replayed[1], /already been used/);
+    assert.match(replayed[2], /replaced by a reprint/);
+    assert.doesNotMatch(replayed[0], /sequence_gap/, 'offline sequence starts at 1');
+    assert.doesNotMatch(replayed[2], /duplicate copy/, 'the scanned copy (1) is reported');
+    await shot(gate, 'g6-replay-confirmed', 'Gate step 6: reconnected — pending scans confirmed in device order: admit, already used, superseded');
+
+    // Concurrent scans of ticket 4 from the browser: exactly one admission.
+    const burst = await gate.evaluate(async qr => Promise.all(Array.from({ length: 6 }, (_, i) => fetch('/v1/admission/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ qr, scanId: 'browser-burst-scan-' + String(i).padStart(4, '0'), deviceId: 'browser-gate-burst' }) }).then(r => r.json()).then(j => j.outcome))), qrs[3]);
+    assert.deepEqual([burst.filter(o => o === 'admitted').length, burst.filter(o => o === 'refused').length], [1, 5], burst.join(','));
+    await gate.reload({ waitUntil: 'load' });
+    await gate.waitForSelector(box + ' [data-scan-outcome]');
+    const offlineRows = await gate.$$eval(box + ' [data-scan-mode="offline"] [data-scan-flags]', els => els.map(e => e.textContent));
+    assert.ok(offlineRows.length >= 3 && offlineRows.every(f => f.includes('offline')));
+    await shot(gate, 'g7-scan-history', 'Gate step 7: scan history for this temple, with offline flags; 6 concurrent scans of ticket 4 admitted once');
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+await check('refunds: a paid booking refunded by an independent approver is refused at the gate; a declined payout is retried once; a captured payment without a booking is refunded; the settlement statement balances; an auditor traces it through the mart', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
+  const [counter, approver, gate, accounts] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, approver, gate, accounts]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = main;
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const focus = async (page, selector) => page.$eval(selector, el => el.scrollIntoView({ block: 'start' }));
+  try {
+    await patient(counter, 'counter');
+    const officerCtx = await browser.createBrowserContext(); const officer = await officerCtx.newPage();
+    await patient(officer, 'temple-executive');
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))?.querySelector('a')?.getAttribute('href'));
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: ist(4), start: '09:00', end: '10:00', capacity: '12' })).body.slot.id;
+    await officerCtx.close();
+    const paidHold = async (quantity, key) => {
+      const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity, requestKey: key })).body.hold;
+      const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
+      return { hold, order };
+    };
+    // A paid booking of 2, printed on Counter 1 (face check with synthetic frames via the identity endpoints).
+    const one = await paidHold(2, 'browser-refund-hold-01');
+    await post(counter, '/v1/dev/payment-simulator', { order: one.order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + one.hold.id, { waitUntil: 'load' });
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    await counter.evaluate(async () => {
+      const frame = s => '/9j/' + btoa('synthetic-' + s).replace(/=+$/, '');
+      await fetch('/v1/step-up/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01' }) });
+      await fetch('/v1/step-up/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01', frames: [frame('front'), frame('turn')] }) });
+    });
+    const printed = await post(counter, '/v1/ticketing/prints', { receipt, count: 2, requestKey: 'browser-refund-print-01', printer: 'printer-demo-01' });
+    await counter.goto(base + '/v1/dev/test-printer/jobs/' + printed.body.job.id, { waitUntil: 'load' });
+    const qrs = await counter.$$eval('[data-qr-content]', els => els.map(e => e.getAttribute('data-qr-content')));
+    // Refund request in the hold drawer: a reason is required.
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + one.hold.id, { waitUntil: 'load' });
+    await counter.waitForSelector(dialog + ' form[data-form="refund-request"]');
+    await counter.type(dialog + ' form[data-form="refund-request"] [name=reason]', 'Devotee cannot travel');
+    await focus(counter, dialog + ' [data-refunds]');
+    await shot(counter, 'r1-refund-request', 'Refund step 1: cashier requests a full refund of a paid booking (2 tickets) with a reason');
+    await counter.click(dialog + ' form[data-form="refund-request"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' [data-refund-status="pending"]');
+    // Independent approval by the finance approver (a different person) in the refund queue.
+    await patient(approver, 'finance-approver@kabbalamma-demo', 'demo-finance-approver');
+    await approver.goto(base + '/temple?area=refund', { waitUntil: 'load' });
+    await approver.waitForSelector(dialog + ' [data-refund-status="pending"] form[data-form="refund-approve"]');
+    await shot(approver, 'r2-approver-queue', 'Refund step 2: finance approver (independent) sees the request, amount and reason');
+    await approver.click(dialog + ' [data-refund-status="pending"] form[data-form="refund-approve"] button[type=submit]');
+    await approver.waitForSelector(dialog + ' [data-refund-status="refunded"]');
+    await shot(approver, 'r3-refunded', 'Refund step 3: approved; tickets cancelled in the same step and the synthetic payout completed');
+    // The refunded tickets are refused at the gate.
+    await patient(gate, 'gate');
+    await gate.goto(base + '/temple?area=admission', { waitUntil: 'load' });
+    await gate.$eval(dialog + ' [data-gate-scan] [name=qr]', (el, v) => { el.value = v; }, qrs[0]);
+    await gate.click(dialog + ' [data-gate-scan] button[type=submit]');
+    await gate.waitForSelector(dialog + ' [data-gate-result][data-gate-outcome="refused"]');
+    assert.match(await gate.$eval(dialog + ' [data-gate-result]', el => el.textContent), /refunded/);
+    await shot(gate, 'r4-gate-refused-refunded', 'Refund step 4: the refunded ticket is scanned at the gate → DO NOT ADMIT (refunded)');
+    // A payout the provider declines: the refund stays approved and failed; a retry pays out once.
+    const two = await paidHold(1, 'browser-refund-hold-02');
+    await post(counter, '/v1/dev/payment-simulator', { order: two.order.id, outcome: 'captured' });
+    const req2 = await post(counter, '/v1/refunds/request', { order: two.order.id, reason: 'Booked twice by mistake' });
+    await post(approver, '/v1/dev/refund-provider/next', { outcome: 'decline' });
+    await approver.goto(base + '/temple?area=refund', { waitUntil: 'load' });
+    await approver.click(`${dialog} [data-refund-item="${req2.body.refund.id}"] form[data-form="refund-approve"] button[type=submit]`);
+    await approver.waitForSelector(`${dialog} [data-refund-item="${req2.body.refund.id}"][data-refund-status="failed"] form[data-form="refund-retry"]`);
+    await shot(approver, 'r5-payout-declined', 'Refund step 5: the synthetic provider declined the payout; the refund is approved and offers a safe retry');
+    const retries = await approver.evaluate(async id => Promise.all(Array.from({ length: 3 }, () => fetch('/v1/refunds/retry', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refund: id }) }).then(r => r.status))), req2.body.refund.id);
+    assert.ok(retries.includes(200), retries.join(','));
+    await approver.reload({ waitUntil: 'load' });
+    await approver.waitForSelector(`${dialog} [data-refund-item="${req2.body.refund.id}"][data-refund-status="refunded"]`);
+    // A payment captured after its hold was released: no booking; it is refunded too.
+    const three = await paidHold(1, 'browser-refund-hold-03');
+    assert.equal((await post(counter, '/v1/ticketing/holds/release', { hold: three.hold.id, reason: 'Devotee left the queue' })).status, 200);
+    await post(counter, '/v1/dev/payment-simulator', { order: three.order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + three.hold.id, { waitUntil: 'load' });
+    await counter.waitForSelector(dialog + ' [data-order-status="captured_unfulfilled"]');
+    await counter.type(dialog + ' form[data-form="refund-request"] [name=reason]', 'Paid after the hold was released');
+    await focus(counter, dialog + ' [data-refunds]');
+    await shot(counter, 'r6-unfulfilled-refund', 'Refund step 6: payment captured with no booking (hold released) → refund requested');
+    await counter.click(dialog + ' form[data-form="refund-request"] button[type=submit]');
+    await counter.waitForSelector(dialog + ' [data-refund-status="pending"]');
+    // The accountant's statement before and after the last approval.
+    await patient(accounts, 'accounts');
+    await accounts.goto(base + '/temple?area=finance', { waitUntil: 'load' });
+    await accounts.waitForSelector(dialog + ' [data-settlement-totals]');
+    assert.ok((await accounts.$$eval(dialog + ' [data-exceptions="unfulfilled"] li', els => els.length)) >= 1);
+    await approver.reload({ waitUntil: 'load' });
+    await approver.click(`${dialog} [data-refund-status="pending"] form[data-form="refund-approve"] button[type=submit]`);
+    await approver.waitForFunction(s => !document.querySelector(s), {}, `${dialog} [data-refund-status="pending"]`);
+    await accounts.reload({ waitUntil: 'load' });
+    await accounts.waitForSelector(dialog + ' [data-settlement-checks="balanced"]');
+    assert.equal(await accounts.$$eval(dialog + ' [data-exceptions="unfulfilled"] li', els => els.length), 0);
+    const totals = await accounts.$eval(dialog + ' [data-settlement-totals]', el => [Number(el.dataset.gross), Number(el.dataset.refunds), Number(el.dataset.net)]);
+    assert.equal(totals[0] - totals[1], totals[2]);
+    assert.ok(totals[1] >= one.order.amountMinor + two.order.amountMinor + three.order.amountMinor);
+    await shot(accounts, 'r7-settlement', 'Refund step 7: settlement statement for today (IST): gross, refunds, net by counter and shift; balanced; exceptions cleared');
+    await accounts.$eval(dialog + ' [data-exceptions="completed"]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(accounts, 'r8-settlement-exceptions', 'Refund step 8: exception report — refunds paid out today with reasons; no captured payment left unrefunded');
+
+    // Lineage: deliver the outbox to the local mart with an interruption, resume, replay everything, then trace the refunded booking.
+    const lineageCtx = await browser.createBrowserContext(); const auditor = await lineageCtx.newPage();
+    await auditor.setViewport({ width: 1280, height: 900 });
+    contexts.push(lineageCtx);
+    await patient(auditor, 'auditor-temple');
+    const interrupted = (await post(auditor, '/v1/dev/mart/forward', { failNext: 3 })).body;
+    assert.ok(interrupted.pending > 0 && interrupted.error, 'delivery interrupted with events left pending');
+    assert.equal((await post(auditor, '/v1/dev/mart/forward', {})).body.pending, 0);
+    assert.ok((await post(auditor, '/v1/dev/mart/replay', {})).body.replayMarked > 0);
+    assert.equal((await post(auditor, '/v1/dev/mart/forward', {})).body.pending, 0);
+    const number = await auditor.evaluate(async id => (await (await fetch('/v1/audit/events')).json()).events
+      .find(e => e.action === 'ticketing.receipt.issue' && e.record === id)?.detail?.number, receipt);
+    assert.ok(number, 'the receipt is in this temple auditor\'s evidence');
+    await auditor.goto(base + '/audit/lineage?receipt=' + encodeURIComponent(number), { waitUntil: 'load' });
+    await auditor.waitForSelector(dialog + ' [data-lineage]');
+    const summary = await auditor.$eval(dialog + ' [data-lineage]', el => ({ ...el.dataset }));
+    assert.deepEqual([summary.chain, summary.mart], ['verified', 'complete']);
+    const stages = await auditor.$$eval(dialog + ' [data-lineage-stage]', els => els.map(e => e.dataset.lineageStage));
+    for (const stage of ['catalogue', 'tariff', 'slot', 'booking', 'payment', 'print', 'refund', 'settlement', 'gate']) assert.ok(stages.includes(stage), stage + ' in ' + stages);
+    assert.ok(await auditor.$(dialog + ' [data-step-outcome="denied"]'), 'refused steps are part of the trace');
+    assert.equal(await auditor.$(dialog + ' [data-step-missing]'), null);
+    assert.equal(await auditor.$eval(dialog + ' [data-mart-totals]', el => el.dataset.martTotals), 'match');
+    await shot(auditor, 'l1-lineage-summary', 'Lineage step 1: temple auditor traces the refunded booking; chain verified, every step delivered to the mart after an interrupted delivery and a full replay; totals match');
+    await auditor.$eval(dialog + ' [data-lineage-stage="tariff"]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(auditor, 'l2-lineage-approvals', 'Lineage step 2: upstream — offering (catalogue) approval and tariff proposal/approval behind the booking');
+    await auditor.$eval(dialog + ' [data-lineage-stage="refund"]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(auditor, 'l3-lineage-refund-gate', 'Lineage step 3: downstream — printing, refund request and independent approval, payout, and the gate refusing the refunded ticket');
+    // A cashier cannot read lineage.
+    assert.equal(await counter.evaluate(async n => (await fetch('/v1/audit/lineage?receipt=' + encodeURIComponent(n))).status, number), 403);
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+await check('admission window: a ticket is refused before its booked slot, admitted inside it, refused after it; an offline scan replayed after the slot closes is refused and flagged', async () => {
+  const contexts = await Promise.all([1, 2, 3].map(() => browser.createBrowserContext()));
+  const [counter, gate, officer] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, gate, officer]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = main, box = dialog + ' [data-gate]';
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const scan = async qr => {
+    await gate.$eval(box + ' [data-gate-scan] [name=qr]', (el, v) => { el.value = v; }, qr);
+    await gate.$eval(box + ' [data-gate-result]', el => { el.textContent = ''; });
+    await gate.click(box + ' [data-gate-scan] button[type=submit]');
+    await gate.waitForFunction(s => (document.querySelector(s)?.textContent ?? '') !== '', {}, box + ' [data-gate-result]');
+    return gate.$eval(box + ' [data-gate-result]', el => [el.getAttribute('data-gate-outcome'), el.textContent]);
+  };
+  if (!process.env.ONLY) await wait(61000);   // a fresh sign-in window for the shared demo login
+  try {
+    await patient(counter, 'counter');
+    await patient(officer, 'temple-executive');
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))
+      ?? rows.find(r => r.textContent.includes('Publicly listed')))?.querySelector('a')?.getAttribute('href'));
+    assert.ok(itemHref, 'a publicly listed offering exists');
+    const window = soonSlot(120_000, 2);   // a 2-minute slot opening in about 2–3 minutes
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
+    const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 3, requestKey: 'browser-window-hold-01' })).body.hold;
+    const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
+    await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    await counter.evaluate(async () => {
+      const frame = s => '/9j/' + btoa('synthetic-' + s).replace(/=+$/, '');
+      await fetch('/v1/step-up/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01' }) });
+      await fetch('/v1/step-up/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01', frames: [frame('front'), frame('turn')] }) });
+    });
+    const printed = await post(counter, '/v1/ticketing/prints', { receipt, count: 3, requestKey: 'browser-window-print-01', printer: 'printer-demo-01' });
+    assert.equal(printed.status, 201, JSON.stringify(printed.body));
+    await counter.goto(base + '/v1/dev/test-printer/jobs/' + printed.body.job.id, { waitUntil: 'load' });
+    const qrs = await counter.$$eval('[data-qr-content]', els => els.map(e => e.getAttribute('data-qr-content')));
+    await patient(gate, 'gate');
+    await gate.goto(base + '/temple?area=admission', { waitUntil: 'load' });
+    await gate.waitForSelector(box);
+    // Before the slot: refused, nothing used.
+    assert.ok(Date.now() < window.opensAt - 5000, 'still before the slot');
+    const [e1, t1] = await scan(qrs[0]);
+    assert.deepEqual([e1, /Too early/.test(t1), t1.includes(window.start + '–' + window.end)], ['refused', true, true], t1);
+    await shot(gate, 'w1-too-early', `Window step 1: ticket scanned before its booked slot (${window.start}–${window.end} IST) → DO NOT ADMIT, too early; the ticket is not used`);
+    const supportCtx = await browser.createBrowserContext(); contexts.push(supportCtx);
+    const support = await supportCtx.newPage();
+    await patient(support, 'device-support');
+    await enrollGate(support, gate, 'gate-demo-01');
+    // Inside the slot: admitted (the same ticket that was refused early). Offline, ticket 2 is queued as pending.
+    await waitUntil(window.opensAt);
+    const [a1] = await scan(qrs[0]);
+    assert.equal(a1, 'admitted');
+    await gate.click(box + ' [data-gate-offline]');
+    const [p2] = await scan(qrs[1]);
+    assert.equal(p2, 'pending');
+    await shot(gate, 'w2-admitted-in-window', 'Window step 2: inside the booked slot the same ticket → ADMIT; then offline, ticket 2 is recorded as PENDING (nobody admitted)');
+    // After the slot: ticket 3 is too late online; the pending offline scan of ticket 2 is replayed and refused on the server clock.
+    await waitUntil(window.closesAt);
+    await gate.click(box + ' [data-gate-offline]');
+    const [l3, t3] = await scan(qrs[2]);
+    assert.deepEqual([l3, /Too late/.test(t3)], ['refused', true], t3);
+    assert.equal((await scan(qrs[0]))[0], 'refused', 'the admitted ticket stays used');
+    await shot(gate, 'w3-too-late', 'Window step 3: after the booked slot, ticket 3 → DO NOT ADMIT, too late; ticket 1 (admitted in the window) is reported as already used');
+    await gate.click(box + ' [data-gate-replay]');
+    await gate.waitForSelector(box + ' [data-replay-outcome]');
+    const replayed = await gate.$$eval(box + ' [data-replay-outcome]', els => els.map(e => e.getAttribute('data-replay-outcome') + ' ' + e.textContent));
+    assert.equal(replayed.length, 1);
+    assert.match(replayed[0], /^refused .*Too late.*device_time_in_window/, replayed[0]);
+    await shot(gate, 'w4-offline-replay-too-late', 'Window step 4: the offline scan made inside the slot is replayed after it closed → refused on the server clock, flagged device_time_in_window for a later supervised exception');
+    // Audit: the early and late refusals carry the window and the server decision time.
+    const auditorCtx = await browser.createBrowserContext(); contexts.push(auditorCtx);
+    const auditor = await auditorCtx.newPage();
+    await patient(auditor, 'auditor-temple');
+    const events = await auditor.evaluate(async () => (await (await fetch('/v1/audit/events')).json()).events.filter(e => e.action === 'ticketing.admission.redeem' && (e.reason === 'too_early' || e.reason === 'too_late')));
+    const mine = events.filter(e => e.detail?.opensAt === new Date(window.opensAt).toISOString());
+    assert.deepEqual(mine.map(e => e.reason), ['too_early', 'too_late', 'too_late'], JSON.stringify(mine.map(e => [e.reason, e.detail?.opensAt])));
+    assert.ok(mine.every(e => e.detail?.closesAt === new Date(window.closesAt).toISOString() && e.detail?.decidedAt));
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
+await check('gate devices: device support issues a one-time code; the gate enrolls its browser; offline scans are confirmed only as a signed batch; a revoked device is refused and its scans stay pending; audited', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4, 5].map(() => browser.createBrowserContext()));
+  const [counter, gate, support, supervisor, officer] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, gate, support, supervisor, officer]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = main, box = dialog + ' [data-gate]';
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const scan = async qr => {
+    await gate.$eval(box + ' [data-gate-scan] [name=qr]', (el, v) => { el.value = v; }, qr);
+    await gate.$eval(box + ' [data-gate-result]', el => { el.textContent = ''; });
+    await gate.click(box + ' [data-gate-scan] button[type=submit]');
+    await gate.waitForFunction(s => (document.querySelector(s)?.textContent ?? '') !== '', {}, box + ' [data-gate-result]');
+    return gate.$eval(box + ' [data-gate-result]', el => [el.getAttribute('data-gate-outcome'), el.textContent]);
+  };
+  if (!process.env.ONLY) await wait(61000);
+  try {
+    // Tickets for a slot that opens in about 2 minutes (admission is limited to the booked slot).
+    await patient(counter, 'counter');
+    await patient(officer, 'temple-executive');
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))
+      ?? rows.find(r => r.textContent.includes('Publicly listed')))?.querySelector('a')?.getAttribute('href'));
+    const window = soonSlot(120_000, 30);
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
+    const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 3, requestKey: 'browser-gd-hold-01' })).body.hold;
+    const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
+    await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    await counter.evaluate(async () => {
+      const frame = s => '/9j/' + btoa('synthetic-' + s).replace(/=+$/, '');
+      await fetch('/v1/step-up/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01' }) });
+      await fetch('/v1/step-up/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01', frames: [frame('front'), frame('turn')] }) });
+    });
+    const printed = await post(counter, '/v1/ticketing/prints', { receipt, count: 3, requestKey: 'browser-gd-print-01', printer: 'printer-demo-01' });
+    assert.equal(printed.status, 201, JSON.stringify(printed.body));
+    await counter.goto(base + '/v1/dev/test-printer/jobs/' + printed.body.job.id, { waitUntil: 'load' });
+    const qrs = await counter.$$eval('[data-qr-content]', els => els.map(e => e.getAttribute('data-qr-content')));
+    // 1. Device support issues a one-time code in the counters and printers drawer.
+    await patient(support, 'device-support');
+    await support.goto(base + '/temple?area=device', { waitUntil: 'load' });
+    await support.waitForSelector(dialog + ' [data-gate-devices] form[data-gate-code-form]');
+    await support.type(dialog + ' form[data-gate-code-form] [name=gate]', 'gate-demo-01');
+    await support.type(dialog + ' form[data-gate-code-form] [name=name]', 'East gate tablet');
+    await support.click(dialog + ' form[data-gate-code-form] button[type=submit]');
+    await support.waitForSelector(dialog + ' [data-gate-code][data-code]');
+    const code = await support.$eval(dialog + ' [data-gate-code]', el => el.dataset.code);
+    await support.$eval(dialog + ' [data-gate-devices]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(support, 'gd1-code-issued', 'Gate devices step 1: device support issues a one-time enrollment code for gate-demo-01 (shown once, expires in 10 minutes)');
+    // 2. Gate staff enroll this browser: it generates its own key pair; only the public key is sent.
+    await patient(gate, 'gate');
+    await gate.goto(base + '/temple?area=admission', { waitUntil: 'load' });
+    await gate.waitForSelector(box + ' [data-gate-enroll]:not([hidden])');
+    assert.match(await gate.$eval(box + ' [data-gate-device-state]', el => el.textContent), /not enrolled/);
+    await gate.type(box + ' [data-gate-enroll] [name=code]', 'WRONGCODE1');
+    await gate.click(box + ' [data-gate-enroll] button[type=submit]');
+    await gate.waitForFunction(s => /not valid/.test(document.querySelector(s)?.textContent ?? ''), {}, box + ' [data-gate-enroll] [data-form-error]');
+    await gate.$eval(box + ' [data-gate-enroll] [name=code]', el => { el.value = ''; });
+    await gate.type(box + ' [data-gate-enroll] [name=code]', code);
+    await gate.click(box + ' [data-gate-enroll] button[type=submit]');
+    await gate.waitForSelector(box + ' [data-gate-device-state][data-enrolled]');
+    const deviceId = await gate.$eval(box + ' [data-gate-device-state]', el => el.dataset.enrolled);
+    assert.equal(await gate.evaluate(() => Object.keys(localStorage).some(k => localStorage.getItem(k)?.includes('"d"'))), false, 'no private key material in localStorage');
+    await shot(gate, 'gd2-enrolled', 'Gate devices step 2: the gate browser is enrolled for gate-demo-01 with its own key (a wrong code was refused first)');
+    // 3. Offline scans stay pending; on reconnect they are sent as one signed batch and decided by the server (inside the booked slot).
+    await waitUntil(window.opensAt);
+    await gate.click(box + ' [data-gate-offline]');
+    assert.deepEqual([(await scan(qrs[0]))[0], (await scan(qrs[1]))[0]], ['pending', 'pending']);
+    await gate.click(box + ' [data-gate-offline]');
+    await gate.click(box + ' [data-gate-replay]');
+    await gate.waitForSelector(box + ' [data-replay-outcome]');
+    const confirmed = await gate.$$eval(box + ' [data-replay-outcome]', els => els.map(e => e.getAttribute('data-replay-outcome') + ' ' + e.textContent));
+    assert.deepEqual(confirmed.map(r => r.split(' ')[0]), ['admitted', 'admitted'], confirmed.join(' | '));
+    assert.ok(confirmed.every(r => r.includes('signed_batch')));
+    assert.match(await gate.$eval(box + ' [data-gate-result]', el => el.textContent), new RegExp('Signed batch 1 from ' + deviceId));
+    await shot(gate, 'gd3-signed-batch-confirmed', 'Gate devices step 3: two offline scans confirmed as signed batch 1 from the enrolled device; decided by the server inside the booked slot');
+    // 4. The supervisor revokes the device in the drawer, with a reason.
+    await patient(supervisor, 'ticketing-supervisor@kabbalamma-demo', 'demo-ticketing-supervisor');
+    await supervisor.goto(base + '/temple?area=device', { waitUntil: 'load' });
+    const revokeForm = `${dialog} [data-gate-device="${deviceId}"] form[data-form="gate-device-revoke"]`;
+    await supervisor.waitForSelector(revokeForm);
+    await supervisor.type(revokeForm + ' [name=reason]', 'Tablet reported lost');
+    await supervisor.click(revokeForm + ' button[type=submit]');
+    await supervisor.waitForSelector(`${dialog} [data-gate-device="${deviceId}"][data-gate-device-status="revoked"]`);
+    await supervisor.$eval(`${dialog} [data-gate-device="${deviceId}"]`, el => el.scrollIntoView({ block: 'center' }));
+    await shot(supervisor, 'gd4-revoked', 'Gate devices step 4: the ticketing supervisor revokes the gate tablet with a reason');
+    // 5. The revoked device's next batch is refused; its scan stays pending and nobody is admitted.
+    await gate.click(box + ' [data-gate-offline]');
+    assert.equal((await scan(qrs[2]))[0], 'pending');
+    await gate.click(box + ' [data-gate-offline]');
+    await gate.click(box + ' [data-gate-replay]');
+    await gate.waitForFunction(s => /revoked/.test(document.querySelector(s)?.textContent ?? ''), {}, box + ' [data-gate-result]');
+    assert.equal(await gate.$$eval(box + ' [data-pending-scan]', els => els.length), 1, 'the scan stays pending');
+    assert.equal(await gate.$eval(box + ' [data-gate-pending]', el => el.dataset.batchError), 'device_revoked');
+    await shot(gate, 'gd5-revoked-batch-refused', 'Gate devices step 5: after revocation the device\'s signed batch is refused; the scan stays PENDING and nobody is admitted');
+    // Unsigned replay is closed for everyone.
+    const unsigned = await post(gate, '/v1/admission/replay', { deviceId, scans: [{ scanId: 'unsigned-000001', seq: 1, qr: qrs[2], scannedAt: new Date().toISOString() }] });
+    assert.deepEqual([unsigned.status, unsigned.body.error], [403, 'signed_batch_required']);
+    // 6. Audit: the code, the enrollment, the accepted batch, the revocation and the refusals.
+    const auditorCtx = await browser.createBrowserContext(); contexts.push(auditorCtx);
+    const auditor = await auditorCtx.newPage();
+    await patient(auditor, 'auditor-temple');
+    const events = await auditor.evaluate(async () => (await (await fetch('/v1/audit/events')).json()).events
+      .filter(e => e.action.startsWith('ticketing.gate_device.') || e.action === 'ticketing.admission.replay').map(e => e.action + ':' + e.outcome + ':' + (e.reason ?? '')));
+    for (const expected of ['ticketing.gate_device.enrollment_code:allowed:', 'ticketing.gate_device.enroll:denied:invalid_code', 'ticketing.gate_device.enroll:allowed:',
+      'ticketing.gate_device.batch:allowed:', 'ticketing.gate_device.revoke:allowed:', 'ticketing.gate_device.batch:denied:device_revoked', 'ticketing.admission.replay:denied:signed_batch_required'])
+      assert.ok(events.includes(expected), expected + ' in ' + events.join(' | '));
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
+await check('gate exceptions: a too-early ticket is requested at the gate and approved by a separate supervisor; a rejection needs a reason; a revoked device batch is quarantined and resolved; the visitor is admitted only on a fresh scan at a trusted gate', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4, 5].map(() => browser.createBrowserContext()));
+  const [counter, gate, support, supervisor, officer] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, gate, support, supervisor, officer]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = main, box = dialog + ' [data-gate]';
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const scan = async qr => {
+    await gate.$eval(box + ' [data-gate-scan] [name=qr]', (el, v) => { el.value = v; }, qr);
+    await gate.$eval(box + ' [data-gate-result]', el => { el.textContent = ''; });
+    await gate.click(box + ' [data-gate-scan] button[type=submit]');
+    await gate.waitForFunction(s => (document.querySelector(s)?.textContent ?? '') !== '', {}, box + ' [data-gate-result]');
+    return gate.$eval(box + ' [data-gate-result]', el => [el.getAttribute('data-gate-outcome'), el.textContent]);
+  };
+  if (!process.env.ONLY) await wait(61000);
+  try {
+    await patient(counter, 'counter');
+    await patient(officer, 'temple-executive');
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))
+      ?? rows.find(r => r.textContent.includes('Publicly listed')))?.querySelector('a')?.getAttribute('href'));
+    const window = soonSlot(150_000, 30);
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: window.date, start: window.start, end: window.end, capacity: '5' })).body.slot.id;
+    const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 3, requestKey: 'browser-gx-hold-01' })).body.hold;
+    const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
+    await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    await counter.evaluate(async () => {
+      const frame = s => '/9j/' + btoa('synthetic-' + s).replace(/=+$/, '');
+      await fetch('/v1/step-up/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01' }) });
+      await fetch('/v1/step-up/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01', frames: [frame('front'), frame('turn')] }) });
+    });
+    const printed = await post(counter, '/v1/ticketing/prints', { receipt, count: 3, requestKey: 'browser-gx-print-01', printer: 'printer-demo-01' });
+    assert.equal(printed.status, 201, JSON.stringify(printed.body));
+    await counter.goto(base + '/v1/dev/test-printer/jobs/' + printed.body.job.id, { waitUntil: 'load' });
+    const qrs = await counter.$$eval('[data-qr-content]', els => els.map(e => e.getAttribute('data-qr-content')));
+    // 1. Before the slot: the gate is refused (too early) and requests a supervised exception with a reason.
+    await patient(gate, 'gate');
+    await gate.goto(base + '/temple?area=admission', { waitUntil: 'load' });
+    await gate.waitForSelector(box);
+    const [o1, t1] = await scan(qrs[0]);
+    assert.deepEqual([o1, /Too early/.test(t1)], ['refused', true]);
+    await gate.waitForSelector(box + ' [data-gate-exception]');
+    await gate.type(box + ' [data-gate-exception] [name=reason]', 'Elderly devotee cannot wait in the queue');
+    await shot(gate, 'ge1-request-form', 'Gate exceptions step 1: a ticket refused only for its booked slot (too early) offers "Request supervised exception" with a reason');
+    await gate.click(box + ' [data-gate-exception] button[type=submit]');
+    await gate.waitForSelector(box + ' [data-gate-result][data-exception-id]');
+    const exceptionId = await gate.$eval(box + ' [data-gate-result]', el => el.dataset.exceptionId);
+    assert.match(await gate.$eval(box + ' [data-gate-result]', el => el.textContent), /EXCEPTION REQUESTED · do not admit yet/);
+    await shot(gate, 'ge2-requested', 'Gate exceptions step 2: requested; the gate shows DO NOT ADMIT YET until a separate approver decides');
+    // A refused (used/superseded/receipt) ticket offers no exception: the receipt QR here.
+    const receiptQr = await post(gate, '/v1/admission/exceptions', { qr: 'not-a-ticket', reason: 'Trying an invalid code' });
+    assert.deepEqual([receiptQr.status, receiptQr.body.error], [409, 'invalid_code']);
+    // 2. The supervisor (a different person) sees the request and approves: admitted at once.
+    await patient(supervisor, 'ticketing-supervisor@kabbalamma-demo', 'demo-ticketing-supervisor');
+    await supervisor.goto(base + '/temple?area=admission', { waitUntil: 'load' });
+    const item = `${dialog} [data-exception="${exceptionId}"]`;
+    await supervisor.waitForSelector(item + '[data-exception-status="pending"]');
+    await supervisor.$eval(item, el => el.scrollIntoView({ block: 'start' }));
+    await shot(supervisor, 'ge3-pending', 'Gate exceptions step 3: the ticketing supervisor sees the pending request: ticket, booked slot, gate, requester and reason');
+    await supervisor.click(item + ' form[data-form="exception-approve"] button[type=submit]');
+    await supervisor.waitForSelector(item + '[data-exception-status="approved"]');
+    await supervisor.$eval(item, el => el.scrollIntoView({ block: 'start' }));
+    await shot(supervisor, 'ge4-approved', 'Gate exceptions step 4: approved by a separate approver; the ticket was rechecked and admitted in the same step');
+    assert.match(await scan(qrs[0]).then(r => r[1]), /already been used/);
+    await shot(gate, 'ge5-now-used', 'Gate exceptions step 5: the excepted ticket scanned again → DO NOT ADMIT, already used (one admission per ticket)');
+    // A rejection needs a reason.
+    const e3 = (await post(gate, '/v1/admission/exceptions', { qr: qrs[2], reason: 'Wants to enter early' })).body.exception;
+    const noReason = await post(supervisor, '/v1/admission/exceptions/decide', { exception: e3.id, decision: 'reject' });
+    assert.deepEqual([noReason.status, noReason.body.error], [400, 'reason_required']);
+    assert.equal((await post(supervisor, '/v1/admission/exceptions/decide', { exception: e3.id, decision: 'reject', note: 'Please wait for your slot' })).body.exception.status, 'rejected');
+    // 3. Quarantine: the gate browser is enrolled, then revoked; its offline batch is kept as evidence only.
+    await patient(support, 'device-support');
+    await support.goto(base + '/temple', { waitUntil: 'load' });
+    const deviceId = await enrollGate(support, gate, 'gate-demo-01');
+    assert.equal((await post(supervisor, '/v1/gate-devices/revoke', { device: deviceId, reason: 'Tablet reported stolen' })).status, 200);
+    await gate.click(box + ' [data-gate-offline]');
+    assert.equal((await scan(qrs[1]))[0], 'pending');
+    await gate.click(box + ' [data-gate-offline]');
+    await gate.click(box + ' [data-gate-replay]');
+    await gate.waitForFunction(s => /quarantined/.test(document.querySelector(s)?.textContent ?? ''), {}, box + ' [data-gate-result]');
+    // Gate staff clear the device's pending scan with a reason (audited; nobody admitted; the record stays for the supervisor).
+    await gate.waitForSelector(box + ' form[data-gate-clear-quarantine]');
+    await gate.type(box + ' form[data-gate-clear-quarantine] [name=reason]', 'Device revoked; visitor sent for a fresh scan');
+    await gate.click(box + ' form[data-gate-clear-quarantine] button[type=submit]');
+    await gate.waitForSelector(box + ' [data-gate-result][data-cleared="1"]');
+    assert.equal(await gate.$$eval(box + ' [data-pending-scan]', els => els.length), 0, 'the device queue is empty');
+    await shot(gate, 'ge6a-gate-cleared', 'Gate exceptions step 6a: gate staff clear the revoked device\'s pending scan with a reason — nobody admitted; scan the current ticket again at a trusted gate');
+    await supervisor.reload({ waitUntil: 'load' });
+    await supervisor.waitForSelector(dialog + ' [data-quarantine-status="quarantined"]');
+    await supervisor.$eval(dialog + ' [data-quarantine]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(supervisor, 'ge6-quarantined', 'Gate exceptions step 6: the revoked device\'s offline batch is quarantined evidence: ticket numbers and device times only, nothing decided');
+    await supervisor.type(dialog + ' [data-quarantine-status="quarantined"] form[data-form="quarantine-resolve"] [name=reason]', 'Visitor sent to gate 1 for a fresh scan');
+    await supervisor.click(dialog + ' [data-quarantine-status="quarantined"] form[data-form="quarantine-resolve"] button[type=submit]');
+    await supervisor.waitForSelector(dialog + ' [data-quarantine-status="resolved"]');
+    assert.match(await supervisor.$eval(dialog + ' [data-quarantine-status="resolved"]', el => el.textContent), /Pending scans cleared on the device by .* · Device revoked; visitor sent for a fresh scan/);
+    await supervisor.$eval(dialog + ' [data-quarantine]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(supervisor, 'ge7-quarantine-resolved', 'Gate exceptions step 7: resolved with a reason; resolving never admits anyone');
+    // 4. A fresh scan of the current ticket at a trusted gate (online, by gate staff) decides normally once the slot is open.
+    await waitUntil(window.opensAt);
+    const fresh = await post(gate, '/v1/admission/scan', { qr: qrs[1], scanId: 'browser-gx-fresh-0001', deviceId: 'trusted-gate-online' });
+    assert.equal(fresh.body.outcome, 'admitted', JSON.stringify(fresh.body));
+    // Audit: request, decisions, refusals and the quarantine resolution.
+    const auditorCtx = await browser.createBrowserContext(); contexts.push(auditorCtx);
+    const auditor = await auditorCtx.newPage();
+    await patient(auditor, 'auditor-temple');
+    const events = await auditor.evaluate(async () => (await (await fetch('/v1/audit/events')).json()).events
+      .filter(e => e.action.startsWith('ticketing.admission.exception.') || e.action.startsWith('ticketing.gate_device.')).map(e => e.action + ':' + e.outcome + ':' + (e.reason ?? '')));
+    for (const x of ['ticketing.admission.exception.request:allowed:', 'ticketing.admission.exception.request:denied:invalid_code', 'ticketing.admission.exception.decide:allowed:',
+      'ticketing.admission.exception.decide:denied:reason_required', 'ticketing.gate_device.batch:denied:device_revoked', 'ticketing.gate_device.quarantine.clear_local:allowed:', 'ticketing.gate_device.quarantine.resolve:allowed:'])
+      assert.ok(events.includes(x), x + ' in ' + events.join(' | '));
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
+});
+
+await check('devices: support registers a counter and printer; the supervisor assigns and disables in the drawer; the cashier prints only where administration allows; all audited', async () => {
+  const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
+  const [support, supervisor, counter, officer] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [support, supervisor, counter, officer]) await p.setViewport({ width: 1280, height: 900 });
+  const dialog = main;
+  const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
+  const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
+  const submit = async (page, formSel, fields) => {
+    for (const [name, value] of Object.entries(fields)) {
+      const el = await page.$(`${formSel} [name=${name}]`);
+      if ((await el.evaluate(e => e.tagName)) === 'SELECT') await page.select(`${formSel} [name=${name}]`, value); else { await el.click({ clickCount: 3 }); await el.type(value); }
+    }
+    await page.click(`${formSel} button[type=submit]`);
+    await wait(700);
+    const err = await page.$eval(`${formSel} [data-form-error]`, e => e.textContent).catch(() => '');
+    assert.equal(err, '', 'form error: ' + err);
+  };
+  const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
+  if (!process.env.ONLY) await wait(61000);   // a fresh sign-in window: earlier checks use the same demo login (5 sign-ins per minute)
+  try {
+    // 1. Device support registers a counter and a test printer in the drawer.
+    await patient(support, 'device-support');
+    await support.goto(base + '/temple?area=device', { waitUntil: 'load' });
+    await support.waitForSelector(dialog + ' [data-devices][data-can-register="true"]');
+    await submit(support, dialog + ' form[data-form="counter-register"]', { id: 'counter-demo-04', name: 'Counter 4 (east gate)' });
+    await support.waitForSelector(dialog + ' [data-counter="counter-demo-04"]');
+    await submit(support, dialog + ' form[data-form="printer-register"]', { id: 'printer-demo-09', name: 'Counter 1 spare test printer' });
+    await support.waitForSelector(dialog + ' [data-unassigned] [data-printer="printer-demo-09"]');
+    assert.equal(await support.$(dialog + ' form[data-form="printer-assign"]'), null, 'device support cannot assign');
+    await support.$eval(dialog + ' [data-unassigned]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(support, 'd1-registered', 'Devices step 1: device support registered Counter 4 and a spare test printer; the printer starts unassigned; no assign or disable controls for this role');
+    // A cashier has no device area.
+    await patient(counter, 'counter');
+    assert.equal((await counter.goto(base + '/temple?area=device', { waitUntil: 'load' })).status(), 404);
+    // 2. The ticketing supervisor assigns the new printer to Counter 1 and disables Counter 1's original printer.
+    await patient(supervisor, 'ticketing-supervisor@kabbalamma-demo', 'demo-ticketing-supervisor');
+    await supervisor.goto(base + '/temple?area=device', { waitUntil: 'load' });
+    await supervisor.waitForSelector(dialog + ' [data-devices][data-can-manage="true"]');
+    await submit(supervisor, `${dialog} [data-printer="printer-demo-09"] form[data-form="printer-assign"]`, { counter: 'counter-demo-01', reason: 'Spare printer for counter 1' });
+    await supervisor.waitForSelector(`${dialog} [data-counter="counter-demo-01"] [data-printer="printer-demo-09"]`);
+    await submit(supervisor, `${dialog} [data-printer="printer-demo-01"] form[data-form="printer-disable"]`, { reason: 'Paper feed jammed' });
+    await supervisor.waitForSelector(`${dialog} [data-printer="printer-demo-01"][data-printer-status="disabled"]`);
+    await supervisor.$eval(`${dialog} [data-counter="counter-demo-01"]`, el => el.scrollIntoView({ block: 'start' }));
+    await shot(supervisor, 'd2-assigned-disabled', 'Devices step 2: supervisor assigned the spare printer to Counter 1 and disabled the jammed printer, with reasons; the cashier stationed here is listed');
+    assert.ok(!(await supervisor.content()).includes('sample-b-demo'), 'another temple is not shown');
+    // 3. The cashier prints on the spare printer; the disabled printer is refused.
+    await patient(officer, 'temple-executive');
+    await officer.goto(base + '/temple?area=tariff&view=catalogue', { waitUntil: 'load' });
+    const itemHref = await officer.$$eval(main + ' [data-catalogue-items] tbody tr', rows => (rows.find(r => r.textContent.includes('Browser local seva') && r.textContent.includes('Publicly listed'))
+      ?? rows.find(r => r.textContent.includes('Publicly listed')))?.querySelector('a')?.getAttribute('href'));
+    assert.ok(itemHref, 'a publicly listed offering exists (created by the catalogue checks)');
+    const slot = (await post(officer, '/v1/ticketing/slots', { item: itemHref.split('/').pop(), date: ist(5), start: '11:00', end: '12:00', capacity: '10' })).body.slot.id;
+    const hold = (await post(counter, '/v1/ticketing/holds', { slot, quantity: 2, requestKey: 'browser-device-hold-01' })).body.hold;
+    const order = (await post(counter, '/v1/ticketing/orders', { hold: hold.id })).body.order;
+    await post(counter, '/v1/dev/payment-simulator', { order: order.id, outcome: 'captured' });
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    const receipt = await counter.$eval(dialog + ' [data-receipt]', el => el.getAttribute('data-receipt'));
+    await counter.evaluate(async () => {
+      const frame = s => '/9j/' + btoa('synthetic-' + s).replace(/=+$/, '');
+      await fetch('/v1/step-up/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01' }) });
+      await fetch('/v1/step-up/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ purpose: 'print:counter-demo-01', frames: [frame('front'), frame('turn')] }) });
+    });
+    await counter.reload({ waitUntil: 'load' });
+    const offeredPrinters = () => counter.$$eval(dialog + ' [name=printer]', els => els.flatMap(e => e.tagName === 'SELECT' ? [...e.options].map(o => o.value) : [e.value]));
+    const offered = await offeredPrinters();
+    assert.deepEqual(offered, ['printer-demo-09'], 'only the active printer of this counter is offered');
+    await counter.$eval(dialog + ' [data-printing]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(counter, 'd3-cashier-offered-spare', 'Devices step 3: at Counter 1 the cashier is offered only the spare printer (the jammed one is disabled)');
+    const refused = await post(counter, '/v1/ticketing/prints', { receipt, count: 1, requestKey: 'browser-device-print-01', printer: 'printer-demo-01' });
+    assert.deepEqual([refused.status, refused.body.error], [403, 'printer_not_assigned']);
+    const printed = await post(counter, '/v1/ticketing/prints', { receipt, count: 1, requestKey: 'browser-device-print-02', printer: 'printer-demo-09' });
+    assert.equal(printed.status, 201, JSON.stringify(printed.body));
+    const printTab = await contexts[2].newPage(); await printTab.setViewport({ width: 900, height: 900 });
+    await printTab.goto(base + '/v1/dev/test-printer/jobs/' + printed.body.job.id, { waitUntil: 'load' });
+    await shot(printTab, 'd4-printed-on-spare', 'Devices step 4: local test printer output from the spare printer at Counter 1 (ticket 1 of 2, original)');
+    await printTab.close();
+    // 4. The supervisor disables Counter 1: nothing prints there; re-enabling restores printing.
+    await supervisor.reload({ waitUntil: 'load' });
+    await submit(supervisor, `${dialog} [data-counter="counter-demo-01"] > form[data-form="counter-disable"]`, { reason: 'Cash audit at counter 1' });
+    await supervisor.waitForSelector(`${dialog} [data-counter="counter-demo-01"][data-counter-status="disabled"]`);
+    const blocked = await post(counter, '/v1/ticketing/prints', { receipt, count: 1, requestKey: 'browser-device-print-03', printer: 'printer-demo-09' });
+    assert.deepEqual([blocked.status, blocked.body.error], [403, 'counter_not_assigned']);
+    await counter.goto(base + '/temple?area=ticket&view=hold&hold=' + hold.id, { waitUntil: 'load' });
+    assert.deepEqual(await offeredPrinters(), []);
+    assert.match(await counter.$eval(dialog + ' [data-print-blocked]', el => el.dataset.printBlocked + ': ' + el.textContent), /^counter-disabled: Counter 1 is disabled\./);
+    await counter.$eval(dialog + ' [data-printing]', el => el.scrollIntoView({ block: 'start' }));
+    await shot(counter, 'd5-counter-disabled', 'Devices step 5: Counter 1 disabled by the supervisor — the cashier sees "Counter 1 is disabled", is offered no printer, and the server refuses printing');
+    await submit(supervisor, `${dialog} [data-counter="counter-demo-01"] > form[data-form="counter-enable"]`, { reason: 'Cash audit complete' });
+    await submit(supervisor, `${dialog} [data-printer="printer-demo-01"] form[data-form="printer-enable"]`, { reason: 'Paper feed fixed' });
+    await supervisor.waitForSelector(`${dialog} [data-counter="counter-demo-01"][data-counter-status="active"]`);
+    const again = await post(counter, '/v1/ticketing/prints', { receipt, count: 1, requestKey: 'browser-device-print-04', printer: 'printer-demo-01' });
+    assert.equal(again.status, 201, JSON.stringify(again.body));
+    // 5. Audit: the temple auditor sees every device change with its reason.
+    const auditorCtx = await browser.createBrowserContext(); contexts.push(auditorCtx);   // its own context: no other signed-in session
+    const auditor = await auditorCtx.newPage(); await auditor.setViewport({ width: 1280, height: 900 });
+    await patient(auditor, 'auditor-temple');
+    const events = await auditor.evaluate(async () => (await (await fetch('/v1/audit/events')).json()).events.filter(e => e.action.startsWith('ticketing.device.')));
+    const summary = events.map(e => `${e.action}:${e.outcome}:${e.detail?.reason ?? ''}`);
+    for (const expected of ['ticketing.device.counter.register:allowed:', 'ticketing.device.printer.register:allowed:', 'ticketing.device.printer.assign:allowed:Spare printer for counter 1',
+      'ticketing.device.status:allowed:Paper feed jammed', 'ticketing.device.status:allowed:Cash audit at counter 1', 'ticketing.device.status:allowed:Cash audit complete', 'ticketing.device.status:allowed:Paper feed fixed'])
+      assert.ok(summary.includes(expected), expected + ' in ' + summary.join(' | '));
+    await supervisor.$eval(`${dialog} [data-counter="counter-demo-01"]`, el => el.scrollIntoView({ block: 'start' }));
+    await shot(supervisor, 'd6-restored', 'Devices step 6: counter and jammed printer re-enabled with reasons; printing resumed; all seven changes are in the audit trail');
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+  }
 });
 await browser.close();
 console.log(JSON.stringify(results, null, 1));

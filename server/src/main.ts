@@ -8,8 +8,36 @@ import { mongoStore } from './mongo.ts';
 import { startupRefusals } from './mode.ts';
 import { syntheticPresent } from './leftover-guard.ts';
 import { mongoEvidence } from './evidence-mongo.ts';
-import { forwardOutbox } from './evidence.ts';
-import { clickhouseSink } from './clickhouse.ts';
+import { mongoTicketing } from './ticketing-mongo.ts';
+import { makeTicketing } from './ticketing.ts';
+import { mongoRegistry } from './registry-mongo.ts';
+import { makeRegistry } from './registry.ts';
+import { makeOfferings } from './offerings.ts';
+import { mongoOfferings } from './offerings-mongo.ts';
+import { makeSlots } from './slots.ts';
+import { mongoSlots } from './slots-mongo.ts';
+import { makeBookings } from './bookings.ts';
+import { mongoBookings } from './bookings-mongo.ts';
+import { makePrinting } from './printing.ts';
+import { mongoPrinting } from './printing-mongo.ts';
+import { s3ConfigFromEnv, s3ObjectStore } from './object-store.ts';
+import { mongoDevices } from './devices-mongo.ts';
+import { makeDeviceAdmin } from './device-admin.ts';
+import { makeGateDevices } from './gate-devices.ts';
+import { mongoPolicies } from './policy-mongo.ts';
+import { mongoPrintAgents } from './print-agent-mongo.ts';
+import { makePrintAgents } from './print-agent.ts';
+import { makePolicies } from './policy.ts';
+import { mongoGateDevices } from './gate-devices-mongo.ts';
+import { localTestPrinter, routingAdapter } from './printer-adapter.ts';
+import { makeAdmission } from './admission.ts';
+import { mongoAdmission } from './admission-mongo.ts';
+import { makeRefunds } from './refunds.ts';
+import { mongoRefunds } from './refunds-mongo.ts';
+import { localRefundProvider } from './refund-provider.ts';
+import { makeForwarder } from './outbox-forwarder.ts';
+import { mongoForwarderState } from './outbox-forwarder-mongo.ts';
+import { clickhouseSink, readMart } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
 
 function required(name: string) {
@@ -49,18 +77,76 @@ async function launch() {
     const access = makeAccess(store, providers, mode === 'development', () => new Date(), evidence, {
       fullAuth: process.env.MYPRAYER_FULL_AUTH === 'enabled', devShortcut: process.env.MYPRAYER_DEV_SHARED_LOGIN === 'enabled', ...(idle ? { idleSeconds: idle } : {}),
     });
+    const registryStore = await mongoRegistry(database, evidence);
+    // Compatibility backfill: insert-only registry records for pre-registry temples (see src/registry.ts). Idempotent; evidenced per insert.
+    const migrated = await registryStore.migrate();
+    const backfilled = await registryStore.backfill();
+    if (migrated.length || backfilled.length) console.log(JSON.stringify({ registryMigrated: migrated.length, registryBackfill: backfilled.length }));
+    const registry = makeRegistry(registryStore, access);
+    const ticketingStore = await mongoTicketing(database, evidence);
+    const ticketing = makeTicketing(ticketingStore, access, registry);
+    const offeringStore = await mongoOfferings(database, evidence);
+    const offerings = makeOfferings(offeringStore, ticketingStore, registryStore, access);
+    const holdSeconds = process.env.MYPRAYER_HOLD_SECONDS ? Number(process.env.MYPRAYER_HOLD_SECONDS) : undefined;
+    if (holdSeconds !== undefined && (!Number.isInteger(holdSeconds) || holdSeconds < 60 || holdSeconds > 3600)) throw new Error('Invalid hold duration');
+    const slotStore = await mongoSlots(database, evidence);
+    const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { holdSeconds });
+    // Bookings need both keys. The local payment simulator is development/staging only and is refused in production.
+    const simulator = process.env.MYPRAYER_PAYMENT_SIMULATOR === 'on';
+    if (simulator && mode === 'production') throw new Error('Payment simulator is not allowed in production');
+    const bookings = process.env.MYPRAYER_QR_SECRET && process.env.MYPRAYER_PAYMENT_SECRET
+      ? makeBookings(await mongoBookings(database, evidence), slotStore, registryStore, access,
+        { qrSecret: process.env.MYPRAYER_QR_SECRET, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET, simulator })
+      : undefined;
+    // Printing needs a printer adapter. Only the local test printer exists; it is refused in production and off unless asked for.
+    if (process.env.MYPRAYER_TEST_PRINTER === 'local' && mode === 'production') throw new Error('The local test printer is not allowed in production');
+    const testPrinter = process.env.MYPRAYER_TEST_PRINTER === 'local' ? localTestPrinter() : undefined;
+    // Expiry sweep: each expired hold closes once and returns its places once (closeHold is conditional on status 'active').
+    setInterval(() => { slots.expireDue().catch(() => console.error('hold_expiry_failed')); }, 30_000).unref();
+    // Counters and printers: one store for printing and for their administration (changes are evidenced in the same transaction).
+    const devices = await mongoDevices(database, evidence);
+    const staffAt = async (institution: string) => {
+      const now = new Date();
+      const holders = await database.collection<{ personId: string; enabled: boolean; assignments: { institution: string; station?: string; role: string; revoked?: boolean; validUntil?: Date }[] }>('staff_accounts')
+        .find({ enabled: true, assignments: { $elemMatch: { institution, station: { $exists: true } } } }, { projection: { _id: 0, personId: 1, assignments: 1 } }).limit(500).toArray();
+      return holders.flatMap(a => a.assignments.filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > now))
+        .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
+    };
+    // Versioned refund and gate-exception policies. Outside development only production-signed-off versions apply (none exist yet).
+    // ESC/POS print agents only when explicitly enabled (local and pilot validation); otherwise printing is unchanged.
+    const printAgents = bookings && process.env.MYPRAYER_PRINT_AGENTS === 'enabled' ? makePrintAgents(await mongoPrintAgents(database, evidence), devices, access) : undefined;
+    const policies = bookings ? makePolicies(await mongoPolicies(database, evidence), access, { registry: registryStore, production: mode !== 'development' }) : undefined;
+    const admission = bookings ? makeAdmission(await mongoAdmission(database, evidence), registryStore, access, { qrSecret: process.env.MYPRAYER_QR_SECRET!, policies }) : undefined;
+    // Gate devices: enrolled gate browsers upload signed batches of offline scans, decided by the admission service.
+    const gateDevices = admission ? makeGateDevices(await mongoGateDevices(database, evidence), access, admission, { registry: registryStore }) : undefined;
+    // Plain HTTP to ClickHouse is accepted only in development (the isolated CI stack); anything else needs HTTPS.
+    const forwarder = makeForwarder({ source: evidence, store: await mongoForwarderState(database),
+      sink: process.env.CLICKHOUSE_URL ? clickhouseSink(process.env.CLICKHOUSE_URL, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '', fetch,
+        mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') : undefined,
+      log: line => (line.event === 'outbox_alert' ? console.error : console.log)(JSON.stringify(line)) });
+    // Receipt images live only in private S3-compatible object storage (MYPRAYER_OBJECT_STORE_*); without it attaching is refused.
+    const objectConfig = s3ConfigFromEnv(process.env, mode === 'development');
+    const images = objectConfig ? s3ObjectStore(objectConfig) : undefined;
+    const printing = bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, devices,
+      printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter, images }) : undefined;
+    // Unreferenced receipt-image objects (replaced, or uploads whose reference was never written) are deleted by a periodic sweep.
+    if (printing && images) setInterval(() => { void printing.sweepImageObjects().catch(() => console.error('image_sweep_failed')); }, 60_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
-      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; });
-    // Optional forwarding to the shared mart. Without CLICKHOUSE_URL events stay queued durably in the outbox.
-    let forwarder: NodeJS.Timeout | undefined;
-    if (process.env.CLICKHOUSE_URL) {
-      // Plain HTTP to ClickHouse is accepted only in development (the isolated CI stack); anything else needs HTTPS.
-      const sink = clickhouseSink(process.env.CLICKHOUSE_URL, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '', fetch, mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only');
-      let busy = false;
-      forwarder = setInterval(() => { if (busy) return; busy = true; void forwardOutbox(evidence, sink).then(r => { if (r.failed) console.error('mart_forward_failed ' + r.failed + ' ' + (r as { error?: string }).error); }).catch(() => undefined).finally(() => { busy = false; }); }, 5000);
-      forwarder.unref();
-    }
+      async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,
+      printing,
+      admission,
+      // Refunds need a refund provider; only the local synthetic one exists, and only with the local payment simulator (never in production).
+      bookings && simulator ? makeRefunds(await mongoRefunds(database, evidence), access, localRefundProvider(), { policies, registry: registryStore }) : undefined,
+      // Auditor lineage and reporting reconciliation read the shared mart deduplicated (FINAL) when it is configured.
+      process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
+        mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,
+      bookings ? makeDeviceAdmin(devices, access, { staffAt }) : undefined, gateDevices,
+      process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies, printAgents);
+    // Scheduled forwarding to the shared mart (src/outbox-forwarder.ts): one forwarder at a time across processes (lease), backoff
+    // across restarts on mart outages, monitoring of pending count and oldest pending age. Without CLICKHOUSE_URL events stay queued
+    // durably and the status reports not_configured.
+    if (process.env.CLICKHOUSE_URL) forwarder.start(Number(process.env.MYPRAYER_OUTBOX_INTERVAL_MS ?? 5000));
     // Assignment expiry evidence: once per assignment, retried until written.
     const sweeper = setInterval(() => { void access.sweepExpired().catch(() => console.error('expiry_sweep_failed')); }, 60000);
     sweeper.unref();
@@ -70,7 +156,7 @@ async function launch() {
     });
     server.listen(port, '0.0.0.0');
     for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-      process.once(signal, () => { clearInterval(forwarder); clearInterval(sweeper); server.close(() => { void db.close(); }); });
+      process.once(signal, () => { clearInterval(sweeper); void forwarder.stop().finally(() => server.close(() => { void db.close(); })); });
     }
   } catch (error) {
     await db.close();

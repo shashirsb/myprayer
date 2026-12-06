@@ -16,12 +16,55 @@ import type { OversightStore, TempleSummary } from '../src/oversight.ts';
 import { developmentAssignments } from '../src/roles.ts';
 import type { Assignment } from '../src/roles.ts';
 import { demoRefusals } from './guard.ts';
-import { buildRoster } from './roster.ts';
+import { assignmentFor, buildRoster, temples } from './roster.ts';
+import { makeTicketing } from '../src/ticketing.ts';
+import { memoryTicketing } from './ticketing.ts';
+import { makeRegistry, ticketingRefusal } from '../src/registry.ts';
+import { fixtureTemples, memoryRegistry } from './registry.ts';
+import { makeOfferings } from '../src/offerings.ts';
+import { memoryOfferings } from './offerings.ts';
+import { makeSlots } from '../src/slots.ts';
+import { memorySlots } from './slots.ts';
+import { makeBookings } from '../src/bookings.ts';
+import { memoryBookings } from './bookings.ts';
+import { makePrinting } from '../src/printing.ts';
+import { memoryPrinting } from './printing.ts';
+import { memoryObjectStore } from '../src/object-store.ts';
+import { memoryDevices, syntheticDevices } from './devices.ts';
+import { localTestPrinter, routingAdapter } from '../src/printer-adapter.ts';
+import { makeAdmission } from '../src/admission.ts';
+import { memoryAdmission } from './admission.ts';
+import { makeRefunds } from '../src/refunds.ts';
+import { memoryRefunds } from './refunds.ts';
+import { localRefundProvider } from '../src/refund-provider.ts';
+import { forwardOutbox } from '../src/evidence.ts';
+import { makeDeviceAdmin } from '../src/device-admin.ts';
+import { makeGateDevices } from '../src/gate-devices.ts';
+import { makeForwarder, memoryForwarderState } from '../src/outbox-forwarder.ts';
+import { memoryPolicies } from './policies.ts';
+import { memoryPrintAgents } from './print-agents.ts';
+import { makePrintAgents } from '../src/print-agent.ts';
+import { makePolicies } from '../src/policy.ts';
+import { memoryGateDevices } from './gate-devices.ts';
+import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
 
 export const demoLogin = 'demo';
 export const demoPhone = 'demo-000001';
 export const demoDefaultPassword = 'Demo-Local-Only-2026';
 export const demoPerson = 'demo-operator';
+export const demoApprover = 'demo-tariff-approver';
+export const demoRegistryOperator = 'demo-registry-operator';
+export const demoRegistryApprover = 'demo-registry-approver';
+export const demoCataloguePublisher = 'demo-catalogue-publisher';
+export const demoCatalogueReviewer = 'demo-catalogue-reviewer';
+export const demoTicketingSupervisor = 'demo-ticketing-supervisor';
+export const demoSecondCounter = 'demo-second-counter';
+export const demoFinanceApprover = 'demo-finance-approver';
+// Staff and roster personas (illustrative roles; three different people so propose -> confirm -> approve keeps separation of duties).
+export const demoAccessAdmin = 'demo-access-admin';
+export const demoTempleSponsor = 'demo-temple-sponsor';
+export const demoGrantApprover = 'demo-grant-approver';
+export { demoAssignments, demoTemples };
 
 function demoAssignments(): Assignment[] {
   const template = Object.fromEntries(developmentAssignments('x', 'y').map(item => [item.role, item.permissions]));
@@ -33,7 +76,10 @@ function demoAssignments(): Assignment[] {
     make('ministry-district', 'deputy-commissioner', { institution: 'ka-state-demo', jurisdiction: 'ka-dist-demo', caseId: 'case-demo-1' },
       ['oversight.jurisdiction.read', 'government.case.review']),
     make('temple-executive', 'executive-officer', { jurisdiction: 'ka-dist-demo' }),
-    make('counter', 'cashier', { station: 'counter-demo-01' }, ['ticket.lookup', 'ticket.issue', 'refund.request']),
+    make('gate', 'gate-verifier', { station: 'gate-demo-01' }),
+    make('accounts', 'accountant', {}),
+    make('counter', 'cashier', { station: 'counter-demo-01' }, ['ticket.lookup', 'ticket.issue', 'ticket.print', 'ticket.reprint.request', 'refund.request']),
+    make('device-support', 'device-support', {}),
     make('contractor', 'works-contractor', { workOrderId: 'wo-demo-1' }),
     make('auditor-state', 'ministry-auditor', { institution: 'ka-state-demo', caseId: 'audit-demo-1' }, ['audit.read', 'audit.export']),
     make('auditor-temple', 'auditor', { caseId: 'audit-demo-2' }, ['audit.read', 'audit.export']),
@@ -48,14 +94,90 @@ const demoTemples: TempleSummary[] = [
 // MYPRAYER_DEMO_ROSTER=synthetic loads the seed's super test user (every role at every synthetic tenant) instead of the seven demo assignments.
 const syntheticRoster = (env: Record<string, string | undefined>) => env.MYPRAYER_DEMO_ROSTER === 'synthetic';
 
-export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)): Promise<{ server: Server; audit: Audit[]; origin: string; password: string; evidence: ReturnType<typeof memoryEvidence>; mart: ReturnType<typeof memoryMart> }> {
+function requireLocal(env: Record<string, string | undefined>) {
   const refusals = demoRefusals(env);
   if (refusals.length) throw new Error('Demo mode refused: ' + refusals.join('; '));
-  const password = env.DEMO_PASSWORD ?? demoDefaultPassword;
+}
+// The demo's synthetic people and fixtures, shared by the in-memory demo and the local Docker stack (dev/local-stack.ts).
+export function demoPersonas(env: Record<string, string | undefined>) {
   const account: Account = { id: 'demo-account', personId: demoPerson, enabled: true, developmentTester: true, enrollment: 'demo-enrollment', assignments: syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments() };
+  const approvalPlaces = syntheticRoster(env) ? temples.slice(0, 2) : demoTemples.slice(0, 2);
+  const approver: Account = {
+    id: demoApprover, personId: demoApprover, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: approvalPlaces.map(place => assignmentFor('appointed-administrator', place)),
+  };
+  // Registry personas: a state-wide operator and an approver holding one jurisdiction-bound assignment per district, so cross-district refusals are testable.
+  const ministryPlace = (stateScope: string, jurisdiction?: string) => ({ institution: stateScope, ...(jurisdiction ? { jurisdiction } : {}) });
+  const registryAssignment = (role: string, stateScope: string, jurisdiction?: string): Assignment => {
+    const base = assignmentFor(role, ministryPlace(stateScope, jurisdiction));
+    return { ...base, id: role + '@' + stateScope + (jurisdiction ? '@' + jurisdiction : '') };
+  };
+  const registryOperator: Account = {
+    id: demoRegistryOperator, personId: demoRegistryOperator, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: [registryAssignment('registry-operator', 'ka-state-demo'), registryAssignment('registry-operator', syntheticState),
+      registryAssignment('registry-operator', syntheticState, syntheticDistricts[1])],
+  };
+  const registryApprover: Account = {
+    id: demoRegistryApprover, personId: demoRegistryApprover, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: [registryAssignment('registry-approver', 'ka-state-demo', 'ka-dist-demo'), registryAssignment('registry-approver', 'ka-state-demo', 'ka-dist-other'),
+      ...syntheticDistricts.map(d => registryAssignment('registry-approver', syntheticState, d))],
+  };
+  // Catalogue personas (illustrative roles): a statewide publisher per state, and a reviewer holding one jurisdiction-bound assignment per district.
+  const cataloguePublisher: Account = {
+    id: demoCataloguePublisher, personId: demoCataloguePublisher, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: [registryAssignment('catalogue-publisher', 'ka-state-demo'), registryAssignment('catalogue-publisher', syntheticState)],
+  };
+  const catalogueReviewer: Account = {
+    id: demoCatalogueReviewer, personId: demoCatalogueReviewer, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: [registryAssignment('catalogue-reviewer', 'ka-state-demo', 'ka-dist-demo'), registryAssignment('catalogue-reviewer', 'ka-state-demo', 'ka-dist-other'),
+      ...syntheticDistricts.map(d => registryAssignment('catalogue-reviewer', syntheticState, d))],
+  };
+  // Reprint approver (illustrative ticketing-supervisor role): a different person from the counter staff who request reprints.
+  const ticketingSupervisor: Account = {
+    id: demoTicketingSupervisor, personId: demoTicketingSupervisor, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: approvalPlaces.map(place => assignmentFor('ticketing-supervisor', place)),
+  };
+  // Counter personas for printing refusals: the same temple's cashier role at counter 02 (has a printer), 03 (no printer) and 99 (no such
+  // counter). The synthetic roster's cashier works at counter 01; the demo roster's at counter-demo-01.
+  const cashierAt = (base: Assignment | undefined, station: string, suffix: string): Assignment[] => base ? [{ ...base, id: base.id + '@' + suffix, station }] : [];
+  const firstCashier = (syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments()).find(a => a.role === 'cashier');
+  const prefix = syntheticRoster(env) ? 'syn-counter-' : 'counter-demo-';
+  const firstGate = (syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments()).find(a => a.role === 'gate-verifier');
+  const firstSupervisor = (syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments()).find(a => a.role === 'ticketing-supervisor') ?? (syntheticRoster(env) ? undefined : assignmentFor('ticketing-supervisor', approvalPlaces[0]));
+  const secondCounter: Account = {
+    id: demoSecondCounter, personId: demoSecondCounter, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: [...cashierAt(firstCashier, prefix + '02', 'counter-02'), ...cashierAt(firstCashier, prefix + '03', 'counter-03'), ...cashierAt(firstCashier, prefix + '99', 'counter-99'),
+      // Gate staff of the same temple at a second gate (gate device tests: a device enrolled at one gate is refused at another).
+      ...cashierAt(firstGate, syntheticRoster(env) ? 'syn-gate-02' : 'gate-demo-02', 'gate-02'),
+      // A ticketing supervisor whose assignment is bound to that second gate (gate exception tests: refused for another gate's exceptions).
+      ...cashierAt(firstSupervisor, syntheticRoster(env) ? 'syn-gate-02' : 'gate-demo-02', 'gate-02')],
+  };
+  // Refund approver (illustrative finance-approver role): a different person from the cashiers and accountants who request refunds.
+  const financeApprover: Account = {
+    id: demoFinanceApprover, personId: demoFinanceApprover, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: approvalPlaces.map(place => assignmentFor('finance-approver', place)),
+  };
+  const persona = (id: string, role: string): Account => ({ id, personId: id, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: approvalPlaces.map(place => assignmentFor(role, place)) });
+  const accessAdmin = persona(demoAccessAdmin, 'access-administrator');
+  const templeSponsor = persona(demoTempleSponsor, 'temple-sponsor');
+  const grantApprover = persona(demoGrantApprover, 'grant-approver');
+  const accounts = new Map([[accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
+    [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer]]);
+  const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster().temples.map(t => t.institution).concat(temples.map(t => t.institution)))
+    : syntheticDevices(demoTemples.map(t => t.institution), 'counter-demo-', 'printer-demo-');
+  const oversightTemples: TempleSummary[] = syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples;
+  const extraLogins = [demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover];
+  return { account, accounts, extraLogins, deviceFixture, oversightTemples };
+}
+
+export async function createDemo(env: Record<string, string | undefined>, origin: string, clock = () => new Date()) {
+  requireLocal(env);
+  const password = env.DEMO_PASSWORD ?? demoDefaultPassword;
+  const { account, accounts, deviceFixture } = demoPersonas(env);
   const attempts = new Map<string, Attempt>(); const used = new Set<string>(); const sessions = new Map<string, Session>(); const audit: Audit[] = [];
   const store: Store = {
-    account: async id => id === account.id ? account : null,
+    account: async id => accounts.get(id) ?? null,
     async newAttempt(attempt) { if ([...attempts.values()].some(item => item.primaryReceipt === attempt.primaryReceipt)) return false; attempts.set(attempt.key, attempt); return true; },
     async consumeAttempt(key, now) { const value = attempts.get(key); if (!value || value.expiresAt <= now || used.has(key)) return null; used.add(key); return value; },
     async newSession(session) { sessions.set(session.key, session); },
@@ -67,10 +189,17 @@ export async function startDemo(env: Record<string, string | undefined> = proces
     async markVerified(key, purpose, at) { const v = sessions.get(key); if (!v) return false; sessions.set(key, { ...v, verified: { purpose, at } }); return true; },
     async audit(event) { audit.push(event); },
   };
-  const credential = { accountId: account.id, login: demoLogin, passwordHash: await hashStaffPassword(password), demoOtpPhone: demoPhone };
+  const passwordHash = await hashStaffPassword(password);
+  const approver = accounts.get(demoApprover)!;
+  const credential = { accountId: account.id, login: demoLogin, passwordHash, demoOtpPhone: demoPhone };
+  const approverCredential = { accountId: approver.id, login: demoApprover, passwordHash };
   const otps = new Map<string, { id: string; accountId: string; digest: string; expiresAt: Date }>(); const limits = new Map<string, number>();
   const credentials: CredentialStore = {
-    find: async (field, value) => (field === 'login' ? credential.login : credential.demoOtpPhone) === value ? credential : null,
+    async find(field, value) {
+      if (field === 'login' && value === demoApprover) return approverCredential;
+      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover].includes(value)) return { accountId: value, login: value, passwordHash };
+      return (field === 'login' ? credential.login : credential.demoOtpPhone) === value ? credential : null;
+    },
     async limit(key, now, maximum) { const slot = key + ':' + Math.floor(now.getTime() / 60000); const count = (limits.get(slot) ?? 0) + 1; limits.set(slot, count); return count <= maximum; },
     async issue(otp) { otps.set(otp.id, otp); },
     async consume(id, digest, now) { const otp = otps.get(id); if (!otp || otp.digest !== digest || otp.expiresAt <= now) return null; otps.delete(id); return otp; },
@@ -78,20 +207,114 @@ export async function startDemo(env: Record<string, string | undefined> = proces
   const oversight: OversightStore = {
     async list(assignment) { const filter = oversightFilter(assignment); if (!filter) return []; return (syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples).filter(t => Object.entries(filter).every(([k, v]) => t[k as keyof TempleSummary] === v)); },
   };
-  if (port === 0) port = await new Promise<number>(resolve => { const probe = createProbe().listen(0, '127.0.0.1', () => { const { port: free } = probe.address() as { port: number }; probe.close(() => resolve(free)); }); });
-  const origin = 'http://localhost:' + port;
   // Controlled fixture: accepts a well-formed pair of camera JPEGs. It exists only in this launcher.
   const providers = localPhoto(new URL(origin), '/nonexistent', async () => true);
   const evidence = memoryEvidence(); const mart = memoryMart();
-  const server = accessServer(makeAccess(store, providers, true, () => new Date(), evidence, { fullAuth: true, devShortcut: true, ...(env.MYPRAYER_IDLE_SECONDS ? { idleSeconds: Number(env.MYPRAYER_IDLE_SECONDS), touchSeconds: 1 } : {}) }), origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence);
-  await new Promise<void>(resolve => server.listen(port, '127.0.0.1', resolve));
-  return { server, audit, origin, password, evidence, mart };
+  const access = makeAccess(store, providers, true, clock, evidence, {
+    fullAuth: true, devShortcut: true, ...(env.MYPRAYER_IDLE_SECONDS ? { idleSeconds: Number(env.MYPRAYER_IDLE_SECONDS), touchSeconds: 1 } : {}),
+  });
+  const registryStore = memoryRegistry(evidence, fixtureTemples(clock().toISOString()));
+  const registry = makeRegistry(registryStore, access, clock);
+  const moduleOpen = (institution: string, kind: string) => !ticketingRefusal(registryStore.temples.get(institution) ?? null, kind);
+  const ticketingStore = memoryTicketing(evidence, moduleOpen, registryStore.serial);
+  const ticketing = makeTicketing(ticketingStore, access, registry, clock);
+  const offeringStore = memoryOfferings(evidence, ticketingStore.items, registryStore.serial, moduleOpen);
+  const offerings = makeOfferings(offeringStore, ticketingStore, registryStore, access, clock);
+  const moduleActive = (institution: string, kind: string) => {
+    const temple = registryStore.temples.get(institution);
+    return temple?.ticketing.state === 'active' && !ticketingRefusal(temple, kind);
+  };
+  const slotStore = memorySlots(evidence, registryStore.serial, { writable: moduleOpen, active: moduleActive,
+    published: id => offeringStore.definitionsById.get(id)?.status === 'published' });
+  const holdSeconds = env.MYPRAYER_HOLD_SECONDS ? Number(env.MYPRAYER_HOLD_SECONDS) : undefined;
+  const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { clock, holdSeconds });
+  // Synthetic payment only: a local simulator with per-process secrets. No real payment provider is reachable from the demo.
+  const bookingSecrets = { qrSecret: randomBytes(32).toString('hex'), paymentSecret: randomBytes(32).toString('hex') };
+  const bookingStore = memoryBookings(evidence, registryStore.serial, { holds: slotStore.holdsById, slots: slotStore.slotsById, temples: registryStore.temples,
+    published: id => offeringStore.definitionsById.get(id)?.status === 'published', clock });
+  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...bookingSecrets, simulator: true });
+  const printStore = memoryPrinting(evidence, registryStore.serial, { receipts: bookingStore.receiptsById, clock });
+  // Synthetic counters and printers (counter 01 and 02 with a printer each, 03 without) and the local test printer: no device is reached.
+  const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers, evidence);
+  const testPrinter = localTestPrinter({ spool: env.MYPRAYER_TEST_PRINTER_SPOOL });
+  // ESC/POS printers are reached through enrolled print agents (the reference agent and the thermal printer simulator, locally).
+  const printAgentStore = memoryPrintAgents(evidence);
+  const printAgents = makePrintAgents(printAgentStore, devices, access, { clock, timings: env.MYPRAYER_AGENT_TIMINGS ? JSON.parse(env.MYPRAYER_AGENT_TIMINGS) : undefined });
+  // Receipt images: in-process private object store for the isolated demo (the local stack and production use S3-compatible storage).
+  const imageObjects = memoryObjectStore();
+  const printing = makePrinting(printStore, registryStore, access, devices, routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), { clock, qrSecret: bookingSecrets.qrSecret, testPrinter, images: imageObjects });
+  // Gate redemption over the same tickets.
+  const admissionStore = memoryAdmission(evidence, registryStore.serial, { tickets: printStore.ticketsById, clock });
+  // Versioned refund and gate-exception policies (pilot defaults until a temple approves its own version).
+  const policyStore = memoryPolicies(evidence);
+  const policies = makePolicies(policyStore, access, { clock, registry: registryStore });
+  const admission = makeAdmission(admissionStore, registryStore, access, { clock, qrSecret: bookingSecrets.qrSecret, policies });
+  // Refunds through a local synthetic refund provider (no money moves) and settlement over the same ledger.
+  const refundStore = memoryRefunds(evidence, registryStore.serial, { orders: bookingStore.orders, receipts: bookingStore.receiptsById, events: bookingStore.events,
+    ledger: bookingStore.ledger, bookings: bookingStore.bookingsById, tickets: printStore.ticketsById, slots: slotStore.slotsById, clock });
+  const refundProvider = localRefundProvider();
+  const refunds = Object.assign(makeRefunds(refundStore, access, refundProvider, { clock, policies, registry: registryStore }), { scriptProvider: (outcome: string) => refundProvider.script(outcome as never) });
+  // Local reporting mart (same contract as the ClickHouse sink: idempotent by event_id). Delivery is driven explicitly in the demo.
+  const reporting = {
+    rows: async () => [...mart.rows.values()],
+    dev: {
+      async forward(failNext = 0) {
+        mart.failNext = failNext;
+        let sent = 0, error: string | undefined;
+        for (let round = 0; round < 1000; round++) {
+          const result = await forwardOutbox(evidence, mart, 50);
+          sent += result.sent; error = result.error ?? error;
+          if (!result.sent && !result.failed) break;
+          if (result.failed) break;   // interrupted: leave the rest pending, as a stopped forwarder would
+        }
+        return { sent, pending: (await evidence.pending(1_000_000)).length, ...(error ? { error } : {}) };
+      },
+      async replay() { for (const item of evidence.outbox) item.status = 'pending'; return evidence.outbox.length; },
+    },
+  };
+  // Staff stationed at each counter, read from the staff assignments (the demo's in-memory accounts).
+  const staffAt = async (institution: string) => [...accounts.values()].flatMap(a => a.assignments
+    .filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > clock()))
+    .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
+  const deviceAdmin = makeDeviceAdmin(devices, access, { clock, staffAt });
+  // Outbox forwarder over the local mart (same contract as ClickHouse). Not started automatically: the demo drives delivery explicitly
+  // (lineage walkthrough); set MYPRAYER_DEMO_FORWARDER=on to run it on a schedule. Its status is served to loopback callers.
+  const forwarderState = memoryForwarderState();
+  const forwarder = makeForwarder({ source: evidence, sink: mart, store: forwarderState, clock });
+  if (env.MYPRAYER_DEMO_FORWARDER === 'on') forwarder.start(2000);
+  const gateDeviceStore = memoryGateDevices(evidence);
+  const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock, registry: registryStore });
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents);
+  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
+}
+
+export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {
+  requireLocal(env);
+  if (port === 0) port = await new Promise<number>((resolve, reject) => {
+    const probe = createProbe().listen(0, '127.0.0.1', () => {
+      const { port: free } = probe.address() as { port: number };
+      probe.close(() => resolve(free));
+    });
+    probe.once('error', reject);
+  });
+  const demo = await createDemo(env, 'http://localhost:' + port);
+  await new Promise<void>((resolve, reject) => {
+    const server: Server = demo.server;
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => { server.off('error', reject); resolve(); });
+  });
+  return demo;
 }
 
 if (import.meta.main) {
   startDemo().then(({ origin, password }) => {
     console.log('LOCAL DEMO MODE: in-memory synthetic data only, fixture photo verifier. Never run this on a deployed host.');
     console.log('Open ' + origin + '/staff/sign-in  login: ' + demoLogin + '  password: ' + password + '  (or demo OTP ' + demoPhone + ')');
+    console.log('Tariff approver login: ' + demoApprover + ' (same local demo password)');
+    console.log('Registry logins: ' + demoRegistryOperator + ', ' + demoRegistryApprover + ' (same local demo password)');
+    console.log('Catalogue logins: ' + demoCataloguePublisher + ', ' + demoCatalogueReviewer + ' (same local demo password)');
+    console.log('Staff and roster logins: ' + demoAccessAdmin + ' (propose), ' + demoTempleSponsor + ' (confirm), ' + demoGrantApprover + ' (approve) (same local demo password)');
+    console.log('Reprint approver login: ' + demoTicketingSupervisor + '; other-counter cashier: ' + demoSecondCounter + '; refund approver: ' + demoFinanceApprover + ' (same local demo password)');
     console.log('Assignments: ' + demoAssignments().map(a => a.id).join(', '));
   }, error => { console.error(String(error instanceof Error ? error.message : error)); process.exitCode = 1; });
 }

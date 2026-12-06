@@ -1,0 +1,169 @@
+// Counter and printer administration for one temple (docs/modules/devices.md). Uses the existing temple-scoped roles:
+//   device-support       device.register  register counters and printers (local test adapter, or an ESC/POS print agent) and issue agent codes
+//   ticketing-supervisor device.manage    assign a printer to a counter (or move it), disable and re-enable counters and printers
+// Everything is looked up by the actor's own temple, so another temple's counter or printer answers exactly like a missing one.
+// Every allowed and refused action is evidenced; refusals are filed under the actor's own temple. Changes are conditional on the
+// record's version, so two people changing the same device at once cannot both win. Cashiers reach a counter through the station on
+// their staff assignment (the existing two-person staff assignment flow); this module shows them per counter but does not change them.
+// Printing already refuses a disabled counter, a disabled printer and a printer assigned to another counter (src/printing.ts).
+import { randomUUID } from 'node:crypto';
+import { AccessError } from './access.ts';
+import type { makeAccess } from './access.ts';
+import type { Counter, DeviceStore, Printer } from './devices.ts';
+import { tenantEvent } from './registry.ts';
+import type { EvidenceInput } from './evidence.ts';
+import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+
+export type StaffAtStation = { personId: string; role: string; station: string };
+export interface DeviceAdminTx {
+  counter(institution: string, id: string): Promise<Counter | null>;
+  printer(institution: string, id: string): Promise<Printer | null>;
+  insertCounter(counter: Counter): Promise<boolean>;   // false when the ID is already registered in this temple
+  insertPrinter(printer: Printer): Promise<boolean>;
+  // Applies the patch only if the record still has `version`; increments the version. False when it changed meanwhile.
+  updateCounter(institution: string, id: string, version: number, patch: Partial<Counter>): Promise<boolean>;
+  updatePrinter(institution: string, id: string, version: number, patch: Partial<Printer>): Promise<boolean>;
+  append(event: EvidenceInput): Promise<void>;
+}
+export interface DeviceAdminStore extends DeviceStore {
+  listCounters(institution: string): Promise<Counter[]>;
+  listPrinters(institution: string): Promise<Printer[]>;
+  transact<T>(run: (tx: DeviceAdminTx) => Promise<T>): Promise<T>;
+  record(event: EvidenceInput): Promise<void>;
+}
+
+const idPattern = /^[a-z0-9][a-z0-9-]{2,39}$/;
+const text = (value: unknown, min: number, max: number) => typeof value === 'string' && value.trim().length >= min && value.trim().length <= max ? value.trim() : null;
+type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
+type Operation = { actor: Actor; at: Date; action: string; correlation: string };
+class Refusal extends Error {
+  reason: string; status: number; detail: EvidenceInput['detail'];
+  constructor(reason: string, status: number, detail: EvidenceInput['detail'] = {}) { super(reason); this.reason = reason; this.status = status; this.detail = detail; }
+}
+// Reasons safe to return as they are (none reveals another temple).
+const explicit = new Set(['device_exists', 'stale_version', 'counter_disabled', 'printer_disabled', 'no_change', 'already_assigned', 'reason_required',
+  'invalid_id', 'invalid_name', 'adapter_not_supported', 'not_found', 'invalid_status']);
+export const versionOf = (d: { version?: number }) => d.version ?? 0;
+
+export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>,
+  options: { clock?: () => Date; staffAt?: (institution: string) => Promise<StaffAtStation[]> } = {}) {
+  const clock = options.clock ?? (() => new Date());
+  const operation = async (session: string, action: string): Promise<Operation> => ({ actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() });
+  const event = (op: Operation, outcome: EvidenceInput['outcome'], record?: string, detail?: EvidenceInput['detail']): EvidenceInput =>
+    tenantEvent(op.actor, { action: op.action, outcome, record, correlation: op.correlation, at: op.at, policyVersion, detail }, op.actor.assignment ? { id: op.actor.assignment.institution, jurisdiction: op.actor.assignment.jurisdiction } : undefined);
+  async function refuse(op: Operation, reason: string, status: number, record?: string, detail: EvidenceInput['detail'] = {}): Promise<never> {
+    await store.record({ ...event(op, 'denied', record, detail), reason });
+    throw new AccessError(status, status === 403 && !explicit.has(reason) ? 'permission_denied' : reason);
+  }
+  // The actor's own temple, if their active assignment grants the permission there.
+  async function place(op: Operation, permission: string) {
+    const { assignment, personId } = op.actor;
+    if (assignment && roleDecision(assignment, permission, { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, personId, op.at)) return assignment.institution;
+    return refuse(op, !assignment ? 'assignment_required' : grantedPermissions(assignment).includes(permission) ? 'permission_denied' : 'permission_denied', 403, undefined, { permission });
+  }
+  async function run<T>(op: Operation, record: string | undefined, detail: EvidenceInput['detail'], step: (tx: DeviceAdminTx) => Promise<T>): Promise<T> {
+    try { return await store.transact(step); }
+    catch (error) { if (error instanceof Refusal) return refuse(op, error.reason, error.status, record, { ...detail, ...error.detail }); throw error; }
+  }
+  const expected = (body: Record<string, unknown>, current: { version?: number }) => {
+    if (body.version === undefined || body.version === null || body.version === '') return versionOf(current);
+    const v = Number(body.version);
+    if (!Number.isInteger(v) || v !== versionOf(current)) throw new Refusal('stale_version', 409, { expected: String(body.version), current: versionOf(current) });
+    return v;
+  };
+
+  return {
+    // Counters with their printers and the staff stationed at each, plus printers not yet assigned. Either permission may read.
+    async overview(session: string) {
+      const op = await operation(session, 'ticketing.device.read');
+      const { assignment, personId } = op.actor;
+      const perms = assignment ? grantedPermissions(assignment) : [];
+      const can = (p: string) => !!assignment && perms.includes(p) && !!roleDecision(assignment, p, { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, personId, op.at);
+      if (!can('device.register') && !can('device.manage')) return refuse(op, assignment ? 'permission_denied' : 'assignment_required', 403);
+      const institution = assignment!.institution;
+      const [counters, printers, staff] = await Promise.all([store.listCounters(institution), store.listPrinters(institution), options.staffAt?.(institution) ?? Promise.resolve([])]);
+      return {
+        institution, canRegister: can('device.register'), canManage: can('device.manage'),
+        counters: counters.sort((a, b) => a.id.localeCompare(b.id)).map(c => ({ ...c, version: versionOf(c),
+          printers: printers.filter(p => p.counterId === c.id).map(p => ({ ...p, version: versionOf(p) })),
+          staff: staff.filter(s => s.station === c.id) })),
+        unassigned: printers.filter(p => !p.counterId || !counters.some(c => c.id === p.counterId)).map(p => ({ ...p, version: versionOf(p) })),
+      };
+    },
+    async registerCounter(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.device.counter.register');
+      const institution = await place(op, 'device.register');
+      const id = typeof body.id === 'string' && idPattern.test(body.id) ? body.id : null, name = text(body.name, 3, 60);
+      if (!id) return refuse(op, 'invalid_id', 400);
+      if (!name) return refuse(op, 'invalid_name', 400, id);
+      return run(op, id, {}, async tx => {
+        const at = op.at.toISOString();
+        const counter: Counter = { institution, id, name, status: 'active', version: 1, registeredBy: op.actor.personId, updatedAt: at };
+        if (!await tx.insertCounter(counter)) throw new Refusal('device_exists', 409);
+        await tx.append(event(op, 'allowed', id, { name }));
+        return counter;
+      });
+    },
+    async registerPrinter(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.device.printer.register');
+      const institution = await place(op, 'device.register');
+      const id = typeof body.id === 'string' && idPattern.test(body.id) ? body.id : null, name = text(body.name, 3, 60);
+      if (!id) return refuse(op, 'invalid_id', 400);
+      if (!name) return refuse(op, 'invalid_name', 400, id);
+      const adapter = body.adapter === undefined || body.adapter === '' ? 'local-test' : body.adapter;
+      if (adapter !== 'local-test' && adapter !== 'escpos-agent') return refuse(op, 'adapter_not_supported', 400, id, { adapter: String(adapter).slice(0, 40) });
+      const dots = adapter === 'escpos-agent' ? Number(body.dots ?? 576) : undefined;
+      if (dots !== undefined && dots !== 512 && dots !== 576) return refuse(op, 'invalid_dots', 400, id, { adapter });
+      return run(op, id, {}, async tx => {
+        const at = op.at.toISOString();
+        const printer: Printer = { institution, id, name, status: 'active', adapter, ...(dots ? { dots } : {}), version: 1, registeredBy: op.actor.personId, updatedAt: at };
+        if (!await tx.insertPrinter(printer)) throw new Refusal('device_exists', 409);
+        await tx.append(event(op, 'allowed', id, { name, adapter, ...(dots ? { dots } : {}) }));
+        return printer;
+      });
+    },
+    // Assigns a printer to a counter of the same temple, or moves it from its current counter. Both must be active.
+    async assignPrinter(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.device.printer.assign');
+      const institution = await place(op, 'device.manage');
+      const printerId = String(body.printer ?? '').slice(0, 40), counterId = String(body.counter ?? '').slice(0, 40), reason = text(body.reason, 5, 300);
+      const detail = { counter: counterId };
+      if (!reason) return refuse(op, 'reason_required', 400, printerId, detail);
+      return run(op, printerId, detail, async tx => {
+        const [printer, counter] = await Promise.all([tx.printer(institution, printerId), tx.counter(institution, counterId)]);
+        if (!printer || !counter) throw new Refusal('not_found', 404, { missing: !printer ? 'printer' : 'counter' });
+        const version = expected(body, printer);
+        if (printer.status !== 'active') throw new Refusal('printer_disabled', 409);
+        if (counter.status !== 'active') throw new Refusal('counter_disabled', 409);
+        if (printer.counterId === counter.id) throw new Refusal('already_assigned', 409);
+        const at = op.at.toISOString();
+        if (!await tx.updatePrinter(institution, printer.id, version, { counterId: counter.id, updatedAt: at })) throw new Refusal('stale_version', 409);
+        await tx.append(event(op, 'allowed', printer.id, { counter: counter.id, from: printer.counterId ?? 'unassigned', reason }));
+        return { ...printer, counterId: counter.id, version: version + 1, updatedAt: at };
+      });
+    },
+    // Disables or re-enables a counter or a printer, with a reason. A disabled counter or printer cannot print; assignments are kept.
+    async setStatus(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.device.status');
+      const institution = await place(op, 'device.manage');
+      const kind = body.kind === 'counter' ? 'counter' : body.kind === 'printer' ? 'printer' : null;
+      const id = String(body.id ?? '').slice(0, 40), reason = text(body.reason, 5, 300);
+      const status: Counter['status'] | null = body.status === 'active' || body.status === 'disabled' ? body.status : null;
+      const detail = { kind: kind ?? 'invalid', status: status ?? 'invalid' };
+      if (!kind || !status) return refuse(op, 'invalid_status', 400, id, detail);
+      if (!reason) return refuse(op, 'reason_required', 400, id, detail);
+      return run(op, id, detail, async tx => {
+        const current = kind === 'counter' ? await tx.counter(institution, id) : await tx.printer(institution, id);
+        if (!current) throw new Refusal('not_found', 404);
+        const version = expected(body, current);
+        if (current.status === status) throw new Refusal('no_change', 409);
+        const at = op.at.toISOString();
+        const patch: Partial<Counter> & Partial<Printer> = { status, updatedAt: at, disabledReason: status === 'disabled' ? reason : undefined };
+        const ok = kind === 'counter' ? await tx.updateCounter(institution, id, version, patch) : await tx.updatePrinter(institution, id, version, patch);
+        if (!ok) throw new Refusal('stale_version', 409);
+        await tx.append(event(op, 'allowed', id, { ...detail, from: current.status, reason }));
+        return { ...current, ...patch, version: version + 1 };
+      });
+    },
+  };
+}

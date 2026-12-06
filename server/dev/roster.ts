@@ -19,7 +19,7 @@ const farFuture = () => new Date(Date.now() + 5 * 365 * 24 * 3600 * 1000);
 // Roles that start the action another role approves; used to give each approver a distinct requester persona.
 const requesterRole: Record<string, string> = {
   'finance-approver': 'accountant', 'ticketing-supervisor': 'print-operator', 'grant-approver': 'access-administrator',
-  'registry-approver': 'registry-operator', 'accommodation-supervisor': 'accommodation-worker', 'works-certifier': 'works-contractor',
+  'registry-approver': 'registry-operator', 'catalogue-reviewer': 'executive-officer', 'accommodation-supervisor': 'accommodation-worker', 'works-certifier': 'works-contractor',
   'procurement-sanctioner': 'procurement-officer', 'auditor': 'auditor', 'ministry-auditor': 'ministry-auditor',
   'hrice-commissioner': 'department-secretariat', 'deputy-commissioner': 'jurisdiction-reviewer', 'assistant-commissioner': 'jurisdiction-reviewer',
   'sanctioner': 'jurisdiction-reviewer', 'committee-chair': 'executive-officer', 'trustee': 'executive-officer', 'appointed-administrator': 'executive-officer',
@@ -30,7 +30,7 @@ type Place = { institution: string; jurisdiction?: string };
 export function placesFor(role: string): Place[] {
   const permissions = roleTemplate(role);
   if (isMinistryRole(role)) {
-    const jurisdictional = permissions.includes('oversight.jurisdiction.read') || ['sanctioner', 'inspector', 'jurisdiction-reviewer', 'district-parishat-member'].includes(role);
+    const jurisdictional = permissions.includes('oversight.jurisdiction.read') || ['sanctioner', 'inspector', 'jurisdiction-reviewer', 'district-parishat-member', 'catalogue-reviewer'].includes(role);
     return jurisdictional ? districts.map(jurisdiction => ({ institution: state, jurisdiction })) : [{ institution: state }];
   }
   return temples.map(({ institution, jurisdiction }) => ({ institution, jurisdiction }));

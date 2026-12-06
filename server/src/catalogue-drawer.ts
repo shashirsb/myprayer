@@ -1,0 +1,86 @@
+import { drawer, escapeHtml } from './drawer.ts';
+import { currentSubmission, reviewOf } from './offerings.ts';
+import type { Definition, DefinitionVersion, Eligibility } from './offerings.ts';
+import type { TempleRecord } from './registry.ts';
+import type { CatalogueItem } from './ticketing.ts';
+import { chip, table } from './layout.ts';
+
+export const ministryCatalogueUrl = '/ministry/catalogue';
+export const definitionUrl = (id: string) => ministryCatalogueUrl + '/definitions/' + encodeURIComponent(id);
+export const offeringUrl = (id: string) => ministryCatalogueUrl + '/offerings/' + encodeURIComponent(id);
+const link = (url: string, label: string) => `<a href="${escapeHtml(url)}">${escapeHtml(label)} ›</a>`;
+const reasonField = '<label>Reason <textarea name="reason" maxlength="250" required></textarea></label>';
+const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
+export const catalogueForm = (endpoint: string, fields: string, label: string, name: string) =>
+  `<form data-drawer-form data-form="${name}" action="/v1/catalogue/${endpoint}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
+export const reviewLabel: Record<string, string> = {
+  draft: 'Draft (not submitted)', submitted: 'Submitted for Ministry review', approved: 'Approved by Ministry', rejected: 'Rejected by Ministry',
+  unreviewed: 'Unreviewed (created before offering review)', not_required: 'Statewide definition (no local review)',
+};
+export const eligibilityLabel: Record<string, string> = {
+  tenant_mismatch: 'Not this temple', module_not_active: 'E-ticketing is not active', kind_not_enabled: 'Service type not enabled',
+  offering_not_approved: 'Offering not approved by the Ministry', definition_not_applicable: 'Statewide definition not published for this temple',
+  no_effective_tariff: 'No approved tariff in effect',
+};
+export function eligibilityBlock(result: Eligibility | undefined) {
+  if (!result) return '';
+  return `<section class="eligibility" data-eligible="${result.eligible}"><h3>${result.eligible ? 'Publicly listed' : 'Not publicly listed'}</h3>` +
+    (result.reasons.length ? `<ul>${result.reasons.map(r => `<li data-reason="${r}">${escapeHtml(eligibilityLabel[r] ?? r)}</li>`).join('')}</ul>` : '') + '</section>';
+}
+export function reviewHistory(item: CatalogueItem) {
+  const review = reviewOf(item);
+  const rows = review.history.map(entry => `<li>${escapeHtml(entry.action)} · ${escapeHtml(entry.by)} · ${escapeHtml(entry.at)} · ${escapeHtml(entry.reason)}</li>`).join('');
+  return `<dl><dt>Offering</dt><dd data-review-status="${review.status}">${escapeHtml(reviewLabel[review.status])}</dd></dl>` + (rows ? `<ul class="review-history">${rows}</ul>` : '');
+}
+
+// Ministry: statewide definitions (publisher) and the review queue for local offerings (reviewer). No temple tariffs are shown.
+export function ministryCatalogueDrawer(options: {
+  permissions: string[]; scopeLabel: string; view: string | null; definitions: Definition[];
+  definition?: { definition: Definition; versions: DefinitionVersion[] }; queue: { item: CatalogueItem; temple: TempleRecord }[]; offering?: string | null;
+}) {
+  const { permissions, scopeLabel, view, definitions, definition, queue, offering } = options;
+  const publisher = permissions.includes('catalogue.definition.publish');
+  const reviewer = permissions.includes('catalogue.offering.review');
+  const close = ministryCatalogueUrl;
+  if (offering) {
+    const entry = queue.find(q => q.item.id === offering);
+    if (!entry || !reviewer) return null;
+    const { item, temple } = entry;
+    // The form names the exact submission on screen; a later resubmission makes it stale and the server refuses it.
+    const submission = currentSubmission(item) ?? '';
+    const decide = (decision: 'approve' | 'reject', label: string) =>
+      catalogueForm('offerings/review', hidden('item', item.id) + hidden('submission', submission) + hidden('decision', decision) + reasonField, label, decision);
+    return drawer({ id: 'catalogue-title', title: item.name, subtitle: `${temple.name} · ${temple.registryCode}`, close, back: ministryCatalogueUrl, backLabel: 'Catalogue',
+      body: `<dl><dt>Temple</dt><dd>${escapeHtml(temple.name)} (${escapeHtml(temple.registryCode)})</dd><dt>Jurisdiction</dt><dd>${escapeHtml(temple.jurisdiction)}</dd>` +
+        `<dt>Service type</dt><dd>${escapeHtml(item.kind)}</dd></dl>` + reviewHistory(item) +
+        '<p class="note">This decision applies to this temple only. Its local prices are approved separately by the temple.</p>' +
+        decide('approve', 'Approve offering') + decide('reject', 'Reject offering') });
+  }
+  if (definition) {
+    const d = definition.definition;
+    const rows = definition.versions.map(v => `<li>v${v.version} · ${escapeHtml(v.name)} · ${escapeHtml(v.publishedBy)} · ${escapeHtml(v.publishedAt)}</li>`).join('');
+    const actions = publisher && d.status === 'published'
+      ? '<h3>Publish a new version</h3>' + catalogueForm('definitions', hidden('definition', d.id) + `<label>Name <input name="name" maxlength="120" value="${escapeHtml(d.name)}" required></label>` + reasonField, 'Publish version', 'revise') +
+        '<h3>Withdraw</h3>' + catalogueForm('definitions/withdraw', hidden('definition', d.id) + reasonField, 'Withdraw definition', 'withdraw') : '';
+    return drawer({ id: 'catalogue-title', title: d.name, subtitle: `${d.code} · v${d.version} · ${d.status}`, close, back: ministryCatalogueUrl, backLabel: 'Catalogue',
+      body: `<dl><dt>Code</dt><dd><code>${escapeHtml(d.code)}</code></dd><dt>Service type</dt><dd>${escapeHtml(d.kind)}</dd><dt>Status</dt><dd data-definition-status="${d.status}">${escapeHtml(d.status)}</dd></dl>` +
+        `<h3>Versions</h3><ul>${rows}</ul>` + actions });
+  }
+  if (view === 'publish') {
+    if (!publisher) return null;
+    return drawer({ id: 'catalogue-title', title: 'Publish a statewide definition', subtitle: scopeLabel, close, back: ministryCatalogueUrl, backLabel: 'Catalogue',
+      body: '<p class="note">A definition is common metadata. Each temple adopts it as its own offering and sets its own prices and schedules.</p>' +
+        catalogueForm('definitions', '<label>Code (permanent; capitals, digits, hyphens) <input name="code" maxlength="40" pattern="[A-Z0-9][A-Z0-9-]{1,38}[A-Z0-9]" required></label>' +
+          '<label>Name <input name="name" maxlength="120" required></label><label>Service type <select name="kind"><option value="darshan">Darshan</option><option value="seva">Seva</option></select></label>' + reasonField,
+        'Publish definition', 'publish') });
+  }
+  if (view) return null;
+  const defs = publisher ? `<section class="section"><div class="section-head"><h2>Statewide definitions</h2><a class="btn" href="${ministryCatalogueUrl}/publish">Publish a statewide definition</a></div>` +
+    table({ caption: 'Statewide definitions', head: ['Code', 'Name', 'Type', 'Version', 'Status'], numeric: [3], empty: 'No statewide definitions yet.', attrs: 'data-definitions',
+      rows: definitions.map(d => [`<a href="${escapeHtml(definitionUrl(d.id))}"><code>${escapeHtml(d.code)}</code></a>`, escapeHtml(d.name), escapeHtml(d.kind), 'v' + d.version,
+        chip(d.status, d.status === 'published' ? 'ok' : 'neutral')]) }) + '</section>' : '';
+  const pending = reviewer ? '<section class="section"><div class="section-head"><h2>Local offerings awaiting review</h2></div>' +
+    table({ caption: 'Local offerings awaiting review', head: ['Offering', 'Type', 'Temple', 'Registry code'], empty: 'No offerings are awaiting review in your scope.', attrs: 'data-review-queue',
+      rows: queue.map(q => [`<a href="${escapeHtml(offeringUrl(q.item.id))}">${escapeHtml(q.item.name)}</a>`, escapeHtml(q.item.kind), escapeHtml(q.temple.name), `<code>${escapeHtml(q.temple.registryCode)}</code>`]) }) + '</section>' : '';
+  return drawer({ id: 'catalogue-title', title: 'Darshan and seva catalogue', subtitle: scopeLabel, close: '/ministry', body: defs + pending });
+}

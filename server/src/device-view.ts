@@ -1,0 +1,66 @@
+// Right-drawer page for counter and printer administration (temple workspace, area "device").
+import { drawer, escapeHtml } from './drawer.ts';
+import type { makeDeviceAdmin } from './device-admin.ts';
+import type { makeGateDevices } from './gate-devices.ts';
+
+export const devicesUrl = '/temple/devices';
+type Overview = Awaited<ReturnType<ReturnType<typeof makeDeviceAdmin>['overview']>>;
+type GateOverview = Awaited<ReturnType<ReturnType<typeof makeGateDevices>['overview']>>;
+const ist = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST';
+const hidden = (name: string, value: string | number) => `<input type="hidden" name="${name}" value="${escapeHtml(String(value))}">`;
+const form = (action: string, name: string, fields: string, label: string) =>
+  `<form data-drawer-form data-form="${name}" action="${action}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
+const reasonField = (label = 'Reason') => `<label>${label} <input type="text" name="reason" minlength="5" maxlength="300" required></label>`;
+const state = (s: string, why?: string) => s === 'active' ? 'Active' : 'Disabled' + (why ? ' · ' + escapeHtml(why) : '');
+
+type AgentStatus = { printerId: string; enrolledAt: string; enrolledBy: string; lastSeenAt?: string }[];
+export function devicesDrawer(o: Overview, g: GateOverview | null = null, agents: AgentStatus | null = null) {
+  // ESC/POS printers: their agent (enrolled or not, last seen) and, for device support, a one-time agent enrollment code.
+  const agentOf = (p: { id: string; adapter?: string; dots?: number }) => {
+    if (p.adapter !== 'escpos-agent') return ' · local test adapter';
+    const a = agents?.find(x => x.printerId === p.id);
+    return ` · ESC/POS ${p.dots ?? 576} dots via print agent · <span data-agent-status="${a ? 'enrolled' : 'none'}">${a ? `agent enrolled ${escapeHtml(ist(a.enrolledAt))}` +
+      (a.lastSeenAt ? `, last seen ${escapeHtml(ist(a.lastSeenAt))}` : ', not seen yet') : 'no agent enrolled: printing fails before paper'}</span>` +
+      (o.canRegister && agents ? `<form data-agent-code-form><input type="hidden" name="printer" value="${escapeHtml(p.id)}"><button type="submit">${a ? 'Replace agent (new code)' : 'Issue agent enrollment code'}</button>` +
+        '<output data-agent-code></output><p role="alert" data-form-error></p></form>' : '');
+  };
+  const active = o.counters.filter(c => c.status === 'active');
+  const toggle = (kind: 'counter' | 'printer', d: { id: string; status: string; version: number }) => !o.canManage ? '' :
+    form('/v1/devices/status', `${kind}-${d.status === 'active' ? 'disable' : 'enable'}`, hidden('kind', kind) + hidden('id', d.id) + hidden('version', d.version) +
+      hidden('status', d.status === 'active' ? 'disabled' : 'active') + reasonField(), d.status === 'active' ? `Disable ${kind}` : `Re-enable ${kind}`);
+  const assign = (p: { id: string; status: string; version: number; counterId?: string }) => !o.canManage || p.status !== 'active' ? '' :
+    form('/v1/devices/printers/assign', 'printer-assign', hidden('printer', p.id) + hidden('version', p.version) +
+      `<label>${p.counterId ? 'Move to counter' : 'Assign to counter'} <select name="counter" required>${active.filter(c => c.id !== p.counterId)
+        .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.id)})</option>`).join('')}</select></label>` + reasonField(), p.counterId ? 'Move printer' : 'Assign printer');
+  const printer = (p: Overview['unassigned'][number]) => `<li data-printer="${escapeHtml(p.id)}" data-printer-status="${p.status}" data-printer-counter="${escapeHtml(p.counterId ?? '')}">` +
+    `<strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.id)})${agentOf(p as { id: string; adapter?: string; dots?: number })} · ${state(p.status, p.disabledReason)}${assign(p)}${toggle('printer', p)}</li>`;
+  const counters = o.counters.map(c => `<section class="device-counter" data-counter="${escapeHtml(c.id)}" data-counter-status="${c.status}">` +
+    `<h3>${escapeHtml(c.name)} <small>(${escapeHtml(c.id)})</small></h3><p>${state(c.status, c.disabledReason)}</p>` +
+    `<h4>Printers</h4>${c.printers.length ? `<ul>${c.printers.map(printer).join('')}</ul>` : '<p data-no-printer>No printer assigned: cashiers here cannot print.</p>'}` +
+    `<h4>Staff stationed here</h4>${c.staff.length ? `<ul data-staff>${c.staff.map(s => `<li>${escapeHtml(s.personId)} · ${escapeHtml(s.role)}</li>`).join('')}</ul>` : '<p data-no-staff>None. Staff reach a counter through their staff assignment.</p>'}` +
+    `${toggle('counter', c)}</section>`).join('');
+  const register = !o.canRegister ? '' : `<section data-device-register><h3>Register</h3>` +
+    form('/v1/devices/counters', 'counter-register', '<label>Counter ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required></label><label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label>', 'Register counter') +
+    form('/v1/devices/printers', 'printer-register', '<label>Printer ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required></label><label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label>' + (agents ? '<label>Adapter <select name="adapter"><option value="local-test">Local test printer (no device)</option><option value="escpos-agent">80 mm ESC/POS thermal printer via print agent</option></select></label>' +
+      '<label>Head width (ESC/POS only) <select name="dots"><option value="576">576 dots (72 mm printable)</option><option value="512">512 dots (64 mm printable)</option></select></label>'
+      : '<p>Adapter: local test printer.</p>'), 'Register printer') + '</section>';
+  // Gate devices: browsers enrolled at one gate with their own key; they sign the offline scan batches they upload.
+  const gates = g ? `<section data-gate-devices><h3>Gate devices</h3>` +
+    (g.devices.length ? `<ul>${g.devices.map(d => `<li data-gate-device="${escapeHtml(d.id)}" data-gate-device-status="${d.status}"><strong>${escapeHtml(d.name)}</strong> · gate ${escapeHtml(d.gate)} · ` +
+      `${d.status === 'active' ? 'Active' : 'Revoked · ' + escapeHtml(d.revokedReason ?? '')} · enrolled ${escapeHtml(ist(d.enrolledAt))} · <span data-key-version="${d.keyVersion}">key v${d.keyVersion} ${escapeHtml(d.keyDigest)}</span>` +
+      `${d.retiredKeys ? ` (${d.retiredKeys} retired, accepted for their earlier batches during the grace period)` : ''} · last batch ${d.lastBatchSeq}` +
+      (g.canManage && d.status === 'active' ? form('/v1/gate-devices/revoke', 'gate-device-revoke', hidden('device', d.id) + hidden('version', d.version) + reasonField(), 'Revoke device') : '') + '</li>').join('')}</ul>`
+      : '<p data-no-gate-devices>No gate devices enrolled. Offline scans can only be confirmed from an enrolled device.</p>') +
+    // Outstanding one-time codes (the code itself is never stored: the reference is a digest prefix). Either device role can cancel one.
+    `<h4>Outstanding enrollment codes</h4>` + (g.codes.length ? `<ul data-enrollment-codes>${g.codes.map(c => `<li data-enrollment-code="${escapeHtml(c.ref)}">` +
+      `<strong>${escapeHtml(c.name)}</strong> · gate ${escapeHtml(c.gate)} · issued by ${escapeHtml(c.createdBy)} · expires ${escapeHtml(ist(c.expiresAt))} · ref ${escapeHtml(c.ref)}` +
+      form('/v1/gate-devices/codes/cancel', 'gate-code-cancel', hidden('code', c.ref) + reasonField('Reason for cancelling'), 'Cancel code') + '</li>').join('')}</ul>`
+      : '<p data-no-enrollment-codes>None outstanding.</p>') +
+    (g.canRegister ? `<form data-gate-code-form><label>Gate <input name="gate" pattern="[A-Za-z0-9_-]{3,64}" required></label><label>Device name <input name="name" minlength="3" maxlength="60" required></label>` +
+      `<button type="submit">Issue one-time enrollment code</button><output data-gate-code></output><p role="alert" data-form-error></p></form>` +
+      '<p>The code is shown once and expires in 10 minutes. Gate staff at that gate enter it on the device to enroll it.</p>' : '') + '</section>' : '';
+  const body = `<div data-devices data-can-register="${o.canRegister}" data-can-manage="${o.canManage}">${register}${gates}` +
+    (o.unassigned.length ? `<section data-unassigned><h3>Printers not assigned to a counter</h3><ul>${o.unassigned.map(printer).join('')}</ul></section>` : '') +
+    `<h3>Counters (${o.counters.length})</h3>${counters ? `<div class="device-counters">${counters}</div>` : '<p>No counters registered.</p>'}</div>`;
+  return drawer({ id: 'devices-title', title: 'Counters and printers', subtitle: 'Register, assign and disable for this temple; every change is audited', close: '/temple', body });
+}

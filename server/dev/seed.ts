@@ -6,6 +6,7 @@ import { hashStaffPassword } from '../src/credentials.ts';
 import { looksSynthetic, mongoDbish } from '../src/fixture.ts';
 import type { Dbish, Doc } from '../src/fixture.ts';
 import { buildRoster } from './roster.ts';
+import { fixtureTemples } from './registry.ts';
 
 export const newPassword = () => randomBytes(18).toString('base64url');   // 24 characters; unique per persona
 
@@ -26,7 +27,14 @@ export async function seedSynthetic(db: Dbish, options: { rotate?: boolean; hash
     }
   }
   for (const temple of temples) await db.collection('ministry_temple_summary').replaceOne({ id: temple.id, stateScope: temple.stateScope }, temple as unknown as Doc, { upsert: true });
-  return { personas: personas.length, temples: temples.length, issued };
+  // Synthetic registry records (temple A in set-up, B and C disabled). Insert-only: a repeated seed never resets an approved change.
+  const registered = new Set((await db.collection('temple_registry').find({}).toArray()).map(d => String(d.id)));
+  let registry = 0;
+  for (const record of fixtureTemples().filter(t => t.synthetic && !registered.has(t.id))) {
+    await db.collection('temple_registry').replaceOne({ id: record.id }, record as unknown as Doc, { upsert: true });
+    registry++;
+  }
+  return { personas: personas.length, temples: temples.length, registry, issued };
 }
 
 // Removes only documents that are provably synthetic. Evidence is never touched here.
@@ -47,6 +55,8 @@ export async function resetSynthetic(db: Dbish) {
   await drop('staff_credentials', d => ids.has(String(d.accountId)) || looksSynthetic(d));
   await drop('staff_accounts', d => looksSynthetic(d));
   await drop('ministry_temple_summary', d => looksSynthetic(d));
+  await drop('temple_registry', d => looksSynthetic(d));
+  await drop('temple_registry_changes', d => looksSynthetic(d));
   return removed;
 }
 

@@ -93,6 +93,9 @@ export interface Store {
   request?(id: string): Promise<RosterRequest | null>;
   moveRequest?(id: string, from: RosterState[], patch: Partial<RosterRequest> & { state: RosterState }): Promise<RosterRequest | null>;
   holders?(permission: string, now: Date): Promise<Account[]>;
+  // Read views for the Staff and roster page (one institution; bounded). Absent => the page reports the roster as unavailable.
+  requestsAt?(institution: string): Promise<RosterRequest[]>;
+  staffAt?(institution: string): Promise<Account[]>;
   audit(event: Audit): Promise<void>;
 }
 export class AccessError extends Error {
@@ -280,7 +283,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const found = new Set<string>();
     for (const account of await rosterOps().holders('staff.assignment.approve', now)) {
       if (!account.enabled || exclude.includes(account.personId)) continue;
-      if (openAssignments(account, now).some(a => roleDecision(a, 'staff.assignment.approve', { institution: request.institution, initiatorPersonId: request.proposedBy }, account.personId, now))) found.add(account.personId);
+      if (openAssignments(account, now).some(a => roleDecision(a, 'staff.assignment.approve', { institution: request.institution, jurisdiction: request.jurisdiction, initiatorPersonId: request.proposedBy, amountMinor: 0 }, account.personId, now))) found.add(account.personId);
     }
     return [...found];
   }
@@ -329,7 +332,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const { account, session } = await context(raw);
       const request = await ops.get(requestId);
       if (!request) return deny(session.attemptId, 'roster_confirmed', 404, 'request_not_found', account.personId);
-      const actor = await authorize(raw, 'roster.confirm', { institution: request.institution });
+      const actor = await authorize(raw, 'roster.confirm', { institution: request.institution, jurisdiction: request.jurisdiction });
       if (actor.actor === request.proposedBy) return deny(session.attemptId, 'roster_confirmed', 403, 'independent_confirmer_required', actor.actor, snapshot(actor.assignment));
       if (request.state !== 'proposed') return { requestId, state: request.state };          // retry: already moved on, nothing written twice
       const approvers = await resolveApprovers(request, [request.proposedBy, actor.actor]);
@@ -346,7 +349,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const { account, session } = await context(raw);
       const request = await ops.get(requestId);
       if (!request) return deny(session.attemptId, 'roster_approved', 404, 'request_not_found', account.personId);
-      const actor = await authorize(raw, 'staff.assignment.approve', { institution: request.institution, initiatorPersonId: request.proposedBy });
+      const actor = await authorize(raw, 'staff.assignment.approve', { institution: request.institution, jurisdiction: request.jurisdiction, initiatorPersonId: request.proposedBy, amountMinor: 0 });
       if (actor.actor === request.confirmedBy) return deny(session.attemptId, 'roster_approved', 403, 'independent_approver_required', actor.actor, snapshot(actor.assignment));
       if (request.state === 'approved') return { requestId, state: 'approved' as const, assignmentId: request.assignmentId };      // retry
       if (request.state !== 'confirmed' && request.state !== 'exception') return deny(session.attemptId, 'roster_approved', 409, 'request_not_confirmed', actor.actor, snapshot(actor.assignment));
@@ -366,7 +369,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const { account, session } = await context(raw);
       const request = await ops.get(requestId);
       if (!request) return deny(session.attemptId, 'roster_rejected', 404, 'request_not_found', account.personId);
-      const actor = await authorize(raw, request.state === 'proposed' ? 'roster.confirm' : 'staff.assignment.approve', { institution: request.institution, initiatorPersonId: request.proposedBy });
+      const actor = await authorize(raw, request.state === 'proposed' ? 'roster.confirm' : 'staff.assignment.approve', { institution: request.institution, jurisdiction: request.jurisdiction, initiatorPersonId: request.proposedBy, amountMinor: 0 });
       const moved = await ops.move(requestId, ['proposed', 'confirmed', 'exception'], { state: 'rejected', rejectedBy: actor.actor });
       if (moved) await record({ attemptId: session.attemptId, actor: actor.actor, event: 'roster_rejected', outcome: 'allowed', subject: request.subjectPersonId, ...snapshot(actor.assignment), authorityReference: requestId });
       return { requestId, state: (moved ?? await ops.get(requestId))?.state };
@@ -377,7 +380,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const { account, session } = await context(raw);
       const request = await ops.get(requestId);
       if (!request) return deny(session.attemptId, 'roster_routed', 404, 'request_not_found', account.personId);
-      const actor = await authorize(raw, 'roster.confirm', { institution: request.institution });
+      const actor = await authorize(raw, 'roster.confirm', { institution: request.institution, jurisdiction: request.jurisdiction });
       if (request.state !== 'exception') return { requestId, state: request.state };
       const approvers = await resolveApprovers(request, [request.proposedBy, request.confirmedBy ?? '']);
       if (!approvers.length) return { requestId, state: 'exception' as const, exceptionOwner: request.exceptionOwner };
@@ -393,12 +396,53 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!assignment?.contract || !grantedPermissions(assignment).includes('roster.propose') || !target || !held || held.contract!.vendor !== assignment.contract.vendor || held.institution !== assignment.institution) {
         return deny(session.attemptId, 'assignment_revoked', 403, 'not_your_roster', account.personId, assignment ? snapshot(assignment) : {});
       }
-      const decided = await authorize(raw, 'roster.propose', { institution: held.institution });
+      const decided = await authorize(raw, 'roster.propose', { institution: held.institution, jurisdiction: held.jurisdiction });
       if (!store.revokeAssignment || !store.endSessions || !await store.revokeAssignment(target.id, held.id) || !await store.endSessions(target.id)) return deny(session.attemptId, 'assignment_revoked', 503, 'lifecycle_unavailable', account.personId);
       await record({ attemptId: session.attemptId, actor: decided.actor, event: 'assignment_revoked', outcome: 'allowed', reason: 'roster_change', subject: target.personId, ...snapshot(decided.assignment), assignmentId: held.id });
       return { revoked: true as const };
     },
   };
+  // Staff and roster page. What each holder sees is scoped to the active assignment's temple and to what they may act on:
+  //   staff.roster.read             every assignment at the temple and every roster request there
+  //   roster.confirm / staff.assignment.approve / staff.invite / staff.assignment.propose  the requests they may act on, proposed or decided
+  //   staff.session.end             station-bound (counter and gate) assignments only, for counter handover
+  //   roster.propose (vendor side)  only workers on the sponsor's own contract and the requests it proposed
+  // Contract roster references and duties are shown to roster readers and the owning vendor only. The read is evidenced.
+  async function rosterView(raw: string) {
+    const { account, session, assignment } = await context(raw);
+    if (!assignment) return deny(session.attemptId, 'roster_read', 403, 'assignment_required', account.personId);
+    const now = clock();
+    const own = grantedPermissions(assignment);
+    const place = { institution: assignment.institution, jurisdiction: assignment.jurisdiction, ...(assignment.station ? { station: assignment.station } : {}) };
+    const can = (permission: string) => own.includes(permission) && !!roleDecision(assignment, permission, place, account.personId, now);
+    const caps = {
+      read: can('staff.roster.read'), propose: can('staff.invite') || can('roster.propose'), vendor: can('roster.propose'), confirm: can('roster.confirm'),
+      approve: own.includes('staff.assignment.approve'), endSessions: can('staff.session.end'), offboard: can('staff.offboard'),
+    };
+    if (!Object.values(caps).some(Boolean)) {
+      return deny(session.attemptId, 'roster_read', 403, 'permission_denied', account.personId, { requestedInstitution: assignment.institution, ...snapshot(assignment) });
+    }
+    if (!store.requestsAt || !store.staffAt) return deny(session.attemptId, 'roster_read', 503, 'lifecycle_unavailable', account.personId);
+    const vendor = assignment.contract?.vendor;
+    const requests = (await store.requestsAt(assignment.institution)).filter(r =>
+      caps.read || r.proposedBy === account.personId || [r.confirmedBy, r.approvedBy, r.rejectedBy].includes(account.personId)
+      || (caps.confirm && ['proposed', 'exception'].includes(r.state)) || (caps.approve && ['confirmed', 'exception'].includes(r.state)))
+      .filter(r => !caps.vendor || caps.read || r.proposedBy === account.personId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 100)
+      .map(r => ({ id: r.id, state: r.state, subjectAccountId: r.subjectAccountId, subject: r.subjectPersonId, role: r.role, permissions: r.permissions, station: r.station,
+        validUntil: r.validUntil, proposedBy: r.proposedBy, confirmedBy: r.confirmedBy, approvedBy: r.approvedBy, rejectedBy: r.rejectedBy, exceptionOwner: r.exceptionOwner,
+        renews: r.renews, createdAt: r.createdAt, ...(r.contract && (caps.read || r.contract.vendor === vendor) ? { contract: r.contract } : {}) }));
+    const staff = (await store.staffAt(assignment.institution)).filter(a => a.enabled).flatMap(a => a.assignments
+      .filter(x => x.institution === assignment.institution && !x.revoked && x.validFrom <= now && (!x.validUntil || x.validUntil > now))
+      .filter(x => caps.read || caps.offboard || (caps.endSessions && !!x.station) || (caps.vendor && x.contract?.vendor === vendor))
+      .map(x => ({ accountId: a.id, person: a.personId, assignmentId: x.id, role: x.role, station: x.station, validUntil: x.validUntil, self: a.id === account.id,
+        ...(x.delegation ? { delegatedBy: x.delegation.fromPersonId } : {}),
+        ...(x.contract && (caps.read || x.contract.vendor === vendor) ? { contract: { vendor: x.contract.vendor, rosterRef: x.contract.rosterRef, endsOn: x.contract.endsOn } } : {}) })))
+      .sort((a, b) => (a.station ?? '~').localeCompare(b.station ?? '~') || a.person.localeCompare(b.person) || a.role.localeCompare(b.role));
+    await record({ attemptId: session.attemptId, actor: account.personId, event: 'roster_read', outcome: 'allowed', ...snapshot(assignment), requestedInstitution: assignment.institution });
+    return { institution: assignment.institution, caps, requests, staff, delegable: own, maxDelegationDays: options.maxDelegationDays,
+      self: { accountId: account.id, person: account.personId, assignmentId: assignment.id, delegated: !!assignment.delegation, validUntil: assignment.validUntil } };
+  }
   const maxDelegationDays = options.maxDelegationDays;
   const endReasons = ['counter_handover', 'staff_transfer', 'offboarding', 'suspension'] as const;
   const lifecycle = {
@@ -411,7 +455,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!target || target.id === account.id || !target.assignments.some(a => a.institution === request.institution)) {
         return deny(session.attemptId, 'sessions_ended', 403, 'target_not_in_scope', account.personId, { requestedInstitution: request.institution });
       }
-      const actor = await authorize(raw, 'staff.session.end', { institution: request.institution, station: request.station });
+      const actor = await authorize(raw, 'staff.session.end', { institution: request.institution, jurisdiction: target.assignments.find(a => a.institution === request.institution && a.jurisdiction)?.jurisdiction, station: request.station });
       if (!store.endSessions) return deny(session.attemptId, 'sessions_ended', 503, 'lifecycle_unavailable', account.personId);
       if (!await store.endSessions(target.id)) return deny(session.attemptId, 'sessions_ended', 503, 'lifecycle_unavailable', account.personId);
       await record({ attemptId: session.attemptId, actor: actor.actor, event: 'sessions_ended', outcome: 'allowed', reason: request.reason, subject: target.personId, ...snapshot(actor.assignment), ...(request.station ? { station: request.station } : {}) });
@@ -499,7 +543,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // Shared capability for other modules (e.g. counter printing): require a fresh face/liveness verification bound to this session.
     async stepUpStart(raw: string, purpose: string) {
       const { account, session } = await context(raw);
-      if (session.devShortcut) return { satisfied: true as const, bypass: true as const };
+      // Counter printing ('print:<station>') always needs a real face/liveness capture, even on a development shortcut session.
+      if (session.devShortcut && !purpose.startsWith('print:')) return { satisfied: true as const, bypass: true as const };
       if (!account.enrollment) return deny(session.attemptId, 'step_up', 403, 'photo_enrollment_required', account.personId);
       const id = newId();
       const photo = await providers.startPhoto(id, account.enrollment).catch(() => deny(session.attemptId, 'step_up', 503, 'photo_provider_unavailable', account.personId));
@@ -526,12 +571,20 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // Other modules call this before a sensitive action. Fails closed when the verification is missing, stale or for another purpose.
     async requireFreshVerification(raw: string, purpose: string, maxAgeSeconds = 120) {
       const { account, session } = await context(raw);
-      if (session.devShortcut) return { actor: account.personId, bypass: true };
+      if (session.devShortcut && !purpose.startsWith('print:')) return { actor: account.personId, bypass: true };
       const v = session.verified;
       if (!v || v.purpose !== purpose || clock().getTime() - v.at.getTime() > maxAgeSeconds * 1000) {
-        return deny(session.attemptId, 'step_up', 403, 'fresh_verification_required', account.personId, { reason: 'fresh_verification_required' });
+        return deny(session.attemptId, 'step_up', 403, v && v.purpose === purpose ? 'stale_verification' : 'fresh_verification_required', account.personId, { reason: 'fresh_verification_required' });
       }
-      return { actor: account.personId, bypass: false };
+      return { actor: account.personId, bypass: false, verifiedAt: v.at.toISOString() };
+    },
+    // Step-up status for a purpose on this session (for drawers): when the last matching verification happened, if any.
+    async stepUpStatus(raw: string, purpose: string, maxAgeSeconds = 120) {
+      const { session } = await context(raw);
+      const v = session.verified;
+      if (!v || v.purpose !== purpose) return { fresh: false as const };
+      const until = new Date(v.at.getTime() + maxAgeSeconds * 1000);
+      return { fresh: until > clock(), verifiedAt: v.at.toISOString(), freshUntil: until.toISOString() };
     },
     // Counter printing: the verification must be for this station, on this session, by the worker holding the counter assignment.
     async requirePrintVerification(raw: string, station: string, maxAgeSeconds = 120) {
@@ -591,9 +644,14 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       return next;
     },
     authorize,
+    async activeActor(raw: string) {
+      const { account, assignment } = await context(raw);
+      return { personId: account.personId, assignment, synthetic: !!(account.synthetic || account.developmentTester) };
+    },
     ...lifecycle,
     sweepExpired,
     roster,
+    rosterView,
     // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
     policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),
     async logout(raw: string, pending = '') {

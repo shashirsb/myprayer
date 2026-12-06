@@ -1,0 +1,59 @@
+// Counter page: open slots of the cashier's own temple with remaining places, a hold form per slot, and the temple's active holds.
+// Every rule (scope, ticket.issue, capacity, slot start, eligibility, expiry, idempotency) is enforced by slots.ts; this only renders.
+// Each hold form carries a request key minted for this page load, so a retried submission (double click, network error) returns the same
+// hold instead of holding places twice; a reload mints new keys.
+import { randomBytes } from 'node:crypto';
+import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
+import { chip, table } from './layout.ts';
+
+type Board = {
+  slots: { slot: string; name: string; kind: string; date: string; start: string; end: string; capacity: number; remaining: number; unitAmountMinor: number; imageRequired?: boolean }[];
+  holds: { id: string; name: string; quantity: number; totalMinor: number; expiresAt: string; expired: boolean; createdBy: string; slot: { date: string; start: string; end: string }; imageRequired?: boolean }[];
+  holdSeconds: number;
+};
+const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
+const istTime = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
+export const counterUrl = '/temple/counter';
+const key = () => 'ctr-' + randomBytes(12).toString('base64url');
+// Shown before the hold is made: tickets for this offering need one receipt photo attached at the counter before they are issued.
+const photoChip = (required?: boolean) => required ? ' ' + chip('Photo required', 'warn').replace('<span', '<span data-photo-required') : '';
+
+function holdForm(slot: Board['slots'][number]) {
+  const max = Math.min(10, slot.remaining);
+  if (max < 1) return chip('Sold out', 'warn');
+  const options = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+  return `<form class="inline-form" data-drawer-form data-form="hold-create" data-slot="${escapeHtml(slot.slot)}" action="/v1/ticketing/holds" method="post">` +
+    `<input type="hidden" name="slot" value="${escapeHtml(slot.slot)}"><input type="hidden" name="requestKey" value="${key()}">` +
+    `<label><span class="sr-only">Places for ${escapeHtml(slot.name)} ${escapeHtml(slot.date)} ${escapeHtml(slot.start)}</span><select name="quantity">${options}</select></label>` +
+    `<button type="submit">Hold</button><p role="alert" data-form-error></p></form>`;
+}
+
+export function counterPage(templeName: string, board: Board, canRelease: boolean): Panel {
+  const slots = table({
+    caption: 'Open slots with remaining places', attrs: 'data-counter-slots',
+    head: ['Date', 'Time (IST)', 'Offering', 'Price', 'Remaining', 'Hold places'], numeric: [3, 4],
+    rows: board.slots.map(s => [escapeHtml(s.date), `${escapeHtml(s.start)}–${escapeHtml(s.end)}`, `${escapeHtml(s.name)} <span class="muted">${escapeHtml(s.kind)}</span>${photoChip(s.imageRequired)}`,
+      money(s.unitAmountMinor), `<span data-remaining>${s.remaining}</span> of ${s.capacity}`, holdForm(s)]),
+    empty: 'No open slots in the next 7 days. Slots are added by the executive officer on the catalogue pages.',
+  });
+  const holds = table({
+    caption: 'Active holds of this temple', attrs: 'data-counter-holds',
+    head: ['Hold', 'Offering and slot', 'Places', 'Total', 'Expires (IST)', 'Release'], numeric: [2, 3],
+    rows: board.holds.map(h => [
+      `<a href="/temple/counter/holds/${encodeURIComponent(h.id)}" data-hold="${escapeHtml(h.id)}">${escapeHtml(h.id.slice(0, 8))}</a>`,
+      `${escapeHtml(h.name)}${photoChip(h.imageRequired)}<br><span class="muted">${escapeHtml(h.slot.date)} ${escapeHtml(h.slot.start)}–${escapeHtml(h.slot.end)}</span>`,
+      String(h.quantity), money(h.totalMinor),
+      h.expired ? chip('Expired, places return at the next sweep', 'warn') : escapeHtml(istTime(h.expiresAt)),
+      canRelease && !h.expired ? `<form class="inline-form" data-drawer-form data-form="hold-release" action="/v1/ticketing/holds/release" method="post">` +
+        `<input type="hidden" name="hold" value="${escapeHtml(h.id)}"><label><span class="sr-only">Reason for releasing hold ${escapeHtml(h.id.slice(0, 8))}</span>` +
+        `<input name="reason" required maxlength="250" placeholder="Reason" autocomplete="off"></label><button type="submit">Release</button><p role="alert" data-form-error></p></form>` : '',
+    ]),
+    empty: 'No active holds.',
+  });
+  return panel({ id: 'page-title', title: 'Counter', subtitle: templeName, close: '/temple',
+    body: `<p class="note">Hold places for a devotee, then open the hold to take payment, issue the receipt and print. A hold lasts ${Math.round(board.holdSeconds / 60)} minutes ` +
+      'and never past the slot start; unpaid places return to sale when it expires.</p>' +
+      `<h3>Open slots</h3>${slots}<h3>Active holds</h3>${holds}` +
+      '<form class="filters" method="get" action="/temple/counter" data-hold-lookup role="search" aria-label="Open a hold by reference"><label>Hold reference <input name="hold" required maxlength="64" spellcheck="false" autocomplete="off"></label>' +
+      '<button type="submit">Open hold</button></form>' });
+}

@@ -36,3 +36,19 @@ printf '%s' "$staff_password" | docker compose -f deploy/wave2/compose.yaml run 
   -v "$PWD/approved-roster.json:/run/approved-roster.json:ro" staff node src/provision-staff.ts /run/approved-roster.json
 unset staff_password
 ```
+
+## Receipt image attachment: local object storage
+
+Receipt images are stored only in private S3-compatible object storage. MongoDB keeps the object key and non-binary metadata (see `docs/modules/receipt-image.md`). For local validation:
+
+1. Start MinIO on loopback, pinned to `minio-server=2025.01.20.14.49.07` from conda-forge (`RELEASE.2025-01-20T14-49-07Z`). Use synthetic credentials, no console and a throwaway data directory:
+   `MINIO_ROOT_USER=myprayer-local-s3 MINIO_ROOT_PASSWORD=<synthetic> MINIO_BROWSER=off minio server /tmp/minio-data --address 127.0.0.1:9010`
+2. Export the store settings for the server or local stack:
+   `MYPRAYER_OBJECT_STORE_ENDPOINT=http://127.0.0.1:9010 MYPRAYER_OBJECT_STORE_BUCKET=myprayer-receipt-images-local MYPRAYER_OBJECT_STORE_REGION=us-east-1 MYPRAYER_OBJECT_STORE_ACCESS_KEY_ID=myprayer-local-s3 MYPRAYER_OBJECT_STORE_SECRET_ACCESS_KEY=<synthetic> MYPRAYER_OBJECT_STORE_ALLOW_INSECURE_HTTP=development-only`
+3. `node dev/local-stack.ts` creates the bucket as private and logs `receiptImageStore` in `local_stack_ready`. Without these settings, attaching a receipt image is refused and nothing is written to MongoDB.
+4. Run the checks:
+   - `node dev/mongo-receipt-image-check.ts` (replica set and S3)
+   - `node deploy/wave2/test-receipt-image-ui.mjs` (browser; `IMAGE_FIXTURE`, `HD_FIXTURE`, `SHOTS`)
+   - `node dev/receipt-image-storage-report.ts` (references resolve, anonymous reads get 403, no binary values in any collection)
+
+Production needs an HTTPS S3-compatible endpoint, a private bucket and credentials. These are not provisioned by this change.

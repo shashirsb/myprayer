@@ -1,0 +1,70 @@
+# MyPrayer local Docker demo (Docker Desktop on a laptop). Synthetic data only; nothing here is reachable beyond 127.0.0.1.
+# Started by ./up.sh, which writes .env (generated passwords) and .demo-login. Separate Compose project: myprayer-local (or
+# MYPRAYER_PROJECT for a second, isolated stack from another checkout: its own containers and volumes).
+name: myprayer-local
+services:
+  mongo:
+    # MongoDB 9.0.4 (GA) with mongot for $search / $vectorSearch. Pinned by multi-arch index digest (Docker Hub, tag 9.0.4).
+    image: mongodb/mongodb-atlas-local:9.0.4@sha256:3c6b6df4adc7cc2ee1cd7561746ac1a1ae3fb4f9442b86896d9c9715d4243771
+    hostname: mongo
+    environment:
+      MONGODB_INITDB_ROOT_USERNAME: myprayer
+      MONGODB_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?run ./up.sh}
+    ports:
+      - "127.0.0.1:${MYPRAYER_MONGO_PORT:-27029}:27017"        # optional: Compass / mongosh from the Mac (another port for a second project)
+    volumes:
+      - mongo-db:/data/db
+      - mongo-config:/data/configdb
+      - mongo-mongot:/data/mongot
+    # The image's built-in health check reports healthy once mongod, mongot and init scripts are ready.
+  clickhouse:
+    # The pinned ClickHouse already cached on this Mac (digest confirmed by Shashi).
+    image: clickhouse/clickhouse-server:24.8-alpine@sha256:b002e56ed5c16e224c312527f6fcba7e77216fec5d7a88a7828f59efc614feb5
+    environment:
+      CLICKHOUSE_USER: myprayer
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?run ./up.sh}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping | grep -q Ok"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+  web:
+    image: myprayer-local-web:${MYPRAYER_COMMIT:-dev}
+    build:
+      context: ../../server
+      dockerfile: ../deploy/local-demo/Dockerfile
+    depends_on:
+      mongo: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${MYPRAYER_PORT:-8090}:8090"
+    environment:
+      MYPRAYER_DEMO_MODE: local-stack
+      MYPRAYER_ENVIRONMENT: development
+      NODE_ENV: development
+      PORT: "8090"
+      PORTAL_ORIGIN: http://localhost:${MYPRAYER_PORT:-8090}
+      MYPRAYER_LISTEN_HOST: 0.0.0.0
+      MONGODB_URI: mongodb://myprayer:${MONGO_PASSWORD}@mongo:27017/?directConnection=true&authSource=admin
+      MONGODB_DB: myprayer_local_demo
+      CLICKHOUSE_URL: http://clickhouse:8123/
+      CLICKHOUSE_USER: myprayer
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?run ./up.sh}
+      MYPRAYER_DEMO_FORWARDER: "on"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8090/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+    restart: unless-stopped
+volumes:
+  mongo-db:
+  mongo-config:
+  mongo-mongot:
+  clickhouse-data:

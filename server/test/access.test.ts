@@ -219,14 +219,19 @@ test('a contractor can submit evidence for the assigned work order only', async 
   await assert.rejects(access.authorize(session, 'ticket.print', scope), {status: 403});
 });
 
-test('Ministry preview renders assigned modules and rejects an ungranted module URL', async () => {
-  const { ministryPage, ministryImage } = await import('../src/ministry.ts');
-  const profile = { role:'deputy-commissioner', institution:'district', jurisdiction:'district-a',
-    permissions:['oversight.jurisdiction.read'] };
-  assert.match(ministryPage(profile, null, false)!, /Ministry oversight[\s\S]+Temple registry/);
-  assert.doesNotMatch(ministryPage(profile, null, false)!, /Finance oversight/);
-  assert.equal(ministryPage(profile, 'finance', false), null);
-  assert.match(ministryPage(profile, 'registry', true)!, /District oversight[\s\S]+Temples in scope[\s\S]+Close drawer/);
+test('Ministry oversight renders assigned modules in the shared shell and rejects an ungranted module page', async () => {
+  const { ministryOverview, ministryNav, ministryShell, modulePanel, districtsPanel, ministryImage } = await import('../src/ministry.ts');
+  const profile = { role:'deputy-commissioner', institution:'district', jurisdiction:'district-a', permissions:['oversight.jurisdiction.read'] };
+  const caps = { districts: true, registry: true, onboard: false, catalogue: false, publish: false, review: false };
+  const overview = ministryOverview(profile, true);
+  assert.match(overview, /Ministry oversight[\s\S]+Temple registry/);
+  assert.match(overview, /class="hero-art" data-art="ministry-hero"/);
+  assert.doesNotMatch(overview, /Finance oversight/);
+  assert.equal(modulePanel(profile, 'finance'), null);
+  const page = ministryShell(profile, ministryNav(profile, caps), '/ministry/districts', 'District oversight', districtsPanel(profile, []).page());
+  assert.match(page, /<nav class="sidebar"[\s\S]+href="\/ministry\/districts" aria-current="page"/);
+  assert.match(page, /<h1 id="page-title"[^>]*>District oversight<\/h1>[\s\S]+No temples are available/);
+  assert.doesNotMatch(page, /style=|<style/);
   assert.ok((await ministryImage('registry'))!.length > 0);
 });
 
@@ -370,18 +375,24 @@ test('staff artwork is served from an allow-list and matches the approved site a
   assert.match(await page.text(), /\/staff\/art\/temple-login/);
 });
 
-test('the Temple drawer is a modal dialog that disables the page behind it and keeps approved artwork only where it exists', async () => {
-  const {templePage} = await import('../src/temple.ts');
+test('the Temple workspace uses the shared shell: role-aware sidebar, approved art or work tiles, and permission details in the contextual drawer', async () => {
+  const { templeOverview, templeShell, areaPanel, permissionPanel } = await import('../src/temple.ts');
   const active = {id:'c', role:'cashier', workspace:'temple' as const, institution:'kabbalamma', jurisdiction:'d', station:'counter-01',
-    permissions:['ticket.lookup', 'ticket.issue', 'support.request.read']} as Parameters<typeof templePage>[0];
-  const closed = templePage(active, null)!;
-  assert.doesNotMatch(closed, /inert|data-drawer/);
-  assert.match(closed, /staff\/art\/temple-hero/);
-  assert.match(closed, /<a data-opens-drawer href="\/temple\?area=ticket"><img src="\/staff\/art\/module-1"/);
-  assert.match(closed, /<a data-opens-drawer href="\/temple\?area=support"><img src="\/staff\/art\/support" alt=""><strong>/);
-  const open = templePage(active, 'ticket')!;
-  assert.match(open, /<header inert>[\s\S]+<main inert>[\s\S]+role="dialog" aria-modal="true" aria-labelledby="area-title"[\s\S]+data-drawer-close href="\/temple"/);
-  assert.equal(templePage(active, 'finance'), null);
+    permissions:['ticket.lookup', 'ticket.issue', 'support.request.read']} as Parameters<typeof templeOverview>[0];
+  const caps = { catalogue: false, addItem: false, statewide: false, registry: false, counter: true, reprints: false, gate: false, exceptions: false, refunds: false, finance: false, devices: true, audit: false };
+  const overview = templeOverview(active, caps, 'Kabbalamma Temple');
+  assert.match(overview, /data-art="temple-hero"/);
+  // Built modules only, as cards; approved art first, then the work tile where no approved art exists (Devices).
+  assert.match(overview, /data-card="counter"><img class="card-art" data-art="print-counter"[\s\S]+data-card="devices"><span class="card-tile"/);
+  assert.doesNotMatch(overview, /assigned permission|staff\/art\/support/);
+  const page = templeShell(active, caps, 'Kabbalamma Temple', '/temple/counter', 'Counter', '<h1>Counter</h1>');
+  assert.match(page, /href="\/temple\/counter" aria-current="page"/);
+  assert.doesNotMatch(page, /E-ticketing|\binert\b/);
+  const area = areaPanel(active, 'ticket', 'Kabbalamma Temple')!;
+  assert.match(area.page(), /data-opens-drawer href="\/temple\/access\/ticket\?permission=ticket\.issue"/);
+  assert.match(permissionPanel(active, 'ticket', 'ticket.issue')!.drawer(), /role="dialog" aria-modal="true" aria-labelledby="permission-title"[\s\S]+data-drawer-close href="\/temple\/access\/ticket"/);
+  assert.equal(areaPanel(active, 'finance', 'Kabbalamma Temple'), null);
+  assert.equal(permissionPanel(active, 'ticket', 'finance.reconcile'), null);
 });
 
 test('assignment lifecycle: future, expired and revoked assignments grant nothing, including contractors with a lapsed work order', async () => {
