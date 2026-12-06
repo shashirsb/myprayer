@@ -26,7 +26,10 @@ async function request(path, data) {
   const response = await fetch(path, data === undefined ? {} : {
     method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify(data),
   });
-  if (!response.ok) throw new Error('request failed');
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw Object.assign(new Error('request failed'), { code: body.error, expectedOrigin: body.expectedOrigin });
+  }
   return response.json();
 }
 
@@ -45,7 +48,12 @@ function action(target, event, run, errorMessage) {
     busy = true;
     const controls = target.matches('form') ? [...target.querySelectorAll('button')] : [target];
     for (const button of controls) button.disabled = true;
-    try { await run(); } catch { status.textContent = errorMessage; }
+    try { await run(); } catch (error) {
+      // Opened at an address the portal does not serve (e.g. 127.0.0.1 or another port): say where to open it.
+      status.textContent = error?.code === 'origin_denied' && typeof error.expectedOrigin === 'string' && /^https?:\/\/[^/\s]+$/.test(error.expectedOrigin)
+        ? `This page was opened at ${location.origin}, but this server only accepts sign-in from ${error.expectedOrigin}. Open ${error.expectedOrigin}/staff/sign-in and try again.`
+        : errorMessage;
+    }
     finally {
       busy = false;
       for (const button of controls) button.disabled = false;

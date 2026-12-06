@@ -761,7 +761,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path === '/v1/print-agent/report') return respond(res, 200, await printAgents.report(auth, body));
         return respond(res, 404, { error: 'not_found' });
       }
-      if (req.headers.origin !== portalOrigin) throw new AccessError(403, 'origin_denied');
+      // The check is unchanged; the refusal names the address the portal is served from (public anyway) so a page opened at another
+      // address (127.0.0.1 instead of localhost, another port) can tell the person where to go instead of failing silently.
+      if (req.headers.origin !== portalOrigin) return respond(res, 403, { error: 'origin_denied', expectedOrigin: portalOrigin });
 
       if (path !== '/v1/sign-out') access.assertAvailable();
       switch (path) {

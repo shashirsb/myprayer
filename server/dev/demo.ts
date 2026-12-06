@@ -358,6 +358,7 @@ export async function startDemo(env: Record<string, string | undefined> = proces
 if (import.meta.main) {
   startDemo().then(({ origin, password }) => {
     console.log('LOCAL DEMO MODE: in-memory synthetic data only, fixture photo verifier. Never run this on a deployed host.');
+    console.log('Sign-in is accepted only from ' + origin + ' (exactly this host and port; 127.0.0.1 or another port is refused with origin_denied).');
     console.log('Open ' + origin + '/staff/sign-in  login: ' + demoLogin + '  password: ' + password + '  (or demo OTP ' + demoPhone + ')');
     console.log('Tariff approver login: ' + demoApprover + ' (same local demo password)');
     console.log('Registry logins: ' + demoRegistryOperator + ', ' + demoRegistryApprover + ' (same local demo password)');

@@ -111,3 +111,17 @@ test('demo operator: password and OTP still need the photo step, then every view
   assert.ok(audit.some(event => event.event === 'authorization' && event.outcome === 'allowed' && event.assignmentId === 'counter'));
   assert.doesNotMatch(JSON.stringify(audit), new RegExp(demoDefaultPassword));
 });
+
+test('sign-in from another address than the configured origin is refused, and the refusal names the address to open', async t => {
+  const { server, origin, password } = await startDemo(local, 0);
+  t.after(() => { server.close(); });
+  const other = origin.replace('localhost', '127.0.0.1');
+  const attempt = (from: string) => fetch(origin + '/v1/dev/sign-in', { method: 'POST', headers: { 'content-type': 'application/json', origin: from }, body: JSON.stringify({ login: demoLogin, password }) });
+  for (const from of [other, origin.replace(/:\d+$/, ':8090')]) {
+    const refused = await attempt(from);
+    assert.equal(refused.status, 403);
+    assert.deepEqual(await refused.json(), { error: 'origin_denied', expectedOrigin: origin });
+    assert.equal(refused.headers.getSetCookie().length, 0, 'no cookie is set on a refused origin');
+  }
+  assert.equal((await attempt(origin)).status, 200);
+});
