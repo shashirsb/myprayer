@@ -9,6 +9,7 @@ import type { FundPolicy } from './fund-policy.ts';
 import type { makeFunds, traceFund } from './funds.ts';
 import { donorPurposes } from './funds.ts';
 import type { DonationReceipt, DonorDetail, HundiOpening, Remittance } from './funds-store.ts';
+import { effectiveTotal } from './funds-store.ts';
 import type { makeHundi } from './hundi.ts';
 import { chip, section, table } from './layout.ts';
 
@@ -35,20 +36,20 @@ const select = (name: string, label: string, options: [string, string][], requir
   `<label>${e(label)} <select name="${e(name)}"${required ? ' required' : ''}>${options.map(([v, l]) => `<option value="${e(v)}">${e(l)}</option>`).join('')}</select></label>`;
 const modeLabel: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', cheque: 'Cheque', demand_draft: 'Demand draft', bank_transfer: 'Bank transfer' };
 const moduleBanner = (state: string) => state === 'active' ? '' : `<p class="note" data-funds-module="${e(state)}">Fund collection is <strong>${e(state.replace('_', ' '))}</strong> for this temple: records can be read, but new receipts, counts and remittances are refused until the Ministry activates the module.</p>`;
-const receiptState = (r: DonationReceipt) => r.reconciledAt ? chip('Reconciled', 'ok') : r.remittanceId ? chip('In remittance review', 'warn') : chip('Not yet remitted', 'neutral');
+const receiptState = (r: DonationReceipt) => r.status === 'voided' ? chip(r.replacedBy ? 'Voided · replaced' : 'Voided', 'neutral') : r.reconciledAt ? chip('Reconciled', 'ok') : r.remittanceId ? chip('In remittance review', 'warn') : chip('Not yet remitted', 'neutral');
 
 // ---------------- Donations ----------------
 type CounterView = Awaited<ReturnType<ReturnType<typeof makeFunds>['counterView']>>;
-export function donationsPage(view: CounterView, templeName: string) {
+export function donationsPage(view: CounterView, templeName: string, guidance?: string) {
   const actions = view.canIssue && view.module.state === 'active' ? `<a class="button" data-opens-drawer href="${newDonationUrl}">Record donation</a>` : '';
   const filter = `<form class="filters filters-inline" method="get" action="${donationsUrl}"><label>Day (IST) <input type="date" name="day" value="${e(view.businessDay)}"></label><button type="submit" class="btn-secondary">Show</button></form>`;
   const rows = view.receipts.map(r => [`<a data-opens-drawer href="${e(receiptUrl(r.id))}" data-donation-receipt="${e(r.number)}">${e(r.number)}</a>`, e(ist(r.issuedAt)), e(r.fund.name),
     rupees(r.amountMinor), e(modeLabel[r.mode]), e(r.donorDisplay), e(r.counter), receiptState(r)]);
   const totals = (title: string, list: [string, number][]) => table({ caption: title, head: [title, 'Amount'], rows: list.map(([k, v]) => [e(modeLabel[k] ?? k), rupees(v)]), numeric: [1], empty: 'None.' });
   return drawer({ id: 'page-title', title: 'Donations', subtitle: `${templeName} · ${view.businessDay} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: moduleBanner(view.module.state) + filter +
+    body: (guidance ?? moduleBanner(view.module.state)) + filter +
       `<p class="note">Donation receipts are numbered per temple and year, carry no QR and confer no darshan or seva admission. Donor details are masked here; they are shown only for a stated purpose, and every view is audited.</p>` +
-      `<dl class="settlement-totals" data-donation-total="${view.total}"><dt>Receipts</dt><dd>${view.receipts.length}</dd><dt>Total</dt><dd><strong>${rupees(view.total)}</strong></dd></dl>` +
+      `<dl class="settlement-totals" data-donation-total="${view.total}"><dt>Receipts</dt><dd>${view.counted}${view.receipts.length !== view.counted ? ` (+${view.receipts.length - view.counted} voided)` : ''}</dd><dt>Total</dt><dd><strong>${rupees(view.total)}</strong></dd></dl>` +
       section('By fund', totals('Fund', view.byFund)) + section('By payment mode', totals('Mode', view.byMode)) +
       section('Receipts', table({ caption: 'Donation receipts', head: ['Receipt', 'Issued', 'Fund', 'Amount', 'Mode', 'Donor', 'Counter', 'Status'], rows, numeric: [3], empty: 'No donation receipts on this day.', attrs: 'data-donation-list' })) });
 }
@@ -68,7 +69,7 @@ export function newDonationDrawer(view: CounterView) {
   return drawer({ id: 'donation-new-title', title: 'Record donation', subtitle: 'Issues a numbered donation receipt (no admission)', close: donationsUrl, body });
 }
 type ReceiptView = Awaited<ReturnType<ReturnType<typeof makeFunds>['receipt']>>;
-export function receiptDrawer(view: ReceiptView, donor?: { donor: DonorDetail | null; purpose: string }) {
+export function receiptDrawer(view: ReceiptView, donor?: { donor: DonorDetail | null; purpose: string }, extra = '') {
   const r = view.receipt;
   const purposes = donorPurposes.map(p => [p, p.replaceAll('_', ' ')] as [string, string]);
   const reveal = donor ? `<h3>Donor details</h3><dl data-donor-revealed="${e(donor.purpose)}">${donor.donor ? `<dt>Name</dt><dd>${e(donor.donor.name)}</dd>${donor.donor.phone ? `<dt>Phone</dt><dd>${e(donor.donor.phone)}</dd>` : ''}${donor.donor.address ? `<dt>Address</dt><dd>${e(donor.donor.address)}</dd>` : ''}` : '<dt>Donor</dt><dd>Anonymous: no details kept</dd>'}</dl><p class="note">Shown for: ${e(donor.purpose.replaceAll('_', ' '))}. This view was recorded in the audit trail.</p>`
@@ -79,7 +80,7 @@ export function receiptDrawer(view: ReceiptView, donor?: { donor: DonorDetail | 
       `<dt>Amount</dt><dd><strong>${rupees(r.amountMinor)}</strong></dd><dt>Mode</dt><dd>${e(modeLabel[r.mode])}${r.paymentReference ? ' · ref ' + e(r.paymentReference) : ''} (recorded offline)</dd>` +
       `<dt>Donor</dt><dd>${e(r.donorDisplay)}</dd><dt>Issued</dt><dd>${e(ist(r.issuedAt))} at ${e(r.counter)} · ${e(r.shift)} shift</dd><dt>Status</dt><dd>${receiptState(r)}</dd>${remittance}` +
       `<dt>Admission</dt><dd data-admission="none">None. This receipt is not a darshan or seva ticket.</dd></dl>` +
-      (view.canRevealDonor ? `<p><a href="${e(receiptPrintUrl(r.id))}" data-receipt-print>Print receipt (A4, browser print)</a></p>` : '') + reveal });
+      (view.canRevealDonor ? `<p><a href="${e(receiptPrintUrl(r.id))}" data-receipt-print>Print receipt (A4, browser print)</a></p>` : '') + reveal + extra });
 }
 export function receiptPrintPage(r: DonationReceipt, donor: DonorDetail | null, printedBy: string, printedAt: string) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Donation receipt ${e(r.number)} · MyPrayer</title>` +
@@ -89,6 +90,9 @@ export function receiptPrintPage(r: DonationReceipt, donor: DonorDetail | null, 
     `<section class="details"><dl><dt>Received from</dt><dd>${donor ? e(donor.name) : r.donorKind === 'anonymous' ? 'Anonymous donor' : e(r.donorDisplay)}</dd>` +
     `<dt>Fund</dt><dd>${e(r.fund.name)}</dd><dt>Amount</dt><dd class="total">${rupees(r.amountMinor)}</dd><dt>Payment</dt><dd>${e(modeLabel[r.mode])}${r.paymentReference ? ' · ' + e(r.paymentReference) : ''}</dd>` +
     `<dt>Issued</dt><dd>${e(ist(r.issuedAt))} · counter ${e(r.counter)}</dd></dl></section>` +
+    (r.status === 'voided' ? `<p class="sample" data-voided-print>VOIDED${r.replacedBy ? ' · REPLACED BY ' + e(r.replacedBy.number) : ''} · NOT VALID AS A RECEIPT</p>` : '') +
+    (r.replaces ? `<p class="note">Replaces voided receipt ${e(r.replaces.number)}.</p>` : '') +
+    (r.image ? `<figure class="photo"><img src="/temple/donations/receipts/${encodeURIComponent(r.id)}/image?v=${r.image.version}" alt="Photo attached to receipt ${e(r.number)}"><figcaption>Receipt photo, version ${r.image.version}</figcaption></figure>` : '') +
     `<p class="refunded" data-no-admission>This is a donation receipt. It confers no darshan, seva or any other admission.</p>` +
     `<footer><p>Printed ${e(ist(printedAt))} by ${e(printedBy)} · MyPrayer fund collection · synthetic local build</p></footer></main><script src="/staff/receipt-a4.js"></script></body></html>`;
 }
@@ -97,7 +101,7 @@ export function receiptPrintPage(r: DonationReceipt, donor: DonorDetail | null, 
 type Reconciliation = Awaited<ReturnType<ReturnType<typeof makeFunds>['reconciliation']>>;
 type HundiSummary = Awaited<ReturnType<ReturnType<typeof makeHundi>['summary']>>;
 const statusChip = (s: Remittance['status']) => s === 'matched' ? chip('Matched', 'ok') : s === 'variance_accepted' ? chip('Variance accepted', 'warn') : s === 'variance_review' ? chip('Variance in review', 'danger') : chip('Rejected', 'neutral');
-export function reconcilePage(report: Reconciliation, hundi: HundiSummary, templeName: string) {
+export function reconcilePage(report: Reconciliation, hundi: HundiSummary, templeName: string, extra = '') {
   const range = `<form class="filters filters-inline" method="get" action="${reconcileUrl}"><label>From (IST) <input type="date" name="from" value="${e(report.from)}"></label><label>To (IST) <input type="date" name="to" value="${e(report.to)}"></label><button type="submit" class="btn-secondary">Show</button></form>`;
   const g = (title: string, rows: Reconciliation['byFund'], head: string[], split = (k: string) => [k]) => section(title, table({ caption: title, head: [...head, 'Receipts', 'Amount', 'Reconciled'],
     rows: rows.map(r => [...split(r.key).map(x => e(modeLabel[x] ?? x)), String(r.count), rupees(r.amountMinor), rupees(r.reconciledMinor)]), numeric: [head.length, head.length + 1, head.length + 2], empty: 'None.' }));
@@ -110,10 +114,10 @@ export function reconcilePage(report: Reconciliation, hundi: HundiSummary, templ
     `<fieldset><legend>Receipts</legend><ul class="links" data-unremitted>${pick}</ul></fieldset>`, 'Record remittance')) : '';
   const remRows = report.remittances.map(r => [`<a data-opens-drawer href="${e(remittanceUrl(r.id))}" data-remittance="${e(r.reference)}">${e(r.reference)}</a>`, e(r.kind.replace('_', ' ')), e(r.depositedOn),
     rupees(r.amountMinor), rupees(r.receiptsTotalMinor), `<span data-variance="${r.varianceMinor}">${rupees(r.varianceMinor)}</span>`, statusChip(r.status)]);
-  const hundiRows = hundi.openings.map(o => [`<a href="${e(openingUrl(o.id))}">${e(o.number)}</a>`, e(o.boxCode), e(o.status), o.count ? rupees(o.count.totalMinor) : '—',
+  const hundiRows = hundi.openings.map(o => [`<a href="${e(openingUrl(o.id))}">${e(o.number)}</a>`, e(o.boxCode), e(o.status), o.count ? rupees(effectiveTotal(o)) : '—',
     o.remittance ? rupees(o.remittance.amountMinor) : '—', o.remittance ? rupees(o.remittance.varianceMinor) : '—']);
   return drawer({ id: 'page-title', title: 'Donation reconciliation', subtitle: `${templeName} · ${report.from}${report.to !== report.from ? ' to ' + report.to : ''} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
-    body: moduleBanner(report.module.state) + range +
+    body: moduleBanner(report.module.state) + range + extra +
       `<dl class="settlement-totals" data-reconcile-totals data-total="${report.total}" data-reconciled="${report.reconciled}" data-in-review="${report.inReview}" data-open="${report.open}"><dt>Donation receipts</dt><dd>${rupees(report.total)}</dd><dt>Reconciled</dt><dd>${rupees(report.reconciled)}</dd>` +
       `<dt>In variance review</dt><dd>${rupees(report.inReview)}</dd><dt>Not yet remitted</dt><dd>${rupees(report.open)}</dd></dl>` +
       `<p data-reconcile-check="${report.balanced ? 'balanced' : 'mismatch'}">${report.balanced ? 'Balanced: every receipt is reconciled, in review or not yet remitted.' : 'Mismatch between receipts and their reconciliation states.'}</p>` +
@@ -130,27 +134,29 @@ export function remittanceDrawer(r: Remittance, receipts: DonationReceipt[], can
   return drawer({ id: 'remittance-title', title: 'Remittance ' + r.reference, subtitle: r.kind.replace('_', ' ') + ' · ' + r.depositedOn, close: reconcileUrl,
     body: `<dl data-remittance-status="${r.status}"><dt>Amount</dt><dd>${rupees(r.amountMinor)}</dd><dt>Receipts total</dt><dd>${rupees(r.receiptsTotalMinor)}</dd><dt>Variance</dt><dd><strong>${rupees(r.varianceMinor)}</strong></dd>` +
       `<dt>Status</dt><dd>${statusChip(r.status)}</dd><dt>Recorded</dt><dd>${e(ist(r.createdAt))}</dd>${r.review ? `<dt>Review</dt><dd>${e(r.review.decision)} · ${e(r.review.reason)} · ${e(ist(r.review.at))}</dd>` : ''}</dl>` +
-      `<h3>Receipts (${receipts.length})</h3><ul>${receipts.map(x => `<li>${e(x.number)} · ${rupees(x.amountMinor)} · ${e(modeLabel[x.mode])}</li>`).join('')}</ul>` + actions });
+      `<h3>Receipts (${receipts.length})</h3><ul>${receipts.map(x => `<li>${e(x.number)} · ${rupees(x.amountMinor)} · ${e(modeLabel[x.mode])}${x.replacedBy ? ' · replaced by ' + e(x.replacedBy.number) : ''}</li>`).join('')}</ul>` +
+      (r.substitutions?.length ? `<h3>Substitutions</h3><ul data-substitutions>${r.substitutions.map(x => `<li>${e(x.fromNumber)} → ${e(x.toNumber)} · ${e(ist(x.at))} (approved correction)</li>`).join('')}</ul>` : '') + actions });
 }
 
 // ---------------- Hundi ----------------
 type HundiOverview = Awaited<ReturnType<ReturnType<typeof makeHundi>['overview']>>;
 const openingStatus: Record<HundiOpening['status'], string> = { counting: 'Counting', awaiting_witness: 'Awaiting witness', ready: 'Witnessed · ready to finalize', finalized: 'Finalized · awaiting remittance', remitted: 'Remitted' };
-export function hundiPage(view: HundiOverview, templeName: string) {
+export function hundiPage(view: HundiOverview, templeName: string, extra = '', guidance?: string) {
   const actions = view.canRecord && view.moduleState === 'active' ? `<a class="button" data-opens-drawer href="${newBoxUrl}">Register box</a>` : '';
   const boxes = view.boxes.map(b => [e(b.code), e(b.location), e(b.fund.name), `<span data-seal="${e(b.seal.number)}">${e(b.seal.number)}</span>`,
-    b.openOpeningId ? `<a href="${e(openingUrl(b.openOpeningId))}" data-opens-drawer>Open count</a>` : view.canRecord && view.moduleState === 'active' ? `<a data-opens-drawer href="${e(openBoxUrl(b.id))}" data-open-box="${e(b.code)}">Open box</a>` : 'Sealed']);
+    (b.status === 'retired' ? 'Retired' : b.openOpeningId ? `<a href="${e(openingUrl(b.openOpeningId))}" data-opens-drawer>Open count</a>` : view.canRecord && view.moduleState === 'active' ? `<a data-opens-drawer href="${e(openBoxUrl(b.id))}" data-open-box="${e(b.code)}">Open box</a>` : 'Sealed')
+      + (view.canRecord && view.moduleState === 'active' && b.status !== 'retired' ? ` · <a data-opens-drawer href="/temple/hundi/boxes/${encodeURIComponent(b.id)}/edit" data-edit-box="${e(b.code)}">Modify</a>` : '')]);
   const openings = view.openings.map(o => [`<a data-opens-drawer href="${e(openingUrl(o.id))}" data-opening="${e(o.number)}">${e(o.number)}</a>`, e(o.boxCode), e(ist(o.openedAt)),
-    `<span data-opening-status="${o.status}">${e(openingStatus[o.status])}</span>`, o.count ? rupees(o.count.totalMinor) : '—', `${o.witnesses.length}/${view.policy.hundi.witnessesRequired}`,
+    `<span data-opening-status="${o.status}">${e(openingStatus[o.status])}</span>`, o.count ? rupees(effectiveTotal(o)) : '—', `${o.witnesses.length}/${view.policy.hundi.witnessesRequired}`,
     String(o.exceptions.filter(x => x.status === 'open').length), o.remittance ? rupees(o.remittance.varianceMinor) : '—']);
   const awaiting = view.valuables.filter(v => v.status === 'awaiting_custody');
   const custody = awaiting.map(v => `<li data-valuable="${e(v.id)}">${e(v.category.replace('_', ' '))} · ${e(v.description)} · qty ${v.quantity}${v.weightMilligrams !== undefined ? ' · ' + (v.weightMilligrams / 1000).toFixed(3) + ' g' : ''} · from ${e(v.openingNumber)}` +
     (view.canCustody ? form('/v1/hundi/valuables/custody', 'valuable-custody', hidden('valuable', v.id) + '<label>Valuables register reference <input name="registerRef" required maxlength="64"></label>', 'Take into custody') : '') + '</li>').join('');
   return drawer({ id: 'page-title', title: 'Hundi', subtitle: templeName + ' · anonymous offering boxes', close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: moduleBanner(view.moduleState) + `<p class="note">Hundi money is anonymous: no donor receipt is issued for it and its totals are kept apart from donation receipts. Every count needs ${view.policy.hundi.witnessesRequired} independent witness${view.policy.hundi.witnessesRequired > 1 ? 'es' : ''} (never the counter) before it is finalized. Policy ${e(view.policy.version)} (${e(view.policy.source)}).</p>` +
+    body: (guidance ?? moduleBanner(view.moduleState)) + extra + `<p class="note">Hundi money is anonymous: no donor receipt is issued for it and its totals are kept apart from donation receipts. Every count needs ${view.policy.hundi.witnessesRequired} independent witness${view.policy.hundi.witnessesRequired > 1 ? 'es' : ''} (never the counter) before it is finalized. Policy ${e(view.policy.version)} (${e(view.policy.source)}).</p>` +
       section('Boxes', table({ caption: 'Hundi boxes', head: ['Box', 'Location', 'Fund', 'Seal on record', ''], rows: boxes, empty: 'No boxes registered.', attrs: 'data-hundi-boxes' })) +
       section('Openings and counts', table({ caption: 'Hundi openings', head: ['Opening', 'Box', 'Opened', 'Status', 'Counted', 'Witnesses', 'Open exceptions', 'Remittance variance'], rows: openings, numeric: [4, 7], empty: 'No openings yet.', attrs: 'data-hundi-openings' })) +
-      section('Non-cash finds awaiting custody', awaiting.length ? `<ul data-valuables>${custody}</ul><p class="note">The departmental valuables register is not built; custody is recorded here with the register reference.</p>` : '<p class="empty">None.</p>') });
+      section('Non-cash finds awaiting custody', (awaiting.length ? `<ul data-valuables>${custody}</ul>` : '<p class="empty">None.</p>') + `<p><a href="/temple/hundi/valuables" data-valuables-link>Open the valuables register</a> (custody history, transfers, valuation, verification, disposal).</p>`) });
 }
 export function newBoxDrawer(policy: FundPolicy) {
   return drawer({ id: 'box-new-title', title: 'Register hundi box', subtitle: 'Records the box and the seal applied to it', close: hundiUrl,
@@ -169,7 +175,7 @@ export function openBoxDrawer(box: { id: string; code: string; seal: { number: s
         `<p class="consequence">A different seal number or a broken seal is recorded as a seal discrepancy. Counting can continue, but the count cannot be finalized until an independent reviewer decides it.</p>`, 'Open box and start count') });
 }
 type OpeningView = Awaited<ReturnType<ReturnType<typeof makeHundi>['opening']>>;
-export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; verifiedAt?: string }) {
+export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; verifiedAt?: string }, extra = '') {
   const o = view.opening, c = view.can, p = view.policy;
   const exc = o.exceptions.map(x => `<li data-exception="${x.kind}" data-exception-status="${x.status}"><strong>${e(x.kind.replaceAll('_', ' '))}</strong> · ${e(x.status)} · ${e(x.detail)}` +
     `${x.evidenceRefs?.length ? ' · evidence ' + x.evidenceRefs.map(e).join(', ') : ''}${x.decisionReason ? ' · decision: ' + e(x.decisionReason) : ''}` +
@@ -206,17 +212,18 @@ export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; veri
     `<label>Bank deposit reference <input name="reference" required maxlength="64" spellcheck="false" autocomplete="off"></label><label>Deposited on <input type="date" name="depositedOn" required></label>` +
     `<label>Amount deposited (₹) <input name="amount" inputmode="decimal" required></label>`, 'Record remittance') : '';
   const remittance = o.remittance ? `<h3>Remittance</h3><dl data-hundi-remittance="${o.remittance.status}" data-variance="${o.remittance.varianceMinor}"><dt>Reference</dt><dd>${e(o.remittance.reference)}</dd><dt>Deposited</dt><dd>${rupees(o.remittance.amountMinor)} on ${e(o.remittance.depositedOn)}</dd>` +
-    `<dt>Counted</dt><dd>${rupees(o.count?.totalMinor ?? 0)}</dd><dt>Variance</dt><dd><strong>${rupees(o.remittance.varianceMinor)}</strong></dd><dt>Status</dt><dd>${e(o.remittance.status.replace('_', ' '))}</dd></dl>` : '';
+    `<dt>Counted</dt><dd>${rupees(effectiveTotal(o))}</dd><dt>Variance</dt><dd><strong>${rupees(o.remittance.varianceMinor)}</strong></dd><dt>Status</dt><dd>${e(o.remittance.status.replace('_', ' '))}</dd></dl>` : '';
   const valuables = view.valuables.length ? `<h3>Non-cash finds</h3><ul>${view.valuables.map(v => `<li data-valuable-status="${v.status}">${e(v.category.replaceAll('_', ' '))} · ${e(v.description)} · ${v.status === 'in_custody' ? 'in custody (' + e(v.custodyRef ?? '') + ')' : 'awaiting custodian'}</li>`).join('')}</ul>` : '';
   return drawer({ id: 'opening-title', title: 'Hundi opening', subtitle: o.number + ' · box ' + o.boxCode, close: hundiUrl,
     body: `<dl data-opening-state="${o.status}"><dt>Status</dt><dd>${e(openingStatus[o.status])}</dd><dt>Opened</dt><dd>${e(ist(o.openedAt))} by ${e(o.preparedBy)}</dd>` +
       `<dt>Seal</dt><dd>expected ${e(o.expectedSeal)} · found ${e(o.sealFound)} · ${o.sealIntact ? 'intact' : 'broken'}</dd>${o.recounts ? `<dt>Recounts</dt><dd>${o.recounts}</dd>` : ''}${o.newSeal ? `<dt>New seal</dt><dd>${e(o.newSeal)}</dd>` : ''}</dl>` +
-      (exc ? `<h3>Exceptions</h3><ul data-exceptions>${exc}</ul>` : '') + countForm + countSummary + (o.count ? witnesses : '') + finalize + remittance + remit + valuables });
+      (exc ? `<h3>Exceptions</h3><ul data-exceptions>${exc}</ul>` : '') + countForm + countSummary + (o.count ? witnesses : '') + finalize + remittance + remit + valuables +
+      (o.acknowledgementNumber ? `<p><a href="/temple/hundi/openings/${encodeURIComponent(o.id)}/acknowledgement" data-ack-link="${e(o.acknowledgementNumber)}">Print count and remittance acknowledgement ${e(o.acknowledgementNumber)} (A4)</a></p>` : '') + extra });
 }
 
 // ---------------- Ministry ----------------
 type MinistryView = Awaited<ReturnType<ReturnType<typeof makeFunds>['ministryView']>>;
-export function ministryFundsPage(view: MinistryView) {
+export function ministryFundsPage(view: MinistryView, escalated: { temple: string; alerts: { id: string; source: { kind: string; ref: string }; amountMinor?: number; raisedAt: string; escalatedAt?: string; status: string }[] }[] = [], canAcknowledge = false) {
   const rows = view.rows.map(r => {
     const change = r.pendingChange;
     const pending = change ? `Pending: ${e(change.from)} → ${e(change.to)}` + (view.canDecide && change.proposedBy !== view.personId
@@ -235,7 +242,10 @@ export function ministryFundsPage(view: MinistryView) {
     body: `<p class="note">Per-temple aggregates only: no donor details and no receipt rows. Module changes need a proposer and a different approver with jurisdiction.</p>` +
       section('Temples in scope', table({ caption: 'Fund collection by temple', head: ['Temple', 'Fund module', 'Donations', 'Reconciled', 'Not remitted', 'Variances in review', 'Hundi counted', 'Hundi remitted', 'Awaiting witness / open exceptions / variances'],
         rows, numeric: [2, 3, 4, 5, 6, 7], empty: 'No temples in scope.', attrs: 'data-funds-oversight' })) +
-      section('Rules pending departmental confirmation', `<ul data-pending-confirmation>${view.pendingConfirmation.map(x => `<li><strong>${e(x.id)}</strong> ${e(x.rule)}</li>`).join('')}</ul>`) });
+      section('Escalated alerts', escalated.some(t => t.alerts.length) ? `<ul class="links" data-ministry-alerts>${escalated.flatMap(t => t.alerts.map(a => `<li data-alert="${e(a.id)}">${e(t.temple)} · ${e(a.source.kind.replaceAll('_', ' '))} · ${e(a.source.ref)}${a.amountMinor !== undefined ? ' · ' + rupees(a.amountMinor) : ''} · escalated ${e(ist(a.escalatedAt ?? a.raisedAt))} · ${e(a.status)}` +
+        (canAcknowledge && a.status === 'open' ? form('/v1/funds/alerts/acknowledge', 'alert-acknowledge', hidden('alert', a.id) + '<label>Note <input name="note" minlength="5" maxlength="300" required></label>', 'Acknowledge', true) : '') + '</li>')).join('')}</ul>` : '<p class="empty" data-ministry-alerts-empty>No escalated alerts.</p>') +
+      section('Rules pending departmental confirmation', `<ul data-pending-confirmation>${view.pendingConfirmation.map(x => `<li><strong>${e(x.id)}</strong> ${e(x.rule)}</li>`).join('')}</ul>`) +
+      section('Other pending external decisions', `<ul data-pending-external>${view.pendingExternal.map(x => `<li><strong>${e(x.id)}</strong> ${e(x.rule)}</li>`).join('')}</ul>`) });
 }
 
 // ---------------- Audit lineage ----------------

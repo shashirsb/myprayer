@@ -14,12 +14,44 @@ import type { FundAccess, FundOptions, Operation, Place } from './fund-core.ts';
 import { denominations, findCategories, rupees, toPaise } from './fund-policy.ts';
 import type { FindCategory, FundPolicy } from './fund-policy.ts';
 import type { FundStore, FundTx, HundiBox, HundiException, HundiFind, HundiOpening, Remittance, Valuable } from './funds-store.ts';
+import { effectiveTotal } from './funds-store.ts';
 import { istDay } from './settlement.ts';
+import { post, postings, reverse } from './fund-ledger.ts';
 
 const codePattern = /^[A-Z0-9][A-Z0-9-]{1,19}$/;
 const sealPattern = /^[A-Za-z0-9][A-Za-z0-9-]{2,39}$/;
 const decisionsFor: Record<HundiException['kind'], string[]> = { seal_discrepancy: ['accept'], witness_dispute: ['accept', 'recount'], remittance_variance: ['accept', 'reject'] };
 const viewPermissions = ['hundi.count.record', 'temple.operations.read', 'finance.reconcile', 'adjustment.approve', 'asset.custody.record'];
+
+// Denomination counts (whole pieces per denomination key) and non-cash find rows, as submitted by the count drawer or the API.
+export function parseCount(body: Record<string, unknown>) {
+  const raw = body.lines && typeof body.lines === 'object' && !Array.isArray(body.lines) ? body.lines as Record<string, unknown> : {};
+  const lines: Record<string, number> = {};
+  let bad = Object.keys(raw).some(k => !denominations.some(d => d.key === k));
+  for (const d of denominations) {
+    const v = raw[d.key];
+    if (v === undefined || v === '') continue;
+    const n = typeof v === 'number' ? v : typeof v === 'string' && /^\d{1,7}$/.test(v.trim()) ? Number(v.trim()) : NaN;
+    if (!Number.isSafeInteger(n) || n < 0 || n > 1_000_000) bad = true; else if (n > 0) lines[d.key] = n;
+  }
+  const rows = body.finds && typeof body.finds === 'object' ? Object.values(body.finds as Record<string, unknown>) : [];
+  const finds: HundiFind[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') { bad = true; continue; }
+    const r = row as Record<string, unknown>;
+    if (!r.category && !r.description && !r.quantity) continue;   // an empty form row
+    const category = typeof r.category === 'string' && (findCategories as readonly string[]).includes(r.category) ? r.category as FindCategory : null;
+    const description = text(r.description, 3, 160);
+    const quantity = typeof r.quantity === 'string' && /^\d{1,4}$/.test(r.quantity.trim()) ? Number(r.quantity) : typeof r.quantity === 'number' ? r.quantity : NaN;
+    const grams = r.weightGrams === undefined || r.weightGrams === '' ? undefined : typeof r.weightGrams === 'string' && /^\d{1,6}(\.\d{1,3})?$/.test(r.weightGrams.trim()) ? r.weightGrams.trim() : null;
+    const evidenceRef = typeof r.evidenceRef === 'string' && r.evidenceRef.trim() ? r.evidenceRef.trim() : undefined;
+    if (!category || !description || !Number.isInteger(quantity) || quantity < 1 || grams === null || (evidenceRef && !refPattern.test(evidenceRef))) { bad = true; continue; }
+    const [whole, frac = ''] = (grams ?? '').split('.');
+    finds.push({ category, description, quantity, ...(grams !== undefined ? { weightMilligrams: Number(whole) * 1000 + Number(frac.padEnd(3, '0')) } : {}),
+      ...(evidenceRef ? { evidenceRef } : {}), valuableId: randomUUID() });
+  }
+  return { lines, finds, bad };
+}
 
 export function makeHundi(store: FundStore, access: FundAccess, options: FundOptions) {
   const core = fundCore(store, access, options);
@@ -129,31 +161,7 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
       const op = await operation(session, 'hundi.count.record');
       const opening = await loadOpening(op, body.opening, ['hundi.count.record']);
       const place = placeOf(opening);
-      const raw = body.lines && typeof body.lines === 'object' && !Array.isArray(body.lines) ? body.lines as Record<string, unknown> : {};
-      const lines: Record<string, number> = {};
-      let bad = Object.keys(raw).some(k => !denominations.some(d => d.key === k));
-      for (const d of denominations) {
-        const v = raw[d.key];
-        if (v === undefined || v === '') continue;
-        const n = typeof v === 'number' ? v : typeof v === 'string' && /^\d{1,7}$/.test(v.trim()) ? Number(v.trim()) : NaN;
-        if (!Number.isSafeInteger(n) || n < 0 || n > 1_000_000) bad = true; else if (n > 0) lines[d.key] = n;
-      }
-      const rows = body.finds && typeof body.finds === 'object' ? Object.values(body.finds as Record<string, unknown>) : [];
-      const finds: HundiFind[] = [];
-      for (const row of rows) {
-        if (!row || typeof row !== 'object') { bad = true; continue; }
-        const r = row as Record<string, unknown>;
-        if (!r.category && !r.description && !r.quantity) continue;   // an empty form row
-        const category = typeof r.category === 'string' && (findCategories as readonly string[]).includes(r.category) ? r.category as FindCategory : null;
-        const description = text(r.description, 3, 160);
-        const quantity = typeof r.quantity === 'string' && /^\d{1,4}$/.test(r.quantity.trim()) ? Number(r.quantity) : typeof r.quantity === 'number' ? r.quantity : NaN;
-        const grams = r.weightGrams === undefined || r.weightGrams === '' ? undefined : typeof r.weightGrams === 'string' && /^\d{1,6}(\.\d{1,3})?$/.test(r.weightGrams.trim()) ? r.weightGrams.trim() : null;
-        const evidenceRef = typeof r.evidenceRef === 'string' && r.evidenceRef.trim() ? r.evidenceRef.trim() : undefined;
-        if (!category || !description || !Number.isInteger(quantity) || quantity < 1 || grams === null || (evidenceRef && !refPattern.test(evidenceRef))) { bad = true; continue; }
-        const [whole, frac = ''] = (grams ?? '').split('.');
-        finds.push({ category, description, quantity, ...(grams !== undefined ? { weightMilligrams: Number(whole) * 1000 + Number(frac.padEnd(3, '0')) } : {}),
-          ...(evidenceRef ? { evidenceRef } : {}), valuableId: randomUUID() });
-      }
+      const { lines, finds, bad } = parseCount(body);
       if (bad || finds.length > 50) return refuse(op, 'invalid_denomination_count', 400, place, opening.id);
       const totalMinor = denominations.reduce((s, d) => s + (lines[d.key] ?? 0) * d.paise, 0);
       if (!Number.isSafeInteger(totalMinor)) return refuse(op, 'invalid_denomination_count', 400, place, opening.id);
@@ -257,6 +265,11 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
         } else if (e.kind === 'remittance_variance') {
           if (o.status !== 'finalized' || !o.remittance) throw new FundRefusal('invalid_opening_state', 409, { status: o.status });
           const remittanceId = await remittanceFor(tx, o);
+          const ledgerBase = { institution: o.institution, jurisdiction: o.jurisdiction, postedAt: at, postedBy: op.actor.personId, businessDay: istDay(tx.now()), synthetic: o.synthetic };
+          if (decision === 'accept') await post(tx, postings.varianceAccept(policy!, `hundi:${o.id}:variance:${e.id}`, o.remittance.varianceMinor, { opening: o.id, number: o.number },
+            `Hundi deposit variance accepted on ${o.number}`, ledgerBase));
+          else if (remittanceId) await reverse(tx, o.institution, `hundi:${o.id}:remit:${remittanceId}`, { ...ledgerBase, sourceKey: `hundi:${o.id}:remit-reject:${remittanceId}`,
+            kind: 'hundi.remittance.reversal', refs: { opening: o.id, number: o.number, remittance: remittanceId }, memo: `Hundi deposit entry rejected for ${o.number} (reversal)` }, policy!);
           if (decision === 'accept') {
             await save(tx, o, { exceptions, status: 'remitted', remittance: { ...o.remittance, status: 'variance_accepted' } });
             if (remittanceId && !await tx.update('remittances', remittanceId, { status: 'variance_review' }, { status: 'variance_accepted', review: { by: op.actor.personId, at, decision: 'accept', reason: reason!, authorityReference: decided.authorityReference } })) throw new Retry();
@@ -286,19 +299,26 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
         const o = await current(tx, opening.id, ['ready', 'awaiting_witness', 'counting']);
         if (o.exceptions.some(e => e.status === 'open')) throw new FundRefusal('open_exceptions', 409, { ...base(o), open: o.exceptions.filter(e => e.status === 'open').map(e => e.kind) });
         if (o.status !== 'ready' || o.witnesses.length < policy.hundi.witnessesRequired) throw new FundRefusal('witnesses_required', 409, { ...base(o), witnesses: o.witnesses.length, required: policy.hundi.witnessesRequired });
-        const at = tx.now().toISOString();
-        await save(tx, o, { status: 'finalized', finalizedAt: at, finalizedBy: op.actor.personId, newSeal }, ['open']);
+        const now = tx.now(), at = now.toISOString();
+        const temple = await options.registry.temple(o.institution);
+        const code = temple?.registryCode ?? o.institution, year = istDay(now).slice(0, 4);
+        // Stable identifier of the printable count and remittance acknowledgement.
+        const acknowledgementNumber = `${code}/HCA-${year}/${String(await tx.nextNumber(o.institution, 'HCA-' + year)).padStart(6, '0')}`;
+        await save(tx, o, { status: 'finalized', finalizedAt: at, finalizedBy: op.actor.personId, newSeal, acknowledgementNumber }, ['open']);
         const box = await tx.get('boxes', o.boxId);
         const applied = { number: newSeal, appliedAt: at, appliedBy: op.actor.personId };
         if (!box || !await tx.update('boxes', box.id, { version: box.version, openOpeningId: o.id }, { seal: applied, sealHistory: [...box.sealHistory, applied], version: box.version + 1 }, ['openOpeningId'])) throw new Retry();
         for (const f of o.count!.finds) {
           const v: Valuable = { id: f.valuableId, institution: o.institution, jurisdiction: o.jurisdiction, openingId: o.id, openingNumber: o.number, boxCode: o.boxCode, category: f.category,
             description: f.description, quantity: f.quantity, ...(f.weightMilligrams !== undefined ? { weightMilligrams: f.weightMilligrams } : {}), ...(f.evidenceRef ? { evidenceRef: f.evidenceRef } : {}),
-            recordedBy: o.count!.countedBy, recordedAt: at, status: 'awaiting_custody', ...(o.synthetic ? { synthetic: true } : {}) };
+            recordedBy: o.count!.countedBy, recordedAt: at, status: 'awaiting_custody', ...(o.synthetic ? { synthetic: true } : {}),
+            registerNumber: `${code}/VAL-${year}/${String(await tx.nextNumber(o.institution, 'VAL-' + year)).padStart(6, '0')}`, version: 1,
+            history: [{ at, by: o.count!.countedBy, action: 'recorded', detail: { openingNumber: o.number, finalizedBy: op.actor.personId } }] };
           if (await tx.insert('valuables', v) === 'duplicate') throw new Retry();
         }
+        await post(tx, postings.hundiFinalize(policy, o, { institution: o.institution, jurisdiction: o.jurisdiction, postedAt: at, postedBy: op.actor.personId, businessDay: istDay(now), synthetic: o.synthetic }));
         await tx.append(event(op, 'allowed', place, o.id, { ...base(o), totalMinor: o.count!.totalMinor, witnesses: o.witnesses.map(w => w.personId), witnessRoles: o.witnesses.map(w => w.role),
-          newSeal, finds: o.count!.finds.length, valuables: o.count!.finds.map(f => f.valuableId) }));
+          newSeal, acknowledgementNumber, finds: o.count!.finds.length, valuables: o.count!.finds.map(f => f.valuableId) }));
         await tx.append(event(op, 'allowed', place, box.id, { boxCode: box.code, openingId: o.id, previousSeal: o.expectedSeal, seal: newSeal }, 'hundi.box.reseal'));
         return (await tx.get('openings', o.id))!;
       });
@@ -320,17 +340,19 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
         const o = await current(tx, opening.id, ['finalized']);
         if (o.remittance) throw new FundRefusal('remittance_already_recorded', 409, base(o));
         const at = tx.now().toISOString();
-        const variance = amountMinor! - o.count!.totalMinor;
+        const counted = effectiveTotal(o);
+        const variance = amountMinor! - counted;
         const matched = Math.abs(variance) <= policy.hundi.varianceToleranceMinor;   // pilot tolerance 0: any difference is an exception
         const remittance = { reference: reference!, depositedOn: depositedOn!, amountMinor: amountMinor!, varianceMinor: variance, status: matched ? 'matched' as const : 'variance_review' as const, by: op.actor.personId, at };
         const record: Remittance = { id: randomUUID(), institution: o.institution, jurisdiction: o.jurisdiction, reference: reference!, kind: 'bank_deposit', depositedOn: depositedOn!, amountMinor: amountMinor!,
-          receiptIds: [], receiptsTotalMinor: o.count!.totalMinor, varianceMinor: variance, status: matched ? 'matched' : 'variance_review', active: true, createdBy: op.actor.personId, createdAt: at,
+          receiptIds: [], receiptsTotalMinor: counted, varianceMinor: variance, status: matched ? 'matched' : 'variance_review', active: true, createdBy: op.actor.personId, createdAt: at,
           policy: { version: policy.version, source: policy.source }, source: 'hundi', openingId: o.id, ...(o.synthetic ? { synthetic: true } : {}) };
         if (await tx.insert('remittances', record) === 'duplicate') throw new FundRefusal('remittance_reference_used', 409, base(o));
         const exception: HundiException | null = matched ? null : { id: randomUUID(), kind: 'remittance_variance', status: 'open', raisedBy: op.actor.personId, raisedAt: at,
-          detail: `Counted ${rupees(o.count!.totalMinor)}, deposited ${rupees(amountMinor!)}`, amountMinor: variance };
+          detail: `Counted ${rupees(counted)}, deposited ${rupees(amountMinor!)}`, amountMinor: variance };
         await save(tx, o, { remittance, ...(matched ? { status: 'remitted' as const } : { exceptions: [...o.exceptions, exception!] }) });
-        await tx.append(event(op, 'allowed', place, o.id, { ...base(o), reference: redactText(reference!), depositedOn: depositedOn!, amountMinor: amountMinor!, countedMinor: o.count!.totalMinor,
+        await post(tx, postings.hundiRemit(policy, o, record, counted, { institution: o.institution, jurisdiction: o.jurisdiction, postedAt: at, postedBy: op.actor.personId, businessDay: istDay(tx.now()), synthetic: o.synthetic }));
+        await tx.append(event(op, 'allowed', place, o.id, { ...base(o), reference: redactText(reference!), depositedOn: depositedOn!, amountMinor: amountMinor!, countedMinor: counted,
           varianceMinor: variance, status: remittance.status, remittanceId: record.id, ...(exception ? { exception: exception.id } : {}) }));
         if (exception) await tx.append(event(op, 'allowed', place, o.id, { ...base(o), exception: exception.id, kind: 'remittance_variance', varianceMinor: variance }, 'hundi.exception.raise'));
         return (await tx.get('openings', o.id))!;
@@ -346,15 +368,33 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
       if (valuable!.recordedBy === op.actor.personId) return refuse(op, 'self_custody_refused', 403, place!, valuable!.id);
       const registerRef = typeof body.registerRef === 'string' && refPattern.test(body.registerRef.trim()) ? body.registerRef.trim() : null;
       if (!registerRef) return refuse(op, 'register_reference_required', 400, place!, valuable!.id);
+      const location = typeof body.location === 'string' && body.location.trim() ? text(body.location, 3, 120) : 'Temple strongroom';
+      if (!location) return refuse(op, 'invalid_location', 400, place!, valuable!.id);
       return guarded(op, place!, valuable!.id, async tx => {
         const at = tx.now().toISOString();
-        if (!await tx.update('valuables', valuable!.id, { status: 'awaiting_custody' }, { status: 'in_custody', custodyRef: registerRef, custodian: op.actor.personId, custodyAt: at })) {
+        const fresh = await tx.get('valuables', valuable!.id);
+        const history = [...(fresh?.history ?? []), { at, by: op.actor.personId, action: 'received' as const, detail: { custodyRef: registerRef, location } }];
+        if (!await tx.update('valuables', valuable!.id, { status: 'awaiting_custody' }, { status: 'in_custody', custodyRef: registerRef, custodian: op.actor.personId, custodyAt: at, location,
+          history, version: (fresh?.version ?? 0) + 1 })) {
           throw new FundRefusal('valuable_already_in_custody', 409);
         }
         await tx.append(event(op, 'allowed', place!, valuable!.id, { openingId: valuable!.openingId, openingNumber: valuable!.openingNumber, category: valuable!.category, quantity: valuable!.quantity,
           custodyRef: redactText(registerRef), recordedBy: valuable!.recordedBy }));
         return (await tx.get('valuables', valuable!.id))!;
       });
+    },
+
+    // Printable count and remittance acknowledgement (stable number assigned at finalization), for staff of the temple who may see the
+    // hundi; every print or download is audited with the acknowledgement number.
+    async acknowledgement(session: string, id: string, mode: 'print' | 'download') {
+      const op = await operation(session, 'hundi.acknowledgement.' + mode);
+      const opening = await loadOpening(op, id, viewPermissions, readAs(op));
+      const place = placeOf(opening);
+      if (!opening.acknowledgementNumber) return refuse(op, 'acknowledgement_not_ready', 409, place, opening.id, { ...base(opening), status: opening.status });
+      const valuables = await store.find('valuables', { openingId: opening.id }, 100);
+      await store.record(event(op, 'allowed', place, opening.id, { ...base(opening), acknowledgementNumber: opening.acknowledgementNumber, totalMinor: effectiveTotal(opening),
+        remittanceStatus: opening.remittance?.status ?? 'not_remitted', imageVersion: opening.image?.version ?? 0 }));
+      return { opening, valuables, printedBy: op.actor.personId, printedAt: op.at.toISOString() };
     },
 
     // ---- Views ----
@@ -383,7 +423,7 @@ export function makeHundi(store: FundStore, access: FundAccess, options: FundOpt
     // Temple statement section: anonymous box money by IST day of opening (counted, remitted, variance), apart from donation receipts.
     async summary(institution: string, from: string, to: string) {
       const openings = (await store.find('openings', { institution }, 5000)).filter(o => istDay(new Date(o.openedAt)) >= from && istDay(new Date(o.openedAt)) <= to);
-      return { openings: openings.sort((a, b) => a.seq - b.seq), countedMinor: openings.reduce((s, o) => s + (o.count?.totalMinor ?? 0), 0),
+      return { openings: openings.sort((a, b) => a.seq - b.seq), countedMinor: openings.reduce((s, o) => s + (o.count ? effectiveTotal(o) : 0), 0),
         remittedMinor: openings.reduce((s, o) => s + (o.remittance?.amountMinor ?? 0), 0), varianceMinor: openings.reduce((s, o) => s + (o.remittance?.varianceMinor ?? 0), 0) };
     },
   };

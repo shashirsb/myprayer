@@ -92,6 +92,17 @@ function exifOrientation(seg: Buffer) {
   return 1;
 }
 
+// Mean and spread of luma of a baseline JPEG (development camera fixture: tells a covered or blank camera from a live scene).
+export function jpegLuma(b: Buffer): { mean: number; spread: number } | null {
+  try {
+    const { raster } = decodeJpeg(b);
+    let sum = 0, sq = 0;
+    const n = raster.width * raster.height;
+    for (let i = 0; i < n; i++) { const y = 0.299 * raster.rgb[i * 3] + 0.587 * raster.rgb[i * 3 + 1] + 0.114 * raster.rgb[i * 3 + 2]; sum += y; sq += y * y; }
+    const mean = sum / n;
+    return { mean, spread: Math.sqrt(Math.max(sq / n - mean * mean, 0)) };
+  } catch { return null; }
+}
 function decodeJpeg(b: Buffer): { raster: Raster; orientation: number } {
   const qt: (Int32Array | undefined)[] = [];
   const dcTables: (Huffman | undefined)[] = [], acTables: (Huffman | undefined)[] = [];

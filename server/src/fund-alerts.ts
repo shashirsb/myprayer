@@ -1,0 +1,118 @@
+// Variance and exception alerts (local delivery only: the in-app queues, the evidence chain and a structured log line; no SMS or e-mail).
+// A sweep (periodic, and after each fund write) raises one alert per open source: a donation remittance in variance review, an open hundi
+// seal discrepancy, witness dispute or deposit variance (valuables found missing are raised by the verification itself). An alert starts
+// with the temple's reviewers and is escalated to Ministry finance oversight when it stays open past the policy's hours, or at once when
+// the amount reaches the policy's Ministry threshold. Acknowledging records who has seen it; it stays open until its source is decided,
+// then the sweep resolves it. Alerts carry references and amounts only, never donor details.
+import { randomUUID } from 'node:crypto';
+import type { EvidenceInput } from './evidence.ts';
+import { redactText } from './evidence.ts';
+import { FundRefusal, fundCore, text, uuidPattern } from './fund-core.ts';
+import type { FundAccess, FundOptions } from './fund-core.ts';
+import type { FundAlert, FundStore, FundTx } from './funds-store.ts';
+import { assignmentWorkspace, grantedPermissions, policyVersion } from './roles.ts';
+
+type Source = Pick<FundAlert, 'institution' | 'jurisdiction' | 'sourceKey' | 'source' | 'amountMinor' | 'synthetic'> & { since: string };
+const system = 'system:fund-alerts';
+
+export function makeFundAlerts(store: FundStore, access: FundAccess, options: FundOptions & { alertLog?: (line: Record<string, unknown>) => void }) {
+  const core = fundCore(store, access, options);
+  const { operation, event, refuse, can, require, guarded, ownTemple, readAs } = core;
+  const systemEvent = (action: string, a: FundAlert, at: Date, detail: Record<string, string | number | boolean>): EvidenceInput => ({
+    actor: system, actorType: 'service', action, outcome: 'allowed', institution: a.institution, jurisdiction: a.jurisdiction, record: a.id, correlation: randomUUID(),
+    at, policyVersion, detail: { sourceKind: a.source.kind, ref: a.source.ref, level: a.level, ...(a.amountMinor !== undefined ? { amountMinor: a.amountMinor } : {}), ...detail } });
+  const deliver = (line: Record<string, unknown>) => options.alertLog?.({ event: 'funds_alert', ...line });
+  // Every source that should have an open alert now.
+  async function openSources(): Promise<Source[]> {
+    const [remittances, openings] = await Promise.all([store.find('remittances', { status: 'variance_review', source: null }, 5000),
+      store.find('openings', { status: ['counting', 'awaiting_witness', 'ready', 'finalized'] }, 5000)]);
+    return [
+      ...remittances.map(r => ({ institution: r.institution, jurisdiction: r.jurisdiction, sourceKey: 'remittance:' + r.id, source: { kind: 'remittance_variance' as const, id: r.id, ref: r.reference },
+        amountMinor: r.varianceMinor, since: r.createdAt, synthetic: r.synthetic })),
+      ...openings.flatMap(o => o.exceptions.filter(e => e.status === 'open').map(e => ({ institution: o.institution, jurisdiction: o.jurisdiction, sourceKey: `hundi:${o.id}:${e.id}`,
+        source: { kind: e.kind === 'remittance_variance' ? 'hundi_remittance_variance' as const : e.kind, id: o.id, ref: o.number, exceptionId: e.id },
+        ...(e.amountMinor !== undefined && e.kind === 'remittance_variance' ? { amountMinor: e.amountMinor } : {}), since: e.raisedAt, synthetic: o.synthetic }))),
+    ];
+  }
+  async function change(run: (tx: FundTx) => Promise<boolean>) { return store.transact(run); }
+
+  return {
+    core,
+    // Raise, escalate and resolve. Idempotent and safe to run concurrently (one open alert per source is a unique rule).
+    async sweep() {
+      const now = core.clock(), at = now.toISOString();
+      const sources = await openSources();
+      const wanted = new Map(sources.map(s => [s.institution + '|' + s.sourceKey, s]));
+      const open = await store.find('alerts', { open: true }, 5000);
+      const counts = { raised: 0, escalated: 0, resolved: 0 };
+      for (const s of sources) {
+        if (open.some(a => a.institution === s.institution && a.sourceKey === s.sourceKey)) continue;
+        const policy = core.policy(s.institution);
+        if (!policy) continue;
+        const level = Math.abs(s.amountMinor ?? 0) >= policy.escalation.ministryAmountMinor ? 'ministry' as const : 'temple' as const;
+        const alert: FundAlert = { id: randomUUID(), institution: s.institution, jurisdiction: s.jurisdiction, sourceKey: s.sourceKey, source: s.source,
+          ...(s.amountMinor !== undefined ? { amountMinor: s.amountMinor } : {}), level, status: 'open', open: true, raisedAt: at, ...(level === 'ministry' ? { escalatedAt: at } : {}),
+          ...(s.synthetic ? { synthetic: true } : {}) };
+        if (await change(async tx => {
+          if (await tx.insert('alerts', alert) === 'duplicate') return false;
+          await tx.append(systemEvent('funds.alert.raise', alert, now, { since: s.since, ...(level === 'ministry' ? { escalatedOnAmount: true } : {}) }));
+          return true;
+        })) { counts.raised++; deliver({ action: 'raise', alert: alert.id, institution: alert.institution, kind: alert.source.kind, ref: alert.source.ref, level }); }
+      }
+      for (const a of open) {
+        const s = wanted.get(a.institution + '|' + a.sourceKey);
+        if (!s && a.source.kind !== 'valuable_missing') {
+          if (await change(async tx => {
+            if (!await tx.update('alerts', a.id, { open: true }, { status: 'resolved', resolvedAt: at }, ['open'])) return false;
+            await tx.append(systemEvent('funds.alert.resolve', a, now, {}));
+            return true;
+          })) { counts.resolved++; deliver({ action: 'resolve', alert: a.id, institution: a.institution, ref: a.source.ref }); }
+          continue;
+        }
+        const policy = core.policy(a.institution);
+        const since = s?.since ?? a.raisedAt;
+        if (a.level === 'temple' && policy && now.getTime() - new Date(since).getTime() >= policy.escalation.escalateAfterHours * 3_600_000) {
+          if (await change(async tx => {
+            if (!await tx.update('alerts', a.id, { open: true, level: 'temple' }, { level: 'ministry', escalatedAt: at })) return false;
+            await tx.append(systemEvent('funds.alert.escalate', { ...a, level: 'ministry' }, now, { openHours: Math.floor((now.getTime() - new Date(since).getTime()) / 3_600_000) }));
+            return true;
+          })) { counts.escalated++; deliver({ action: 'escalate', alert: a.id, institution: a.institution, ref: a.source.ref, level: 'ministry' }); }
+        }
+      }
+      return counts;
+    },
+    // Temple reviewers (and, for escalated alerts, Ministry finance oversight in scope) acknowledge with a note.
+    async acknowledge(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'funds.alert.acknowledge');
+      const alert = typeof body.alert === 'string' && uuidPattern.test(body.alert) ? await store.get('alerts', body.alert) : null;
+      const temple = alert ? await options.registry.temple(alert.institution) : null;
+      const a = op.actor.assignment;
+      const ministry = !!alert && !!temple && !!a && alert.level === 'ministry' && assignmentWorkspace(a.role) === 'ministry' && grantedPermissions(a).includes('finance.oversight.read')
+        && a.institution === temple.stateScope && (!a.jurisdiction || a.jurisdiction === temple.jurisdiction);
+      if (!ministry) await require(op, ['adjustment.approve', 'finance.reconcile', 'asset.custody.record'], alert ? { id: alert.institution, jurisdiction: alert.jurisdiction } : null, alert?.id, readAs(op));
+      const place = { id: alert!.institution, jurisdiction: alert!.jurisdiction };
+      const note = text(body.note, 5, 300);
+      if (!note) return refuse(op, 'acknowledgement_note_required', 400, ministry ? undefined : place, alert!.id);
+      return guarded(op, ministry ? undefined : place, alert!.id, async tx => {
+        const at = tx.now().toISOString();
+        if (!await tx.update('alerts', alert!.id, { open: true, status: 'open' }, { status: 'acknowledged', acknowledged: { by: op.actor.personId, at, note: note! } })) {
+          throw new FundRefusal('alert_not_open', 409);
+        }
+        await tx.append(event(op, 'allowed', ministry ? undefined : place, alert!.id, { ref: alert!.source.ref, sourceKind: alert!.source.kind, level: alert!.level, note: redactText(note!, 300),
+          ...(ministry ? { alertInstitution: alert!.institution } : {}) }));
+        return (await tx.get('alerts', alert!.id))!;
+      });
+    },
+    // Open and recent alerts of the assignment's own temple (finance, reviewers, custodians, the counting team and operations heads).
+    async forTemple(session: string) {
+      const op = await operation(session, 'funds.alert.list');
+      const { temple, place } = await ownTemple(op, ['finance.reconcile', 'adjustment.approve', 'hundi.count.record', 'temple.operations.read', 'asset.custody.record'], true);
+      const all = (await store.find('alerts', { institution: temple.id }, 2000)).sort((x, y) => y.raisedAt.localeCompare(x.raisedAt));
+      return { alerts: all.filter(x => x.status !== 'resolved').concat(all.filter(x => x.status === 'resolved').slice(0, 10)),
+        canAcknowledge: can(op, 'adjustment.approve', place, readAs(op)) || can(op, 'finance.reconcile', place) || can(op, 'asset.custody.record', place) };
+    },
+    // Escalated alerts of temples in a Ministry scope (references and amounts only).
+    escalated: (institution: string) => store.find('alerts', { institution, level: 'ministry', open: true }, 500),
+  };
+}
+export type FundAlerts = ReturnType<typeof makeFundAlerts>;

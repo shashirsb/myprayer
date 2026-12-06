@@ -16,12 +16,15 @@ import { redactText } from './evidence.ts';
 import { FundRefusal, Retry, dayPattern, fundCore, keyPattern, maskName, refPattern, text, uuidPattern } from './fund-core.ts';
 import type { FundAccess, FundOptions, Operation, Place } from './fund-core.ts';
 import { paymentModes, pendingConfirmation, toPaise } from './fund-policy.ts';
-import type { PaymentMode } from './fund-policy.ts';
+import type { FundPolicy, PaymentMode } from './fund-policy.ts';
 import type { DonationReceipt, DonorDetail, FundModule, FundModuleChange, FundStore, HundiOpening, Remittance } from './funds-store.ts';
+import { effectiveTotal } from './funds-store.ts';
 import { moduleStates } from './registry.ts';
 import type { ModuleState, RegistryScope, TempleRecord } from './registry.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import { istDay, shiftOf } from './settlement.ts';
+import { post, postings, reverse } from './fund-ledger.ts';
+import { pendingExternal } from './fund-policy.ts';
 
 export const donorPurposes = ['receipt_print', 'reconciliation_query', 'donor_request', 'statutory_certificate'] as const;
 export type DonorPurpose = typeof donorPurposes[number];
@@ -34,6 +37,30 @@ const moduleTransitions: Partial<Record<ModuleState, ModuleState[]>> = {
 const readPermissions = ['donation.receipt.issue', 'finance.reconcile', 'adjustment.approve', 'temple.operations.read'];
 const ministryReadPermissions = ['oversight.state.read', 'oversight.jurisdiction.read', 'finance.oversight.read', 'registry.propose', 'registry.approve'];
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
+
+// Validated donation fields (issue and void-and-reissue share these rules). Donor details are returned for storage apart from the receipt.
+export function parseDonation(policy: FundPolicy, body: Record<string, unknown>) {
+  const fund = policy.funds.find(f => f.id === body.fund);
+  const amountMinor = toPaise(body.amount);
+  const mode = typeof body.mode === 'string' && (paymentModes as readonly string[]).includes(body.mode) && policy.donation.modes.includes(body.mode as PaymentMode) ? body.mode as PaymentMode : null;
+  const reference = typeof body.reference === 'string' && body.reference.trim() ? body.reference.trim() : undefined;
+  const donorKind: 'named' | 'anonymous' | null = body.donorKind === 'named' ? 'named' : body.donorKind === 'anonymous' ? 'anonymous' : null;
+  const donor = body.donor && typeof body.donor === 'object' && !Array.isArray(body.donor) ? body.donor as Record<string, unknown> : {};
+  const name = text(donor.name, 2, 120);
+  const phone = typeof donor.phone === 'string' && donor.phone.trim() ? donor.phone.replace(/[\s-]/g, '') : undefined;
+  const address = typeof donor.address === 'string' && donor.address.trim() ? text(donor.address, 3, 200) : undefined;
+  const invalid = !fund ? 'invalid_fund' : amountMinor === null ? 'invalid_amount'
+    : amountMinor < policy.donation.minAmountMinor || amountMinor > policy.donation.maxAmountMinor ? 'amount_out_of_range'
+    : !mode ? 'invalid_payment_mode' : policy.donation.referenceRequired.includes(mode) && !(reference && refPattern.test(reference)) ? 'payment_reference_required'
+    : mode === 'cash' && reference ? 'reference_not_expected_for_cash' : !donorKind ? 'invalid_donor_kind'
+    : donorKind === 'anonymous' && (donor.name || donor.phone || donor.address) ? 'anonymous_with_donor_details'
+    : donorKind === 'named' && !name ? 'donor_name_required'
+    : donorKind === 'named' && (phone ? !/^\+?\d{10,13}$/.test(phone) : policy.donation.donorPhoneRequired) ? 'invalid_donor_phone'
+    : donorKind === 'named' && address === null ? 'invalid_donor_address' : null;
+  if (invalid) return { invalid };
+  return { fund: { ...fund! }, amountMinor: amountMinor!, mode: mode!, reference, donorKind: donorKind!, name: donorKind === 'named' ? name! : undefined,
+    phone: donorKind === 'named' ? phone : undefined, address: donorKind === 'named' ? address ?? undefined : undefined };
+}
 
 export function makeFunds(store: FundStore, access: FundAccess, options: FundOptions & { registry: FundOptions['registry'] & { list?(scope: RegistryScope): Promise<TempleRecord[]> } }) {
   const core = fundCore(store, access, options);
@@ -119,25 +146,11 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
       const { temple, place } = await ownTemple(op, ['donation.receipt.issue']);
       const policy = await policyOrRefuse(op, place);
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
-      const fund = policy.funds.find(f => f.id === body.fund);
-      const amountMinor = toPaise(body.amount);
-      const mode = typeof body.mode === 'string' && (paymentModes as readonly string[]).includes(body.mode) && policy.donation.modes.includes(body.mode as PaymentMode) ? body.mode as PaymentMode : null;
-      const reference = typeof body.reference === 'string' && body.reference.trim() ? body.reference.trim() : undefined;
-      const donorKind = body.donorKind === 'named' || body.donorKind === 'anonymous' ? body.donorKind : null;
-      const donor = body.donor && typeof body.donor === 'object' && !Array.isArray(body.donor) ? body.donor as Record<string, unknown> : {};
-      const name = text(donor.name, 2, 120);
-      const phone = typeof donor.phone === 'string' && donor.phone.trim() ? donor.phone.replace(/[\s-]/g, '') : undefined;
-      const address = typeof donor.address === 'string' && donor.address.trim() ? text(donor.address, 3, 200) : undefined;
-      const invalid = !requestKey ? 'request_key_required' : !fund ? 'invalid_fund' : amountMinor === null ? 'invalid_amount'
-        : amountMinor < policy.donation.minAmountMinor || amountMinor > policy.donation.maxAmountMinor ? 'amount_out_of_range'
-        : !mode ? 'invalid_payment_mode' : policy.donation.referenceRequired.includes(mode) && !(reference && refPattern.test(reference)) ? 'payment_reference_required'
-        : mode === 'cash' && reference ? 'reference_not_expected_for_cash' : !donorKind ? 'invalid_donor_kind'
-        : donorKind === 'anonymous' && (donor.name || donor.phone || donor.address) ? 'anonymous_with_donor_details'
-        : donorKind === 'named' && !name ? 'donor_name_required'
-        : donorKind === 'named' && (phone ? !/^\+?\d{10,13}$/.test(phone) : policy.donation.donorPhoneRequired) ? 'invalid_donor_phone'
-        : donorKind === 'named' && address === null ? 'invalid_donor_address' : null;
-      if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
-      const print = fingerprint({ fund: fund!.id, amountMinor, mode, reference: reference ?? '', donorKind, name: name ?? '', phone: phone ?? '', address: address ?? '' });
+      const parsed = parseDonation(policy, body);
+      const invalid = !requestKey ? 'request_key_required' : 'invalid' in parsed ? parsed.invalid : null;
+      if (invalid || 'invalid' in parsed) return refuse(op, invalid!, 400, place, undefined, { field: invalid! });
+      const { fund, amountMinor, mode, reference, donorKind, name, phone, address } = parsed;
+      const print = fingerprint({ fund: fund.id, amountMinor, mode, reference: reference ?? '', donorKind, name: name ?? '', phone: phone ?? '', address: address ?? '' });
       const station = op.actor.assignment!.station!;
       return guarded(op, place, requestKey!, async tx => {
         await activeIn(tx, temple.id);
@@ -166,6 +179,8 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
             ...(op.actor.synthetic ? { synthetic: true } : {}) };
           if (await tx.insert('donors', detail) === 'duplicate') throw new Retry();
         }
+        await post(tx, postings.donationIssue(policy, receipt, { institution: temple.id, jurisdiction: temple.jurisdiction, postedAt: at, postedBy: op.actor.personId,
+          businessDay: receipt.businessDay, synthetic: receipt.synthetic }));
         await tx.append(event(op, 'allowed', place, id, { number: receipt.number, series, seq, fund: fund!.id, fundKind: fund!.kind, amountMinor: amountMinor!, mode: mode!,
           paymentSource: 'recorded_offline', ...(reference ? { paymentReference: redactText(reference) } : {}), donorKind: donorKind!, counter: station, shift: receipt.shift,
           businessDay: receipt.businessDay, admission: 'none', fundPolicy: policy.version }));
@@ -205,11 +220,14 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
       const { temple, place } = await ownTemple(op, readPermissions, true);
       const policy = await policyOrRefuse(op, place);
       const businessDay = day && dayPattern.test(day) ? day : istDay(op.at);
-      const receipts = await store.find('donations', { institution: temple.id, businessDay }, 1000);
+      const all = await store.find('donations', { institution: temple.id, businessDay }, 1000);
+      // Voided receipts stay listed (marked) but never count: their replacement, if any, carries the amount.
+      const receipts = all.filter(r => r.status !== 'voided');
       const module = await moduleOf(temple.id);
       const by = (key: (r: DonationReceipt) => string) => [...receipts.reduce((m, r) => m.set(key(r), (m.get(key(r)) ?? 0) + r.amountMinor), new Map<string, number>())].sort();
-      return { temple, businessDay, receipts: receipts.sort((a, b) => b.seq - a.seq), byFund: by(r => r.fund.name), byMode: by(r => r.mode), total: receipts.reduce((s, r) => s + r.amountMinor, 0),
-        canIssue: can(op, 'donation.receipt.issue', place) && !!op.actor.assignment?.station, station: op.actor.assignment?.station, policy, module, personId: op.actor.personId };
+      return { temple, businessDay, receipts: all.sort((a, b) => b.seq - a.seq), byFund: by(r => r.fund.name), byMode: by(r => r.mode), total: receipts.reduce((s, r) => s + r.amountMinor, 0), counted: receipts.length,
+        canIssue: can(op, 'donation.receipt.issue', place) && !!op.actor.assignment?.station, station: op.actor.assignment?.station, policy, module, personId: op.actor.personId,
+        role: op.actor.assignment?.role ?? '', canCorrect: policy.corrections.requestPermissions.some(p => can(op, p, place)) };
     },
 
     // ---- Reconciliation against a remittance or settlement reference. ----
@@ -232,6 +250,7 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
         for (const id of ids) {
           const r = await tx.get('donations', id);
           if (!r || r.institution !== temple.id) throw new FundRefusal('receipt_not_found', 404);
+          if (r.status === 'voided') throw new FundRefusal('receipt_voided', 409, { number: r.number });
           if (r.remittanceId) throw new FundRefusal('receipt_already_remitted', 409, { number: r.number });
           if (!(kind === 'bank_deposit' ? depositModes : settlementModes).includes(r.mode)) throw new FundRefusal('mode_not_in_remittance_kind', 409, { number: r.number, mode: r.mode, kind: kind! });
           receipts.push(r);
@@ -245,6 +264,8 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
         if (await tx.insert('remittances', remittance) === 'duplicate') throw new FundRefusal('remittance_reference_used', 409);
         const claimed = await tx.updateMany('donations', ids, { remittanceId: null, institution: temple.id }, { remittanceId: remittance.id, ...(status === 'matched' ? { reconciledAt: at } : {}) });
         if (claimed !== ids.length) throw new Retry();   // another remittance claimed a receipt meanwhile: re-read and refuse
+        await post(tx, postings.remittanceRecord(policy, remittance, receipts, { institution: temple.id, jurisdiction: temple.jurisdiction, postedAt: at, postedBy: op.actor.personId,
+          businessDay: istDay(tx.now()), synthetic: remittance.synthetic }));
         await tx.append(event(op, 'allowed', place, remittance.id, { reference: redactText(reference!), kind: kind!, depositedOn: depositedOn!, amountMinor: amountMinor!, receiptsTotalMinor: total,
           varianceMinor: variance, status, receiptCount: ids.length, receiptNumbers: receipts.slice(0, 50).map(r => r.number), fundPolicy: policy.version }));
         return remittance;
@@ -276,6 +297,11 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
           ? await tx.updateMany('donations', remittance!.receiptIds, { remittanceId: remittance!.id }, { reconciledAt: at })
           : await tx.updateMany('donations', remittance!.receiptIds, { remittanceId: remittance!.id }, {}, ['remittanceId', 'reconciledAt']);
         if (changed !== remittance!.receiptIds.length) throw new Error('remittance_receipt_invariant');
+        const ledgerBase = { institution: remittance!.institution, jurisdiction: remittance!.jurisdiction, postedAt: at, postedBy: op.actor.personId, businessDay: istDay(tx.now()), synthetic: remittance!.synthetic };
+        if (decision === 'accept') await post(tx, postings.varianceAccept(policy!, `remittance:${remittance!.id}:accept`, remittance!.varianceMinor, { remittance: remittance!.id, reference: remittance!.reference },
+          `Variance accepted on ${remittance!.reference}`, ledgerBase));
+        else await reverse(tx, remittance!.institution, `remittance:${remittance!.id}:record`, { ...ledgerBase, sourceKey: `remittance:${remittance!.id}:reject`, kind: 'donation.remittance.reversal',
+          refs: { remittance: remittance!.id, reference: remittance!.reference }, memo: `Remittance ${remittance!.reference} rejected (reversal)` }, policy!);
         await tx.append({ ...event(op, 'allowed', place!, remittance!.id, { decision, varianceMinor: remittance!.varianceMinor, preparedBy: remittance!.createdBy, reason: redactText(reason, 300),
           authorityReference: redactText(review.authorityReference), receiptCount: remittance!.receiptIds.length }), action: 'funds.remittance.' + decision });
         return { ...remittance!, status: decision === 'accept' ? 'variance_accepted' as const : 'rejected' as const, review };
@@ -300,9 +326,9 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
       const from = query.from && dayPattern.test(query.from) ? query.from : today;
       const to = query.to && dayPattern.test(query.to) && query.to >= from ? query.to : from;
       const [receipts, remittances, unremitted] = await Promise.all([
-        store.find('donations', { institution: temple.id, businessDay: { $gte: from, $lte: to } }, 5000),
+        store.find('donations', { institution: temple.id, businessDay: { $gte: from, $lte: to }, status: 'issued' }, 5000),
         store.find('remittances', { institution: temple.id, source: null }, 1000),
-        store.find('donations', { institution: temple.id, remittanceId: null }, 5000),
+        store.find('donations', { institution: temple.id, remittanceId: null, status: 'issued' }, 5000),
       ]);
       const group = (key: (r: DonationReceipt) => string) => [...receipts.reduce((m, r) => { const k = key(r); const g = m.get(k) ?? { key: k, count: 0, amountMinor: 0, reconciledMinor: 0 };
         g.count++; g.amountMinor += r.amountMinor; if (r.reconciledAt) g.reconciledMinor += r.amountMinor; return m.set(k, g); }, new Map<string, { key: string; count: number; amountMinor: number; reconciledMinor: number }>()).values()]
@@ -326,14 +352,14 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
       if (!scope || !options.registry.list) return refuse(op, 'permission_denied', 403);
       const temples = (await options.registry.list(scope)).filter(t => inScope(scope, t));
       const rows = await Promise.all(temples.map(async t => {
-        const [receipts, remittances, openings, module, changes] = await Promise.all([store.find('donations', { institution: t.id }, 20000), store.find('remittances', { institution: t.id, source: null }, 2000),
+        const [receipts, remittances, openings, module, changes] = await Promise.all([store.find('donations', { institution: t.id, status: 'issued' }, 20000), store.find('remittances', { institution: t.id, source: null }, 2000),
           hundi(t.id), moduleOf(t.id), store.find('changes', { templeId: t.id, status: 'pending' }, 5)]);
         const sum = (list: { amountMinor: number }[]) => list.reduce((s, x) => s + x.amountMinor, 0);
         return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, module, pendingChange: changes[0] ?? null,
           donations: { count: receipts.length, totalMinor: sum(receipts), designatedMinor: sum(receipts.filter(r => r.fund.kind === 'designated')),
             reconciledMinor: sum(receipts.filter(r => r.reconciledAt)), unremittedMinor: sum(receipts.filter(r => !r.remittanceId)) },
           remittancesInReview: remittances.filter(r => r.status === 'variance_review').length,
-          hundi: { openings: openings.length, countedMinor: openings.reduce((s, o) => s + (o.count?.totalMinor ?? 0), 0),
+          hundi: { openings: openings.length, countedMinor: openings.reduce((s, o) => s + (o.count ? effectiveTotal(o) : 0), 0),
             remittedMinor: openings.reduce((s, o) => s + (o.remittance?.amountMinor ?? 0), 0), awaitingWitness: openings.filter(o => o.status === 'awaiting_witness').length,
             openExceptions: openings.reduce((n, o) => n + o.exceptions.filter(e => e.status === 'open').length, 0),
             variances: openings.filter(o => o.remittance && o.remittance.varianceMinor !== 0).length } };
@@ -341,7 +367,7 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
       await store.record(event(op, 'allowed', undefined, op.actor.assignment!.institution, { stateScope: scope.stateScope, ...(scope.jurisdiction ? { scopeJurisdiction: scope.jurisdiction } : {}), temples: rows.length }));
       const a = op.actor.assignment!;
       return { scope, rows, canPropose: grantedPermissions(a).includes('registry.propose'), canDecide: grantedPermissions(a).includes('registry.approve'), personId: op.actor.personId,
-        pendingConfirmation };
+        pendingConfirmation, pendingExternal };
     },
   };
 }

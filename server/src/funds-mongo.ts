@@ -10,6 +10,7 @@ import { transactionRunner } from './registry-mongo.ts';
 export const fundCollections: Record<Kind, string> = {
   modules: 'fund_module_settings', changes: 'fund_module_changes', donations: 'fund_donation_receipts', donors: 'fund_donors', remittances: 'fund_remittances',
   boxes: 'hundi_boxes', openings: 'hundi_openings', valuables: 'hundi_valuables',
+  corrections: 'fund_corrections', certificates: 'fund_tax_certificates', alerts: 'fund_alerts', journal: 'fund_journal', imageObjects: 'fund_image_objects',
 };
 const hidden = { projection: { _id: 0 } };
 // Shared filter semantics (funds-store.ts `matches`): arrays are "one of", null is "absent", {$gte,$lte} is a range.
@@ -29,6 +30,8 @@ export async function mongoFunds(db: Db, evidence: Awaited<ReturnType<typeof mon
     coll('donations').createIndex({ institution: 1, businessDay: 1 }), coll('donations').createIndex({ institution: 1, remittanceId: 1 }),
     coll('openings').createIndex({ institution: 1, openedAt: -1 }), coll('remittances').createIndex({ institution: 1, createdAt: -1 }),
     coll('valuables').createIndex({ institution: 1, status: 1 }), coll('changes').createIndex({ templeId: 1, status: 1 }),
+    coll('corrections').createIndex({ institution: 1, status: 1 }), coll('certificates').createIndex({ institution: 1, status: 1 }),
+    coll('alerts').createIndex({ institution: 1, status: 1 }), coll('journal').createIndex({ institution: 1, businessDay: 1 }), coll('imageObjects').createIndex({ state: 1, updatedAt: 1 }),
   ]);
   const transaction = transactionRunner(db);
   const byKey = <K extends Kind>(kind: K, key: string) => ({ [keyField[kind]]: key });

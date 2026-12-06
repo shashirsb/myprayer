@@ -25,7 +25,7 @@ export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^.
 export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean;
   exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean; staff?: boolean; policies?: boolean;
   // Fund collection (donations counter, reconciliation, hundi).
-  donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean };
+  donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -56,10 +56,14 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
     ...(caps.refunds ? [{ label: 'Refunds', href: '/temple/refunds' }] : []),
     ...(caps.finance ? [{ label: 'Settlement', href: '/temple/finance' }] : []),
   ] });
-  if (caps.donations || caps.reconcile || caps.hundi) nav.push({ id: 'funds', label: 'Donations and hundi', icon: 'finance', match: ['/temple/donations', '/temple/hundi'], links: [
+  if (caps.donations || caps.reconcile || caps.hundi || caps.valuables) nav.push({ id: 'funds', label: 'Donations and hundi', icon: 'finance', match: ['/temple/donations', '/temple/hundi'], links: [
     ...(caps.donations ? [{ label: 'Donations', href: '/temple/donations', match: ['/temple/donations/new', '/temple/donations/receipts'] }] : []),
     ...(caps.reconcile ? [{ label: 'Donation reconciliation', href: '/temple/donations/reconcile', match: ['/temple/donations/remittances'] }] : []),
-    ...(caps.hundi ? [{ label: 'Hundi', href: '/temple/hundi' }] : []),
+    ...(caps.corrections ? [{ label: 'Corrections', href: '/temple/donations/corrections' }] : []),
+    ...(caps.certificates ? [{ label: 'Certificates (sample)', href: '/temple/donations/certificates' }] : []),
+    ...(caps.ledger ? [{ label: 'Fund journal', href: '/temple/donations/ledger' }] : []),
+    ...(caps.hundi ? [{ label: 'Hundi', href: '/temple/hundi', match: ['/temple/hundi/boxes', '/temple/hundi/openings'] }] : []),
+    ...(caps.valuables ? [{ label: 'Valuables register', href: '/temple/hundi/valuables' }] : []),
   ] });
   if (caps.devices) nav.push({ id: 'devices', label: 'Devices', icon: 'devices', href: '/temple/devices' });
   if (caps.policies) nav.push({ id: 'policies', label: 'Policies', icon: 'policy', href: '/temple/policies' });
