@@ -90,22 +90,77 @@ review) or a hundi opening number (opening, count, witnesses including refusals,
 Payment and deposit references in evidence pass through `redactText`. Records created by synthetic actors carry `synthetic: true` so the
 project-end cutover removes them.
 
+## Extended backlog (built locally on top of fe3cb13)
+
+- **Photos.** Optional photo on a donation receipt (counter staff) and on a hundi count (hundi counter, until finalization). The upload is
+  bounded (5 MB, size and pixel limits), decoded and re-encoded to a print-sized JPEG with all camera metadata removed, stored only in
+  private S3-compatible object storage under an opaque key (`receipt-images/v1/<uuid>.jpg`). MongoDB keeps the key, size, dimensions,
+  digest and version, never pixels. Replacements use compare-and-set on the version, and the replaced object is deleted. Unreferenced
+  uploads are swept. Every attach and read is audited with facts only. Locked once the receipt is remitted, certified or voided, or the
+  count is finalized. Receipts without a photo stay valid. Code: `src/fund-images.ts`.
+- **Hundi count and remittance acknowledgement.** Stable number `{code}/HCA-{year}/{seq}` at finalization. It is an A4 page (print or save as
+  PDF) plus an HTML download, scoped to the temple's fund roles. Each print and download is audited. It lists witnesses with how each
+  signed (face verified or development sign-in), non-cash finds with register numbers, the deposit and any adjustments.
+- **Corrections (FC-7).** Void and void-and-reissue of a donation receipt, a hundi count adjustment after finalization, and box changes
+  (location, fund, retirement) with a reason and history. Corrections are requested by counter or finance staff and decided by an
+  independent `adjustment.approve` holder. That holder is never the requester, the cashier, the preparer or the counter. Originals are
+  never edited: a voided receipt stays on record with its number, and its replacement carries `replaces`/`replacedBy` lineage. A remitted
+  receipt may only be reissued with the same amount and mode, and it stays in its remittance (recorded as a substitution), so nothing is
+  counted twice. Corrections wait while a receipt is in variance review. A certified receipt needs its certificate revoked first. A count
+  adjustment keeps the witnessed count and records the corrected count beside it. It is allowed until the deposit is matched or accepted,
+  and it supersedes an open deposit variance. Code: `src/fund-corrections.ts`.
+- **Sample donation certificate (FC-6).** Local SAMPLE output only, with no tax-eligibility claim and no departmental approval implied. It
+  is issued for a reconciled, named, non-voided receipt whose fund, mode and cash limit fit the policy inputs. A finance user requests it,
+  and an independent approver issues it (`{code}/TXC-{FY}/{seq}`, Indian financial year) or declines it. There is one active certificate
+  per receipt, and it can be revoked. Printing reads donor details for the audited purpose `statutory_certificate`. PAN is not collected.
+  Code: `src/fund-certificates.ts`.
+- **Valuables register (FC-8).** Register number `{code}/VAL-{year}/{seq}` at finalization and a full custody history. Custody can be
+  transferred only by the current custodian, to a different custodian who accepts and who never recorded the find. Valuation is recorded
+  by an `asset-valuer` (not the custodian or recorder). Physical verification is done by someone other than the current custodian; a
+  missing item raises an alert that resolves when the item is found. Disposal is requested by the custodian and decided independently.
+  Code: `src/fund-valuables.ts`.
+- **Variance alerts (FX-2).** One open alert per source: a donation remittance or hundi deposit variance, an open hundi exception, or a
+  missing valuable. Alerts go to the temple reviewer at once, and to Ministry finance oversight after 48 hours or at once at ₹10,000 or
+  more. They can be acknowledged with a note and resolve automatically when the source is decided. Delivery is the in-app queue and the
+  local log only; no SMS or e-mail. The sweep is idempotent and safe to run concurrently. Code: `src/fund-alerts.ts`.
+- **Double-entry journal (FX-1).** Every money event posts one balanced entry, keyed uniquely by source: issue, void reversal, remittance,
+  accepted variance, rejection reversal, hundi finalization, adjustment and deposit. The pilot account codes come from the policy. The
+  journal page shows period and cumulative trial balances. A migration (`migrateFunds`) backfills journal entries, acknowledgement and
+  register numbers for records written before this release. It is idempotent, an interrupted run retries cleanly, and it runs at start-up
+  when fund collection is enabled. Code: `src/fund-ledger.ts`, `src/fund-books.ts`.
+- **Inactive module guidance and local demo seed.** Pages show the module state, the two-person activation steps, and what the signed-in
+  role can do once the module is active. `MYPRAYER_DEMO_FUNDS_SEED=local` (local demo only) activates temple A through the real
+  two-person decision with synthetic actors and adds sample records. Temple B stays inactive. Tests never set it.
+- **Witness face step-up.** On a full sign-in (password or OTP plus camera), signing as a hundi witness needs a fresh face and liveness
+  check for `hundi-witness:<opening>` in the drawer. The local demo can judge Chrome's synthetic camera by frame content
+  (`MYPRAYER_DEMO_CAMERA=synthetic-content`): lit frames are verified and dark frames are denied. Real-camera and real face-match
+  verification is not part of local validation.
+
+## Pending external decisions (FX-1 … FX-3)
+
+FX-1 chart-of-accounts codes and posting rules and the feed to departmental accounts; FX-2 alert thresholds, recipients and delivery
+channels; FX-3 photo retention and access, and whether a donation photo may show the donor. All are listed with FC-1 … FC-10 on the
+Ministry page. The departmental FC-1 … FC-10 sign-off stays held.
+
 ## Pending departmental confirmation (FC-1 … FC-10)
 
 Listed in `src/fund-policy.ts` and shown on the Ministry page: fund heads and the chart of accounts (RN-18.88); who witnesses and how many
 (pilot: 1; fixture temple B: 2; roles: executive officer/appointed administrator, accountant, finance approver); who registers boxes and seals;
 who reviews exceptions and with which authority limits (pilot: `adjustment.approve`); variance tolerance (pilot: none); receipt series and
-donor fields (PAN not collected; statutory certificates not built); receipt cancellation (not built); valuables register (not built);
+donor fields and the certificate format (PAN not collected; certificate is a local SAMPLE); receipt void/reissue rules (built, FC-7);
+valuables register (built locally, FC-8);
 Ministry visibility (aggregates only); handling of ₹2000 and soiled/counterfeit notes.
 
 ## Not in this slice
 
-Donation receipt void/cancellation; online payment gateways; statutory (income-tax) certificates; thermal printing of donation receipts
-(the receipt prints on A4 through the browser); the departmental valuables register; alert escalation for variances (register RN-18.79);
-double-entry posting (RN-18.88).
+Online payment gateways; a real (departmentally approved) statutory certificate; thermal printing of donation receipts (A4 through the
+browser); SMS or e-mail alert delivery; a feed from the journal to the departmental accounting system.
 
 ## Local validation
 
-- `node --test test/funds.test.ts` (16 tests) and the full suite (`npm test`).
-- `MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' node dev/mongo-funds-check.ts` (replica set; forced interleavings).
-- `node dev/browser/funds-ui.mjs` against the demo (Chrome journeys and screenshots).
+- `node --test test/funds.test.ts test/funds-extended.test.ts` (17 + 16 tests) and the full suite (`npm test`).
+- `MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true' node dev/mongo-funds-check.ts`: a replica set with forced
+  interleavings, concurrent corrections, certificates, transfers and alert sweeps, and the migration with an interrupted run. With
+  `MYPRAYER_OBJECT_STORE_*` set to a loopback S3-compatible store, it also runs the photo round trip. Validated on MongoDB 8.0 and 7.0.
+- `node dev/browser/funds-ui.mjs` and `node dev/browser/funds-extended-ui.mjs`: Chrome journeys and screenshots, including the full
+  sign-in and the witness step-up with Chrome's synthetic camera (live: verified; a dark Y4M file: denied).

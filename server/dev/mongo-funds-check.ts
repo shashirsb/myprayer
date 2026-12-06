@@ -245,7 +245,8 @@ await check('photos on MongoDB + private S3-compatible storage: key-only referen
   await objects.delete(second.image.key);
 });
 await check('migration from prior-release records: interrupted run, clean retry, idempotent rerun, unchanged balances', async () => {
-  const before = trialBalance(await store.find('journal', { institution: A.institution }, 10000));
+  const beforeEntries = await store.find('journal', { institution: A.institution }, 10000);
+  const before = trialBalance(beforeEntries);
   // Remove what this release adds, as if the records were written by the previous release.
   await db.collection(fundCollections.journal).deleteMany({});
   await db.collection(fundCollections.openings).updateMany({}, { $unset: { acknowledgementNumber: '' } });
@@ -255,6 +256,11 @@ await check('migration from prior-release records: interrupted run, clean retry,
   assert.ok(second.journal > 0 && second.acknowledgements >= 3 && second.valuables >= 1, JSON.stringify(second));
   const after = trialBalance(await store.find('journal', { institution: A.institution }, 10000));
   assert.equal(after.balanced, true);
+  const afterEntries = await store.find('journal', { institution: A.institution }, 10000);
+  const sig = (es: typeof afterEntries) => new Map(es.map(e => [e.sourceKey, e.lines.map(l => l.account + (l.fund ? ':' + l.fund : '') + '=' + (l.debitMinor - l.creditMinor)).sort().join(' ')]));
+  const [b, a] = [sig(beforeEntries), sig(afterEntries)];
+  const diff = [...new Set([...b.keys(), ...a.keys()])].filter(k => b.get(k) !== a.get(k)).map(k => ({ k, live: b.get(k), migrated: a.get(k) }));
+  assert.deepEqual(diff, [], 'journal entries differ from the live postings');
   assert.deepEqual(after.rows.map(r => [r.account, r.fund ?? '', r.balanceMinor]), before.rows.map(r => [r.account, r.fund ?? '', r.balanceMinor]));
   const third = await migrateFunds(store, options);
   assert.deepEqual([third.journal, third.acknowledgements, third.valuables], [0, 0, 0]);

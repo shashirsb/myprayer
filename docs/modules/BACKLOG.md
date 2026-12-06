@@ -5,7 +5,7 @@
 2. Temple registry, onboarding and per-temple module settings.
 3. Darshan and seva catalogue, approval, slots, e-ticket issue and gate verification.
 4. Counter assignments, receipt/ticket print and audited reprint.
-5. Fund collection, receipts, refunds and reconciliation. Donations and hundi built locally on branch `fund-collection` (`docs/modules/fund-collection.md`); refunds and ticket settlement came with the ticketing journey.
+5. Fund collection, receipts, refunds and reconciliation. Donations and hundi, photos, corrections, hundi acknowledgement, sample certificates, valuables register, variance alerts and double-entry journal built locally on branch `fund-collection` (`docs/modules/fund-collection.md`; FC-1 … FC-10 and FX-1 … FX-3 held); refunds and ticket settlement came with the ticketing journey.
 6. Accommodation and food/prasada service.
 
 Modules 2-4 are designed and released as one temple ticketing journey after the whole journey passes locally. Acceptance spec:

@@ -41,6 +41,12 @@ import { clickhouseSink, readMart } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
 import { mongoFunds } from './funds-mongo.ts';
 import { makeFunds } from './funds.ts';
+import { makeFundCorrections } from './fund-corrections.ts';
+import { makeFundImages } from './fund-images.ts';
+import { makeFundCertificates } from './fund-certificates.ts';
+import { makeFundValuables } from './fund-valuables.ts';
+import { makeFundAlerts } from './fund-alerts.ts';
+import { makeFundBooks, migrateFunds } from './fund-books.ts';
 import { makeHundi } from './hundi.ts';
 
 function required(name: string) {
@@ -138,7 +144,17 @@ async function launch() {
     // when explicitly enabled and never in production; each temple still needs a Ministry two-person activation of the fund module.
     if (process.env.MYPRAYER_FUNDS === 'enabled' && mode === 'production') throw new Error('Fund collection is not allowed in production before policy sign-off');
     const fundStore = process.env.MYPRAYER_FUNDS === 'enabled' ? await mongoFunds(database, evidence) : undefined;
-    const funds = fundStore ? { donations: makeFunds(fundStore, access, { registry: registryStore }), hundi: makeHundi(fundStore, access, { registry: registryStore }) } : undefined;
+    const fundOptions = { registry: registryStore };
+    // Alerts are delivered to the in-app queue and the service log only (no SMS or e-mail channel exists; FX-2).
+    const funds = fundStore ? { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
+      corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
+      certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
+      alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions) } : undefined;
+    if (fundStore && funds) {
+      // Records written before this release get journal entries, acknowledgement and register numbers (idempotent; safe to rerun).
+      console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
+      setInterval(() => { void funds.alerts.sweep().catch(() => console.error('fund_alert_sweep_failed')); void funds.images.sweep().catch(() => console.error('fund_image_sweep_failed')); }, 60_000).unref();
+    }
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,

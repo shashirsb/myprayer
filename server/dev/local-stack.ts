@@ -6,6 +6,12 @@
 // printer, the demo's logins (seeded with one generated password), and the reporting walkthrough hooks (/v1/dev/mart/*).
 import { mongoFunds } from '../src/funds-mongo.ts';
 import { makeFunds } from '../src/funds.ts';
+import { makeFundCorrections } from '../src/fund-corrections.ts';
+import { makeFundImages } from '../src/fund-images.ts';
+import { makeFundCertificates } from '../src/fund-certificates.ts';
+import { makeFundValuables } from '../src/fund-valuables.ts';
+import { makeFundAlerts } from '../src/fund-alerts.ts';
+import { makeFundBooks, migrateFunds } from '../src/fund-books.ts';
 import { makeHundi } from '../src/hundi.ts';
 import { fundPolicyFixtures } from './fund-policy-fixtures.ts';
 import { randomBytes } from 'node:crypto';
@@ -182,7 +188,13 @@ export async function startLocalStack(env: Env = process.env) {
   // Fund collection over MongoDB transactions (same wiring as the demo; synthetic policy fixtures).
   const fundStore = await mongoFunds(db, evidence);
   const fundOptions = { registry: registryStore, policies: fundPolicyFixtures };
-  const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions) };
+  const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
+    corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
+    certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
+    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions),
+    devAlertSweep: true };
+  console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
+  setInterval(() => { void funds.alerts.sweep().catch(() => console.error('fund_alert_sweep_failed')); void funds.images.sweep().catch(() => console.error('fund_image_sweep_failed')); }, 60_000).unref();
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence,
     async () => { await db.command({ ping: 1 }); return true; }, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting,
     deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds);

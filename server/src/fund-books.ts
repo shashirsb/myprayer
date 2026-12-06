@@ -85,6 +85,12 @@ export async function migrateFunds(store: FundStore, options: FundOptions, run: 
         k += posted(await post(tx, postings.hundiRemit(p, o, rem, rem.receiptsTotalMinor, b)));
         if (rem.status === 'rejected') k += posted(await reverse(tx, o.institution, `hundi:${o.id}:remit:${rem.id}`, { ...b, sourceKey: `hundi:${o.id}:remit-reject:${rem.id}`, kind: 'hundi.remittance.reversal', refs: { opening: o.id, remittance: rem.id }, memo: `Hundi deposit entry rejected for ${o.number} (reversal)` }, p));
       }
+      // Approved count adjustments (a remittance already recorded at that time moves the difference to variance suspense, as live).
+      const rems = await tx.find('remittances', { openingId: o.id });
+      for (const a of o.adjustments ?? []) {
+        const remitted = rems.some(r => r.createdAt <= a.at && !(r.status === 'rejected' && r.review && r.review.at <= a.at));
+        k += posted(await post(tx, postings.hundiAdjust(p, o, a.deltaMinor, a.correctionId, remitted, { ...base, postedAt: a.at, postedBy: a.approvedBy, businessDay: istDay(new Date(a.at)) })));
+      }
       for (const e of o.exceptions.filter(x => x.kind === 'remittance_variance' && x.status === 'accepted')) {
         k += posted(await post(tx, postings.varianceAccept(p, `hundi:${o.id}:variance:${e.id}`, e.amountMinor ?? 0, { opening: o.id }, `Hundi deposit variance accepted on ${o.number}`, { ...base, postedAt: e.decidedAt ?? base.postedAt })));
       }

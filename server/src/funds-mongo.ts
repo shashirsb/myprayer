@@ -7,6 +7,7 @@ import { keyField, uniqueSets } from './funds-store.ts';
 import type { Filter, FundStore, FundTx, Kind, Kinds } from './funds-store.ts';
 import { transactionRunner } from './registry-mongo.ts';
 
+class DuplicateAfterSnapshot extends Error { constructor() { super('duplicate_after_snapshot'); } }
 export const fundCollections: Record<Kind, string> = {
   modules: 'fund_module_settings', changes: 'fund_module_changes', donations: 'fund_donation_receipts', donors: 'fund_donors', remittances: 'fund_remittances',
   boxes: 'hundi_boxes', openings: 'hundi_openings', valuables: 'hundi_valuables',
@@ -40,9 +41,17 @@ export async function mongoFunds(db: Db, evidence: Awaited<ReturnType<typeof mon
     now: () => clock(),
     get: async (kind, key) => (await coll(kind).findOne(byKey(kind, key), { ...hidden, session })) as never,
     find: async (kind, filter) => (await coll(kind).find(mongoFilter(filter), { ...hidden, session }).limit(5000).toArray()) as never,
+    // A duplicate-key error aborts the whole server-side transaction, so a duplicate is detected by reading first (in the transaction's
+    // snapshot). A competitor that commits after the snapshot makes the insert fail; the transaction is then retried from the start
+    // (DuplicateAfterSnapshot below), and the retry sees the competitor's document and returns 'duplicate' without aborting.
     async insert(kind, doc) {
+      const d = doc as Record<string, unknown>;
+      for (const fields of uniqueSets[kind]) {
+        if (!fields.every(f => d[f] !== undefined)) continue;
+        if (await coll(kind).findOne(Object.fromEntries(fields.map(f => [f, d[f]])), { session, projection: { _id: 1 } })) return 'duplicate';
+      }
       try { await coll(kind).insertOne({ ...(doc as object) }, { session, forceServerObjectId: true }); return 'saved'; }
-      catch (error) { if (error instanceof MongoServerError && error.code === 11000) return 'duplicate'; throw error; }
+      catch (error) { if (error instanceof MongoServerError && error.code === 11000) throw new DuplicateAfterSnapshot(); throw error; }
     },
     async update(kind, key, expect, set, unset) {
       const change = update(unset, set as object);
@@ -62,7 +71,12 @@ export async function mongoFunds(db: Db, evidence: Awaited<ReturnType<typeof mon
     async append(event) { await evidence.append(event, session); },
   });
   return {
-    transact: run => transaction(async session => { const t = tx(session); const result = await run(t); await hooks.beforeCommit?.(t); return result; }),
+    async transact(run) {
+      for (let attempt = 0; ; attempt++) {
+        try { return await transaction(async session => { const t = tx(session); const result = await run(t); await hooks.beforeCommit?.(t); return result; }); }
+        catch (error) { if (error instanceof DuplicateAfterSnapshot && attempt < 5) continue; throw error; }
+      }
+    },
     get: async (kind, key) => (await coll(kind).findOne(byKey(kind, key), hidden)) as Kinds[typeof kind] | null as never,
     find: async (kind, filter, limit = 5000) => (await coll(kind).find(mongoFilter(filter), hidden).limit(limit).toArray()) as never,
     async record(event) { await evidence.append(event); },

@@ -399,7 +399,7 @@ document.addEventListener('submit', async event => {
   error.textContent = '';
   submit.disabled = true;
   try {
-    const response = await fetch(form.action, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const response = await fetch(form.getAttribute('action'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(formBody(form)) });
     const result = await response.json();
     if (!response.ok) {
