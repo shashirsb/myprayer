@@ -5,6 +5,9 @@
 // well-formed pair of camera JPEGs passes; no face data exists in this stack), the local payment simulator, refund provider and test
 // printer, the demo's logins (seeded with one generated password), and the reporting walkthrough hooks (/v1/dev/mart/*).
 import { mongoFunds } from '../src/funds-mongo.ts';
+import { mongoHospitality } from '../src/hospitality-mongo.ts';
+import { makeAccommodation } from '../src/accommodation.ts';
+import { makePrasada } from '../src/prasada.ts';
 import { makeFunds } from '../src/funds.ts';
 import { makeFundCorrections } from '../src/fund-corrections.ts';
 import { makeFundImages } from '../src/fund-images.ts';
@@ -195,9 +198,12 @@ export async function startLocalStack(env: Env = process.env) {
     devAlertSweep: true };
   console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
   setInterval(() => { void funds.alerts.sweep().catch(() => console.error('fund_alert_sweep_failed')); void funds.images.sweep().catch(() => console.error('fund_image_sweep_failed')); }, 60_000).unref();
+  // Accommodation and food/prasada over MongoDB transactions (same wiring as the demo).
+  const hospitalityStore = await mongoHospitality(db, evidence);
+  const hospitality = { accommodation: makeAccommodation(hospitalityStore, access, { registry: registryStore }), prasada: makePrasada(hospitalityStore, access, { registry: registryStore }) };
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence,
     async () => { await db.command({ ping: 1 }); return true; }, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting,
-    deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds);
+    deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds, hospitality);
   if (env.MYPRAYER_DEMO_FORWARDER !== 'off') forwarder.start(Number(env.MYPRAYER_OUTBOX_INTERVAL_MS ?? 3000));
   setInterval(() => { slots.expireDue().catch(() => console.error('hold_expiry_failed')); }, 30_000).unref();
   const host = env.MYPRAYER_LISTEN_HOST ?? '127.0.0.1';

@@ -45,6 +45,12 @@ import { abilitiesFor, acknowledgementPage, adjustmentSection, alertsSection, bo
 import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage, ministryFundsUrl, newBoxDrawer, newDonationDrawer, openBoxDrawer, openingDrawer, openingUrl,
   receiptDrawer, receiptPrintPage, receiptUrl, reconcilePage, reconcileUrl, remittanceDrawer } from './fund-view.ts';
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
+import type { Accommodation } from './accommodation.ts';
+import type { Prasada } from './prasada.ts';
+import { traceHospitality } from './prasada.ts';
+import { hospitalityPolicy } from './hospitality-policy.ts';
+import { accommodationPage, accommodationSetupDrawer, accommodationUrl, bookingDrawer, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
+  lookupPage, ministryHospitalityPage, ministryHospitalityUrl, newBookingDrawer, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
 import { ticketingRefusal } from './registry.ts';
 import { definitionUrl, ministryCatalogueDrawer, ministryCatalogueUrl } from './catalogue-drawer.ts';
@@ -165,7 +171,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   funds?: { donations: ReturnType<typeof makeFunds>; hundi: ReturnType<typeof makeHundi>; corrections?: FundCorrections; images?: FundImages; certificates?: FundCertificates;
     valuables?: FundValuables; alerts?: FundAlerts; books?: ReturnType<typeof makeFundBooks>;
     // Local demo only: show how to start with seeded sample data, and allow tests to run the alert sweep on demand.
-    demoSeedHint?: boolean; devAlertSweep?: boolean }) {
+    demoSeedHint?: boolean; devAlertSweep?: boolean },
+  // Accommodation and food/prasada (docs/modules/accommodation-prasada.md). Off when not wired.
+  hospitality?: { accommodation: Accommodation; prasada: Prasada }) {
   const entryNote = 'Identity & Access';
   const pageCsp = "default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; media-src mediastream: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
   const html = (res: ServerResponse, content: string, status = 200) => {
@@ -197,6 +205,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       certificates: !!funds?.certificates && has('finance.reconcile', 'adjustment.approve'),
       ledger: !!funds?.books && has('finance.reconcile', 'adjustment.approve', 'audit.read'),
       corrections: !!funds?.corrections && has('donation.receipt.issue', 'finance.reconcile', 'adjustment.approve', 'hundi.count.record', 'temple.operations.read'),
+      // Accommodation and prasada: each flag mirrors the read rule of its service (src/accommodation.ts, src/prasada.ts).
+      accommodation: !!hospitality && has('room.booking.read', 'room.booking.write', 'room.checkin', 'room.checkout', 'room.block.approve', 'room.charge.dispute', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read'),
+      prasada: !!hospitality && has('meal.shift.read', 'meal.fulfil', 'meal.stock.record', 'ticket.issue', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read'),
+      hospitalityAudit: !!hospitality && !!evidence && has('audit.read'),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
     return { active, caps, groups, name: record?.name ?? active.institution };
@@ -209,6 +221,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       catalogue: !!offerings && active.permissions.some(p => p.startsWith('catalogue.')), publish: active.permissions.includes('catalogue.definition.publish'),
       review: active.permissions.includes('catalogue.offering.review'),
       funds: !!funds && active.permissions.some(p => ['oversight.state.read', 'oversight.jurisdiction.read', 'finance.oversight.read', 'registry.propose', 'registry.approve'].includes(p)),
+      hospitality: !!hospitality && active.permissions.some(p => ['oversight.state.read', 'oversight.jurisdiction.read', 'finance.oversight.read', 'registry.propose', 'registry.approve'].includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
@@ -256,6 +269,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const qr = new URLSearchParams(req.url?.split('?')[1]).get('qr');
         const code = path === '/v1/public/receipts/verify' ? undefined : decodeURIComponent(path.slice('/v1/public/temples/'.length, -'/receipts/verify'.length));
         return respond(res, 200, printing && qr?.startsWith('MPT1.') ? await printing.verify(qr, code) : await bookings.verify(qr, code));
+      }
+      // Public read surfaces for accommodation and prasada: availability only (no booking, coupon or guest data), active modules only.
+      if (req.method === 'GET' && hospitality && registry && path?.startsWith('/v1/public/temples/') && (path.endsWith('/accommodation/availability') || path.endsWith('/prasada/availability'))) {
+        const rooms = path.endsWith('/accommodation/availability');
+        const code = decodeURIComponent(path.slice('/v1/public/temples/'.length, -(rooms ? '/accommodation/availability' : '/prasada/availability').length));
+        const temple = /^[A-Za-z0-9-]{2,40}$/.test(code) ? await registry.byCode(code) : null;
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        const result = rooms ? await hospitality.accommodation.publicAvailability(code, q.get('from'), temple) : await hospitality.prasada.publicAvailability(code, q.get('date'), temple);
+        return result ? respond(res, 200, result) : respond(res, 404, { error: 'not_found' });
       }
       if (req.method === 'GET' && slots && path?.startsWith('/v1/public/temples/') && path.endsWith('/availability')) {
         const code = decodeURIComponent(path.slice('/v1/public/temples/'.length, -'/availability'.length));
@@ -499,6 +521,38 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           return notFound();
         }
+        // ---- Accommodation and prasada pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
+        if (a === 'accommodation' && hospitality && caps.accommodation) {
+          const acc = hospitality.accommodation;
+          if (b === 'lookup' && !c) {
+            const found = await acc.lookup(session, query.get('q') ?? '');
+            return page(lookupPage(found.results, found.query, name));
+          }
+          const view = await acc.overview(session, query.get('day'));
+          const main = accommodationPage(view, name);
+          if (!b) return page(main);
+          if (b === 'setup' && !c) return page(main, accommodationSetupDrawer(view));
+          if (b === 'bookings' && c === 'new' && !d) return page(main, newBookingDrawer(view, query.get('roomType'), hospitalityPolicy.accommodation.paymentModes));
+          if (b === 'bookings' && c && !d) return page(main, bookingDrawer(await acc.booking(session, decodeURIComponent(c))));
+          return notFound();
+        }
+        if (a === 'prasada' && hospitality && caps.prasada) {
+          const pr = hospitality.prasada;
+          const view = await pr.overview(session, query.get('day'));
+          const main = prasadaPage(view, name);
+          if (!b) return page(main);
+          if (b === 'setup' && !c) return page(main, prasadaSetupDrawer(view));
+          if (b === 'issue' && !c) {
+            const slot = query.get('slot') ?? '';
+            if (!view.slots.some(s => s.id === slot)) return notFound();
+            return page(main, issueCouponDrawer(view, slot, hospitalityPolicy.prasada.paymentModes));
+          }
+          if (b === 'coupons' && c && !d) {
+            const detail = await pr.coupon(session, decodeURIComponent(c));
+            return page(detail.coupon.date === view.date ? main : prasadaPage(await pr.overview(session, detail.coupon.date), name), couponDrawer(detail));
+          }
+          return notFound();
+        }
         if (a === 'devices' && !b) {
           if (!deviceAdmin || !caps.devices) return notFound();
           return page(devicesDrawer(await deviceAdmin.overview(session), gateDevices ? await gateDevices.overview(session) : null,
@@ -589,6 +643,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const escalated = funds.alerts ? await Promise.all(view.rows.map(async r => ({ temple: r.temple.name, alerts: await funds.alerts!.escalated(r.temple.id) }))) : [];
           return page(ministryFundsPage(view, escalated, active.permissions.includes('finance.oversight.read')));
         }
+        if (a === 'hospitality' && !b) {
+          if (!hospitality || !caps.hospitality) return notFound();
+          return page(ministryHospitalityPage(await hospitality.accommodation.core.ministryView(session)));
+        }
         if (a === 'modules' && b && !c) {
           const rendered = modulePanel(active, b);
           return rendered ? page(rendered) : notFound();
@@ -630,6 +688,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const trace = ref ? traceFund(read.visible, ref) : null;
         if (path === '/v1/audit/funds') return trace ? respond(res, 200, { chainOk: read.chain.ok, trace }) : respond(res, 404, { error: 'not_found' });
         return html(res, await auditShell(session, req.url ?? path, fundsLineagePage(read.active!.institution, read.chain.ok, trace, ref)), ref && !trace ? 404 : 200);
+      }
+      if (req.method === 'GET' && evidence && hospitality && (path === '/audit/hospitality' || path === '/v1/audit/hospitality')) {
+        const read = await auditRead(access, evidence, session, 'audit.read');
+        const ref = (new URLSearchParams(req.url?.split('?')[1]).get('ref') ?? '').slice(0, 80);
+        const trace = ref ? traceHospitality(read.visible, ref) : null;
+        if (path === '/v1/audit/hospitality') return trace ? respond(res, 200, { chainOk: read.chain.ok, trace }) : respond(res, 404, { error: 'not_found' });
+        return html(res, await auditShell(session, req.url ?? path, hospitalityLineagePage(read.active!.institution, read.chain.ok, trace, ref)), ref && !trace ? 404 : 200);
       }
       if (req.method === 'POST' && reporting?.dev && (path === '/v1/dev/mart/forward' || path === '/v1/dev/mart/replay')) {
         await access.profile(session);   // a signed-in session only; demo-only controls
@@ -923,6 +988,58 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const reviewed = await f.reviewRemittance(session, body);
           await funds.alerts?.sweep().catch(() => undefined);
           return respond(res, 200, { remittance: reviewed, drawerUrl: reconcileUrl });
+        }
+        case '/v1/hospitality/module/propose':
+        case '/v1/hospitality/module/decide':
+        case '/v1/hospitality/rates':
+        case '/v1/hospitality/rates/decide':
+        case '/v1/accommodation/facilities':
+        case '/v1/accommodation/room-types':
+        case '/v1/accommodation/room-types/update':
+        case '/v1/accommodation/bookings':
+        case '/v1/accommodation/bookings/check-in':
+        case '/v1/accommodation/bookings/check-out':
+        case '/v1/accommodation/bookings/cancel':
+        case '/v1/accommodation/blocks':
+        case '/v1/accommodation/blocks/decide':
+        case '/v1/accommodation/blocks/release':
+        case '/v1/prasada/offerings':
+        case '/v1/prasada/slots':
+        case '/v1/prasada/stock':
+        case '/v1/prasada/coupons':
+        case '/v1/prasada/fulfil':
+        case '/v1/prasada/coupons/cancel': {
+          if (!hospitality) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const acc = hospitality.accommodation, pr = hospitality.prasada;
+          switch (path) {
+            case '/v1/hospitality/module/propose': return respond(res, 201, { change: await acc.core.proposeModule(session, body), drawerUrl: ministryHospitalityUrl });
+            case '/v1/hospitality/module/decide': return respond(res, 200, { change: await acc.core.decideModule(session, body), drawerUrl: ministryHospitalityUrl });
+            case '/v1/hospitality/rates': { const rate = await acc.core.proposeRate(session, body); return respond(res, 201, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
+            case '/v1/hospitality/rates/decide': { const rate = await acc.core.decideRate(session, body); return respond(res, 200, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
+            case '/v1/accommodation/facilities': return respond(res, 201, { facility: await acc.createFacility(session, body), drawerUrl: accommodationUrl + '/setup' });
+            case '/v1/accommodation/room-types': return respond(res, 201, { roomType: await acc.createRoomType(session, body), drawerUrl: accommodationUrl + '/setup' });
+            case '/v1/accommodation/room-types/update': return respond(res, 200, { roomType: await acc.updateRoomType(session, body), drawerUrl: accommodationUrl + '/setup' });
+            case '/v1/accommodation/bookings': {
+              const result = await acc.book(session, body);
+              return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: bookingUrl(result.booking.id) });
+            }
+            case '/v1/accommodation/blocks': return respond(res, 201, { block: await acc.requestBlock(session, body), drawerUrl: accommodationUrl });
+            case '/v1/accommodation/blocks/decide': return respond(res, 200, { block: await acc.decideBlock(session, body), drawerUrl: accommodationUrl });
+            case '/v1/accommodation/blocks/release': return respond(res, 200, { block: await acc.releaseBlock(session, body), drawerUrl: accommodationUrl });
+            case '/v1/prasada/offerings': return respond(res, 201, { offering: await pr.createOffering(session, body), drawerUrl: prasadaUrl + '/setup' });
+            case '/v1/prasada/slots': { const slot = await pr.createSlot(session, body); return respond(res, 201, { slot, drawerUrl: prasadaUrl + '/setup?day=' + slot.date }); }
+            case '/v1/prasada/stock': { const slot = await pr.recordStock(session, body); return respond(res, 200, { slot, drawerUrl: prasadaUrl + '/setup?day=' + slot.date }); }
+            case '/v1/prasada/coupons': {
+              const result = await pr.issue(session, body);
+              return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: couponUrl(result.coupon.id) });
+            }
+            case '/v1/prasada/fulfil': { const result = await pr.fulfil(session, body); return respond(res, 200, { ...result, drawerUrl: couponUrl(result.coupon.id) }); }
+            case '/v1/prasada/coupons/cancel': { const result = await pr.cancel(session, body); return respond(res, 200, { ...result, drawerUrl: couponUrl(result.coupon.id) }); }
+          }
+          // Check-in, check-out and cancellation of a booking.
+          const result = path === '/v1/accommodation/bookings/check-in' ? await acc.checkIn(session, body) : path === '/v1/accommodation/bookings/check-out' ? await acc.checkOut(session, body) : await acc.cancel(session, body);
+          return respond(res, 200, { ...result, drawerUrl: bookingUrl(result.booking.id) });
         }
         case '/v1/hundi/boxes':
         case '/v1/hundi/openings':

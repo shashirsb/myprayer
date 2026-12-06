@@ -25,7 +25,9 @@ export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^.
 export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean;
   exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean; staff?: boolean; policies?: boolean;
   // Fund collection (donations counter, reconciliation, hundi).
-  donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean };
+  donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean;
+  // Accommodation and food/prasada (module 6).
+  accommodation?: boolean; prasada?: boolean; hospitalityAudit?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -65,11 +67,20 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
     ...(caps.hundi ? [{ label: 'Hundi', href: '/temple/hundi', match: ['/temple/hundi/boxes', '/temple/hundi/openings'] }] : []),
     ...(caps.valuables ? [{ label: 'Valuables register', href: '/temple/hundi/valuables' }] : []),
   ] });
+  if (caps.accommodation) nav.push({ id: 'accommodation', label: 'Accommodation', icon: 'bed', match: ['/temple/accommodation'], links: [
+    { label: 'Front desk', href: '/temple/accommodation', match: ['/temple/accommodation/bookings', '/temple/accommodation/lookup'] },
+    { label: 'Setup and rates', href: '/temple/accommodation/setup' },
+  ] });
+  if (caps.prasada) nav.push({ id: 'prasada', label: 'Prasada and meals', icon: 'meal', match: ['/temple/prasada'], links: [
+    { label: 'Counter and slots', href: '/temple/prasada', match: ['/temple/prasada/coupons', '/temple/prasada/issue'] },
+    { label: 'Setup and stock', href: '/temple/prasada/setup' },
+  ] });
   if (caps.devices) nav.push({ id: 'devices', label: 'Devices', icon: 'devices', href: '/temple/devices' });
   if (caps.policies) nav.push({ id: 'policies', label: 'Policies', icon: 'policy', href: '/temple/policies' });
   if (caps.audit) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', match: ['/audit'], links: [
     { label: 'Audit evidence', href: '/audit', match: ['/audit?'] }, { label: 'Lineage', href: '/audit/lineage' },
     ...(caps.fundsAudit ? [{ label: 'Funds lineage', href: '/audit/funds' }] : []),
+    ...(caps.hospitalityAudit ? [{ label: 'Accommodation and prasada lineage', href: '/audit/hospitality' }] : []),
   ] });
   return nav;
 }
@@ -112,6 +123,14 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     if (caps.donations) steps.push(['/temple/donations', 'Record donations', 'Issue numbered donation receipts at your counter (no admission).']);
     if (caps.reconcile) steps.push(['/temple/donations/reconcile', 'Reconcile donations', 'Link receipts to bank deposits and settlements; review variances.']);
     if (caps.hundi) steps.push(['/temple/hundi', 'Hundi counts', 'Open sealed boxes, count by denomination, witness and remit.']);
+  }
+  if (caps.accommodation) {
+    cards.push({ id: 'accommodation', href: '/temple/accommodation', title: 'Accommodation', description: 'Rooms by night, bookings, check-in, check-out and cancellations.', art: 'module-6', icon: 'bed' });
+    steps.push(['/temple/accommodation', 'Open the front desk', 'Today\'s arrivals, guests in house and departures; book rooms by date.']);
+  }
+  if (caps.prasada) {
+    cards.push({ id: 'prasada', href: '/temple/prasada', title: 'Prasada and meals', description: 'Service slots, coupons and counter serving with quantity limits.', icon: 'meal' });
+    steps.push(['/temple/prasada', 'Prasada counter', 'Issue coupons for a service slot and serve them at the counter.']);
   }
   if (caps.devices) {
     cards.push({ id: 'devices', href: '/temple/devices', title: 'Devices', description: 'Counters, printers and enrolled gate devices.', icon: 'devices' });

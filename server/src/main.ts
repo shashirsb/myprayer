@@ -48,6 +48,9 @@ import { makeFundValuables } from './fund-valuables.ts';
 import { makeFundAlerts } from './fund-alerts.ts';
 import { makeFundBooks, migrateFunds } from './fund-books.ts';
 import { makeHundi } from './hundi.ts';
+import { mongoHospitality } from './hospitality-mongo.ts';
+import { makeAccommodation } from './accommodation.ts';
+import { makePrasada } from './prasada.ts';
 
 function required(name: string) {
   const value = process.env[name];
@@ -155,6 +158,11 @@ async function launch() {
       console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
       setInterval(() => { void funds.alerts.sweep().catch(() => console.error('fund_alert_sweep_failed')); void funds.images.sweep().catch(() => console.error('fund_image_sweep_failed')); }, 60_000).unref();
     }
+    // Accommodation and food/prasada (docs/modules/accommodation-prasada.md) run on pilot-default policy awaiting departmental confirmation (HX-1..HX-8).
+    // Wired only when explicitly enabled and never in production; each temple still needs a Ministry two-person activation per module.
+    if (process.env.MYPRAYER_HOSPITALITY === 'enabled' && mode === 'production') throw new Error('Accommodation and prasada are not allowed in production before policy sign-off');
+    const hospitalityStore = process.env.MYPRAYER_HOSPITALITY === 'enabled' ? await mongoHospitality(database, evidence) : undefined;
+    const hospitality = hospitalityStore ? { accommodation: makeAccommodation(hospitalityStore, access, { registry: registryStore }), prasada: makePrasada(hospitalityStore, access, { registry: registryStore }) } : undefined;
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,
@@ -166,7 +174,7 @@ async function launch() {
       process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
         mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,
       bookings ? makeDeviceAdmin(devices, access, { staffAt }) : undefined, gateDevices,
-      process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies, printAgents, funds);
+      process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies, printAgents, funds, hospitality);
     // Scheduled forwarding to the shared mart (src/outbox-forwarder.ts): one forwarder at a time across processes (lease), backoff
     // across restarts on mart outages, monitoring of pending count and oldest pending age. Without CLICKHOUSE_URL events stay queued
     // durably and the status reports not_configured.

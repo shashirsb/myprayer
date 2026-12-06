@@ -1,6 +1,8 @@
 # Ticketing handoff: state of the local branch
 
 > Module 5 (fund collection: donations and hundi, plus photos, corrections, acknowledgement, sample certificates, valuables register, alerts and journal) is on the local branch `fund-collection` from main `e6d8611`; see `docs/modules/fund-collection.md`. Departmental FC-1 … FC-10 and FX-1 … FX-3 decisions are held. Nothing pushed, merged or deployed.
+>
+> Module 6 (accommodation and food/prasada) is on the local branch `accommodation-food` from `fund-collection` cecf03f; see `docs/modules/accommodation-prasada.md`. Departmental HX-1 … HX-8 decisions are held. Nothing pushed, merged or deployed.
 
 Branch `ticketing-tariff-slice`; local only. Nothing has been pushed, merged or deployed, and no GitHub Actions or production systems were used. All data is synthetic, and all services ran in the local workspace: the in-memory demo, MongoDB replica sets 8.3.7 and 7.0.34, and headless Chrome.
 

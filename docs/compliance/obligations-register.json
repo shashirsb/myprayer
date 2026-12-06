@@ -224,11 +224,12 @@
     "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
    },
    "owner": "Project owner (scope); engineering (implementation)",
-   "implementation": "Access-side events are implemented (evidence log with actor, role, assignment, scope, outcome, policy version, prior/next hash). Transaction fields (receipt number, mode, amount) await the ticketing module. Fund collection events carry receipt number, mode, amount (paise), counter, cashier, approver and every refusal (server/src/funds.ts, hundi.ts); no deletion path exists",
+   "implementation": "Access-side events are implemented (evidence log with actor, role, assignment, scope, outcome, policy version, prior/next hash). Transaction fields (receipt number, mode, amount) await the ticketing module. Fund collection events carry receipt number, mode, amount (paise), counter, cashier, approver and every refusal (server/src/funds.ts, hundi.ts); no deletion path exists. Accommodation and prasada events (branch accommodation-food) carry booking/coupon number, mode, amount (paise), counter, actor, approver, refund due and every refusal (server/src/accommodation.ts, prasada.ts); guest names and phones never enter evidence or the mart",
    "implementationState": "partial",
    "tests": [
     "server/test/evidence.test.ts",
-    "server/test/funds.test.ts::audit lineage: an auditor traces a donation receipt and a hundi opening, including refused actions, from the evidence chain alone"
+    "server/test/funds.test.ts::audit lineage: an auditor traces a donation receipt and a hundi opening, including refused actions, from the evidence chain alone",
+    "server/test/accommodation.test.ts::roles: housekeeper, gate verifier and auditor cannot book; the auditor traces a booking through rate approval, payment, check-in and refusals"
    ],
    "evidence": [],
    "postBuildReview": "required",
@@ -789,7 +790,7 @@
     "note": "Not verified"
    },
    "owner": "Project owner",
-   "implementation": "Biometric material and credentials are kept out of audit events and tested; retention, consent notice, data-subject processes and legal basis are undecided",
+   "implementation": "Biometric material and credentials are kept out of audit events and tested; retention, consent notice, data-subject processes and legal basis are undecided. Accommodation guests: name and phone only (no identity document, HX-3), masked in lists and Ministry views, shown in full only to the temple front desk; never in evidence, logs or the mart (checked against local ClickHouse in server/dev/mongo-hospitality-check.ts)",
    "implementationState": "partial",
    "tests": [
     "server/test/evidence.test.ts::credentials, government-ID values and biometric material are rejected"
