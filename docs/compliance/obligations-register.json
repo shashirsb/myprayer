@@ -1,7 +1,7 @@
 {
  "register": "MyPrayer obligations and controls register",
  "version": "0.3.1",
- "updated": "2026-11-30",
+ "updated": "2026-12-06",
  "purpose": "Tracks legal and departmental obligations that MyPrayer controls are mapped to. It makes NO claim of government compliance or pilot readiness. Sources marked verified were read on the stated date from the stated URL; court-order status (stays, later orders, appeals) is unverified for every case. Formal verification and departmental confirmation happen after the complete build.",
  "classifications": [
   "department-wide-control",
@@ -186,9 +186,12 @@
     "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
    },
    "owner": "Project owner (scope); engineering (implementation)",
-   "implementation": "Not built (fund collection module)",
-   "implementationState": "not-started",
-   "tests": [],
+   "implementation": "Partial (fund collection, branch fund-collection): donation receipts reconciled against bank-deposit/settlement references with counted-vs-deposited variance routed to an independent reviewer; temple statement by day/counter/shift, cashier, fund and mode; hundi counted vs remitted with variance exceptions; ticket settlement statement from the refunds slice. Cancellation/void and offline-collection exception reports for donations are not built.",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/funds.test.ts::reconciliation: receipts link to one remittance by reference; a variance needs an independent reviewer; rejection releases the receipts",
+    "server/test/funds.test.ts::hundi exceptions: a witness dispute can order a recount; a remittance variance is decided by an independent reviewer"
+   ],
    "evidence": [],
    "postBuildReview": "required",
    "note": ""
@@ -221,10 +224,11 @@
     "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
    },
    "owner": "Project owner (scope); engineering (implementation)",
-   "implementation": "Access-side events are implemented (evidence log with actor, role, assignment, scope, outcome, policy version, prior/next hash). Transaction fields (receipt number, mode, amount) await the ticketing module",
+   "implementation": "Access-side events are implemented (evidence log with actor, role, assignment, scope, outcome, policy version, prior/next hash). Transaction fields (receipt number, mode, amount) await the ticketing module. Fund collection events carry receipt number, mode, amount (paise), counter, cashier, approver and every refusal (server/src/funds.ts, hundi.ts); no deletion path exists",
    "implementationState": "partial",
    "tests": [
-    "server/test/evidence.test.ts"
+    "server/test/evidence.test.ts",
+    "server/test/funds.test.ts::audit lineage: an auditor traces a donation receipt and a hundi opening, including refused actions, from the evidence chain alone"
    ],
    "evidence": [],
    "postBuildReview": "required",
@@ -575,9 +579,11 @@
     "note": "Not verified"
    },
    "owner": "Project owner",
-   "implementation": "Valuables inventory is not in the six planned modules; backlog candidate pending departmental decision",
-   "implementationState": "not-started",
-   "tests": [],
+   "implementation": "Partial: non-cash hundi finds are recorded at the count and handed to an asset custodian with a valuables register reference (branch fund-collection). The consolidated valuables register and reporting are not built; pending departmental decision",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/funds.test.ts::non-cash finds are handed to an asset custodian who did not count them"
+   ],
    "evidence": [],
    "postBuildReview": "required",
    "note": ""
@@ -927,7 +933,9 @@
    "implementationState": "implemented",
    "tests": [
     "server/test/access.test.ts::separation of duties: a refund cannot be approved by its initiator",
-    "server/test/ticketing-journey.todo.test.ts::tariff approval: self-approval and out-of-scope approvers are rejected and evidenced"
+    "server/test/ticketing-journey.todo.test.ts::tariff approval: self-approval and out-of-scope approvers are rejected and evidenced",
+    "server/test/funds.test.ts::hundi: sealed box → count by denomination → independent witness → finalize and reseal → remittance matched; totals stay apart from donations",
+    "server/test/funds.test.ts::module enablement: refused until the Ministry activates it with two different people; suspension stops writes but keeps reads"
    ],
    "evidence": [],
    "postBuildReview": "required",

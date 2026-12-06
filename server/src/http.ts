@@ -30,6 +30,11 @@ import { refundSection, refundsDrawer, refundsUrl, settlementDrawer } from './re
 import { gateDrawer } from './admission-view.ts';
 import { printingSection, reprintsDrawer, reprintsUrl } from './print-view.ts';
 import { randomUUID as printKey } from 'node:crypto';
+import type { makeFunds } from './funds.ts';
+import { traceFund } from './funds.ts';
+import type { makeHundi } from './hundi.ts';
+import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage, ministryFundsUrl, newBoxDrawer, newDonationDrawer, openBoxDrawer, openingDrawer, openingUrl,
+  receiptDrawer, receiptPrintPage, receiptUrl, reconcilePage, reconcileUrl, remittanceDrawer } from './fund-view.ts';
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
 import { ticketingRefusal } from './registry.ts';
@@ -146,7 +151,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   reporting?: { rows(): Promise<MartRow[]>; dev?: { forward(failNext?: number): Promise<{ sent: number; pending: number; error?: string }>; replay(): Promise<number> } },
   deviceAdmin?: ReturnType<typeof makeDeviceAdmin>, gateDevices?: ReturnType<typeof makeGateDevices>,
   // Outbox forwarder status (aggregates only), served to loopback callers only (opt-in; see docs/modules/outbox-forwarder.md).
-  outboxStatus?: () => Promise<object>, policies?: ReturnType<typeof makePolicies>, printAgents?: ReturnType<typeof makePrintAgents>) {
+  outboxStatus?: () => Promise<object>, policies?: ReturnType<typeof makePolicies>, printAgents?: ReturnType<typeof makePrintAgents>,
+  // Fund collection (docs/modules/fund-collection.md): donations, reconciliation, hundi. Off when not wired.
+  funds?: { donations: ReturnType<typeof makeFunds>; hundi: ReturnType<typeof makeHundi> }) {
   const entryNote = 'Identity & Access';
   const pageCsp = "default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; media-src mediastream: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
   const html = (res: ServerResponse, content: string, status = 200) => {
@@ -169,6 +176,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       // Staff and roster page: any roster or staff-lifecycle permission (the service scopes what each one sees).
       staff: has('staff.roster.read', 'staff.invite', 'staff.assignment.approve', 'roster.propose', 'roster.confirm', 'staff.session.end', 'staff.offboard'),
       policies: !!policies && has('policy.propose', 'policy.approve', 'refund.approve', 'refund.request', 'admission.exception.approve', 'temple.operations.read', 'finance.reconcile'),
+      // Fund collection: each flag mirrors the service check behind its page (src/funds.ts, src/hundi.ts).
+      donations: !!funds && has('donation.receipt.issue', 'finance.reconcile', 'adjustment.approve', 'temple.operations.read'),
+      reconcile: !!funds && has('finance.reconcile', 'adjustment.approve'),
+      hundi: !!funds && has('hundi.count.record', 'temple.operations.read', 'finance.reconcile', 'adjustment.approve', 'asset.custody.record'),
+      fundsAudit: !!funds && !!evidence && has('audit.read'),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
     return { active, caps, groups, name: record?.name ?? active.institution };
@@ -180,6 +192,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       districts: !!oversight, registry: !!registry && active.permissions.some(p => /^(registry\.|oversight\.jurisdiction\.read$)/.test(p)), onboard: active.permissions.includes('registry.propose'),
       catalogue: !!offerings && active.permissions.some(p => p.startsWith('catalogue.')), publish: active.permissions.includes('catalogue.definition.publish'),
       review: active.permissions.includes('catalogue.offering.review'),
+      funds: !!funds && active.permissions.some(p => ['oversight.state.read', 'oversight.jurisdiction.read', 'finance.oversight.read', 'registry.propose', 'registry.approve'].includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
@@ -357,6 +370,56 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!refunds || !caps.finance) return notFound();
           return page(settlementDrawer(await refunds.reconcile(session, { from: query.get('from'), to: query.get('to') })));
         }
+        // ---- Fund collection pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
+        if (a === 'donations' && funds) {
+          const f = funds.donations;
+          if ((!b || b === 'new' || b === 'receipts') && caps.donations) {
+            if (!b || (b === 'new' && !c)) {
+              const view = await f.counterView(session, query.get('day'));
+              return page(donationsPage(view, name), b === 'new' ? newDonationDrawer(view) : undefined);
+            }
+            if (b === 'receipts' && c && !d) {
+              const purpose = query.get('purpose');
+              const detail = await f.receipt(session, decodeURIComponent(c));
+              const donor = purpose ? await f.donorDetail(session, { receipt: detail.receipt.id, purpose }) : undefined;
+              return page(donationsPage(await f.counterView(session, detail.receipt.businessDay), name), receiptDrawer(detail, donor));
+            }
+            if (b === 'receipts' && c && d === 'print' && !e) {
+              const { receipt, donor } = await f.donorDetail(session, { receipt: decodeURIComponent(c), purpose: 'receipt_print' });
+              const { active: who } = await access.profile(session);
+              res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
+                'content-security-policy': "default-src 'none'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
+              return res.end(receiptPrintPage(receipt, donor, who?.role ?? '', new Date().toISOString()));
+            }
+          }
+          if ((b === 'reconcile' && !c) || (b === 'remittances' && c && !d)) {
+            if (!caps.reconcile) return notFound();
+            const report = await f.reconciliation(session, { from: query.get('from'), to: query.get('to') });
+            const summary = await funds.hundi.summary(active.institution, report.from, report.to);
+            if (b === 'reconcile') return page(reconcilePage(report, summary, name));
+            const r = await f.remittanceView(session, decodeURIComponent(c));
+            return page(reconcilePage(report, summary, name), remittanceDrawer(r.remittance, r.receipts, r.canReview, r.personId));
+          }
+          return notFound();
+        }
+        if (a === 'hundi' && funds) {
+          if (!caps.hundi) return notFound();
+          const h = funds.hundi;
+          const view = await h.overview(session);
+          if (!b) return page(hundiPage(view, name));
+          if (b === 'boxes' && c === 'new' && !d) return page(hundiPage(view, name), newBoxDrawer(view.policy));
+          if (b === 'boxes' && c && d === 'open' && !e) {
+            const box = view.boxes.find(x => x.id === decodeURIComponent(c));
+            return box ? page(hundiPage(view, name), openBoxDrawer(box)) : notFound();
+          }
+          if (b === 'openings' && c && !d) {
+            const id = decodeURIComponent(c);
+            const detail = await h.opening(session, id);
+            const stepUp = await access.stepUpStatus(session, 'hundi-witness:' + id);
+            return page(hundiPage(view, name), openingDrawer(detail, stepUp), ['/staff/step-up.js']);
+          }
+          return notFound();
+        }
         if (a === 'devices' && !b) {
           if (!deviceAdmin || !caps.devices) return notFound();
           return page(devicesDrawer(await deviceAdmin.overview(session), gateDevices ? await gateDevices.overview(session) : null,
@@ -441,6 +504,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           });
           return rendered ? page(rendered) : notFound();
         }
+        if (a === 'funds' && !b) {
+          if (!funds || !caps.funds) return notFound();
+          return page(ministryFundsPage(await funds.donations.ministryView(session, institution => funds.hundi.openingsFor(institution))));
+        }
         if (a === 'modules' && b && !c) {
           const rendered = modulePanel(active, b);
           return rendered ? page(rendered) : notFound();
@@ -475,6 +542,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (path === '/v1/audit/lineage') return respond(res, 200, { chainOk: read.chain.ok, trace, totals });
         return html(res, await auditShell(session, req.url ?? path, lineagePage(read.active!.institution, read.chain.ok, trace, totals)));
+      }
+      if (req.method === 'GET' && evidence && funds && (path === '/audit/funds' || path === '/v1/audit/funds')) {
+        const read = await auditRead(access, evidence, session, 'audit.read');
+        const ref = (new URLSearchParams(req.url?.split('?')[1]).get('ref') ?? '').slice(0, 80);
+        const trace = ref ? traceFund(read.visible, ref) : null;
+        if (path === '/v1/audit/funds') return trace ? respond(res, 200, { chainOk: read.chain.ok, trace }) : respond(res, 404, { error: 'not_found' });
+        return html(res, await auditShell(session, req.url ?? path, fundsLineagePage(read.active!.institution, read.chain.ok, trace, ref)), ref && !trace ? 404 : 200);
       }
       if (req.method === 'POST' && reporting?.dev && (path === '/v1/dev/mart/forward' || path === '/v1/dev/mart/replay')) {
         await access.profile(session);   // a signed-in session only; demo-only controls
@@ -747,6 +821,46 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : path === '/v1/devices/printers/assign' ? { printer: await deviceAdmin.assignPrinter(session, body) }
             : { device: await deviceAdmin.setStatus(session, body) };
           return respond(res, path.endsWith('/counters') || path.endsWith('/printers') ? 201 : 200, { ...result, drawerUrl: devicesUrl });
+        }
+        case '/v1/funds/module/propose':
+        case '/v1/funds/module/decide':
+        case '/v1/funds/donations':
+        case '/v1/funds/donations/donor':
+        case '/v1/funds/remittances':
+        case '/v1/funds/remittances/review': {
+          if (!funds) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const f = funds.donations;
+          if (path === '/v1/funds/module/propose') return respond(res, 201, { change: await f.proposeModule(session, body), drawerUrl: ministryFundsUrl });
+          if (path === '/v1/funds/module/decide') return respond(res, 200, { change: await f.decideModule(session, body), drawerUrl: ministryFundsUrl });
+          if (path === '/v1/funds/donations') {
+            const result = await f.issueDonation(session, body);
+            return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: receiptUrl(result.receipt.id) });
+          }
+          if (path === '/v1/funds/donations/donor') return respond(res, 200, await f.donorDetail(session, body));
+          if (path === '/v1/funds/remittances') return respond(res, 201, { remittance: await f.recordRemittance(session, body), drawerUrl: reconcileUrl });
+          return respond(res, 200, { remittance: await f.reviewRemittance(session, body), drawerUrl: reconcileUrl });
+        }
+        case '/v1/hundi/boxes':
+        case '/v1/hundi/openings':
+        case '/v1/hundi/openings/count':
+        case '/v1/hundi/openings/witness':
+        case '/v1/hundi/openings/finalize':
+        case '/v1/hundi/openings/remit':
+        case '/v1/hundi/exceptions/review':
+        case '/v1/hundi/valuables/custody': {
+          if (!funds) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const h = funds.hundi;
+          if (path === '/v1/hundi/boxes') return respond(res, 201, { box: await h.registerBox(session, body), drawerUrl: hundiUrl });
+          if (path === '/v1/hundi/openings') {
+            const result = await h.open(session, body);
+            return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: openingUrl(result.opening.id) });
+          }
+          if (path === '/v1/hundi/valuables/custody') return respond(res, 200, { valuable: await h.custody(session, body), drawerUrl: hundiUrl });
+          const opening = path === '/v1/hundi/openings/count' ? await h.count(session, body) : path === '/v1/hundi/openings/witness' ? await h.witness(session, body)
+            : path === '/v1/hundi/openings/finalize' ? await h.finalize(session, body) : path === '/v1/hundi/openings/remit' ? await h.remit(session, body) : await h.review(session, body);
+          return respond(res, 200, { opening, drawerUrl: openingUrl(opening.id) });
         }
         case '/v1/refunds/request':
         case '/v1/refunds/decide':

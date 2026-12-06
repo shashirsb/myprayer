@@ -1,5 +1,7 @@
 # Ticketing handoff: state of the local branch
 
+> Module 5 (fund collection: donations and hundi) is on the local branch `fund-collection` from main `e6d8611`; see `docs/modules/fund-collection.md`. Nothing pushed, merged or deployed.
+
 Branch `ticketing-tariff-slice`; local only. Nothing has been pushed, merged or deployed, and no GitHub Actions or production systems were used. All data is synthetic, and all services ran in the local workspace: the in-memory demo, MongoDB replica sets 8.3.7 and 7.0.34, and headless Chrome.
 
 ## Provenance of commit 9f34a17 (recorded at the owner's request, 2026-12-05)

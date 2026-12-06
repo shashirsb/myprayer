@@ -4,6 +4,10 @@
 // The differences from src/main.ts are the ones a laptop demo needs: plain-HTTP localhost origin, the demo's fixture photo verifier (any
 // well-formed pair of camera JPEGs passes; no face data exists in this stack), the local payment simulator, refund provider and test
 // printer, the demo's logins (seeded with one generated password), and the reporting walkthrough hooks (/v1/dev/mart/*).
+import { mongoFunds } from '../src/funds-mongo.ts';
+import { makeFunds } from '../src/funds.ts';
+import { makeHundi } from '../src/hundi.ts';
+import { fundPolicyFixtures } from './fund-policy-fixtures.ts';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { MongoClient } from 'mongodb';
@@ -175,9 +179,13 @@ export async function startLocalStack(env: Env = process.env) {
       },
     },
   };
+  // Fund collection over MongoDB transactions (same wiring as the demo; synthetic policy fixtures).
+  const fundStore = await mongoFunds(db, evidence);
+  const fundOptions = { registry: registryStore, policies: fundPolicyFixtures };
+  const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions) };
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence,
     async () => { await db.command({ ping: 1 }); return true; }, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting,
-    deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents);
+    deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds);
   if (env.MYPRAYER_DEMO_FORWARDER !== 'off') forwarder.start(Number(env.MYPRAYER_OUTBOX_INTERVAL_MS ?? 3000));
   setInterval(() => { slots.expireDue().catch(() => console.error('hold_expiry_failed')); }, 30_000).unref();
   const host = env.MYPRAYER_LISTEN_HOST ?? '127.0.0.1';

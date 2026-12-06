@@ -47,6 +47,10 @@ import { makePrintAgents } from '../src/print-agent.ts';
 import { makePolicies } from '../src/policy.ts';
 import { memoryGateDevices } from './gate-devices.ts';
 import { state as syntheticState, districts as syntheticDistricts } from './roster.ts';
+import { memoryFunds } from './funds.ts';
+import { fundPolicyFixtures } from './fund-policy-fixtures.ts';
+import { makeFunds } from '../src/funds.ts';
+import { makeHundi } from '../src/hundi.ts';
 
 export const demoLogin = 'demo';
 export const demoPhone = 'demo-000001';
@@ -64,6 +68,8 @@ export const demoFinanceApprover = 'demo-finance-approver';
 export const demoAccessAdmin = 'demo-access-admin';
 export const demoTempleSponsor = 'demo-temple-sponsor';
 export const demoGrantApprover = 'demo-grant-approver';
+// Asset custodian for hundi non-cash finds (a different person from the counting team).
+export const demoAssetCustodian = 'demo-asset-custodian';
 export { demoAssignments, demoTemples };
 
 function demoAssignments(): Assignment[] {
@@ -162,12 +168,13 @@ export function demoPersonas(env: Record<string, string | undefined>) {
   const accessAdmin = persona(demoAccessAdmin, 'access-administrator');
   const templeSponsor = persona(demoTempleSponsor, 'temple-sponsor');
   const grantApprover = persona(demoGrantApprover, 'grant-approver');
-  const accounts = new Map([[accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
+  const assetCustodian = persona(demoAssetCustodian, 'asset-custodian');
+  const accounts = new Map([[accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [assetCustodian.id, assetCustodian], [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
     [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer]]);
   const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster().temples.map(t => t.institution).concat(temples.map(t => t.institution)))
     : syntheticDevices(demoTemples.map(t => t.institution), 'counter-demo-', 'printer-demo-');
   const oversightTemples: TempleSummary[] = syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples;
-  const extraLogins = [demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover];
+  const extraLogins = [demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian];
   return { account, accounts, extraLogins, deviceFixture, oversightTemples };
 }
 
@@ -197,7 +204,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const credentials: CredentialStore = {
     async find(field, value) {
       if (field === 'login' && value === demoApprover) return approverCredential;
-      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover].includes(value)) return { accountId: value, login: value, passwordHash };
+      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian].includes(value)) return { accountId: value, login: value, passwordHash };
       return (field === 'login' ? credential.login : credential.demoOtpPhone) === value ? credential : null;
     },
     async limit(key, now, maximum) { const slot = key + ':' + Math.floor(now.getTime() / 60000); const count = (limits.get(slot) ?? 0) + 1; limits.set(slot, count); return count <= maximum; },
@@ -284,8 +291,12 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   if (env.MYPRAYER_DEMO_FORWARDER === 'on') forwarder.start(2000);
   const gateDeviceStore = memoryGateDevices(evidence);
   const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock, registry: registryStore });
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents);
-  return { server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
+  // Fund collection (donations, reconciliation, hundi) over the same evidence log and write queue; policy fixtures per synthetic temple.
+  const fundStore = memoryFunds(evidence, registryStore.serial, clock);
+  const fundOptions = { clock, registry: registryStore, policies: fundPolicyFixtures };
+  const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions) };
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds);
+  return { fundStore, funds, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {
@@ -314,6 +325,7 @@ if (import.meta.main) {
     console.log('Registry logins: ' + demoRegistryOperator + ', ' + demoRegistryApprover + ' (same local demo password)');
     console.log('Catalogue logins: ' + demoCataloguePublisher + ', ' + demoCatalogueReviewer + ' (same local demo password)');
     console.log('Staff and roster logins: ' + demoAccessAdmin + ' (propose), ' + demoTempleSponsor + ' (confirm), ' + demoGrantApprover + ' (approve) (same local demo password)');
+    console.log('Fund collection: ' + demoFinanceApprover + ' reviews variances and witnesses hundi counts; ' + demoApprover + ' is a second witness; ' + demoAssetCustodian + ' takes non-cash finds into custody (same local demo password)');
     console.log('Reprint approver login: ' + demoTicketingSupervisor + '; other-counter cashier: ' + demoSecondCounter + '; refund approver: ' + demoFinanceApprover + ' (same local demo password)');
     console.log('Assignments: ' + demoAssignments().map(a => a.id).join(', '));
   }, error => { console.error(String(error instanceof Error ? error.message : error)); process.exitCode = 1; });

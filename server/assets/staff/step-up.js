@@ -27,6 +27,8 @@ document.addEventListener('click', async event => {
     if (start) {
       stop();
       const challenge = await post('/v1/step-up/start', { purpose: box.dataset.purpose });
+      // Development shortcut sessions are not asked for a capture (never the case for printing): say so instead of opening the camera.
+      if (challenge.satisfied) { start.hidden = true; error.textContent = 'No face check is needed for this development sign-in.'; return; }
       const hash = challenge.captureUrl ? new URL(challenge.captureUrl).hash : '';
       state = { direction: hash === '#camera-left' ? 'left' : 'right', frames: [] };
       panel.hidden = false; start.hidden = true;

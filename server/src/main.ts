@@ -39,6 +39,9 @@ import { makeForwarder } from './outbox-forwarder.ts';
 import { mongoForwarderState } from './outbox-forwarder-mongo.ts';
 import { clickhouseSink, readMart } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
+import { mongoFunds } from './funds-mongo.ts';
+import { makeFunds } from './funds.ts';
+import { makeHundi } from './hundi.ts';
 
 function required(name: string) {
   const value = process.env[name];
@@ -131,6 +134,11 @@ async function launch() {
       printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter, images }) : undefined;
     // Unreferenced receipt-image objects (replaced, or uploads whose reference was never written) are deleted by a periodic sweep.
     if (printing && images) setInterval(() => { void printing.sweepImageObjects().catch(() => console.error('image_sweep_failed')); }, 60_000).unref();
+    // Fund collection (docs/modules/fund-collection.md) runs on pilot-default policy that awaits departmental confirmation. It is wired only
+    // when explicitly enabled and never in production; each temple still needs a Ministry two-person activation of the fund module.
+    if (process.env.MYPRAYER_FUNDS === 'enabled' && mode === 'production') throw new Error('Fund collection is not allowed in production before policy sign-off');
+    const fundStore = process.env.MYPRAYER_FUNDS === 'enabled' ? await mongoFunds(database, evidence) : undefined;
+    const funds = fundStore ? { donations: makeFunds(fundStore, access, { registry: registryStore }), hundi: makeHundi(fundStore, access, { registry: registryStore }) } : undefined;
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,
@@ -142,7 +150,7 @@ async function launch() {
       process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
         mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,
       bookings ? makeDeviceAdmin(devices, access, { staffAt }) : undefined, gateDevices,
-      process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies, printAgents);
+      process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies, printAgents, funds);
     // Scheduled forwarding to the shared mart (src/outbox-forwarder.ts): one forwarder at a time across processes (lease), backoff
     // across restarts on mart outages, monitoring of pending count and oldest pending age. Without CLICKHOUSE_URL events stay queued
     // durably and the status reports not_configured.
