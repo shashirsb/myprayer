@@ -23,26 +23,27 @@ export const ministryHospitalityUrl = '/ministry/hospitality';
 export const hospitalityLineageUrl = '/audit/hospitality';
 
 const e = escapeHtml;
-const ist = (iso?: string) => iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST' : '';
-const key = (prefix: string) => prefix + '-' + randomBytes(12).toString('base64url');
-const hidden = (name: string, value: string) => `<input type="hidden" name="${e(name)}" value="${e(value)}">`;
-const form = (action: string, name: string, fields: string, label: string, secondary = false) =>
+export const ist = (iso?: string) => iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST' : '';
+export const key = (prefix: string) => prefix + '-' + randomBytes(12).toString('base64url');
+export const hidden = (name: string, value: string) => `<input type="hidden" name="${e(name)}" value="${e(value)}">`;
+export const form = (action: string, name: string, fields: string, label: string, secondary = false) =>
   `<form data-drawer-form data-form="${name}" action="${action}" method="post">${fields}<button type="submit"${secondary ? ' class="btn-secondary"' : ''}>${e(label)}</button><p role="alert" data-form-error></p></form>`;
-const select = (name: string, label: string, options: [string, string][], chosen?: string) =>
+export const select = (name: string, label: string, options: [string, string][], chosen?: string) =>
   `<label>${e(label)} <select name="${e(name)}" required>${options.map(([v, l]) => `<option value="${e(v)}"${v === chosen ? ' selected' : ''}>${e(l)}</option>`).join('')}</select></label>`;
-const input = (name: string, label: string, attrs = '') => `<label>${e(label)} <input name="${e(name)}" ${attrs} autocomplete="off"></label>`;
-const reason = (label = 'Reason') => input('reason', label, 'minlength="5" maxlength="250" required');
-const paymentFields = (modes: string[]) => `<fieldset><legend>Payment (recorded offline; leave empty for free items)</legend>` +
-  `<label>Mode <select name="payment.mode"><option value="">None (free)</option>${modes.map(m => `<option value="${m}">${m === 'upi' ? 'UPI' : m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></label>` +
+export const input = (name: string, label: string, attrs = '') => `<label>${e(label)} <input name="${e(name)}" ${attrs} autocomplete="off"></label>`;
+export const reason = (label = 'Reason') => input('reason', label, 'minlength="5" maxlength="250" required');
+const modeLabel = (m: string) => m === 'upi' ? 'UPI' : m === 'online' ? 'Online (guest pays through the test payment provider)' : m[0].toUpperCase() + m.slice(1);
+const paymentFields = (modes: string[]) => `<fieldset><legend>Payment (counter modes are recorded offline; leave empty for free items)</legend>` +
+  `<label>Mode <select name="payment.mode"><option value="">None (free)</option>${modes.map(m => `<option value="${m}">${modeLabel(m)}</option>`).join('')}</select></label>` +
   input('payment.reference', 'UPI or card transaction reference (not for cash)', 'maxlength="64" spellcheck="false"') +
   input('payment.amount', 'Amount quoted to the guest (₹, optional check)', 'inputmode="decimal" pattern="\\d{1,10}(\\.\\d{1,2})?"') + '</fieldset>';
 const moduleBanner = (label: string, state: string) => state === 'active' ? '' : `<p class="note" data-hospitality-module="${e(state)}">${e(label)} is <strong>${e(state.replace('_', ' '))}</strong> for this temple: ` +
   (state === 'suspended' ? 'existing guests can still check out and bookings can be cancelled, but nothing new is accepted.' : 'setup can be prepared, but nothing is booked or issued until the Ministry activates the module.') + '</p>';
-const bookingState = (b: RoomBooking) => b.status === 'confirmed' ? chip('Confirmed', 'ok') : b.status === 'checked_in' ? chip('Checked in', 'ok') : b.status === 'checked_out' ? chip('Checked out', 'neutral')
+const bookingState = (b: RoomBooking) => b.status === 'awaiting_payment' ? chip('Awaiting online payment', 'warn') : b.status === 'expired' ? chip('Payment expired', 'neutral') : b.status === 'confirmed' ? chip('Confirmed', 'ok') : b.status === 'checked_in' ? chip('Checked in', 'ok') : b.status === 'checked_out' ? chip('Checked out', 'neutral')
   : chip(b.cancelled?.kind === 'no_show' ? 'No-show' : 'Cancelled', 'danger');
-const couponState = (c: Coupon) => c.status === 'reserved' ? chip('Reserved', 'ok') : c.status === 'partially_fulfilled' ? chip('Partly served', 'warn') : c.status === 'fulfilled' ? chip('Served', 'neutral') : chip('Cancelled', 'danger');
-const money = (minor: number) => minor ? rupees(minor) : 'Free';
-const historyList = (entries: { at: string; by: string; action: string; detail?: Record<string, unknown> }[]) => `<ol class="history" data-history>${entries.map(h =>
+const couponState = (c: Coupon) => c.status === 'awaiting_payment' ? chip('Awaiting online payment', 'warn') : c.status === 'expired' ? chip('Payment expired', 'neutral') : c.status === 'reserved' ? chip('Reserved', 'ok') : c.status === 'partially_fulfilled' ? chip('Partly served', 'warn') : c.status === 'fulfilled' ? chip('Served', 'neutral') : chip('Cancelled', 'danger');
+export const money = (minor: number) => minor ? rupees(minor) : 'Free';
+export const historyList = (entries: { at: string; by: string; action: string; detail?: Record<string, unknown> }[]) => `<ol class="history" data-history>${entries.map(h =>
   `<li>${e(ist(h.at))} · ${e(h.action.replaceAll('_', ' '))} · ${e(h.by)}${h.detail ? ' · ' + e(Object.entries(h.detail).map(([k, v]) => k + ' ' + String(v)).join(', ')) : ''}</li>`).join('')}</ol>`;
 
 function ratesSection(rates: RateRevision[], canDecide: boolean, personId: string) {
@@ -119,7 +120,10 @@ export function newBookingDrawer(v: AccommodationView, roomType: string | null, 
   return drawer({ id: 'booking-new-title', title: 'New booking', subtitle: 'Front desk', close: accommodationUrl, body });
 }
 type BookingView = Awaited<ReturnType<Accommodation['booking']>>;
-export function bookingDrawer(v: BookingView) {
+const paymentText = (p: RoomBooking['payment'] | Coupon['payment']) => !p ? '' : p.mode === 'online'
+  ? ` · online (test provider)${'capturedAt' in p && p.capturedAt ? ' captured ' + e(ist(p.capturedAt)) : ' not yet captured'}`
+  : ` · ${e(p.mode)}${p.reference ? ' ref ' + e(p.reference) : ''} (recorded offline)`;
+export function bookingDrawer(v: BookingView, extra = '') {
   const b = v.booking;
   const nights = b.nightlyRates.length ? `<h3>Charges</h3><ul data-nightly>${b.nightlyRates.map(n => `<li>${e(n.date)} · ${rupees(n.amountMinor)}</li>`).join('')}</ul>` : '';
   const actions = (v.can.checkIn ? form('/v1/accommodation/bookings/check-in', 'booking-checkin', hidden('booking', b.id) + input('roomLabels', 'Room numbers (optional, comma separated)', 'maxlength="80"'), 'Check in') : '') +
@@ -128,12 +132,12 @@ export function bookingDrawer(v: BookingView) {
   return drawer({ id: 'booking-title', title: 'Booking', subtitle: b.number, close: accommodationUrl,
     body: `<dl data-booking-number="${e(b.number)}" data-booking-status="${e(b.status)}"><dt>Status</dt><dd>${bookingState(b)}</dd><dt>Guest</dt><dd>${e(b.guest.name)}${v.guestDetails ? ' · ' + e(b.guest.phone) : ''}</dd>` +
       `<dt>Stay</dt><dd>${e(b.facilityName)} · ${e(b.roomTypeName)} · ${b.rooms} room(s) · ${b.guests} guest(s)</dd><dt>Nights</dt><dd>${e(b.checkIn)} → ${e(b.checkOut)} (${b.nights.length})</dd>` +
-      `<dt>Amount</dt><dd><strong>${money(b.amountMinor)}</strong>${b.payment ? ` · ${e(b.payment.mode)}${b.payment.reference ? ' ref ' + e(b.payment.reference) : ''} (recorded offline)` : ''}</dd>` +
+      `<dt>Amount</dt><dd><strong>${money(b.amountMinor)}</strong>${paymentText(b.payment)}</dd>` +
       `<dt>Booked</dt><dd>${e(ist(b.bookedAt))} by ${e(b.bookedBy)}${b.counter ? ' at ' + e(b.counter) : ''}</dd>` +
       (b.checkedIn ? `<dt>Checked in</dt><dd>${e(ist(b.checkedIn.at))}${b.checkedIn.roomLabels.length ? ' · rooms ' + e(b.checkedIn.roomLabels.join(', ')) : ''}</dd>` : '') +
       (b.checkedOut ? `<dt>Checked out</dt><dd>${e(ist(b.checkedOut.at))}${b.checkedOut.early ? ` · early (${b.checkedOut.released.length} night(s) released)` : ''}${b.checkedOut.late ? ' · late' : ''}</dd>` : '') +
       (b.cancelled ? `<dt>Cancelled</dt><dd data-refund-due="${b.cancelled.refundDueMinor}">${e(ist(b.cancelled.at))} · ${e(b.cancelled.kind.replace('_', '-'))} · ${e(b.cancelled.reason)} · refund due ${rupees(b.cancelled.refundDueMinor)}</dd>` : '') +
-      `</dl>${nights}${actions}<h3>History</h3>${historyList(b.history)}` });
+      `</dl>${nights}${actions}${extra}<h3>History</h3>${historyList(b.history)}` });
 }
 export function lookupPage(results: RoomBooking[], query: string, templeName: string) {
   return drawer({ id: 'page-title', title: 'Find booking', subtitle: templeName, close: accommodationUrl, back: accommodationUrl, backLabel: 'Accommodation',
@@ -191,18 +195,18 @@ export function issueCouponDrawer(v: PrasadaView, slotId: string, modes: string[
   return drawer({ id: 'coupon-new-title', title: 'Issue coupon', subtitle: slot ? slot.offeringName : '', close: prasadaUrl, body });
 }
 type CouponView = Awaited<ReturnType<Prasada['coupon']>>;
-export function couponDrawer(v: CouponView) {
+export function couponDrawer(v: CouponView, extra = '') {
   const c = v.coupon, remaining = c.quantity - c.fulfilledQuantity;
   const actions = (v.can.fulfil ? form('/v1/prasada/fulfil', 'coupon-fulfil', hidden('coupon', c.id) + hidden('requestKey', key('srv')) + input('quantity', `Quantity to serve (remaining ${remaining})`, `type="number" min="1" max="${remaining}" value="${remaining}" required`), 'Serve') : '') +
     (v.can.cancel ? form('/v1/prasada/coupons/cancel', 'coupon-cancel', hidden('coupon', c.id) + `<p class="consequence">Releases the ${remaining} unserved ${e(c.unit)}(s)${c.payment ? '; before the window ends their price becomes refundable' : ''}.</p>` + reason(), 'Cancel coupon', true) : '');
   return drawer({ id: 'coupon-title', title: 'Coupon', subtitle: c.number, close: prasadaUrl,
     body: `<dl data-coupon-number="${e(c.number)}" data-coupon-status="${e(c.status)}" data-served="${c.fulfilledQuantity}"><dt>Status</dt><dd>${couponState(c)}</dd><dt>Offering</dt><dd>${e(c.offeringName)} (${e(c.kind)})</dd>` +
       `<dt>Service</dt><dd>${e(c.date)} · ${e(c.window)}</dd><dt>Quantity</dt><dd>${c.quantity} ${e(c.unit)}(s) · served ${c.fulfilledQuantity}</dd>` +
-      `<dt>Amount</dt><dd>${money(c.amountMinor)}${c.payment ? ` · ${e(c.payment.mode)}${c.payment.reference ? ' ref ' + e(c.payment.reference) : ''} (recorded offline)` : ''}</dd>` +
+      `<dt>Amount</dt><dd>${money(c.amountMinor)}${paymentText(c.payment)}</dd>` +
       `<dt>Issued</dt><dd>${e(ist(c.issuedAt))} by ${e(c.issuedBy)}${c.counter ? ' at ' + e(c.counter) : ''}</dd>` +
       (c.cancelled ? `<dt>Cancelled</dt><dd data-refund-due="${c.cancelled.refundDueMinor}">${e(ist(c.cancelled.at))} · ${e(c.cancelled.reason)} · released ${c.cancelled.releasedQuantity} · refund due ${rupees(c.cancelled.refundDueMinor)}</dd>` : '') +
-      `</dl>${c.fulfilments.length ? `<h3>Served</h3><ul data-fulfilments>${c.fulfilments.map(f => `<li>${e(ist(f.at))} · ${f.quantity} · ${e(f.by)}${f.counter ? ' at ' + e(f.counter) : ''}</li>`).join('')}</ul>` : ''}` +
-      (!v.can.fulfil && (c.status === 'reserved' || c.status === 'partially_fulfilled') && v.today !== c.date ? `<p class="note">Served only on ${e(c.date)} (IST).</p>` : '') + actions + `<h3>History</h3>${historyList(c.history)}` });
+      `</dl>${c.fulfilments.length ? `<h3>Served</h3><ul data-fulfilments>${c.fulfilments.map(f => `<li>${e(ist(f.at))} · ${f.quantity} · ${e(f.by)}${f.counter ? ' at ' + e(f.counter) : ''}${f.batches?.length ? ' · batch ' + e(f.batches.map(x => x.batchCode).join(', ')) : ''}</li>`).join('')}</ul>` : ''}` +
+      (!v.can.fulfil && (c.status === 'reserved' || c.status === 'partially_fulfilled') && v.today !== c.date ? `<p class="note">Served only on ${e(c.date)} (IST).</p>` : '') + actions + extra + `<h3>History</h3>${historyList(c.history)}` });
 }
 
 // ---------------- Ministry and audit ----------------

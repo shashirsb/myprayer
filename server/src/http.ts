@@ -45,8 +45,9 @@ import { abilitiesFor, acknowledgementPage, adjustmentSection, alertsSection, bo
 import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage, ministryFundsUrl, newBoxDrawer, newDonationDrawer, openBoxDrawer, openingDrawer, openingUrl,
   receiptDrawer, receiptPrintPage, receiptUrl, reconcilePage, reconcileUrl, remittanceDrawer } from './fund-view.ts';
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
-import type { Accommodation } from './accommodation.ts';
-import type { Prasada } from './prasada.ts';
+import type { HospitalityServices } from './hospitality-services.ts';
+import { hospitalityRoutes } from './hospitality-http.ts';
+import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponExtras } from './hospitality-ops-pages.ts';
 import { traceHospitality } from './prasada.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
 import { accommodationPage, accommodationSetupDrawer, accommodationUrl, bookingDrawer, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
@@ -173,7 +174,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     // Local demo only: show how to start with seeded sample data, and allow tests to run the alert sweep on demand.
     demoSeedHint?: boolean; devAlertSweep?: boolean },
   // Accommodation and food/prasada (docs/modules/accommodation-prasada.md). Off when not wired.
-  hospitality?: { accommodation: Accommodation; prasada: Prasada }) {
+  hospitality?: HospitalityServices) {
   const entryNote = 'Identity & Access';
   const pageCsp = "default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; media-src mediastream: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
   const html = (res: ServerResponse, content: string, status = 200) => {
@@ -209,6 +210,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       accommodation: !!hospitality && has('room.booking.read', 'room.booking.write', 'room.checkin', 'room.checkout', 'room.block.approve', 'room.charge.dispute', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read'),
       prasada: !!hospitality && has('meal.shift.read', 'meal.fulfil', 'meal.stock.record', 'ticket.issue', 'slot.configure', 'tariff.propose', 'tariff.approve', 'temple.operations.read'),
       hospitalityAudit: !!hospitality && !!evidence && has('audit.read'),
+      // Module 6 operations (each mirrors its service's read rule: src/housekeeping.ts, src/kitchen.ts, src/hospitality-accounts.ts).
+      housekeeping: !!hospitality && has(...hospitalityPolicy.permissions.housekeeping.read, 'room.task.complete'),
+      kitchen: !!hospitality && has(...hospitalityPolicy.permissions.kitchen.read),
+      hospitalityAccounts: !!hospitality && has(...hospitalityPolicy.permissions.accounts.read),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
     return { active, caps, groups, name: record?.name ?? active.institution };
@@ -245,7 +250,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -522,6 +527,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return notFound();
         }
         // ---- Accommodation and prasada pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
+        if (hospitality && (a === 'kitchen' || a === 'hospitality-accounts' || (a === 'accommodation' && b === 'housekeeping'))) {
+          const routed = await hospitalityTemplePage(hospitality, session, caps, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer, routed.scripts);
+        }
         if (a === 'accommodation' && hospitality && caps.accommodation) {
           const acc = hospitality.accommodation;
           if (b === 'lookup' && !c) {
@@ -530,10 +540,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           const view = await acc.overview(session, query.get('day'));
           const main = accommodationPage(view, name);
-          if (!b) return page(main);
+          if (!b) return page(main, undefined, ['/staff/hospitality.js']);
           if (b === 'setup' && !c) return page(main, accommodationSetupDrawer(view));
-          if (b === 'bookings' && c === 'new' && !d) return page(main, newBookingDrawer(view, query.get('roomType'), hospitalityPolicy.accommodation.paymentModes));
-          if (b === 'bookings' && c && !d) return page(main, bookingDrawer(await acc.booking(session, decodeURIComponent(c))));
+          if (b === 'bookings' && c === 'new' && !d) return page(main, newBookingDrawer(view, query.get('roomType'), [...hospitalityPolicy.accommodation.paymentModes, ...(hospitality.online ? ['online'] : [])]));
+          if (b === 'bookings' && c && !d) {
+            const detail = await acc.booking(session, decodeURIComponent(c));
+            return page(main, bookingDrawer(detail, await bookingExtras(hospitality, session, detail.booking)), ['/staff/hospitality.js']);
+          }
           return notFound();
         }
         if (a === 'prasada' && hospitality && caps.prasada) {
@@ -545,11 +558,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (b === 'issue' && !c) {
             const slot = query.get('slot') ?? '';
             if (!view.slots.some(s => s.id === slot)) return notFound();
-            return page(main, issueCouponDrawer(view, slot, hospitalityPolicy.prasada.paymentModes));
+            return page(main, issueCouponDrawer(view, slot, [...hospitalityPolicy.prasada.paymentModes, ...(hospitality.online ? ['online'] : [])]));
           }
           if (b === 'coupons' && c && !d) {
             const detail = await pr.coupon(session, decodeURIComponent(c));
-            return page(detail.coupon.date === view.date ? main : prasadaPage(await pr.overview(session, detail.coupon.date), name), couponDrawer(detail));
+            return page(detail.coupon.date === view.date ? main : prasadaPage(await pr.overview(session, detail.coupon.date), name), couponDrawer(detail, await couponExtras(hospitality, session, detail.coupon)));
           }
           return notFound();
         }
@@ -642,6 +655,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const view = await funds.donations.ministryView(session, institution => funds.hundi.openingsFor(institution));
           const escalated = funds.alerts ? await Promise.all(view.rows.map(async r => ({ temple: r.temple.name, alerts: await funds.alerts!.escalated(r.temple.id) }))) : [];
           return page(ministryFundsPage(view, escalated, active.permissions.includes('finance.oversight.read')));
+        }
+        if (a === 'hospitality' && b === 'rules') {
+          if (!hospitality || !caps.hospitality) return notFound();
+          const routed = await hospitalityMinistryPage(hospitality, session, [c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
         }
         if (a === 'hospitality' && !b) {
           if (!hospitality || !caps.hospitality) return notFound();
@@ -750,6 +769,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const result = await bookings.callback(Buffer.concat(chunks).toString('utf8'), typeof signature === 'string' ? signature : undefined);
         return respond(res, result.status, result.body);
       }
+      // Accommodation and prasada online payments: provider callback (server to server), HMAC over the raw body. Only the local test
+      // provider exists (development); without a configured provider the route does not exist.
+      if (path === '/v1/hospitality/payments/callback' && hospitality?.payments) {
+        if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
+        const chunks: Buffer[] = [];
+        let length = 0;
+        for await (const chunk of req) { length += chunk.length; if (length > 16384) throw new AccessError(413, 'request_too_large'); chunks.push(chunk); }
+        const signature = req.headers['x-myprayer-signature'];
+        const result = await hospitality.payments.callback(Buffer.concat(chunks).toString('utf8'), typeof signature === 'string' ? signature : undefined);
+        return respond(res, result.status, result.body);
+      }
       // Print agents (server to server, no staff session or browser origin). Enrollment by one-time code; then a bearer token.
       if (path?.startsWith('/v1/print-agent/') && printAgents) {
         if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
@@ -766,6 +796,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.headers.origin !== portalOrigin) return respond(res, 403, { error: 'origin_denied', expectedOrigin: portalOrigin });
 
       if (path !== '/v1/sign-out') access.assertAvailable();
+      if (hospitality && path && Object.hasOwn(hospitalityRoutes, path)) {
+        const reply = await hospitalityRoutes[path](hospitality, session, await json(req));
+        return respond(res, reply.status, reply.body);
+      }
       switch (path) {
         case '/v1/otp/request': {
           if (!credentials) throw new AccessError(404, 'not_found');

@@ -27,7 +27,7 @@ export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: bool
   // Fund collection (donations counter, reconciliation, hundi).
   donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean;
   // Accommodation and food/prasada (module 6).
-  accommodation?: boolean; prasada?: boolean; hospitalityAudit?: boolean };
+  accommodation?: boolean; prasada?: boolean; hospitalityAudit?: boolean; housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -67,14 +67,17 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
     ...(caps.hundi ? [{ label: 'Hundi', href: '/temple/hundi', match: ['/temple/hundi/boxes', '/temple/hundi/openings'] }] : []),
     ...(caps.valuables ? [{ label: 'Valuables register', href: '/temple/hundi/valuables' }] : []),
   ] });
-  if (caps.accommodation) nav.push({ id: 'accommodation', label: 'Accommodation', icon: 'bed', match: ['/temple/accommodation'], links: [
-    { label: 'Front desk', href: '/temple/accommodation', match: ['/temple/accommodation/bookings', '/temple/accommodation/lookup'] },
-    { label: 'Setup and rates', href: '/temple/accommodation/setup' },
+  if (caps.accommodation || caps.housekeeping) nav.push({ id: 'accommodation', label: 'Accommodation', icon: 'bed', match: ['/temple/accommodation'], links: [
+    ...(caps.accommodation ? [{ label: 'Front desk', href: '/temple/accommodation', match: ['/temple/accommodation/bookings', '/temple/accommodation/lookup'] },
+      { label: 'Setup and rates', href: '/temple/accommodation/setup' }] : []),
+    ...(caps.housekeeping ? [{ label: 'Housekeeping', href: '/temple/accommodation/housekeeping' }] : []),
   ] });
-  if (caps.prasada) nav.push({ id: 'prasada', label: 'Prasada and meals', icon: 'meal', match: ['/temple/prasada'], links: [
-    { label: 'Counter and slots', href: '/temple/prasada', match: ['/temple/prasada/coupons', '/temple/prasada/issue'] },
-    { label: 'Setup and stock', href: '/temple/prasada/setup' },
+  if (caps.prasada || caps.kitchen) nav.push({ id: 'prasada', label: 'Prasada and meals', icon: 'meal', match: ['/temple/prasada', '/temple/kitchen'], links: [
+    ...(caps.prasada ? [{ label: 'Counter and slots', href: '/temple/prasada', match: ['/temple/prasada/coupons', '/temple/prasada/issue'] },
+      { label: 'Setup and stock', href: '/temple/prasada/setup' }] : []),
+    ...(caps.kitchen ? [{ label: 'Kitchen production', href: '/temple/kitchen' }] : []),
   ] });
+  if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
   if (caps.devices) nav.push({ id: 'devices', label: 'Devices', icon: 'devices', href: '/temple/devices' });
   if (caps.policies) nav.push({ id: 'policies', label: 'Policies', icon: 'policy', href: '/temple/policies' });
   if (caps.audit) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', match: ['/audit'], links: [
@@ -127,6 +130,17 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   if (caps.accommodation) {
     cards.push({ id: 'accommodation', href: '/temple/accommodation', title: 'Accommodation', description: 'Rooms by night, bookings, check-in, check-out and cancellations.', art: 'module-6', icon: 'bed' });
     steps.push(['/temple/accommodation', 'Open the front desk', 'Today\'s arrivals, guests in house and departures; book rooms by date.']);
+  }
+  if (caps.housekeeping && !caps.accommodation) {
+    cards.push({ id: 'housekeeping', href: '/temple/accommodation/housekeeping', title: 'Housekeeping', description: 'Turnover and maintenance tasks, cleaning, inspection and room readiness.', icon: 'bed' });
+    steps.push(['/temple/accommodation/housekeeping', 'Open the task queue', 'Claim a room to clean, mark it cleaned, and wait for inspection.']);
+  }
+  if (caps.kitchen) {
+    cards.push({ id: 'kitchen', href: '/temple/kitchen', title: 'Kitchen production', description: 'Ingredient lots, production plans and batches, best-before and wastage.', icon: 'meal' });
+    steps.push(['/temple/kitchen', 'Plan production', 'Plan a slot, record batches from stock lots, and reconcile served and wasted.']);
+  }
+  if (caps.hospitalityAccounts) {
+    cards.push({ id: 'hospitality-accounts', href: '/temple/hospitality-accounts', title: 'Hospitality accounts', description: 'Journal of payments, refunds, deposits and settlements; exceptions and exports.', icon: 'finance' });
   }
   if (caps.prasada) {
     cards.push({ id: 'prasada', href: '/temple/prasada', title: 'Prasada and meals', description: 'Service slots, coupons and counter serving with quantity limits.', icon: 'meal' });

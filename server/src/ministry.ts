@@ -40,7 +40,8 @@ export function ministryNav(a: MinistryAssignment, caps: { districts: boolean; r
     ...(caps.publish ? [{ label: 'Publish a definition', href: '/ministry/catalogue/publish' }] : []),
   ] });
   if (caps.funds) nav.push({ id: 'funds', label: 'Fund collection', icon: 'finance', href: '/ministry/funds', match: ['/ministry/funds'] });
-  if (caps.hospitality) nav.push({ id: 'hospitality', label: 'Accommodation and prasada', icon: 'bed', href: '/ministry/hospitality', match: ['/ministry/hospitality'] });
+  if (caps.hospitality) nav.push({ id: 'hospitality', label: 'Accommodation and prasada', icon: 'bed', match: ['/ministry/hospitality'], links: [
+    { label: 'Oversight', href: '/ministry/hospitality', match: [] }, { label: 'Pilot rules HX-1 to HX-8', href: '/ministry/hospitality/rules' } ] });
   const others = allowed.filter(m => ['inspections', 'finance', 'governance', 'performance'].includes(m.id));
   if (others.length) nav.push({ id: 'modules', label: 'Oversight modules', icon: 'modules', links: others.map(m => ({ label: m.title, href: m.href })) });
   if (allowed.some(m => m.id === 'audit')) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', href: '/audit', match: ['/audit'] });

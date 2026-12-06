@@ -31,7 +31,9 @@ export class Retry extends Error {}
 // Reasons returned as-is on 403 (none reveals another temple's data); other 403s are reported as permission_denied.
 const explicit = new Set(['self_witness_refused', 'self_review_refused', 'witness_not_eligible', 'witness_already_signed', 'fresh_verification_required', 'stale_verification',
   'donor_purpose_required', 'counter_assignment_required', 'self_custody_refused', 'not_current_custodian', 'self_transfer_refused', 'not_transfer_recipient',
-  'self_valuation_refused', 'self_verification_refused']);
+  'self_valuation_refused', 'self_verification_refused',
+  // Counter printing (hospitality slips): the counter and printer refusals name what to fix, as ticket printing does.
+  'counter_not_assigned', 'counter_mismatch', 'printer_not_assigned']);
 export const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 export const keyPattern = /^[A-Za-z0-9_-]{8,80}$/;
 export const dayPattern = /^\d{4}-\d{2}-\d{2}$/;

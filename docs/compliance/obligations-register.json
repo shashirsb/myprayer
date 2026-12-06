@@ -1,7 +1,7 @@
 {
  "register": "MyPrayer obligations and controls register",
- "version": "0.3.1",
- "updated": "2026-12-06",
+ "version": "0.3.2",
+ "updated": "2026-12-07",
  "purpose": "Tracks legal and departmental obligations that MyPrayer controls are mapped to. It makes NO claim of government compliance or pilot readiness. Sources marked verified were read on the stated date from the stated URL; court-order status (stays, later orders, appeals) is unverified for every case. Formal verification and departmental confirmation happen after the complete build.",
  "classifications": [
   "department-wide-control",
@@ -224,7 +224,7 @@
     "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
    },
    "owner": "Project owner (scope); engineering (implementation)",
-   "implementation": "Access-side events are implemented (evidence log with actor, role, assignment, scope, outcome, policy version, prior/next hash). Transaction fields (receipt number, mode, amount) await the ticketing module. Fund collection events carry receipt number, mode, amount (paise), counter, cashier, approver and every refusal (server/src/funds.ts, hundi.ts); no deletion path exists. Accommodation and prasada events (branch accommodation-food) carry booking/coupon number, mode, amount (paise), counter, actor, approver, refund due and every refusal (server/src/accommodation.ts, prasada.ts); guest names and phones never enter evidence or the mart",
+   "implementation": "Access-side events are implemented (evidence log with actor, role, assignment, scope, outcome, policy version, prior/next hash). Transaction fields (receipt number, mode, amount) await the ticketing module. Fund collection events carry receipt number, mode, amount (paise), counter, cashier, approver and every refusal (server/src/funds.ts, hundi.ts); no deletion path exists. Accommodation and prasada events (branch accommodation-food) carry booking/coupon number, mode, amount (paise), counter, actor, approver, refund due and every refusal (server/src/accommodation.ts, prasada.ts), plus housekeeping, kitchen stock and wastage, payment orders and callbacks, journal postings and exports, guest-ID capture and reveal (without values), slip prints and reprint decisions, and pilot-rule versions; guest names and phones never enter evidence or the mart",
    "implementationState": "partial",
    "tests": [
     "server/test/evidence.test.ts",
@@ -790,7 +790,7 @@
     "note": "Not verified"
    },
    "owner": "Project owner",
-   "implementation": "Biometric material and credentials are kept out of audit events and tested; retention, consent notice, data-subject processes and legal basis are undecided. Accommodation guests: name and phone only (no identity document, HX-3), masked in lists and Ministry views, shown in full only to the temple front desk; never in evidence, logs or the mart (checked against local ClickHouse in server/dev/mongo-hospitality-check.ts)",
+   "implementation": "Biometric material and credentials are kept out of audit events and tested; retention, consent notice, data-subject processes and legal basis are undecided. Accommodation guests: name and phone, masked in lists and Ministry views, shown in full only to the temple front desk. Identity documents (server/src/guest-id.ts): captured only under a departmentally approved HX-3 version naming document types, mandatory fields, purpose and retention; until then live capture is off and development accepts synthetic SYN-prefixed fixtures only. Numbers are sealed (AES-256-GCM, key MYPRAYER_GUEST_ID_KEY), lists show type and last four only, reveal needs room.guest.id.reveal and a reason and is evidenced without the value, records are erased after the approved retention. No ID number or image in evidence, logs, receipts, slips, screenshots or the mart (checked against local ClickHouse in server/dev/mongo-hospitality-check.ts and by the browser journey's screenshot guard)",
    "implementationState": "partial",
    "tests": [
     "server/test/evidence.test.ts::credentials, government-ID values and biometric material are rejected"
@@ -1237,6 +1237,43 @@
    "evidence": [],
    "postBuildReview": "required",
    "note": "Unit-tested with in-memory stores; the packaged script now covers real-MongoDB idempotency and atomicity but has not been run. The idle timeout is unset until an operator configures it; a configured value is in force but not governance-approved, and the proposed 900 seconds is not applied."
+  },
+  {
+   "id": "ENG-hospitality-pilot-rules",
+   "category": "governance",
+   "classification": "engineering-recommendation",
+   "title": "Accommodation and prasada pilot rules HX-1 … HX-8 are recorded departmental decisions before production use",
+   "requirement": "Each pilot rule moves from engineering default to a versioned proposal, an independent review, and a recorded departmental decision with order reference, order date and issuing authority; production activation, live guest-ID capture, live payments and live accounts posting stay off until the matching rules (and FX-1) are approved",
+   "source": {
+    "instrument": "Engineering recommendation (the project blueprint and roles blueprint documents were not available in the repository or project files)",
+    "issuingAuthority": "Project owner",
+    "reference": "docs/modules/accommodation-prasada.md, Departmental decisions needed",
+    "url": null,
+    "verified": false,
+    "verifiedOn": null,
+    "verifiedHow": "Not verified. No departmental decision has been recorded; none is claimed"
+   },
+   "applicability": {
+    "scope": "Not yet determined",
+    "confirmed": false
+   },
+   "effective": {
+    "from_": null
+   },
+   "currentStatus": {
+    "stayOrSupersession": "pending-verification",
+    "note": "All eight rules pending departmental decision"
+   },
+   "owner": "Project owner",
+   "implementation": "server/src/pilot-rules.ts (propose/review/decide, versioned, one open version per rule, supersession), gates in hospitality-core.ts (pilot_rules_pending), guest-id.ts (HX-3), main.ts (live payment provider and accounts destination not wired outside development)",
+   "implementationState": "partial",
+   "tests": [
+    "server/test/hospitality-governance.test.ts",
+    "server/dev/mongo-hospitality-check.ts::pilot rules"
+   ],
+   "evidence": [],
+   "postBuildReview": "required",
+   "note": "Approval authority modelled as a Ministry registry.approve holder with a current authority instrument and jurisdiction over the pilot district, distinct from proposer and reviewer; the department must confirm this authority."
   }
  ]
 }

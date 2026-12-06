@@ -49,8 +49,8 @@ import { makeFundAlerts } from './fund-alerts.ts';
 import { makeFundBooks, migrateFunds } from './fund-books.ts';
 import { makeHundi } from './hundi.ts';
 import { mongoHospitality } from './hospitality-mongo.ts';
-import { makeAccommodation } from './accommodation.ts';
-import { makePrasada } from './prasada.ts';
+import { makeHospitalityServices } from './hospitality-services.ts';
+import { localAccountsSandbox } from './hospitality-accounts.ts';
 
 function required(name: string) {
   const value = process.env[name];
@@ -162,7 +162,18 @@ async function launch() {
     // Wired only when explicitly enabled and never in production; each temple still needs a Ministry two-person activation per module.
     if (process.env.MYPRAYER_HOSPITALITY === 'enabled' && mode === 'production') throw new Error('Accommodation and prasada are not allowed in production before policy sign-off');
     const hospitalityStore = process.env.MYPRAYER_HOSPITALITY === 'enabled' ? await mongoHospitality(database, evidence) : undefined;
-    const hospitality = hospitalityStore ? { accommodation: makeAccommodation(hospitalityStore, access, { registry: registryStore }), prasada: makePrasada(hospitalityStore, access, { registry: registryStore }) } : undefined;
+    // Online payment: only the local test provider with the payment simulator (development/staging); no live provider is configured (HX-7).
+    // Accounts: the local sandbox destination in development only; the departmental destination is not supplied (FX-1).
+    // Guest ID: a 32-byte sealing key from MYPRAYER_GUEST_ID_KEY (base64) is required outside development; development may use a throwaway
+    // key and the synthetic ID policy. Live capture outside development needs an approved HX-3 version.
+    const guestIdKey = process.env.MYPRAYER_GUEST_ID_KEY ? Buffer.from(process.env.MYPRAYER_GUEST_ID_KEY, 'base64') : undefined;
+    if (hospitalityStore && mode !== 'development' && guestIdKey?.length !== 32) throw new Error('MYPRAYER_GUEST_ID_KEY (32 bytes, base64) is required for accommodation outside development');
+    const hospitality = hospitalityStore ? makeHospitalityServices(hospitalityStore, access, { registry: registryStore, production: mode === 'production',
+      onlinePayments: simulator && !!process.env.MYPRAYER_PAYMENT_SECRET, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET, refunds: simulator ? localRefundProvider() : undefined, simulator,
+      destination: mode === 'development' ? localAccountsSandbox() : undefined, guestIdKey, syntheticIdPolicy: mode === 'development', devices,
+      adapter: printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter,
+      printVerification: (session, station) => access.requirePrintVerification(session, station) }) : undefined;
+    if (hospitality) setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,

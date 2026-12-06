@@ -21,6 +21,10 @@ export type HospitalityOptions = {
   clock?: () => Date;
   registry: { temple(id: string): Promise<TempleRecord | null>; list?(scope: RegistryScope): Promise<TempleRecord[]> };
   policy?: HospitalityPolicy;
+  // Production gate: no temple activates a module until every pilot rule HX-1 … HX-8 has a recorded departmental approval for its district.
+  production?: boolean;
+  // Online payment through the provider seam (src/hospitality-payments.ts): on only where a provider is configured (development: local test provider).
+  onlinePayments?: boolean;
 };
 export { FundRefusal as Refusal, Retry, dayPattern, refPattern, text, uuidPattern };
 export const codePattern = /^[A-Z0-9][A-Z0-9-]{1,23}$/;
@@ -136,6 +140,11 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
           throw new FundRefusal('change_already_decided', 409);
         }
         if (decision === 'approve') {
+          if (options.production && change.to === 'active') {
+            const pending = (await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' })).map(r => r.rule);
+            const missing = hospitalityPending.map(r => r.id).filter(id => !pending.includes(id));
+            if (missing.length) throw new FundRefusal('pilot_rules_pending', 409, { missing: missing.join(',') });
+          }
           const current = await tx.get('modules', change.moduleKey);
           if ((current?.version ?? 0) !== change.baseVersion || (current?.state ?? 'not_requested') !== change.from) throw new FundRefusal('module_changed_since_proposal', 409);
           const next = { state: change.to, version: change.baseVersion + 1, updatedAt: at, lastChangeId: change.id };
@@ -214,14 +223,14 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
           store.find('nights', { institution: t.id, date: today }, 500), store.find('bookings', { institution: t.id }, 20000),
           store.find('slots', { institution: t.id, date: today }, 500), store.find('coupons', { institution: t.id, date: today }, 20000)]);
         const sum = (list: { amountMinor: number }[]) => list.reduce((s, x) => s + x.amountMinor, 0);
-        const live = bookings.filter(b => b.status !== 'cancelled');
+        const live = bookings.filter(b => b.status !== 'cancelled' && b.status !== 'expired');
         return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, modules: { accommodation, prasada },
           pending: { accommodation: changes.find(c => c.module === 'accommodation') ?? null, prasada: changes.find(c => c.module === 'prasada') ?? null },
           accommodation: { units: types.reduce((s, x) => s + x.units, 0), occupiedTonight: nights.reduce((s, n) => s + n.booked, 0), blockedTonight: nights.reduce((s, n) => s + n.blocked, 0),
-            bookings: live.length, inHouse: live.filter(b => b.status === 'checked_in').length, cancelled: bookings.length - live.length, collectedMinor: sum(live.filter(b => b.payment)),
+            bookings: live.length, inHouse: live.filter(b => b.status === 'checked_in').length, cancelled: bookings.length - live.length, collectedMinor: sum(live.filter(b => b.payment && b.status !== 'awaiting_payment')),
             refundDueMinor: bookings.reduce((s, b) => s + (b.cancelled?.refundDueMinor ?? 0), 0) },
           prasada: { capacityToday: slots.reduce((s, x) => s + x.capacity, 0), allocatedToday: slots.reduce((s, x) => s + x.allocated, 0), fulfilledToday: slots.reduce((s, x) => s + x.fulfilled, 0),
-            coupons: coupons.filter(c => c.status !== 'cancelled').length, collectedMinor: sum(coupons.filter(c => c.payment && c.status !== 'cancelled')) } };
+            coupons: coupons.filter(c => c.status !== 'cancelled' && c.status !== 'expired').length, collectedMinor: sum(coupons.filter(c => c.payment && c.status !== 'cancelled' && c.status !== 'expired' && c.status !== 'awaiting_payment')) } };
       }));
       await store.record(core.event(op, 'allowed', undefined, op.actor.assignment!.institution, { stateScope: scope.stateScope, ...(scope.jurisdiction ? { scopeJurisdiction: scope.jurisdiction } : {}), temples: rows.length }));
       const a = op.actor.assignment!;

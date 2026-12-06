@@ -59,8 +59,8 @@ import { makeFundAlerts } from '../src/fund-alerts.ts';
 import { makeFundBooks } from '../src/fund-books.ts';
 import { demoFundSeedAllowed, seedFunds, syntheticCameraVerifier } from './fund-demo.ts';
 import { memoryHospitality } from './hospitality.ts';
-import { makeAccommodation } from '../src/accommodation.ts';
-import { makePrasada } from '../src/prasada.ts';
+import { makeHospitalityServices } from '../src/hospitality-services.ts';
+import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
 
 export const demoLogin = 'demo';
 export const demoPhone = 'demo-000001';
@@ -329,10 +329,16 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   }
   // Accommodation and food/prasada over the same evidence log and write queue (pilot-default policy; modules off until the Ministry activates them).
   const hospitalityStore = memoryHospitality(evidence, registryStore.serial, clock);
-  const hospitalityOptions = { clock, registry: registryStore };
-  const hospitality = { accommodation: makeAccommodation(hospitalityStore, access, hospitalityOptions), prasada: makePrasada(hospitalityStore, access, hospitalityOptions) };
+  // Online payments use the local test provider only (per-process secret, simulator, a separate local refund provider: no money moves);
+  // accounts go to the local sandbox destination; guest IDs use the synthetic fixture policy with a throwaway sealing key.
+  const hospitalityRefunds = localRefundProvider();
+  const accountsSandbox = localAccountsSandbox();
+  const hospitalityPaymentSecret = randomBytes(32).toString('hex');
+  const hospitality = makeHospitalityServices(hospitalityStore, access, { clock, registry: registryStore, onlinePayments: true, paymentSecret: hospitalityPaymentSecret,
+    refunds: hospitalityRefunds, simulator: true, destination: accountsSandbox, guestIdKey: randomBytes(32), syntheticIdPolicy: true, devices,
+    adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station) });
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds, hospitality);
-  return { hospitalityStore, hospitality, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
+  return { hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {
@@ -347,6 +353,8 @@ export async function startDemo(env: Record<string, string | undefined> = proces
   const demo = await createDemo(env, 'http://localhost:' + port);
   // Periodic fund jobs, as in a deployment: alert escalation sweep and cleanup of unreferenced photo objects.
   setInterval(() => { void demo.funds.alerts.sweep().catch(() => undefined); void demo.funds.images.sweep().catch(() => undefined); }, 60_000).unref();
+  // Hospitality sweeps: expired online payment orders release their rooms or places; guest IDs past retention are erased.
+  setInterval(() => { void demo.hospitality.sweep().catch(() => undefined); }, 30_000).unref();
   await new Promise<void>((resolve, reject) => {
     const server: Server = demo.server;
     server.once('error', reject);

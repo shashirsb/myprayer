@@ -1,0 +1,76 @@
+// JSON endpoints for the module 6 operations added after the pilot (housekeeping, kitchen, online payments, accounts, guest ID, slips and
+// the pilot rules). Each service authorizes; this table only maps a path to a call and to the drawer or page to refresh afterwards.
+import type { HospitalityServices } from './hospitality-services.ts';
+import { AccessError } from './access.ts';
+import { bookingUrl, couponUrl, prasadaUrl } from './hospitality-view.ts';
+
+export const housekeepingUrl = '/temple/accommodation/housekeeping';
+export const taskUrl = (id: string) => housekeepingUrl + '/tasks/' + encodeURIComponent(id);
+export const roomUrl = (id: string) => housekeepingUrl + '/rooms/' + encodeURIComponent(id);
+export const kitchenUrl = '/temple/kitchen';
+export const kitchenStockUrl = '/temple/kitchen/stock';
+export const planUrl = (id: string) => '/temple/kitchen/plans/' + encodeURIComponent(id);
+export const newPlanUrl = (slot: string, day: string) => '/temple/kitchen/plans/new?slot=' + encodeURIComponent(slot) + '&day=' + encodeURIComponent(day);
+export const hospitalityAccountsUrl = '/temple/hospitality-accounts';
+export const pilotRulesUrl = '/ministry/hospitality/rules';
+export const pilotRuleUrl = (rule: string, jurisdiction?: string) => pilotRulesUrl + '/' + encodeURIComponent(rule) + (jurisdiction ? '?jurisdiction=' + encodeURIComponent(jurisdiction) : '');
+const targetUrl = (kind: string, id: string) => kind === 'coupon' ? couponUrl(id) : bookingUrl(id);
+
+type Body = Record<string, unknown>;
+type Reply = { status: number; body: Record<string, unknown> };
+type Handler = (h: HospitalityServices, session: string, body: Body) => Promise<Reply>;
+const ok = (status: number, body: Record<string, unknown>): Reply => ({ status, body });
+
+export const hospitalityRoutes: Record<string, Handler> = {
+  // Housekeeping
+  '/v1/accommodation/rooms': async (h, s, b) => ok(201, { room: await h.housekeeping.registerRoom(s, b), drawerUrl: housekeepingUrl }),
+  '/v1/housekeeping/tasks/assign': async (h, s, b) => { const task = await h.housekeeping.assign(s, b); return ok(200, { task, drawerUrl: taskUrl(task.id) }); },
+  '/v1/housekeeping/tasks/start': async (h, s, b) => { const task = await h.housekeeping.start(s, b); return ok(200, { task, drawerUrl: taskUrl(task.id) }); },
+  '/v1/housekeeping/tasks/complete': async (h, s, b) => { const task = await h.housekeeping.complete(s, b); return ok(200, { task, drawerUrl: taskUrl(task.id) }); },
+  '/v1/housekeeping/tasks/inspect': async (h, s, b) => { const task = await h.housekeeping.inspect(s, b); return ok(200, { task, drawerUrl: taskUrl(task.id) }); },
+  '/v1/housekeeping/rooms/release': async (h, s, b) => { const room = await h.housekeeping.release(s, b); return ok(200, { room, drawerUrl: roomUrl(room.id) }); },
+  '/v1/housekeeping/rooms/fault': async (h, s, b) => { const task = await h.housekeeping.reportFault(s, b); return ok(201, { task, drawerUrl: roomUrl(task.roomId) }); },
+  '/v1/housekeeping/rooms/out-of-service': async (h, s, b) => { const room = await h.housekeeping.outOfService(s, b); return ok(200, { room, drawerUrl: roomUrl(room.id) }); },
+  '/v1/housekeeping/rooms/return': async (h, s, b) => { const room = await h.housekeeping.returnToService(s, b); return ok(200, { room, drawerUrl: roomUrl(room.id) }); },
+  // Kitchen
+  '/v1/kitchen/ingredients': async (h, s, b) => ok(201, { ingredient: await h.kitchen.createIngredient(s, b), drawerUrl: kitchenStockUrl }),
+  '/v1/kitchen/lots': async (h, s, b) => ok(201, { lot: await h.kitchen.receiveLot(s, b), drawerUrl: kitchenStockUrl }),
+  '/v1/kitchen/lots/discard': async (h, s, b) => ok(200, { lot: await h.kitchen.discardLot(s, b), drawerUrl: kitchenStockUrl }),
+  '/v1/kitchen/plans': async (h, s, b) => { const plan = await h.kitchen.createPlan(s, b); return ok(201, { plan, drawerUrl: planUrl(plan.id) }); },
+  '/v1/kitchen/batches': async (h, s, b) => { const batch = await h.kitchen.produce(s, b); return ok(201, { batch, drawerUrl: planUrl(batch.planId) }); },
+  '/v1/kitchen/wastage': async (h, s, b) => { const batch = await h.kitchen.recordWastage(s, b); return ok(200, { batch, drawerUrl: planUrl(batch.planId) }); },
+  '/v1/kitchen/plans/close': async (h, s, b) => { const plan = await h.kitchen.closePlan(s, b); return ok(200, { plan, drawerUrl: planUrl(plan.id) }); },
+  // Online payments (staff side; the provider callback is a separate server-to-server route)
+  '/v1/hospitality/payments/simulate': async (h, s, b) => {
+    if (!h.payments?.simulatorEnabled) throw new AccessError(404, 'not_found');
+    const result = await h.payments.simulate(s, b);
+    const order = typeof b.order === 'string' ? await h.payments.order(s, b.order) : null;
+    return ok(result.status, { ...result.body, ...(order ? { drawerUrl: targetUrl(order.target, order.targetId) } : {}) });
+  },
+  '/v1/hospitality/payments/refund-retry': async (h, s, b) => {
+    if (!h.payments) throw new AccessError(404, 'not_found');
+    return ok(200, { order: await h.payments.retryRefund(s, b), drawerUrl: hospitalityAccountsUrl });
+  },
+  // Accounts
+  '/v1/hospitality/accounts/deposits': async (h, s, b) => ok(201, { deposit: await h.accounts.recordDeposit(s, b), drawerUrl: hospitalityAccountsUrl }),
+  '/v1/hospitality/accounts/settlements': async (h, s, b) => ok(201, { settlement: await h.accounts.recordSettlement(s, b), drawerUrl: hospitalityAccountsUrl }),
+  '/v1/hospitality/accounts/exceptions/resolve': async (h, s, b) => ok(200, { exception: await h.accounts.resolveException(s, b), drawerUrl: hospitalityAccountsUrl }),
+  '/v1/hospitality/accounts/refunds/pay': async (h, s, b) => ok(200, { ...(await h.accounts.payRefund(s, b)), drawerUrl: hospitalityAccountsUrl }),
+  '/v1/hospitality/accounts/maps': async (h, s, b) => ok(201, { map: await h.accounts.proposeMap(s, b), drawerUrl: hospitalityAccountsUrl }),
+  '/v1/hospitality/accounts/maps/decide': async (h, s, b) => ok(200, { map: await h.accounts.decideMap(s, b), drawerUrl: hospitalityAccountsUrl }),
+  '/v1/hospitality/accounts/exports': async (h, s, b) => { const r = await h.accounts.exportEntries(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: hospitalityAccountsUrl }); },
+  // Guest ID (the response never carries the number except the explicit reveal)
+  '/v1/accommodation/guest-id': async (h, s, b) => { const r = await h.guestIds.capture(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: bookingUrl(String(b.booking)) }); },
+  '/v1/accommodation/guest-id/reveal': async (h, s, b) => ok(200, { ...(await h.guestIds.reveal(s, b)) }),
+  // Slips
+  '/v1/hospitality/slips/print': async (h, s, b) => { const r = await h.slips.printOriginal(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: targetUrl(r.job.kind, r.job.targetId) }); },
+  '/v1/hospitality/slips/retry': async (h, s, b) => { const r = await h.slips.retry(s, b); return ok(200, { ...r, drawerUrl: targetUrl(r.job.kind, r.job.targetId) }); },
+  '/v1/hospitality/slips/reprints': async (h, s, b) => { const r = await h.slips.requestReprint(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: targetUrl(r.reprint.kind, r.reprint.targetId) }); },
+  '/v1/hospitality/slips/reprints/decide': async (h, s, b) => { const r = await h.slips.decideReprint(s, b); return ok(200, { ...r, drawerUrl: targetUrl(r.reprint.kind, r.reprint.targetId) }); },
+  '/v1/hospitality/slips/reprints/print': async (h, s, b) => { const r = await h.slips.printReprint(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: targetUrl(r.job.kind, r.job.targetId) }); },
+  // Pilot rules (Ministry)
+  '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },
+  '/v1/hospitality/rules/review': async (h, s, b) => { const v = await h.rules.review(s, b); return ok(200, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },
+  '/v1/hospitality/rules/decide': async (h, s, b) => { const v = await h.rules.decide(s, b); return ok(200, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },
+};
+export { prasadaUrl };

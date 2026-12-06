@@ -1,0 +1,299 @@
+// Module 6 operations screens: housekeeping (room board, task queue, room and task drawers), kitchen production (plans, batches, stock
+// lots, wastage), hospitality accounts (journal, deposits, settlements, exceptions, account map, export), the Ministry pilot-rules page
+// (HX-1 … HX-8 proposal, review and recorded departmental decision) and the extra sections of the booking and coupon drawers (online
+// payment, guest ID, printed slips). Forms submit through drawer.js; every action is authorized by its service.
+import { AccessError } from './access.ts';
+import { drawer, escapeHtml } from './drawer.ts';
+import type { Panel } from './drawer.ts';
+import { rupees } from './fund-policy.ts';
+import { housekeepingUrl, hospitalityAccountsUrl, kitchenStockUrl, kitchenUrl, newPlanUrl, pilotRuleUrl, pilotRulesUrl, planUrl, roomUrl, taskUrl } from './hospitality-http.ts';
+import type { HospitalityServices } from './hospitality-services.ts';
+import type { Coupon, HousekeepingTask, Room, RoomBooking } from './hospitality-store.ts';
+import { form, hidden, historyList, input, ist, key, money, reason, select } from './hospitality-view.ts';
+import { hospitalityPolicy } from './hospitality-policy.ts';
+import { chip, section, table } from './layout.ts';
+
+const e = escapeHtml;
+type Caps = { housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean };
+type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
+// A section the reader is not allowed to see is left out (the service refused and evidenced it).
+async function optional<T>(run: () => Promise<T>): Promise<T | null> {
+  try { return await run(); } catch (error) { if (error instanceof AccessError) return null; throw error; }
+}
+const textarea = (name: string, label: string, attrs = '') => `<label>${e(label)} <textarea name="${e(name)}" ${attrs}></textarea></label>`;
+const roomChip = (s: Room['status']) => s === 'ready' ? chip('Ready', 'ok') : s === 'occupied' ? chip('Occupied', 'neutral') : s === 'dirty' ? chip('Dirty', 'warn')
+  : s === 'cleaning' ? chip('Cleaning', 'warn') : s === 'inspection' ? chip('Awaiting inspection', 'warn') : s === 'maintenance' ? chip('Maintenance', 'danger') : chip('Out of service', 'danger');
+const taskChip = (t: HousekeepingTask) => t.status === 'open' ? chip('Open', 'warn') : t.status === 'assigned' ? chip('Assigned', 'warn') : t.status === 'in_progress' ? chip('In progress', 'warn')
+  : t.status === 'cleaned' ? chip('Cleaned, awaiting inspection', 'warn') : t.status === 'passed' ? chip('Passed', 'ok') : t.status === 'failed' ? chip('Failed', 'danger')
+  : t.status === 'resolved' ? chip('Resolved', 'ok') : chip('Cancelled', 'neutral');
+
+// ---------------- Housekeeping ----------------
+type HousekeepingView = Awaited<ReturnType<HospitalityServices['housekeeping']['overview']>>;
+function housekeepingPage(v: HousekeepingView, templeName: string) {
+  const counts = Object.entries(v.counts).map(([k, n]) => `<li data-room-count="${e(k)}">${e(k.replace('_', ' '))}: <strong>${n}</strong></li>`).join('');
+  const board = table({ caption: 'Rooms', head: ['Room', 'Type', 'Status', 'Note'], attrs: 'data-rooms',
+    rows: v.rooms.map(r => [`<a data-opens-drawer href="${e(roomUrl(r.id))}" data-room="${e(r.label)}">${e(r.label)}</a>`, e(r.roomTypeName), `<span data-room-status="${e(r.label)}:${r.status}">${roomChip(r.status)}</span>`,
+      r.outOfService ? `Out of service ${e(r.outOfService.from)} → ${e(r.outOfService.to)}` : r.fault ? 'Fault reported' : '']), empty: 'No rooms registered yet. The executive officer registers each room of a room type.' });
+  const queue = table({ caption: 'Task queue', head: ['Room', 'Task', 'Status', 'Assigned', 'Raised'], attrs: 'data-task-queue',
+    rows: v.tasks.map(t => [`<a data-opens-drawer href="${e(taskUrl(t.id))}" data-task="${e(t.roomLabel)}:${t.kind}">${e(t.roomLabel)}</a>`, t.kind === 'turnover' ? 'Turnover cleaning' : 'Maintenance',
+      taskChip(t), e(t.assignedTo === v.personId ? 'you' : t.assignedTo ?? '—'), e(ist(t.createdAt))]), empty: 'No open tasks.' });
+  const register = v.can.register && v.roomTypes.length ? section('Register a room', form('/v1/accommodation/rooms', 'room-register', select('roomType', 'Room type', v.roomTypes.map(t => [t.id, `${t.name} (${t.units} rooms)`])) +
+    input('label', 'Room number or label', 'required maxlength="16" pattern="[A-Za-z0-9 ./-]{1,16}"'), 'Register room', true)) : '';
+  return drawer({ id: 'page-title', title: 'Housekeeping', subtitle: `${templeName} · ${v.today} (IST)`, close: '/temple', back: '/temple/accommodation', backLabel: 'Accommodation',
+    body: `<p class="note">A check-out creates one turnover task per room. A housekeeper claims and cleans it; a supervisor (not the cleaner) inspects it; a room is released for sale as ready only after inspection and with no open task.</p>` +
+      `<ul class="counts" data-room-counts>${counts}</ul>` + section('Task queue', queue) + section('Room board', board) + register +
+      (v.done.length ? section('Recently completed', table({ caption: 'Completed tasks', head: ['Room', 'Task', 'Outcome', 'When'], rows: v.done.map(t => [e(t.roomLabel), e(t.kind), taskChip(t), e(ist(t.updatedAt))]), empty: '' })) : '') });
+}
+function taskDrawer(v: HousekeepingView, t: HousekeepingTask) {
+  const mine = t.assignedTo === v.personId;
+  const actions = [
+    (t.status === 'open' || t.status === 'failed' || (t.status === 'assigned' && !t.assignedTo)) && v.can.work ? form('/v1/housekeeping/tasks/assign', 'task-claim', hidden('task', t.id), 'Claim this task') : '',
+    (t.status === 'open' || t.status === 'assigned' || t.status === 'failed') && v.can.supervise ? form('/v1/housekeeping/tasks/assign', 'task-assign', hidden('task', t.id) + input('to', 'Assign to (person ID of a housekeeper)', 'required maxlength="80"'), 'Assign', true) : '',
+    t.status === 'assigned' && mine && v.can.work ? form('/v1/housekeeping/tasks/start', 'task-start', hidden('task', t.id), 'Start cleaning') : '',
+    t.status === 'in_progress' && mine && v.can.work ? form('/v1/housekeeping/tasks/complete', 'task-complete', hidden('task', t.id) + input('note', 'Note (optional)', 'maxlength="200"'), 'Mark cleaned') : '',
+    t.status === 'cleaned' && v.can.supervise ? (t.cleanedBy === v.personId ? '<p data-own-cleaning>You cleaned this room; another supervisor inspects it.</p>'
+      : form('/v1/housekeeping/tasks/inspect', 'task-pass', hidden('task', t.id) + hidden('result', 'pass') + input('note', 'Inspection note', 'minlength="3" maxlength="200" required'), 'Pass inspection')
+        + form('/v1/housekeeping/tasks/inspect', 'task-fail', hidden('task', t.id) + hidden('result', 'fail') + input('note', 'What must be redone', 'minlength="3" maxlength="200" required'), 'Fail inspection', true)) : '',
+    t.kind === 'maintenance' && t.status !== 'resolved' && t.status !== 'cancelled' && v.can.supervise && t.status === 'cleaned' ? '' : '',
+  ].join('');
+  return drawer({ id: 'task-title', title: t.kind === 'turnover' ? 'Turnover task' : 'Maintenance task', subtitle: 'Room ' + t.roomLabel, close: housekeepingUrl,
+    body: `<dl data-task-status="${e(t.status)}"><dt>Status</dt><dd>${taskChip(t)}</dd><dt>Assigned</dt><dd>${e(t.assignedTo ?? '—')}</dd>` +
+      (t.cleanedBy ? `<dt>Cleaned by</dt><dd>${e(t.cleanedBy)}</dd>` : '') + (t.note ? `<dt>Note</dt><dd>${e(t.note)}</dd>` : '') + `</dl>${actions}<h3>History</h3>${historyList(t.history)}` });
+}
+function roomDrawer(v: HousekeepingView, r: Room) {
+  const open = v.tasks.filter(t => t.roomId === r.id);
+  const actions = [
+    r.status === 'inspection' && !open.length && v.can.release ? form('/v1/housekeeping/rooms/release', 'room-release', hidden('room', r.id) + '<p class="consequence">The room becomes available for the next check-in.</p>', 'Release as ready') : '',
+    r.status !== 'out_of_service' && r.status !== 'occupied' && v.can.report ? form('/v1/housekeeping/rooms/fault', 'room-fault', hidden('room', r.id) + input('note', 'Fault', 'minlength="5" maxlength="200" required'), 'Report fault', true) : '',
+    r.status !== 'out_of_service' && r.status !== 'occupied' && v.can.release ? form('/v1/housekeeping/rooms/out-of-service', 'room-oos', hidden('room', r.id) + input('from', 'From (IST)', 'type="date" required') +
+      input('to', 'Until (IST, not included)', 'type="date" required') + reason() + '<p class="consequence">The room is withheld from sale on these nights (refused if every room of the type is already booked).</p>', 'Take out of service', true) : '',
+    r.status === 'out_of_service' && v.can.release ? form('/v1/housekeeping/rooms/return', 'room-return', hidden('room', r.id) + '<p class="consequence">Remaining nights are released; the room goes to inspection before sale.</p>', 'Return to service') : '',
+  ].join('');
+  return drawer({ id: 'room-title', title: 'Room ' + r.label, subtitle: r.roomTypeName, close: housekeepingUrl,
+    body: `<dl data-room-detail="${e(r.label)}:${r.status}"><dt>Status</dt><dd>${roomChip(r.status)}</dd>` + (r.fault ? `<dt>Fault</dt><dd>${e(r.fault.note)}</dd>` : '') +
+      (r.outOfService ? `<dt>Out of service</dt><dd>${e(r.outOfService.from)} → ${e(r.outOfService.to)} · ${e(r.outOfService.reason)}</dd>` : '') +
+      `<dt>Open tasks</dt><dd>${open.length ? open.map(t => `<a data-opens-drawer href="${e(taskUrl(t.id))}">${e(t.kind)}</a>`).join(', ') : 'none'}</dd></dl>${actions}<h3>History</h3>${historyList(r.history)}` });
+}
+
+// ---------------- Kitchen ----------------
+type KitchenView = Awaited<ReturnType<HospitalityServices['kitchen']['overview']>>;
+function kitchenPage(v: KitchenView, templeName: string) {
+  const filter = `<form class="filters filters-inline" method="get" action="${kitchenUrl}"><label>Service date (IST) <input type="date" name="day" value="${e(v.date)}"></label><button type="submit" class="btn-secondary">Show</button></form>`;
+  const planned = new Set(v.plans.map(p => p.plan.slotId));
+  const plans = table({ caption: 'Production plans', head: ['Offering', 'Shift', 'Planned', 'Produced', 'Served', 'Wasted', 'On hand', 'Status'], numeric: [2, 3, 4, 5, 6], attrs: 'data-plans',
+    rows: v.plans.map(p => [`<a data-opens-drawer href="${e(planUrl(p.plan.id))}" data-plan="${e(p.plan.offeringName)}">${e(p.plan.offeringName)}</a>`, e(p.plan.shift), String(p.plan.plannedQty), String(p.produced),
+      String(p.served), String(p.wasted), `<span data-on-hand="${p.produced - p.served - p.wasted}">${p.produced - p.served - p.wasted}</span>`,
+      p.plan.status === 'closed' ? chip('Closed', p.plan.closed?.variance ? 'warn' : 'ok') : chip('Planned', 'neutral')]), empty: 'No production plans on this date.' });
+  const unplanned = v.slots.filter(s => !planned.has(s.id));
+  const slots = unplanned.length ? table({ caption: 'Slots without a plan', head: ['Offering', 'Window', 'Capacity', ''], numeric: [2], attrs: 'data-unplanned',
+    rows: unplanned.map(s => [e(s.offeringName), e(s.start + '–' + s.end), String(s.capacity), v.can.plan ? `<a data-opens-drawer href="${e(newPlanUrl(s.id, s.date))}" data-plan-slot="${e(s.offeringName)}">Plan production</a>` : '']), empty: '' }) : '';
+  const lots = table({ caption: 'Available stock lots', head: ['Ingredient', 'Lot', 'Remaining', 'Expires (IST)', 'Supplier'], numeric: [2], attrs: 'data-lots',
+    rows: v.lots.map(l => [e(l.ingredientName), e(l.lotCode), `${l.remaining} ${e(l.unit)}`, l.expiresOn < v.today ? chip(l.expiresOn + ' expired', 'danger') : e(l.expiresOn), e(l.supplier)]), empty: 'No stock received.' });
+  return drawer({ id: 'page-title', title: 'Kitchen production', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple/prasada', backLabel: 'Prasada and meals',
+    actions: v.can.stock || v.can.configure ? `<a class="button btn-secondary" data-opens-drawer href="${kitchenStockUrl}">Ingredients and stock</a>` : '',
+    body: `<p class="note">A plan sets the slot's capacity. Batches draw ingredients from the earliest-expiring lots and carry a best-before time (${hospitalityPolicy.kitchen.bestBeforeHours} h, pilot default). ` +
+      `Serving a coupon draws from unexpired batches first-expiring first, so every plate is traceable to its batch and lots. A plan closes when produced = served + wasted.</p>` +
+      filter + section('Production plans', plans) + (slots ? section('Slots without a plan', slots) : '') + section('Stock lots', lots) });
+}
+function kitchenStockDrawer(v: KitchenView) {
+  const ingredients = v.ingredients.map(i => [i.id, `${i.name} (${i.unit})`] as [string, string]);
+  const body = (v.can.stock || v.can.configure ? section('Add an ingredient', form('/v1/kitchen/ingredients', 'ingredient-create', input('code', 'Code (e.g. RICE)', 'required maxlength="24"') +
+      input('name', 'Name', 'required minlength="2" maxlength="80"') + select('unit', 'Unit', [['g', 'grams'], ['ml', 'millilitres'], ['piece', 'pieces']]), 'Add ingredient', true)) : '') +
+    (v.can.stock && ingredients.length ? section('Receive a stock lot', form('/v1/kitchen/lots', 'lot-receive', select('ingredient', 'Ingredient', ingredients) + input('lotCode', 'Lot or invoice code', 'required maxlength="40"') +
+      input('supplier', 'Supplier', 'required minlength="2" maxlength="80"') + input('quantity', 'Quantity received', 'type="number" min="1" required') + input('expiresOn', 'Use by (IST)', 'type="date" required'), 'Receive lot')) : '') +
+    (v.can.stock && v.lots.length ? section('Discard a lot', form('/v1/kitchen/lots/discard', 'lot-discard', select('lot', 'Lot', v.lots.map(l => [l.id, `${l.ingredientName} ${l.lotCode} (${l.remaining} ${l.unit})`])) + reason(), 'Discard remaining', true)) : '');
+  return drawer({ id: 'kitchen-stock-title', title: 'Ingredients and stock', subtitle: v.date, close: kitchenUrl, body: body || '<p>Stock is recorded by the kitchen lead.</p>' });
+}
+function newPlanDrawer(v: KitchenView, slotId: string) {
+  const slot = v.slots.find(s => s.id === slotId);
+  // The first row is required; spare rows may stay empty (they are skipped by the service).
+  const options = v.ingredients.map(x => `<option value="${e(x.id)}">${e(`${x.name} (${x.unit})`)}</option>`).join('');
+  const rows = [0, 1, 2, 3].map(i => `<div class="menu-row"><label>Ingredient ${i + 1} <select name="menu.${i}.ingredient"${i ? '' : ' required'}><option value="">${i ? '— none —' : 'Choose'}</option>${options}</select></label>` +
+    input(`menu.${i}.perUnit`, 'Per unit served', `type="number" min="1"${i ? '' : ' required'}`) + '</div>').join('');
+  const body = slot && v.can.plan ? form('/v1/kitchen/plans', 'plan-create', hidden('slot', slot.id) + `<p><strong>${e(slot.offeringName)}</strong> · ${e(slot.date)} ${e(slot.start + '–' + slot.end)} · ${slot.allocated} already issued</p>` +
+    select('shift', 'Shift', hospitalityPolicy.kitchen.shifts.map(s => [s, s[0].toUpperCase() + s.slice(1)])) + input('plannedQty', 'Planned quantity (becomes the slot capacity)', `type="number" min="${Math.max(slot.allocated, 1)}" required`) +
+    `<fieldset><legend>Menu (ingredients per unit)</legend>${rows}</fieldset>`, 'Create plan') : '<p>Planning needs the kitchen lead or executive officer role, and a slot on this date.</p>';
+  return drawer({ id: 'plan-new-title', title: 'Plan production', subtitle: slot?.offeringName ?? '', close: kitchenUrl, body });
+}
+function planDrawer(v: KitchenView, p: KitchenView['plans'][number]) {
+  const plan = p.plan, onHand = p.produced - p.served - p.wasted;
+  const batches = table({ caption: 'Batches', head: ['Batch', 'Produced', 'Served', 'Wasted', 'Best before', 'Lots'], numeric: [1, 2, 3], attrs: 'data-batches',
+    rows: p.batches.map(b => [`<span data-batch="${e(b.batchCode)}">${e(b.batchCode)}</span>`, String(b.producedQty), String(b.servedQty), String(b.wastedQty),
+      b.expired ? chip(ist(b.bestBefore) + ' passed', 'danger') : e(ist(b.bestBefore)), e(b.lotsUsed.map(l => l.lotCode).join(', '))]), empty: 'No batches yet.' });
+  const open = plan.status === 'planned';
+  const actions = (open && v.can.stock ? form('/v1/kitchen/batches', 'batch-produce', hidden('plan', plan.id) + input('quantity', `Quantity produced (planned ${plan.plannedQty}, produced ${p.produced})`, 'type="number" min="1" required') +
+      '<p class="consequence">Ingredients are drawn now from the earliest-expiring lots; refused if stock is short.</p>', 'Record batch') : '') +
+    (open && v.can.wastage && p.batches.some(b => b.remaining > 0) ? form('/v1/kitchen/wastage', 'batch-waste', select('batch', 'Batch', p.batches.filter(b => b.remaining > 0).map(b => [b.id, `${b.batchCode} (${b.remaining} left)`])) +
+      input('quantity', 'Quantity wasted', 'type="number" min="1" required') + reason('Reason (spoilage, best-before passed, spill…)'), 'Record wastage', true) : '') +
+    (open && v.can.plan ? form('/v1/kitchen/plans/close', 'plan-close', hidden('plan', plan.id) + `<p class="consequence">${onHand ? `${onHand} unit(s) are still on hand: serve or record them as wasted first.` : 'Reconciles produced, served and wasted against coupons served.'}</p>`, 'Close plan', true) : '');
+  return drawer({ id: 'plan-title', title: 'Production plan', subtitle: `${plan.offeringName} · ${plan.date} · ${plan.shift}`, close: kitchenUrl + '?day=' + encodeURIComponent(plan.date),
+    body: `<dl data-plan-status="${e(plan.status)}"><dt>Planned</dt><dd>${plan.plannedQty}</dd><dt>Produced / served / wasted</dt><dd data-reconcile="${p.produced}|${p.served}|${p.wasted}">${p.produced} / ${p.served} / ${p.wasted}</dd>` +
+      `<dt>Menu per unit</dt><dd>${e(plan.menu.map(m => `${m.ingredientName} ${m.perUnit} ${m.unit}`).join(', '))}</dd>` +
+      (plan.closed ? `<dt>Closed</dt><dd data-variance="${plan.closed.variance}">${e(ist(plan.closed.at))} · coupons served ${plan.closed.couponsServed} · variance ${plan.closed.variance}</dd>` : '') + `</dl>${batches}${actions}` });
+}
+
+// ---------------- Hospitality accounts ----------------
+type AccountsView = Awaited<ReturnType<HospitalityServices['accounts']['overview']>>;
+function accountsPage(v: AccountsView, templeName: string, retry: boolean) {
+  const filter = `<form class="filters filters-inline" method="get" action="${hospitalityAccountsUrl}"><label>From <input type="date" name="from" value="${e(v.from)}"></label><label>To <input type="date" name="to" value="${e(v.to)}"></label><button type="submit" class="btn-secondary">Show</button></form>`;
+  const tb = (rows: AccountsView['period']) => table({ caption: 'Trial balance', head: ['Account', 'Name', 'Debit', 'Credit', 'Balance'], numeric: [2, 3, 4], attrs: 'data-trial-balance',
+    rows: rows.rows.map(a => [`<code>${e(a.account)}</code>`, e(a.name), rupees(a.debitMinor), rupees(a.creditMinor), `<span data-balance="${e(a.account)}">${rupees(a.balanceMinor)}</span>`]), empty: "No entries." }) + `<p data-balanced="${rows.balanced}">${rows.balanced ? "Debits equal credits." : "Out of balance."}</p>`;
+  const entries = table({ caption: 'Journal entries', head: ['Posted', 'Kind', 'Source', 'Lines', 'Amount', 'Export'], numeric: [4], attrs: 'data-journal',
+    rows: v.entries.slice(0, 100).map(x => [e(ist(x.postedAt)), e(x.kind.replaceAll('_', ' ')), `<span data-source-key="${e(x.sourceKey)}">${e(x.refs.number ?? x.sourceKey)}</span>`,
+      e(x.lines.map(l => `${l.account} ${l.debitMinor ? 'Dr ' + rupees(l.debitMinor) : 'Cr ' + rupees(l.creditMinor)}`).join(' · ')), rupees(x.totalMinor), x.exportId ? chip('Exported', 'ok') : chip('Not exported', 'neutral')]), empty: 'No entries in this period.' });
+  const exceptions = table({ caption: 'Exceptions', head: ['Raised', 'Kind', 'Amount', 'Detail', 'Status', 'Action'], numeric: [2], attrs: 'data-exceptions',
+    rows: v.exceptions.slice(0, 50).map(x => [e(ist(x.raisedAt)), e(x.kind.replaceAll('_', ' ')), rupees(x.amountMinor), e(x.detail), x.status === 'open' ? chip('Open', 'danger') : chip('Resolved', 'ok'),
+      x.status === 'open' && x.kind === 'refund_failed' && retry && v.can.record ? form('/v1/hospitality/payments/refund-retry', 'refund-retry', hidden('order', x.sourceId), 'Retry refund', true)
+        : x.status === 'open' && x.kind === 'settlement_mismatch' && v.can.approve ? (x.raisedBy === v.personId ? 'Another approver resolves.' : form('/v1/hospitality/accounts/exceptions/resolve', 'exception-resolve', hidden('exception', x.id) +
+          select('clearTo', 'Clear suspense to', [['gatewayFees', 'Gateway fees'], ['accommodationIncome', 'Accommodation income'], ['prasadaIncome', 'Prasada income']]) + input('resolution', 'Resolution', 'minlength="5" maxlength="250" required'), 'Resolve', true))
+        : x.resolution ? e(x.resolution) : '']), empty: 'No exceptions.' });
+  const unsettled = v.unsettled.map(o => [o.id, `${o.number} · ${rupees(o.amountMinor)} · ${o.status}`] as [string, string]);
+  const pendingMap = v.maps.find(m => m.status === 'proposed');
+  const record = v.can.record ? section('Record a bank deposit', form('/v1/hospitality/accounts/deposits', 'deposit-record', select('holding', 'From', [['cashOnHand', 'Counter cash and slips'], ['settlementReceivable', 'Provider settlement receivable']]) +
+      input('reference', 'Bank deposit reference', 'required maxlength="64"') + input('amount', 'Amount (₹)', 'inputmode="decimal" required') + input('depositedOn', 'Deposited on (IST)', `type="date" required value="${e(v.to)}"`), 'Record deposit', true)) +
+    (unsettled.length ? section('Record a provider settlement', form('/v1/hospitality/accounts/settlements', 'settlement-record', input('reference', 'Settlement reference', 'required maxlength="64"') +
+      `<fieldset><legend>Orders settled</legend>${unsettled.map(([id, label]) => `<label><input type="checkbox" name="orders[]" value="${e(id)}" checked> ${e(label)}</label>`).join('')}</fieldset>` +
+      input('gross', 'Gross settled (₹)', 'inputmode="decimal" required') + input('fees', 'Provider fees (₹)', 'inputmode="decimal" value="0"') + input('settledOn', 'Settled on (IST)', `type="date" required value="${e(v.to)}"`) +
+      '<p class="consequence">A difference between expected (captured less refunded) and gross is posted to suspense and raised as an exception for an independent approver.</p>', 'Record settlement', true)) : '') +
+    section('Export to accounts', `<p>${v.unexported} entr${v.unexported === 1 ? 'y' : 'ies'} not yet exported. Destination: <strong data-destination="${e(v.destination ?? 'none')}">${e(v.destination ?? 'not configured')}</strong> · account map ${e(String(v.mapVersion))}.</p>` +
+      (v.destination ? form('/v1/hospitality/accounts/exports', 'accounts-export', hidden('requestKey', key('exp')), 'Export unexported entries', true) : '<p class="note">No accounts destination is configured (the departmental destination is not supplied: FX-1).</p>')) : '';
+  const map = section('Account map', `<p class="note">Pilot account codes are placeholders until the department supplies its chart of accounts (FX-1). A temple map is proposed by finance and approved by a different person.</p>` +
+    table({ caption: 'Accounts in use', head: ['Key', 'Code'], rows: Object.entries(v.accounts).map(([k, c]) => [e(k), `<code>${e(c)}</code>`]), empty: '' }) +
+    (pendingMap ? `<p data-pending-map>Version ${pendingMap.version} proposed by ${e(pendingMap.proposedBy)} (${e(pendingMap.destination)}).</p>` + (v.can.approve && pendingMap.proposedBy !== v.personId
+      ? form('/v1/hospitality/accounts/maps/decide', 'map-approve', hidden('map', pendingMap.id) + hidden('decision', 'approve') + reason(), 'Approve map') + form('/v1/hospitality/accounts/maps/decide', 'map-reject', hidden('map', pendingMap.id) + hidden('decision', 'reject') + reason(), 'Reject', true) : '')
+      : v.can.record ? form('/v1/hospitality/accounts/maps', 'map-propose', Object.entries(v.accounts).map(([k, c]) => input('accounts.' + k, k, `required maxlength="32" value="${e(c)}"`)).join('') +
+        select('destination', 'Destination', [['local-sandbox', 'Local sandbox (development)'], ['departmental', 'Departmental (not configured)']]) + reason(), 'Propose map', true) : ''));
+  const refundsDue = v.entries.filter(x => x.kind === 'refund_due');
+  return drawer({ id: 'page-title', title: 'Hospitality accounts', subtitle: `${templeName} · ${v.from} → ${v.to} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
+    body: `<p class="note">Every payment, refund, deposit and settlement of accommodation and prasada posts one balanced entry, idempotent by its source. Nothing is posted to a live ledger from here.</p>` +
+      filter + section('Trial balance (period)', tb(v.period)) + section('Exceptions', exceptions) + record + map +
+      (refundsDue.length && v.can.record ? section('Pay a counter refund', form('/v1/hospitality/accounts/refunds/pay', 'refund-pay', select('kind', 'For', [['booking', 'Booking'], ['coupon', 'Coupon']]) +
+        input('target', 'Booking or coupon ID', 'required maxlength="40"') + select('via', 'Paid by', [['cash', 'Cash at the counter'], ['bank', 'Bank transfer']]), 'Record refund paid', true)) : '') +
+      section('Journal', entries) });
+}
+
+// ---------------- Booking and coupon drawer extras ----------------
+async function paymentSection(h: HospitalityServices, session: string, target: RoomBooking | Coupon) {
+  if (target.payment?.mode !== 'online' || !h.payments) return '';
+  const order = await optional(() => h.payments!.order(session, (target.payment as { orderId: string }).orderId));
+  if (!order) return '';
+  const simulate = order.status === 'pending' && h.payments.simulatorEnabled
+    ? `<p class="note">Development only: the local test provider stands in for the guest's checkout. No real charge is made.</p>` +
+      form('/v1/hospitality/payments/simulate', 'payment-simulate-success', hidden('order', order.id) + hidden('outcome', 'captured'), 'Simulate successful payment') +
+      form('/v1/hospitality/payments/simulate', 'payment-simulate-fail', hidden('order', order.id) + hidden('outcome', 'failed'), 'Simulate failed payment', true) : '';
+  return section('Online payment', `<dl data-payment-order="${e(order.status)}"><dt>Order</dt><dd>${e(order.status.replaceAll('_', ' '))} · ${rupees(order.amountMinor)}</dd>` +
+    (order.status === 'pending' ? `<dt>Expires</dt><dd>${e(ist(order.expiresAt))}</dd>` : '') + (order.providerRef ? `<dt>Provider reference</dt><dd>${e(order.providerRef)}</dd>` : '') +
+    (order.refund ? `<dt>Refund</dt><dd data-refund-status="${e(order.refund.status)}">${e(order.refund.status)} · ${rupees(order.refund.amountMinor)}</dd>` : '') + `</dl>${simulate}`);
+}
+async function slipSection(h: HospitalityServices, session: string, kind: 'booking' | 'coupon', id: string) {
+  const s = await optional(() => h.slips.status(session, kind, id));
+  if (!s) return '';
+  const where = s.station ? (s.printers.length ? select('printer', 'Printer', s.printers.map(p => [p.id, p.name])) : '<p data-no-printer>No printer is assigned to your counter.</p>')
+    : input('counter', 'Counter ID', 'required maxlength="64"') + input('printer', 'Printer ID', 'required maxlength="64"');
+  const jobs = s.jobs.length ? `<ul data-slip-jobs>${s.jobs.map(j => `<li data-slip-job="${j.copy}:${e(j.status)}">Copy ${j.copy} (${e(j.source)}) · ${e(j.status.replaceAll('_', ' '))} · ${e(j.printerId)} · ${e(ist(j.updatedAt))}</li>`).join('')}</ul>` : '<p>No slip printed yet.</p>';
+  const open = s.reprints.find(r => r.pending);
+  const failed = s.jobs.find(j => j.copy === 1 && j.status === 'failed_no_paper');
+  const actions = (s.can.printOriginal ? form('/v1/hospitality/slips/print', 'slip-print', hidden('kind', kind) + hidden('target', id) + hidden('requestKey', key('slip')) + where, 'Print slip') : '') +
+    (s.can.retry && failed ? form('/v1/hospitality/slips/retry', 'slip-retry', hidden('job', failed.id) + where, 'Retry (no paper was produced)', true) : '') +
+    (s.can.requestReprint ? form('/v1/hospitality/slips/reprints', 'slip-reprint-request', hidden('kind', kind) + hidden('target', id) + reason('Why a reprint is needed'), 'Request reprint', true) : '') +
+    (open && open.status === 'pending' ? `<p data-reprint-pending>Reprint requested by ${e(open.requestedBy)}: ${e(open.reason)}</p>` + (s.can.decide
+      ? form('/v1/hospitality/slips/reprints/decide', 'slip-reprint-approve', hidden('reprint', open.id) + hidden('outcome', 'approved') + reason(), 'Approve reprint')
+        + form('/v1/hospitality/slips/reprints/decide', 'slip-reprint-reject', hidden('reprint', open.id) + hidden('outcome', 'rejected') + reason(), 'Reject', true)
+      : open.requestedBy === s.personId ? '<p>A different approver decides.</p>' : '') : '') +
+    (open && s.can.printReprint ? form('/v1/hospitality/slips/reprints/print', 'slip-reprint-print', hidden('reprint', open.id) + hidden('requestKey', key('rps')) + where, 'Print approved duplicate') : '');
+  return section('Printed slip', jobs + actions);
+}
+export async function bookingExtras(h: HospitalityServices, session: string, booking: RoomBooking) {
+  const id = await optional(() => h.guestIds.status(session, booking.id));
+  const guestId = !id ? '' : section('Guest ID', (id.record ? `<p data-guest-id="${e(id.record.status)}">${e(id.record.masked)} · purpose ${e(id.record.purpose)} · kept until ${e(id.record.retainUntil)} · rule ${e(id.record.ruleVersion)}</p>` : '') +
+    (!id.policy ? '<p class="note" data-guest-id-gated>ID capture is off: pilot rule HX-3 (document types, fields, purpose and retention) has no recorded departmental approval.</p>'
+      : id.can.capture ? form('/v1/accommodation/guest-id', 'guest-id-capture', hidden('booking', booking.id) + (id.policy.fixture ? '<p class="note">Development fixture policy: synthetic numbers only (they start with SYN).</p>' : '') +
+        select('docType', 'Document type', id.policy.docTypes.map(d => [d, d])) + input('number', 'Document number', 'required maxlength="24" spellcheck="false" autocomplete="off"') +
+        `<label><input type="checkbox" name="purposeAcknowledged" value="yes" required> The guest was told the purpose (${e(id.policy.purpose)}) and that it is kept until ${id.policy.retentionDays} days after check-out.</label>`, 'Record ID')
+      : '') +
+    (id.can.reveal ? form('/v1/accommodation/guest-id/reveal', 'guest-id-reveal', hidden('booking', booking.id) + input('reason', 'Reason to see the full number (recorded)', 'minlength="10" maxlength="200" required') +
+      '<output data-revealed-id></output>', 'Reveal number', true) : ''));
+  return (await paymentSection(h, session, booking)) + guestId + (await slipSection(h, session, 'booking', booking.id));
+}
+export async function couponExtras(h: HospitalityServices, session: string, coupon: Coupon) {
+  return (await paymentSection(h, session, coupon)) + (await slipSection(h, session, 'coupon', coupon.id));
+}
+
+// ---------------- Routing (temple and Ministry) ----------------
+export async function hospitalityTemplePage(h: HospitalityServices, session: string, caps: Caps, name: string, [a, b, c, d]: (string | undefined)[], query: URLSearchParams): Promise<Routed> {
+  if (a === 'accommodation' && b === 'housekeeping' && caps.housekeeping) {
+    const v = await h.housekeeping.overview(session);
+    const main = housekeepingPage(v, name);
+    if (!c) return { main };
+    if (c === 'tasks' && d) { const t = v.tasks.find(x => x.id === d) ?? v.done.find(x => x.id === d); return t ? { main, drawer: taskDrawer(v, t) } : null; }
+    if (c === 'rooms' && d) { const r = v.rooms.find(x => x.id === d); return r ? { main, drawer: roomDrawer(v, r) } : null; }
+    return null;
+  }
+  if (a === 'kitchen' && caps.kitchen) {
+    if (b === 'plans' && c && c !== 'new' && !d) {
+      const plan = await h.kitchen.overview(session, query.get('day'));
+      let found = plan.plans.find(p => p.plan.id === c);
+      let v = plan;
+      if (!found) {
+        // The plan may be on another date: look it up through the service's own read of that date.
+        for (const day of [query.get('day')].filter(Boolean)) { v = await h.kitchen.overview(session, day); found = v.plans.find(p => p.plan.id === c); }
+      }
+      if (!found) return null;
+      return { main: kitchenPage(v, name), drawer: planDrawer(v, found) };
+    }
+    const v = await h.kitchen.overview(session, query.get('day'));
+    const main = kitchenPage(v, name);
+    if (!b) return { main };
+    if (b === 'stock' && !c) return { main, drawer: kitchenStockDrawer(v) };
+    if (b === 'plans' && c === 'new') return { main, drawer: newPlanDrawer(v, query.get('slot') ?? '') };
+    return null;
+  }
+  if (a === 'hospitality-accounts' && !b && caps.hospitalityAccounts) {
+    const v = await h.accounts.overview(session, { from: query.get('from'), to: query.get('to') });
+    return { main: accountsPage(v, name, !!h.payments) };
+  }
+  return null;
+}
+
+type RulesView = Awaited<ReturnType<HospitalityServices['rules']['overview']>>;
+function rulesPage(v: RulesView) {
+  const rows = v.rules.map(r => [`<a data-opens-drawer href="${e(pilotRuleUrl(r.id, v.scope.jurisdiction))}" data-rule="${e(r.id)}">${e(r.id)}</a>`, e(r.baseline),
+    r.approved ? chip(`Approved v${r.approved.version}`, 'ok') : chip('Pending departmental decision', 'warn'),
+    r.open ? `v${r.open.version} ${e(r.open.status)}` : '—']);
+  return drawer({ id: 'page-title', title: 'Pilot rules HX-1 to HX-8', subtitle: `${v.scope.stateScope} · ${v.scope.jurisdiction}`, close: '/ministry', back: '/ministry/hospitality', backLabel: 'Accommodation and prasada',
+    body: `<p class="note">Each rule is an engineering default until the department issues a decision. A Ministry operator proposes a version, a different reviewer recommends, and a third person with a current authority instrument records the department's decision with its order reference, date and issuing authority. This system never decides on the department's behalf.</p>` +
+      `<p class="note">Production activation of accommodation or prasada for a temple is refused until every rule has an approved version for its district; live guest ID capture needs an approved HX-3.</p>` +
+      `<form class="filters filters-inline" method="get" action="${pilotRulesUrl}"><label>District <input name="jurisdiction" value="${e(v.scope.jurisdiction)}" pattern="[a-z0-9-]{3,64}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
+      section('Rules', table({ caption: 'Pilot rules', head: ['Rule', 'Engineering default', 'Status', 'Open version'], rows, empty: '', attrs: 'data-pilot-rules' })) });
+}
+function ruleDrawer(v: RulesView, ruleId: string) {
+  const r = v.rules.find(x => x.id === ruleId)!;
+  const open = r.open;
+  const params = ruleId === 'HX-3' ? input('parameters.idCapture', 'Capture an ID document (true or false)', 'required pattern="true|false" value="false"') +
+      input('parameters.docTypes', 'Document types (comma separated)', 'data-split=","') + input('parameters.retentionDays', 'Retention after check-out (days)', 'type="number" min="0" max="3650"') +
+      input('parameters.purpose', 'Purpose', 'maxlength="80"') + input('parameters.mandatoryAtCheckIn', 'Mandatory at check-in (true or false)', 'pattern="true|false" value="false"')
+    : input('parameters.summary', 'Key parameter (optional, e.g. 24h)', 'maxlength="120"');
+  const jur = hidden('jurisdiction', v.scope.jurisdiction);
+  const propose = !open && v.can.propose ? section('Propose a version', form('/v1/hospitality/rules/propose', 'rule-propose', hidden('rule', ruleId) + jur +
+    textarea('text', 'Rule text as the department should approve it', 'minlength="20" maxlength="1200" required') + params + reason('Why this version'), 'Propose version')) : '';
+  const review = open?.status === 'proposed' && v.can.review ? section('Review', open.proposedBy === v.personId ? '<p>You proposed this version; a different reviewer reviews it.</p>'
+    : form('/v1/hospitality/rules/review', 'rule-review', hidden('version', open.id) + select('recommendation', 'Recommendation', [['approve', 'Recommend approval'], ['reject', 'Recommend rejection']]) +
+      input('note', 'Review note', 'minlength="5" maxlength="500" required'), 'Record review')) : '';
+  const decide = open?.status === 'reviewed' && v.can.decide ? section('Record the departmental decision', open.proposedBy === v.personId || open.review?.by === v.personId
+    ? '<p>You proposed or reviewed this version; a third person records the decision.</p>'
+    : '<p class="note">Enter only a decision the department has actually issued, exactly as in its order.</p>' + form('/v1/hospitality/rules/decide', 'rule-decide', hidden('version', open.id) +
+      select('outcome', 'Department decided', [['approved', 'Approved'], ['rejected', 'Rejected']]) + input('orderReference', 'Order reference', 'minlength="3" maxlength="80" required') +
+      input('orderDate', 'Order date', 'type="date" required') + input('authority', 'Issuing authority', 'minlength="3" maxlength="120" required') + input('note', 'Note', 'minlength="5" maxlength="500" required'), 'Record decision')) : '';
+  const versions = table({ caption: 'Versions', head: ['Version', 'Status', 'Text', 'Proposed', 'Review', 'Decision'], attrs: 'data-rule-versions',
+    rows: r.versions.map(x => [String(x.version), `<span data-rule-version="${x.version}:${e(x.status)}">${e(x.status)}</span>`, e(x.text), `${e(x.proposedBy)} · ${e(ist(x.proposedAt))}`,
+      x.review ? `${e(x.review.by)}: ${e(x.review.recommendation)}` : '—', x.decision ? `${e(x.decision.outcome)} · ${e(x.decision.orderReference)} (${e(x.decision.orderDate)}) · ${e(x.decision.authority)} · recorded by ${e(x.decision.by)}` : '—']), empty: 'No versions yet.' });
+  return drawer({ id: 'rule-title', title: ruleId, subtitle: r.approved ? `Approved version ${r.approved.version}` : 'Pending departmental decision', close: pilotRulesUrl + '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction),
+    body: `<p><strong>Engineering default:</strong> ${e(r.baseline)}</p>` + versions + propose + review + decide });
+}
+export async function hospitalityMinistryPage(h: HospitalityServices, session: string, [c, d]: (string | undefined)[], query: URLSearchParams): Promise<Routed> {
+  const v = await h.rules.overview(session, { jurisdiction: query.get('jurisdiction') });
+  const main = rulesPage(v);
+  if (!c) return { main };
+  if (!d && v.rules.some(r => r.id === c)) return { main, drawer: ruleDrawer(v, c) };
+  return null;
+}
