@@ -85,7 +85,9 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'donation-counter-worker': ['donation.receipt.issue'],
   'hundi-counter': ['hundi.count.record'],
   'accommodation-worker': ['room.booking.read', 'room.booking.write', 'room.checkin', 'room.checkout'],
-  'accommodation-supervisor': ['room.booking.read', 'room.block.approve', 'room.charge.dispute'],
+  // room.task.assign / room.ready.release: housekeeping supervision (assign turnover work, inspect, release a room as ready, take it out of
+  // service). room.guest.id.reveal: restricted, purpose-bound view of a sealed guest identity number (module 6; pending HX-3).
+  'accommodation-supervisor': ['room.booking.read', 'room.block.approve', 'room.charge.dispute', 'room.task.assign', 'room.ready.release', 'room.guest.id.reveal'],
   'housekeeper': ['room.task.read', 'room.task.complete'],
   'kitchen-lead': ['meal.shift.read', 'meal.stock.record', 'meal.fulfil', 'meal.hygiene.record'],
   'meal-worker': ['meal.shift.read', 'meal.fulfil'],

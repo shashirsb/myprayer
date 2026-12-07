@@ -23,7 +23,11 @@ export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^.
 
 // What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
 export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean;
-  exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean; staff?: boolean; policies?: boolean };
+  exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean; staff?: boolean; policies?: boolean;
+  // Fund collection (donations counter, reconciliation, hundi).
+  donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean;
+  // Accommodation and food/prasada (module 6).
+  accommodation?: boolean; prasada?: boolean; hospitalityAudit?: boolean; housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -54,10 +58,32 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
     ...(caps.refunds ? [{ label: 'Refunds', href: '/temple/refunds' }] : []),
     ...(caps.finance ? [{ label: 'Settlement', href: '/temple/finance' }] : []),
   ] });
+  if (caps.donations || caps.reconcile || caps.hundi || caps.valuables) nav.push({ id: 'funds', label: 'Donations and hundi', icon: 'finance', match: ['/temple/donations', '/temple/hundi'], links: [
+    ...(caps.donations ? [{ label: 'Donations', href: '/temple/donations', match: ['/temple/donations/new', '/temple/donations/receipts'] }] : []),
+    ...(caps.reconcile ? [{ label: 'Donation reconciliation', href: '/temple/donations/reconcile', match: ['/temple/donations/remittances'] }] : []),
+    ...(caps.corrections ? [{ label: 'Corrections', href: '/temple/donations/corrections' }] : []),
+    ...(caps.certificates ? [{ label: 'Certificates (sample)', href: '/temple/donations/certificates' }] : []),
+    ...(caps.ledger ? [{ label: 'Fund journal', href: '/temple/donations/ledger' }] : []),
+    ...(caps.hundi ? [{ label: 'Hundi', href: '/temple/hundi', match: ['/temple/hundi/boxes', '/temple/hundi/openings'] }] : []),
+    ...(caps.valuables ? [{ label: 'Valuables register', href: '/temple/hundi/valuables' }] : []),
+  ] });
+  if (caps.accommodation || caps.housekeeping) nav.push({ id: 'accommodation', label: 'Accommodation', icon: 'bed', match: ['/temple/accommodation'], links: [
+    ...(caps.accommodation ? [{ label: 'Front desk', href: '/temple/accommodation', match: ['/temple/accommodation/bookings', '/temple/accommodation/lookup'] },
+      { label: 'Setup and rates', href: '/temple/accommodation/setup' }] : []),
+    ...(caps.housekeeping ? [{ label: 'Housekeeping', href: '/temple/accommodation/housekeeping' }] : []),
+  ] });
+  if (caps.prasada || caps.kitchen) nav.push({ id: 'prasada', label: 'Prasada and meals', icon: 'meal', match: ['/temple/prasada', '/temple/kitchen'], links: [
+    ...(caps.prasada ? [{ label: 'Counter and slots', href: '/temple/prasada', match: ['/temple/prasada/coupons', '/temple/prasada/issue'] },
+      { label: 'Setup and stock', href: '/temple/prasada/setup' }] : []),
+    ...(caps.kitchen ? [{ label: 'Kitchen production', href: '/temple/kitchen' }] : []),
+  ] });
+  if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
   if (caps.devices) nav.push({ id: 'devices', label: 'Devices', icon: 'devices', href: '/temple/devices' });
   if (caps.policies) nav.push({ id: 'policies', label: 'Policies', icon: 'policy', href: '/temple/policies' });
   if (caps.audit) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', match: ['/audit'], links: [
     { label: 'Audit evidence', href: '/audit', match: ['/audit?'] }, { label: 'Lineage', href: '/audit/lineage' },
+    ...(caps.fundsAudit ? [{ label: 'Funds lineage', href: '/audit/funds' }] : []),
+    ...(caps.hospitalityAudit ? [{ label: 'Accommodation and prasada lineage', href: '/audit/hospitality' }] : []),
   ] });
   return nav;
 }
@@ -93,6 +119,32 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     cards.push({ id: 'refunds', href: caps.refunds ? '/temple/refunds' : '/temple/finance', title: 'Refunds and settlement', description: 'Independent refund decisions and the daily settlement statement.', art: art.refunds, icon: 'refunds' });
     if (caps.refunds) steps.push(['/temple/refunds', 'Work the refund queue', 'Approve, reject or retry refunds for this temple.']);
     if (caps.finance) steps.push(['/temple/finance', 'Reconcile today', 'Gross, refunds and net by day, counter, shift, cashier and service.']);
+  }
+  if (caps.donations || caps.reconcile || caps.hundi) {
+    cards.push({ id: 'funds', href: caps.donations ? '/temple/donations' : caps.reconcile ? '/temple/donations/reconcile' : '/temple/hundi', title: 'Donations and hundi',
+      description: 'Donation receipts, reconciliation against deposits, and witnessed hundi counts.', art: 'module-5', icon: 'finance' });
+    if (caps.donations) steps.push(['/temple/donations', 'Record donations', 'Issue numbered donation receipts at your counter (no admission).']);
+    if (caps.reconcile) steps.push(['/temple/donations/reconcile', 'Reconcile donations', 'Link receipts to bank deposits and settlements; review variances.']);
+    if (caps.hundi) steps.push(['/temple/hundi', 'Hundi counts', 'Open sealed boxes, count by denomination, witness and remit.']);
+  }
+  if (caps.accommodation) {
+    cards.push({ id: 'accommodation', href: '/temple/accommodation', title: 'Accommodation', description: 'Rooms by night, bookings, check-in, check-out and cancellations.', art: 'module-6', icon: 'bed' });
+    steps.push(['/temple/accommodation', 'Open the front desk', 'Today\'s arrivals, guests in house and departures; book rooms by date.']);
+  }
+  if (caps.housekeeping && !caps.accommodation) {
+    cards.push({ id: 'housekeeping', href: '/temple/accommodation/housekeeping', title: 'Housekeeping', description: 'Turnover and maintenance tasks, cleaning, inspection and room readiness.', icon: 'bed' });
+    steps.push(['/temple/accommodation/housekeeping', 'Open the task queue', 'Claim a room to clean, mark it cleaned, and wait for inspection.']);
+  }
+  if (caps.kitchen) {
+    cards.push({ id: 'kitchen', href: '/temple/kitchen', title: 'Kitchen production', description: 'Ingredient lots, production plans and batches, best-before and wastage.', icon: 'meal' });
+    steps.push(['/temple/kitchen', 'Plan production', 'Plan a slot, record batches from stock lots, and reconcile served and wasted.']);
+  }
+  if (caps.hospitalityAccounts) {
+    cards.push({ id: 'hospitality-accounts', href: '/temple/hospitality-accounts', title: 'Hospitality accounts', description: 'Journal of payments, refunds, deposits and settlements; exceptions and exports.', icon: 'finance' });
+  }
+  if (caps.prasada) {
+    cards.push({ id: 'prasada', href: '/temple/prasada', title: 'Prasada and meals', description: 'Service slots, coupons and counter serving with quantity limits.', icon: 'meal' });
+    steps.push(['/temple/prasada', 'Prasada counter', 'Issue coupons for a service slot and serve them at the counter.']);
   }
   if (caps.devices) {
     cards.push({ id: 'devices', href: '/temple/devices', title: 'Devices', description: 'Counters, printers and enrolled gate devices.', icon: 'devices' });

@@ -1,0 +1,87 @@
+// MongoDB accommodation and food/prasada store (same shape as src/funds-mongo.ts). Every write runs in a replica-set transaction with its
+// evidence; uniqueness is enforced by partial unique indexes from the shared declaration in hospitality-store.ts. Inventory counters are
+// updated only at the version that was read, and a concurrent writer of the same counter document makes MongoDB raise a write conflict that
+// aborts and retries the whole transaction, so availability is re-read and overbooking is impossible.
+import { MongoServerError } from 'mongodb';
+import type { ClientSession, Collection, Db, Document } from 'mongodb';
+import type { mongoEvidence } from './evidence-mongo.ts';
+import { mongoFilter } from './funds-mongo.ts';
+import { keyField, uniqueSets } from './hospitality-store.ts';
+import type { HospitalityStore, HospitalityTx, Kind, Kinds } from './hospitality-store.ts';
+import { transactionRunner } from './registry-mongo.ts';
+
+class DuplicateAfterSnapshot extends Error { constructor() { super('duplicate_after_snapshot'); } }
+export const hospitalityCollections: Record<Kind, string> = {
+  modules: 'hospitality_module_settings', changes: 'hospitality_module_changes', rates: 'hospitality_rate_revisions',
+  facilities: 'accommodation_facilities', roomTypes: 'accommodation_room_types', nights: 'accommodation_room_nights', bookings: 'accommodation_bookings', blocks: 'accommodation_blocks',
+  offerings: 'prasada_offerings', slots: 'prasada_service_slots', coupons: 'prasada_coupons',
+  rooms: 'accommodation_rooms', tasks: 'housekeeping_tasks', ingredients: 'kitchen_ingredients', lots: 'kitchen_stock_lots', plans: 'kitchen_production_plans',
+  batches: 'kitchen_production_batches', payments: 'hospitality_payment_orders', paymentEvents: 'hospitality_payment_events', journal: 'hospitality_journal',
+  deposits: 'hospitality_cash_deposits', settlements: 'hospitality_provider_settlements', exceptions: 'hospitality_accounts_exceptions', accountMaps: 'hospitality_account_maps',
+  exports: 'hospitality_accounts_exports', guestIds: 'accommodation_guest_ids', slips: 'hospitality_slip_jobs', reprints: 'hospitality_slip_reprints', rules: 'hospitality_pilot_rules',
+};
+const hidden = { projection: { _id: 0 } };
+
+export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<typeof mongoEvidence>>, clock: () => Date = () => new Date(),
+  hooks: { beforeCommit?: (tx: HospitalityTx) => Promise<void> } = {}): Promise<HospitalityStore> {
+  const coll = <K extends Kind>(kind: K) => db.collection(hospitalityCollections[kind]) as unknown as Collection<Document>;
+  const counters = db.collection<{ _id: string; seq: number }>('hospitality_number_counters');
+  await Promise.all((Object.keys(uniqueSets) as Kind[]).flatMap(kind => uniqueSets[kind].map(fields => coll(kind).createIndex(
+    Object.fromEntries(fields.map(f => [f, 1])), { unique: true, name: 'unique_' + fields.join('_'), ...(fields.length > 1 || fields[0] !== keyField[kind]
+      ? { partialFilterExpression: Object.fromEntries(fields.map(f => [f, { $exists: true }])) } : {}) }))));
+  await Promise.all([
+    coll('bookings').createIndex({ institution: 1, checkIn: 1 }), coll('bookings').createIndex({ institution: 1, status: 1, checkOut: 1 }),
+    coll('bookings').createIndex({ institution: 1, 'guest.phone': 1 }), coll('nights').createIndex({ institution: 1, date: 1 }),
+    coll('slots').createIndex({ institution: 1, date: 1 }), coll('coupons').createIndex({ institution: 1, date: 1 }), coll('coupons').createIndex({ slotId: 1 }),
+    coll('rates').createIndex({ target: 1, status: 1 }), coll('rooms').createIndex({ roomTypeId: 1 }), coll('tasks').createIndex({ institution: 1, status: 1 }),
+    coll('lots').createIndex({ ingredientId: 1, status: 1 }), coll('batches').createIndex({ slotId: 1 }), coll('payments').createIndex({ status: 1, expiresAt: 1 }),
+    coll('journal').createIndex({ institution: 1, businessDay: 1 }), coll('guestIds').createIndex({ status: 1, retainUntil: 1 }), coll('rules').createIndex({ rule: 1, status: 1 }), coll('changes').createIndex({ templeId: 1, status: 1 }), coll('blocks').createIndex({ institution: 1, status: 1 }),
+  ]);
+  const transaction = transactionRunner(db);
+  const byKey = <K extends Kind>(kind: K, key: string) => ({ [keyField[kind]]: key });
+  const update = (unset?: string[], set: object = {}) => ({ ...(Object.keys(set).length ? { $set: set } : {}), ...(unset?.length ? { $unset: Object.fromEntries(unset.map(f => [f, ''])) } : {}) });
+  const tx = (session: ClientSession): HospitalityTx => ({
+    now: () => clock(),
+    get: async (kind, key) => (await coll(kind).findOne(byKey(kind, key), { ...hidden, session })) as never,
+    find: async (kind, filter) => (await coll(kind).find(mongoFilter(filter), { ...hidden, session }).limit(5000).toArray()) as never,
+    // A duplicate-key error aborts the whole server-side transaction, so a duplicate is detected by reading first (in the transaction's
+    // snapshot). A competitor that commits after the snapshot makes the insert fail; the transaction is then retried from the start
+    // (DuplicateAfterSnapshot below), and the retry sees the competitor's document and returns 'duplicate' without aborting.
+    async insert(kind, doc) {
+      const d = doc as Record<string, unknown>;
+      for (const fields of uniqueSets[kind]) {
+        if (!fields.every(f => d[f] !== undefined)) continue;
+        if (await coll(kind).findOne(Object.fromEntries(fields.map(f => [f, d[f]])), { session, projection: { _id: 1 } })) return 'duplicate';
+      }
+      try { await coll(kind).insertOne({ ...(doc as object) }, { session, forceServerObjectId: true }); return 'saved'; }
+      catch (error) { if (error instanceof MongoServerError && error.code === 11000) throw new DuplicateAfterSnapshot(); throw error; }
+    },
+    async update(kind, key, expect, set, unset) {
+      const change = update(unset, set as object);
+      if (!Object.keys(change).length) return !!await coll(kind).findOne({ ...byKey(kind, key), ...mongoFilter(expect) }, { session, projection: { _id: 1 } });
+      return (await coll(kind).updateOne({ ...byKey(kind, key), ...mongoFilter(expect) }, change, { session })).matchedCount === 1;
+    },
+    async updateMany(kind, keys, expect, set, unset) {
+      const change = update(unset, set as object);
+      const filter = { [keyField[kind]]: { $in: keys }, ...mongoFilter(expect) };
+      if (!Object.keys(change).length) return coll(kind).countDocuments(filter, { session });
+      return (await coll(kind).updateMany(filter, change, { session })).matchedCount;
+    },
+    async nextNumber(institution, series) {
+      const next = await counters.findOneAndUpdate({ _id: institution + '|' + series }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after', session });
+      return next!.seq;
+    },
+    async append(event) { await evidence.append(event, session); },
+  });
+  return {
+    async transact(run) {
+      for (let attempt = 0; ; attempt++) {
+        try { return await transaction(async session => { const t = tx(session); const result = await run(t); await hooks.beforeCommit?.(t); return result; }); }
+        catch (error) { if (error instanceof DuplicateAfterSnapshot && attempt < 5) continue; throw error; }
+      }
+    },
+    get: async (kind, key) => (await coll(kind).findOne(byKey(kind, key), hidden)) as Kinds[typeof kind] | null as never,
+    find: async (kind, filter, limit = 5000) => (await coll(kind).find(mongoFilter(filter), hidden).limit(limit).toArray()) as never,
+    async record(event) { await evidence.append(event); },
+  };
+}

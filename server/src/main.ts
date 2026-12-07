@@ -39,6 +39,18 @@ import { makeForwarder } from './outbox-forwarder.ts';
 import { mongoForwarderState } from './outbox-forwarder-mongo.ts';
 import { clickhouseSink, readMart } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
+import { mongoFunds } from './funds-mongo.ts';
+import { makeFunds } from './funds.ts';
+import { makeFundCorrections } from './fund-corrections.ts';
+import { makeFundImages } from './fund-images.ts';
+import { makeFundCertificates } from './fund-certificates.ts';
+import { makeFundValuables } from './fund-valuables.ts';
+import { makeFundAlerts } from './fund-alerts.ts';
+import { makeFundBooks, migrateFunds } from './fund-books.ts';
+import { makeHundi } from './hundi.ts';
+import { mongoHospitality } from './hospitality-mongo.ts';
+import { makeHospitalityServices } from './hospitality-services.ts';
+import { localAccountsSandbox } from './hospitality-accounts.ts';
 
 function required(name: string) {
   const value = process.env[name];
@@ -131,6 +143,37 @@ async function launch() {
       printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter, images }) : undefined;
     // Unreferenced receipt-image objects (replaced, or uploads whose reference was never written) are deleted by a periodic sweep.
     if (printing && images) setInterval(() => { void printing.sweepImageObjects().catch(() => console.error('image_sweep_failed')); }, 60_000).unref();
+    // Fund collection (docs/modules/fund-collection.md) runs on pilot-default policy that awaits departmental confirmation. It is wired only
+    // when explicitly enabled and never in production; each temple still needs a Ministry two-person activation of the fund module.
+    if (process.env.MYPRAYER_FUNDS === 'enabled' && mode === 'production') throw new Error('Fund collection is not allowed in production before policy sign-off');
+    const fundStore = process.env.MYPRAYER_FUNDS === 'enabled' ? await mongoFunds(database, evidence) : undefined;
+    const fundOptions = { registry: registryStore };
+    // Alerts are delivered to the in-app queue and the service log only (no SMS or e-mail channel exists; FX-2).
+    const funds = fundStore ? { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
+      corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
+      certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
+      alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions) } : undefined;
+    if (fundStore && funds) {
+      // Records written before this release get journal entries, acknowledgement and register numbers (idempotent; safe to rerun).
+      console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
+      setInterval(() => { void funds.alerts.sweep().catch(() => console.error('fund_alert_sweep_failed')); void funds.images.sweep().catch(() => console.error('fund_image_sweep_failed')); }, 60_000).unref();
+    }
+    // Accommodation and food/prasada (docs/modules/accommodation-prasada.md) run on pilot-default policy awaiting departmental confirmation (HX-1..HX-8).
+    // Wired only when explicitly enabled and never in production; each temple still needs a Ministry two-person activation per module.
+    if (process.env.MYPRAYER_HOSPITALITY === 'enabled' && mode === 'production') throw new Error('Accommodation and prasada are not allowed in production before policy sign-off');
+    const hospitalityStore = process.env.MYPRAYER_HOSPITALITY === 'enabled' ? await mongoHospitality(database, evidence) : undefined;
+    // Online payment: only the local test provider with the payment simulator (development/staging); no live provider is configured (HX-7).
+    // Accounts: the local sandbox destination in development only; the departmental destination is not supplied (FX-1).
+    // Guest ID: a 32-byte sealing key from MYPRAYER_GUEST_ID_KEY (base64) is required outside development; development may use a throwaway
+    // key and the synthetic ID policy. Live capture outside development needs an approved HX-3 version.
+    const guestIdKey = process.env.MYPRAYER_GUEST_ID_KEY ? Buffer.from(process.env.MYPRAYER_GUEST_ID_KEY, 'base64') : undefined;
+    if (hospitalityStore && mode !== 'development' && guestIdKey?.length !== 32) throw new Error('MYPRAYER_GUEST_ID_KEY (32 bytes, base64) is required for accommodation outside development');
+    const hospitality = hospitalityStore ? makeHospitalityServices(hospitalityStore, access, { registry: registryStore, production: mode === 'production',
+      onlinePayments: simulator && !!process.env.MYPRAYER_PAYMENT_SECRET, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET, refunds: simulator ? localRefundProvider() : undefined, simulator,
+      destination: mode === 'development' ? localAccountsSandbox() : undefined, guestIdKey, syntheticIdPolicy: mode === 'development', devices,
+      adapter: printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter,
+      printVerification: (session, station) => access.requirePrintVerification(session, station) }) : undefined;
+    if (hospitality) setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,
@@ -142,7 +185,7 @@ async function launch() {
       process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
         mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,
       bookings ? makeDeviceAdmin(devices, access, { staffAt }) : undefined, gateDevices,
-      process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies, printAgents);
+      process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies, printAgents, funds, hospitality);
     // Scheduled forwarding to the shared mart (src/outbox-forwarder.ts): one forwarder at a time across processes (lease), backoff
     // across restarts on mart outages, monitoring of pending count and oldest pending age. Without CLICKHOUSE_URL events stay queued
     // durably and the status reports not_configured.

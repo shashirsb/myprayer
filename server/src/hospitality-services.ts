@@ -1,0 +1,63 @@
+// One place that wires the accommodation and food/prasada services together (used by src/main.ts, dev/demo.ts, dev/local-stack.ts and
+// the tests), so the hooks between them are the same everywhere:
+//   - a cancelled online-paid booking or coupon is refunded through the payment provider (after the cancellation commits);
+//   - check-in asks the guest ID service whether the approved rule makes an ID mandatory;
+//   - prasada fulfilment draws from kitchen batches (inside src/prasada.ts) and every money movement posts to the hospitality journal.
+// Online payments exist only when a provider secret and a refund provider are given; the payment option in the forms appears only then.
+import { makeAccommodation } from './accommodation.ts';
+import type { FundAccess } from './fund-core.ts';
+import { makeGuestIds } from './guest-id.ts';
+import { makeHospitalityAccounts } from './hospitality-accounts.ts';
+import type { AccountsDestination } from './hospitality-accounts.ts';
+import type { HospitalityOptions } from './hospitality-core.ts';
+import { makeHospitalityPayments } from './hospitality-payments.ts';
+import { makeHospitalitySlips } from './hospitality-slips.ts';
+import type { HospitalityStore } from './hospitality-store.ts';
+import { makeHousekeeping } from './housekeeping.ts';
+import { makeKitchen } from './kitchen.ts';
+import { makePilotRules } from './pilot-rules.ts';
+import { makePrasada } from './prasada.ts';
+import type { DeviceStore } from './devices.ts';
+import type { PrinterAdapter } from './printer-adapter.ts';
+import type { RefundProvider } from './refund-provider.ts';
+
+export type HospitalityServicesOptions = HospitalityOptions & {
+  // Payment provider seam (development: the local test provider and simulator; no live provider is configured in this codebase).
+  paymentSecret?: string; refunds?: RefundProvider; simulator?: boolean;
+  // Accounts destination (development: the local sandbox; the departmental destination is not supplied, FX-1).
+  destination?: AccountsDestination;
+  // Guest ID sealing key (32 bytes) and whether the synthetic fixture policy applies (development only).
+  guestIdKey?: Buffer; syntheticIdPolicy?: boolean;
+  // Counter printing for slips (same devices and adapters as tickets).
+  devices?: DeviceStore; adapter?: PrinterAdapter; printVerification?: (session: string, station: string) => Promise<unknown>;
+};
+
+export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
+  const online = !!(options.onlinePayments && options.paymentSecret && options.refunds);
+  const base: HospitalityServicesOptions = { ...options, onlinePayments: online };
+  const payments = options.paymentSecret && options.refunds
+    ? makeHospitalityPayments(store, access, { ...base, paymentSecret: options.paymentSecret, refunds: options.refunds, online, simulator: !!options.simulator && !options.production })
+    : undefined;
+  const guestIds = makeGuestIds(store, access, base);
+  const accommodation = makeAccommodation(store, access, base, {
+    onCancelled: async booking => payments?.refundCancelled(booking),
+    requireGuestId: (tx, booking) => guestIds.requireAtCheckIn(tx, booking),
+  });
+  const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
+  return {
+    accommodation, prasada, payments, guestIds,
+    housekeeping: makeHousekeeping(store, access, base),
+    kitchen: makeKitchen(store, access, base),
+    accounts: makeHospitalityAccounts(store, access, base),
+    slips: makeHospitalitySlips(store, access, base),
+    rules: makePilotRules(store, access, base),
+    online,
+    // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
+    async sweep() {
+      const expired = payments ? await payments.expireDue() : null;
+      const purged = await guestIds.purgeDue();
+      return { expired, purged };
+    },
+  };
+}
+export type HospitalityServices = ReturnType<typeof makeHospitalityServices>;

@@ -20,6 +20,10 @@ const messages = {
   image_not_required: 'This receipt does not need a photo.',
   receipt_refunded: 'This receipt has been refunded.',
   permission_denied: 'You are not allowed to attach a photo to this receipt.',
+  fund_image_locked: 'This record is locked (remitted, certified, voided or finalized); its photo can no longer be changed.',
+  fund_image_changed_meanwhile: 'The photo was changed by someone else. Reload to see it.',
+  image_not_enabled: 'Photos are not enabled for this record at this temple.',
+  receipt_voided: 'This receipt is voided.',
   origin_denied: 'Reload the page and try again.',
 };
 let live = null;

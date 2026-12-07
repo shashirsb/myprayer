@@ -1,0 +1,85 @@
+// Shared synthetic world for the accommodation and prasada tests: the demo handler on a fixed clock (10:00 IST), signed-in personas per
+// role and temple, module activation through the two-person Ministry decision, and setup helpers that go through the real endpoints.
+import assert from 'node:assert/strict';
+import { demoAccommodationSupervisor, demoApprover, demoLogin, demoRegistryApprover, demoRegistryOperator } from '../dev/demo.ts';
+import { addDays } from '../src/hospitality-core.ts';
+import { istDay } from '../src/settlement.ts';
+import { harness } from './demo-harness.ts';
+
+export type T = 'a' | 'b';
+// 2027-01-10 10:00 IST.
+export const startAt = Date.parse('2027-01-10T04:30:00Z');
+export async function hospitalityWorld(options: { activate?: { accommodation?: T[]; prasada?: T[] }; startAt?: number } = {}) {
+  const h = await harness({ startAt: options.startAt ?? startAt });
+  const minute = () => h.advance(61_000);   // sign-in is throttled to 5 per login per minute
+  const operator = await h.signIn(demoRegistryOperator, 'registry-operator@syn-state');
+  const approver = await h.signIn(demoRegistryApprover, 'registry-approver@syn-state@syn-dist-1');
+  const approverDist2 = await h.signIn(demoRegistryApprover, 'registry-approver@syn-state@syn-dist-2');
+  const officer = { a: await h.signIn(demoLogin, 'executive-officer@temple-a'), b: await h.signIn(demoLogin, 'executive-officer@temple-b') };
+  const desk = { a: await h.signIn(demoLogin, 'accommodation-worker@temple-a'), b: await h.signIn(demoLogin, 'accommodation-worker@temple-b') };
+  minute();
+  const rateApprover = { a: await h.signIn(demoApprover, 'appointed-administrator@temple-a'), b: await h.signIn(demoApprover, 'appointed-administrator@temple-b') };
+  const selfRateApprover = await h.signIn(demoLogin, 'appointed-administrator@temple-a');   // the same person as the officer
+  const supervisor = await h.signIn(demoAccommodationSupervisor, 'accommodation-supervisor@temple-a');
+  const selfSupervisor = await h.signIn(demoLogin, 'accommodation-supervisor@temple-a');
+  const kitchen = await h.signIn(demoLogin, 'kitchen-lead@temple-a');
+  const server: Record<T, string> = { a: await h.signIn(demoLogin, 'meal-worker@temple-a'), b: '' };
+  minute();
+  server.b = await h.signIn(demoLogin, 'meal-worker@temple-b');
+  const cashier = await h.signIn(demoLogin, 'cashier@temple-a');
+  const housekeeper = await h.signIn(demoLogin, 'housekeeper@temple-a');
+  const gate = await h.signIn(demoLogin, 'gate-verifier@temple-a');
+  const auditor = await h.signIn(demoLogin, 'auditor@temple-a');
+  minute();
+  const ministryFinance = await h.signIn(demoLogin, 'ministry-finance-reviewer@state');
+  const temple = (t: T) => 'syn-temple-' + t;
+  const code = (t: T) => h.registryStore.temples.get(temple(t))!.registryCode;
+  const today = istDay(h.clock());
+  const day = (n: number) => addDays(today, n);
+  const setModule = async (t: T, module: 'accommodation' | 'prasada', state: string) => {
+    const proposed = await h.request('/v1/hospitality/module/propose', operator, { temple: temple(t), module, state, reason: 'Synthetic module change' });
+    assert.equal(proposed.status, 201, proposed.text);
+    const decided = await h.request('/v1/hospitality/module/decide', approver, { change: proposed.json().change.id, decision: 'approve', reason: 'Synthetic approval' });
+    assert.equal(decided.status, 200, decided.text);
+  };
+  for (const t of options.activate?.accommodation ?? ['a', 'b']) await setModule(t, 'accommodation', 'active');
+  for (const t of options.activate?.prasada ?? ['a', 'b']) await setModule(t, 'prasada', 'active');
+  let k = 0;
+  const next = (prefix: string) => prefix + '-key-' + String(++k).padStart(6, '0');
+  const ok = async (reply: Promise<{ status: number; text: string; json: () => Record<string, any> }>, status = 201) => {
+    const r = await reply;
+    assert.equal(r.status, status, r.text);
+    return r.json();
+  };
+  const proposeRate = (t: T, module: string, target: string, amount: string, effectiveFrom = today) =>
+    h.request('/v1/hospitality/rates', officer[t], { module, target, amount, effectiveFrom, reason: 'Synthetic rate' });
+  const approveRate = (t: T, rate: string) => h.request('/v1/hospitality/rates/decide', rateApprover[t], { rate, decision: 'approve', reason: 'Synthetic approval' });
+  // A facility with a paid room type (2 rooms, 3 guests, ₹500 per night approved from today) and a free one (1 room, 4 guests).
+  const rooms = async (t: T, units = 2) => {
+    const facility = (await ok(h.request('/v1/accommodation/facilities', officer[t], { code: 'GH-' + (++k), name: 'Synthetic guest house', location: 'North street' }))).facility;
+    const paid = (await ok(h.request('/v1/accommodation/room-types', officer[t], { facility: facility.id, code: 'DBL-' + (++k), name: 'Double room', units, maxGuests: 3, charge: 'paid' }))).roomType;
+    const free = (await ok(h.request('/v1/accommodation/room-types', officer[t], { facility: facility.id, code: 'DORM-' + (++k), name: 'Pilgrim dormitory', units: 1, maxGuests: 4, charge: 'free' }))).roomType;
+    const rate = (await ok(proposeRate(t, 'accommodation', paid.id, '500'))).rate;
+    await ok(approveRate(t, rate.id), 200);
+    return { facility, paid, free, rate };
+  };
+  const book = (t: T, roomType: string, fields: Record<string, unknown> = {}, who = desk[t]) => h.request('/v1/accommodation/bookings', who, {
+    requestKey: next('acm'), roomType, checkIn: today, checkOut: day(1), rooms: 1, guests: 2, guest: { name: 'Synthetic Pilgrim Rao', phone: '9000012345' },
+    payment: { mode: 'cash' }, ...fields });
+  // A free offering (limit 5) and a paid one (limit 10, ₹25 approved from today), each with a slot today 06:00–22:00 (capacity 10).
+  const kitchenSetup = async (t: T = 'a', capacity = 10) => {
+    const free = (await ok(h.request('/v1/prasada/offerings', officer[t], { code: 'ANNA-' + (++k), name: 'Anna dana lunch', kind: 'meal', unit: 'plate', charge: 'free', perReservationLimit: 5 }))).offering;
+    const paid = (await ok(h.request('/v1/prasada/offerings', officer[t], { code: 'LADDU-' + (++k), name: 'Laddu prasada', kind: 'prasada', unit: 'packet', charge: 'paid', perReservationLimit: 10 }))).offering;
+    const rate = (await ok(proposeRate(t, 'prasada', paid.id, '25'))).rate;
+    await ok(approveRate(t, rate.id), 200);
+    const freeSlot = (await ok(h.request('/v1/prasada/slots', officer[t], { offering: free.id, date: today, start: '06:00', end: '22:00', capacity }))).slot;
+    const paidSlot = (await ok(h.request('/v1/prasada/slots', officer[t], { offering: paid.id, date: today, start: '06:00', end: '22:00', capacity }))).slot;
+    return { free, paid, rate, freeSlot, paidSlot };
+  };
+  const issue = (slot: string, quantity: number, fields: Record<string, unknown> = {}, who = server.a) => h.request('/v1/prasada/coupons', who, { requestKey: next('prs'), slot, quantity, ...fields });
+  const fulfil = (coupon: string, quantity?: number, fields: Record<string, unknown> = {}, who = server.a) =>
+    h.request('/v1/prasada/fulfil', who, { coupon, requestKey: next('srv'), ...(quantity === undefined ? {} : { quantity }), ...fields });
+  const hospitalityEvents = async () => (await h.events()).filter(e => /^(accommodation|prasada|hospitality)\./.test(e.action));
+  return { h, minute, operator, approver, approverDist2, officer, desk, rateApprover, selfRateApprover, supervisor, selfSupervisor, kitchen, server, cashier, housekeeper, gate, auditor,
+    ministryFinance, temple, code, today, day, setModule, next, ok, proposeRate, approveRate, rooms, book, kitchenSetup, issue, fulfil, hospitalityEvents };
+}

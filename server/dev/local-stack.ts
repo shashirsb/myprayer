@@ -4,6 +4,19 @@
 // The differences from src/main.ts are the ones a laptop demo needs: plain-HTTP localhost origin, the demo's fixture photo verifier (any
 // well-formed pair of camera JPEGs passes; no face data exists in this stack), the local payment simulator, refund provider and test
 // printer, the demo's logins (seeded with one generated password), and the reporting walkthrough hooks (/v1/dev/mart/*).
+import { mongoFunds } from '../src/funds-mongo.ts';
+import { mongoHospitality } from '../src/hospitality-mongo.ts';
+import { makeHospitalityServices } from '../src/hospitality-services.ts';
+import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
+import { makeFunds } from '../src/funds.ts';
+import { makeFundCorrections } from '../src/fund-corrections.ts';
+import { makeFundImages } from '../src/fund-images.ts';
+import { makeFundCertificates } from '../src/fund-certificates.ts';
+import { makeFundValuables } from '../src/fund-valuables.ts';
+import { makeFundAlerts } from '../src/fund-alerts.ts';
+import { makeFundBooks, migrateFunds } from '../src/fund-books.ts';
+import { makeHundi } from '../src/hundi.ts';
+import { fundPolicyFixtures } from './fund-policy-fixtures.ts';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { MongoClient } from 'mongodb';
@@ -175,9 +188,25 @@ export async function startLocalStack(env: Env = process.env) {
       },
     },
   };
+  // Fund collection over MongoDB transactions (same wiring as the demo; synthetic policy fixtures).
+  const fundStore = await mongoFunds(db, evidence);
+  const fundOptions = { registry: registryStore, policies: fundPolicyFixtures };
+  const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
+    corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
+    certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
+    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog: line => console.log(JSON.stringify({ fundAlert: line })) }), books: makeFundBooks(fundStore, access, fundOptions),
+    devAlertSweep: true };
+  console.log(JSON.stringify({ fundMigration: await migrateFunds(fundStore, fundOptions) }));
+  setInterval(() => { void funds.alerts.sweep().catch(() => console.error('fund_alert_sweep_failed')); void funds.images.sweep().catch(() => console.error('fund_image_sweep_failed')); }, 60_000).unref();
+  // Accommodation and food/prasada over MongoDB transactions (same wiring as the demo).
+  const hospitalityStore = await mongoHospitality(db, evidence);
+  const hospitality = makeHospitalityServices(hospitalityStore, access, { registry: registryStore, onlinePayments: true, paymentSecret: secrets.paymentSecret,
+    refunds: localRefundProvider(), simulator: true, destination: localAccountsSandbox(), guestIdKey: randomBytes(32), syntheticIdPolicy: true, devices,
+    adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station) });
+  setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence,
     async () => { await db.command({ ping: 1 }); return true; }, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting,
-    deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents);
+    deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds, hospitality);
   if (env.MYPRAYER_DEMO_FORWARDER !== 'off') forwarder.start(Number(env.MYPRAYER_OUTBOX_INTERVAL_MS ?? 3000));
   setInterval(() => { slots.expireDue().catch(() => console.error('hold_expiry_failed')); }, 30_000).unref();
   const host = env.MYPRAYER_LISTEN_HOST ?? '127.0.0.1';
