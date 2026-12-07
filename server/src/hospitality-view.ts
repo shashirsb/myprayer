@@ -70,7 +70,7 @@ export function accommodationPage(v: AccommodationView, templeName: string) {
   const grid = table({ caption: 'Availability by night', head: ['Room type', 'Rate', ...dates.map(d => d.slice(5)), ''], attrs: 'data-availability',
     rows: v.grid.map(g => [`${e(g.roomType.name)}<br><small>${e(facility(g.roomType.facilityId))} · ${g.roomType.units} rooms · up to ${g.roomType.maxGuests} guests</small>`,
       g.roomType.charge === 'free' ? 'Free' : rate(g.roomType.id) ? rupees(rate(g.roomType.id)!.amountMinor) + '/night' : chip('No approved rate', 'warn'),
-      ...g.nights.map(n => `<span data-night="${e(g.roomType.code)}|${n.date}" data-available="${n.available}">${n.available}/${g.roomType.units}</span>${n.blocked ? ` <small>(${n.blocked} blocked)</small>` : ''}`),
+      ...g.nights.map(n => `<span data-night="${e(g.roomType.code)}|${n.date}" data-available="${n.available}">${n.available}/${g.roomType.units}</span>${n.blocked ? ` <small>(${n.blocked} blocked)</small>` : ''}${'notReady' in n && n.notReady ? ` <small data-not-ready="${n.notReady}">(${n.notReady} not ready)</small>` : ''}`),
       v.can.book && active ? `<a data-opens-drawer href="${e(newBookingUrl(g.roomType.id))}">Book</a>` : '']), empty: 'No room types yet. Use Setup to add a facility and its room types.' });
   const list = (title: string, items: RoomBooking[], attr: string) => section(title, table({ caption: title, head: ['Booking', 'Guest', 'Room type', 'Stay', 'Rooms', 'Amount', 'Status'], attrs: attr,
     rows: items.map(b => [`<a data-opens-drawer href="${e(bookingUrl(b.id))}" data-booking="${e(b.number)}">${e(b.number)}</a>`, e(b.guestDisplay), e(b.roomTypeName), `${e(b.checkIn)} → ${e(b.checkOut)}`, String(b.rooms), money(b.amountMinor), bookingState(b)]),

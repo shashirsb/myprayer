@@ -54,6 +54,16 @@ freezes the nightly rates and their revision IDs; a rate approved later never ch
 every night from arrival to the night before departure in one transaction, or nothing (`no_availability`). Every inventory change also bumps
 the room type's version, so a unit decrease and bookings serialize. Units can never drop below what is booked or blocked. Limits: HX-1.
 
+**Room readiness (same-day sale).** For a room type with a registered room roster, tonight is sold only against a room that can be checked
+into today. Same-day availability (staff grid, public counts, and the booking transaction) deducts, beyond the night counters, units without a
+registered room and registered rooms that are not ready and not already held tonight (dirty, cleaning, awaiting inspection, inspected but not
+released, maintenance, still occupied past their stay, or out of service on another date). An occupied room whose booking holds tonight, or an
+out-of-service room whose period covers tonight, is already in the counters and is not deducted twice. A same-day booking that only
+readiness prevents is refused `409 rooms_not_ready`; a full night stays `409 no_availability`. Future nights keep counter availability, and
+room types without a roster keep the earlier behaviour. A fault bumps the room type's version so it serializes with same-day bookings.
+Regression: `server/test/accommodation-room-readiness.test.ts` (fixes the 2026-12-07 acceptance finding: a dirty room accepted a same-day
+booking).
+
 **Bookings.** Number `{registry code}/ACM-{year}/{seq}` per temple, allocated inside the transaction. Idempotent by request key (same key and
 content returns the same booking with `replayed: true`; other content is refused `request_key_reused`). Guest name and phone only; lists,
 Ministry and audit views show initials. Check-in from the arrival date; check-out early releases the nights from today; late check-out is

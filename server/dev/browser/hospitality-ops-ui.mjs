@@ -4,7 +4,8 @@
 //   guest ID capture under the synthetic policy (masked; the revealed number is never screenshotted) → printed slip, reprint request,
 //   independent approval and DUPLICATE copy on the local test printer → hospitality accounts (trial balance, account map proposal and
 //   independent approval, export to the local sandbox) → Ministry pilot rules (eight pending, HX-3 proposed, reviewed, decision recorded by a
-//   third person from a fixture order) → temple B isolation. Screenshots go to OUT (default /tmp/hospitality-ops-shots).
+//   third person from a fixture order) → temple B isolation → room readiness (one registered room: after check-out it is not for sale
+//   tonight while dirty, cleaning, cleaned or inspected, only after the Ready release; then one booking and check-in). Screenshots go to OUT (default /tmp/hospitality-ops-shots).
 // Usage: node dev/browser/hospitality-ops-ui.mjs   (puppeteer-core must be resolvable; CHROME_BIN optional; UI_PORT default 8097)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -333,6 +334,66 @@ try {
     assert.equal((await accountantB.evaluate(() => document.body.innerText)).includes(state.booking), false);
     const g = await get(housekeeperB, state.onlineBookingUrl);
     assert.ok(g.status === 403 || g.status === 404, 'booking drawer of temple A: ' + g.status);
+  });
+  await check('Room readiness: one registered room; after check-out the dirty room is not for sale tonight (dirty, cleaned, inspected) until it is released Ready; then one booking and check-in', async () => {
+    const single = (await ok(api(eo, '/v1/accommodation/room-types', { facility: facility.id, code: 'SGL-OPS', name: 'Single room', units: 1, maxGuests: 1, charge: 'paid' }))).roomType;
+    const singleRate = (await ok(api(eo, '/v1/hospitality/rates', { module: 'accommodation', target: single.id, amount: '500', effectiveFrom: today, reason: 'Pilot nightly rate' }))).rate;
+    await ok(api(tariff, '/v1/hospitality/rates/decide', { rate: singleRate.id, decision: 'approve', reason: 'Checked' }));
+    const s1 = (await ok(api(eo, '/v1/accommodation/rooms', { roomType: single.id, label: 'S1' }))).room;
+    const f = `${D} form[data-form="booking-create"]`;
+    const bookInDrawer = async (name, phone) => {
+      await open(desk, '/temple/accommodation/bookings/new');
+      await desk.waitForSelector(f, { visible: true });
+      await desk.select(f + ' [name=roomType]', single.id);
+      await setValue(desk, f + ' [name=checkIn]', today); await setValue(desk, f + ' [name=checkOut]', plus(1));
+      await setValue(desk, f + ' [name=guests]', '1');
+      await desk.type(f + ' [name="guest.name"]', name); await desk.type(f + ' [name="guest.phone"]', phone);
+      await desk.select(f + ' [name="payment.mode"]', 'cash');
+      await submitIn(desk, D, 'booking-create');
+    };
+    const tonight = async () => { await open(desk, '/temple/accommodation'); return desk.$eval(`[data-night="SGL-OPS|${today}"]`, el => el.dataset.available); };
+    const refusedNow = async (stage, shotName) => {
+      await bookInDrawer('Synthetic Pilgrim Same Day', '9000077011');
+      assert.match(await formError(desk, D, 'booking-create'), /available|availability/i, stage);
+      if (shotName) await shot(desk, shotName);
+      assert.equal(await tonight(), '0', stage + ': tonight not for sale');
+    };
+    await bookInDrawer('Synthetic Pilgrim First', '9000077010');
+    await desk.waitForSelector(`${D} form[data-form="booking-checkin"]`, { visible: true });
+    const firstUrl = await desk.evaluate(() => location.pathname);
+    await refusedNow('while booked');
+    await open(desk, firstUrl); await desk.waitForSelector(`${D} form[data-form="booking-checkin"]`, { visible: true }); await submitIn(desk, D, 'booking-checkin');
+    await open(desk, firstUrl); await desk.waitForSelector(`${D} form[data-form="booking-checkout"]`, { visible: true }); await submitIn(desk, D, 'booking-checkout');
+    await open(desk, firstUrl);
+    assert.equal(await desk.$eval(`${D} [data-booking-status]`, el => el.dataset.bookingStatus), 'checked_out');
+    await refusedNow('dirty', '22-dirty-room-booking-refused');
+    await open(desk, '/temple/accommodation');
+    assert.ok((await desk.content()).includes('data-not-ready="1"'), 'the grid says one room is not ready');
+    assert.equal(await desk.$eval(`[data-night="SGL-OPS|${plus(1)}"]`, el => el.dataset.available), '1', 'tomorrow stays for sale');
+    await shot(desk, '23-dirty-room-not-for-sale-tonight', true);
+    await open(housekeeper, '/temple/accommodation/housekeeping');
+    const taskHref = await housekeeper.$eval('[data-task="S1:turnover"]', a => a.getAttribute('href'));
+    const taskId = taskHref.split('/').pop();
+    for (const step of ['assign', 'start']) await ok(api(housekeeper, '/v1/housekeeping/tasks/' + step, { task: taskId }));
+    await refusedNow('cleaning');
+    await ok(api(housekeeper, '/v1/housekeeping/tasks/complete', { task: taskId, note: 'Linen changed' }));
+    await refusedNow('cleaned, awaiting inspection');
+    await ok(api(supervisor, '/v1/housekeeping/tasks/inspect', { task: taskId, result: 'pass', note: 'Clean' }));
+    await refusedNow('inspected, before Ready release', '24-inspected-not-released-refused');
+    await open(supervisor, '/temple/accommodation/housekeeping');
+    await open(supervisor, await supervisor.$eval('[data-room="S1"]', a => a.getAttribute('href')));
+    await supervisor.waitForSelector(`${D} form[data-form="room-release"]`, { visible: true });
+    await submitIn(supervisor, D, 'room-release');
+    assert.equal(await tonight(), '1', 'released Ready: for sale tonight');
+    await bookInDrawer('Synthetic Pilgrim Same Day', '9000077011');
+    await desk.waitForSelector(`${D} form[data-form="booking-checkin"]`, { visible: true });
+    const secondUrl = await desk.evaluate(() => location.pathname);
+    await submitIn(desk, D, 'booking-checkin');
+    await open(desk, secondUrl);
+    assert.equal(await desk.$eval(`${D} [data-booking-status]`, el => el.dataset.bookingStatus), 'checked_in');
+    assert.match(await desk.$eval(D, d => d.textContent), /S1/);
+    await shot(desk, '25-ready-room-booked-and-checked-in');
+    assert.equal(s1.label, 'S1');
   });
   assert.deepEqual(errors, [], 'no page errors');
 } catch (error) {

@@ -188,7 +188,9 @@ try {
     assert.ok((await desk.$$eval(`${D} [data-history] li`, l => l.length)) >= 3);
     await shot(desk, '11-checked-out-early');
     await desk.goto(base + '/temple/accommodation', { waitUntil: 'load' });
-    assert.equal(await desk.$eval(`[data-night="DBL-NAC|${today}"]`, el => el.dataset.available), '2', 'nights released for sale');
+    // DBL-NAC has no registered room roster (rooms typed at check-in), so the released nights are for sale at once. Room types WITH a
+    // roster are sold tonight only once housekeeping releases the room Ready (hospitality-ops-ui.mjs, test/accommodation-room-readiness).
+    assert.equal(await desk.$eval(`[data-night="DBL-NAC|${today}"]`, el => el.dataset.available), '2', 'legacy room type without a roster: nights released for sale');
   });
 
   await check('Paid cancellation before arrival records the refund due; lookup by phone digits finds bookings', async () => {
