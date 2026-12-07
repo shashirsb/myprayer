@@ -6,11 +6,12 @@ import { AccessError } from './access.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import { rupees } from './fund-policy.ts';
-import { housekeepingUrl, hospitalityAccountsUrl, kitchenStockUrl, kitchenUrl, newPlanUrl, pilotRuleUrl, pilotRulesUrl, planUrl, roomUrl, taskUrl } from './hospitality-http.ts';
+import { housekeepingUrl, hospitalityAccountsUrl, kitchenStockUrl, kitchenUrl, newPlanUrl, pilotRuleUrl, pilotRulesUrl, planUrl, roomUrl, storesLineageUrl, taskUrl } from './hospitality-http.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { Coupon, HousekeepingTask, Room, RoomBooking } from './hospitality-store.ts';
 import { form, hidden, historyList, input, ist, key, money, reason, select } from './hospitality-view.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
+import { storesPolicy } from './stores-policy.ts';
 import { chip, section, table } from './layout.ts';
 
 const e = escapeHtml;
@@ -88,7 +89,9 @@ function kitchenPage(v: KitchenView, templeName: string) {
   const slots = unplanned.length ? table({ caption: 'Slots without a plan', head: ['Offering', 'Window', 'Capacity', ''], numeric: [2], attrs: 'data-unplanned',
     rows: unplanned.map(s => [e(s.offeringName), e(s.start + '–' + s.end), String(s.capacity), v.can.plan ? `<a data-opens-drawer href="${e(newPlanUrl(s.id, s.date))}" data-plan-slot="${e(s.offeringName)}">Plan production</a>` : '']), empty: '' }) : '';
   const lots = table({ caption: 'Available stock lots', head: ['Ingredient', 'Lot', 'Remaining', 'Expires (IST)', 'Supplier'], numeric: [2], attrs: 'data-lots',
-    rows: v.lots.map(l => [e(l.ingredientName), e(l.lotCode), `${l.remaining} ${e(l.unit)}`, l.expiresOn < v.today ? chip(l.expiresOn + ' expired', 'danger') : e(l.expiresOn), e(l.supplier)]), empty: 'No stock received.' });
+    rows: v.lots.map(l => [e(l.ingredientName), `<span data-kitchen-lot="${e(l.lotCode)}:${l.remaining}">${e(l.lotCode)}</span>`, `${l.remaining} ${e(l.unit)}`,
+      l.expiresOn === storesPolicy.noExpirySentinel ? 'No expiry' : l.expiresOn < v.today ? chip(l.expiresOn + ' expired', 'danger') : e(l.expiresOn),
+      e(l.supplier) + (l.source ? ` · <a href="${e(storesLineageUrl(l.lotCode))}" data-from-stores="${e(l.lotCode)}">from stores</a>` : '')]), empty: 'No stock received.' });
   return drawer({ id: 'page-title', title: 'Kitchen production', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple/prasada', backLabel: 'Prasada and meals',
     actions: v.can.stock || v.can.configure ? `<a class="button btn-secondary" data-opens-drawer href="${kitchenStockUrl}">Ingredients and stock</a>` : '',
     body: `<p class="note">A plan sets the slot's capacity. Batches draw ingredients from the earliest-expiring lots and carry a best-before time (${hospitalityPolicy.kitchen.bestBeforeHours} h, pilot default). ` +

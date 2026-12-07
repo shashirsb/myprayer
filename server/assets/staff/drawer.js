@@ -177,6 +177,27 @@ if (initial) {
 }
 
 const formErrors = {
+  // Procurement and stores (module 7).
+  request_already_decided: 'This request has already been decided. Reload the drawer.',
+  request_not_approved: 'Goods can be received only against an approved request.',
+  request_fully_received: 'The approved quantity has already been received in full.',
+  over_receipt: 'That would accept more than the approved quantity. Accept at most the remaining quantity and record the rest as rejected.',
+  quantities_do_not_add_up: 'Received must equal accepted plus rejected.',
+  rejection_reason_required: 'Give a reason for the rejected quantity.',
+  supplier_reference_required: 'Enter the supplier invoice or delivery challan reference.',
+  invalid_supplier_lot: 'Enter the supplier lot code (letters, digits, / . _ -).',
+  lot_already_expired: 'That expiry date has already passed.',
+  lot_supplier_mismatch: 'This supplier lot was received earlier from a different supplier. Check the lot code.',
+  lot_expiry_mismatch: 'This supplier lot was received earlier with a different expiry. Check the lot code and expiry.',
+  insufficient_stores_stock: 'Not enough on hand in stores for this lot. Reload to see the current quantity.',
+  stores_lot_expired: 'This lot has passed its expiry and cannot be issued.',
+  kitchen_lot_code_conflict: 'The kitchen already holds a lot with this code that was not issued from stores.',
+  kitchen_lot_discarded: 'The kitchen discarded this lot; it cannot receive more under the same code.',
+  request_key_reused: 'This form was already submitted with different values. Reload the drawer and try again.',
+  ingredient_not_found: 'That ingredient is not available at this temple.',
+  invalid_required_date: 'Choose a required date from today (IST).',
+  required_date_too_far: 'That required date is too far ahead.',
+  purpose_required: 'Describe the purpose (at least 5 characters).',
   // Accommodation and food/prasada.
   accommodation_module_not_active: 'Accommodation is not active for this temple. The Ministry must activate it first.',
   prasada_module_not_active: 'The prasada and meals service is not active for this temple. The Ministry must activate it first.',

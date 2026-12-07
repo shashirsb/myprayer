@@ -104,7 +104,9 @@ export type Ingredient = { id: string; institution: string; jurisdiction?: strin
 export type StockLot = {
   id: string; institution: string; jurisdiction?: string; ingredientId: string; ingredientName: string; unit: Ingredient['unit']; lotCode: string; supplier: string;
   receivedQty: number; remaining: number; expiresOn: string; receivedBy: string; receivedAt: string; version: number; status: 'available' | 'depleted' | 'discarded';
-  usage: { batchId: string; quantity: number; at: string }[]; discarded?: { quantity: number; reason: string; by: string; at: string }; synthetic?: boolean;
+  usage: { batchId: string; quantity: number; at: string }[]; discarded?: { quantity: number; reason: string; by: string; at: string };
+  // Set when the lot was issued from stores (module 7): the stores lot it came from and every issue that added to it (receivedQty is their sum).
+  source?: { kind: 'stores'; storesLotId: string; issues: { issueId: string; number: string; quantity: number; at: string }[] }; synthetic?: boolean;
 };
 export type ProductionPlan = {
   id: string; institution: string; jurisdiction?: string; slotId: string; offeringId: string; offeringName: string; date: string; shift: 'morning' | 'midday' | 'evening';
@@ -178,6 +180,36 @@ export type PilotRuleVersion = {
   synthetic?: boolean;
 };
 
+// ---------------- Procurement and stores (src/stores.ts, module 7) ----------------
+export type PurchaseRequestStatus = 'pending' | 'approved' | 'rejected' | 'partially_received' | 'received';
+export type PurchaseRequest = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  ingredientId: string; ingredientName: string; unit: Ingredient['unit']; quantity: number; purpose: string; requiredBy: string;
+  status: PurchaseRequestStatus; requestedBy: string; requestedAt: string;
+  decision?: { outcome: 'approved' | 'rejected'; by: string; at: string; reason: string; authorityReference: string };
+  // Cumulative over every goods receipt against this request (accepted never exceeds quantity).
+  receivedQty: number; acceptedQty: number; rejectedQty: number; receiptIds: string[];
+  version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+export type GoodsReceipt = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; requestId: string; requestNumber: string;
+  ingredientId: string; ingredientName: string; unit: Ingredient['unit']; supplier: string; supplierRef: string; supplierLot: string; expiresOn?: string;
+  receivedQty: number; acceptedQty: number; rejectedQty: number; rejectionReason?: string; storesLotId?: string; receivedBy: string; receivedAt: string; synthetic?: boolean;
+};
+// One stores lot per temple, ingredient and supplier lot code: every accepted receipt of that supplier lot adds to it.
+//   acceptedQty = onHand + issuedQty (always)
+export type StoresLot = {
+  id: string; institution: string; jurisdiction?: string; ingredientId: string; ingredientName: string; unit: Ingredient['unit']; supplierLot: string; supplier: string;
+  expiresOn?: string; acceptedQty: number; issuedQty: number; onHand: number; status: 'available' | 'depleted';
+  receipts: { receiptId: string; number: string; requestId: string; requestNumber: string; supplierRef: string; quantity: number; at: string }[];
+  issues: { issueId: string; number: string; quantity: number; at: string }[]; kitchenLotId?: string; version: number; createdAt: string; synthetic?: boolean;
+};
+export type StoreIssue = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; storesLotId: string; supplierLot: string;
+  ingredientId: string; ingredientName: string; unit: Ingredient['unit']; quantity: number; destination: 'kitchen'; kitchenLotId: string;
+  issuedBy: string; issuedAt: string; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -185,12 +217,14 @@ export type Kinds = {
   rooms: Room; tasks: HousekeepingTask; ingredients: Ingredient; lots: StockLot; plans: ProductionPlan; batches: ProductionBatch;
   payments: PaymentOrder; paymentEvents: HospitalityPaymentEvent; journal: HospitalityJournalEntry; deposits: CashDeposit; settlements: ProviderSettlement;
   exceptions: AccountsException; accountMaps: AccountsMap; exports: AccountsExport; guestIds: GuestIdRecord; slips: SlipJob; reprints: SlipReprint; rules: PilotRuleVersion;
+  purchaseRequests: PurchaseRequest; goodsReceipts: GoodsReceipt; storesLots: StoresLot; storeIssues: StoreIssue;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   modules: 'key', changes: 'id', rates: 'id', facilities: 'id', roomTypes: 'id', nights: 'key', bookings: 'id', blocks: 'id', offerings: 'id', slots: 'id', coupons: 'id',
   rooms: 'id', tasks: 'id', ingredients: 'id', lots: 'id', plans: 'id', batches: 'id', payments: 'id', paymentEvents: 'eventId', journal: 'id', deposits: 'id',
   settlements: 'id', exceptions: 'id', accountMaps: 'id', exports: 'id', guestIds: 'id', slips: 'id', reprints: 'id', rules: 'id',
+  purchaseRequests: 'id', goodsReceipts: 'id', storesLots: 'id', storeIssues: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -225,6 +259,11 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   slips: [['id'], ['institution', 'kind', 'targetId', 'copy'], ['institution', 'requestKey']],
   reprints: [['id'], ['targetId', 'pending']],
   rules: [['id'], ['scopeKey', 'rule', 'version'], ['scopeKey', 'rule', 'open']],
+  // Module 7: request keys (idempotent retries) and numbers per temple; one stores lot per ingredient and supplier lot code.
+  purchaseRequests: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
+  goodsReceipts: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
+  storesLots: [['id'], ['institution', 'ingredientId', 'supplierLot']],
+  storeIssues: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

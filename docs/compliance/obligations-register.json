@@ -442,9 +442,9 @@
     "note": "Later orders, stays, appeals and the outcome of the 2.11.2026 listing have NOT been verified"
    },
    "owner": "Project owner (scope); engineering (implementation)",
-   "implementation": "Not in scope of current modules; whether MyPrayer must support institutional procurement workflows is for the department",
-   "implementationState": "not-started",
-   "tests": [],
+   "implementation": "First procurement and stores slice built locally (module 7, branch procurement-stores, not released): purchase request for one ingredient, independent approval with a reason and authority instrument (self-approval refused), goods receipt by supplier lot against the approved request (partial receipts, cumulative accepted quantity capped at the approved quantity, idempotent retries), stores lots, issue to the kitchen under the same lot code, and lineage both ways to the production batches, with every allowed and refused action on the evidence chain (server/src/stores.ts, docs/modules/procurement-stores.md). Not built: tendering, prices and value limits, supplier invoice matching (the 'invoice' leg of PO-GRN-invoice), supplier payments, accounting postings and QC units. Whether MyPrayer must support institutional procurement, and the rules PS-1 to PS-6, are for the department",
+   "implementationState": "partial",
+   "tests": ["server/test/stores.test.ts::stores acceptance: request, independent approval, partial receipt"],
    "evidence": [],
    "postBuildReview": "required",
    "note": ""

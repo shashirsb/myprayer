@@ -17,6 +17,8 @@ import { makeHousekeeping } from './housekeeping.ts';
 import { makeKitchen } from './kitchen.ts';
 import { makePilotRules } from './pilot-rules.ts';
 import { makePrasada } from './prasada.ts';
+import { makeStores } from './stores.ts';
+import type { EvidenceEvent } from './evidence.ts';
 import type { DeviceStore } from './devices.ts';
 import type { PrinterAdapter } from './printer-adapter.ts';
 import type { RefundProvider } from './refund-provider.ts';
@@ -30,6 +32,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   guestIdKey?: Buffer; syntheticIdPolicy?: boolean;
   // Counter printing for slips (same devices and adapters as tickets).
   devices?: DeviceStore; adapter?: PrinterAdapter; printVerification?: (session: string, station: string) => Promise<unknown>;
+  // Procurement and stores lineage reads the shared evidence chain (allowed and refused events of the traced records) when given.
+  evidenceLog?: { all(): Promise<EvidenceEvent[]> };
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -51,6 +55,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     accounts: makeHospitalityAccounts(store, access, base),
     slips: makeHospitalitySlips(store, access, base),
     rules: makePilotRules(store, access, base),
+    // Module 7: procurement and stores feeding the kitchen lots (src/stores.ts).
+    stores: makeStores(store, access, base),
     online,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {

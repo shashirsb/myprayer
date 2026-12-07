@@ -49,6 +49,8 @@ import type { HospitalityServices } from './hospitality-services.ts';
 import { hospitalityRoutes } from './hospitality-http.ts';
 import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponExtras } from './hospitality-ops-pages.ts';
 import { traceHospitality } from './prasada.ts';
+import { storesMinistryPage, storesTemplePage } from './stores-pages.ts';
+import { storesPolicy } from './stores-policy.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
 import { accommodationPage, accommodationSetupDrawer, accommodationUrl, bookingDrawer, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, newBookingDrawer, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
@@ -214,6 +216,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       housekeeping: !!hospitality && has(...hospitalityPolicy.permissions.housekeeping.read, 'room.task.complete'),
       kitchen: !!hospitality && has(...hospitalityPolicy.permissions.kitchen.read),
       hospitalityAccounts: !!hospitality && has(...hospitalityPolicy.permissions.accounts.read),
+      // Procurement and stores (mirrors src/stores.ts readOwn).
+      stores: !!hospitality && has(...storesPolicy.permissions.read),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
     return { active, caps, groups, name: record?.name ?? active.institution };
@@ -227,6 +231,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       review: active.permissions.includes('catalogue.offering.review'),
       funds: !!funds && active.permissions.some(p => ['oversight.state.read', 'oversight.jurisdiction.read', 'finance.oversight.read', 'registry.propose', 'registry.approve'].includes(p)),
       hospitality: !!hospitality && active.permissions.some(p => ['oversight.state.read', 'oversight.jurisdiction.read', 'finance.oversight.read', 'registry.propose', 'registry.approve'].includes(p)),
+      stores: !!hospitality && active.permissions.some(p => storesPolicy.permissions.ministry.includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
@@ -527,6 +532,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return notFound();
         }
         // ---- Accommodation and prasada pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
+        if (hospitality && a === 'stores' && caps.stores && !d) {
+          const routed = await storesTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (hospitality && (a === 'kitchen' || a === 'hospitality-accounts' || (a === 'accommodation' && b === 'housekeeping'))) {
           const routed = await hospitalityTemplePage(hospitality, session, caps, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query);
           if (!routed) return notFound();
@@ -662,6 +672,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (a === 'stores' && !c) {
+          if (!hospitality || !caps.stores) return notFound();
+          const routed = await storesMinistryPage(hospitality, session, [b], query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (a === 'hospitality' && !b) {
           if (!hospitality || !caps.hospitality) return notFound();
           return page(ministryHospitalityPage(await hospitality.accommodation.core.ministryView(session)));
@@ -707,6 +723,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const trace = ref ? traceFund(read.visible, ref) : null;
         if (path === '/v1/audit/funds') return trace ? respond(res, 200, { chainOk: read.chain.ok, trace }) : respond(res, 404, { error: 'not_found' });
         return html(res, await auditShell(session, req.url ?? path, fundsLineagePage(read.active!.institution, read.chain.ok, trace, ref)), ref && !trace ? 404 : 200);
+      }
+      // Procurement and stores JSON reads (the service authorizes and scopes: own temple, or the Ministry assignment's scope).
+      if (req.method === 'GET' && hospitality && (path === '/v1/stores' || path === '/v1/stores/lineage' || path === '/v1/ministry/stores')) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        if (path === '/v1/stores') return respond(res, 200, await hospitality.stores.overview(session));
+        if (path === '/v1/ministry/stores') return respond(res, 200, await hospitality.stores.ministryView(session));
+        return respond(res, 200, await hospitality.stores.lineage(session, { ref: q.get('ref'), temple: q.get('temple') }));
       }
       if (req.method === 'GET' && evidence && hospitality && (path === '/audit/hospitality' || path === '/v1/audit/hospitality')) {
         const read = await auditRead(access, evidence, session, 'audit.read');
