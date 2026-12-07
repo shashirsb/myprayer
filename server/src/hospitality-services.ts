@@ -18,6 +18,9 @@ import { makeKitchen } from './kitchen.ts';
 import { makePilotRules } from './pilot-rules.ts';
 import { makePrasada } from './prasada.ts';
 import { makeStores } from './stores.ts';
+import { makeAssets } from './assets.ts';
+import type { Workforce } from './assets.ts';
+import type { ObjectStore } from './object-store.ts';
 import type { EvidenceEvent } from './evidence.ts';
 import type { DeviceStore } from './devices.ts';
 import type { PrinterAdapter } from './printer-adapter.ts';
@@ -34,6 +37,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   devices?: DeviceStore; adapter?: PrinterAdapter; printVerification?: (session: string, station: string) => Promise<unknown>;
   // Procurement and stores lineage reads the shared evidence chain (allowed and refused events of the traced records) when given.
   evidenceLog?: { all(): Promise<EvidenceEvent[]> };
+  // Module 8 (asset register and maintenance): private evidence photo storage and the temple workforce (custodian and assignee choices).
+  images?: ObjectStore; workforce?: Workforce;
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -57,6 +62,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     rules: makePilotRules(store, access, base),
     // Module 7: procurement and stores feeding the kitchen lots (src/stores.ts).
     stores: makeStores(store, access, base),
+    // Module 8: temple asset register, custody, verification and maintenance work orders (src/assets.ts).
+    assets: makeAssets(store, access, base),
     online,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {

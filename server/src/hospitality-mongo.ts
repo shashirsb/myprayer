@@ -9,6 +9,7 @@ import { mongoFilter } from './funds-mongo.ts';
 import { keyField, uniqueSets } from './hospitality-store.ts';
 import type { HospitalityStore, HospitalityTx, Kind, Kinds } from './hospitality-store.ts';
 import { transactionRunner } from './registry-mongo.ts';
+import type { Workforce } from './assets.ts';
 
 class DuplicateAfterSnapshot extends Error { constructor() { super('duplicate_after_snapshot'); } }
 export const hospitalityCollections: Record<Kind, string> = {
@@ -20,6 +21,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   deposits: 'hospitality_cash_deposits', settlements: 'hospitality_provider_settlements', exceptions: 'hospitality_accounts_exceptions', accountMaps: 'hospitality_account_maps',
   exports: 'hospitality_accounts_exports', guestIds: 'accommodation_guest_ids', slips: 'hospitality_slip_jobs', reprints: 'hospitality_slip_reprints', rules: 'hospitality_pilot_rules',
   purchaseRequests: 'stores_purchase_requests', goodsReceipts: 'stores_goods_receipts', storesLots: 'stores_lots', storeIssues: 'stores_issues',
+  assets: 'asset_register', assetVerifications: 'asset_verifications', assetEvidence: 'asset_evidence', workOrders: 'asset_work_orders',
 };
 const hidden = { projection: { _id: 0 } };
 
@@ -38,6 +40,8 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('lots').createIndex({ ingredientId: 1, status: 1 }), coll('batches').createIndex({ slotId: 1 }), coll('payments').createIndex({ status: 1, expiresAt: 1 }),
     coll('journal').createIndex({ institution: 1, businessDay: 1 }), coll('guestIds').createIndex({ status: 1, retainUntil: 1 }), coll('rules').createIndex({ rule: 1, status: 1 }), coll('changes').createIndex({ templeId: 1, status: 1 }), coll('blocks').createIndex({ institution: 1, status: 1 }),
     coll('purchaseRequests').createIndex({ institution: 1, status: 1 }), coll('goodsReceipts').createIndex({ requestId: 1 }), coll('storeIssues').createIndex({ storesLotId: 1 }),
+    coll('assets').createIndex({ institution: 1, status: 1 }), coll('assetVerifications').createIndex({ assetId: 1 }), coll('assetEvidence').createIndex({ assetId: 1, status: 1 }),
+    coll('workOrders').createIndex({ institution: 1, status: 1 }), coll('workOrders').createIndex({ assetId: 1 }),
   ]);
   const transaction = transactionRunner(db);
   const byKey = <K extends Kind>(kind: K, key: string) => ({ [keyField[kind]]: key });
@@ -87,3 +91,7 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     async record(event) { await evidence.append(event); },
   };
 }
+
+// Temple workforce for module 8 custodian and assignee choices: enabled staff accounts holding an assignment at the institution (bounded).
+export const mongoWorkforce = (db: Db): Workforce => async institution => (await db.collection('staff_accounts')
+  .find({ enabled: true, 'assignments.institution': institution }, { projection: { _id: 0, personId: 1, enabled: 1, assignments: 1 } }).limit(1000).toArray()) as never;

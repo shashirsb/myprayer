@@ -51,6 +51,8 @@ import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponEx
 import { traceHospitality } from './prasada.ts';
 import { storesMinistryPage, storesTemplePage } from './stores-pages.ts';
 import { storesPolicy } from './stores-policy.ts';
+import { assetsPolicy } from './assets-policy.ts';
+import { assetsMinistryPage, assetsTemplePage, assetUrl, workOrderUrl } from './assets-pages.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
 import { accommodationPage, accommodationSetupDrawer, accommodationUrl, bookingDrawer, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, newBookingDrawer, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
@@ -218,6 +220,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       hospitalityAccounts: !!hospitality && has(...hospitalityPolicy.permissions.accounts.read),
       // Procurement and stores (mirrors src/stores.ts readOwn).
       stores: !!hospitality && has(...storesPolicy.permissions.read),
+      // Asset register and maintenance (mirrors src/assets.ts overview: register readers, or assigned work only).
+      assets: !!hospitality && has(...assetsPolicy.permissions.read, ...assetsPolicy.permissions.assigned),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
     return { active, caps, groups, name: record?.name ?? active.institution };
@@ -232,6 +236,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       funds: !!funds && active.permissions.some(p => ['oversight.state.read', 'oversight.jurisdiction.read', 'finance.oversight.read', 'registry.propose', 'registry.approve'].includes(p)),
       hospitality: !!hospitality && active.permissions.some(p => ['oversight.state.read', 'oversight.jurisdiction.read', 'finance.oversight.read', 'registry.propose', 'registry.approve'].includes(p)),
       stores: !!hospitality && active.permissions.some(p => storesPolicy.permissions.ministry.includes(p)),
+      assets: !!hospitality && active.permissions.some(p => assetsPolicy.permissions.ministry.includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
@@ -334,6 +339,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         res.writeHead(200, { 'content-type': image.contentType, 'content-length': image.data.length, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
           'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox" });
         return res.end(image.data);
+      }
+      // Asset evidence photos (private; the service authorizes and audits each read: temple readers and the order's assignee only).
+      if (req.method === 'GET' && hospitality && /^\/temple\/assets\/evidence\/[^/]+$/.test(path ?? '')) {
+        const image = await hospitality.assets.readEvidence(session, decodeURIComponent(path!.split('/')[4]));
+        res.writeHead(200, { 'content-type': image.contentType, 'content-length': image.body.length, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
+          'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox" });
+        return res.end(image.body);
       }
       if (req.method === 'GET' && funds && /^\/temple\/hundi\/openings\/[^/]+\/acknowledgement$/.test(path ?? '')) {
         const download = new URLSearchParams(req.url?.split('?')[1]).get('download') === '1';
@@ -532,6 +544,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return notFound();
         }
         // ---- Accommodation and prasada pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
+        if (hospitality && a === 'assets' && caps.assets && !d) {
+          const routed = await assetsTemplePage(hospitality.assets, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer, routed.scripts);
+        }
         if (hospitality && a === 'stores' && caps.stores && !d) {
           const routed = await storesTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
           if (!routed) return notFound();
@@ -672,6 +689,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (a === 'assets' && !d) {
+          if (!hospitality || !caps.assets) return notFound();
+          const routed = await assetsMinistryPage(hospitality.assets, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (a === 'stores' && !c) {
           if (!hospitality || !caps.stores) return notFound();
           const routed = await storesMinistryPage(hospitality, session, [b], query);
@@ -723,6 +746,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const trace = ref ? traceFund(read.visible, ref) : null;
         if (path === '/v1/audit/funds') return trace ? respond(res, 200, { chainOk: read.chain.ok, trace }) : respond(res, 404, { error: 'not_found' });
         return html(res, await auditShell(session, req.url ?? path, fundsLineagePage(read.active!.institution, read.chain.ok, trace, ref)), ref && !trace ? 404 : 200);
+      }
+      // Asset register and maintenance JSON reads (the service authorizes and scopes).
+      if (req.method === 'GET' && hospitality && (path === '/v1/assets' || path === '/v1/assets/asset' || path === '/v1/assets/work-order' || path === '/v1/ministry/assets' || path === '/v1/ministry/assets/temple')) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        if (path === '/v1/assets') { const { place: _place, ...v } = await hospitality.assets.overview(session); return respond(res, 200, v); }
+        if (path === '/v1/assets/asset') return respond(res, 200, await hospitality.assets.asset(session, q.get('id') ?? ''));
+        if (path === '/v1/assets/work-order') return respond(res, 200, await hospitality.assets.workOrder(session, q.get('id') ?? ''));
+        if (path === '/v1/ministry/assets') return respond(res, 200, await hospitality.assets.ministryView(session));
+        return respond(res, 200, await hospitality.assets.ministryTemple(session, q.get('temple') ?? ''));
       }
       // Procurement and stores JSON reads (the service authorizes and scopes: own temple, or the Ministry assignment's scope).
       if (req.method === 'GET' && hospitality && (path === '/v1/stores' || path === '/v1/stores/lineage' || path === '/v1/ministry/stores')) {
@@ -1122,6 +1154,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : path === '/v1/hundi/openings/finalize' ? await h.finalize(session, body) : path === '/v1/hundi/openings/remit' ? await h.remit(session, body) : await h.review(session, body);
           await funds.alerts?.sweep().catch(() => undefined);
           return respond(res, 200, { opening, drawerUrl: openingUrl(opening.id) });
+        }
+        case '/v1/assets/evidence': {
+          // Raw evidence photo body for an asset step (verification or fault) or a work order repair, read up to the size limit plus one byte.
+          if (!hospitality) throw new AccessError(404, 'not_found');
+          const declared = req.headers['content-type']?.split(';')[0].trim().toLowerCase() ?? '';
+          const chunks: Buffer[] = [];
+          let length = 0;
+          const cap = 5 * 1024 * 1024 + 1;
+          for await (const chunk of req as AsyncIterable<Buffer>) {
+            const room = cap - length;
+            if (room <= 0) break;
+            chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+            length += Math.min(chunk.length, room);
+          }
+          const params = new URL(req.url ?? '', 'http://local').searchParams;
+          const result = await hospitality.assets.attachEvidence(session, { asset: params.get('asset'), workOrder: params.get('workOrder'), purpose: params.get('purpose') }, declared, Buffer.concat(chunks));
+          return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: result.workOrderId ? workOrderUrl(result.workOrderId) : assetUrl(result.assetId) });
         }
         case '/v1/funds/donations/image':
         case '/v1/hundi/openings/image': {

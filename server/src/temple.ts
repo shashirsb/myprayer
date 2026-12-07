@@ -29,7 +29,9 @@ export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: bool
   // Accommodation and food/prasada (module 6).
   accommodation?: boolean; prasada?: boolean; hospitalityAudit?: boolean; housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean;
   // Procurement and stores (module 7).
-  stores?: boolean };
+  stores?: boolean;
+  // Temple asset register and maintenance (module 8).
+  assets?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -80,6 +82,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
     ...(caps.kitchen ? [{ label: 'Kitchen production', href: '/temple/kitchen' }] : []),
   ] });
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'meal', href: '/temple/stores', match: ['/temple/stores'] });
+  if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'devices', href: '/temple/assets', match: ['/temple/assets'] });
   if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
   if (caps.devices) nav.push({ id: 'devices', label: 'Devices', icon: 'devices', href: '/temple/devices' });
   if (caps.policies) nav.push({ id: 'policies', label: 'Policies', icon: 'policy', href: '/temple/policies' });
@@ -145,6 +148,10 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   if (caps.stores) {
     cards.push({ id: 'stores', href: '/temple/stores', title: 'Procurement and stores', description: 'Purchase requests, approvals, goods receipts by supplier lot and issues to the kitchen.', icon: 'meal' });
     steps.push(['/temple/stores', 'Request and receive', 'Raise a purchase request, receive the delivery by supplier lot, and issue it to the kitchen.']);
+  }
+  if (caps.assets) {
+    cards.push({ id: 'assets', href: '/temple/assets', title: 'Assets and maintenance', description: 'Fixed asset register, custody, independent verification, faults, work orders and sign-off.', icon: 'devices' });
+    steps.push(['/temple/assets', 'Look after assets', 'Register an asset, assign its custodian, verify it, and report faults for repair and sign-off.']);
   }
   if (caps.hospitalityAccounts) {
     cards.push({ id: 'hospitality-accounts', href: '/temple/hospitality-accounts', title: 'Hospitality accounts', description: 'Journal of payments, refunds, deposits and settlements; exceptions and exports.', icon: 'finance' });

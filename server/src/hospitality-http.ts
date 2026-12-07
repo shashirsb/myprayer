@@ -3,6 +3,7 @@
 import type { HospitalityServices } from './hospitality-services.ts';
 import { AccessError } from './access.ts';
 import { bookingUrl, couponUrl, prasadaUrl } from './hospitality-view.ts';
+import { assetUrl, workOrderUrl } from './assets-pages.ts';
 
 export const housekeepingUrl = '/temple/accommodation/housekeeping';
 export const taskUrl = (id: string) => housekeepingUrl + '/tasks/' + encodeURIComponent(id);
@@ -79,6 +80,14 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/stores/requests/decide': async (h, s, b) => { const request = await h.stores.decideRequest(s, b); return ok(200, { request, drawerUrl: storesRequestUrl(request.id) }); },
   '/v1/stores/receipts': async (h, s, b) => { const r = await h.stores.receive(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesRequestUrl(r.receipt.requestId) }); },
   '/v1/stores/issues': async (h, s, b) => { const r = await h.stores.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.issue.storesLotId) }); },
+  // Temple asset register and maintenance (module 8)
+  '/v1/assets/register': async (h, s, b) => { const r = await h.assets.register(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: assetUrl(r.asset.id) }); },
+  '/v1/assets/custody': async (h, s, b) => { const r = await h.assets.assignCustody(s, b); return ok(200, { ...r, drawerUrl: assetUrl(r.asset.id) }); },
+  '/v1/assets/verify': async (h, s, b) => { const r = await h.assets.verify(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: assetUrl(r.verification.assetId) }); },
+  '/v1/assets/faults': async (h, s, b) => { const r = await h.assets.reportFault(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: workOrderUrl(r.workOrder.id) }); },
+  '/v1/assets/work-orders/assign': async (h, s, b) => { const r = await h.assets.assign(s, b); return ok(200, { ...r, drawerUrl: workOrderUrl(r.workOrder.id) }); },
+  '/v1/assets/work-orders/repair': async (h, s, b) => { const r = await h.assets.recordRepair(s, b); return ok(200, { ...r, drawerUrl: workOrderUrl(r.workOrder.id) }); },
+  '/v1/assets/work-orders/sign-off': async (h, s, b) => { const r = await h.assets.signOff(s, b); return ok(200, { ...r, drawerUrl: workOrderUrl(r.workOrder.id) }); },
   // Pilot rules (Ministry)
   '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/review': async (h, s, b) => { const v = await h.rules.review(s, b); return ok(200, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },
