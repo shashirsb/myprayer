@@ -211,6 +211,48 @@ export type StoreIssue = {
   issuedBy: string; issuedAt: string; synthetic?: boolean;
 };
 
+
+// ---------------- Temple asset register and maintenance (src/assets.ts, module 8) ----------------
+export type AssetCondition = 'good' | 'fair' | 'poor' | 'unserviceable';
+export type AssetCustody = { personId: string; role: string; assignmentId: string; since: string; assignedBy: string; reason: string };
+// A fixed temple asset with a permanent temple-scoped number ({registry code}/AST/000001), its custodian and verification state. The asset is
+// never deleted; custody and condition changes are versioned writes with history and evidence.
+export type Asset = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  name: string; category: string; make?: string; serialNumber?: string; location: string; condition: AssetCondition; acquiredOn?: string;
+  status: 'in_service' | 'under_maintenance'; openWorkOrderId?: string;
+  custodian?: AssetCustody; custodyHistory: (AssetCustody & { until: string; endedBy: string })[];
+  verification: { status: 'unverified' | 'verified' | 'discrepancy'; lastId?: string; lastNumber?: string; lastAt?: string; lastBy?: string };
+  registeredBy: string; registeredAt: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+// Independent physical verification of one asset by someone other than its custodian (and other than whoever registered it or assigned the
+// current custody), with photo evidence or a written reason.
+export type AssetVerification = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; assetId: string; assetNumber: string;
+  outcome: 'verified' | 'discrepancy'; conditionObserved: AssetCondition; locationObserved: string; note: string; evidenceIds: string[];
+  custodianAtTime: string; verifiedBy: string; verifiedRole: string; verifiedAt: string; synthetic?: boolean;
+};
+// A private evidence photo (stored copy in the object store; this record keeps the key and non-binary facts only). Unlinked until the step it
+// supports (verification, fault report, repair) is recorded by the same person; then linked to that record and immutable.
+export type AssetEvidence = {
+  id: string; institution: string; jurisdiction?: string; assetId: string; workOrderId?: string; purpose: 'verification' | 'fault' | 'repair';
+  key: string; sha256: string; width: number; height: number; size: number; contentType: 'image/jpeg'; uploadedBy: string; uploadedAt: string;
+  status: 'unlinked' | 'linked'; linkedTo?: string; synthetic?: boolean;
+};
+export type WorkOrderStatus = 'reported' | 'assigned' | 'repaired' | 'closed';
+export type WorkOrderAssignee = { personId: string; role: string; assignmentId: string; kind: 'staff' | 'contractor'; vendor?: string; workOrderRef: string; assignedBy: string; at: string };
+// Fault and maintenance work order on one asset ({registry code}/WO/000001). At most one open order per asset (`open` is unset at closing).
+export type WorkOrder = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  assetId: string; assetNumber: string; assetName: string; location: string; open?: true;
+  fault: { description: string; severity: 'urgent' | 'high' | 'normal'; reportedBy: string; reportedRole: string; reportedAt: string; evidenceIds: string[] };
+  dueBy: string; status: WorkOrderStatus; assignee?: WorkOrderAssignee; previousAssignees: (WorkOrderAssignee & { until: string })[];
+  repair?: { summary: string; conditionAfter: AssetCondition; by: string; role: string; at: string; evidenceIds: string[] };
+  reworks: { repair: NonNullable<WorkOrder['repair']>; rejectedBy: string; rejectedAt: string; note: string }[];
+  signOff?: { outcome: 'approved'; by: string; role: string; at: string; note: string; authorityReference: string };
+  closedAt?: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -219,6 +261,7 @@ export type Kinds = {
   payments: PaymentOrder; paymentEvents: HospitalityPaymentEvent; journal: HospitalityJournalEntry; deposits: CashDeposit; settlements: ProviderSettlement;
   exceptions: AccountsException; accountMaps: AccountsMap; exports: AccountsExport; guestIds: GuestIdRecord; slips: SlipJob; reprints: SlipReprint; rules: PilotRuleVersion;
   purchaseRequests: PurchaseRequest; goodsReceipts: GoodsReceipt; storesLots: StoresLot; storeIssues: StoreIssue;
+  assets: Asset; assetVerifications: AssetVerification; assetEvidence: AssetEvidence; workOrders: WorkOrder;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -226,6 +269,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   rooms: 'id', tasks: 'id', ingredients: 'id', lots: 'id', plans: 'id', batches: 'id', payments: 'id', paymentEvents: 'eventId', journal: 'id', deposits: 'id',
   settlements: 'id', exceptions: 'id', accountMaps: 'id', exports: 'id', guestIds: 'id', slips: 'id', reprints: 'id', rules: 'id',
   purchaseRequests: 'id', goodsReceipts: 'id', storesLots: 'id', storeIssues: 'id',
+  assets: 'id', assetVerifications: 'id', assetEvidence: 'id', workOrders: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -265,6 +309,11 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   goodsReceipts: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   storesLots: [['id'], ['institution', 'ingredientId', 'supplierLot']],
   storeIssues: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
+  // Module 8: permanent asset numbers and request keys per temple; a serial number is unique per temple when given; one open work order per asset.
+  assets: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['institution', 'serialNumber']],
+  assetVerifications: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
+  assetEvidence: [['id'], ['key']],
+  workOrders: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['assetId', 'open']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

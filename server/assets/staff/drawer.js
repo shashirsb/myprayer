@@ -177,6 +177,29 @@ if (initial) {
 }
 
 const formErrors = {
+  // Temple assets and maintenance (module 8).
+  already_custodian: 'This person is already the custodian of this asset.',
+  asset_changed_meanwhile: 'Someone else changed this asset meanwhile. Reload the drawer and try again.',
+  assignee_not_eligible: 'That person is not authorised to repair this work order. Choose authorised temple staff or an authorised contractor.',
+  custodian_not_eligible: 'That person cannot hold custody of temple assets at this temple.',
+  custodian_required: 'Assign a custodian before recording a verification.',
+  evidence_or_reason_required: 'Attach a photo, or write a reason of at least 10 characters explaining why no photo was taken.',
+  fault_already_open: 'This asset already has an open work order. Add to that order instead.',
+  image_storage_unavailable: 'Photo storage is not available right now. Try again later.',
+  location_differs_record_discrepancy: 'The location you found differs from the register. Record this as a discrepancy with a reason.',
+  repair_evidence_required: 'Attach at least one photo of the repair before recording it.',
+  repair_summary_required: 'Describe the repair that was done.',
+  self_assignment_refused: 'You cannot assign a work order to yourself. Another person must assign it.',
+  serial_number_taken: 'Another asset at this temple already has this serial number.',
+  too_many_photos: 'This step already has the maximum number of photos.',
+  verifier_not_independent: 'Verification must be done by someone independent: not the custodian, the person who registered the asset, or the person who assigned custody.',
+  work_order_already_closed: 'This work order is already closed.',
+  work_order_closed: 'This work order is closed.',
+  work_order_not_assignable: 'This work order can no longer be reassigned.',
+  work_order_not_assigned: 'This work order is not assigned to you.',
+  work_order_not_open_for_repair: 'This work order is not waiting for a repair.',
+  work_order_not_repaired: 'No repair has been recorded on this work order yet.',
+  work_order_reassigned: 'This work order has been reassigned to someone else.',
   // Procurement and stores (module 7).
   request_already_decided: 'This request has already been decided. Reload the drawer.',
   request_not_approved: 'Goods can be received only against an approved request.',

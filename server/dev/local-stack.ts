@@ -5,7 +5,7 @@
 // well-formed pair of camera JPEGs passes; no face data exists in this stack), the local payment simulator, refund provider and test
 // printer, the demo's logins (seeded with one generated password), and the reporting walkthrough hooks (/v1/dev/mart/*).
 import { mongoFunds } from '../src/funds-mongo.ts';
-import { mongoHospitality } from '../src/hospitality-mongo.ts';
+import { mongoHospitality, mongoWorkforce } from '../src/hospitality-mongo.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
 import { makeFunds } from '../src/funds.ts';
@@ -202,7 +202,8 @@ export async function startLocalStack(env: Env = process.env) {
   const hospitalityStore = await mongoHospitality(db, evidence);
   const hospitality = makeHospitalityServices(hospitalityStore, access, { registry: registryStore, onlinePayments: true, paymentSecret: secrets.paymentSecret,
     refunds: localRefundProvider(), simulator: true, destination: localAccountsSandbox(), guestIdKey: randomBytes(32), syntheticIdPolicy: true, devices,
-    adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence });
+    adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence,
+    ...(images ? { images } : {}), workforce: mongoWorkforce(db) });
   setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence,
     async () => { await db.command({ ping: 1 }); return true; }, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting,
