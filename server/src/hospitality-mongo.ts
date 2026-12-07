@@ -22,6 +22,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   exports: 'hospitality_accounts_exports', guestIds: 'accommodation_guest_ids', slips: 'hospitality_slip_jobs', reprints: 'hospitality_slip_reprints', rules: 'hospitality_pilot_rules',
   purchaseRequests: 'stores_purchase_requests', goodsReceipts: 'stores_goods_receipts', storesLots: 'stores_lots', storeIssues: 'stores_issues',
   assets: 'asset_register', assetVerifications: 'asset_verifications', assetEvidence: 'asset_evidence', workOrders: 'asset_work_orders',
+  properties: 'estate_properties', leases: 'estate_leases', rentDemands: 'estate_rent_demands', rentReceipts: 'estate_rent_receipts', estateJournal: 'estate_journal',
 };
 const hidden = { projection: { _id: 0 } };
 
@@ -42,6 +43,9 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('purchaseRequests').createIndex({ institution: 1, status: 1 }), coll('goodsReceipts').createIndex({ requestId: 1 }), coll('storeIssues').createIndex({ storesLotId: 1 }),
     coll('assets').createIndex({ institution: 1, status: 1 }), coll('assetVerifications').createIndex({ assetId: 1 }), coll('assetEvidence').createIndex({ assetId: 1, status: 1 }),
     coll('workOrders').createIndex({ institution: 1, status: 1 }), coll('workOrders').createIndex({ assetId: 1 }),
+    coll('properties').createIndex({ institution: 1, seq: 1 }), coll('leases').createIndex({ institution: 1, status: 1 }), coll('leases').createIndex({ propertyId: 1 }),
+    coll('rentDemands').createIndex({ institution: 1, status: 1 }), coll('rentReceipts').createIndex({ demandId: 1 }), coll('rentReceipts').createIndex({ institution: 1, leaseId: 1 }),
+    coll('estateJournal').createIndex({ institution: 1, businessDay: 1 }),
   ]);
   const transaction = transactionRunner(db);
   const byKey = <K extends Kind>(kind: K, key: string) => ({ [keyField[kind]]: key });

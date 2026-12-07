@@ -32,6 +32,8 @@ export class Retry extends Error {}
 const explicit = new Set(['self_witness_refused', 'self_review_refused', 'witness_not_eligible', 'witness_already_signed', 'fresh_verification_required', 'stale_verification',
   'donor_purpose_required', 'counter_assignment_required', 'self_custody_refused', 'not_current_custodian', 'self_transfer_refused', 'not_transfer_recipient',
   'self_valuation_refused', 'self_verification_refused', 'verifier_not_independent', 'self_assignment_refused',
+  // Lease activation (module 9): the approver's authority instrument does not cover this rent.
+  'authority_limit_exceeded',
   // Counter printing (hospitality slips): the counter and printer refusals name what to fix, as ticket printing does.
   'counter_not_assigned', 'counter_mismatch', 'printer_not_assigned']);
 export const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;

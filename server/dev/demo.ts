@@ -61,6 +61,7 @@ import { demoFundSeedAllowed, seedFunds, syntheticCameraVerifier } from './fund-
 import { memoryHospitality } from './hospitality.ts';
 import { demoStoresSeedAllowed, seedStores } from './stores-demo.ts';
 import { demoAssetsSeedAllowed, seedAssets } from './assets-demo.ts';
+import { demoEstateSeedAllowed, seedEstate } from './estate-demo.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
 
@@ -361,6 +362,12 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     await seedAssets(hospitalityStore, { clock, registry: registryStore, images: imageObjects, workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) }, pair as { id: string; stateScope: string; jurisdiction: string }[],
       { clerk: demoAssetCustodian, custodian: demoPerson, verifier: demoSecondCustodian, reporter: demoPerson, supervisor: demoMaintenanceSupervisor });
   }
+  // Opt-in property and lease seed (never in tests): temples A and B with property, approved leases, demands and part-paid and overdue rent.
+  if (demoEstateSeedAllowed(env)) {
+    const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
+    await seedEstate(hospitalityStore, { clock, registry: registryStore }, pair as { id: string; stateScope: string; jurisdiction: string }[],
+      { clerk: demoAssetCustodian, approver: demoApprover, accountant: demoPerson });
+  }
   // Opt-in procurement and stores seed (never in tests): temples A and B with prasada active, ingredients, requests, a receipt and an issue.
   if (demoStoresSeedAllowed(env)) {
     const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
@@ -407,6 +414,7 @@ if (import.meta.main) {
     console.log('Accommodation and prasada: ' + demoApprover + ' approves rates; ' + demoAccommodationSupervisor + ' approves room blocks; Ministry ' + demoRegistryOperator + ' proposes and ' + demoRegistryApprover + ' approves module activation (same local demo password)');
     console.log('Procurement and stores: demo (kitchen-lead) raises requests; ' + demoApprover + ' (appointed-administrator) approves; ' + demoAssetCustodian + ' (asset-custodian) receives and issues; Ministry: demo jurisdiction-reviewer@state@dist-1 or @dist-2' + (demoStoresSeedAllowed(process.env) ? '. Stores seeded for Synthetic Temples A and B (local demo seed).' : '. Set MYPRAYER_DEMO_STORES_SEED=local (with MYPRAYER_DEMO_ROSTER=synthetic) to seed two temples.'));
     console.log('Assets and maintenance: ' + demoAssetCustodian + ' (asset-custodian) registers assets and assigns custody; ' + demoSecondCustodian + ' verifies; demo (kitchen-lead) reports faults; ' + demoMaintenanceSupervisor + ' assigns work orders; ' + demoContractor + ' (contractor) repairs; ' + demoSecondContractor + ' (unassigned contractor); ' + demoWorksCertifier + ' signs off; Ministry: demo jurisdiction-reviewer@state@dist-1 or @dist-2' + (demoAssetsSeedAllowed(process.env) ? '. Assets seeded for Synthetic Temples A and B (local demo seed).' : '. Set MYPRAYER_DEMO_ASSETS_SEED=local (with MYPRAYER_DEMO_ROSTER=synthetic) to seed two temples.'));
+    console.log('Property and leases: ' + demoAssetCustodian + ' (asset-custodian, estate clerk) registers property, proposes leases and raises demands; ' + demoApprover + ' (appointed-administrator) approves leases; demo (accountant) records rent receipts; Ministry: demo jurisdiction-reviewer@state@dist-1 or @dist-2, or ministry-finance-reviewer@state' + (demoEstateSeedAllowed(process.env) ? '. Leases seeded for Synthetic Temples A and B (local demo seed).' : '. Set MYPRAYER_DEMO_ESTATE_SEED=local (with MYPRAYER_DEMO_ROSTER=synthetic) to seed two temples.'));
     console.log('Reprint approver login: ' + demoTicketingSupervisor + '; other-counter cashier: ' + demoSecondCounter + '; refund approver: ' + demoFinanceApprover + ' (same local demo password)');
     console.log('Assignments: ' + demoAssignments().map(a => a.id).join(', '));
   }, error => { console.error(String(error instanceof Error ? error.message : error)); process.exitCode = 1; });

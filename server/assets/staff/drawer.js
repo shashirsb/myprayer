@@ -177,6 +177,27 @@ if (initial) {
 }
 
 const formErrors = {
+  // Temple property and lease revenue (module 9).
+  authority_limit_exceeded: 'Your authority instrument does not cover this rent. An approver with a higher limit must decide.',
+  demand_already_paid: 'This demand is already fully received.',
+  demand_already_raised: 'A demand for this month has already been raised for this lease.',
+  invalid_due_day: 'Choose a due day from 1 to 28.',
+  invalid_property_kind: 'Choose the kind of property.',
+  invalid_property_reference: 'Enter the temple property reference (letters, digits, spaces, / . _ # -).',
+  invalid_received_date: 'The receipt date cannot be in the future.',
+  invalid_rent: 'Enter a monthly rent of at least ₹1.',
+  invalid_start_month: 'The term must start within 12 months back or 6 months ahead.',
+  invalid_term: 'Enter a term of 1 to 60 months.',
+  lease_already_decided: 'This lease has already been decided.',
+  lease_not_active: 'This lease is not active, so no demand can be raised.',
+  lessee_required: 'Enter the lessee name.',
+  over_allocation: 'This is more than is still outstanding on the demand. Record at most the outstanding amount.',
+  period_not_started: 'That month has not begun yet.',
+  period_outside_term: 'That month is outside the lease term.',
+  property_has_open_lease: 'This property already has a proposed or active lease.',
+  property_not_vacant: 'This property is no longer vacant.',
+  property_reference_taken: 'Another property at this temple already has this reference.',
+  purpose_required: 'Describe the use of the property.',
   // Temple assets and maintenance (module 8).
   already_custodian: 'This person is already the custodian of this asset.',
   asset_changed_meanwhile: 'Someone else changed this asset meanwhile. Reload the drawer and try again.',
