@@ -103,7 +103,7 @@ try {
     await shot(approver, '06-request-approved');
   });
 
-  await check('Partial goods receipt by supplier lot; over-receipt refused in the drawer; retry of the same receipt adds nothing', async () => {
+  await check('Partial goods receipt by supplier lot; over-receipt (5000 more after 6000 received, 1000 of it rejected) refused in the drawer; retry of the same receipt adds nothing', async () => {
     await open(keeper, state.requestUrl);
     await keeper.waitForSelector(`${D} form[data-form="receipt-record"]`, { visible: true });
     const key = await keeper.$eval(`${D} form[data-form="receipt-record"] [name=requestKey]`, el => el.value);
@@ -120,13 +120,15 @@ try {
     assert.deepEqual([replay.status, replay.body.replayed], [200, true]);
     await open(keeper, state.requestUrl);
     await keeper.waitForSelector(`${D} form[data-form="receipt-record"]`, { visible: true });
-    await fill(keeper, D, 'receipt-record', { supplier: 'Synthetic Rice Mills', supplierRef: 'INV-SYN-0043', supplierLot: 'RL-UI-01', receivedQty: 6000, acceptedQty: 6000, rejectedQty: 0 });
+    // The received cap counts rejected goods: 6000 received (5000 accepted + 1000 rejected) leaves at most 4000 of the 10000 approved.
+    assert.match(await keeper.$eval(`${D} form[data-form="receipt-record"]`, el => el.textContent), /at most 4000 more of 10000 approved/);
+    await fill(keeper, D, 'receipt-record', { supplier: 'Synthetic Rice Mills', supplierRef: 'INV-SYN-0043', supplierLot: 'RL-UI-01', receivedQty: 5000, acceptedQty: 5000, rejectedQty: 0 });
     await keeper.$eval(`${D} form[data-form="receipt-record"] [name=expiresOn]`, (el, v) => { el.value = v; }, plus(180));
     await submitIn(keeper, D, 'receipt-record');
     assert.match(await formError(keeper, D, 'receipt-record'), /over_receipt|exceed|more than/i);
     await shot(keeper, '09-over-receipt-refused');
     const req = (await ok(getJson(keeper, '/v1/stores'))).requests.find(r => r.number === state.requestNumber);
-    assert.deepEqual([req.acceptedQty, req.receiptIds.length], [5000, 1]);
+    assert.deepEqual([req.receivedQty, req.acceptedQty, req.rejectedQty, req.status, req.receiptIds.length], [6000, 5000, 1000, 'partially_received', 1]);
   });
 
   await check('Issue to the kitchen in the lot drawer; over-issue refused; concurrent and duplicate issues never go negative', async () => {

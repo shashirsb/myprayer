@@ -43,8 +43,11 @@ Records live in the hospitality store (same transactions, unique indexes and evi
   requester. Self-approval is refused (`self_review_refused`) even when the requester also holds the approver role. A decided request cannot be
   decided again.
 - **Receipts.** Only against an approved or partially received request. Received = accepted + rejected; rejected quantity needs a reason.
-  The cumulative accepted quantity never exceeds the approved quantity (`over_receipt`), checked inside the transaction. Partial receipts move
-  the request to `partially_received`, the last one to `received`. The same request key with the same content replays the receipt (no stock
+  The cumulative received quantity (accepted plus rejected) never exceeds the approved quantity (`over_receipt`), checked against the
+  request version read inside the transaction, so racing receipts cannot pass the cap together. Rejected goods count toward the approved
+  quantity and go back to the supplier; a replacement needs a new request. Accepted quantity is what enters the stores lot. Partial receipts
+  move the request to `partially_received`; the receipt that brings received up to the approved quantity moves it to `received`, after which
+  any further receipt is refused (`request_fully_received`). The same request key with the same content replays the receipt (no stock
   added); with other content it is refused (`request_key_reused`).
 - **Supplier lot identity.** One stores lot per temple, ingredient and supplier lot code; a later delivery of the same lot adds to it and must
   carry the same supplier and expiry. The kitchen lot created by the first issue keeps the supplier lot code and records every issue that fed it.
@@ -73,7 +76,7 @@ state and, when set, their jurisdiction; any other temple is refused.
 | ID | Demo default | Needs |
 |---|---|---|
 | PS-1 | Kitchen lead or executive officer raises; appointed administrator approves (authority instrument); storekeeper (asset custodian) receives and issues | Confirmed roles and approval route |
-| PS-2 | Over-receipt judged on accepted quantity; rejected goods do not count | Confirmation, and any tolerance |
+| PS-2 | Over-receipt judged on cumulative received quantity (accepted plus rejected), no tolerance; rejected goods count and a replacement needs a new request | Confirmation, any tolerance above approval, any replacement allowance |
 | PS-3 | Expiry optional at receipt; past expiry refused; expired lots not issued; one supplier and expiry per supplier lot | Which ingredients need expiry |
 | PS-4 | Issues only to the temple kitchen, from one supplier lot per issue | Other destinations, kitchen acknowledgement |
 | PS-5 | No prices or value limits; authority instruments checked without an amount | Value limits, tendering, invoices, payments, accounting |
@@ -89,7 +92,7 @@ issues), `demo` with `auditor@temple-a`, and Ministry `demo` with `jurisdiction-
 
 ## Checks
 
-- `node --test test/stores.test.ts` (acceptance, concurrency and duplicates, cross-temple, Ministry scope, validation, module gate)
+- `node --test test/stores.test.ts` (acceptance, concurrency and duplicates, received cap with mixed accepted/rejected receipts and the exact boundary, racing receipts, cross-temple, Ministry scope, validation, module gate)
 - `MONGODB_URI=… [CLICKHOUSE_URL=…] node dev/mongo-stores-check.ts` (real concurrent receipts and issues, same-key retries, a forced
   interleaving, batch consumption, lineage, isolation, evidence chain, mart reconciliation)
 - `node dev/browser/stores-ui.mjs` (Chrome journey with screenshots)

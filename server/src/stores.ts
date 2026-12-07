@@ -264,9 +264,11 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
           return { receipt: existing, replayed: true };
         }
         const fresh = (await tx.get('purchaseRequests', request.id))!;
-        if (fresh.status === 'received') throw new Refusal('request_fully_received', 409, { approved: fresh.quantity, accepted: fresh.acceptedQty });
+        if (fresh.status === 'received') throw new Refusal('request_fully_received', 409, { approved: fresh.quantity, received: fresh.receivedQty, accepted: fresh.acceptedQty });
         if (fresh.status !== 'approved' && fresh.status !== 'partially_received') throw new Refusal('request_not_approved', 409, { status: fresh.status });
-        if (fresh.acceptedQty + accepted! > fresh.quantity) throw new Refusal('over_receipt', 409, { approved: fresh.quantity, alreadyAccepted: fresh.acceptedQty, accepting: accepted! });
+        // PS-2: the cumulative RECEIVED quantity (accepted + rejected, over every receipt) never exceeds the approved quantity. Checked on the
+        // request as read in this transaction and written at that version, so two receipts racing for the remainder cannot both pass.
+        if (fresh.receivedQty + received! > fresh.quantity) throw new Refusal('over_receipt', 409, { approved: fresh.quantity, alreadyReceived: fresh.receivedQty, receiving: received! });
         const at = tx.now().toISOString();
         const { seq, number } = await numberFor(tx, request.institution, 'GRN');
         const receiptId = randomUUID();
@@ -288,9 +290,9 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
             storesLotId = created.id;
           }
         }
-        const acceptedQty = fresh.acceptedQty + accepted!;
-        const set = { receivedQty: fresh.receivedQty + received!, acceptedQty, rejectedQty: fresh.rejectedQty + rejected!, receiptIds: [...fresh.receiptIds, receiptId],
-          status: acceptedQty === fresh.quantity ? 'received' as const : 'partially_received' as const, version: fresh.version + 1,
+        const acceptedQty = fresh.acceptedQty + accepted!, receivedQty = fresh.receivedQty + received!;
+        const set = { receivedQty, acceptedQty, rejectedQty: fresh.rejectedQty + rejected!, receiptIds: [...fresh.receiptIds, receiptId],
+          status: receivedQty === fresh.quantity ? 'received' as const : 'partially_received' as const, version: fresh.version + 1,
           history: [...fresh.history, { at, by: op.actor.personId, action: 'goods_received', detail: { receipt: number, received: received!, accepted: accepted!, rejected: rejected! } }] };
         if (!await tx.update('purchaseRequests', fresh.id, { version: fresh.version }, set)) throw new Retry();
         const receipt: GoodsReceipt = { id: receiptId, institution: request.institution, jurisdiction: request.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print,
@@ -300,7 +302,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
         if (await tx.insert('goodsReceipts', receipt) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place, receipt.id, { number, request: fresh.id, requestNumber: fresh.number, supplierLot: supplierLot!, supplierRef: redactText(supplierRef!),
           supplier: redactText(supplier!), received: received!, accepted: accepted!, rejected: rejected!, expiresOn: expiresOn ?? 'none', storesLot: storesLotId ?? 'none',
-          requestAccepted: acceptedQty, requestQuantity: fresh.quantity }));
+          requestReceived: receivedQty, requestAccepted: acceptedQty, requestQuantity: fresh.quantity }));
         return { receipt, request: { ...fresh, ...set }, replayed: false };
       });
     },

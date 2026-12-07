@@ -180,8 +180,8 @@ const formErrors = {
   // Procurement and stores (module 7).
   request_already_decided: 'This request has already been decided. Reload the drawer.',
   request_not_approved: 'Goods can be received only against an approved request.',
-  request_fully_received: 'The approved quantity has already been received in full.',
-  over_receipt: 'That would accept more than the approved quantity. Accept at most the remaining quantity and record the rest as rejected.',
+  request_fully_received: 'The approved quantity has already been received in full (rejected goods included). A replacement needs a new request.',
+  over_receipt: 'That would receive more than the approved quantity. Everything received, rejected goods included, counts toward the approved quantity.',
   quantities_do_not_add_up: 'Received must equal accepted plus rejected.',
   rejection_reason_required: 'Give a reason for the rejected quantity.',
   supplier_reference_required: 'Enter the supplier invoice or delivery challan reference.',

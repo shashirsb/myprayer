@@ -87,7 +87,7 @@ await check('prasada activation (two people) for both temples; ingredient; reque
   assert.equal(d.status, 'approved');
   assert.equal(await db.collection('staff_evidence').countDocuments({ action: 'stores.request.decide', outcome: 'denied', reason: 'self_review_refused', record: r.id }), 1);
 });
-await check('10 concurrent receipts of 2000 accepted against 10000 approved: exactly 5 succeed, never over-received, numbers gapless', async () => {
+await check('10 concurrent receipts of 2000 received against 10000 approved: exactly 5 succeed, never over-received, numbers gapless', async () => {
   const all = settle(await Promise.allSettled(Array.from({ length: 10 }, (_, i) => st.receive('keeperA', { request: requestId, requestKey: key('grn'), supplier: 'Synthetic Rice Mills',
     supplierRef: 'INV-M-' + i, supplierLot: 'RL-MONGO-1', receivedQty: 2000, acceptedQty: 2000, rejectedQty: 0, expiresOn: addDays(today, 120) }))));
   assert.equal(all.ok.length, 5, JSON.stringify(all.errors));
@@ -110,6 +110,26 @@ await check('one receipt retried concurrently with the same key: stock added onc
   assert.equal(new Set(all.ok.map(x => x.receipt.id)).size, 1);
   assert.equal((await db.collection(hospitalityCollections.storesLots).findOne({ supplierLot: 'RL-MONGO-2' }))!.onHand, 300);
   assert.equal(await db.collection(hospitalityCollections.goodsReceipts).countDocuments({ requestId: r.id }), 1);
+});
+await check('received cap (rejected included): 6000 received (5000 accepted) then 5000 refused; 8 racing mixed receipts for the remainder: one wins; exact boundary completes', async () => {
+  const r = (await st.createRequest('kitchenA', { requestKey: key('pr'), ingredient: rice, quantity: 10000, purpose: 'Mongo received-cap request', requiredBy: addDays(today, 2) })).request;
+  await st.decideRequest('adminA', { request: r.id, decision: 'approve', reason: 'Approved' });
+  const base = { request: r.id, supplier: 'Synthetic Rice Mills', supplierLot: 'RL-MONGO-CAP', expiresOn: addDays(today, 120) };
+  await st.receive('keeperA', { ...base, requestKey: key('grn'), supplierRef: 'INV-CAP-1', receivedQty: 6000, acceptedQty: 5000, rejectedQty: 1000, rejectionReason: 'Damp bags returned' });
+  await refused(st.receive('keeperA', { ...base, requestKey: key('grn'), supplierRef: 'INV-CAP-2', receivedQty: 5000, acceptedQty: 5000, rejectedQty: 0 }), 'over_receipt');
+  const race = settle(await Promise.allSettled(Array.from({ length: 8 }, (_, i) => st.receive('keeperA', { ...base, requestKey: key('grn'), supplierRef: 'INV-CAP-R' + i,
+    receivedQty: 3000, acceptedQty: 2500, rejectedQty: 500, rejectionReason: 'Torn bags returned' }))));
+  assert.equal(race.ok.length, 1, JSON.stringify(race.errors));
+  assert.ok(race.errors.every(e => e === 'over_receipt'), JSON.stringify([...new Set(race.errors)]));
+  await refused(st.receive('keeperA', { ...base, requestKey: key('grn'), supplierRef: 'INV-CAP-3', receivedQty: 1001, acceptedQty: 1001, rejectedQty: 0 }), 'over_receipt');
+  const last = await st.receive('keeperA', { ...base, requestKey: key('grn'), supplierRef: 'INV-CAP-4', receivedQty: 1000, acceptedQty: 1000, rejectedQty: 0 });
+  assert.deepEqual([last.request!.receivedQty, last.request!.acceptedQty, last.request!.rejectedQty, last.request!.status], [10000, 8500, 1500, 'received']);
+  await refused(st.receive('keeperA', { ...base, requestKey: key('grn'), supplierRef: 'INV-CAP-5', receivedQty: 1, acceptedQty: 1, rejectedQty: 0 }), 'request_fully_received');
+  const req = await db.collection(hospitalityCollections.purchaseRequests).findOne({ id: r.id });
+  const receipts = await db.collection(hospitalityCollections.goodsReceipts).find({ requestId: r.id }).toArray();
+  assert.deepEqual([req!.receivedQty, req!.acceptedQty, receipts.length], [receipts.reduce((s, g) => s + (g.receivedQty as number), 0), receipts.reduce((s, g) => s + (g.acceptedQty as number), 0), 3]);
+  const lot = await db.collection(hospitalityCollections.storesLots).findOne({ supplierLot: 'RL-MONGO-CAP' });
+  assert.deepEqual([lot!.acceptedQty, lot!.onHand], [8500, 8500]);
 });
 await check('20 concurrent issues of 700 from 10000 on hand: exactly 14 succeed, never negative, kitchen lot equals issued', async () => {
   const all = settle(await Promise.allSettled(Array.from({ length: 20 }, () => st.issue('keeperA', { storesLot: lotId, quantity: 700, requestKey: key('iss') }))));

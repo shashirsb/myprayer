@@ -19,15 +19,15 @@ type MinistryView = Awaited<ReturnType<HospitalityServices['stores']['ministryVi
 export const newRequestUrl = storesUrl + '/requests/new';
 const expiry = (d?: string) => !d || d === storesPolicy.noExpirySentinel ? 'No expiry' : d;
 const statusChip = (s: PurchaseRequest['status'] | 'approved' | 'rejected') => s === 'pending' ? chip('Awaiting decision', 'warn') : s === 'approved' ? chip('Approved', 'ok')
-  : s === 'partially_received' ? chip('Partially received', 'warn') : s === 'received' ? chip('Received', 'ok') : chip('Rejected', 'danger');
+  : s === 'partially_received' ? chip('Partially received', 'warn') : s === 'received' ? chip('Received in full', 'ok') : chip('Rejected', 'danger');
 const okChip = (ok: boolean) => ok ? chip('Reconciled', 'ok') : chip('Does not reconcile', 'danger');
 const pendingNote = (pending: { id: string; rule: string }[]) => `<details class="note" data-stores-pending><summary>Demo defaults awaiting departmental confirmation (${pending.map(p => p.id).join(', ')})</summary><ul>${
   pending.map(p => `<li><strong>${e(p.id)}</strong> ${e(p.rule)}</li>`).join('')}</ul></details>`;
 
 function storesPage(v: StoresView, templeName: string) {
-  const requests = table({ caption: 'Purchase requests', head: ['Number', 'Ingredient', 'Quantity', 'Required by', 'Accepted', 'Status'], numeric: [2, 4], attrs: 'data-requests',
+  const requests = table({ caption: 'Purchase requests', head: ['Number', 'Ingredient', 'Approved', 'Required by', 'Received / accepted', 'Status'], numeric: [2, 4], attrs: 'data-requests',
     rows: v.requests.map(r => [`<a data-opens-drawer href="${e(storesRequestUrl(r.id))}" data-request="${e(r.number)}">${e(r.number)}</a>`, e(r.ingredientName), `${r.quantity} ${e(r.unit)}`,
-      e(r.requiredBy), `<span data-request-accepted="${e(r.number)}:${r.acceptedQty}">${r.acceptedQty} ${e(r.unit)}</span>`, `<span data-request-status="${e(r.number)}:${r.status}">${statusChip(r.status)}</span>`]),
+      e(r.requiredBy), `<span data-request-received="${e(r.number)}:${r.receivedQty}">${r.receivedQty}</span> / <span data-request-accepted="${e(r.number)}:${r.acceptedQty}">${r.acceptedQty}</span> ${e(r.unit)}`, `<span data-request-status="${e(r.number)}:${r.status}">${statusChip(r.status)}</span>`]),
     empty: 'No purchase requests yet.' });
   const lots = table({ caption: 'Stores lots', head: ['Supplier lot', 'Ingredient', 'Accepted', 'Issued', 'On hand', 'Expiry', 'Check'], numeric: [2, 3, 4], attrs: 'data-stores-lots',
     rows: v.recon.map(r => [`<a data-opens-drawer href="${e(storesLotUrl(r.lot.id))}" data-stores-lot="${e(r.lot.supplierLot)}">${e(r.lot.supplierLot)}</a>`, e(r.lot.ingredientName),
@@ -52,16 +52,16 @@ function newRequestDrawer(v: StoresView) {
 }
 function requestDrawer(v: StoresView, r: PurchaseRequest) {
   const receipts = v.receipts.filter(g => g.requestId === r.id);
-  const remaining = r.quantity - r.acceptedQty;
+  const remaining = r.quantity - r.receivedQty;
   const decision = r.status === 'pending' && v.can.approve ? section('Decision', r.requestedBy === v.personId ? '<p data-own-request>You raised this request; a different approver decides it.</p>'
     : form('/v1/stores/requests/decide', 'request-approve', hidden('request', r.id) + hidden('decision', 'approve') + reason('Reason for approval'), 'Approve request')
       + form('/v1/stores/requests/decide', 'request-reject', hidden('request', r.id) + hidden('decision', 'reject') + reason('Reason for rejection'), 'Reject', true)) : '';
   const receive = (r.status === 'approved' || r.status === 'partially_received') && v.can.receive ? section('Record a goods receipt', form('/v1/stores/receipts', 'receipt-record',
     hidden('request', r.id) + hidden('requestKey', key('grn')) + input('supplier', 'Supplier', 'required minlength="2" maxlength="80"') +
     input('supplierRef', 'Supplier reference (invoice or delivery challan)', 'required maxlength="64" spellcheck="false"') + input('supplierLot', 'Supplier lot code', 'required maxlength="32" spellcheck="false"') +
-    input('receivedQty', `Received (${r.unit})`, 'type="number" min="1" required') + input('acceptedQty', `Accepted (${r.unit}, at most ${remaining} more)`, 'type="number" min="0" required') +
+    input('receivedQty', `Received (${r.unit}, at most ${remaining} more of ${r.quantity} approved)`, `type="number" min="1" required`) + input('acceptedQty', `Accepted (${r.unit})`, 'type="number" min="0" required') +
     input('rejectedQty', `Rejected (${r.unit})`, 'type="number" min="0" value="0" required') + input('rejectionReason', 'Rejection reason (when anything is rejected)', 'maxlength="200"') +
-    input('expiresOn', 'Expiry (IST, where applicable)', `type="date" min="${e(v.today)}"`) + '<p class="consequence">Accepted quantity enters stores under this supplier lot. Received must equal accepted plus rejected.</p>', 'Record receipt')) : '';
+    input('expiresOn', 'Expiry (IST, where applicable)', `type="date" min="${e(v.today)}"`) + '<p class="consequence">Received must equal accepted plus rejected, and everything received (rejected included) counts toward the approved quantity. Accepted quantity enters stores under this supplier lot.</p>', 'Record receipt')) : '';
   const list = table({ caption: 'Goods receipts', head: ['Receipt', 'Supplier lot', 'Received / accepted / rejected'], attrs: 'data-receipts',
     rows: receipts.map(g => [`<a data-opens-drawer href="${e(storesLineageUrl(g.number))}" data-receipt="${e(g.number)}">${e(g.number)}</a><br><small>${e(ist(g.receivedAt))}</small>`,
       `${e(g.supplierLot)}<br><small>expiry ${e(expiry(g.expiresOn))}</small>`, `${g.receivedQty} / ${g.acceptedQty} / ${g.rejectedQty} ${e(g.unit)}` + (g.rejectionReason ? `<br><small>${e(g.rejectionReason)}</small>` : '')]), empty: 'Nothing received yet.' });
@@ -90,7 +90,7 @@ function lotDrawer(v: StoresView, r: StoresView['recon'][number]) {
 function lineageBody(l: Lineage, link: (ref: string) => string) {
   const a = (ref: string, attr: string) => `<a data-opens-drawer href="${e(link(ref))}" ${attr}="${e(ref)}">${e(ref)}</a>`;
   const step = (n: number, title: string, body: string) => `<section class="lineage-step"><h3>${n}. ${e(title)}</h3>${body}</section>`;
-  const requests = l.requests.length ? l.requests.map(r => `<dl data-lineage-requests><dt>Request</dt><dd>${a(r.number, 'data-lineage-request')}</dd><dt>Ingredient</dt><dd>${e(r.ingredientName)} · approved ${r.quantity} ${e(r.unit)} · accepted ${r.acceptedQty} ${e(r.unit)}</dd>` +
+  const requests = l.requests.length ? l.requests.map(r => `<dl data-lineage-requests><dt>Request</dt><dd>${a(r.number, 'data-lineage-request')}</dd><dt>Ingredient</dt><dd>${e(r.ingredientName)} · approved ${r.quantity} · received ${r.receivedQty} · accepted ${r.acceptedQty} ${e(r.unit)}</dd>` +
     `<dt>Raised</dt><dd>${e(r.requestedBy)} · ${e(ist(r.requestedAt))}</dd><dt>Decision</dt><dd>${r.decision ? `<span data-lineage-decision="${e(r.number)}:${e(r.decision.outcome)}">${statusChip(r.decision.outcome)} by ${e(r.decision.by)} · ${e(ist(r.decision.at))} · “${e(r.decision.reason)}”${r.decision.authorityReference ? ` · authority ${e(r.decision.authorityReference)}` : ''}</span>` : 'awaiting decision'}</dd></dl>`).join('') : '<p>No request in this lineage.</p>';
   const receipts = table({ caption: 'Goods receipts', head: ['Receipt', 'Supplier lot', 'Received / accepted / rejected'], attrs: 'data-lineage-receipts',
     rows: l.receipts.map(g => [a(g.number, 'data-lineage-receipt'), e(g.supplierLot), `${g.receivedQty} / ${g.acceptedQty} / ${g.rejectedQty} ${e(g.unit)}`]), empty: 'None.' });

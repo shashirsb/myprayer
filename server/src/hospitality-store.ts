@@ -187,7 +187,8 @@ export type PurchaseRequest = {
   ingredientId: string; ingredientName: string; unit: Ingredient['unit']; quantity: number; purpose: string; requiredBy: string;
   status: PurchaseRequestStatus; requestedBy: string; requestedAt: string;
   decision?: { outcome: 'approved' | 'rejected'; by: string; at: string; reason: string; authorityReference: string };
-  // Cumulative over every goods receipt against this request (accepted never exceeds quantity).
+  // Cumulative over every goods receipt against this request: received (= accepted + rejected) never exceeds quantity (PS-2);
+  // status is 'received' once the received quantity reaches the approved quantity, whatever was rejected.
   receivedQty: number; acceptedQty: number; rejectedQty: number; receiptIds: string[];
   version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };

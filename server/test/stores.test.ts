@@ -52,7 +52,7 @@ test('stores acceptance: request, independent approval, partial receipt, issue a
   const retry = await w.ok(receive(request.id, { requestKey: 'grn-fixed-key-0001' }), 200);
   assert.equal(retry.replayed, true); assert.equal(retry.receipt.id, first.receipt.id);
   assert.equal((await receive(request.id, { requestKey: 'grn-fixed-key-0001', receivedQty: 7000, rejectedQty: 2000 })).json().error, 'request_key_reused');
-  // Cumulative over-receipt (5000 + 6000 > 10000 approved) is refused; 5000 more completes it.
+  // Cumulative over-receipt on RECEIVED quantity (6000 + 6000 > 10000 approved) is refused.
   const over = await receive(request.id, { receivedQty: 6000, acceptedQty: 6000, rejectedQty: 0, rejectionReason: '' });
   assert.equal(over.status, 409); assert.equal(over.json().error, 'over_receipt');
   const lotId = first.receipt.storesLotId;
@@ -98,6 +98,55 @@ test('stores acceptance: request, independent approval, partial receipt, issue a
   assert.ok(martActions.has('stores.issue.record') && martActions.has('stores.request.approve'));
   const martRefusals = [...w.h.mart.rows.values()].filter(r => (r as { action: string; outcome: string }).action === 'stores.receipt.record' && (r as { outcome: string }).outcome === 'denied');
   assert.ok(martRefusals.length >= 2);
+});
+
+test('stores: the cap is on cumulative RECEIVED quantity (rejected included), at the exact boundary, with retries and stock accounting intact', async () => {
+  const { w, keeper, approved, receive, issue } = await storesWorld();
+  const r = await approved();   // 10000 g approved
+  const first = await w.ok(receive(r.id, { requestKey: 'grn-mixed-key-0001' }));   // 6000 received = 5000 accepted + 1000 rejected
+  assert.deepEqual([first.request.receivedQty, first.request.acceptedQty, first.request.rejectedQty, first.request.status], [6000, 5000, 1000, 'partially_received']);
+  // The reproduced gap: 5000 more received and accepted would make 11000 received against 10000 approved.
+  const gap = await receive(r.id, { receivedQty: 5000, acceptedQty: 5000, rejectedQty: 0, rejectionReason: '', supplierRef: 'INV-SYN-002' });
+  assert.equal(gap.status, 409); assert.equal(gap.json().error, 'over_receipt');
+  // One over the boundary (4001) is refused, mixed or not.
+  assert.equal((await receive(r.id, { receivedQty: 4001, acceptedQty: 4001, rejectedQty: 0, rejectionReason: '' })).json().error, 'over_receipt');
+  assert.equal((await receive(r.id, { receivedQty: 4001, acceptedQty: 3001, rejectedQty: 1000 })).json().error, 'over_receipt');
+  // Nothing moved for the refusals.
+  let o = await w.ok(w.h.request('/v1/stores', keeper.a), 200);
+  let req = o.requests.find((x: { id: string }) => x.id === r.id);
+  assert.deepEqual([req.receivedQty, req.acceptedQty, req.receiptIds.length], [6000, 5000, 1]);
+  // Exactly the remaining 4000 (3500 accepted + 500 rejected) is accepted and completes the request although 1500 were rejected in total.
+  const last = await w.ok(receive(r.id, { requestKey: 'grn-mixed-key-0002', receivedQty: 4000, acceptedQty: 3500, rejectedQty: 500, rejectionReason: 'Torn bags returned', supplierRef: 'INV-SYN-003' }));
+  assert.deepEqual([last.request.receivedQty, last.request.acceptedQty, last.request.rejectedQty, last.request.status], [10000, 8500, 1500, 'received']);
+  // Retries of either receipt replay without adding stock; any further delivery is refused.
+  for (const k of ['grn-mixed-key-0001', 'grn-mixed-key-0002']) {
+    const fields = k.endsWith('1') ? { requestKey: k } : { requestKey: k, receivedQty: 4000, acceptedQty: 3500, rejectedQty: 500, rejectionReason: 'Torn bags returned', supplierRef: 'INV-SYN-003' };
+    const again = await w.ok(receive(r.id, fields), 200);
+    assert.equal(again.replayed, true);
+  }
+  assert.equal((await receive(r.id, { receivedQty: 1, acceptedQty: 1, rejectedQty: 0, rejectionReason: '' })).json().error, 'request_fully_received');
+  assert.equal((await receive(r.id, { receivedQty: 1, acceptedQty: 0, rejectedQty: 1, rejectionReason: 'Nothing to accept' })).json().error, 'request_fully_received');
+  // Stock accounting counts only accepted quantity: the lot holds 8500, all of which can be issued and no more.
+  o = await w.ok(w.h.request('/v1/stores', keeper.a), 200);
+  req = o.requests.find((x: { id: string }) => x.id === r.id);
+  assert.deepEqual([req.receivedQty, req.acceptedQty, req.rejectedQty, req.receiptIds.length], [10000, 8500, 1500, 2]);
+  const lot = o.recon.find((x: { lot: { id: string } }) => x.lot.id === first.receipt.storesLotId);
+  assert.deepEqual([lot.accepted, lot.onHand, lot.ok], [8500, 8500, true]);
+  assert.equal((await issue(first.receipt.storesLotId, 8501)).json().error, 'insufficient_stores_stock');
+  await w.ok(issue(first.receipt.storesLotId, 8500));
+  // The refusals are evidenced against the request.
+  const refusals = (await w.h.events()).filter(e => e.action === 'stores.receipt.record' && e.outcome === 'denied' && e.record === r.id).map(e => e.reason);
+  assert.equal(refusals.filter(x => x === 'over_receipt').length, 3);
+  assert.equal(refusals.filter(x => x === 'request_fully_received').length, 2);
+});
+
+test('stores: concurrent receipts racing for the remainder: the received cap holds', async () => {
+  const { w, approved, receive } = await storesWorld();
+  const r = await approved({ quantity: 1000 });
+  const all = await Promise.all(Array.from({ length: 4 }, (_, i) => receive(r.id, { receivedQty: 600, acceptedQty: 400, rejectedQty: 200, supplierRef: 'INV-RACE-' + i })));
+  assert.deepEqual(all.map(x => x.status).sort(), [201, 409, 409, 409]);
+  const done = await w.ok(receive(r.id, { receivedQty: 400, acceptedQty: 400, rejectedQty: 0, rejectionReason: '' }));
+  assert.deepEqual([done.request.receivedQty, done.request.acceptedQty, done.request.status], [1000, 800, 'received']);
 });
 
 test('stores: concurrent and duplicate issues never go negative or count twice; an issue larger than stock is refused', async () => {
