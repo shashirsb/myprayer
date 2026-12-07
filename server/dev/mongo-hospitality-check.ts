@@ -239,6 +239,45 @@ await check('housekeeping: concurrent room registration never exceeds units; con
   assert.equal(releases.ok.length, 1);
   assert.equal((await store.get('rooms', tasks[0].roomId))!.status, 'ready');
 });
+await check('room readiness on MongoDB: one registered room; after check-out concurrent same-day bookings are refused until the Ready release, then exactly one wins; a fault racing with same-day bookings never oversells ready rooms', async () => {
+  const facility = await acc.createFacility('officerA', { code: 'GH-RR', name: 'Readiness block', location: 'Synthetic lane' });
+  const one = await acc.createRoomType('officerA', { facility: facility.id, code: 'RR-1', name: 'Single cell', units: 1, maxGuests: 1, charge: 'free' });
+  await services.housekeeping.registerRoom('officerA', { roomType: one.id, label: 'R1' });
+  const req = (requestKey: string) => ({ requestKey, roomType: one.id, checkIn: today, checkOut: day(1), rooms: 1, guests: 1, guest: guest(810) });
+  const first = (await acc.book('deskA', req(key('acm')))).booking;
+  await acc.checkIn('deskA', { booking: first.id });
+  await acc.checkOut('deskA', { booking: first.id });
+  const sameKey = key('acm');
+  const refusedAll = async (stage: string) => {
+    const tries = settle(await Promise.allSettled([...Array.from({ length: 5 }, () => acc.book('deskA', req(key('acm')))), acc.book('deskA', req(sameKey)), acc.book('deskA', req(sameKey))]));
+    assert.equal(tries.ok.length, 0, stage);
+    assert.ok(tries.errors.every(e => e === 'rooms_not_ready'), stage + ': ' + JSON.stringify(tries.errors));
+  };
+  await refusedAll('dirty');
+  const [task] = await db.collection(hospitalityCollections.tasks).find({ bookingId: first.id }).toArray();
+  await services.housekeeping.assign('housekeeperA', { task: task.id });
+  await services.housekeeping.start('housekeeperA', { task: task.id });
+  await refusedAll('cleaning');
+  await services.housekeeping.complete('housekeeperA', { task: task.id });
+  await services.housekeeping.inspect('supervisorA', { task: task.id, result: 'pass', note: 'Clean' });
+  await refusedAll('inspected, not released');
+  await services.housekeeping.release('supervisorA', { room: task.roomId });
+  const race = settle(await Promise.allSettled([...Array.from({ length: 5 }, () => acc.book('deskA', req(key('acm')))), ...Array.from({ length: 3 }, () => acc.book('deskA', req(sameKey)))]));
+  assert.equal(new Set(race.ok.map(r => r.booking.id)).size, 1, JSON.stringify(race.errors));
+  assert.ok(race.errors.every(e => e === 'no_availability'), JSON.stringify(race.errors));
+  const night = await db.collection(hospitalityCollections.nights).findOne({ roomTypeId: one.id, date: today });
+  assert.equal(night!.booked, 1);
+  await acc.checkIn('deskA', { booking: race.ok[0].booking.id });
+  // Two rooms, one faulted while four same-day bookings race: exactly one booking (the fault bumps the room type's version).
+  const two = await acc.createRoomType('officerA', { facility: facility.id, code: 'RR-2', name: 'Twin cell', units: 2, maxGuests: 1, charge: 'free' });
+  const r21 = await services.housekeeping.registerRoom('officerA', { roomType: two.id, label: 'R21' });
+  await services.housekeeping.registerRoom('officerA', { roomType: two.id, label: 'R22' });
+  const [fault, ...books] = await Promise.allSettled([services.housekeeping.reportFault('housekeeperA', { room: r21.id, note: 'Broken latch on door' }),
+    ...Array.from({ length: 4 }, () => acc.book('deskA', { ...req(key('acm')), roomType: two.id }))]);
+  assert.equal(fault.status, 'fulfilled');
+  const made = settle(books as PromiseSettledResult<unknown>[]);
+  assert.equal(made.ok.length, 1, JSON.stringify(made.errors));
+});
 await check('kitchen: concurrent batches drawing on one lot never overdraw it; serving draws batches inside the coupon transaction', async () => {
   const rice = await services.kitchen.createIngredient('kitchenA', { code: 'RICE-M', name: 'Rice', unit: 'g' });
   const lot = await services.kitchen.receiveLot('kitchenA', { ingredient: rice.id, lotCode: 'RM-1', supplier: 'Synthetic Stores', quantity: 1000, expiresOn: day(5) });

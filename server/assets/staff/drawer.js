@@ -181,6 +181,7 @@ const formErrors = {
   accommodation_module_not_active: 'Accommodation is not active for this temple. The Ministry must activate it first.',
   prasada_module_not_active: 'The prasada and meals service is not active for this temple. The Ministry must activate it first.',
   no_availability: 'Not enough left: someone else may have just taken the last places. Reload to see current availability.',
+  rooms_not_ready: 'Not enough rooms are ready tonight. A room becomes available for tonight only after housekeeping cleans it, it passes inspection and it is released Ready. Later dates are not affected.',
   rate_not_approved: 'There is no approved rate for one of these dates. A rate must be proposed and approved first.',
   charge_changed: 'The price changed since the form was opened. Reload and confirm the new amount with the guest.',
   payment_mode_required: 'Choose how the payment was received.',

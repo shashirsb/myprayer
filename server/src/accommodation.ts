@@ -17,7 +17,7 @@ import type { Facility, HistoryEntry, HospitalityStore, HospitalityTx, RoomBlock
 import { istDay, shiftOf } from './settlement.ts';
 import { postPayment, postRefundDue } from './hospitality-accounts.ts';
 import { openOrder } from './hospitality-payments.ts';
-import { occupyRooms, turnover } from './housekeeping.ts';
+import { occupyRooms, turnover, unreadyTonight } from './housekeeping.ts';
 
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
 const nightsOf = (checkIn: string, checkOut: string) => Array.from({ length: daysBetween(checkIn, checkOut) }, (_, i) => addDays(checkIn, i));
@@ -54,12 +54,16 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
   const readPermissions = [...P.booking.read, P.booking.blockApprove, P.configure, P.rates.propose, P.rates.approve, 'temple.operations.read', 'room.charge.dispute'];
   const history = (op: Operation, at: string, action: string, detail?: HistoryEntry['detail']): HistoryEntry => ({ at, by: op.actor.personId, action, ...(detail ? { detail } : {}) });
 
-  async function availability(institution: string, roomTypes: RoomType[], from: string, days: number) {
+  // Tonight (the IST business day) also deducts rooms that cannot be checked into today (unreadyTonight); other nights use the counters only.
+  async function availability(institution: string, roomTypes: RoomType[], from: string, days: number, today: string) {
     const dates = Array.from({ length: days }, (_, i) => addDays(from, i));
     const nights = await store.find('nights', { institution, date: { $gte: dates[0], $lte: dates.at(-1)! } }, 20000);
+    const unready = new Map(dates.includes(today) ? await Promise.all(roomTypes.map(async t => [t.id, await unreadyTonight(store, t, today)] as const)) : []);
     return roomTypes.map(t => ({ roomType: t, nights: dates.map(date => {
       const n = nights.find(x => x.roomTypeId === t.id && x.date === date);
-      return { date, booked: n?.booked ?? 0, blocked: n?.blocked ?? 0, available: t.status === 'active' ? Math.max(t.units - (n?.booked ?? 0) - (n?.blocked ?? 0), 0) : 0 };
+      const notReady = date === today ? unready.get(t.id) ?? 0 : 0;
+      return { date, booked: n?.booked ?? 0, blocked: n?.blocked ?? 0, ...(notReady ? { notReady } : {}),
+        available: t.status === 'active' ? Math.max(t.units - (n?.booked ?? 0) - (n?.blocked ?? 0) - notReady, 0) : 0 };
     }) }));
   }
   async function bookingIn(op: Operation, id: unknown, permissions: string[], extra?: Record<string, unknown>) {
@@ -165,7 +169,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const date = validDay(day) ? day : today;
       const [facilities, roomTypes, bookings, blocks, rates, module] = await Promise.all([store.find('facilities', { institution: temple.id }, 500), store.find('roomTypes', { institution: temple.id }, 1000),
         store.find('bookings', { institution: temple.id }, 5000), store.find('blocks', { institution: temple.id }, 1000), core.ratesFor(temple.id, 'accommodation'), core.moduleOf(temple.id, 'accommodation')]);
-      const grid = await availability(temple.id, roomTypes.filter(t => t.status === 'active'), date, 7);
+      const grid = await availability(temple.id, roomTypes.filter(t => t.status === 'active'), date, 7, today);
       const live = bookings.filter(b => b.status !== 'cancelled' && b.status !== 'expired');
       const current = await Promise.all(roomTypes.filter(t => t.charge === 'paid').map(async t => ({ roomType: t.id, rate: await core.rateOn(store, t.id, date) })));
       return { temple, date, today, module, facilities, roomTypes, grid, rates, blocks: blocks.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)), currentRates: current,
@@ -234,6 +238,17 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
         const payment = online ? null : core.parsePayment(body, A.paymentModes, amountMinor);
         if (payment && 'invalid' in payment) throw new Refusal(payment.invalid, payment.invalid === 'charge_changed' ? 409 : 400, { field: payment.invalid, amountMinor });
         const fresh = (await tx.get('roomTypes', roomType!.id))!;
+        // Same-day arrival: only rooms that can be checked into today can be sold for tonight (dirty, in inspection, not yet released,
+        // under maintenance or still occupied rooms cannot). Read in this transaction; every change that lowers it bumps the room type's
+        // version (bookings, check-out releases, out-of-service, faults, registrations), which adjustNights below writes at the version read.
+        if (checkIn === istDay(now)) {
+          const night = await tx.get('nights', nightKey(fresh.id, checkIn));
+          const notReady = await unreadyTonight(tx, fresh, checkIn);
+          const available = Math.max(fresh.units - (night?.booked ?? 0) - (night?.blocked ?? 0) - notReady, 0);
+          // rooms_not_ready when only readiness stands in the way (the counters alone would allow it); otherwise the usual no_availability.
+          const counterAvailable = Math.max(fresh.units - (night?.booked ?? 0) - (night?.blocked ?? 0), 0);
+          if (notReady && rooms > available) throw new Refusal(rooms <= counterAvailable ? 'rooms_not_ready' : 'no_availability', 409, { date: checkIn, available, requested: rooms, notReady });
+        }
         await adjustNights(tx, fresh, nights, 'booked', rooms);
         const series = 'ACM-' + today.slice(0, 4);
         const seq = await tx.nextNumber(temple.id, series);
@@ -399,7 +414,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const start = validDay(from) && from >= istDay(core.clock()) ? from : istDay(core.clock());
       const types = (await store.find('roomTypes', { institution: temple.id, status: 'active' }, 500));
       const facilities = await store.find('facilities', { institution: temple.id }, 500);
-      const grid = await availability(temple.id, types, start, 7);
+      const grid = await availability(temple.id, types, start, 7, istDay(core.clock()));
       return { temple: { name: temple.name, registryCode: code }, from: start, roomTypes: await Promise.all(grid.map(async g => ({
         name: g.roomType.name, facility: facilities.find(f => f.id === g.roomType.facilityId)?.name ?? '', maxGuests: g.roomType.maxGuests, charge: g.roomType.charge,
         rateMinor: g.roomType.charge === 'paid' ? (await core.rateOn(store, g.roomType.id, start))?.amountMinor ?? null : 0,

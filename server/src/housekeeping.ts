@@ -20,6 +20,30 @@ const labelPattern = /^[A-Za-z0-9][A-Za-z0-9 ./-]{0,15}$/;
 const personPattern = /^[A-Za-z0-9._:@-]{3,80}$/;
 const entry = (by: string, at: string, action: string, detail?: HistoryEntry['detail']): HistoryEntry => ({ at, by, action, ...(detail ? { detail } : {}) });
 
+// Same-day readiness gate (room types with a registered room roster). Tonight can be sold only against a room that can be checked into today:
+// a ready registered room. The night counters already hold a unit for every booking and out-of-service period, so this returns only the
+// units the counters do NOT account for:
+//   - units without a registered room (check-in takes registered rooms only), and
+//   - registered rooms that are not ready and not already held tonight: dirty, cleaning, inspection or maintenance rooms; a room still
+//     occupied by a guest whose stay does not include tonight (due out or late); a room out of service on a date that is not tonight.
+// An occupied room whose booking holds tonight, or an out-of-service room whose period holds tonight, is already deducted by the counter and
+// is not deducted again. Room types without registered rooms return 0 (earlier behaviour). Only tonight is gated: rooms are expected to be
+// turned around before a future arrival, so future dates keep the counter availability.
+export async function unreadyTonight(reader: Pick<HospitalityTx, 'find' | 'get'>, roomType: { id: string; units: number }, today: string) {
+  const rooms = await reader.find('rooms', { roomTypeId: roomType.id });
+  if (!rooms.length) return 0;
+  let unheld = 0;
+  for (const r of rooms) {
+    if (r.status === 'ready') continue;
+    if (r.status === 'out_of_service' && r.outOfService?.nights.includes(today)) continue;
+    if (r.status === 'occupied' && r.bookingId) {
+      const b = await reader.get('bookings', r.bookingId);
+      if (b && b.status === 'checked_in' && b.nights.includes(today)) continue;
+    }
+    unheld++;
+  }
+  return Math.max(roomType.units - rooms.length, 0) + unheld;
+}
 // Check-in: the booking's rooms must be ready (chosen by label, or the first ready ones). Returns null for a room type with no registered rooms.
 export async function occupyRooms(tx: HospitalityTx, booking: RoomBooking, labels: string[], by: string, at: string) {
   const rooms = (await tx.find('rooms', { roomTypeId: booking.roomTypeId })).sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
@@ -201,6 +225,9 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
         if (await tx.insert('tasks', task) === 'duplicate') throw new Retry();
         if (!await tx.update('rooms', fresh.id, { version: fresh.version }, { status: 'maintenance', fault: { note, by: op.actor.personId, at }, version: fresh.version + 1,
           history: [...fresh.history, entry(op.actor.personId, at, 'maintenance', { note: redactText(note) })] })) throw new Retry();
+        // A ready room leaving service lowers tonight's sellable rooms (unreadyTonight): serialize with same-day bookings of its room type.
+        const roomType = await tx.get('roomTypes', fresh.roomTypeId);
+        if (roomType && !await tx.update('roomTypes', roomType.id, { version: roomType.version }, { version: roomType.version + 1 })) throw new Retry();
         await tx.append(event(op, 'allowed', place, fresh.id, { label: fresh.label, task: task.id, note: redactText(note) }));
         return task;
       });
