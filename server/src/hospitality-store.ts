@@ -253,6 +253,41 @@ export type WorkOrder = {
   closedAt?: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };
 
+// ---------------- Temple property and lease revenue (src/estate.ts, module 9) ----------------
+// A temple-owned property that can be let, with a permanent temple-scoped number ({registry code}/PRP/000001) and the temple's own property
+// reference (survey, khata or door number), unique within the temple. Never deleted.
+export type EstateProperty = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  reference: string; name: string; kind: string; location: string; areaSqm?: number; status: 'vacant' | 'leased'; activeLeaseId?: string;
+  registeredBy: string; registeredAt: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+export type LeasePeriod = { period: string; dueOn: string };
+// A lease of one property ({registry code}/LSE/000001): proposed by the estate clerk, activated or rejected by a different authorised
+// approver. At most one open (proposed or active) lease per property (`open` is unset when it is rejected).
+export type Lease = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  propertyId: string; propertyNumber: string; propertyReference: string; propertyName: string; open?: true;
+  lessee: { name: string; kind: 'individual' | 'organisation'; phone?: string };
+  rentMinor: number; startMonth: string; termMonths: number; endMonth: string; dueDay: number; schedule: LeasePeriod[]; purpose: string;
+  status: 'proposed' | 'active' | 'rejected'; proposedBy: string; proposedRole: string; proposedAt: string;
+  decision?: { outcome: 'approved' | 'rejected'; by: string; role: string; at: string; reason: string; authorityReference: string };
+  version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+// The rent demand for one lease and month ({registry code}/DMD/000001); unique per lease and period. `receivedMinor` is the sum of the
+// receipts allocated to it and never exceeds `amountMinor`.
+export type RentDemand = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string;
+  leaseId: string; leaseNumber: string; propertyId: string; propertyNumber: string; period: string; dueOn: string; amountMinor: number; receivedMinor: number;
+  receiptIds: string[]; status: 'open' | 'part_paid' | 'paid'; raisedBy: string; raisedAt: string; journalEntryId?: string; version: number; synthetic?: boolean;
+};
+// A manual or synthetic rent receipt ({registry code}/RRC/000001) allocated to exactly one demand. Never edited or deleted.
+export type RentReceipt = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  demandId: string; demandNumber: string; leaseId: string; leaseNumber: string; propertyId: string; period: string; amountMinor: number;
+  mode: string; reference?: string; receivedOn: string; source: 'manual' | 'synthetic'; outstandingBeforeMinor: number; outstandingAfterMinor: number;
+  recordedBy: string; recordedRole: string; recordedAt: string; journalEntryId?: string; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -262,6 +297,7 @@ export type Kinds = {
   exceptions: AccountsException; accountMaps: AccountsMap; exports: AccountsExport; guestIds: GuestIdRecord; slips: SlipJob; reprints: SlipReprint; rules: PilotRuleVersion;
   purchaseRequests: PurchaseRequest; goodsReceipts: GoodsReceipt; storesLots: StoresLot; storeIssues: StoreIssue;
   assets: Asset; assetVerifications: AssetVerification; assetEvidence: AssetEvidence; workOrders: WorkOrder;
+  properties: EstateProperty; leases: Lease; rentDemands: RentDemand; rentReceipts: RentReceipt; estateJournal: HospitalityJournalEntry;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -270,6 +306,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   settlements: 'id', exceptions: 'id', accountMaps: 'id', exports: 'id', guestIds: 'id', slips: 'id', reprints: 'id', rules: 'id',
   purchaseRequests: 'id', goodsReceipts: 'id', storesLots: 'id', storeIssues: 'id',
   assets: 'id', assetVerifications: 'id', assetEvidence: 'id', workOrders: 'id',
+  properties: 'id', leases: 'id', rentDemands: 'id', rentReceipts: 'id', estateJournal: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -314,6 +351,13 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   assetVerifications: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   assetEvidence: [['id'], ['key']],
   workOrders: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['assetId', 'open']],
+  // Module 9: numbers and request keys per temple; the temple's property reference is unique per temple; one open lease per property; exactly
+  // one demand per lease and period; one journal entry per business event (source key) per temple.
+  properties: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['institution', 'reference']],
+  leases: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['propertyId', 'open']],
+  rentDemands: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['leaseId', 'period']],
+  rentReceipts: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
+  estateJournal: [['id'], ['institution', 'sourceKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

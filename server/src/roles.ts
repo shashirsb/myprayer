@@ -62,7 +62,8 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'inspector': ['inspection.read', 'inspection.record', 'inspection.recommend'],
   'committee-member': ['governance.case.read', 'governance.case.vote'],
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
-  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'purchase.request.approve'],
+  // estate.lease.approve: lease activation (module 9, pilot mapping LR-3); estate.rent.collect on the accountant records rent receipts (LR-5).
+  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve'],
   'executive-officer': ['temple.operations.read', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
@@ -80,7 +81,7 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'print-operator': ['ticket.lookup', 'ticket.print', 'ticket.reprint.request'],
   'gate-verifier': ['admission.lookup', 'admission.redeem', 'admission.exception.record'],
   'crowd-worker': ['queue.task.read', 'incident.report'],
-  'accountant': ['finance.reconcile', 'refund.request', 'adjustment.request'],
+  'accountant': ['finance.reconcile', 'refund.request', 'adjustment.request', 'estate.rent.collect'],
   'finance-approver': ['refund.approve', 'adjustment.approve'],
   'donation-counter-worker': ['donation.receipt.issue'],
   'hundi-counter': ['hundi.count.record'],
@@ -125,7 +126,7 @@ const caseActions = new Set([
 const authorityActions = new Set([
   'government.case.decide', 'governance.case.sign', 'registry.approve', 'staff.assignment.approve',
   'ticket.reprint.approve', 'admission.exception.approve', 'refund.approve', 'policy.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve', 'catalogue.offering.review',
-  'work.order.certify', 'tender.award', 'audit.finding.close', 'purchase.request.approve',
+  'work.order.certify', 'tender.award', 'audit.finding.close', 'purchase.request.approve', 'estate.lease.approve',
 ]);
 const stationActions = new Set([
   'ticket.print', 'ticket.issue', 'ticket.reprint.request', 'admission.lookup', 'admission.redeem', 'donation.receipt.issue',

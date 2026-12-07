@@ -19,6 +19,7 @@ import { makePilotRules } from './pilot-rules.ts';
 import { makePrasada } from './prasada.ts';
 import { makeStores } from './stores.ts';
 import { makeAssets } from './assets.ts';
+import { makeEstate } from './estate.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
 import type { EvidenceEvent } from './evidence.ts';
@@ -64,6 +65,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     stores: makeStores(store, access, base),
     // Module 8: temple asset register, custody, verification and maintenance work orders (src/assets.ts).
     assets: makeAssets(store, access, base),
+    // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).
+    estate: makeEstate(store, access, base),
     online,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
