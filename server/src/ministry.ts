@@ -27,7 +27,7 @@ const roleTitle = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, 
 export const allowedModules = (a: MinistryAssignment) => modules.filter(m => a.permissions.some(p => m.permission.test(p)));
 export const scopeOf = (a: MinistryAssignment) => a.jurisdiction ?? a.institution;
 
-export function ministryNav(a: MinistryAssignment, caps: { districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean }): NavGroup[] {
+export function ministryNav(a: MinistryAssignment, caps: { districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean; stores?: boolean }): NavGroup[] {
   const allowed = allowedModules(a);
   const nav: NavGroup[] = [{ id: 'overview', label: 'Overview', icon: 'overview', href: '/ministry', exact: true }];
   if (caps.districts) nav.push({ id: 'districts', label: 'Districts', icon: 'districts', href: '/ministry/districts' });
@@ -42,6 +42,7 @@ export function ministryNav(a: MinistryAssignment, caps: { districts: boolean; r
   if (caps.funds) nav.push({ id: 'funds', label: 'Fund collection', icon: 'finance', href: '/ministry/funds', match: ['/ministry/funds'] });
   if (caps.hospitality) nav.push({ id: 'hospitality', label: 'Accommodation and prasada', icon: 'bed', match: ['/ministry/hospitality'], links: [
     { label: 'Oversight', href: '/ministry/hospitality', match: [] }, { label: 'Pilot rules HX-1 to HX-8', href: '/ministry/hospitality/rules' } ] });
+  if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'meal', href: '/ministry/stores', match: ['/ministry/stores'] });
   const others = allowed.filter(m => ['inspections', 'finance', 'governance', 'performance'].includes(m.id));
   if (others.length) nav.push({ id: 'modules', label: 'Oversight modules', icon: 'modules', links: others.map(m => ({ label: m.title, href: m.href })) });
   if (allowed.some(m => m.id === 'audit')) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', href: '/audit', match: ['/audit'] });

@@ -14,6 +14,12 @@ export const newPlanUrl = (slot: string, day: string) => '/temple/kitchen/plans/
 export const hospitalityAccountsUrl = '/temple/hospitality-accounts';
 export const pilotRulesUrl = '/ministry/hospitality/rules';
 export const pilotRuleUrl = (rule: string, jurisdiction?: string) => pilotRulesUrl + '/' + encodeURIComponent(rule) + (jurisdiction ? '?jurisdiction=' + encodeURIComponent(jurisdiction) : '');
+export const storesUrl = '/temple/stores';
+export const storesRequestUrl = (id: string) => storesUrl + '/requests/' + encodeURIComponent(id);
+export const storesLotUrl = (id: string) => storesUrl + '/lots/' + encodeURIComponent(id);
+export const storesLineageUrl = (ref: string) => storesUrl + '/lineage?ref=' + encodeURIComponent(ref);
+export const ministryStoresUrl = '/ministry/stores';
+export const ministryStoresLineageUrl = (temple: string, ref: string) => ministryStoresUrl + '/lineage?temple=' + encodeURIComponent(temple) + '&ref=' + encodeURIComponent(ref);
 const targetUrl = (kind: string, id: string) => kind === 'coupon' ? couponUrl(id) : bookingUrl(id);
 
 type Body = Record<string, unknown>;
@@ -68,6 +74,11 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/hospitality/slips/reprints': async (h, s, b) => { const r = await h.slips.requestReprint(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: targetUrl(r.reprint.kind, r.reprint.targetId) }); },
   '/v1/hospitality/slips/reprints/decide': async (h, s, b) => { const r = await h.slips.decideReprint(s, b); return ok(200, { ...r, drawerUrl: targetUrl(r.reprint.kind, r.reprint.targetId) }); },
   '/v1/hospitality/slips/reprints/print': async (h, s, b) => { const r = await h.slips.printReprint(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: targetUrl(r.job.kind, r.job.targetId) }); },
+  // Procurement and stores (module 7)
+  '/v1/stores/requests': async (h, s, b) => { const r = await h.stores.createRequest(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesRequestUrl(r.request.id) }); },
+  '/v1/stores/requests/decide': async (h, s, b) => { const request = await h.stores.decideRequest(s, b); return ok(200, { request, drawerUrl: storesRequestUrl(request.id) }); },
+  '/v1/stores/receipts': async (h, s, b) => { const r = await h.stores.receive(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesRequestUrl(r.receipt.requestId) }); },
+  '/v1/stores/issues': async (h, s, b) => { const r = await h.stores.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.issue.storesLotId) }); },
   // Pilot rules (Ministry)
   '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/review': async (h, s, b) => { const v = await h.rules.review(s, b); return ok(200, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },

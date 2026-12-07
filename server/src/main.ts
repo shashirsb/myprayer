@@ -172,7 +172,7 @@ async function launch() {
       onlinePayments: simulator && !!process.env.MYPRAYER_PAYMENT_SECRET, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET, refunds: simulator ? localRefundProvider() : undefined, simulator,
       destination: mode === 'development' ? localAccountsSandbox() : undefined, guestIdKey, syntheticIdPolicy: mode === 'development', devices,
       adapter: printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter,
-      printVerification: (session, station) => access.requirePrintVerification(session, station) }) : undefined;
+      printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence }) : undefined;
     if (hospitality) setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,

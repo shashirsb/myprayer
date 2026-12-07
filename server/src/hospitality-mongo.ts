@@ -19,6 +19,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   batches: 'kitchen_production_batches', payments: 'hospitality_payment_orders', paymentEvents: 'hospitality_payment_events', journal: 'hospitality_journal',
   deposits: 'hospitality_cash_deposits', settlements: 'hospitality_provider_settlements', exceptions: 'hospitality_accounts_exceptions', accountMaps: 'hospitality_account_maps',
   exports: 'hospitality_accounts_exports', guestIds: 'accommodation_guest_ids', slips: 'hospitality_slip_jobs', reprints: 'hospitality_slip_reprints', rules: 'hospitality_pilot_rules',
+  purchaseRequests: 'stores_purchase_requests', goodsReceipts: 'stores_goods_receipts', storesLots: 'stores_lots', storeIssues: 'stores_issues',
 };
 const hidden = { projection: { _id: 0 } };
 
@@ -36,6 +37,7 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('rates').createIndex({ target: 1, status: 1 }), coll('rooms').createIndex({ roomTypeId: 1 }), coll('tasks').createIndex({ institution: 1, status: 1 }),
     coll('lots').createIndex({ ingredientId: 1, status: 1 }), coll('batches').createIndex({ slotId: 1 }), coll('payments').createIndex({ status: 1, expiresAt: 1 }),
     coll('journal').createIndex({ institution: 1, businessDay: 1 }), coll('guestIds').createIndex({ status: 1, retainUntil: 1 }), coll('rules').createIndex({ rule: 1, status: 1 }), coll('changes').createIndex({ templeId: 1, status: 1 }), coll('blocks').createIndex({ institution: 1, status: 1 }),
+    coll('purchaseRequests').createIndex({ institution: 1, status: 1 }), coll('goodsReceipts').createIndex({ requestId: 1 }), coll('storeIssues').createIndex({ storesLotId: 1 }),
   ]);
   const transaction = transactionRunner(db);
   const byKey = <K extends Kind>(kind: K, key: string) => ({ [keyField[kind]]: key });

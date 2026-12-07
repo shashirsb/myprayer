@@ -62,8 +62,8 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'inspector': ['inspection.read', 'inspection.record', 'inspection.recommend'],
   'committee-member': ['governance.case.read', 'governance.case.vote'],
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
-  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve'],
-  'executive-officer': ['temple.operations.read', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose'],
+  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'purchase.request.approve'],
+  'executive-officer': ['temple.operations.read', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
@@ -89,13 +89,14 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   // service). room.guest.id.reveal: restricted, purpose-bound view of a sealed guest identity number (module 6; pending HX-3).
   'accommodation-supervisor': ['room.booking.read', 'room.block.approve', 'room.charge.dispute', 'room.task.assign', 'room.ready.release', 'room.guest.id.reveal'],
   'housekeeper': ['room.task.read', 'room.task.complete'],
-  'kitchen-lead': ['meal.shift.read', 'meal.stock.record', 'meal.fulfil', 'meal.hygiene.record'],
+  'kitchen-lead': ['meal.shift.read', 'meal.stock.record', 'meal.fulfil', 'meal.hygiene.record', 'purchase.request.raise'],
   'meal-worker': ['meal.shift.read', 'meal.fulfil'],
   'maintenance-supervisor': ['work.order.assign', 'work.order.read'],
   'maintenance-worker': ['work.order.read', 'work.order.complete'],
   'works-contractor': ['work.order.read', 'work.order.submit'],
   'works-certifier': ['work.order.read', 'work.order.certify'],
-  'asset-custodian': ['asset.read', 'asset.custody.record', 'estate.lease.record'],
+  // stores.*: the blueprint's "Storekeeper / asset custodian / estate clerk" position (module 7, procurement and stores; pilot mapping PS-1).
+  'asset-custodian': ['asset.read', 'asset.custody.record', 'estate.lease.record', 'stores.receipt.record', 'stores.issue.record'],
   'asset-valuer': ['asset.valuation.record'],
   'procurement-officer': ['tender.draft', 'tender.route'],
   'evaluation-panel-member': ['tender.evaluate'],
@@ -124,7 +125,7 @@ const caseActions = new Set([
 const authorityActions = new Set([
   'government.case.decide', 'governance.case.sign', 'registry.approve', 'staff.assignment.approve',
   'ticket.reprint.approve', 'admission.exception.approve', 'refund.approve', 'policy.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve', 'catalogue.offering.review',
-  'work.order.certify', 'tender.award', 'audit.finding.close',
+  'work.order.certify', 'tender.award', 'audit.finding.close', 'purchase.request.approve',
 ]);
 const stationActions = new Set([
   'ticket.print', 'ticket.issue', 'ticket.reprint.request', 'admission.lookup', 'admission.redeem', 'donation.receipt.issue',

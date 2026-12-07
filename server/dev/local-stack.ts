@@ -202,7 +202,7 @@ export async function startLocalStack(env: Env = process.env) {
   const hospitalityStore = await mongoHospitality(db, evidence);
   const hospitality = makeHospitalityServices(hospitalityStore, access, { registry: registryStore, onlinePayments: true, paymentSecret: secrets.paymentSecret,
     refunds: localRefundProvider(), simulator: true, destination: localAccountsSandbox(), guestIdKey: randomBytes(32), syntheticIdPolicy: true, devices,
-    adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station) });
+    adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence });
   setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence,
     async () => { await db.command({ ping: 1 }); return true; }, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting,
