@@ -10,7 +10,7 @@ import type { ModuleState } from './registry.ts';
 // 'rituals' (module 11, calendar and ritual fulfilment) uses the same gate; production activation needs every CR rule decided by the department.
 // 'sanitation' (module 12, cleanliness and sanitation) uses the same gate; production activation needs every SN rule decided by the department.
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
-export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'oversight'] as const;
+export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'oversight'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -525,6 +525,76 @@ export type FestivalReview = {
   decision?: { by: string; role: string; at: string; outcome: 'approved' | 'returned'; note: string; authorityReference?: string }; requestKey: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 
+// ---------------- Pilgrim amenities (src/amenities*.ts, module 14) ----------------
+// An amenity point of one temple ({registry code}/AMP/000001, temple-unique code): footwear stand, cloak room, phone deposit, bathing ghat, rest
+// hall, tonsure hall, parking lot or vehicle-service desk, with its counter station, capacity, hours, approved fees, live occupancy (fenced by
+// `version`), the custodian of deposit points (AM-6) and the barbers on duty per day (tonsure, AM-8).
+export type AmenityFee = { unit: string; amountMinor: number; version: number; proposedBy: string; approvedBy: string; approvedAt: string; authorityReference?: string; approval: 'independent' | 'not-required' };
+export type AmenityFeeProposal = { id: string; unit: string; amountMinor: number; proposedBy: string; proposedAt: string; reason: string };
+export type AmenityCustodian = { personId: string; assignmentId: string; since: string; via: 'opened' | 'handover' | 'takeover' };
+export type AmenityPoint = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; code: string; requestKey: string; kind: string; name: string; location: string; station: string;
+  capacity: number; classes?: Record<string, number>; audience: string; accessible: boolean; opens: string; closes: string; status: 'open' | 'closed' | 'retired';
+  occupancy: number; classOccupancy?: Record<string, number>; custodian?: AmenityCustodian; fees: AmenityFee[]; feeProposal?: AmenityFeeProposal; barbers?: Record<string, string[]>;
+  version: number; history: HistoryEntry[]; createdBy: string; createdAt: string; synthetic?: boolean;
+};
+export type AmenityPayment = { amountMinor: number; feeVersion: number; mode?: string; reference?: string };
+// A footwear, baggage or phone deposit ({registry code}/ADP/000001; token {point code}-{seq}). `held` exists only while the items are held, so a
+// rack is occupied once (unique per point and rack). The check code is never stored (HMAC of the deposit id, AM-2).
+export type AmenityDeposit = {
+  id: string; institution: string; jurisdiction?: string; pointId: string; pointCode: string; kind: string; number: string; seq: number; token: string; requestKey: string; fingerprint: string;
+  items: number; description: string; rack: number; held?: true; seal?: string; status: 'held' | 'unclaimed' | 'returned' | 'released' | 'disposed';
+  depositedBy: string; depositedAt: string; checkFailures: number; locked?: boolean; fee?: AmenityPayment; unclaimedAt?: string;
+  returned?: { by: string; at: string; via: 'token' | 'lost-token'; sealIntact?: boolean; note?: string; approvedBy?: string };
+  lostClaim?: { by: string; at: string; description: string; idNote?: string; status: 'pending' | 'approved' | 'rejected'; decidedBy?: string; decidedAt?: string; note?: string };
+  disposal?: { proposedBy: string; proposedAt: string; method: string; reason: string; status: 'proposed' | 'approved' | 'rejected'; decidedBy?: string; decidedAt?: string; authorityReference?: string; note?: string };
+  sealBroken?: boolean; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// Custody handover of a deposit point between attendants (AM-6): the outgoing count, the incoming (blind) count, dispute and resolution.
+export type AmenityHandover = {
+  id: string; institution: string; jurisdiction?: string; pointId: string; pointCode: string; number: string; seq: number; requestKey: string; open?: true;
+  from: { personId: string; assignmentId: string }; to?: { personId: string; assignmentId: string }; expected: number; heldTokens: string[]; outgoingCount: number; incomingCount?: number;
+  status: 'pending' | 'accepted' | 'disputed' | 'resolved' | 'cancelled'; kind: 'handover' | 'takeover'; reason?: string; createdAt: string; acceptedAt?: string;
+  resolution?: { by: string; at: string; note: string }; version: number; synthetic?: boolean;
+};
+// A group admitted to a bathing ghat or rest hall ({registry code}/AVS/000001); `inside` exists only until the exit (AM-7).
+export type AmenityVisit = {
+  id: string; institution: string; jurisdiction?: string; pointId: string; pointCode: string; kind: string; number: string; seq: number; requestKey: string; persons: number;
+  enteredAt: string; dueAt: string; enteredBy: string; inside?: true; exitedAt?: string; exitedBy?: string; overstay?: boolean; fee?: AmenityPayment; synthetic?: boolean;
+};
+// Booked places of one tonsure slot (key point|day|start), fenced by version (AM-8).
+export type AmenitySlot = { key: string; institution: string; pointId: string; day: string; start: string; booked: number; walkIns: number; version: number };
+export type AmenityAppointment = {
+  id: string; institution: string; jurisdiction?: string; pointId: string; pointCode: string; number: string; seq: number; requestKey: string; fingerprint: string; day: string; start: string; startsAt: string;
+  persons: number; devoteeName: string; phone?: string; phoneMasked?: string; walkIn: boolean; status: 'booked' | 'checked-in' | 'completed' | 'no-show' | 'cancelled';
+  barber?: string; checkedInAt?: string; checkedInBy?: string; completedAt?: string; completedBy?: string; cancelled?: { by: string; at: string; reason: string }; fee?: AmenityPayment;
+  bookedBy: string; bookedAt: string; contactErasedAt?: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// A parking pass ({registry code}/APK/000001). `parked` exists only while the vehicle is in the lot: one pass per lot and registration (AM-9).
+export type AmenityVehicle = {
+  id: string; institution: string; jurisdiction?: string; pointId: string; pointCode: string; number: string; seq: number; requestKey: string; vehicleClass: string; plate?: string; plateMasked: string;
+  parked?: true; status: 'parked' | 'exited'; enteredAt: string; enteredBy: string; exitedAt?: string; exitedBy?: string; overstay?: boolean; fee?: AmenityPayment;
+  lostPass?: { by: string; at: string; note: string; status: 'pending' | 'approved' | 'rejected'; decidedBy?: string; decidedAt?: string }; plateErasedAt?: string; version: number; synthetic?: boolean;
+};
+// A temple's own vehicle service ({registry code}/AVC/000001, temple-unique code), offered only once approved (AM-10).
+export type AmenityService = {
+  id: string; institution: string; jurisdiction?: string; pointId: string; code: string; number: string; seq: number; requestKey: string; name: string; description: string; vehicleClasses: string[];
+  durationMinutes: number; dailyCapacity: number; amountMinor: number; status: 'draft' | 'pending' | 'active' | 'returned' | 'withdrawn'; proposedBy: string; proposedAt: string;
+  decision?: { by: string; at: string; outcome: 'approved' | 'returned'; note: string; authorityReference?: string; approval: 'independent' | 'not-required' }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type AmenityServiceDay = { key: string; institution: string; serviceId: string; day: string; booked: number; version: number };
+export type AmenityServiceBooking = {
+  id: string; institution: string; jurisdiction?: string; serviceId: string; serviceCode: string; serviceName: string; pointId: string; number: string; seq: number; requestKey: string; fingerprint: string; day: string;
+  vehicleClass: string; plateMasked: string; devoteeName: string; status: 'booked' | 'completed' | 'cancelled'; performer?: string; completedAt?: string; fee?: AmenityPayment;
+  bookedBy: string; bookedAt: string; cancelled?: { by: string; at: string; reason: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// Pilgrimage route or shuttle information ({registry code}/ART/000001; one current published revision per code), published by a different person (AM-11).
+export type AmenityRoute = {
+  id: string; institution: string; jurisdiction?: string; code: string; number: string; seq: number; requestKey: string; revision: number; kind: string; name: string; from: string; to: string;
+  waypoints: string[]; distanceKm?: number; stepFree: boolean; facilities: string[]; departures: string[]; notes: string; status: 'draft' | 'published' | 'superseded' | 'withdrawn'; current?: true;
+  draftedBy: string; draftedAt: string; publishedBy?: string; publishedAt?: string; withdrawn?: { by: string; at: string; reason: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+
 // ---------------- Sanitation operations (src/sanitation-contracts.ts, sanitation-stock.ts, sanitation-sensors.ts; module 12, SN-13 … SN-16) ----------------
 // A contractor engagement ({registry code}/CTR/000001): the vendor, the areas it covers, the rate per verified round and the period. Drafted by the
 // executive officer; approved by a different person with policy approval power (SN-13). `code` is the work-order binding of the crew's assignments.
@@ -763,6 +833,8 @@ export type Kinds = {
   festivals: Festival; festivalShifts: FestivalShift; festivalStaffDays: FestivalStaffDay; festivalCounts: FestivalCount; festivalActions: FestivalAction; festivalIncidents: FestivalIncident;
   festivalNotices: FestivalNotice; festivalRequests: FestivalRequest; festivalDepartures: FestivalDeparture; festivalReviews: FestivalReview;
   ovFlags: OvFlag; ovRemediations: OvRemediation; ovVisits: OvVisit; ovExports: OvExport;
+  amenityPoints: AmenityPoint; amenityDeposits: AmenityDeposit; amenityHandovers: AmenityHandover; amenityVisits: AmenityVisit; amenitySlots: AmenitySlot; amenityAppointments: AmenityAppointment;
+  amenityVehicles: AmenityVehicle; amenityServices: AmenityService; amenityServiceDays: AmenityServiceDay; amenityServiceBookings: AmenityServiceBooking; amenityRoutes: AmenityRoute;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -782,6 +854,8 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   festivals: 'id', festivalShifts: 'id', festivalStaffDays: 'key', festivalCounts: 'id', festivalActions: 'id', festivalIncidents: 'id', festivalNotices: 'id', festivalRequests: 'id',
   festivalDepartures: 'key', festivalReviews: 'id',
   ovFlags: 'id', ovRemediations: 'id', ovVisits: 'id', ovExports: 'id',
+  amenityPoints: 'id', amenityDeposits: 'id', amenityHandovers: 'id', amenityVisits: 'id', amenitySlots: 'key', amenityAppointments: 'id', amenityVehicles: 'id', amenityServices: 'id',
+  amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -895,6 +969,19 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   ovRemediations: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   ovVisits: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   ovExports: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey']],
+  // Module 14: point codes, numbers and request keys per temple; a rack holds one deposit at a time; one open handover per point; a vehicle is parked
+  // once per lot; one appointment slot and one service day record each; one current published route revision per code.
+  amenityPoints: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
+  amenityDeposits: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['pointId', 'rack', 'held'], ['institution', 'token']],
+  amenityHandovers: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['pointId', 'open']],
+  amenityVisits: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  amenitySlots: [['key']],
+  amenityAppointments: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  amenityVehicles: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['pointId', 'plate', 'parked']],
+  amenityServices: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
+  amenityServiceDays: [['key']],
+  amenityServiceBookings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  amenityRoutes: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'code', 'current'], ['institution', 'code', 'revision']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

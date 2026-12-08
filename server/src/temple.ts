@@ -41,7 +41,9 @@ export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: bool
   // Staff & Governance (module 17) and Festival control (module 13).
   governance?: boolean; staffing?: boolean; festivals?: boolean;
   // Government oversight (module 18).
-  oversight?: boolean };
+  oversight?: boolean;
+  // Pilgrim amenities (module 14).
+  amenities?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -98,6 +100,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'overview', href: '/temple/staffing', match: ['/temple/staffing'] });
   if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'audit', href: '/temple/oversight', match: ['/temple/oversight'] });
   if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'calendar', href: '/temple/festivals', match: ['/temple/festivals'] });
+  if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'bed', href: '/temple/amenities', match: ['/temple/amenities'] });
   if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Cleanliness and sanitation', icon: 'clean', href: '/temple/sanitation', match: ['/temple/sanitation'] });
   if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'finance', href: '/temple/estate', match: ['/temple/estate'] });
   if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'identity', href: '/temple/grievances', match: ['/temple/grievances'] });
@@ -194,6 +197,10 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   if (caps.festivals) {
     cards.push({ id: 'festivals', href: '/temple/festivals', title: 'Festival control', description: 'Festival plans and processions, gate and meal capacity, temporary counters, shifts, crowd and queue coordination, shuttles, notices, incidents and the after-action review.', icon: 'calendar' });
     steps.push(['/temple/festivals', 'Run a festival', 'Plan the festival, get it approved, roster shifts, run the control room live and review it afterwards.']);
+  }
+  if (caps.amenities) {
+    cards.push({ id: 'amenities', href: '/temple/amenities', title: 'Pilgrim amenities', description: 'Footwear, baggage and phone deposits with claim tokens and audited handover, bathing and rest halls, tonsure appointments, parking, vehicle services and route information.', icon: 'bed' });
+    steps.push(['/temple/amenities', 'Look after pilgrims', 'Register amenity points, approve fees, staff the counters, take deposits against claim tokens and hand custody over with a count.']);
   }
   if (caps.estate) {
     cards.push({ id: 'estate', href: '/temple/estate', title: 'Property and leases', description: 'Temple property register, leases with independent approval, monthly rent demands, receipts and arrears.', icon: 'finance' });

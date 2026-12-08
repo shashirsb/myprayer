@@ -31,6 +31,8 @@ import { makeFestivalReview } from './festival-review.ts';
 import { makeOversight, makeOversightContext } from './oversight-flags.ts';
 import { makeOversightViews } from './oversight-views.ts';
 import { makeOversightExports } from './oversight-exports.ts';
+import { makeAmenities } from './amenities.ts';
+import { makeAmenityOps } from './amenities-ops.ts';
 import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
@@ -98,6 +100,9 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const oversight = makeOversight(oversightCtx);
   const oversightViews = makeOversightViews(oversightCtx, oversight);
   const oversightExports = makeOversightExports(oversightCtx);
+  // Module 14: Pilgrim Amenities (deposits with claim tokens, bathing and rest, tonsure, parking, vehicle services, routes).
+  const amenities = makeAmenities(store, access, base);
+  const amenityOps = makeAmenityOps(amenities.ctx);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
     accommodation, prasada, payments, guestIds,
@@ -121,7 +126,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.
-    festival, festivalOps, festivalReview,
+    festival, festivalOps, festivalReview, amenities, amenityOps,
     // Module 18: government oversight.
     oversight, oversightViews, oversightExports,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
@@ -136,7 +141,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep() };
       const festivalWork = await festivalOps.sweep();
       const oversightWork = await oversight.sweep();
-      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, oversight: oversightWork };
+      const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));
+      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork };
     },
   };
 }
