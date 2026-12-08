@@ -881,6 +881,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path === '/v1/governance/court-order') return respond(res, 200, await gv.courtOrder(session, id));
         if (path === '/v1/governance/direction') return respond(res, 200, await gv.direction(session, id));
         if (path === '/v1/governance/resolution') return respond(res, 200, await gv.resolution(session, id));
+        if (path === '/v1/governance/meeting') return respond(res, 200, await gv.meeting(session, id));
         if (path === '/v1/governance/finding') return respond(res, 200, await gv.finding(session, id));
         if (path === '/v1/governance/inspection') return respond(res, 200, await gv.inspection(session, id));
         if (path === '/v1/governance/committee') return respond(res, 200, await gv.committee(session, id));

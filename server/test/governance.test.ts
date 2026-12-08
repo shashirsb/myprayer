@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demoCommitteeChair, demoCommitteeMembers, demoGovParishat, demoTrustee, demoGovAuditor, demoGovInspector, demoGovSecondAuditor, demoGovCommissioner, demoGovReviewer, demoGovSanctioner, demoGovSecondReviewer, demoGovSecretariat } from '../dev/demo.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
+import { istDay as istDayOf } from '../src/settlement.ts';
 
 async function world() {
   const w = await hospitalityWorld({ activate: { accommodation: [], prasada: [], governance: ['a'] } });
@@ -207,4 +208,114 @@ test('court order effects: hearings are tracked; a stay on the committee holds i
   assert.equal(held.json().error, 'committee_held_by_court_order');
   await w.ok(h.request('/v1/governance/court-orders/change', g.secretariat, { requestKey: w.next('st'), order: order.id, to: 'in-force', laterOrderRef: 'IA 8/2026', laterOrderDate: w.today, note: 'Synthetic stay lifted' }), 200);
   assert.equal((await propose()).status, 201, 'after the stay is lifted the committee works again');
+});
+
+test('committee meetings: agenda, attendance and quorum, versioned minutes signed by another officer, follow-ups and the overdue sweep, held by a stay', async () => {
+  const g = await world(), { w, h } = g;
+  w.minute();
+  const parishat = [];
+  for (const id of demoGovParishat) { parishat.push(await h.signIn(id, 'state-parishat-member@syn-state')); if (parishat.length === 2) w.minute(); }
+  const c = (await w.ok(g.draft({ kind: 'committee-constitution', subject: 'Constitute the management committee of Temple A', summary: 'Synthetic proposal to constitute a management committee.' }))).case;
+  await w.ok(h.request('/v1/governance/cases/route', g.secretariat, { requestKey: w.next('r'), case: c.id, reviewer: demoGovReviewer }), 200);
+  await w.ok(h.request('/v1/governance/cases/review', g.reviewer, { requestKey: w.next('rv'), case: c.id, findings: 'Synthetic findings supporting the committee', recommendation: 'approve' }), 200);
+  for (const who of parishat) await w.ok(h.request('/v1/governance/cases/advise', who, { case: c.id, vote: 'for' }), 200);
+  const decided = await w.ok(h.request('/v1/governance/cases/decide', g.commissioner, { requestKey: w.next('d'), case: c.id, outcome: 'approve', orderText: 'Synthetic order constituting the management committee', termMonths: '12',
+    members: `${demoCommitteeChair}|chair\n${demoCommitteeMembers[0]}|member\n${demoCommitteeMembers[1]}|member\n${demoTrustee}|trustee` }), 200);
+  const committee = await w.ok(h.request('/v1/governance/committee?id=' + decided.case.decision.committeeId, g.secretariat), 200);
+  w.minute();
+  const m1 = await h.signIn(demoCommitteeMembers[0], 'committee-member@temple-a');
+  const trustee = await h.signIn(demoTrustee, 'trustee@temple-a');
+  const chair = await h.signIn(demoCommitteeChair, 'committee-chair@temple-a');
+  const post = (path: string, who: string, body: Record<string, unknown>) => h.request('/v1/governance/meetings' + path, who, { requestKey: w.next('mt'), ...body });
+  assert.equal((await post('', m1, { date: w.today, venue: 'Hall', agenda: 'Budget' })).status, 403, 'a member cannot schedule');
+  assert.equal((await post('', w.officer.a, { date: w.day(-1), venue: 'Synthetic temple hall', agenda: 'Budget' })).status, 400, 'not in the past');
+  assert.equal((await post('', w.officer.a, { date: w.today, venue: 'Synthetic temple hall', agenda: 'Budget|NOPE/RES/1' })).status, 409, 'agenda resolution must exist');
+  const meeting = (await w.ok(post('', w.officer.a, { date: w.today, venue: 'Synthetic temple hall', agenda: 'Annual maintenance plan\nStaff rotas' }))).meeting;
+  assert.equal(meeting.status, 'scheduled');
+  assert.equal(meeting.agenda.length, 2);
+  const notes = await h.request('/v1/governance/notifications', m1);
+  assert.match(JSON.stringify(notes.json()), /Committee meeting/);
+  assert.equal((await h.request('/v1/governance/meeting?id=' + meeting.id, w.officer.b)).status === 200, false, 'another temple cannot read it');
+  // One present of four: no quorum, the meeting is adjourned and takes no minutes.
+  const adjourned = (await w.ok(post('/hold', w.officer.a, { meeting: meeting.id, present: demoCommitteeChair, minutes: 'Adjourned for want of quorum' }), 200)).meeting;
+  assert.equal(adjourned.status, 'no_quorum');
+  assert.equal(adjourned.quorum.quorate, false);
+  const second = (await w.ok(post('', w.officer.a, { date: w.today, venue: 'Synthetic temple hall', agenda: 'Annual maintenance plan' }))).meeting;
+  assert.equal((await post('/hold', w.officer.a, { meeting: second.id, present: 'someone-else', minutes: 'Minutes of the meeting held' })).status, 409, 'attendees must be members');
+  assert.equal((await post('/hold', w.officer.a, { meeting: second.id, present: `${demoCommitteeChair},${demoCommitteeMembers[0]},${demoTrustee}` })).status, 400, 'minutes are required when quorate');
+  const held = (await w.ok(post('/hold', w.officer.a, { meeting: second.id, present: `${demoCommitteeChair},${demoCommitteeMembers[0]},${demoTrustee}`, minutes: 'Resolved to take up the plan next week.' }), 200)).meeting;
+  assert.equal(held.status, 'held');
+  assert.equal(held.quorum.quorate, true);
+  assert.equal(held.attendance.filter((a: { present: boolean }) => a.present).length, 3);
+  const v2 = (await w.ok(post('/minutes', w.officer.a, { meeting: second.id, minutes: 'Resolved to take up the plan at the next meeting.' }), 200)).meeting;
+  assert.equal(v2.minutes.length, 2, 'minutes are versioned');
+  assert.equal((await post('/sign', w.officer.a, { meeting: second.id })).status, 403, 'the recorder is not a signatory');
+  assert.equal((await post('/sign', m1, { meeting: second.id })).status, 403, 'an ordinary member cannot sign');
+  const signed = (await w.ok(post('/sign', chair, { meeting: second.id }), 200)).meeting;
+  assert.equal(signed.minutesSigned.version, 2);
+  assert.match(signed.minutesSigned.authorityReference, /^SYN-AUTH-/);
+  assert.equal((await post('/minutes', w.officer.a, { meeting: second.id, minutes: 'Edited after signature, not allowed.' })).status, 409);
+  // Follow-ups: owned by a member, closed by the owner or the executive officer.
+  assert.equal((await post('/followups', w.officer.a, { meeting: second.id, text: 'Obtain three quotations', owner: 'nobody', dueOn: w.day(3) })).status, 409);
+  const withFollow = (await w.ok(post('/followups', w.officer.a, { meeting: second.id, text: 'Obtain three quotations', owner: demoCommitteeMembers[0], dueOn: w.day(3) }), 200)).meeting;
+  const fu = withFollow.followUps[0];
+  assert.equal((await post('/followups/done', trustee, { meeting: second.id, followUp: fu.id, note: 'Not the owner' })).status, 403);
+  await post('/followups', w.officer.a, { meeting: second.id, text: 'File the report', owner: demoTrustee, dueOn: w.day(2) });
+  h.advance(4 * 86_400_000);
+  const swept = await h.hospitality.governance.sweep();
+  assert.equal(swept.followUpsDue, 2);
+  h.resetSessions();
+  const m1b = await h.signIn(demoCommitteeMembers[0], 'committee-member@temple-a');
+  const done = (await w.ok(h.request('/v1/governance/meetings/followups/done', m1b, { requestKey: w.next('x'), meeting: second.id, followUp: fu.id, note: 'Three quotations attached to the file' }), 200)).meeting;
+  assert.equal(done.followUps[0].status, 'done');
+  const view = await w.ok(h.request('/v1/governance/meeting?id=' + second.id, m1b), 200);
+  assert.equal(view.meeting.followUps[1].overdue, true);
+  const page = await h.request('/temple/governance/meetings/' + second.id, m1b);
+  assert.equal(page.status, 200);
+  assert.match(page.text, /data-meeting-followups/);
+  assert.match(page.text, /data-minutes-version="2"/);
+  assert.match((await h.request('/temple/governance', m1b)).text, /data-governance-meetings/);
+  // A court order in force naming the chairperson a restrained signatory stops their signature until it is vacated.
+  const sec0 = await h.signIn(demoGovSecretariat, 'department-secretariat@syn-state');
+  const officer0 = await h.signIn('demo', 'executive-officer@temple-a'), chair0 = await h.signIn(demoCommitteeChair, 'committee-chair@temple-a');
+  const third = (await w.ok(h.request('/v1/governance/meetings', officer0, { requestKey: w.next('mt'), date: istDayOf(h.clock()), venue: 'Synthetic temple hall', agenda: 'Review' }))).meeting;
+  await w.ok(h.request('/v1/governance/meetings/hold', officer0, { requestKey: w.next('mt'), meeting: third.id, present: `${demoCommitteeChair},${demoCommitteeMembers[0]},${demoTrustee}`, minutes: 'Synthetic review minutes.' }), 200);
+  const restraint = (await w.ok(h.request('/v1/governance/court-orders', sec0, { requestKey: w.next('co'), temple: w.temple('a'), court: 'Synthetic High Court', courtCaseNumber: 'WP 29/2026', kind: 'interim', orderDate: w.today,
+    parties: 'Synthetic petitioner v. State', summary: 'Synthetic order restraining a signatory.' }))).order;
+  assert.equal((await h.request('/v1/governance/court-orders/link', sec0, { order: restraint.id, kind: 'signatory', ref: 'nobody-here' })).status, 404);
+  await w.ok(h.request('/v1/governance/court-orders/link', sec0, { order: restraint.id, kind: 'signatory', ref: demoCommitteeChair }), 200);
+  const blocked = await h.request('/v1/governance/meetings/sign', chair0, { requestKey: w.next('mt'), meeting: third.id });
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.json().error, 'signatory_restrained_by_court_order');
+  await w.ok(h.request('/v1/governance/court-orders/change', sec0, { requestKey: w.next('st'), order: restraint.id, to: 'vacated', laterOrderRef: 'IA 30/2026', laterOrderDate: w.today, note: 'Synthetic vacation' }), 200);
+  await w.ok(h.request('/v1/governance/meetings/sign', chair0, { requestKey: w.next('mt'), meeting: third.id }), 200);
+  // A stay on the committee holds its meetings.
+  const secretariat = await h.signIn(demoGovSecretariat, 'department-secretariat@syn-state');
+  const order = (await w.ok(h.request('/v1/governance/court-orders', secretariat, { requestKey: w.next('co'), temple: w.temple('a'), court: 'Synthetic High Court', courtCaseNumber: 'WP 19/2026', kind: 'interim', orderDate: w.today,
+    parties: 'Synthetic petitioner v. State', summary: 'Synthetic order concerning the committee.' }))).order;
+  await w.ok(h.request('/v1/governance/court-orders/link', secretariat, { order: order.id, kind: 'committee', ref: committee.committee.number }), 200);
+  await w.ok(h.request('/v1/governance/court-orders/change', secretariat, { requestKey: w.next('st'), order: order.id, to: 'stayed', laterOrderRef: 'IA 5/2026', laterOrderDate: w.today, note: 'Synthetic stay' }), 200);
+  h.resetSessions();
+  const officer = await h.signIn('demo', 'executive-officer@temple-a');
+  assert.equal((await h.request('/v1/governance/meetings', officer, { requestKey: w.next('mt'), date: w.day(10), venue: 'Synthetic temple hall', agenda: 'Anything' })).status, 409, 'a stayed committee holds no meetings');
+});
+
+test('audit objection rests on a maintenance work order: it cannot close until the work order is closed', async () => {
+  const g = await world(), { w, h } = g;
+  w.minute();
+  const auditor = await h.signIn(demoGovAuditor, 'auditor@temple-a');
+  const second = await h.signIn(demoGovSecondAuditor, 'auditor@temple-a');
+  const wo = { id: 'wo-synthetic-1', institution: w.temple('a'), number: 'SYN/WO/000001', seq: 1, requestKey: 'k1', fingerprint: 'f', assetId: 'a1', assetNumber: 'A/1', assetName: 'Lamp', location: 'Sanctum', open: true,
+    fault: { description: 'Synthetic fault', severity: 'normal', reportedBy: 'x', reportedRole: 'y', reportedAt: new Date().toISOString(), evidenceIds: [] }, dueBy: w.today, status: 'assigned', previousAssignees: [], reworks: [], version: 1, history: [] };
+  await h.hospitalityStore.transact(async tx => { await tx.insert('workOrders', wo as never); });
+  const bad = await h.request('/v1/governance/findings', auditor, { requestKey: w.next('f'), category: 'receipts', severity: 'minor', text: 'Synthetic objection citing a work order.', linkKind: 'maintenance-work-order', linkNumber: 'NOPE' });
+  assert.equal(bad.status, 409);
+  const raised = await w.ok(h.request('/v1/governance/findings', auditor, { requestKey: w.next('f'), category: 'receipts', severity: 'minor', text: 'Synthetic objection citing a work order.', linkKind: 'maintenance-work-order', linkNumber: wo.number }));
+  assert.equal(raised.finding.linked.number, wo.number);
+  await w.ok(h.request('/v1/governance/findings/respond', w.officer.a, { finding: raised.finding.id, text: 'Synthetic repair ordered and tracked.' }), 200);
+  const refused = await h.request('/v1/governance/findings/close', second, { finding: raised.finding.id, outcome: 'close', note: 'Trying to close early' });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.json().error, 'linked_record_unresolved');
+  await h.hospitalityStore.transact(async tx => { const x = (await tx.get('workOrders', wo.id))!; await tx.update('workOrders', wo.id, { version: x.version }, { status: 'closed', version: 2 } as never); });
+  await w.ok(h.request('/v1/governance/findings/close', second, { finding: raised.finding.id, outcome: 'close', note: 'Work order closed and checked' }), 200);
 });

@@ -15,7 +15,7 @@ import type { GovernanceContext, GovernanceOptions } from './governance.ts';
 import { caseKindLabels, findingCategoryLabels, governancePending, governancePolicy, governanceRules, resolutionKindLabels } from './governance-policy.ts';
 import type { GovernanceSettings } from './governance-policy.ts';
 import { Refusal, addDays, daysBetween, text, uuidPattern, validDay } from './hospitality-core.ts';
-import type { GovAppointment, GovCase, GovCommittee, GovDirection, GovFinding, GovInspection, GovResolution, HospitalityStore, HospitalityTx } from './hospitality-store.ts';
+import type { GovAppointment, GovCase, GovCommittee, GovDirection, GovFinding, GovInspection, GovMeeting, GovResolution, HospitalityStore, HospitalityTx } from './hospitality-store.ts';
 import type { TempleRecord } from './registry.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import { istDay } from './settlement.ts';
@@ -134,6 +134,9 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
   // A court order linked to the committee and currently stayed holds its signatories (GV-5, GV-8): nothing is proposed or signed meanwhile.
   const heldByOrder = async (reader: { find: HospitalityTx['find'] }, institution: string, committeeNumber: string | undefined) => !!committeeNumber &&
     (await reader.find('govCourtOrders', { institution, status: 'stayed' })).some(o => o.links.some(l => l.kind === 'committee' && l.ref === committeeNumber));
+  // A person named by an order that is in force (not stayed, vacated or disposed) as a restrained signatory cannot sign for the temple meanwhile.
+  const restrainedSignatory = async (reader: { find: HospitalityTx['find'] }, institution: string, personId: string) =>
+    (await reader.find('govCourtOrders', { institution, status: 'in-force' })).some(o => o.links.some(l => l.kind === 'signatory' && l.ref === personId));
   const resolutionFacts = (r: Pick<GovResolution, 'id' | 'number' | 'kind'>) => ({ resolution: r.id, resolutionNumber: r.number, kind: r.kind });
   const findingFacts = (f: Pick<GovFinding, 'id' | 'number' | 'source' | 'severity' | 'category'>) => ({ finding: f.id, findingNumber: f.number, source: f.source, severity: f.severity, category: f.category });
   // Close voting and record the tally (by the proposer's office, or the sweep once the period has ended).
@@ -188,10 +191,10 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
       const op = await operation(session, 'governance.read');
       const { temple, place } = await myTemple(op);
       const eff = await settingsOf(temple), s = eff.settings, day = istDay(op.at);
-      const [cs, orders, dirs, findings, inspections, committees, appointments, resolutions, module] = await Promise.all([store.find('govCases', { institution: temple.id }, 2000),
+      const [cs, orders, dirs, findings, inspections, committees, appointments, resolutions, module, meetings] = await Promise.all([store.find('govCases', { institution: temple.id }, 2000),
         store.find('govCourtOrders', { institution: temple.id }, 2000), store.find('govDirections', { institution: temple.id }, 5000), store.find('govFindings', { institution: temple.id }, 5000),
         store.find('govInspections', { institution: temple.id }, 2000), store.find('govCommittees', { institution: temple.id }, 200), store.find('govAppointments', { institution: temple.id }, 200),
-        store.find('govResolutions', { institution: temple.id }, 2000), core.moduleOf(temple.id, 'governance')]);
+        store.find('govResolutions', { institution: temple.id }, 2000), core.moduleOf(temple.id, 'governance'), store.find('govMeetings', { institution: temple.id }, 1000)]);
       const committee = committees.find(c => c.live) ?? committees.sort((a, b) => b.termTo.localeCompare(a.termTo))[0] ?? null;
       const appointment = appointments.find(a => a.live) ?? null;
       const me = op.actor.personId, a = op.actor.assignment!;
@@ -201,6 +204,7 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
       return { temple, place, today: day, personId: me, module: module.state, policy: ctx.policyRef(eff), sources: eff.sources, settings: s, pending: governancePending,
         committee, appointment, administratorRequired: s.administratorOnExpiry && !committees.some(c => c.live) && !appointment && committees.length > 0,
         resolutions: resolutions.sort((x, y) => y.seq - x.seq),
+        meetings: meetings.sort((x, y) => y.seq - x.seq).map(m => ({ ...m, followUps: m.followUps.map(f => ({ ...f, overdue: f.status === 'open' && f.dueOn < day })) })),
         orders: orders.sort((x, y) => y.seq - x.seq),
         directions: dirs.filter(d => d.status !== 'withdrawn').map(d => ({ ...d, effectiveDue: effectiveDue(d), overdue: directionOverdue(d, day) })).sort((x, y) => effectiveDue(x).localeCompare(effectiveDue(y))),
         cases: cs.sort((x, y) => y.seq - x.seq).map(c => caseView(c, s.templeSeesCaseNotes)),
@@ -319,6 +323,7 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
         if (r.signature?.by === op.actor.personId) return { resolution: r, replayed: true };
         if (r.status !== 'passed') throw new Refusal('resolution_not_passed', 409, { status: r.status });
         if (r.body.kind === 'committee' && await heldByOrder(tx, r.institution, r.body.committeeNumber)) throw new Refusal('committee_held_by_court_order', 409);
+        if (await restrainedSignatory(tx, r.institution, op.actor.personId)) throw new Refusal('signatory_restrained_by_court_order', 409);
         const { committee, appointment } = await liveBody(tx, r.institution);
         if (r.body.kind === 'committee' ? committee?.id !== r.body.committeeId : appointment?.id !== r.body.appointmentId) throw new Refusal('governing_body_changed', 409);
         await activeIn(tx, r.institution);
@@ -329,6 +334,173 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
         await tx.append(event(op, 'allowed', place, r.id, { ...resolutionFacts(r), proposedBy: r.proposedBy, authorityReference: redactText(authority.authorityReference ?? ''), outcome: next.status }));
         return { resolution: next, replayed: false };
       });
+    },
+
+    // ======================== Committee meetings (agenda, attendance, quorum, minutes, follow-ups; GV-8) ========================
+    async scheduleMeeting(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'governance.meeting.schedule');
+      const { temple, place } = await myTemple(op);
+      await requireTemple(op, P.propose, place, temple.id);
+      const s = (await gate(op, temple, place)).settings;
+      const day = istDay(op.at), requestKey = requestKeyOf(body), venue = text(body.venue, 2, 120);
+      const date = validDay(body.date) ? body.date as string : null;
+      const agenda = linesOf(body.agenda).map(l => { const [title, ref] = String(l.line ?? '').split('|').map((x: string) => x.trim()); return { title: title ?? '', ...(ref ? { resolutionNumber: ref } : {}) }; });
+      const invalid = !requestKey ? 'request_key_required' : !date || date < day || date > addDays(day, 90) ? 'invalid_meeting_date' : !venue ? 'venue_required'
+        : !agenda.length || agenda.length > 20 || agenda.some(a => a.title.length < 3 || a.title.length > 160) ? 'invalid_agenda' : null;
+      if (invalid) return refuse(op, invalid, 400, place, temple.id, { field: invalid });
+      const print = fingerprint({ date, venue, agenda });
+      return guarded(op, place, temple.id, async tx => {
+        const [seen] = await tx.find('govMeetings', { institution: temple.id, requestKey });
+        if (seen) { if (seen.scheduledBy !== op.actor.personId || seen.history[0]?.detail?.fingerprint !== print) throw new Refusal('request_key_reused', 409); return { meeting: seen, replayed: true }; }
+        await activeIn(tx, temple.id);
+        const { committee } = await liveBody(tx, temple.id);
+        if (!committee) throw new Refusal('no_committee_in_force', 409);
+        if (await heldByOrder(tx, temple.id, committee.number)) throw new Refusal('committee_held_by_court_order', 409);
+        for (const a of agenda) if (a.resolutionNumber && !(await tx.find('govResolutions', { institution: temple.id, number: a.resolutionNumber }))[0]) throw new Refusal('agenda_resolution_not_found', 409);
+        const at = tx.now().toISOString();
+        const { seq, number } = await numberFor(tx, temple.id, 'MTG', temple.registryCode);
+        const m: GovMeeting = { id: randomUUID(), number, seq, institution: temple.id, jurisdiction: temple.jurisdiction, stateScope: temple.stateScope, requestKey: requestKey!, committeeId: committee.id,
+          committeeNumber: committee.number, docket: committee.docket, date: date!, venue: venue!, agenda, status: 'scheduled', scheduledBy: op.actor.personId, scheduledAt: at, attendance: [], minutes: [],
+          followUps: [], version: 1, history: [entry(op.actor.personId, at, 'scheduled', { fingerprint: print })], ...synthetic(op) };
+        if (await tx.insert('govMeetings', m) === 'duplicate') throw new Refusal('request_key_reused', 409);
+        await notify(tx, s, m, 'meeting_scheduled', committee.members.map(x => x.personId), m.id + ':sched', { subject: m, title: `Committee meeting ${m.number} on ${m.date}`, body: `${agenda.length} agenda item(s)` });
+        await tx.append(event(op, 'allowed', place, m.id, { meeting: m.id, meetingNumber: m.number, committee: committee.id, date: m.date, agendaItems: agenda.length }));
+        return { meeting: m, replayed: false };
+      });
+    },
+    // Attendance and minutes together: who was present decides quorum; a meeting without quorum is recorded as adjourned and carries no decisions.
+    async holdMeeting(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'governance.meeting.hold');
+      const { doc, ref } = await load('govMeetings', body.meeting);
+      if (!doc) return refuse(op, 'meeting_not_found', 404, undefined, ref);
+      const place = templePlace(doc);
+      await requireTemple(op, P.propose, place, doc.id);
+      const s = (await gate(op, templeRec(doc), place)).settings;
+      const present = typeof body.present === 'string' ? body.present.split(',').map(x => x.trim()).filter(Boolean) : Array.isArray(body.present) ? (body.present as unknown[]).map(String) : null;
+      const minutes = text(body.minutes, 10, 5000);
+      const day = istDay(op.at);
+      const invalid = !present ? 'attendance_required' : new Set(present).size !== present.length ? 'duplicate_attendance' : doc.date > day ? 'meeting_not_yet_held' : null;
+      if (invalid) return refuse(op, invalid, doc.date > day ? 409 : 400, place, doc.id, { field: invalid });
+      return guarded(op, place, doc.id, async tx => {
+        const m = (await tx.get('govMeetings', doc.id))!;
+        if (m.status !== 'scheduled') throw new Refusal('meeting_already_recorded', 409, { status: m.status });
+        await activeIn(tx, m.institution);
+        const committee = (await tx.get('govCommittees', m.committeeId))!;
+        if (!committee.live) throw new Refusal('committee_not_in_force', 409);
+        if (await heldByOrder(tx, m.institution, committee.number)) throw new Refusal('committee_held_by_court_order', 409);
+        if (present!.some(p => !committee.members.some(x => x.personId === p))) throw new Refusal('not_committee_member', 409);
+        const required = Math.max(1, Math.ceil(committee.members.length * s.quorumPercent / 100)), count = present!.length, quorate = count >= required;
+        if (quorate && !minutes) throw new Refusal('minutes_required', 400, { field: 'minutes' });
+        const at = tx.now().toISOString();
+        const next = await bump(tx, 'govMeetings', m, { status: quorate ? 'held' : 'no_quorum', attendance: committee.members.map(x => ({ personId: x.personId, present: present!.includes(x.personId) })),
+          quorum: { present: count, members: committee.members.length, required, quorate }, heldBy: op.actor.personId, heldAt: at,
+          ...(quorate ? { minutes: [{ version: 1, text: minutes!, by: op.actor.personId, at }] } : {}) }, entry(op.actor.personId, at, quorate ? 'held' : 'no_quorum', { present: count, required }));
+        await tx.append(event(op, 'allowed', place, m.id, { meeting: m.id, meetingNumber: m.number, present: count, required, quorate }));
+        return { meeting: next };
+      });
+    },
+    async reviseMinutes(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'governance.meeting.minutes');
+      const { doc, ref } = await load('govMeetings', body.meeting);
+      if (!doc) return refuse(op, 'meeting_not_found', 404, undefined, ref);
+      const place = templePlace(doc);
+      await requireTemple(op, P.propose, place, doc.id);
+      await gate(op, templeRec(doc), place);
+      const minutes = text(body.minutes, 10, 5000);
+      if (!minutes) return refuse(op, 'minutes_required', 400, place, doc.id, { field: 'minutes' });
+      return guarded(op, place, doc.id, async tx => {
+        const m = (await tx.get('govMeetings', doc.id))!;
+        if (m.status !== 'held') throw new Refusal('meeting_not_held', 409, { status: m.status });
+        if (m.minutesSigned) throw new Refusal('minutes_signed', 409);
+        const last = m.minutes[m.minutes.length - 1];
+        if (last?.text === minutes) return { meeting: m, replayed: true };
+        const at = tx.now().toISOString();
+        const next = await bump(tx, 'govMeetings', m, { minutes: [...m.minutes, { version: m.minutes.length + 1, text: minutes, by: op.actor.personId, at }] }, entry(op.actor.personId, at, 'minutes_revised', { version: m.minutes.length + 1 }));
+        await tx.append(event(op, 'allowed', place, m.id, { meeting: m.id, meetingNumber: m.number, version: next.minutes.length }));
+        return { meeting: next, replayed: false };
+      });
+    },
+    async signMinutes(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'governance.meeting.sign');
+      const { doc, ref } = await load('govMeetings', body.meeting);
+      if (!doc) return refuse(op, 'meeting_not_found', 404, undefined, ref);
+      const place = templePlace(doc);
+      const committee = await store.get('govCommittees', doc.committeeId);
+      const seat = committee?.members.find(m => m.personId === op.actor.personId)?.seat;
+      if (!seat || seat === 'member') { await requireTemple(op, P.sign, place, doc.id, { caseId: doc.docket, ...ctx.readAs(op) }); return refuse(op, 'not_committee_member', 403, place, doc.id); }
+      const authority = await requireTemple(op, P.sign, place, doc.id, { caseId: doc.docket, initiatorPersonId: doc.heldBy, amountMinor: 0 });
+      await gate(op, templeRec(doc), place);
+      return guarded(op, place, doc.id, async tx => {
+        const m = (await tx.get('govMeetings', doc.id))!;
+        if (m.minutesSigned?.by === op.actor.personId) return { meeting: m, replayed: true };
+        if (m.status !== 'held' || !m.minutes.length) throw new Refusal('meeting_not_held', 409, { status: m.status });
+        if (m.minutesSigned) throw new Refusal('minutes_signed', 409);
+        if (await heldByOrder(tx, m.institution, m.committeeNumber)) throw new Refusal('committee_held_by_court_order', 409);
+        if (await restrainedSignatory(tx, m.institution, op.actor.personId)) throw new Refusal('signatory_restrained_by_court_order', 409);
+        const at = tx.now().toISOString(), version = m.minutes.length;
+        const next = await bump(tx, 'govMeetings', m, { minutesSigned: { version, by: op.actor.personId, role: role(op), at, authorityReference: authority.authorityReference ?? '' } }, entry(op.actor.personId, at, 'minutes_signed', { version }));
+        await tx.append(event(op, 'allowed', place, m.id, { meeting: m.id, meetingNumber: m.number, version, authorityReference: redactText(authority.authorityReference ?? '') }));
+        return { meeting: next, replayed: false };
+      });
+    },
+    async addFollowUp(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'governance.meeting.followup');
+      const { doc, ref } = await load('govMeetings', body.meeting);
+      if (!doc) return refuse(op, 'meeting_not_found', 404, undefined, ref);
+      const place = templePlace(doc);
+      await requireTemple(op, P.propose, place, doc.id);
+      await gate(op, templeRec(doc), place);
+      const note = text(body.text, 5, 300), owner = typeof body.owner === 'string' ? body.owner.trim() : '', due = validDay(body.dueOn) ? body.dueOn as string : null, day = istDay(op.at);
+      const invalid = !note ? 'followup_text_required' : !owner ? 'owner_required' : !due || due < day || due > addDays(day, 365) ? 'invalid_due_date' : null;
+      if (invalid) return refuse(op, invalid, 400, place, doc.id, { field: invalid });
+      return guarded(op, place, doc.id, async tx => {
+        const m = (await tx.get('govMeetings', doc.id))!;
+        if (m.status !== 'held') throw new Refusal('meeting_not_held', 409, { status: m.status });
+        const committee = (await tx.get('govCommittees', m.committeeId))!;
+        if (!committee.members.some(x => x.personId === owner) && owner !== op.actor.personId) throw new Refusal('owner_not_in_committee', 409);
+        if (m.followUps.some(f => f.text === note && f.ownerId === owner && f.dueOn === due)) return { meeting: m, replayed: true };
+        if (m.followUps.length >= 30) throw new Refusal('too_many_followups', 409);
+        const at = tx.now().toISOString(), id = randomUUID();
+        const next = await bump(tx, 'govMeetings', m, { followUps: [...m.followUps, { id, text: note!, ownerId: owner, dueOn: due!, status: 'open' }] }, entry(op.actor.personId, at, 'followup_added', { followUp: id, dueOn: due! }));
+        await tx.append(event(op, 'allowed', place, m.id, { meeting: m.id, meetingNumber: m.number, followUp: id, dueOn: due!, followUps: next.followUps.length }));
+        return { meeting: next, replayed: false };
+      });
+    },
+    async completeFollowUp(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'governance.meeting.followup.done');
+      const { doc, ref } = await load('govMeetings', body.meeting);
+      if (!doc) return refuse(op, 'meeting_not_found', 404, undefined, ref);
+      const place = templePlace(doc);
+      const fu = doc.followUps.find(f => f.id === body.followUp);
+      if (!fu) return refuse(op, 'followup_not_found', 404, place, doc.id);
+      // The owner (a committee member) or the executive officer closes it.
+      if (fu.ownerId === op.actor.personId) await requireTemple(op, P.vote, place, doc.id, { caseId: doc.docket }); else await requireTemple(op, P.propose, place, doc.id);
+      await gate(op, templeRec(doc), place);
+      const note = text(body.note, 3, 300);
+      if (!note) return refuse(op, 'note_required', 400, place, doc.id, { field: 'note' });
+      return guarded(op, place, doc.id, async tx => {
+        const m = (await tx.get('govMeetings', doc.id))!;
+        const f = m.followUps.find(x => x.id === fu.id)!;
+        if (f.status === 'done') return { meeting: m, replayed: true };
+        const at = tx.now().toISOString();
+        const next = await bump(tx, 'govMeetings', m, { followUps: m.followUps.map(x => x.id === f.id ? { ...x, status: 'done' as const, doneAt: at, doneNote: note!, doneBy: op.actor.personId } : x) }, entry(op.actor.personId, at, 'followup_done', { followUp: f.id }));
+        await tx.append(event(op, 'allowed', place, m.id, { meeting: m.id, meetingNumber: m.number, followUp: f.id, late: f.dueOn < istDay(tx.now()) }));
+        return { meeting: next, replayed: false };
+      });
+    },
+    async meeting(session: string, id: string) {
+      const op = await operation(session, 'governance.meeting.read');
+      const { doc, ref } = await load('govMeetings', id);
+      if (!doc) return refuse(op, 'meeting_not_found', 404, undefined, ref);
+      const viewer = await viewerOf(op, doc, doc.id);
+      if (viewer.kind !== 'temple') return refuse(op, 'forbidden', 403, templePlace(doc), doc.id);
+      const place = templePlace(doc), me = op.actor.personId, day = istDay(op.at);
+      const committee = await store.get('govCommittees', doc.committeeId);
+      const seat = committee?.members.find(m => m.personId === me)?.seat;
+      const can = { hold: doc.status === 'scheduled' && doc.date <= day && core.can(op, P.propose, place), revise: doc.status === 'held' && !doc.minutesSigned && core.can(op, P.propose, place),
+        sign: doc.status === 'held' && !doc.minutesSigned && !!seat && seat !== 'member' && doc.heldBy !== me, followUp: doc.status === 'held' && core.can(op, P.propose, place) };
+      await store.record(event(op, 'allowed', place, doc.id, { meeting: doc.id, meetingNumber: doc.number }));
+      return { meeting: { ...doc, followUps: doc.followUps.map(f => ({ ...f, overdue: f.status === 'open' && f.dueOn < day })) }, committee: committee ? { number: committee.number, members: committee.members } : null, personId: me, can, today: day };
     },
 
     // ======================== Inspections (GV-9) and audit findings (GV-10) ========================
@@ -413,7 +585,9 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
       const invalid = !requestKey ? 'request_key_required' : !category ? 'invalid_category' : !severity ? 'invalid_severity' : !t ? 'finding_text_required'
         : amountMinor === null || amountMinor < 0 || amountMinor > 100_000_000_000 ? 'invalid_amount' : !days || days < 1 || days > s.auditResponseDays ? 'invalid_response_days' : null;
       if (invalid) return refuse(op, invalid, 400, place, temple.id, { field: invalid });
-      const print = fingerprint({ category, severity, t, amountMinor, days });
+      const linkKind = body.linkKind === 'sanitation-action' || body.linkKind === 'maintenance-work-order' ? body.linkKind : null, linkNumber = typeof body.linkNumber === 'string' ? body.linkNumber.trim() : '';
+      if ((body.linkKind || linkNumber) && (!linkKind || !linkNumber)) return refuse(op, 'invalid_link', 400, place, temple.id, { field: 'invalid_link' });
+      const print = fingerprint({ category, severity, t, amountMinor, days, linkKind, linkNumber });
       return guarded(op, place, temple.id, async tx => {
         const [seen] = await tx.find('govFindings', { institution: temple.id, requestKey });
         if (seen) {
@@ -421,11 +595,17 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
           return { finding: seen, replayed: true };
         }
         await activeIn(tx, temple.id);
+        let linked: GovFinding['linked'];
+        if (linkKind) {
+          const rec = linkKind === 'sanitation-action' ? (await tx.find('sanitationActions', { institution: temple.id, number: linkNumber }))[0] : (await tx.find('workOrders', { institution: temple.id, number: linkNumber }))[0];
+          if (!rec) throw new Refusal('linked_record_not_found', 409);
+          linked = { kind: linkKind, id: rec.id, number: rec.number };
+        }
         const at = tx.now().toISOString();
         const { seq, number } = await numberFor(tx, temple.id, 'AUD', temple.registryCode);
         const f: GovFinding = { id: randomUUID(), number, seq, institution: temple.id, jurisdiction: temple.jurisdiction, stateScope: temple.stateScope, source: 'audit', docket, requestKey: requestKey!,
           category: category!, severity: severity!, text: t!, ...(amountMinor ? { amountMinor } : {}), raisedBy: op.actor.personId, raisedRole: role(op), raisedAt: at, dueOn: addDays(day, days!), status: 'open',
-          responses: [], returns: [], version: 1, history: [entry(op.actor.personId, at, 'raised', { fingerprint: print })], ...synthetic(op) };
+          responses: [], returns: [], ...(linked ? { linked } : {}), version: 1, history: [entry(op.actor.personId, at, 'raised', { fingerprint: print })], ...synthetic(op) };
         if (await tx.insert('govFindings', f) === 'duplicate') throw new Refusal('request_key_reused', 409);
         await tx.append(event(op, 'allowed', place, f.id, { ...findingFacts(f), docket, amountMinor: amountMinor!, dueOn: f.dueOn }, 'governance.finding.raise'));
         await notify(tx, s, f, 'finding_due', await officersOfTemple(temple, tx.now()), f.id + ':raised', { subject: f, title: `Audit objection ${number} to answer`, body: `Answer by ${f.dueOn}.` });
@@ -476,6 +656,11 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
         const f = (await tx.get('govFindings', doc.id))!;
         if (f.status === 'closed' && f.closure?.by === op.actor.personId && outcome === 'close') return { finding: f, replayed: true };
         if (f.status !== 'answered') throw new Refusal('finding_not_answered', 409, { status: f.status });
+        if (outcome === 'close' && f.linked) {
+          const rec = f.linked.kind === 'sanitation-action' ? await tx.get('sanitationActions', f.linked.id) : await tx.get('workOrders', f.linked.id);
+          const resolved = rec && (f.linked.kind === 'sanitation-action' ? (rec as { status: string }).status === 'verified' : (rec as { status: string }).status === 'closed');
+          if (!resolved) throw new Refusal('linked_record_unresolved', 409, { linked: f.linked.number });
+        }
         await activeIn(tx, f.institution);
         const at = tx.now().toISOString();
         const next = outcome === 'close'
@@ -768,7 +953,25 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
         });
         if (done) findingsEscalated++;
       }
-      return { directions, resolutionsClosed: closed, committeesExpired: expired, appointmentsEnded: ended, termNotices: noticed, findingsEscalated };
+      // Meeting follow-ups past their date: their owner is told once.
+      let followUpsDue = 0;
+      for (const m of await store.find('govMeetings', { status: 'held' }, 5000)) {
+        const late = m.followUps.filter(f => f.status === 'open' && !f.reminded && f.dueOn < day);
+        if (!late.length) continue;
+        const t = await ctx.templeOf(m.institution); if (!t) continue;
+        const s = (await settingsOf(t)).settings;
+        const done = await store.transact(async tx => {
+          const fresh = (await tx.get('govMeetings', m.id))!;
+          const now = fresh.followUps.filter(f => f.status === 'open' && !f.reminded && f.dueOn < day);
+          if (!now.length) return 0;
+          await bump(tx, 'govMeetings', fresh, { followUps: fresh.followUps.map(f => now.some(n => n.id === f.id) ? { ...f, reminded: true as const } : f) }, entry(systemActor, iso, 'followups_overdue', { count: now.length }));
+          for (const f of now) await notify(tx, s, fresh, 'followup_due', [f.ownerId], f.id + ':due', { subject: fresh, title: `Follow-up from meeting ${fresh.number} was due ${f.dueOn}`, body: f.text });
+          await tx.append(systemEvent('governance.meeting.followup_due', m.institution, m.jurisdiction, m.id, at, { meeting: m.id, meetingNumber: m.number, count: now.length }));
+          return now.length;
+        });
+        followUpsDue += done;
+      }
+      return { directions, followUpsDue, resolutionsClosed: closed, committeesExpired: expired, appointmentsEnded: ended, termNotices: noticed, findingsEscalated };
     },
   };
 }

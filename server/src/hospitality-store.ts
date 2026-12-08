@@ -570,6 +570,14 @@ export type GovResolution = {
   sanction?: { caseId?: string; caseNumber?: string; outcome?: 'sanctioned' | 'refused'; orderNumber?: string };
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
+export type GovMeeting = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; requestKey: string; committeeId: string; committeeNumber: string; docket: string;
+  date: string; venue: string; agenda: { title: string; resolutionNumber?: string }[]; status: 'scheduled' | 'held' | 'no_quorum' | 'cancelled'; scheduledBy: string; scheduledAt: string;
+  attendance: { personId: string; present: boolean }[]; quorum?: { present: number; members: number; required: number; quorate: boolean }; heldBy?: string; heldAt?: string;
+  minutes: { version: number; text: string; by: string; at: string }[]; minutesSigned?: { version: number; by: string; role: string; at: string; authorityReference: string };
+  followUps: { id: string; text: string; ownerId: string; dueOn: string; status: 'open' | 'done'; doneAt?: string; doneNote?: string; doneBy?: string; reminded?: true }[];
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
 export type GovInspection = {
   id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; requestKey: string; inspector: string; visitedOn: string;
   scope: string; summary: string; findingIds: string[]; recommendation?: { by: string; at: string; recommendation: string; caseKind?: string; note: string }; caseId?: string;
@@ -581,6 +589,8 @@ export type GovFinding = {
   raisedBy: string; raisedRole: string; raisedAt: string; dueOn: string; status: 'open' | 'answered' | 'closed';
   responses: { by: string; role: string; at: string; text: string }[]; returns: { by: string; role: string; at: string; note: string }[];
   closure?: { by: string; role: string; at: string; note: string; authorityReference?: string }; escalated?: { at: string; level: number }; caseId?: string; reminded?: true;
+  // An audit objection may rest on a sanitation corrective action or a maintenance work order of the same temple; it cannot close while that record is unresolved.
+  linked?: { kind: 'sanitation-action' | 'maintenance-work-order'; id: string; number: string };
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 
@@ -597,6 +607,8 @@ export type StaffDelegation = StaffBase & {
   actions: string[]; unitId?: string; instrument: { kind: 'order' | 'letter' | 'court-order' | 'government-order'; reference: string; date: string; courtOrderId?: string };
   from: string; to: string; status: 'proposed' | 'active' | 'rejected' | 'revoked'; reason: string; proposedBy: string; proposedAt: string;
   decision?: { by: string; at: string; outcome: 'approve' | 'reject'; authorityReference?: string; note: string }; revocation?: { by: string; at: string; reason: string }; courtAppointed?: true;
+  // The acting assignment created in Identity & Access when the delegator activated the approved delegation (their own session, their own authority instruments).
+  granted?: { assignmentId: string; accountId: string; at: string };
 };
 // A person who works at the temple: a priest, staff member, contract worker or volunteer, with the records the entry rests on.
 export type StaffWorker = StaffBase & {
@@ -643,7 +655,7 @@ export type Kinds = {
   sanitationContracts: SanitationContract; sanitationInvoices: SanitationInvoice; sanitationItems: SanitationItem; sanitationMoves: SanitationMove;
   sanitationSensors: SanitationSensor; sanitationReadings: SanitationReading;
   govCases: GovCase; govCourtOrders: GovCourtOrder; govDirections: GovDirection; govCommittees: GovCommittee; govAppointments: GovAppointment;
-  govResolutions: GovResolution; govInspections: GovInspection; govFindings: GovFinding;
+  govResolutions: GovResolution; govMeetings: GovMeeting; govInspections: GovInspection; govFindings: GovFinding;
   staffOrg: StaffOrg; staffDelegations: StaffDelegation; staffWorkers: StaffWorker; staffShifts: StaffShift; staffAttendance: StaffAttendance; staffPayroll: StaffPayrollExport; staffBudgets: StaffBudget;
 };
 export type Kind = keyof Kinds;
@@ -659,7 +671,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id',
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
   sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
-  govCases: 'id', govCourtOrders: 'id', govDirections: 'id', govCommittees: 'id', govAppointments: 'id', govResolutions: 'id', govInspections: 'id', govFindings: 'id',
+  govCases: 'id', govCourtOrders: 'id', govDirections: 'id', govCommittees: 'id', govAppointments: 'id', govResolutions: 'id', govMeetings: 'id', govInspections: 'id', govFindings: 'id',
   staffOrg: 'id', staffDelegations: 'id', staffWorkers: 'id', staffShifts: 'id', staffAttendance: 'id', staffPayroll: 'id', staffBudgets: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
@@ -753,6 +765,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   govResolutions: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   govInspections: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   govFindings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  govMeetings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   staffOrg: [['id'], ['institution', 'code'], ['institution', 'requestKey']], staffDelegations: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   staffWorkers: [['id'], ['institution', 'code'], ['institution', 'requestKey']], staffShifts: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   staffAttendance: [['id'], ['institution', 'key']], staffPayroll: [['id'], ['institution', 'number'], ['institution', 'requestKey']], staffBudgets: [['id'], ['institution', 'number'], ['institution', 'requestKey']],

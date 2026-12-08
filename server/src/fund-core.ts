@@ -15,7 +15,7 @@ import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
 export type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
 export type Operation = { actor: Actor; at: Date; action: string; correlation: string };
 export type Place = { id: string; jurisdiction?: string };
-export type FundAccess = Pick<ReturnType<typeof makeAccess>, 'activeActor'> & Partial<Pick<ReturnType<typeof makeAccess>, 'requireFreshVerification'>>;
+export type FundAccess = Pick<ReturnType<typeof makeAccess>, 'activeActor'> & Partial<Pick<ReturnType<typeof makeAccess>, 'requireFreshVerification' | 'delegate' | 'endDelegatedAssignment'>>;
 export type FundOptions = {
   clock?: () => Date;
   registry: { temple(id: string): Promise<TempleRecord | null> };

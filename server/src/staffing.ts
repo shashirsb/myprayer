@@ -12,7 +12,8 @@ import { entry, fingerprint, intOf, linesOf, personPattern } from './governance.
 import type { GovernanceContext } from './governance.ts';
 import { governancePolicy, workerCategoryLabels } from './governance-policy.ts';
 import { Refusal, addDays, daysBetween, text, uuidPattern, validDay } from './hospitality-core.ts';
-import type { HospitalityStore, StaffAttendance, StaffBudget, StaffDelegation, StaffOrg, StaffPayrollExport, StaffShift, StaffWorker } from './hospitality-store.ts';
+import type { TempleRecord } from './registry.ts';
+import type { HospitalityStore, HospitalityTx, StaffAttendance, StaffBudget, StaffDelegation, StaffOrg, StaffPayrollExport, StaffShift, StaffWorker } from './hospitality-store.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import { istDay } from './settlement.ts';
 import { toPaise } from './fund-policy.ts';
@@ -37,7 +38,7 @@ const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
 const nonDelegable = (permission: string) => permission.startsWith('staff.') || permission.startsWith('roster.');
 
 export function makeStaffing(ctx: GovernanceContext) {
-  const { core, store, options, settingsOf, gate, activeIn, bump, numberFor, requestKeyOf, synthetic, role, operation, event, refuse, guarded, templePlace, templeOf } = ctx;
+  const { access, core, store, options, settingsOf, gate, activeIn, bump, numberFor, notify, templeHolders, requestKeyOf, synthetic, role, operation, event, refuse, guarded, templePlace, templeOf } = ctx;
   const reasonFor = ctx.reasonFor;
 
   // ---- Access: the acting person's own temple, the permission checked against the temple's place. ----
@@ -53,6 +54,12 @@ export function makeStaffing(ctx: GovernanceContext) {
     if (a && a.institution === place.id && grantedPermissions(a).includes(permission) && extra.initiatorPersonId === op.actor.personId) return refuse(op, 'approver_not_independent', 403, place, record);
     return refuse(op, reasonFor(op, [permission], place), 403, place, record);
   }
+  // In-app (and SMS where an adapter exists) notices carry no names or free text beyond the record number (GV-12).
+  async function tell(tx: HospitalityTx, temple: TempleRecord, kind: string, recipients: string[], tag: string, subject: { id: string; number: string; institution: string; jurisdiction?: string; synthetic?: boolean }, title: string, body: string) {
+    const s = (await settingsOf(temple)).settings;
+    return notify(tx, s, subject, kind, recipients.filter(Boolean), tag, { subject, title, body });
+  }
+  const workerPeople = async (tx: HospitalityTx, assigned: { workerId: string }[]) => (await Promise.all(assigned.map(a => tx.get('staffWorkers', a.workerId)))).map(w => w?.personId ?? '');
   const holds = (op: Operation, p: string) => { const a = op.actor.assignment; return !!a && grantedPermissions(a).includes(p); };
   const reader = (op: Operation, _place: Place) => SP.read.some(p => holds(op, p));
   const today = (op: Operation) => istDay(op.at);
@@ -246,6 +253,7 @@ export function makeStaffing(ctx: GovernanceContext) {
         const next = await bump(tx, 'staffDelegations', d, { status: outcome === 'approve' ? 'active' : 'rejected', decision: { by: op.actor.personId, at, outcome, note, ...(authority.authorityReference ? { authorityReference: authority.authorityReference } : {}) } },
           entry(op.actor.personId, at, outcome === 'approve' ? 'approved' : 'rejected'));
         await tx.append(event(op, 'allowed', place, d.id, { delegation: d.id, number: d.number, outcome, needsApproval: s.delegationNeedsApproval, authorityReference: authority.authorityReference ?? '' }));
+        await tell(tx, temple, 'delegation_decided', [d.delegate.personId, d.delegator?.personId ?? ''], d.id + ':' + outcome, d, `Delegation ${d.number} ${outcome === 'approve' ? 'approved' : 'rejected'}`, `For ${d.from} to ${d.to}.`);
         return { delegation: next, replayed: false };
       });
     },
@@ -265,8 +273,45 @@ export function makeStaffing(ctx: GovernanceContext) {
         if (d.status === 'revoked') return { delegation: d, replayed: true };
         if (d.status !== 'active' && d.status !== 'proposed') throw new Refusal('delegation_not_revocable', 409, { status: d.status });
         const at = tx.now().toISOString();
+        // The acting assignment is withdrawn first: a revoked record must never leave a working grant behind.
+        if (d.granted && !(await access.endDelegatedAssignment?.(d.granted.accountId, d.granted.assignmentId, op.actor.personId, 'delegation_revoked'))) throw new Refusal('grant_not_withdrawn', 503);
         const next = await bump(tx, 'staffDelegations', d, { status: 'revoked', revocation: { by: op.actor.personId, at, reason } }, entry(op.actor.personId, at, 'revoked'));
-        await tx.append(event(op, 'allowed', place, d.id, { delegation: d.id, number: d.number, revoked: true, }));
+        await tx.append(event(op, 'allowed', place, d.id, { delegation: d.id, number: d.number, revoked: true, granted: !!d.granted }));
+        await tell(tx, temple, 'delegation_decided', [d.delegate.personId, d.delegator?.personId ?? ''], d.id + ':revoked', d, `Delegation ${d.number} revoked`, 'The acting arrangement has ended.');
+        return { delegation: next, replayed: false };
+      });
+    },
+    // The delegator turns an approved delegation into a real acting assignment (Identity & Access): a subset of their own permissions at this
+    // temple, for the delegation's remaining days, under the same authority-instrument rules as any acting officer. Court appointments are
+    // recorded and enforced by the sweep but are not self-activated: no delegator session exists to grant from.
+    async activateDelegation(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'staffing.delegation.activate');
+      const { temple, place } = await templeOp(op);
+      const d0 = typeof body.delegation === 'string' && uuidPattern.test(body.delegation) ? await store.get('staffDelegations', body.delegation) : null;
+      if (!d0 || d0.institution !== temple.id) return refuse(op, 'delegation_not_found', 404, place, typeof body.delegation === 'string' ? body.delegation.slice(0, 64) : undefined);
+      if (d0.delegator?.personId !== op.actor.personId) return refuse(op, 'only_delegator_activates', 403, place, d0.id);
+      await gate(op, temple, place);
+      if (typeof access.delegate !== 'function' || typeof access.endDelegatedAssignment !== 'function') return refuse(op, 'lifecycle_unavailable', 503, place, d0.id);
+      const day = today(op);
+      if (d0.granted) return { delegation: d0, replayed: true };
+      if (d0.status !== 'active') return refuse(op, 'delegation_not_approved', 409, place, d0.id);
+      if (d0.from > day || d0.to < day) return refuse(op, 'outside_delegation_dates', 409, place, d0.id);
+      const delegate = (await staffOf(temple.id)).find(x => x.personId === d0.delegate.personId);
+      if (!delegate) return refuse(op, 'delegate_not_in_workforce', 409, place, d0.id);
+      let granted: { assignmentId: string };
+      try {
+        granted = await access.delegate(session, { toAccountId: delegate.id ?? delegate.personId, permissions: d0.actions, validUntil: new Date(d0.to + 'T23:59:59+05:30'), instrument: d0.instrument.reference });
+      } catch (error) {
+        const status = typeof (error as { status?: unknown }).status === 'number' ? (error as { status: number }).status : 503;
+        return refuse(op, error instanceof Error && /^[a-z_]+$/.test(error.message) ? error.message : 'delegation_not_granted', status >= 400 && status < 600 ? status : 503, place, d0.id);
+      }
+      return guarded(op, place, temple.id, async tx => {
+        const d = (await tx.get('staffDelegations', d0.id))!;
+        if (d.granted) return { delegation: d, replayed: true };
+        if (d.status !== 'active') { await access.endDelegatedAssignment!(delegate.id ?? delegate.personId, granted.assignmentId, op.actor.personId, 'delegation_changed'); throw new Refusal('delegation_not_approved', 409); }
+        const at = tx.now().toISOString();
+        const next = await bump(tx, 'staffDelegations', d, { granted: { assignmentId: granted.assignmentId, accountId: delegate.id ?? delegate.personId, at } }, entry(op.actor.personId, at, 'activated'));
+        await tx.append(event(op, 'allowed', place, d.id, { delegation: d.id, number: d.number, activated: true, actions: d.actions.length }));
         return { delegation: next, replayed: false };
       });
     },
@@ -442,6 +487,7 @@ export function makeStaffing(ctx: GovernanceContext) {
           if ((await tx.find('staffAttendance', { institution: temple.id, shiftId: sh.id })).length) throw new Refusal('shift_has_attendance', 409);
           const next = await bump(tx, 'staffShifts', sh, { status: 'cancelled' }, entry(op.actor.personId, at, 'cancelled', { reason: reason! }));
           await tx.append(event(op, 'allowed', place, sh.id, { shift: sh.id, number: sh.number, cancelled: true }));
+          await tell(tx, temple, 'shift_published', await workerPeople(tx, sh.assigned), sh.id + ':cancelled', sh, `Shift ${sh.number} on ${sh.date} is cancelled`, 'Your shift has been cancelled.');
           return { shift: next, replayed: false };
         }
         if (sh.status === 'published') return { shift: sh, replayed: true };
@@ -450,6 +496,7 @@ export function makeStaffing(ctx: GovernanceContext) {
         await activeIn(tx, temple.id);
         const next = await bump(tx, 'staffShifts', sh, { status: 'published', publishedBy: op.actor.personId, publishedAt: at }, entry(op.actor.personId, at, 'published'));
         await tx.append(event(op, 'allowed', place, sh.id, { shift: sh.id, number: sh.number, published: true, workers: sh.assigned.length }));
+        await tell(tx, temple, 'shift_published', await workerPeople(tx, sh.assigned), sh.id + ':published', sh, `Shift ${sh.number} on ${sh.date}, ${sh.start}-${sh.end}`, `Post: ${sh.post}`);
         return { shift: next, replayed: false };
       });
     },
@@ -550,6 +597,7 @@ export function makeStaffing(ctx: GovernanceContext) {
           generatedBy: op.actor.personId, generatedAt: at, institution: temple.id, jurisdiction: temple.jurisdiction, stateScope: temple.stateScope, requestKey: requestKey!, version: 1, history: [entry(op.actor.personId, at, 'proposed')], ...synthetic(op) };
         if (await tx.insert('staffPayroll', p) === 'duplicate') throw new Refusal('request_key_reused', 409);
         await tx.append(event(op, 'allowed', place, p.id, { payroll: p.id, number, periodFrom: from!, periodTo: to!, workers: totals.workers, shifts: totals.shifts, minutes: totals.minutes }));
+        await tell(tx, temple, 'payroll_due', (await templeHolders(temple, SP.payrollApprove, tx.now())).map(x => x.personId).filter(x => x !== op.actor.personId), p.id + ':due', p, `Payroll ${number} for ${from} to ${to} awaits approval`, `${totals.workers} workers.`);
         return { payroll: p, replayed: false };
       });
     },
@@ -736,6 +784,7 @@ export function makeStaffing(ctx: GovernanceContext) {
             const fresh = (await tx.get('staffDelegations', d.id))!;
             if (fresh.status !== 'active') return false;
             const at = now.toISOString();
+            if (fresh.granted && !(await access.endDelegatedAssignment?.(fresh.granted.accountId, fresh.granted.assignmentId, 'system:governance', 'court_order_' + order.status))) return false;
             await bump(tx, 'staffDelegations', fresh, { status: 'revoked', revocation: { by: 'system:governance', at, reason: 'court_order_' + order.status } }, entry('system:governance', at, 'revoked', { order: order.status }));
             await tx.append(ctx.systemEvent('staffing.delegation.revoke', d.institution, d.jurisdiction, d.id, now, { delegation: d.id, number: d.number, revoked: true, reason: 'court_order_' + order.status }));
             return true;

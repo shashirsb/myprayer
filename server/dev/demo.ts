@@ -302,6 +302,10 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     async touchSession(key, at) { const v = sessions.get(key); if (v) v.lastSeen = at; },
     async expireSession(key) { return sessions.delete(key); },
     async markVerified(key, purpose, at) { const v = sessions.get(key); if (!v) return false; sessions.set(key, { ...v, verified: { purpose, at } }); return true; },
+    // Identity & Access lifecycle (acting assignments): in memory, the same contract as the Mongo store.
+    async addAssignment(accountId, assignment) { const x = accounts.get(accountId); if (!x) return false; if (!x.assignments.some(h => h.id === assignment.id)) x.assignments.push(assignment); return true; },
+    async revokeAssignment(accountId, assignmentId) { const h = accounts.get(accountId)?.assignments.find(y => y.id === assignmentId); if (!h) return false; h.revoked = true; return true; },
+    async endSessions(accountId) { for (const [key, v] of [...sessions]) if (v.accountId === accountId) sessions.delete(key); return true; },
     async audit(event) { audit.push(event); },
   };
   const passwordHash = await hashStaffPassword(password);

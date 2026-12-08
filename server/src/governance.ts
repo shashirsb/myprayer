@@ -27,9 +27,9 @@ import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision } 
 import type { Assignment } from './roles.ts';
 import { istDay } from './settlement.ts';
 
-export type GovernanceWorkforce = (institution: string) => Promise<Pick<Account, 'personId' | 'enabled' | 'assignments'>[]>;
+export type GovernanceWorkforce = (institution: string) => Promise<(Pick<Account, 'personId' | 'enabled' | 'assignments'> & { id?: string })[]>;
 export type GovernanceOptions = HospitalityOptions & { evidenceLog?: { all(): Promise<EvidenceEvent[]> }; workforce?: GovernanceWorkforce; delivery?: unknown };
-type GovKind = 'staffOrg' | 'staffDelegations' | 'staffWorkers' | 'staffShifts' | 'staffAttendance' | 'staffPayroll' | 'staffBudgets' | 'govCases' | 'govCourtOrders' | 'govDirections' | 'govCommittees' | 'govAppointments' | 'govResolutions' | 'govInspections' | 'govFindings';
+type GovKind = 'staffOrg' | 'staffDelegations' | 'staffWorkers' | 'staffShifts' | 'staffAttendance' | 'staffPayroll' | 'staffBudgets' | 'govCases' | 'govCourtOrders' | 'govDirections' | 'govCommittees' | 'govAppointments' | 'govResolutions' | 'govMeetings' | 'govInspections' | 'govFindings';
 
 const P = governancePolicy.permissions;
 export const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
@@ -244,7 +244,7 @@ export function makeGovernanceContext(store: HospitalityStore, access: FundAcces
     return out;
   }
 
-  return { core, store, options, production, settingsOf, policyRef, templePlace, ministryPlace, templeOf, gate, activeIn, officerDecision, requireOfficer, ministryScope, inScope,
+  return { access, core, store, options, production, settingsOf, policyRef, templePlace, ministryPlace, templeOf, gate, activeIn, officerDecision, requireOfficer, ministryScope, inScope,
     ministryTemples, onDocket, readExtra, templeReader, myTemple, viewerOf, officersOf, stateOfficers, templeHolders, officersOfTemple, notify, numberFor, bump, load, replayOf,
     requestKeyOf, lineageEvents, systemEvent, synthetic, role, temple404, createDirections, operation, event, refuse, guarded, readAs, reasonFor };
 }
@@ -599,13 +599,15 @@ export function makeGovernanceCases(ctx: GovernanceContext, hooks: { onDecided?:
       await requireOfficer(op, P.draft, doc, doc.id);
       const place = templePlace(doc);
       await gate(op, { id: doc.institution, stateScope: doc.stateScope, jurisdiction: doc.jurisdiction }, place);
-      const kind = typeof body.kind === 'string' && ['property', 'lease', 'asset', 'case', 'committee'].includes(body.kind) ? body.kind : null;
+      const kind = typeof body.kind === 'string' && ['property', 'lease', 'asset', 'case', 'committee', 'signatory'].includes(body.kind) ? body.kind : null;
       const number = typeof body.ref === 'string' && /^[A-Za-z0-9][A-Za-z0-9/._-]{2,63}$/.test(body.ref.trim()) ? body.ref.trim() : null;
       if (!kind || !number) return refuse(op, 'invalid_link', 400, place, doc.id);
       const target = kind === 'property' ? (await store.find('properties', { institution: doc.institution, number }))[0]
         : kind === 'lease' ? (await store.find('leases', { institution: doc.institution, number }))[0]
         : kind === 'asset' ? (await store.find('assets', { institution: doc.institution, number }))[0]
         : kind === 'committee' ? (await store.find('govCommittees', { institution: doc.institution, number }))[0]
+        // A signatory is a person who now signs for the temple: a chairperson or trustee of its live committee, or its appointed administrator.
+        : kind === 'signatory' ? ((await store.find('govCommittees', { institution: doc.institution, live: true }))[0]?.members.some(m => m.personId === number && m.seat !== 'member') ? { id: number } : (await store.find('govAppointments', { institution: doc.institution, live: true }))[0]?.personId === number ? { id: number } : undefined)
         : (await store.find('govCases', { institution: doc.institution, number }))[0];
       if (!target) return refuse(op, 'linked_record_not_found', 404, place, doc.id, { kind });
       return guarded(op, place, doc.id, async tx => {

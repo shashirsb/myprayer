@@ -43,6 +43,8 @@ export const notifyEventLabels: [string, string][] = [
   ['order_issued', 'Order issued on a case (to the temple\'s executive officer)'], ['direction_due', 'Direction approaching its deadline (to whoever must comply)'],
   ['direction_overdue', 'Direction overdue, escalated (level 1 the docket officers, level 2 the state officers)'], ['compliance_reported', 'Compliance reported, verification due (to the docket officers)'],
   ['resolution_vote', 'Resolution open for voting (to the members)'], ['resolution_sign', 'Resolution passed, signature due (to the signers)'], ['term_ending', 'Committee term ending (to the executive officer and the docket officers)'],
+  ['shift_published', 'Shift published or cancelled (to the assigned workers who have accounts)'], ['delegation_decided', 'Delegation approved, rejected or revoked (to the delegate and the delegator)'], ['payroll_due', 'Payroll period proposed, approval due (to the approving office)'],
+  ['meeting_scheduled', 'Committee meeting scheduled (to the members)'], ['followup_due', 'Meeting follow-up action due or overdue (to its owner)'],
   ['finding_due', 'Inspection or audit finding to answer (to the executive officer)'], ['finding_overdue', 'Finding overdue (to the docket officers or the inspector)'],
 ];
 export const channelLabels: [string, string][] = [['in-app', 'In-app inbox'], ['sms', 'SMS (through the delivery adapter)']];

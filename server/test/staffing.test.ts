@@ -59,8 +59,16 @@ test('delegation: bounded subset of the delegator\'s powers, independent approva
   assert.match(approved.delegation.decision.authorityReference, /^SYN-AUTH-/);
   const overview = await w.ok(h.request('/v1/staffing', g.officer.a), 200);
   assert.equal(overview.delegations[0].inForce, true);
+  // The delegator turns the approved delegation into a real acting assignment in Identity & Access; revoking the record withdraws it.
+  assert.equal((await g.post('delegations/activate', g.grant.a, { delegation: d.id })).status, 403, 'only the delegator activates');
+  const act = await w.ok(g.post('delegations/activate', g.officer.a, { delegation: d.id }), 200);
+  assert.ok(act.delegation.granted.assignmentId);
+  const delegateSession = await h.signIn(demoCleaner, act.delegation.granted.assignmentId);
+  assert.notEqual((await h.request('/v1/staffing', delegateSession)).status, 401, 'the delegate has a live session under the delegated assignment');
+  assert.equal((await g.post('delegations/activate', g.officer.a, { delegation: d.id })).status, 200, 'a repeat is a replay');
   const revoked = await w.ok(g.post('delegations/revoke', g.officer.a, { delegation: d.id, reason: 'Officer returned early' }), 200);
   assert.equal(revoked.delegation.status, 'revoked');
+  assert.equal((await h.request('/v1/staffing', delegateSession)).status, 401, 'the acting assignment and its sessions are withdrawn with the record');
   assert.equal((await g.post('delegations/revoke', g.officer.a, { delegation: d.id, reason: 'Again' })).status, 200, 'a repeat is a replay');
   // A court-appointed arrangement rests on a recorded court order and ends when that order is vacated.
   w.minute();
@@ -104,6 +112,9 @@ test('workforce and shifts: volunteer induction gates rostering; rest, hours and
   assert.equal((await g.post('shifts/publish', g.supervisor.a, { shift: (await g.shift({ date: w.day(2) })).id })).status, 409, 'nothing to publish without workers');
   const pub = await w.ok(g.post('shifts/publish', g.supervisor.a, { shift: s1.id }), 200);
   assert.equal(pub.shift.status, 'published');
+  const cleaner = await g.h.signIn(demoCleaner, 'housekeeper@temple-a');
+  const inbox = await g.h.request('/v1/governance/notifications', cleaner);
+  assert.match(JSON.stringify(inbox.json()), /Shift .* on /, 'the assigned worker is told when the shift is published');
   await w.ok(g.post('workers/status', g.officer.a, { worker: crew.id, status: 'inactive' }), 200);
   const small2 = await w.ok(g.post('shifts/assign', g.supervisor.a, { shift: small.id, worker: staff.id }), 200);
   assert.equal(small2.shift.assigned.length, 1, 'leaving the roster freed the place');
@@ -141,6 +152,7 @@ test('attendance, audited corrections and a role-restricted payroll export with 
   assert.equal((await g.post('payroll', accountant, { from: w.today, to: w.today })).status, 409, 'the same period is not proposed twice');
   assert.equal((await g.post('payroll/decide', accountant, { payroll: proposed.id, decision: 'approve', note: 'Self approval' })).status, 403);
   assert.equal((await h.request('/v1/staffing/payroll/file?id=' + proposed.id, accountant)).status, 409, 'nothing to download before approval');
+  assert.match(JSON.stringify((await h.request('/v1/governance/notifications', admin)).json()), /awaits approval/, 'the approving office is told');
   const issued = (await w.ok(g.post('payroll/decide', admin, { payroll: proposed.id, decision: 'approve', note: 'Totals checked against the roster' }), 200)).payroll;
   assert.equal(issued.status, 'issued');
   const file = await h.request('/v1/staffing/payroll/file?id=' + proposed.id, accountant);
@@ -187,4 +199,27 @@ test('budget: proposal, independent approval, revisions needing a committee reso
   assert.equal((await g.post('budgets/actuals', g.accountant.a, { budget: small.id, line: 'MNT', source: 'procurement', reference: 'NOPE/1', amount: '1200' })).status, 404);
   assert.equal((await g.post('budgets/actuals', g.accountant.a, { budget: b.id, line: 'MNT', source: 'procurement', reference: 'NOPE/1', amount: '1200' })).status, 409, 'only an approved budget takes actuals');
   assert.equal((await h.request('/v1/staffing/budget?id=' + small.id, g.supervisor.a)).status, 403, 'not for the roster office');
+});
+
+test('positive paths: a priest with a verified qualification joins the workforce; an actual cites an existing procurement record and is not counted twice', async () => {
+  const g = await world(), { w, h } = g;
+  const store = h.hospitalityStore;
+  const bad = await g.post('workers', g.officer.a, { code: 'PRI9', name: 'Synthetic priest', category: 'priest', person: demoSecondCleaner });
+  assert.equal(bad.status, 409);
+  await store.transact(async tx => { await tx.insert('ritualQualifications', { id: 'q-syn-1', institution: w.temple('a'), personId: demoSecondCleaner, code: 'ARCHAKA', evidence: 'SYN-CERT-1', status: 'verified', open: true, requestKey: 'qk1',
+    recordedBy: 'x', recordedAt: new Date().toISOString(), verifiedBy: 'y', verifiedAt: new Date().toISOString(), synthetic: true } as never); });
+  const priest = (await w.ok(g.post('workers', g.officer.a, { code: 'PRI9', name: 'Synthetic priest', category: 'priest', person: demoSecondCleaner }))).worker;
+  assert.equal(priest.basis.kind, 'qualification');
+  assert.equal(priest.basis.verified, true);
+  const b = (await w.ok(g.post('budgets', g.officer.a, { period: 'FY2026-27', from: '2027-04-01', to: '2028-03-31', reason: 'Synthetic annual budget', lines: 'MNT|Maintenance|80000' }))).budget;
+  await w.ok(g.post('budgets/decide', g.admin.a, { budget: b.id, decision: 'approve', note: 'Within the temple limit' }), 200);
+  await store.transact(async tx => { await tx.insert('purchaseRequests', { id: 'pr-syn-1', institution: w.temple('a'), number: 'SYN/PR/000001', seq: 1, requestKey: 'pk1', fingerprint: 'f', ingredientId: 'i1', ingredientName: 'Ghee', unit: 'kg',
+    quantity: 10, purpose: 'Synthetic', requiredBy: w.today, status: 'approved', requestedBy: 'x', requestedAt: new Date().toISOString(), receivedQty: 0, acceptedQty: 0, rejectedQty: 0, receiptIds: [], version: 1, history: [] } as never); });
+  const actual = await w.ok(g.post('budgets/actuals', g.accountant.a, { budget: b.id, line: 'MNT', source: 'procurement', reference: 'SYN/PR/000001', amount: '1200' }), 200);
+  assert.equal(actual.budget.actuals.length, 1);
+  assert.equal(actual.budget.actuals[0].amountMinor, 120_000);
+  const again = await w.ok(g.post('budgets/actuals', g.accountant.a, { budget: b.id, line: 'MNT', source: 'procurement', reference: 'SYN/PR/000001', amount: '1200' }), 200);
+  assert.equal(again.budget.actuals.length, 1, 'the same record is not counted twice');
+  const view = await w.ok(h.request('/v1/staffing/budget?id=' + b.id, g.officer.a), 200);
+  assert.equal(view.budget.actuals.length, 1);
 });
