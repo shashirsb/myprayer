@@ -25,6 +25,9 @@ import { makeRituals } from './rituals.ts';
 import { makeSanitation } from './sanitation.ts';
 import { makeGovernance } from './governance-bodies.ts';
 import { makeStaffing } from './staffing.ts';
+import { makeFestival } from './festival.ts';
+import { makeFestivalOps } from './festival-ops.ts';
+import { makeFestivalReview } from './festival-review.ts';
 import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
@@ -83,6 +86,10 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const sanitationContracts = makeSanitationContracts(store, access, { ...base, payout: options.sanitationPayout }, sanitation.ctx);
   const sanitationStock = makeSanitationStock(store, access, base, sanitation.ctx);
   const sanitationSensors = makeSanitationSensors(store, access, base, sanitation.ctx);
+  // Module 13: Festival Control (plans, shifts, counts, incidents, notices, sanitation requests, shuttles, after-action review).
+  const festival = makeFestival(store, access, { ...base, delivery: options.ritualDelivery });
+  const festivalOps = makeFestivalOps(festival.ctx);
+  const festivalReview = makeFestivalReview(festival.ctx);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
     accommodation, prasada, payments, guestIds,
@@ -105,6 +112,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     sanitation, sanitationContracts, sanitationStock, sanitationSensors,
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
+    // Module 13: Festival Control.
+    festival, festivalOps, festivalReview,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
@@ -115,7 +124,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const sanitationWork = await sanitation.sweep();
       const sanitationPayouts = await sanitationContracts.sweep();
       const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep() };
-      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork };
+      const festivalWork = await festivalOps.sweep();
+      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork };
     },
   };
 }

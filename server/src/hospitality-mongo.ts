@@ -34,6 +34,8 @@ export const hospitalityCollections: Record<Kind, string> = {
   govCases: 'governance_cases', govCourtOrders: 'governance_court_orders', govDirections: 'governance_directions', govCommittees: 'governance_committees',
   govAppointments: 'governance_appointments', govResolutions: 'governance_resolutions', govMeetings: 'governance_meetings', govInspections: 'governance_inspections', govFindings: 'governance_findings',
   staffOrg: 'staff_org', staffDelegations: 'staff_delegations', staffWorkers: 'staff_workers', staffShifts: 'staff_shifts', staffAttendance: 'staff_attendance', staffPayroll: 'staff_payroll', staffBudgets: 'staff_budgets',
+  festivals: 'festival_plans', festivalShifts: 'festival_shifts', festivalStaffDays: 'festival_staff_days', festivalCounts: 'festival_counts', festivalActions: 'festival_queue_actions',
+  festivalIncidents: 'festival_incidents', festivalNotices: 'festival_notices', festivalRequests: 'festival_sanitation_requests', festivalDepartures: 'festival_departures', festivalReviews: 'festival_reviews',
 };
 const hidden = { projection: { _id: 0 } };
 
@@ -67,6 +69,9 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('sanitationActions').createIndex({ institution: 1, status: 1 }), coll('sanitationActions').createIndex({ roundId: 1 }), coll('sanitationActions').createIndex({ workOrderId: 1 }, { sparse: true }),
     coll('sanitationEvidence').createIndex({ roundId: 1, status: 1 }), coll('sanitationInvoices').createIndex({ institution: 1, status: 1 }), coll('sanitationInvoices').createIndex({ status: 1, 'payout.nextAttemptAt': 1 }),
     coll('sanitationMoves').createIndex({ itemId: 1, at: 1 }), coll('sanitationMoves').createIndex({ roundId: 1 }, { sparse: true }), coll('sanitationReadings').createIndex({ sensorId: 1, seq: -1 }),
+    coll('festivals').createIndex({ institution: 1, status: 1 }), coll('festivalShifts').createIndex({ festivalId: 1, day: 1 }), coll('festivalCounts').createIndex({ festivalId: 1, zone: 1, at: -1 }),
+    coll('festivalIncidents').createIndex({ festivalId: 1, status: 1 }), coll('festivalIncidents').createIndex({ institution: 1, status: 1 }), coll('festivalNotices').createIndex({ festivalId: 1, topic: 1 }),
+    coll('festivalRequests').createIndex({ festivalId: 1, status: 1 }), coll('festivalDepartures').createIndex({ festivalId: 1 }), coll('festivalActions').createIndex({ festivalId: 1, at: -1 }),
     coll('sanitationContracts').createIndex({ institution: 1, status: 1 }), coll('sanitationChecklists').createIndex({ institution: 1, code: 1, status: 1 }),
     coll('govCases').createIndex({ institution: 1, status: 1 }), coll('govCases').createIndex({ stateScope: 1, docket: 1, status: 1 }),
     coll('govCourtOrders').createIndex({ institution: 1, status: 1 }), coll('govDirections').createIndex({ institution: 1, status: 1, dueOn: 1 }), coll('govDirections').createIndex({ sourceId: 1 }),

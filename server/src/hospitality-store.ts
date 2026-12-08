@@ -9,8 +9,8 @@ import type { ModuleState } from './registry.ts';
 // 'grievances' (module 10) reuses the same per-temple, two-person Ministry enablement; it has no rates, payments or journal.
 // 'rituals' (module 11, calendar and ritual fulfilment) uses the same gate; production activation needs every CR rule decided by the department.
 // 'sanitation' (module 12, cleanliness and sanitation) uses the same gate; production activation needs every SN rule decided by the department.
-// 'governance' (module 13, governance, government cases and court orders) uses the same gate; production activation needs every GV rule decided.
-export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'governance'] as const;
+// 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
+export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -388,7 +388,7 @@ export type RitualNotification = {
   occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
   // Module 12 (sanitation) shares this notification store and its delivery adapter: `module` marks its notifications (ritual ones have none),
   // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
-  module?: 'sanitation' | 'governance'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  module?: 'sanitation' | 'governance' | 'festival'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
   // Provider delivery receipt (simulated provider: src/sms-simulator.ts) and whether the last failure was permanent (no retry).
   receipt?: { status: 'delivered' | 'undelivered' | 'expired'; at: string; code?: string }; permanentFailure?: true;
@@ -462,6 +462,67 @@ export type SanitationEvidence = {
   id: string; institution: string; jurisdiction?: string; roundId: string; actionId?: string; itemRef?: string; purpose: 'completion' | 'inspection' | 'reinspection' | 'corrective';
   key: string; sha256: string; width: number; height: number; size: number; contentType: 'image/jpeg'; uploadedBy: string; uploadedAt: string;
   status: 'unlinked' | 'linked'; linkedTo?: string; synthetic?: boolean;
+};
+
+
+// ---------------- Festival Control (src/festival.ts, module 13) ----------------
+// A festival plan of one temple ({registry code}/FES/000001, temple-unique code). The plan sections (zones, processions, gate and meal capacity,
+// temporary counters, shuttles, accessible routes, control-room contacts) are embedded and change under the plan's version fence; shifts, counts,
+// queue actions, incidents, notices, sanitation requests, departures and the after-action review are separate records of the same festival.
+export type FestivalStatus = 'draft' | 'pending' | 'approved' | 'live' | 'closed' | 'cancelled';
+export type FestivalZone = { code: string; name: string; kind: string; capacity: number; areaCode?: string; accessible?: boolean };
+export type FestivalProcession = { id: string; day: string; name: string; start: string; end: string; marshal: string; route: string[]; diversion: string[]; occurrenceNumber?: string;
+  status: 'planned' | 'started' | 'completed' | 'cancelled'; startedAt?: string; startedBy?: string; completedAt?: string; completedBy?: string; note?: string };
+export type FestivalGate = { zone: string; day: string; perHour: number };
+export type FestivalMeal = { offeringId: string; offeringName: string; day: string; planned: number };
+export type FestivalCounter = { code: string; kind: string; name: string; location: string; station?: string; from: string; to: string;
+  sessions: { day: string; openedAt: string; openedBy: string; closedAt?: string; closedBy?: string; late?: boolean }[] };
+export type FestivalShuttle = { code: string; name: string; stops: string[]; departures: string[]; capacity: number; accessible: boolean };
+export type FestivalRoute = { code: string; name: string; from: string; to: string; stepFree: boolean; wheelchairs: number; assistancePoint: string };
+export type FestivalContact = { desk: string; name: string; phone: string; hours: string };
+export type Festival = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; code: string; name: string; startDay: string; endDay: string;
+  calendarRef?: RitualCalendarRef; status: FestivalStatus; requestKey: string; fingerprint: string;
+  zones: FestivalZone[]; processions: FestivalProcession[]; gates: FestivalGate[]; meals: FestivalMeal[]; counters: FestivalCounter[]; shuttles: FestivalShuttle[]; routes: FestivalRoute[]; contacts: FestivalContact[];
+  draftedBy: string; draftedAt: string; submittedBy?: string; submittedAt?: string;
+  decision?: { by: string; role: string; at: string; outcome: 'approved' | 'returned'; note: string; authorityReference?: string };
+  liveAt?: string; liveBy?: string; closedAt?: string; closedBy?: string; closeNote?: string; reviewDue?: string; cancelled?: { by: string; at: string; reason: string };
+  version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+export type FestivalAssignee = { personId: string; role: string; assignmentId: string; assignedBy: string; assignedAt: string; checkedInAt?: string; late?: boolean; checkedOutAt?: string; noShow?: true };
+export type FestivalShift = {
+  id: string; institution: string; jurisdiction?: string; festivalId: string; festivalNumber: string; number: string; seq: number; requestKey: string; day: string; start: string; end: string;
+  startsAt: string; endsAt: string; post: { kind: 'zone' | 'counter' | 'procession' | 'shuttle'; ref: string }; staffKind: string; headcount: number;
+  assignees: FestivalAssignee[]; status: 'open' | 'cancelled'; version: number; history: HistoryEntry[]; createdBy: string; createdAt: string; synthetic?: boolean;
+};
+// One person's IST day across ALL temples (`key` = person:day): the festival shifts they hold (cross-temple overlap and rest fence).
+export type FestivalStaffDay = { key: string; personId: string; day: string; version: number; slots: { shiftId: string; institution: string; startsAt: string; endsAt: string }[] };
+export type FestivalCount = { id: string; institution: string; jurisdiction?: string; festivalId: string; zone: string; requestKey: string; at: string; count: number; waitMinutes?: number;
+  level: 'green' | 'amber' | 'red'; percent: number; planPerHour?: number; overPlan?: true; by: string; role: string; synthetic?: boolean };
+export type FestivalAction = { id: string; institution: string; jurisdiction?: string; festivalId: string; number: string; seq: number; requestKey: string; zone?: string; action: string; reason: string;
+  at: string; by: string; role: string; synthetic?: boolean };
+export type FestivalIncident = {
+  id: string; institution: string; jurisdiction?: string; festivalId: string; festivalNumber: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  category: string; severity: 'critical' | 'high' | 'normal'; zone?: string; description: string; reportedBy: string; reportedRole: string; reportedAt: string;
+  status: 'open' | 'acknowledged' | 'resolved'; ack?: { by: string; at: string; note?: string; late: boolean }; ackDueAt: string;
+  escalation?: { level: number; at: string; manual?: boolean; by?: string; reason?: string }; resolution?: { by: string; at: string; outcome: string }; sanitationRequestId?: string;
+  version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+export type FestivalNotice = {
+  id: string; institution: string; jurisdiction?: string; festivalId: string; number: string; seq: number; requestKey: string; topic: string; revision: number; texts: Record<string, { title: string; body: string }>;
+  status: 'draft' | 'published' | 'superseded'; current?: true; draftedBy: string; draftedAt: string; publishedBy?: string; publishedAt?: string; supersededBy?: string; reason?: string; synthetic?: boolean;
+};
+export type FestivalRequest = {
+  id: string; institution: string; jurisdiction?: string; festivalId: string; number: string; seq: number; requestKey: string; areaId: string; areaCode: string; areaName: string; needBy: string; reason: string;
+  status: 'open' | 'linked' | 'cancelled'; requestedBy: string; requestedAt: string; roundId?: string; roundNumber?: string; linkedBy?: string; linkedAt?: string; escalation?: { level: number; at: string };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type FestivalDeparture = { key: string; institution: string; jurisdiction?: string; festivalId: string; shuttle: string; day: string; time: string; status: 'run' | 'delayed' | 'cancelled'; delayMinutes?: number; note?: string; by: string; at: string; synthetic?: boolean };
+export type FestivalReview = {
+  id: string; institution: string; jurisdiction?: string; festivalId: string; festivalNumber: string; number: string; status: 'draft' | 'pending' | 'approved' | 'returned'; summary: string;
+  findings: { ref: string; text: string; owner: string; dueDay: string; status: 'open' | 'done'; doneAt?: string; doneBy?: string }[];
+  figures?: Record<string, number | string>; checksum?: string; draftedBy: string; draftedAt: string; submittedBy?: string; submittedAt?: string;
+  decision?: { by: string; role: string; at: string; outcome: 'approved' | 'returned'; note: string; authorityReference?: string }; requestKey: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 
 // ---------------- Sanitation operations (src/sanitation-contracts.ts, sanitation-stock.ts, sanitation-sensors.ts; module 12, SN-13 … SN-16) ----------------
@@ -657,6 +718,8 @@ export type Kinds = {
   govCases: GovCase; govCourtOrders: GovCourtOrder; govDirections: GovDirection; govCommittees: GovCommittee; govAppointments: GovAppointment;
   govResolutions: GovResolution; govMeetings: GovMeeting; govInspections: GovInspection; govFindings: GovFinding;
   staffOrg: StaffOrg; staffDelegations: StaffDelegation; staffWorkers: StaffWorker; staffShifts: StaffShift; staffAttendance: StaffAttendance; staffPayroll: StaffPayrollExport; staffBudgets: StaffBudget;
+  festivals: Festival; festivalShifts: FestivalShift; festivalStaffDays: FestivalStaffDay; festivalCounts: FestivalCount; festivalActions: FestivalAction; festivalIncidents: FestivalIncident;
+  festivalNotices: FestivalNotice; festivalRequests: FestivalRequest; festivalDepartures: FestivalDeparture; festivalReviews: FestivalReview;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -673,6 +736,8 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
   govCases: 'id', govCourtOrders: 'id', govDirections: 'id', govCommittees: 'id', govAppointments: 'id', govResolutions: 'id', govMeetings: 'id', govInspections: 'id', govFindings: 'id',
   staffOrg: 'id', staffDelegations: 'id', staffWorkers: 'id', staffShifts: 'id', staffAttendance: 'id', staffPayroll: 'id', staffBudgets: 'id',
+  festivals: 'id', festivalShifts: 'id', festivalStaffDays: 'key', festivalCounts: 'id', festivalActions: 'id', festivalIncidents: 'id', festivalNotices: 'id', festivalRequests: 'id',
+  festivalDepartures: 'key', festivalReviews: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -769,6 +834,18 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   staffOrg: [['id'], ['institution', 'code'], ['institution', 'requestKey']], staffDelegations: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   staffWorkers: [['id'], ['institution', 'code'], ['institution', 'requestKey']], staffShifts: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   staffAttendance: [['id'], ['institution', 'key']], staffPayroll: [['id'], ['institution', 'number'], ['institution', 'requestKey']], staffBudgets: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  // Module 13: temple-unique festival code and number; request keys per temple; one current published notice per festival and topic; one review per festival;
+  // one departure record per shuttle, day and time; the person-day fence is keyed by person and IST day.
+  festivals: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
+  festivalShifts: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  festivalStaffDays: [['key']],
+  festivalCounts: [['id'], ['institution', 'requestKey']],
+  festivalActions: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  festivalIncidents: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  festivalNotices: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['festivalId', 'topic', 'current']],
+  festivalRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  festivalDepartures: [['key']],
+  festivalReviews: [['id'], ['festivalId'], ['institution', 'requestKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;
