@@ -17,6 +17,7 @@ import { governanceRuleIds } from './governance-policy.ts';
 import { festivalRuleIds } from './festival-policy.ts';
 import { tenderRuleIds } from './tenders-policy.ts';
 import { amenityRuleIds } from './amenities-policy.ts';
+import { heritageRuleIds } from './heritage-policy.ts';
 import type { HospitalityModule, HospitalityStore, HospitalityTx, ModuleChange, ModuleSetting, RateRevision, RecordedPayment } from './hospitality-store.ts';
 import { moduleStates } from './registry.ts';
 import type { ModuleState, RegistryScope, TempleRecord } from './registry.ts';
@@ -183,6 +184,12 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
             const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
             const missing = amenityRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
             if (missing.length) throw new FundRefusal('amenity_rules_pending', 409, { missing: missing.join(',') });
+          }
+          // Jewellery & Heritage (module 15): every JH rule needs a departmental (non-synthetic) approved version for the temple's district.
+          if (options.production && change.to === 'active' && change.module === 'heritage') {
+            const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
+            const missing = heritageRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
+            if (missing.length) throw new FundRefusal('heritage_rules_pending', 409, { missing: missing.join(',') });
           }
           if (options.production && change.to === 'active' && (change.module === 'accommodation' || change.module === 'prasada')) {
             const pending = (await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' })).map(r => r.rule);
