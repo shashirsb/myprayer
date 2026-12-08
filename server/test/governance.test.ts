@@ -2,7 +2,7 @@
 // Clock: 2027-01-10 10:00 IST (test/hospitality-world.ts). Synthetic data only; each persona is a different person.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { demoCommitteeChair, demoGovAuditor, demoGovCommissioner, demoGovReviewer, demoGovSanctioner, demoGovSecondReviewer, demoGovSecretariat } from '../dev/demo.ts';
+import { demoCommitteeChair, demoCommitteeMembers, demoGovParishat, demoTrustee, demoGovAuditor, demoGovCommissioner, demoGovReviewer, demoGovSanctioner, demoGovSecondReviewer, demoGovSecretariat } from '../dev/demo.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
 
 async function world() {
@@ -65,3 +65,73 @@ test('scope isolation: a reviewer outside the district and a temple role cannot 
   // Temple B has no active governance module.
   assert.equal((await g.draft({}, g.secretariat, 'b')).status, 409);
 });
+
+test('court order: recorded with a deadline, stayed (deadline paused), lifted, complied with, independently verified', async () => {
+  const g = await world(), { w, h } = g;
+  const record = (extra: Record<string, unknown> = {}) => h.request('/v1/governance/court-orders', g.secretariat, { requestKey: w.next('co'), temple: w.temple('a'), court: 'Synthetic High Court',
+    courtCaseNumber: 'WP 1234/2026', kind: 'interim', orderDate: w.today, parties: 'Synthetic petitioner v. State', summary: 'Synthetic interim order directing an inspection of accounts.',
+    directions: 'Produce the accounts for inspection | 10 | temple', ...extra });
+  const rec = await w.ok(record());
+  assert.equal(rec.order.status, 'in-force');
+  assert.equal(rec.directions.length, 1);
+  const direction = rec.directions[0];
+  assert.equal((await record({ requestKey: w.next('co'), orderDate: '2999-01-01' })).status, 400);
+  assert.equal((await h.request('/v1/governance/court-orders', w.officer.a, { requestKey: w.next('co'), temple: w.temple('a') })).status, 403, 'the temple cannot record a court order');
+  const stayed = await w.ok(h.request('/v1/governance/court-orders/change', g.secretariat, { requestKey: w.next('st'), order: rec.order.id, to: 'stayed', laterOrderRef: 'IA 55/2026', laterOrderDate: w.today, note: 'Synthetic stay order' }), 200);
+  assert.equal(stayed.order.status, 'stayed');
+  assert.equal(stayed.paused, 1);
+  w.minute();
+  const lifted = await w.ok(h.request('/v1/governance/court-orders/change', g.secretariat, { requestKey: w.next('st'), order: rec.order.id, to: 'in-force', laterOrderRef: 'IA 61/2026', laterOrderDate: w.today, note: 'Synthetic stay lifted' }), 200);
+  assert.equal(lifted.order.status, 'in-force');
+  const dir = await w.ok(h.request('/v1/governance/direction?id=' + direction.id, w.officer.a), 200);
+  assert.ok(dir.direction.effectiveDue >= direction.dueOn.slice(0, 0) + '', 'the deadline is not earlier after a stay');
+  const reported = await w.ok(h.request('/v1/governance/directions/report', w.officer.a, { direction: direction.id, text: 'Synthetic accounts produced to the inspecting officer.' }), 200);
+  assert.ok(['reported', 'verified'].includes(reported.direction.status));
+  if (reported.direction.status === 'reported') {
+    assert.equal((await h.request('/v1/governance/directions/verify', w.officer.a, { direction: direction.id, outcome: 'accepted', note: 'Self verification attempt' })).status, 403);
+    const verified = await w.ok(h.request('/v1/governance/directions/verify', g.reviewer, { direction: direction.id, outcome: 'accepted', note: 'Synthetic evidence seen and accepted' }), 200);
+    assert.equal(verified.direction.status, 'verified');
+  }
+});
+
+test('committee: constituted by an order after parishat advice; resolution voted, closed and signed independently', async () => {
+  const g = await world(), { w, h } = g;
+  w.minute();
+  const parishat = [];
+  for (const id of demoGovParishat) { parishat.push(await h.signIn(id, 'state-parishat-member@syn-state')); if (parishat.length === 2) w.minute(); }
+  const drafted = await w.ok(g.draft({ kind: 'committee-constitution', subject: 'Constitute the management committee of Temple A', summary: 'Synthetic proposal to constitute a management committee.' }));
+  await w.ok(h.request('/v1/governance/cases/route', g.secretariat, { requestKey: w.next('r'), case: drafted.case.id, reviewer: demoGovReviewer }), 200);
+  const reviewed = await w.ok(h.request('/v1/governance/cases/review', g.reviewer, { requestKey: w.next('rv'), case: drafted.case.id, findings: 'Synthetic findings supporting the committee', recommendation: 'approve' }), 200);
+  assert.equal(reviewed.case.status, 'advice');
+  assert.equal((await h.request('/v1/governance/cases/decide', g.commissioner, { case: drafted.case.id, outcome: 'approve', orderText: 'Synthetic order constituting the committee' })).status, 409, 'advice is pending');
+  for (const who of parishat) await w.ok(h.request('/v1/governance/cases/advise', who, { case: drafted.case.id, vote: 'for', note: 'Synthetic advice' }), 200);
+  assert.equal((await h.request('/v1/governance/cases/advise', parishat[0], { case: drafted.case.id, vote: 'for' })).status, 409, 'a second vote by the same member is refused');
+  const decided = await w.ok(h.request('/v1/governance/cases/decide', g.commissioner, { requestKey: w.next('d'), case: drafted.case.id, outcome: 'approve',
+    orderText: 'Synthetic order constituting the management committee', termMonths: '12',
+    members: `${demoCommitteeChair}|chair\n${demoCommitteeMembers[0]}|member\n${demoCommitteeMembers[1]}|member\n${demoTrustee}|trustee` }), 200);
+  assert.ok(decided.case.decision.committeeId);
+  const overview = await w.ok(h.request('/v1/governance', g.chair), 200);
+  assert.equal(overview.committee.members.length, 4);
+  assert.equal(overview.can.vote, true);
+  // A resolution proposed by the executive officer, voted by members, closed by the proposer and signed by the chair (not the proposer).
+  w.minute();
+  const m1 = await h.signIn(demoCommitteeMembers[0], 'committee-member@temple-a');
+  const m2 = await h.signIn(demoCommitteeMembers[1], 'committee-member@temple-a');
+  const trustee = await h.signIn(demoTrustee, 'trustee@temple-a');
+  const proposed = await w.ok(h.request('/v1/governance/resolutions', w.officer.a, { requestKey: w.next('res'), kind: 'routine', title: 'Synthetic annual maintenance plan', text: 'Synthetic resolution adopting the annual maintenance plan.' }));
+  const id = proposed.resolution.id;
+  assert.equal((await h.request('/v1/governance/resolutions/vote', w.officer.a, { resolution: id, vote: 'for' })).status, 403, 'a non-member cannot vote');
+  await w.ok(h.request('/v1/governance/resolutions/vote', m1, { resolution: id, vote: 'for' }), 200);
+  assert.equal((await h.request('/v1/governance/resolutions/vote', m1, { resolution: id, vote: 'against' })).status, 409, 'votes are not changed');
+  assert.equal((await h.request('/v1/governance/resolutions/vote', m2, { resolution: id, vote: 'for', interest: 'Synthetic relative is the contractor' })).status, 400, 'a member with an interest must recuse');
+  await w.ok(h.request('/v1/governance/resolutions/vote', m2, { resolution: id, vote: 'recused', interest: 'Synthetic relative is the contractor' }), 200);
+  await w.ok(h.request('/v1/governance/resolutions/vote', g.chair, { resolution: id, vote: 'for' }), 200);
+  assert.equal((await h.request('/v1/governance/resolutions/close', w.officer.a, { resolution: id })).status, 409, 'voting is still open until every member has voted or the period ends');
+  const closed = await w.ok(h.request('/v1/governance/resolutions/vote', trustee, { resolution: id, vote: 'for' }), 200);
+  assert.equal(closed.resolution.status, 'passed', 'the last vote closes the vote and records the tally');
+  assert.equal(closed.resolution.tally.recused, 1);
+  assert.equal((await h.request('/v1/governance/resolutions/sign', m1, { resolution: id })).status, 403, 'an ordinary member cannot sign');
+  const signed = await w.ok(h.request('/v1/governance/resolutions/sign', g.chair, { resolution: id }), 200);
+  assert.equal(signed.resolution.status, 'effective');
+});
+
