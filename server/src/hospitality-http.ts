@@ -8,6 +8,7 @@ import { demandUrl, leaseUrl, propertyUrl } from './estate-pages.ts';
 import { grievanceUrl } from './grievance-pages.ts';
 import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
 import { actionUrl, areaUrl, checklistUrl, ministrySanitationRuleUrl, roundUrl, sanitationInboxUrl } from './sanitation-pages.ts';
+import { festivalInboxUrl, festivalPanelUrl, festivalUrl, ministryFestivalRuleUrl } from './festival-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
 
 export const housekeepingUrl = '/temple/accommodation/housekeeping';
@@ -159,7 +160,39 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/review': async (h, s, b) => { const v = await h.rules.review(s, b); return ok(200, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/decide': async (h, s, b) => { const v = await h.rules.decide(s, b); return ok(200, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
+  // Festival control (module 13)
+  '/v1/festival/plans': async (h, s, b) => { const r = await h.festival.create(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: festivalUrl(r.festival.id) }); },
+  '/v1/festival/plans/amend': async (h, s, b) => { const r = await h.festival.amend(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.festival.id, 'plan', typeof b.section === 'string' ? { section: b.section } : undefined) }); },
+  '/v1/festival/plans/submit': async (h, s, b) => { const r = await h.festival.submit(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.festival.id, 'lifecycle') }); },
+  '/v1/festival/plans/decide': async (h, s, b) => { const r = await h.festival.decidePlan(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.festival.id, 'lifecycle') }); },
+  '/v1/festival/plans/live': async (h, s, b) => { const r = await h.festival.goLive(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.festival.id, 'lifecycle') }); },
+  '/v1/festival/plans/close': async (h, s, b) => { const r = await h.festival.close(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.festival.id, 'lifecycle') }); },
+  '/v1/festival/plans/cancel': async (h, s, b) => { const r = await h.festival.cancel(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.festival.id, 'lifecycle') }); },
+  '/v1/festival/shifts': async (h, s, b) => { const r = await h.festivalOps.createShift(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: festivalPanelUrl(r.shift.festivalId, 'shifts') }); },
+  '/v1/festival/shifts/assign': async (h, s, b) => { const r = await h.festivalOps.assign(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.shift.festivalId, 'shifts') }); },
+  '/v1/festival/shifts/unassign': async (h, s, b) => { const r = await h.festivalOps.unassign(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.shift.festivalId, 'shifts') }); },
+  '/v1/festival/shifts/cancel': async (h, s, b) => { const r = await h.festivalOps.cancelShift(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.shift.festivalId, 'shifts') }); },
+  '/v1/festival/shifts/attend': async (h, s, b) => { const r = await h.festivalOps.attend(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.shift.festivalId, 'shifts') }); },
+  '/v1/festival/counters': async (h, s, b) => { const r = await h.festivalOps.counter(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.festival.id, 'operations') }); },
+  '/v1/festival/processions': async (h, s, b) => { const r = await h.festivalOps.procession(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.festival.id, 'operations') }); },
+  '/v1/festival/counts': async (h, s, b) => { const r = await h.festivalOps.count(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: festivalPanelUrl(r.count.festivalId, 'crowd') }); },
+  '/v1/festival/queue-actions': async (h, s, b) => { const r = await h.festivalOps.queueAction(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: festivalPanelUrl(r.action.festivalId, 'crowd') }); },
+  '/v1/festival/incidents': async (h, s, b) => { const r = await h.festivalOps.reportIncident(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: festivalPanelUrl(r.incident.festivalId, 'incidents', { incident: r.incident.id }) }); },
+  '/v1/festival/incidents/acknowledge': async (h, s, b) => { const r = await h.festivalOps.incidentStep(s, b, 'acknowledge'); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.incident.festivalId, 'incidents', { incident: r.incident.id }) }); },
+  '/v1/festival/incidents/escalate': async (h, s, b) => { const r = await h.festivalOps.incidentStep(s, b, 'escalate'); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.incident.festivalId, 'incidents', { incident: r.incident.id }) }); },
+  '/v1/festival/incidents/resolve': async (h, s, b) => { const r = await h.festivalOps.incidentStep(s, b, 'resolve'); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.incident.festivalId, 'incidents', { incident: r.incident.id }) }); },
+  '/v1/festival/notices': async (h, s, b) => { const r = await h.festivalOps.draftNotice(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: festivalPanelUrl(r.notice.festivalId, 'notices') }); },
+  '/v1/festival/notices/publish': async (h, s, b) => { const r = await h.festivalOps.publishNotice(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.notice.festivalId, 'notices') }); },
+  '/v1/festival/sanitation': async (h, s, b) => { const r = await h.festivalOps.requestSanitation(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: festivalPanelUrl(r.request.festivalId, 'sanitation') }); },
+  '/v1/festival/sanitation/link': async (h, s, b) => { const r = await h.festivalOps.linkSanitation(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.request.festivalId, 'sanitation') }); },
+  '/v1/festival/sanitation/cancel': async (h, s, b) => { const r = await h.festivalOps.cancelRequest(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.request.festivalId, 'sanitation') }); },
+  '/v1/festival/departures': async (h, s, b) => { const r = await h.festivalOps.departure(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.departure.festivalId, 'departures') }); },
+  '/v1/festival/reviews': async (h, s, b) => { const r = await h.festivalReview.saveReview(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: festivalPanelUrl(r.review.festivalId, 'review') }); },
+  '/v1/festival/reviews/submit': async (h, s, b) => { const r = await h.festivalReview.submitReview(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.review.festivalId, 'review') }); },
+  '/v1/festival/reviews/decide': async (h, s, b) => { const r = await h.festivalReview.decideReview(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.review.festivalId, 'review') }); },
+  '/v1/festival/reviews/findings': async (h, s, b) => { const r = await h.festivalReview.completeFinding(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.review.festivalId, 'review') }); },
+  '/v1/festival/notifications/read': async (h, s, b) => { const r = await h.festivalOps.markRead(s, b); return ok(200, { ...r, drawerUrl: festivalInboxUrl }); },
 };
 export { prasadaUrl };
 // CR rules (module 11) open in the Ministry ritual calendar, SN rules (module 12) in Ministry sanitation; HX rules in the pilot rules page.
-function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }
+function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }
