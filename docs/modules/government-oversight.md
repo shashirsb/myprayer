@@ -1,0 +1,71 @@
+# Government Oversight (Module 18)
+
+Branch `government-oversight` from `main` 2e1ca94, then merged with `main` b37a00b (Module 14 merged). Local only: synthetic fixtures, no outbound SMS, no
+credentials, nothing pushed, no activation. Nothing here claims departmental approval; the blueprint documents are not in the repo, so the numbered
+scope below is the one in the owner's request of 2026-12-08.
+
+Ten departmental rules, **OV-1 … OV-10**, live in `server/src/oversight-policy.ts` and are decided through the Ministry pilot-rule path (family OV:
+propose, review by a different person, decide by a third with a recorded order). A decision recorded by synthetic accounts is labelled
+`approved-synthetic-fixture` and is never production eligible. In production every oversight write and the module activation are refused
+(`oversight_rules_pending`) until each rule has a non-synthetic approved version. The module key is `oversight` on the hospitality module gate
+(two-person Ministry activation).
+
+## Numbered scope
+
+| # | Scope | Where |
+|---|---|---|
+| 18.1 | Jurisdiction-scoped dashboards: counts by signal, level, age, district, temple, remediation and visits; trend; scope is the officer's own state or district | `src/oversight-views.ts` `dashboard`, `/ministry/oversight` |
+| 18.2 | Evidence drill-down: every count opens the list of records it counts (same scope rule, length limited); each flag opens its facts, escalation trail, responses, steps, visits and the evidence chain in the right drawer | `list`, `detail`, `/ministry/oversight/flags` |
+| 18.3 | Configurable red-flag rules (OV-1 thresholds per signal, OV-2 severity) over records other modules keep: governance findings and directions, inspections, committees, grievances, sanitation actions, work orders, rent demands; nothing is copied | `signalsFor` in `src/oversight-flags.ts` |
+| 18.4 | Deduplication: one live flag per temple, signal and subject; a repeated or concurrent scan updates it; cooldown after closure, then a new flag that records the earlier one (OV-5) | `applyCandidate` |
+| 18.5 | Escalation beyond the executive officer: unanswered flags move to district officers, then state officers (OV-4); manual escalation with a reason; each new level and the temple told once | `escalateDue`, `escalate` |
+| 18.6 | Response and closure: executive officer answers with a remediation plan; officers return or acknowledge; closure by an officer with the closing power under an authority instrument who did not answer (OV-3, OV-6) | `respond`, `returnResponse`, `close` |
+| 18.7 | Inspection and remediation follow-up: steps with deadlines reported by the temple and verified by an inspector who did not create them; follow-up visits, missed visits, unsatisfactory visit escalates and reopens (OV-6, OV-7) | `setRemediation`, `scheduleVisit`, `recordVisit`, `followUpDue` |
+| 18.8 | Controlled audit evidence exports: one district, purpose, independent approver under an instrument, generated at first download, requester-only, expiry, download limit, row limit, sha256, pseudonymised actors, formula-safe CSV, revocation (OV-8) | `src/oversight-exports.ts` |
+| 18.9 | Notifications through the shared outbox (`module: 'oversight'`), record numbers only (OV-10) | `notify` |
+| 18.10 | Pages for temple (`/temple/oversight`) and Ministry (`/ministry/oversight`: dashboard, flags, visits, exports, rules OV-1..OV-10, module enablement) | `src/oversight-pages.ts` |
+
+Reused: governance (findings, directions, inspections, committees), grievances, sanitation actions, maintenance work orders, rent demands, the module gate,
+pilot rules, notifications outbox, evidence chain and right drawer. New permissions are added to existing roles; no new role.
+
+## Role mapping (engineering proposal; to be confirmed with OV-1 … OV-10)
+
+| Who | Permission | Does |
+|---|---|---|
+| Executive officer | `oversight.flag.respond` | Sees own temple's flags, responds, reports remediation done |
+| Jurisdiction reviewer | `oversight.flag.act` | Acknowledge, return, escalate, set steps, schedule visits (district) |
+| Assistant commissioner | `act`, `oversight.flag.close`, `oversight.export.request` | As above, closes under an instrument, requests exports |
+| Deputy commissioner, HRI&CE commissioner | `act`, `close`, `request`, `oversight.export.approve` | As above, and approves exports (a different officer from the requester) |
+| Ministry auditor | `oversight.export.request` | Requests exports; cannot approve or close |
+| Inspector | `inspection.record` | Records visits named for them |
+| State oversight reader | `oversight.state.read` | Reads state counts and records; cannot act |
+
+## Walkthrough
+
+```
+cd server
+MYPRAYER_DEMO_MODE=local MYPRAYER_DEMO_ROSTER=synthetic MYPRAYER_DEMO_OVERSIGHT_SEED=local node dev/demo.ts
+```
+Password `Demo-Local-Only-2026`. Logins: `demo-ov-deputy` (`deputy-commissioner@syn-state@syn-dist-1` or `…@syn-dist-2`), `demo-ov-second-deputy`,
+`demo-ov-assistant`, `demo-ov-auditor`, `demo-ov-state-reader`, `demo-ov-second-inspector`, plus `demo` as executive officer at temple A and B. The seed
+activates oversight at A and B, approves OV-1..OV-10 as synthetic fixtures, and leaves five overdue-rent flags of different ages (one answered with a plan,
+two at the state level at A; two at the district level at B) and an export awaiting approval.
+
+## Checks
+
+- `npx tsc --noEmit`; `node --test test/*.test.ts` (`test/oversight.test.ts` 14 tests, `test/oversight-seed.test.ts`)
+- `MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true' node dev/mongo-oversight-check.ts` (8 checks, Mongo 7 and 8)
+- `node dev/browser/oversight-ui.mjs` (Chrome, two temples and two districts; 10 checks, 13 screenshots)
+
+## Decisions needed before activation
+
+OV-1 signals and thresholds (commissioner), OV-2 severity (commissioner), OV-3 response periods (commissioner), OV-4 escalation periods and chain
+(secretary), OV-5 cooldown and cleared flags (commissioner), OV-6 closure and remediation (commissioner), OV-7 visits (commissioner), OV-8 exports
+(secretary with the Law Department), OV-9 dashboards (commissioner), OV-10 notifications (commissioner). Also: the role and permission mapping above;
+whether district officers may act on flags already at the state level; one-district exports only (no state-wide export); closure authority per level; the
+actor pseudonym policy and export retention; and what lies above the state officers.
+
+## Not built
+
+Live SMS delivery (the adapter is the shared simulator); state-wide exports; an escalation level above the state officers; ClickHouse reconciliation;
+new roles; signals from modules not yet built.

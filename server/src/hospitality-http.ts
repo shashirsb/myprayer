@@ -10,7 +10,10 @@ import { grievanceUrl } from './grievance-pages.ts';
 export const staffUrl = '/temple/staffing';
 import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
 import { actionUrl, areaUrl, checklistUrl, ministrySanitationRuleUrl, roundUrl, sanitationInboxUrl } from './sanitation-pages.ts';
+import { ministryOversightRuleUrl } from './oversight-pages.ts';
 import { festivalInboxUrl, festivalPanelUrl, festivalUrl, ministryFestivalRuleUrl } from './festival-pages.ts';
+import { contractPanelUrl, contractUrl, newTenderUrl, tenderPanelUrl, tenderUrl, tendersUrl, vendorUrl as tenderVendorUrl, ministryTenderRuleUrl } from './tenders-pages.ts';
+import { heritageCoverageUrl, heritageDiscrepancyUrl, heritageInboxUrl, heritageIncidentUrl, heritageInspectionUrl, heritageIssueUrl, heritageItemUrl, heritageUrl, ministryHeritageRuleUrl } from './heritage-pages.ts';
 import { amenitiesUrl, amenityPanelUrl, amenityPointUrl, amenityRoutesUrl, amenityServicesUrl, ministryAmenityRuleUrl } from './amenities-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
 
@@ -36,6 +39,19 @@ type Body = Record<string, unknown>;
 type Reply = { status: number; body: Record<string, unknown> };
 type Handler = (h: HospitalityServices, session: string, body: Body) => Promise<Reply>;
 const ok = (status: number, body: Record<string, unknown>): Reply => ({ status, body });
+
+
+function heritageOf(h: HospitalityServices): { heritage: NonNullable<HospitalityServices['heritage']>; heritageOps: NonNullable<HospitalityServices['heritageOps']> } {
+  if (!h.heritage || !h.heritageOps) throw new AccessError(404, 'not_found');
+  return { heritage: h.heritage, heritageOps: h.heritageOps };
+}
+function heritageReply(r: object): Reply {
+  const x = r as Record<string, { id?: string } | boolean | undefined>;
+  const id = (k: string) => { const v = x[k]; return v && typeof v === 'object' ? v.id : undefined; };
+  const drawerUrl = id('issue') ? heritageIssueUrl(id('issue')!) : id('inspection') ? heritageInspectionUrl(id('inspection')!) : id('discrepancy') ? heritageDiscrepancyUrl(id('discrepancy')!)
+    : id('coverage') ? heritageCoverageUrl(id('coverage')!) : id('incident') ? heritageIncidentUrl(id('incident')!) : id('valuable') ? heritageItemUrl(id('valuable')!) : x.notification ? heritageInboxUrl : heritageUrl;
+  return ok(x.replayed === false ? 201 : 200, { ...(r as Record<string, unknown>), drawerUrl });
+}
 
 export const hospitalityRoutes: Record<string, Handler> = {
   ...institutionalRoutes,
@@ -215,6 +231,35 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/review': async (h, s, b) => { const v = await h.rules.review(s, b); return ok(200, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/decide': async (h, s, b) => { const v = await h.rules.decide(s, b); return ok(200, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
+  // Jewellery and heritage (module 15)
+  '/v1/heritage/intake': async (h, s, b) => heritageReply(await heritageOf(h).heritage.intake(s, b)),
+  '/v1/heritage/valuation': async (h, s, b) => heritageReply({ valuable: await heritageOf(h).heritage.value(s, b) }),
+  '/v1/heritage/revaluation/decide': async (h, s, b) => heritageReply({ valuable: await heritageOf(h).heritage.decideRevaluation(s, b) }),
+  '/v1/heritage/issues': async (h, s, b) => heritageReply(await heritageOf(h).heritage.requestIssue(s, b)),
+  '/v1/heritage/issues/authorise': async (h, s, b) => heritageReply({ issue: await heritageOf(h).heritage.authoriseIssue(s, b) }),
+  '/v1/heritage/issues/cancel': async (h, s, b) => heritageReply({ issue: await heritageOf(h).heritage.cancelIssue(s, b) }),
+  '/v1/heritage/issues/handover': async (h, s, b) => heritageReply({ issue: await heritageOf(h).heritage.handOver(s, b) }),
+  '/v1/heritage/issues/acknowledge': async (h, s, b) => heritageReply({ issue: await heritageOf(h).heritage.acknowledge(s, b) }),
+  '/v1/heritage/issues/return': async (h, s, b) => heritageReply({ issue: await heritageOf(h).heritage.offerReturn(s, b) }),
+  '/v1/heritage/issues/receive': async (h, s, b) => heritageReply(await heritageOf(h).heritage.receiveReturn(s, b)),
+  '/v1/heritage/inspections': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.startInspection(s, b)),
+  '/v1/heritage/inspections/line': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.recordLine(s, b)),
+  '/v1/heritage/inspections/submit': async (h, s, b) => heritageReply({ inspection: await heritageOf(h).heritageOps.submitInspection(s, b) }),
+  '/v1/heritage/inspections/countersign': async (h, s, b) => heritageReply({ inspection: await heritageOf(h).heritageOps.countersignInspection(s, b) }),
+  '/v1/heritage/discrepancies/respond': async (h, s, b) => heritageReply({ discrepancy: await heritageOf(h).heritageOps.respondDiscrepancy(s, b) }),
+  '/v1/heritage/discrepancies/decide': async (h, s, b) => heritageReply({ discrepancy: await heritageOf(h).heritageOps.decideDiscrepancy(s, b) }),
+  '/v1/heritage/coverages': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.proposeCoverage(s, b)),
+  '/v1/heritage/coverages/renew': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.renewCoverage(s, b)),
+  '/v1/heritage/coverages/decide': async (h, s, b) => heritageReply({ coverage: await heritageOf(h).heritageOps.decideCoverage(s, b) }),
+  '/v1/heritage/coverages/bind': async (h, s, b) => heritageReply({ coverage: await heritageOf(h).heritageOps.bindCoverage(s, b) }),
+  '/v1/heritage/incidents': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.reportIncident(s, b)),
+  '/v1/heritage/incidents/note': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.investigate(s, b) }),
+  '/v1/heritage/incidents/claim': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.lodgeClaim(s, b) }),
+  '/v1/heritage/incidents/claim/decide': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.decideClaim(s, b) }),
+  '/v1/heritage/incidents/recover': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.recoverItem(s, b) }),
+  '/v1/heritage/incidents/repair': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.recordRepair(s, b) }),
+  '/v1/heritage/incidents/close': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.closeIncident(s, b) }),
+  '/v1/heritage/notifications/read': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.markRead(s, b)),
   // Festival control (module 13)
   '/v1/festival/plans': async (h, s, b) => { const r = await h.festival.create(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: festivalUrl(r.festival.id) }); },
   '/v1/festival/plans/amend': async (h, s, b) => { const r = await h.festival.amend(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.festival.id, 'plan', typeof b.section === 'string' ? { section: b.section } : undefined) }); },
@@ -247,6 +292,41 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/festival/reviews/decide': async (h, s, b) => { const r = await h.festivalReview.decideReview(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.review.festivalId, 'review') }); },
   '/v1/festival/reviews/findings': async (h, s, b) => { const r = await h.festivalReview.completeFinding(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.review.festivalId, 'review') }); },
   '/v1/festival/notifications/read': async (h, s, b) => { const r = await h.festivalOps.markRead(s, b); return ok(200, { ...r, drawerUrl: festivalInboxUrl }); },
+  // Tenders, contracts and works (module 16)
+  '/v1/tenders/vendors': async (h, s, b) => { const r = await h.tenders.registerVendor(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderVendorUrl(r.vendor.id) }); },
+  '/v1/tenders/vendors/verify': async (h, s, b) => { const r = await h.tenders.verifyVendor(s, b); return ok(200, { ...r, drawerUrl: tenderVendorUrl(r.vendor.id) }); },
+  '/v1/tenders/vendors/debar': async (h, s, b) => { const r = await h.tenders.debarVendor(s, b); return ok(200, { ...r, drawerUrl: tenderVendorUrl(r.vendor.id) }); },
+  '/v1/tenders/vendors/lift': async (h, s, b) => { const r = await h.tenders.liftDebarment(s, b); return ok(200, { ...r, drawerUrl: tenderVendorUrl(r.vendor.id) }); },
+  '/v1/tenders': async (h, s, b) => { const r = await h.tenders.createTender(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderUrl(r.tender.id) }); },
+  '/v1/tenders/revise': async (h, s, b) => { const r = await h.tenders.reviseTender(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'lifecycle') }); },
+  '/v1/tenders/route': async (h, s, b) => { const r = await h.tenders.routeTender(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'lifecycle') }); },
+  '/v1/tenders/sanction': async (h, s, b) => { const r = await h.tenders.sanctionTender(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'lifecycle') }); },
+  '/v1/tenders/publish': async (h, s, b) => { const r = await h.tenders.publishTender(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'lifecycle') }); },
+  '/v1/tenders/corrigendum': async (h, s, b) => { const r = await h.tenders.corrigendum(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'lifecycle') }); },
+  '/v1/tenders/cancel': async (h, s, b) => { const r = await h.tenders.cancelTender(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'lifecycle') }); },
+  '/v1/tenders/bids': async (h, s, b) => { const r = await h.tenders.recordBid(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderPanelUrl(r.bid.tenderId, 'bids') }); },
+  '/v1/tenders/bids/withdraw': async (h, s, b) => { const r = await h.tenders.withdrawBid(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.bid.tenderId, 'bids') }); },
+  '/v1/tenders/open': async (h, s, b) => { const r = await h.tenders.openBids(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'bids') }); },
+  '/v1/tenders/conflicts': async (h, s, b) => { const r = await h.tenders.declare(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'evaluation') }); },
+  '/v1/tenders/evaluations': async (h, s, b) => { const r = await h.tenders.evaluateBid(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'evaluation') }); },
+  '/v1/tenders/evaluations/finalise': async (h, s, b) => { const r = await h.tenders.finalise(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'award') }); },
+  '/v1/tenders/award': async (h, s, b) => { const r = await h.tenders.signAward(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'award') }); },
+  '/v1/works/contracts': async (h, s, b) => { const r = await h.works.createContract(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: contractUrl(r.contract.id) }); },
+  '/v1/works/contracts/accept': async (h, s, b) => { const r = await h.works.accept(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'lifecycle') }); },
+  '/v1/works/contracts/execute': async (h, s, b) => { const r = await h.works.execute(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'lifecycle') }); },
+  '/v1/works/contracts/complete': async (h, s, b) => { const r = await h.works.complete(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'lifecycle') }); },
+  '/v1/works/contracts/close': async (h, s, b) => { const r = await h.works.close(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'lifecycle') }); },
+  '/v1/works/amendments': async (h, s, b) => { const r = await h.works.proposeAmendment(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: contractPanelUrl(r.amendment.contractId, 'amendments') }); },
+  '/v1/works/amendments/decide': async (h, s, b) => { const r = await h.works.decideAmendment(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'amendments') }); },
+  '/v1/works/milestones/progress': async (h, s, b) => { const r = await h.works.progress(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'milestones') }); },
+  '/v1/works/milestones/claim': async (h, s, b) => { const r = await h.works.claim(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'milestones') }); },
+  '/v1/works/milestones/certify': async (h, s, b) => { const r = await h.works.certifyMilestone(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'milestones') }); },
+  '/v1/works/measurements': async (h, s, b) => { const r = await h.works.measure(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: contractPanelUrl(r.measurement.contractId, 'measurements') }); },
+  '/v1/works/measurements/acknowledge': async (h, s, b) => { const r = await h.works.acknowledge(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.measurement.contractId, 'measurements') }); },
+  '/v1/works/measurements/check': async (h, s, b) => { const r = await h.works.check(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.measurement.contractId, 'measurements') }); },
+  '/v1/works/bills': async (h, s, b) => { const r = await h.works.recordBill(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: contractPanelUrl(r.bill.contractId, 'bills') }); },
+  '/v1/works/bills/decide': async (h, s, b) => { const r = await h.works.decideBill(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.bill.contractId, 'bills') }); },
+  '/v1/works/bills/release': async (h, s, b) => { const r = await h.works.release(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.bill.contractId, 'bills') }); },
   // Pilgrim amenities (module 14): points and fees, deposits with claim tokens and custody handover, bathing and rest, tonsure, parking, vehicle services, routes.
   '/v1/amenities/points': async (h, s, b) => { const r = await h.amenities.registerPoint(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityPointUrl(r.point.id) }); },
   '/v1/amenities/points/update': async (h, s, b) => { const r = await h.amenities.updatePoint(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.point.id, 'settings') }); },
@@ -285,7 +365,22 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/amenities/routes': async (h, s, b) => { const r = await h.amenityOps.routes.draft(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityRoutesUrl }); },
   '/v1/amenities/routes/publish': async (h, s, b) => { const r = await h.amenityOps.routes.publish(s, b); return ok(200, { ...r, drawerUrl: amenityRoutesUrl }); },
   '/v1/amenities/routes/withdraw': async (h, s, b) => { const r = await h.amenityOps.routes.withdraw(s, b); return ok(200, { ...r, drawerUrl: amenityRoutesUrl }); },
+  // Government oversight (module 18): '@oversight/...' is turned into the temple or Ministry page of whoever acted (src/http.ts).
+  '/v1/oversight/scan': async (h, s, b) => ok(200, { ...await h.oversight.scan(s, b), drawerUrl: '@oversight/' }),
+  '/v1/oversight/flags/respond': async (h, s, b) => { const r = await h.oversight.respond(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/flags/acknowledge': async (h, s, b) => { const r = await h.oversight.acknowledge(s, b); return ok(200, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/flags/escalate': async (h, s, b) => { const r = await h.oversight.escalate(s, b); return ok(200, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/flags/return': async (h, s, b) => { const r = await h.oversight.returnResponse(s, b); return ok(200, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/flags/close': async (h, s, b) => { const r = await h.oversight.close(s, b); return ok(200, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/remediations': async (h, s, b) => { const r = await h.oversight.setRemediation(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/remediations/report': async (h, s, b) => { const r = await h.oversight.reportRemediation(s, b); return ok(200, { ...r, drawerUrl: '@oversight/flags/' + r.remediation.flagId }); },
+  '/v1/oversight/visits': async (h, s, b) => { const r = await h.oversight.scheduleVisit(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/visits/record': async (h, s, b) => { const r = await h.oversight.recordVisit(s, b); return ok(200, { ...r, drawerUrl: '@oversight/visits/' + r.visit.id }); },
+  '/v1/oversight/exports': async (h, s, b) => { const r = await h.oversightExports.request(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '@oversight/exports/' + r.export.id }); },
+  '/v1/oversight/exports/decide': async (h, s, b) => { const r = await h.oversightExports.decide(s, b); return ok(200, { ...r, drawerUrl: '@oversight/exports/' + r.export.id }); },
+  '/v1/oversight/exports/revoke': async (h, s, b) => { const r = await h.oversightExports.revoke(s, b); return ok(200, { ...r, drawerUrl: '@oversight/exports/' + r.export.id }); },
+  '/v1/oversight/notifications/read': async (h, s, b) => { const r = await h.oversight.markRead(s, b); return ok(200, { ...r, drawerUrl: '@oversight/notifications/' + r.notification.id }); },
 };
 export { prasadaUrl };
 // CR rules (module 11) open in the Ministry ritual calendar, SN rules (module 12) in Ministry sanitation; HX rules in the pilot rules page.
-function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('AM-') ? ministryAmenityRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }
+function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('TW-') ? ministryTenderRuleUrl(rule, jurisdiction) : rule.startsWith('JH-') ? ministryHeritageRuleUrl(rule, jurisdiction) : rule.startsWith('AM-') ? ministryAmenityRuleUrl(rule, jurisdiction) : rule.startsWith('OV-') ? ministryOversightRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }

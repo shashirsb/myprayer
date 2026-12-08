@@ -69,6 +69,12 @@ import { festivalPolicy } from './festival-policy.ts';
 import { institutionalMinistryPage, institutionalTemplePage, ministryInstitutionsUrl } from './institutional-pages.ts';
 import { institutionalPublicPage } from './institutional-public.ts';
 import { institutionalPolicy, isCapability } from './institutional-policy.ts';
+import { oversightPolicy } from './oversight-policy.ts';
+import { oversightMinistryPage, oversightTemplePage } from './oversight-pages.ts';
+import { tendersPolicy } from './tenders-policy.ts';
+import { tendersMinistryPage, tendersTemplePage } from './tenders-pages.ts';
+import { heritagePolicy } from './heritage-policy.ts';
+import { heritageMinistryPage, heritageTemplePage } from './heritage-pages.ts';
 import { festivalMinistryPage, festivalTemplePage, ministryFestivalsUrl } from './festival-pages.ts';
 import { amenityPolicy } from './amenities-policy.ts';
 import { amenityMinistryPage, amenityTemplePage } from './amenities-pages.ts';
@@ -256,6 +262,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease, sanitationPolicy.permissions.stockReceive, sanitationPolicy.permissions.stockIssue),
       // Festival control (mirrors src/festival.ts overview: readers, marshals and volunteers).
       festivals: !!hospitality && has(...festivalPolicy.permissions.read, festivalPolicy.permissions.staff, festivalPolicy.permissions.report),
+      // Government oversight (mirrors src/oversight-views.ts board: executive officers and temple operations readers).
+      oversight: !!hospitality && has(...oversightPolicy.permissions.templeRead),
+      // Tenders, contracts and works (mirrors src/tenders.ts overview: board readers, bound panel and sanctioners, contractor staff).
+      tenders: !!hospitality && has(...tendersPolicy.permissions.read, tendersPolicy.permissions.evaluate, tendersPolicy.permissions.award, tendersPolicy.permissions.contractor),
+      // Jewellery and heritage (module 15): register readers and ritual recipients.
+      heritage: !!hospitality?.heritage && has(...heritagePolicy.permissions.read, heritagePolicy.permissions.recipient),
       // Pilgrim amenities (mirrors src/amenities-ops.ts overview: readers, supervisors, counter attendants, barbers and priests).
       amenities: !!hospitality && has(...amenityPolicy.permissions.read, amenityPolicy.permissions.supervise, amenityPolicy.permissions.operate, amenityPolicy.permissions.perform),
       // Institutional extensions (module 19; mirrors src/institutional.ts overview: readers of the temple's records).
@@ -281,6 +293,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       sanitation: !!hospitality && active.permissions.some(p => [...sanitationPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       governance: !!hospitality && active.permissions.some(p => [...governancePolicy.permissions.ministry, ...governancePolicy.permissions.officer, governancePolicy.permissions.inspect, governancePolicy.permissions.recommend, 'registry.propose', 'registry.approve'].includes(p)),
       festivals: !!hospitality && active.permissions.some(p => [...festivalPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
+      oversight: !!hospitality && active.permissions.some(p => [...oversightPolicy.permissions.ministryRead, oversightPolicy.permissions.act, oversightPolicy.permissions.close, oversightPolicy.permissions.inspect,
+        oversightPolicy.permissions.exportRequest, oversightPolicy.permissions.exportApprove, 'registry.propose', 'registry.approve'].includes(p)),
+      tenders: !!hospitality && active.permissions.some(p => [...tendersPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
+      heritage: !!hospitality?.heritage && active.permissions.some(p => [...heritagePolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       amenities: !!hospitality && active.permissions.some(p => [...amenityPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       institutions: !!hospitality && active.permissions.some(p => [...institutionalPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
     };
@@ -353,6 +369,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.method === 'GET' && hospitality && registry && path?.startsWith('/v1/public/temples/') && path.endsWith('/institutions')) {
         const code = decodeURIComponent(path.slice('/v1/public/temples/'.length, -'/institutions'.length));
         const result = /^[A-Za-z0-9-]{2,40}$/.test(code) ? await hospitality.institutional.publicView(code) : null;
+        return result ? respond(res, 200, result) : respond(res, 404, { error: 'not_found' });
+      }
+      // Public tender notices (TW-1): published tenders of a temple, no bids, no estimate detail beyond the notice.
+      if (req.method === 'GET' && hospitality && registry && path?.startsWith('/v1/public/temples/') && path.endsWith('/tenders')) {
+        const code = decodeURIComponent(path.slice('/v1/public/temples/'.length, -'/tenders'.length));
+        const result = /^[A-Za-z0-9-]{2,40}$/.test(code) ? await hospitality.tenders.publicView(code) : null;
         return result ? respond(res, 200, result) : respond(res, 404, { error: 'not_found' });
       }
       // Public festival page data (FE-8): published notices, shuttles and accessible routes of a live or approved festival; no contacts, no staff.
@@ -661,8 +683,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (hospitality && a === 'oversight' && caps.oversight && !d) {
+          const routed = await oversightTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
+        if (hospitality && a === 'tenders' && caps.tenders) {
+          const routed = await tendersTemplePage(hospitality, session, name, [b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (hospitality && a === 'amenities' && caps.amenities && !d) {
           const routed = await amenityTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
+        if (hospitality && a === 'heritage' && caps.heritage && !d) {
+          const routed = await heritageTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
@@ -850,9 +887,27 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (a === 'oversight' && !d) {
+          if (!hospitality || !caps.oversight) return notFound();
+          const routed = await oversightMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
+        if (a === 'tenders') {
+          if (!hospitality || !caps.tenders) return notFound();
+          const routed = await tendersMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (a === 'amenities' && !d) {
           if (!hospitality || !caps.amenities) return notFound();
           const routed = await amenityMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
+        if (a === 'heritage' && !d) {
+          if (!hospitality || !caps.heritage) return notFound();
+          const routed = await heritageMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
@@ -945,6 +1000,27 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         return respond(res, 404, { error: 'not_found' });
       }
+      // Government oversight reads (module 18; JSON; the services authorize, scope and audit each read).
+      if (req.method === 'GET' && hospitality && path?.startsWith('/v1/oversight')) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        const ov = hospitality;
+        if (path === '/v1/oversight') return respond(res, 200, await ov.oversightViews.board(session));
+        if (path === '/v1/oversight/dashboard') return respond(res, 200, await ov.oversightViews.dashboard(session));
+        if (path === '/v1/oversight/flags') return respond(res, 200, await ov.oversightViews.list(session, Object.fromEntries(['temple', 'kind', 'status', 'level', 'severity', 'district', 'cleared'].map(x => [x, q.get(x)]))));
+        if (path === '/v1/oversight/flag') return respond(res, 200, await ov.oversightViews.detail(session, q.get('id') ?? ''));
+        if (path === '/v1/oversight/choices') return respond(res, 200, await ov.oversightViews.choices(session, q.get('flag') ?? ''));
+        if (path === '/v1/oversight/visits') return respond(res, 200, await ov.oversightViews.myVisits(session));
+        if (path === '/v1/oversight/visit') return respond(res, 200, await ov.oversightViews.visit(session, q.get('id') ?? ''));
+        if (path === '/v1/oversight/notifications') return respond(res, 200, await ov.oversight.inbox(session));
+        if (path === '/v1/oversight/exports') return respond(res, 200, await ov.oversightExports.list(session));
+        if (path === '/v1/oversight/export') return respond(res, 200, await ov.oversightExports.detail(session, q.get('id') ?? ''));
+        if (path === '/v1/oversight/exports/download') {
+          const file = await ov.oversightExports.download(session, q.get('id') ?? '');
+          res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${file.filename.replace(/[^A-Za-z0-9._-]/g, '-')}"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-export-sha256': file.sha256 });
+          return res.end(file.content);
+        }
+        return respond(res, 404, { error: 'not_found' });
+      }
       // Staff & Governance reads (module 17; JSON; the service authorizes, scopes and audits each read).
       if (req.method === 'GET' && hospitality && (path?.startsWith('/v1/governance') || path?.startsWith('/v1/ministry/governance'))) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
@@ -964,6 +1040,22 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path === '/v1/ministry/governance/cases') return respond(res, 200, await gv.caseWork(session));
         if (path === '/v1/ministry/governance/temple') return respond(res, 200, await gv.ministryTemple(session, q.get('temple') ?? ''));
         return respond(res, 404, { error: 'not_found' });
+      }
+      // Jewellery and heritage reads (JSON; the services authorize, scope and audit each read).
+      if (req.method === 'GET' && hospitality?.heritageOps && path?.startsWith('/v1/heritage')) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        const ho = hospitality.heritageOps;
+        if (path === '/v1/heritage') return respond(res, 200, await ho.overview(session));
+        if (path === '/v1/heritage/item') return respond(res, 200, await ho.item(session, q.get('id') ?? ''));
+        const kind = q.get('kind');
+        if (path === '/v1/heritage/detail' && (kind === 'issue' || kind === 'inspection' || kind === 'discrepancy' || kind === 'coverage' || kind === 'incident')) return respond(res, 200, await ho.detail(session, kind, q.get('id') ?? ''));
+        if (path === '/v1/heritage/choices') return respond(res, 200, await ho.choices(session));
+        if (path === '/v1/heritage/notifications') return respond(res, 200, await ho.notifications(session));
+      }
+      if (req.method === 'GET' && hospitality?.heritageOps && path?.startsWith('/v1/ministry/heritage')) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        if (path === '/v1/ministry/heritage') return respond(res, 200, await hospitality.heritageOps.ministryView(session));
+        if (path === '/v1/ministry/heritage/temple') return respond(res, 200, await hospitality.heritageOps.ministryTemple(session, q.get('id') ?? ''));
       }
       // Festival control reads (JSON; the services authorize, scope and audit each read) and the public festival page (published notices, shuttles, accessible routes).
       if (req.method === 'GET' && hospitality && path?.startsWith('/v1/festival')) {
@@ -996,6 +1088,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const q = new URLSearchParams(req.url?.split('?')[1]);
         if (path === '/v1/ministry/festivals') return respond(res, 200, await hospitality.festivalOps.ministryView(session));
         if (path === '/v1/ministry/festivals/temple') return respond(res, 200, await hospitality.festivalOps.ministryTemple(session, q.get('id') ?? ''));
+      }
+      // Tenders, contracts and works reads (JSON; the services authorize, scope and audit each read).
+      if (req.method === 'GET' && hospitality && (path?.startsWith('/v1/tenders') || path?.startsWith('/v1/works') || path?.startsWith('/v1/ministry/tenders'))) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        if (path === '/v1/tenders') return respond(res, 200, await hospitality.tenders.overview(session));
+        if (path === '/v1/tenders/detail') return respond(res, 200, await hospitality.tenders.detail(session, q.get('id') ?? ''));
+        if (path === '/v1/tenders/vendor') return respond(res, 200, await hospitality.tenders.vendor(session, q.get('id') ?? ''));
+        if (path === '/v1/works/contract') return respond(res, 200, await hospitality.works.contractView(session, q.get('id') ?? ''));
+        if (path === '/v1/ministry/tenders') return respond(res, 200, await hospitality.tenders.ministryView(session));
+        if (path === '/v1/ministry/tenders/temple') return respond(res, 200, await hospitality.tenders.ministryTemple(session, q.get('id') ?? ''));
       }
       // Pilgrim amenities reads (JSON; the services authorize, scope and audit each read).
       if (req.method === 'GET' && hospitality && path?.startsWith('/v1/amenities')) {
@@ -1212,6 +1314,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const ministry = assignmentWorkspace((await access.activeActor(session)).assignment?.role ?? '') === 'ministry';
           reply.body.drawerUrl = ministry ? (kind === 'cases' || kind === 'orders' ? `/ministry/governance/${kind}/${id}` : '/ministry/governance')
             : (kind === 'notifications' || kind === 'inspections' ? '/temple/governance' : `/temple/governance/${kind}/${id}`);
+        }
+        // Oversight records open in the workspace of whoever acted: the temple's board or the Ministry's dashboard.
+        if (typeof reply.body.drawerUrl === 'string' && reply.body.drawerUrl.startsWith('@oversight/')) {
+          const [kind, id] = reply.body.drawerUrl.slice('@oversight/'.length).split('/');
+          const ministry = assignmentWorkspace((await access.activeActor(session)).assignment?.role ?? '') === 'ministry';
+          const root = ministry ? '/ministry/oversight' : '/temple/oversight';
+          reply.body.drawerUrl = !kind ? root : kind === 'notifications' ? (ministry ? root : root + '/inbox') : `${root}/${kind}/${id}`;
         }
         return respond(res, reply.status, reply.body);
       }
@@ -1464,8 +1573,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const body = await json(req);
           const acc = hospitality.accommodation, pr = hospitality.prasada;
           switch (path) {
-            case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: isCapability(change.module) ? ministryInstitutionsUrl : change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : change.module === 'amenities' ? '/ministry/amenities' : ministryHospitalityUrl }); }
-            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: isCapability(change.module) ? ministryInstitutionsUrl : change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : change.module === 'amenities' ? '/ministry/amenities' : ministryHospitalityUrl }); }
+            case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: isCapability(change.module) ? ministryInstitutionsUrl : change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : change.module === 'amenities' ? '/ministry/amenities' : change.module === 'heritage' ? '/ministry/heritage' : change.module === 'tenders' ? '/ministry/tenders' : change.module === 'oversight' ? '/ministry/oversight' : ministryHospitalityUrl }); }
+            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: isCapability(change.module) ? ministryInstitutionsUrl : change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : change.module === 'amenities' ? '/ministry/amenities' : change.module === 'heritage' ? '/ministry/heritage' : change.module === 'tenders' ? '/ministry/tenders' : change.module === 'oversight' ? '/ministry/oversight' : ministryHospitalityUrl }); }
             case '/v1/hospitality/rates': { const rate = await acc.core.proposeRate(session, body); return respond(res, 201, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/hospitality/rates/decide': { const rate = await acc.core.decideRate(session, body); return respond(res, 200, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/accommodation/facilities': return respond(res, 201, { facility: await acc.createFacility(session, body), drawerUrl: accommodationUrl + '/setup' });

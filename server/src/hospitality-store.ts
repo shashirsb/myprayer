@@ -13,7 +13,7 @@ import type { InstAffiliate, InstAnimal, InstApplication, InstCard, InstCourse, 
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
 // Module 19 (Institutional Extensions) adds six opt-in capabilities on the same gate: 'mantapa', 'publications', 'education', 'goshala', 'scholarships'
 // and 'affiliates'; production activation needs every IN rule decided by the department.
-export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates'] as const;
+export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -391,7 +391,7 @@ export type RitualNotification = {
   occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
   // Module 12 (sanitation) shares this notification store and its delivery adapter: `module` marks its notifications (ritual ones have none),
   // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
-  module?: 'sanitation' | 'governance' | 'festival'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
   // Provider delivery receipt (simulated provider: src/sms-simulator.ts) and whether the last failure was permanent (no retry).
   receipt?: { status: 'delivered' | 'undelivered' | 'expired'; at: string; code?: string }; permanentFailure?: true;
@@ -771,6 +771,127 @@ export type StaffBudget = StaffBase & {
   actuals: { code: string; amountMinor: number; source: string; reference: string; by: string; at: string }[];
 };
 
+// ---------------- Government oversight (src/oversight-flags.ts, src/oversight-exports.ts, module 18) ----------------
+// A red flag raised by a configured rule (OV-1) from existing records about one temple. `dedupeKey` (rule kind and subject) is unique among live flags,
+// so a repeated scan or a concurrent one updates the live flag instead of raising another. Escalation moves the flag from the temple's executive
+// officer (level 0) to the district officers (1) and the state officers (2). Never deleted.
+export type OvFlag = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; kind: string; dedupeKey: string; live?: true;
+  subject: { kind: string; id?: string; number?: string }; severity: 'high' | 'medium'; status: 'open' | 'responded' | 'closed' | 'dismissed';
+  level: 0 | 1 | 2; levelSince: string; responseDueOn: string; detectedOn: string; detectedAt: string; lastSeenAt: string; occurrences: number; clearedAt?: string;
+  facts: Record<string, string | number | boolean>; recurrenceOf?: string;
+  acknowledgements: { by: string; role: string; at: string; level: number }[];
+  responses: { by: string; role: string; at: string; level: number; text: string }[]; returns: { by: string; role: string; at: string; note: string }[];
+  escalations: { at: string; from: number; to: number; reason: 'no_response' | 'manual'; by?: string; note?: string }[];
+  closure?: { by: string; role: string; at: string; outcome: 'resolved' | 'dismissed'; note: string; authorityReference?: string };
+  remediationIds: string[]; visitIds: string[]; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// One remediation step of a flag: raised by an officer or planned by the temple, reported done by the temple and verified or returned by an independent
+// inspector's follow-up visit.
+export type OvRemediation = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; flagId: string; flagNumber: string; requestKey: string;
+  text: string; dueOn: string; status: 'open' | 'reported' | 'verified'; createdBy: string; createdRole: string; createdAt: string; createdLevel: number;
+  reports: { by: string; role: string; at: string; text: string }[]; returns: { by: string; role: string; at: string; note: string; visitId: string }[];
+  verification?: { by: string; role: string; at: string; note: string; visitId: string }; overdueNotified?: true; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// A follow-up inspection visit scheduled against a flag (and some of its remediation steps), recorded with per-step results.
+export type OvVisit = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; flagId: string; flagNumber: string; requestKey: string;
+  scheduledOn: string; inspector: string; remediationIds: string[]; status: 'scheduled' | 'done' | 'missed' | 'cancelled'; scheduledBy: string; scheduledAt: string;
+  outcome?: 'satisfactory' | 'partial' | 'unsatisfactory'; note?: string; recordedBy?: string; recordedAt?: string; results?: { remediation: string; result: 'verified' | 'returned' }[];
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// A controlled evidence export: requested with a purpose, approved by an independent officer, generated once from records in the requester's scope and
+// downloaded only by the requester within the expiry and download limits. The generated content is kept so the checksum can be verified.
+export type OvExport = {
+  id: string; number: string; seq: number; stateScope: string; scopeJurisdiction?: string; requestKey: string; exportKind: 'flags' | 'remediations' | 'evidence';
+  filters: { from?: string; to?: string; temple?: string; flagKind?: string; status?: string }; purpose: string;
+  status: 'requested' | 'approved' | 'rejected' | 'generated' | 'revoked'; requestedBy: string; requestedRole: string; requestedAt: string;
+  decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string }; expiresAt?: string; maxDownloads: number;
+  downloads: { at: string; by: string; sha256: string; rows: number }[];
+  generated?: { at: string; rows: number; bytes: number; sha256: string; columns: string[]; truncated: boolean; content: string };
+  revoked?: { by: string; at: string; note: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// ---------------- Tenders, Contracts & Works (src/tenders.ts, src/works.ts; module 16) ----------------
+// A vendor in one temple's register ({registry code}/VEN/000001): verified by a different person before it can bid (TW-2); debarment with an
+// authority instrument and an end date.
+export type TenderVendor = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; name: string; registrationRef: string; categories: string[]; city: string;
+  status: 'pending' | 'verified' | 'rejected'; registeredBy: string; registeredAt: string;
+  verification?: { by: string; at: string; outcome: 'verified' | 'rejected'; note: string; authorityReference: string };
+  debarment?: { from: string; until: string; reason: string; by: string; at: string; authorityReference: string; liftedBy?: string; liftedAt?: string; liftReason?: string };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type TenderItem = { code: string; description: string; unit: string; quantity: number; estimateRateMinor: number };
+export type TenderStatus = 'draft' | 'routed' | 'sanctioned' | 'published' | 'opened' | 'evaluated' | 'awarded' | 'cancelled';
+export type TenderSignature = { by: string; at: string; reason: string; authorityReference: string };
+export type TenderRank = { bidId: string; bidNumber: string; vendorId: string; vendorName: string; totalMinor: number; qualified: boolean; votes: { qualified: number; not: number }; rank?: number; abnormallyLow: boolean };
+// A tender of one temple ({registry code}/TND/000001, temple-unique code). `code` is the case binding of the evaluation panel and the procurement
+// sanctioners (tender.evaluate and tender.award are case actions) and the work binding of the contractor's staff on the resulting contract.
+//   draft ─► routed ─► sanctioned ─► published (corrigenda) ─► opened ─► evaluated ─► awarded ─► contract
+//     └──────────┴────────┴─── cancelled (with a reason) ◄───────┴──────────┘ (an award rejected by a signer cancels for retender)
+export type Tender = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; code: string; title: string; category: string; scope: string;
+  items: TenderItem[]; estimateMinor: number; emdMinor: number; bidDueAt: string; status: TenderStatus;
+  draftedBy: string; draftedAt: string; routedBy?: string; routedAt?: string;
+  sanction?: { by: string; at: string; reason: string; authorityReference: string };
+  publication?: { by: string; at: string; portalReference?: string; bidDays: number };
+  corrigenda: { n: number; by: string; at: string; reason: string; previousDueAt: string; newDueAt: string }[];
+  opening?: { by: string; at: string; present: string[]; bids: number };
+  conflicts: { personId: string; conflicted: boolean; note: string; at: string }[];
+  evaluations: { personId: string; bidId: string; qualified: boolean; reason: string; at: string }[];
+  report?: { by: string; at: string; checksum: string; ranking: TenderRank[]; recommended?: { bidId: string; vendorId: string; vendorName: string; totalMinor: number }; evaluators: string[]; lowCompetition: boolean };
+  award?: { status: 'pending' | 'approved' | 'rejected'; bidId: string; vendorId: string; vendorName: string; valueMinor: number; required: number; signatures: TenderSignature[]; justification?: string;
+    number?: string; decidedAt?: string; rejection?: TenderSignature };
+  cancelled?: { by: string; at: string; reason: string };
+  contractId?: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// A sealed bid ({registry code}/BID/000001): quotes stay hidden from every read until the tender is opened (TW-3, TW-4). One live bid per vendor.
+export type TenderBid = {
+  id: string; institution: string; jurisdiction?: string; tenderId: string; tenderNumber: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  vendorId: string; vendorName: string; vendorRef: string; rates: { code: string; rateMinor: number }[]; totalMinor: number; emdReference: string; emdMinor: number;
+  receivedAt: string; receivedBy: string; status: 'received' | 'withdrawn'; live?: true; withdrawal?: { by: string; at: string; reason: string };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type WorksItem = { code: string; description: string; unit: string; quantity: number; rateMinor: number; originalQuantity: number; extra?: boolean };
+export type WorksMilestone = { id: string; name: string; dueDay: string; weight: number; status: 'open' | 'claimed' | 'certified'; progress: number;
+  progressBy?: string; progressAt?: string; progressNote?: string; claimedBy?: string; claimedAt?: string; certifiedBy?: string; certifiedAt?: string; authorityReference?: string };
+// A works contract ({registry code}/WC/000001) from an awarded tender: the award's vendor, items, rates and value (TW-7), versioned by amendments.
+//   draft ─► (vendor acceptance) ─► active ─► completed (completion certificate; defect liability period) ─► closed (retention released)
+export type WorksContract = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprintKey?: string; tenderId: string; tenderNumber: string; workRef: string;
+  vendorId: string; vendorName: string; vendorRef: string; title: string; items: WorksItem[]; originalValueMinor: number; valueMinor: number;
+  startDay: string; endDay: string; originalEndDay: string; securityReference: string; securityMinor: number; milestones: WorksMilestone[]; assetNumber?: string;
+  status: 'draft' | 'active' | 'completed' | 'closed'; draftedBy: string; draftedAt: string;
+  acceptance?: { signatory: string; signRef: string; by: string; at: string };
+  execution?: { by: string; at: string; reason: string; authorityReference: string };
+  completion?: { by: string; at: string; day: string; note: string; authorityReference: string; dlpUntil: string };
+  closure?: { by: string; at: string; note: string };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type WorksAmendment = {
+  id: string; institution: string; jurisdiction?: string; contractId: string; contractNumber: string; number: string; seq: number; requestKey: string;
+  kind: 'time' | 'quantity' | 'item'; itemCode?: string; quantity?: number; rateMinor?: number; description?: string; unit?: string; newEndDay?: string; deltaMinor: number; extensionDays: number;
+  reason: string; status: 'pending' | 'approved' | 'rejected'; pending?: true; proposedBy: string; proposedAt: string; baseVersion: number;
+  decision?: { by: string; at: string; reason: string; authorityReference: string }; synthetic?: boolean;
+};
+export type WorksMeasurement = {
+  id: string; institution: string; jurisdiction?: string; contractId: string; contractNumber: string; number: string; seq: number; requestKey: string;
+  itemCode: string; day: string; location: string; quantity: number; rateMinor: number; certifiedQuantity?: number; valueMinor: number;
+  status: 'recorded' | 'acknowledged' | 'certified' | 'rejected' | 'billed'; recordedBy: string; recordedAt: string; acknowledgedBy?: string; acknowledgedAt?: string;
+  check?: { by: string; at: string; outcome: 'certified' | 'rejected'; note: string; authorityReference: string }; billId?: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// A running or final bill ({registry code}/WB/000001). Running: every certified, unbilled measurement at the time, less retention (TW-11). Final:
+// the retention held, after the defect liability period. Paid through the payout seam (simulated), idempotent by bill.
+export type WorksBill = {
+  id: string; institution: string; jurisdiction?: string; contractId: string; contractNumber: string; vendorName: string; number: string; seq: number; requestKey: string;
+  kind: 'running' | 'final'; measurementIds: string[]; grossMinor: number; retentionMinor: number; netMinor: number;
+  status: 'recorded' | 'approved' | 'rejected' | 'paid' | 'payout_failed'; recordedBy: string; recordedAt: string;
+  decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
+  payout?: { releasedBy: string; releasedAt: string; attempts: number; reference?: string; paidAt?: string; lastError?: string };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -793,6 +914,8 @@ export type Kinds = {
   staffOrg: StaffOrg; staffDelegations: StaffDelegation; staffWorkers: StaffWorker; staffShifts: StaffShift; staffAttendance: StaffAttendance; staffPayroll: StaffPayrollExport; staffBudgets: StaffBudget;
   festivals: Festival; festivalShifts: FestivalShift; festivalStaffDays: FestivalStaffDay; festivalCounts: FestivalCount; festivalActions: FestivalAction; festivalIncidents: FestivalIncident;
   festivalNotices: FestivalNotice; festivalRequests: FestivalRequest; festivalDepartures: FestivalDeparture; festivalReviews: FestivalReview;
+  ovFlags: OvFlag; ovRemediations: OvRemediation; ovVisits: OvVisit; ovExports: OvExport;
+  tenderVendors: TenderVendor; tenders: Tender; tenderBids: TenderBid; worksContracts: WorksContract; worksAmendments: WorksAmendment; worksMeasurements: WorksMeasurement; worksBills: WorksBill;
   amenityPoints: AmenityPoint; amenityDeposits: AmenityDeposit; amenityHandovers: AmenityHandover; amenityVisits: AmenityVisit; amenitySlots: AmenitySlot; amenityAppointments: AmenityAppointment;
   amenityVehicles: AmenityVehicle; amenityServices: AmenityService; amenityServiceDays: AmenityServiceDay; amenityServiceBookings: AmenityServiceBooking; amenityRoutes: AmenityRoute;
   instHalls: InstHall; instHallDays: InstHallDay; instProgrammes: InstProgramme; instPublications: InstPublication; instCourses: InstCourse; instEnrolments: InstEnrolment; instSessions: InstSession;
@@ -816,6 +939,8 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   staffOrg: 'id', staffDelegations: 'id', staffWorkers: 'id', staffShifts: 'id', staffAttendance: 'id', staffPayroll: 'id', staffBudgets: 'id',
   festivals: 'id', festivalShifts: 'id', festivalStaffDays: 'key', festivalCounts: 'id', festivalActions: 'id', festivalIncidents: 'id', festivalNotices: 'id', festivalRequests: 'id',
   festivalDepartures: 'key', festivalReviews: 'id',
+  ovFlags: 'id', ovRemediations: 'id', ovVisits: 'id', ovExports: 'id',
+  tenderVendors: 'id', tenders: 'id', tenderBids: 'id', worksContracts: 'id', worksAmendments: 'id', worksMeasurements: 'id', worksBills: 'id',
   amenityPoints: 'id', amenityDeposits: 'id', amenityHandovers: 'id', amenityVisits: 'id', amenitySlots: 'key', amenityAppointments: 'id', amenityVehicles: 'id', amenityServices: 'id',
   amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id',
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
@@ -928,6 +1053,20 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   festivalRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   festivalDepartures: [['key']],
   festivalReviews: [['id'], ['festivalId'], ['institution', 'requestKey']],
+  // Module 18: flag numbers per temple; one live flag per temple and dedupe key; request keys per temple (export numbers and keys per state scope).
+  ovFlags: [['id'], ['institution', 'number'], ['institution', 'dedupeKey', 'live']],
+  ovRemediations: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  ovVisits: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  ovExports: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey']],
+  // Module 16: numbers and request keys per temple; a vendor registration reference and a tender code once per temple; one live bid per vendor and
+  // tender; one contract per tender; one pending amendment per contract.
+  tenderVendors: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'registrationRef']],
+  tenders: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
+  tenderBids: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['tenderId', 'vendorId', 'live']],
+  worksContracts: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['tenderId']],
+  worksAmendments: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['contractId', 'pending']],
+  worksMeasurements: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  worksBills: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   // Module 14: point codes, numbers and request keys per temple; a rack holds one deposit at a time; one open handover per point; a vehicle is parked
   // once per lot; one appointment slot and one service day record each; one current published route revision per code.
   amenityPoints: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],

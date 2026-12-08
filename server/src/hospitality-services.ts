@@ -28,6 +28,16 @@ import { makeStaffing } from './staffing.ts';
 import { makeFestival } from './festival.ts';
 import { makeFestivalOps } from './festival-ops.ts';
 import { makeFestivalReview } from './festival-review.ts';
+import { makeOversight, makeOversightContext } from './oversight-flags.ts';
+import { makeOversightViews } from './oversight-views.ts';
+import { makeOversightExports } from './oversight-exports.ts';
+import { makeTenders } from './tenders.ts';
+import type { PortalSeam } from './tenders.ts';
+import { makeWorks } from './works.ts';
+import { makeHeritage } from './heritage.ts';
+import { makeHeritageOps } from './heritage-ops.ts';
+import type { HeritageInsurer } from './heritage-insurer.ts';
+import type { FundStore } from './funds-store.ts';
 import { makeAmenities } from './amenities.ts';
 import { makeAmenityOps } from './amenities-ops.ts';
 import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
@@ -75,6 +85,11 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   ritualBookings?: RitualBookingLink; ritualDelivery?: RitualDelivery;
   // Module 19 (institutional extensions): the simulated scholarship payout rail and link checker (development and tests: built-in simulators; none in production).
   institutionalPayout?: InstitutionalOptions['payout']; institutionalLinkCheck?: InstitutionalOptions['linkCheck'];
+  // Module 16: the e-procurement portal seam (development and tests: the in-process simulator; none configured in production) and the workforce reads (panel and sanctioners).
+  tenderPortal?: PortalSeam;
+  // Module 15 (Jewellery & Heritage): the fund-collection store that holds the valuables register it extends (heritage is off without it) and the
+  // simulated insurer (development only; no insurer is configured in production).
+  heritageFunds?: FundStore; heritageInsurer?: HeritageInsurer;
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -106,6 +121,18 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const institutional = makeInstitutional(institutionalContext);
   const mantapa = makeMantapa(institutionalContext), content = makeContent(institutionalContext), education = makeEducation(institutionalContext);
   const goshala = makeGoshala(institutionalContext), scholarships = makeScholarships(institutionalContext);
+  // Module 18: government oversight (red flags, escalation, remediation and follow-up visits, dashboards, controlled exports).
+  const oversightCtx = makeOversightContext(store, access, { ...base, delivery: options.ritualDelivery });
+  const oversight = makeOversight(oversightCtx);
+  const oversightViews = makeOversightViews(oversightCtx, oversight);
+  const oversightExports = makeOversightExports(oversightCtx);
+  // Module 16: Tenders, Contracts & Works (vendors, tenders, sealed bids, evaluation, award, contracts, amendments, milestones, measurement, bills).
+  const tenders = makeTenders(store, access, { ...base, portal: options.tenderPortal, payout: options.sanitationPayout });
+  const works = makeWorks(tenders.ctx);
+  // Module 15: Jewellery & Heritage extends the fund-collection valuables register (src/heritage.ts, src/heritage-ops.ts).
+  const heritage = options.heritageFunds ? makeHeritage(options.heritageFunds, access, { clock: options.clock, registry: options.registry, hospitality: store, production: options.production,
+    workforce: options.workforce, insurer: options.production ? undefined : options.heritageInsurer, evidenceLog: options.evidenceLog }) : undefined;
+  const heritageOps = heritage ? makeHeritageOps(heritage.ctx) : undefined;
   // Module 14: Pilgrim Amenities (deposits with claim tokens, bathing and rest, tonsure, parking, vehicle services, routes).
   const amenities = makeAmenities(store, access, base);
   const amenityOps = makeAmenityOps(amenities.ctx);
@@ -135,6 +162,12 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     festival, festivalOps, festivalReview, amenities, amenityOps,
     // Module 19: Institutional Extensions.
     institutional, mantapa, content, education, goshala, scholarships,
+    // Module 18: government oversight.
+    oversight, oversightViews, oversightExports,
+    // Module 16: Tenders, Contracts & Works.
+    tenders, works,
+    // Module 15: Jewellery & Heritage.
+    heritage, heritageOps,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
@@ -147,8 +180,10 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep() };
       const festivalWork = await festivalOps.sweep();
       const institutionalWork = await institutional.sweep();
+      const oversightWork = await oversight.sweep();
       const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));
-      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, institutional: institutionalWork };
+      const heritageWork = heritageOps ? await heritageOps.sweep() : null;
+      return { heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork };
     },
   };
 }

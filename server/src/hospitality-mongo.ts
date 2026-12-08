@@ -39,7 +39,10 @@ export const hospitalityCollections: Record<Kind, string> = {
   instEnrolments: 'institutional_enrolments', instSessions: 'institutional_sessions', instAnimals: 'institutional_animals', instFeed: 'institutional_feed', instProduce: 'institutional_produce',
   instSponsorships: 'institutional_sponsorships', instSchemes: 'institutional_schemes', instApplications: 'institutional_applications', instAffiliates: 'institutional_affiliates',
   instCards: 'institutional_public_cards', instJournal: 'institutional_journal',
+  ovFlags: 'oversight_flags', ovRemediations: 'oversight_remediations', ovVisits: 'oversight_visits', ovExports: 'oversight_exports',
   festivalIncidents: 'festival_incidents', festivalNotices: 'festival_notices', festivalRequests: 'festival_sanitation_requests', festivalDepartures: 'festival_departures', festivalReviews: 'festival_reviews',
+  tenderVendors: 'tender_vendors', tenders: 'tenders', tenderBids: 'tender_bids', worksContracts: 'works_contracts', worksAmendments: 'works_amendments',
+  worksMeasurements: 'works_measurements', worksBills: 'works_bills',
   amenityPoints: 'amenity_points', amenityDeposits: 'amenity_deposits', amenityHandovers: 'amenity_handovers', amenityVisits: 'amenity_visits', amenitySlots: 'amenity_tonsure_slots',
   amenityAppointments: 'amenity_tonsure_appointments', amenityVehicles: 'amenity_parking_passes', amenityServices: 'amenity_vehicle_services', amenityServiceDays: 'amenity_vehicle_service_days',
   amenityServiceBookings: 'amenity_vehicle_service_bookings', amenityRoutes: 'amenity_routes',
@@ -93,6 +96,11 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('instFeed').createIndex({ institution: 1, day: 1 }), coll('instProduce').createIndex({ institution: 1, day: 1 }), coll('instSponsorships').createIndex({ institution: 1, to: 1 }),
     coll('instApplications').createIndex({ schemeId: 1, status: 1 }), coll('instApplications').createIndex({ institution: 1, status: 1 }), coll('instCards').createIndex({ institution: 1, status: 1 }),
     coll('instCards').createIndex({ sourceId: 1, status: 1 }), coll('instJournal').createIndex({ institution: 1, businessDay: 1 }), coll('instAffiliates').createIndex({ institution: 1, reviewDue: 1 }),
+    coll('ovFlags').createIndex({ institution: 1, status: 1 }), coll('ovFlags').createIndex({ stateScope: 1, jurisdiction: 1, status: 1 }), coll('ovRemediations').createIndex({ flagId: 1 }),
+    coll('ovRemediations').createIndex({ institution: 1, status: 1, dueOn: 1 }), coll('ovVisits').createIndex({ flagId: 1 }), coll('ovVisits').createIndex({ institution: 1, status: 1, scheduledOn: 1 }),
+    coll('ovExports').createIndex({ stateScope: 1, requestedBy: 1 }),
+    coll('tenders').createIndex({ institution: 1, status: 1 }), coll('tenderBids').createIndex({ tenderId: 1, status: 1 }), coll('worksContracts').createIndex({ institution: 1, status: 1 }),
+    coll('worksMeasurements').createIndex({ contractId: 1, status: 1 }), coll('worksBills').createIndex({ contractId: 1, status: 1 }), coll('worksAmendments').createIndex({ contractId: 1 }),
   ]);
   const transaction = transactionRunner(db);
   const byKey = <K extends Kind>(kind: K, key: string) => ({ [keyField[kind]]: key });
