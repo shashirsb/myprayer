@@ -31,6 +31,8 @@ import { makeFestivalReview } from './festival-review.ts';
 import { makeTenders } from './tenders.ts';
 import type { PortalSeam } from './tenders.ts';
 import { makeWorks } from './works.ts';
+import { makeAmenities } from './amenities.ts';
+import { makeAmenityOps } from './amenities-ops.ts';
 import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
@@ -98,6 +100,9 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   // Module 16: Tenders, Contracts & Works (vendors, tenders, sealed bids, evaluation, award, contracts, amendments, milestones, measurement, bills).
   const tenders = makeTenders(store, access, { ...base, portal: options.tenderPortal, payout: options.sanitationPayout });
   const works = makeWorks(tenders.ctx);
+  // Module 14: Pilgrim Amenities (deposits with claim tokens, bathing and rest, tonsure, parking, vehicle services, routes).
+  const amenities = makeAmenities(store, access, base);
+  const amenityOps = makeAmenityOps(amenities.ctx);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
     accommodation, prasada, payments, guestIds,
@@ -121,7 +126,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.
-    festival, festivalOps, festivalReview,
+    festival, festivalOps, festivalReview, amenities, amenityOps,
     // Module 16: Tenders, Contracts & Works.
     tenders, works,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
@@ -135,7 +140,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const sanitationPayouts = await sanitationContracts.sweep();
       const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep() };
       const festivalWork = await festivalOps.sweep();
-      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork };
+      const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));
+      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork };
     },
   };
 }

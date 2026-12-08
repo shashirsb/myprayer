@@ -38,6 +38,9 @@ export const hospitalityCollections: Record<Kind, string> = {
   festivalIncidents: 'festival_incidents', festivalNotices: 'festival_notices', festivalRequests: 'festival_sanitation_requests', festivalDepartures: 'festival_departures', festivalReviews: 'festival_reviews',
   tenderVendors: 'tender_vendors', tenders: 'tenders', tenderBids: 'tender_bids', worksContracts: 'works_contracts', worksAmendments: 'works_amendments',
   worksMeasurements: 'works_measurements', worksBills: 'works_bills',
+  amenityPoints: 'amenity_points', amenityDeposits: 'amenity_deposits', amenityHandovers: 'amenity_handovers', amenityVisits: 'amenity_visits', amenitySlots: 'amenity_tonsure_slots',
+  amenityAppointments: 'amenity_tonsure_appointments', amenityVehicles: 'amenity_parking_passes', amenityServices: 'amenity_vehicle_services', amenityServiceDays: 'amenity_vehicle_service_days',
+  amenityServiceBookings: 'amenity_vehicle_service_bookings', amenityRoutes: 'amenity_routes',
 };
 const hidden = { projection: { _id: 0 } };
 
@@ -71,6 +74,9 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('sanitationActions').createIndex({ institution: 1, status: 1 }), coll('sanitationActions').createIndex({ roundId: 1 }), coll('sanitationActions').createIndex({ workOrderId: 1 }, { sparse: true }),
     coll('sanitationEvidence').createIndex({ roundId: 1, status: 1 }), coll('sanitationInvoices').createIndex({ institution: 1, status: 1 }), coll('sanitationInvoices').createIndex({ status: 1, 'payout.nextAttemptAt': 1 }),
     coll('sanitationMoves').createIndex({ itemId: 1, at: 1 }), coll('sanitationMoves').createIndex({ roundId: 1 }, { sparse: true }), coll('sanitationReadings').createIndex({ sensorId: 1, seq: -1 }),
+    coll('amenityPoints').createIndex({ institution: 1, kind: 1 }), coll('amenityDeposits').createIndex({ pointId: 1, status: 1 }), coll('amenityDeposits').createIndex({ institution: 1, status: 1 }),
+    coll('amenityVisits').createIndex({ pointId: 1, inside: 1 }), coll('amenityAppointments').createIndex({ pointId: 1, day: 1 }), coll('amenityAppointments').createIndex({ institution: 1, status: 1 }),
+    coll('amenityVehicles').createIndex({ pointId: 1, status: 1 }), coll('amenityServiceBookings').createIndex({ serviceId: 1, day: 1 }), coll('amenityHandovers').createIndex({ pointId: 1, createdAt: -1 }),
     coll('festivals').createIndex({ institution: 1, status: 1 }), coll('festivalShifts').createIndex({ festivalId: 1, day: 1 }), coll('festivalCounts').createIndex({ festivalId: 1, zone: 1, at: -1 }),
     coll('festivalIncidents').createIndex({ festivalId: 1, status: 1 }), coll('festivalIncidents').createIndex({ institution: 1, status: 1 }), coll('festivalNotices').createIndex({ festivalId: 1, topic: 1 }),
     coll('festivalRequests').createIndex({ festivalId: 1, status: 1 }), coll('festivalDepartures').createIndex({ festivalId: 1 }), coll('festivalActions').createIndex({ festivalId: 1, at: -1 }),

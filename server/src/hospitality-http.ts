@@ -11,6 +11,7 @@ import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } fr
 import { actionUrl, areaUrl, checklistUrl, ministrySanitationRuleUrl, roundUrl, sanitationInboxUrl } from './sanitation-pages.ts';
 import { festivalInboxUrl, festivalPanelUrl, festivalUrl, ministryFestivalRuleUrl } from './festival-pages.ts';
 import { contractPanelUrl, contractUrl, newTenderUrl, tenderPanelUrl, tenderUrl, tendersUrl, vendorUrl as tenderVendorUrl, ministryTenderRuleUrl } from './tenders-pages.ts';
+import { amenitiesUrl, amenityPanelUrl, amenityPointUrl, amenityRoutesUrl, amenityServicesUrl, ministryAmenityRuleUrl } from './amenities-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
 
 export const housekeepingUrl = '/temple/accommodation/housekeeping';
@@ -280,7 +281,45 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/works/bills': async (h, s, b) => { const r = await h.works.recordBill(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: contractPanelUrl(r.bill.contractId, 'bills') }); },
   '/v1/works/bills/decide': async (h, s, b) => { const r = await h.works.decideBill(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.bill.contractId, 'bills') }); },
   '/v1/works/bills/release': async (h, s, b) => { const r = await h.works.release(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.bill.contractId, 'bills') }); },
+  // Pilgrim amenities (module 14): points and fees, deposits with claim tokens and custody handover, bathing and rest, tonsure, parking, vehicle services, routes.
+  '/v1/amenities/points': async (h, s, b) => { const r = await h.amenities.registerPoint(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityPointUrl(r.point.id) }); },
+  '/v1/amenities/points/update': async (h, s, b) => { const r = await h.amenities.updatePoint(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.point.id, 'settings') }); },
+  '/v1/amenities/points/status': async (h, s, b) => { const r = await h.amenities.setStatus(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.point.id, 'settings') }); },
+  '/v1/amenities/fees': async (h, s, b) => { const r = await h.amenities.proposeFee(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.point.id, 'fees') }); },
+  '/v1/amenities/fees/decide': async (h, s, b) => { const r = await h.amenities.decideFee(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.point.id, 'fees') }); },
+  '/v1/amenities/barbers': async (h, s, b) => { const r = await h.amenities.setBarbers(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.point.id, 'barbers') }); },
+  '/v1/amenities/custody': async (h, s, b) => { const r = await h.amenities.takeCharge(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.point.id, 'custody') }); },
+  '/v1/amenities/deposits': async (h, s, b) => { const r = await h.amenities.deposit(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityPanelUrl(r.deposit.pointId, 'issued', { deposit: r.deposit.id }) }); },
+  '/v1/amenities/deposits/return': async (h, s, b) => { const r = await h.amenities.reclaim(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.deposit.pointId, 'return') }); },
+  '/v1/amenities/deposits/lost': async (h, s, b) => { const r = await h.amenities.claimLost(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.deposit.pointId, 'lost', { deposit: r.deposit.id }) }); },
+  '/v1/amenities/deposits/lost/decide': async (h, s, b) => { const r = await h.amenities.decideLost(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.deposit.pointId, 'lost', { deposit: r.deposit.id }) }); },
+  '/v1/amenities/deposits/disposal': async (h, s, b) => { const r = await h.amenities.proposeDisposal(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.deposit.pointId, 'unclaimed') }); },
+  '/v1/amenities/deposits/disposal/decide': async (h, s, b) => { const r = await h.amenities.decideDisposal(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.deposit.pointId, 'unclaimed') }); },
+  '/v1/amenities/handovers': async (h, s, b) => { const r = await h.amenities.handover(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityPanelUrl(r.handover.pointId, 'custody') }); },
+  '/v1/amenities/handovers/accept': async (h, s, b) => { const r = await h.amenities.acceptHandover(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.handover.pointId, 'custody') }); },
+  '/v1/amenities/handovers/cancel': async (h, s, b) => { const r = await h.amenities.cancelHandover(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.handover.pointId, 'custody') }); },
+  '/v1/amenities/handovers/takeover': async (h, s, b) => { const r = await h.amenities.takeover(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.handover.pointId, 'custody') }); },
+  '/v1/amenities/handovers/resolve': async (h, s, b) => { const r = await h.amenities.resolveHandover(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.handover.pointId, 'custody') }); },
+  '/v1/amenities/visits': async (h, s, b) => { const r = await h.amenityOps.visits.enter(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityPanelUrl(r.visit.pointId, 'visits') }); },
+  '/v1/amenities/visits/exit': async (h, s, b) => { const r = await h.amenityOps.visits.exit(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.visit.pointId, 'visits') }); },
+  '/v1/amenities/tonsure': async (h, s, b) => { const r = await h.amenityOps.tonsure.book(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityPanelUrl(r.appointment.pointId, 'tonsure', { day: r.appointment.day }) }); },
+  '/v1/amenities/tonsure/check-in': async (h, s, b) => { const r = await h.amenityOps.tonsure.checkIn(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.appointment.pointId, 'tonsure', { day: r.appointment.day }) }); },
+  '/v1/amenities/tonsure/complete': async (h, s, b) => { const r = await h.amenityOps.tonsure.complete(s, b); return ok(200, { ...r, drawerUrl: amenitiesUrl + '/work' }); },
+  '/v1/amenities/tonsure/cancel': async (h, s, b) => { const r = await h.amenityOps.tonsure.cancel(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.appointment.pointId, 'tonsure', { day: r.appointment.day }) }); },
+  '/v1/amenities/parking': async (h, s, b) => { const r = await h.amenityOps.parking.park(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityPanelUrl(r.pass.pointId, 'parking') }); },
+  '/v1/amenities/parking/exit': async (h, s, b) => { const r = await h.amenityOps.parking.unpark(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.pass.pointId, 'parking') }); },
+  '/v1/amenities/parking/lost': async (h, s, b) => { const r = await h.amenityOps.parking.claimLostPass(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.pass.pointId, 'parking') }); },
+  '/v1/amenities/parking/lost/decide': async (h, s, b) => { const r = await h.amenityOps.parking.decideLostPass(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.pass.pointId, 'parking') }); },
+  '/v1/amenities/services': async (h, s, b) => { const r = await h.amenityOps.services.proposeService(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityServicesUrl }); },
+  '/v1/amenities/services/decide': async (h, s, b) => { const r = await h.amenityOps.services.decideService(s, b); return ok(200, { ...r, drawerUrl: amenityServicesUrl }); },
+  '/v1/amenities/services/withdraw': async (h, s, b) => { const r = await h.amenityOps.services.withdrawService(s, b); return ok(200, { ...r, drawerUrl: amenityServicesUrl }); },
+  '/v1/amenities/services/bookings': async (h, s, b) => { const r = await h.amenityOps.services.book(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityPanelUrl(r.booking.pointId, 'vehicle') }); },
+  '/v1/amenities/services/bookings/complete': async (h, s, b) => { const r = await h.amenityOps.services.complete(s, b); return ok(200, { ...r, drawerUrl: amenitiesUrl + '/work' }); },
+  '/v1/amenities/services/bookings/cancel': async (h, s, b) => { const r = await h.amenityOps.services.cancel(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.booking.pointId, 'vehicle') }); },
+  '/v1/amenities/routes': async (h, s, b) => { const r = await h.amenityOps.routes.draft(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityRoutesUrl }); },
+  '/v1/amenities/routes/publish': async (h, s, b) => { const r = await h.amenityOps.routes.publish(s, b); return ok(200, { ...r, drawerUrl: amenityRoutesUrl }); },
+  '/v1/amenities/routes/withdraw': async (h, s, b) => { const r = await h.amenityOps.routes.withdraw(s, b); return ok(200, { ...r, drawerUrl: amenityRoutesUrl }); },
 };
 export { prasadaUrl };
 // CR rules (module 11) open in the Ministry ritual calendar, SN rules (module 12) in Ministry sanitation; HX rules in the pilot rules page.
-function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('TW-') ? ministryTenderRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }
+function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('AM-') ? ministryAmenityRuleUrl(rule, jurisdiction) : rule.startsWith('TW-') ? ministryTenderRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }
