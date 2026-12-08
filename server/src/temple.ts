@@ -45,7 +45,7 @@ export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: bool
   // Pilgrim amenities (module 14).
   amenities?: boolean;
   // Jewellery & Heritage (module 15).
-  heritage?: boolean; tenders?: boolean };
+  heritage?: boolean; tenders?: boolean; institutions?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -100,6 +100,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Ritual calendar', icon: 'calendar', href: '/temple/rituals', match: ['/temple/rituals'] });
   if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'overview', href: '/temple/governance', match: ['/temple/governance'] });
   if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'overview', href: '/temple/staffing', match: ['/temple/staffing'] });
+  if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'overview', href: '/temple/institutions', match: ['/temple/institutions'] });
   if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'audit', href: '/temple/oversight', match: ['/temple/oversight'] });
   if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', href: '/temple/tenders', match: ['/temple/tenders'] });
   if (caps.heritage) nav.push({ id: 'heritage', label: 'Jewellery and heritage', icon: 'finance', href: '/temple/heritage', match: ['/temple/heritage'] });
@@ -193,6 +194,10 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   if (caps.sanitation) {
     cards.push({ id: 'sanitation', href: '/temple/sanitation', title: 'Cleanliness and sanitation', description: 'Cleaning areas and versioned checklists, scheduled rounds, independent inspection, corrective actions, reinspection and escalation.', icon: 'clean' });
     steps.push(['/temple/sanitation', 'Keep the temple clean', 'Schedule rounds, record them item by item, inspect independently and close every failure with a corrective action and a reinspection.']);
+  }
+  if (caps.institutions) {
+    cards.push({ id: 'institutions', icon: 'overview', href: '/temple/institutions', title: 'Temple institutions', description: 'Opt-in kalyana mantapa and programmes, publications and media, religious education, goshala, scholarships and links to affiliated hospitals or charities, with independent public publishing.' });
+    steps.push(['/temple/institutions', 'Run temple institutions', 'Set up the capabilities the Ministry has activated, record the work and publish approved public cards.']);
   }
   if (caps.oversight) {
     cards.push({ id: 'oversight', href: '/temple/oversight', title: 'Government oversight', description: 'Red flags the department has raised about the temple, your responses, remediation steps and follow-up visits.', icon: 'audit' });

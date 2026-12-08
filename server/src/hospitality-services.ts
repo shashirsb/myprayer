@@ -48,6 +48,13 @@ import type { DeviceStore } from './devices.ts';
 import type { PrinterAdapter } from './printer-adapter.ts';
 import type { RefundProvider } from './refund-provider.ts';
 import type { PayoutProvider, PayoutSeam, SmsProvider } from './sanitation-simulators.ts';
+import { makeContext as makeInstitutionalContext, makeInstitutional } from './institutional.ts';
+import type { InstitutionalOptions } from './institutional.ts';
+import { makeMantapa } from './institutional-mantapa.ts';
+import { makeContent } from './institutional-content.ts';
+import { makeEducation } from './institutional-education.ts';
+import { makeGoshala } from './institutional-goshala.ts';
+import { makeScholarships } from './institutional-scholarships.ts';
 import { makeSanitationContracts } from './sanitation-contracts.ts';
 import { makeSanitationSensors } from './sanitation-sensors.ts';
 import { makeSanitationStock } from './sanitation-stock.ts';
@@ -76,6 +83,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   // Module 11: the link to devotee seva bookings and the existing refund workflow (cancellations close slots and request refunds), and the
   // outbound notification delivery adapter (development: the local test delivery; production has none configured, so only in-app).
   ritualBookings?: RitualBookingLink; ritualDelivery?: RitualDelivery;
+  // Module 19 (institutional extensions): the simulated scholarship payout rail and link checker (development and tests: built-in simulators; none in production).
+  institutionalPayout?: InstitutionalOptions['payout']; institutionalLinkCheck?: InstitutionalOptions['linkCheck'];
   // Module 16: the e-procurement portal seam (development and tests: the in-process simulator; none configured in production) and the workforce reads (panel and sanctioners).
   tenderPortal?: PortalSeam;
   // Module 15 (Jewellery & Heritage): the fund-collection store that holds the valuables register it extends (heritage is off without it) and the
@@ -107,6 +116,11 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const festival = makeFestival(store, access, { ...base, delivery: options.ritualDelivery });
   const festivalOps = makeFestivalOps(festival.ctx);
   const festivalReview = makeFestivalReview(festival.ctx);
+  // Module 19: Institutional Extensions (kalyana mantapa, publications and media, religious education, goshala, scholarships, affiliated institutions, public cards).
+  const institutionalContext = makeInstitutionalContext(store, access, { ...base, payout: options.institutionalPayout, linkCheck: options.institutionalLinkCheck });
+  const institutional = makeInstitutional(institutionalContext);
+  const mantapa = makeMantapa(institutionalContext), content = makeContent(institutionalContext), education = makeEducation(institutionalContext);
+  const goshala = makeGoshala(institutionalContext), scholarships = makeScholarships(institutionalContext);
   // Module 18: government oversight (red flags, escalation, remediation and follow-up visits, dashboards, controlled exports).
   const oversightCtx = makeOversightContext(store, access, { ...base, delivery: options.ritualDelivery });
   const oversight = makeOversight(oversightCtx);
@@ -146,6 +160,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     governance, staffing,
     // Module 13: Festival Control.
     festival, festivalOps, festivalReview, amenities, amenityOps,
+    // Module 19: Institutional Extensions.
+    institutional, mantapa, content, education, goshala, scholarships,
     // Module 18: government oversight.
     oversight, oversightViews, oversightExports,
     // Module 16: Tenders, Contracts & Works.
@@ -163,10 +179,11 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const sanitationPayouts = await sanitationContracts.sweep();
       const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep() };
       const festivalWork = await festivalOps.sweep();
+      const institutionalWork = await institutional.sweep();
       const oversightWork = await oversight.sweep();
       const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));
-    const heritageWork = heritageOps ? await heritageOps.sweep() : null;
-      return { heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork };
+      const heritageWork = heritageOps ? await heritageOps.sweep() : null;
+      return { heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork };
     },
   };
 }

@@ -16,6 +16,7 @@ import { sanitationRuleIds } from './sanitation-policy.ts';
 import { governanceRuleIds } from './governance-policy.ts';
 import { oversightRuleIds } from './oversight-policy.ts';
 import { festivalRuleIds } from './festival-policy.ts';
+import { institutionalRuleIds, isCapability } from './institutional-policy.ts';
 import { tenderRuleIds } from './tenders-policy.ts';
 import { amenityRuleIds } from './amenities-policy.ts';
 import { heritageRuleIds } from './heritage-policy.ts';
@@ -179,6 +180,12 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
             const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
             const missing = festivalRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
             if (missing.length) throw new FundRefusal('festival_rules_pending', 409, { missing: missing.join(',') });
+          }
+          // Institutional extensions (module 19): every IN rule needs a departmental (non-synthetic) approved version for the temple's district.
+          if (options.production && change.to === 'active' && isCapability(change.module)) {
+            const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
+            const missing = institutionalRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
+            if (missing.length) throw new FundRefusal('institutional_rules_pending', 409, { missing: missing.join(',') });
           }
           // Tenders, Contracts & Works (module 16): every TW rule needs a departmental (non-synthetic) approved version for the temple's district.
           if (options.production && change.to === 'active' && change.module === 'tenders') {

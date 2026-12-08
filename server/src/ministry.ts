@@ -27,7 +27,7 @@ const roleTitle = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, 
 export const allowedModules = (a: MinistryAssignment) => modules.filter(m => a.permissions.some(p => m.permission.test(p)));
 export const scopeOf = (a: MinistryAssignment) => a.jurisdiction ?? a.institution;
 
-export function ministryNav(a: MinistryAssignment, caps: { oversight?: boolean; heritage?: boolean; tenders?: boolean; amenities?: boolean; festivals?: boolean; governance?: boolean; districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean; stores?: boolean; assets?: boolean; estate?: boolean; grievances?: boolean; rituals?: boolean; sanitation?: boolean }): NavGroup[] {
+export function ministryNav(a: MinistryAssignment, caps: { institutions?: boolean; oversight?: boolean; heritage?: boolean; tenders?: boolean; amenities?: boolean; festivals?: boolean; governance?: boolean; districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean; stores?: boolean; assets?: boolean; estate?: boolean; grievances?: boolean; rituals?: boolean; sanitation?: boolean }): NavGroup[] {
   const allowed = allowedModules(a);
   const nav: NavGroup[] = [{ id: 'overview', label: 'Overview', icon: 'overview', href: '/ministry', exact: true }];
   if (caps.districts) nav.push({ id: 'districts', label: 'Districts', icon: 'districts', href: '/ministry/districts' });
@@ -45,6 +45,7 @@ export function ministryNav(a: MinistryAssignment, caps: { oversight?: boolean; 
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'meal', href: '/ministry/stores', match: ['/ministry/stores'] });
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Temple ritual calendars', icon: 'calendar', href: '/ministry/rituals', match: ['/ministry/rituals'] });
   if (caps.governance) nav.push({ id: 'governance', label: 'Governance and cases', icon: 'overview', href: '/ministry/governance', match: ['/ministry/governance'] });
+  if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'overview', href: '/ministry/institutions', match: ['/ministry/institutions'] });
   if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'audit', match: ['/ministry/oversight'], links: [
     { label: 'Dashboard', href: '/ministry/oversight', match: [] }, { label: 'Red flags', href: '/ministry/oversight/flags' }, { label: 'Follow-up visits', href: '/ministry/oversight/visits' },
     { label: 'Evidence exports', href: '/ministry/oversight/exports' }, { label: 'Rules OV-1 to OV-10', href: '/ministry/oversight/rules' } ] });
