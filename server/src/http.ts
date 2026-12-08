@@ -55,6 +55,9 @@ import { assetsPolicy } from './assets-policy.ts';
 import { assetsMinistryPage, assetsTemplePage, assetUrl, workOrderUrl } from './assets-pages.ts';
 import { estatePolicy } from './estate-policy.ts';
 import { estateMinistryPage, estateTemplePage } from './estate-pages.ts';
+import { grievancePolicy } from './grievance-policy.ts';
+import { grievanceMinistryPage, grievanceTemplePage, ministryGrievancesUrl } from './grievance-pages.ts';
+import { grievancePublicPage, publicCsp } from './grievance-public.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
 import { accommodationPage, accommodationSetupDrawer, accommodationUrl, bookingDrawer, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, newBookingDrawer, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
@@ -226,6 +229,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       assets: !!hospitality && has(...assetsPolicy.permissions.read, ...assetsPolicy.permissions.assigned),
       // Temple property and lease revenue (mirrors src/estate.ts overview).
       estate: !!hospitality && has(...estatePolicy.permissions.read),
+      // Devotee grievances (mirrors src/grievances.ts overview: help desk, grievance officers, support readers and temple oversight).
+      grievances: !!hospitality && has(grievancePolicy.permissions.route, grievancePolicy.permissions.resolve, ...grievancePolicy.permissions.detail, ...grievancePolicy.permissions.oversight),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
     return { active, caps, groups, name: record?.name ?? active.institution };
@@ -242,6 +247,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       stores: !!hospitality && active.permissions.some(p => storesPolicy.permissions.ministry.includes(p)),
       assets: !!hospitality && active.permissions.some(p => assetsPolicy.permissions.ministry.includes(p)),
       estate: !!hospitality && active.permissions.some(p => estatePolicy.permissions.ministry.includes(p)),
+      grievances: !!hospitality && active.permissions.some(p => [...grievancePolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
@@ -282,6 +288,18 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         res.writeHead(200, { 'content-type': art.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff',
           ...(art.type === 'image/svg+xml' ? { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } : {}) });
         return res.end(art.body);
+      }
+      // Devotee complaint page (module 10, public): the form and the private status check; it carries no case data.
+      if (req.method === 'GET' && hospitality && /^\/temples\/[^/]+\/grievances$/.test(path ?? '')) {
+        const page = await grievancePublicPage(hospitality.grievances, decodeURIComponent(path!.split('/')[2]), new URLSearchParams(req.url?.split('?')[1]).get('lang'));
+        if (!page) return respond(res, 404, { error: 'not_found' });
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
+        return res.end(page);
+      }
+      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css')) {
+        const content = await readFile(new URL('../assets/public/' + path.slice('/public/'.length), import.meta.url));
+        res.writeHead(200, { 'content-type': (path.endsWith('.js') ? 'text/javascript' : 'text/css') + '; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+        return res.end(content);
       }
       // Public read surface: one temple's offerings by public registry code; only what the eligibility rule allows, only public fields.
       // Public receipt verification: only safe receipt fields. The temple form also requires the QR to belong to that temple.
@@ -549,6 +567,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return notFound();
         }
         // ---- Accommodation and prasada pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
+        if (hospitality && a === 'grievances' && caps.grievances && !d) {
+          const routed = await grievanceTemplePage(hospitality.grievances, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (hospitality && a === 'estate' && caps.estate && !d) {
           const routed = await estateTemplePage(hospitality.estate, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
           if (!routed) return notFound();
@@ -699,6 +722,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (a === 'grievances' && !d) {
+          if (!hospitality || !caps.grievances) return notFound();
+          const routed = await grievanceMinistryPage(hospitality.grievances, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (a === 'estate' && !d) {
           if (!hospitality || !caps.estate) return notFound();
           const routed = await estateMinistryPage(hospitality.estate, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
@@ -764,6 +793,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return html(res, await auditShell(session, req.url ?? path, fundsLineagePage(read.active!.institution, read.chain.ok, trace, ref)), ref && !trace ? 404 : 200);
       }
       // Temple property and lease revenue JSON reads (the service authorizes and scopes).
+      if (req.method === 'GET' && hospitality && (path === '/v1/grievances' || path === '/v1/grievances/case' || path === '/v1/ministry/grievances' || path === '/v1/ministry/grievances/case')) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        if (path === '/v1/grievances') { const { place: _place, ...v } = await hospitality.grievances.overview(session); return respond(res, 200, v); }
+        if (path === '/v1/grievances/case') return respond(res, 200, await hospitality.grievances.caseDetail(session, q.get('id') ?? '', { contact: q.get('contact') === '1' }));
+        if (path === '/v1/ministry/grievances') return respond(res, 200, await hospitality.grievances.ministryView(session));
+        return respond(res, 200, await hospitality.grievances.ministryCase(session, q.get('id') ?? ''));
+      }
       if (req.method === 'GET' && hospitality && (path === '/v1/estate' || path === '/v1/estate/property' || path === '/v1/estate/lease' || path === '/v1/estate/demand'
         || path === '/v1/estate/reconciliation' || path === '/v1/ministry/estate' || path === '/v1/ministry/estate/temple')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
@@ -878,6 +914,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       // address (127.0.0.1 instead of localhost, another port) can tell the person where to go instead of failing silently.
       if (req.headers.origin !== portalOrigin) return respond(res, 403, { error: 'origin_denied', expectedOrigin: portalOrigin });
 
+      // Devotee complaint and private status check (module 10): anonymous, same portal origin, JSON only; the service evidences both.
+      if (req.method === 'POST' && hospitality && /^\/v1\/public\/temples\/[^/]+\/grievances(\/status)?$/.test(path ?? '')) {
+        const code = decodeURIComponent(path!.split('/')[4]);
+        const body = await json(req, 8192);
+        if (path!.endsWith('/status')) return respond(res, 200, await hospitality.grievances.statusCheck(code, body));
+        const result = await hospitality.grievances.submitPublic(code, body);
+        return respond(res, result.replayed ? 200 : 201, result);
+      }
       if (path !== '/v1/sign-out') access.assertAvailable();
       if (hospitality && path && Object.hasOwn(hospitalityRoutes, path)) {
         const reply = await hospitalityRoutes[path](hospitality, session, await json(req));
@@ -1132,8 +1176,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const body = await json(req);
           const acc = hospitality.accommodation, pr = hospitality.prasada;
           switch (path) {
-            case '/v1/hospitality/module/propose': return respond(res, 201, { change: await acc.core.proposeModule(session, body), drawerUrl: ministryHospitalityUrl });
-            case '/v1/hospitality/module/decide': return respond(res, 200, { change: await acc.core.decideModule(session, body), drawerUrl: ministryHospitalityUrl });
+            case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : ministryHospitalityUrl }); }
+            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : ministryHospitalityUrl }); }
             case '/v1/hospitality/rates': { const rate = await acc.core.proposeRate(session, body); return respond(res, 201, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/hospitality/rates/decide': { const rate = await acc.core.decideRate(session, body); return respond(res, 200, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/accommodation/facilities': return respond(res, 201, { facility: await acc.createFacility(session, body), drawerUrl: accommodationUrl + '/setup' });

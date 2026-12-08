@@ -6,7 +6,8 @@
 import type { EvidenceInput } from './evidence.ts';
 import type { ModuleState } from './registry.ts';
 
-export const hospitalityModules = ['accommodation', 'prasada'] as const;
+// 'grievances' (module 10) reuses the same per-temple, two-person Ministry enablement; it has no rates, payments or journal.
+export const hospitalityModules = ['accommodation', 'prasada', 'grievances'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -288,6 +289,27 @@ export type RentReceipt = {
   recordedBy: string; recordedRole: string; recordedAt: string; journalEntryId?: string; synthetic?: boolean;
 };
 
+// ---------------- Devotee support and grievances (src/grievances.ts, module 10) ----------------
+export type GrievanceStatus = 'new' | 'assigned' | 'responded' | 'resolved';
+export type GrievanceAssignee = { personId: string; role: string; assignmentId: string; caseRef: string; assignedBy: string; assignedByRole: string; at: string };
+// One devotee complaint ({registry code}/GRV/000001). The complaint text, the optional name and contact and the internal notes stay in this
+// record only: they are never written to the evidence chain, the outbox or the reporting mart. `response` and `resolution.summary` are the
+// only texts shown to the devotee (with the reference and the private access code); `notes` are internal.
+export type GrievanceCase = {
+  id: string; institution: string; jurisdiction?: string; registryCode: string; templeName: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  channel: string; language: 'kn' | 'en'; category: string; description: string;
+  devotee: { name?: string; contact?: { kind: 'phone' | 'email'; value: string } }; contactErasedAt?: string;
+  status: GrievanceStatus; priority: 'urgent' | 'high' | 'normal'; receivedAt: string; receivedBy: string; receivedRole?: string; responseDueAt: string;
+  triage?: { by: string; role: string; at: string; category: string; priority: string };
+  assignee?: GrievanceAssignee; previousAssignees: (GrievanceAssignee & { until: string })[];
+  notes: { id: string; requestKey: string; by: string; role: string; at: string; text: string }[];
+  response?: { requestKey: string; text: string; by: string; role: string; at: string; withinDeadline: boolean };
+  resolution?: { requestKey: string; outcome: string; summary: string; by: string; role: string; at: string };
+  version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+// Wrong access codes for one case's private status check (kept apart from the case so checks never change the case version).
+export type GrievanceCheck = { id: string; institution: string; failures: number; windowStart: string; lockedUntil?: string; version: number };
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -298,6 +320,7 @@ export type Kinds = {
   purchaseRequests: PurchaseRequest; goodsReceipts: GoodsReceipt; storesLots: StoresLot; storeIssues: StoreIssue;
   assets: Asset; assetVerifications: AssetVerification; assetEvidence: AssetEvidence; workOrders: WorkOrder;
   properties: EstateProperty; leases: Lease; rentDemands: RentDemand; rentReceipts: RentReceipt; estateJournal: HospitalityJournalEntry;
+  grievances: GrievanceCase; grievanceChecks: GrievanceCheck;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -307,6 +330,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   purchaseRequests: 'id', goodsReceipts: 'id', storesLots: 'id', storeIssues: 'id',
   assets: 'id', assetVerifications: 'id', assetEvidence: 'id', workOrders: 'id',
   properties: 'id', leases: 'id', rentDemands: 'id', rentReceipts: 'id', estateJournal: 'id',
+  grievances: 'id', grievanceChecks: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -358,6 +382,9 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   rentDemands: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['leaseId', 'period']],
   rentReceipts: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   estateJournal: [['id'], ['institution', 'sourceKey']],
+  // Module 10: case numbers and intake request keys per temple.
+  grievances: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
+  grievanceChecks: [['id']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

@@ -33,7 +33,9 @@ export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: bool
   // Temple asset register and maintenance (module 8).
   assets?: boolean;
   // Temple property and lease revenue (module 9).
-  estate?: boolean };
+  estate?: boolean;
+  // Devotee support and grievances (module 10).
+  grievances?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -86,6 +88,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'meal', href: '/temple/stores', match: ['/temple/stores'] });
   if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'devices', href: '/temple/assets', match: ['/temple/assets'] });
   if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'finance', href: '/temple/estate', match: ['/temple/estate'] });
+  if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'identity', href: '/temple/grievances', match: ['/temple/grievances'] });
   if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
   if (caps.devices) nav.push({ id: 'devices', label: 'Devices', icon: 'devices', href: '/temple/devices' });
   if (caps.policies) nav.push({ id: 'policies', label: 'Policies', icon: 'policy', href: '/temple/policies' });
@@ -159,6 +162,10 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   if (caps.estate) {
     cards.push({ id: 'estate', href: '/temple/estate', title: 'Property and leases', description: 'Temple property register, leases with independent approval, monthly rent demands, receipts and arrears.', icon: 'finance' });
     steps.push(['/temple/estate', 'Collect lease rent', 'Register a property, propose its lease for approval, raise each month\'s demand and record receipts.']);
+  }
+  if (caps.grievances) {
+    cards.push({ id: 'grievances', href: '/temple/grievances', title: 'Devotee grievances', description: 'Complaints from the public page and the help desk, triage and assignment, response deadlines, overdue follow-up and resolution.', icon: 'identity' });
+    steps.push(['/temple/grievances', 'Answer devotees', 'Triage new complaints, assign a grievance officer, follow up overdue cases and record the response the devotee sees.']);
   }
   if (caps.hospitalityAccounts) {
     cards.push({ id: 'hospitality-accounts', href: '/temple/hospitality-accounts', title: 'Hospitality accounts', description: 'Journal of payments, refunds, deposits and settlements; exceptions and exports.', icon: 'finance' });

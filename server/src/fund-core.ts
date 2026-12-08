@@ -34,6 +34,8 @@ const explicit = new Set(['self_witness_refused', 'self_review_refused', 'witnes
   'self_valuation_refused', 'self_verification_refused', 'verifier_not_independent', 'self_assignment_refused',
   // Lease activation (module 9): the approver's authority instrument does not cover this rent.
   'authority_limit_exceeded',
+  // Grievances (module 10): an officer of the same temple acting on a case assigned to someone else.
+  'not_case_assignee',
   // Counter printing (hospitality slips): the counter and printer refusals name what to fix, as ticket printing does.
   'counter_not_assigned', 'counter_mismatch', 'printer_not_assigned']);
 export const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
