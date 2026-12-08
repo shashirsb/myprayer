@@ -34,3 +34,13 @@ test('governance demo seed: two temples, rules as labelled synthetic fixtures, c
   const ministry = await h.request('/ministry/governance', secretariat);
   assert.match(ministry.text, /Synthetic Temple B/);
 });
+
+test('reporting: evidence and the mart outbox carry counts and references only, no case text, names or findings text', async () => {
+  const h = await harness({ env: { MYPRAYER_DEMO_GOVERNANCE_SEED: 'local' } });
+  const events = (await h.events()).filter(e => /^(governance|staffing)\./.test(e.action));
+  assert.ok(events.length > 40, 'the seed left an audit trail');
+  const text = JSON.stringify(events);
+  for (const secret of ['offering counts', 'Synthetic staff member', 'Synthetic contract worker', 'Synthetic volunteer', 'receipts register', 'cash book', 'Visitor register', 'accounts produced', 'Synthetic relative',
+    'Synthetic findings', 'acting arrangement', 'demo-cleaner', 'demo-crew-1']) assert.equal(text.includes(secret), false, 'leaked into evidence: ' + secret);
+  assert.ok(events.some(e => e.outcome === 'allowed'));
+});

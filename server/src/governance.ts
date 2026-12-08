@@ -331,7 +331,7 @@ export function makeGovernanceCases(ctx: GovernanceContext, hooks: { onDecided?:
           const set = origin.kind === 'court-order' ? { caseIds: [...(doc.caseIds ?? []), c.id] } : origin.kind === 'resolution' ? { sanction: { caseId: c.id, caseNumber: c.number } } : { caseId: c.id };
           await bump(tx, k, doc as never, set as never, entry(op.actor.personId, at, 'case_opened', { case: c.number }));
         }
-        await tx.append(event(op, 'allowed', place, c.id, { ...caseFacts(c), ...(origin ? { origin: origin.kind, originRecord: origin.id } : {}), subject: redactText(subject!) }));
+        await tx.append(event(op, 'allowed', place, c.id, { ...caseFacts(c), ...(origin ? { origin: origin.kind, originRecord: origin.id } : {}) }));
         return { case: c, replayed: false };
       });
     },
@@ -393,7 +393,7 @@ export function makeGovernanceCases(ctx: GovernanceContext, hooks: { onDecided?:
           const deciders = (await officersOf(c, c.docket, P.decide, tx.now(), c.draftedBy)).map(m => m.personId).filter(p => p !== c.draftedBy && (!s.deciderDiffersFromReviewer || p !== op.actor.personId));
           await notify(tx, s, c, 'case_reviewed', deciders, c.id + ':review', { subject: c, title: `Case ${c.number} reviewed: decision due`, body: `${c.templeName}: recommendation ${recommendation}.` });
         }
-        await tx.append(event(op, 'allowed', place, c.id, { ...caseFacts(c), recommendation: recommendation!, adviceRequested: needsAdvice, findings: redactText(findings!) }));
+        await tx.append(event(op, 'allowed', place, c.id, { ...caseFacts(c), recommendation: recommendation!, adviceRequested: needsAdvice }));
         return { case: next, replayed: false };
       });
     },
@@ -498,7 +498,7 @@ export function makeGovernanceCases(ctx: GovernanceContext, hooks: { onDecided?:
           const o = await tx.get(k, c.origin.id) as { id: string; version: number; history: HistoryEntry[] } | null;
           if (o) await bump(tx, k, o as never, {} as never, entry(op.actor.personId, at, 'case_withdrawn', { case: c.number }), c.origin.kind === 'resolution' ? ['sanction'] : ['caseId']);
         }
-        await tx.append(event(op, 'allowed', place, c.id, { ...caseFacts(c), reason: redactText(reason!) }));
+        await tx.append(event(op, 'allowed', place, c.id, { ...caseFacts(c), withdrawn: true }));
         return { case: next };
       });
     },

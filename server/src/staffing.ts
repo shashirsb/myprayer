@@ -223,7 +223,7 @@ export function makeStaffing(ctx: GovernanceContext) {
           actions, instrument: { kind: kind!, reference: reference!, date: instrumentDate!, ...(courtOrderId ? { courtOrderId } : {}) }, from: from!, to: to!, status: 'proposed', reason: reason!,
           proposedBy: op.actor.personId, proposedAt: at, version: 1, history: [entry(op.actor.personId, at, 'proposed', { fingerprint: print })], ...synthetic(op) };
         if (await tx.insert('staffDelegations', d) === 'duplicate') throw new Refusal('request_key_reused', 409);
-        await tx.append(event(op, 'allowed', place, d.id, { delegation: d.id, number, delegate: delegateId!, actions: actions.length, from: from!, to: to!, instrument: kind!, courtAppointed: court }));
+        await tx.append(event(op, 'allowed', place, d.id, { delegation: d.id, number, actions: actions.length, from: from!, to: to!, instrument: kind!, courtAppointed: court }));
         return { delegation: d, replayed: false };
       });
     },
@@ -245,7 +245,7 @@ export function makeStaffing(ctx: GovernanceContext) {
         if (outcome === 'approve' && d.to < day) throw new Refusal('delegation_expired', 409);
         const next = await bump(tx, 'staffDelegations', d, { status: outcome === 'approve' ? 'active' : 'rejected', decision: { by: op.actor.personId, at, outcome, note, ...(authority.authorityReference ? { authorityReference: authority.authorityReference } : {}) } },
           entry(op.actor.personId, at, outcome === 'approve' ? 'approved' : 'rejected'));
-        await tx.append(event(op, 'allowed', place, d.id, { delegation: d.id, number: d.number, outcome, delegate: d.delegate.personId, needsApproval: s.delegationNeedsApproval, authorityReference: authority.authorityReference ?? '' }));
+        await tx.append(event(op, 'allowed', place, d.id, { delegation: d.id, number: d.number, outcome, needsApproval: s.delegationNeedsApproval, authorityReference: authority.authorityReference ?? '' }));
         return { delegation: next, replayed: false };
       });
     },
@@ -266,7 +266,7 @@ export function makeStaffing(ctx: GovernanceContext) {
         if (d.status !== 'active' && d.status !== 'proposed') throw new Refusal('delegation_not_revocable', 409, { status: d.status });
         const at = tx.now().toISOString();
         const next = await bump(tx, 'staffDelegations', d, { status: 'revoked', revocation: { by: op.actor.personId, at, reason } }, entry(op.actor.personId, at, 'revoked'));
-        await tx.append(event(op, 'allowed', place, d.id, { delegation: d.id, number: d.number, revoked: true, delegate: d.delegate.personId }));
+        await tx.append(event(op, 'allowed', place, d.id, { delegation: d.id, number: d.number, revoked: true, }));
         return { delegation: next, replayed: false };
       });
     },
