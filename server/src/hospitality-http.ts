@@ -10,6 +10,7 @@ export const staffUrl = '/temple/staffing';
 import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
 import { actionUrl, areaUrl, checklistUrl, ministrySanitationRuleUrl, roundUrl, sanitationInboxUrl } from './sanitation-pages.ts';
 import { festivalInboxUrl, festivalPanelUrl, festivalUrl, ministryFestivalRuleUrl } from './festival-pages.ts';
+import { contractPanelUrl, contractUrl, newTenderUrl, tenderPanelUrl, tenderUrl, tendersUrl, vendorUrl as tenderVendorUrl, ministryTenderRuleUrl } from './tenders-pages.ts';
 import { heritageCoverageUrl, heritageDiscrepancyUrl, heritageInboxUrl, heritageIncidentUrl, heritageInspectionUrl, heritageIssueUrl, heritageItemUrl, heritageUrl, ministryHeritageRuleUrl } from './heritage-pages.ts';
 import { amenitiesUrl, amenityPanelUrl, amenityPointUrl, amenityRoutesUrl, amenityServicesUrl, ministryAmenityRuleUrl } from './amenities-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
@@ -288,6 +289,41 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/festival/reviews/decide': async (h, s, b) => { const r = await h.festivalReview.decideReview(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.review.festivalId, 'review') }); },
   '/v1/festival/reviews/findings': async (h, s, b) => { const r = await h.festivalReview.completeFinding(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.review.festivalId, 'review') }); },
   '/v1/festival/notifications/read': async (h, s, b) => { const r = await h.festivalOps.markRead(s, b); return ok(200, { ...r, drawerUrl: festivalInboxUrl }); },
+  // Tenders, contracts and works (module 16)
+  '/v1/tenders/vendors': async (h, s, b) => { const r = await h.tenders.registerVendor(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderVendorUrl(r.vendor.id) }); },
+  '/v1/tenders/vendors/verify': async (h, s, b) => { const r = await h.tenders.verifyVendor(s, b); return ok(200, { ...r, drawerUrl: tenderVendorUrl(r.vendor.id) }); },
+  '/v1/tenders/vendors/debar': async (h, s, b) => { const r = await h.tenders.debarVendor(s, b); return ok(200, { ...r, drawerUrl: tenderVendorUrl(r.vendor.id) }); },
+  '/v1/tenders/vendors/lift': async (h, s, b) => { const r = await h.tenders.liftDebarment(s, b); return ok(200, { ...r, drawerUrl: tenderVendorUrl(r.vendor.id) }); },
+  '/v1/tenders': async (h, s, b) => { const r = await h.tenders.createTender(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderUrl(r.tender.id) }); },
+  '/v1/tenders/revise': async (h, s, b) => { const r = await h.tenders.reviseTender(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'lifecycle') }); },
+  '/v1/tenders/route': async (h, s, b) => { const r = await h.tenders.routeTender(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'lifecycle') }); },
+  '/v1/tenders/sanction': async (h, s, b) => { const r = await h.tenders.sanctionTender(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'lifecycle') }); },
+  '/v1/tenders/publish': async (h, s, b) => { const r = await h.tenders.publishTender(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'lifecycle') }); },
+  '/v1/tenders/corrigendum': async (h, s, b) => { const r = await h.tenders.corrigendum(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'lifecycle') }); },
+  '/v1/tenders/cancel': async (h, s, b) => { const r = await h.tenders.cancelTender(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'lifecycle') }); },
+  '/v1/tenders/bids': async (h, s, b) => { const r = await h.tenders.recordBid(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderPanelUrl(r.bid.tenderId, 'bids') }); },
+  '/v1/tenders/bids/withdraw': async (h, s, b) => { const r = await h.tenders.withdrawBid(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.bid.tenderId, 'bids') }); },
+  '/v1/tenders/open': async (h, s, b) => { const r = await h.tenders.openBids(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'bids') }); },
+  '/v1/tenders/conflicts': async (h, s, b) => { const r = await h.tenders.declare(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'evaluation') }); },
+  '/v1/tenders/evaluations': async (h, s, b) => { const r = await h.tenders.evaluateBid(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'evaluation') }); },
+  '/v1/tenders/evaluations/finalise': async (h, s, b) => { const r = await h.tenders.finalise(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'award') }); },
+  '/v1/tenders/award': async (h, s, b) => { const r = await h.tenders.signAward(s, b); return ok(200, { ...r, drawerUrl: tenderPanelUrl(r.tender.id, 'award') }); },
+  '/v1/works/contracts': async (h, s, b) => { const r = await h.works.createContract(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: contractUrl(r.contract.id) }); },
+  '/v1/works/contracts/accept': async (h, s, b) => { const r = await h.works.accept(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'lifecycle') }); },
+  '/v1/works/contracts/execute': async (h, s, b) => { const r = await h.works.execute(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'lifecycle') }); },
+  '/v1/works/contracts/complete': async (h, s, b) => { const r = await h.works.complete(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'lifecycle') }); },
+  '/v1/works/contracts/close': async (h, s, b) => { const r = await h.works.close(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'lifecycle') }); },
+  '/v1/works/amendments': async (h, s, b) => { const r = await h.works.proposeAmendment(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: contractPanelUrl(r.amendment.contractId, 'amendments') }); },
+  '/v1/works/amendments/decide': async (h, s, b) => { const r = await h.works.decideAmendment(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'amendments') }); },
+  '/v1/works/milestones/progress': async (h, s, b) => { const r = await h.works.progress(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'milestones') }); },
+  '/v1/works/milestones/claim': async (h, s, b) => { const r = await h.works.claim(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'milestones') }); },
+  '/v1/works/milestones/certify': async (h, s, b) => { const r = await h.works.certifyMilestone(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.contract.id, 'milestones') }); },
+  '/v1/works/measurements': async (h, s, b) => { const r = await h.works.measure(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: contractPanelUrl(r.measurement.contractId, 'measurements') }); },
+  '/v1/works/measurements/acknowledge': async (h, s, b) => { const r = await h.works.acknowledge(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.measurement.contractId, 'measurements') }); },
+  '/v1/works/measurements/check': async (h, s, b) => { const r = await h.works.check(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.measurement.contractId, 'measurements') }); },
+  '/v1/works/bills': async (h, s, b) => { const r = await h.works.recordBill(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: contractPanelUrl(r.bill.contractId, 'bills') }); },
+  '/v1/works/bills/decide': async (h, s, b) => { const r = await h.works.decideBill(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.bill.contractId, 'bills') }); },
+  '/v1/works/bills/release': async (h, s, b) => { const r = await h.works.release(s, b); return ok(200, { ...r, drawerUrl: contractPanelUrl(r.bill.contractId, 'bills') }); },
   // Pilgrim amenities (module 14): points and fees, deposits with claim tokens and custody handover, bathing and rest, tonsure, parking, vehicle services, routes.
   '/v1/amenities/points': async (h, s, b) => { const r = await h.amenities.registerPoint(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityPointUrl(r.point.id) }); },
   '/v1/amenities/points/update': async (h, s, b) => { const r = await h.amenities.updatePoint(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.point.id, 'settings') }); },
@@ -329,4 +365,4 @@ export const hospitalityRoutes: Record<string, Handler> = {
 };
 export { prasadaUrl };
 // CR rules (module 11) open in the Ministry ritual calendar, SN rules (module 12) in Ministry sanitation; HX rules in the pilot rules page.
-function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('JH-') ? ministryHeritageRuleUrl(rule, jurisdiction) : rule.startsWith('AM-') ? ministryAmenityRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }
+function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('TW-') ? ministryTenderRuleUrl(rule, jurisdiction) : rule.startsWith('JH-') ? ministryHeritageRuleUrl(rule, jurisdiction) : rule.startsWith('AM-') ? ministryAmenityRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }

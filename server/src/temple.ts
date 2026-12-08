@@ -43,7 +43,7 @@ export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: bool
   // Pilgrim amenities (module 14).
   amenities?: boolean;
   // Jewellery & Heritage (module 15).
-  heritage?: boolean };
+  heritage?: boolean; tenders?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -98,6 +98,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Ritual calendar', icon: 'calendar', href: '/temple/rituals', match: ['/temple/rituals'] });
   if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'overview', href: '/temple/governance', match: ['/temple/governance'] });
   if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'overview', href: '/temple/staffing', match: ['/temple/staffing'] });
+  if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', href: '/temple/tenders', match: ['/temple/tenders'] });
   if (caps.heritage) nav.push({ id: 'heritage', label: 'Jewellery and heritage', icon: 'finance', href: '/temple/heritage', match: ['/temple/heritage'] });
   if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'calendar', href: '/temple/festivals', match: ['/temple/festivals'] });
   if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'bed', href: '/temple/amenities', match: ['/temple/amenities'] });
@@ -189,6 +190,10 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   if (caps.sanitation) {
     cards.push({ id: 'sanitation', href: '/temple/sanitation', title: 'Cleanliness and sanitation', description: 'Cleaning areas and versioned checklists, scheduled rounds, independent inspection, corrective actions, reinspection and escalation.', icon: 'clean' });
     steps.push(['/temple/sanitation', 'Keep the temple clean', 'Schedule rounds, record them item by item, inspect independently and close every failure with a corrective action and a reinspection.']);
+  }
+  if (caps.tenders) {
+    cards.push({ id: 'tenders', href: '/temple/tenders', title: 'Tenders and works', description: 'Tender publication, sealed bids, evaluation and documented award, works contracts, amendments, milestones, measurement book, bills and completion.', icon: 'clipboard' });
+    steps.push(['/temple/tenders', 'Run a tender', 'Draft, sanction and publish the tender, open and evaluate bids, sign the award and follow the works to completion.']);
   }
   if (caps.heritage) {
     cards.push({ id: 'heritage', href: '/temple/heritage', title: 'Jewellery and heritage', description: 'Register of jewellery and heritage items with valuation history, authorised ritual issue and return, inspections, insurance cover and loss or damage incidents.', icon: 'finance' });
