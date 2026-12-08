@@ -583,6 +583,47 @@ export type GovFinding = {
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 
+// ---------------- Staff & Governance, workforce side (src/staffing.ts, module 17) ----------------
+type StaffBase = { institution: string; jurisdiction: string; stateScope: string; requestKey?: string; version: number; history: HistoryEntry[]; synthetic?: boolean };
+// A unit (department, section) or a position in it; a position reports to another position and may be held by one person at a time.
+export type StaffOrg = StaffBase & {
+  id: string; kind: 'unit' | 'position'; code: string; name: string; parentId?: string; reportsTo?: string; status: 'active' | 'retired';
+  holder?: { personId: string; assignmentId: string; since: string }; heldBefore: { personId: string; from: string; to: string }[]; createdBy: string; createdAt: string;
+};
+// An acting arrangement: a subset of the delegator's permissions, same temple, bounded dates, approved against an authority instrument.
+export type StaffDelegation = StaffBase & {
+  id: string; number: string; seq: number; delegator?: { personId: string; assignmentId: string; role: string }; delegate: { personId: string; assignmentId?: string };
+  actions: string[]; unitId?: string; instrument: { kind: 'order' | 'letter' | 'court-order' | 'government-order'; reference: string; date: string; courtOrderId?: string };
+  from: string; to: string; status: 'proposed' | 'active' | 'rejected' | 'revoked'; reason: string; proposedBy: string; proposedAt: string;
+  decision?: { by: string; at: string; outcome: 'approve' | 'reject'; authorityReference?: string; note: string }; revocation?: { by: string; at: string; reason: string }; courtAppointed?: true;
+};
+// A person who works at the temple: a priest, staff member, contract worker or volunteer, with the records the entry rests on.
+export type StaffWorker = StaffBase & {
+  id: string; code: string; personId?: string; name: string; category: 'priest' | 'staff' | 'contractor' | 'volunteer'; positionId?: string; status: 'active' | 'inactive';
+  basis: { kind: 'assignment' | 'qualification' | 'contract' | 'induction' | 'manual'; reference: string; verified: boolean };
+  induction?: { completedOn: string; validUntil: string; topics: string; by: string; at: string }; recordedBy: string; recordedAt: string;
+};
+export type StaffShift = StaffBase & {
+  id: string; number: string; seq: number; date: string; start: string; end: string; hours: number; post: string; capacity: number; needsInduction: boolean;
+  status: 'draft' | 'published' | 'cancelled'; assigned: { workerId: string; by: string; at: string }[]; createdBy: string; createdAt: string; publishedBy?: string; publishedAt?: string;
+};
+export type StaffAttendance = StaffBase & {
+  id: string; key: string; shiftId: string; workerId: string; date: string; status: 'present' | 'late' | 'absent' | 'excused'; minutes: number; note?: string; recordedBy: string; recordedAt: string;
+  corrections: { by: string; at: string; reason: string; from: { status: string; minutes: number }; to: { status: string; minutes: number } }[]; exportId?: string;
+};
+export type StaffPayrollExport = StaffBase & {
+  id: string; number: string; seq: number; periodFrom: string; periodTo: string; format: string; status: 'proposed' | 'issued' | 'rejected';
+  rows: { workerId: string; code: string; name: string; category: string; shifts: number; present: number; late: number; absent: number; excused: number; minutes: number; sources: string[] }[];
+  totals: { workers: number; shifts: number; present: number; late: number; absent: number; excused: number; minutes: number }; csv?: string; fingerprint: string; generatedBy: string; generatedAt: string;
+  decision?: { by: string; at: string; outcome: 'approve' | 'reject'; authorityReference?: string; note: string };
+};
+export type StaffBudget = StaffBase & {
+  id: string; number: string; seq: number; period: string; periodFrom: string; periodTo: string; revision: number; parentId?: string; status: 'draft' | 'proposed' | 'approved' | 'rejected' | 'superseded';
+  lines: { code: string; head: string; amountMinor: number }[]; totalMinor: number; reason: string; proposedBy: string; proposedAt: string; resolutionId?: string;
+  decision?: { by: string; at: string; outcome: 'approve' | 'reject'; authorityReference?: string; note: string }; needsCommittee: boolean;
+  actuals: { code: string; amountMinor: number; source: string; reference: string; by: string; at: string }[];
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -602,6 +643,7 @@ export type Kinds = {
   sanitationSensors: SanitationSensor; sanitationReadings: SanitationReading;
   govCases: GovCase; govCourtOrders: GovCourtOrder; govDirections: GovDirection; govCommittees: GovCommittee; govAppointments: GovAppointment;
   govResolutions: GovResolution; govInspections: GovInspection; govFindings: GovFinding;
+  staffOrg: StaffOrg; staffDelegations: StaffDelegation; staffWorkers: StaffWorker; staffShifts: StaffShift; staffAttendance: StaffAttendance; staffPayroll: StaffPayrollExport; staffBudgets: StaffBudget;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -617,6 +659,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
   sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
   govCases: 'id', govCourtOrders: 'id', govDirections: 'id', govCommittees: 'id', govAppointments: 'id', govResolutions: 'id', govInspections: 'id', govFindings: 'id',
+  staffOrg: 'id', staffDelegations: 'id', staffWorkers: 'id', staffShifts: 'id', staffAttendance: 'id', staffPayroll: 'id', staffBudgets: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -709,6 +752,9 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   govResolutions: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   govInspections: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   govFindings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  staffOrg: [['id'], ['institution', 'code'], ['institution', 'requestKey']], staffDelegations: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  staffWorkers: [['id'], ['institution', 'code'], ['institution', 'requestKey']], staffShifts: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  staffAttendance: [['id'], ['institution', 'key']], staffPayroll: [['id'], ['institution', 'number'], ['institution', 'requestKey']], staffBudgets: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

@@ -836,6 +836,18 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return html(res, await auditShell(session, req.url ?? path, fundsLineagePage(read.active!.institution, read.chain.ok, trace, ref)), ref && !trace ? 404 : 200);
       }
       // Calendar and ritual fulfilment JSON reads (the service authorizes and scopes).
+      if (req.method === 'GET' && hospitality && path?.startsWith('/v1/staffing')) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        const sf = hospitality.staffing;
+        if (path === '/v1/staffing') { const { place: _place, ...v } = await sf.overview(session); return respond(res, 200, v); }
+        if (path === '/v1/staffing/budget') return respond(res, 200, await sf.budgetView(session, q.get('id') ?? ''));
+        if (path === '/v1/staffing/payroll/file') {
+          const file = await sf.payrollFile(session, q.get('id') ?? '');
+          res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="payroll-${file.number.replace(/[^A-Za-z0-9-]/g, '-')}.csv"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+          return res.end(file.csv);
+        }
+        return respond(res, 404, { error: 'not_found' });
+      }
       // Staff & Governance reads (module 17; JSON; the service authorizes, scopes and audits each read).
       if (req.method === 'GET' && hospitality && (path?.startsWith('/v1/governance') || path?.startsWith('/v1/ministry/governance'))) {
         const q = new URLSearchParams(req.url?.split('?')[1]);

@@ -29,7 +29,7 @@ import { istDay } from './settlement.ts';
 
 export type GovernanceWorkforce = (institution: string) => Promise<Pick<Account, 'personId' | 'enabled' | 'assignments'>[]>;
 export type GovernanceOptions = HospitalityOptions & { evidenceLog?: { all(): Promise<EvidenceEvent[]> }; workforce?: GovernanceWorkforce; delivery?: unknown };
-type GovKind = 'govCases' | 'govCourtOrders' | 'govDirections' | 'govCommittees' | 'govAppointments' | 'govResolutions' | 'govInspections' | 'govFindings';
+type GovKind = 'staffOrg' | 'staffDelegations' | 'staffWorkers' | 'staffShifts' | 'staffAttendance' | 'staffPayroll' | 'staffBudgets' | 'govCases' | 'govCourtOrders' | 'govDirections' | 'govCommittees' | 'govAppointments' | 'govResolutions' | 'govInspections' | 'govFindings';
 
 const P = governancePolicy.permissions;
 export const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);

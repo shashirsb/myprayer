@@ -24,6 +24,7 @@ import { makeGrievances } from './grievances.ts';
 import { makeRituals } from './rituals.ts';
 import { makeSanitation } from './sanitation.ts';
 import { makeGovernance } from './governance-bodies.ts';
+import { makeStaffing } from './staffing.ts';
 import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
@@ -78,6 +79,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   // Module 12: cleanliness and sanitation (areas, checklist versions, rounds, inspections, corrective actions, reinspection, escalation).
   const sanitation = makeSanitation(store, access, { ...base, delivery: options.ritualDelivery, payout: options.sanitationPayout });
   const governance = makeGovernance(store, access, { ...base, delivery: options.ritualDelivery });
+  const staffing = makeStaffing(governance.ctx);
   const sanitationContracts = makeSanitationContracts(store, access, { ...base, payout: options.sanitationPayout }, sanitation.ctx);
   const sanitationStock = makeSanitationStock(store, access, base, sanitation.ctx);
   const sanitationSensors = makeSanitationSensors(store, access, base, sanitation.ctx);
@@ -102,7 +104,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 12: cleanliness and sanitation rounds, inspections and corrective actions (src/sanitation.ts).
     sanitation, sanitationContracts, sanitationStock, sanitationSensors,
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
-    governance,
+    governance, staffing,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
@@ -112,7 +114,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const ritualWork = await rituals.sweep();
       const sanitationWork = await sanitation.sweep();
       const sanitationPayouts = await sanitationContracts.sweep();
-      const governanceWork = await governance.sweep();
+      const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep() };
       return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork };
     },
   };

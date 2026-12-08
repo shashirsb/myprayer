@@ -61,6 +61,10 @@ export type GovernanceSettings = {
   auditResponseDays: number; auditCloserDiffersFromRecorder: boolean; escalateAuditAfterDays: number;                  // GV-10
   templeSeesCaseNotes: boolean; ministryShowsMemberNames: boolean;                                                // GV-11
   notifyEvents: string[]; channels: string[]; maxAttempts: number; backoffSeconds: number;                          // GV-12
+  maxDelegationDays: number; delegationNeedsApproval: boolean; allowCourtAppointment: boolean;                      // GV-13
+  volunteerInductionRequired: boolean; inductionValidDays: number; workerCategories: string[];                      // GV-14
+  maxShiftHours: number; minRestHours: number; correctionWindowDays: number; payrollFormat: string;                  // GV-15
+  budgetCommitteeAboveLakh: number; budgetRevisionPercent: number; budgetApproverDiffersFromProposer: boolean;     // GV-16
 };
 type Spec = { label: string } & ({ type: 'int'; min: number; max: number } | { type: 'bool' } | { type: 'list'; options: [string, string][]; minItems: number });
 export type GovernanceRule = { id: string; title: string; rule: string; rationale: string; approver: string; parameters: Partial<Record<keyof GovernanceSettings, Spec>> };
@@ -78,7 +82,12 @@ export const governanceDefaults: GovernanceSettings = {
   auditResponseDays: 30, auditCloserDiffersFromRecorder: true, escalateAuditAfterDays: 30,
   templeSeesCaseNotes: false, ministryShowsMemberNames: false,
   notifyEvents: notifyEventLabels.map(([k]) => k), channels: ['in-app', 'sms'], maxAttempts: 5, backoffSeconds: 60,
+  maxDelegationDays: 90, delegationNeedsApproval: true, allowCourtAppointment: true,
+  volunteerInductionRequired: true, inductionValidDays: 365, workerCategories: ['priest', 'staff', 'contractor', 'volunteer'],
+  maxShiftHours: 12, minRestHours: 8, correctionWindowDays: 30, payrollFormat: 'demo-csv',
+  budgetCommitteeAboveLakh: 5, budgetRevisionPercent: 10, budgetApproverDiffersFromProposer: true,
 };
+export const workerCategoryLabels: [string, string][] = [['priest', 'Priest'], ['staff', 'Temple staff'], ['contractor', 'Contract worker'], ['volunteer', 'Volunteer']];
 
 const commissioner = 'Commissioner, Hindu Religious Institutions and Charitable Endowments (or the officer the department names)';
 const secretary = 'Secretary to Government, Revenue (Muzrai) Department (or the officer the department names)';
@@ -139,6 +148,26 @@ export const governanceRules: GovernanceRule[] = [
     rationale: 'Deadlines are only met when people know about them.',
     approver: 'Executive officer of each temple; channels by the ' + commissioner, parameters: { notifyEvents: { label: 'Events that notify', type: 'list', options: notifyEventLabels, minItems: 0 },
       channels: { label: 'Channels', type: 'list', options: channelLabels, minItems: 1 }, maxAttempts: { label: 'SMS attempts', type: 'int', min: 1, max: 20 }, backoffSeconds: { label: 'First SMS retry after (seconds)', type: 'int', min: 5, max: 86400 } } },
+  { id: 'GV-13', title: 'Organization and delegation',
+    rule: 'The executive officer records the temple\'s units, positions and reporting lines. A delegation lets one named officer act for another for listed actions only: a subset of the delegator\'s own permissions, within the same temple, ending on a stated date no later than the delegator\'s own assignment, never delegated onward. It takes effect only after an independent officer with approval power accepts it against an authority instrument, and the delegator or the approver may revoke it at any time. A delegate appointed by a court or government order is recorded against that order.',
+    rationale: 'Acting arrangements must be explicit, bounded and traceable to the instrument that allows them; an unbounded or self-approved delegation defeats the separation of duties.',
+    approver: secretary, parameters: { maxDelegationDays: { label: 'Longest delegation (days)', type: 'int', min: 1, max: 365 }, delegationNeedsApproval: { label: 'Independent approval before a delegation takes effect', type: 'bool' },
+      allowCourtAppointment: { label: 'Court or government appointments may be recorded without a delegator', type: 'bool' } } },
+  { id: 'GV-14', title: 'Workforce and volunteers',
+    rule: 'The temple records its priests, staff, contract workers and volunteers against the identity and qualification records that already exist. A volunteer may be rostered only after a recorded induction that is still valid.',
+    rationale: 'Posts in a temple carry safety and conduct duties; induction makes the volunteers\' eligibility a recorded fact.',
+    approver: commissioner, parameters: { volunteerInductionRequired: { label: 'Induction required before a volunteer is rostered', type: 'bool' }, inductionValidDays: { label: 'Induction valid for (days)', type: 'int', min: 30, max: 1825 },
+      workerCategories: { label: 'Worker categories in use', type: 'list', options: workerCategoryLabels, minItems: 1 } } },
+  { id: 'GV-15', title: 'Shifts, attendance and payroll export',
+    rule: 'Shifts are scheduled, published and assigned to eligible workers with a limit on hours and a minimum rest between a worker\'s shifts. Attendance and absences are recorded against the shift; a correction keeps the original, states a reason and is allowed only within the correction window and before the period is exported. An approved period may be exported for payroll by a finance officer; the export carries totals and the source attendance records. No pay is calculated or paid by this system.',
+    rationale: 'Payroll must be traceable to attendance that cannot be silently changed; rest and hour limits protect workers.',
+    approver: commissioner, parameters: { maxShiftHours: { label: 'Longest shift (hours)', type: 'int', min: 1, max: 24 }, minRestHours: { label: 'Minimum rest between shifts (hours)', type: 'int', min: 0, max: 24 },
+      correctionWindowDays: { label: 'Attendance may be corrected for (days)', type: 'int', min: 0, max: 180 } } },
+  { id: 'GV-16', title: 'Budgets',
+    rule: 'The executive officer proposes the temple\'s budget for a period as line items. A budget above the stated amount is approved only after a passed and signed committee resolution of the kind "budget"; any budget needs an approver other than the proposer. A revision that changes the approved total by more than the stated percentage needs a fresh committee resolution; every revision needs approval again. Actual spending shown beside a budget is read from the temple\'s accounting and procurement records.',
+    rationale: 'Spending limits and committee approval keep budget control with the body that answers for the temple. The thresholds are provisional until the department decides them.',
+    approver: commissioner, parameters: { budgetCommitteeAboveLakh: { label: 'Committee resolution needed above (₹ lakh)', type: 'int', min: 0, max: 99999 }, budgetRevisionPercent: { label: 'Revision needing fresh approval above (%)', type: 'int', min: 0, max: 100 },
+      budgetApproverDiffersFromProposer: { label: 'Approver differs from the proposer', type: 'bool' } } },
 ];
 export const governanceRuleIds = governanceRules.map(r => r.id);
 export const governancePending = governanceRules.map(r => ({ id: r.id, rule: r.rule }));

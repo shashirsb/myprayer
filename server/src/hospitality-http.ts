@@ -6,6 +6,7 @@ import { bookingUrl, couponUrl, prasadaUrl } from './hospitality-view.ts';
 import { assetUrl, workOrderUrl } from './assets-pages.ts';
 import { demandUrl, leaseUrl, propertyUrl } from './estate-pages.ts';
 import { grievanceUrl } from './grievance-pages.ts';
+export const staffUrl = '/temple/staffing';
 export const govUrl = (id: string) => '/temple/governance/' + encodeURIComponent(id);
 import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
 import { actionUrl, areaUrl, checklistUrl, ministrySanitationRuleUrl, roundUrl, sanitationInboxUrl } from './sanitation-pages.ts';
@@ -124,6 +125,27 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/rituals/qualifications/revoke': async (h, s, b) => { const r = await h.rituals.config.revokeQualification(s, b); return ok(200, { ...r, drawerUrl: qualificationsUrl }); },
   '/v1/rituals/seva-profiles': async (h, s, b) => { const r = await h.rituals.config.setSevaProfile(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: qualificationsUrl }); },
   '/v1/rituals/notifications/read': async (h, s, b) => { const r = await h.rituals.markRead(s, b); return ok(200, { ...r, drawerUrl: inboxUrl }); },
+  // Staff & Governance, workforce side (module 17)
+  '/v1/staffing/org/units': async (h, s, b) => { const r = await h.staffing.createUnit(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/org/positions': async (h, s, b) => { const r = await h.staffing.createPosition(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/org/reports-to': async (h, s, b) => { const r = await h.staffing.setReportsTo(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/org/hold': async (h, s, b) => { const r = await h.staffing.holdPosition(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/delegations': async (h, s, b) => { const r = await h.staffing.proposeDelegation(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/delegations/decide': async (h, s, b) => { const r = await h.staffing.decideDelegation(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/delegations/revoke': async (h, s, b) => { const r = await h.staffing.revokeDelegation(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/workers': async (h, s, b) => { const r = await h.staffing.registerWorker(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/workers/induct': async (h, s, b) => { const r = await h.staffing.recordInduction(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/workers/status': async (h, s, b) => { const r = await h.staffing.setWorkerStatus(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/shifts': async (h, s, b) => { const r = await h.staffing.createShift(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/shifts/assign': async (h, s, b) => { const r = await h.staffing.assignWorker(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/shifts/publish': async (h, s, b) => { const r = await h.staffing.publishShift(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/attendance': async (h, s, b) => { const r = await h.staffing.recordAttendance(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/attendance/correct': async (h, s, b) => { const r = await h.staffing.correctAttendance(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/payroll': async (h, s, b) => { const r = await h.staffing.proposePayroll(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/payroll/decide': async (h, s, b) => { const r = await h.staffing.decidePayroll(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/budgets': async (h, s, b) => { const r = await h.staffing.proposeBudget(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/budgets/decide': async (h, s, b) => { const r = await h.staffing.decideBudget(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/staffing/budgets/actuals': async (h, s, b) => { const r = await h.staffing.recordActual(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
   // Staff & Governance (module 17)
   '/v1/governance/cases': async (h, s, b) => { const r = await h.governance.cases.draft(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.case.id) }); },
   '/v1/governance/cases/route': async (h, s, b) => { const r = await h.governance.cases.route(s, b); return ok(200, { ...r, drawerUrl: govUrl(r.case.id) }); },
