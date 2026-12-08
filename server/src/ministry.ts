@@ -27,7 +27,7 @@ const roleTitle = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, 
 export const allowedModules = (a: MinistryAssignment) => modules.filter(m => a.permissions.some(p => m.permission.test(p)));
 export const scopeOf = (a: MinistryAssignment) => a.jurisdiction ?? a.institution;
 
-export function ministryNav(a: MinistryAssignment, caps: { oversight?: boolean; amenities?: boolean; festivals?: boolean; governance?: boolean; districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean; stores?: boolean; assets?: boolean; estate?: boolean; grievances?: boolean; rituals?: boolean; sanitation?: boolean }): NavGroup[] {
+export function ministryNav(a: MinistryAssignment, caps: { oversight?: boolean; heritage?: boolean; tenders?: boolean; amenities?: boolean; festivals?: boolean; governance?: boolean; districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean; stores?: boolean; assets?: boolean; estate?: boolean; grievances?: boolean; rituals?: boolean; sanitation?: boolean }): NavGroup[] {
   const allowed = allowedModules(a);
   const nav: NavGroup[] = [{ id: 'overview', label: 'Overview', icon: 'overview', href: '/ministry', exact: true }];
   if (caps.districts) nav.push({ id: 'districts', label: 'Districts', icon: 'districts', href: '/ministry/districts' });
@@ -48,6 +48,8 @@ export function ministryNav(a: MinistryAssignment, caps: { oversight?: boolean; 
   if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'audit', match: ['/ministry/oversight'], links: [
     { label: 'Dashboard', href: '/ministry/oversight', match: [] }, { label: 'Red flags', href: '/ministry/oversight/flags' }, { label: 'Follow-up visits', href: '/ministry/oversight/visits' },
     { label: 'Evidence exports', href: '/ministry/oversight/exports' }, { label: 'Rules OV-1 to OV-10', href: '/ministry/oversight/rules' } ] });
+  if (caps.tenders) nav.push({ id: 'tenders', label: 'Temple tenders', icon: 'clipboard', href: '/ministry/tenders', match: ['/ministry/tenders'] });
+  if (caps.heritage) nav.push({ id: 'heritage', label: 'Temple jewellery and heritage', icon: 'finance', href: '/ministry/heritage', match: ['/ministry/heritage'] });
   if (caps.festivals) nav.push({ id: 'festivals', label: 'Temple festivals', icon: 'calendar', href: '/ministry/festivals', match: ['/ministry/festivals'] });
   if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'bed', href: '/ministry/amenities', match: ['/ministry/amenities'] });
   if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Temple sanitation', icon: 'clean', href: '/ministry/sanitation', match: ['/ministry/sanitation'] });

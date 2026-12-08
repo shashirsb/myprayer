@@ -37,6 +37,8 @@ export const hospitalityCollections: Record<Kind, string> = {
   festivals: 'festival_plans', festivalShifts: 'festival_shifts', festivalStaffDays: 'festival_staff_days', festivalCounts: 'festival_counts', festivalActions: 'festival_queue_actions',
   ovFlags: 'oversight_flags', ovRemediations: 'oversight_remediations', ovVisits: 'oversight_visits', ovExports: 'oversight_exports',
   festivalIncidents: 'festival_incidents', festivalNotices: 'festival_notices', festivalRequests: 'festival_sanitation_requests', festivalDepartures: 'festival_departures', festivalReviews: 'festival_reviews',
+  tenderVendors: 'tender_vendors', tenders: 'tenders', tenderBids: 'tender_bids', worksContracts: 'works_contracts', worksAmendments: 'works_amendments',
+  worksMeasurements: 'works_measurements', worksBills: 'works_bills',
   amenityPoints: 'amenity_points', amenityDeposits: 'amenity_deposits', amenityHandovers: 'amenity_handovers', amenityVisits: 'amenity_visits', amenitySlots: 'amenity_tonsure_slots',
   amenityAppointments: 'amenity_tonsure_appointments', amenityVehicles: 'amenity_parking_passes', amenityServices: 'amenity_vehicle_services', amenityServiceDays: 'amenity_vehicle_service_days',
   amenityServiceBookings: 'amenity_vehicle_service_bookings', amenityRoutes: 'amenity_routes',
@@ -88,6 +90,8 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('ovFlags').createIndex({ institution: 1, status: 1 }), coll('ovFlags').createIndex({ stateScope: 1, jurisdiction: 1, status: 1 }), coll('ovRemediations').createIndex({ flagId: 1 }),
     coll('ovRemediations').createIndex({ institution: 1, status: 1, dueOn: 1 }), coll('ovVisits').createIndex({ flagId: 1 }), coll('ovVisits').createIndex({ institution: 1, status: 1, scheduledOn: 1 }),
     coll('ovExports').createIndex({ stateScope: 1, requestedBy: 1 }),
+    coll('tenders').createIndex({ institution: 1, status: 1 }), coll('tenderBids').createIndex({ tenderId: 1, status: 1 }), coll('worksContracts').createIndex({ institution: 1, status: 1 }),
+    coll('worksMeasurements').createIndex({ contractId: 1, status: 1 }), coll('worksBills').createIndex({ contractId: 1, status: 1 }), coll('worksAmendments').createIndex({ contractId: 1 }),
   ]);
   const transaction = transactionRunner(db);
   const byKey = <K extends Kind>(kind: K, key: string) => ({ [keyField[kind]]: key });

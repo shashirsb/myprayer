@@ -50,6 +50,7 @@ import { makeFundAlerts } from './fund-alerts.ts';
 import { makeFundBooks, migrateFunds } from './fund-books.ts';
 import { makeHundi } from './hundi.ts';
 import { mongoHospitality, mongoWorkforce } from './hospitality-mongo.ts';
+import { localInsurerSimulator } from './heritage-insurer.ts';
 import { makeHospitalityServices } from './hospitality-services.ts';
 import { localAccountsSandbox } from './hospitality-accounts.ts';
 
@@ -185,6 +186,8 @@ async function launch() {
       destination: mode === 'development' ? localAccountsSandbox() : undefined, guestIdKey, syntheticIdPolicy: mode === 'development', devices,
       adapter: printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter,
       printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence,
+      // Module 15: jewellery and heritage extends the fund-collection valuables register (off without MYPRAYER_FUNDS); the insurer is simulated, development only.
+      ...(fundStore ? { heritageFunds: fundStore } : {}), ...(mode === 'development' ? { heritageInsurer: localInsurerSimulator(() => new Date()) } : {}),
       // Module 8: asset evidence photos in the same private object storage as receipt photos (refused without it); custodian and assignee choices.
       ...(images ? { images } : {}), workforce: mongoWorkforce(database),
       // Module 11: the ritual calendar reads the temple's seva catalogue (and adopted statewide definitions); it never writes it.

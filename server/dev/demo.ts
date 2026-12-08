@@ -34,6 +34,7 @@ import { memoryDevices, syntheticDevices } from './devices.ts';
 import { localTestPrinter, routingAdapter } from '../src/printer-adapter.ts';
 import { makeAdmission } from '../src/admission.ts';
 import { memoryAdmission } from './admission.ts';
+import { localInsurerSimulator } from '../src/heritage-insurer.ts';
 import { makeRefunds } from '../src/refunds.ts';
 import { memoryRefunds } from './refunds.ts';
 import { localRefundProvider } from '../src/refund-provider.ts';
@@ -69,6 +70,9 @@ import { demoSanitationSeedAllowed, seedSanitation } from './sanitation-demo.ts'
 import { demoGovernanceSeedAllowed, seedGovernance } from './governance-demo.ts';
 import { demoOversightSeedAllowed, seedOversight } from './oversight-demo.ts';
 import { demoFestivalSeedAllowed, seedFestival } from './festival-demo.ts';
+import { simulatedPortal } from '../src/tenders.ts';
+import { demoTendersSeedAllowed, seedTenders } from './tenders-demo.ts';
+import { demoHeritageSeedAllowed, seedHeritage } from './heritage-demo.ts';
 import { demoAmenitiesSeedAllowed, seedAmenities } from './amenities-demo.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localPayoutProvider, localSmsProvider } from '../src/sanitation-simulators.ts';
@@ -166,6 +170,17 @@ export const demoOvStateReader = 'demo-ov-state-reader';
 export const demoOvSecondInspector = 'demo-ov-second-inspector';
 export const oversightLogins = [demoOvDeputy, demoOvSecondDeputy, demoOvAssistant, demoOvAuditor, demoOvStateReader, demoOvSecondInspector];
 export const governanceLogins = [demoGovSecretariat, demoGovReviewer, demoGovSecondReviewer, demoGovCommissioner, demoGovSanctioner, ...demoGovParishat, demoCommitteeChair, ...demoCommitteeMembers, demoTrustee, demoGovInspector, demoGovAuditor, demoGovSecondAuditor, ...oversightLogins];
+// Tenders, contracts and works (module 16): a procurement officer, four evaluation panel members and three procurement sanctioners (the third has a small
+// authority instrument), and the staff of two synthetic vendors. Panel and sanctioner assignments are bound to a tender code (case) and contractor staff to the
+// tender code as their work binding, one assignment per code ("<role>@temple-a:TND-1"); the vendor link is the vendor's registration reference.
+export const demoTenderOfficer = 'demo-tender-officer';
+export const demoTenderPanel = ['demo-tender-panel-1', 'demo-tender-panel-2', 'demo-tender-panel-3', 'demo-tender-panel-4'];
+export const demoTenderSanctioners = ['demo-tender-sanctioner-1', 'demo-tender-sanctioner-2', 'demo-tender-sanctioner-3'];
+export const demoTenderVendorStaff = ['demo-tender-vendor-1', 'demo-tender-vendor-2'];
+export const demoTenderAccountant = 'demo-tender-accountant';
+export const tenderVendorRefs = ['SYN-REG-1001', 'SYN-REG-1002'];
+export const tenderCodes = ['TND-1', 'TND-2', 'TND-3', 'TND-4', 'TND-5', 'TND-6'];
+export const tenderLogins = [demoTenderOfficer, ...demoTenderPanel, ...demoTenderSanctioners, ...demoTenderVendorStaff, demoTenderAccountant];
 export const crewEngagementCode = 'SYN-CREW-1';
 export const crewVendorRef = 'SYN-VND-CLEAN';
 export const outsiderEngagementCode = 'SYN-CREW-9';
@@ -315,14 +330,26 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
     persona(demoCommitteeChair, 'committee-chair'), ...demoCommitteeMembers.map(id => persona(id, 'committee-member')), persona(demoTrustee, 'trustee'), ministryPersona(demoGovInspector, 'inspector', true), persona(demoGovAuditor, 'auditor'), persona(demoGovSecondAuditor, 'auditor'),
     ministryPersona(demoOvDeputy, 'deputy-commissioner', true), ministryPersona(demoOvSecondDeputy, 'deputy-commissioner', true), ministryPersona(demoOvAssistant, 'assistant-commissioner', true),
     ministryPersona(demoOvAuditor, 'ministry-auditor', true), ministryPersona(demoOvStateReader, 'state-oversight-reader', false), ministryPersona(demoOvSecondInspector, 'inspector', true)];
+  // Module 16 personas: the officer and the accountant hold temple-wide roles; panel members, sanctioners and vendor staff hold one assignment per tender code.
+  const perCode = (role: string, tweak: (a: Assignment, code: string) => Assignment): Assignment[] => approvalPlaces.flatMap(place => tenderCodes.map(code => {
+    const base = assignmentFor(role, place);
+    return tweak({ ...base, id: base.id + ':' + code }, code);
+  }));
+  const tenderAccount = (id: string, assignments: Assignment[]): Account => ({ id, personId: id, enabled: true, synthetic: true, enrollment: 'demo-enrollment', assignments });
+  const tenderAccounts: Account[] = [persona(demoTenderOfficer, 'procurement-officer'), persona(demoTenderAccountant, 'accountant'),
+    ...demoTenderPanel.map(id => tenderAccount(id, perCode('evaluation-panel-member', (a, code) => ({ ...a, caseId: code })))),
+    ...demoTenderSanctioners.map((id, i) => tenderAccount(id, perCode('procurement-sanctioner', (a, code) => ({ ...a, caseId: code,
+      authority: (a.authority ?? []).map(x => ({ ...x, maximumAmountMinor: i < 2 ? 100_000_000_000 : 1_000_000 })) })))),
+    ...demoTenderVendorStaff.map((id, i) => tenderAccount(id, perCode('works-contractor', (a, code) => ({ ...a, workOrderId: code,
+      contract: { vendor: tenderVendorRefs[i]!, rosterRef: 'SYN-ROSTER-' + tenderVendorRefs[i], sponsorInstitution: a.institution, endsOn: new Date(Date.now() + 365 * 86_400_000), rosterActive: true, duties: ['works under the contract'] } }))))];
   const visitingPriest: Account = { id: demoVisitingPriest, personId: demoVisitingPriest, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: [{ ...assignmentFor('ritual-worker', approvalPlaces[0]), validUntil: new Date(clock().getTime() + 3 * 86_400_000) }] };
   const accounts = new Map([[accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [assetCustodian.id, assetCustodian], [assetValuer.id, assetValuer], [secondCustodian.id, secondCustodian], [accommodationSupervisor.id, accommodationSupervisor], [maintenanceSupervisor.id, maintenanceSupervisor], [worksCertifier.id, worksCertifier], [firstContractor.id, firstContractor], [secondContractor.id, secondContractor], [helpdesk.id, helpdesk], [grievanceOfficer.id, grievanceOfficer], [secondGrievanceOfficer.id, secondGrievanceOfficer], [priest.id, priest], [secondPriest.id, secondPriest], [visitingPriest.id, visitingPriest], [sanitationSupervisor.id, sanitationSupervisor], [sanitationInspector.id, sanitationInspector], [cleaner.id, cleaner], [secondCleaner.id, secondCleaner], [festivalControl.id, festivalControl], [marshal.id, marshal], [secondMarshal.id, secondMarshal], [volunteer.id, volunteer], [secondVolunteer.id, secondVolunteer], [crewOne.id, crewOne], [crewTwo.id, crewTwo], [crewOutsider.id, crewOutsider], [sanitationAccountant.id, sanitationAccountant], [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
-    [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer], ...governanceAccounts.map(a => [a.id, a] as [string, Account]), ...amenityAccounts.map(a => [a.id, a] as [string, Account])]);
+    [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer], ...governanceAccounts.map(a => [a.id, a] as [string, Account]), ...amenityAccounts.map(a => [a.id, a] as [string, Account]), ...tenderAccounts.map(a => [a.id, a] as [string, Account])]);
   const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster().temples.map(t => t.institution).concat(temples.map(t => t.institution)))
     : syntheticDevices(demoTemples.map(t => t.institution), 'counter-demo-', 'printer-demo-');
   const oversightTemples: TempleSummary[] = syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples;
-  const extraLogins = [demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoFestivalControl, demoMarshal, demoSecondMarshal, demoVolunteer, demoSecondVolunteer, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins, ...amenityLogins];
+  const extraLogins = [demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoFestivalControl, demoMarshal, demoSecondMarshal, demoVolunteer, demoSecondVolunteer, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins, ...amenityLogins, ...tenderLogins];
   return { account, accounts, extraLogins, deviceFixture, oversightTemples };
 }
 
@@ -356,7 +383,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const credentials: CredentialStore = {
     async find(field, value) {
       if (field === 'login' && value === demoApprover) return approverCredential;
-      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoFestivalControl, demoMarshal, demoSecondMarshal, demoVolunteer, demoSecondVolunteer, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins, ...amenityLogins].includes(value)) return { accountId: value, login: value, passwordHash };
+      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoFestivalControl, demoMarshal, demoSecondMarshal, demoVolunteer, demoSecondVolunteer, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins, ...amenityLogins, ...tenderLogins].includes(value)) return { accountId: value, login: value, passwordHash };
       return (field === 'login' ? credential.login : credential.demoOtpPhone) === value ? credential : null;
     },
     async limit(key, now, maximum) { const slot = key + ':' + Math.floor(now.getTime() / 60000); const count = (limits.get(slot) ?? 0) + 1; limits.set(slot, count); return count <= maximum; },
@@ -484,7 +511,8 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     // Module 11: cancellations close seva slots and request refunds through the refund workflow (local synthetic refund provider only);
     // SMS-channel notifications go to the local test delivery (nothing leaves the process).
     ritualBookings: makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds, refundStore, clock }), ritualDelivery,
-    sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider } });
+    tenderPortal: simulatedPortal(),
+    heritageFunds: fundStore, heritageInsurer: localInsurerSimulator(clock), sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider } });
   // Opt-in asset register seed (never in tests): two synthetic temples with registered assets, custody, a verification and open work orders.
   if (demoAssetsSeedAllowed(env)) {
     const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
@@ -550,6 +578,12 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson,
         planApprover: demoApprover, control: demoFestivalControl, marshal: demoMarshal, secondMarshal: demoSecondMarshal, volunteer: demoVolunteer });
   }
+  // Opt-in tenders, contracts and works seed (never in tests): module active at A and B, TW-1 … TW-12 as synthetic fixtures, verified vendors, a published tender with a bid at A.
+  if (demoTendersSeedAllowed(env)) {
+    const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
+    await seedTenders(hospitalityStore, { clock, registry: registryStore, workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)), tenderPortal: simulatedPortal(), sanitationPayout: payoutProvider },
+      pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoTenderOfficer, sanctioner: demoApprover, vendorRefs: [...tenderVendorRefs, 'SYN-REG-1003'] });
+  }
   // Opt-in pilgrim amenities seed (never in tests): module active at A and B, AM-1 … AM-12 as synthetic fixtures, points of every kind at A with fees,
   // deposits, barbers, parking, a vehicle service and routes, and a footwear stand at B.
   if (demoAmenitiesSeedAllowed(env)) {
@@ -558,6 +592,15 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) },
       pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson,
         feeApprover: demoApprover, supervisor: demoAmenitySupervisor, attendant: demoAmenityAttendant, parking: demoParkingAttendant, barber: demoBarber, secondBarber: demoSecondBarber });
+  }
+  // Opt-in jewellery and heritage seed (never in tests): funds and heritage active at A and B, JH-1 … JH-10 as synthetic fixtures, valued items at A and B,
+  // a requested ritual issue, simulated insurance cover and a damage incident at A.
+  if (demoHeritageSeedAllowed(env)) {
+    const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
+    await seedHeritage(hospitalityStore, { clock, registry: registryStore, ritualDelivery, evidenceLog: evidence, heritageFunds: fundStore, heritageInsurer: localInsurerSimulator(clock),
+      workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) }, fundOptions,
+      pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, clerk: demoAssetCustodian, custodian: demoSecondCustodian,
+        valuer: demoAssetValuer, finance: demoFinanceApprover, admin: demoApprover, officer: demoPerson, priest: demoPriest, accountant: demoPerson });
   }
   // Opt-in procurement and stores seed (never in tests): temples A and B with prasada active, ingredients, requests, a receipt and an issue.
   if (demoStoresSeedAllowed(env)) {

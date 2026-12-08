@@ -112,9 +112,12 @@ export function makeFundValuables(store: FundStore, access: FundAccess, options:
       if (v.custodian === op.actor.personId || v.recordedBy === op.actor.personId) return refuse(op, 'self_valuation_refused', 403, place, v.id, facts(v));
       const valueMinor = toPaise(body.value), basis = text(body.basis, 5, 200);
       if (valueMinor === null || !basis) return refuse(op, 'invalid_valuation', 400, place, v.id, facts(v));
+      // Module 15: a value already on record changes only through the revaluation workflow (history, independent approval of large changes).
+      if (v.valuation) return refuse(op, 'revaluation_required', 409, place, v.id, facts(v));
       return guarded(op, place, v.id, async tx => {
         const at = tx.now().toISOString();
-        const next = await step(tx, op, v, ['awaiting_custody', 'in_custody', 'transfer_pending', 'disposal_pending'], { valuation: { valueMinor, basis: basis!, by: op.actor.personId, at } },
+        const next = await step(tx, op, v, ['awaiting_custody', 'in_custody', 'transfer_pending', 'disposal_pending'], { valuation: { valueMinor, basis: basis!, by: op.actor.personId, at },
+          valuations: [...(v.valuations ?? []), { valueMinor, basis: basis!, by: op.actor.personId, at, kind: 'initial' as const, status: 'applied' as const }] },
           'valued', { valueMinor, basis: basis! });
         await tx.append(event(op, 'allowed', place, v.id, { ...facts(v), valueMinor, basis: redactText(basis!, 200) }));
         return next;
