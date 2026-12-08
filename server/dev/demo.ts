@@ -66,6 +66,7 @@ import { demoEstateSeedAllowed, seedEstate } from './estate-demo.ts';
 import { demoGrievancesSeedAllowed, seedGrievances } from './grievances-demo.ts';
 import { demoRitualsSeedAllowed, seedRituals } from './rituals-demo.ts';
 import { demoSanitationSeedAllowed, seedSanitation } from './sanitation-demo.ts';
+import { demoGovernanceSeedAllowed, seedGovernance } from './governance-demo.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localPayoutProvider, localSmsProvider } from '../src/sanitation-simulators.ts';
 import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
@@ -475,6 +476,15 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson,
         checklistApprover: demoApprover, supervisor: demoSanitationSupervisor, inspector: demoSanitationInspector, cleaner: demoCleaner, secondCleaner: demoSecondCleaner,
         clerk: demoAssetCustodian, maintenance: demoMaintenanceSupervisor, crew: demoCrewOne, crewCode: crewEngagementCode, crewVendor: crewVendorRef, accountant: demoSanitationAccountant, financeApprover: demoFinanceApprover });
+  }
+  // Opt-in Staff & Governance seed (never in tests): committee by government order, resolution, court order, findings, staffing and budgets at A and B.
+  if (demoGovernanceSeedAllowed(env)) {
+    const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
+    await seedGovernance(hospitalityStore, { clock, registry: registryStore, evidenceLog: evidence, ritualDelivery,
+      workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) },
+      pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson, admin: demoApprover, grant: demoGrantApprover,
+        supervisor: demoSanitationSupervisor, accountant: demoSanitationAccountant, staff: demoCleaner, crew: demoCrewOne, secretariat: demoGovSecretariat, reviewer: demoGovReviewer, commissioner: demoGovCommissioner,
+        parishat: demoGovParishat, chair: demoCommitteeChair, members: demoCommitteeMembers, trustee: demoTrustee, inspector: demoGovInspector, auditor: demoGovAuditor, secondAuditor: demoGovSecondAuditor });
   }
   // Opt-in procurement and stores seed (never in tests): temples A and B with prasada active, ingredients, requests, a receipt and an issue.
   if (demoStoresSeedAllowed(env)) {

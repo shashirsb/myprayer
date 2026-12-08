@@ -53,7 +53,8 @@ export function makeStaffing(ctx: GovernanceContext) {
     if (a && a.institution === place.id && grantedPermissions(a).includes(permission) && extra.initiatorPersonId === op.actor.personId) return refuse(op, 'approver_not_independent', 403, place, record);
     return refuse(op, reasonFor(op, [permission], place), 403, place, record);
   }
-  const reader = (op: Operation, place: Place) => SP.read.some(p => core.can(op, p, place, ctx.readExtra(op)));
+  const holds = (op: Operation, p: string) => { const a = op.actor.assignment; return !!a && grantedPermissions(a).includes(p); };
+  const reader = (op: Operation, _place: Place) => SP.read.some(p => holds(op, p));
   const today = (op: Operation) => istDay(op.at);
   async function staffOf(institution: string) {
     const list = options.workforce ? await options.workforce(institution) : [];
@@ -685,7 +686,7 @@ export function makeStaffing(ctx: GovernanceContext) {
       const { temple, place } = await templeOp(op);
       if (!reader(op, place)) return refuse(op, reasonFor(op, SP.read, place), 403, place, temple.id);
       const eff = await settingsOf(temple), day = today(op), me = op.actor.personId;
-      const can = (p: string, extra: Record<string, unknown> = {}) => core.can(op, p, place, extra);
+      const can = (p: string) => holds(op, p);   // affordances only; the services authorize every action
       const [org, delegations, workers, shifts, attendance, payroll, budgets] = await Promise.all([store.find('staffOrg', { institution: temple.id }, 2000), store.find('staffDelegations', { institution: temple.id }, 2000),
         store.find('staffWorkers', { institution: temple.id }, 5000), store.find('staffShifts', { institution: temple.id }, 5000), store.find('staffAttendance', { institution: temple.id }, 20000),
         store.find('staffPayroll', { institution: temple.id }, 500), store.find('staffBudgets', { institution: temple.id }, 500)]);
