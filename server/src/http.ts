@@ -1283,8 +1283,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const body = await json(req);
           const acc = hospitality.accommodation, pr = hospitality.prasada;
           switch (path) {
-            case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : ministryHospitalityUrl }); }
-            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : ministryHospitalityUrl }); }
+            case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : ministryHospitalityUrl }); }
+            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : ministryHospitalityUrl }); }
             case '/v1/hospitality/rates': { const rate = await acc.core.proposeRate(session, body); return respond(res, 201, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/hospitality/rates/decide': { const rate = await acc.core.decideRate(session, body); return respond(res, 200, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/accommodation/facilities': return respond(res, 201, { facility: await acc.createFacility(session, body), drawerUrl: accommodationUrl + '/setup' });

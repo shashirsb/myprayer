@@ -31,6 +31,8 @@ export const hospitalityCollections: Record<Kind, string> = {
   sanitationActions: 'sanitation_corrective_actions', sanitationEvidence: 'sanitation_evidence',
   sanitationContracts: 'sanitation_contracts', sanitationInvoices: 'sanitation_invoices', sanitationItems: 'sanitation_items', sanitationMoves: 'sanitation_stock_moves',
   sanitationSensors: 'sanitation_sensors', sanitationReadings: 'sanitation_sensor_readings',
+  govCases: 'governance_cases', govCourtOrders: 'governance_court_orders', govDirections: 'governance_directions', govCommittees: 'governance_committees',
+  govAppointments: 'governance_appointments', govResolutions: 'governance_resolutions', govInspections: 'governance_inspections', govFindings: 'governance_findings',
 };
 const hidden = { projection: { _id: 0 } };
 
@@ -65,6 +67,10 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('sanitationEvidence').createIndex({ roundId: 1, status: 1 }), coll('sanitationInvoices').createIndex({ institution: 1, status: 1 }), coll('sanitationInvoices').createIndex({ status: 1, 'payout.nextAttemptAt': 1 }),
     coll('sanitationMoves').createIndex({ itemId: 1, at: 1 }), coll('sanitationMoves').createIndex({ roundId: 1 }, { sparse: true }), coll('sanitationReadings').createIndex({ sensorId: 1, seq: -1 }),
     coll('sanitationContracts').createIndex({ institution: 1, status: 1 }), coll('sanitationChecklists').createIndex({ institution: 1, code: 1, status: 1 }),
+    coll('govCases').createIndex({ institution: 1, status: 1 }), coll('govCases').createIndex({ stateScope: 1, docket: 1, status: 1 }),
+    coll('govCourtOrders').createIndex({ institution: 1, status: 1 }), coll('govDirections').createIndex({ institution: 1, status: 1, dueOn: 1 }), coll('govDirections').createIndex({ sourceId: 1 }),
+    coll('govResolutions').createIndex({ institution: 1, status: 1 }), coll('govFindings').createIndex({ institution: 1, status: 1, dueOn: 1 }), coll('govInspections').createIndex({ institution: 1, visitedOn: 1 }),
+    coll('govCommittees').createIndex({ institution: 1, status: 1 }),
   ]);
   const transaction = transactionRunner(db);
   const byKey = <K extends Kind>(kind: K, key: string) => ({ [keyField[kind]]: key });

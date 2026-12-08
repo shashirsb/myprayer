@@ -6,6 +6,7 @@ import { bookingUrl, couponUrl, prasadaUrl } from './hospitality-view.ts';
 import { assetUrl, workOrderUrl } from './assets-pages.ts';
 import { demandUrl, leaseUrl, propertyUrl } from './estate-pages.ts';
 import { grievanceUrl } from './grievance-pages.ts';
+export const govUrl = (id: string) => '/temple/governance/' + encodeURIComponent(id);
 import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
 import { actionUrl, areaUrl, checklistUrl, ministrySanitationRuleUrl, roundUrl, sanitationInboxUrl } from './sanitation-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
@@ -123,6 +124,28 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/rituals/qualifications/revoke': async (h, s, b) => { const r = await h.rituals.config.revokeQualification(s, b); return ok(200, { ...r, drawerUrl: qualificationsUrl }); },
   '/v1/rituals/seva-profiles': async (h, s, b) => { const r = await h.rituals.config.setSevaProfile(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: qualificationsUrl }); },
   '/v1/rituals/notifications/read': async (h, s, b) => { const r = await h.rituals.markRead(s, b); return ok(200, { ...r, drawerUrl: inboxUrl }); },
+  // Staff & Governance (module 17)
+  '/v1/governance/cases': async (h, s, b) => { const r = await h.governance.cases.draft(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.case.id) }); },
+  '/v1/governance/cases/route': async (h, s, b) => { const r = await h.governance.cases.route(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.case.id) }); },
+  '/v1/governance/cases/review': async (h, s, b) => { const r = await h.governance.cases.review(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.case.id) }); },
+  '/v1/governance/cases/advise': async (h, s, b) => { const r = await h.governance.cases.advise(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.case.id) }); },
+  '/v1/governance/cases/decide': async (h, s, b) => { const r = await h.governance.cases.decide(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.case.id) }); },
+  '/v1/governance/cases/withdraw': async (h, s, b) => { const r = await h.governance.cases.withdraw(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.case.id) }); },
+  '/v1/governance/court-orders': async (h, s, b) => { const r = await h.governance.cases.recordCourtOrder(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.order.id) }); },
+  '/v1/governance/court-orders/change': async (h, s, b) => { const r = await h.governance.cases.changeCourtOrder(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.order.id) }); },
+  '/v1/governance/court-orders/link': async (h, s, b) => { const r = await h.governance.cases.linkCourtOrder(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.order.id) }); },
+  '/v1/governance/directions/report': async (h, s, b) => { const r = await h.governance.cases.report(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.direction.id) }); },
+  '/v1/governance/directions/verify': async (h, s, b) => { const r = await h.governance.cases.verify(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.direction.id) }); },
+  '/v1/governance/resolutions': async (h, s, b) => { const r = await h.governance.proposeResolution(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.resolution.id) }); },
+  '/v1/governance/resolutions/vote': async (h, s, b) => { const r = await h.governance.vote(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.resolution.id) }); },
+  '/v1/governance/resolutions/close': async (h, s, b) => { const r = await h.governance.closeVoting(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.resolution.id) }); },
+  '/v1/governance/resolutions/sign': async (h, s, b) => { const r = await h.governance.sign(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.resolution.id) }); },
+  '/v1/governance/inspections': async (h, s, b) => { const r = await h.governance.recordInspection(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.inspection.id) }); },
+  '/v1/governance/inspections/recommend': async (h, s, b) => { const r = await h.governance.recommend(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.inspection.id) }); },
+  '/v1/governance/findings': async (h, s, b) => { const r = await h.governance.recordAuditFinding(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.finding.id) }); },
+  '/v1/governance/findings/respond': async (h, s, b) => { const r = await h.governance.respond(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.finding.id) }); },
+  '/v1/governance/findings/close': async (h, s, b) => { const r = await h.governance.closeFinding(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.finding.id) }); },
+  '/v1/governance/notifications/read': async (h, s, b) => { const r = await h.governance.markRead(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.notification.id) }); },
   // Cleanliness and sanitation (module 12)
   '/v1/sanitation/areas': async (h, s, b) => { const r = await h.sanitation.createArea(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: areaUrl(r.area.id) }); },
   '/v1/sanitation/areas/update': async (h, s, b) => { const r = await h.sanitation.updateArea(s, b); return ok(200, { ...r, drawerUrl: areaUrl(r.area.id) }); },
