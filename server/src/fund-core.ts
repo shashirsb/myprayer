@@ -15,7 +15,7 @@ import { grantedPermissions, policyVersion, roleDecision } from './roles.ts';
 export type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
 export type Operation = { actor: Actor; at: Date; action: string; correlation: string };
 export type Place = { id: string; jurisdiction?: string };
-export type FundAccess = Pick<ReturnType<typeof makeAccess>, 'activeActor'> & Partial<Pick<ReturnType<typeof makeAccess>, 'requireFreshVerification'>>;
+export type FundAccess = Pick<ReturnType<typeof makeAccess>, 'activeActor'> & Partial<Pick<ReturnType<typeof makeAccess>, 'requireFreshVerification' | 'delegate' | 'endDelegatedAssignment'>>;
 export type FundOptions = {
   clock?: () => Date;
   registry: { temple(id: string): Promise<TempleRecord | null> };
@@ -37,7 +37,10 @@ const explicit = new Set(['crew_not_engaged', 'not_round_assignee', 'inspector_n
   // Grievances (module 10): an officer of the same temple acting on a case assigned to someone else.
   'not_case_assignee',
   // Counter printing (hospitality slips): the counter and printer refusals name what to fix, as ticket printing does.
-  'counter_not_assigned', 'counter_mismatch', 'printer_not_assigned']);
+  'counter_not_assigned', 'counter_mismatch', 'printer_not_assigned',
+  // Governance (module 13): docket binding, independence of reviewers, deciders, signers and closers, committee membership.
+  'docket_not_assigned', 'reviewer_not_independent', 'decider_not_independent', 'not_assigned_reviewer', 'not_committee_member', 'signer_not_independent',
+  'closer_not_independent', 'not_appointed_administrator', 'advice_already_given', 'vote_already_cast']);
 export const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 export const keyPattern = /^[A-Za-z0-9_-]{8,80}$/;
 export const dayPattern = /^\d{4}-\d{2}-\d{2}$/;

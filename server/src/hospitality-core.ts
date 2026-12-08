@@ -13,6 +13,7 @@ import type { HospitalityPaymentMode, HospitalityPolicy } from './hospitality-po
 import { hospitalityModules, moduleKey } from './hospitality-store.ts';
 import { departmental, ritualRuleIds } from './rituals-policy.ts';
 import { sanitationRuleIds } from './sanitation-policy.ts';
+import { governanceRuleIds } from './governance-policy.ts';
 import { festivalRuleIds } from './festival-policy.ts';
 import type { HospitalityModule, HospitalityStore, HospitalityTx, ModuleChange, ModuleSetting, RateRevision, RecordedPayment } from './hospitality-store.ts';
 import { moduleStates } from './registry.ts';
@@ -156,6 +157,12 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
             const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
             const missing = sanitationRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
             if (missing.length) throw new FundRefusal('sanitation_rules_pending', 409, { missing: missing.join(',') });
+          }
+          // Governance (module 13): every GV rule needs a departmental (non-synthetic) approved version for the temple's district.
+          if (options.production && change.to === 'active' && change.module === 'governance') {
+            const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
+            const missing = governanceRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
+            if (missing.length) throw new FundRefusal('governance_rules_pending', 409, { missing: missing.join(',') });
           }
           // Festival Control (module 13): every FE rule needs a departmental (non-synthetic) approved version for the temple's district.
           if (options.production && change.to === 'active' && change.module === 'festivals') {

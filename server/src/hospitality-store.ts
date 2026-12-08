@@ -9,7 +9,8 @@ import type { ModuleState } from './registry.ts';
 // 'grievances' (module 10) reuses the same per-temple, two-person Ministry enablement; it has no rates, payments or journal.
 // 'rituals' (module 11, calendar and ritual fulfilment) uses the same gate; production activation needs every CR rule decided by the department.
 // 'sanitation' (module 12, cleanliness and sanitation) uses the same gate; production activation needs every SN rule decided by the department.
-export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals'] as const;
+// 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
+export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -387,7 +388,7 @@ export type RitualNotification = {
   occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
   // Module 12 (sanitation) shares this notification store and its delivery adapter: `module` marks its notifications (ritual ones have none),
   // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
-  module?: 'sanitation' | 'festival'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  module?: 'sanitation' | 'governance' | 'festival'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
   // Provider delivery receipt (simulated provider: src/sms-simulator.ts) and whether the last failure was permanent (no retry).
   receipt?: { status: 'delivered' | 'undelivered' | 'expired'; at: string; code?: string }; permanentFailure?: true;
@@ -574,6 +575,129 @@ export type SanitationReading = {
   digest: string; breach: boolean; outOfOrder?: true; routed?: { roundId: string; roundNumber: string; action: string }; synthetic?: boolean;
 };
 
+// ---------------- Governance, government cases and court orders (src/governance*.ts, module 13) ----------------
+// Records about one temple carry the temple as `institution` (so temple scoping and evidence stay per temple) with its state scope and
+// district. Ministry case records also carry the `docket`: officers act on a record only when their assignment's case reference is that docket.
+export type GovRequest = { key: string; action: string; fingerprint: string; by: string; at: string };
+export type GovOrigin = { kind: 'inspection' | 'finding' | 'resolution' | 'court-order' | 'committee'; id: string; number: string };
+export type GovCase = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; templeName: string; docket: string; kind: string;
+  subject: string; summary: string; origin?: GovOrigin; requestKey: string;
+  status: 'draft' | 'routed' | 'reviewed' | 'advice' | 'decided' | 'withdrawn';
+  draftedBy: string; draftedRole: string; draftedAt: string;
+  route?: { by: string; at: string; reviewer: string; dueOn: string; note: string };
+  review?: { by: string; role: string; at: string; findings: string; recommendation: string; decisionDueOn: string };
+  advice?: { requestedBy: string; requestedAt: string; dueOn: string; votes: { personId: string; role: string; vote: 'for' | 'against' | 'abstain'; at: string; note?: string }[];
+    outcome?: 'favourable' | 'unfavourable'; recordedAt?: string };
+  decision?: { by: string; role: string; at: string; outcome: string; orderNumber: string; orderText: string; effectiveFrom: string; authorityReference: string; departureReason?: string;
+    directionIds: string[]; committeeId?: string; appointmentId?: string; resolutionId?: string };
+  withdrawal?: { by: string; at: string; reason: string };
+  courtOrderIds: string[]; requests: GovRequest[]; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type GovCourtOrder = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; docket: string; requestKey: string;
+  court: string; courtCaseNumber: string; kind: 'interim' | 'final'; orderDate: string; receivedOn: string; parties: string; summary: string;
+  status: 'in-force' | 'stayed' | 'modified' | 'vacated' | 'disposed';
+  changes: { at: string; by: string; from: string; to: string; laterOrderRef: string; laterOrderDate: string; court: string; note: string }[];
+  directionIds: string[]; caseIds: string[]; links: { kind: string; ref: string; id: string; at: string; by: string }[];
+  hearings?: { date: string; purpose: string; outcome?: string; recordedBy: string; recordedAt: string }[];
+  recordedBy: string; recordedAt: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type GovDirection = {
+  id: string; number: string; institution: string; jurisdiction: string; stateScope: string; docket: string;
+  source: 'court-order' | 'government-order'; sourceId: string; sourceNumber: string; text: string; owner: 'temple' | 'ministry'; dueOn: string;
+  status: 'open' | 'reported' | 'verified' | 'withdrawn'; paused?: { since: string; by: string; orderRef: string }; pausedDays: number;
+  reports: { by: string; role: string; at: string; text: string; references: string }[];
+  verifications: { by: string; role: string; at: string; outcome: 'accepted' | 'returned'; note: string }[];
+  escalation: 0 | 1 | 2; reminded?: true; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type GovCommittee = {
+  id: string; number: string; institution: string; jurisdiction: string; stateScope: string; kind: string; docket: string; termFrom: string; termTo: string;
+  members: { personId: string; seat: 'chair' | 'member' | 'trustee' }[]; status: 'active' | 'expired' | 'superseded' | 'dissolved'; live?: true;
+  constitutedBy: { caseId: string; caseNumber: string; orderNumber: string }; noticeSent?: true; createdAt: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type GovAppointment = {
+  id: string; number: string; institution: string; jurisdiction: string; stateScope: string; personId: string; docket: string; from: string; to: string; status: 'active' | 'ended'; live?: true;
+  orderNumber: string; caseId: string; caseNumber: string; createdAt: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type GovResolution = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; requestKey: string;
+  body: { kind: 'committee'; committeeId: string; committeeNumber: string; docket: string; members: number } | { kind: 'administrator'; appointmentId: string; personId: string };
+  kind: string; title: string; text: string; meetingOn: string; proposedBy: string; proposedRole: string; proposedAt: string; votingClosesAt: string;
+  status: 'voting' | 'passed' | 'failed' | 'effective' | 'sanction_required' | 'sanctioned' | 'sanction_refused';
+  votes: { personId: string; vote: 'for' | 'against' | 'abstain' | 'recused'; at: string; interest?: string }[];
+  tally?: { for: number; against: number; abstain: number; recused: number; members: number; quorum: number; quorate: boolean; passed: boolean; closedBy: string; closedAt: string };
+  signature?: { by: string; role: string; at: string; authorityReference: string };
+  sanction?: { caseId?: string; caseNumber?: string; outcome?: 'sanctioned' | 'refused'; orderNumber?: string };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type GovMeeting = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; requestKey: string; committeeId: string; committeeNumber: string; docket: string;
+  date: string; venue: string; agenda: { title: string; resolutionNumber?: string }[]; status: 'scheduled' | 'held' | 'no_quorum' | 'cancelled'; scheduledBy: string; scheduledAt: string;
+  attendance: { personId: string; present: boolean }[]; quorum?: { present: number; members: number; required: number; quorate: boolean }; heldBy?: string; heldAt?: string;
+  minutes: { version: number; text: string; by: string; at: string }[]; minutesSigned?: { version: number; by: string; role: string; at: string; authorityReference: string };
+  followUps: { id: string; text: string; ownerId: string; dueOn: string; status: 'open' | 'done'; doneAt?: string; doneNote?: string; doneBy?: string; reminded?: true }[];
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type GovInspection = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; requestKey: string; inspector: string; visitedOn: string;
+  scope: string; summary: string; findingIds: string[]; recommendation?: { by: string; at: string; recommendation: string; caseKind?: string; note: string }; caseId?: string;
+  recordedAt: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type GovFinding = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; source: 'inspection' | 'audit'; sourceId?: string; sourceNumber?: string;
+  docket?: string; requestKey?: string; category: string; severity: 'serious' | 'moderate' | 'minor'; text: string; amountMinor?: number;
+  raisedBy: string; raisedRole: string; raisedAt: string; dueOn: string; status: 'open' | 'answered' | 'closed';
+  responses: { by: string; role: string; at: string; text: string }[]; returns: { by: string; role: string; at: string; note: string }[];
+  closure?: { by: string; role: string; at: string; note: string; authorityReference?: string }; escalated?: { at: string; level: number }; caseId?: string; reminded?: true;
+  // An audit objection may rest on a sanitation corrective action or a maintenance work order of the same temple; it cannot close while that record is unresolved.
+  linked?: { kind: 'sanitation-action' | 'maintenance-work-order'; id: string; number: string };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+
+// ---------------- Staff & Governance, workforce side (src/staffing.ts, module 17) ----------------
+type StaffBase = { institution: string; jurisdiction: string; stateScope: string; requestKey?: string; version: number; history: HistoryEntry[]; synthetic?: boolean };
+// A unit (department, section) or a position in it; a position reports to another position and may be held by one person at a time.
+export type StaffOrg = StaffBase & {
+  id: string; kind: 'unit' | 'position'; code: string; name: string; parentId?: string; reportsTo?: string; status: 'active' | 'retired';
+  holder?: { personId: string; assignmentId: string; since: string }; heldBefore: { personId: string; from: string; to: string }[]; createdBy: string; createdAt: string;
+};
+// An acting arrangement: a subset of the delegator's permissions, same temple, bounded dates, approved against an authority instrument.
+export type StaffDelegation = StaffBase & {
+  id: string; number: string; seq: number; delegator?: { personId: string; assignmentId: string; role: string }; delegate: { personId: string; assignmentId?: string };
+  actions: string[]; unitId?: string; instrument: { kind: 'order' | 'letter' | 'court-order' | 'government-order'; reference: string; date: string; courtOrderId?: string };
+  from: string; to: string; status: 'proposed' | 'active' | 'rejected' | 'revoked'; reason: string; proposedBy: string; proposedAt: string;
+  decision?: { by: string; at: string; outcome: 'approve' | 'reject'; authorityReference?: string; note: string }; revocation?: { by: string; at: string; reason: string }; courtAppointed?: true;
+  // The acting assignment created in Identity & Access when the delegator activated the approved delegation (their own session, their own authority instruments).
+  granted?: { assignmentId: string; accountId: string; at: string };
+};
+// A person who works at the temple: a priest, staff member, contract worker or volunteer, with the records the entry rests on.
+export type StaffWorker = StaffBase & {
+  id: string; code: string; personId?: string; name: string; category: 'priest' | 'staff' | 'contractor' | 'volunteer'; positionId?: string; status: 'active' | 'inactive';
+  basis: { kind: 'assignment' | 'qualification' | 'contract' | 'induction' | 'manual'; reference: string; verified: boolean };
+  induction?: { completedOn: string; validUntil: string; topics: string; by: string; at: string }; recordedBy: string; recordedAt: string;
+};
+export type StaffShift = StaffBase & {
+  id: string; number: string; seq: number; date: string; start: string; end: string; hours: number; post: string; capacity: number; needsInduction: boolean;
+  status: 'draft' | 'published' | 'cancelled'; assigned: { workerId: string; by: string; at: string }[]; createdBy: string; createdAt: string; publishedBy?: string; publishedAt?: string;
+};
+export type StaffAttendance = StaffBase & {
+  id: string; key: string; shiftId: string; workerId: string; date: string; status: 'present' | 'late' | 'absent' | 'excused'; minutes: number; note?: string; recordedBy: string; recordedAt: string;
+  corrections: { by: string; at: string; reason: string; from: { status: string; minutes: number }; to: { status: string; minutes: number } }[]; exportId?: string;
+};
+export type StaffPayrollExport = StaffBase & {
+  id: string; number: string; seq: number; periodFrom: string; periodTo: string; format: string; status: 'proposed' | 'issued' | 'rejected';
+  rows: { workerId: string; code: string; name: string; category: string; shifts: number; present: number; late: number; absent: number; excused: number; minutes: number; sources: string[] }[];
+  totals: { workers: number; shifts: number; present: number; late: number; absent: number; excused: number; minutes: number }; csv?: string; fingerprint: string; generatedBy: string; generatedAt: string;
+  decision?: { by: string; at: string; outcome: 'approve' | 'reject'; authorityReference?: string; note: string };
+};
+export type StaffBudget = StaffBase & {
+  id: string; number: string; seq: number; period: string; periodFrom: string; periodTo: string; revision: number; parentId?: string; status: 'draft' | 'proposed' | 'approved' | 'rejected' | 'superseded';
+  lines: { code: string; head: string; amountMinor: number }[]; totalMinor: number; reason: string; proposedBy: string; proposedAt: string; resolutionId?: string;
+  decision?: { by: string; at: string; outcome: 'approve' | 'reject'; authorityReference?: string; note: string }; needsCommittee: boolean;
+  actuals: { code: string; amountMinor: number; source: string; reference: string; by: string; at: string }[];
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -591,6 +715,9 @@ export type Kinds = {
   sanitationActions: SanitationAction; sanitationEvidence: SanitationEvidence;
   sanitationContracts: SanitationContract; sanitationInvoices: SanitationInvoice; sanitationItems: SanitationItem; sanitationMoves: SanitationMove;
   sanitationSensors: SanitationSensor; sanitationReadings: SanitationReading;
+  govCases: GovCase; govCourtOrders: GovCourtOrder; govDirections: GovDirection; govCommittees: GovCommittee; govAppointments: GovAppointment;
+  govResolutions: GovResolution; govMeetings: GovMeeting; govInspections: GovInspection; govFindings: GovFinding;
+  staffOrg: StaffOrg; staffDelegations: StaffDelegation; staffWorkers: StaffWorker; staffShifts: StaffShift; staffAttendance: StaffAttendance; staffPayroll: StaffPayrollExport; staffBudgets: StaffBudget;
   festivals: Festival; festivalShifts: FestivalShift; festivalStaffDays: FestivalStaffDay; festivalCounts: FestivalCount; festivalActions: FestivalAction; festivalIncidents: FestivalIncident;
   festivalNotices: FestivalNotice; festivalRequests: FestivalRequest; festivalDepartures: FestivalDeparture; festivalReviews: FestivalReview;
 };
@@ -607,6 +734,8 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id',
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
   sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
+  govCases: 'id', govCourtOrders: 'id', govDirections: 'id', govCommittees: 'id', govAppointments: 'id', govResolutions: 'id', govMeetings: 'id', govInspections: 'id', govFindings: 'id',
+  staffOrg: 'id', staffDelegations: 'id', staffWorkers: 'id', staffShifts: 'id', staffAttendance: 'id', staffPayroll: 'id', staffBudgets: 'id',
   festivals: 'id', festivalShifts: 'id', festivalStaffDays: 'key', festivalCounts: 'id', festivalActions: 'id', festivalIncidents: 'id', festivalNotices: 'id', festivalRequests: 'id',
   festivalDepartures: 'key', festivalReviews: 'id',
 };
@@ -691,6 +820,20 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   sanitationMoves: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   sanitationSensors: [['id'], ['institution', 'code'], ['institution', 'requestKey']],
   sanitationReadings: [['id'], ['key']],
+  // Module 13: case and order numbers per state scope; numbers and request keys per temple; a court order (court, case number, order date) once
+  // per temple; one committee and one administrator in force per temple; direction numbers per temple.
+  govCases: [['id'], ['stateScope', 'number'], ['institution', 'requestKey']],
+  govCourtOrders: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'court', 'courtCaseNumber', 'orderDate']],
+  govDirections: [['id'], ['institution', 'number']],
+  govCommittees: [['id'], ['institution', 'number'], ['institution', 'live']],
+  govAppointments: [['id'], ['institution', 'number'], ['institution', 'live']],
+  govResolutions: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  govInspections: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  govFindings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  govMeetings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  staffOrg: [['id'], ['institution', 'code'], ['institution', 'requestKey']], staffDelegations: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  staffWorkers: [['id'], ['institution', 'code'], ['institution', 'requestKey']], staffShifts: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  staffAttendance: [['id'], ['institution', 'key']], staffPayroll: [['id'], ['institution', 'number'], ['institution', 'requestKey']], staffBudgets: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   // Module 13: temple-unique festival code and number; request keys per temple; one current published notice per festival and topic; one review per festival;
   // one departure record per shuttle, day and time; the person-day fence is keyed by person and IST day.
   festivals: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],

@@ -177,6 +177,33 @@ if (initial) {
 }
 
 const formErrors = {
+  // Staff & Governance meetings (module 17).
+  linked_record_not_found: 'This temple has no sanitation action or work order with that number.',
+  linked_record_unresolved: 'The linked sanitation action or work order is not yet verified or closed.',
+  signatory_restrained_by_court_order: 'A court order in force restrains you from signing for the temple.',
+  only_delegator_activates: 'Only the delegator can activate the acting assignment.',
+  delegation_not_approved: 'The delegation is not approved.',
+  outside_delegation_dates: 'The acting assignment can be activated only within the delegation dates.',
+  authority_not_delegable: 'Your authority instrument for that action does not allow delegation.',
+  permission_not_held: 'You do not hold one of those permissions in this assignment.',
+  redelegation_not_allowed: 'An acting officer cannot delegate again.',
+  grant_not_withdrawn: 'The acting assignment could not be withdrawn; nothing was changed. Try again.',
+  no_committee_in_force: 'There is no committee in force to hold a meeting.',
+  committee_held_by_court_order: 'A stay order holds this committee; nothing can be recorded until it is lifted.',
+  invalid_meeting_date: 'Use a date from today to 90 days ahead.',
+  venue_required: 'Enter the venue.',
+  invalid_agenda: 'Enter 1 to 20 agenda items of 3 to 160 characters.',
+  agenda_resolution_not_found: 'An agenda item names a resolution number this temple does not have.',
+  meeting_not_yet_held: 'The meeting date has not come yet.',
+  meeting_already_recorded: 'This meeting has already been recorded.',
+  not_committee_member: 'Only committee members can be recorded as present.',
+  minutes_required: 'Minutes are required when the meeting has quorum (10 to 5000 characters).',
+  minutes_signed: 'The minutes are signed and cannot be changed.',
+  meeting_not_held: 'The meeting was not held with quorum.',
+  owner_not_in_committee: 'The owner must be a committee member.',
+  followup_text_required: 'Describe the action (5 to 300 characters).',
+  owner_required: 'Enter the owner.',
+  invalid_due_date: 'Use a due date from today to a year ahead.',
   // Festival control (module 13).
   contacts_required: 'Add the required control-room contacts before submitting.',
   accessible_route_required: 'Add an accessible route before submitting.',

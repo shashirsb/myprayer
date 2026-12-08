@@ -493,6 +493,17 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       await record({ attemptId: session.attemptId, actor: account.personId, event: 'delegation_granted', outcome: 'allowed', subject: target.personId, ...snapshot(delegated), authorityReference: instrument });
       return { assignmentId: delegated.id };
     },
+    // Ends an acting assignment on behalf of a governance decision (a revoked delegation record, a vacated court order). The caller has already
+    // authorized the decision under its own rules; this only withdraws the grant, ends the delegate's sessions and records who asked.
+    async endDelegatedAssignment(toAccountId: string, assignmentId: string, by: string, reason: string) {
+      const target = await store.account(toAccountId);
+      const delegated = target?.assignments.find(a => a.id === assignmentId && a.delegation);
+      if (!target || !delegated) return false;
+      if (!store.revokeAssignment || !store.endSessions) return false;
+      if (!await store.revokeAssignment(target.id, delegated.id) || !await store.endSessions(target.id)) return false;
+      await record({ attemptId: 'governance:' + newId(), actor: by, event: 'delegation_revoked', outcome: 'allowed', reason, subject: target.personId, ...snapshot(delegated), assignmentId: delegated.id });
+      return true;
+    },
     // Ends a (non-acting) assignment before its date: offboarding, transfer, contract or roster end. Needs staff.offboard at that institution.
     async revokeAssignment(raw: string, targetAccountId: string, assignmentId: string, reason: typeof endReasons[number]) {
       const { account, session } = await context(raw);

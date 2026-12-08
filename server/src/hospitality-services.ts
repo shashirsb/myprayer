@@ -23,6 +23,8 @@ import { makeEstate } from './estate.ts';
 import { makeGrievances } from './grievances.ts';
 import { makeRituals } from './rituals.ts';
 import { makeSanitation } from './sanitation.ts';
+import { makeGovernance } from './governance-bodies.ts';
+import { makeStaffing } from './staffing.ts';
 import { makeFestival } from './festival.ts';
 import { makeFestivalOps } from './festival-ops.ts';
 import { makeFestivalReview } from './festival-review.ts';
@@ -79,6 +81,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const rituals = makeRituals(store, access, { ...base, bookings: options.ritualBookings, delivery: options.ritualDelivery });
   // Module 12: cleanliness and sanitation (areas, checklist versions, rounds, inspections, corrective actions, reinspection, escalation).
   const sanitation = makeSanitation(store, access, { ...base, delivery: options.ritualDelivery, payout: options.sanitationPayout });
+  const governance = makeGovernance(store, access, { ...base, delivery: options.ritualDelivery });
+  const staffing = makeStaffing(governance.ctx);
   const sanitationContracts = makeSanitationContracts(store, access, { ...base, payout: options.sanitationPayout }, sanitation.ctx);
   const sanitationStock = makeSanitationStock(store, access, base, sanitation.ctx);
   const sanitationSensors = makeSanitationSensors(store, access, base, sanitation.ctx);
@@ -106,6 +110,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     rituals,
     // Module 12: cleanliness and sanitation rounds, inspections and corrective actions (src/sanitation.ts).
     sanitation, sanitationContracts, sanitationStock, sanitationSensors,
+    // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
+    governance, staffing,
     // Module 13: Festival Control.
     festival, festivalOps, festivalReview,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
@@ -117,8 +123,9 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const ritualWork = await rituals.sweep();
       const sanitationWork = await sanitation.sweep();
       const sanitationPayouts = await sanitationContracts.sweep();
+      const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep() };
       const festivalWork = await festivalOps.sweep();
-      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, festival: festivalWork };
+      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork };
     },
   };
 }

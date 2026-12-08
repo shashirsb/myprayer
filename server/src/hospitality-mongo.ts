@@ -31,6 +31,9 @@ export const hospitalityCollections: Record<Kind, string> = {
   sanitationActions: 'sanitation_corrective_actions', sanitationEvidence: 'sanitation_evidence',
   sanitationContracts: 'sanitation_contracts', sanitationInvoices: 'sanitation_invoices', sanitationItems: 'sanitation_items', sanitationMoves: 'sanitation_stock_moves',
   sanitationSensors: 'sanitation_sensors', sanitationReadings: 'sanitation_sensor_readings',
+  govCases: 'governance_cases', govCourtOrders: 'governance_court_orders', govDirections: 'governance_directions', govCommittees: 'governance_committees',
+  govAppointments: 'governance_appointments', govResolutions: 'governance_resolutions', govMeetings: 'governance_meetings', govInspections: 'governance_inspections', govFindings: 'governance_findings',
+  staffOrg: 'staff_org', staffDelegations: 'staff_delegations', staffWorkers: 'staff_workers', staffShifts: 'staff_shifts', staffAttendance: 'staff_attendance', staffPayroll: 'staff_payroll', staffBudgets: 'staff_budgets',
   festivals: 'festival_plans', festivalShifts: 'festival_shifts', festivalStaffDays: 'festival_staff_days', festivalCounts: 'festival_counts', festivalActions: 'festival_queue_actions',
   festivalIncidents: 'festival_incidents', festivalNotices: 'festival_notices', festivalRequests: 'festival_sanitation_requests', festivalDepartures: 'festival_departures', festivalReviews: 'festival_reviews',
 };
@@ -70,6 +73,11 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('festivalIncidents').createIndex({ festivalId: 1, status: 1 }), coll('festivalIncidents').createIndex({ institution: 1, status: 1 }), coll('festivalNotices').createIndex({ festivalId: 1, topic: 1 }),
     coll('festivalRequests').createIndex({ festivalId: 1, status: 1 }), coll('festivalDepartures').createIndex({ festivalId: 1 }), coll('festivalActions').createIndex({ festivalId: 1, at: -1 }),
     coll('sanitationContracts').createIndex({ institution: 1, status: 1 }), coll('sanitationChecklists').createIndex({ institution: 1, code: 1, status: 1 }),
+    coll('govCases').createIndex({ institution: 1, status: 1 }), coll('govCases').createIndex({ stateScope: 1, docket: 1, status: 1 }),
+    coll('govCourtOrders').createIndex({ institution: 1, status: 1 }), coll('govDirections').createIndex({ institution: 1, status: 1, dueOn: 1 }), coll('govDirections').createIndex({ sourceId: 1 }),
+    coll('govResolutions').createIndex({ institution: 1, status: 1 }), coll('govMeetings').createIndex({ institution: 1, date: 1 }), coll('govFindings').createIndex({ institution: 1, status: 1, dueOn: 1 }), coll('govInspections').createIndex({ institution: 1, visitedOn: 1 }),
+    coll('staffShifts').createIndex({ institution: 1, date: 1 }), coll('staffAttendance').createIndex({ institution: 1, date: 1 }), coll('staffDelegations').createIndex({ institution: 1, status: 1 }),
+    coll('govCommittees').createIndex({ institution: 1, status: 1 }),
   ]);
   const transaction = transactionRunner(db);
   const byKey = <K extends Kind>(kind: K, key: string) => ({ [keyField[kind]]: key });

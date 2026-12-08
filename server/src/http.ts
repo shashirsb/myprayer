@@ -61,6 +61,10 @@ import { grievancePublicPage, publicCsp } from './grievance-public.ts';
 import { ritualsPolicy } from './rituals-policy.ts';
 import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
+import { governancePolicy } from './governance-policy.ts';
+import { assignmentWorkspace } from './roles.ts';
+import { staffingPermissions } from './staffing.ts';
+import { governanceMinistryPage, governanceTemplePage, staffingTemplePage } from './governance-pages.ts';
 import { festivalPolicy } from './festival-policy.ts';
 import { festivalMinistryPage, festivalTemplePage, ministryFestivalsUrl } from './festival-pages.ts';
 import { actionUrl as sanitationActionUrl, roundUrl as sanitationRoundUrl, sanitationMinistryPage, sanitationTemplePage } from './sanitation-pages.ts';
@@ -239,6 +243,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       grievances: !!hospitality && has(grievancePolicy.permissions.route, grievancePolicy.permissions.resolve, ...grievancePolicy.permissions.detail, ...grievancePolicy.permissions.oversight),
       // Calendar and ritual fulfilment (mirrors src/rituals.ts overview: calendar readers, or assigned rituals only).
       rituals: !!hospitality && has(...ritualsPolicy.permissions.read, ...ritualsPolicy.permissions.assigned),
+      // Staff & Governance (mirrors src/governance-bodies.ts and src/staffing.ts overviews).
+      governance: !!hospitality && has(...governancePolicy.permissions.read),
+      staffing: !!hospitality && has(...staffingPermissions.read),
       // Cleanliness and sanitation (mirrors src/sanitation.ts overview: readers, assigned cleaners and action owners, checklist approvers).
       sanitation: !!hospitality && has(...sanitationPolicy.permissions.read, ...sanitationPolicy.permissions.assigned, sanitationPolicy.permissions.approveChecklist, sanitationPolicy.permissions.invoiceRecord,
         sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease, sanitationPolicy.permissions.stockReceive, sanitationPolicy.permissions.stockIssue),
@@ -263,6 +270,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       grievances: !!hospitality && active.permissions.some(p => [...grievancePolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       rituals: !!hospitality && active.permissions.some(p => [...ritualsPolicy.permissions.ministry, ritualsPolicy.permissions.sourcePropose, ritualsPolicy.permissions.sourceApprove, ritualsPolicy.permissions.utsavaApprove].includes(p)),
       sanitation: !!hospitality && active.permissions.some(p => [...sanitationPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
+      governance: !!hospitality && active.permissions.some(p => [...governancePolicy.permissions.ministry, ...governancePolicy.permissions.officer, governancePolicy.permissions.inspect, governancePolicy.permissions.recommend, 'registry.propose', 'registry.approve'].includes(p)),
       festivals: !!hospitality && active.permissions.some(p => [...festivalPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
@@ -609,6 +617,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (hospitality && a === 'governance' && caps.governance && !d) {
+          const routed = await governanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
+        if (hospitality && a === 'staffing' && caps.staffing && !d) {
+          const routed = await staffingTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (hospitality && a === 'festivals' && caps.festivals && !d) {
           const routed = await festivalTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
           if (!routed) return notFound();
@@ -781,6 +799,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (a === 'governance' && !d) {
+          if (!hospitality || !caps.governance) return notFound();
+          const routed = await governanceMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (a === 'festivals' && !d) {
           if (!hospitality || !caps.festivals) return notFound();
           const routed = await festivalMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
@@ -858,6 +882,38 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return html(res, await auditShell(session, req.url ?? path, fundsLineagePage(read.active!.institution, read.chain.ok, trace, ref)), ref && !trace ? 404 : 200);
       }
       // Calendar and ritual fulfilment JSON reads (the service authorizes and scopes).
+      if (req.method === 'GET' && hospitality && path?.startsWith('/v1/staffing')) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        const sf = hospitality.staffing;
+        if (path === '/v1/staffing') { const { place: _place, ...v } = await sf.overview(session); return respond(res, 200, v); }
+        if (path === '/v1/staffing/budget') return respond(res, 200, await sf.budgetView(session, q.get('id') ?? ''));
+        if (path === '/v1/staffing/payroll/file') {
+          const file = await sf.payrollFile(session, q.get('id') ?? '');
+          res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="payroll-${file.number.replace(/[^A-Za-z0-9-]/g, '-')}.csv"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+          return res.end(file.csv);
+        }
+        return respond(res, 404, { error: 'not_found' });
+      }
+      // Staff & Governance reads (module 17; JSON; the service authorizes, scopes and audits each read).
+      if (req.method === 'GET' && hospitality && (path?.startsWith('/v1/governance') || path?.startsWith('/v1/ministry/governance'))) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        const gv = hospitality.governance, id = q.get('id') ?? '';
+        if (path === '/v1/governance') { const { place: _place, ...v } = await gv.overview(session); return respond(res, 200, v); }
+        if (path === '/v1/governance/case') return respond(res, 200, await gv.caseDetail(session, id));
+        if (path === '/v1/governance/court-order') return respond(res, 200, await gv.courtOrder(session, id));
+        if (path === '/v1/governance/direction') return respond(res, 200, await gv.direction(session, id));
+        if (path === '/v1/governance/resolution') return respond(res, 200, await gv.resolution(session, id));
+        if (path === '/v1/governance/meeting') return respond(res, 200, await gv.meeting(session, id));
+        if (path === '/v1/governance/finding') return respond(res, 200, await gv.finding(session, id));
+        if (path === '/v1/governance/inspection') return respond(res, 200, await gv.inspection(session, id));
+        if (path === '/v1/governance/committee') return respond(res, 200, await gv.committee(session, id));
+        if (path === '/v1/governance/choices') return respond(res, 200, await gv.choices(session, { temple: q.get('temple') }));
+        if (path === '/v1/governance/notifications') return respond(res, 200, await gv.inbox(session));
+        if (path === '/v1/ministry/governance') return respond(res, 200, await gv.ministryView(session));
+        if (path === '/v1/ministry/governance/cases') return respond(res, 200, await gv.caseWork(session));
+        if (path === '/v1/ministry/governance/temple') return respond(res, 200, await gv.ministryTemple(session, q.get('temple') ?? ''));
+        return respond(res, 404, { error: 'not_found' });
+      }
       // Festival control reads (JSON; the services authorize, scope and audit each read) and the public festival page (published notices, shuttles, accessible routes).
       if (req.method === 'GET' && hospitality && path?.startsWith('/v1/festival')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
@@ -1069,6 +1125,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       if (hospitality && path && Object.hasOwn(hospitalityRoutes, path)) {
         const reply = await hospitalityRoutes[path](hospitality, session, await json(req));
+        // Governance records open in the workspace of whoever acted: the temple's board or the Ministry's case work.
+        if (typeof reply.body.drawerUrl === 'string' && reply.body.drawerUrl.startsWith('@governance/')) {
+          const [kind, id] = reply.body.drawerUrl.slice('@governance/'.length).split('/');
+          const ministry = assignmentWorkspace((await access.activeActor(session)).assignment?.role ?? '') === 'ministry';
+          reply.body.drawerUrl = ministry ? (kind === 'cases' || kind === 'orders' ? `/ministry/governance/${kind}/${id}` : '/ministry/governance')
+            : (kind === 'notifications' || kind === 'inspections' ? '/temple/governance' : `/temple/governance/${kind}/${id}`);
+        }
         return respond(res, reply.status, reply.body);
       }
       switch (path) {
@@ -1320,8 +1383,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const body = await json(req);
           const acc = hospitality.accommodation, pr = hospitality.prasada;
           switch (path) {
-            case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'festivals' ? ministryFestivalsUrl : ministryHospitalityUrl }); }
-            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'festivals' ? ministryFestivalsUrl : ministryHospitalityUrl }); }
+            case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : ministryHospitalityUrl }); }
+            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : ministryHospitalityUrl }); }
             case '/v1/hospitality/rates': { const rate = await acc.core.proposeRate(session, body); return respond(res, 201, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/hospitality/rates/decide': { const rate = await acc.core.decideRate(session, body); return respond(res, 200, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/accommodation/facilities': return respond(res, 201, { facility: await acc.createFacility(session, body), drawerUrl: accommodationUrl + '/setup' });
