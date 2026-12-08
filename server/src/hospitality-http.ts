@@ -10,6 +10,7 @@ export const staffUrl = '/temple/staffing';
 import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
 import { actionUrl, areaUrl, checklistUrl, ministrySanitationRuleUrl, roundUrl, sanitationInboxUrl } from './sanitation-pages.ts';
 import { festivalInboxUrl, festivalPanelUrl, festivalUrl, ministryFestivalRuleUrl } from './festival-pages.ts';
+import { heritageCoverageUrl, heritageDiscrepancyUrl, heritageInboxUrl, heritageIncidentUrl, heritageInspectionUrl, heritageIssueUrl, heritageItemUrl, heritageUrl, ministryHeritageRuleUrl } from './heritage-pages.ts';
 import { amenitiesUrl, amenityPanelUrl, amenityPointUrl, amenityRoutesUrl, amenityServicesUrl, ministryAmenityRuleUrl } from './amenities-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
 
@@ -35,6 +36,19 @@ type Body = Record<string, unknown>;
 type Reply = { status: number; body: Record<string, unknown> };
 type Handler = (h: HospitalityServices, session: string, body: Body) => Promise<Reply>;
 const ok = (status: number, body: Record<string, unknown>): Reply => ({ status, body });
+
+
+function heritageOf(h: HospitalityServices): { heritage: NonNullable<HospitalityServices['heritage']>; heritageOps: NonNullable<HospitalityServices['heritageOps']> } {
+  if (!h.heritage || !h.heritageOps) throw new AccessError(404, 'not_found');
+  return { heritage: h.heritage, heritageOps: h.heritageOps };
+}
+function heritageReply(r: object): Reply {
+  const x = r as Record<string, { id?: string } | boolean | undefined>;
+  const id = (k: string) => { const v = x[k]; return v && typeof v === 'object' ? v.id : undefined; };
+  const drawerUrl = id('issue') ? heritageIssueUrl(id('issue')!) : id('inspection') ? heritageInspectionUrl(id('inspection')!) : id('discrepancy') ? heritageDiscrepancyUrl(id('discrepancy')!)
+    : id('coverage') ? heritageCoverageUrl(id('coverage')!) : id('incident') ? heritageIncidentUrl(id('incident')!) : id('valuable') ? heritageItemUrl(id('valuable')!) : x.notification ? heritageInboxUrl : heritageUrl;
+  return ok(x.replayed === false ? 201 : 200, { ...(r as Record<string, unknown>), drawerUrl });
+}
 
 export const hospitalityRoutes: Record<string, Handler> = {
   // Housekeeping
@@ -213,6 +227,35 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/review': async (h, s, b) => { const v = await h.rules.review(s, b); return ok(200, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/decide': async (h, s, b) => { const v = await h.rules.decide(s, b); return ok(200, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
+  // Jewellery and heritage (module 15)
+  '/v1/heritage/intake': async (h, s, b) => heritageReply(await heritageOf(h).heritage.intake(s, b)),
+  '/v1/heritage/valuation': async (h, s, b) => heritageReply({ valuable: await heritageOf(h).heritage.value(s, b) }),
+  '/v1/heritage/revaluation/decide': async (h, s, b) => heritageReply({ valuable: await heritageOf(h).heritage.decideRevaluation(s, b) }),
+  '/v1/heritage/issues': async (h, s, b) => heritageReply(await heritageOf(h).heritage.requestIssue(s, b)),
+  '/v1/heritage/issues/authorise': async (h, s, b) => heritageReply({ issue: await heritageOf(h).heritage.authoriseIssue(s, b) }),
+  '/v1/heritage/issues/cancel': async (h, s, b) => heritageReply({ issue: await heritageOf(h).heritage.cancelIssue(s, b) }),
+  '/v1/heritage/issues/handover': async (h, s, b) => heritageReply({ issue: await heritageOf(h).heritage.handOver(s, b) }),
+  '/v1/heritage/issues/acknowledge': async (h, s, b) => heritageReply({ issue: await heritageOf(h).heritage.acknowledge(s, b) }),
+  '/v1/heritage/issues/return': async (h, s, b) => heritageReply({ issue: await heritageOf(h).heritage.offerReturn(s, b) }),
+  '/v1/heritage/issues/receive': async (h, s, b) => heritageReply(await heritageOf(h).heritage.receiveReturn(s, b)),
+  '/v1/heritage/inspections': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.startInspection(s, b)),
+  '/v1/heritage/inspections/line': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.recordLine(s, b)),
+  '/v1/heritage/inspections/submit': async (h, s, b) => heritageReply({ inspection: await heritageOf(h).heritageOps.submitInspection(s, b) }),
+  '/v1/heritage/inspections/countersign': async (h, s, b) => heritageReply({ inspection: await heritageOf(h).heritageOps.countersignInspection(s, b) }),
+  '/v1/heritage/discrepancies/respond': async (h, s, b) => heritageReply({ discrepancy: await heritageOf(h).heritageOps.respondDiscrepancy(s, b) }),
+  '/v1/heritage/discrepancies/decide': async (h, s, b) => heritageReply({ discrepancy: await heritageOf(h).heritageOps.decideDiscrepancy(s, b) }),
+  '/v1/heritage/coverages': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.proposeCoverage(s, b)),
+  '/v1/heritage/coverages/renew': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.renewCoverage(s, b)),
+  '/v1/heritage/coverages/decide': async (h, s, b) => heritageReply({ coverage: await heritageOf(h).heritageOps.decideCoverage(s, b) }),
+  '/v1/heritage/coverages/bind': async (h, s, b) => heritageReply({ coverage: await heritageOf(h).heritageOps.bindCoverage(s, b) }),
+  '/v1/heritage/incidents': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.reportIncident(s, b)),
+  '/v1/heritage/incidents/note': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.investigate(s, b) }),
+  '/v1/heritage/incidents/claim': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.lodgeClaim(s, b) }),
+  '/v1/heritage/incidents/claim/decide': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.decideClaim(s, b) }),
+  '/v1/heritage/incidents/recover': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.recoverItem(s, b) }),
+  '/v1/heritage/incidents/repair': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.recordRepair(s, b) }),
+  '/v1/heritage/incidents/close': async (h, s, b) => heritageReply({ incident: await heritageOf(h).heritageOps.closeIncident(s, b) }),
+  '/v1/heritage/notifications/read': async (h, s, b) => heritageReply(await heritageOf(h).heritageOps.markRead(s, b)),
   // Festival control (module 13)
   '/v1/festival/plans': async (h, s, b) => { const r = await h.festival.create(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: festivalUrl(r.festival.id) }); },
   '/v1/festival/plans/amend': async (h, s, b) => { const r = await h.festival.amend(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.festival.id, 'plan', typeof b.section === 'string' ? { section: b.section } : undefined) }); },
@@ -286,4 +329,4 @@ export const hospitalityRoutes: Record<string, Handler> = {
 };
 export { prasadaUrl };
 // CR rules (module 11) open in the Ministry ritual calendar, SN rules (module 12) in Ministry sanitation; HX rules in the pilot rules page.
-function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('AM-') ? ministryAmenityRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }
+function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('JH-') ? ministryHeritageRuleUrl(rule, jurisdiction) : rule.startsWith('AM-') ? ministryAmenityRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }

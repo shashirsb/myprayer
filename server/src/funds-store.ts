@@ -90,20 +90,89 @@ export type HundiAdjustment = { id: string; correctionId: string; lines: Record<
   reason: string; evidenceRefs: string[] };
 // The total that counts after approved adjustments (the witnessed count otherwise).
 export const effectiveTotal = (o: HundiOpening) => o.adjustments?.length ? o.adjustments[o.adjustments.length - 1].totalMinor : o.count?.totalMinor ?? 0;
-export type ValuableStatus = 'awaiting_custody' | 'in_custody' | 'transfer_pending' | 'disposal_pending' | 'disposed';
+// Module 15 adds 'issued' (out for a ritual under an authorised issue), 'lost' (a loss or theft incident is open) and 'written_off'.
+export type ValuableStatus = 'awaiting_custody' | 'in_custody' | 'transfer_pending' | 'disposal_pending' | 'disposed' | 'issued' | 'lost' | 'written_off';
+export type HeritageAction = 'intake_recorded' | 'revaluation_proposed' | 'revalued' | 'revaluation_rejected' | 'issue_handed_over' | 'issue_acknowledged' | 'issue_return_offered' | 'issue_returned'
+  | 'inspected' | 'incident_reported' | 'incident_recovered' | 'incident_repaired' | 'incident_closed' | 'written_off' | 'insured' | 'insurance_ended';
 export type ValuableEvent = { at: string; by: string; action: 'recorded' | 'received' | 'transfer_requested' | 'transferred' | 'transfer_cancelled' | 'valued' | 'verified'
-  | 'disposal_requested' | 'disposed' | 'disposal_rejected'; detail: Record<string, string | number | boolean> };
+  | 'disposal_requested' | 'disposed' | 'disposal_rejected' | HeritageAction; detail: Record<string, string | number | boolean> };
+// Valuation history entry (Module 15): every valuation, revaluation proposal and decision, newest last.
+export type ValuationEntry = { valueMinor: number; basis: string; by: string; at: string; kind: 'initial' | 'revaluation'; status: 'applied' | 'pending' | 'rejected';
+  previousMinor?: number; changePermille?: number; decidedBy?: string; decidedAt?: string; decisionReason?: string; authorityReference?: string };
 export type Valuable = {
   id: string; institution: string; jurisdiction?: string; openingId: string; openingNumber: string; boxCode: string; category: FindCategory; description: string;
   quantity: number; weightMilligrams?: number; evidenceRef?: string; recordedBy: string; recordedAt: string;
   status: ValuableStatus; custodyRef?: string; custodian?: string; custodyAt?: string;
   // Valuables register: per-temple register number, current location, append-only custody history, valuations and verifications.
   registerNumber?: string; location?: string; history?: ValuableEvent[]; version?: number;
-  valuation?: { valueMinor: number; basis: string; by: string; at: string }; lastVerifiedAt?: string;
+  valuation?: { valueMinor: number; basis: string; by: string; at: string }; lastVerifiedAt?: string; intakeKey?: string;
   pendingTransfer?: { to: string; location: string; requestedBy: string; at: string; reason: string };
   pendingDisposal?: { method: string; requestedBy: string; at: string; reason: string };
   disposal?: { method: string; approvedBy: string; at: string; reason: string };
+  // Module 15 (Jewellery & Heritage). `source` is set for items that entered through a heritage intake (hundi finds have none: their
+  // source is the opening). `valuations` is the full history (`valuation` stays the current applied value for the Fund Collection views).
+  source?: { kind: 'gift' | 'inventory' | 'transfer-in'; reference: string; intakeNumber: string };
+  heritage?: { kind: string; material: string; purity?: string; deity?: string; assetNumber?: string };
+  condition?: 'good' | 'fair' | 'worn' | 'damaged';
+  valuations?: ValuationEntry[];
+  pendingRevaluation?: true;
+  issue?: { id: string; number: string; recipient: string; dueBack: string };
+  openIncident?: { id: string; number: string; kind: string };
+  lastInspectedAt?: string;
+  writtenOff?: { incidentId: string; approvedBy: string; at: string };
   synthetic?: boolean;
+};
+
+// ---- Module 15: Jewellery & Heritage. ----
+export type HeritageHistory = { at: string; by: string; action: string; detail?: Record<string, string | number | boolean> };
+export type HeritageIssueStatus = 'requested' | 'authorised' | 'rejected' | 'cancelled' | 'handed_over' | 'issued' | 'return_offered' | 'returned' | 'lost';
+export type HeritageIssue = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; valuableId: string; registerNumber: string;
+  purpose: string; occasion: string; occurrenceRef?: string; recipient: string; requestedBy: string; requestedAt: string; outAt: string; dueBack: string;
+  status: HeritageIssueStatus; open?: true; version: number;
+  authorisation?: { by: string; at: string; reason: string; authorityReference: string; decision: 'authorised' | 'rejected' };
+  handover?: { by: string; at: string; weightMilligrams?: number; condition: string };
+  acknowledgement?: { by: string; at: string };
+  returnOffer?: { by: string; at: string; note: string };
+  receipt?: { by: string; at: string; weightMilligrams?: number; condition: string; note: string; discrepancyIds: string[] };
+  overdueAt?: string; history: HeritageHistory[]; synthetic?: boolean;
+};
+export type InspectionLine = { valuableId: string; registerNumber: string; expected: { location?: string; weightMilligrams?: number; condition?: string; status: string; custodian?: string };
+  outcome?: 'present' | 'missing' | 'out_on_issue'; weightMilligrams?: number; condition?: string; location?: string; note?: string; recordedAt?: string; discrepancyIds?: string[] };
+export type HeritageInspection = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; inspector: string; startedAt: string; dueItems: number;
+  status: 'open' | 'submitted' | 'countersigned' | 'returned'; open?: true; lines: InspectionLine[]; version: number;
+  submittedAt?: string; countersign?: { by: string; at: string; note: string; authorityReference: string; decision: 'countersigned' | 'returned' };
+  history: HeritageHistory[]; synthetic?: boolean;
+};
+export type DiscrepancyKind = 'missing' | 'weight_variance' | 'condition_worse' | 'location_mismatch' | 'return_mismatch';
+export type HeritageDiscrepancy = {
+  id: string; institution: string; jurisdiction?: string; number: string; sourceKey: string; source: { kind: 'inspection' | 'return'; id: string; number: string };
+  valuableId: string; registerNumber: string; kind: DiscrepancyKind; facts: Record<string, string | number>; owner: string; raisedAt: string; dueDay: string;
+  status: 'open' | 'responded' | 'closed'; open?: true; escalation?: 'temple' | 'ministry'; escalatedAt?: string; valueMinor?: number; version: number;
+  response?: { by: string; at: string; explanation: string; action: 'explained' | 'corrected' | 'incident'; incidentId?: string };
+  closure?: { by: string; at: string; reason: string; authorityReference: string };
+  history: HeritageHistory[]; synthetic?: boolean;
+};
+export type HeritageCoverage = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; insurer: string; insurerName: string; startDay: string; endDay: string;
+  sumInsuredMinor: number; premiumMinor: number; items: string[]; status: 'proposed' | 'approved' | 'rejected' | 'bound' | 'renewed' | 'cancelled'; version: number;
+  proposedBy: string; proposedAt: string; renewalOf?: string; renewedBy?: string;
+  approval?: { by: string; at: string; reason: string; authorityReference: string; decision: 'approved' | 'rejected' };
+  binding?: { by: string; at: string; policyReference: string; insurerRef: string };
+  history: HeritageHistory[]; synthetic?: boolean;
+};
+export type HeritageIncident = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; valuableId: string; registerNumber: string; kind: 'loss' | 'theft' | 'damage';
+  discoveredAt: string; reportedBy: string; reportedAt: string; lateReport: boolean; description: string; policeReference?: string; priorStatus: ValuableStatus; issueId?: string;
+  status: 'reported' | 'investigating' | 'recovered' | 'repaired' | 'closure_pending' | 'closed' | 'written_off'; open?: true; version: number;
+  notes: { by: string; at: string; note: string }[];
+  claim?: { coverageId: string; coverageNumber: string; insurerRef: string; amountMinor: number; lodgedBy: string; lodgedAt: string; status: 'lodged' | 'settled' | 'repudiated'; settledMinor?: number; decidedAt?: string };
+  recovery?: { by: string; at: string; condition: string; weightMilligrams?: number; note: string };
+  repair?: { by: string; at: string; condition: string; workReference: string; note: string };
+  proposal?: { by: string; at: string; outcome: 'recovered' | 'repaired' | 'no_loss' | 'written_off'; reason: string };
+  closure?: { by: string; at: string; outcome: string; reason: string; authorityReference: string };
+  escalation?: 'ministry'; history: HeritageHistory[]; synthetic?: boolean;
 };
 
 // Corrections: void or void-and-reissue of a donation receipt, or an adjustment of a finalized hundi count. Requested by one person,
@@ -147,12 +216,14 @@ export type Kinds = {
   modules: FundModule; changes: FundModuleChange; donations: DonationReceipt; donors: DonorDetail; remittances: Remittance;
   boxes: HundiBox; openings: HundiOpening; valuables: Valuable;
   corrections: Correction; certificates: TaxCertificate; alerts: FundAlert; journal: JournalEntry; imageObjects: FundImageObject;
+  heritageIssues: HeritageIssue; heritageInspections: HeritageInspection; heritageDiscrepancies: HeritageDiscrepancy; heritageCoverages: HeritageCoverage; heritageIncidents: HeritageIncident;
 };
 export type Kind = keyof Kinds;
 // Natural key of each kind (the `id` field, except module settings, keyed by temple).
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   modules: 'templeId', changes: 'id', donations: 'id', donors: 'id', remittances: 'id', boxes: 'id', openings: 'id', valuables: 'id',
   corrections: 'id', certificates: 'id', alerts: 'id', journal: 'id', imageObjects: 'key',
+  heritageIssues: 'id', heritageInspections: 'id', heritageDiscrepancies: 'id', heritageCoverages: 'id', heritageIncidents: 'id',
 };
 // Unique field sets. A set applies only to records that have every field (partial index semantics).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -164,7 +235,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   remittances: [['id'], ['institution', 'reference', 'active']],
   boxes: [['id'], ['institution', 'code']],
   openings: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['boxId', 'open']],
-  valuables: [['id'], ['institution', 'registerNumber']],
+  valuables: [['id'], ['institution', 'registerNumber'], ['institution', 'intakeKey']],
   // One pending correction per record; one active (requested or issued) certificate per receipt; one open alert per source;
   // one journal entry per business event (idempotent posting and migration retries).
   corrections: [['id'], ['target', 'pending']],
@@ -172,6 +243,13 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   alerts: [['id'], ['institution', 'sourceKey', 'open']],
   journal: [['id'], ['institution', 'sourceKey']],
   imageObjects: [['key']],
+  // Module 15: one open issue and one open incident per item; idempotent request keys; one discrepancy per source line and kind; one open
+  // inspection per temple; one renewal per cover.
+  heritageIssues: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['valuableId', 'open']],
+  heritageInspections: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['institution', 'open']],
+  heritageDiscrepancies: [['id'], ['institution', 'number'], ['institution', 'sourceKey']],
+  heritageCoverages: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['renewalOf']],
+  heritageIncidents: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['valuableId', 'open']],
 };
 // Conditions: field equals value; an array means "one of"; null means "absent".
 export type Expect = Record<string, unknown>;

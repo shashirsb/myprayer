@@ -177,6 +177,18 @@ if (initial) {
 }
 
 const formErrors = {
+  // Jewellery and heritage (module 15).
+  revaluation_required: 'This item already has a valuation. Record a revaluation instead.',
+  revaluation_pending: 'A revaluation of this item is waiting for approval.',
+  authoriser_not_independent: 'The person who authorises cannot be the requester, the recipient or the custodian.',
+  custodian_cannot_receive: 'The custodian who handed the item over cannot also be the recipient.',
+  self_issue_refused: 'You cannot request an issue to yourself.',
+  not_issue_recipient: 'Only the named recipient can do this.',
+  not_inspector: 'Only the inspector can record this.',
+  not_discrepancy_owner: 'Only the person it is assigned to can respond.',
+  inspector_holds_items: 'The inspector cannot inspect items they hold.',
+  recipient_not_eligible: 'The recipient must have a current ritual assignment at this temple.',
+  heritage_rules_pending: 'The department has not yet approved the jewellery and heritage rules.',
   // Staff & Governance meetings (module 17).
   linked_record_not_found: 'This temple has no sanitation action or work order with that number.',
   linked_record_unresolved: 'The linked sanitation action or work order is not yet verified or closed.',
