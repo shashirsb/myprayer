@@ -168,7 +168,11 @@ async function launch() {
     // key and the synthetic ID policy. Live capture outside development needs an approved HX-3 version.
     const guestIdKey = process.env.MYPRAYER_GUEST_ID_KEY ? Buffer.from(process.env.MYPRAYER_GUEST_ID_KEY, 'base64') : undefined;
     if (hospitalityStore && mode !== 'development' && guestIdKey?.length !== 32) throw new Error('MYPRAYER_GUEST_ID_KEY (32 bytes, base64) is required for accommodation outside development');
-    const hospitality = hospitalityStore ? makeHospitalityServices(hospitalityStore, access, { registry: registryStore, production: mode === 'production',
+    // Devotee grievances (module 10): a 32-byte key from MYPRAYER_GRIEVANCE_KEY (base64) for the private status access codes, required outside
+    // development (development falls back to a per-process key, so codes do not survive a restart).
+    const grievanceKey = process.env.MYPRAYER_GRIEVANCE_KEY ? Buffer.from(process.env.MYPRAYER_GRIEVANCE_KEY, 'base64') : undefined;
+    if (hospitalityStore && mode !== 'development' && grievanceKey?.length !== 32) throw new Error('MYPRAYER_GRIEVANCE_KEY (32 bytes, base64) is required for devotee grievances outside development');
+    const hospitality = hospitalityStore ? makeHospitalityServices(hospitalityStore, access, { registry: registryStore, production: mode === 'production', grievanceKey,
       onlinePayments: simulator && !!process.env.MYPRAYER_PAYMENT_SECRET, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET, refunds: simulator ? localRefundProvider() : undefined, simulator,
       destination: mode === 'development' ? localAccountsSandbox() : undefined, guestIdKey, syntheticIdPolicy: mode === 'development', devices,
       adapter: printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter,

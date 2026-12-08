@@ -20,6 +20,7 @@ import { makePrasada } from './prasada.ts';
 import { makeStores } from './stores.ts';
 import { makeAssets } from './assets.ts';
 import { makeEstate } from './estate.ts';
+import { makeGrievances } from './grievances.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
 import type { EvidenceEvent } from './evidence.ts';
@@ -40,6 +41,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   evidenceLog?: { all(): Promise<EvidenceEvent[]> };
   // Module 8 (asset register and maintenance): private evidence photo storage and the temple workforce (custodian and assignee choices).
   images?: ObjectStore; workforce?: Workforce;
+  // Module 10 (devotee grievances): key for the private status access codes (32 bytes; development may pass a per-process key).
+  grievanceKey?: Buffer;
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -53,6 +56,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     onCancelled: async booking => payments?.refundCancelled(booking),
     requireGuestId: (tx, booking) => guestIds.requireAtCheckIn(tx, booking),
   });
+  const grievances = makeGrievances(store, access, base);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
     accommodation, prasada, payments, guestIds,
@@ -67,12 +71,15 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     assets: makeAssets(store, access, base),
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).
     estate: makeEstate(store, access, base),
+    // Module 10: devotee complaints, triage and assignment, responses and resolution, Ministry overdue oversight (src/grievances.ts).
+    grievances,
     online,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
       const expired = payments ? await payments.expireDue() : null;
       const purged = await guestIds.purgeDue();
-      return { expired, purged };
+      const grievanceContactsErased = await grievances.purgeDue();
+      return { expired, purged, grievanceContactsErased };
     },
   };
 }

@@ -5,6 +5,7 @@ import { AccessError } from './access.ts';
 import { bookingUrl, couponUrl, prasadaUrl } from './hospitality-view.ts';
 import { assetUrl, workOrderUrl } from './assets-pages.ts';
 import { demandUrl, leaseUrl, propertyUrl } from './estate-pages.ts';
+import { grievanceUrl } from './grievance-pages.ts';
 
 export const housekeepingUrl = '/temple/accommodation/housekeeping';
 export const taskUrl = (id: string) => housekeepingUrl + '/tasks/' + encodeURIComponent(id);
@@ -95,6 +96,12 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/estate/leases/decide': async (h, s, b) => { const r = await h.estate.decideLease(s, b); return ok(200, { ...r, drawerUrl: leaseUrl(r.lease.id) }); },
   '/v1/estate/demands': async (h, s, b) => { const r = await h.estate.raiseDemand(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: demandUrl(r.demand.id) }); },
   '/v1/estate/receipts': async (h, s, b) => { const r = await h.estate.recordReceipt(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: demandUrl(r.demand.id) }); },
+  // Devotee support and grievances (module 10). The help desk receives the access code once, to hand to the devotee.
+  '/v1/grievances/cases': async (h, s, b) => { const r = await h.grievances.recordForDevotee(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: grievanceUrl(r.case.id, 'issued=1') }); },
+  '/v1/grievances/cases/assign': async (h, s, b) => { const r = await h.grievances.assign(s, b); return ok(200, { ...r, drawerUrl: grievanceUrl(r.case.id) }); },
+  '/v1/grievances/cases/notes': async (h, s, b) => { const r = await h.grievances.addNote(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: grievanceUrl(r.case.id) }); },
+  '/v1/grievances/cases/respond': async (h, s, b) => { const r = await h.grievances.respond(s, b); return ok(200, { ...r, drawerUrl: grievanceUrl(r.case.id) }); },
+  '/v1/grievances/cases/resolve': async (h, s, b) => { const r = await h.grievances.resolve(s, b); return ok(200, { ...r, drawerUrl: grievanceUrl(r.case.id) }); },
   // Pilot rules (Ministry)
   '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/review': async (h, s, b) => { const v = await h.rules.review(s, b); return ok(200, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },

@@ -790,10 +790,11 @@
     "note": "Not verified"
    },
    "owner": "Project owner",
-   "implementation": "Biometric material and credentials are kept out of audit events and tested; retention, consent notice, data-subject processes and legal basis are undecided. Accommodation guests: name and phone, masked in lists and Ministry views, shown in full only to the temple front desk. Identity documents (server/src/guest-id.ts): captured only under a departmentally approved HX-3 version naming document types, mandatory fields, purpose and retention; until then live capture is off and development accepts synthetic SYN-prefixed fixtures only. Numbers are sealed (AES-256-GCM, key MYPRAYER_GUEST_ID_KEY), lists show type and last four only, reveal needs room.guest.id.reveal and a reason and is evidenced without the value, records are erased after the approved retention. No ID number or image in evidence, logs, receipts, slips, screenshots or the mart (checked against local ClickHouse in server/dev/mongo-hospitality-check.ts and by the browser journey's screenshot guard)",
+   "implementation": "Biometric material and credentials are kept out of audit events and tested; retention, consent notice, data-subject processes and legal basis are undecided. Accommodation guests: name and phone, masked in lists and Ministry views, shown in full only to the temple front desk. Identity documents (server/src/guest-id.ts): captured only under a departmentally approved HX-3 version naming document types, mandatory fields, purpose and retention; until then live capture is off and development accepts synthetic SYN-prefixed fixtures only. Numbers are sealed (AES-256-GCM, key MYPRAYER_GUEST_ID_KEY), lists show type and last four only, reveal needs room.guest.id.reveal and a reason and is evidenced without the value, records are erased after the approved retention. No ID number or image in evidence, logs, receipts, slips, screenshots or the mart (checked against local ClickHouse in server/dev/mongo-hospitality-check.ts and by the browser journey's screenshot guard). Devotee grievances (server/src/grievances.ts): only complaint text, an optional name and an optional phone or e-mail with consent; text and masked contact visible to the help desk and the assigned officer only, full contact on request and evidenced without the value; status needs the reference plus an HMAC access code that is never stored; no complaint text, name or contact in evidence or the mart (checked in server/dev/mongo-grievances-check.ts against local ClickHouse)",
    "implementationState": "partial",
    "tests": [
-    "server/test/evidence.test.ts::credentials, government-ID values and biometric material are rejected"
+    "server/test/evidence.test.ts::credentials, government-ID values and biometric material are rejected",
+    "server/test/grievances.test.ts"
    ],
    "evidence": [],
    "postBuildReview": "required",
@@ -826,10 +827,11 @@
     "note": "Not verified"
    },
    "owner": "Project owner",
-   "implementation": "Evidence is append-only with no deletion path in the application; retention policy undefined",
+   "implementation": "Evidence is append-only with no deletion path in the application; retention policy undefined. Devotee grievances: name and contact erased 180 days after resolution (GR-5 demo default, server/src/grievances.ts purgeDue, evidenced as grievance.contact.erase)",
    "implementationState": "partial",
    "tests": [
-    "server/test/evidence.test.ts"
+    "server/test/evidence.test.ts",
+    "server/test/grievances.test.ts::status-check lockout, module gate and retention"
    ],
    "evidence": [],
    "postBuildReview": "required",

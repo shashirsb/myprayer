@@ -62,6 +62,7 @@ import { memoryHospitality } from './hospitality.ts';
 import { demoStoresSeedAllowed, seedStores } from './stores-demo.ts';
 import { demoAssetsSeedAllowed, seedAssets } from './assets-demo.ts';
 import { demoEstateSeedAllowed, seedEstate } from './estate-demo.ts';
+import { demoGrievancesSeedAllowed, seedGrievances } from './grievances-demo.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
 
@@ -95,6 +96,10 @@ export const demoMaintenanceSupervisor = 'demo-maintenance-supervisor';
 export const demoContractor = 'demo-contractor';
 export const demoSecondContractor = 'demo-second-contractor';
 export const demoWorksCertifier = 'demo-works-certifier';
+// Devotee grievances (module 10): a help-desk operator (records, triages and assigns), two grievance officers (case-bound assignments).
+export const demoHelpdesk = 'demo-helpdesk';
+export const demoGrievanceOfficer = 'demo-grievance-officer';
+export const demoSecondGrievanceOfficer = 'demo-second-grievance-officer';
 export { demoAssignments, demoTemples };
 
 function demoAssignments(): Assignment[] {
@@ -203,14 +208,17 @@ export function demoPersonas(env: Record<string, string | undefined>) {
   const contractor = (id: string, vendor: string, work: string): Account => ({ id, personId: id, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: approvalPlaces.map(place => ({ ...assignmentFor('works-contractor', place), workOrderId: work + '@' + place.institution.replace('syn-', ''),
       contract: { vendor, rosterRef: 'SYN-ROSTER-' + work.toUpperCase(), sponsorInstitution: place.institution, endsOn: new Date(Date.now() + 365 * 86_400_000), rosterActive: true, duties: ['repair and maintenance of temple assets'] } })) });
+  const helpdesk = persona(demoHelpdesk, 'helpdesk-operator');
+  const grievanceOfficer = persona(demoGrievanceOfficer, 'grievance-officer');
+  const secondGrievanceOfficer = persona(demoSecondGrievanceOfficer, 'grievance-officer');
   const firstContractor = contractor(demoContractor, 'Synthetic Cooling Services', 'syn-wo-cooling');
   const secondContractor = contractor(demoSecondContractor, 'Synthetic Civil Works', 'syn-wo-civil');
-  const accounts = new Map([[accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [assetCustodian.id, assetCustodian], [assetValuer.id, assetValuer], [secondCustodian.id, secondCustodian], [accommodationSupervisor.id, accommodationSupervisor], [maintenanceSupervisor.id, maintenanceSupervisor], [worksCertifier.id, worksCertifier], [firstContractor.id, firstContractor], [secondContractor.id, secondContractor], [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
+  const accounts = new Map([[accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [assetCustodian.id, assetCustodian], [assetValuer.id, assetValuer], [secondCustodian.id, secondCustodian], [accommodationSupervisor.id, accommodationSupervisor], [maintenanceSupervisor.id, maintenanceSupervisor], [worksCertifier.id, worksCertifier], [firstContractor.id, firstContractor], [secondContractor.id, secondContractor], [helpdesk.id, helpdesk], [grievanceOfficer.id, grievanceOfficer], [secondGrievanceOfficer.id, secondGrievanceOfficer], [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
     [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer]]);
   const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster().temples.map(t => t.institution).concat(temples.map(t => t.institution)))
     : syntheticDevices(demoTemples.map(t => t.institution), 'counter-demo-', 'printer-demo-');
   const oversightTemples: TempleSummary[] = syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples;
-  const extraLogins = [demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor];
+  const extraLogins = [demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer];
   return { account, accounts, extraLogins, deviceFixture, oversightTemples };
 }
 
@@ -240,7 +248,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const credentials: CredentialStore = {
     async find(field, value) {
       if (field === 'login' && value === demoApprover) return approverCredential;
-      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor].includes(value)) return { accountId: value, login: value, passwordHash };
+      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer].includes(value)) return { accountId: value, login: value, passwordHash };
       return (field === 'login' ? credential.login : credential.demoOtpPhone) === value ? credential : null;
     },
     async limit(key, now, maximum) { const slot = key + ':' + Math.floor(now.getTime() / 60000); const count = (limits.get(slot) ?? 0) + 1; limits.set(slot, count); return count <= maximum; },
@@ -355,7 +363,9 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     refunds: hospitalityRefunds, simulator: true, destination: accountsSandbox, guestIdKey: randomBytes(32), syntheticIdPolicy: true, devices,
     adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence,
     // Module 8: asset evidence photos in the in-process private object store; custodian and assignee choices from the demo's accounts.
-    images: imageObjects, workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) });
+    images: imageObjects, workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)),
+    // Module 10: per-process key for the private access codes (codes from an earlier run do not verify after a restart).
+    grievanceKey: randomBytes(32) });
   // Opt-in asset register seed (never in tests): two synthetic temples with registered assets, custody, a verification and open work orders.
   if (demoAssetsSeedAllowed(env)) {
     const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
@@ -368,6 +378,13 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     await seedEstate(hospitalityStore, { clock, registry: registryStore }, pair as { id: string; stateScope: string; jurisdiction: string }[],
       { clerk: demoAssetCustodian, approver: demoApprover, accountant: demoPerson });
   }
+  // Opt-in devotee grievance seed (never in tests): module active at temples A and B, cases in Kannada and English, one overdue and escalated.
+  let grievanceSeed: { temple: string; reference: string; id: string }[] = [];
+  if (demoGrievancesSeedAllowed(env)) {
+    const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
+    grievanceSeed = await seedGrievances(hospitalityStore, { clock, registry: registryStore, workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) },
+      pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, helpdesk: demoHelpdesk, officer: demoGrievanceOfficer });
+  }
   // Opt-in procurement and stores seed (never in tests): temples A and B with prasada active, ingredients, requests, a receipt and an issue.
   if (demoStoresSeedAllowed(env)) {
     const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
@@ -375,7 +392,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       { operator: demoRegistryOperator, approver: demoRegistryApprover, requester: demoPerson, decider: demoApprover, keeper: demoAssetCustodian });
   }
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds, hospitality);
-  return { hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
+  return { grievanceSeed, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {
@@ -401,7 +418,7 @@ export async function startDemo(env: Record<string, string | undefined> = proces
 }
 
 if (import.meta.main) {
-  startDemo().then(({ origin, password }) => {
+  startDemo().then(({ origin, password, grievanceSeed, hospitality, registryStore }) => {
     console.log('LOCAL DEMO MODE: in-memory synthetic data only, fixture photo verifier. Never run this on a deployed host.');
     console.log('Sign-in is accepted only from ' + origin + ' (exactly this host and port; 127.0.0.1 or another port is refused with origin_denied).');
     console.log('Open ' + origin + '/staff/sign-in  login: ' + demoLogin + '  password: ' + password + '  (or demo OTP ' + demoPhone + ')');
@@ -415,6 +432,7 @@ if (import.meta.main) {
     console.log('Procurement and stores: demo (kitchen-lead) raises requests; ' + demoApprover + ' (appointed-administrator) approves; ' + demoAssetCustodian + ' (asset-custodian) receives and issues; Ministry: demo jurisdiction-reviewer@state@dist-1 or @dist-2' + (demoStoresSeedAllowed(process.env) ? '. Stores seeded for Synthetic Temples A and B (local demo seed).' : '. Set MYPRAYER_DEMO_STORES_SEED=local (with MYPRAYER_DEMO_ROSTER=synthetic) to seed two temples.'));
     console.log('Assets and maintenance: ' + demoAssetCustodian + ' (asset-custodian) registers assets and assigns custody; ' + demoSecondCustodian + ' verifies; demo (kitchen-lead) reports faults; ' + demoMaintenanceSupervisor + ' assigns work orders; ' + demoContractor + ' (contractor) repairs; ' + demoSecondContractor + ' (unassigned contractor); ' + demoWorksCertifier + ' signs off; Ministry: demo jurisdiction-reviewer@state@dist-1 or @dist-2' + (demoAssetsSeedAllowed(process.env) ? '. Assets seeded for Synthetic Temples A and B (local demo seed).' : '. Set MYPRAYER_DEMO_ASSETS_SEED=local (with MYPRAYER_DEMO_ROSTER=synthetic) to seed two temples.'));
     console.log('Property and leases: ' + demoAssetCustodian + ' (asset-custodian, estate clerk) registers property, proposes leases and raises demands; ' + demoApprover + ' (appointed-administrator) approves leases; demo (accountant) records rent receipts; Ministry: demo jurisdiction-reviewer@state@dist-1 or @dist-2, or ministry-finance-reviewer@state' + (demoEstateSeedAllowed(process.env) ? '. Leases seeded for Synthetic Temples A and B (local demo seed).' : '. Set MYPRAYER_DEMO_ESTATE_SEED=local (with MYPRAYER_DEMO_ROSTER=synthetic) to seed two temples.'));
+    console.log('Devotee grievances: ' + demoHelpdesk + ' (helpdesk-operator) records complaints for devotees, triages and assigns; ' + demoGrievanceOfficer + ' and ' + demoSecondGrievanceOfficer + ' (grievance-officer) respond and resolve assigned cases; demo (executive-officer) sees overdue and escalated cases; Ministry: demo jurisdiction-reviewer@state@dist-1 or @dist-2; ' + demoRegistryOperator + ' proposes and ' + demoRegistryApprover + ' approves the module per temple. Public page: ' + origin + '/temples/<registry code>/grievances (Kannada; ?lang=en for English)' + (demoGrievancesSeedAllowed(process.env) ? '. Seeded complaints (reference · access code): ' + grievanceSeed.map(x => (registryStore.temples.get(x.temple)?.name ?? x.temple) + ' ' + x.reference + ' · ' + hospitality.grievances.accessCode(x.id)).join('; ') : '. Set MYPRAYER_DEMO_GRIEVANCES_SEED=local (with MYPRAYER_DEMO_ROSTER=synthetic) to seed two temples.'));
     console.log('Reprint approver login: ' + demoTicketingSupervisor + '; other-counter cashier: ' + demoSecondCounter + '; refund approver: ' + demoFinanceApprover + ' (same local demo password)');
     console.log('Assignments: ' + demoAssignments().map(a => a.id).join(', '));
   }, error => { console.error(String(error instanceof Error ? error.message : error)); process.exitCode = 1; });

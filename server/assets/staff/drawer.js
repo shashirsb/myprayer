@@ -177,6 +177,21 @@ if (initial) {
 }
 
 const formErrors = {
+  // Devotee support and grievances (module 10).
+  contact_consent_required: 'A name or contact is kept only with the devotee\'s agreement: tick the consent box, or leave them out.',
+  invalid_contact: 'Enter a 10-digit mobile number or an e-mail address that matches "Reply to".',
+  invalid_name: 'The name must be 2 to 80 characters.',
+  description_required: 'Write the complaint in at least 10 characters.',
+  invalid_channel: 'Choose how the devotee reached the help desk.',
+  grievances_module_not_active: 'Devotee grievances are not active for this temple. The Ministry activates the module per temple.',
+  case_changed: 'Someone changed this case after you opened it. Reopen it to see the latest status and try again.',
+  case_resolved: 'This case is already resolved.',
+  case_already_responded: 'This case has already been answered.',
+  response_required_first: 'Record the response to the devotee before resolving the case.',
+  not_case_assignee: 'Only the assigned grievance officer can respond to or resolve this case.',
+  assignee_not_eligible: 'That officer cannot take cases at this temple now. Choose another grievance officer.',
+  request_key_reused: 'This form was already used for a different entry. Reopen the case and try again.',
+  note_required: 'Write a note of at least 3 characters.',
   // Temple property and lease revenue (module 9).
   authority_limit_exceeded: 'Your authority instrument does not cover this rent. An approver with a higher limit must decide.',
   demand_already_paid: 'This demand is already fully received.',

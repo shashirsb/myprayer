@@ -19,7 +19,7 @@ import { istDay } from './settlement.ts';
 
 export type HospitalityOptions = {
   clock?: () => Date;
-  registry: { temple(id: string): Promise<TempleRecord | null>; list?(scope: RegistryScope): Promise<TempleRecord[]> };
+  registry: { temple(id: string): Promise<TempleRecord | null>; list?(scope: RegistryScope): Promise<TempleRecord[]>; byCode?(code: string): Promise<TempleRecord | null> };
   policy?: HospitalityPolicy;
   // Production gate: no temple activates a module until every pilot rule HX-1 … HX-8 has a recorded departmental approval for its district.
   production?: boolean;
@@ -140,7 +140,9 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
           throw new FundRefusal('change_already_decided', 409);
         }
         if (decision === 'approve') {
-          if (options.production && change.to === 'active') {
+          // Grievances (module 10) run on GR-1 … GR-8 demo defaults: never activated in production before departmental sign-off.
+          if (options.production && change.to === 'active' && change.module === 'grievances') throw new FundRefusal('grievance_rules_pending', 409);
+          if (options.production && change.to === 'active' && change.module !== 'grievances') {
             const pending = (await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' })).map(r => r.rule);
             const missing = hospitalityPending.map(r => r.id).filter(id => !pending.includes(id));
             if (missing.length) throw new FundRefusal('pilot_rules_pending', 409, { missing: missing.join(',') });
@@ -161,7 +163,8 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
     // ---- Rates (tariff convention). ----
     async proposeRate(session: string, body: Record<string, unknown>) {
       const op = await core.operation(session, 'hospitality.rate.propose');
-      const module = (hospitalityModules as readonly string[]).includes(body.module as string) ? body.module as HospitalityModule : null;
+      // Rates exist for the paid modules only (grievances share the module gate, not rates).
+      const module = body.module === 'accommodation' || body.module === 'prasada' ? body.module as HospitalityModule : null;
       const target = module && typeof body.target === 'string' && uuidPattern.test(body.target) ? await rateTarget(module, body.target) : null;
       const place = target ? placeOf(target) : null;
       await core.require(op, [policy.permissions.rates.propose], place, typeof body.target === 'string' ? body.target : undefined);
