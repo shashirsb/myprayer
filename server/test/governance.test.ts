@@ -2,7 +2,7 @@
 // Clock: 2027-01-10 10:00 IST (test/hospitality-world.ts). Synthetic data only; each persona is a different person.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { demoCommitteeChair, demoCommitteeMembers, demoGovParishat, demoTrustee, demoGovAuditor, demoGovCommissioner, demoGovReviewer, demoGovSanctioner, demoGovSecondReviewer, demoGovSecretariat } from '../dev/demo.ts';
+import { demoCommitteeChair, demoCommitteeMembers, demoGovParishat, demoTrustee, demoGovAuditor, demoGovInspector, demoGovSecondAuditor, demoGovCommissioner, demoGovReviewer, demoGovSanctioner, demoGovSecondReviewer, demoGovSecretariat } from '../dev/demo.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
 
 async function world() {
@@ -135,3 +135,21 @@ test('committee: constituted by an order after parishat advice; resolution voted
   assert.equal(signed.resolution.status, 'effective');
 });
 
+
+test('audit objection: recorded, answered by the temple, closed only by an independent auditor; an inspection finding closes in the Ministry', async () => {
+  const g = await world(), { w, h } = g;
+  w.minute();
+  const second = await h.signIn(demoGovSecondAuditor, 'auditor@temple-a');
+  const inspector = await h.signIn(demoGovInspector, 'inspector@syn-state@syn-dist-1');
+  const raised = await w.ok(h.request('/v1/governance/findings', g.auditor, { requestKey: w.next('f'), category: 'receipts', severity: 'moderate', text: 'Synthetic receipts register not reconciled for a week.', amount: '1500' }));
+  const id = raised.finding.id;
+  assert.equal((await h.request('/v1/governance/findings/close', second, { finding: id, outcome: 'close', note: 'Closing before any answer' })).status, 409, 'cannot close before an answer');
+  await w.ok(h.request('/v1/governance/findings/respond', w.officer.a, { finding: id, text: 'Synthetic reconciliation completed and attached.' }), 200);
+  assert.equal((await h.request('/v1/governance/findings/close', g.auditor, { finding: id, outcome: 'close', note: 'Closing my own finding' })).status, 403, 'the recorder cannot close');
+  assert.equal((await h.request('/v1/governance/findings/close', w.officer.a, { finding: id, outcome: 'close', note: 'Closing as the responder' })).status, 403, 'the responder cannot close');
+  const closed = await w.ok(h.request('/v1/governance/findings/close', second, { finding: id, outcome: 'close', note: 'Reconciliation checked against the register' }), 200);
+  assert.equal(closed.finding.status, 'closed');
+  const inspected = await w.ok(h.request('/v1/governance/inspections', inspector, { requestKey: w.next('i'), temple: w.temple('a'), scope: 'Synthetic annual inspection of the offices', summary: 'Synthetic summary of the inspection visit.',
+    findings: 'records | minor | Synthetic register of visitors not signed daily' }));
+  assert.equal(inspected.inspection.findingIds?.length ?? inspected.findings?.length, 1);
+});

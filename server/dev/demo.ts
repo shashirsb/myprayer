@@ -135,7 +135,8 @@ export const demoCommitteeMembers = ['demo-committee-member-1', 'demo-committee-
 export const demoTrustee = 'demo-trustee';
 export const demoGovInspector = 'demo-gov-inspector';
 export const demoGovAuditor = 'demo-gov-auditor';
-export const governanceLogins = [demoGovSecretariat, demoGovReviewer, demoGovSecondReviewer, demoGovCommissioner, demoGovSanctioner, ...demoGovParishat, demoCommitteeChair, ...demoCommitteeMembers, demoTrustee, demoGovInspector, demoGovAuditor];
+export const demoGovSecondAuditor = 'demo-gov-second-auditor';
+export const governanceLogins = [demoGovSecretariat, demoGovReviewer, demoGovSecondReviewer, demoGovCommissioner, demoGovSanctioner, ...demoGovParishat, demoCommitteeChair, ...demoCommitteeMembers, demoTrustee, demoGovInspector, demoGovAuditor, demoGovSecondAuditor];
 export const crewEngagementCode = 'SYN-CREW-1';
 export const crewVendorRef = 'SYN-VND-CLEAN';
 export const outsiderEngagementCode = 'SYN-CREW-9';
@@ -272,7 +273,7 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
   const governanceAccounts: Account[] = [ministryPersona(demoGovSecretariat, 'department-secretariat', false), ministryPersona(demoGovReviewer, 'jurisdiction-reviewer', true),
     ministryPersona(demoGovSecondReviewer, 'jurisdiction-reviewer', true), ministryPersona(demoGovCommissioner, 'hrice-commissioner', false), ministryPersona(demoGovSanctioner, 'sanctioner', true),
     ...demoGovParishat.map(id => ministryPersona(id, 'state-parishat-member', false)),
-    persona(demoCommitteeChair, 'committee-chair'), ...demoCommitteeMembers.map(id => persona(id, 'committee-member')), persona(demoTrustee, 'trustee'), persona(demoGovInspector, 'inspector'), persona(demoGovAuditor, 'auditor')];
+    persona(demoCommitteeChair, 'committee-chair'), ...demoCommitteeMembers.map(id => persona(id, 'committee-member')), persona(demoTrustee, 'trustee'), ministryPersona(demoGovInspector, 'inspector', true), persona(demoGovAuditor, 'auditor'), persona(demoGovSecondAuditor, 'auditor')];
   const visitingPriest: Account = { id: demoVisitingPriest, personId: demoVisitingPriest, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: [{ ...assignmentFor('ritual-worker', approvalPlaces[0]), validUntil: new Date(clock().getTime() + 3 * 86_400_000) }] };
   const accounts = new Map([[accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [assetCustodian.id, assetCustodian], [assetValuer.id, assetValuer], [secondCustodian.id, secondCustodian], [accommodationSupervisor.id, accommodationSupervisor], [maintenanceSupervisor.id, maintenanceSupervisor], [worksCertifier.id, worksCertifier], [firstContractor.id, firstContractor], [secondContractor.id, secondContractor], [helpdesk.id, helpdesk], [grievanceOfficer.id, grievanceOfficer], [secondGrievanceOfficer.id, secondGrievanceOfficer], [priest.id, priest], [secondPriest.id, secondPriest], [visitingPriest.id, visitingPriest], [sanitationSupervisor.id, sanitationSupervisor], [sanitationInspector.id, sanitationInspector], [cleaner.id, cleaner], [secondCleaner.id, secondCleaner], [crewOne.id, crewOne], [crewTwo.id, crewTwo], [crewOutsider.id, crewOutsider], [sanitationAccountant.id, sanitationAccountant], ...governanceAccounts.map(a => [a.id, a] as [string, Account]), [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
