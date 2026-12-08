@@ -51,7 +51,8 @@ import { makeAdmission } from '../src/admission.ts';
 import { mongoRefunds } from '../src/refunds-mongo.ts';
 import { makeRefunds } from '../src/refunds.ts';
 import { localRefundProvider } from '../src/refund-provider.ts';
-import { localRitualDelivery, makeRitualBookingLink } from '../src/ritual-bookings.ts';
+import { makeRitualBookingLink } from '../src/ritual-bookings.ts';
+import { localPayoutProvider, localSmsProvider } from '../src/sanitation-simulators.ts';
 import { mongoPolicies } from '../src/policy-mongo.ts';
 import { mongoPrintAgents } from '../src/print-agent-mongo.ts';
 import { makePrintAgents } from '../src/print-agent.ts';
@@ -203,13 +204,16 @@ export async function startLocalStack(env: Env = process.env) {
   setInterval(() => { void funds.alerts.sweep().catch(() => console.error('fund_alert_sweep_failed')); void funds.images.sweep().catch(() => console.error('fund_image_sweep_failed')); }, 60_000).unref();
   // Accommodation and food/prasada over MongoDB transactions (same wiring as the demo).
   const hospitalityStore = await mongoHospitality(db, evidence);
+  // Local simulators behind the shared notification outbox (SMS) and contractor payouts (module 12): in-process, no network, synthetic numbers and references.
+  const smsProvider = localSmsProvider(), payoutProvider = localPayoutProvider();
   const hospitality = makeHospitalityServices(hospitalityStore, access, { registry: registryStore, onlinePayments: true, paymentSecret: secrets.paymentSecret,
     refunds: localRefundProvider(), simulator: true, destination: localAccountsSandbox(), guestIdKey: randomBytes(32), grievanceKey: randomBytes(32), syntheticIdPolicy: true, devices,
     adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence,
     ...(images ? { images } : {}), workforce: mongoWorkforce(db),
     catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) },
     // Module 11: cancellations close seva slots and request refunds (local synthetic refund provider); notifications use the local test delivery.
-    ritualBookings: makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds, refundStore }), ritualDelivery: localRitualDelivery() });
+    ritualBookings: makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds, refundStore }), ritualDelivery: smsProvider,
+    sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider } });
   setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence,
     async () => { await db.command({ ping: 1 }); return true; }, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting,

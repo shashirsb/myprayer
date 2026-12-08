@@ -6,6 +6,7 @@ import { bookingUrl, couponUrl, prasadaUrl } from './hospitality-view.ts';
 import { assetUrl, workOrderUrl } from './assets-pages.ts';
 import { demandUrl, leaseUrl, propertyUrl } from './estate-pages.ts';
 import { grievanceUrl } from './grievance-pages.ts';
+import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
 import { actionUrl, areaUrl, checklistUrl, ministrySanitationRuleUrl, roundUrl, sanitationInboxUrl } from './sanitation-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
 
@@ -137,6 +138,23 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/sanitation/actions/complete': async (h, s, b) => { const r = await h.sanitation.completeAction(s, b); return ok(200, { ...r, drawerUrl: actionUrl(r.action.id) }); },
   '/v1/sanitation/actions/reassign': async (h, s, b) => { const r = await h.sanitation.reassignAction(s, b); return ok(200, { ...r, drawerUrl: actionUrl(r.action.id) }); },
   '/v1/sanitation/notifications/read': async (h, s, b) => { const r = await h.sanitation.markRead(s, b); return ok(200, { ...r, drawerUrl: sanitationInboxUrl }); },
+  // Contractor crews, invoices and simulated payouts (SN-13, SN-14).
+  '/v1/sanitation/contracts': async (h, s, b) => { const r = await h.sanitationContracts.draft(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: contractsUrl }); },
+  '/v1/sanitation/contracts/decide': async (h, s, b) => { const r = await h.sanitationContracts.decideContract(s, b); return ok(200, { ...r, drawerUrl: contractsUrl }); },
+  '/v1/sanitation/contracts/status': async (h, s, b) => { const r = await h.sanitationContracts.setStatus(s, b); return ok(200, { ...r, drawerUrl: contractsUrl }); },
+  '/v1/sanitation/invoices': async (h, s, b) => { const r = await h.sanitationContracts.recordInvoice(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: invoiceUrl(r.invoice.id) }); },
+  '/v1/sanitation/invoices/decide': async (h, s, b) => { const r = await h.sanitationContracts.decideInvoice(s, b); return ok(200, { ...r, drawerUrl: invoiceUrl(r.invoice.id) }); },
+  '/v1/sanitation/payouts': async (h, s, b) => { const r = await h.sanitationContracts.release(s, b); return ok(200, { ...r, drawerUrl: invoiceUrl(r.invoice.id) }); },
+  // Cleaning consumables (SN-15).
+  '/v1/sanitation/stock/items': async (h, s, b) => { const r = await h.sanitationStock.createItem(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: itemUrl(r.item.id) }); },
+  '/v1/sanitation/stock/receive': async (h, s, b) => { const r = await h.sanitationStock.receive(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: itemUrl(r.item.id) }); },
+  '/v1/sanitation/stock/issue': async (h, s, b) => { const r = await h.sanitationStock.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: stockUrl }); },
+  '/v1/sanitation/stock/consume': async (h, s, b) => { const r = await h.sanitationStock.consume(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: r.move.roundId ? roundUrl(r.move.roundId) : stockUrl }); },
+  '/v1/sanitation/stock/return': async (h, s, b) => { const r = await h.sanitationStock.returnStock(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: r.move.roundId ? roundUrl(r.move.roundId) : stockUrl }); },
+  '/v1/sanitation/stock/adjust': async (h, s, b) => { const r = await h.sanitationStock.adjust(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: itemUrl(r.item.id) }); },
+  // Sensors (SN-16): registration and changes by the executive officer (devices post to /v1/sanitation/sensors/readings with their own key).
+  '/v1/sanitation/sensors': async (h, s, b) => { const r = await h.sanitationSensors.register(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: sensorUrl(r.sensor.id) }); },
+  '/v1/sanitation/sensors/update': async (h, s, b) => { const r = await h.sanitationSensors.update(s, b); return ok(200, { ...r, drawerUrl: sensorUrl(r.sensor.id) }); },
   // Pilot rules (Ministry)
   '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/review': async (h, s, b) => { const v = await h.rules.review(s, b); return ok(200, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },

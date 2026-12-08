@@ -308,18 +308,38 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         counts.sent++;
       } catch (error) {
         // A notification may carry its own limit and backoff (sanitation, SN-12); ritual notifications use CR-12.
-        const final = attempt >= (n.maxAttempts ?? s.maxAttempts);
+        // A permanent provider rejection (for example a number the provider refuses) is final at once: retrying cannot help.
+        const permanent = (error as { permanent?: boolean } | null)?.permanent === true;
+        const final = permanent || attempt >= (n.maxAttempts ?? s.maxAttempts);
         const next = new Date(core.clock().getTime() + (n.backoffSeconds ?? s.backoffSeconds) * 1000 * 2 ** (attempt - 1)).toISOString();
         const message = String(error instanceof Error ? error.message : error).slice(0, 120);
         await store.transact(async tx => {
-          if (!await tx.update('ritualNotifications', n.id, { status: 'sending', attempts: attempt }, { status: final ? 'failed' : 'pending', nextAttemptAt: next, lastError: message }, ['leaseUntil'])) return;
+          if (!await tx.update('ritualNotifications', n.id, { status: 'sending', attempts: attempt }, { status: final ? 'failed' : 'pending', nextAttemptAt: next, lastError: message, ...(permanent ? { permanentFailure: true as const } : {}) }, ['leaseUntil'])) return;
           await tx.append(systemEvent(n.module === 'sanitation' ? 'sanitation.notification.deliver' : 'ritual.notification.deliver', n.institution, n.jurisdiction, n.id, core.clock(), { notification: n.id, kind: n.kind, channel: n.channel, attempt,
-            outcome: final ? 'failed' : 'retry', error: redactText(message, 120) }, final ? 'denied' : 'allowed'));
+            outcome: final ? 'failed' : 'retry', ...(permanent ? { permanent: true } : {}), error: redactText(message, 120) }, final ? 'denied' : 'allowed'));
         });
         if (final) counts.failed++; else counts.retried++;
       }
     }
     return counts;
+  }
+
+  // A provider's delivery receipt for a notification it accepted (looked up by its provider reference). Recorded once; the same receipt again is a
+  // replay, a different final status for the same message is a conflict and changes nothing. Evidenced like every delivery step.
+  async function receipt(providerRef: string, status: 'delivered' | 'undelivered' | 'expired', code?: string) {
+    if (!/^[A-Za-z0-9._:-]{6,64}$/.test(providerRef) || !['delivered', 'undelivered', 'expired'].includes(status)) return { recorded: false as const, reason: 'invalid_receipt' };
+    const found = (await store.find('ritualNotifications', { providerRef }, 2))[0];
+    if (!found) return { recorded: false as const, reason: 'unknown_reference' };
+    if (found.receipt) return found.receipt.status === status ? { recorded: false as const, replayed: true as const, notification: found.id } : { recorded: false as const, reason: 'receipt_conflict', notification: found.id };
+    if (found.status !== 'sent') return { recorded: false as const, reason: 'not_sent_yet', notification: found.id };
+    const at = core.clock().toISOString();
+    const done = await store.transact(async tx => {
+      if (!await tx.update('ritualNotifications', found.id, { status: 'sent' }, { receipt: { status, at, ...(code ? { code: code.slice(0, 40) } : {}) } })) return false;
+      await tx.append(systemEvent(found.module === 'sanitation' ? 'sanitation.notification.receipt' : 'ritual.notification.receipt', found.institution, found.jurisdiction, found.id, core.clock(),
+        { notification: found.id, kind: found.kind, channel: found.channel, receipt: status }, status === 'delivered' ? 'allowed' : 'denied'));
+      return true;
+    });
+    return done ? { recorded: true as const, notification: found.id } : { recorded: false as const, reason: 'concurrent_change_retry', notification: found.id };
   }
 
   // Ministry read scope: the assignment's state and (when set) jurisdiction, for holders of an oversight permission (CR-9).
@@ -360,7 +380,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
   }
 
   return {
-    policy: ritualsPolicy, pending: ritualsPending, rules: ritualRules, config, settle, deliver,
+    policy: ritualsPolicy, pending: ritualsPending, rules: ritualRules, config, settle, deliver, receipt,
     // Background work (called by the servers' sweep): retry cancellation impacts that have not completed, then deliver notifications.
     async sweep() {
       const pending = await store.find('ritualOccurrences', { impactPending: true }, 50);

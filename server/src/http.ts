@@ -238,7 +238,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       // Calendar and ritual fulfilment (mirrors src/rituals.ts overview: calendar readers, or assigned rituals only).
       rituals: !!hospitality && has(...ritualsPolicy.permissions.read, ...ritualsPolicy.permissions.assigned),
       // Cleanliness and sanitation (mirrors src/sanitation.ts overview: readers, assigned cleaners and action owners, checklist approvers).
-      sanitation: !!hospitality && has(...sanitationPolicy.permissions.read, ...sanitationPolicy.permissions.assigned, sanitationPolicy.permissions.approveChecklist),
+      sanitation: !!hospitality && has(...sanitationPolicy.permissions.read, ...sanitationPolicy.permissions.assigned, sanitationPolicy.permissions.approveChecklist, sanitationPolicy.permissions.invoiceRecord,
+        sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease, sanitationPolicy.permissions.stockReceive, sanitationPolicy.permissions.stockIssue),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
     return { active, caps, groups, name: record?.name ?? active.institution };
@@ -598,7 +599,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'sanitation' && caps.sanitation && !d) {
-          const routed = await sanitationTemplePage(hospitality.sanitation, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          const routed = await sanitationTemplePage(hospitality.sanitation, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, hospitality);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer, routed.scripts);
         }
@@ -836,7 +837,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       // Calendar and ritual fulfilment JSON reads (the service authorizes and scopes).
       // Cleanliness and sanitation reads (JSON; the services authorize and audit each read).
-      if (req.method === 'GET' && hospitality && path?.startsWith('/v1/sanitation') || req.method === 'GET' && hospitality && path?.startsWith('/v1/ministry/sanitation')) {
+      if (req.method === 'GET' && hospitality && (path?.startsWith('/v1/sanitation') || path?.startsWith('/v1/ministry/sanitation') || path === '/v1/dev/sanitation-simulator/sms')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
         const sn = hospitality!.sanitation;
         if (path === '/v1/sanitation') { const { place: _place, ...v } = await sn.overview(session, { from: q.get('from') ?? undefined, days: q.get('days') ?? undefined }); return respond(res, 200, v); }
@@ -847,6 +848,18 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path === '/v1/sanitation/choices') return respond(res, 200, await sn.choices(session));
         if (path === '/v1/sanitation/notifications') return respond(res, 200, await sn.notifications(session));
         if (path === '/v1/sanitation/report') return respond(res, 200, await sn.report(session, { from: q.get('from'), to: q.get('to') }));
+        if (path === '/v1/sanitation/contracts') return respond(res, 200, await hospitality!.sanitationContracts.overview(session));
+        if (path === '/v1/sanitation/invoice') return respond(res, 200, await hospitality!.sanitationContracts.invoiceDetail(session, q.get('id') ?? ''));
+        if (path === '/v1/sanitation/stock') return respond(res, 200, await hospitality!.sanitationStock.overview(session));
+        if (path === '/v1/sanitation/stock/item') return respond(res, 200, await hospitality!.sanitationStock.item(session, q.get('id') ?? ''));
+        if (path === '/v1/sanitation/stock/round') return respond(res, 200, await hospitality!.sanitationStock.roundStock(session, q.get('id') ?? ''));
+        if (path === '/v1/sanitation/sensors') return respond(res, 200, await hospitality!.sanitationSensors.overview(session));
+        if (path === '/v1/sanitation/sensor') return respond(res, 200, await hospitality!.sanitationSensors.detail(session, q.get('id') ?? ''));
+        // Local development only: the synthetic messages the local SMS provider accepted for this temple (what a provider console would show).
+        if (path === '/v1/dev/sanitation-simulator/sms' && hospitality!.sanitationSimulators) {
+          const { temple } = await hospitality!.sanitationSensors.overview(session);   // temple readers only
+          return respond(res, 200, { messages: hospitality!.sanitationSimulators.sms.inspect(temple.id), payments: [...hospitality!.sanitationSimulators.payout.payments.values()].filter(p => p.narration.includes(' ' + temple.registryCode + '/')) });
+        }
         if (path === '/v1/ministry/sanitation') return respond(res, 200, await sn.ministryView(session));
         if (path === '/v1/ministry/sanitation/temple') return respond(res, 200, await sn.ministryTemple(session, q.get('temple') ?? ''));
         return respond(res, 404, { error: 'not_found' });
@@ -971,6 +984,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const result = await hospitality.payments.callback(Buffer.concat(chunks).toString('utf8'), typeof signature === 'string' ? signature : undefined);
         return respond(res, result.status, result.body);
       }
+      // Sanitation sensors (server to server, no staff session or browser origin): a registered synthetic device posts a sequenced reading with its own key.
+      if (path === '/v1/sanitation/sensors/readings' && hospitality) {
+        if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
+        const body = await json(req, 2048);
+        const token = req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_.-]{40,120})$/)?.[1];
+        const result = await hospitality.sanitationSensors.ingest(token, body);
+        return respond(res, result.replayed ? 200 : 201, result);
+      }
       // Print agents (server to server, no staff session or browser origin). Enrollment by one-time code; then a bearer token.
       if (path?.startsWith('/v1/print-agent/') && printAgents) {
         if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
@@ -995,6 +1016,20 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return respond(res, result.replayed ? 200 : 201, result);
       }
       if (path !== '/v1/sign-out') access.assertAvailable();
+      // Local development only: script the SMS and payout simulators and deliver a provider receipt. Absent from production.
+      if (hospitality?.sanitationSimulators && path === '/v1/dev/sanitation-simulator') {
+        const body = await json(req);
+        const sim = hospitality.sanitationSimulators;
+        const steps = (v: unknown, allowed: string[]) => Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && allowed.includes(x)) : [];
+        if (body.action === 'sms.script') { sim.sms.script(...steps(body.steps, ['transient', 'permanent', 'lose_response']) as ('transient' | 'permanent' | 'lose_response')[]); return respond(res, 200, { ok: true }); }
+        if (body.action === 'payout.script') { sim.payout.script(...steps(body.steps, ['transient', 'permanent', 'lose_response']) as ('transient' | 'permanent' | 'lose_response')[]); return respond(res, 200, { ok: true }); }
+        if (body.action === 'sms.receipt' && typeof body.providerRef === 'string' && (body.status === 'delivered' || body.status === 'undelivered' || body.status === 'expired')) {
+          sim.sms.receipt(body.providerRef, body.status, typeof body.code === 'string' ? body.code : undefined);
+          return respond(res, 200, await hospitality.rituals.receipt(body.providerRef, body.status, typeof body.code === 'string' ? body.code : undefined));
+        }
+        if (body.action === 'sweep') return respond(res, 200, await hospitality.sweep());
+        throw new AccessError(400, 'invalid_simulator_action');
+      }
       if (hospitality && path && Object.hasOwn(hospitalityRoutes, path)) {
         const reply = await hospitalityRoutes[path](hospitality, session, await json(req));
         return respond(res, reply.status, reply.body);

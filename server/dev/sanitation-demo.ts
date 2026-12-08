@@ -26,7 +26,7 @@ export const syntheticPhoto = (seed: number) => encodeJpeg({ width: 320, height:
 
 type Temple = { id: string; stateScope: string; jurisdiction: string };
 type People = { operator: string; approver: string; decider: string; officer: string; checklistApprover: string; supervisor: string; inspector: string; cleaner: string;
-  secondCleaner: string; clerk: string; maintenance: string };
+  secondCleaner: string; clerk: string; maintenance: string; crew?: string; accountant?: string; financeApprover?: string; crewCode?: string; crewVendor?: string };
 export const sanitationChecklistsFixture: Record<string, { title: string; items: string }> = {
   SANCTUM: { title: 'Sanctum surrounds and prakara (synthetic)', items: 'Prakara floor swept and mopped; photo\nNo oil or flower waste near the steps\nDrains around the sanctum clear; critical\nLamps and stands wiped' },
   TOILET: { title: 'Toilet and wash block (synthetic)', items: 'Floors dry and clean; photo\nSoap and water available; critical\nTaps and flush working\nWaste bins emptied' },
@@ -52,7 +52,11 @@ export async function seedSanitation(store: HospitalityStore, options: Hospitali
     actors['approver@' + t.jurisdiction] = { personId: people.approver, assignment: { ...as('registry-approver', { institution: state, jurisdiction: t.jurisdiction }), id: 'registry-approver@' + t.jurisdiction }, synthetic: true };
     for (const [k, person, role] of [['officer', people.officer, 'executive-officer'], ['admin', people.checklistApprover, 'appointed-administrator'], ['supervisor', people.supervisor, 'module-supervisor'],
       ['inspector', people.inspector, 'module-supervisor'], ['cleaner', people.cleaner, 'housekeeper'], ['cleaner2', people.secondCleaner, 'housekeeper'], ['clerk', people.clerk, 'asset-custodian'],
-      ['maintenance', people.maintenance, 'maintenance-supervisor']] as const) actors[k + '@' + t.id] = { personId: person, assignment: as(role, place), synthetic: true };
+      ['maintenance', people.maintenance, 'maintenance-supervisor'], ...(people.accountant ? [['accountant', people.accountant, 'accountant'] as const] : []),
+      ...(people.financeApprover ? [['finance', people.financeApprover, 'finance-approver'] as const] : [])] as const) actors[k + '@' + t.id] = { personId: person, assignment: as(role, place), synthetic: true };
+    // The contract crew member: a works-contractor assignment bound to the engagement code, linked to the vendor and an active roster entry.
+    if (people.crew && people.crewCode && people.crewVendor) actors['crew@' + t.id] = { personId: people.crew, synthetic: true, assignment: { ...as('works-contractor', place), workOrderId: people.crewCode,
+      contract: { vendor: people.crewVendor, rosterRef: 'SYN-ROSTER-' + people.crewCode, sponsorInstitution: t.id, endsOn: new Date(now.getTime() + 365 * 86_400_000), rosterActive: true, duties: ['cleaning rounds under the engagement'] } } };
   }
   const access: FundAccess = { activeActor: async (session: string) => actors[session] as never };
   const workforce = options.workforce ? async (institution: string) => (await options.workforce!(institution)).map(acc => ({ ...acc, assignments: acc.assignments.map(backdate) })) : undefined;
@@ -150,6 +154,56 @@ export async function seedSanitation(store: HospitalityStore, options: Hospitali
   await svc(y, '11:05').completeAction('cleaner2@' + b.id, { action: fix.id, note: 'Railings washed and wiped down (synthetic)' });
   await svc(y, '12:00').reinspect('supervisor@' + b.id, { round: q1.id, requestKey: k('rei'), ['result.' + fix.itemRef]: 'pass', note: 'Railings clean (synthetic)' });
 
+  // ---- Operations (module 12 follow-up): contractor engagement and crew rounds, invoices and simulated payouts, consumables, sensors, SMS. All synthetic. ----
+  const operations: Record<string, unknown> = {};
+  if (people.crew && people.crewCode && people.crewVendor && people.accountant && people.financeApprover) {
+    const eng = async (t: Temple, areas: string[]) => {
+      const c = (await setup.sanitationContracts.draft('officer@' + t.id, { requestKey: k('ctr'), code: people.crewCode, vendorName: 'Synthetic Cleaning Services (fixture)', vendorRef: people.crewVendor, areas,
+        ratePerRoundMinor: 25000, validFrom: addDays(today, -2), validTo: addDays(today, 60), reason: 'Seeded: contract crew engagement (synthetic)' })).contract;
+      return (await setup.sanitationContracts.decideContract('admin@' + t.id, { contract: c.id, decision: 'approve', note: 'Seeded: approved for the local pilot (synthetic)' })).contract;
+    };
+    const engA = await eng(a, [toilet.id, sanctum.id]), engB = await eng(b, [queue.id]);
+    const crewOf = async (t: Temple) => { const c = (await svc(today, '00:00').choices('supervisor@' + t.id)).crew.find(x => x.personId === people.crew)!; return c.personId + '|' + c.assignmentId; };
+    const crewRound = async (t: Temple, areaId: string, hhmm: string, closeAt: string) => {
+      const r = await once(t, areaId, y, hhmm, await crewOf(t));
+      const [h, m] = hhmm.split(':').map(Number);
+      await submit(t, r, y, `${String(h).padStart(2, '0')}:${String(m + 40).padStart(2, '0')}`, 'crew');
+      await inspect(t, r, y, closeAt, 'inspector');
+      return r;
+    };
+    const ca = [await crewRound(a, toilet.id, '12:00', '13:30'), await crewRound(a, toilet.id, '14:00', '15:30'), await crewRound(a, toilet.id, '16:00', '17:30')];
+    await crewRound(b, queue.id, '12:00', '13:30');
+    const fin = (when: Date) => at(when);
+    // Temple A: the first two rounds invoiced, approved by a different person and paid through the simulated payout; the third left unbilled for the demo.
+    const invA = (await fin(now).sanitationContracts.recordInvoice('accountant@' + a.id, { requestKey: k('inv'), contract: engA.id, vendorInvoiceRef: 'SYN-INV-0001', amountMinor: 50000, rounds: [ca[0].id, ca[1].id] })).invoice;
+    await fin(now).sanitationContracts.decideInvoice('finance@' + a.id, { invoice: invA.id, decision: 'approve', note: 'Seeded: matched to the verified rounds (synthetic)' });
+    await fin(now).sanitationContracts.release('accountant@' + a.id, { invoice: invA.id });
+    // Temple B: an invoice matched and awaiting approval.
+    const invB = (await fin(now).sanitationContracts.recordInvoice('accountant@' + b.id, { requestKey: k('inv'), contract: engB.id, vendorInvoiceRef: 'SYN-INV-0002', amountMinor: 25000 })).invoice;
+    // Consumables.
+    const stock = fin(now).sanitationStock;
+    const item = async (t: Temple, code: string, name: string, unit: string, low: number, qty: number) => {
+      const i = (await stock.createItem('clerk@' + t.id, { requestKey: k('itm'), code, name, unit, lowStockAt: low })).item;
+      await stock.receive('clerk@' + t.id, { requestKey: k('rcv'), item: i.id, quantity: qty, supplierLot: 'SYN-LOT-' + code });
+      return i;
+    };
+    const phenyl = await item(a, 'PHENYL', 'Phenyl floor cleaner (synthetic)', 'litre', 5, 10);
+    await item(a, 'BROOM', 'Soft broom (synthetic)', 'piece', 2, 12);
+    await item(a, 'BAGS', 'Waste bags (synthetic)', 'packet', 10, 40);
+    await item(b, 'PHENYL', 'Phenyl floor cleaner (synthetic)', 'litre', 5, 20);
+    await stock.issue('clerk@' + a.id, { requestKey: k('iss'), item: phenyl.id, round: r2.id, quantity: 8 });
+    await stock.consume('cleaner@' + a.id, { requestKey: k('con'), item: phenyl.id, round: r2.id, quantity: 5 });
+    // Sensors and their readings through the device entry point (keys are returned once; printed by the launcher for local device feeds).
+    const sensors = fin(now).sanitationSensors;
+    const sensorA = await sensors.register('officer@' + a.id, { requestKey: k('sen'), code: 'BIN-N01', name: 'Bin fill, north gate (synthetic)', kind: 'bin-fill', area: toilet.id, op: 'gt', threshold: 80, severity: 'major', action: 'inspection' });
+    const sensorB = await sensors.register('officer@' + b.id, { requestKey: k('sen'), code: 'ODOUR-Q1', name: 'Odour, queue complex (synthetic)', kind: 'odour', area: queue.id, op: 'gt', threshold: 300, severity: 'major',
+      action: 'corrective-action', owner: await ownerOf(b, people.secondCleaner) });
+    const feed = async (key: string, seq: number, value: number) => sensors.ingest(key, { seq, value, measuredAt: new Date(now.getTime() - (10 - seq) * 1000).toISOString() });
+    for (const [seq, value] of [[1, 42], [2, 85], [3, 91]] as const) await feed(sensorA.deviceKey!, seq, value);
+    for (const [seq, value] of [[1, 120], [2, 410], [3, 420]] as const) await feed(sensorB.deviceKey!, seq, value);
+    Object.assign(operations, { engagements: { a: engA.id, b: engB.id }, invoices: { paidA: invA.id, matchedB: invB.id }, sensorKeys: { 'BIN-N01@a': sensorA.deviceKey, 'ODOUR-Q1@b': sensorB.deviceKey }, items: { phenyl: phenyl.id } });
+  }
+
   // The coming week: sanctum twice a day for a week at A (the cleaner), the rooms block each morning (unassigned), the queue complex daily at B.
   const ahead = svc(today, '00:00');
   const tomorrow = addDays(today, 1);
@@ -158,5 +212,7 @@ export async function seedSanitation(store: HospitalityStore, options: Hospitali
   await ahead.schedule('supervisor@' + b.id, { requestKey: k('sch'), area: queue.id, repeat: 'daily', date: tomorrow, until: addDays(today, 7), times: '07:00', dueMinutes: '60', assignee: cleaner2B });
   // Escalation sweep as of now (overdue rounds and actions move to supervisors and the executive officer).
   await makeHospitalityServices(store, access, { ...options, ...(workforce ? { workforce } : {}) }).sanitation.sweep();
-  return { temples: temples.slice(0, 2).map(t => t.id), areas: { sanctum: sanctum.id, toilet: toilet.id, block: block.id, queue: queue.id }, rooms: rooms.map(r => r.id) };
+  // Deliver the SMS copies through the local provider (inspectable there, with receipts arriving later).
+  if (options.ritualDelivery) await at(clock()).rituals.deliver();
+  return { temples: temples.slice(0, 2).map(t => t.id), areas: { sanctum: sanctum.id, toilet: toilet.id, block: block.id, queue: queue.id }, rooms: rooms.map(r => r.id), operations };
 }

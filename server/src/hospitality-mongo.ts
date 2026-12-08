@@ -29,6 +29,8 @@ export const hospitalityCollections: Record<Kind, string> = {
   ritualNotifications: 'ritual_notifications',
   sanitationAreas: 'sanitation_areas', sanitationChecklists: 'sanitation_checklists', sanitationRounds: 'sanitation_rounds', sanitationSeries: 'sanitation_series',
   sanitationActions: 'sanitation_corrective_actions', sanitationEvidence: 'sanitation_evidence',
+  sanitationContracts: 'sanitation_contracts', sanitationInvoices: 'sanitation_invoices', sanitationItems: 'sanitation_items', sanitationMoves: 'sanitation_stock_moves',
+  sanitationSensors: 'sanitation_sensors', sanitationReadings: 'sanitation_sensor_readings',
 };
 const hidden = { projection: { _id: 0 } };
 
@@ -60,7 +62,9 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('ritualNotifications').createIndex({ institution: 1, recipient: 1, createdAt: -1 }),
     coll('sanitationRounds').createIndex({ institution: 1, day: 1 }), coll('sanitationRounds').createIndex({ institution: 1, status: 1 }), coll('sanitationRounds').createIndex({ areaId: 1, day: 1 }),
     coll('sanitationActions').createIndex({ institution: 1, status: 1 }), coll('sanitationActions').createIndex({ roundId: 1 }), coll('sanitationActions').createIndex({ workOrderId: 1 }, { sparse: true }),
-    coll('sanitationEvidence').createIndex({ roundId: 1, status: 1 }), coll('sanitationChecklists').createIndex({ institution: 1, code: 1, status: 1 }),
+    coll('sanitationEvidence').createIndex({ roundId: 1, status: 1 }), coll('sanitationInvoices').createIndex({ institution: 1, status: 1 }), coll('sanitationInvoices').createIndex({ status: 1, 'payout.nextAttemptAt': 1 }),
+    coll('sanitationMoves').createIndex({ itemId: 1, at: 1 }), coll('sanitationMoves').createIndex({ roundId: 1 }, { sparse: true }), coll('sanitationReadings').createIndex({ sensorId: 1, seq: -1 }),
+    coll('sanitationContracts').createIndex({ institution: 1, status: 1 }), coll('sanitationChecklists').createIndex({ institution: 1, code: 1, status: 1 }),
   ]);
   const transaction = transactionRunner(db);
   const byKey = <K extends Kind>(kind: K, key: string) => ({ [keyField[kind]]: key });

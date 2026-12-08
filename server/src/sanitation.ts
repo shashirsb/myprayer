@@ -12,6 +12,7 @@
 // until the department has decided all of them. Every allowed and refused action writes an evidence event on the shared chain (forwarded
 // through the outbox to the reporting mart). Rounds, actions, areas and rooms carry version fences so racing writes are serialized and
 // re-checked; request keys make retries idempotent.
+import type { PayoutSeam } from './sanitation-simulators.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Account } from './access.ts';
 import { openFaultOrder } from './assets.ts';
@@ -21,7 +22,7 @@ import type { FundAccess, Operation, Place } from './fund-core.ts';
 import { Refusal, Retry, addDays, hospitalityCore, istInstant, keyPattern, text, timePattern, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { ChecklistItem, HospitalityStore, HospitalityTx, RitualNotification, RoundItemResult, SanitationAction, SanitationArea, SanitationChecklist, SanitationEvidence,
-  SanitationRound, SanitationSeries } from './hospitality-store.ts';
+  SanitationReading, SanitationRound, SanitationSensor, SanitationSeries } from './hospitality-store.ts';
 import { ObjectStoreError } from './object-store.ts';
 import type { ObjectStore } from './object-store.ts';
 import { processReceiptImage } from './receipt-image-process.ts';
@@ -35,7 +36,7 @@ import type { SanitationSettings } from './sanitation-policy.ts';
 import { istDay } from './settlement.ts';
 
 export type SanitationWorkforce = (institution: string) => Promise<Pick<Account, 'personId' | 'enabled' | 'assignments'>[]>;
-export type SanitationOptions = HospitalityOptions & { evidenceLog?: { all(): Promise<EvidenceEvent[]> }; images?: ObjectStore; workforce?: SanitationWorkforce; delivery?: RitualDelivery };
+export type SanitationOptions = HospitalityOptions & { evidenceLog?: { all(): Promise<EvidenceEvent[]> }; images?: ObjectStore; workforce?: SanitationWorkforce; delivery?: RitualDelivery; payout?: PayoutSeam };
 type Severity = 'critical' | 'major' | 'minor';
 
 const P = sanitationPolicy.permissions;
@@ -92,7 +93,21 @@ export const actionOverdue = (a: Pick<SanitationAction, 'status' | 'dueAt'>, at:
 
 export function makeSanitation(store: HospitalityStore, access: FundAccess, options: SanitationOptions) {
   const core = hospitalityCore(store, access, options);
-  const { operation, event, refuse, require, guarded, can, decide, placeOf, synthetic, readAs, reasonFor, activeIn } = core;
+  const { operation, event, refuse, guarded, decide, placeOf, synthetic, readAs, reasonFor, activeIn } = core;
+  // Contractor crew members (SN-13) are works-contractor assignments bound to their engagement code as the work order: they perform rounds with the
+  // contractor's own permission, and the binding is satisfied by their own assignment. Which rounds they may touch is decided per record
+  // (assignee and engagement code), and a crew without an active engagement is refused at the temple (myTemple).
+  const crewCode = (op: Operation) => { const a = op.actor.assignment; return a?.role === 'works-contractor' && a.workOrderId ? a.workOrderId : null; };
+  const crewPermission = (op: Operation, permission: string) => crewCode(op) && permission === P.perform ? P.crewPerform : permission;
+  const crewExtra = (op: Operation, extra?: Record<string, unknown>) => { const code = crewCode(op); return code ? { ...extra, workOrderId: code } : extra; };
+  const can = (op: Operation, permission: string, place: Place, extra?: Record<string, unknown>) => core.can(op, crewPermission(op, permission), place, crewExtra(op, extra));
+  const require = (op: Operation, permissions: string[], place: Place | null, record?: string, extra?: Record<string, unknown>) =>
+    core.require(op, permissions.map(p => crewPermission(op, p)), place, record, crewExtra(op, extra));
+  // The round is the person's own: assigned to them (a crew member also under the engagement of their assignment) or recorded by them.
+  const mineOf = (op: Operation, r: Pick<SanitationRound, 'assignee' | 'submission'>) => {
+    const me = op.actor.personId, code = crewCode(op);
+    return (r.assignee?.personId === me && (!code || r.assignee.engagementCode === code)) || r.submission?.by === me;
+  };
   const production = !!options.production;
   const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'>) => {
     const approved = await store.find('rules', { scopeKey: t.stateScope + '|' + t.jurisdiction, status: 'approved' }, 500);
@@ -114,7 +129,14 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
     const a = op.actor.assignment;
     const temple = a && assignmentWorkspace(a.role) === 'temple' ? await options.registry.temple(a.institution) : null;
     if (!temple) return refuse(op, a ? reasonFor(op, [...P.read, ...P.assigned]) : 'assignment_required', 403);
-    return { temple, place: { id: temple.id, jurisdiction: temple.jurisdiction } as Place };
+    const place = { id: temple.id, jurisdiction: temple.jurisdiction } as Place;
+    const code = crewCode(op);
+    if (code) {
+      // A crew member's access ends with the engagement (suspended, ended or past its period).
+      const [contract] = await store.find('sanitationContracts', { institution: temple.id, code });
+      if (!contract || contract.status !== 'active' || contract.validTo < istDay(op.at) || contract.validFrom > istDay(op.at)) return refuse(op, 'crew_not_engaged', 403, place, temple.id);
+    }
+    return { temple, place };
   }
   async function load<K extends 'sanitationRounds' | 'sanitationActions' | 'sanitationAreas' | 'sanitationChecklists'>(kind: K, id: unknown) {
     const doc = typeof id === 'string' && uuidPattern.test(id) ? await store.get(kind, id) : null;
@@ -143,10 +165,16 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
     const cleaners = new Map<string, { personId: string; role: string; assignmentId: string }>();
     const owners = new Map<string, { personId: string; role: string; assignmentId: string }>();
     const supervisors = new Set<string>(), officers = new Set<string>();
+    const crew = new Map<string, { personId: string; role: string; assignmentId: string; workOrderId: string; vendor: string }>();
     for (const account of staff) {
       if (!account.enabled) continue;
       for (const a of account.assignments) {
         if (a.institution !== temple.id || !current(a, at) || assignmentWorkspace(a.role) !== 'temple') continue;
+        // Contract crew: a contracted worker whose roster entry and contract are live, bound to an engagement code (checked against the engagement when assigned).
+        if (a.role === 'works-contractor' && a.workOrderId && a.contract && a.contract.rosterActive && dateOf(a.contract.endsOn)! > at && grantedPermissions(a).includes(P.crewPerform)) {
+          crew.set(account.personId + '|' + a.id, { personId: account.personId, role: a.role, assignmentId: a.id, workOrderId: a.workOrderId, vendor: a.contract.vendor });
+          continue;
+        }
         const ok = (p: string) => grantedPermissions(a).includes(p) && !!roleDecision(a, p, resource, account.personId, at);
         if (ok(P.perform) && !cleaners.has(account.personId)) cleaners.set(account.personId, { personId: account.personId, role: a.role, assignmentId: a.id });
         if (P.owner.some(ok) && !owners.has(account.personId + '|' + a.id)) owners.set(account.personId + '|' + a.id, { personId: account.personId, role: a.role, assignmentId: a.id });
@@ -155,7 +183,49 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
       }
     }
     const sort = <T extends { personId: string }>(list: T[]) => list.sort((x, y) => x.personId.localeCompare(y.personId));
-    return { cleaners: sort([...cleaners.values()]), owners: sort([...owners.values()]), supervisors: [...supervisors].sort(), officers: [...officers].sort() };
+    return { cleaners: sort([...cleaners.values()]), owners: sort([...owners.values()]), supervisors: [...supervisors].sort(), officers: [...officers].sort(), crew: sort([...crew.values()]) };
+  }
+
+  // Who may be assigned a round (SN-13): a cleaner of the temple, or a contract crew member whose engagement is active, names this area and covers
+  // every day of the request. The engagement and its rate are frozen on the round.
+  type Engagement = NonNullable<SanitationRound['engagement']>;
+  type Assignee = { personId: string; role: string; assignmentId: string; engagementCode?: string };
+  async function resolveAssignee(temple: TempleRecord, areaId: string, raw: unknown, days: string[], at: Date, s: SanitationSettings):
+    Promise<{ none: true } | { error: string } | { assignee: Assignee; engagement?: Engagement }> {
+    const [personId, assignmentId] = typeof raw === 'string' && raw ? raw.split('|') : [];
+    if (!personId) return { none: true };
+    const found = await people(temple, at);
+    const cleaner = found.cleaners.find(c => c.personId === personId && (!assignmentId || c.assignmentId === assignmentId));
+    if (cleaner) return { assignee: { ...cleaner } };
+    const crew = found.crew.find(c => c.personId === personId && (!assignmentId || c.assignmentId === assignmentId));
+    if (!crew) return { error: 'cleaner_not_eligible' };
+    if (!s.crewsEnabled) return { error: 'crews_not_enabled' };
+    const [contract] = await store.find('sanitationContracts', { institution: temple.id, code: crew.workOrderId });
+    if (!contract || contract.status !== 'active' || contract.vendorRef !== crew.vendor) return { error: 'engagement_not_active' };
+    if (!contract.areaIds.includes(areaId)) return { error: 'crew_not_scoped_to_area' };
+    if (days.some(d => d < contract.validFrom || d > contract.validTo)) return { error: 'engagement_period' };
+    return { assignee: { personId: crew.personId, role: crew.role, assignmentId: crew.assignmentId, engagementCode: contract.code },
+      engagement: { contractId: contract.id, code: contract.code, number: contract.number, vendorName: contract.vendorName, rateMinor: contract.ratePerRoundMinor } };
+  }
+  // Inside the writing transaction: the engagement must still be active and unchanged (a suspension or a new rate wins over a racing assignment).
+  async function engagementHolds(tx: HospitalityTx, e: Engagement | undefined) {
+    if (!e) return;
+    const c = await tx.get('sanitationContracts', e.contractId);
+    if (!c || c.status !== 'active' || c.ratePerRoundMinor !== e.rateMinor) throw new Refusal('engagement_not_active', 409, { contract: e.number });
+  }
+  // People of the temple holding a permission (to notify: finance approvers, accounts staff, storekeepers).
+  async function holdersOf(temple: TempleRecord, at: Date, permissions: string[]) {
+    const staff = options.workforce ? await options.workforce(temple.id) : [];
+    const resource = { institution: temple.id, jurisdiction: temple.jurisdiction };
+    const out = new Set<string>();
+    for (const account of staff) {
+      if (!account.enabled) continue;
+      for (const a of account.assignments) {
+        if (a.institution !== temple.id || !current(a, at) || assignmentWorkspace(a.role) !== 'temple') continue;
+        if (permissions.some(perm => grantedPermissions(a).includes(perm) && !!roleDecision(a, perm, { ...resource, initiatorPersonId: 'holder-lookup:other', amountMinor: 0 }, account.personId, at))) out.add(account.personId);
+      }
+    }
+    return [...out].sort();
   }
 
   // ---- Notifications (SN-12): created in the change's own transaction, one per recipient, channel and change (unique dedupe key); delivered
@@ -241,6 +311,22 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
     return { scope, temples: (await options.registry.list(scope)).filter(t => t.stateScope === scope.stateScope && (!scope.jurisdiction || scope.jurisdiction === t.jurisdiction)) };
   }
   // Figures for one temple and window: rounds by outcome, on-time completion, first-time pass, failures by severity, actions and escalations.
+  // Operations counts for the Ministry (SN-13 … SN-16): numbers only, no vendor names, invoice numbers, people or readings.
+  async function opsFigures(t: Pick<TempleRecord, 'id'>) {
+    const [contracts, invoices, items, sensors, rounds, notifications] = await Promise.all([store.find('sanitationContracts', { institution: t.id }, 5000), store.find('sanitationInvoices', { institution: t.id }, 20000),
+      store.find('sanitationItems', { institution: t.id }, 5000), store.find('sanitationSensors', { institution: t.id }, 5000), store.find('sanitationRounds', { institution: t.id }, 50000),
+      store.find('ritualNotifications', { institution: t.id, module: 'sanitation', channel: 'sms' }, 20000)]);
+    const by = (status: string) => invoices.filter(i => i.status === status);
+    const sum = (list: { amountMinor: number }[]) => list.reduce((n, i) => n + i.amountMinor, 0);
+    return { contractsActive: contracts.filter(c => c.status === 'active').length, contractsPending: contracts.filter(c => c.status === 'pending').length,
+      crewRounds: rounds.filter(r => r.engagement).length, crewRoundsInvoiced: rounds.filter(r => r.engagement && r.invoiceId).length,
+      invoices: { matched: by('matched').length, approved: by('approved').length, paid: by('paid').length, payoutFailed: by('payout_failed').length, rejected: by('rejected').length,
+        paidMinor: sum(by('paid')), awaitingPaymentMinor: sum(by('approved')) + sum(by('payout_failed')) },
+      itemsActive: items.filter(i => i.status === 'active').length, itemsLow: items.filter(i => i.status === 'active' && i.low).length,
+      sensorsActive: sensors.filter(x => x.status === 'active').length, sensorRounds: rounds.filter(r => r.trigger).length, sensorRoundsOpen: rounds.filter(r => r.trigger && !finished(r)).length,
+      smsSent: notifications.filter(n => n.status === 'sent').length, smsFailed: notifications.filter(n => n.status === 'failed').length, smsPermanentFailures: notifications.filter(n => n.permanentFailure).length,
+      smsUndelivered: notifications.filter(n => n.receipt && n.receipt.status !== 'delivered').length };
+  }
   async function figures(t: Pick<TempleRecord, 'id'>, from: string, to: string, at: Date, s: SanitationSettings) {
     const [rounds, actions, areas] = await Promise.all([store.find('sanitationRounds', { institution: t.id, day: { $gte: from, $lte: to } }, 50000),
       store.find('sanitationActions', { institution: t.id }, 50000), store.find('sanitationAreas', { institution: t.id }, 5000)]);
@@ -318,8 +404,56 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
     return counts;
   }
 
+  // ---- Sensor breach routing (SN-16): called by src/sanitation-sensors.ts inside its own transaction. Opens a round with no schedule and a one-item
+  // checklist for the sensor's condition: for the supervisors to inspect, or (with a named, still eligible owner) already failed with a corrective
+  // action. Either way a person closes it: only an independent inspection or reinspection closes the round. ----
+  const sensorActor = 'system:sensor';
+  async function openSensorRound(tx: HospitalityTx, input: { sensor: SanitationSensor; reading: SanitationReading; s: SanitationSettings; temple: TempleRecord; at: Date; owners: { personId: string; role: string; assignmentId: string }[]; supervisors: string[]; policy: SanitationRound['policy'] }) {
+    const { sensor, reading, s, at } = input;
+    const area = await tx.get('sanitationAreas', sensor.areaId);
+    if (!area || area.institution !== sensor.institution || area.status !== 'active') return null;
+    const iso = at.toISOString();
+    const owner = sensor.ownerPersonId ? input.owners.find(o => o.personId === sensor.ownerPersonId && (!sensor.ownerAssignmentId || o.assignmentId === sensor.ownerAssignmentId)) : undefined;
+    const mode = sensor.action === 'corrective-action' && owner && s.breachActions.includes('corrective-action') ? 'corrective-action' as const : 'inspection' as const;
+    const item = { ref: 'i1', text: `${sensor.name} (${sensor.code}): ${sensor.op === 'gt' ? 'reading not above' : 'reading not below'} ${sensor.threshold} ${sensor.unit}`.slice(0, 160), critical: sensor.severity === 'critical', photo: false };
+    const checksum = createHash('sha256').update(JSON.stringify([item])).digest('hex');
+    const { seq, number } = await numberFor(tx, sensor.institution, 'SAN');
+    const day = istDay(at), start = new Date(at.getTime() + 19_800_000).toISOString().slice(11, 16);
+    const trigger = { sensorId: sensor.id, sensorCode: sensor.code, readingId: reading.id, value: reading.value, unit: sensor.unit, threshold: sensor.threshold, op: sensor.op, action: mode };
+    const round: SanitationRound = { id: randomUUID(), institution: sensor.institution, jurisdiction: sensor.jurisdiction, number, seq, requestKey: 'sensor-reading:' + reading.id, fingerprint: reading.digest,
+      areaId: area.id, areaCode: area.code, areaName: area.name, category: area.category, checklistId: 'sensor:' + sensor.id, checklistCode: 'SENSOR', checklistVersion: 0, checksum, items: [item],
+      day, start, startsAt: iso, dueAt: new Date(at.getTime() + s.inspectionWindowMinutes * 60_000).toISOString(), slotKey: `sensor:${sensor.id}:${reading.id}`, live: true,
+      status: mode === 'inspection' ? 'scheduled' : 'action_required', previousAssignees: [], inspections: [], actionIds: [], reopenings: [], trigger, requests: [], version: 1,
+      createdBy: sensorActor, createdRole: 'sensor', createdAt: iso, history: [entry(sensorActor, iso, 'opened_by_sensor', { sensor: sensor.code, value: reading.value, action: mode })],
+      policy: input.policy, ...(sensor.synthetic ? { synthetic: true as const } : {}) };
+    let action: SanitationAction | undefined;
+    if (mode === 'corrective-action') {
+      const cap = await numberFor(tx, sensor.institution, 'CAP');
+      const hours = sensor.severity === 'critical' ? s.criticalHours : sensor.severity === 'major' ? s.majorHours : s.minorHours;
+      action = { id: randomUUID(), institution: sensor.institution, jurisdiction: sensor.jurisdiction, number: cap.number, seq: cap.seq, roundId: round.id, roundNumber: number, areaId: area.id, areaCode: area.code,
+        itemRef: 'i1', itemText: item.text, severity: sensor.severity, kind: 'cleaning', description: `Sensor ${sensor.code} read ${reading.value} ${sensor.unit} (limit ${sensor.threshold})`, open: true,
+        owner: { personId: owner!.personId, role: owner!.role, assignmentId: owner!.assignmentId, assignedBy: sensorActor, at: iso }, dueAt: new Date(at.getTime() + hours * 3_600_000).toISOString(), status: 'open', reworks: [], version: 1,
+        createdBy: sensorActor, createdAt: iso, history: [entry(sensorActor, iso, 'opened', { severity: sensor.severity, owner: owner!.personId, kind: 'cleaning', sensor: sensor.code })], ...(sensor.synthetic ? { synthetic: true as const } : {}) };
+      round.inspections = [{ kind: 'inspection', by: sensorActor, role: 'sensor', at: iso, outcome: 'fail', requestKey: 'sensor-reading:' + reading.id, note: '',
+        results: [{ ref: 'i1', result: 'fail', severity: sensor.severity, note: `Sensor ${sensor.code}: ${reading.value} ${sensor.unit} (limit ${sensor.threshold})`, evidenceIds: [] }] }];
+      round.actionIds = [action.id];
+      if (sensor.severity === 'critical' && s.holdRoomsOnCritical && s.roomLinkCategories.includes(area.category) && area.roomIds.length) round.hold = { roomIds: await holdRooms(tx, area, round, sensorActor, iso), since: iso };
+      if (await tx.insert('sanitationActions', action) === 'duplicate') throw new Retry();
+    }
+    if (await tx.insert('sanitationRounds', round) === 'duplicate') throw new Retry();
+    const recipients = mode === 'inspection' ? input.supervisors : [...input.supervisors, owner!.personId];
+    await notify(tx, s, round, 'sensor_breach', recipients, round.id, { subject: round, title: `Sensor ${sensor.code} breached: ${area.name}`,
+      body: `${sensor.name} read ${reading.value} ${sensor.unit} (limit ${sensor.threshold}). ${mode === 'inspection' ? 'Inspection' : 'Corrective action ' + action!.number} opened as ${number}.` });
+    await tx.append(systemEvent('sanitation.sensor.route', sensor.institution, sensor.jurisdiction, round.id, at, { ...roundFacts(round), sensor: sensor.code, reading: reading.id, value: reading.value,
+      threshold: sensor.threshold, mode, action: action?.number ?? 'none', roomsHeld: round.hold?.roomIds.length ?? 0 }));
+    return { round, action: action ?? null, mode };
+  }
+
   return {
     policy: sanitationPolicy, pending: sanitationPending, rules: sanitationRules, escalate, settingsOf,
+    // Internals shared with the sanitation operations services (contracts and payments, consumables, sensors).
+    ctx: { core, store, options, settingsOf, gate, myTemple, people, holdersOf, notify, templeOf, systemEvent, roundFacts, numberFor, fullReader, can, require, crewCode, openSensorRound, production,
+      lineageEvents, readExtra, load, fullReaderPermissions: P.read, mineOf, finished },
     async sweep() { return escalate(); },
 
     // ---- Temple page: areas, checklists, rounds in a window, open actions (readers); own rounds and actions only for cleaners (SN-4). ----
@@ -339,8 +473,8 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
         store.find('sanitationActions', { institution: temple.id, status: ['open', 'done'] }, 20000)]);
       const seen = new Set<string>();
       const rounds = [...windowRounds, ...openRounds.filter(r => r.day < from)].filter(r => !seen.has(r.id) && !!seen.add(r.id));
-      const own = !full && s.cleanerSeesOnlyOwn;
-      const visibleRounds = own ? rounds.filter(r => r.assignee?.personId === me || r.submission?.by === me) : rounds;
+      const own = !full && (s.cleanerSeesOnlyOwn || !!crewCode(op));
+      const visibleRounds = own ? rounds.filter(r => mineOf(op, r)) : rounds;
       const visibleActions = own ? actions.filter(a => a.owner.personId === me) : actions;
       const shown = visibleRounds.sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.number.localeCompare(b.number)).map(r => ({ ...r, overdue: roundOverdue(r, op.at, s) }));
       await store.record(event(op, 'allowed', place, temple.id, { mode: full ? 'temple' : 'assigned', from, to, rounds: shown.length, actions: visibleActions.length }));
@@ -352,17 +486,19 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
         actions: visibleActions.sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map(a => ({ ...a, overdue: actionOverdue(a, op.at) })),
         settings: s, sources: eff.sources, productionReady: eff.productionReady, moduleState: (await core.moduleOf(temple.id, 'sanitation')).state,
         can: { configure: can(op, P.configure, place), approve: can(op, P.approveChecklist, place, readAs(op)), schedule: can(op, P.schedule, place), inspect: inspector(op, place),
-          perform: can(op, P.perform, place), reopen: P.reopen.some(p => can(op, p, place)), report: full } };
+          perform: can(op, P.perform, place), reopen: P.reopen.some(p => can(op, p, place)), report: full },
+        // Which operations screens (SN-13 … SN-16) this person may open from the board.
+        ops: { contracts: full || [P.invoiceRecord, P.paymentApprove, P.paymentRelease].some(p => can(op, p, place, readAs(op))), stock: full || can(op, P.stockReceive, place) || can(op, P.stockIssue, place), sensors: full } };
     },
     // Eligible people, rooms and assets for the drawers (holders of the power to choose only).
     async choices(session: string) {
       const op = await operation(session, 'sanitation.people.read');
       const { temple, place } = await myTemple(op);
       const chooser = can(op, P.schedule, place) || inspector(op, place) || can(op, P.configure, place);
-      if (!chooser) return { cleaners: [], owners: [], rooms: [], assets: [] };
+      if (!chooser) return { cleaners: [], crew: [] as { personId: string; role: string; assignmentId: string; workOrderId: string; vendor: string }[], owners: [], rooms: [], assets: [] };
       const found = await people(temple, op.at);
       const [rooms, assets] = await Promise.all([store.find('rooms', { institution: temple.id }, 5000), store.find('assets', { institution: temple.id }, 20000)]);
-      return { cleaners: found.cleaners, owners: found.owners, rooms: rooms.map(r => ({ id: r.id, label: r.label, roomTypeName: r.roomTypeName, status: r.status, hold: !!r.sanitationHold })),
+      return { cleaners: found.cleaners, crew: (await settingsOf(temple)).settings.crewsEnabled ? found.crew : [], owners: found.owners, rooms: rooms.map(r => ({ id: r.id, label: r.label, roomTypeName: r.roomTypeName, status: r.status, hold: !!r.sanitationHold })),
         assets: assets.map(a => ({ id: a.id, number: a.number, name: a.name, location: a.location, openWorkOrderId: a.openWorkOrderId ?? null })) };
     },
 
@@ -554,12 +690,13 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
       const starts = days.flatMap(d => times.map(t => ({ day: d, start: t, at: istInstant(d, t) }))).filter(x => x.at.getTime() > op.at.getTime());
       if (!starts.length) return refuse(op, 'outside_scheduling_window', 400, place, area.id, { field: 'date' });
       if (starts.length > s.maxRoundsPerSeries) return refuse(op, 'too_many_rounds', 400, place, area.id, { requested: starts.length, limit: s.maxRoundsPerSeries });
-      const [assigneePerson, assigneeAssignment] = typeof body.assignee === 'string' && body.assignee ? body.assignee.split('|') : [];
-      const cleaner = assigneePerson ? (await people(temple, op.at)).cleaners.find(c => c.personId === assigneePerson && (!assigneeAssignment || c.assignmentId === assigneeAssignment)) : undefined;
-      if (assigneePerson && !cleaner) return refuse(op, 'cleaner_not_eligible', 409, place, area.id, { to: assigneePerson.slice(0, 80) });
+      const resolved = await resolveAssignee(temple, area.id, body.assignee, [...new Set(starts.map(x => x.day))], op.at, s);
+      if ('error' in resolved) return refuse(op, resolved.error, 409, place, area.id, { to: String(body.assignee ?? '').split('|')[0].slice(0, 80) });
+      const cleaner = 'assignee' in resolved ? resolved.assignee : undefined, engagement = 'assignee' in resolved ? resolved.engagement : undefined;
       const print = fingerprint({ area: area.id, repeat, date, until, times, weekdays, dueMinutes, assignee: cleaner?.personId ?? null });
       return guarded(op, place, area.id, async tx => {
         await activeIn(tx, area.institution, 'sanitation');
+        await engagementHolds(tx, engagement);
         const [existing] = await tx.find('sanitationSeries', { institution: area.institution, requestKey });
         if (existing) {
           if (existing.fingerprint !== print || existing.createdBy !== op.actor.personId) throw new Refusal('request_key_reused', 409, { number: existing.number });
@@ -584,7 +721,7 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
             seriesId: series.id, seriesNumber: series.number, areaId: area.id, areaCode: fresh.code, areaName: fresh.name, category: fresh.category,
             checklistId: checklist.id, checklistCode: checklist.code, checklistVersion: checklist.version, checksum: checklist.checksum, items: checklist.items,
             day: x.day, start: x.start, startsAt, dueAt: new Date(x.at.getTime() + dueMinutes! * 60_000).toISOString(), slotKey: area.id + '|' + startsAt, live: true,
-            status: 'scheduled', ...(cleaner ? { assignee: { ...cleaner, assignedBy: op.actor.personId, at } } : {}), previousAssignees: [], inspections: [], actionIds: [], reopenings: [],
+            status: 'scheduled', ...(cleaner ? { assignee: { ...cleaner, assignedBy: op.actor.personId, at } } : {}), ...(engagement ? { engagement } : {}), previousAssignees: [], inspections: [], actionIds: [], reopenings: [],
             requests: [], version: 1, createdBy: op.actor.personId, createdRole: op.actor.assignment!.role, createdAt: at,
             history: [entry(op.actor.personId, at, 'scheduled', { checklist: checklist.code + ' v' + checklist.version, ...(cleaner ? { assignee: cleaner.personId } : {}) })], policy: policyRef(eff), ...synthetic(op) };
           if (await tx.insert('sanitationRounds', r) === 'duplicate') throw new Refusal('round_exists', 409, { day: x.day, start: x.start });
@@ -607,11 +744,12 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
       const r = doc!, place = placeOf(r);
       const temple = await templeOf(r.institution);
       const s = (await gate(op, temple, place)).settings;
-      const [personId, assignmentId] = typeof body.assignee === 'string' ? body.assignee.split('|') : [];
-      const cleaner = personId ? (await people(temple, op.at)).cleaners.find(c => c.personId === personId && (!assignmentId || c.assignmentId === assignmentId)) : undefined;
-      if (!cleaner) return refuse(op, personId ? 'cleaner_not_eligible' : 'assignee_required', personId ? 409 : 400, place, r.id, roundFacts(r));
+      const resolved = await resolveAssignee(temple, r.areaId, body.assignee, [r.day], op.at, s);
+      if ('none' in resolved || 'error' in resolved) return refuse(op, 'error' in resolved ? resolved.error : 'assignee_required', 'error' in resolved ? 409 : 400, place, r.id, roundFacts(r));
+      const cleaner = resolved.assignee, engagement = resolved.engagement;
       return guarded(op, place, r.id, async tx => {
         await activeIn(tx, r.institution, 'sanitation', ['suspended']);
+        await engagementHolds(tx, engagement);
         const fresh = (await tx.get('sanitationRounds', r.id))!;
         if (fresh.assignee?.personId === cleaner.personId && fresh.status === 'scheduled') {
           await tx.append(event(op, 'allowed', place, fresh.id, { ...roundFacts(fresh), to: cleaner.personId, replayed: true }));
@@ -620,9 +758,9 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
         if (fresh.status !== 'scheduled') throw new Refusal('round_not_assignable', 409, { status: fresh.status });
         const at = op.at.toISOString();
         const assignee = { ...cleaner, assignedBy: op.actor.personId, at };
-        const set = { assignee, previousAssignees: fresh.assignee ? [...fresh.previousAssignees, { ...fresh.assignee, until: at }] : fresh.previousAssignees, version: fresh.version + 1,
+        const set = { assignee, ...(engagement ? { engagement } : {}), previousAssignees: fresh.assignee ? [...fresh.previousAssignees, { ...fresh.assignee, until: at }] : fresh.previousAssignees, version: fresh.version + 1,
           history: [...fresh.history, entry(op.actor.personId, at, fresh.assignee ? 'reassigned' : 'assigned', { to: cleaner.personId })] };
-        if (!await tx.update('sanitationRounds', fresh.id, { version: fresh.version, status: 'scheduled' }, set)) throw new Retry();
+        if (!await tx.update('sanitationRounds', fresh.id, { version: fresh.version, status: 'scheduled' }, set, engagement ? [] : ['engagement'])) throw new Retry();
         await notify(tx, s, fresh, 'round_assigned', [cleaner.personId], fresh.id + ':' + (fresh.version + 1), { subject: fresh,
           title: `Cleaning round assigned: ${fresh.areaName}`, body: `Round ${fresh.number} at ${fresh.areaName} on ${when(fresh)}.` });
         await tx.append(event(op, 'allowed', place, fresh.id, { ...roundFacts(fresh), to: cleaner.personId, from: fresh.assignee?.personId ?? 'none' }));
@@ -659,9 +797,9 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
       const { doc, ref } = await load('sanitationRounds', id);
       const place = doc ? placeOf(doc) : null, me = op.actor.personId;
       const full = !!place && fullReader(op, place);
-      const seesAll = !!place && !(await settingsOf(await templeOf(place.id))).settings.cleanerSeesOnlyOwn;
+      const seesAll = !!place && !crewCode(op) && !(await settingsOf(await templeOf(place.id))).settings.cleanerSeesOnlyOwn;
       if (!full) {
-        const own = !!doc && !!place && assignedReader(op, place) && (seesAll || doc.assignee?.personId === me || doc.submission?.by === me);
+        const own = !!doc && !!place && assignedReader(op, place) && (seesAll || mineOf(op, doc));
         if (!own) {
           const a = op.actor.assignment;
           const held = !!place && !!a && a.institution === place.id && P.assigned.some(p => grantedPermissions(a).includes(p));
@@ -681,9 +819,9 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
         evidence: evidence.filter(e => e.status === 'linked' || e.uploadedBy === me).map(evidenceMeta),
         events: full ? await lineageEvents(r.institution, ids) : null,
         can: { assign: full && can(op, P.schedule, place!) && r.status === 'scheduled', cancel: full && can(op, P.schedule, place!) && r.status === 'scheduled',
-          submit: r.status === 'scheduled' && r.assignee?.personId === me && can(op, P.perform, place!) && Date.parse(r.startsAt) <= op.at.getTime(),
-          inspect: (r.status === 'submitted' || r.status === 'reopened') && inspector(op, place!) && r.submission?.by !== me && r.assignee?.personId !== me,
-          inspectHeld: (r.status === 'submitted' || r.status === 'reopened') && inspector(op, place!),
+          submit: r.status === 'scheduled' && r.assignee?.personId === me && (!crewCode(op) || r.assignee.engagementCode === crewCode(op)) && can(op, P.perform, place!) && Date.parse(r.startsAt) <= op.at.getTime(),
+          inspect: (r.status === 'submitted' || r.status === 'reopened' || (r.status === 'scheduled' && r.trigger?.action === 'inspection')) && inspector(op, place!) && r.submission?.by !== me && r.assignee?.personId !== me,
+          inspectHeld: (r.status === 'submitted' || r.status === 'reopened' || (r.status === 'scheduled' && r.trigger?.action === 'inspection')) && inspector(op, place!),
           reinspect: r.status === 'reinspection_due' && inspector(op, place!) && !actors.has(me) && !(s.reinspectorDiffersFromInspector && firstInspectors.has(me)),
           reinspectHeld: r.status === 'reinspection_due' && inspector(op, place!),
           reopen: r.status === 'closed' && P.reopen.some(p => can(op, p, place!)) && !!r.closedAt && op.at.getTime() <= Date.parse(r.closedAt) + s.reopenWindowDays * 86_400_000 } };
@@ -695,7 +833,7 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
       const { doc, ref } = await load('sanitationRounds', body.round);
       await require(op, [P.perform], doc ? placeOf(doc) : null, ref);
       const r = doc!, place = placeOf(r), me = op.actor.personId;
-      if (r.assignee?.personId !== me) return refuse(op, 'not_round_assignee', 403, place, r.id, roundFacts(r));
+      if (r.assignee?.personId !== me || (crewCode(op) && r.assignee.engagementCode !== crewCode(op))) return refuse(op, 'not_round_assignee', 403, place, r.id, roundFacts(r));
       const s = (await gate(op, await templeOf(r.institution), place)).settings;
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
       const note = body.note === undefined || body.note === '' ? '' : text(body.note, 2, 300);
@@ -784,7 +922,8 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
           await tx.append(event(op, 'allowed', place, fresh.id, { ...roundFacts(fresh), replayed: true }));
           return { round: fresh, actions: (await tx.find('sanitationActions', { roundId: fresh.id })), replayed: true };
         }
-        if (fresh.status !== 'submitted' && fresh.status !== 'reopened') throw new Refusal(fresh.status === 'scheduled' ? 'round_not_recorded' : 'round_not_awaiting_inspection', 409, { status: fresh.status });
+        // A round opened by a sensor breach (SN-16) is inspected directly: nobody cleaned it, so there is no record to wait for.
+        if (fresh.status !== 'submitted' && fresh.status !== 'reopened' && !(fresh.status === 'scheduled' && fresh.trigger?.action === 'inspection')) throw new Refusal(fresh.status === 'scheduled' ? 'round_not_recorded' : 'round_not_awaiting_inspection', 409, { status: fresh.status });
         if (fresh.submission?.by === me || fresh.assignee?.personId === me) throw new Refusal('inspector_not_independent', 403);
         const area = (await tx.get('sanitationAreas', fresh.areaId))!;
         for (const p of plan.filter(x => x.kind === 'repair')) if (!area.assetIds.includes(p.assetId!)) throw new Refusal('asset_not_in_area', 409, { item: p.ref });
@@ -1023,6 +1162,11 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
         if (replayOf(fresh, requestKey, 'reopen', print, me)) { await tx.append(event(op, 'allowed', place, fresh.id, { ...roundFacts(fresh), replayed: true })); return { round: fresh, replayed: true }; }
         if (fresh.status !== 'closed' || !fresh.closedAt) throw new Refusal('round_not_closed', 409, { status: fresh.status });
         if (op.at.getTime() > Date.parse(fresh.closedAt) + s.reopenWindowDays * 86_400_000) throw new Refusal('reopen_window_closed', 409, { closedAt: fresh.closedAt });
+        // A round whose contractor invoice is approved or paid cannot be reopened (the payment was made on its verification); a matched invoice is held until it closes again.
+        if (fresh.invoiceId) {
+          const invoice = await tx.get('sanitationInvoices', fresh.invoiceId);
+          if (invoice && ['approved', 'paid', 'payout_failed'].includes(invoice.status)) throw new Refusal('round_invoice_in_payment', 409, { invoice: invoice.number, status: invoice.status });
+        }
         const at = op.at.toISOString();
         const set = { status: 'reopened' as const, reopenings: [...fresh.reopenings, { by: me, role: op.actor.assignment!.role, at, category, reason: reason! }],
           inspectionDueAt: new Date(op.at.getTime() + s.inspectionWindowMinutes * 60_000).toISOString(), requests: [...fresh.requests, requestOf(requestKey, 'reopen', print, me, at)],
@@ -1111,11 +1255,11 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
     async notifications(session: string) {
       const op = await operation(session, 'sanitation.notification.list');
       const { temple, place } = await myTemple(op);
-      if (!fullReader(op, place) && !assignedReader(op, place) && !P.owner.some(p => can(op, p, place))) return refuse(op, reasonFor(op, [...P.read, ...P.assigned], place), 403, place, temple.id);
+      if (!fullReader(op, place) && !assignedReader(op, place) && ![...P.owner, P.invoiceRecord, P.paymentApprove, P.paymentRelease, P.stockReceive, P.stockIssue].some(p => can(op, p, place, readAs(op)))) return refuse(op, reasonFor(op, [...P.read, ...P.assigned], place), 403, place, temple.id);
       const me = op.actor.personId;
       const mine = (await store.find('ritualNotifications', { institution: temple.id, recipient: me, channel: 'in-app', module: 'sanitation' }, 500)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       const log = fullReader(op, place) ? (await store.find('ritualNotifications', { institution: temple.id, module: 'sanitation' }, 2000)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 200)
-        .map(n => ({ id: n.id, kind: n.kind, recipient: n.recipient, channel: n.channel, status: n.status, attempts: n.attempts, subjectNumber: n.subjectNumber ?? null, createdAt: n.createdAt, sentAt: n.sentAt ?? null, lastError: n.lastError ?? null })) : null;
+        .map(n => ({ id: n.id, kind: n.kind, recipient: n.recipient, channel: n.channel, status: n.status, attempts: n.attempts, subjectNumber: n.subjectNumber ?? null, createdAt: n.createdAt, sentAt: n.sentAt ?? null, lastError: n.lastError ?? null, receipt: n.receipt ?? null, permanentFailure: n.permanentFailure === true, providerRef: n.channel === 'sms' ? n.providerRef ?? null : null })) : null;
       await store.record(event(op, 'allowed', place, temple.id, { notifications: mine.length, unread: mine.filter(n => !n.readAt).length }));
       return { temple, personId: me, notifications: mine, log };
     },
@@ -1182,7 +1326,7 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
       const f = await figures(t, addDays(today, -s.ministryWindowDays), addDays(today, s.ministryWindowDays), op.at, s);
       await store.record(event(op, 'allowed', { id: t.id, jurisdiction: t.jurisdiction }, t.id, { rounds: f.summary.rounds, overdueRounds: f.overdueRounds.length, actionsOverdue: f.summary.actionsOverdue }));
       const name = (p?: string) => s.ministryShowsNames ? p ?? null : null;
-      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, today, summary: f.summary, sources: eff.sources,
+      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, today, summary: f.summary, sources: eff.sources, operations: await opsFigures(t),
         areas: f.areas.sort((a, b) => a.code.localeCompare(b.code)).map(a => {
           const rs = f.rounds.filter(r => r.areaId === a.id && r.status !== 'cancelled');
           return { code: a.code, category: a.category, status: a.status, rounds: rs.length, missed: rs.filter(r => r.status === 'scheduled' && roundOverdue(r, op.at, s)).length,

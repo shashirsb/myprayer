@@ -61,7 +61,7 @@ test('Ministry oversight is read only and jurisdiction scoped: counts per temple
   const rowB = v.rows.find((r: { temple: { id: string } }) => r.temple.id === x.t('b'));
   assert.deepEqual([rowA.module, rowA.failedCritical, rowA.actionsOverdue, rowA.escalatedActions], ['active', 1, 1, 1]);
   assert.deepEqual([rowB.missed, rowB.escalatedRounds], [1, 1]);
-  assert.equal(rowA.rulesMissing.length, 12);
+  assert.equal(rowA.rulesMissing.length, 16);
   const temple = await w.ok(h.request('/v1/ministry/sanitation/temple?temple=' + x.t('a'), x.ministry1), 200);
   assert.equal(temple.openActions[0].owner, null, 'owner withheld (SN-11)');
   const text = JSON.stringify(temple);
@@ -199,7 +199,7 @@ test('local reporting: per-area figures, first-time pass, failures, actions and 
 });
 
 test('SN rules: validated parameters, synthetic fixtures change behaviour locally, production refuses activation and writes until every rule is departmental', async () => {
-  assert.deepEqual(sanitationRuleIds, Array.from({ length: 12 }, (_, i) => 'SN-' + (i + 1)));
+  assert.deepEqual(sanitationRuleIds, Array.from({ length: 16 }, (_, i) => 'SN-' + (i + 1)));
   const none = sanitationSettings([], false);
   assert.equal(none.productionReady, false); assert.deepEqual(none.missing, sanitationRuleIds);
   assert.ok('error' in validateSanitationParameters('SN-6', { criticalHours: 0 }));
