@@ -24,7 +24,9 @@ export const hospitalityCollections: Record<Kind, string> = {
   assets: 'asset_register', assetVerifications: 'asset_verifications', assetEvidence: 'asset_evidence', workOrders: 'asset_work_orders',
   properties: 'estate_properties', leases: 'estate_leases', rentDemands: 'estate_rent_demands', rentReceipts: 'estate_rent_receipts', estateJournal: 'estate_journal',
   grievances: 'grievance_cases', grievanceChecks: 'grievance_status_checks',
-  ritualOccurrences: 'ritual_occurrences', ritualSeries: 'ritual_series', ritualDays: 'ritual_calendar_days', ritualPriests: 'ritual_priest_fences',
+  ritualOccurrences: 'ritual_occurrences', ritualSeries: 'ritual_series', ritualDays: 'ritual_calendar_days', ritualPriestDays: 'ritual_priest_days',
+  ritualSources: 'ritual_calendar_sources', ritualAdoptions: 'ritual_calendar_adoptions', ritualQualifications: 'ritual_qualifications', ritualSevaProfiles: 'ritual_seva_profiles',
+  ritualNotifications: 'ritual_notifications',
 };
 const hidden = { projection: { _id: 0 } };
 
@@ -51,6 +53,9 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('grievances').createIndex({ institution: 1, status: 1, responseDueAt: 1 }), coll('grievances').createIndex({ status: 1, 'resolution.at': 1 }),
     coll('ritualOccurrences').createIndex({ institution: 1, day: 1, status: 1 }), coll('ritualOccurrences').createIndex({ institution: 1, priestId: 1, day: 1 }),
     coll('ritualOccurrences').createIndex({ seriesId: 1 }), coll('ritualDays').createIndex({ institution: 1, day: 1 }),
+    coll('ritualOccurrences').createIndex({ impactPending: 1 }, { sparse: true }), coll('ritualSources').createIndex({ stateScope: 1, status: 1 }),
+    coll('ritualQualifications').createIndex({ institution: 1, personId: 1 }), coll('ritualNotifications').createIndex({ status: 1, nextAttemptAt: 1 }),
+    coll('ritualNotifications').createIndex({ institution: 1, recipient: 1, createdAt: -1 }),
   ]);
   const transaction = transactionRunner(db);
   const byKey = <K extends Kind>(kind: K, key: string) => ({ [keyField[kind]]: key });

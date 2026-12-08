@@ -7,7 +7,8 @@ import type { EvidenceInput } from './evidence.ts';
 import type { ModuleState } from './registry.ts';
 
 // 'grievances' (module 10) reuses the same per-temple, two-person Ministry enablement; it has no rates, payments or journal.
-export const hospitalityModules = ['accommodation', 'prasada', 'grievances'] as const;
+// 'rituals' (module 11, calendar and ritual fulfilment) uses the same gate; production activation needs every CR rule decided by the department.
+export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -310,24 +311,36 @@ export type GrievanceCase = {
 // Wrong access codes for one case's private status check (kept apart from the case so checks never change the case version).
 export type GrievanceCheck = { id: string; institution: string; failures: number; windowStart: string; lockedUntil?: string; version: number };
 // ---------------- Calendar and ritual fulfilment (src/rituals.ts, module 11) ----------------
-// One request against an occurrence (priest assignment, fulfilment or cancellation), kept so that a retried request replays.
-export type RitualRequest = { key: string; action: 'assign' | 'fulfil' | 'cancel'; fingerprint: string; by: string; at: string };
+// One request against an occurrence (assignment, reschedule, fulfilment or cancellation), kept so that a retried request replays.
+export type RitualRequest = { key: string; action: 'assign' | 'reschedule' | 'fulfil' | 'cancel'; fingerprint: string; by: string; at: string };
+// Where a date came from when it was scheduled from a calendar source (CR-11).
+export type RitualCalendarRef = { sourceId: string; sourceNumber: string; kind: 'panchanga' | 'utsava'; edition: string; checksum: string; entryRef: string; festival?: string; tithi?: string };
+// What a cancellation did to devotee bookings (CR-8): booking slots closed and refund requests opened in the existing refund workflow.
+export type RitualImpact = {
+  state: 'pending' | 'complete' | 'attention'; attempts: number; checkedAt?: string;
+  slots: { id: string; start: string; end: string; outcome: 'closed' | 'already_closed' | 'left_open' | 'failed' }[];
+  orders: { orderId: string; receiptNumber?: string; amountMinor: number; refundId?: string; outcome: 'refund_requested' | 'refund_exists' | 'not_refundable' | 'failed'; reason?: string }[];
+};
 // A dated occurrence of one of the temple's own sevas ({registry code}/RIT/000001), Asia/Kolkata wall-clock day and start. `slotKey`
 // (seva|day|start) with `live` is unique, so the same seva is never scheduled twice at the same start; `live` is unset when it is cancelled.
-// `priestId` is the assigned priest (top level so that the overlap check can find a priest's rituals of one day).
+// `priestId` is the assigned priest (top level for the priest's own calendar).
 export type RitualOccurrence = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; seriesId: string; seriesNumber: string; seriesIndex: number;
   itemId: string; itemName: string; itemSource: string; day: string; start: string; end: string; durationMinutes: number; startsAt: string; endsAt: string;
-  location?: string; slotKey: string; live?: true; status: 'scheduled' | 'fulfilled' | 'cancelled';
-  priestId?: string; assignment?: { priestId: string; priestRole: string; priestAssignmentId: string; by: string; role: string; at: string; reason?: string };
+  location?: string; slotKey: string; live?: true; status: 'scheduled' | 'fulfilled' | 'cancelled'; calendarRef?: RitualCalendarRef;
+  priestId?: string; assignment?: { priestId: string; priestRole: string; priestAssignmentId: string; by: string; role: string; at: string; reason?: string; qualifications?: string[] };
+  reschedules?: { by: string; at: string; from: { day: string; start: string; end: string }; to: { day: string; start: string; end: string }; reason: string }[];
   fulfilment?: { by: string; role: string; at: string; onBehalf: boolean; note?: string };
   cancellation?: { by: string; role: string; at: string; category: string; reason: string };
+  impact?: RitualImpact; impactPending?: true;
   scheduledBy: string; scheduledRole: string; scheduledAt: string; requests: RitualRequest[]; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };
-// The scheduling request that created one or more occurrences ({registry code}/RSR/000001): a single date or a bounded recurrence.
+// The scheduling request that created one or more occurrences ({registry code}/RSR/000001): a single date, a bounded recurrence, a festival
+// or a tithi from an approved calendar source (with its provenance).
 export type RitualSeries = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
-  itemId: string; itemName: string; repeat: 'once' | 'daily' | 'weekly'; startDay: string; until: string; weekdays: number[]; start: string; durationMinutes: number;
+  itemId: string; itemName: string; repeat: 'once' | 'daily' | 'weekly' | 'festival' | 'tithi'; startDay: string; until: string; weekdays: number[]; start: string; durationMinutes: number;
+  festival?: string; tithi?: string; provenance?: Omit<RitualCalendarRef, 'entryRef' | 'festival' | 'tithi'> & { entryRefs: string[]; title: string; publisher: string };
   location?: string; occurrenceIds: string[]; skipped: { day: string; reason: string }[]; createdBy: string; createdRole: string; createdAt: string; policy: AppliedPolicy; synthetic?: boolean;
 };
 // One temple calendar day (`key` = temple:day): the temple's blackout for that day, if any. Every scheduling write and every blackout write
@@ -337,9 +350,38 @@ export type RitualDay = {
   blackout?: { category: string; reason: string; by: string; role: string; at: string; requestKey: string };
   history: HistoryEntry[]; synthetic?: boolean;
 };
-// Per-priest scheduling fence (`key` = temple:person): every assignment of the priest changes its version, so two racing assignments of one
-// priest are serialized and the second re-checks overlap.
-export type RitualPriestFence = { key: string; institution: string; personId: string; version: number };
+// One priest's IST day across ALL temples (`key` = person:day): the time ranges they hold. Every assignment, reassignment, reschedule or
+// cancellation touching the priest that day changes its version, so racing assignments of one priest at two temples are serialized and the
+// second re-checks overlap (CR-6). Server-internal: never returned by any API (another temple's entry would disclose its calendar).
+export type RitualPriestDay = { key: string; personId: string; day: string; version: number; slots: { occurrenceId: string; institution: string; startsAt: string; endsAt: string }[] };
+// A calendar source (CR-11): a statewide panchanga ({state}/PNC/0001, Ministry two-person approval) or a temple utsava calendar
+// ({registry code}/UTS/0001, jurisdictional approval). Entries are fixed at proposal; their checksum is recorded with every use.
+export type RitualSourceEntry = { ref: string; day: string; tithi?: string; paksha?: 'shukla' | 'krishna'; festival?: string };
+export type RitualSource = {
+  id: string; number: string; seq: number; scope: 'state' | 'temple'; scopeKey: string; kind: 'panchanga' | 'utsava'; stateScope: string; jurisdiction?: string; institution?: string;
+  title: string; publisher: string; edition: string; validFrom: string; validTo: string; checksum: string; entries: RitualSourceEntry[];
+  status: 'proposed' | 'approved' | 'rejected'; open?: true; requestKey: string; proposedBy: string; proposedRole: string; proposedAt: string; reason: string;
+  decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string }; synthetic?: boolean;
+};
+// The panchanga edition a temple has adopted (`key` = temple): versioned, with its history.
+export type RitualAdoption = { key: string; institution: string; jurisdiction?: string; sourceId: string; sourceNumber: string; edition: string; checksum: string;
+  adoptedBy: string; adoptedAt: string; version: number; history: HistoryEntry[]; synthetic?: boolean };
+// A priest's qualification at one temple (CR-5): recorded by one person, verified by a different one; `open` while not revoked.
+export type RitualQualification = {
+  id: string; institution: string; jurisdiction?: string; personId: string; code: string; evidence: string; validUntil?: string; status: 'recorded' | 'verified' | 'revoked'; open?: true;
+  requestKey: string; recordedBy: string; recordedAt: string; verifiedBy?: string; verifiedAt?: string; revokedBy?: string; revokedAt?: string; revokeReason?: string; synthetic?: boolean;
+};
+// The qualifications a seva requires at one temple (`key` = temple:seva).
+export type RitualSevaProfile = { key: string; institution: string; jurisdiction?: string; itemId: string; itemName: string; required: string[]; version: number;
+  updatedBy: string; updatedAt: string; history: HistoryEntry[]; synthetic?: boolean };
+// A notification (CR-12): created in the same transaction as the change it reports; `dedupeKey` is unique, so a retried or concurrent change
+// notifies once. In-app notifications are delivered to the inbox at once; others go through the delivery adapter with retries.
+export type RitualNotification = {
+  id: string; dedupeKey: string; institution: string; jurisdiction?: string; recipient: string; kind: string; channel: 'in-app' | 'sms';
+  occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
+  status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
+  createdAt: string; sentAt?: string; readAt?: string; synthetic?: boolean;
+};
 
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
@@ -352,7 +394,8 @@ export type Kinds = {
   assets: Asset; assetVerifications: AssetVerification; assetEvidence: AssetEvidence; workOrders: WorkOrder;
   properties: EstateProperty; leases: Lease; rentDemands: RentDemand; rentReceipts: RentReceipt; estateJournal: HospitalityJournalEntry;
   grievances: GrievanceCase; grievanceChecks: GrievanceCheck;
-  ritualOccurrences: RitualOccurrence; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriests: RitualPriestFence;
+  ritualOccurrences: RitualOccurrence; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
+  ritualSources: RitualSource; ritualAdoptions: RitualAdoption; ritualQualifications: RitualQualification; ritualSevaProfiles: RitualSevaProfile; ritualNotifications: RitualNotification;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -363,7 +406,8 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   assets: 'id', assetVerifications: 'id', assetEvidence: 'id', workOrders: 'id',
   properties: 'id', leases: 'id', rentDemands: 'id', rentReceipts: 'id', estateJournal: 'id',
   grievances: 'id', grievanceChecks: 'id',
-  ritualOccurrences: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriests: 'key',
+  ritualOccurrences: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
+  ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -422,7 +466,14 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   ritualOccurrences: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['slotKey', 'live']],
   ritualSeries: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   ritualDays: [['key']],
-  ritualPriests: [['key']],
+  ritualPriestDays: [['key']],
+  // One open (not yet decided) version per source title in a scope; numbers and request keys unique.
+  ritualSources: [['id'], ['number'], ['requestKey'], ['scopeKey', 'title', 'open']],
+  ritualAdoptions: [['key']],
+  // One open qualification per temple, person and code.
+  ritualQualifications: [['id'], ['institution', 'requestKey'], ['institution', 'personId', 'code', 'open']],
+  ritualSevaProfiles: [['key']],
+  ritualNotifications: [['id'], ['dedupeKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

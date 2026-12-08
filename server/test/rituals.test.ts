@@ -6,39 +6,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demoAssetCustodian, demoLogin, demoPerson, demoPriest, demoSecondPriest, demoVisitingPriest } from '../dev/demo.ts';
-import { fixtureSevas } from '../dev/rituals-demo.ts';
 import { seriesDays, weekdayOf } from '../src/rituals.ts';
-import { hospitalityWorld } from './hospitality-world.ts';
-
-async function ritualWorld() {
-  const w = await hospitalityWorld({ activate: { accommodation: [], prasada: [] } });
-  const h = w.h;
-  w.minute();
-  const lead = { a: await h.signIn(demoLogin, 'ritual-lead@temple-a'), b: await h.signIn(demoLogin, 'ritual-lead@temple-b') };
-  const selfPriest = await h.signIn(demoLogin, 'ritual-worker@temple-a');           // demo-operator as a ritual worker (also the ritual lead)
-  const officer = w.officer;                                                          // demo-operator as executive officer of A and B
-  const priest = { a: await h.signIn(demoPriest, 'ritual-worker@temple-a'), b: await h.signIn(demoPriest, 'ritual-worker@temple-b') };
-  const second = await h.signIn(demoSecondPriest, 'ritual-worker@temple-a');
-  const visiting = await h.signIn(demoVisitingPriest, 'ritual-worker@temple-a');
-  w.minute();
-  const ministry1 = await h.signIn(demoLogin, 'jurisdiction-reviewer@state@dist-1');
-  const ministry2 = await h.signIn(demoLogin, 'jurisdiction-reviewer@state@dist-2');
-  const state = await h.signIn(demoLogin, 'state-oversight-reader@state');
-  const temples = ['a', 'b'].map(t => h.registryStore.temples.get(w.temple(t as 'a' | 'b'))!).map(t => ({ id: t.id, stateScope: t.stateScope, jurisdiction: t.jurisdiction }));
-  const fx = fixtureSevas(h.ticketingStore.items, temples, h.clock().toISOString());
-  const S = { rudra: fx[w.temple('a')]['Rudrabhisheka (synthetic)'], archane: fx[w.temple('a')]['Sahasranama archane (synthetic)'],
-    draft: fx[w.temple('a')]['Kalyanotsava (synthetic, awaiting review)'], darshan: fx[w.temple('a')]['Special darshan (synthetic)'], kumkum: fx[w.temple('b')]['Kumkumarchane (synthetic)'] };
-  const schedule = (fields: Record<string, unknown> = {}, who = lead.a) => h.request('/v1/rituals/occurrences', who, { requestKey: w.next('rit'), seva: S.rudra.id, date: '2027-01-11',
-    start: '07:00', durationMinutes: '60', ...fields });
-  const assign = (occurrence: string, priestId: string, fields: Record<string, unknown> = {}, who = lead.a) => h.request('/v1/rituals/assign', who, { occurrence, priest: priestId, requestKey: w.next('asg'), ...fields });
-  const fulfil = (occurrence: string, fields: Record<string, unknown> = {}, who = priest.a) => h.request('/v1/rituals/fulfil', who, { occurrence, requestKey: w.next('ful'), ...fields });
-  const cancel = (occurrence: string, fields: Record<string, unknown> = {}, who = lead.a) => h.request('/v1/rituals/cancel', who, { occurrence, requestKey: w.next('cnl'), category: 'scheduled-in-error', reason: 'Scheduled twice by mistake', ...fields });
-  const blackout = (day: string, fields: Record<string, unknown> = {}, who = officer.a) => h.request('/v1/rituals/blackouts', who, { requestKey: w.next('blk'), day, category: 'grahana', reason: 'Grahana closure (synthetic)', ...fields });
-  const lift = (day: string, fields: Record<string, unknown> = {}, who = officer.a) => h.request('/v1/rituals/blackouts/lift', who, { requestKey: w.next('lft'), day, reason: 'Closure withdrawn (synthetic)', ...fields });
-  const events = async () => (await h.events()).filter(e => e.action.startsWith('ritual.'));
-  const once = async (fields: Record<string, unknown> = {}, who = lead.a) => (await w.ok(schedule(fields, who))).occurrences[0];
-  return { w, h, lead, selfPriest, officer, priest, second, visiting, ministry1, ministry2, state, S, schedule, assign, fulfil, cancel, blackout, lift, events, once };
-}
+import { ritualWorld } from './ritual-world.ts';
 
 test('recurrence helper: Asia/Kolkata weekdays and bounded series', () => {
   assert.equal(weekdayOf('2027-01-10'), 0, 'Sunday'); assert.equal(weekdayOf('2027-01-11'), 1, 'Monday');
@@ -206,9 +175,16 @@ test('priest overlap, eligibility window and reassignment', async () => {
   await w.ok(x.cancel(morning.id), 200);
   const later = await x.once({ seva: S.rudra.id, date: '2027-01-11', start: '07:15', durationMinutes: '30' });
   await w.ok(x.assign(later.id, demoPriest), 200);
-  // The same priest at another temple is not checked against this temple (CR-6), and the overlap check never reads the other temple.
+  // The same priest at another temple (CR-6 cross-temple check): refused while serving at A, without revealing A's ritual; free times allowed.
   const atB = await x.once({ seva: S.kumkum.id, date: '2027-01-11', start: '07:00', durationMinutes: '60' }, x.lead.b);
-  await w.ok(x.assign(atB.id, demoPriest, {}, x.lead.b), 200);
+  const elsewhere = await x.assign(atB.id, demoPriest, {}, x.lead.b);
+  assert.equal(elsewhere.status, 409); assert.deepEqual(Object.keys(elsewhere.json()).sort(), ['error']); assert.equal(elsewhere.json().error, 'priest_unavailable_elsewhere');
+  assert.ok(!elsewhere.text.includes(later.id) && !elsewhere.text.includes(later.number) && !elsewhere.text.includes('syn-temple-a'));
+  const refusedAtB = (await x.events()).filter(e => e.outcome === 'denied' && e.reason === 'priest_unavailable_elsewhere');
+  assert.equal(refusedAtB.length, 1); assert.equal(refusedAtB[0].institution, 'syn-temple-b');
+  assert.ok(!JSON.stringify(refusedAtB[0]).includes(later.id) && !JSON.stringify(refusedAtB[0]).includes('syn-temple-a'), 'B evidence never names A records');
+  const freeAtB = await x.once({ seva: S.kumkum.id, date: '2027-01-11', start: '08:30', durationMinutes: '30' }, x.lead.b);
+  await w.ok(x.assign(freeAtB.id, demoPriest, {}, x.lead.b), 200);
   // The visiting priest's assignment ends 13 January 10:00 IST: eligible for the 12th, not for the 18th.
   const soon = await x.once({ seva: S.archane.id, date: '2027-01-12', start: '18:00', durationMinutes: '30' });
   await w.ok(x.assign(soon.id, demoVisitingPriest), 200);

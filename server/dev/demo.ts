@@ -37,6 +37,7 @@ import { memoryAdmission } from './admission.ts';
 import { makeRefunds } from '../src/refunds.ts';
 import { memoryRefunds } from './refunds.ts';
 import { localRefundProvider } from '../src/refund-provider.ts';
+import { localRitualDelivery, makeRitualBookingLink } from '../src/ritual-bookings.ts';
 import { forwardOutbox } from '../src/evidence.ts';
 import { makeDeviceAdmin } from '../src/device-admin.ts';
 import { makeGateDevices } from '../src/gate-devices.ts';
@@ -369,6 +370,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const hospitalityRefunds = localRefundProvider();
   const accountsSandbox = localAccountsSandbox();
   const hospitalityPaymentSecret = randomBytes(32).toString('hex');
+  const ritualDelivery = localRitualDelivery();
   const hospitality = makeHospitalityServices(hospitalityStore, access, { clock, registry: registryStore, onlinePayments: true, paymentSecret: hospitalityPaymentSecret,
     refunds: hospitalityRefunds, simulator: true, destination: accountsSandbox, guestIdKey: randomBytes(32), syntheticIdPolicy: true, devices,
     adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence,
@@ -377,7 +379,10 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     // Module 10: per-process key for the private access codes (codes from an earlier run do not verify after a restart).
     grievanceKey: randomBytes(32),
     // Module 11: the ritual calendar reads the temple's seva catalogue (read only).
-    catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) } });
+    catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) },
+    // Module 11: cancellations close seva slots and request refunds through the refund workflow (local synthetic refund provider only);
+    // SMS-channel notifications go to the local test delivery (nothing leaves the process).
+    ritualBookings: makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds, refundStore, clock }), ritualDelivery });
   // Opt-in asset register seed (never in tests): two synthetic temples with registered assets, custody, a verification and open work orders.
   if (demoAssetsSeedAllowed(env)) {
     const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
@@ -403,7 +408,8 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
     await seedRituals(hospitalityStore, { clock, registry: registryStore, workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)),
       catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) } },
-      ticketingStore.items, pair as { id: string; stateScope: string; jurisdiction: string }[], { lead: demoPerson, officer: demoPerson, priest: demoPriest, secondPriest: demoSecondPriest });
+      ticketingStore.items, pair as { id: string; stateScope: string; jurisdiction: string }[], { lead: demoPerson, officer: demoPerson, priest: demoPriest, secondPriest: demoSecondPriest,
+        operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, reviewer: demoCatalogueReviewer, grantApprover: demoGrantApprover });
   }
   // Opt-in procurement and stores seed (never in tests): temples A and B with prasada active, ingredients, requests, a receipt and an issue.
   if (demoStoresSeedAllowed(env)) {
@@ -412,7 +418,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       { operator: demoRegistryOperator, approver: demoRegistryApprover, requester: demoPerson, decider: demoApprover, keeper: demoAssetCustodian });
   }
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds, hospitality);
-  return { grievanceSeed, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
+  return { grievanceSeed, ritualDelivery, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

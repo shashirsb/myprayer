@@ -6,7 +6,14 @@
 // priest sees only their own rituals and records the overdue one as performed → the ritual lead cancels one with a reason → the audit
 // trail shows allowed and refused steps → temple B sees only its own calendar and is refused temple A's records and sevas → Ministry:
 // district 1 reads both temples without priest identities and with no forms, district 2 is refused temple A → the seva catalogue page
-// still renders. Screenshots go to OUT (default /tmp/rituals-shots).
+// still renders.
+// Full scope (end to end across both temples): the rules in effect are labelled as synthetic fixtures; the Ministry rules drawer lists CR-1 …
+// CR-12 with proposed value, rationale and required approver; the Ministry registry operator proposes a panchanga edition that a different
+// approver decides; the ritual lead schedules a festival series from the approved utsava calendar (provenance in the drawer); the executive
+// officer records a qualification that a different approver verifies; an unqualified priest is refused; one priest is refused at temple B
+// while serving at A (no detail of A); the priest's inbox shows the assignment; a devotee seva booking is paid through the local payment
+// simulator; cancelling the ritual closes the slot and opens the refund; the finance approver sees the refund notification and approves the
+// refund in the existing refunds drawer; the reconciliation drawer shows it reconciled. Screenshots go to OUT (default /tmp/rituals-shots).
 // Usage: node dev/browser/rituals-ui.mjs   (puppeteer-core must be resolvable; CHROME_BIN optional; UI_PORT default 8099)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -209,6 +216,196 @@ try {
       assert.ok(outcomes.includes(o), o + ' in ' + outcomes.join(' '));
     }
     await shot(lead, '14-cancelled-with-audit-trail', true);
+  });
+
+  await check('Rules in effect are labelled: CR-1 … CR-12 as synthetic fixtures, adopted panchanga and festivals from approved sources', async () => {
+    await open(lead, '/temple/rituals');
+    const states = await lead.$$eval('[data-rule-state]', els => els.map(e => e.dataset.ruleState));
+    assert.equal(states.length, 12); assert.ok(states.every(x => x.endsWith(':approved-synthetic-fixture')), states.join(' '));
+    assert.match(await lead.$eval('[data-adopted-panchanga]', el => el.dataset.adoptedPanchanga), /\/PNC\/0001$/);
+    const festivals = await lead.$$eval('[data-festival]', els => els.map(e => e.dataset.festival));
+    assert.ok(festivals.includes('Brahmotsava (synthetic)') && festivals.includes('Purnima utsava (synthetic)'), festivals.join(' '));
+    await lead.$eval('[data-rule-state]', el => el.closest('details')?.setAttribute('open', ''));
+    await shot(lead, '20-rules-and-festivals', true);
+  });
+
+  await check('Ministry: rules drawer lists CR-1 … CR-12 with proposed value, rationale and approver; a panchanga edition is proposed and decided by a different approver', async () => {
+    const operator = await person('demo-registry-operator', 'registry-operator@syn-state');
+    await open(operator, '/ministry/rituals/rules?jurisdiction=syn-dist-1');
+    await operator.waitForSelector(`${D} [data-ritual-rules]`, { visible: true });
+    const status = await operator.$$eval(`${D} [data-rule-status]`, els => els.map(e => e.dataset.ruleStatus));
+    assert.equal(status.length, 12); assert.ok(status.every(x => x.endsWith(':synthetic')), status.join(' '));
+    const head = await operator.$$eval(`${D} [data-ritual-rules] thead th`, els => els.map(e => e.textContent));
+    for (const h of ['Proposed value', 'Rationale', 'Required approver']) assert.ok(head.some(x => x.includes(h)), h);
+    await shot(operator, '21-ministry-rules-cr', true);
+    await open(operator, '/ministry/rituals/sources');
+    await operator.waitForSelector(`${D} form[data-form="panchanga-propose"]`, { visible: true });
+    const from = day(200), to = day(229);
+    const entries = Array.from({ length: 30 }, (_, i) => `${day(200 + i)}; ${['prathama', 'dwitiya', 'tritiya'][i % 3]}; shukla${i === 5 ? '; Synthetic UI festival' : ''}`).join('\n');
+    await fill(operator, 'panchanga-propose', { title: 'Synthetic panchanga edition (UI, not astronomical)', publisher: 'Synthetic fixture publisher', edition: 'SYN-UI-1', reason: 'Synthetic UI proposal' });
+    await setValue(operator, 'panchanga-propose', 'validFrom', from); await setValue(operator, 'panchanga-propose', 'validTo', to);
+    await setValue(operator, 'panchanga-propose', 'entries', entries);
+    await shot(operator, '22-panchanga-propose');
+    await submitIn(operator, 'panchanga-propose');
+    await operator.waitForSelector(`${D} [data-source-entries]`, { visible: true });
+    state.sourceUrl = await operator.evaluate(() => location.pathname);
+    assert.equal(await operator.$(`${D} form[data-form="source-decide"]`), null, 'the proposer cannot decide');
+    const approver = await person('demo', 'registry-approver@state');
+    await open(approver, state.sourceUrl);
+    await approver.waitForSelector(`${D} form[data-form="source-decide"]`, { visible: true });
+    await approver.select(`${D} form[data-form="source-decide"] [name=decision]`, 'approve');
+    await fill(approver, 'source-decide', { note: 'Synthetic fixture edition approved (UI)' });
+    await submitIn(approver, 'source-decide');
+    await approver.waitForSelector(`${D} [data-source-status$=":approved"], ${D} [data-source-decided]`, { visible: true }).catch(() => {});
+    const src = (await getJson(approver, '/v1/rituals/source?id=' + state.sourceUrl.split('/').pop())).body.source;
+    assert.equal(src.status, 'approved'); assert.match(src.checksum, /^[0-9a-f]{64}$/);
+    await shot(approver, '23-panchanga-approved', true);
+  });
+
+  await check('Festival series from the approved utsava calendar: scheduled from the festival list with provenance on every ritual', async () => {
+    await open(lead, '/temple/rituals');
+    await lead.click('[data-schedule-festival="Brahmotsava (synthetic)"]');
+    await lead.waitForSelector(`${D} form[data-form="ritual-schedule"]`, { visible: true });
+    const sevaId = await lead.$eval(`${D} form[data-form="ritual-schedule"] [name=seva]`, el => [...el.options].find(o => o.textContent.startsWith('Rudrabhisheka')).value);
+    await lead.select(`${D} form[data-form="ritual-schedule"] [name=seva]`, sevaId);
+    await setValue(lead, 'ritual-schedule', 'start', '05:30');
+    await fill(lead, 'ritual-schedule', { durationMinutes: '45' });
+    assert.equal(await lead.$eval(`${D} form[data-form="ritual-schedule"] [name=repeat]`, el => el.value), 'festival');
+    await shot(lead, '24-festival-schedule-prefilled');
+    await submitIn(lead, 'ritual-schedule');
+    await lead.waitForSelector(`${D} [data-series-provenance]`, { visible: true });
+    assert.match(await lead.$eval(`${D} [data-series-provenance]`, el => el.textContent), /UTS\/0001/);
+    state.festivalFirst = await lead.$eval(`${D} [data-series-occurrences] a[data-occurrence]`, el => el.getAttribute('href'));
+    await shot(lead, '25-festival-series-provenance', true);
+    await open(lead, state.festivalFirst);
+    await lead.waitForSelector(`${D} [data-calendar-ref]`, { visible: true });
+  });
+
+  await check('Qualifications: an unqualified priest is refused; the executive officer records, a different approver verifies, then the assignment succeeds', async () => {
+    await open(lead, state.festivalFirst);
+    await lead.waitForSelector(`${D} form[data-form="ritual-assign"]`, { visible: true });
+    await lead.select(`${D} form[data-form="ritual-assign"] [name=priest]`, 'demo-second-priest');
+    await submitIn(lead, 'ritual-assign');
+    assert.match(await formError(lead, 'ritual-assign'), /verified qualification/);
+    await shot(lead, '26-priest-not-qualified');
+    await open(officer, '/temple/rituals/qualifications');
+    await officer.waitForSelector(`${D} form[data-form="qualification-record"]`, { visible: true });
+    for (const code of ['agama-shaiva', 'veda-rudram']) {
+      await officer.select(`${D} form[data-form="qualification-record"] [name=person]`, 'demo-second-priest');
+      await officer.select(`${D} form[data-form="qualification-record"] [name=code]`, code);
+      await fill(officer, 'qualification-record', { evidence: 'SYN-CERT-UI-' + code });
+      await submitIn(officer, 'qualification-record');
+      await officer.waitForSelector(`${D} [data-qualification="demo-second-priest:${code}:recorded"]`, { visible: true });
+      if (code === 'agama-shaiva') { await open(officer, '/temple/rituals/qualifications'); await officer.waitForSelector(`${D} form[data-form="qualification-record"]`, { visible: true }); }
+    }
+    assert.equal(await officer.$(`${D} form[data-form^="qualification-verify-"]`), null, 'the recorder cannot verify');
+    await shot(officer, '27-qualifications-recorded', true);
+    const grants = await person('demo-grant-approver', 'grant-approver@temple-a');
+    for (let i = 0; i < 2; i++) {
+      await open(grants, '/temple/rituals/qualifications');
+      await grants.waitForSelector(`${D} form[data-form^="qualification-verify-"]`, { visible: true });
+      await grants.click(`${D} form[data-form^="qualification-verify-"] button[type=submit]`); await wait(1000);
+    }
+    await open(grants, '/temple/rituals/qualifications');
+    await grants.waitForSelector(`${D} [data-qualification="demo-second-priest:veda-rudram:verified"]`, { visible: true });
+    await shot(grants, '28-qualifications-verified', true);
+    await open(lead, state.festivalFirst);
+    await lead.waitForSelector(`${D} form[data-form="ritual-assign"]`, { visible: true });
+    await lead.select(`${D} form[data-form="ritual-assign"] [name=priest]`, 'demo-second-priest');
+    await submitIn(lead, 'ritual-assign');
+    await lead.waitForSelector(`${D} [data-occurrence-detail$=":scheduled:demo-second-priest"]`, { visible: true });
+  });
+
+  await check('Cross-temple: a priest serving at temple A is refused at an overlapping ritual at temple B without any detail of A', async () => {
+    const sevasA = (await getJson(lead, '/v1/rituals')).body.sevas;
+    const rudra = sevasA.find(s => s.name.startsWith('Rudrabhisheka')).id;
+    const a = (await api(lead, '/v1/rituals/occurrences', { requestKey: 'rit-ui-cross-0001', seva: rudra, date: day(40), start: '07:00', durationMinutes: '60' })).body.occurrences[0];
+    assert.equal((await api(lead, '/v1/rituals/assign', { occurrence: a.id, priest: 'demo-priest', requestKey: 'asg-ui-cross-0001' })).status, 200);
+    state.crossA = a;
+    const kumkum = (await getJson(leadB, '/v1/rituals')).body.sevas.find(s => s.name.startsWith('Kumkum')).id;
+    const b = await api(leadB, '/v1/rituals/occurrences', { requestKey: 'rit-ui-cross-0002', seva: kumkum, date: day(40), start: '07:30', durationMinutes: '45' });
+    await open(leadB, b.body.drawerUrl);
+    await leadB.waitForSelector(`${D} form[data-form="ritual-assign"]`, { visible: true });
+    await leadB.select(`${D} form[data-form="ritual-assign"] [name=priest]`, 'demo-priest');
+    await submitIn(leadB, 'ritual-assign');
+    const message = await formError(leadB, 'ritual-assign');
+    assert.match(message, /already serving at that time/);
+    assert.ok(!message.includes(a.number) && !/Temple A|syn-temple-a/.test(message));
+    await shot(leadB, '29-cross-temple-refused');
+  });
+
+  await check('Notifications: the priest inbox shows the assignment and can be marked read', async () => {
+    await open(priest, '/temple/rituals/notifications');
+    await priest.waitForSelector(`${D} [data-inbox]`, { visible: true });
+    const kinds = await priest.$$eval(`${D} [data-notification]`, els => els.map(e => e.dataset.notification));
+    assert.ok(kinds.some(k => k.startsWith('assigned:') && k.endsWith(':unread')), kinds.join(' '));
+    await shot(priest, '30-priest-inbox');
+    await priest.click(`${D} form[data-form^="notification-read-"] button[type=submit]`); await wait(1000);
+    await open(priest, '/temple/rituals/notifications');
+    assert.ok((await priest.$$eval(`${D} [data-notification]`, els => els.map(e => e.dataset.notification))).some(k => k.endsWith(':read')));
+  });
+
+  await check('Devotee booking → ritual cancelled → slot closed and refund requested → finance approver notified and approves → reconciled', async () => {
+    // Ticketing for sevas at temple A (two-person registry change), an approved seva price and a booking slot at the ritual's time.
+    const regOp = await person('demo-registry-operator', 'registry-operator@syn-state');
+    const proposed = await api(regOp, '/v1/registry/changes', { temple: 'syn-temple-a', state: 'active', reason: 'Synthetic change for the UI journey', darshan: 'on', seva: 'on' });
+    assert.equal(proposed.status, 201, JSON.stringify(proposed.body));
+    const regAp = await person('demo-registry-approver', 'registry-approver@syn-state@syn-dist-1');
+    assert.equal((await api(regAp, '/v1/registry/changes/approve', { change: proposed.body.change, reason: 'Synthetic decision' })).status, 200);
+    const sevas = (await getJson(lead, '/v1/rituals')).body.sevas;
+    const rudra = sevas.find(s => s.name.startsWith('Rudrabhisheka')).id;
+    const tariff = await api(officer, '/v1/ticketing/tariffs', { item: rudra, amount: '150', effectiveOn: day(0), reason: 'Synthetic seva price' });
+    assert.equal(tariff.status, 201, JSON.stringify(tariff.body));
+    const admin = await person('demo-tariff-approver', 'appointed-administrator@temple-a');
+    assert.equal((await api(admin, '/v1/ticketing/tariffs/approve', { tariff: tariff.body.tariff.id, reason: 'Synthetic decision' })).status, 200);
+    const slot = await api(officer, '/v1/ticketing/slots', { item: rudra, date: day(45), start: '07:00', end: '08:00', capacity: '10' });
+    assert.equal(slot.status, 201, JSON.stringify(slot.body));
+    const cashier = await person('demo', 'cashier@temple-a');
+    const orders = [];
+    for (const q of [1, 2]) {
+      const hold = await api(cashier, '/v1/ticketing/holds', { slot: slot.body.slot.id, quantity: q, requestKey: 'rb-ui-hold-000' + q });
+      assert.equal(hold.status, 201, JSON.stringify(hold.body));
+      const order = await api(cashier, '/v1/ticketing/orders', { hold: hold.body.hold.id });
+      const paid = await api(cashier, '/v1/dev/payment-simulator', { order: order.body.order.id });
+      assert.equal(paid.body.outcome, 'booked', JSON.stringify(paid.body));
+      orders.push(order.body.order);
+    }
+    // The ritual at the booked time: the drawer shows the bookings and refuses moving it.
+    const r = await api(lead, '/v1/rituals/occurrences', { requestKey: 'rit-ui-booked-0001', seva: rudra, date: day(45), start: '07:00', durationMinutes: '60' });
+    assert.equal(r.status, 201);
+    const occ = r.body.occurrences[0];
+    await open(lead, r.body.drawerUrl);
+    await lead.waitForSelector(`${D} [data-ritual-bookings]`, { visible: true });
+    await shot(lead, '31-ritual-with-bookings', true);
+    const moved = await api(lead, '/v1/rituals/reschedule', { occurrence: occ.id, requestKey: 'rsc-ui-booked-0001', date: day(46), start: '07:00', reason: 'Move attempt (synthetic)' });
+    assert.equal(moved.body.error, 'devotee_bookings_attached');
+    await lead.waitForSelector(`${D} form[data-form="ritual-cancel"]`, { visible: true });
+    await lead.select(`${D} form[data-form="ritual-cancel"] [name=category]`, 'temple-closure');
+    await fill(lead, 'ritual-cancel', { reason: 'Temple closed for urgent repairs (synthetic)' });
+    await submitIn(lead, 'ritual-cancel');
+    await lead.waitForSelector(`${D} [data-ritual-impact]`, { visible: true });
+    const refundStates = await lead.$$eval(`${D} [data-refund-status]`, els => els.map(e => e.dataset.refundStatus));
+    assert.equal(refundStates.length, 2); assert.ok(refundStates.every(x => x.endsWith(':pending')), refundStates.join(' '));
+    await shot(lead, '32-cancelled-impact-refunds-pending', true);
+    assert.equal((await api(cashier, '/v1/ticketing/holds', { slot: slot.body.slot.id, quantity: 1, requestKey: 'rb-ui-hold-after' })).body.error, 'slot_closed');
+    // The finance approver: notification, then the existing refunds drawer.
+    const finance = await person('demo-finance-approver', 'finance-approver@temple-a');
+    await open(finance, '/temple/rituals/notifications');
+    await finance.waitForSelector(`${D} [data-notification^="refund_review:"]`, { visible: true });
+    await shot(finance, '33-finance-refund-notification');
+    for (const o of orders) {
+      const refund = (await getJson(lead, '/v1/rituals/occurrence?id=' + occ.id)).body.refunds.find(x => x.orderId === o.id);
+      const decided = await api(finance, '/v1/refunds/decide', { refund: refund.refundId, decision: 'approve', note: 'Temple cancellation (synthetic)' });
+      assert.equal(decided.status, 200, JSON.stringify(decided.body));
+      assert.equal(decided.body.refund.status, 'refunded');
+      state.refundDrawer = decided.body.drawerUrl ?? state.refundDrawer;
+    }
+    if (state.refundDrawer) { await open(finance, state.refundDrawer); await wait(500); await shot(finance, '34-refund-approved-existing-workflow', true); }
+    await open(lead, '/temple/rituals/reconciliation');
+    await lead.waitForSelector(`${D} [data-reconciliation-totals]`, { visible: true });
+    const rec = await lead.$$eval(`${D} [data-reconciled]`, els => els.map(e => e.dataset.reconciled));
+    assert.ok(rec.some(x => x.startsWith(occ.number + ':yes')), rec.join(' '));
+    await shot(lead, '35-reconciliation-reconciled', true);
   });
 
   await check('Temple B sees only its own calendar; temple A records and sevas are refused', async () => {

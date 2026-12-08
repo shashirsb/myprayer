@@ -85,6 +85,7 @@ export function memoryBookings(evidence: EvidenceLog, serial: <T>(run: () => Pro
     }),
     async order(id) { const o = orders.get(id); return o ? copy(o) : null; },
     async orderForHold(holdId) { const o = [...orders.values()].find(x => x.holdId === holdId); return o ? copy(o) : null; },
+    async ordersForSlot(slotId) { return [...orders.values()].filter(x => x.slotId === slotId).map(copy); },
     async booking(id) { const b = bookings.get(id); return b ? copy(b) : null; },
     async receipt(id) { const r = receipts.get(id); return r ? copy(r) : null; },
     async receiptForBooking(bookingId) { const r = [...receipts.values()].find(x => x.bookingId === bookingId); return r ? copy(r) : null; },

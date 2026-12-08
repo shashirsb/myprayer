@@ -23,6 +23,7 @@ export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof 
   await Promise.all([
     orders.createIndex({ id: 1 }, { unique: true }),
     orders.createIndex({ holdId: 1 }, { unique: true, name: 'one_order_per_hold' }),
+    orders.createIndex({ slotId: 1 }),
     events.createIndex({ eventId: 1 }, { unique: true, name: 'idempotent_payment_event' }),
     events.createIndex({ orderId: 1, receivedAt: 1 }),
     bookings.createIndex({ id: 1 }, { unique: true }),
@@ -90,6 +91,7 @@ export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof 
     },
     order: id => orders.findOne({ id }, hidden),
     orderForHold: holdId => orders.findOne({ holdId }, hidden),
+    ordersForSlot: slotId => orders.find({ slotId }, hidden).limit(5000).toArray(),
     booking: id => bookings.findOne({ id }, hidden),
     receipt: id => receipts.findOne({ id }, hidden),
     receiptForBooking: bookingId => receipts.findOne({ bookingId }, hidden),

@@ -1,6 +1,9 @@
 // Local MongoDB replica-set validation for the calendar and ritual fulfilment (module 11). Development only: synthetic data in a throwaway
 // database that is dropped at the end. Not part of the production image (dev/ is excluded).
 //   MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' node dev/mongo-rituals-check.ts
+// Full scope (Module 11): cross-temple priest assignments racing at A and B (shared priest-day fence), notification deduplication under
+// concurrent replays and concurrent delivery runs (lease claim), and a cancellation settled concurrently against the real MongoDB ticketing
+// slot, booking and refund stores (one refund per paid order, slot closed once).
 // With CLICKHOUSE_URL (localhost only), CLICKHOUSE_USER and CLICKHOUSE_PASSWORD set, the evidence outbox is also forwarded through the production
 // sink into a scratch ClickHouse database and the ritual events are reconciled with MongoDB (per temple, action and outcome).
 // Covers what the in-memory store cannot show: real concurrent transactions on one seva time (partial unique index), one priest assigned to
@@ -17,6 +20,13 @@ import { addDays } from '../src/hospitality-core.ts';
 import { hospitalityCollections, mongoHospitality } from '../src/hospitality-mongo.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { mongoOfferings } from '../src/offerings-mongo.ts';
+import { mongoBookings } from '../src/bookings-mongo.ts';
+import { mongoRefunds } from '../src/refunds-mongo.ts';
+import { mongoSlots } from '../src/slots-mongo.ts';
+import { makeRefunds } from '../src/refunds.ts';
+import { localRefundProvider } from '../src/refund-provider.ts';
+import { localRitualDelivery, makeRitualBookingLink } from '../src/ritual-bookings.ts';
+import { randomUUID } from 'node:crypto';
 import { mongoRegistry } from '../src/registry-mongo.ts';
 import type { Assignment } from '../src/roles.ts';
 import { istDay } from '../src/settlement.ts';
@@ -53,6 +63,8 @@ const people: Record<string, { personId: string; assignment: Assignment }> = {
   priestB: { personId: 'syn-priest-1', assignment: assignmentFor('ritual-worker', B) },
   dist1: { personId: 'syn-jurisdiction-reviewer', assignment: ministry('jurisdiction-reviewer', 'syn-dist-1') },
   dist2: { personId: 'syn-jurisdiction-reviewer-2', assignment: ministry('jurisdiction-reviewer', 'syn-dist-2') },
+  operator: { personId: 'syn-registry-operator', assignment: ministry('registry-operator') },
+  approver1: { personId: 'syn-registry-approver', assignment: ministry('registry-approver', 'syn-dist-1') },
 };
 const access = { activeActor: async (session: string) => ({ ...people[session], synthetic: true }) as never };
 // The temple workforce (priest eligibility) from the same synthetic people.
@@ -80,8 +92,22 @@ const fx = fixtureSevas(items, [A, B].map(t => ({ id: t.institution, stateScope:
 await db.collection('ticketing_items').insertMany([...items.values()].map(i => ({ ...i })));
 const catalogueBefore = JSON.stringify(await db.collection('ticketing_items').find({}, { projection: { _id: 0 } }).sort({ id: 1 }).toArray());
 const store = await mongoHospitality(db, evidence, clock, { async beforeCommit() { const a = armed; if (a) { armed = null; a.reached(); await a.release; } } });
-const m = makeHospitalityServices(store, access as never, { registry: registryStore, clock, evidenceLog: evidence, workforce: workforce as never,
-  catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) } }).rituals;
+// The real MongoDB ticketing stores behind the cancellation link (read and closed by the link; refunds requested through the refund workflow
+// with the local synthetic refund provider only).
+const slotStore = await mongoSlots(db, evidence);
+const bookingStore = await mongoBookings(db, evidence, clock);
+const refundStore = await mongoRefunds(db, evidence, clock);
+const refundService = makeRefunds(refundStore, access as never, localRefundProvider(), { clock });
+const delivery = localRitualDelivery();
+const services = makeHospitalityServices(store, access as never, { registry: registryStore, clock, evidenceLog: evidence, workforce: workforce as never,
+  catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) },
+  ritualBookings: makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds: refundService, refundStore, clock }), ritualDelivery: delivery });
+const m = services.rituals;
+// The module is activated per temple by the two-person Ministry decision (refused for every write before).
+for (const t of [A, B]) {
+  const change = await services.accommodation.core.proposeModule('operator', { temple: t.institution, module: 'rituals', state: 'active', reason: 'Synthetic module change' });
+  await services.accommodation.core.decideModule('approver1', { change: change.id, decision: 'approve', reason: 'Synthetic approval' });
+}
 const C = hospitalityCollections;
 const S = { rudra: fx[A.institution]['Rudrabhisheka (synthetic)'], archane: fx[A.institution]['Sahasranama archane (synthetic)'], kumkum: fx[B.institution]['Kumkumarchane (synthetic)'] };
 const refused = async (run: Promise<unknown>, reason: string) => { await assert.rejects(run, (e: unknown) => e instanceof AccessError && e.message === reason, reason); };
@@ -201,7 +227,8 @@ await check('temple isolation and read-only Ministry scope by jurisdiction; no p
   const a = await once(day(3), '09:00');
   await m.assign('leadA', { occurrence: a.id, priest: 'syn-priest-1', requestKey: key('asg') });
   const b = await once(day(3), '09:00', S.kumkum.id, 'leadB');
-  await m.assign('leadB', { occurrence: b.id, priest: 'syn-priest-1', requestKey: key('asg') });   // the same person at temple B: not checked against A
+  // The same person at temple B at the same time: refused without naming A's ritual (CR-6 cross-temple check).
+  await refused(m.assign('leadB', { occurrence: b.id, priest: 'syn-priest-1', requestKey: key('asg') }), 'priest_unavailable_elsewhere');
   await refused(m.occurrence('leadB', a.id), 'permission_denied');
   await refused(m.assign('leadB', { occurrence: a.id, priest: 'syn-priest-1', requestKey: key('asg') }), 'permission_denied');
   await refused(m.cancel('leadB', { occurrence: a.id, requestKey: key('cnl'), category: 'other', reason: 'Cross temple' }), 'permission_denied');
@@ -216,8 +243,68 @@ await check('temple isolation and read-only Ministry scope by jurisdiction; no p
   await refused(m.ministryTemple('dist2', A.institution), 'permission_denied');
   await refused(m.schedule('dist1', { requestKey: key('rit'), seva: S.rudra.id, date: day(3), start: '11:00' }), 'permission_denied');
   await refused(m.declareBlackout('dist1', { requestKey: key('blk'), day: day(40), category: 'other', reason: 'Ministry attempt' }), 'permission_denied');
-  const foreign = await db.collection('staff_evidence').find({ institution: B.institution, action: { $regex: '^ritual\\.' }, outcome: 'denied' }).toArray();
+  const elsewhere = await db.collection('staff_evidence').find({ institution: B.institution, reason: 'priest_unavailable_elsewhere' }).toArray();
+  assert.ok(elsewhere.length >= 1 && elsewhere.every(e => !JSON.stringify(e).includes(a.id) && !JSON.stringify(e).includes(A.institution)), 'B evidence never names A');
+  const foreign = await db.collection('staff_evidence').find({ institution: B.institution, action: { $regex: '^ritual\\.' }, outcome: 'denied', reason: { $ne: 'priest_unavailable_elsewhere' } }).toArray();
   assert.ok(foreign.length >= 5 && foreign.every(e => e.detail?.crossTenant && !e.record), JSON.stringify(foreign.map(e => e.reason)));
+});
+await check('cross-temple: one priest assigned at A and B to overlapping rituals at the same moment (six rounds): exactly one each round, no overlap stored', async () => {
+  for (let round = 0; round < 6; round++) {
+    const d = day(60 + round);
+    const a = await once(d, '07:00'), b = await once(d, '07:30', S.kumkum.id, 'leadB');
+    const all = settle(await Promise.allSettled([m.assign('leadA', { occurrence: a.id, priest: 'syn-priest-1', requestKey: key('asg') }), m.assign('leadB', { occurrence: b.id, priest: 'syn-priest-1', requestKey: key('asg') })]));
+    assert.equal(all.ok.length, 1, `round ${round}: ` + all.errors.join(','));
+    assert.ok(all.errors.every(e => e === 'priest_unavailable_elsewhere' || e === 'concurrent_change_retry'), all.errors.join(','));
+    const fence = await db.collection(C.ritualPriestDays).findOne({ key: 'syn-priest-1:' + d });
+    assert.equal(fence!.slots.length, 1, 'one slot in the shared priest-day fence');
+  }
+  const list = await db.collection(C.ritualOccurrences).find({ priestId: 'syn-priest-1', status: 'scheduled' }).toArray();
+  let clashes = 0;
+  for (const x of list) for (const y of list) if (x.id < y.id && Date.parse(x.startsAt) < Date.parse(y.endsAt) && Date.parse(y.startsAt) < Date.parse(x.endsAt)) clashes++;
+  assert.equal(clashes, 0, 'no overlap across temples');
+});
+await check('notifications: concurrent replays of one assignment create one notification per channel; concurrent delivery runs send each once', async () => {
+  const o = await once(day(70), '18:00', S.archane.id, 'leadA', '30');
+  const k = key('asg');
+  const all = settle(await Promise.allSettled([1, 2, 3, 4].map(() => m.assign('leadA', { occurrence: o.id, priest: 'syn-priest-2', requestKey: k }))));
+  assert.ok(all.ok.length >= 1, all.errors.join(','));
+  assert.deepEqual((await db.collection(C.ritualNotifications).find({ occurrenceId: o.id }).toArray()).map(n => n.channel).sort(), ['in-app', 'sms']);
+  const indexes = await db.collection(C.ritualNotifications).indexes();
+  assert.ok(indexes.some(i => i.unique && JSON.stringify(i.key) === JSON.stringify({ dedupeKey: 1 })), 'unique dedupe key');
+  const before = delivery.calls;
+  const runs = await Promise.all([m.deliver(), m.deliver(), m.deliver()]);
+  const sent = runs.reduce((t, r) => t + r.sent, 0);
+  assert.equal(sent, await db.collection(C.ritualNotifications).countDocuments({ channel: 'sms', status: 'sent' }));
+  assert.equal(delivery.calls - before, sent, 'each message claimed and sent once');
+  assert.equal(await db.collection(C.ritualNotifications).countDocuments({ channel: 'sms', status: { $ne: 'sent' } }), 0);
+});
+await check('cancellation settled concurrently against MongoDB ticketing stores: slot closed once, one refund per paid order, impact complete', async () => {
+  const d = day(80);
+  const o = await once(d, '07:00');
+  const now = new Date().toISOString();
+  const slotId = randomUUID();
+  await db.collection('ticketing_slots').insertOne({ id: slotId, institution: A.institution, jurisdiction: A.jurisdiction, itemId: S.rudra.id, kind: 'seva', date: d, start: '07:00', end: '08:00',
+    startsAt: new Date(Date.parse(d + 'T01:30:00Z')).toISOString(), capacity: 10, held: 0, booked: 3, status: 'open', version: 1, createdBy: 'syn-executive-officer', createdAt: now, updatedAt: now } as never);
+  const orders = [1, 2, 3].map(i => ({ id: randomUUID(), receiptId: randomUUID(), amount: 15000 * i }));
+  for (const [i, x] of orders.entries()) {
+    await db.collection('ticketing_orders').insertOne({ id: x.id, institution: A.institution, jurisdiction: A.jurisdiction, holdId: randomUUID(), slotId, itemId: S.rudra.id, amountMinor: x.amount, currency: 'INR',
+      status: 'paid', createdBy: 'syn-cashier', createdAt: now, expiresAt: now, updatedAt: now, bookingId: randomUUID(), receiptId: x.receiptId, counter: 'syn-counter-01', shift: 'synthetic', service: 'seva' } as never);
+    await db.collection('ticketing_receipts').insertOne({ id: x.receiptId, institution: A.institution, jurisdiction: A.jurisdiction, bookingId: randomUUID(), orderId: x.id, registryCode: 'SYN-A', templeName: 'Synthetic Temple A',
+      series: 'SYN', seq: 9000 + i, number: 'SYN/RCPT/' + (9000 + i), qr: 'synthetic', issuedAt: now, quantity: i + 1, unitAmountMinor: 15000, totalMinor: x.amount, offeringName: 'Rudrabhisheka (synthetic)', kind: 'seva', slot: {} } as never);
+  }
+  const c = await m.cancel('leadA', { occurrence: o.id, requestKey: key('cnl'), category: 'temple-closure', reason: 'Synthetic closure with bookings' });
+  assert.equal(c.occurrence.impact!.state, 'complete', JSON.stringify(c.occurrence.impact));
+  // A crash after the refund requests is simulated by marking the impact pending again; six settles and two sweeps race.
+  await db.collection(C.ritualOccurrences).updateOne({ id: o.id }, { $set: { impactPending: true } });
+  const raced = settle(await Promise.allSettled([...Array.from({ length: 6 }, () => m.settle(o.id)), m.sweep(), m.sweep()]));
+  assert.ok(raced.errors.every(e => e === 'concurrent_change_retry' || /WriteConflict|TransientTransaction/.test(e)), raced.errors.join(','));
+  for (const x of orders) assert.equal(await db.collection('ticketing_refunds').countDocuments({ orderId: x.id }), 1, 'one refund per order');
+  assert.equal((await db.collection('ticketing_slots').findOne({ id: slotId }))!.status, 'closed');
+  assert.equal(await db.collection('staff_evidence').countDocuments({ action: 'ticketing.slot.update', record: slotId, 'detail.source': 'ritual.cancellation' }), 1, 'slot closed once');
+  const after = await db.collection(C.ritualOccurrences).findOne({ id: o.id });
+  assert.equal(after!.impactPending, undefined); assert.ok(after!.impact.orders.every((x: { outcome: string }) => ['refund_exists', 'refund_requested'].includes(x.outcome)));
+  const rec = await m.reconciliation('leadA', { from: d, to: d });
+  assert.equal(rec.rows.length, 1); assert.equal(rec.totals.orders, 3); assert.equal(rec.totals.pending, 3); assert.deepEqual(rec.rows[0].exceptions, []);
 });
 await check('evidence chain verifies; every ritual write has its allowed event; the seva catalogue is unchanged', async () => {
   const events = await evidence.all();
