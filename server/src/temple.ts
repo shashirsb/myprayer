@@ -35,7 +35,9 @@ export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: bool
   // Temple property and lease revenue (module 9).
   estate?: boolean;
   // Devotee support and grievances (module 10).
-  grievances?: boolean };
+  grievances?: boolean;
+  // Calendar and ritual fulfilment (module 11).
+  rituals?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -87,6 +89,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   ] });
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'meal', href: '/temple/stores', match: ['/temple/stores'] });
   if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'devices', href: '/temple/assets', match: ['/temple/assets'] });
+  if (caps.rituals) nav.push({ id: 'rituals', label: 'Ritual calendar', icon: 'calendar', href: '/temple/rituals', match: ['/temple/rituals'] });
   if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'finance', href: '/temple/estate', match: ['/temple/estate'] });
   if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'identity', href: '/temple/grievances', match: ['/temple/grievances'] });
   if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
@@ -158,6 +161,10 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   if (caps.assets) {
     cards.push({ id: 'assets', href: '/temple/assets', title: 'Assets and maintenance', description: 'Fixed asset register, custody, independent verification, faults, work orders and sign-off.', icon: 'devices' });
     steps.push(['/temple/assets', 'Look after assets', 'Register an asset, assign its custodian, verify it, and report faults for repair and sign-off.']);
+  }
+  if (caps.rituals) {
+    cards.push({ id: 'rituals', href: '/temple/rituals', title: 'Ritual calendar', description: 'Seva occurrences and recurrences, temple blackout days, priest assignment without overlaps, fulfilment and cancellation.', icon: 'calendar' });
+    steps.push(['/temple/rituals', 'Run the ritual calendar', 'Schedule an approved seva, assign a priest, and record it as performed or cancel it with a reason.']);
   }
   if (caps.estate) {
     cards.push({ id: 'estate', href: '/temple/estate', title: 'Property and leases', description: 'Temple property register, leases with independent approval, monthly rent demands, receipts and arrears.', icon: 'finance' });

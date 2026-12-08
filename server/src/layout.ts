@@ -30,6 +30,7 @@ const paths: Record<string, string> = {
   policy: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4',
   bed: 'M3 18V7M3 13h18v5M21 18v-5a3 3 0 0 0-3-3h-7v3M7 11a1.5 1.5 0 1 0 0-.01',
   meal: 'M4 13h16a8 8 0 0 1-16 0zM12 5v3M8 6v2M16 6v2M3 21h18',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h2M14 14h2M8 17h2',
 };
 export const icon = (name: string, size = 20) => `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${paths[name] ?? paths.modules}"/></svg>`;
 

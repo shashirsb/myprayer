@@ -6,6 +6,7 @@ import { bookingUrl, couponUrl, prasadaUrl } from './hospitality-view.ts';
 import { assetUrl, workOrderUrl } from './assets-pages.ts';
 import { demandUrl, leaseUrl, propertyUrl } from './estate-pages.ts';
 import { grievanceUrl } from './grievance-pages.ts';
+import { blackoutsUrl, occurrenceUrl, seriesUrl } from './rituals-pages.ts';
 
 export const housekeepingUrl = '/temple/accommodation/housekeeping';
 export const taskUrl = (id: string) => housekeepingUrl + '/tasks/' + encodeURIComponent(id);
@@ -102,6 +103,13 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/grievances/cases/notes': async (h, s, b) => { const r = await h.grievances.addNote(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: grievanceUrl(r.case.id) }); },
   '/v1/grievances/cases/respond': async (h, s, b) => { const r = await h.grievances.respond(s, b); return ok(200, { ...r, drawerUrl: grievanceUrl(r.case.id) }); },
   '/v1/grievances/cases/resolve': async (h, s, b) => { const r = await h.grievances.resolve(s, b); return ok(200, { ...r, drawerUrl: grievanceUrl(r.case.id) }); },
+  // Calendar and ritual fulfilment (module 11)
+  '/v1/rituals/occurrences': async (h, s, b) => { const r = await h.rituals.schedule(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: r.occurrences.length === 1 ? occurrenceUrl(r.occurrences[0].id) : seriesUrl(r.series.id) }); },
+  '/v1/rituals/assign': async (h, s, b) => { const r = await h.rituals.assign(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/fulfil': async (h, s, b) => { const r = await h.rituals.fulfil(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/cancel': async (h, s, b) => { const r = await h.rituals.cancel(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/blackouts': async (h, s, b) => { const r = await h.rituals.declareBlackout(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: blackoutsUrl }); },
+  '/v1/rituals/blackouts/lift': async (h, s, b) => { const r = await h.rituals.liftBlackout(s, b); return ok(200, { ...r, drawerUrl: blackoutsUrl }); },
   // Pilot rules (Ministry)
   '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/review': async (h, s, b) => { const v = await h.rules.review(s, b); return ok(200, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },

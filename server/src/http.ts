@@ -58,6 +58,8 @@ import { estateMinistryPage, estateTemplePage } from './estate-pages.ts';
 import { grievancePolicy } from './grievance-policy.ts';
 import { grievanceMinistryPage, grievanceTemplePage, ministryGrievancesUrl } from './grievance-pages.ts';
 import { grievancePublicPage, publicCsp } from './grievance-public.ts';
+import { ritualsPolicy } from './rituals-policy.ts';
+import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
 import { accommodationPage, accommodationSetupDrawer, accommodationUrl, bookingDrawer, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, newBookingDrawer, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
@@ -231,6 +233,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       estate: !!hospitality && has(...estatePolicy.permissions.read),
       // Devotee grievances (mirrors src/grievances.ts overview: help desk, grievance officers, support readers and temple oversight).
       grievances: !!hospitality && has(grievancePolicy.permissions.route, grievancePolicy.permissions.resolve, ...grievancePolicy.permissions.detail, ...grievancePolicy.permissions.oversight),
+      // Calendar and ritual fulfilment (mirrors src/rituals.ts overview: calendar readers, or assigned rituals only).
+      rituals: !!hospitality && has(...ritualsPolicy.permissions.read, ...ritualsPolicy.permissions.assigned),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
     return { active, caps, groups, name: record?.name ?? active.institution };
@@ -248,6 +252,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       assets: !!hospitality && active.permissions.some(p => assetsPolicy.permissions.ministry.includes(p)),
       estate: !!hospitality && active.permissions.some(p => estatePolicy.permissions.ministry.includes(p)),
       grievances: !!hospitality && active.permissions.some(p => [...grievancePolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
+      rituals: !!hospitality && active.permissions.some(p => ritualsPolicy.permissions.ministry.includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
@@ -572,6 +577,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (hospitality && a === 'rituals' && caps.rituals && !d) {
+          const routed = await ritualsTemplePage(hospitality.rituals, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (hospitality && a === 'estate' && caps.estate && !d) {
           const routed = await estateTemplePage(hospitality.estate, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
           if (!routed) return notFound();
@@ -728,6 +738,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (a === 'rituals' && !d) {
+          if (!hospitality || !caps.rituals) return notFound();
+          const routed = await ritualsMinistryPage(hospitality.rituals, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (a === 'estate' && !d) {
           if (!hospitality || !caps.estate) return notFound();
           const routed = await estateMinistryPage(hospitality.estate, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
@@ -791,6 +807,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const trace = ref ? traceFund(read.visible, ref) : null;
         if (path === '/v1/audit/funds') return trace ? respond(res, 200, { chainOk: read.chain.ok, trace }) : respond(res, 404, { error: 'not_found' });
         return html(res, await auditShell(session, req.url ?? path, fundsLineagePage(read.active!.institution, read.chain.ok, trace, ref)), ref && !trace ? 404 : 200);
+      }
+      // Calendar and ritual fulfilment JSON reads (the service authorizes and scopes).
+      if (req.method === 'GET' && hospitality && (path === '/v1/rituals' || path === '/v1/rituals/occurrence' || path === '/v1/rituals/series' || path === '/v1/ministry/rituals' || path === '/v1/ministry/rituals/temple')) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        if (path === '/v1/rituals') { const { place: _place, ...v } = await hospitality.rituals.overview(session, { from: q.get('from') ?? undefined, days: q.get('days') ?? undefined }); return respond(res, 200, v); }
+        if (path === '/v1/rituals/occurrence') return respond(res, 200, await hospitality.rituals.occurrence(session, q.get('id') ?? ''));
+        if (path === '/v1/rituals/series') return respond(res, 200, await hospitality.rituals.series(session, q.get('id') ?? ''));
+        if (path === '/v1/ministry/rituals') return respond(res, 200, await hospitality.rituals.ministryView(session));
+        return respond(res, 200, await hospitality.rituals.ministryTemple(session, q.get('temple') ?? ''));
       }
       // Temple property and lease revenue JSON reads (the service authorizes and scopes).
       if (req.method === 'GET' && hospitality && (path === '/v1/grievances' || path === '/v1/grievances/case' || path === '/v1/ministry/grievances' || path === '/v1/ministry/grievances/case')) {

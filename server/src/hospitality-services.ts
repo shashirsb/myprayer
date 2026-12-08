@@ -21,6 +21,8 @@ import { makeStores } from './stores.ts';
 import { makeAssets } from './assets.ts';
 import { makeEstate } from './estate.ts';
 import { makeGrievances } from './grievances.ts';
+import { makeRituals } from './rituals.ts';
+import type { RitualCatalogue } from './rituals.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
 import type { EvidenceEvent } from './evidence.ts';
@@ -43,6 +45,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   images?: ObjectStore; workforce?: Workforce;
   // Module 10 (devotee grievances): key for the private status access codes (32 bytes; development may pass a per-process key).
   grievanceKey?: Buffer;
+  // Module 11 (calendar and ritual fulfilment): read-only access to the temple's seva catalogue (the priests come from `workforce`).
+  catalogue?: RitualCatalogue;
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -73,6 +77,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     estate: makeEstate(store, access, base),
     // Module 10: devotee complaints, triage and assignment, responses and resolution, Ministry overdue oversight (src/grievances.ts).
     grievances,
+    // Module 11: seva occurrences, temple blackout dates, priest assignment and fulfilment (src/rituals.ts).
+    rituals: makeRituals(store, access, base),
     online,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
