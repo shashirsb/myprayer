@@ -5,12 +5,15 @@
 // the version it read, so two concurrent bookings of the last room cannot both succeed.
 import type { EvidenceInput } from './evidence.ts';
 import type { ModuleState } from './registry.ts';
+import type { InstAffiliate, InstAnimal, InstApplication, InstCard, InstCourse, InstEnrolment, InstFeed, InstHall, InstHallDay, InstProduce, InstProgramme, InstPublication, InstScheme, InstSession, InstSponsorship } from './institutional-store.ts';
 
 // 'grievances' (module 10) reuses the same per-temple, two-person Ministry enablement; it has no rates, payments or journal.
 // 'rituals' (module 11, calendar and ritual fulfilment) uses the same gate; production activation needs every CR rule decided by the department.
 // 'sanitation' (module 12, cleanliness and sanitation) uses the same gate; production activation needs every SN rule decided by the department.
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
-export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance'] as const;
+// Module 19 (Institutional Extensions) adds six opt-in capabilities on the same gate: 'mantapa', 'publications', 'education', 'goshala', 'scholarships'
+// and 'affiliates'; production activation needs every IN rule decided by the department.
+export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -720,6 +723,9 @@ export type Kinds = {
   staffOrg: StaffOrg; staffDelegations: StaffDelegation; staffWorkers: StaffWorker; staffShifts: StaffShift; staffAttendance: StaffAttendance; staffPayroll: StaffPayrollExport; staffBudgets: StaffBudget;
   festivals: Festival; festivalShifts: FestivalShift; festivalStaffDays: FestivalStaffDay; festivalCounts: FestivalCount; festivalActions: FestivalAction; festivalIncidents: FestivalIncident;
   festivalNotices: FestivalNotice; festivalRequests: FestivalRequest; festivalDepartures: FestivalDeparture; festivalReviews: FestivalReview;
+  instHalls: InstHall; instHallDays: InstHallDay; instProgrammes: InstProgramme; instPublications: InstPublication; instCourses: InstCourse; instEnrolments: InstEnrolment; instSessions: InstSession;
+  instAnimals: InstAnimal; instFeed: InstFeed; instProduce: InstProduce; instSponsorships: InstSponsorship; instSchemes: InstScheme; instApplications: InstApplication; instAffiliates: InstAffiliate;
+  instCards: InstCard; instJournal: HospitalityJournalEntry;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -738,6 +744,8 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   staffOrg: 'id', staffDelegations: 'id', staffWorkers: 'id', staffShifts: 'id', staffAttendance: 'id', staffPayroll: 'id', staffBudgets: 'id',
   festivals: 'id', festivalShifts: 'id', festivalStaffDays: 'key', festivalCounts: 'id', festivalActions: 'id', festivalIncidents: 'id', festivalNotices: 'id', festivalRequests: 'id',
   festivalDepartures: 'key', festivalReviews: 'id',
+  instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
+  instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -846,6 +854,25 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   festivalRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   festivalDepartures: [['key']],
   festivalReviews: [['id'], ['festivalId'], ['institution', 'requestKey']],
+  // Module 19: numbers and request keys per temple; hall and course codes, animal tags, scheme codes and affiliate codes per temple; one booking document per hall and
+  // day; one class session per course and day; one feed and produce log per shed, day and item or kind; one student per course and one applicant per scheme and year;
+  // one open draft and one current published card per source; one journal entry per business event per temple.
+  instHalls: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
+  instHallDays: [['key']],
+  instProgrammes: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  instPublications: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  instCourses: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
+  instEnrolments: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['courseId', 'studentKey', 'live']],
+  instSessions: [['key']],
+  instAnimals: [['id'], ['institution', 'tag'], ['institution', 'number'], ['institution', 'requestKey']],
+  instFeed: [['key']],
+  instProduce: [['key']],
+  instSponsorships: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  instSchemes: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
+  instApplications: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['schemeId', 'applicantKey', 'year']],
+  instAffiliates: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
+  instCards: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['sourceId', 'current'], ['sourceId', 'draftOpen']],
+  instJournal: [['id'], ['institution', 'sourceKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

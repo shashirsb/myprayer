@@ -36,6 +36,13 @@ import type { DeviceStore } from './devices.ts';
 import type { PrinterAdapter } from './printer-adapter.ts';
 import type { RefundProvider } from './refund-provider.ts';
 import type { PayoutProvider, PayoutSeam, SmsProvider } from './sanitation-simulators.ts';
+import { makeContext as makeInstitutionalContext, makeInstitutional } from './institutional.ts';
+import type { InstitutionalOptions } from './institutional.ts';
+import { makeMantapa } from './institutional-mantapa.ts';
+import { makeContent } from './institutional-content.ts';
+import { makeEducation } from './institutional-education.ts';
+import { makeGoshala } from './institutional-goshala.ts';
+import { makeScholarships } from './institutional-scholarships.ts';
 import { makeSanitationContracts } from './sanitation-contracts.ts';
 import { makeSanitationSensors } from './sanitation-sensors.ts';
 import { makeSanitationStock } from './sanitation-stock.ts';
@@ -64,6 +71,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   // Module 11: the link to devotee seva bookings and the existing refund workflow (cancellations close slots and request refunds), and the
   // outbound notification delivery adapter (development: the local test delivery; production has none configured, so only in-app).
   ritualBookings?: RitualBookingLink; ritualDelivery?: RitualDelivery;
+  // Module 19 (institutional extensions): the simulated scholarship payout rail and link checker (development and tests: built-in simulators; none in production).
+  institutionalPayout?: InstitutionalOptions['payout']; institutionalLinkCheck?: InstitutionalOptions['linkCheck'];
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -90,6 +99,11 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const festival = makeFestival(store, access, { ...base, delivery: options.ritualDelivery });
   const festivalOps = makeFestivalOps(festival.ctx);
   const festivalReview = makeFestivalReview(festival.ctx);
+  // Module 19: Institutional Extensions (kalyana mantapa, publications and media, religious education, goshala, scholarships, affiliated institutions, public cards).
+  const institutionalContext = makeInstitutionalContext(store, access, { ...base, payout: options.institutionalPayout, linkCheck: options.institutionalLinkCheck });
+  const institutional = makeInstitutional(institutionalContext);
+  const mantapa = makeMantapa(institutionalContext), content = makeContent(institutionalContext), education = makeEducation(institutionalContext);
+  const goshala = makeGoshala(institutionalContext), scholarships = makeScholarships(institutionalContext);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
     accommodation, prasada, payments, guestIds,
@@ -114,6 +128,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     governance, staffing,
     // Module 13: Festival Control.
     festival, festivalOps, festivalReview,
+    // Module 19: Institutional Extensions.
+    institutional, mantapa, content, education, goshala, scholarships,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
@@ -125,7 +141,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const sanitationPayouts = await sanitationContracts.sweep();
       const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep() };
       const festivalWork = await festivalOps.sweep();
-      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork };
+      const institutionalWork = await institutional.sweep();
+      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, institutional: institutionalWork };
     },
   };
 }

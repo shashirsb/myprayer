@@ -5,6 +5,7 @@ import { AccessError } from './access.ts';
 import { bookingUrl, couponUrl, prasadaUrl } from './hospitality-view.ts';
 import { assetUrl, workOrderUrl } from './assets-pages.ts';
 import { demandUrl, leaseUrl, propertyUrl } from './estate-pages.ts';
+import { institutionalRoutes } from './institutional-http.ts';
 import { grievanceUrl } from './grievance-pages.ts';
 export const staffUrl = '/temple/staffing';
 import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
@@ -36,6 +37,7 @@ type Handler = (h: HospitalityServices, session: string, body: Body) => Promise<
 const ok = (status: number, body: Record<string, unknown>): Reply => ({ status, body });
 
 export const hospitalityRoutes: Record<string, Handler> = {
+  ...institutionalRoutes,
   // Housekeeping
   '/v1/accommodation/rooms': async (h, s, b) => ok(201, { room: await h.housekeeping.registerRoom(s, b), drawerUrl: housekeepingUrl }),
   '/v1/housekeeping/tasks/assign': async (h, s, b) => { const task = await h.housekeeping.assign(s, b); return ok(200, { task, drawerUrl: taskUrl(task.id) }); },
