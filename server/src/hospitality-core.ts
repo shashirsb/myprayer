@@ -15,6 +15,7 @@ import { departmental, ritualRuleIds } from './rituals-policy.ts';
 import { sanitationRuleIds } from './sanitation-policy.ts';
 import { governanceRuleIds } from './governance-policy.ts';
 import { festivalRuleIds } from './festival-policy.ts';
+import { amenityRuleIds } from './amenities-policy.ts';
 import { heritageRuleIds } from './heritage-policy.ts';
 import type { HospitalityModule, HospitalityStore, HospitalityTx, ModuleChange, ModuleSetting, RateRevision, RecordedPayment } from './hospitality-store.ts';
 import { moduleStates } from './registry.ts';
@@ -170,6 +171,12 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
             const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
             const missing = festivalRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
             if (missing.length) throw new FundRefusal('festival_rules_pending', 409, { missing: missing.join(',') });
+          }
+          // Pilgrim Amenities (module 14): every AM rule needs a departmental (non-synthetic) approved version for the temple's district.
+          if (options.production && change.to === 'active' && change.module === 'amenities') {
+            const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
+            const missing = amenityRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
+            if (missing.length) throw new FundRefusal('amenity_rules_pending', 409, { missing: missing.join(',') });
           }
           // Jewellery & Heritage (module 15): every JH rule needs a departmental (non-synthetic) approved version for the temple's district.
           if (options.production && change.to === 'active' && change.module === 'heritage') {
