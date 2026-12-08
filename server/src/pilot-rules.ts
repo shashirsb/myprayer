@@ -16,15 +16,17 @@ import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
 import { hospitalityPending } from './hospitality-policy.ts';
 import { ritualsPending, validateRitualParameters } from './rituals-policy.ts';
+import { sanitationPending, validateSanitationParameters } from './sanitation-policy.ts';
 import type { HospitalityStore, PilotRuleVersion } from './hospitality-store.ts';
 import { grantedPermissions } from './roles.ts';
 import { istDay } from './settlement.ts';
 
-// Rule families on the same path: HX (accommodation and prasada, module 6) and CR (calendar and ritual fulfilment, module 11).
-export type RuleFamily = 'HX' | 'CR';
-const families: Record<RuleFamily, { id: string; rule: string }[]> = { HX: hospitalityPending, CR: ritualsPending };
-export const familyOf = (rule: string): RuleFamily => rule.startsWith('CR-') ? 'CR' : 'HX';
-export const pilotRuleIds = [...hospitalityPending, ...ritualsPending].map(r => r.id);
+// Rule families on the same path: HX (accommodation and prasada, module 6), CR (calendar and ritual fulfilment, module 11) and SN
+// (cleanliness and sanitation, module 12).
+export type RuleFamily = 'HX' | 'CR' | 'SN';
+const families: Record<RuleFamily, { id: string; rule: string }[]> = { HX: hospitalityPending, CR: ritualsPending, SN: sanitationPending };
+export const familyOf = (rule: string): RuleFamily => rule.startsWith('CR-') ? 'CR' : rule.startsWith('SN-') ? 'SN' : 'HX';
+export const pilotRuleIds = [...hospitalityPending, ...ritualsPending, ...sanitationPending].map(r => r.id);
 const scopeKeyOf = (stateScope: string, jurisdiction: string) => stateScope + '|' + jurisdiction;
 // Form values arrive as strings: "true"/"false" become booleans and plain whole numbers become numbers.
 const paramValue = (v: unknown) => v === 'true' || v === 'false' ? v === 'true' : typeof v === 'string' && /^\d{1,6}$/.test(v) ? Number(v) : typeof v === 'string' ? v.slice(0, 120) : typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'boolean' ? v
@@ -76,7 +78,7 @@ export function makePilotRules(store: HospitalityStore, access: FundAccess, opti
       const scope = scopeOf(op, { jurisdiction: query.jurisdiction ?? undefined });
       const readable = a && ['registry.propose', 'registry.approve', 'oversight.state.read', 'oversight.jurisdiction.read'].some(p => grantedPermissions(a).includes(p));
       if (!scope || !readable) return core.refuse(op, 'permission_denied', 403);
-      const family = query.family === 'CR' ? 'CR' as const : 'HX' as const;
+      const family: RuleFamily = query.family === 'CR' || query.family === 'SN' ? query.family : 'HX';
       const rules = await ruleStatus(store, scope.stateScope, scope.jurisdiction, family);
       await store.record(event(op, 'allowed', scope.stateScope, { scopeJurisdiction: scope.jurisdiction, family, approved: rules.filter(r => r.approved).length }));
       return { scope, rules, personId: op.actor.personId, can: { propose: grantedPermissions(a!).includes(P.propose), review: grantedPermissions(a!).includes(P.review), decide: grantedPermissions(a!).includes(P.decide) } };
@@ -89,8 +91,9 @@ export function makePilotRules(store: HospitalityStore, access: FundAccess, opti
       await permit(op, P.propose, { id: scope.stateScope, jurisdiction: scope.jurisdiction }, rule ?? undefined);
       const ruleText = text(body.text, 20, 1200), reason = text(body.reason, 5, 250);
       const rawParams = body.parameters && typeof body.parameters === 'object' && !Array.isArray(body.parameters) ? body.parameters as Record<string, unknown> : {};
-      // CR rules carry typed parameters (src/rituals-policy.ts): every parameter of the rule is validated and stored, defaults filled in.
-      const typed = rule && familyOf(rule) === 'CR' ? validateRitualParameters(rule, rawParams) : null;
+      // CR and SN rules carry typed parameters (src/rituals-policy.ts, src/sanitation-policy.ts): every parameter of the rule is validated and
+      // stored, defaults filled in.
+      const typed = rule && familyOf(rule) === 'CR' ? validateRitualParameters(rule, rawParams) : rule && familyOf(rule) === 'SN' ? validateSanitationParameters(rule, rawParams) : null;
       const parameters = (typed && 'parameters' in typed ? typed.parameters
         : Object.fromEntries(Object.entries(rawParams).slice(0, 20).map(([k, v]) => [k.slice(0, 40), paramValue(v)]).filter(([, v]) => v !== undefined))) as PilotRuleVersion['parameters'];
       const invalid = !rule ? 'invalid_rule' : !ruleText ? 'rule_text_required' : !reason ? 'reason_required' : typed && 'error' in typed ? typed.error : null;

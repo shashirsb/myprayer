@@ -34,7 +34,8 @@ export async function unreadyTonight(reader: Pick<HospitalityTx, 'find' | 'get'>
   if (!rooms.length) return 0;
   let unheld = 0;
   for (const r of rooms) {
-    if (r.status === 'ready') continue;
+    // A ready room on a sanitation hold (module 12, SN-10) cannot be checked into today, so it is not sold for tonight either.
+    if (r.status === 'ready' && !r.sanitationHold) continue;
     if (r.status === 'out_of_service' && r.outOfService?.nights.includes(today)) continue;
     if (r.status === 'occupied' && r.bookingId) {
       const b = await reader.get('bookings', r.bookingId);
@@ -48,12 +49,14 @@ export async function unreadyTonight(reader: Pick<HospitalityTx, 'find' | 'get'>
 export async function occupyRooms(tx: HospitalityTx, booking: RoomBooking, labels: string[], by: string, at: string) {
   const rooms = (await tx.find('rooms', { roomTypeId: booking.roomTypeId })).sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
   if (!rooms.length) return null;
-  const ready = rooms.filter(r => r.status === 'ready');
+  // Rooms on a sanitation hold (module 12, SN-10) are not ready for a guest.
+  const ready = rooms.filter(r => r.status === 'ready' && !r.sanitationHold);
   const chosen = labels.length ? labels.map(l => rooms.find(r => r.label === l)) : ready.slice(0, booking.rooms);
   if (labels.length && labels.length !== booking.rooms) throw new Refusal('room_count_mismatch', 409, { rooms: booking.rooms, labels: labels.length });
   if (chosen.some(r => !r) ) throw new Refusal('room_not_found', 409);
-  const notReady = chosen.filter(r => r!.status !== 'ready');
-  if (chosen.length < booking.rooms || notReady.length) throw new Refusal('room_not_ready', 409, { ready: ready.length, needed: booking.rooms, ...(notReady.length ? { status: notReady[0]!.status } : {}) });
+  const notReady = chosen.filter(r => r!.status !== 'ready' || r!.sanitationHold);
+  if (chosen.length < booking.rooms || notReady.length) throw new Refusal('room_not_ready', 409, { ready: ready.length, needed: booking.rooms,
+    ...(notReady.length ? { status: notReady[0]!.sanitationHold ? 'sanitation_hold' : notReady[0]!.status } : {}) });
   for (const r of chosen) {
     if (!await tx.update('rooms', r!.id, { version: r!.version, status: 'ready' }, { status: 'occupied', bookingId: booking.id, version: r!.version + 1,
       history: [...r!.history, entry(by, at, 'occupied', { booking: booking.number })] })) throw new Retry();
@@ -193,6 +196,8 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
       return guarded(op, place, room.id, async tx => {
         const fresh = (await tx.get('rooms', room.id))!;
         if (fresh.status === 'ready') throw new Refusal('room_already_ready', 409);
+        // An open critical sanitation finding in the room's accommodation area (module 12, SN-10) keeps it out of use until reinspection.
+        if (fresh.sanitationHold) throw new Refusal('sanitation_hold', 409, { round: fresh.sanitationHold.roundNumber, area: fresh.sanitationHold.areaCode });
         if (fresh.status !== 'inspection') throw new Refusal('room_not_inspected', 409, { status: fresh.status });
         const tasks = (await tx.find('tasks', { roomId: fresh.id })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
         const open = tasks.filter(t => !['passed', 'resolved', 'cancelled'].includes(t.status));

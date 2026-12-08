@@ -60,6 +60,8 @@ import { grievanceMinistryPage, grievanceTemplePage, ministryGrievancesUrl } fro
 import { grievancePublicPage, publicCsp } from './grievance-public.ts';
 import { ritualsPolicy } from './rituals-policy.ts';
 import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
+import { sanitationPolicy } from './sanitation-policy.ts';
+import { actionUrl as sanitationActionUrl, roundUrl as sanitationRoundUrl, sanitationMinistryPage, sanitationTemplePage } from './sanitation-pages.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
 import { accommodationPage, accommodationSetupDrawer, accommodationUrl, bookingDrawer, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, newBookingDrawer, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
@@ -235,6 +237,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       grievances: !!hospitality && has(grievancePolicy.permissions.route, grievancePolicy.permissions.resolve, ...grievancePolicy.permissions.detail, ...grievancePolicy.permissions.oversight),
       // Calendar and ritual fulfilment (mirrors src/rituals.ts overview: calendar readers, or assigned rituals only).
       rituals: !!hospitality && has(...ritualsPolicy.permissions.read, ...ritualsPolicy.permissions.assigned),
+      // Cleanliness and sanitation (mirrors src/sanitation.ts overview: readers, assigned cleaners and action owners, checklist approvers).
+      sanitation: !!hospitality && has(...sanitationPolicy.permissions.read, ...sanitationPolicy.permissions.assigned, sanitationPolicy.permissions.approveChecklist),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
     return { active, caps, groups, name: record?.name ?? active.institution };
@@ -253,6 +257,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       estate: !!hospitality && active.permissions.some(p => estatePolicy.permissions.ministry.includes(p)),
       grievances: !!hospitality && active.permissions.some(p => [...grievancePolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       rituals: !!hospitality && active.permissions.some(p => [...ritualsPolicy.permissions.ministry, ritualsPolicy.permissions.sourcePropose, ritualsPolicy.permissions.sourceApprove, ritualsPolicy.permissions.utsavaApprove].includes(p)),
+      sanitation: !!hospitality && active.permissions.some(p => [...sanitationPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
@@ -371,6 +376,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       // Asset evidence photos (private; the service authorizes and audits each read: temple readers and the order's assignee only).
       if (req.method === 'GET' && hospitality && /^\/temple\/assets\/evidence\/[^/]+$/.test(path ?? '')) {
         const image = await hospitality.assets.readEvidence(session, decodeURIComponent(path!.split('/')[4]));
+        res.writeHead(200, { 'content-type': image.contentType, 'content-length': image.body.length, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
+          'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox" });
+        return res.end(image.body);
+      }
+      // Sanitation evidence photos (private; the service authorizes and audits each read: temple readers, the round's cleaner, the action owner).
+      if (req.method === 'GET' && hospitality && /^\/temple\/sanitation\/evidence\/[^/]+$/.test(path ?? '')) {
+        const image = await hospitality.sanitation.readEvidence(session, decodeURIComponent(path!.split('/')[4]));
         res.writeHead(200, { 'content-type': image.contentType, 'content-length': image.body.length, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
           'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox" });
         return res.end(image.body);
@@ -585,6 +597,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (hospitality && a === 'sanitation' && caps.sanitation && !d) {
+          const routed = await sanitationTemplePage(hospitality.sanitation, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer, routed.scripts);
+        }
         if (hospitality && a === 'estate' && caps.estate && !d) {
           const routed = await estateTemplePage(hospitality.estate, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
           if (!routed) return notFound();
@@ -747,6 +764,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (a === 'sanitation' && !d) {
+          if (!hospitality || !caps.sanitation) return notFound();
+          const routed = await sanitationMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (a === 'estate' && !d) {
           if (!hospitality || !caps.estate) return notFound();
           const routed = await estateMinistryPage(hospitality.estate, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
@@ -812,6 +835,22 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return html(res, await auditShell(session, req.url ?? path, fundsLineagePage(read.active!.institution, read.chain.ok, trace, ref)), ref && !trace ? 404 : 200);
       }
       // Calendar and ritual fulfilment JSON reads (the service authorizes and scopes).
+      // Cleanliness and sanitation reads (JSON; the services authorize and audit each read).
+      if (req.method === 'GET' && hospitality && path?.startsWith('/v1/sanitation') || req.method === 'GET' && hospitality && path?.startsWith('/v1/ministry/sanitation')) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        const sn = hospitality!.sanitation;
+        if (path === '/v1/sanitation') { const { place: _place, ...v } = await sn.overview(session, { from: q.get('from') ?? undefined, days: q.get('days') ?? undefined }); return respond(res, 200, v); }
+        if (path === '/v1/sanitation/round') return respond(res, 200, await sn.round(session, q.get('id') ?? ''));
+        if (path === '/v1/sanitation/action') return respond(res, 200, await sn.action(session, q.get('id') ?? ''));
+        if (path === '/v1/sanitation/area') return respond(res, 200, await sn.area(session, q.get('id') ?? ''));
+        if (path === '/v1/sanitation/checklist') return respond(res, 200, await sn.checklist(session, q.get('id') ?? ''));
+        if (path === '/v1/sanitation/choices') return respond(res, 200, await sn.choices(session));
+        if (path === '/v1/sanitation/notifications') return respond(res, 200, await sn.notifications(session));
+        if (path === '/v1/sanitation/report') return respond(res, 200, await sn.report(session, { from: q.get('from'), to: q.get('to') }));
+        if (path === '/v1/ministry/sanitation') return respond(res, 200, await sn.ministryView(session));
+        if (path === '/v1/ministry/sanitation/temple') return respond(res, 200, await sn.ministryTemple(session, q.get('temple') ?? ''));
+        return respond(res, 404, { error: 'not_found' });
+      }
       if (req.method === 'GET' && hospitality && (path === '/v1/rituals' || path === '/v1/rituals/occurrence' || path === '/v1/rituals/series' || path === '/v1/ministry/rituals' || path === '/v1/ministry/rituals/temple' || path === '/v1/rituals/notifications' || path === '/v1/rituals/reconciliation' || path === '/v1/rituals/sources' || path === '/v1/rituals/source' || path === '/v1/rituals/qualifications')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
         if (path === '/v1/rituals') { const { place: _place, ...v } = await hospitality.rituals.overview(session, { from: q.get('from') ?? undefined, days: q.get('days') ?? undefined }); return respond(res, 200, v); }
@@ -1209,8 +1248,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const body = await json(req);
           const acc = hospitality.accommodation, pr = hospitality.prasada;
           switch (path) {
-            case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : ministryHospitalityUrl }); }
-            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : ministryHospitalityUrl }); }
+            case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : ministryHospitalityUrl }); }
+            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : ministryHospitalityUrl }); }
             case '/v1/hospitality/rates': { const rate = await acc.core.proposeRate(session, body); return respond(res, 201, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/hospitality/rates/decide': { const rate = await acc.core.decideRate(session, body); return respond(res, 200, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/accommodation/facilities': return respond(res, 201, { facility: await acc.createFacility(session, body), drawerUrl: accommodationUrl + '/setup' });
@@ -1276,6 +1315,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const params = new URL(req.url ?? '', 'http://local').searchParams;
           const result = await hospitality.assets.attachEvidence(session, { asset: params.get('asset'), workOrder: params.get('workOrder'), purpose: params.get('purpose') }, declared, Buffer.concat(chunks));
           return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: result.workOrderId ? workOrderUrl(result.workOrderId) : assetUrl(result.assetId) });
+        }
+        case '/v1/sanitation/evidence': {
+          // Raw evidence photo body for a sanitation step (completion, inspection, reinspection or a corrective action), up to the limit plus one byte.
+          if (!hospitality) throw new AccessError(404, 'not_found');
+          const declared = req.headers['content-type']?.split(';')[0].trim().toLowerCase() ?? '';
+          const chunks: Buffer[] = [];
+          let length = 0;
+          const cap = 5 * 1024 * 1024 + 1;
+          for await (const chunk of req as AsyncIterable<Buffer>) {
+            const room = cap - length;
+            if (room <= 0) break;
+            chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+            length += Math.min(chunk.length, room);
+          }
+          const params = new URL(req.url ?? '', 'http://local').searchParams;
+          const result = await hospitality.sanitation.attachEvidence(session, { round: params.get('round'), action: params.get('action'), purpose: params.get('purpose'), item: params.get('item') }, declared, Buffer.concat(chunks));
+          return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: result.actionId ? sanitationActionUrl(result.actionId) : sanitationRoundUrl(result.roundId) });
         }
         case '/v1/funds/donations/image':
         case '/v1/hundi/openings/image': {

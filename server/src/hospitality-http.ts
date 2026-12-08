@@ -6,6 +6,7 @@ import { bookingUrl, couponUrl, prasadaUrl } from './hospitality-view.ts';
 import { assetUrl, workOrderUrl } from './assets-pages.ts';
 import { demandUrl, leaseUrl, propertyUrl } from './estate-pages.ts';
 import { grievanceUrl } from './grievance-pages.ts';
+import { actionUrl, areaUrl, checklistUrl, ministrySanitationRuleUrl, roundUrl, sanitationInboxUrl } from './sanitation-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
 
 export const housekeepingUrl = '/temple/accommodation/housekeeping';
@@ -121,11 +122,26 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/rituals/qualifications/revoke': async (h, s, b) => { const r = await h.rituals.config.revokeQualification(s, b); return ok(200, { ...r, drawerUrl: qualificationsUrl }); },
   '/v1/rituals/seva-profiles': async (h, s, b) => { const r = await h.rituals.config.setSevaProfile(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: qualificationsUrl }); },
   '/v1/rituals/notifications/read': async (h, s, b) => { const r = await h.rituals.markRead(s, b); return ok(200, { ...r, drawerUrl: inboxUrl }); },
+  // Cleanliness and sanitation (module 12)
+  '/v1/sanitation/areas': async (h, s, b) => { const r = await h.sanitation.createArea(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: areaUrl(r.area.id) }); },
+  '/v1/sanitation/areas/update': async (h, s, b) => { const r = await h.sanitation.updateArea(s, b); return ok(200, { ...r, drawerUrl: areaUrl(r.area.id) }); },
+  '/v1/sanitation/checklists': async (h, s, b) => { const r = await h.sanitation.draftChecklist(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: checklistUrl(r.checklist.id) }); },
+  '/v1/sanitation/checklists/decide': async (h, s, b) => { const r = await h.sanitation.decideChecklist(s, b); return ok(200, { ...r, drawerUrl: checklistUrl(r.checklist.id) }); },
+  '/v1/sanitation/rounds': async (h, s, b) => { const r = await h.sanitation.schedule(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: r.rounds.length === 1 ? roundUrl(r.rounds[0].id) : areaUrl(r.series.areaId) }); },
+  '/v1/sanitation/rounds/assign': async (h, s, b) => { const r = await h.sanitation.assign(s, b); return ok(200, { ...r, drawerUrl: roundUrl(r.round.id) }); },
+  '/v1/sanitation/rounds/cancel': async (h, s, b) => { const r = await h.sanitation.cancel(s, b); return ok(200, { ...r, drawerUrl: roundUrl(r.round.id) }); },
+  '/v1/sanitation/rounds/submit': async (h, s, b) => { const r = await h.sanitation.submit(s, b); return ok(200, { ...r, drawerUrl: roundUrl(r.round.id) }); },
+  '/v1/sanitation/rounds/inspect': async (h, s, b) => { const r = await h.sanitation.inspect(s, b); return ok(200, { ...r, drawerUrl: roundUrl(r.round.id) }); },
+  '/v1/sanitation/rounds/reinspect': async (h, s, b) => { const r = await h.sanitation.reinspect(s, b); return ok(200, { ...r, drawerUrl: roundUrl(r.round.id) }); },
+  '/v1/sanitation/rounds/reopen': async (h, s, b) => { const r = await h.sanitation.reopen(s, b); return ok(200, { ...r, drawerUrl: roundUrl(r.round.id) }); },
+  '/v1/sanitation/actions/complete': async (h, s, b) => { const r = await h.sanitation.completeAction(s, b); return ok(200, { ...r, drawerUrl: actionUrl(r.action.id) }); },
+  '/v1/sanitation/actions/reassign': async (h, s, b) => { const r = await h.sanitation.reassignAction(s, b); return ok(200, { ...r, drawerUrl: actionUrl(r.action.id) }); },
+  '/v1/sanitation/notifications/read': async (h, s, b) => { const r = await h.sanitation.markRead(s, b); return ok(200, { ...r, drawerUrl: sanitationInboxUrl }); },
   // Pilot rules (Ministry)
   '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/review': async (h, s, b) => { const v = await h.rules.review(s, b); return ok(200, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
   '/v1/hospitality/rules/decide': async (h, s, b) => { const v = await h.rules.decide(s, b); return ok(200, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
 };
 export { prasadaUrl };
-// CR rules (module 11) open in the Ministry ritual calendar; HX rules in the pilot rules page.
-function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }
+// CR rules (module 11) open in the Ministry ritual calendar, SN rules (module 12) in Ministry sanitation; HX rules in the pilot rules page.
+function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }

@@ -27,6 +27,8 @@ export const hospitalityCollections: Record<Kind, string> = {
   ritualOccurrences: 'ritual_occurrences', ritualSeries: 'ritual_series', ritualDays: 'ritual_calendar_days', ritualPriestDays: 'ritual_priest_days',
   ritualSources: 'ritual_calendar_sources', ritualAdoptions: 'ritual_calendar_adoptions', ritualQualifications: 'ritual_qualifications', ritualSevaProfiles: 'ritual_seva_profiles',
   ritualNotifications: 'ritual_notifications',
+  sanitationAreas: 'sanitation_areas', sanitationChecklists: 'sanitation_checklists', sanitationRounds: 'sanitation_rounds', sanitationSeries: 'sanitation_series',
+  sanitationActions: 'sanitation_corrective_actions', sanitationEvidence: 'sanitation_evidence',
 };
 const hidden = { projection: { _id: 0 } };
 
@@ -56,6 +58,9 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('ritualOccurrences').createIndex({ impactPending: 1 }, { sparse: true }), coll('ritualSources').createIndex({ stateScope: 1, status: 1 }),
     coll('ritualQualifications').createIndex({ institution: 1, personId: 1 }), coll('ritualNotifications').createIndex({ status: 1, nextAttemptAt: 1 }),
     coll('ritualNotifications').createIndex({ institution: 1, recipient: 1, createdAt: -1 }),
+    coll('sanitationRounds').createIndex({ institution: 1, day: 1 }), coll('sanitationRounds').createIndex({ institution: 1, status: 1 }), coll('sanitationRounds').createIndex({ areaId: 1, day: 1 }),
+    coll('sanitationActions').createIndex({ institution: 1, status: 1 }), coll('sanitationActions').createIndex({ roundId: 1 }), coll('sanitationActions').createIndex({ workOrderId: 1 }, { sparse: true }),
+    coll('sanitationEvidence').createIndex({ roundId: 1, status: 1 }), coll('sanitationChecklists').createIndex({ institution: 1, code: 1, status: 1 }),
   ]);
   const transaction = transactionRunner(db);
   const byKey = <K extends Kind>(kind: K, key: string) => ({ [keyField[kind]]: key });
