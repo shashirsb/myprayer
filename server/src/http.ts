@@ -836,6 +836,25 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return html(res, await auditShell(session, req.url ?? path, fundsLineagePage(read.active!.institution, read.chain.ok, trace, ref)), ref && !trace ? 404 : 200);
       }
       // Calendar and ritual fulfilment JSON reads (the service authorizes and scopes).
+      // Staff & Governance reads (module 17; JSON; the service authorizes, scopes and audits each read).
+      if (req.method === 'GET' && hospitality && (path?.startsWith('/v1/governance') || path?.startsWith('/v1/ministry/governance'))) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        const gv = hospitality.governance, id = q.get('id') ?? '';
+        if (path === '/v1/governance') { const { place: _place, ...v } = await gv.overview(session); return respond(res, 200, v); }
+        if (path === '/v1/governance/case') return respond(res, 200, await gv.caseDetail(session, id));
+        if (path === '/v1/governance/court-order') return respond(res, 200, await gv.courtOrder(session, id));
+        if (path === '/v1/governance/direction') return respond(res, 200, await gv.direction(session, id));
+        if (path === '/v1/governance/resolution') return respond(res, 200, await gv.resolution(session, id));
+        if (path === '/v1/governance/finding') return respond(res, 200, await gv.finding(session, id));
+        if (path === '/v1/governance/inspection') return respond(res, 200, await gv.inspection(session, id));
+        if (path === '/v1/governance/committee') return respond(res, 200, await gv.committee(session, id));
+        if (path === '/v1/governance/choices') return respond(res, 200, await gv.choices(session, { temple: q.get('temple') }));
+        if (path === '/v1/governance/notifications') return respond(res, 200, await gv.inbox(session));
+        if (path === '/v1/ministry/governance') return respond(res, 200, await gv.ministryView(session));
+        if (path === '/v1/ministry/governance/cases') return respond(res, 200, await gv.caseWork(session));
+        if (path === '/v1/ministry/governance/temple') return respond(res, 200, await gv.ministryTemple(session, q.get('temple') ?? ''));
+        return respond(res, 404, { error: 'not_found' });
+      }
       // Cleanliness and sanitation reads (JSON; the services authorize and audit each read).
       if (req.method === 'GET' && hospitality && (path?.startsWith('/v1/sanitation') || path?.startsWith('/v1/ministry/sanitation') || path === '/v1/dev/sanitation-simulator/sms')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);

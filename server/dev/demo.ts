@@ -121,6 +121,21 @@ export const demoCrewOne = 'demo-crew-1';
 export const demoCrewTwo = 'demo-crew-2';
 export const demoCrewOutsider = 'demo-crew-outsider';
 export const demoSanitationAccountant = 'demo-sanitation-accountant';
+// Staff & Governance (module 17), synthetic personas (each a different person so independence rules can be tested). Ministry side: a secretariat
+// officer (drafts and routes cases), two jurisdiction reviewers, a commissioner and a sanctioner (decide), three parishat members (advise).
+// Temple side: a committee chair, three members, a trustee, an inspector and an auditor at temples A and B (each case-bound).
+export const demoGovSecretariat = 'demo-gov-secretariat';
+export const demoGovReviewer = 'demo-gov-reviewer';
+export const demoGovSecondReviewer = 'demo-gov-second-reviewer';
+export const demoGovCommissioner = 'demo-gov-commissioner';
+export const demoGovSanctioner = 'demo-gov-sanctioner';
+export const demoGovParishat = ['demo-gov-parishat-1', 'demo-gov-parishat-2', 'demo-gov-parishat-3'];
+export const demoCommitteeChair = 'demo-committee-chair';
+export const demoCommitteeMembers = ['demo-committee-member-1', 'demo-committee-member-2', 'demo-committee-member-3'];
+export const demoTrustee = 'demo-trustee';
+export const demoGovInspector = 'demo-gov-inspector';
+export const demoGovAuditor = 'demo-gov-auditor';
+export const governanceLogins = [demoGovSecretariat, demoGovReviewer, demoGovSecondReviewer, demoGovCommissioner, demoGovSanctioner, ...demoGovParishat, demoCommitteeChair, ...demoCommitteeMembers, demoTrustee, demoGovInspector, demoGovAuditor];
 export const crewEngagementCode = 'SYN-CREW-1';
 export const crewVendorRef = 'SYN-VND-CLEAN';
 export const outsiderEngagementCode = 'SYN-CREW-9';
@@ -252,14 +267,20 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
   const crewTwo = crewMember(demoCrewTwo, crewVendorRef, crewEngagementCode);
   const crewOutsider = crewMember(demoCrewOutsider, outsiderVendorRef, outsiderEngagementCode);
   const sanitationAccountant = persona(demoSanitationAccountant, 'accountant');
+  const ministryPersona = (id: string, role: string, perDistrict: boolean): Account => ({ id, personId: id, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: perDistrict ? syntheticDistricts.map(d => registryAssignment(role, syntheticState, d)) : [registryAssignment(role, syntheticState)] });
+  const governanceAccounts: Account[] = [ministryPersona(demoGovSecretariat, 'department-secretariat', false), ministryPersona(demoGovReviewer, 'jurisdiction-reviewer', true),
+    ministryPersona(demoGovSecondReviewer, 'jurisdiction-reviewer', true), ministryPersona(demoGovCommissioner, 'hrice-commissioner', false), ministryPersona(demoGovSanctioner, 'sanctioner', true),
+    ...demoGovParishat.map(id => ministryPersona(id, 'state-parishat-member', false)),
+    persona(demoCommitteeChair, 'committee-chair'), ...demoCommitteeMembers.map(id => persona(id, 'committee-member')), persona(demoTrustee, 'trustee'), persona(demoGovInspector, 'inspector'), persona(demoGovAuditor, 'auditor')];
   const visitingPriest: Account = { id: demoVisitingPriest, personId: demoVisitingPriest, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: [{ ...assignmentFor('ritual-worker', approvalPlaces[0]), validUntil: new Date(clock().getTime() + 3 * 86_400_000) }] };
-  const accounts = new Map([[accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [assetCustodian.id, assetCustodian], [assetValuer.id, assetValuer], [secondCustodian.id, secondCustodian], [accommodationSupervisor.id, accommodationSupervisor], [maintenanceSupervisor.id, maintenanceSupervisor], [worksCertifier.id, worksCertifier], [firstContractor.id, firstContractor], [secondContractor.id, secondContractor], [helpdesk.id, helpdesk], [grievanceOfficer.id, grievanceOfficer], [secondGrievanceOfficer.id, secondGrievanceOfficer], [priest.id, priest], [secondPriest.id, secondPriest], [visitingPriest.id, visitingPriest], [sanitationSupervisor.id, sanitationSupervisor], [sanitationInspector.id, sanitationInspector], [cleaner.id, cleaner], [secondCleaner.id, secondCleaner], [crewOne.id, crewOne], [crewTwo.id, crewTwo], [crewOutsider.id, crewOutsider], [sanitationAccountant.id, sanitationAccountant], [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
+  const accounts = new Map([[accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [assetCustodian.id, assetCustodian], [assetValuer.id, assetValuer], [secondCustodian.id, secondCustodian], [accommodationSupervisor.id, accommodationSupervisor], [maintenanceSupervisor.id, maintenanceSupervisor], [worksCertifier.id, worksCertifier], [firstContractor.id, firstContractor], [secondContractor.id, secondContractor], [helpdesk.id, helpdesk], [grievanceOfficer.id, grievanceOfficer], [secondGrievanceOfficer.id, secondGrievanceOfficer], [priest.id, priest], [secondPriest.id, secondPriest], [visitingPriest.id, visitingPriest], [sanitationSupervisor.id, sanitationSupervisor], [sanitationInspector.id, sanitationInspector], [cleaner.id, cleaner], [secondCleaner.id, secondCleaner], [crewOne.id, crewOne], [crewTwo.id, crewTwo], [crewOutsider.id, crewOutsider], [sanitationAccountant.id, sanitationAccountant], ...governanceAccounts.map(a => [a.id, a] as [string, Account]), [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
     [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer]]);
   const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster().temples.map(t => t.institution).concat(temples.map(t => t.institution)))
     : syntheticDevices(demoTemples.map(t => t.institution), 'counter-demo-', 'printer-demo-');
   const oversightTemples: TempleSummary[] = syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples;
-  const extraLogins = [demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant];
+  const extraLogins = [demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins];
   return { account, accounts, extraLogins, deviceFixture, oversightTemples };
 }
 
@@ -289,7 +310,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const credentials: CredentialStore = {
     async find(field, value) {
       if (field === 'login' && value === demoApprover) return approverCredential;
-      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant].includes(value)) return { accountId: value, login: value, passwordHash };
+      if (field === 'login' && [demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins].includes(value)) return { accountId: value, login: value, passwordHash };
       return (field === 'login' ? credential.login : credential.demoOtpPhone) === value ? credential : null;
     },
     async limit(key, now, maximum) { const slot = key + ':' + Math.floor(now.getTime() / 60000); const count = (limits.get(slot) ?? 0) + 1; limits.set(slot, count); return count <= maximum; },
