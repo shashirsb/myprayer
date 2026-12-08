@@ -61,6 +61,9 @@ import { grievancePublicPage, publicCsp } from './grievance-public.ts';
 import { ritualsPolicy } from './rituals-policy.ts';
 import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
+import { governancePolicy } from './governance-policy.ts';
+import { staffingPermissions } from './staffing.ts';
+import { governanceMinistryPage, governanceTemplePage, staffingTemplePage } from './governance-pages.ts';
 import { actionUrl as sanitationActionUrl, roundUrl as sanitationRoundUrl, sanitationMinistryPage, sanitationTemplePage } from './sanitation-pages.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
 import { accommodationPage, accommodationSetupDrawer, accommodationUrl, bookingDrawer, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
@@ -237,6 +240,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       grievances: !!hospitality && has(grievancePolicy.permissions.route, grievancePolicy.permissions.resolve, ...grievancePolicy.permissions.detail, ...grievancePolicy.permissions.oversight),
       // Calendar and ritual fulfilment (mirrors src/rituals.ts overview: calendar readers, or assigned rituals only).
       rituals: !!hospitality && has(...ritualsPolicy.permissions.read, ...ritualsPolicy.permissions.assigned),
+      // Staff & Governance (mirrors src/governance-bodies.ts and src/staffing.ts overviews).
+      governance: !!hospitality && has(...governancePolicy.permissions.read),
+      staffing: !!hospitality && has(...staffingPermissions.read),
       // Cleanliness and sanitation (mirrors src/sanitation.ts overview: readers, assigned cleaners and action owners, checklist approvers).
       sanitation: !!hospitality && has(...sanitationPolicy.permissions.read, ...sanitationPolicy.permissions.assigned, sanitationPolicy.permissions.approveChecklist, sanitationPolicy.permissions.invoiceRecord,
         sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease, sanitationPolicy.permissions.stockReceive, sanitationPolicy.permissions.stockIssue),
@@ -259,6 +265,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       grievances: !!hospitality && active.permissions.some(p => [...grievancePolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       rituals: !!hospitality && active.permissions.some(p => [...ritualsPolicy.permissions.ministry, ritualsPolicy.permissions.sourcePropose, ritualsPolicy.permissions.sourceApprove, ritualsPolicy.permissions.utsavaApprove].includes(p)),
       sanitation: !!hospitality && active.permissions.some(p => [...sanitationPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
+      governance: !!hospitality && active.permissions.some(p => [...governancePolicy.permissions.ministry, ...governancePolicy.permissions.officer, governancePolicy.permissions.inspect, governancePolicy.permissions.recommend, 'registry.propose', 'registry.approve'].includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
@@ -598,6 +605,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (hospitality && a === 'governance' && caps.governance && !d) {
+          const routed = await governanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
+        if (hospitality && a === 'staffing' && caps.staffing && !d) {
+          const routed = await staffingTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (hospitality && a === 'sanitation' && caps.sanitation && !d) {
           const routed = await sanitationTemplePage(hospitality.sanitation, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, hospitality);
           if (!routed) return notFound();
@@ -762,6 +779,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (a === 'rituals' && !d) {
           if (!hospitality || !caps.rituals) return notFound();
           const routed = await ritualsMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
+        if (a === 'governance' && !d) {
+          if (!hospitality || !caps.governance) return notFound();
+          const routed = await governanceMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }

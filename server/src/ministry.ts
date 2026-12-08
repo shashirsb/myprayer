@@ -27,7 +27,7 @@ const roleTitle = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, 
 export const allowedModules = (a: MinistryAssignment) => modules.filter(m => a.permissions.some(p => m.permission.test(p)));
 export const scopeOf = (a: MinistryAssignment) => a.jurisdiction ?? a.institution;
 
-export function ministryNav(a: MinistryAssignment, caps: { districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean; stores?: boolean; assets?: boolean; estate?: boolean; grievances?: boolean; rituals?: boolean; sanitation?: boolean }): NavGroup[] {
+export function ministryNav(a: MinistryAssignment, caps: { districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean; stores?: boolean; assets?: boolean; estate?: boolean; grievances?: boolean; rituals?: boolean; sanitation?: boolean; governance?: boolean }): NavGroup[] {
   const allowed = allowedModules(a);
   const nav: NavGroup[] = [{ id: 'overview', label: 'Overview', icon: 'overview', href: '/ministry', exact: true }];
   if (caps.districts) nav.push({ id: 'districts', label: 'Districts', icon: 'districts', href: '/ministry/districts' });
@@ -44,6 +44,7 @@ export function ministryNav(a: MinistryAssignment, caps: { districts: boolean; r
     { label: 'Oversight', href: '/ministry/hospitality', match: [] }, { label: 'Pilot rules HX-1 to HX-8', href: '/ministry/hospitality/rules' } ] });
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'meal', href: '/ministry/stores', match: ['/ministry/stores'] });
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Temple ritual calendars', icon: 'calendar', href: '/ministry/rituals', match: ['/ministry/rituals'] });
+  if (caps.governance) nav.push({ id: 'governance', label: 'Governance and cases', icon: 'overview', href: '/ministry/governance', match: ['/ministry/governance'] });
   if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Temple sanitation', icon: 'clean', href: '/ministry/sanitation', match: ['/ministry/sanitation'] });
   if (caps.estate) nav.push({ id: 'estate', label: 'Temple property and leases', icon: 'finance', href: '/ministry/estate', match: ['/ministry/estate'] });
   if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'identity', href: '/ministry/grievances', match: ['/ministry/grievances'] });

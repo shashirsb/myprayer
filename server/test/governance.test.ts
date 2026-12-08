@@ -153,3 +153,26 @@ test('audit objection: recorded, answered by the temple, closed only by an indep
     findings: 'records | minor | Synthetic register of visitors not signed daily' }));
   assert.equal(inspected.inspection.findingIds?.length ?? inspected.findings?.length, 1);
 });
+
+test('pages: temple governance and staffing, and the Ministry oversight, render and are scoped', async () => {
+  const g = await world(), { w, h } = g;
+  const drafted = await w.ok(g.draft());
+  const t = await h.request('/temple/governance', w.officer.a);
+  assert.equal(t.status, 200);
+  assert.match(t.text, /data-governance-cases/);
+  assert.match(t.text, /Governance/);
+  const s = await h.request('/temple/staffing', w.officer.a);
+  assert.equal(s.status, 200);
+  assert.match(s.text, /Organization/);
+  const m = await h.request('/ministry/governance', g.secretariat);
+  assert.equal(m.status, 200);
+  assert.match(m.text, /data-ministry-governance-temples/);
+  const work = await h.request('/ministry/governance/cases', g.secretariat);
+  assert.equal(work.status, 200);
+  assert.match(work.text, new RegExp(drafted.case.number.replaceAll('/', '\\/')));
+  const detail = await h.request('/ministry/governance/cases/' + drafted.case.id, g.secretariat);
+  assert.equal(detail.status, 200);
+  assert.match(detail.text, /governance-case-route/);
+  assert.equal((await h.request('/ministry/governance', w.officer.a)).status === 200, false, 'a temple role has no Ministry page');
+  assert.equal((await h.request('/temple/governance', g.secretariat)).status === 200, false, 'a Ministry role has no temple page');
+});

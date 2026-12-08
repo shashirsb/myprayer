@@ -37,7 +37,9 @@ export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: bool
   // Devotee support and grievances (module 10).
   grievances?: boolean;
   // Calendar and ritual fulfilment (module 11).
-  rituals?: boolean; sanitation?: boolean };
+  rituals?: boolean; sanitation?: boolean;
+  // Staff & Governance (module 17).
+  governance?: boolean; staffing?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -90,6 +92,8 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'meal', href: '/temple/stores', match: ['/temple/stores'] });
   if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'devices', href: '/temple/assets', match: ['/temple/assets'] });
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Ritual calendar', icon: 'calendar', href: '/temple/rituals', match: ['/temple/rituals'] });
+  if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'overview', href: '/temple/governance', match: ['/temple/governance'] });
+  if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'overview', href: '/temple/staffing', match: ['/temple/staffing'] });
   if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Cleanliness and sanitation', icon: 'clean', href: '/temple/sanitation', match: ['/temple/sanitation'] });
   if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'finance', href: '/temple/estate', match: ['/temple/estate'] });
   if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'identity', href: '/temple/grievances', match: ['/temple/grievances'] });
@@ -166,6 +170,14 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   if (caps.rituals) {
     cards.push({ id: 'rituals', href: '/temple/rituals', title: 'Ritual calendar', description: 'Seva occurrences and recurrences, temple blackout days, priest assignment without overlaps, fulfilment and cancellation.', icon: 'calendar' });
     steps.push(['/temple/rituals', 'Run the ritual calendar', 'Schedule an approved seva, assign a priest, and record it as performed or cancel it with a reason.']);
+  }
+  if (caps.governance) {
+    cards.push({ id: 'governance', href: '/temple/governance', title: 'Governance', description: 'Committee or administrator, resolutions with voting and signing, court orders and directions with compliance, audit objections and government cases.', icon: 'overview' });
+    steps.push(['/temple/governance', 'Run the governing body', 'Propose a resolution, vote, sign it independently, comply with orders and answer findings before their deadlines.']);
+  }
+  if (caps.staffing) {
+    cards.push({ id: 'staffing', href: '/temple/staffing', title: 'Staff and budgets', description: 'Organization and delegations, workers and volunteers, shifts and attendance, payroll export, and budgets.', icon: 'overview' });
+    steps.push(['/temple/staffing', 'Manage staff and budgets', 'Record units and delegations, roster workers into shifts, record attendance and propose the budget for approval.']);
   }
   if (caps.sanitation) {
     cards.push({ id: 'sanitation', href: '/temple/sanitation', title: 'Cleanliness and sanitation', description: 'Cleaning areas and versioned checklists, scheduled rounds, independent inspection, corrective actions, reinspection and escalation.', icon: 'clean' });
