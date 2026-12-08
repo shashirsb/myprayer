@@ -155,6 +155,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/governance/cases/withdraw': async (h, s, b) => { const r = await h.governance.cases.withdraw(s, b); return ok(200, { ...r, drawerUrl: govUrl(r.case.id) }); },
   '/v1/governance/court-orders': async (h, s, b) => { const r = await h.governance.cases.recordCourtOrder(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: govUrl(r.order.id) }); },
   '/v1/governance/court-orders/change': async (h, s, b) => { const r = await h.governance.cases.changeCourtOrder(s, b); return ok(200, { ...r, drawerUrl: govUrl(r.order.id) }); },
+  '/v1/governance/court-orders/hearing': async (h, s, b) => { const r = await h.governance.cases.recordHearing(s, b); return ok(200, { ...r, drawerUrl: govUrl(r.order.id) }); },
   '/v1/governance/court-orders/link': async (h, s, b) => { const r = await h.governance.cases.linkCourtOrder(s, b); return ok(200, { ...r, drawerUrl: govUrl(r.order.id) }); },
   '/v1/governance/directions/report': async (h, s, b) => { const r = await h.governance.cases.report(s, b); return ok(200, { ...r, drawerUrl: govUrl(r.direction.id) }); },
   '/v1/governance/directions/verify': async (h, s, b) => { const r = await h.governance.cases.verify(s, b); return ok(200, { ...r, drawerUrl: govUrl(r.direction.id) }); },

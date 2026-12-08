@@ -599,12 +599,13 @@ export function makeGovernanceCases(ctx: GovernanceContext, hooks: { onDecided?:
       await requireOfficer(op, P.draft, doc, doc.id);
       const place = templePlace(doc);
       await gate(op, { id: doc.institution, stateScope: doc.stateScope, jurisdiction: doc.jurisdiction }, place);
-      const kind = typeof body.kind === 'string' && ['property', 'lease', 'asset', 'case'].includes(body.kind) ? body.kind : null;
+      const kind = typeof body.kind === 'string' && ['property', 'lease', 'asset', 'case', 'committee'].includes(body.kind) ? body.kind : null;
       const number = typeof body.ref === 'string' && /^[A-Za-z0-9][A-Za-z0-9/._-]{2,63}$/.test(body.ref.trim()) ? body.ref.trim() : null;
       if (!kind || !number) return refuse(op, 'invalid_link', 400, place, doc.id);
       const target = kind === 'property' ? (await store.find('properties', { institution: doc.institution, number }))[0]
         : kind === 'lease' ? (await store.find('leases', { institution: doc.institution, number }))[0]
         : kind === 'asset' ? (await store.find('assets', { institution: doc.institution, number }))[0]
+        : kind === 'committee' ? (await store.find('govCommittees', { institution: doc.institution, number }))[0]
         : (await store.find('govCases', { institution: doc.institution, number }))[0];
       if (!target) return refuse(op, 'linked_record_not_found', 404, place, doc.id, { kind });
       return guarded(op, place, doc.id, async tx => {
@@ -618,6 +619,29 @@ export function makeGovernanceCases(ctx: GovernanceContext, hooks: { onDecided?:
           if (!c.courtOrderIds.includes(o.id)) await bump(tx, 'govCases', c, { courtOrderIds: [...c.courtOrderIds, o.id] }, entry(op.actor.personId, at, 'court_order_linked', { order: o.number }));
         }
         await tx.append(event(op, 'allowed', place, o.id, { ...orderFacts(o), linkKind: kind!, linkedRecord: target.id, linkedNumber: number! }));
+        return { order: next, replayed: false };
+      });
+    },
+
+    // A hearing date or its outcome, recorded against the order (the department tracks dates; it makes no legal determination).
+    async recordHearing(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'governance.court-order.hearing');
+      const { doc, ref } = await load('govCourtOrders', body.order);
+      if (!doc) return refuse(op, 'court_order_not_found', 404, undefined, ref);
+      await requireOfficer(op, P.draft, doc, doc.id);
+      const place = templePlace(doc);
+      await gate(op, { id: doc.institution, stateScope: doc.stateScope, jurisdiction: doc.jurisdiction }, place);
+      const date = validDay(body.date) ? body.date : null, purpose = text(body.purpose, 3, 200), outcome = text(body.outcome, 0, 500) || undefined;
+      const invalid = !date || date < addDays(today(op), -365) || date > addDays(today(op), 730) ? 'invalid_hearing_date' : !purpose ? 'purpose_required' : outcome && date > today(op) ? 'outcome_before_hearing' : null;
+      if (invalid) return refuse(op, invalid, 400, place, doc.id, { field: invalid });
+      return guarded(op, place, doc.id, async tx => {
+        const o = (await tx.get('govCourtOrders', doc.id))!;
+        const seen = (o.hearings ?? []).find(h => h.date === date && h.purpose === purpose);
+        if (seen && (seen.outcome ?? '') === (outcome ?? '')) return { order: o, replayed: true };
+        const at = tx.now().toISOString();
+        const hearings = seen ? (o.hearings ?? []).map(h => h === seen ? { ...h, outcome, recordedBy: op.actor.personId, recordedAt: at } : h) : [...(o.hearings ?? []), { date: date!, purpose: purpose!, ...(outcome ? { outcome } : {}), recordedBy: op.actor.personId, recordedAt: at }];
+        const next = await bump(tx, 'govCourtOrders', o, { hearings: hearings.sort((x, y) => x.date.localeCompare(y.date)) }, entry(op.actor.personId, at, seen ? 'hearing_outcome' : 'hearing_set', { date: date! }));
+        await tx.append(event(op, 'allowed', place, o.id, { ...orderFacts(o), hearing: date!, outcomeRecorded: !!outcome }));
         return { order: next, replayed: false };
       });
     },

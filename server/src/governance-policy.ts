@@ -37,7 +37,7 @@ export const findingCategoryLabels: [string, string][] = [
   ['procurement', 'Procurement and stores'], ['leases', 'Property and leases'], ['rituals', 'Rituals and services'], ['facilities', 'Facilities, cleanliness and safety'], ['records', 'Registers and records'], ['other', 'Other'],
 ];
 export const recommendationLabels: [string, string][] = [['open-case', 'Open a government case'], ['direct-temple', 'Direct the temple to act (findings carry the deadlines)'], ['no-action', 'No further action']];
-export const linkKindLabels: [string, string][] = [['property', 'Temple property (estate register number)'], ['lease', 'Lease (lease number)'], ['asset', 'Asset (asset register number)'], ['case', 'Government case (case number)']];
+export const linkKindLabels: [string, string][] = [['property', 'Temple property (estate register number)'], ['lease', 'Lease (lease number)'], ['asset', 'Asset (asset register number)'], ['case', 'Government case (case number)'], ['committee', 'Managing committee (committee number)']];
 export const notifyEventLabels: [string, string][] = [
   ['case_routed', 'Case routed for review (to the reviewer)'], ['case_reviewed', 'Case reviewed, decision due (to the deciding officers)'], ['advice_due', 'Parishat advice requested (to the members)'],
   ['order_issued', 'Order issued on a case (to the temple\'s executive officer)'], ['direction_due', 'Direction approaching its deadline (to whoever must comply)'],

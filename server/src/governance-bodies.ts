@@ -131,6 +131,9 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
   const templeRec = (r: { institution: string; stateScope: string; jurisdiction: string }) => ({ id: r.institution, stateScope: r.stateScope, jurisdiction: r.jurisdiction });
   const liveBody = async (reader: { find: HospitalityTx['find'] }, institution: string) => ({
     committee: (await reader.find('govCommittees', { institution, live: true }))[0] ?? null, appointment: (await reader.find('govAppointments', { institution, live: true }))[0] ?? null });
+  // A court order linked to the committee and currently stayed holds its signatories (GV-5, GV-8): nothing is proposed or signed meanwhile.
+  const heldByOrder = async (reader: { find: HospitalityTx['find'] }, institution: string, committeeNumber: string | undefined) => !!committeeNumber &&
+    (await reader.find('govCourtOrders', { institution, status: 'stayed' })).some(o => o.links.some(l => l.kind === 'committee' && l.ref === committeeNumber));
   const resolutionFacts = (r: Pick<GovResolution, 'id' | 'number' | 'kind'>) => ({ resolution: r.id, resolutionNumber: r.number, kind: r.kind });
   const findingFacts = (f: Pick<GovFinding, 'id' | 'number' | 'source' | 'severity' | 'category'>) => ({ finding: f.id, findingNumber: f.number, source: f.source, severity: f.severity, category: f.category });
   // Close voting and record the tally (by the proposer's office, or the sweep once the period has ended).
@@ -231,6 +234,7 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
         await activeIn(tx, temple.id);
         const { committee, appointment } = await liveBody(tx, temple.id);
         if (!committee && !appointment) throw new Refusal('no_governing_body', 409);
+        if (await heldByOrder(tx, temple.id, committee?.number)) throw new Refusal('committee_held_by_court_order', 409);
         const at = tx.now().toISOString();
         const { seq, number } = await numberFor(tx, temple.id, 'RES', temple.registryCode);
         const r: GovResolution = { id: randomUUID(), number, seq, institution: temple.id, jurisdiction: temple.jurisdiction, stateScope: temple.stateScope, requestKey: requestKey!,
@@ -314,6 +318,7 @@ export function makeGovernance(store: HospitalityStore, access: FundAccess, opti
         const r = (await tx.get('govResolutions', doc.id))!;
         if (r.signature?.by === op.actor.personId) return { resolution: r, replayed: true };
         if (r.status !== 'passed') throw new Refusal('resolution_not_passed', 409, { status: r.status });
+        if (r.body.kind === 'committee' && await heldByOrder(tx, r.institution, r.body.committeeNumber)) throw new Refusal('committee_held_by_court_order', 409);
         const { committee, appointment } = await liveBody(tx, r.institution);
         if (r.body.kind === 'committee' ? committee?.id !== r.body.committeeId : appointment?.id !== r.body.appointmentId) throw new Refusal('governing_body_changed', 409);
         await activeIn(tx, r.institution);

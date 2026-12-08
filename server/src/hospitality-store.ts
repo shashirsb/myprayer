@@ -539,6 +539,7 @@ export type GovCourtOrder = {
   status: 'in-force' | 'stayed' | 'modified' | 'vacated' | 'disposed';
   changes: { at: string; by: string; from: string; to: string; laterOrderRef: string; laterOrderDate: string; court: string; note: string }[];
   directionIds: string[]; caseIds: string[]; links: { kind: string; ref: string; id: string; at: string; by: string }[];
+  hearings?: { date: string; purpose: string; outcome?: string; recordedBy: string; recordedAt: string }[];
   recordedBy: string; recordedAt: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 export type GovDirection = {

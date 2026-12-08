@@ -176,3 +176,35 @@ test('pages: temple governance and staffing, and the Ministry oversight, render 
   assert.equal((await h.request('/ministry/governance', w.officer.a)).status === 200, false, 'a temple role has no Ministry page');
   assert.equal((await h.request('/temple/governance', g.secretariat)).status === 200, false, 'a Ministry role has no temple page');
 });
+
+test('court order effects: hearings are tracked; a stay on the committee holds its resolutions until lifted', async () => {
+  const g = await world(), { w, h } = g;
+  w.minute();
+  const parishat = [];
+  for (const id of demoGovParishat) { parishat.push(await h.signIn(id, 'state-parishat-member@syn-state')); if (parishat.length === 2) w.minute(); }
+  const c = (await w.ok(g.draft({ kind: 'committee-constitution', subject: 'Constitute the management committee of Temple A', summary: 'Synthetic proposal to constitute a management committee.' }))).case;
+  await w.ok(h.request('/v1/governance/cases/route', g.secretariat, { requestKey: w.next('r'), case: c.id, reviewer: demoGovReviewer }), 200);
+  await w.ok(h.request('/v1/governance/cases/review', g.reviewer, { requestKey: w.next('rv'), case: c.id, findings: 'Synthetic findings supporting the committee', recommendation: 'approve' }), 200);
+  for (const who of parishat) await w.ok(h.request('/v1/governance/cases/advise', who, { case: c.id, vote: 'for' }), 200);
+  const decided = await w.ok(h.request('/v1/governance/cases/decide', g.commissioner, { requestKey: w.next('d'), case: c.id, outcome: 'approve', orderText: 'Synthetic order constituting the management committee', termMonths: '12',
+    members: `${demoCommitteeChair}|chair\n${demoCommitteeMembers[0]}|member\n${demoCommitteeMembers[1]}|member\n${demoTrustee}|trustee` }), 200);
+  const committee = await w.ok(h.request('/v1/governance/committee?id=' + decided.case.decision.committeeId, g.secretariat), 200);
+  const order = (await w.ok(h.request('/v1/governance/court-orders', g.secretariat, { requestKey: w.next('co'), temple: w.temple('a'), court: 'Synthetic High Court', courtCaseNumber: 'WP 9/2026', kind: 'interim', orderDate: w.today,
+    parties: 'Synthetic petitioner v. State', summary: 'Synthetic order concerning the committee.' }))).order;
+  await w.ok(h.request('/v1/governance/court-orders/link', g.secretariat, { order: order.id, kind: 'committee', ref: committee.committee.number }), 200);
+  const hearing = await w.ok(h.request('/v1/governance/court-orders/hearing', g.secretariat, { order: order.id, date: w.day(30), purpose: 'Arguments on the interim relief' }), 200);
+  assert.equal(hearing.order.hearings.length, 1);
+  await w.ok(h.request('/v1/governance/court-orders/hearing', g.secretariat, { order: order.id, date: w.today, purpose: 'First hearing' }), 200);
+  const heard = await w.ok(h.request('/v1/governance/court-orders/hearing', g.secretariat, { order: order.id, date: w.today, purpose: 'First hearing', outcome: 'Adjourned to the date above' }), 200);
+  assert.equal(heard.order.hearings.length, 2);
+  assert.equal(heard.order.hearings[0].outcome, 'Adjourned to the date above');
+  assert.equal((await h.request('/v1/governance/court-orders/hearing', g.secretariat, { order: order.id, date: w.day(40), purpose: 'Future', outcome: 'Cannot have an outcome yet' })).status, 400);
+  const propose = () => h.request('/v1/governance/resolutions', w.officer.a, { requestKey: w.next('res'), kind: 'routine', title: 'Synthetic annual maintenance plan', text: 'Synthetic resolution adopting the annual maintenance plan.' });
+  assert.equal((await propose()).status, 201, 'before the stay the committee works');
+  await w.ok(h.request('/v1/governance/court-orders/change', g.secretariat, { requestKey: w.next('st'), order: order.id, to: 'stayed', laterOrderRef: 'IA 5/2026', laterOrderDate: w.today, note: 'Synthetic stay of the committee' }), 200);
+  const held = await propose();
+  assert.equal(held.status, 409);
+  assert.equal(held.json().error, 'committee_held_by_court_order');
+  await w.ok(h.request('/v1/governance/court-orders/change', g.secretariat, { requestKey: w.next('st'), order: order.id, to: 'in-force', laterOrderRef: 'IA 8/2026', laterOrderDate: w.today, note: 'Synthetic stay lifted' }), 200);
+  assert.equal((await propose()).status, 201, 'after the stay is lifted the committee works again');
+});
