@@ -68,6 +68,7 @@ import { demoRitualsSeedAllowed, seedRituals } from './rituals-demo.ts';
 import { demoSanitationSeedAllowed, seedSanitation } from './sanitation-demo.ts';
 import { demoGovernanceSeedAllowed, seedGovernance } from './governance-demo.ts';
 import { demoFestivalSeedAllowed, seedFestival } from './festival-demo.ts';
+import { demoAmenitiesSeedAllowed, seedAmenities } from './amenities-demo.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localPayoutProvider, localSmsProvider } from '../src/sanitation-simulators.ts';
 import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
@@ -126,6 +127,16 @@ export const demoMarshal = 'demo-marshal';
 export const demoSecondMarshal = 'demo-second-marshal';
 export const demoVolunteer = 'demo-volunteer';
 export const demoSecondVolunteer = 'demo-second-volunteer';
+// Pilgrim amenities (module 14): two deposit-counter attendants (cashier role bound to amenity station 01, the first also to station 02), a parking attendant
+// (cashier at the parking station), an amenities supervisor (module-supervisor) and two barbers (ritual-worker) at temples A and B.
+export const demoAmenityAttendant = 'demo-amenity-attendant';
+export const demoSecondAttendant = 'demo-second-attendant';
+export const demoParkingAttendant = 'demo-parking-attendant';
+export const demoAmenitySupervisor = 'demo-amenity-supervisor';
+export const demoBarber = 'demo-barber';
+export const demoSecondBarber = 'demo-second-barber';
+export const amenityStations = { counter: 'syn-amenity-01', second: 'syn-amenity-02', parking: 'syn-parking-01' } as const;
+const amenityLogins = [demoAmenityAttendant, demoSecondAttendant, demoParkingAttendant, demoAmenitySupervisor, demoBarber, demoSecondBarber];
 // Sanitation operations (module 12 follow-up): two contract crew members of one cleaning contractor and one of another (both bound to an engagement code), an accountant
 // who records invoices and releases simulated payouts, and the existing finance approver (demo-finance-approver) who approves them.
 export const demoCrewOne = 'demo-crew-1';
@@ -277,6 +288,11 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
   const secondMarshal = persona(demoSecondMarshal, 'crowd-worker');
   const volunteer = persona(demoVolunteer, 'volunteer');
   const secondVolunteer = persona(demoSecondVolunteer, 'volunteer');
+  // Amenity counters: a cashier assignment bound to an amenity station (ticket.issue is station-bound), one per temple and station.
+  const attendant = (id: string, stations: string[]): Account => ({ id, personId: id, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
+    assignments: approvalPlaces.flatMap(place => stations.map((station, i) => { const a = assignmentFor('cashier', place); return { ...a, id: a.id + (i ? '@' + station.replace('syn-', '') : ''), station }; })) });
+  const amenityAccounts: Account[] = [attendant(demoAmenityAttendant, [amenityStations.counter, amenityStations.second]), attendant(demoSecondAttendant, [amenityStations.counter]),
+    attendant(demoParkingAttendant, [amenityStations.parking]), persona(demoAmenitySupervisor, 'module-supervisor'), persona(demoBarber, 'ritual-worker'), persona(demoSecondBarber, 'ritual-worker')];
   // Contract crew (SN-13): a works-contractor assignment bound to its engagement code (the work order), linked to its vendor and an active roster entry.
   const crewMember = (id: string, vendor: string, code: string): Account => ({ id, personId: id, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: approvalPlaces.map(place => ({ ...assignmentFor('works-contractor', place), workOrderId: code,
@@ -294,11 +310,11 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
   const visitingPriest: Account = { id: demoVisitingPriest, personId: demoVisitingPriest, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: [{ ...assignmentFor('ritual-worker', approvalPlaces[0]), validUntil: new Date(clock().getTime() + 3 * 86_400_000) }] };
   const accounts = new Map([[institutionSupervisor.id, institutionSupervisor], [accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [assetCustodian.id, assetCustodian], [assetValuer.id, assetValuer], [secondCustodian.id, secondCustodian], [accommodationSupervisor.id, accommodationSupervisor], [maintenanceSupervisor.id, maintenanceSupervisor], [worksCertifier.id, worksCertifier], [firstContractor.id, firstContractor], [secondContractor.id, secondContractor], [helpdesk.id, helpdesk], [grievanceOfficer.id, grievanceOfficer], [secondGrievanceOfficer.id, secondGrievanceOfficer], [priest.id, priest], [secondPriest.id, secondPriest], [visitingPriest.id, visitingPriest], [sanitationSupervisor.id, sanitationSupervisor], [sanitationInspector.id, sanitationInspector], [cleaner.id, cleaner], [secondCleaner.id, secondCleaner], [festivalControl.id, festivalControl], [marshal.id, marshal], [secondMarshal.id, secondMarshal], [volunteer.id, volunteer], [secondVolunteer.id, secondVolunteer], [crewOne.id, crewOne], [crewTwo.id, crewTwo], [crewOutsider.id, crewOutsider], [sanitationAccountant.id, sanitationAccountant], [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
-    [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer], ...governanceAccounts.map(a => [a.id, a] as [string, Account])]);
+    [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer], ...governanceAccounts.map(a => [a.id, a] as [string, Account]), ...amenityAccounts.map(a => [a.id, a] as [string, Account])]);
   const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster().temples.map(t => t.institution).concat(temples.map(t => t.institution)))
     : syntheticDevices(demoTemples.map(t => t.institution), 'counter-demo-', 'printer-demo-');
   const oversightTemples: TempleSummary[] = syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples;
-  const extraLogins = [demoInstitutionSupervisor, demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoFestivalControl, demoMarshal, demoSecondMarshal, demoVolunteer, demoSecondVolunteer, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins];
+  const extraLogins = [demoInstitutionSupervisor, demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoFestivalControl, demoMarshal, demoSecondMarshal, demoVolunteer, demoSecondVolunteer, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins, ...amenityLogins];
   return { account, accounts, extraLogins, deviceFixture, oversightTemples };
 }
 
@@ -332,7 +348,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const credentials: CredentialStore = {
     async find(field, value) {
       if (field === 'login' && value === demoApprover) return approverCredential;
-      if (field === 'login' && [demoInstitutionSupervisor, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoFestivalControl, demoMarshal, demoSecondMarshal, demoVolunteer, demoSecondVolunteer, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins].includes(value)) return { accountId: value, login: value, passwordHash };
+      if (field === 'login' && [demoInstitutionSupervisor, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoFestivalControl, demoMarshal, demoSecondMarshal, demoVolunteer, demoSecondVolunteer, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins, ...amenityLogins].includes(value)) return { accountId: value, login: value, passwordHash };
       return (field === 'login' ? credential.login : credential.demoOtpPhone) === value ? credential : null;
     },
     async limit(key, now, maximum) { const slot = key + ':' + Math.floor(now.getTime() / 60000); const count = (limits.get(slot) ?? 0) + 1; limits.set(slot, count); return count <= maximum; },
@@ -446,13 +462,15 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   // One local SMS provider behind the shared notification outbox (modules 11 and 12), and a local payout provider for contractor invoices.
   const smsProvider = localSmsProvider(clock), payoutProvider = localPayoutProvider(clock);
   const ritualDelivery = smsProvider;
+  // Per-process key for grievance access codes and amenity check codes (shared with the opt-in amenities seed).
+  const processKey = randomBytes(32);
   const hospitality = makeHospitalityServices(hospitalityStore, access, { clock, registry: registryStore, onlinePayments: true, paymentSecret: hospitalityPaymentSecret,
     refunds: hospitalityRefunds, simulator: true, destination: accountsSandbox, guestIdKey: randomBytes(32), syntheticIdPolicy: true, devices,
     adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence,
     // Module 8: asset evidence photos in the in-process private object store; custodian and assignee choices from the demo's accounts.
     images: imageObjects, workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)),
     // Module 10: per-process key for the private access codes (codes from an earlier run do not verify after a restart).
-    grievanceKey: randomBytes(32),
+    grievanceKey: processKey,
     // Module 11: the ritual calendar reads the temple's seva catalogue (read only).
     catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) },
     // Module 11: cancellations close seva slots and request refunds through the refund workflow (local synthetic refund provider only);
@@ -514,6 +532,15 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) },
       pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson,
         planApprover: demoApprover, control: demoFestivalControl, marshal: demoMarshal, secondMarshal: demoSecondMarshal, volunteer: demoVolunteer });
+  }
+  // Opt-in pilgrim amenities seed (never in tests): module active at A and B, AM-1 … AM-12 as synthetic fixtures, points of every kind at A with fees,
+  // deposits, barbers, parking, a vehicle service and routes, and a footwear stand at B.
+  if (demoAmenitiesSeedAllowed(env)) {
+    const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
+    await seedAmenities(hospitalityStore, { clock, registry: registryStore, evidenceLog: evidence, grievanceKey: processKey,
+      workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) },
+      pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson,
+        feeApprover: demoApprover, supervisor: demoAmenitySupervisor, attendant: demoAmenityAttendant, parking: demoParkingAttendant, barber: demoBarber, secondBarber: demoSecondBarber });
   }
   // Opt-in procurement and stores seed (never in tests): temples A and B with prasada active, ingredients, requests, a receipt and an issue.
   if (demoStoresSeedAllowed(env)) {

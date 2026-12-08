@@ -28,6 +28,8 @@ import { makeStaffing } from './staffing.ts';
 import { makeFestival } from './festival.ts';
 import { makeFestivalOps } from './festival-ops.ts';
 import { makeFestivalReview } from './festival-review.ts';
+import { makeAmenities } from './amenities.ts';
+import { makeAmenityOps } from './amenities-ops.ts';
 import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
@@ -104,6 +106,9 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const institutional = makeInstitutional(institutionalContext);
   const mantapa = makeMantapa(institutionalContext), content = makeContent(institutionalContext), education = makeEducation(institutionalContext);
   const goshala = makeGoshala(institutionalContext), scholarships = makeScholarships(institutionalContext);
+  // Module 14: Pilgrim Amenities (deposits with claim tokens, bathing and rest, tonsure, parking, vehicle services, routes).
+  const amenities = makeAmenities(store, access, base);
+  const amenityOps = makeAmenityOps(amenities.ctx);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
     accommodation, prasada, payments, guestIds,
@@ -127,7 +132,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.
-    festival, festivalOps, festivalReview,
+    festival, festivalOps, festivalReview, amenities, amenityOps,
     // Module 19: Institutional Extensions.
     institutional, mantapa, content, education, goshala, scholarships,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
@@ -142,7 +147,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep() };
       const festivalWork = await festivalOps.sweep();
       const institutionalWork = await institutional.sweep();
-      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, institutional: institutionalWork };
+      const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));
+      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, institutional: institutionalWork };
     },
   };
 }

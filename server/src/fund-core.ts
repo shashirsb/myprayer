@@ -42,7 +42,9 @@ const explicit = new Set(['crew_not_engaged', 'not_round_assignee', 'inspector_n
   'docket_not_assigned', 'reviewer_not_independent', 'decider_not_independent', 'not_assigned_reviewer', 'not_committee_member', 'signer_not_independent',
   'closer_not_independent', 'not_appointed_administrator', 'advice_already_given', 'vote_already_cast',
   // Institutional extensions (module 19): independence of publishers, verifiers, certifiers and confirmers; the teacher binding of attendance.
-  'approver_not_independent', 'publisher_not_independent', 'certifier_not_independent', 'confirmer_not_independent', 'not_course_teacher']);
+  'approver_not_independent', 'publisher_not_independent', 'certifier_not_independent', 'confirmer_not_independent', 'not_course_teacher',
+  // Pilgrim amenities (module 14): work given to another barber or priest, a counter of another point, an attendant receiving their own handover.
+  'not_assigned_barber', 'handover_not_independent']);
 export const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 export const keyPattern = /^[A-Za-z0-9_-]{8,80}$/;
 export const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
