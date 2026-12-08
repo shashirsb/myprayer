@@ -35,6 +35,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   govAppointments: 'governance_appointments', govResolutions: 'governance_resolutions', govMeetings: 'governance_meetings', govInspections: 'governance_inspections', govFindings: 'governance_findings',
   staffOrg: 'staff_org', staffDelegations: 'staff_delegations', staffWorkers: 'staff_workers', staffShifts: 'staff_shifts', staffAttendance: 'staff_attendance', staffPayroll: 'staff_payroll', staffBudgets: 'staff_budgets',
   festivals: 'festival_plans', festivalShifts: 'festival_shifts', festivalStaffDays: 'festival_staff_days', festivalCounts: 'festival_counts', festivalActions: 'festival_queue_actions',
+  ovFlags: 'oversight_flags', ovRemediations: 'oversight_remediations', ovVisits: 'oversight_visits', ovExports: 'oversight_exports',
   festivalIncidents: 'festival_incidents', festivalNotices: 'festival_notices', festivalRequests: 'festival_sanitation_requests', festivalDepartures: 'festival_departures', festivalReviews: 'festival_reviews',
   tenderVendors: 'tender_vendors', tenders: 'tenders', tenderBids: 'tender_bids', worksContracts: 'works_contracts', worksAmendments: 'works_amendments',
   worksMeasurements: 'works_measurements', worksBills: 'works_bills',
@@ -86,6 +87,9 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     coll('govResolutions').createIndex({ institution: 1, status: 1 }), coll('govMeetings').createIndex({ institution: 1, date: 1 }), coll('govFindings').createIndex({ institution: 1, status: 1, dueOn: 1 }), coll('govInspections').createIndex({ institution: 1, visitedOn: 1 }),
     coll('staffShifts').createIndex({ institution: 1, date: 1 }), coll('staffAttendance').createIndex({ institution: 1, date: 1 }), coll('staffDelegations').createIndex({ institution: 1, status: 1 }),
     coll('govCommittees').createIndex({ institution: 1, status: 1 }),
+    coll('ovFlags').createIndex({ institution: 1, status: 1 }), coll('ovFlags').createIndex({ stateScope: 1, jurisdiction: 1, status: 1 }), coll('ovRemediations').createIndex({ flagId: 1 }),
+    coll('ovRemediations').createIndex({ institution: 1, status: 1, dueOn: 1 }), coll('ovVisits').createIndex({ flagId: 1 }), coll('ovVisits').createIndex({ institution: 1, status: 1, scheduledOn: 1 }),
+    coll('ovExports').createIndex({ stateScope: 1, requestedBy: 1 }),
     coll('tenders').createIndex({ institution: 1, status: 1 }), coll('tenderBids').createIndex({ tenderId: 1, status: 1 }), coll('worksContracts').createIndex({ institution: 1, status: 1 }),
     coll('worksMeasurements').createIndex({ contractId: 1, status: 1 }), coll('worksBills').createIndex({ contractId: 1, status: 1 }), coll('worksAmendments').createIndex({ contractId: 1 }),
   ]);

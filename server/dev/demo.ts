@@ -68,6 +68,7 @@ import { demoGrievancesSeedAllowed, seedGrievances } from './grievances-demo.ts'
 import { demoRitualsSeedAllowed, seedRituals } from './rituals-demo.ts';
 import { demoSanitationSeedAllowed, seedSanitation } from './sanitation-demo.ts';
 import { demoGovernanceSeedAllowed, seedGovernance } from './governance-demo.ts';
+import { demoOversightSeedAllowed, seedOversight } from './oversight-demo.ts';
 import { demoFestivalSeedAllowed, seedFestival } from './festival-demo.ts';
 import { simulatedPortal } from '../src/tenders.ts';
 import { demoTendersSeedAllowed, seedTenders } from './tenders-demo.ts';
@@ -159,7 +160,16 @@ export const demoTrustee = 'demo-trustee';
 export const demoGovInspector = 'demo-gov-inspector';
 export const demoGovAuditor = 'demo-gov-auditor';
 export const demoGovSecondAuditor = 'demo-gov-second-auditor';
-export const governanceLogins = [demoGovSecretariat, demoGovReviewer, demoGovSecondReviewer, demoGovCommissioner, demoGovSanctioner, ...demoGovParishat, demoCommitteeChair, ...demoCommitteeMembers, demoTrustee, demoGovInspector, demoGovAuditor, demoGovSecondAuditor];
+// Government oversight (module 18), synthetic Ministry personas (each a different person so independence rules can be tested): two deputy commissioners and an
+// assistant commissioner per district, a ministry auditor per district (requests exports), a state-level oversight reader and a second inspector.
+export const demoOvDeputy = 'demo-ov-deputy';
+export const demoOvSecondDeputy = 'demo-ov-second-deputy';
+export const demoOvAssistant = 'demo-ov-assistant';
+export const demoOvAuditor = 'demo-ov-auditor';
+export const demoOvStateReader = 'demo-ov-state-reader';
+export const demoOvSecondInspector = 'demo-ov-second-inspector';
+export const oversightLogins = [demoOvDeputy, demoOvSecondDeputy, demoOvAssistant, demoOvAuditor, demoOvStateReader, demoOvSecondInspector];
+export const governanceLogins = [demoGovSecretariat, demoGovReviewer, demoGovSecondReviewer, demoGovCommissioner, demoGovSanctioner, ...demoGovParishat, demoCommitteeChair, ...demoCommitteeMembers, demoTrustee, demoGovInspector, demoGovAuditor, demoGovSecondAuditor, ...oversightLogins];
 // Tenders, contracts and works (module 16): a procurement officer, four evaluation panel members and three procurement sanctioners (the third has a small
 // authority instrument), and the staff of two synthetic vendors. Panel and sanctioner assignments are bound to a tender code (case) and contractor staff to the
 // tender code as their work binding, one assignment per code ("<role>@temple-a:TND-1"); the vendor link is the vendor's registration reference.
@@ -317,7 +327,9 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
   const governanceAccounts: Account[] = [ministryPersona(demoGovSecretariat, 'department-secretariat', false), ministryPersona(demoGovReviewer, 'jurisdiction-reviewer', true),
     ministryPersona(demoGovSecondReviewer, 'jurisdiction-reviewer', true), ministryPersona(demoGovCommissioner, 'hrice-commissioner', false), ministryPersona(demoGovSanctioner, 'sanctioner', true),
     ...demoGovParishat.map(id => ministryPersona(id, 'state-parishat-member', false)),
-    persona(demoCommitteeChair, 'committee-chair'), ...demoCommitteeMembers.map(id => persona(id, 'committee-member')), persona(demoTrustee, 'trustee'), ministryPersona(demoGovInspector, 'inspector', true), persona(demoGovAuditor, 'auditor'), persona(demoGovSecondAuditor, 'auditor')];
+    persona(demoCommitteeChair, 'committee-chair'), ...demoCommitteeMembers.map(id => persona(id, 'committee-member')), persona(demoTrustee, 'trustee'), ministryPersona(demoGovInspector, 'inspector', true), persona(demoGovAuditor, 'auditor'), persona(demoGovSecondAuditor, 'auditor'),
+    ministryPersona(demoOvDeputy, 'deputy-commissioner', true), ministryPersona(demoOvSecondDeputy, 'deputy-commissioner', true), ministryPersona(demoOvAssistant, 'assistant-commissioner', true),
+    ministryPersona(demoOvAuditor, 'ministry-auditor', true), ministryPersona(demoOvStateReader, 'state-oversight-reader', false), ministryPersona(demoOvSecondInspector, 'inspector', true)];
   // Module 16 personas: the officer and the accountant hold temple-wide roles; panel members, sanctioners and vendor staff hold one assignment per tender code.
   const perCode = (role: string, tweak: (a: Assignment, code: string) => Assignment): Assignment[] => approvalPlaces.flatMap(place => tenderCodes.map(code => {
     const base = assignmentFor(role, place);
@@ -547,6 +559,15 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson, admin: demoApprover, grant: demoGrantApprover,
         supervisor: demoSanitationSupervisor, accountant: demoSanitationAccountant, staff: demoCleaner, crew: demoCrewOne, secretariat: demoGovSecretariat, reviewer: demoGovReviewer, commissioner: demoGovCommissioner,
         parishat: demoGovParishat, chair: demoCommitteeChair, members: demoCommitteeMembers, trustee: demoTrustee, inspector: demoGovInspector, auditor: demoGovAuditor, secondAuditor: demoGovSecondAuditor });
+  }
+  // Opt-in government oversight seed (never in tests): module active at A and B, OV-1 … OV-10 as synthetic fixtures, overdue rent flags with ages, a response
+  // with remediation, escalations, and an export awaiting approval.
+  if (demoOversightSeedAllowed(env)) {
+    const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
+    await seedOversight(hospitalityStore, { clock, registry: registryStore, ritualDelivery, evidenceLog: evidence,
+      workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) },
+      pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson,
+        deputy: demoOvDeputy, inspector: demoOvSecondInspector, auditor: demoOvAuditor });
   }
   // Opt-in festival control seed (never in tests): module active at A and B, FE-1 … FE-13 as synthetic fixtures, a live festival at A with shifts, a
   // notice, a count and an incident, and a draft plan at B.

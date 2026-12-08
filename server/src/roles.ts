@@ -43,15 +43,16 @@ export type Resource = Scope & {
 
 const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'ministry-finance-reviewer': ['finance.oversight.read'],
-  'ministry-auditor': ['audit.read', 'audit.export'],
+  'ministry-auditor': ['audit.read', 'audit.export', 'oversight.export.request'],
   'state-oversight-reader': ['oversight.state.read'],
   'department-secretariat': ['oversight.state.read', 'government.case.draft', 'government.case.route'],
-  'hrice-commissioner': ['oversight.state.read', 'government.case.review', 'government.case.decide'],
+  // oversight.flag.* and oversight.export.*: government oversight red flags, escalation and controlled exports (module 18, pilot mapping OV-4, OV-6, OV-8).
+  'hrice-commissioner': ['oversight.state.read', 'government.case.review', 'government.case.decide', 'oversight.flag.act', 'oversight.flag.close', 'oversight.export.request', 'oversight.export.approve'],
   'state-parishat-member': ['governance.case.read', 'governance.case.vote'],
-  'deputy-commissioner': ['oversight.jurisdiction.read', 'government.case.review', 'government.case.decide'],
-  'assistant-commissioner': ['oversight.jurisdiction.read', 'government.case.review', 'government.case.decide'],
+  'deputy-commissioner': ['oversight.jurisdiction.read', 'government.case.review', 'government.case.decide', 'oversight.flag.act', 'oversight.flag.close', 'oversight.export.request', 'oversight.export.approve'],
+  'assistant-commissioner': ['oversight.jurisdiction.read', 'government.case.review', 'government.case.decide', 'oversight.flag.act', 'oversight.flag.close', 'oversight.export.request'],
   'district-parishat-member': ['governance.case.read', 'governance.case.vote'],
-  'jurisdiction-reviewer': ['oversight.jurisdiction.read', 'government.case.review'],
+  'jurisdiction-reviewer': ['oversight.jurisdiction.read', 'government.case.review', 'oversight.flag.act'],
   'sanctioner': ['government.case.review', 'government.case.decide'],
   'registry-operator': ['registry.propose'],
   'registry-approver': ['registry.approve'],
@@ -64,7 +65,7 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   // estate.lease.approve: lease activation (module 9, pilot mapping LR-3); estate.rent.collect on the accountant records rent receipts (LR-5).
   'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve'],
-  'executive-officer': ['temple.operations.read', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise'],
+  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
@@ -128,6 +129,7 @@ const authorityActions = new Set([
   'government.case.decide', 'governance.case.sign', 'registry.approve', 'staff.assignment.approve',
   'ticket.reprint.approve', 'admission.exception.approve', 'refund.approve', 'policy.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve', 'catalogue.offering.review',
   'work.order.certify', 'tender.award', 'audit.finding.close', 'purchase.request.approve', 'estate.lease.approve', 'contract.payment.approve',
+  'oversight.flag.close', 'oversight.export.approve',
 ]);
 const stationActions = new Set([
   'ticket.print', 'ticket.issue', 'ticket.reprint.request', 'admission.lookup', 'admission.redeem', 'donation.receipt.issue',

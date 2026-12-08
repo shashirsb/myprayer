@@ -40,6 +40,8 @@ export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: bool
   rituals?: boolean; sanitation?: boolean;
   // Staff & Governance (module 17) and Festival control (module 13).
   governance?: boolean; staffing?: boolean; festivals?: boolean;
+  // Government oversight (module 18).
+  oversight?: boolean;
   // Pilgrim amenities (module 14).
   amenities?: boolean;
   // Jewellery & Heritage (module 15).
@@ -98,6 +100,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Ritual calendar', icon: 'calendar', href: '/temple/rituals', match: ['/temple/rituals'] });
   if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'overview', href: '/temple/governance', match: ['/temple/governance'] });
   if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'overview', href: '/temple/staffing', match: ['/temple/staffing'] });
+  if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'audit', href: '/temple/oversight', match: ['/temple/oversight'] });
   if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', href: '/temple/tenders', match: ['/temple/tenders'] });
   if (caps.heritage) nav.push({ id: 'heritage', label: 'Jewellery and heritage', icon: 'finance', href: '/temple/heritage', match: ['/temple/heritage'] });
   if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'calendar', href: '/temple/festivals', match: ['/temple/festivals'] });
@@ -190,6 +193,10 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   if (caps.sanitation) {
     cards.push({ id: 'sanitation', href: '/temple/sanitation', title: 'Cleanliness and sanitation', description: 'Cleaning areas and versioned checklists, scheduled rounds, independent inspection, corrective actions, reinspection and escalation.', icon: 'clean' });
     steps.push(['/temple/sanitation', 'Keep the temple clean', 'Schedule rounds, record them item by item, inspect independently and close every failure with a corrective action and a reinspection.']);
+  }
+  if (caps.oversight) {
+    cards.push({ id: 'oversight', href: '/temple/oversight', title: 'Government oversight', description: 'Red flags the department has raised about the temple, your responses, remediation steps and follow-up visits.', icon: 'audit' });
+    steps.push(['/temple/oversight', 'Answer a red flag', 'Respond to each flag with what was done and a remediation plan; an unanswered flag moves up to the district and state officers.']);
   }
   if (caps.tenders) {
     cards.push({ id: 'tenders', href: '/temple/tenders', title: 'Tenders and works', description: 'Tender publication, sealed bids, evaluation and documented award, works contracts, amendments, milestones, measurement book, bills and completion.', icon: 'clipboard' });

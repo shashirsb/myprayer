@@ -28,6 +28,9 @@ import { makeStaffing } from './staffing.ts';
 import { makeFestival } from './festival.ts';
 import { makeFestivalOps } from './festival-ops.ts';
 import { makeFestivalReview } from './festival-review.ts';
+import { makeOversight, makeOversightContext } from './oversight-flags.ts';
+import { makeOversightViews } from './oversight-views.ts';
+import { makeOversightExports } from './oversight-exports.ts';
 import { makeTenders } from './tenders.ts';
 import type { PortalSeam } from './tenders.ts';
 import { makeWorks } from './works.ts';
@@ -104,6 +107,11 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const festival = makeFestival(store, access, { ...base, delivery: options.ritualDelivery });
   const festivalOps = makeFestivalOps(festival.ctx);
   const festivalReview = makeFestivalReview(festival.ctx);
+  // Module 18: government oversight (red flags, escalation, remediation and follow-up visits, dashboards, controlled exports).
+  const oversightCtx = makeOversightContext(store, access, { ...base, delivery: options.ritualDelivery });
+  const oversight = makeOversight(oversightCtx);
+  const oversightViews = makeOversightViews(oversightCtx, oversight);
+  const oversightExports = makeOversightExports(oversightCtx);
   // Module 16: Tenders, Contracts & Works (vendors, tenders, sealed bids, evaluation, award, contracts, amendments, milestones, measurement, bills).
   const tenders = makeTenders(store, access, { ...base, portal: options.tenderPortal, payout: options.sanitationPayout });
   const works = makeWorks(tenders.ctx);
@@ -138,6 +146,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     governance, staffing,
     // Module 13: Festival Control.
     festival, festivalOps, festivalReview, amenities, amenityOps,
+    // Module 18: government oversight.
+    oversight, oversightViews, oversightExports,
     // Module 16: Tenders, Contracts & Works.
     tenders, works,
     // Module 15: Jewellery & Heritage.
@@ -153,9 +163,10 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const sanitationPayouts = await sanitationContracts.sweep();
       const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep() };
       const festivalWork = await festivalOps.sweep();
+      const oversightWork = await oversight.sweep();
       const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));
-      const heritageWork = heritageOps ? await heritageOps.sweep() : null;
-      return { heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork };
+    const heritageWork = heritageOps ? await heritageOps.sweep() : null;
+      return { heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork };
     },
   };
 }

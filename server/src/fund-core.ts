@@ -41,6 +41,8 @@ const explicit = new Set(['crew_not_engaged', 'not_round_assignee', 'inspector_n
   // Governance (module 13): docket binding, independence of reviewers, deciders, signers and closers, committee membership.
   'docket_not_assigned', 'reviewer_not_independent', 'decider_not_independent', 'not_assigned_reviewer', 'not_committee_member', 'signer_not_independent',
   'closer_not_independent', 'not_appointed_administrator', 'advice_already_given', 'vote_already_cast',
+  // Government oversight (module 18): independence of closers, verifiers and export approvers; exports are the requester's own.
+  'visit_inspector_mismatch', 'approver_not_independent', 'export_not_yours',
   // Jewellery & Heritage (module 15): custody, issue, inspection and incident refusals that name what to fix (none reveals another temple's data).
   'revaluation_required', 'revaluation_pending', 'authoriser_not_independent', 'custodian_cannot_receive', 'self_issue_refused', 'not_issue_recipient', 'not_inspector', 'not_discrepancy_owner',
   'inspector_holds_items', 'recipient_not_eligible',
