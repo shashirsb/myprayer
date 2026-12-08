@@ -82,12 +82,12 @@ const findingDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']['
   return panel('drawer-title', f.number, name, governanceUrl, `${kvs([['Source', e(f.source)], ['Category', e(lbl(findingCategoryLabels, f.category))], ['Severity', e(f.severity)], ['Due', e(f.dueOn)], ['Status', status(f.status)], ['Finding', e(f.text)],
     ...(f.amountMinor ? [['Amount involved', rupees(f.amountMinor)] as [string, string]] : [])])}${answers}${respond}${close}${history(f.history)}`);
 };
-const directionDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']['direction']>>, name: string) => {
+const directionDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']['direction']>>, name: string, close = governanceUrl) => {
   const x = d.direction;
   const report = d.can?.report ? section('Report compliance', form('/v1/governance/directions/report', 'governance-direction-report', hidden('direction', x.id) + area('text', 'What was done', 'Compliance evidence') + input('references', 'References (optional)', 'maxlength="300"'), 'Report')) : '';
   const verify = d.can?.verify ? section('Verify', form('/v1/governance/directions/verify', 'governance-direction-verify', hidden('direction', x.id) + select('outcome', 'Outcome', [['accepted', 'Accept'], ['returned', 'Return']]) + input('note', 'Note', 'required minlength="5" maxlength="500"'), 'Record verification')) : '';
   const reports = x.reports.length ? table({ caption: 'Reports', head: ['When', 'By', 'Report'], rows: x.reports.map(r => [e(ist(r.at)), e(r.by), e(r.text)]), empty: '' }) : '';
-  return panel('drawer-title', x.number, name, governanceUrl, `${kvs([['Direction', e(x.text)], ['Due', e(x.effectiveDue)], ['Status', status(x.status)], ['Owner', e(x.owner)]])}${reports}${report}${verify}${history(x.history)}`);
+  return panel('drawer-title', x.number, name, close, `${kvs([['Direction', e(x.text)], ['Due', e(x.effectiveDue)], ['Status', status(x.status)], ['Owner', e(x.owner)]])}${reports}${report}${verify}${history(x.history)}`);
 };
 type CaseDetail = Awaited<ReturnType<HospitalityServices['governance']['caseDetail']>>;
 export function caseDrawer(d: CaseDetail, name: string, close: string) {
@@ -211,6 +211,7 @@ export async function governanceMinistryPage(h: HospitalityServices, session: st
   if (b === 'orders' && c) { const d = await optional(() => g.courtOrder(session, c)); return d ? { main, drawer: courtOrderDrawer(d, d.order.number, ministryGovernanceUrl) } : null; }
   if (b === 'inspections' && c === 'new') return { main, drawer: panel('drawer-title', 'Record an inspection', 'Inspections', ministryGovernanceUrl, form('/v1/governance/inspections', 'governance-inspection-new', k('ins') + select('temple', 'Temple', v.rows.map(r => [r.temple.id, r.temple.name] as [string, string])) +
     input('scope', 'Scope of the inspection', 'required minlength="5"') + area('summary', 'Summary', 'What the inspection found overall') + area('findings', 'Findings (one per line: category | severity | text)', 'records | minor | Visitor register not signed daily', false), 'Record inspection')) };
+  if (b === 'directions' && c) { const d = await optional(() => g.direction(session, c)); return d ? { main, drawer: directionDrawer(d, d.direction.number, ministryGovernanceUrl + '/cases') } : null; }
   if (b === 'temples' && c) { const t = await optional(() => g.ministryTemple(session, c)); return t ? { main, drawer: ministryTempleDrawer(t) } : null; }
   void choicesFor;
   return null;
@@ -219,7 +220,7 @@ type CaseWork = Awaited<ReturnType<HospitalityServices['governance']['caseWork']
 function caseWorkDrawer(w: CaseWork) {
   const list = (title: string, rows: CaseWork['toRoute']) => section(title, table({ caption: title, head: ['Case', 'Temple', 'Subject', 'Due'], attrs: `data-casework="${e(title)}"`, rows: rows.map(x => [link(`${ministryGovernanceUrl}/cases/${x.id}`, x.number, `data-case="${e(x.number)}"`), e(x.templeName), e(x.subject), e(x.dueOn ?? '—')]), empty: 'None.' }));
   return panel('drawer-title', 'My case work', `Docket ${w.docket ?? 'none'}`, ministryGovernanceUrl, list('To route', w.toRoute) + list('To review', w.toReview) + list('To advise', w.toAdvise) + list('To decide', w.toDecide) + list('In progress', w.inProgress) +
-    section('Directions to verify', table({ caption: 'Directions to verify', head: ['Direction', 'Text'], rows: w.toVerify.map(d => [link(`${governanceUrl}/directions/${d.id}`, d.number).replace(' data-opens-drawer', ''), e(d.text)]), empty: 'None.' })) +
+    section('Directions to verify', table({ caption: 'Directions to verify', head: ['Direction', 'Text'], rows: w.toVerify.map(d => [link(`${ministryGovernanceUrl}/directions/${d.id}`, d.number, `data-direction="${e(d.number)}"`), e(d.text)]), empty: 'None.' })) +
     section('Court orders', table({ caption: 'Court orders', head: ['Order', 'Court', 'Case', 'Status'], rows: w.courtOrders.map(o => [link(`${ministryGovernanceUrl}/orders/${o.id}`, o.number, `data-court-order="${e(o.number)}"`), e(o.court), e(o.courtCaseNumber), status(o.status)]), empty: 'None.' })));
 }
 function ministryTempleDrawer(t: Awaited<ReturnType<HospitalityServices['governance']['ministryTemple']>>) {

@@ -104,7 +104,15 @@ export async function seedGovernance(store: HospitalityStore, options: Hospitali
     const crew = (await st.registerWorker('officer@' + t.id, { requestKey: k('w'), code: 'CRW1', name: 'Synthetic contract worker', category: 'contractor', person: p.crew })).worker;
     const v1 = (await st.registerWorker('officer@' + t.id, { requestKey: k('w'), code: 'VOL1', name: 'Synthetic volunteer (inducted)', category: 'volunteer' })).worker;
     await st.registerWorker('officer@' + t.id, { requestKey: k('w'), code: 'VOL2', name: 'Synthetic volunteer (not yet inducted)', category: 'volunteer' });
-    await st.recordInduction('supervisor@' + t.id, { worker: v1.id, topics: 'Crowd safety, conduct and first aid (synthetic)' });
+    const yd = at(new Date(now.getTime() - 86_400_000)).staffing;
+    await yd.recordInduction('supervisor@' + t.id, { worker: v1.id, topics: 'Crowd safety, conduct and first aid (synthetic)' });
+    // Yesterday's shift with attendance, so a payroll export for yesterday can be proposed and approved today.
+    const prev = (await yd.createShift('supervisor@' + t.id, { requestKey: k('sh'), date: addDays(today, -1), start: '06:00', end: '10:00', post: 'Prasada hall (synthetic)', capacity: 3 })).shift;
+    for (const w of [staff, crew, v1]) await yd.assignWorker('supervisor@' + t.id, { shift: prev.id, worker: w.id });
+    await yd.publishShift('supervisor@' + t.id, { shift: prev.id });
+    await yd.recordAttendance('supervisor@' + t.id, { requestKey: k('att'), shift: prev.id, worker: staff.id, status: 'present' });
+    await yd.recordAttendance('supervisor@' + t.id, { requestKey: k('att'), shift: prev.id, worker: crew.id, status: 'present' });
+    await yd.recordAttendance('supervisor@' + t.id, { requestKey: k('att'), shift: prev.id, worker: v1.id, status: 'late', minutes: '150' });
     const sh = (await st.createShift('supervisor@' + t.id, { requestKey: k('sh'), date: today, start: '00:00', end: '01:00', post: 'Gate queue (synthetic)', capacity: 3, needsInduction: 'true' })).shift;
     for (const w of [staff, crew, v1]) await st.assignWorker('supervisor@' + t.id, { shift: sh.id, worker: w.id });
     await st.publishShift('supervisor@' + t.id, { shift: sh.id });

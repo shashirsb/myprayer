@@ -62,6 +62,7 @@ import { ritualsPolicy } from './rituals-policy.ts';
 import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
 import { governancePolicy } from './governance-policy.ts';
+import { assignmentWorkspace } from './roles.ts';
 import { staffingPermissions } from './staffing.ts';
 import { governanceMinistryPage, governanceTemplePage, staffingTemplePage } from './governance-pages.ts';
 import { actionUrl as sanitationActionUrl, roundUrl as sanitationRoundUrl, sanitationMinistryPage, sanitationTemplePage } from './sanitation-pages.ts';
@@ -1086,6 +1087,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       if (hospitality && path && Object.hasOwn(hospitalityRoutes, path)) {
         const reply = await hospitalityRoutes[path](hospitality, session, await json(req));
+        // Governance records open in the workspace of whoever acted: the temple's board or the Ministry's case work.
+        if (typeof reply.body.drawerUrl === 'string' && reply.body.drawerUrl.startsWith('@governance/')) {
+          const [kind, id] = reply.body.drawerUrl.slice('@governance/'.length).split('/');
+          const ministry = assignmentWorkspace((await access.activeActor(session)).assignment?.role ?? '') === 'ministry';
+          reply.body.drawerUrl = ministry ? (kind === 'cases' || kind === 'orders' ? `/ministry/governance/${kind}/${id}` : '/ministry/governance')
+            : (kind === 'notifications' || kind === 'inspections' ? '/temple/governance' : `/temple/governance/${kind}/${id}`);
+        }
         return respond(res, reply.status, reply.body);
       }
       switch (path) {

@@ -11,7 +11,7 @@ test('governance demo seed: two temples, rules as labelled synthetic fixtures, c
   for (const t of ['syn-temple-a', 'syn-temple-b']) {
     assert.ok(await count('govCases', t) >= 1, 'cases at ' + t);
     assert.ok(await count('staffWorkers', t) === 4, 'workers at ' + t);
-    assert.ok(await count('staffShifts', t) === 1, 'shifts at ' + t);
+    assert.ok(await count('staffShifts', t) === 2, 'shifts at ' + t);
     assert.ok(await count('staffBudgets', t) === 1, 'budgets at ' + t);
   }
   const a = 'syn-temple-a';

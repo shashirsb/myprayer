@@ -413,7 +413,7 @@ export function makeStaffing(ctx: GovernanceContext) {
         }
         if (sh.assigned.some(a => a.workerId === w.id)) return { shift: sh, replayed: true };
         if (sh.status === 'cancelled') throw new Refusal('shift_closed', 409);
-        if (sh.date < istDay(tx.now())) throw new Refusal('shift_in_past', 409);
+        if (sh.date < today(op)) throw new Refusal('shift_in_past', 409);
         await activeIn(tx, temple.id);
         if (sh.assigned.length >= sh.capacity) throw new Refusal('shift_full', 409);
         const reasons = await eligibility(tx, w, sh.date, s, sh.needsInduction, tx.now());
