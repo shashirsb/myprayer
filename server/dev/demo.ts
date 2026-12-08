@@ -68,6 +68,7 @@ import { demoRitualsSeedAllowed, seedRituals } from './rituals-demo.ts';
 import { demoSanitationSeedAllowed, seedSanitation } from './sanitation-demo.ts';
 import { demoGovernanceSeedAllowed, seedGovernance } from './governance-demo.ts';
 import { demoFestivalSeedAllowed, seedFestival } from './festival-demo.ts';
+import { demoInstitutionsSeedAllowed, seedInstitutions } from './institutional-demo.ts';
 import { demoAmenitiesSeedAllowed, seedAmenities } from './amenities-demo.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localPayoutProvider, localSmsProvider } from '../src/sanitation-simulators.ts';
@@ -541,6 +542,15 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) },
       pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson,
         feeApprover: demoApprover, supervisor: demoAmenitySupervisor, attendant: demoAmenityAttendant, parking: demoParkingAttendant, barber: demoBarber, secondBarber: demoSecondBarber });
+  }
+  // Opt-in institutional extensions seed (never in tests): six capabilities at A (mantapa and education at B), IN-1 … IN-14 as synthetic fixtures, a hall,
+  // programmes, a publication, a course, goshala animals, a scheme with an award, an affiliated charity and published public cards.
+  if (demoInstitutionsSeedAllowed(env)) {
+    const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
+    await seedInstitutions(hospitalityStore, { clock, registry: registryStore, ritualDelivery, evidenceLog: evidence,
+      workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) },
+      pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson, admin: demoApprover,
+        supervisor: demoInstitutionSupervisor, helpdesk: demoHelpdesk, accountant: demoSanitationAccountant, teacher: demoPriest });
   }
   // Opt-in procurement and stores seed (never in tests): temples A and B with prasada active, ingredients, requests, a receipt and an issue.
   if (demoStoresSeedAllowed(env)) {

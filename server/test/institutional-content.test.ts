@@ -116,3 +116,24 @@ test('affiliated institutions: a link check, an independent review, no clinical 
   assert.deepEqual((await ok(req('/v1/public/temples/' + f.w.code('a') + '/institutions', ''), 200)).sections ?? {}, {});
   assert.equal((await ok(req('/v1/institutional/affiliates/check', p.supervisor.a, { affiliate: aff.id }), 200)).affiliate.linkCheck.result, 'failed');
 });
+
+test('a published card can be withdrawn by the temple at any time, with a reason, and can be re-approved after a revision', async () => {
+  const f = await institutionalWorld();
+  const { ok, req, p, w } = f;
+  const pub = await publication(f, { kind: 'book', mediaName: undefined, mediaMime: undefined, mediaSizeBytes: undefined, mediaSha256: undefined });
+  await ok(req('/v1/institutional/publications/clear', p.approver.a, { publication: pub.id, decision: 'clear', reason: 'No media; cleared' }), 200);
+  const card = (await ok(req('/v1/institutional/cards', p.officer.a, { requestKey: f.key('crd'), source: { kind: 'publication', id: pub.id }, ...texts }))).card;
+  await ok(req('/v1/institutional/cards/publish', p.approver.a, { card: card.id }), 200);
+  const code = w.code('a');
+  assert.equal((await ok(req('/v1/public/temples/' + code + '/institutions', ''), 200)).sections.publications.length, 1);
+  assert.equal((await req('/v1/institutional/cards/withdraw', p.officer.a, { card: card.id })).status, 400, 'a reason is required');
+  assert.equal((await req('/v1/institutional/cards/withdraw', p.teacher.a, { card: card.id, reason: 'Not allowed' })).status, 403);
+  await ok(req('/v1/institutional/cards/withdraw', p.officer.a, { card: card.id, reason: 'Wording to be revised' }), 200);
+  assert.deepEqual((await ok(req('/v1/public/temples/' + code + '/institutions', ''), 200)).sections ?? {}, {});
+  // A revised card is a new revision and needs a different person again.
+  const revised = (await ok(req('/v1/institutional/cards', p.officer.a, { requestKey: f.key('crd'), source: { kind: 'publication', id: pub.id }, ...texts, title_en: 'Revised title' }))).card;
+  assert.equal(revised.revision, card.revision + 1);
+  await ok(req('/v1/institutional/cards/publish', p.approver.a, { card: revised.id }), 200);
+  const view = await ok(req('/v1/public/temples/' + code + '/institutions', ''), 200);
+  assert.equal(view.sections.publications.length, 1); assert.equal(view.sections.publications[0].revision, revised.revision);
+});

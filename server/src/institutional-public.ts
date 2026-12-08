@@ -16,7 +16,7 @@ export async function institutionalPublicPage(h: HospitalityServices, code: stri
       return `<article data-public-card="${e(c.number)}"><h3>${e(t?.title)}</h3><p>${e(t?.summary)}</p>${c.link ? `<p><a href="${e(c.link)}" rel="noopener noreferrer nofollow" data-public-link>Visit the institution's own site</a><br><small>Clinical and personal records are kept only in that institution's own system.</small></p>` : ''}</article>`;
     }).join('')}</section>`).join('');
   const base = '/temples/' + encodeURIComponent(view.temple.code) + '/institutions';
-  const langs = view.open ? view.languages.map(l => `<a class="lang" href="${e(base)}?lang=${e(l)}" lang="${e(l)}">${e(languageLabels.find(([k]) => k === l)?.[1] ?? l)}</a>`).join(' ') : '';
+  const langs = view.open ? view.languages.map(l => `<a href="${e(base)}?lang=${e(l)}" lang="${e(l)}" data-switch-lang="${e(l)}">${e(languageLabels.find(([k]) => k === l)?.[1] ?? l)}</a>`).join(' · ') : '';
   return `<!doctype html><html lang="${e(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Temple services · ${e(view.temple.name)}</title><link rel="stylesheet" href="/public/grievance.css"></head>
-<body><header><p class="temple">${e(view.temple.name)}</p><h1>Temple services and programmes</h1>${langs}</header><main data-public-institutions>${body}</main></body></html>`;
+<body><header><p class="temple">${e(view.temple.name)}</p><h1>Temple services and programmes</h1></header><main data-public-institutions>${langs ? `<p data-languages>${langs}</p>` : ''}${body}</main></body></html>`;
 }

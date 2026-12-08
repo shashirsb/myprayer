@@ -1,6 +1,7 @@
 // Kalyana mantapa and programmes (IN-1, IN-2): independent hall approval, booking rules, double-booking, refunds, payments, tenancy.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { festivalWorld } from './festival-world.ts';
 import { institutionalWorld } from './institutional-world.ts';
 
 test('a hall is approved by a different person and a tariff change is independent too', async () => {
@@ -79,7 +80,7 @@ test('payments, cancellation refund by rule, reschedule and completion', async (
   assert.equal((await req('/v1/institutional/programmes/complete', p.supervisor.a, { programme: other.id, note: 'Too early' })).status, 409);
 });
 
-test('a temple blackout day blocks bookings and the other temple cannot see or touch the hall', async () => {
+test('tenant isolation: temple B cannot see, book into, or approve temple A halls', async () => {
   const w = await institutionalWorld({ activate: { mantapa: ['a', 'b'] } });
   const { ok, req, p, hall, book, day, h } = w;
   const a = await hall({}, 'a'), b = await hall({}, 'b');
@@ -109,4 +110,24 @@ test('a disabled temple can prepare setup but records and publishes nothing, and
   const refused = (await events()).filter(e => e.outcome !== 'allowed' && e.action === 'institutional.programme.book');
   assert.ok(refused.length > 0);
   // Nothing is public at B, and no public card can be authored for a hall.
+});
+
+test('a temple blackout day and an approved festival block bookings (scheduling reuse of module 11 and module 13), with the hall free on other days', async () => {
+  const f = await festivalWorld();
+  await f.w.setModule('a', 'rituals', 'active');
+  await f.w.setModule('a', 'mantapa', 'active');
+  const { ok, req, p } = f;
+  const proposed = (await ok(req('/v1/institutional/halls', p.officer.a, { requestKey: f.w.next('hal'), code: 'FEST', name: 'Festival hall', capacity: 300, tariff: 10000 }))).hall;
+  await ok(req('/v1/institutional/halls/decide', p.approver.a, { hall: proposed.id, decision: 'approve', reason: 'Synthetic approval' }), 200);
+  const body = (day: string, extra: Record<string, unknown> = {}) => ({ hall: proposed.id, requestKey: f.w.next('prg'), kind: 'cultural', day, start: '10:00', end: '12:00', title: 'Synthetic programme', organiserName: 'Synthetic Organiser', organiserPhone: '9000012345', guests: 50, ...extra });
+  // A blackout declared by the executive officer (module 11) blocks the day.
+  await ok(req('/v1/rituals/blackouts', p.officer.a, { requestKey: f.w.next('blk'), day: f.day(9), category: 'shuddhi', reason: 'Shuddhi closure (synthetic)' }));
+  const black = await req('/v1/institutional/programmes', p.officer.a, body(f.day(9)));
+  assert.equal(black.status, 409, black.text); assert.equal(black.json().error, 'blackout_day');
+  // An approved festival plan (module 13) covers days 4 and 5: both are blocked, the day after is free.
+  await f.approved();
+  for (const n of [4, 5]) { const r = await req('/v1/institutional/programmes', p.officer.a, body(f.day(n))); assert.equal(r.status, 409, r.text); assert.equal(r.json().error, 'festival_day'); }
+  await ok(req('/v1/institutional/programmes', p.officer.a, body(f.day(6))));
+  const refused = (await f.h.events()).filter(e => e.action === 'institutional.programme.book' && e.outcome !== 'allowed').map(e => e.reason);
+  assert.ok(refused.includes('blackout_day') && refused.includes('festival_day'), 'both refusals are on the audit trail');
 });
