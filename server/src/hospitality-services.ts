@@ -28,6 +28,9 @@ import { makeStaffing } from './staffing.ts';
 import { makeFestival } from './festival.ts';
 import { makeFestivalOps } from './festival-ops.ts';
 import { makeFestivalReview } from './festival-review.ts';
+import { makeTenders } from './tenders.ts';
+import type { PortalSeam } from './tenders.ts';
+import { makeWorks } from './works.ts';
 import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
@@ -64,6 +67,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   // Module 11: the link to devotee seva bookings and the existing refund workflow (cancellations close slots and request refunds), and the
   // outbound notification delivery adapter (development: the local test delivery; production has none configured, so only in-app).
   ritualBookings?: RitualBookingLink; ritualDelivery?: RitualDelivery;
+  // Module 16: the e-procurement portal seam (development and tests: the in-process simulator; none configured in production) and the workforce reads (panel and sanctioners).
+  tenderPortal?: PortalSeam;
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -90,6 +95,9 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const festival = makeFestival(store, access, { ...base, delivery: options.ritualDelivery });
   const festivalOps = makeFestivalOps(festival.ctx);
   const festivalReview = makeFestivalReview(festival.ctx);
+  // Module 16: Tenders, Contracts & Works (vendors, tenders, sealed bids, evaluation, award, contracts, amendments, milestones, measurement, bills).
+  const tenders = makeTenders(store, access, { ...base, portal: options.tenderPortal, payout: options.sanitationPayout });
+  const works = makeWorks(tenders.ctx);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
     accommodation, prasada, payments, guestIds,
@@ -114,6 +122,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     governance, staffing,
     // Module 13: Festival Control.
     festival, festivalOps, festivalReview,
+    // Module 16: Tenders, Contracts & Works.
+    tenders, works,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {

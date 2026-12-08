@@ -9,7 +9,7 @@ import { harness } from './demo-harness.ts';
 export type T = 'a' | 'b';
 // 2027-01-10 10:00 IST.
 export const startAt = Date.parse('2027-01-10T04:30:00Z');
-export async function hospitalityWorld(options: { activate?: { accommodation?: T[]; prasada?: T[]; rituals?: T[]; sanitation?: T[]; governance?: T[]; festivals?: T[] }; startAt?: number } = {}) {
+export async function hospitalityWorld(options: { activate?: { accommodation?: T[]; prasada?: T[]; rituals?: T[]; sanitation?: T[]; governance?: T[]; festivals?: T[]; tenders?: T[] }; startAt?: number } = {}) {
   const h = await harness({ startAt: options.startAt ?? startAt });
   const minute = () => h.advance(61_000);   // sign-in is throttled to 5 per login per minute
   const operator = await h.signIn(demoRegistryOperator, 'registry-operator@syn-state');
@@ -36,7 +36,7 @@ export async function hospitalityWorld(options: { activate?: { accommodation?: T
   const code = (t: T) => h.registryStore.temples.get(temple(t))!.registryCode;
   const today = istDay(h.clock());
   const day = (n: number) => addDays(today, n);
-  const setModule = async (t: T, module: 'accommodation' | 'prasada' | 'rituals' | 'sanitation' | 'governance' | 'festivals', state: string) => {
+  const setModule = async (t: T, module: 'accommodation' | 'prasada' | 'rituals' | 'sanitation' | 'governance' | 'festivals' | 'tenders', state: string) => {
     const proposed = await h.request('/v1/hospitality/module/propose', operator, { temple: temple(t), module, state, reason: 'Synthetic module change' });
     assert.equal(proposed.status, 201, proposed.text);
     const decided = await h.request('/v1/hospitality/module/decide', approver, { change: proposed.json().change.id, decision: 'approve', reason: 'Synthetic approval' });
@@ -48,6 +48,7 @@ export async function hospitalityWorld(options: { activate?: { accommodation?: T
   for (const t of options.activate?.sanitation ?? []) await setModule(t, 'sanitation', 'active');
   for (const t of options.activate?.governance ?? []) await setModule(t, 'governance', 'active');
   for (const t of options.activate?.festivals ?? []) await setModule(t, 'festivals', 'active');
+  for (const t of options.activate?.tenders ?? []) await setModule(t, 'tenders', 'active');
   let k = 0;
   const next = (prefix: string) => prefix + '-key-' + String(++k).padStart(6, '0');
   const ok = async (reply: Promise<{ status: number; text: string; json: () => Record<string, any> }>, status = 201) => {
