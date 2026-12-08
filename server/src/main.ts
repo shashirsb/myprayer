@@ -35,6 +35,7 @@ import { mongoAdmission } from './admission-mongo.ts';
 import { makeRefunds } from './refunds.ts';
 import { mongoRefunds } from './refunds-mongo.ts';
 import { localRefundProvider } from './refund-provider.ts';
+import { makeRitualBookingLink } from './ritual-bookings.ts';
 import { makeForwarder } from './outbox-forwarder.ts';
 import { mongoForwarderState } from './outbox-forwarder-mongo.ts';
 import { clickhouseSink, readMart } from './clickhouse.ts';
@@ -106,9 +107,10 @@ async function launch() {
     // Bookings need both keys. The local payment simulator is development/staging only and is refused in production.
     const simulator = process.env.MYPRAYER_PAYMENT_SIMULATOR === 'on';
     if (simulator && mode === 'production') throw new Error('Payment simulator is not allowed in production');
-    const bookings = process.env.MYPRAYER_QR_SECRET && process.env.MYPRAYER_PAYMENT_SECRET
-      ? makeBookings(await mongoBookings(database, evidence), slotStore, registryStore, access,
-        { qrSecret: process.env.MYPRAYER_QR_SECRET, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET, simulator })
+    const bookingStore = process.env.MYPRAYER_QR_SECRET && process.env.MYPRAYER_PAYMENT_SECRET ? await mongoBookings(database, evidence) : undefined;
+    const bookings = bookingStore
+      ? makeBookings(bookingStore, slotStore, registryStore, access,
+        { qrSecret: process.env.MYPRAYER_QR_SECRET!, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET!, simulator })
       : undefined;
     // Printing needs a printer adapter. Only the local test printer exists; it is refused in production and off unless asked for.
     if (process.env.MYPRAYER_TEST_PRINTER === 'local' && mode === 'production') throw new Error('The local test printer is not allowed in production');
@@ -172,21 +174,28 @@ async function launch() {
     // development (development falls back to a per-process key, so codes do not survive a restart).
     const grievanceKey = process.env.MYPRAYER_GRIEVANCE_KEY ? Buffer.from(process.env.MYPRAYER_GRIEVANCE_KEY, 'base64') : undefined;
     if (hospitalityStore && mode !== 'development' && grievanceKey?.length !== 32) throw new Error('MYPRAYER_GRIEVANCE_KEY (32 bytes, base64) is required for devotee grievances outside development');
+    // Refunds need a refund provider; only the local synthetic one exists, and only with the local payment simulator (never in production).
+    const refundStore = bookings && simulator ? await mongoRefunds(database, evidence) : undefined;
+    const refunds = refundStore ? makeRefunds(refundStore, access, localRefundProvider(), { policies, registry: registryStore }) : undefined;
+    // Module 11: a cancelled ritual closes its seva slots and requests refunds through the refund workflow, only where refunds exist (never in
+    // production today). No outbound notification adapter is configured, so notifications stay in-app.
+    const ritualBookings = refunds && refundStore && bookingStore ? makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds, refundStore }) : undefined;
     const hospitality = hospitalityStore ? makeHospitalityServices(hospitalityStore, access, { registry: registryStore, production: mode === 'production', grievanceKey,
       onlinePayments: simulator && !!process.env.MYPRAYER_PAYMENT_SECRET, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET, refunds: simulator ? localRefundProvider() : undefined, simulator,
       destination: mode === 'development' ? localAccountsSandbox() : undefined, guestIdKey, syntheticIdPolicy: mode === 'development', devices,
       adapter: printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter,
       printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence,
       // Module 8: asset evidence photos in the same private object storage as receipt photos (refused without it); custodian and assignee choices.
-      ...(images ? { images } : {}), workforce: mongoWorkforce(database) }) : undefined;
+      ...(images ? { images } : {}), workforce: mongoWorkforce(database),
+      // Module 11: the ritual calendar reads the temple's seva catalogue (and adopted statewide definitions); it never writes it.
+      catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) }, ritualBookings }) : undefined;
     if (hospitality) setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,
       async () => { await database.command({ ping: 1 }); await evidence.pending(1); return true; }, ticketing, registry, offerings, slots, bookings,
       printing,
       admission,
-      // Refunds need a refund provider; only the local synthetic one exists, and only with the local payment simulator (never in production).
-      bookings && simulator ? makeRefunds(await mongoRefunds(database, evidence), access, localRefundProvider(), { policies, registry: registryStore }) : undefined,
+      refunds,
       // Auditor lineage and reporting reconciliation read the shared mart deduplicated (FINAL) when it is configured.
       process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
         mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,

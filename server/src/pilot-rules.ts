@@ -15,20 +15,25 @@ import { Refusal, hospitalityCore, text, uuidPattern, validDay } from './hospita
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
 import { hospitalityPending } from './hospitality-policy.ts';
+import { ritualsPending, validateRitualParameters } from './rituals-policy.ts';
 import type { HospitalityStore, PilotRuleVersion } from './hospitality-store.ts';
 import { grantedPermissions } from './roles.ts';
 import { istDay } from './settlement.ts';
 
-export const pilotRuleIds = hospitalityPending.map(r => r.id);
+// Rule families on the same path: HX (accommodation and prasada, module 6) and CR (calendar and ritual fulfilment, module 11).
+export type RuleFamily = 'HX' | 'CR';
+const families: Record<RuleFamily, { id: string; rule: string }[]> = { HX: hospitalityPending, CR: ritualsPending };
+export const familyOf = (rule: string): RuleFamily => rule.startsWith('CR-') ? 'CR' : 'HX';
+export const pilotRuleIds = [...hospitalityPending, ...ritualsPending].map(r => r.id);
 const scopeKeyOf = (stateScope: string, jurisdiction: string) => stateScope + '|' + jurisdiction;
 // Form values arrive as strings: "true"/"false" become booleans and plain whole numbers become numbers.
 const paramValue = (v: unknown) => v === 'true' || v === 'false' ? v === 'true' : typeof v === 'string' && /^\d{1,6}$/.test(v) ? Number(v) : typeof v === 'string' ? v.slice(0, 120) : typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'boolean' ? v
   : Array.isArray(v) && v.every(x => typeof x === 'string') ? (v as string[]).slice(0, 12).map(x => x.slice(0, 60)) : undefined;
 
 // The approved state of every rule in one pilot jurisdiction (used by gates and by the pages).
-export async function ruleStatus(store: Pick<HospitalityStore, 'find'>, stateScope: string, jurisdiction: string) {
+export async function ruleStatus(store: Pick<HospitalityStore, 'find'>, stateScope: string, jurisdiction: string, family: RuleFamily = 'HX') {
   const all = await store.find('rules', { scopeKey: scopeKeyOf(stateScope, jurisdiction) }, 2000);
-  return hospitalityPending.map(base => {
+  return families[family].map(base => {
     const versions = all.filter(v => v.rule === base.id).sort((a, b) => b.version - a.version);
     const approved = versions.find(v => v.status === 'approved') ?? null;
     return { id: base.id, baseline: base.rule, approved, open: versions.find(v => v.open) ?? null, versions };
@@ -65,14 +70,15 @@ export function makePilotRules(store: HospitalityStore, access: FundAccess, opti
     ({ ...core.event(op, outcome, undefined, record, detail, action), institution: op.actor.assignment?.institution });
 
   return {
-    async overview(session: string, query: { jurisdiction?: string | null } = {}) {
+    async overview(session: string, query: { jurisdiction?: string | null; family?: RuleFamily } = {}) {
       const op = await core.operation(session, 'hospitality.rules.read');
       const a = op.actor.assignment;
       const scope = scopeOf(op, { jurisdiction: query.jurisdiction ?? undefined });
       const readable = a && ['registry.propose', 'registry.approve', 'oversight.state.read', 'oversight.jurisdiction.read'].some(p => grantedPermissions(a).includes(p));
       if (!scope || !readable) return core.refuse(op, 'permission_denied', 403);
-      const rules = await ruleStatus(store, scope.stateScope, scope.jurisdiction);
-      await store.record(event(op, 'allowed', scope.stateScope, { scopeJurisdiction: scope.jurisdiction, approved: rules.filter(r => r.approved).length }));
+      const family = query.family === 'CR' ? 'CR' as const : 'HX' as const;
+      const rules = await ruleStatus(store, scope.stateScope, scope.jurisdiction, family);
+      await store.record(event(op, 'allowed', scope.stateScope, { scopeJurisdiction: scope.jurisdiction, family, approved: rules.filter(r => r.approved).length }));
       return { scope, rules, personId: op.actor.personId, can: { propose: grantedPermissions(a!).includes(P.propose), review: grantedPermissions(a!).includes(P.review), decide: grantedPermissions(a!).includes(P.decide) } };
     },
     async propose(session: string, body: Record<string, unknown>) {
@@ -83,9 +89,12 @@ export function makePilotRules(store: HospitalityStore, access: FundAccess, opti
       await permit(op, P.propose, { id: scope.stateScope, jurisdiction: scope.jurisdiction }, rule ?? undefined);
       const ruleText = text(body.text, 20, 1200), reason = text(body.reason, 5, 250);
       const rawParams = body.parameters && typeof body.parameters === 'object' && !Array.isArray(body.parameters) ? body.parameters as Record<string, unknown> : {};
-      const parameters = Object.fromEntries(Object.entries(rawParams).slice(0, 20).map(([k, v]) => [k.slice(0, 40), paramValue(v)]).filter(([, v]) => v !== undefined)) as PilotRuleVersion['parameters'];
-      const invalid = !rule ? 'invalid_rule' : !ruleText ? 'rule_text_required' : !reason ? 'reason_required' : null;
-      if (invalid) return core.refuse(op, invalid, 400, undefined, rule ?? undefined, { field: invalid });
+      // CR rules carry typed parameters (src/rituals-policy.ts): every parameter of the rule is validated and stored, defaults filled in.
+      const typed = rule && familyOf(rule) === 'CR' ? validateRitualParameters(rule, rawParams) : null;
+      const parameters = (typed && 'parameters' in typed ? typed.parameters
+        : Object.fromEntries(Object.entries(rawParams).slice(0, 20).map(([k, v]) => [k.slice(0, 40), paramValue(v)]).filter(([, v]) => v !== undefined))) as PilotRuleVersion['parameters'];
+      const invalid = !rule ? 'invalid_rule' : !ruleText ? 'rule_text_required' : !reason ? 'reason_required' : typed && 'error' in typed ? typed.error : null;
+      if (invalid) return core.refuse(op, invalid, 400, undefined, rule ?? undefined, { field: typed && 'error' in typed && typed.field ? typed.field : invalid });
       const scopeKey = scopeKeyOf(scope.stateScope, scope.jurisdiction);
       return core.guarded(op, undefined, rule!, async tx => {
         const versions = await tx.find('rules', { scopeKey, rule });
@@ -129,7 +138,8 @@ export function makePilotRules(store: HospitalityStore, access: FundAccess, opti
       return core.guarded(op, undefined, version.id, async tx => {
         const at = tx.now().toISOString();
         const decision = { by: op.actor.personId, at, outcome: outcome!, orderReference: orderReference!, orderDate: orderDate!, authority: issuingAuthority!, note: note! };
-        if (!await tx.update('rules', version.id, { status: 'reviewed' }, { status: outcome!, decision }, ['open'])) throw new Refusal('rule_not_reviewed', 409);
+        // A decision recorded by a synthetic (local demo) account marks the version synthetic: never production-eligible.
+        if (!await tx.update('rules', version.id, { status: 'reviewed' }, { status: outcome!, decision, ...core.synthetic(op) }, ['open'])) throw new Refusal('rule_not_reviewed', 409);
         if (outcome === 'approved') {
           const earlier = (await tx.find('rules', { scopeKey: version.scopeKey, rule: version.rule, status: 'approved' })).filter(v => v.id !== version.id);
           for (const v of earlier) await tx.update('rules', v.id, { status: 'approved' }, { status: 'superseded' });

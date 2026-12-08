@@ -21,6 +21,8 @@ import { makeStores } from './stores.ts';
 import { makeAssets } from './assets.ts';
 import { makeEstate } from './estate.ts';
 import { makeGrievances } from './grievances.ts';
+import { makeRituals } from './rituals.ts';
+import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
 import type { EvidenceEvent } from './evidence.ts';
@@ -43,6 +45,11 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   images?: ObjectStore; workforce?: Workforce;
   // Module 10 (devotee grievances): key for the private status access codes (32 bytes; development may pass a per-process key).
   grievanceKey?: Buffer;
+  // Module 11 (calendar and ritual fulfilment): read-only access to the temple's seva catalogue (the priests come from `workforce`).
+  catalogue?: RitualCatalogue;
+  // Module 11: the link to devotee seva bookings and the existing refund workflow (cancellations close slots and request refunds), and the
+  // outbound notification delivery adapter (development: the local test delivery; production has none configured, so only in-app).
+  ritualBookings?: RitualBookingLink; ritualDelivery?: RitualDelivery;
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -57,6 +64,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     requireGuestId: (tx, booking) => guestIds.requireAtCheckIn(tx, booking),
   });
   const grievances = makeGrievances(store, access, base);
+  const rituals = makeRituals(store, access, { ...base, bookings: options.ritualBookings, delivery: options.ritualDelivery });
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
     accommodation, prasada, payments, guestIds,
@@ -73,13 +81,16 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     estate: makeEstate(store, access, base),
     // Module 10: devotee complaints, triage and assignment, responses and resolution, Ministry overdue oversight (src/grievances.ts).
     grievances,
+    // Module 11: seva occurrences, temple blackout dates, priest assignment and fulfilment (src/rituals.ts).
+    rituals,
     online,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
       const expired = payments ? await payments.expireDue() : null;
       const purged = await guestIds.purgeDue();
       const grievanceContactsErased = await grievances.purgeDue();
-      return { expired, purged, grievanceContactsErased };
+      const ritualWork = await rituals.sweep();
+      return { expired, purged, grievanceContactsErased, rituals: ritualWork };
     },
   };
 }

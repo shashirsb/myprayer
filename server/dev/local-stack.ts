@@ -51,6 +51,7 @@ import { makeAdmission } from '../src/admission.ts';
 import { mongoRefunds } from '../src/refunds-mongo.ts';
 import { makeRefunds } from '../src/refunds.ts';
 import { localRefundProvider } from '../src/refund-provider.ts';
+import { localRitualDelivery, makeRitualBookingLink } from '../src/ritual-bookings.ts';
 import { mongoPolicies } from '../src/policy-mongo.ts';
 import { mongoPrintAgents } from '../src/print-agent-mongo.ts';
 import { makePrintAgents } from '../src/print-agent.ts';
@@ -137,7 +138,8 @@ export async function startLocalStack(env: Env = process.env) {
   const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, {});
   // Per-start secrets: QR codes and payment callbacks from an earlier start no longer verify (a restart is a new demo day).
   const secrets = { qrSecret: env.MYPRAYER_QR_SECRET ?? randomBytes(32).toString('hex'), paymentSecret: env.MYPRAYER_PAYMENT_SECRET ?? randomBytes(32).toString('hex') };
-  const bookings = makeBookings(await mongoBookings(db, evidence), slotStore, registryStore, access, { ...secrets, simulator: true });
+  const bookingStore = await mongoBookings(db, evidence);
+  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { ...secrets, simulator: true });
   const devices = await mongoDevices(db, evidence);
   const testPrinter = localTestPrinter();
   const printAgents = makePrintAgents(await mongoPrintAgents(db, evidence), devices, access);
@@ -152,7 +154,8 @@ export async function startLocalStack(env: Env = process.env) {
   const admission = makeAdmission(await mongoAdmission(db, evidence), registryStore, access, { qrSecret: secrets.qrSecret, policies });
   const gateDevices = makeGateDevices(await mongoGateDevices(db, evidence), access, admission, { registry: registryStore });
   const refundProvider = localRefundProvider();
-  const refunds = Object.assign(makeRefunds(await mongoRefunds(db, evidence), access, refundProvider, { policies, registry: registryStore }), { scriptProvider: (outcome: string) => refundProvider.script(outcome as never) });
+  const refundStore = await mongoRefunds(db, evidence);
+  const refunds = Object.assign(makeRefunds(refundStore, access, refundProvider, { policies, registry: registryStore }), { scriptProvider: (outcome: string) => refundProvider.script(outcome as never) });
   const staffAt = async (institution: string) => {
     const now = new Date();
     const holders = await db.collection<{ personId: string; assignments: { institution: string; station?: string; role: string; revoked?: boolean; validUntil?: Date }[] }>('staff_accounts')
@@ -203,7 +206,10 @@ export async function startLocalStack(env: Env = process.env) {
   const hospitality = makeHospitalityServices(hospitalityStore, access, { registry: registryStore, onlinePayments: true, paymentSecret: secrets.paymentSecret,
     refunds: localRefundProvider(), simulator: true, destination: localAccountsSandbox(), guestIdKey: randomBytes(32), grievanceKey: randomBytes(32), syntheticIdPolicy: true, devices,
     adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence,
-    ...(images ? { images } : {}), workforce: mongoWorkforce(db) });
+    ...(images ? { images } : {}), workforce: mongoWorkforce(db),
+    catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) },
+    // Module 11: cancellations close seva slots and request refunds (local synthetic refund provider); notifications use the local test delivery.
+    ritualBookings: makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds, refundStore }), ritualDelivery: localRitualDelivery() });
   setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence,
     async () => { await db.command({ ping: 1 }); return true; }, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting,

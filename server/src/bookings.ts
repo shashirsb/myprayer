@@ -71,6 +71,8 @@ export interface BookingStore {
   createOrder(order: Order, event: EvidenceInput): Promise<'saved' | 'exists'>;
   order(id: string): Promise<Order | null>;
   orderForHold(holdId: string): Promise<Order | null>;
+  // Orders of one slot (calendar cancellations find the paid bookings of a cancelled ritual's slot; module 11).
+  ordersForSlot?(slotId: string): Promise<Order[]>;
   booking(id: string): Promise<Booking | null>;
   receipt(id: string): Promise<Receipt | null>;
   receiptForBooking(bookingId: string): Promise<Receipt | null>;

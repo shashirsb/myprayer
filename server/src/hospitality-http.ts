@@ -6,6 +6,7 @@ import { bookingUrl, couponUrl, prasadaUrl } from './hospitality-view.ts';
 import { assetUrl, workOrderUrl } from './assets-pages.ts';
 import { demandUrl, leaseUrl, propertyUrl } from './estate-pages.ts';
 import { grievanceUrl } from './grievance-pages.ts';
+import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
 
 export const housekeepingUrl = '/temple/accommodation/housekeeping';
 export const taskUrl = (id: string) => housekeepingUrl + '/tasks/' + encodeURIComponent(id);
@@ -102,9 +103,29 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/grievances/cases/notes': async (h, s, b) => { const r = await h.grievances.addNote(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: grievanceUrl(r.case.id) }); },
   '/v1/grievances/cases/respond': async (h, s, b) => { const r = await h.grievances.respond(s, b); return ok(200, { ...r, drawerUrl: grievanceUrl(r.case.id) }); },
   '/v1/grievances/cases/resolve': async (h, s, b) => { const r = await h.grievances.resolve(s, b); return ok(200, { ...r, drawerUrl: grievanceUrl(r.case.id) }); },
+  // Calendar and ritual fulfilment (module 11)
+  '/v1/rituals/occurrences': async (h, s, b) => { const r = await h.rituals.schedule(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: r.occurrences.length === 1 ? occurrenceUrl(r.occurrences[0].id) : seriesUrl(r.series.id) }); },
+  '/v1/rituals/assign': async (h, s, b) => { const r = await h.rituals.assign(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/fulfil': async (h, s, b) => { const r = await h.rituals.fulfil(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/cancel': async (h, s, b) => { const r = await h.rituals.cancel(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  '/v1/rituals/blackouts': async (h, s, b) => { const r = await h.rituals.declareBlackout(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: blackoutsUrl }); },
+  '/v1/rituals/blackouts/lift': async (h, s, b) => { const r = await h.rituals.liftBlackout(s, b); return ok(200, { ...r, drawerUrl: blackoutsUrl }); },
+  '/v1/rituals/reschedule': async (h, s, b) => { const r = await h.rituals.reschedule(s, b); return ok(200, { ...r, drawerUrl: occurrenceUrl(r.occurrence.id) }); },
+  // Calendar sources: statewide panchanga editions (Ministry) and temple utsava calendars, two-person approval and temple adoption.
+  '/v1/rituals/sources': async (h, s, b) => { const r = await h.rituals.config.proposeSource(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: r.source.scope === 'state' ? ministrySourceUrl(r.source.id) : ritualSourceUrl(r.source.id) }); },
+  '/v1/rituals/sources/decide': async (h, s, b) => { const r = await h.rituals.config.decideSource(s, b); return ok(200, { ...r, drawerUrl: ministrySourceUrl(r.source.id) }); },
+  '/v1/rituals/sources/adopt': async (h, s, b) => { const r = await h.rituals.config.adoptSource(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: ritualSourcesUrl }); },
+  // Priest qualifications (recorded, verified by a different approver, revoked) and the qualifications each seva requires.
+  '/v1/rituals/qualifications': async (h, s, b) => { const r = await h.rituals.config.recordQualification(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: qualificationsUrl }); },
+  '/v1/rituals/qualifications/verify': async (h, s, b) => { const r = await h.rituals.config.verifyQualification(s, b); return ok(200, { ...r, drawerUrl: qualificationsUrl }); },
+  '/v1/rituals/qualifications/revoke': async (h, s, b) => { const r = await h.rituals.config.revokeQualification(s, b); return ok(200, { ...r, drawerUrl: qualificationsUrl }); },
+  '/v1/rituals/seva-profiles': async (h, s, b) => { const r = await h.rituals.config.setSevaProfile(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: qualificationsUrl }); },
+  '/v1/rituals/notifications/read': async (h, s, b) => { const r = await h.rituals.markRead(s, b); return ok(200, { ...r, drawerUrl: inboxUrl }); },
   // Pilot rules (Ministry)
-  '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },
-  '/v1/hospitality/rules/review': async (h, s, b) => { const v = await h.rules.review(s, b); return ok(200, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },
-  '/v1/hospitality/rules/decide': async (h, s, b) => { const v = await h.rules.decide(s, b); return ok(200, { version: v, drawerUrl: pilotRuleUrl(v.rule, v.jurisdiction) }); },
+  '/v1/hospitality/rules/propose': async (h, s, b) => { const v = await h.rules.propose(s, b); return ok(201, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
+  '/v1/hospitality/rules/review': async (h, s, b) => { const v = await h.rules.review(s, b); return ok(200, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
+  '/v1/hospitality/rules/decide': async (h, s, b) => { const v = await h.rules.decide(s, b); return ok(200, { version: v, drawerUrl: ruleUrlOf(v.rule, v.jurisdiction) }); },
 };
 export { prasadaUrl };
+// CR rules (module 11) open in the Ministry ritual calendar; HX rules in the pilot rules page.
+function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }
