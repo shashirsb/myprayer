@@ -238,6 +238,21 @@ await check('budgets: racing proposals for a period leave one pending; approval 
   assert.equal(await db.collection(C.staffBudgets).countDocuments({ institution: A.institution, status: 'approved' }), 1);
   assert.equal(await db.collection(C.staffBudgets).countDocuments({ institution: A.institution, status: 'superseded' }), 1);
 });
+await check('meetings: racing holds record one meeting; versioned minutes; racing signatures leave one; racing follow-ups and completions', async () => {
+  const m = (await gov.scheduleMeeting('officerA', { requestKey: key('mtg'), date: today, venue: 'Synthetic hall', agenda: 'Plan\nRotas' })).meeting;
+  const present = 'p-chair,p-member-0,p-trustee';
+  const holds = settle(await Promise.allSettled(Array.from({ length: 4 }, () => gov.holdMeeting('officerA', { meeting: m.id, present, minutes: 'Synthetic minutes of the meeting.' }))));
+  assert.equal(holds.ok.length, 1, 'one hold wins'); assert.ok(holds.errors.every(e => e === 'meeting_already_recorded'), holds.errors.join());
+  await gov.reviseMinutes('officerA', { meeting: m.id, minutes: 'Synthetic minutes, second version.' });
+  const signed = settle(await Promise.allSettled(Array.from({ length: 4 }, () => gov.signMinutes('chairA', { meeting: m.id }))));
+  assert.equal(signed.errors.length, 0, signed.errors.join());
+  const doc = await db.collection(C.govMeetings).findOne({ id: m.id });
+  assert.equal(doc!.minutes.length, 2); assert.equal(doc!.minutesSigned.version, 2); assert.equal(doc!.history.filter((h: { action: string }) => h.action === 'minutes_signed').length, 1);
+  await refused(gov.reviseMinutes('officerA', { meeting: m.id, minutes: 'Edited after signature, refused.' }), 'minutes_signed');
+  const fu = settle(await Promise.allSettled(['One', 'Two', 'Three'].map(x => gov.addFollowUp('officerA', { meeting: m.id, text: 'Synthetic follow-up ' + x, owner: 'p-member-0', dueOn: tomorrow }))));
+  assert.equal(fu.errors.length, 0, fu.errors.join());
+  assert.equal((await db.collection(C.govMeetings).findOne({ id: m.id }))!.followUps.length, 3, 'racing follow-ups all land');
+});
 await check('isolation: temple B sees none of temple A\'s governance or staffing records', async () => {
   const b = await gov.overview('officerB');
   assert.equal(b.cases.length, 0); assert.equal(b.resolutions.length, 0); assert.equal(b.orders.length, 0);

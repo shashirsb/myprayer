@@ -27,7 +27,13 @@ node dev/mongo-governance-check.ts      # needs a local replica set (MYPRAYER_MO
 Logins: demo-gov-secretariat, demo-gov-reviewer, demo-gov-second-reviewer, demo-gov-commissioner, demo-gov-sanctioner, demo-committee-chair,
 demo-committee-member-1..3, demo-trustee, demo-gov-auditor, demo-gov-second-auditor; temple A and B officers use `demo`.
 
+## Added in the gap-closure pass
+- Committee meetings: schedule with an agenda (items may name a resolution), record attendance (quorum from GV-8; a meeting without quorum is recorded as adjourned and takes no minutes), versioned minutes signed by a chairperson or trustee who did not record them, follow-up actions owned by a committee member and closed with a note, overdue follow-ups notified by the sweep. A stay on the committee holds meetings. Routes `/v1/governance/meetings*`, drawer `@governance/meetings/<id>`.
+- Audit objections may rest on a Sanitation corrective action or a Maintenance work order of the same temple (`linkKind`, `linkNumber`); they cannot close until that record is verified or closed (`linked_record_unresolved`).
+- Delegations: after independent approval the delegator activates them (`/v1/staffing/delegations/activate`), which creates a real time-bound acting assignment through Identity & Access `delegate` (their own authority-instrument rules apply). Revoking the record, or the sweep on a vacated, disposed or stayed court order, withdraws it and ends the delegate's sessions (`endDelegatedAssignment`). Court appointments are recorded and swept but are not self-activated.
+- Court orders may name a restrained signatory (link kind `signatory`): while the order is in force that person cannot sign resolutions or minutes (`signatory_restrained_by_court_order`).
+- Staffing notices (GV-12): shift published or cancelled, delegation decided or revoked, payroll awaiting approval; meeting scheduled and follow-up due.
+- Positive-path tests for a priest with a verified qualification and for budget actuals citing a procurement record.
+
 ## Not built
-Agendas, minutes and follow-up actions for committee meetings (resolution votes, quorum, recusal, signature and history are built); reuse of Sanitation and
-Maintenance findings; staffing notifications; automatic actuals pull; delegations do not grant permissions in the auth core (enforced as records,
-`delegationAllows` and sweep); legal determinations stay with authorized officials.
+Legal determinations (left to authorized officials); a delegate's account is addressed by account id (falls back to person id where they are the same in the local roster); budget actuals take the amount from the accountant and verify only that the cited accounting or procurement record exists; no automatic actuals pull; no ClickHouse mart reconciliation for governance; blueprints are not in the repository.

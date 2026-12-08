@@ -180,6 +180,25 @@ try {
     assert.ok(JSON.stringify(rs.body).includes('recused'));
   });
 
+  await check('Committee meeting: scheduled, held with quorum, minutes versioned and signed by another officer, follow-up owned and completed', async () => {
+    const mt = await api(officer, '/v1/governance/meetings', { date: today, venue: 'Synthetic temple hall', agenda: 'Annual maintenance plan\nStaff rotas' });
+    assert.equal(mt.status, 201, JSON.stringify(mt.body));
+    const id = mt.body.meeting.id;
+    const present = 'demo-committee-chair,demo-committee-member-1,demo-trustee';
+    assert.equal((await api(officer, '/v1/governance/meetings/hold', { meeting: id, present: 'demo-committee-chair', minutes: 'Adjourned for want of quorum' })).body.meeting.status, 'no_quorum');
+    const mt2 = await api(officer, '/v1/governance/meetings', { date: today, venue: 'Synthetic temple hall', agenda: 'Annual maintenance plan' });
+    const id2 = mt2.body.meeting.id;
+    assert.equal((await api(officer, '/v1/governance/meetings/hold', { meeting: id2, present, minutes: 'Resolved to take up the plan next week.' })).status, 200);
+    assert.equal((await api(officer, '/v1/governance/meetings/minutes', { meeting: id2, minutes: 'Resolved to take up the plan at the next meeting.' })).body.meeting.minutes.length, 2);
+    assert.equal((await api(officer, '/v1/governance/meetings/sign', { meeting: id2 })).status, 403, 'the recorder is not a signatory');
+    assert.equal((await api(chair, '/v1/governance/meetings/sign', { meeting: id2 })).status, 200);
+    const fu = await api(officer, '/v1/governance/meetings/followups', { meeting: id2, text: 'Obtain three quotations', owner: 'demo-committee-member-1', dueOn: tomorrow });
+    assert.equal(fu.status, 200, JSON.stringify(fu.body));
+    assert.equal((await api(member0, '/v1/governance/meetings/followups/done', { meeting: id2, followUp: fu.body.meeting.followUps[0].id, note: 'Three quotations on file' })).status, 200);
+    await open(officer, '/temple/governance/meetings/' + id2); await shot(officer, '09a-meeting-drawer');
+    assert.match(await text(officer), /Version 2/);
+  });
+
   await check('Audit objection: raised, answered by the temple, closed only by an independent auditor', async () => {
     const f = await api(auditor, '/v1/governance/findings', { category: 'receipts', severity: 'moderate', text: 'Synthetic receipts register not reconciled.', amount: '1500' });
     assert.equal(f.status, 201, JSON.stringify(f.body));
@@ -193,11 +212,14 @@ try {
 
   const staff = (page, path, body) => api(page, '/v1/staffing/' + path, body);
   await check('Delegation: proposed, independently approved, in force, then revoked', async () => {
-    const d = await staff(officer, 'delegations', { delegate: 'demo-cleaner', actions: 'slot.configure', from: addDays(today, 40), to: addDays(today, 60), instrumentKind: 'order', instrumentReference: 'SYN-ORD-W1', instrumentDate: today, reason: 'Synthetic acting arrangement' });
+    const d = await staff(officer, 'delegations', { delegate: 'demo-second-cleaner', actions: 'slot.configure', from: today, to: addDays(today, 20), instrumentKind: 'order', instrumentReference: 'SYN-ORD-W1', instrumentDate: today, reason: 'Synthetic acting arrangement' });
     assert.equal(d.status, 201, JSON.stringify(d.body));
     const id = d.body.delegation.id;
     assert.equal((await staff(officer, 'delegations/decide', { delegation: id, decision: 'approve', note: 'Self' })).status, 403);
     assert.equal((await staff(grant, 'delegations/decide', { delegation: id, decision: 'approve', note: 'Instrument checked' })).status, 200);
+    const act = await staff(officer, 'delegations/activate', { delegation: id });
+    assert.equal(act.status, 200, JSON.stringify(act.body));
+    assert.ok(act.body.delegation.granted.assignmentId, 'a real acting assignment exists');
     await open(officer, '/temple/staffing'); await shot(officer, '10-delegation-active');
     assert.equal((await staff(officer, 'delegations/revoke', { delegation: id, reason: 'Officer returned' })).status, 200);
     assert.match((await getJson(officer, '/v1/staffing')).body.delegations.find(x => x.id === id).status, /revoked/);
