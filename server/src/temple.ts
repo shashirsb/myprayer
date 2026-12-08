@@ -37,7 +37,9 @@ export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: bool
   // Devotee support and grievances (module 10).
   grievances?: boolean;
   // Calendar and ritual fulfilment (module 11).
-  rituals?: boolean; sanitation?: boolean };
+  rituals?: boolean; sanitation?: boolean;
+  // Festival control (module 13).
+  festivals?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -90,6 +92,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'meal', href: '/temple/stores', match: ['/temple/stores'] });
   if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'devices', href: '/temple/assets', match: ['/temple/assets'] });
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Ritual calendar', icon: 'calendar', href: '/temple/rituals', match: ['/temple/rituals'] });
+  if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'calendar', href: '/temple/festivals', match: ['/temple/festivals'] });
   if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Cleanliness and sanitation', icon: 'clean', href: '/temple/sanitation', match: ['/temple/sanitation'] });
   if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'finance', href: '/temple/estate', match: ['/temple/estate'] });
   if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'identity', href: '/temple/grievances', match: ['/temple/grievances'] });
@@ -170,6 +173,10 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   if (caps.sanitation) {
     cards.push({ id: 'sanitation', href: '/temple/sanitation', title: 'Cleanliness and sanitation', description: 'Cleaning areas and versioned checklists, scheduled rounds, independent inspection, corrective actions, reinspection and escalation.', icon: 'clean' });
     steps.push(['/temple/sanitation', 'Keep the temple clean', 'Schedule rounds, record them item by item, inspect independently and close every failure with a corrective action and a reinspection.']);
+  }
+  if (caps.festivals) {
+    cards.push({ id: 'festivals', href: '/temple/festivals', title: 'Festival control', description: 'Festival plans and processions, gate and meal capacity, temporary counters, shifts, crowd and queue coordination, shuttles, notices, incidents and the after-action review.', icon: 'calendar' });
+    steps.push(['/temple/festivals', 'Run a festival', 'Plan the festival, get it approved, roster shifts, run the control room live and review it afterwards.']);
   }
   if (caps.estate) {
     cards.push({ id: 'estate', href: '/temple/estate', title: 'Property and leases', description: 'Temple property register, leases with independent approval, monthly rent demands, receipts and arrears.', icon: 'finance' });

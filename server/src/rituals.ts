@@ -302,7 +302,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         const r = await options.delivery.send({ key: n.id, recipient: n.recipient, channel: n.channel, title: n.title, body: n.body, institution: n.institution });
         await store.transact(async tx => {
           if (!await tx.update('ritualNotifications', n.id, { status: 'sending', attempts: attempt }, { status: 'sent', sentAt: core.clock().toISOString(), providerRef: r.providerRef }, ['leaseUntil', 'lastError'])) return;
-          await tx.append(systemEvent(n.module === 'sanitation' ? 'sanitation.notification.deliver' : 'ritual.notification.deliver', n.institution, n.jurisdiction, n.id, core.clock(), { notification: n.id, kind: n.kind, channel: n.channel, attempt, outcome: 'sent',
+          await tx.append(systemEvent(n.module === 'sanitation' ? 'sanitation.notification.deliver' : n.module === 'festival' ? 'festival.notification.deliver' : 'ritual.notification.deliver', n.institution, n.jurisdiction, n.id, core.clock(), { notification: n.id, kind: n.kind, channel: n.channel, attempt, outcome: 'sent',
             ...(n.occurrenceNumber ? { occurrenceNumber: n.occurrenceNumber } : {}) }));
         });
         counts.sent++;
@@ -315,7 +315,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         const message = String(error instanceof Error ? error.message : error).slice(0, 120);
         await store.transact(async tx => {
           if (!await tx.update('ritualNotifications', n.id, { status: 'sending', attempts: attempt }, { status: final ? 'failed' : 'pending', nextAttemptAt: next, lastError: message, ...(permanent ? { permanentFailure: true as const } : {}) }, ['leaseUntil'])) return;
-          await tx.append(systemEvent(n.module === 'sanitation' ? 'sanitation.notification.deliver' : 'ritual.notification.deliver', n.institution, n.jurisdiction, n.id, core.clock(), { notification: n.id, kind: n.kind, channel: n.channel, attempt,
+          await tx.append(systemEvent(n.module === 'sanitation' ? 'sanitation.notification.deliver' : n.module === 'festival' ? 'festival.notification.deliver' : 'ritual.notification.deliver', n.institution, n.jurisdiction, n.id, core.clock(), { notification: n.id, kind: n.kind, channel: n.channel, attempt,
             outcome: final ? 'failed' : 'retry', ...(permanent ? { permanent: true } : {}), error: redactText(message, 120) }, final ? 'denied' : 'allowed'));
         });
         if (final) counts.failed++; else counts.retried++;
