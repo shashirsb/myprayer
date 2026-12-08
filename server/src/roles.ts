@@ -81,8 +81,9 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'print-operator': ['ticket.lookup', 'ticket.print', 'ticket.reprint.request'],
   'gate-verifier': ['admission.lookup', 'admission.redeem', 'admission.exception.record'],
   'crowd-worker': ['queue.task.read', 'incident.report'],
-  'accountant': ['finance.reconcile', 'refund.request', 'adjustment.request', 'estate.rent.collect'],
-  'finance-approver': ['refund.approve', 'adjustment.approve'],
+  // contract.invoice.record / contract.payment.release: contractor invoices and simulated payouts for sanitation crews (module 12, SN-14).
+  'accountant': ['finance.reconcile', 'refund.request', 'adjustment.request', 'estate.rent.collect', 'contract.invoice.record', 'contract.payment.release'],
+  'finance-approver': ['refund.approve', 'adjustment.approve', 'contract.payment.approve'],
   'donation-counter-worker': ['donation.receipt.issue'],
   'hundi-counter': ['hundi.count.record'],
   'accommodation-worker': ['room.booking.read', 'room.booking.write', 'room.checkin', 'room.checkout'],
@@ -126,7 +127,7 @@ const caseActions = new Set([
 const authorityActions = new Set([
   'government.case.decide', 'governance.case.sign', 'registry.approve', 'staff.assignment.approve',
   'ticket.reprint.approve', 'admission.exception.approve', 'refund.approve', 'policy.approve', 'adjustment.approve', 'room.block.approve', 'tariff.approve', 'catalogue.offering.review',
-  'work.order.certify', 'tender.award', 'audit.finding.close', 'purchase.request.approve', 'estate.lease.approve',
+  'work.order.certify', 'tender.award', 'audit.finding.close', 'purchase.request.approve', 'estate.lease.approve', 'contract.payment.approve',
 ]);
 const stationActions = new Set([
   'ticket.print', 'ticket.issue', 'ticket.reprint.request', 'admission.lookup', 'admission.redeem', 'donation.receipt.issue',

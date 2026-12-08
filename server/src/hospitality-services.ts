@@ -30,8 +30,16 @@ import type { EvidenceEvent } from './evidence.ts';
 import type { DeviceStore } from './devices.ts';
 import type { PrinterAdapter } from './printer-adapter.ts';
 import type { RefundProvider } from './refund-provider.ts';
+import type { PayoutProvider, PayoutSeam, SmsProvider } from './sanitation-simulators.ts';
+import { makeSanitationContracts } from './sanitation-contracts.ts';
+import { makeSanitationSensors } from './sanitation-sensors.ts';
+import { makeSanitationStock } from './sanitation-stock.ts';
 
 export type HospitalityServicesOptions = HospitalityOptions & {
+  // Module 12 follow-up: the payout seam for contractor invoices (development and tests: the local simulator; none in production).
+  sanitationPayout?: PayoutSeam;
+  // Development and demo only: the local SMS and payout simulators, so staff screens and checks can script failures and deliver receipts.
+  sanitationSimulators?: { sms: SmsProvider; payout: PayoutProvider };
   // Payment provider seam (development: the local test provider and simulator; no live provider is configured in this codebase).
   paymentSecret?: string; refunds?: RefundProvider; simulator?: boolean;
   // Accounts destination (development: the local sandbox; the departmental destination is not supplied, FX-1).
@@ -67,7 +75,10 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const grievances = makeGrievances(store, access, base);
   const rituals = makeRituals(store, access, { ...base, bookings: options.ritualBookings, delivery: options.ritualDelivery });
   // Module 12: cleanliness and sanitation (areas, checklist versions, rounds, inspections, corrective actions, reinspection, escalation).
-  const sanitation = makeSanitation(store, access, { ...base, delivery: options.ritualDelivery });
+  const sanitation = makeSanitation(store, access, { ...base, delivery: options.ritualDelivery, payout: options.sanitationPayout });
+  const sanitationContracts = makeSanitationContracts(store, access, { ...base, payout: options.sanitationPayout }, sanitation.ctx);
+  const sanitationStock = makeSanitationStock(store, access, base, sanitation.ctx);
+  const sanitationSensors = makeSanitationSensors(store, access, base, sanitation.ctx);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
     accommodation, prasada, payments, guestIds,
@@ -87,8 +98,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 11: seva occurrences, temple blackout dates, priest assignment and fulfilment (src/rituals.ts).
     rituals,
     // Module 12: cleanliness and sanitation rounds, inspections and corrective actions (src/sanitation.ts).
-    sanitation,
-    online,
+    sanitation, sanitationContracts, sanitationStock, sanitationSensors,
+    online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
       const expired = payments ? await payments.expireDue() : null;
@@ -96,7 +107,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const grievanceContactsErased = await grievances.purgeDue();
       const ritualWork = await rituals.sweep();
       const sanitationWork = await sanitation.sweep();
-      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork };
+      const sanitationPayouts = await sanitationContracts.sweep();
+      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts };
     },
   };
 }

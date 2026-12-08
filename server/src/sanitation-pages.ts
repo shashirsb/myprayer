@@ -16,6 +16,10 @@ import { chip, section, table } from './layout.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import type { RuleSource } from './rituals-policy.ts';
 import type { Sanitation } from './sanitation.ts';
+import { rupees } from './sanitation-ops-util.ts';
+import { contractsUrl, isOpsPath, roundStockSection, sanitationOpsDrawer, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
+import type { RoundStock } from './sanitation-ops-pages.ts';
+import type { HospitalityServices } from './hospitality-services.ts';
 import { areaCategoryLabels, cancelCategoryLabels, channelLabels, notifyEventLabels, reopenCategoryLabels, repeatLabels, sanitationDefaults, sanitationRules, severityLabels, weekdayLabels } from './sanitation-policy.ts';
 import type { SanitationSettings } from './sanitation-policy.ts';
 
@@ -52,6 +56,8 @@ export const ministrySanitationTempleUrl = (id: string) => ministrySanitationUrl
 export const ministrySanitationRulesUrl = ministrySanitationUrl + '/rules';
 export const ministrySanitationRuleUrl = (id: string, jurisdiction?: string) => ministrySanitationRulesUrl + '/' + encodeURIComponent(id) + (jurisdiction ? '?jurisdiction=' + encodeURIComponent(jurisdiction) : '');
 
+const assignable = (c: Choices) => [...c.cleaners.map(x => [x.personId + '|' + x.assignmentId, `${x.personId} (${x.role})`] as [string, string]),
+  ...c.crew.map(x => [x.personId + '|' + x.assignmentId, `${x.personId} (contract crew ${x.workOrderId}, ${x.vendor})`] as [string, string])];
 const label = (pairs: [string, string][], v: string) => pairs.find(([x]) => x === v)?.[1] ?? v;
 const istTime = (iso: string) => new Date(Date.parse(iso) + 19_800_000).toISOString().slice(11, 16);
 const statusLabels: Record<string, string> = { scheduled: 'Scheduled', submitted: 'Awaiting inspection', action_required: 'Corrective action', reinspection_due: 'Awaiting reinspection',
@@ -135,6 +141,9 @@ function templePage(v: Overview, templeName: string) {
     (v.can.configure ? `<a class="button btn-secondary" data-opens-drawer href="${newAreaUrl}" data-new-area>New area</a> ` : '') +
     (full || v.can.approve ? `<a class="button btn-secondary" data-opens-drawer href="${checklistsUrl}" data-sanitation-checklists>Checklists${v.checklists.some(c => c.status === 'pending') ? ' (' + v.checklists.filter(c => c.status === 'pending').length + ' awaiting approval)' : ''}</a> ` : '') +
     (full ? `<a class="button btn-secondary" data-opens-drawer href="${sanitationReportUrl}" data-sanitation-report>Report</a> ` : '') +
+    (v.ops.contracts ? `<a class="button btn-secondary" data-opens-drawer href="${contractsUrl}" data-sanitation-contracts>Contractors and payments</a> ` : '') +
+    (v.ops.stock ? `<a class="button btn-secondary" data-opens-drawer href="${stockUrl}" data-sanitation-stock>Consumables</a> ` : '') +
+    (v.ops.sensors ? `<a class="button btn-secondary" data-opens-drawer href="${sensorsUrl}" data-sanitation-sensors>Sensors</a> ` : '') +
     `<a class="button btn-secondary" data-opens-drawer href="${sanitationInboxUrl}" data-sanitation-inbox>Notifications</a>`;
   const module = v.moduleState === 'active' ? '' : `<p class="note" data-sanitation-module="${e(v.moduleState)}">Cleanliness and sanitation is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: nothing new can be scheduled until the Ministry activates it.</p>`;
   return drawer({ id: 'page-title', title: 'Cleanliness and sanitation', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
@@ -208,12 +217,12 @@ function scheduleDrawer(v: Overview, c: Choices, areaId: string | null) {
       checks('weekdays', 'Weekdays (weekly only)', weekdayLabels) +
       input('times', 'Start times (IST, comma separated, e.g. 06:00, 13:00)', `required pattern="\\s*\\d{2}:\\d{2}(\\s*,\\s*\\d{2}:\\d{2})*\\s*" value="06:00"`) +
       input('dueMinutes', `Due within minutes of the start (${s.minDueMinutes} to ${s.maxDueMinutes})`, `required inputmode="numeric" pattern="\\d{1,4}" value="${Math.max(s.minDueMinutes, 60)}"`) +
-      optionalSelect('assignee', 'Cleaner', c.cleaners.map(x => [x.personId + '|' + x.assignmentId, `${x.personId} (${x.role})`] as [string, string]), '', 'Assign later') +
+      optionalSelect('assignee', 'Cleaner', assignable(c), '', 'Assign later') +
       `<p class="consequence">Each round freezes the area's approved checklist version. At most ${s.maxRoundsPerSeries} rounds within ${s.horizonDays} days; one live round per area and start time. The cleaner is notified.</p>`, 'Schedule');
   return drawer({ id: 'sanitation-schedule-title', title: 'Schedule cleaning rounds', subtitle: 'Asia/Kolkata (IST) dates and times', close: sanitationUrl, body });
 }
 
-function roundDrawer(d: RoundDetail, c: Choices) {
+function roundDrawer(d: RoundDetail, c: Choices, stock: RoundStock | null = null) {
   const r = d.round, s = d.settings, me = d.personId;
   const mine = (purpose: string, item?: string) => d.evidence.filter(x => x.status === 'unlinked' && x.uploadedBy === me && x.purpose === purpose && (!item || x.itemRef === item));
   const linked = d.evidence.filter(x => x.status === 'linked');
@@ -226,8 +235,8 @@ function roundDrawer(d: RoundDetail, c: Choices) {
       return [e(i.ref), e(i.text) + itemFlags(i), done ? (done.done ? chip('Done', 'ok') : chip('Not done', 'warn')) + (done.note ? `<br><small>${e(done.note)}</small>` : '') + (done.evidenceIds.length ? ` <small>${done.evidenceIds.length} photo(s)</small>` : '') : '—',
         res ? `<span data-item-result="${e(i.ref)}:${res.result}">${res.result === 'pass' ? chip('Pass', 'ok') : res.result === 'na' ? chip('N/A', 'neutral') : chip('Fail', 'danger') + ' ' + severityChip(res.severity ?? '')}</span>${res.note ? `<br><small>${e(res.note)}</small>` : ''}` : '—'];
     }), empty: '' });
-  const assign = d.can.assign ? section(r.assignee ? 'Reassign the cleaner' : 'Assign a cleaner', c.cleaners.length ? form('/v1/sanitation/rounds/assign', 'sanitation-assign', hidden('round', r.id) +
-    select('assignee', 'Cleaner', c.cleaners.map(x => [x.personId + '|' + x.assignmentId, `${x.personId} (${x.role})`] as [string, string]), r.assignee ? r.assignee.personId + '|' + r.assignee.assignmentId : undefined) +
+  const assign = d.can.assign ? section(r.assignee ? 'Reassign the cleaner' : 'Assign a cleaner', assignable(c).length ? form('/v1/sanitation/rounds/assign', 'sanitation-assign', hidden('round', r.id) +
+    select('assignee', 'Cleaner', assignable(c), r.assignee ? r.assignee.personId + '|' + r.assignee.assignmentId : undefined) +
     '<p class="consequence">Only housekeeping staff with a current assignment at this temple are listed. The cleaner is notified.</p>', r.assignee ? 'Reassign' : 'Assign') : '<p data-no-cleaners>No cleaner with a current assignment at this temple.</p>') : '';
   const cancel = d.can.cancel ? section('Cancel', form('/v1/sanitation/rounds/cancel', 'sanitation-cancel', hidden('round', r.id) +
     select('category', 'Category', cancelCategoryLabels) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Cancel round', true)) : '';
@@ -273,7 +282,9 @@ function roundDrawer(d: RoundDetail, c: Choices) {
       (r.reopenings.length ? `<dt>Reopened</dt><dd data-round-reopened="${r.reopenings.length}">${r.reopenings.map(x => `${e(label(reopenCategoryLabels, x.category))} · ${e(x.reason)} · ${e(x.by)} · ${e(ist(x.at))}`).join('<br>')}</dd>` : '') +
       (r.cancellation ? `<dt>Cancelled</dt><dd>${e(label(cancelCategoryLabels, r.cancellation.category))} · ${e(r.cancellation.reason)} · ${e(r.cancellation.by)}</dd>` : '') +
       `<dt>Checklist</dt><dd>${e(r.checklistCode)} v${r.checklistVersion} · checksum ${e(r.checksum.slice(0, 12))}…</dd><dt>Scheduled</dt><dd>${e(r.createdBy)} · ${e(ist(r.createdAt))}${r.seriesNumber ? ' · series ' + e(r.seriesNumber) : ''} · rules ${e(r.policy.source)}</dd></dl>` +
-      itemsTable + submit + notStarted + inspect + actions + reinspect + inspections + reopen + assign + cancel +
+      (r.engagement ? `<p class="note" data-round-engagement="${e(r.engagement.number)}">Contractor crew round under ${e(r.engagement.number)} (${e(r.engagement.vendorName)}), rate ${e(String(r.engagement.rateMinor / 100))} per verified round${r.invoiceNumber ? ' · invoiced on ' + e(r.invoiceNumber) : ''}.</p>` : '') +
+      (r.trigger ? `<p class="note" data-round-trigger="${e(r.trigger.sensorCode)}">Opened by sensor ${e(r.trigger.sensorCode)}: reading ${e(String(r.trigger.value))}. A person closes this round by independent inspection.</p>` : '') +
+      itemsTable + (stock ? roundStockSection(stock) : '') + submit + notStarted + inspect + actions + reinspect + inspections + reopen + assign + cancel +
       (linked.length ? section('Evidence photos', photos(linked, 'Evidence photo for ' + r.number, 'data-round-photos')) : '') + trail(d.events) + `<h3>History</h3>${historyList(r.history)}` });
 }
 function actionDrawer(d: ActionDetail, c: Choices) {
@@ -300,7 +311,7 @@ function inboxDrawer(n: Inbox) {
   const rows = n.notifications.map(x => [`<span data-notification="${e(x.kind)}:${e(x.subjectNumber ?? '')}:${x.readAt ? 'read' : 'unread'}">${x.readAt ? '' : chip('New', 'warn') + ' '}${e(x.title)}</span><br><small>${e(x.body)}</small>`,
     e(ist(x.createdAt)), x.readAt ? '' : form('/v1/sanitation/notifications/read', 'sanitation-notification-read-' + x.id.slice(0, 8), hidden('notification', x.id), 'Mark read', true)]);
   const log = n.log ? section('Delivery log (this temple)', table({ caption: 'Notifications sent', head: ['Kind', 'Recipient', 'Channel', 'Status', 'Attempts', 'Record'], attrs: 'data-sanitation-notification-log', numeric: [4],
-    rows: n.log.map(x => [e(label(notifyEventLabels, x.kind)), e(x.recipient), e(label(channelLabels, x.channel)), `<span data-delivery="${e(x.kind)}:${e(x.recipient)}:${e(x.channel)}:${e(x.status)}">${e(x.status)}</span>${x.lastError ? ' <small>' + e(x.lastError) + '</small>' : ''}`, String(x.attempts), e(x.subjectNumber ?? '')]),
+    rows: n.log.map(x => [e(label(notifyEventLabels, x.kind)), e(x.recipient), e(label(channelLabels, x.channel)), `<span data-delivery="${e(x.kind)}:${e(x.recipient)}:${e(x.channel)}:${e(x.status)}">${e(x.status)}</span>${x.permanentFailure ? ' ' + chip('permanent failure', 'danger') : ''}${x.receipt ? ` <span data-receipt="${e(x.kind)}:${e(x.recipient)}:${e(x.receipt.status)}">${chip('receipt: ' + x.receipt.status, x.receipt.status === 'delivered' ? 'ok' : 'danger')}</span>` : ''}${x.providerRef && x.channel === 'sms' ? ' <small>' + e(x.providerRef) + '</small>' : ''}${x.lastError ? ' <small>' + e(x.lastError) + '</small>' : ''}`, String(x.attempts), e(x.subjectNumber ?? '')]),
     empty: 'Nothing sent yet.' })) : '';
   return drawer({ id: 'sanitation-inbox-title', title: 'Sanitation notifications', subtitle: 'Assignments, inspections due, corrective actions and escalations', close: sanitationUrl,
     body: table({ caption: 'Your notifications', head: ['Notification', 'When', ''], attrs: 'data-sanitation-inbox-list', rows, empty: 'No notifications.' }) + log });
@@ -322,7 +333,16 @@ function reportDrawer(r: Report) {
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
-export async function sanitationTemplePage(sanitation: Sanitation, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams()): Promise<Routed> {
+export async function sanitationTemplePage(sanitation: Sanitation, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), ops?: Pick<HospitalityServices, 'sanitationContracts' | 'sanitationStock' | 'sanitationSensors' | 'sanitation'>): Promise<Routed> {
+  // Accounts, finance and stores staff reach only the operations screens; they may not read the board itself.
+  if (ops && isOpsPath(b)) {
+    const board = await sanitation.overview(session, { from: query.get('from') ?? undefined }).then(v => templePage(v, name), error => {
+      if (error instanceof AccessError && error.status === 403) return drawer({ id: 'page-title', title: 'Cleanliness and sanitation', subtitle: name, close: '/temple', body: '<p class="note">Operations screens open from the buttons below.</p>' });
+      throw error;
+    });
+    const panel = await sanitationOpsDrawer(ops, session, [b, c]);
+    return panel ? { main: board, drawer: panel } : null;
+  }
   const v = await sanitation.overview(session, { from: query.get('from') ?? undefined });
   const main = templePage(v, name);
   if (!b) return { main };
@@ -332,7 +352,7 @@ export async function sanitationTemplePage(sanitation: Sanitation, session: stri
   if (b === 'checklists' && !c) return { main, drawer: checklistsDrawer(v) };
   if (b === 'checklists' && c) { const d = await optional(() => sanitation.checklist(session, c)); return d ? { main, drawer: checklistDrawer(d) } : null; }
   if (b === 'schedule' && !c) return { main, drawer: scheduleDrawer(v, await choices(), query.get('area')) };
-  if (b === 'rounds' && c) { const d = await optional(() => sanitation.round(session, c)); return d ? { main, drawer: roundDrawer(d, await choices()), scripts } : null; }
+  if (b === 'rounds' && c) { const d = await optional(() => sanitation.round(session, c)); const stock = d && ops ? await optional(() => ops.sanitationStock.roundStock(session, c)).catch(() => null) : null; return d ? { main, drawer: roundDrawer(d, await choices(), stock), scripts } : null; }
   if (b === 'actions' && c) { const d = await optional(() => sanitation.action(session, c)); return d ? { main, drawer: actionDrawer(d, await choices()), scripts } : null; }
   if (b === 'notifications' && !c) return { main, drawer: inboxDrawer(await sanitation.notifications(session)) };
   if (b === 'report' && !c) return v.mode === 'temple' ? { main, drawer: reportDrawer(await sanitation.report(session, { from: query.get('from'), to: query.get('to') })) } : null;
@@ -362,6 +382,12 @@ function ministryPage(v: MinistryView) {
       section('Temples', table({ caption: 'Sanitation by temple', head: ['Temple', 'District', 'Module', 'Rounds', 'Recorded', 'Missed', 'First-time pass', 'Critical failures', 'Actions not verified', 'Rooms on hold'],
         numeric: [3, 5, 7, 9], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-sanitation-table' })) + modules });
 }
+function operations(o: MinistryTemple['operations']) {
+  const inv = o.invoices;
+  return section('Contractors, consumables, sensors and SMS (counts only)', `<p data-ministry-sanitation-operations="${o.contractsActive}|${inv.paid}|${inv.payoutFailed}|${o.itemsLow}|${o.sensorRounds}|${o.smsFailed}">` +
+    `${o.contractsActive} active engagement(s) · ${o.crewRounds} crew round(s), ${o.crewRoundsInvoiced} invoiced · invoices: ${inv.matched} awaiting approval, ${inv.approved} approved, ${inv.paid} paid (${rupees(inv.paidMinor)} INR), ${inv.payoutFailed} payout failed, ${inv.rejected} rejected · ` +
+    `${o.itemsActive} consumable item(s), ${o.itemsLow} low · ${o.sensorsActive} active sensor(s), ${o.sensorRounds} breach round(s) (${o.sensorRoundsOpen} open) · SMS: ${o.smsSent} sent, ${o.smsFailed} failed (${o.smsPermanentFailures} permanent), ${o.smsUndelivered} undelivered by receipt</p>`);
+}
 function ministryTempleDrawer(t: MinistryTemple) {
   const areas = table({ caption: 'Areas', head: ['Area', 'Category', 'Rounds', 'Missed', 'Failed inspection', 'Open'], numeric: [2, 3, 4, 5], attrs: 'data-ministry-sanitation-areas',
     rows: t.areas.map(a => [e(a.code), e(label(areaCategoryLabels, a.category)), String(a.rounds), String(a.missed), String(a.failed), String(a.open)]), empty: 'No areas.' });
@@ -370,7 +396,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
   const actions = table({ caption: 'Corrective actions not verified', head: ['Action', 'Area', 'Severity', 'Kind', 'Due', 'Status', 'Owner'], attrs: 'data-ministry-sanitation-open-actions',
     rows: t.openActions.map(a => [e(a.number), e(a.areaCode), severityChip(a.severity), e(a.kind) + (a.workOrderNumber ? ' · ' + e(a.workOrderNumber) : ''), e(ist(a.dueAt)), `<span data-ministry-action="${e(a.number)}:${a.status}${a.overdue ? ':overdue' : ''}">${actionChip({ ...a, escalation: { level: a.escalation } })}</span>`, a.owner ? e(a.owner) : '<span class="muted">withheld</span>']), empty: 'None.' });
   return drawer({ id: 'ministry-sanitation-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction} · read only`, close: ministrySanitationUrl,
-    body: summaryLine(t.summary as Report['summary'], 'data-ministry-sanitation-summary') + section('Areas', areas) + section('Overdue rounds', overdue) + section('Corrective actions', actions) });
+    body: summaryLine(t.summary as Report['summary'], 'data-ministry-sanitation-summary') + operations(t.operations) + section('Areas', areas) + section('Overdue rounds', overdue) + section('Corrective actions', actions) });
 }
 type ParamSpec = { label: string; type: string; min?: number; max?: number; options?: [string, string][] };
 function paramFields(ruleId: string, current: Record<string, unknown>) {

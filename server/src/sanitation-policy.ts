@@ -26,7 +26,13 @@ export const cancelCategoryLabels: [string, string][] = [['area-closed', 'Area c
 export const reopenCategoryLabels: [string, string][] = [['devotee-complaint', 'Devotee complaint'], ['later-finding', 'Later finding on the same round'], ['audit-finding', 'Audit or inspection finding'], ['other', 'Other']];
 export const notifyEventLabels: [string, string][] = [['round_assigned', 'Round assigned (to the cleaner)'], ['inspection_due', 'Round submitted, inspection due (to supervisors)'],
   ['action_assigned', 'Corrective action assigned (to its owner)'], ['reinspection_due', 'Corrective actions done, reinspection due (to supervisors)'],
-  ['escalation', 'Overdue escalation (supervisors, then the executive officer)'], ['reopened', 'Round reopened (to supervisors)']];
+  ['escalation', 'Overdue escalation (supervisors, then the executive officer)'], ['reopened', 'Round reopened (to supervisors)'],
+  ['sensor_breach', 'Sensor threshold breached, inspection or action opened (to supervisors)'], ['invoice_recorded', 'Contractor invoice matched, approval due (to finance approvers)'],
+  ['payout_failed', 'Simulated payout failed permanently or ran out of attempts (to the accounts staff)'], ['low_stock', 'Cleaning consumable at or below its low-stock level (to storekeepers)']];
+export const breachActionLabels: [string, string][] = [['inspection', 'Open an inspection for the supervisors'], ['corrective-action', 'Open a corrective action for a named owner']];
+export const sensorKindLabels: [string, string][] = [['odour', 'Odour (ppm)'], ['bin-fill', 'Waste bin fill (%)'], ['water-level', 'Water or drain level (cm)'], ['footfall', 'Footfall (people per hour)'], ['humidity', 'Humidity (%)']];
+// Plausible physical range per sensor kind: a reading outside it is invalid (a faulty or tampered device), not a breach.
+export const sensorRanges: Record<string, { min: number; max: number }> = { odour: { min: 0, max: 1000 }, 'bin-fill': { min: 0, max: 100 }, 'water-level': { min: 0, max: 500 }, footfall: { min: 0, max: 100_000 }, humidity: { min: 0, max: 100 } };
 export const channelLabels: [string, string][] = [['in-app', 'In-app inbox'], ['sms', 'SMS (through the delivery adapter)']];
 
 // The effective settings (one value per parameter); the SN rules below each own a subset of these keys.
@@ -43,6 +49,11 @@ export type SanitationSettings = {
   holdRoomsOnCritical: boolean;                                                                                     // SN-10
   ministryWindowDays: number; ministryShowsNames: boolean;                                                          // SN-11
   notifyEvents: string[]; channels: string[]; maxAttempts: number; backoffSeconds: number;                          // SN-12
+  crewsEnabled: boolean; contractApproval: boolean; maxContractDays: number; maxRatePerRoundMinor: number;         // SN-13
+  invoiceWindowDays: number; invoiceToleranceMinor: number; payoutMaxAttempts: number; payoutBackoffSeconds: number; // SN-14
+  consumablesEnabled: boolean; maxMoveQuantity: number; returnWindowHours: number; maxAdjustmentQuantity: number;   // SN-15
+  sensorsEnabled: boolean; maxReadingAgeMinutes: number; futureSkewMinutes: number; breachSamples: number;         // SN-16
+  breachCooldownMinutes: number; breachActions: string[];
 };
 type Spec = { label: string } & ({ type: 'int'; min: number; max: number } | { type: 'bool' } | { type: 'enum'; options: [string, string][] } | { type: 'list'; options: [string, string][]; minItems: number });
 export type SanitationRule = { id: string; title: string; rule: string; rationale: string; approver: string; parameters: Partial<Record<keyof SanitationSettings, Spec>> };
@@ -60,6 +71,10 @@ export const sanitationDefaults: SanitationSettings = {
   holdRoomsOnCritical: true,
   ministryWindowDays: 30, ministryShowsNames: false,
   notifyEvents: notifyEventLabels.map(([k]) => k), channels: ['in-app', 'sms'], maxAttempts: 5, backoffSeconds: 60,
+  crewsEnabled: true, contractApproval: true, maxContractDays: 365, maxRatePerRoundMinor: 500_000,
+  invoiceWindowDays: 30, invoiceToleranceMinor: 0, payoutMaxAttempts: 5, payoutBackoffSeconds: 60,
+  consumablesEnabled: true, maxMoveQuantity: 10_000, returnWindowHours: 72, maxAdjustmentQuantity: 100,
+  sensorsEnabled: true, maxReadingAgeMinutes: 15, futureSkewMinutes: 2, breachSamples: 2, breachCooldownMinutes: 30, breachActions: breachActionLabels.map(([k]) => k),
 };
 
 const commissioner = 'Commissioner, Hindu Religious Institutions and Charitable Endowments (or the officer the department names)';
@@ -131,6 +146,31 @@ export const sanitationRules: SanitationRule[] = [
     approver: 'Executive officer of each temple; channels by the ' + commissioner,
     parameters: { notifyEvents: { label: 'Events notified', type: 'list', options: notifyEventLabels, minItems: 0 }, channels: { label: 'Channels', type: 'list', options: channelLabels, minItems: 1 },
       maxAttempts: { label: 'Delivery attempts', type: 'int', min: 1, max: 20 }, backoffSeconds: { label: 'First retry after (seconds)', type: 'int', min: 5, max: 3600 } } },
+  { id: 'SN-13', title: 'Contractor crews',
+    rule: 'A temple may engage a contractor crew for cleaning areas it names. The executive officer records the engagement (vendor, areas, rate per verified round, period); a different person with policy approval power and a current authority instrument approves it. Crew members are contracted workers with a current assignment bound to the engagement. A crew member is assigned rounds only in the engagement\'s areas while it is active, records the round like any cleaner, and the round is verified by the same independent inspection and reinspection; the crew never verifies its own work.',
+    rationale: 'Outsourced cleaning must be scoped, approved and verified exactly like departmental cleaning before it can be paid for.',
+    approver: commissioner,
+    parameters: { crewsEnabled: { label: 'Contractor crews allowed', type: 'bool' }, contractApproval: { label: 'Independent approval of an engagement', type: 'bool' },
+      maxContractDays: { label: 'Longest engagement (days)', type: 'int', min: 7, max: 1095 }, maxRatePerRoundMinor: { label: 'Highest rate per round (paise)', type: 'int', min: 100, max: 10000000 } } },
+  { id: 'SN-14', title: 'Invoices and payouts',
+    rule: 'A contractor invoice is recorded by the temple\'s accounts staff against verified (closed) rounds of the engagement only, each round on at most one invoice, within a window of its verification, and the invoice total must equal the engagement rate times the rounds (within a tolerance). A different person with payment approval power, a current authority instrument and a sufficient limit approves it. Payment goes out only after approval, through the payment provider with an idempotent reference; a failure is retried with backoff up to a limit and then needs a person. Everything is reconciled.',
+    rationale: 'Three-way matching (engagement, verified work, invoice) with a separate approver keeps payment tied to work that was independently verified.',
+    approver: commissioner,
+    parameters: { invoiceWindowDays: { label: 'Invoice within (days after verification)', type: 'int', min: 1, max: 365 }, invoiceToleranceMinor: { label: 'Amount tolerance (paise)', type: 'int', min: 0, max: 100000 },
+      payoutMaxAttempts: { label: 'Payout attempts', type: 'int', min: 1, max: 20 }, payoutBackoffSeconds: { label: 'First payout retry after (seconds)', type: 'int', min: 5, max: 86400 } } },
+  { id: 'SN-15', title: 'Cleaning consumables',
+    rule: 'Cleaning consumables (for example phenyl, disinfectant, brooms, bags) are items with a unit and a low-stock level. The storekeeper records receipts (with the supplier lot) and issues stock to a sanitation round; the round\'s cleaner records what was consumed; unused stock is returned to the store within a window. The storekeeper may correct a count with a reason up to a limit. Stock can never go below zero; every movement is kept and reconciles.',
+    rationale: 'Consumables are a recurring cost with leakage risk; lineage from receipt to round to consumption makes use reviewable.',
+    approver: commissioner,
+    parameters: { consumablesEnabled: { label: 'Consumables stock in use', type: 'bool' }, maxMoveQuantity: { label: 'Largest single movement (units)', type: 'int', min: 1, max: 1000000 },
+      returnWindowHours: { label: 'Return unused stock within (hours)', type: 'int', min: 1, max: 720 }, maxAdjustmentQuantity: { label: 'Largest count correction (units)', type: 'int', min: 0, max: 100000 } } },
+  { id: 'SN-16', title: 'Sensor inputs',
+    rule: 'Registered sensor devices (odour, bin fill, water or drain level, footfall, humidity) are tied to one cleaning area of one temple and send sequenced readings. Readings outside the physical range, older than a maximum age, too far in the future or replayed with a different value are rejected; an identical replay is accepted once. A configured number of consecutive readings past the threshold opens, at most once per cooldown, either an inspection for the supervisors or a corrective action for a named owner. A person always closes it: the round is closed only by an independent reinspection.',
+    rationale: 'Sensors can prompt attention sooner than the schedule, but only people verify cleanliness.',
+    approver: health,
+    parameters: { sensorsEnabled: { label: 'Sensor inputs in use', type: 'bool' }, maxReadingAgeMinutes: { label: 'Oldest accepted reading (minutes)', type: 'int', min: 1, max: 1440 },
+      futureSkewMinutes: { label: 'Clock skew allowed (minutes)', type: 'int', min: 0, max: 30 }, breachSamples: { label: 'Consecutive breaching readings', type: 'int', min: 1, max: 20 },
+      breachCooldownMinutes: { label: 'Cooldown between breaches of one sensor (minutes)', type: 'int', min: 0, max: 1440 }, breachActions: { label: 'Breach actions allowed', type: 'list', options: breachActionLabels, minItems: 1 } } },
 ];
 export const sanitationRuleIds = sanitationRules.map(r => r.id);
 // Shown on the pages: every rule with its proposed value (none is approved by the department).
@@ -189,8 +229,12 @@ export function sanitationSettings(approved: ApprovedVersion[], production: bool
     source: missing.length === 0 ? 'approved' as const : Object.values(sources).some(s => s.state !== 'demo-default') ? 'mixed' as const : 'demo-default' as const } };
 }
 
-// Role permissions (Identity & Access catalogue in src/roles.ts; no new roles or permissions). The blueprint documents were not available;
-// this mapping is an engineering proposal listed for confirmation with SN-1 … SN-12.
+// Role permissions (Identity & Access catalogue in src/roles.ts; no new roles). The blueprint documents were not available; this mapping is an
+// engineering proposal listed for confirmation with SN-1 … SN-16. Modules 7 and 9 added permissions to existing roles the same way.
+//   crew:      works-contractor (assignment bound to the engagement code as its work order) records rounds assigned to the crew;
+//   invoices:  accountant records, finance-approver approves (authority action, amount limit, never the recorder), accountant releases;
+//   stock:     asset-custodian (the storekeeper position of module 7) receives, issues and corrects; the round's cleaner records consumption;
+//   sensors:   executive officer registers devices (slot.configure); the device itself authenticates with its own key.
 export const sanitationPolicy = {
   version: sanitationPolicyVersion, timeZone: 'Asia/Kolkata',
   permissions: {
@@ -206,7 +250,13 @@ export const sanitationPolicy = {
     // Corrective-action owners may be cleaners, supervisors or the maintenance supervisor (repairs through a work order).
     owner: ['room.task.complete', 'module.tasks.assign', 'room.task.assign', 'work.order.assign'],
     read: ['module.tasks.assign', 'module.tasks.read', 'room.task.assign', 'slot.configure', 'temple.operations.read', 'audit.read'],
-    assigned: ['room.task.read', 'room.task.complete', 'work.order.assign'],
+    assigned: ['room.task.read', 'room.task.complete', 'work.order.assign', 'work.order.submit'],
+    // Contractor crew members (works-contractor, bound to an engagement) record the rounds assigned to them (module 8's contractor permission).
+    crewPerform: 'work.order.submit',
+    // Invoices and payouts (SN-14): accounts staff record and release; a finance approver with a limit approves.
+    invoiceRecord: 'contract.invoice.record', paymentApprove: 'contract.payment.approve', paymentRelease: 'contract.payment.release',
+    // Consumables (SN-15): the storekeeper (module 7 permissions) receives, issues and corrects; the cleaner records consumption.
+    stockReceive: 'stores.receipt.record', stockIssue: 'stores.issue.record',
     // Level-2 escalation goes to the executive officer (temple operations).
     escalateTo: 'temple.operations.read',
     ministry: ['oversight.state.read', 'oversight.jurisdiction.read'],

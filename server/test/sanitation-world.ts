@@ -34,7 +34,7 @@ export async function sanitationWorld() {
   const t = (x: T) => w.temple(x);
   const ok = w.ok;
   const minutes = (n: number) => h.advance(n * 60_000);
-  const choices = async (who = supervisor.a) => (await ok(h.request('/v1/sanitation/choices', who), 200)) as { cleaners: { personId: string; assignmentId: string }[]; owners: { personId: string; assignmentId: string; role: string }[] };
+  const choices = async (who = supervisor.a) => (await ok(h.request('/v1/sanitation/choices', who), 200)) as { cleaners: { personId: string; assignmentId: string }[]; crew: { personId: string; assignmentId: string }[]; owners: { personId: string; assignmentId: string; role: string }[] };
   const pick = async (person: string, who = supervisor.a, list: 'cleaners' | 'owners' = 'cleaners', role?: string) => {
     const c = (await choices(who))[list].find(x => x.personId === person && (!role || ('role' in x && x.role === role)))!;
     return c.personId + '|' + c.assignmentId;

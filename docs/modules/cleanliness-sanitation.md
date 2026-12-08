@@ -101,5 +101,4 @@ independently closed round, plus a week of scheduled rounds.
 
 ## Departmental decisions needed
 
-SN-1 … SN-12, each with the approver named in `sanitation-policy.ts`. Not built: a live SMS provider, contractor cleaning crews and their
-payment, consumables stock for cleaning, public devotee feedback on cleanliness (grievances cover complaints), and sensor or IoT inputs.
+SN-1 … SN-12, each with the approver named in `sanitation-policy.ts`. The follow-up (`sanitation-operations.md`) added SMS simulation, contractor crews and payouts, consumables and sensors with SN-13 … SN-16. Not built: public devotee feedback on cleanliness (grievances cover complaints) and live providers.

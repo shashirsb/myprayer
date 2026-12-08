@@ -389,6 +389,8 @@ export type RitualNotification = {
   // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
   module?: 'sanitation'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
+  // Provider delivery receipt (simulated provider: src/sms-simulator.ts) and whether the last failure was permanent (no retry).
+  receipt?: { status: 'delivered' | 'undelivered' | 'expired'; at: string; code?: string }; permanentFailure?: true;
   createdAt: string; sentAt?: string; readAt?: string; synthetic?: boolean;
 };
 
@@ -411,7 +413,8 @@ export type SanitationChecklist = {
 export type RoundItemResult = { ref: string; result: 'pass' | 'fail' | 'na'; severity?: 'critical' | 'major' | 'minor'; note?: string; evidenceIds: string[] };
 export type RoundInspection = { kind: 'inspection' | 'reinspection'; by: string; role: string; at: string; outcome: 'pass' | 'fail'; results: RoundItemResult[]; note: string; requestKey: string };
 export type RoundRequest = { key: string; action: string; fingerprint: string; by: string; at: string };
-export type RoundAssignee = { personId: string; role: string; assignmentId: string; assignedBy: string; at: string };
+// `engagementCode` is set when the assignee is a contractor crew member (module 12, SN-13): the engagement the round is done under.
+export type RoundAssignee = { personId: string; role: string; assignmentId: string; assignedBy: string; at: string; engagementCode?: string };
 export type RoundStatus = 'scheduled' | 'submitted' | 'action_required' | 'reinspection_due' | 'closed' | 'reopened' | 'cancelled';
 // One cleaning round ({registry code}/SAN/000001) of one area at one IST start time, with the checklist version and checksum it was scheduled
 // with. Lifecycle: scheduled ─► submitted (assigned cleaner) ─► inspected: pass ─► closed | fail ─► action_required ─► (all actions done)
@@ -429,6 +432,10 @@ export type SanitationRound = {
   cancellation?: { by: string; role: string; at: string; category: string; reason: string };
   escalation?: { kind: 'completion' | 'inspection' | 'reinspection'; level: number; at: string };
   hold?: { roomIds: string[]; since: string };
+  // Contractor crew rounds (SN-13): the engagement and the rate frozen when the crew member was assigned; `invoiceId` once an invoice claims it (SN-14).
+  engagement?: { contractId: string; code: string; number: string; vendorName: string; rateMinor: number }; invoiceId?: string; invoiceNumber?: string;
+  // Rounds opened by a sensor breach (SN-16): no schedule and no checklist; one item stands for the sensor's condition.
+  trigger?: { sensorId: string; sensorCode: string; readingId: string; value: number; unit: string; threshold: number; op: 'gt' | 'lt'; action: 'inspection' | 'corrective-action' };
   requests: RoundRequest[]; version: number; createdBy: string; createdRole: string; createdAt: string; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };
 export type SanitationSeries = {
@@ -456,6 +463,56 @@ export type SanitationEvidence = {
   status: 'unlinked' | 'linked'; linkedTo?: string; synthetic?: boolean;
 };
 
+// ---------------- Sanitation operations (src/sanitation-contracts.ts, sanitation-stock.ts, sanitation-sensors.ts; module 12, SN-13 … SN-16) ----------------
+// A contractor engagement ({registry code}/CTR/000001): the vendor, the areas it covers, the rate per verified round and the period. Drafted by the
+// executive officer; approved by a different person with policy approval power (SN-13). `code` is the work-order binding of the crew's assignments.
+export type SanitationContract = {
+  id: string; institution: string; jurisdiction?: string; code: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  vendorName: string; vendorRef: string; areaIds: string[]; areaCodes: string[]; ratePerRoundMinor: number; validFrom: string; validTo: string;
+  status: 'pending' | 'active' | 'rejected' | 'suspended' | 'ended'; open?: true; version: number;
+  draftedBy: string; draftedRole: string; draftedAt: string; reason: string;
+  decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string };
+  history: HistoryEntry[]; synthetic?: boolean;
+};
+export type InvoiceLine = { roundId: string; roundNumber: string; areaCode: string; day: string; verifiedAt: string; amountMinor: number };
+export type PayoutAttempt = { n: number; at: string; outcome: 'paid' | 'failed' | 'lost'; permanent?: boolean; error?: string; reference?: string };
+// A contractor invoice ({registry code}/INV/000001), recorded only when it matches the engagement rate and verified (closed) rounds. Payment goes
+// out only after approval by a different authorized person; `payout` tracks the simulated provider calls (idempotent by invoice).
+export type SanitationInvoice = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  contractId: string; contractCode: string; contractNumber: string; vendorName: string; vendorInvoiceRef: string; lines: InvoiceLine[]; roundIds: string[];
+  amountMinor: number; expectedMinor: number; currency: 'INR'; status: 'matched' | 'approved' | 'rejected' | 'paid' | 'payout_failed'; version: number;
+  recordedBy: string; recordedRole: string; recordedAt: string;
+  decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string };
+  payout?: { state: 'pending' | 'sending' | 'paid' | 'failed'; attempts: number; maxAttempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; reference?: string;
+    paidAt?: string; releasedBy: string; releasedAt: string; log: PayoutAttempt[] };
+  history: HistoryEntry[]; synthetic?: boolean;
+};
+// A cleaning consumable of one temple with its running counters (SN-15). onHand = received + returned + adjusted − issued; every change is also a
+// SanitationMove, and each move bumps `version`, so racing moves on one item serialize and re-check the balance.
+export type SanitationItem = {
+  id: string; institution: string; jurisdiction?: string; code: string; name: string; unit: string; lowStockAt: number; status: 'active' | 'retired';
+  onHand: number; receivedQty: number; issuedQty: number; consumedQty: number; returnedQty: number; adjustedQty: number; low: boolean; version: number;
+  requestKey: string; createdBy: string; createdAt: string; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type SanitationMove = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; itemId: string; itemCode: string; type: 'receipt' | 'issue' | 'consume' | 'return' | 'adjust';
+  quantity: number; roundId?: string; roundNumber?: string; supplierLot?: string; reason?: string; requestKey: string; fingerprint: string;
+  by: string; role: string; at: string; onHandAfter: number; synthetic?: boolean;
+};
+// A registered sensor device tied to one area (SN-16). Only a hash of its key is kept; the key is shown once when it is registered.
+export type SanitationSensor = {
+  id: string; institution: string; jurisdiction?: string; code: string; name: string; kind: string; unit: string; areaId: string; areaCode: string;
+  op: 'gt' | 'lt'; threshold: number; severity: 'critical' | 'major' | 'minor'; action: 'inspection' | 'corrective-action'; ownerPersonId?: string; ownerAssignmentId?: string;
+  keyHash: string; status: 'active' | 'disabled'; lastSeq: number; lastValue?: number; lastMeasuredAt?: string; streak: number; lastTriggerAt?: string; openRoundId?: string;
+  version: number; requestKey: string; createdBy: string; createdAt: string; history: HistoryEntry[]; synthetic?: boolean;
+};
+// One accepted reading (`key` = sensor:seq is unique, so a replay never stores twice). `digest` fingerprints value and time to tell a replay from a conflict.
+export type SanitationReading = {
+  id: string; key: string; sensorId: string; institution: string; jurisdiction?: string; areaId: string; seq: number; value: number; measuredAt: string; receivedAt: string;
+  digest: string; breach: boolean; outOfOrder?: true; routed?: { roundId: string; roundNumber: string; action: string }; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -471,6 +528,8 @@ export type Kinds = {
   ritualSources: RitualSource; ritualAdoptions: RitualAdoption; ritualQualifications: RitualQualification; ritualSevaProfiles: RitualSevaProfile; ritualNotifications: RitualNotification;
   sanitationAreas: SanitationArea; sanitationChecklists: SanitationChecklist; sanitationRounds: SanitationRound; sanitationSeries: SanitationSeries;
   sanitationActions: SanitationAction; sanitationEvidence: SanitationEvidence;
+  sanitationContracts: SanitationContract; sanitationInvoices: SanitationInvoice; sanitationItems: SanitationItem; sanitationMoves: SanitationMove;
+  sanitationSensors: SanitationSensor; sanitationReadings: SanitationReading;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -484,6 +543,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   ritualOccurrences: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
   ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id',
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
+  sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -558,6 +618,14 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   sanitationSeries: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   sanitationActions: [['id'], ['institution', 'number'], ['roundId', 'itemRef', 'open']],
   sanitationEvidence: [['id'], ['key']],
+  // Operations (SN-13 … SN-16): engagement codes, numbers and request keys per temple; a vendor invoice reference once per engagement; item and sensor codes per temple;
+  // one move per request key; one reading per sensor sequence.
+  sanitationContracts: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
+  sanitationInvoices: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'contractId', 'vendorInvoiceRef']],
+  sanitationItems: [['id'], ['institution', 'code'], ['institution', 'requestKey']],
+  sanitationMoves: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  sanitationSensors: [['id'], ['institution', 'code'], ['institution', 'requestKey']],
+  sanitationReadings: [['id'], ['key']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;
