@@ -400,3 +400,37 @@ test('production gate: with rules not departmentally approved, activation, respo
   await assert.rejects(prod.oversightExports.request(token(g.who.auditor), { requestKey: w.next('x'), kind: 'flags', purpose: 'Synthetic production export' }), refusal);
   assert.ok((await h.events()).some(e => e.action === 'oversight.flag.respond' && e.outcome === 'denied' && e.reason === 'oversight_rules_pending'));
 });
+
+test('rule triggering across signals: audit findings, directions and committee terms from the governance records are flagged by their own thresholds', async () => {
+  const g = await world(), { w, h } = g;
+  const A = w.temple('a'), base = { institution: A, jurisdiction: 'syn-dist-1', stateScope: 'syn-state', version: 1, history: [], synthetic: true };
+  const ago = (n: number) => addDays(w.today, -n);
+  await h.hospitalityStore.transact(async tx => {
+    await tx.insert('govFindings', { ...base, id: randomUUID(), number: 'SYN/FND/1', seq: 1, source: 'audit', category: 'cash-and-bank', severity: 'serious', text: 'Synthetic', raisedBy: 'x', raisedRole: 'auditor', raisedAt: new Date().toISOString(),
+      dueOn: ago(9), status: 'open', responses: [], returns: [] } as never);
+    await tx.insert('govFindings', { ...base, id: randomUUID(), number: 'SYN/FND/2', seq: 2, source: 'audit', category: 'receipts', severity: 'minor', text: 'Synthetic', raisedBy: 'x', raisedRole: 'auditor', raisedAt: new Date().toISOString(),
+      dueOn: ago(3), status: 'open', responses: [], returns: [] } as never);   // below the 7-day threshold
+    await tx.insert('govDirections', { ...base, id: randomUUID(), number: 'SYN/DIR/1', docket: 'd1', source: 'court-order', sourceId: 's1', sourceNumber: 'SYN/CO/1', text: 'Synthetic', owner: 'temple', dueOn: ago(5), status: 'open',
+      pausedDays: 0, reports: [], verifications: [], escalation: 0 } as never);
+    await tx.insert('govDirections', { ...base, id: randomUUID(), number: 'SYN/DIR/2', docket: 'd2', source: 'court-order', sourceId: 's2', sourceNumber: 'SYN/CO/2', text: 'Synthetic', owner: 'temple', dueOn: ago(30), status: 'open',
+      pausedDays: 0, paused: { since: ago(20), by: 'x', orderRef: 'stay' }, reports: [], verifications: [], escalation: 0 } as never);   // stayed: not flagged
+    await tx.insert('govCommittees', { ...base, id: randomUUID(), number: 'SYN/COM/1', kind: 'managing', docket: 'd3', termFrom: ago(400), termTo: ago(20), members: [], status: 'expired',
+      constitutedBy: { caseId: 'c', caseNumber: 'SYN/CASE/1', orderNumber: 'SYN/GO/1' }, createdAt: new Date().toISOString() } as never);
+  });
+  const r = await w.ok(g.scan(g.who.deputy), 200);
+  assert.equal(r.raised, 3);
+  const list = await g.flags(g.who.deputy);
+  assert.deepEqual(list.flags.map(f => f.kind).sort(), ['committee_expired', 'direction_overdue', 'finding_overdue']);
+  assert.equal(list.flags.find(f => f.kind === 'finding_overdue')!.severity, 'high', 'OV-2: a serious finding is high whatever its age');
+  assert.equal((await g.flags(g.who.deputy, '?kind=direction_overdue')).total, 1);
+  // The signal list is configurable: with a synthetic fixture limiting the kinds, the committee flag is cleared at the next scan.
+  const proposer = await h.signIn(demoRegistryOperator, 'registry-operator@syn-state'); w.minute();
+  const reviewer = await h.signIn(demoRegistryApprover, 'registry-approver@syn-state@syn-dist-1'); w.minute();
+  const decider = await h.signIn(demoLogin, 'registry-approver@state'); w.minute();
+  const v = (await w.ok(h.request('/v1/hospitality/rules/propose', proposer, { rule: 'OV-1', jurisdiction: 'syn-dist-1', text: 'Synthetic fixture: only findings and directions', parameters: { flagKinds: 'finding_overdue,direction_overdue' }, reason: 'Synthetic proposal' }))).version;
+  await w.ok(h.request('/v1/hospitality/rules/review', reviewer, { version: v.id, recommendation: 'approve', note: 'Synthetic review' }), 200);
+  await w.ok(h.request('/v1/hospitality/rules/decide', decider, { version: v.id, outcome: 'approved', orderReference: 'SYN-OV-1', orderDate: w.today, authority: 'Synthetic department (fixture)', note: 'Synthetic recorded decision' }), 200);
+  const again = await w.ok(g.scan(g.who.deputy), 200);
+  assert.equal(again.cleared, 1);
+  assert.equal((await g.flags(g.who.deputy, '?cleared=yes')).total, 1);
+});
