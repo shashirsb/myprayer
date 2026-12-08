@@ -66,6 +66,8 @@ import { assignmentWorkspace } from './roles.ts';
 import { staffingPermissions } from './staffing.ts';
 import { governanceMinistryPage, governanceTemplePage, staffingTemplePage } from './governance-pages.ts';
 import { festivalPolicy } from './festival-policy.ts';
+import { heritagePolicy } from './heritage-policy.ts';
+import { heritageMinistryPage, heritageTemplePage } from './heritage-pages.ts';
 import { festivalMinistryPage, festivalTemplePage, ministryFestivalsUrl } from './festival-pages.ts';
 import { actionUrl as sanitationActionUrl, roundUrl as sanitationRoundUrl, sanitationMinistryPage, sanitationTemplePage } from './sanitation-pages.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
@@ -251,6 +253,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         sanitationPolicy.permissions.paymentApprove, sanitationPolicy.permissions.paymentRelease, sanitationPolicy.permissions.stockReceive, sanitationPolicy.permissions.stockIssue),
       // Festival control (mirrors src/festival.ts overview: readers, marshals and volunteers).
       festivals: !!hospitality && has(...festivalPolicy.permissions.read, festivalPolicy.permissions.staff, festivalPolicy.permissions.report),
+      // Jewellery and heritage (module 15): register readers and ritual recipients.
+      heritage: !!hospitality?.heritage && has(...heritagePolicy.permissions.read, heritagePolicy.permissions.recipient),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
     return { active, caps, groups, name: record?.name ?? active.institution };
@@ -272,6 +276,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       sanitation: !!hospitality && active.permissions.some(p => [...sanitationPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       governance: !!hospitality && active.permissions.some(p => [...governancePolicy.permissions.ministry, ...governancePolicy.permissions.officer, governancePolicy.permissions.inspect, governancePolicy.permissions.recommend, 'registry.propose', 'registry.approve'].includes(p)),
       festivals: !!hospitality && active.permissions.some(p => [...festivalPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
+      heritage: !!hospitality?.heritage && active.permissions.some(p => [...heritagePolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
@@ -627,6 +632,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (hospitality && a === 'heritage' && caps.heritage && !d) {
+          const routed = await heritageTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (hospitality && a === 'festivals' && caps.festivals && !d) {
           const routed = await festivalTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
           if (!routed) return notFound();
@@ -805,6 +815,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (a === 'heritage' && !d) {
+          if (!hospitality || !caps.heritage) return notFound();
+          const routed = await heritageMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (a === 'festivals' && !d) {
           if (!hospitality || !caps.festivals) return notFound();
           const routed = await festivalMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
@@ -913,6 +929,22 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path === '/v1/ministry/governance/cases') return respond(res, 200, await gv.caseWork(session));
         if (path === '/v1/ministry/governance/temple') return respond(res, 200, await gv.ministryTemple(session, q.get('temple') ?? ''));
         return respond(res, 404, { error: 'not_found' });
+      }
+      // Jewellery and heritage reads (JSON; the services authorize, scope and audit each read).
+      if (req.method === 'GET' && hospitality?.heritageOps && path?.startsWith('/v1/heritage')) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        const ho = hospitality.heritageOps;
+        if (path === '/v1/heritage') return respond(res, 200, await ho.overview(session));
+        if (path === '/v1/heritage/item') return respond(res, 200, await ho.item(session, q.get('id') ?? ''));
+        const kind = q.get('kind');
+        if (path === '/v1/heritage/detail' && (kind === 'issue' || kind === 'inspection' || kind === 'discrepancy' || kind === 'coverage' || kind === 'incident')) return respond(res, 200, await ho.detail(session, kind, q.get('id') ?? ''));
+        if (path === '/v1/heritage/choices') return respond(res, 200, await ho.choices(session));
+        if (path === '/v1/heritage/notifications') return respond(res, 200, await ho.notifications(session));
+      }
+      if (req.method === 'GET' && hospitality?.heritageOps && path?.startsWith('/v1/ministry/heritage')) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        if (path === '/v1/ministry/heritage') return respond(res, 200, await hospitality.heritageOps.ministryView(session));
+        if (path === '/v1/ministry/heritage/temple') return respond(res, 200, await hospitality.heritageOps.ministryTemple(session, q.get('id') ?? ''));
       }
       // Festival control reads (JSON; the services authorize, scope and audit each read) and the public festival page (published notices, shuttles, accessible routes).
       if (req.method === 'GET' && hospitality && path?.startsWith('/v1/festival')) {
@@ -1383,8 +1415,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const body = await json(req);
           const acc = hospitality.accommodation, pr = hospitality.prasada;
           switch (path) {
-            case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : ministryHospitalityUrl }); }
-            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : ministryHospitalityUrl }); }
+            case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : change.module === 'heritage' ? '/ministry/heritage' : ministryHospitalityUrl }); }
+            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : change.module === 'heritage' ? '/ministry/heritage' : ministryHospitalityUrl }); }
             case '/v1/hospitality/rates': { const rate = await acc.core.proposeRate(session, body); return respond(res, 201, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/hospitality/rates/decide': { const rate = await acc.core.decideRate(session, body); return respond(res, 200, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/accommodation/facilities': return respond(res, 201, { facility: await acc.createFacility(session, body), drawerUrl: accommodationUrl + '/setup' });

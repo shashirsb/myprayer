@@ -34,6 +34,7 @@ import { memoryDevices, syntheticDevices } from './devices.ts';
 import { localTestPrinter, routingAdapter } from '../src/printer-adapter.ts';
 import { makeAdmission } from '../src/admission.ts';
 import { memoryAdmission } from './admission.ts';
+import { localInsurerSimulator } from '../src/heritage-insurer.ts';
 import { makeRefunds } from '../src/refunds.ts';
 import { memoryRefunds } from './refunds.ts';
 import { localRefundProvider } from '../src/refund-provider.ts';
@@ -68,6 +69,7 @@ import { demoRitualsSeedAllowed, seedRituals } from './rituals-demo.ts';
 import { demoSanitationSeedAllowed, seedSanitation } from './sanitation-demo.ts';
 import { demoGovernanceSeedAllowed, seedGovernance } from './governance-demo.ts';
 import { demoFestivalSeedAllowed, seedFestival } from './festival-demo.ts';
+import { demoHeritageSeedAllowed, seedHeritage } from './heritage-demo.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localPayoutProvider, localSmsProvider } from '../src/sanitation-simulators.ts';
 import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
@@ -454,7 +456,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     // Module 11: cancellations close seva slots and request refunds through the refund workflow (local synthetic refund provider only);
     // SMS-channel notifications go to the local test delivery (nothing leaves the process).
     ritualBookings: makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds, refundStore, clock }), ritualDelivery,
-    sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider } });
+    heritageFunds: fundStore, heritageInsurer: localInsurerSimulator(clock), sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider } });
   // Opt-in asset register seed (never in tests): two synthetic temples with registered assets, custody, a verification and open work orders.
   if (demoAssetsSeedAllowed(env)) {
     const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
@@ -510,6 +512,15 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) },
       pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson,
         planApprover: demoApprover, control: demoFestivalControl, marshal: demoMarshal, secondMarshal: demoSecondMarshal, volunteer: demoVolunteer });
+  }
+  // Opt-in jewellery and heritage seed (never in tests): funds and heritage active at A and B, JH-1 … JH-10 as synthetic fixtures, valued items at A and B,
+  // a requested ritual issue, simulated insurance cover and a damage incident at A.
+  if (demoHeritageSeedAllowed(env)) {
+    const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
+    await seedHeritage(hospitalityStore, { clock, registry: registryStore, ritualDelivery, evidenceLog: evidence, heritageFunds: fundStore, heritageInsurer: localInsurerSimulator(clock),
+      workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) }, fundOptions,
+      pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, clerk: demoAssetCustodian, custodian: demoSecondCustodian,
+        valuer: demoAssetValuer, finance: demoFinanceApprover, admin: demoApprover, officer: demoPerson, priest: demoPriest, accountant: demoPerson });
   }
   // Opt-in procurement and stores seed (never in tests): temples A and B with prasada active, ingredients, requests, a receipt and an issue.
   if (demoStoresSeedAllowed(env)) {
