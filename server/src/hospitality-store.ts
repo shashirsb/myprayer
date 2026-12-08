@@ -8,7 +8,8 @@ import type { ModuleState } from './registry.ts';
 
 // 'grievances' (module 10) reuses the same per-temple, two-person Ministry enablement; it has no rates, payments or journal.
 // 'rituals' (module 11, calendar and ritual fulfilment) uses the same gate; production activation needs every CR rule decided by the department.
-export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals'] as const;
+// 'sanitation' (module 12, cleanliness and sanitation) uses the same gate; production activation needs every SN rule decided by the department.
+export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -91,6 +92,9 @@ export type RoomStatus = 'ready' | 'occupied' | 'dirty' | 'cleaning' | 'inspecti
 export type Room = {
   id: string; institution: string; jurisdiction?: string; roomTypeId: string; roomTypeName: string; label: string; status: RoomStatus; version: number;
   bookingId?: string; outOfService?: { from: string; to: string; nights: string[]; reason: string; by: string; at: string }; fault?: { note: string; by: string; at: string };
+  // Set while a critical sanitation failure in a linked accommodation area is open (module 12, SN-10): the room is not released as ready,
+  // not checked into and not sold for tonight until the sanitation round closes after an independent reinspection.
+  sanitationHold?: { areaId: string; areaCode: string; roundId: string; roundNumber: string; since: string };
   history: HistoryEntry[]; createdBy: string; createdAt: string; synthetic?: boolean;
 };
 export type TaskStatus = 'open' | 'assigned' | 'in_progress' | 'cleaned' | 'passed' | 'failed' | 'resolved' | 'cancelled';
@@ -252,6 +256,8 @@ export type WorkOrder = {
   repair?: { summary: string; conditionAfter: AssetCondition; by: string; role: string; at: string; evidenceIds: string[] };
   reworks: { repair: NonNullable<WorkOrder['repair']>; rejectedBy: string; rejectedAt: string; note: string }[];
   signOff?: { outcome: 'approved'; by: string; role: string; at: string; note: string; authorityReference: string };
+  // Set when the order was opened by a sanitation corrective action (module 12): the action and round it belongs to.
+  source?: { module: 'sanitation'; actionId: string; actionNumber: string; roundNumber: string };
   closedAt?: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };
 
@@ -379,8 +385,75 @@ export type RitualSevaProfile = { key: string; institution: string; jurisdiction
 export type RitualNotification = {
   id: string; dedupeKey: string; institution: string; jurisdiction?: string; recipient: string; kind: string; channel: 'in-app' | 'sms';
   occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
+  // Module 12 (sanitation) shares this notification store and its delivery adapter: `module` marks its notifications (ritual ones have none),
+  // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
+  module?: 'sanitation'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
   createdAt: string; sentAt?: string; readAt?: string; synthetic?: boolean;
+};
+
+// ---------------- Cleanliness and sanitation (src/sanitation.ts, module 12) ----------------
+// A cleaning area of one temple (temple-unique code), its category (SN-1), the checklist it is inspected against, and optional links to the
+// temple's registered rooms (accommodation blocks, SN-10) and assets (repairs through maintenance work orders, SN-6).
+export type SanitationArea = {
+  id: string; institution: string; jurisdiction?: string; code: string; name: string; category: string; location: string; checklistCode: string;
+  roomIds: string[]; assetIds: string[]; status: 'active' | 'retired'; version: number; requestKey: string; fingerprint: string;
+  createdBy: string; createdAt: string; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+export type ChecklistItem = { ref: string; text: string; critical: boolean; photo: boolean };
+// A versioned checklist ({code} vN) of one temple (SN-2): drafted by the executive officer, approved by a different person with policy
+// approval power before use; an approved version supersedes the earlier one. Items and checksum are fixed at drafting.
+export type SanitationChecklist = {
+  id: string; institution: string; jurisdiction?: string; code: string; title: string; version: number; items: ChecklistItem[]; checksum: string;
+  status: 'pending' | 'approved' | 'rejected' | 'superseded'; open?: true; requestKey: string; draftedBy: string; draftedRole: string; draftedAt: string; reason: string;
+  decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string }; synthetic?: boolean;
+};
+export type RoundItemResult = { ref: string; result: 'pass' | 'fail' | 'na'; severity?: 'critical' | 'major' | 'minor'; note?: string; evidenceIds: string[] };
+export type RoundInspection = { kind: 'inspection' | 'reinspection'; by: string; role: string; at: string; outcome: 'pass' | 'fail'; results: RoundItemResult[]; note: string; requestKey: string };
+export type RoundRequest = { key: string; action: string; fingerprint: string; by: string; at: string };
+export type RoundAssignee = { personId: string; role: string; assignmentId: string; assignedBy: string; at: string };
+export type RoundStatus = 'scheduled' | 'submitted' | 'action_required' | 'reinspection_due' | 'closed' | 'reopened' | 'cancelled';
+// One cleaning round ({registry code}/SAN/000001) of one area at one IST start time, with the checklist version and checksum it was scheduled
+// with. Lifecycle: scheduled ─► submitted (assigned cleaner) ─► inspected: pass ─► closed | fail ─► action_required ─► (all actions done)
+// reinspection_due ─► reinspected: pass ─► closed | fail ─► action_required. A closed round can be reopened ─► fresh inspection.
+export type SanitationRound = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  seriesId?: string; seriesNumber?: string; areaId: string; areaCode: string; areaName: string; category: string;
+  checklistId: string; checklistCode: string; checklistVersion: number; checksum: string; items: ChecklistItem[];
+  day: string; start: string; startsAt: string; dueAt: string; slotKey: string; live?: true;
+  status: RoundStatus; assignee?: RoundAssignee; previousAssignees: (RoundAssignee & { until: string })[];
+  submission?: { by: string; role: string; at: string; items: { ref: string; done: boolean; note?: string; evidenceIds: string[] }[]; note: string; late: boolean };
+  inspections: RoundInspection[]; actionIds: string[]; submittedAt?: string; inspectionDueAt?: string; reinspectionSince?: string;
+  closed?: { by: string; at: string; via: 'inspection' | 'reinspection' }; closedAt?: string;
+  reopenings: { by: string; role: string; at: string; category: string; reason: string }[];
+  cancellation?: { by: string; role: string; at: string; category: string; reason: string };
+  escalation?: { kind: 'completion' | 'inspection' | 'reinspection'; level: number; at: string };
+  hold?: { roomIds: string[]; since: string };
+  requests: RoundRequest[]; version: number; createdBy: string; createdRole: string; createdAt: string; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+export type SanitationSeries = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; areaId: string; areaCode: string;
+  repeat: 'once' | 'daily' | 'weekly'; startDay: string; until: string; weekdays: number[]; times: string[]; dueMinutes: number; roundIds: string[];
+  createdBy: string; createdRole: string; createdAt: string; policy: AppliedPolicy; synthetic?: boolean;
+};
+// A corrective action ({registry code}/CAP/000001) for one failed item of a round (SN-6): owner, deadline by severity; a repair action opens a
+// maintenance work order (module 8) and is done only once that order is signed off. `open` is unset when the action is verified.
+export type SanitationAction = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; roundId: string; roundNumber: string; areaId: string; areaCode: string;
+  itemRef: string; itemText: string; severity: 'critical' | 'major' | 'minor'; kind: 'cleaning' | 'repair'; description: string; open?: true;
+  owner: { personId: string; role: string; assignmentId: string; assignedBy: string; at: string }; dueAt: string;
+  status: 'open' | 'done' | 'verified'; assetId?: string; assetNumber?: string; workOrderId?: string; workOrderNumber?: string;
+  completion?: { by: string; role: string; at: string; note: string; evidenceIds: string[] };
+  reworks: { completion?: SanitationAction['completion']; rejectedBy: string; rejectedAt: string; note: string; previousDueAt: string }[];
+  verified?: { by: string; at: string }; escalation?: { level: number; at: string };
+  version: number; createdBy: string; createdAt: string; history: HistoryEntry[]; synthetic?: boolean;
+};
+// A private evidence photo for a round step (completion, inspection, reinspection) or a corrective action (stored copy in the object store;
+// this record keeps the key and non-binary facts only). Unlinked until the step is recorded by the same person.
+export type SanitationEvidence = {
+  id: string; institution: string; jurisdiction?: string; roundId: string; actionId?: string; itemRef?: string; purpose: 'completion' | 'inspection' | 'reinspection' | 'corrective';
+  key: string; sha256: string; width: number; height: number; size: number; contentType: 'image/jpeg'; uploadedBy: string; uploadedAt: string;
+  status: 'unlinked' | 'linked'; linkedTo?: string; synthetic?: boolean;
 };
 
 export type Kinds = {
@@ -396,6 +469,8 @@ export type Kinds = {
   grievances: GrievanceCase; grievanceChecks: GrievanceCheck;
   ritualOccurrences: RitualOccurrence; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
   ritualSources: RitualSource; ritualAdoptions: RitualAdoption; ritualQualifications: RitualQualification; ritualSevaProfiles: RitualSevaProfile; ritualNotifications: RitualNotification;
+  sanitationAreas: SanitationArea; sanitationChecklists: SanitationChecklist; sanitationRounds: SanitationRound; sanitationSeries: SanitationSeries;
+  sanitationActions: SanitationAction; sanitationEvidence: SanitationEvidence;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -408,6 +483,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   grievances: 'id', grievanceChecks: 'id',
   ritualOccurrences: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
   ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id',
+  sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -474,6 +550,14 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   ritualQualifications: [['id'], ['institution', 'requestKey'], ['institution', 'personId', 'code', 'open']],
   ritualSevaProfiles: [['key']],
   ritualNotifications: [['id'], ['dedupeKey']],
+  // Module 12: area codes, checklist versions, numbers and request keys per temple; one open (pending) checklist draft per code; one live round
+  // per area and start time; one open corrective action per round item.
+  sanitationAreas: [['id'], ['institution', 'code'], ['institution', 'requestKey']],
+  sanitationChecklists: [['id'], ['institution', 'code', 'version'], ['institution', 'code', 'open'], ['institution', 'requestKey']],
+  sanitationRounds: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['slotKey', 'live']],
+  sanitationSeries: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
+  sanitationActions: [['id'], ['institution', 'number'], ['roundId', 'itemRef', 'open']],
+  sanitationEvidence: [['id'], ['key']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

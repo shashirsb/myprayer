@@ -302,17 +302,18 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         const r = await options.delivery.send({ key: n.id, recipient: n.recipient, channel: n.channel, title: n.title, body: n.body, institution: n.institution });
         await store.transact(async tx => {
           if (!await tx.update('ritualNotifications', n.id, { status: 'sending', attempts: attempt }, { status: 'sent', sentAt: core.clock().toISOString(), providerRef: r.providerRef }, ['leaseUntil', 'lastError'])) return;
-          await tx.append(systemEvent('ritual.notification.deliver', n.institution, n.jurisdiction, n.id, core.clock(), { notification: n.id, kind: n.kind, channel: n.channel, attempt, outcome: 'sent',
+          await tx.append(systemEvent(n.module === 'sanitation' ? 'sanitation.notification.deliver' : 'ritual.notification.deliver', n.institution, n.jurisdiction, n.id, core.clock(), { notification: n.id, kind: n.kind, channel: n.channel, attempt, outcome: 'sent',
             ...(n.occurrenceNumber ? { occurrenceNumber: n.occurrenceNumber } : {}) }));
         });
         counts.sent++;
       } catch (error) {
-        const final = attempt >= s.maxAttempts;
-        const next = new Date(core.clock().getTime() + s.backoffSeconds * 1000 * 2 ** (attempt - 1)).toISOString();
+        // A notification may carry its own limit and backoff (sanitation, SN-12); ritual notifications use CR-12.
+        const final = attempt >= (n.maxAttempts ?? s.maxAttempts);
+        const next = new Date(core.clock().getTime() + (n.backoffSeconds ?? s.backoffSeconds) * 1000 * 2 ** (attempt - 1)).toISOString();
         const message = String(error instanceof Error ? error.message : error).slice(0, 120);
         await store.transact(async tx => {
           if (!await tx.update('ritualNotifications', n.id, { status: 'sending', attempts: attempt }, { status: final ? 'failed' : 'pending', nextAttemptAt: next, lastError: message }, ['leaseUntil'])) return;
-          await tx.append(systemEvent('ritual.notification.deliver', n.institution, n.jurisdiction, n.id, core.clock(), { notification: n.id, kind: n.kind, channel: n.channel, attempt,
+          await tx.append(systemEvent(n.module === 'sanitation' ? 'sanitation.notification.deliver' : 'ritual.notification.deliver', n.institution, n.jurisdiction, n.id, core.clock(), { notification: n.id, kind: n.kind, channel: n.channel, attempt,
             outcome: final ? 'failed' : 'retry', error: redactText(message, 120) }, final ? 'denied' : 'allowed'));
         });
         if (final) counts.failed++; else counts.retried++;
@@ -852,9 +853,10 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
       const op = await operation(session, 'ritual.notification.list');
       const { temple, place } = await core.ownTemple(op, [...P.read, ...P.assigned, P.refundApprove], true);
       const me = op.actor.personId;
-      const mine = (await store.find('ritualNotifications', { institution: temple.id, recipient: me, channel: 'in-app' }, 500)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      // Sanitation notifications (module 12) share the store; they have their own inbox (module: null keeps ritual ones only).
+      const mine = (await store.find('ritualNotifications', { institution: temple.id, recipient: me, channel: 'in-app', module: null }, 500)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       const full = fullReader(op, place);
-      const log = full ? (await store.find('ritualNotifications', { institution: temple.id }, 2000)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 200)
+      const log = full ? (await store.find('ritualNotifications', { institution: temple.id, module: null }, 2000)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 200)
         .map(n => ({ id: n.id, kind: n.kind, recipient: n.recipient, channel: n.channel, status: n.status, attempts: n.attempts, occurrenceNumber: n.occurrenceNumber ?? null, createdAt: n.createdAt, sentAt: n.sentAt ?? null, lastError: n.lastError ?? null })) : null;
       await store.record(event(op, 'allowed', place, temple.id, { notifications: mine.length, unread: mine.filter(n => !n.readAt).length }));
       return { temple, personId: me, notifications: mine, log, kinds: notifyEventLabels };

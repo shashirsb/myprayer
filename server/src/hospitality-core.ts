@@ -12,6 +12,7 @@ import { hospitalityPending, hospitalityPolicy } from './hospitality-policy.ts';
 import type { HospitalityPaymentMode, HospitalityPolicy } from './hospitality-policy.ts';
 import { hospitalityModules, moduleKey } from './hospitality-store.ts';
 import { departmental, ritualRuleIds } from './rituals-policy.ts';
+import { sanitationRuleIds } from './sanitation-policy.ts';
 import type { HospitalityModule, HospitalityStore, HospitalityTx, ModuleChange, ModuleSetting, RateRevision, RecordedPayment } from './hospitality-store.ts';
 import { moduleStates } from './registry.ts';
 import type { ModuleState, RegistryScope, TempleRecord } from './registry.ts';
@@ -148,6 +149,12 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
             const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
             const missing = ritualRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
             if (missing.length) throw new FundRefusal('ritual_rules_pending', 409, { missing: missing.join(',') });
+          }
+          // Sanitation (module 12): every SN rule needs a departmental (non-synthetic) approved version for the temple's district.
+          if (options.production && change.to === 'active' && change.module === 'sanitation') {
+            const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
+            const missing = sanitationRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
+            if (missing.length) throw new FundRefusal('sanitation_rules_pending', 409, { missing: missing.join(',') });
           }
           if (options.production && change.to === 'active' && (change.module === 'accommodation' || change.module === 'prasada')) {
             const pending = (await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' })).map(r => r.rule);

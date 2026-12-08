@@ -276,7 +276,8 @@ await check('notifications: concurrent replays of one assignment create one noti
   const sent = runs.reduce((t, r) => t + r.sent, 0);
   assert.equal(sent, await db.collection(C.ritualNotifications).countDocuments({ channel: 'sms', status: 'sent' }));
   assert.equal(delivery.calls - before, sent, 'each message claimed and sent once');
-  assert.equal(await db.collection(C.ritualNotifications).countDocuments({ channel: 'sms', status: { $ne: 'sent' } }), 0);
+  // Scoped to this occurrence: the earlier fulfil-versus-cancel race may leave a cancellation SMS timestamped on its shifted clock, not yet due.
+  assert.equal(await db.collection(C.ritualNotifications).countDocuments({ occurrenceId: o.id, channel: 'sms', status: { $ne: 'sent' } }), 0);
 });
 await check('cancellation settled concurrently against MongoDB ticketing stores: slot closed once, one refund per paid order, impact complete', async () => {
   const d = day(80);

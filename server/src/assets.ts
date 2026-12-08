@@ -56,6 +56,32 @@ export function verificationState(a: Pick<Asset, 'verification' | 'registeredAt'
 }
 export const overdue = (w: Pick<WorkOrder, 'status' | 'dueBy'>, today: string) => w.status !== 'closed' && today > w.dueBy;
 
+// Opens a fault work order on an asset inside the caller's transaction (the fault report below, and sanitation corrective actions that need a
+// repair, module 12): at most one open order per asset, due by severity, the asset goes under maintenance. Numbering, the asset version fence
+// and the partial unique index are the same for every caller.
+export async function openFaultOrder(tx: HospitalityTx, input: { id: string; assetId: string; registryCode: string; requestKey: string; fingerprint: string; description: string;
+  severity: Severity; reportedBy: string; reportedRole: string; at: Date; evidenceIds: string[]; synthetic: boolean; source?: WorkOrder['source'] }) {
+  const fresh = await tx.get('assets', input.assetId);
+  if (!fresh) throw new Refusal('asset_not_found', 404);
+  if (fresh.openWorkOrderId) {
+    const open = await tx.get('workOrders', fresh.openWorkOrderId);
+    throw new Refusal('fault_already_open', 409, { asset: fresh.id, assetNumber: fresh.number, workOrderNumber: open?.number ?? 'unknown' });
+  }
+  const at = input.at.toISOString(), today = istDay(input.at);
+  const seq = await tx.nextNumber(fresh.institution, 'ASSETS-WO');
+  const number = `${input.registryCode}/WO/${String(seq).padStart(6, '0')}`;
+  const w: WorkOrder = { id: input.id, institution: fresh.institution, jurisdiction: fresh.jurisdiction, number, seq, requestKey: input.requestKey, fingerprint: input.fingerprint, assetId: fresh.id,
+    assetNumber: fresh.number, assetName: fresh.name, location: fresh.location, open: true,
+    fault: { description: input.description, severity: input.severity, reportedBy: input.reportedBy, reportedRole: input.reportedRole, reportedAt: at, evidenceIds: input.evidenceIds },
+    dueBy: addDays(today, assetsPolicy.dueDays[input.severity]), status: 'reported', previousAssignees: [], reworks: [], version: 1, ...(input.source ? { source: input.source } : {}),
+    history: [entry(input.reportedBy, at, 'fault_reported', { severity: input.severity, evidence: input.evidenceIds.length, ...(input.source ? { source: input.source.actionNumber } : {}) })],
+    policy: policyRef, ...(input.synthetic ? { synthetic: true as const } : {}) };
+  if (await tx.insert('workOrders', w) === 'duplicate') throw new Retry();
+  const set = { status: 'under_maintenance' as const, openWorkOrderId: w.id, version: fresh.version + 1, history: [...fresh.history, entry(input.reportedBy, at, 'fault_reported', { workOrder: number, severity: input.severity })] };
+  if (!await tx.update('assets', fresh.id, { version: fresh.version }, set)) throw new Retry();
+  return w;
+}
+
 export function makeAssets(store: HospitalityStore, access: FundAccess, options: AssetsOptions) {
   const core = hospitalityCore(store, access, options);
   const { operation, event, refuse, require, guarded, can, decide, placeOf, synthetic, readAs, reasonFor } = core;
@@ -365,22 +391,11 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
           await tx.append(event(op, 'allowed', place, existing.id, { ...woFacts(existing), replayed: true }));
           return { workOrder: existing, replayed: true };
         }
-        const fresh = (await tx.get('assets', a.id))!;
-        if (fresh.openWorkOrderId) {
-          const open = await tx.get('workOrders', fresh.openWorkOrderId);
-          throw new Refusal('fault_already_open', 409, { ...factsOf(fresh), workOrderNumber: open?.number ?? 'unknown' });
-        }
-        const at = op.at.toISOString(), today = istDay(op.at);
-        const { seq, number } = await numberFor(tx, a.institution, 'WO');
         const id = randomUUID();
         const evidenceIds = await link(tx, await unlinked(tx, me, 'fault', { assetId: a.id }), id);
-        const w: WorkOrder = { id, institution: a.institution, jurisdiction: a.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print, assetId: a.id, assetNumber: a.number,
-          assetName: a.name, location: fresh.location, open: true, fault: { description: description!, severity: severity!, reportedBy: me, reportedRole: op.actor.assignment!.role, reportedAt: at, evidenceIds },
-          dueBy: addDays(today, assetsPolicy.dueDays[severity!]), status: 'reported', previousAssignees: [], reworks: [], version: 1,
-          history: [entry(me, at, 'fault_reported', { severity: severity!, evidence: evidenceIds.length })], policy: policyRef, ...synthetic(op) };
-        if (await tx.insert('workOrders', w) === 'duplicate') throw new Retry();
-        const set = { status: 'under_maintenance' as const, openWorkOrderId: id, version: fresh.version + 1, history: [...fresh.history, entry(me, at, 'fault_reported', { workOrder: number, severity: severity! })] };
-        if (!await tx.update('assets', fresh.id, { version: fresh.version }, set)) throw new Retry();
+        const registryCode = (await options.registry.temple(a.institution))?.registryCode ?? a.institution;
+        const w = await openFaultOrder(tx, { id, assetId: a.id, registryCode, requestKey: requestKey!, fingerprint: print, description: description!, severity: severity!,
+          reportedBy: me, reportedRole: op.actor.assignment!.role, at: op.at, evidenceIds, synthetic: !!op.actor.synthetic });
         await tx.append(event(op, 'allowed', place, id, { ...woFacts(w), severity: severity!, dueBy: w.dueBy, description: redactText(description!, 300), evidenceIds, evidenceCount: evidenceIds.length }));
         return { workOrder: w, replayed: false };
       });
