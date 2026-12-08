@@ -9,6 +9,7 @@ import { grievanceUrl } from './grievance-pages.ts';
 export const staffUrl = '/temple/staffing';
 import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
 import { actionUrl, areaUrl, checklistUrl, ministrySanitationRuleUrl, roundUrl, sanitationInboxUrl } from './sanitation-pages.ts';
+import { ministryOversightRuleUrl } from './oversight-pages.ts';
 import { festivalInboxUrl, festivalPanelUrl, festivalUrl, ministryFestivalRuleUrl } from './festival-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
 
@@ -244,7 +245,22 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/festival/reviews/decide': async (h, s, b) => { const r = await h.festivalReview.decideReview(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.review.festivalId, 'review') }); },
   '/v1/festival/reviews/findings': async (h, s, b) => { const r = await h.festivalReview.completeFinding(s, b); return ok(200, { ...r, drawerUrl: festivalPanelUrl(r.review.festivalId, 'review') }); },
   '/v1/festival/notifications/read': async (h, s, b) => { const r = await h.festivalOps.markRead(s, b); return ok(200, { ...r, drawerUrl: festivalInboxUrl }); },
+  // Government oversight (module 18): '@oversight/...' is turned into the temple or Ministry page of whoever acted (src/http.ts).
+  '/v1/oversight/scan': async (h, s, b) => ok(200, { ...await h.oversight.scan(s, b), drawerUrl: '@oversight/' }),
+  '/v1/oversight/flags/respond': async (h, s, b) => { const r = await h.oversight.respond(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/flags/acknowledge': async (h, s, b) => { const r = await h.oversight.acknowledge(s, b); return ok(200, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/flags/escalate': async (h, s, b) => { const r = await h.oversight.escalate(s, b); return ok(200, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/flags/return': async (h, s, b) => { const r = await h.oversight.returnResponse(s, b); return ok(200, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/flags/close': async (h, s, b) => { const r = await h.oversight.close(s, b); return ok(200, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/remediations': async (h, s, b) => { const r = await h.oversight.setRemediation(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/remediations/report': async (h, s, b) => { const r = await h.oversight.reportRemediation(s, b); return ok(200, { ...r, drawerUrl: '@oversight/flags/' + r.remediation.flagId }); },
+  '/v1/oversight/visits': async (h, s, b) => { const r = await h.oversight.scheduleVisit(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '@oversight/flags/' + r.flag.id }); },
+  '/v1/oversight/visits/record': async (h, s, b) => { const r = await h.oversight.recordVisit(s, b); return ok(200, { ...r, drawerUrl: '@oversight/visits/' + r.visit.id }); },
+  '/v1/oversight/exports': async (h, s, b) => { const r = await h.oversightExports.request(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '@oversight/exports/' + r.export.id }); },
+  '/v1/oversight/exports/decide': async (h, s, b) => { const r = await h.oversightExports.decide(s, b); return ok(200, { ...r, drawerUrl: '@oversight/exports/' + r.export.id }); },
+  '/v1/oversight/exports/revoke': async (h, s, b) => { const r = await h.oversightExports.revoke(s, b); return ok(200, { ...r, drawerUrl: '@oversight/exports/' + r.export.id }); },
+  '/v1/oversight/notifications/read': async (h, s, b) => { const r = await h.oversight.markRead(s, b); return ok(200, { ...r, drawerUrl: '@oversight/notifications/' + r.notification.id }); },
 };
 export { prasadaUrl };
 // CR rules (module 11) open in the Ministry ritual calendar, SN rules (module 12) in Ministry sanitation; HX rules in the pilot rules page.
-function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }
+function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('OV-') ? ministryOversightRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }

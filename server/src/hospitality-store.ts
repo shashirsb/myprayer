@@ -10,7 +10,7 @@ import type { ModuleState } from './registry.ts';
 // 'rituals' (module 11, calendar and ritual fulfilment) uses the same gate; production activation needs every CR rule decided by the department.
 // 'sanitation' (module 12, cleanliness and sanitation) uses the same gate; production activation needs every SN rule decided by the department.
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
-export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance'] as const;
+export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'oversight'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -388,7 +388,7 @@ export type RitualNotification = {
   occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
   // Module 12 (sanitation) shares this notification store and its delivery adapter: `module` marks its notifications (ritual ones have none),
   // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
-  module?: 'sanitation' | 'governance' | 'festival'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  module?: 'sanitation' | 'governance' | 'festival' | 'oversight'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
   // Provider delivery receipt (simulated provider: src/sms-simulator.ts) and whether the last failure was permanent (no retry).
   receipt?: { status: 'delivered' | 'undelivered' | 'expired'; at: string; code?: string }; permanentFailure?: true;
@@ -698,6 +698,48 @@ export type StaffBudget = StaffBase & {
   actuals: { code: string; amountMinor: number; source: string; reference: string; by: string; at: string }[];
 };
 
+// ---------------- Government oversight (src/oversight-flags.ts, src/oversight-exports.ts, module 18) ----------------
+// A red flag raised by a configured rule (OV-1) from existing records about one temple. `dedupeKey` (rule kind and subject) is unique among live flags,
+// so a repeated scan or a concurrent one updates the live flag instead of raising another. Escalation moves the flag from the temple's executive
+// officer (level 0) to the district officers (1) and the state officers (2). Never deleted.
+export type OvFlag = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; kind: string; dedupeKey: string; live?: true;
+  subject: { kind: string; id?: string; number?: string }; severity: 'high' | 'medium'; status: 'open' | 'responded' | 'closed' | 'dismissed';
+  level: 0 | 1 | 2; levelSince: string; responseDueOn: string; detectedOn: string; detectedAt: string; lastSeenAt: string; occurrences: number; clearedAt?: string;
+  facts: Record<string, string | number | boolean>; recurrenceOf?: string;
+  acknowledgements: { by: string; role: string; at: string; level: number }[];
+  responses: { by: string; role: string; at: string; level: number; text: string }[]; returns: { by: string; role: string; at: string; note: string }[];
+  escalations: { at: string; from: number; to: number; reason: 'no_response' | 'manual'; by?: string; note?: string }[];
+  closure?: { by: string; role: string; at: string; outcome: 'resolved' | 'dismissed'; note: string; authorityReference?: string };
+  remediationIds: string[]; visitIds: string[]; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// One remediation step of a flag: raised by an officer or planned by the temple, reported done by the temple and verified or returned by an independent
+// inspector's follow-up visit.
+export type OvRemediation = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; flagId: string; flagNumber: string; requestKey: string;
+  text: string; dueOn: string; status: 'open' | 'reported' | 'verified'; createdBy: string; createdRole: string; createdAt: string; createdLevel: number;
+  reports: { by: string; role: string; at: string; text: string }[]; returns: { by: string; role: string; at: string; note: string; visitId: string }[];
+  verification?: { by: string; role: string; at: string; note: string; visitId: string }; overdueNotified?: true; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// A follow-up inspection visit scheduled against a flag (and some of its remediation steps), recorded with per-step results.
+export type OvVisit = {
+  id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; flagId: string; flagNumber: string; requestKey: string;
+  scheduledOn: string; inspector: string; remediationIds: string[]; status: 'scheduled' | 'done' | 'missed' | 'cancelled'; scheduledBy: string; scheduledAt: string;
+  outcome?: 'satisfactory' | 'partial' | 'unsatisfactory'; note?: string; recordedBy?: string; recordedAt?: string; results?: { remediation: string; result: 'verified' | 'returned' }[];
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// A controlled evidence export: requested with a purpose, approved by an independent officer, generated once from records in the requester's scope and
+// downloaded only by the requester within the expiry and download limits. The generated content is kept so the checksum can be verified.
+export type OvExport = {
+  id: string; number: string; seq: number; stateScope: string; scopeJurisdiction?: string; requestKey: string; exportKind: 'flags' | 'remediations' | 'evidence';
+  filters: { from?: string; to?: string; temple?: string; flagKind?: string; status?: string }; purpose: string;
+  status: 'requested' | 'approved' | 'rejected' | 'generated' | 'revoked'; requestedBy: string; requestedRole: string; requestedAt: string;
+  decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string }; expiresAt?: string; maxDownloads: number;
+  downloads: { at: string; by: string; sha256: string; rows: number }[];
+  generated?: { at: string; rows: number; bytes: number; sha256: string; columns: string[]; truncated: boolean; content: string };
+  revoked?: { by: string; at: string; note: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -720,6 +762,7 @@ export type Kinds = {
   staffOrg: StaffOrg; staffDelegations: StaffDelegation; staffWorkers: StaffWorker; staffShifts: StaffShift; staffAttendance: StaffAttendance; staffPayroll: StaffPayrollExport; staffBudgets: StaffBudget;
   festivals: Festival; festivalShifts: FestivalShift; festivalStaffDays: FestivalStaffDay; festivalCounts: FestivalCount; festivalActions: FestivalAction; festivalIncidents: FestivalIncident;
   festivalNotices: FestivalNotice; festivalRequests: FestivalRequest; festivalDepartures: FestivalDeparture; festivalReviews: FestivalReview;
+  ovFlags: OvFlag; ovRemediations: OvRemediation; ovVisits: OvVisit; ovExports: OvExport;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -738,6 +781,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   staffOrg: 'id', staffDelegations: 'id', staffWorkers: 'id', staffShifts: 'id', staffAttendance: 'id', staffPayroll: 'id', staffBudgets: 'id',
   festivals: 'id', festivalShifts: 'id', festivalStaffDays: 'key', festivalCounts: 'id', festivalActions: 'id', festivalIncidents: 'id', festivalNotices: 'id', festivalRequests: 'id',
   festivalDepartures: 'key', festivalReviews: 'id',
+  ovFlags: 'id', ovRemediations: 'id', ovVisits: 'id', ovExports: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -846,6 +890,11 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   festivalRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   festivalDepartures: [['key']],
   festivalReviews: [['id'], ['festivalId'], ['institution', 'requestKey']],
+  // Module 18: flag numbers per temple; one live flag per temple and dedupe key; request keys per temple (export numbers and keys per state scope).
+  ovFlags: [['id'], ['institution', 'number'], ['institution', 'dedupeKey', 'live']],
+  ovRemediations: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  ovVisits: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  ovExports: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

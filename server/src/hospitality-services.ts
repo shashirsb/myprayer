@@ -28,6 +28,9 @@ import { makeStaffing } from './staffing.ts';
 import { makeFestival } from './festival.ts';
 import { makeFestivalOps } from './festival-ops.ts';
 import { makeFestivalReview } from './festival-review.ts';
+import { makeOversight, makeOversightContext } from './oversight-flags.ts';
+import { makeOversightViews } from './oversight-views.ts';
+import { makeOversightExports } from './oversight-exports.ts';
 import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
@@ -90,6 +93,11 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const festival = makeFestival(store, access, { ...base, delivery: options.ritualDelivery });
   const festivalOps = makeFestivalOps(festival.ctx);
   const festivalReview = makeFestivalReview(festival.ctx);
+  // Module 18: government oversight (red flags, escalation, remediation and follow-up visits, dashboards, controlled exports).
+  const oversightCtx = makeOversightContext(store, access, { ...base, delivery: options.ritualDelivery });
+  const oversight = makeOversight(oversightCtx);
+  const oversightViews = makeOversightViews(oversightCtx, oversight);
+  const oversightExports = makeOversightExports(oversightCtx);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
     accommodation, prasada, payments, guestIds,
@@ -114,6 +122,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     governance, staffing,
     // Module 13: Festival Control.
     festival, festivalOps, festivalReview,
+    // Module 18: government oversight.
+    oversight, oversightViews, oversightExports,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
@@ -125,7 +135,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const sanitationPayouts = await sanitationContracts.sweep();
       const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep() };
       const festivalWork = await festivalOps.sweep();
-      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork };
+      const oversightWork = await oversight.sweep();
+      return { expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, oversight: oversightWork };
     },
   };
 }

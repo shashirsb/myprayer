@@ -67,6 +67,7 @@ import { demoGrievancesSeedAllowed, seedGrievances } from './grievances-demo.ts'
 import { demoRitualsSeedAllowed, seedRituals } from './rituals-demo.ts';
 import { demoSanitationSeedAllowed, seedSanitation } from './sanitation-demo.ts';
 import { demoGovernanceSeedAllowed, seedGovernance } from './governance-demo.ts';
+import { demoOversightSeedAllowed, seedOversight } from './oversight-demo.ts';
 import { demoFestivalSeedAllowed, seedFestival } from './festival-demo.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localPayoutProvider, localSmsProvider } from '../src/sanitation-simulators.ts';
@@ -144,7 +145,16 @@ export const demoTrustee = 'demo-trustee';
 export const demoGovInspector = 'demo-gov-inspector';
 export const demoGovAuditor = 'demo-gov-auditor';
 export const demoGovSecondAuditor = 'demo-gov-second-auditor';
-export const governanceLogins = [demoGovSecretariat, demoGovReviewer, demoGovSecondReviewer, demoGovCommissioner, demoGovSanctioner, ...demoGovParishat, demoCommitteeChair, ...demoCommitteeMembers, demoTrustee, demoGovInspector, demoGovAuditor, demoGovSecondAuditor];
+// Government oversight (module 18), synthetic Ministry personas (each a different person so independence rules can be tested): two deputy commissioners and an
+// assistant commissioner per district, a ministry auditor per district (requests exports), a state-level oversight reader and a second inspector.
+export const demoOvDeputy = 'demo-ov-deputy';
+export const demoOvSecondDeputy = 'demo-ov-second-deputy';
+export const demoOvAssistant = 'demo-ov-assistant';
+export const demoOvAuditor = 'demo-ov-auditor';
+export const demoOvStateReader = 'demo-ov-state-reader';
+export const demoOvSecondInspector = 'demo-ov-second-inspector';
+export const oversightLogins = [demoOvDeputy, demoOvSecondDeputy, demoOvAssistant, demoOvAuditor, demoOvStateReader, demoOvSecondInspector];
+export const governanceLogins = [demoGovSecretariat, demoGovReviewer, demoGovSecondReviewer, demoGovCommissioner, demoGovSanctioner, ...demoGovParishat, demoCommitteeChair, ...demoCommitteeMembers, demoTrustee, demoGovInspector, demoGovAuditor, demoGovSecondAuditor, ...oversightLogins];
 export const crewEngagementCode = 'SYN-CREW-1';
 export const crewVendorRef = 'SYN-VND-CLEAN';
 export const outsiderEngagementCode = 'SYN-CREW-9';
@@ -286,7 +296,9 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
   const governanceAccounts: Account[] = [ministryPersona(demoGovSecretariat, 'department-secretariat', false), ministryPersona(demoGovReviewer, 'jurisdiction-reviewer', true),
     ministryPersona(demoGovSecondReviewer, 'jurisdiction-reviewer', true), ministryPersona(demoGovCommissioner, 'hrice-commissioner', false), ministryPersona(demoGovSanctioner, 'sanctioner', true),
     ...demoGovParishat.map(id => ministryPersona(id, 'state-parishat-member', false)),
-    persona(demoCommitteeChair, 'committee-chair'), ...demoCommitteeMembers.map(id => persona(id, 'committee-member')), persona(demoTrustee, 'trustee'), ministryPersona(demoGovInspector, 'inspector', true), persona(demoGovAuditor, 'auditor'), persona(demoGovSecondAuditor, 'auditor')];
+    persona(demoCommitteeChair, 'committee-chair'), ...demoCommitteeMembers.map(id => persona(id, 'committee-member')), persona(demoTrustee, 'trustee'), ministryPersona(demoGovInspector, 'inspector', true), persona(demoGovAuditor, 'auditor'), persona(demoGovSecondAuditor, 'auditor'),
+    ministryPersona(demoOvDeputy, 'deputy-commissioner', true), ministryPersona(demoOvSecondDeputy, 'deputy-commissioner', true), ministryPersona(demoOvAssistant, 'assistant-commissioner', true),
+    ministryPersona(demoOvAuditor, 'ministry-auditor', true), ministryPersona(demoOvStateReader, 'state-oversight-reader', false), ministryPersona(demoOvSecondInspector, 'inspector', true)];
   const visitingPriest: Account = { id: demoVisitingPriest, personId: demoVisitingPriest, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: [{ ...assignmentFor('ritual-worker', approvalPlaces[0]), validUntil: new Date(clock().getTime() + 3 * 86_400_000) }] };
   const accounts = new Map([[accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [assetCustodian.id, assetCustodian], [assetValuer.id, assetValuer], [secondCustodian.id, secondCustodian], [accommodationSupervisor.id, accommodationSupervisor], [maintenanceSupervisor.id, maintenanceSupervisor], [worksCertifier.id, worksCertifier], [firstContractor.id, firstContractor], [secondContractor.id, secondContractor], [helpdesk.id, helpdesk], [grievanceOfficer.id, grievanceOfficer], [secondGrievanceOfficer.id, secondGrievanceOfficer], [priest.id, priest], [secondPriest.id, secondPriest], [visitingPriest.id, visitingPriest], [sanitationSupervisor.id, sanitationSupervisor], [sanitationInspector.id, sanitationInspector], [cleaner.id, cleaner], [secondCleaner.id, secondCleaner], [festivalControl.id, festivalControl], [marshal.id, marshal], [secondMarshal.id, secondMarshal], [volunteer.id, volunteer], [secondVolunteer.id, secondVolunteer], [crewOne.id, crewOne], [crewTwo.id, crewTwo], [crewOutsider.id, crewOutsider], [sanitationAccountant.id, sanitationAccountant], [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
@@ -501,6 +513,15 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson, admin: demoApprover, grant: demoGrantApprover,
         supervisor: demoSanitationSupervisor, accountant: demoSanitationAccountant, staff: demoCleaner, crew: demoCrewOne, secretariat: demoGovSecretariat, reviewer: demoGovReviewer, commissioner: demoGovCommissioner,
         parishat: demoGovParishat, chair: demoCommitteeChair, members: demoCommitteeMembers, trustee: demoTrustee, inspector: demoGovInspector, auditor: demoGovAuditor, secondAuditor: demoGovSecondAuditor });
+  }
+  // Opt-in government oversight seed (never in tests): module active at A and B, OV-1 … OV-10 as synthetic fixtures, overdue rent flags with ages, a response
+  // with remediation, escalations, and an export awaiting approval.
+  if (demoOversightSeedAllowed(env)) {
+    const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
+    await seedOversight(hospitalityStore, { clock, registry: registryStore, ritualDelivery, evidenceLog: evidence,
+      workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)) },
+      pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson,
+        deputy: demoOvDeputy, inspector: demoOvSecondInspector, auditor: demoOvAuditor });
   }
   // Opt-in festival control seed (never in tests): module active at A and B, FE-1 … FE-13 as synthetic fixtures, a live festival at A with shifts, a
   // notice, a count and an incident, and a draft plan at B.
