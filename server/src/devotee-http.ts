@@ -145,7 +145,7 @@ export const devoteeRoutes: Record<string, Handler> = {
 
 // Temple pages under /temple/devotee (b = sub-page). Null when not ours.
 export async function devoteeTemplePage(h: HospitalityServices, session: string, name: string, b: string | undefined, c: string | undefined, query: URLSearchParams): Promise<Panel | null> {
-  if (!b) return devoteeHubPage(name);
+  if (!b) return devoteeHubPage(name, await h.publicStays.codeFor(session));
   if (b === 'tickets' && !c) return onlineBookingsPage(name, await h.publicTickets.board(session, { day: query.get('day') }));
   if (b === 'guest-documents' && !c) return guestDocsPage(name, await h.guestDocuments.board(session), query.get('booking'), query.get('docType'));
   if (b === 'guest-documents' && c) { const v = await h.guestDocuments.board(session, c); return v.documents.length ? guestDocPage(name, v.documents[0], v.can.view, query.get('grant')) : null; }

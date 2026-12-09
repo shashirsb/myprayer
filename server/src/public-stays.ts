@@ -161,6 +161,12 @@ export function makePublicStays(store: HospitalityStore, access: FundAccess, opt
       await store.record(dc.publicEvent(action, 'allowed', temple, target.id, { number: b.number, arrivalBy: by }));
       return { ...roomView(b), lateBy: by };
     },
+    // The signed-in staff member's temple public code (links to the public pages on the devotee services hub; no record is read).
+    async codeFor(session: string) {
+      const op = await dc.operation(session, 'devotee.hub.read');
+      const t = op.actor.assignment?.institution ? await options.registry.temple(op.actor.assignment.institution) : null;
+      return t && t.id === op.actor.assignment?.institution ? t.registryCode : null;
+    },
     // Sweep: queue confirmations for public bookings confirmed meanwhile (for example by a provider callback).
     async sweep() {
       let queued = 0;

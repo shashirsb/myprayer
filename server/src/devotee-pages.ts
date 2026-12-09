@@ -29,7 +29,7 @@ export const ruleNote = (sources: Record<string, RuleSource>, ids: string[]) => 
 };
 const tone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { confirmed: 'ok', awaiting_payment: 'warn', reserving: 'neutral', failed: 'danger', expired: 'neutral', cancelled: 'neutral' };
 
-export function devoteeHubPage(templeName: string) {
+export function devoteeHubPage(templeName: string, code: string | null = null) {
   const links: [string, string, string][] = [
     ['/temple/devotee/tickets', 'Online and assisted ticket bookings', 'Public bookings, group and free places, online share per slot, assisted booking for devotees who need help (M03-01, M03-04).'],
     ['/temple/devotee/waitlist', 'Waitlist', 'Devotees waiting for places in full slots; offers in order, assisted first (M03-04).'],
@@ -44,7 +44,10 @@ export function devoteeHubPage(templeName: string) {
   ];
   return panel({ id: 'page-title', title: 'Devotee services', subtitle: templeName, close: '/temple',
     body: '<p class="note">Pre-GCP batch 6 features. Each page shows which provisional rules (DS-1 … DS-12) apply.</p><ul class="link-list" data-devotee-links>' +
-      links.map(([href, label, text]) => `<li><a href="${e(href)}">${e(label)}</a><br><span class="muted">${e(text)}</span></li>`).join('') + '</ul>' });
+      links.map(([href, label, text]) => `<li><a href="${e(href)}">${e(label)}</a><br><span class="muted">${e(text)}</span></li>`).join('') + '</ul>' +
+      (code ? '<h3>Public pages of this temple</h3><ul class="link-list" data-public-links>' + [['tickets', 'Darshan and seva tickets'], ['stays', 'Stay and prasada'], ['giving', 'Give online'],
+        ['amenity-booking', 'Tonsure and vehicle services'], ['queue?area=tickets', 'Counter call-out display'], ['queue?area=amenities', 'Amenity desks call-out display']]
+        .map(([p, l]) => `<li><a href="/temples/${encodeURIComponent(code)}/${p}" data-public-link="${e(p)}">${e(l)}</a></li>`).join('') + '</ul>' : '') });
 }
 
 type Board = Awaited<ReturnType<PublicTickets['board']>>;
