@@ -59,6 +59,8 @@ import { estateMinistryPage, estateTemplePage } from './estate-pages.ts';
 import { grievancePolicy } from './grievance-policy.ts';
 import { grievanceMinistryPage, grievanceTemplePage, ministryGrievancesUrl } from './grievance-pages.ts';
 import { grievancePublicPage, publicCsp } from './grievance-public.ts';
+import { estateReads } from './estate-http.ts';
+import { batch5PublicPage, supportPublicPath, supportPublicPost, supportReads } from './grievance-support-http.ts';
 import { ritualsPolicy } from './rituals-policy.ts';
 import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
@@ -347,6 +349,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (!page) return respond(res, 404, { error: 'not_found' });
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
         return res.end(page);
+      }
+      // Pre-GCP batch 5 public pages: rent receipt verification (M09-03) and devotee support pages (M10). Each service evidences its reads.
+      if (req.method === 'GET' && hospitality) {
+        const page = await batch5PublicPage(hospitality, path ?? '', new URLSearchParams(req.url?.split('?')[1]));
+        if (page) {
+          res.writeHead(page.status, { 'content-type': page.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
+          return res.end(page.body);
+        }
       }
       // Devotee SMS unsubscribe page (SH-03, public): static; the token stays in the link's fragment and is posted only on the devotee's press.
       if (req.method === 'GET' && hospitality && path === '/unsubscribe') {
@@ -1175,6 +1185,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path === '/v1/ministry/grievances') return respond(res, 200, await hospitality.grievances.ministryView(session));
         return respond(res, 200, await hospitality.grievances.ministryCase(session, q.get('id') ?? ''));
       }
+      // Pre-GCP batch 5: module 9 lease lifecycle and revenue office, module 10 devotee support reads (src/estate-http.ts, src/grievance-support-http.ts).
+      if (req.method === 'GET' && hospitality && (path?.startsWith('/v1/estate/') || path?.startsWith('/v1/grievances/support'))) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        const v = await estateReads(hospitality, session, path!, q) ?? await supportReads(hospitality, session, path!, q);
+        if (v) return respond(res, 200, v);
+      }
       if (req.method === 'GET' && hospitality && (path === '/v1/estate' || path === '/v1/estate/property' || path === '/v1/estate/lease' || path === '/v1/estate/demand'
         || path === '/v1/estate/reconciliation' || path === '/v1/ministry/estate' || path === '/v1/ministry/estate/temple')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
@@ -1304,10 +1320,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const r = await hospitality.notices.unsubscribe(body.token);
         return respond(res, r.withdrawn ? 200 : r.reason === 'invalid_link' ? 404 : 409, r);
       }
+      // Pre-GCP batch 5 public devotee support (M10): OTP status, attachments, appeals, feedback; abuse controls see a keyed hash of the address.
+      if (req.method === 'POST' && hospitality && supportPublicPath(path ?? '')) {
+        const r = await supportPublicPost(hospitality, path!, await json(req, 900_000), { address: req.socket?.remoteAddress ?? '' });
+        return respond(res, r.status, r.body);
+      }
       if (req.method === 'POST' && hospitality && /^\/v1\/public\/temples\/[^/]+\/grievances(\/status)?$/.test(path ?? '')) {
         const code = decodeURIComponent(path!.split('/')[4]);
         const body = await json(req, 8192);
         if (path!.endsWith('/status')) return respond(res, 200, await hospitality.grievances.statusCheck(code, body));
+        // M10-02 abuse controls (GR-15): per-source hourly limit, duplicate window and blocked sources, before the case is created.
+        await hospitality.support.guardPublicIntake(code, body, { address: req.socket?.remoteAddress ?? '' });
         const result = await hospitality.grievances.submitPublic(code, body);
         return respond(res, result.replayed ? 200 : 201, result);
       }

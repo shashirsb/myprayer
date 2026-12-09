@@ -13,7 +13,7 @@ import type { InstAffiliate, InstAnimal, InstApplication, InstCard, InstCourse, 
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
 // Module 19 (Institutional Extensions) adds six opt-in capabilities on the same gate: 'mantapa', 'publications', 'education', 'goshala', 'scholarships'
 // and 'affiliates'; production activation needs every IN rule decided by the department.
-export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates'] as const;
+export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'estate', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -299,7 +299,7 @@ export type EstateProperty = {
   reference: string; name: string; kind: string; location: string; areaSqm?: number; status: 'vacant' | 'leased'; activeLeaseId?: string;
   registeredBy: string; registeredAt: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };
-export type LeasePeriod = { period: string; dueOn: string };
+export type LeasePeriod = { period: string; dueOn: string; rentMinor?: number; revisionId?: string; renewalId?: string };
 // A lease of one property ({registry code}/LSE/000001): proposed by the estate clerk, activated or rejected by a different authorised
 // approver. At most one open (proposed or active) lease per property (`open` is unset when it is rejected).
 export type Lease = {
@@ -307,8 +307,10 @@ export type Lease = {
   propertyId: string; propertyNumber: string; propertyReference: string; propertyName: string; open?: true;
   lessee: { name: string; kind: 'individual' | 'organisation'; phone?: string };
   rentMinor: number; startMonth: string; termMonths: number; endMonth: string; dueDay: number; schedule: LeasePeriod[]; purpose: string;
-  status: 'proposed' | 'active' | 'rejected'; proposedBy: string; proposedRole: string; proposedAt: string;
+  status: 'proposed' | 'active' | 'rejected' | 'closed'; proposedBy: string; proposedRole: string; proposedAt: string;
   decision?: { outcome: 'approved' | 'rejected'; by: string; role: string; at: string; reason: string; authorityReference: string };
+  // Pre-GCP batch 5 (M09-01/02): the auction the lessee won, the executed deed, the closure and the renewals and revisions applied to the schedule.
+  auctionId?: string; deed?: { recordId: string; number: string; executedOn: string }; closure?: { recordId: string; number: string; kind: string; closedOn: string };
   version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };
 // The rent demand for one lease and month ({registry code}/DMD/000001); unique per lease and period. `receivedMinor` is the sum of the
@@ -346,6 +348,19 @@ export type GrievanceCase = {
 };
 // Wrong access codes for one case's private status check (kept apart from the case so checks never change the case version).
 export type GrievanceCheck = { id: string; institution: string; failures: number; windowStart: string; lockedUntil?: string; version: number };
+// Pre-GCP batch 5: lease lifecycle and revenue records of module 9 (src/estate-lifecycle.ts, src/estate-revenue.ts) and devotee support records of
+// module 10 (src/grievance-support.ts), one kind each, told apart by `type`. Numbers and request keys are unique per temple; `openKey` allows one
+// open record of a type per subject (one open auction per property, one open closure per lease); `dedupeKey` makes an event happen once.
+export type EstateRecord = {
+  id: string; institution: string; jurisdiction?: string; type: string; number?: string; seq?: number; requestKey?: string; fingerprint?: string;
+  propertyId?: string; leaseId?: string; demandId?: string; openKey?: string; dedupeKey?: string; status: string;
+  data: Record<string, any>; by: string; role?: string; at: string; version: number; history: HistoryEntry[]; exportId?: string; synthetic?: boolean;
+};
+export type SupportRecord = {
+  id: string; institution: string; jurisdiction?: string; type: string; number?: string; seq?: number; requestKey?: string; fingerprint?: string;
+  caseId?: string; openKey?: string; dedupeKey?: string; status: string; restricted?: boolean;
+  data: Record<string, any>; by: string; role?: string; at: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
 // ---------------- Calendar and ritual fulfilment (src/rituals.ts, module 11) ----------------
 // One request against an occurrence (assignment, reschedule, fulfilment or cancellation), kept so that a retried request replays.
 export type RitualRequest = { key: string; action: 'assign' | 'reschedule' | 'fulfil' | 'cancel'; fingerprint: string; by: string; at: string };
@@ -417,7 +432,7 @@ export type RitualNotification = {
   occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
   // Module 12 (sanitation) shares this notification store and its delivery adapter: `module` marks its notifications (ritual ones have none),
   // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
-  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight' | 'amenities' | 'rituals'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight' | 'amenities' | 'rituals' | 'grievances' | 'estate'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
   // A devotee SMS (SH-03) names the consent it relies on; delivery checks it again just before sending and never sends after a withdrawal.
   consentKey?: string;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
@@ -960,6 +975,7 @@ export type Kinds = {
   assets: Asset; assetVerifications: AssetVerification; assetEvidence: AssetEvidence; workOrders: WorkOrder;
   properties: EstateProperty; leases: Lease; rentDemands: RentDemand; rentReceipts: RentReceipt; estateJournal: HospitalityJournalEntry;
   grievances: GrievanceCase; grievanceChecks: GrievanceCheck;
+  estateRecords: EstateRecord; supportRecords: SupportRecord;
   ritualOccurrences: RitualOccurrence; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
   ritualSources: RitualSource; ritualAdoptions: RitualAdoption; ritualQualifications: RitualQualification; ritualSevaProfiles: RitualSevaProfile; ritualNotifications: RitualNotification; noticeConsents: NoticeConsent;
   sanitationAreas: SanitationArea; sanitationChecklists: SanitationChecklist; sanitationRounds: SanitationRound; sanitationSeries: SanitationSeries;
@@ -990,6 +1006,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   assets: 'id', assetVerifications: 'id', assetEvidence: 'id', workOrders: 'id',
   properties: 'id', leases: 'id', rentDemands: 'id', rentReceipts: 'id', estateJournal: 'id',
   grievances: 'id', grievanceChecks: 'id',
+  estateRecords: 'id', supportRecords: 'id',
   ritualOccurrences: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
   ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id', noticeConsents: 'key',
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
@@ -1059,6 +1076,9 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   // Module 10: case numbers and intake request keys per temple.
   grievances: [['id'], ['institution', 'requestKey'], ['institution', 'number']],
   grievanceChecks: [['id']],
+  // Pre-GCP batch 5 (M09, M10): numbers and request keys per temple; one open record per subject and type; one event per dedupe key.
+  estateRecords: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'openKey'], ['institution', 'dedupeKey']],
+  supportRecords: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'openKey'], ['institution', 'dedupeKey']],
   // Module 11: numbers and request keys per temple; one live occurrence per seva, day and start; one calendar day and one priest fence each.
   ritualOccurrences: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['slotKey', 'live']],
   ritualSeries: [['id'], ['institution', 'requestKey'], ['institution', 'number']],

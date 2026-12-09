@@ -21,6 +21,9 @@ import { makeStores } from './stores.ts';
 import { makeStoresOps } from './stores-ops.ts';
 import { makeAssets } from './assets.ts';
 import { makeEstate } from './estate.ts';
+import { makeEstateLifecycle } from './estate-lifecycle.ts';
+import { makeEstateRevenue } from './estate-revenue.ts';
+import { makeGrievanceSupport } from './grievance-support.ts';
 import { makeGrievances } from './grievances.ts';
 import { makeRituals } from './rituals.ts';
 import { makeSanitation } from './sanitation.ts';
@@ -163,6 +166,11 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     assets: makeAssets(store, access, base),
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).
     estate: makeEstate(store, access, base),
+    // Pre-GCP batch 5 (M09-01 … M09-03): lease lifecycle and revenue office (src/estate-lifecycle.ts, src/estate-revenue.ts).
+    estateLifecycle: makeEstateLifecycle(store, access, base),
+    estateRevenue: makeEstateRevenue(store, access, { ...base, receiptKey: options.grievanceKey }),
+    // Pre-GCP batch 5 (M10-01 … M10-04): lost property and persons, attachments, appeals, feedback, exports, abuse controls, helpline/IVR, OTP, notices.
+    support: makeGrievanceSupport(store, access, { ...base, notices, grievances }),
     // Module 10: devotee complaints, triage and assignment, responses and resolution, Ministry overdue oversight (src/grievances.ts).
     grievances,
     // Module 11: seva occurrences, temple blackout dates, priest assignment and fulfilment (src/rituals.ts).

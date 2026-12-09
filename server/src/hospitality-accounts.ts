@@ -28,7 +28,7 @@ const accountKeys = Object.keys(accountNames) as AccountKey[];
 export class LedgerInvariant extends Error {}
 
 // ---- Destination adapter (export seam) ----
-export type ExportBatch = { key: string; institution: string; mapVersion: number; journal?: 'amenity' | 'institutional' | 'funds'; entries: { sourceKey: string; businessDay: string; lines: HospitalityJournalLine[]; refs: Record<string, string> }[] };
+export type ExportBatch = { key: string; institution: string; mapVersion: number; journal?: 'amenity' | 'institutional' | 'funds' | 'estate'; entries: { sourceKey: string; businessDay: string; lines: HospitalityJournalLine[]; refs: Record<string, string> }[] };
 export interface AccountsDestination { name: 'local-sandbox' | 'departmental'; send(batch: ExportBatch): Promise<{ ok: true; ref: string } | { ok: false; error: string; rejected?: true }> }
 // In-memory sandbox: idempotent by batch key; can be told to fail (unavailable) or reject (content refused) the next sends. Like a ledger
 // receiver, it rejects a batch with an unbalanced or empty entry and never accepts the same source key twice under different batches.
