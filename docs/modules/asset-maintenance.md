@@ -107,8 +107,18 @@ amplifier with an open high fault) and Temple B (verified generator with an over
   same-key retries, staff lookup, isolation, evidence chain, mart reconciliation)
 - `node dev/browser/assets-ui.mjs` (Chrome journey with screenshots)
 
+## Room faults linked to asset work orders (M06-04 / M08-03, pre-GCP batch 1)
+
+A housekeeping room fault may name a registered asset of the same temple (`asset`, optional `severity`; drawer: "Registered asset" on the
+room's Report fault form). The reporter needs the asset fault-report permission as well (MA-4: housekeeping and supervisors have it, the front
+desk does not). In one transaction the maintenance task is created and either a new asset work order is opened (numbered, due by severity,
+`source: housekeeping` with the room) or the asset's existing open order is joined (one open order per asset). The room's maintenance task
+cannot be completed until that order is repaired with evidence and signed off by a different authorised person (refusal `work_order_open`);
+then the usual independent inspection and Ready release apply, and only then is the room sold for tonight. Room fault, order and refusals are
+evidenced and linked by id; task, room and work-order drawers link to each other. Faults without an asset keep the earlier housekeeping-only
+path. Tests: `test/room-work-orders.test.ts`; MongoDB: `dev/mongo-hospitality-check.ts` (concurrent linked faults open one order).
+
 ## Not built
 
 Asset valuation and depreciation, disposal and write-off, transfers between temples, preventive maintenance schedules, spare parts drawn from
-stores, contractor bills and payments, tendering of works, QR asset tags, linking accommodation room faults to asset work orders, a separate
-module activation for assets, and photo retention.
+stores, contractor bills and payments, tendering of works, QR asset tags, a separate module activation for assets, and photo retention.

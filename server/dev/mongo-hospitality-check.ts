@@ -62,6 +62,7 @@ const actors: Record<string, unknown> = {
   kitchenA: { personId: 'syn-kitchen-lead', assignment: assignmentFor('kitchen-lead', A), synthetic: true },
   housekeeperA: { personId: 'syn-housekeeper', assignment: assignmentFor('housekeeper', A), synthetic: true },
   housekeeper2A: { personId: 'syn-housekeeper-2', assignment: assignmentFor('housekeeper', A), synthetic: true },
+  custodianA: { personId: 'syn-asset-custodian', assignment: assignmentFor('asset-custodian', A), synthetic: true },
   accountantA: { personId: 'syn-accountant', assignment: assignmentFor('accountant', A), synthetic: true },
   financeA: { personId: 'syn-finance-approver', assignment: assignmentFor('finance-approver', A), synthetic: true },
   ruleReviewer: { personId: 'syn-registry-reviewer', assignment: ministry('registry-approver', 'syn-dist-1'), synthetic: true },
@@ -288,6 +289,23 @@ await check('room readiness on MongoDB: one registered room; after check-out con
   assert.ok(made.ok.length >= 1 && before + after <= 2 && after <= Math.max(0, 1 - before), JSON.stringify({ faultSeq, bookedSeq, errors: made.errors }));
   const twoNight = await db.collection(hospitalityCollections.nights).findOne({ roomTypeId: two.id, date: today });
   assert.equal(twoNight!.booked, made.ok.length, 'counter matches bookings');
+});
+await check('room faults linked to one asset on MongoDB (M06-04 / M08-03): concurrent faults on two rooms open one work order and both tasks link it; completion waits for sign-off', async () => {
+  const facility = await acc.createFacility('officerA', { code: 'GH-WO', name: 'Work order block', location: 'Synthetic lane' });
+  const type = await acc.createRoomType('officerA', { facility: facility.id, code: 'WO-2', name: 'Twin linked', units: 2, maxGuests: 1, charge: 'free' });
+  const w1 = await services.housekeeping.registerRoom('officerA', { roomType: type.id, label: 'W1' });
+  const w2 = await services.housekeeping.registerRoom('officerA', { roomType: type.id, label: 'W2' });
+  const heater = (await services.assets.register('custodianA', { requestKey: key('ast'), name: 'Shared heater', category: 'furniture', location: 'Block W', condition: 'good', serialNumber: 'SYN-WO-1' })).asset;
+  const faults = settle(await Promise.allSettled([w1, w2].map(r => services.housekeeping.reportFault('housekeeperA', { room: r.id, note: 'No hot water in bathroom', asset: heater.id }))));
+  assert.equal(faults.ok.length, 2, JSON.stringify(faults.errors));
+  const orders = await db.collection(hospitalityCollections.workOrders).find({ assetId: heater.id }).toArray();
+  assert.equal(orders.length, 1, 'one open order per asset');
+  assert.deepEqual(faults.ok.map(t => t.workOrder!.id), [orders[0].id, orders[0].id]);
+  assert.deepEqual(faults.ok.map(t => t.workOrder!.opened).sort(), [false, true]);
+  const t = faults.ok[0];
+  await services.housekeeping.assign('housekeeperA', { task: t.id });
+  await services.housekeeping.start('housekeeperA', { task: t.id });
+  await refused(services.housekeeping.complete('housekeeperA', { task: t.id }), 'work_order_open');
 });
 await check('kitchen: concurrent batches drawing on one lot never overdraw it; serving draws batches inside the coupon transaction', async () => {
   const rice = await services.kitchen.createIngredient('kitchenA', { code: 'RICE-M', name: 'Rice', unit: 'g' });

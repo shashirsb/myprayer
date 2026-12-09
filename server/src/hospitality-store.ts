@@ -105,6 +105,9 @@ export type TaskStatus = 'open' | 'assigned' | 'in_progress' | 'cleaned' | 'pass
 export type HousekeepingTask = {
   id: string; institution: string; jurisdiction?: string; roomId: string; roomLabel: string; kind: 'turnover' | 'maintenance'; sourceKey: string; bookingId?: string;
   status: TaskStatus; assignedTo?: string; cleanedBy?: string; note?: string; version: number; createdBy: string; createdAt: string; updatedAt: string;
+  // A maintenance task raised against a registered asset (M06-04 / M08-03): the asset work order that carries the repair. The task cannot be
+  // completed until that order is signed off (closed) through the asset module's independent sign-off.
+  workOrder?: { id: string; number: string; assetId: string; assetNumber: string; opened: boolean };
   history: HistoryEntry[]; synthetic?: boolean;
 };
 
@@ -261,7 +264,9 @@ export type WorkOrder = {
   reworks: { repair: NonNullable<WorkOrder['repair']>; rejectedBy: string; rejectedAt: string; note: string }[];
   signOff?: { outcome: 'approved'; by: string; role: string; at: string; note: string; authorityReference: string };
   // Set when the order was opened by a sanitation corrective action (module 12): the action and round it belongs to.
-  source?: { module: 'sanitation'; actionId: string; actionNumber: string; roundNumber: string };
+  source?: { module: 'sanitation'; actionId: string; actionNumber: string; roundNumber: string }
+    // Opened by a room fault in housekeeping (M06-04 / M08-03): the maintenance task and room it belongs to.
+    | { module: 'housekeeping'; taskId: string; roomId: string; roomLabel: string; actionNumber: string };
   closedAt?: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };
 

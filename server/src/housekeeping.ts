@@ -9,6 +9,8 @@
 // Room types without registered rooms keep the earlier behaviour (check-in records free-text room numbers, no turnover tasks).
 import { randomUUID } from 'node:crypto';
 import { adjustNights } from './accommodation.ts';
+import { openFaultOrder } from './assets.ts';
+import { assetsPolicy } from './assets-policy.ts';
 import { redactText } from './evidence.ts';
 import { Refusal, Retry, addDays, daysBetween, hospitalityCore, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
@@ -98,11 +100,13 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
   }
   // A task step: conditional on the task's version and status; the room moves with it (also version-checked).
   async function step(op: Operation, task: HousekeepingTask, place: Place, from: HousekeepingTask['status'][], to: HousekeepingTask['status'],
-    roomFrom: Room['status'][] | null, roomTo: Room['status'] | null, extra: Partial<HousekeepingTask> = {}, detail: Record<string, string | number | boolean> = {}) {
+    roomFrom: Room['status'][] | null, roomTo: Room['status'] | null, extra: Partial<HousekeepingTask> = {}, detail: Record<string, string | number | boolean> = {},
+    precondition?: (tx: HospitalityTx, fresh: HousekeepingTask) => Promise<void>) {
     return guarded(op, place, task.id, async tx => {
       await activeIn(tx, task.institution, 'accommodation', ['suspended']);
       const fresh = (await tx.get('tasks', task.id))!;
       if (!from.includes(fresh.status)) throw new Refusal(fresh.status === to ? 'task_already_' + to : 'invalid_task_state', 409, { status: fresh.status });
+      if (precondition) await precondition(tx, fresh);
       const at = tx.now().toISOString();
       const set = { ...extra, status: to, version: fresh.version + 1, updatedAt: at, history: [...fresh.history, entry(op.actor.personId, at, to, detail)] };
       if (!await tx.update('tasks', fresh.id, { version: fresh.version }, set)) throw new Retry();
@@ -120,8 +124,9 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
     async overview(session: string) {
       const op = await operation(session, 'housekeeping.overview.read');
       const { temple, place } = await ownTemple(op, H.read, true);
-      const [rooms, tasks, roomTypes] = await Promise.all([store.find('rooms', { institution: temple.id }, 5000), store.find('tasks', { institution: temple.id }, 20000),
-        store.find('roomTypes', { institution: temple.id }, 1000)]);
+      const linkAsset = assetsPolicy.permissions.report.some(p => can(op, p, place));
+      const [rooms, tasks, roomTypes, assets] = await Promise.all([store.find('rooms', { institution: temple.id }, 5000), store.find('tasks', { institution: temple.id }, 20000),
+        store.find('roomTypes', { institution: temple.id }, 1000), linkAsset ? store.find('assets', { institution: temple.id }, 5000) : Promise.resolve([])]);
       await store.record(event(op, 'allowed', place, temple.id, { rooms: rooms.length, openTasks: tasks.filter(t => !['passed', 'resolved', 'cancelled'].includes(t.status)).length }));
       const counts = Object.fromEntries(['ready', 'occupied', 'dirty', 'cleaning', 'inspection', 'maintenance', 'out_of_service'].map(s => [s, rooms.filter(r => r.status === s).length]));
       return { temple, today: istDay(op.at), personId: op.actor.personId, roomTypes: roomTypes.filter(t => t.status === 'active'),
@@ -129,7 +134,10 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
         tasks: tasks.filter(t => !['passed', 'resolved', 'cancelled'].includes(t.status)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
         done: tasks.filter(t => ['passed', 'resolved'].includes(t.status)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 20),
         can: { register: can(op, P.configure, place), work: can(op, H.work, place), supervise: can(op, H.supervise, place), release: can(op, H.release, place),
-          report: [H.work, H.supervise, P.booking.write].some(p => can(op, p, place)) } };
+          report: [H.work, H.supervise, P.booking.write].some(p => can(op, p, place)), linkAsset },
+        // Registered assets a room fault can be raised against (asset fault reporters only): number, name, location, open order.
+        assets: assets.map(a => ({ id: a.id, number: a.number, name: a.name, location: a.location, openWorkOrderId: a.openWorkOrderId ?? null }))
+          .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })) };
     },
     // Register a room (label) of a room type: never more rooms than the type's units.
     async registerRoom(session: string, body: Record<string, unknown>) {
@@ -175,7 +183,13 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
       const note = typeof body.note === 'string' && body.note.trim() ? text(body.note, 2, 250) : '';
       if (note === null) return refuse(op, 'invalid_note', 400, place, task.id);
       return step(op, task, place, ['in_progress'], 'cleaned', task.kind === 'turnover' ? ['cleaning'] : ['maintenance'], 'inspection', { cleanedBy: op.actor.personId, ...(note ? { note } : {}) },
-        note ? { note: redactText(note) } : {});
+        { ...(note ? { note: redactText(note) } : {}), ...(task.workOrder ? { workOrder: task.workOrder.number } : {}) }, async (tx, fresh) => {
+          // A fault raised against an asset is repaired through its asset work order (M06-04 / M08-03): the room's maintenance task can be
+          // completed only once that order has been repaired and independently signed off (closed) in the asset module.
+          if (!fresh.workOrder) return;
+          const order = await tx.get('workOrders', fresh.workOrder.id);
+          if (!order || order.status !== 'closed') throw new Refusal('work_order_open', 409, { workOrderNumber: fresh.workOrder.number, status: order?.status ?? 'none' });
+        });
     },
     // Inspection by a supervisor who did not do the work. Fail sends it back to the same person.
     async inspect(session: string, body: Record<string, unknown>) {
@@ -214,26 +228,54 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
       const { room, place } = await roomIn(op, body.room, [H.work, H.supervise, P.booking.write]);
       const note = text(body.note, 5, 250);
       if (!note) return refuse(op, 'reason_required', 400, place, room.id);
+      // Optional link to a registered asset of the same temple (M06-04 / M08-03): the repair then runs as an asset work order (assignment,
+      // repair evidence and independent sign-off in the asset module). Linking needs the asset fault-report permission as well (MA-4).
+      const assetRef = body.asset === undefined || body.asset === '' ? null : body.asset;
+      const severity = body.severity === undefined || body.severity === '' ? 'normal' : body.severity;
+      let asset: Awaited<ReturnType<typeof store.get<'assets'>>> = null;
+      if (assetRef !== null) {
+        asset = typeof assetRef === 'string' && uuidPattern.test(assetRef) ? await store.get('assets', assetRef) : null;
+        if (!asset || asset.institution !== room.institution) return refuse(op, 'asset_not_found', 404, place, room.id);
+        if (!assetsPolicy.permissions.report.some(p => can(op, p, place))) return refuse(op, 'permission_denied', 403, place, room.id, { asset: asset.id });
+        if (typeof severity !== 'string' || !Object.hasOwn(assetsPolicy.dueDays, severity)) return refuse(op, 'invalid_severity', 400, place, room.id);
+      }
       return guarded(op, place, room.id, async tx => {
         const fresh = (await tx.get('rooms', room.id))!;
         if (fresh.status === 'occupied' || fresh.status === 'out_of_service') throw new Refusal('room_in_use', 409, { status: fresh.status });
         const open = (await tx.find('tasks', { roomId: fresh.id })).filter(t => t.kind === 'maintenance' && !['resolved', 'cancelled'].includes(t.status));
         if (open.length) throw new Refusal('fault_already_open', 409);
         const at = tx.now().toISOString();
+        const taskId = randomUUID();
+        let workOrder: HousekeepingTask['workOrder'];
+        if (asset) {
+          // The asset's open order is reused (one open order per asset); otherwise a new order is opened in this transaction.
+          const current = (await tx.get('assets', asset.id))!;
+          const existing = current.openWorkOrderId ? await tx.get('workOrders', current.openWorkOrderId) : null;
+          const registryCode = (await options.registry.temple(current.institution))?.registryCode ?? current.institution;
+          const order = existing ?? await openFaultOrder(tx, { id: randomUUID(), assetId: current.id, registryCode, requestKey: 'room-fault-' + taskId,
+            fingerprint: 'room-fault|' + fresh.id + '|' + taskId, description: `Room ${fresh.label} fault: ${note}`.slice(0, 300), severity: severity as keyof typeof assetsPolicy.dueDays,
+            reportedBy: op.actor.personId, reportedRole: op.actor.assignment!.role, at: tx.now(), evidenceIds: [], synthetic: !!op.actor.synthetic,
+            source: { module: 'housekeeping', taskId, roomId: fresh.id, roomLabel: fresh.label, actionNumber: 'room ' + fresh.label } });
+          if (!existing) await tx.append(event(op, 'allowed', place, order.id, { workOrder: order.id, workOrderNumber: order.number, asset: current.id, assetNumber: current.number,
+            severity: order.fault.severity, dueBy: order.dueBy, source: 'housekeeping', task: taskId, room: fresh.id, roomLabel: fresh.label }, 'assets.fault.report'));
+          workOrder = { id: order.id, number: order.number, assetId: current.id, assetNumber: current.number, opened: !existing };
+        }
         // Turnover work still open on this room is cancelled: the maintenance task replaces it.
         for (const t of (await tx.find('tasks', { roomId: fresh.id })).filter(t => t.kind === 'turnover' && !['passed', 'cancelled'].includes(t.status))) {
           await tx.update('tasks', t.id, { version: t.version }, { status: 'cancelled', version: t.version + 1, updatedAt: at, history: [...t.history, entry(op.actor.personId, at, 'cancelled', { reason: 'fault' })] });
         }
-        const task: HousekeepingTask = { id: randomUUID(), institution: fresh.institution, ...(fresh.jurisdiction ? { jurisdiction: fresh.jurisdiction } : {}), roomId: fresh.id, roomLabel: fresh.label,
+        const task: HousekeepingTask = { id: taskId, institution: fresh.institution, ...(fresh.jurisdiction ? { jurisdiction: fresh.jurisdiction } : {}), roomId: fresh.id, roomLabel: fresh.label,
           kind: 'maintenance', sourceKey: 'fault|' + fresh.id + '|' + (fresh.version + 1), status: 'open', note, version: 1, createdBy: op.actor.personId, createdAt: at, updatedAt: at,
-          history: [entry(op.actor.personId, at, 'created', { note: redactText(note) })], ...synthetic(op) };
+          ...(workOrder ? { workOrder } : {}),
+          history: [entry(op.actor.personId, at, 'created', { note: redactText(note), ...(workOrder ? { workOrder: workOrder.number, asset: workOrder.assetNumber } : {}) })], ...synthetic(op) };
         if (await tx.insert('tasks', task) === 'duplicate') throw new Retry();
         if (!await tx.update('rooms', fresh.id, { version: fresh.version }, { status: 'maintenance', fault: { note, by: op.actor.personId, at }, version: fresh.version + 1,
           history: [...fresh.history, entry(op.actor.personId, at, 'maintenance', { note: redactText(note) })] })) throw new Retry();
         // A ready room leaving service lowers tonight's sellable rooms (unreadyTonight): serialize with same-day bookings of its room type.
         const roomType = await tx.get('roomTypes', fresh.roomTypeId);
         if (roomType && !await tx.update('roomTypes', roomType.id, { version: roomType.version }, { version: roomType.version + 1 })) throw new Retry();
-        await tx.append(event(op, 'allowed', place, fresh.id, { label: fresh.label, task: task.id, note: redactText(note) }));
+        await tx.append(event(op, 'allowed', place, fresh.id, { label: fresh.label, task: task.id, note: redactText(note),
+          ...(workOrder ? { workOrder: workOrder.id, workOrderNumber: workOrder.number, asset: workOrder.assetId, workOrderOpened: workOrder.opened } : {}) }));
         return task;
       });
     },
