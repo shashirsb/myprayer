@@ -49,7 +49,9 @@ const explicit = new Set(['crew_not_engaged', 'not_round_assignee', 'inspector_n
   'revaluation_required', 'revaluation_pending', 'authoriser_not_independent', 'custodian_cannot_receive', 'self_issue_refused', 'not_issue_recipient', 'not_inspector', 'not_discrepancy_owner',
   'inspector_holds_items', 'recipient_not_eligible',
   // Pilgrim amenities (module 14): work given to another barber or priest, a counter of another point, an attendant receiving their own handover.
-  'not_assigned_barber', 'handover_not_independent']);
+  'not_assigned_barber', 'handover_not_independent',
+  // M04-02 ticket-counter tills: another cashier's till, a supervisor receiving their own till, a float issued to oneself.
+  'not_till_cashier', 'till_receiver_not_independent', 'till_self_issue_refused']);
 export const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 export const keyPattern = /^[A-Za-z0-9_-]{8,80}$/;
 export const dayPattern = /^\d{4}-\d{2}-\d{2}$/;

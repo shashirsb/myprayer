@@ -1,0 +1,60 @@
+// Counter cash tills page (M04-02): the tills of an IST day with float, close, receipt and variance, and the forms each person may use.
+// Every rule (who, which counter, blind counts, independence, tolerance, authority) is enforced by src/counter-tills.ts; this only renders.
+import { randomBytes } from 'node:crypto';
+import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
+import { chip, table } from './layout.ts';
+import type { CounterTills } from './counter-tills.ts';
+
+type View = Awaited<ReturnType<CounterTills['day']>>;
+export const tillsUrl = '/temple/counter/tills';
+const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
+const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
+const form = (name: string, action: string, fields: string, label: string) =>
+  `<form class="inline-form" data-drawer-form data-form="${name}" action="${action}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
+const statusTone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { open: 'ok', closed: 'ok', variance_accepted: 'warn', issued: 'neutral', closing: 'neutral',
+  float_disputed: 'danger', handover_disputed: 'danger', variance_review: 'warn', cancelled: 'neutral' };
+const notes = ['500', '200', '100', '50', '20', '10', '5', '2', '1'];
+const countField = (label: string) => `<label>${label} (₹) <input name="count" inputmode="decimal" required pattern="\\d{1,7}(\\.\\d{1,2})?" autocomplete="off"></label>`;
+
+export function tillsPage(templeName: string, view: View): Panel {
+  const rows = view.tills.map(t => {
+    const own = t.cashier.personId === view.personId;
+    const actions = [
+      t.status === 'issued' && own ? form('till-accept', '/v1/ticketing/tills/accept', hidden('till', t.id) + countField('Float counted'), 'Accept float') : '',
+      (t.status === 'issued' || t.status === 'float_disputed') && view.canIssue ? form('till-cancel', '/v1/ticketing/tills/cancel', hidden('till', t.id) +
+        '<label><span class="sr-only">Reason</span><input name="reason" required minlength="5" maxlength="250" placeholder="Reason"></label>', 'Cancel float') : '',
+      t.status === 'open' && own ? form('till-close', '/v1/ticketing/tills/close', hidden('till', t.id) +
+        `<fieldset class="denominations"><legend>Cash counted by denomination</legend>${notes.map(n => `<label>₹${n} × <input name="denominations.${n}" type="number" min="0" max="99999" value="0"></label>`).join('')}</fieldset>`,
+        'Close shift') : '',
+      t.canReceive ? form('till-receive', '/v1/ticketing/tills/receive', hidden('till', t.id) + countField('Cash received'), 'Receive cash') : '',
+      (t.status === 'variance_review' || t.status === 'handover_disputed') && view.canDecide ? form('till-decide', '/v1/ticketing/tills/decide', hidden('till', t.id) +
+        '<label><span class="sr-only">Reason</span><input name="reason" required minlength="5" maxlength="250" placeholder="Reason for accepting"></label>', 'Accept variance') : '',
+    ].join('');
+    const close = t.close && 'countedMinor' in t.close ? t.close as Required<NonNullable<typeof t.close>> : null;
+    return [
+      `<span data-till="${escapeHtml(t.id)}">${escapeHtml(t.number)}</span>${t.stale ? ' ' + chip('From ' + t.businessDay, 'danger') : ''}`,
+      escapeHtml(t.counter) + '<br><span class="muted">' + escapeHtml(t.cashier.personId) + '</span>',
+      t.floatMinor === null ? '<span class="muted">count blind</span>' : money(t.floatMinor),
+      close ? `${money(close.cashCollectionsMinor)} <span class="muted">(${close.cashCollections})</span>` : t.close ? '<span class="muted">count blind</span>' : '',
+      close ? `${money(close.countedMinor)} of ${money(close.expectedMinor)}` : '',
+      close ? `<span data-variance="${close.varianceMinor}">${money(close.varianceMinor)}</span>` + (t.lateCashMinor ? '<br>' + chip('Late cash ' + money(t.lateCashMinor), 'warn') : '') : '',
+      `<span data-till-status="${t.status}">${chip(t.status.replace(/_/g, ' '), statusTone[t.status] ?? 'neutral')}</span>` +
+        (t.receipt ? `<br><span class="muted">received by ${escapeHtml(t.receipt.by)}${t.receipt.matchesCashier ? '' : ', count differs'}</span>` : '') +
+        (t.decision ? `<br><span class="muted">accepted by ${escapeHtml(t.decision.by)}: ${escapeHtml(t.decision.reason)}</span>` : ''),
+      actions,
+    ];
+  });
+  const tills = table({ caption: 'Cash tills of ' + view.day, attrs: 'data-tills', head: ['Till', 'Counter and cashier', 'Float', 'Cash taken', 'Counted', 'Variance', 'Status', 'Action'],
+    numeric: [2, 3, 4, 5], rows, empty: 'No tills for this day.' });
+  const issue = view.canIssue ? '<h3>Issue an opening float</h3>' + form('till-issue', '/v1/ticketing/tills/issue', hidden('requestKey', 'till-' + randomBytes(12).toString('base64url')) +
+    '<label>Counter <input name="counter" required maxlength="64" autocomplete="off"></label><label>Cashier <input name="cashier" required maxlength="128" autocomplete="off"></label>' +
+    '<label>Float (₹) <input name="float" required inputmode="decimal" pattern="\\d{1,7}(\\.\\d{1,2})?"></label>', 'Issue float') : '';
+  const exceptions = view.exceptions ? `<p data-till-exceptions>${view.exceptions.inReview} awaiting a finance approver · ${view.exceptions.stale} left open from earlier days · ` +
+    `${view.exceptions.lateCash} with cash captured after the close · ${view.exceptions.unattributedCash} cash collections without a till</p>` : '';
+  return panel({ id: 'page-title', title: 'Counter cash tills', subtitle: templeName, close: '/temple',
+    body: '<p class="note">A supervisor issues the float; the cashier counts it and the till opens only when the count matches. Cash orders need the cashier\'s open till. ' +
+      'At the end of the shift the cashier counts and closes; another supervisor receives the cash and counts it again. A variance over the tolerance, or a count that differs, ' +
+      'waits for a finance approver. Policy values are proposals until the temple approves a counter till policy (Policies page).</p>' +
+      `<form class="filters" method="get" action="${tillsUrl}"><label>Day <input type="date" name="day" value="${escapeHtml(view.day)}"></label><button type="submit">Show</button></form>` +
+      exceptions + tills + issue });
+}

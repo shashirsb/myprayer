@@ -18,6 +18,7 @@ import { makeKitchen } from './kitchen.ts';
 import { makePilotRules } from './pilot-rules.ts';
 import { makePrasada } from './prasada.ts';
 import { makeStores } from './stores.ts';
+import { makeStoresOps } from './stores-ops.ts';
 import { makeAssets } from './assets.ts';
 import { makeEstate } from './estate.ts';
 import { makeGrievances } from './grievances.ts';
@@ -39,7 +40,11 @@ import { makeHeritageOps } from './heritage-ops.ts';
 import type { HeritageInsurer } from './heritage-insurer.ts';
 import type { FundStore } from './funds-store.ts';
 import { makeAmenities } from './amenities.ts';
+import { makeDevoteeNotices } from './devotee-notices.ts';
+import type { DevoteeNotices } from './devotee-notices.ts';
 import { makeAmenityOps } from './amenities-ops.ts';
+import { makeCounterTills } from './counter-tills.ts';
+import type { TillOptions } from './counter-tills.ts';
 import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
@@ -83,6 +88,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   // Module 11: the link to devotee seva bookings and the existing refund workflow (cancellations close slots and request refunds), and the
   // outbound notification delivery adapter (development: the local test delivery; production has none configured, so only in-app).
   ritualBookings?: RitualBookingLink; ritualDelivery?: RitualDelivery;
+  // SH-03: one devotee-notice service shared with the seva counter (bookings record consent through it). Built here when absent.
+  devoteeNotices?: DevoteeNotices;
   // Module 19 (institutional extensions): the simulated scholarship payout rail and link checker (development and tests: built-in simulators; none in production).
   institutionalPayout?: InstitutionalOptions['payout']; institutionalLinkCheck?: InstitutionalOptions['linkCheck'];
   // Module 16: the e-procurement portal seam (development and tests: the in-process simulator; none configured in production) and the workforce reads (panel and sanctioners).
@@ -90,6 +97,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   // Module 15 (Jewellery & Heritage): the fund-collection store that holds the valuables register it extends (heritage is off without it) and the
   // simulated insurer (development only; no insurer is configured in production).
   heritageFunds?: FundStore; heritageInsurer?: HeritageInsurer;
+  // M04-02: ticket-counter cash tills read the temple's counter_till policy and the ticket settlement ledger.
+  tillPolicies?: TillOptions['policies']; ticketLedger?: TillOptions['ledger'];
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -104,7 +113,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     requireGuestId: (tx, booking) => guestIds.requireAtCheckIn(tx, booking),
   });
   const grievances = makeGrievances(store, access, base);
-  const rituals = makeRituals(store, access, { ...base, bookings: options.ritualBookings, delivery: options.ritualDelivery });
+  const notices = options.devoteeNotices ?? makeDevoteeNotices(store, options.grievanceKey, options.clock ?? (() => new Date()));
+  const rituals = makeRituals(store, access, { ...base, bookings: options.ritualBookings, delivery: options.ritualDelivery, notices: options.ritualDelivery ? notices : undefined });
   // Module 12: cleanliness and sanitation (areas, checklist versions, rounds, inspections, corrective actions, reinspection, escalation).
   const sanitation = makeSanitation(store, access, { ...base, delivery: options.ritualDelivery, payout: options.sanitationPayout });
   const governance = makeGovernance(store, access, { ...base, delivery: options.ritualDelivery });
@@ -122,7 +132,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const mantapa = makeMantapa(institutionalContext), content = makeContent(institutionalContext), education = makeEducation(institutionalContext);
   const goshala = makeGoshala(institutionalContext), scholarships = makeScholarships(institutionalContext);
   // Module 18: government oversight (red flags, escalation, remediation and follow-up visits, dashboards, controlled exports).
-  const oversightCtx = makeOversightContext(store, access, { ...base, delivery: options.ritualDelivery });
+  const oversightCtx = makeOversightContext(store, access, { ...base, delivery: options.ritualDelivery, heritageFunds: options.heritageFunds });
   const oversight = makeOversight(oversightCtx);
   const oversightViews = makeOversightViews(oversightCtx, oversight);
   const oversightExports = makeOversightExports(oversightCtx);
@@ -134,7 +144,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     workforce: options.workforce, insurer: options.production ? undefined : options.heritageInsurer, evidenceLog: options.evidenceLog }) : undefined;
   const heritageOps = heritage ? makeHeritageOps(heritage.ctx) : undefined;
   // Module 14: Pilgrim Amenities (deposits with claim tokens, bathing and rest, tonsure, parking, vehicle services, routes).
-  const amenities = makeAmenities(store, access, base);
+  // SH-03: devotee service SMS (consent, unsubscribe link, delivery-time check) through the shared notification store and adapter.
+  const amenities = makeAmenities(store, access, { ...base, notices: options.ritualDelivery ? notices : undefined });
   const amenityOps = makeAmenityOps(amenities.ctx);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
@@ -146,6 +157,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     rules: makePilotRules(store, access, base),
     // Module 7: procurement and stores feeding the kitchen lots (src/stores.ts).
     stores: makeStores(store, access, base),
+    // M07-02: quality checks, returns, transfers, stock counts and issue acknowledgement (src/stores-ops.ts).
+    storesOps: makeStoresOps(store, access, base),
     // Module 8: temple asset register, custody, verification and maintenance work orders (src/assets.ts).
     assets: makeAssets(store, access, base),
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).
@@ -159,7 +172,9 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.
-    festival, festivalOps, festivalReview, amenities, amenityOps,
+    festival, festivalOps, festivalReview, amenities, amenityOps, notices,
+    // M04-02: ticket-counter cash tills (float, close, handover, variance).
+    tills: makeCounterTills(store, access, { ...base, policies: options.tillPolicies, ledger: options.ticketLedger }),
     // Module 19: Institutional Extensions.
     institutional, mantapa, content, education, goshala, scholarships,
     // Module 18: government oversight.

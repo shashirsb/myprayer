@@ -29,6 +29,7 @@ export const facilityLabels: [string, string][] = [['water', 'Drinking water'], 
 export const routeKindLabels: [string, string][] = [['walking', 'Walking or padayatra route'], ['road', 'Road route'], ['shuttle', 'Shuttle service']];
 export const disposalLabels: [string, string][] = [['police', 'Handed to the police'], ['auction', 'Sent to the temple auction register'], ['donation', 'Donated under the temple\'s policy'], ['destroyed', 'Destroyed (perishable or unsafe)']];
 export const paymentModeLabels: [string, string][] = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']];
+export const refundPayoutLabels: [string, string][] = [['cash', 'Cash at the counter'], ['provider', 'Back to the original UPI or card (refund provider; synthetic locally)'], ['bank', 'Bank transfer (recorded)']];
 
 export type AmenitySettings = {
   independentFeeApproval: boolean; maxFeeRupees: number; paymentModes: string[]; postFeesToJournal: boolean;               // AM-1
@@ -40,7 +41,7 @@ export type AmenitySettings = {
   bathingMaxMinutes: number; restMaxHours: number;                                                                        // AM-7
   slotMinutes: number; bookingWindowDays: number; noShowGraceMinutes: number; maxPersonsPerAppointment: number; walkInPercent: number; contactRetentionDays: number; // AM-8
   vehicleClasses: string[]; maxStayHours: number; plateRetentionDays: number; lostPassApproval: boolean;                  // AM-9
-  serviceApproval: boolean; maxServicesPerDay: number;                                                                    // AM-10
+  serviceApproval: boolean; maxServicesPerDay: number; refundPayoutModes: string[]; refundSeparatePayer: boolean;          // AM-10
   independentPublish: boolean; publicPage: boolean; showFestivalTransport: boolean; publicOccupancy: boolean;            // AM-11
   ministryWindowDays: number; ministryShowsNames: boolean;                                                                // AM-12
 };
@@ -57,7 +58,7 @@ export const amenityDefaults: AmenitySettings = {
   bathingMaxMinutes: 45, restMaxHours: 6,
   slotMinutes: 30, bookingWindowDays: 7, noShowGraceMinutes: 20, maxPersonsPerAppointment: 6, walkInPercent: 25, contactRetentionDays: 30,
   vehicleClasses: vehicleClassLabels.map(([k]) => k), maxStayHours: 12, plateRetentionDays: 7, lostPassApproval: true,
-  serviceApproval: true, maxServicesPerDay: 200,
+  serviceApproval: true, maxServicesPerDay: 200, refundPayoutModes: ['cash', 'provider'], refundSeparatePayer: true,
   independentPublish: true, publicPage: true, showFestivalTransport: true, publicOccupancy: true,
   ministryWindowDays: 7, ministryShowsNames: false,
 };
@@ -122,7 +123,10 @@ export const amenityRules: AmenityRule[] = [
     rule: 'Each temple configures its own vehicle services (for example vahana pooja) with the vehicle classes served, duration, daily capacity and fee. A service is offered only after a different person with policy approval power and a current authority instrument approves it; bookings are taken up to the daily capacity and completed by the priest or worker who performs them.',
     rationale: 'Services differ from temple to temple; approval before offering keeps local services, capacity and fees accountable.',
     approver: temple,
-    parameters: { serviceApproval: { label: 'Independent approval before a service is offered', type: 'bool' }, maxServicesPerDay: { label: 'Highest daily capacity per service', type: 'int', min: 1, max: 2000 } } },
+    parameters: { serviceApproval: { label: 'Independent approval before a service is offered', type: 'bool' }, maxServicesPerDay: { label: 'Highest daily capacity per service', type: 'int', min: 1, max: 2000 },
+      // Proposed engineering values (pre-GCP batch 2, demo policy only): how refunds for cancelled services are paid, and that the payer is not the canceller.
+      refundPayoutModes: { label: 'How refunds for cancelled services are paid', type: 'list', options: refundPayoutLabels, minItems: 1 },
+      refundSeparatePayer: { label: 'The refund is paid by someone other than the person who cancelled', type: 'bool' } } },
   { id: 'AM-11', title: 'Routes, shuttles and public information',
     rule: 'The executive officer drafts pilgrimage route and shuttle information (walking, road and shuttle routes with waypoints, distance, step-free access, facilities on the way and departures). A different person publishes it where required; a revision is a new version. The temple\'s public amenities page shows published routes, the shuttles and accessible routes of an approved or live festival plan (Festival Control), open amenity points and, where allowed, how full they are.',
     rationale: 'Pilgrims plan the journey on published information; independent publishing and versions avoid wrong directions.',

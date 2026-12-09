@@ -43,3 +43,32 @@ Local wave on synthetic data. These are pages only: every rule is the existing s
   - staff page visibility
 - `server/test/lifecycle-roster.test.ts`: roster view scopes per role, contract visibility, decider queues, refusal evidenced (plus the existing workflow tests)
 - Chrome: `deploy/wave2/test-ui.mjs` counter and roster checks
+
+## Counter cash tills (`/temple/counter/tills`, M04-02, pre-GCP batch 2)
+Local, synthetic data. Service `server/src/counter-tills.ts`, page `server/src/till-view.ts`, store kind `counterTills` (Mongo `ticket_counter_tills`).
+- **Float.** A ticketing supervisor (`staff.session.end`) issues an opening float to one cashier at one counter; never to themselves; within the float limit; idempotent by request key. One live till per counter and one per cashier (unique indexes).
+- **Accept.** Only that cashier, at that counter (`ticket.issue`), counts the float. With blind counts the cashier does not see the amount first. A match opens the till; a mismatch is `float_disputed` and the supervisor cancels and issues again.
+- **Cash sales.** At order creation the cashier chooses cash, UPI or card (optional). Cash needs the cashier's open till at that counter (`till_not_open`). The order and its settlement ledger entry carry `tender` and `till`.
+- **Close.** The cashier counts the cash, as a total or by denomination; both must agree if both are given. Expected cash is the float, plus the till's cash collections in the ledger, minus its cash refunds. The variance is recorded and cash orders stop.
+- **Handover.** A supervisor other than the cashier receives the cash and counts it. With blind counts they do not see the cashier's count first.
+  - Matching count, variance within tolerance: `closed`.
+  - Matching count, variance over tolerance: `variance_review`.
+  - Differing count: `handover_disputed`.
+  The counter is then free for the next float.
+- **Variance.** A finance approver (`adjustment.approve`) accepts a variance with a reason. The approver needs an authority instrument covering the amount and is never the cashier or the receiver.
+- **Day view.** Supervisors, accountants and finance approvers see the following; cashiers see only their own tills:
+  - tills of an IST day with totals;
+  - late cash: cash captured after a till closed (an order taken before the close but paid after it);
+  - tills left open from earlier days;
+  - cash collections without a till.
+- **Policy.** Kind `counter_till` on the Policies page: float limit, tolerance and blind counts. The pilot default is an engineering proposal: Rs 5,000, Rs 0, blind. Production applies only a signed-off version; otherwise every till write is refused with `policy_not_signed_off`.
+- **Evidence.** `ticketing.till.*`, both allowed and refused.
+- **Open, departmental:**
+  - the cash-handling rules themselves (float, tolerance, who bears a shortage);
+  - posting shortages and excesses to the journal (chart of accounts, FX-1);
+  - cash refunds at the ticket counter (refunds are paid through the refund provider);
+  - bank deposit of ticket cash.
+- **Production wiring.** `src/main.ts` gives the till service the policy and ledger, but bookings there do not yet require a till for cash. Cash orders there are reported as "cash without a till".
+- **Tests:**
+  - `server/test/counter-tills.test.ts`;
+  - `server/dev/mongo-tills-check.ts`, 5/5 on Mongo 8.0 and 7.0: racing issues, accepts and receipts; close over ledger cash; the independent decision; the evidence chain; temple isolation.

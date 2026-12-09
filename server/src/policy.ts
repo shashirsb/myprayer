@@ -18,7 +18,7 @@ import type { EvidenceInput } from './evidence.ts';
 import { tenantEvent } from './registry.ts';
 import { grantedPermissions, policyVersion as accessPolicyVersion, roleDecision } from './roles.ts';
 
-export type PolicyKind = 'refund' | 'gate_exception';
+export type PolicyKind = 'refund' | 'gate_exception' | 'counter_till';
 export type RefundPolicy = {
   // Requests close this many minutes before the booked slot starts; a negative number allows requests until that many minutes after the
   // start; null = no window (refunds until a ticket is admitted, the carried-forward pilot rule).
@@ -32,7 +32,17 @@ export type ExceptionPolicy = {
   // Exceptions only on the ticket's booked IST day (checked at request and again at approval).
   bookedDayOnly: boolean;
 };
-export type PolicyParams = { refund: RefundPolicy; gate_exception: ExceptionPolicy };
+// M04-02 (pre-GCP batch 2): ticket-counter cash tills. Proposed engineering values only; the temple's own approved version applies once
+// decided, and production applies none until a sign-off exists (till writes then fail closed with policy_not_signed_off).
+export type TillPolicy = {
+  // Highest opening float a supervisor may issue to one counter (paise).
+  maxFloatMinor: number;
+  // A close whose counted cash differs from the expected cash by more than this (paise) goes to a finance approver.
+  varianceToleranceMinor: number;
+  // The cashier accepting a float, and the supervisor receiving the cash at close, count without seeing the expected figure.
+  blindCount: boolean;
+};
+export type PolicyParams = { refund: RefundPolicy; gate_exception: ExceptionPolicy; counter_till: TillPolicy };
 export type PolicyVersion<K extends PolicyKind = PolicyKind> = {
   id: string; key: string; institution: string; jurisdiction?: string; kind: K; version: number; parameters: PolicyParams[K];
   requestedEffectiveFrom: string; effectiveFrom?: string; reason: string;
@@ -55,10 +65,16 @@ export const pilotDefaults: { [K in PolicyKind]: { parameters: PolicyParams[K]; 
     label: 'Pilot default v0 (demo/pilot only)',
     basis: '30-minute expiry kept for the pilot by the owner on 2026-12-05. Booked-day limit is an open decision: the conservative pilot default allows exceptions only on the booked IST day.',
   },
+  counter_till: {
+    parameters: { maxFloatMinor: 500_000, varianceToleranceMinor: 0, blindCount: true },
+    label: 'Pilot default v0 (demo/pilot only)',
+    basis: 'Engineering proposal (pre-GCP batch 2, M04-02): float up to Rs 5,000 per counter, no tolerated variance, blind counts. Not a departmental decision; the cash-handling rules need the department.',
+  },
 };
 export const policyBounds = {
   refund: { cutoffMin: -10080, cutoffMax: 43200 },        // up to 7 days after the start, up to 30 days before it
   gate_exception: { expiryMin: 5, expiryMax: 120 },
+  counter_till: { floatMax: 5_000_000, toleranceMax: 100_000 },   // float up to Rs 50,000; tolerance up to Rs 1,000
 };
 
 export interface PolicyStore {
@@ -88,6 +104,13 @@ export function validParameters<K extends PolicyKind>(kind: K, raw: Record<strin
     const allow = bool(raw.allowDuringSuspension);
     if ((cutoff !== null && (!Number.isInteger(cutoff) || cutoff < policyBounds.refund.cutoffMin || cutoff > policyBounds.refund.cutoffMax)) || allow === null) return null;
     return { requestCutoffMinutesBeforeStart: cutoff, allowDuringSuspension: allow } as PolicyParams[K];
+  }
+  if (kind === 'counter_till') {
+    const int = (v: unknown) => typeof v === 'number' ? v : typeof v === 'string' && /^\d{1,8}$/.test(v.trim()) ? Number(v.trim()) : NaN;
+    const float = int(raw.maxFloatMinor), tolerance = int(raw.varianceToleranceMinor), blind = bool(raw.blindCount);
+    if (!Number.isInteger(float) || float < 0 || float > policyBounds.counter_till.floatMax || !Number.isInteger(tolerance) || tolerance < 0
+      || tolerance > policyBounds.counter_till.toleranceMax || blind === null) return null;
+    return { maxFloatMinor: float, varianceToleranceMinor: tolerance, blindCount: blind } as PolicyParams[K];
   }
   const expiry = typeof raw.expiryMinutes === 'number' ? raw.expiryMinutes : typeof raw.expiryMinutes === 'string' && /^\d{1,4}$/.test(raw.expiryMinutes) ? Number(raw.expiryMinutes) : NaN;
   const day = bool(raw.bookedDayOnly);
@@ -142,7 +165,8 @@ export function makePolicies(store: PolicyStore, access: Pick<ReturnType<typeof 
       const readers = ['policy.propose', 'policy.approve', 'refund.approve', 'refund.request', 'admission.exception.approve', 'temple.operations.read', 'finance.reconcile'];
       if (!assignment || !readers.some(p => perms.includes(p))) return refuse(op, assignment ? 'permission_denied' : 'assignment_required', 403);
       const versions = (await store.versions(assignment.institution)).sort((a, b) => a.kind.localeCompare(b.kind) || b.version - a.version);
-      const current = { refund: await resolve(assignment.institution, 'refund', op.at), gate_exception: await resolve(assignment.institution, 'gate_exception', op.at) };
+      const current = { refund: await resolve(assignment.institution, 'refund', op.at), gate_exception: await resolve(assignment.institution, 'gate_exception', op.at),
+        counter_till: await resolve(assignment.institution, 'counter_till', op.at) };
       return { institution: assignment.institution, now: op.at.toISOString(), production, versions, current, personId: op.actor.personId,
         canPropose: !!here(op, 'policy.propose'), canApprove: perms.includes('policy.approve') };
     },
@@ -150,7 +174,7 @@ export function makePolicies(store: PolicyStore, access: Pick<ReturnType<typeof 
       const op = await operation(session, 'policy.propose');
       const { assignment } = op.actor;
       if (!assignment || !here(op, 'policy.propose')) return refuse(op, assignment ? 'permission_denied' : 'assignment_required', 403);
-      const kind = body.kind === 'refund' || body.kind === 'gate_exception' ? body.kind : null;
+      const kind = body.kind === 'refund' || body.kind === 'gate_exception' || body.kind === 'counter_till' ? body.kind : null;
       const key = typeof body.key === 'string' && keyPattern.test(body.key) ? body.key : null;
       const reason = text(body.reason, 5, 300);
       const from = parseInstant(body.effectiveFrom);

@@ -11,7 +11,7 @@ class DuplicateAfterSnapshot extends Error { constructor() { super('duplicate_af
 export const fundCollections: Record<Kind, string> = {
   modules: 'fund_module_settings', changes: 'fund_module_changes', donations: 'fund_donation_receipts', donors: 'fund_donors', remittances: 'fund_remittances',
   boxes: 'hundi_boxes', openings: 'hundi_openings', valuables: 'hundi_valuables',
-  corrections: 'fund_corrections', certificates: 'fund_tax_certificates', alerts: 'fund_alerts', journal: 'fund_journal', imageObjects: 'fund_image_objects',
+  corrections: 'fund_corrections', certificates: 'fund_tax_certificates', alerts: 'fund_alerts', journal: 'fund_journal', imageObjects: 'fund_image_objects', ledgerExports: 'fund_ledger_exports',
   heritageIssues: 'heritage_issues', heritageInspections: 'heritage_inspections', heritageDiscrepancies: 'heritage_discrepancies', heritageCoverages: 'heritage_coverages', heritageIncidents: 'heritage_incidents',
 };
 const hidden = { projection: { _id: 0 } };

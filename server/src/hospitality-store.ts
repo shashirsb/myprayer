@@ -156,15 +156,17 @@ export type ProviderSettlement = {
   expectedMinor: number; status: 'matched' | 'exception'; recordedBy: string; recordedAt: string; synthetic?: boolean;
 };
 export type AccountsException = {
-  id: string; institution: string; jurisdiction?: string; kind: 'settlement_mismatch' | 'late_capture' | 'refund_failed' | 'export_failed'; sourceId: string; amountMinor: number;
+  id: string; institution: string; jurisdiction?: string; kind: 'settlement_mismatch' | 'late_capture' | 'refund_failed' | 'export_failed' | 'export_rejected'; sourceId: string; amountMinor: number;
   status: 'open' | 'resolved'; raisedAt: string; raisedBy: string; detail: string; resolvedBy?: string; resolvedAt?: string; resolution?: string; pending?: true; synthetic?: boolean;
 };
 export type AccountsMap = {
   id: string; institution: string; jurisdiction?: string; version: number; accounts: Record<string, string>; destination: 'local-sandbox' | 'departmental';
   status: 'proposed' | 'approved' | 'rejected'; pending?: true; proposedBy: string; proposedAt: string; reason: string; decidedBy?: string; decidedAt?: string; decisionReason?: string; synthetic?: boolean;
 };
+// SH-02 (pre-GCP batch 2): `journal` names the journal exported (absent = the hospitality journal); 'rejected' = the destination refused the batch
+// on its content (not retried under the same key; corrected by reversal and a new export).
 export type AccountsExport = { id: string; institution: string; key: string; entryIds: string[]; totalMinor: number; mapVersion: number; destination: string;
-  status: 'sent' | 'failed'; destinationRef?: string; error?: string; by: string; at: string; synthetic?: boolean };
+  journal?: 'amenity' | 'institutional'; status: 'sending' | 'sent' | 'failed' | 'rejected'; destinationRef?: string; error?: string; by: string; at: string; synthetic?: boolean };
 
 // ---------------- Guest identity documents (src/guest-id.ts) ----------------
 export type GuestIdRecord = {
@@ -217,11 +219,30 @@ export type StoresLot = {
   expiresOn?: string; acceptedQty: number; issuedQty: number; onHand: number; status: 'available' | 'depleted';
   receipts: { receiptId: string; number: string; requestId: string; requestNumber: string; supplierRef: string; quantity: number; at: string }[];
   issues: { issueId: string; number: string; quantity: number; at: string }[]; kitchenLotId?: string; version: number; createdAt: string; synthetic?: boolean;
+  // M07-02 (pre-GCP batch 2, src/stores-ops.ts). Absent fields mean none of that happened (lots recorded before keep their meaning).
+  //   acceptedQty + countAdjustedQty = onHand + issuedQty + returnedQty;  onHand = sum(locations) + inTransitQty
+  // `locations` is absent until stock moves out of the main store: then everything on hand is at 'main'.
+  qc?: { status: 'held' | 'passed' | 'failed'; by: string; at: string; note: string; certificateRef?: string; number: string };
+  returnedQty?: number; countAdjustedQty?: number; inTransitQty?: number; locations?: Record<string, number>;
+};
+// M07-02: stores movements other than receipts and issues: QC results, returns to the supplier, transfers between store locations, and stock
+// counts with their adjustments. One record per movement, numbered per temple and series, idempotent by request key.
+export type StoreMovement = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string;
+  type: 'qc' | 'return' | 'transfer' | 'count'; storesLotId: string; supplierLot: string; ingredientName: string; unit: Ingredient['unit'];
+  quantity: number; location: string; toLocation?: string; reason?: string; supplierRef?: string; qcResult?: 'held' | 'passed' | 'failed'; certificateRef?: string;
+  // Counts: the book balance at the location when counted, what was counted and the difference (applied only on an independent approval).
+  bookQty?: number; countedQty?: number; deltaQty?: number;
+  status: 'recorded' | 'in_transit' | 'received' | 'matched' | 'pending_approval' | 'approved' | 'rejected';
+  by: string; at: string; received?: { by: string; at: string }; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
+  pending?: true; synthetic?: boolean;
 };
 export type StoreIssue = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; storesLotId: string; supplierLot: string;
   ingredientId: string; ingredientName: string; unit: Ingredient['unit']; quantity: number; destination: 'kitchen'; kitchenLotId: string;
   issuedBy: string; issuedAt: string; synthetic?: boolean;
+  // M07-02: the store location issued from (absent: main) and the kitchen's acknowledgement (a different person counts what arrived).
+  location?: string; ack?: { by: string; at: string; receivedQty: number; matches: boolean; note?: string };
 };
 
 
@@ -396,11 +417,20 @@ export type RitualNotification = {
   occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
   // Module 12 (sanitation) shares this notification store and its delivery adapter: `module` marks its notifications (ritual ones have none),
   // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
-  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight' | 'amenities' | 'rituals'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  // A devotee SMS (SH-03) names the consent it relies on; delivery checks it again just before sending and never sends after a withdrawal.
+  consentKey?: string;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
   // Provider delivery receipt (simulated provider: src/sms-simulator.ts) and whether the last failure was permanent (no retry).
   receipt?: { status: 'delivered' | 'undelivered' | 'expired'; at: string; code?: string }; permanentFailure?: true;
   createdAt: string; sentAt?: string; readAt?: string; synthetic?: boolean;
+};
+
+// A devotee's consent to service SMS at one temple (SH-03, src/devotee-notices.ts). `key` = temple|contactRef, where contactRef is a keyed hash
+// of the number (the number itself is never the key). The number is kept only while consent is granted: withdrawal erases it.
+export type NoticeConsent = {
+  key: string; institution: string; jurisdiction?: string; contactRef: string; phone?: string; phoneMasked: string; purposes: string[]; status: 'granted' | 'withdrawn';
+  grantedAt: string; grantedBy: string; source: string; withdrawnAt?: string; withdrawnVia?: 'unsubscribe_link' | 'counter'; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 
 // ---------------- Cleanliness and sanitation (src/sanitation.ts, module 12) ----------------
@@ -595,6 +625,13 @@ export type AmenityServiceBooking = {
   id: string; institution: string; jurisdiction?: string; serviceId: string; serviceCode: string; serviceName: string; pointId: string; number: string; seq: number; requestKey: string; fingerprint: string; day: string;
   vehicleClass: string; plateMasked: string; devoteeName: string; status: 'booked' | 'completed' | 'cancelled'; performer?: string; completedAt?: string; fee?: AmenityPayment;
   bookedBy: string; bookedAt: string; cancelled?: { by: string; at: string; reason: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+  // Refund of a collected fee after cancellation (M14-02, pre-GCP batch 2): due at cancellation; paid in cash at the counter or through the
+  // (synthetic) refund provider by a person other than the canceller. 'requested' while a provider call is in flight; 'unknown' when the
+  // provider's answer was lost (a retry is safe: the provider is idempotent by key); 'failed' when declined (retry allowed).
+  refund?: { status: 'due' | 'requested' | 'paid' | 'failed' | 'unknown'; amountMinor: number; dueAt: string; attempts: number; via?: 'cash' | 'provider' | 'bank';
+    providerRef?: string; lastError?: string; requestedBy?: string; paidBy?: string; paidAt?: string; reference?: string };
+  // SH-03: the devotee asked for SMS updates on this booking (consent recorded at the counter; the number lives only in the consent record).
+  notice?: { consentKey: string; phoneMasked: string };
 };
 // Pilgrimage route or shuttle information ({registry code}/ART/000001; one current published revision per code), published by a different person (AM-11).
 export type AmenityRoute = {
@@ -897,6 +934,21 @@ export type WorksBill = {
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 
+// M04-02 (pre-GCP batch 2): a ticket-counter cash till for one cashier's shift at one counter (src/counter-tills.ts). `open` and
+// `cashierLive` are present only until the cash is received back (one live till per counter and per cashier, by unique index).
+export type CounterTillStatus = 'issued' | 'float_disputed' | 'cancelled' | 'open' | 'closing' | 'closed' | 'variance_review' | 'handover_disputed' | 'variance_accepted';
+export type CounterTill = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; counter: string;
+  cashier: { personId: string; assignmentId?: string }; status: CounterTillStatus; open?: true; cashierLive?: string;
+  floatMinor: number; issuedBy: string; issuedAt: string; businessDay: string;
+  floatCount?: { minor: number; at: string }; openedAt?: string;
+  close?: { at: string; countedMinor: number; denominations?: Record<string, number>; cashCollectionsMinor: number; cashCollections: number; expectedMinor: number; varianceMinor: number; withinTolerance: boolean };
+  receipt?: { by: string; at: string; countedMinor: number; matchesCashier: boolean };
+  decision?: { by: string; at: string; reason: string; authorityReference: string };
+  cancelled?: { by: string; at: string; reason: string };
+  policy: { version: number; source: string; maxFloatMinor: number; varianceToleranceMinor: number; blindCount: boolean };
+  version: number; history: HistoryEntry[]; synthetic?: true;
+};
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -909,7 +961,7 @@ export type Kinds = {
   properties: EstateProperty; leases: Lease; rentDemands: RentDemand; rentReceipts: RentReceipt; estateJournal: HospitalityJournalEntry;
   grievances: GrievanceCase; grievanceChecks: GrievanceCheck;
   ritualOccurrences: RitualOccurrence; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
-  ritualSources: RitualSource; ritualAdoptions: RitualAdoption; ritualQualifications: RitualQualification; ritualSevaProfiles: RitualSevaProfile; ritualNotifications: RitualNotification;
+  ritualSources: RitualSource; ritualAdoptions: RitualAdoption; ritualQualifications: RitualQualification; ritualSevaProfiles: RitualSevaProfile; ritualNotifications: RitualNotification; noticeConsents: NoticeConsent;
   sanitationAreas: SanitationArea; sanitationChecklists: SanitationChecklist; sanitationRounds: SanitationRound; sanitationSeries: SanitationSeries;
   sanitationActions: SanitationAction; sanitationEvidence: SanitationEvidence;
   sanitationContracts: SanitationContract; sanitationInvoices: SanitationInvoice; sanitationItems: SanitationItem; sanitationMoves: SanitationMove;
@@ -927,6 +979,7 @@ export type Kinds = {
   instHalls: InstHall; instHallDays: InstHallDay; instProgrammes: InstProgramme; instPublications: InstPublication; instCourses: InstCourse; instEnrolments: InstEnrolment; instSessions: InstSession;
   instAnimals: InstAnimal; instFeed: InstFeed; instProduce: InstProduce; instSponsorships: InstSponsorship; instSchemes: InstScheme; instApplications: InstApplication; instAffiliates: InstAffiliate;
   instCards: InstCard; instJournal: HospitalityJournalEntry;
+  counterTills: CounterTill; storeMovements: StoreMovement;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -938,7 +991,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   properties: 'id', leases: 'id', rentDemands: 'id', rentReceipts: 'id', estateJournal: 'id',
   grievances: 'id', grievanceChecks: 'id',
   ritualOccurrences: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
-  ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id',
+  ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id', noticeConsents: 'key',
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
   sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
   govCases: 'id', govCourtOrders: 'id', govDirections: 'id', govCommittees: 'id', govAppointments: 'id', govResolutions: 'id', govMeetings: 'id', govInspections: 'id', govFindings: 'id',
@@ -951,6 +1004,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id',
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
+  counterTills: 'id', storeMovements: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1017,6 +1071,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   ritualQualifications: [['id'], ['institution', 'requestKey'], ['institution', 'personId', 'code', 'open']],
   ritualSevaProfiles: [['key']],
   ritualNotifications: [['id'], ['dedupeKey']],
+  noticeConsents: [['key']],
   // Module 12: area codes, checklist versions, numbers and request keys per temple; one open (pending) checklist draft per code; one live round
   // per area and start time; one open corrective action per round item.
   sanitationAreas: [['id'], ['institution', 'code'], ['institution', 'requestKey']],
@@ -1107,6 +1162,10 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   instAffiliates: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
   instCards: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['sourceId', 'current'], ['sourceId', 'draftOpen']],
   instJournal: [['id'], ['institution', 'sourceKey']],
+  // M04-02: till numbers and request keys per temple; one live till per counter and one per cashier.
+  counterTills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'counter', 'open'], ['institution', 'cashierLive']],
+  // M07-02: movement numbers and request keys per temple; one pending count per stores lot.
+  storeMovements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['storesLotId', 'pending']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

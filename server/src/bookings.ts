@@ -24,6 +24,10 @@ export type Order = {
   bookingId?: string; receiptId?: string; reason?: string;
   // Attribution for settlement: the counter, shift and service of the cashier who opened the order.
   counter?: string; shift?: string; service?: string; refundId?: string;
+  // SH-03 / M11-01: the devotee asked for SMS updates on this seva (consent recorded at the counter; the number lives only in the consent record).
+  notice?: { consentKey: string; phoneMasked: string };
+  // M04-02: tender taken at the counter; cash goes into the cashier's open till (src/counter-tills.ts).
+  tender?: 'cash' | 'upi' | 'card'; till?: string;
 };
 export type CallbackOutcome = 'booked' | 'failed_recorded' | 'duplicate_capture' | 'late_unfulfilled' | 'rejected' | 'ignored';
 export type PaymentEvent = {
@@ -94,7 +98,10 @@ type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
 type Operation = { actor: Actor; at: Date; action: string; correlation: string };
 
 export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' | 'slot'>, registry: Pick<RegistryStore, 'temple' | 'byCode'>,
-  access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, options: { clock?: () => Date; qrSecret: string; paymentSecret: string; simulator?: boolean }) {
+  access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, options: { clock?: () => Date; qrSecret: string; paymentSecret: string; simulator?: boolean;
+    notices?: { recordConsentNow(c: { institution: string; jurisdiction?: string; phone: string; purposes: 'service-updates'[]; by: string; at: string; source: string; synthetic?: boolean }): Promise<string> };
+    // M04-02: the cashier's open till at this counter (cash is taken only into an open till of the cashier at that counter).
+    tills?: { openTill(institution: string, counter: string, personId: string): Promise<string | null> } }) {
   const clock = options.clock ?? (() => new Date());
   if (options.qrSecret.length < 32 || options.paymentSecret.length < 32) throw new Error('Booking secrets must be at least 32 characters');
   async function operation(session: string, action: string): Promise<Operation> {
@@ -172,7 +179,7 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
           const collection = (fulfilment: LedgerEntry['fulfilment'], receiptNumber?: string): LedgerEntry => ({ id: randomUUID(), institution: order.institution,
             jurisdiction: order.jurisdiction, kind: 'collection', amountMinor: order.amountMinor, currency: 'INR', orderId: order.id, ...(receiptNumber ? { receiptNumber } : {}),
             fulfilment, counter: order.counter ?? 'unassigned', cashier: order.createdBy, shift: order.shift ?? shiftOf(undefined, now), service: order.service ?? (hold?.offering.name ?? ''),
-            businessDay: istDay(now), at, source: 'payment:simulator' });
+            businessDay: istDay(now), at, source: 'payment:simulator', ...(order.tender ? { tender: order.tender } : {}), ...(order.till ? { till: order.till } : {}) });
           if (late || !hold) {
             if (!await tx.setOrder(order.id, ['pending', 'failed'], { status: 'captured_unfulfilled', updatedAt: at, reason: late! })) throw new Retry();
             await tx.insertLedger(collection('unfulfilled'));
@@ -216,11 +223,25 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
         return existing;
       }
       if (hold.status !== 'active' || hold.expiresAt <= op.at.toISOString()) return refuse(op, 'hold_not_active', 409, place, hold.id, { holdStatus: hold.status });
+      // M11-01 (SH-03): a devotee number only with the devotee's explicit yes, and only where SMS delivery exists.
+      const phone = body.phone === undefined || body.phone === '' ? undefined : typeof body.phone === 'string' && /^[6-9]\d{9}$/.test(body.phone.trim()) ? body.phone.trim() : null;
+      const noticeInvalid = phone === undefined ? null : phone === null ? 'invalid_phone' : body.noticeConsent !== true ? 'notice_consent_required' : !options.notices ? 'notices_not_available' : null;
+      if (noticeInvalid) return refuse(op, noticeInvalid, noticeInvalid === 'notices_not_available' ? 409 : 400, place, hold.id, { field: noticeInvalid });
+      // M04-02: tender. Cash needs the cashier's open till at this counter (where tills are configured); UPI and card need none.
+      const tender = body.tender === undefined || body.tender === '' ? undefined : body.tender === 'cash' || body.tender === 'upi' || body.tender === 'card' ? body.tender : null;
+      if (tender === null) return refuse(op, 'invalid_tender', 400, place, hold.id);
+      const counterId = op.actor.assignment?.station ?? 'unassigned';
+      const till = tender === 'cash' && options.tills ? await options.tills.openTill(hold.institution, counterId, op.actor.personId) : undefined;
+      if (tender === 'cash' && options.tills && !till) return refuse(op, 'till_not_open', 409, place, hold.id, { counter: counterId });
       const at = op.at.toISOString();
+      const consentKey = phone ? await options.notices!.recordConsentNow({ institution: hold.institution, jurisdiction: hold.jurisdiction, phone, purposes: ['service-updates'], by: op.actor.personId, at,
+        source: 'seva counter ' + (op.actor.assignment?.station ?? 'unassigned'), ...(op.actor.synthetic ? { synthetic: true } : {}) }) : undefined;
       const order: Order = { id: randomUUID(), institution: hold.institution, jurisdiction: hold.jurisdiction, holdId: hold.id, slotId: hold.slotId, itemId: hold.itemId,
         amountMinor: hold.totalMinor, currency: 'INR', status: 'pending', createdBy: op.actor.personId, createdAt: at, expiresAt: hold.expiresAt, updatedAt: at,
-        counter: op.actor.assignment?.station ?? 'unassigned', shift: shiftOf(op.actor.assignment?.shift, op.at), service: hold.offering.name };
-      const audit = event(op, 'allowed', place, order.id, { holdId: hold.id, amountMinor: order.amountMinor, expiresAt: order.expiresAt });
+        counter: op.actor.assignment?.station ?? 'unassigned', shift: shiftOf(op.actor.assignment?.shift, op.at), service: hold.offering.name, ...(consentKey ? { notice: { consentKey, phoneMasked: phone!.slice(0, 2) + '••••••' + phone!.slice(-2) } } : {}),
+        ...(tender ? { tender } : {}), ...(till ? { till } : {}) };
+      const audit = event(op, 'allowed', place, order.id, { holdId: hold.id, amountMinor: order.amountMinor, expiresAt: order.expiresAt, ...(consentKey ? { smsConsent: true } : {}),
+        ...(tender ? { tender } : {}), ...(till ? { till } : {}) });
       if (await store.createOrder(order, audit) === 'exists') return (await store.orderForHold(hold.id))!;
       return order;
     },

@@ -219,3 +219,7 @@ To book a seva for the cancellation journey:
 - Priest remuneration.
 - Partial-day blackouts.
 - Payouts through live payment rails.
+
+## Devotee SMS on cancellation (pre-GCP batch 2, M11-01)
+
+The seva counter may take the devotee's number with an explicit yes (`phone` and `noticeConsent: true` on the order; consent through the shared devotee-notice service, SH-03). When the temple cancels a ritual, settling the impact queues one SMS per consenting order (`module: 'rituals'`, kind `ritual_cancelled`, mentioning the refund request), never twice; delivery and unsubscribe are shared with SH-03. Devotee messages do not appear in the staff delivery log. Test: `server/test/rituals-devotee-notices.test.ts`. Not built: reschedule notices (rescheduling with paid bookings is refused, CR-8), public self-service consent.

@@ -46,6 +46,8 @@ const actors: Record<string, unknown> = {
   adminA: { personId: 'syn-appointed-administrator', assignment: assignmentFor('appointed-administrator', A), synthetic: true },
   keeperA: { personId: 'syn-asset-custodian', assignment: assignmentFor('asset-custodian', A), synthetic: true },
   keeperB: { personId: 'syn-asset-custodian-b', assignment: assignmentFor('asset-custodian', B), synthetic: true },
+  // M07-02: a second storekeeper of temple A (receives transfers, counts).
+  keeper2A: { personId: 'syn-asset-custodian-2', assignment: assignmentFor('asset-custodian', A), synthetic: true },
   officerA: { personId: 'syn-executive-officer', assignment: assignmentFor('executive-officer', A), synthetic: true },
   dist1: { personId: 'syn-jurisdiction-reviewer', assignment: ministry('jurisdiction-reviewer', 'syn-dist-1'), synthetic: true },
   dist2: { personId: 'syn-jurisdiction-reviewer-2', assignment: ministry('jurisdiction-reviewer', 'syn-dist-2'), synthetic: true },
@@ -190,6 +192,45 @@ await check('lineage both ways with refused events; Ministry scope; two-temple i
   await refused(st.lineage('keeperB', { ref: requestNumber }), 'not_found');
   const foreign = await db.collection('staff_evidence').find({ institution: B.institution, action: { $regex: '^stores\\.' }, outcome: 'denied' }).toArray();
   assert.ok(foreign.length >= 3 && foreign.filter(e => e.detail?.crossTenant).every(e => !e.record));
+});
+// ---- M07-02 (pre-GCP batch 2): returns, transfers, counts and acknowledgements under concurrency. ----
+await check('M07-02: 12 racing returns and issues of 200 against 1000 on hand: never below zero; transfer received once; count approval vs issue; ack once; identities hold', async () => {
+  const ops = services.storesOps;
+  const r = (await st.createRequest('kitchenA', { requestKey: key('pr'), ingredient: rice, quantity: 3000, purpose: 'Mongo M07-02 request', requiredBy: addDays(today, 2) })).request;
+  await st.decideRequest('adminA', { request: r.id, decision: 'approve', reason: 'Approved' });
+  const g = (await st.receive('keeperA', { request: r.id, requestKey: key('grn'), supplier: 'Synthetic Rice Mills', supplierRef: 'INV-OPS-1', supplierLot: 'RL-MONGO-OPS',
+    receivedQty: 3000, acceptedQty: 3000, rejectedQty: 0, expiresOn: addDays(today, 120) })).receipt;
+  const lot = g.storesLotId!;
+  // Move 2000 to the annex first so 1000 remain at main; then race 12 returns and issues of 200 at main.
+  const trf = (await ops.dispatchTransfer('keeperA', { storesLot: lot, requestKey: key('trf'), quantity: 2000, from: 'main', to: 'annex' })).movement;
+  const recv = settle(await Promise.allSettled([1, 2, 3].map(() => ops.receiveTransfer('keeper2A', { movement: trf.id }))));
+  assert.equal(recv.ok.length, 1, JSON.stringify(recv.errors));
+  assert.ok(recv.errors.every(e => e === 'transfer_not_in_transit' || e === 'concurrent_change_retry'), JSON.stringify(recv.errors));
+  const race = settle(await Promise.allSettled(Array.from({ length: 12 }, (_, i) => i % 2
+    ? ops.returnToSupplier('keeperA', { storesLot: lot, requestKey: key('rts'), quantity: 200, reason: 'Mongo race return' })
+    : st.issue('keeperA', { storesLot: lot, requestKey: key('iss'), quantity: 200 }))));
+  assert.equal(race.ok.length, 5, JSON.stringify(race.errors));
+  assert.ok(race.errors.every(e => e === 'insufficient_stores_stock' || e === 'concurrent_change_retry'), JSON.stringify([...new Set(race.errors)]));
+  let doc = await db.collection(hospitalityCollections.storesLots).findOne({ id: lot });
+  assert.deepEqual([doc!.locations.main, doc!.locations.annex, doc!.onHand], [0, 2000, 2000]);
+  assert.equal(doc!.acceptedQty + (doc!.countAdjustedQty ?? 0), doc!.onHand + doc!.issuedQty + (doc!.returnedQty ?? 0));
+  // A count at the annex (counted 1990) and an issue from the annex race with the approval: either the approval lands first (then the issue
+  // sees 1990) or the issue moves the book and the approval is refused as stale. Never both against the old book.
+  const cnt = (await ops.count('keeper2A', { storesLot: lot, requestKey: key('cnt'), location: 'annex', counted: 1990, reason: 'Mongo count' })).movement;
+  const both = await Promise.allSettled([ops.decideCount('adminA', { movement: cnt.id, decision: 'approve', reason: 'Mongo approval' }),
+    st.issue('keeperA', { storesLot: lot, requestKey: key('iss'), quantity: 100, location: 'annex' })]);
+  doc = await db.collection(hospitalityCollections.storesLots).findOne({ id: lot });
+  const approvedFirst = both[0].status === 'fulfilled';
+  assert.equal(both[1].status, 'fulfilled');
+  assert.equal(doc!.locations.annex, approvedFirst ? 1890 : 1900, JSON.stringify(both.map(b => b.status === 'rejected' ? (b.reason as Error).message : 'ok')));
+  if (!approvedFirst) assert.equal((both[0] as PromiseRejectedResult).reason.message, 'count_stale');
+  assert.equal(doc!.acceptedQty + (doc!.countAdjustedQty ?? 0), doc!.onHand + doc!.issuedQty + (doc!.returnedQty ?? 0));
+  // Four racing acknowledgements of one issue by the kitchen lead: recorded once.
+  const anIssue = (await db.collection(hospitalityCollections.storeIssues).findOne({ storesLotId: lot }))!;
+  const acks = settle(await Promise.allSettled([1, 2, 3, 4].map(() => ops.acknowledge('kitchenA', { issue: anIssue.id, receivedQty: anIssue.quantity }))));
+  assert.equal(acks.ok.length, 1, JSON.stringify(acks.errors));
+  assert.ok(acks.errors.every(e => e === 'issue_already_acknowledged' || e === 'concurrent_change_retry'), JSON.stringify(acks.errors));
+  assert.equal(await db.collection('staff_evidence').countDocuments({ action: 'stores.issue.acknowledge', outcome: 'allowed' }), 1);
 });
 await check('evidence chain verifies; every stores write has its event', async () => {
   const events = await evidence.all();

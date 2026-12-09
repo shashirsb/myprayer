@@ -69,7 +69,26 @@ duplicates post once and a refused charge posts nothing. The codes are demo defa
 Accountants see these entries, read only and with their own trial balance, on the hospitality accounts page beside the institutional
 journal. Tests: `test/amenities-journal.test.ts`; MongoDB: `dev/mongo-amenities-check.ts` (fee journal under concurrency).
 
+## Cancellation refunds (M14-02, pre-GCP batch 2; demo policy only)
+
+Cancelling a paid vehicle-service booking makes a refund due and, when the fee was posted, reverses it in the same transaction (Dr amenity
+fee income, Cr amenity refunds payable `2410-DEMO`). An accounts holder (`finance.reconcile`) of the temple pays it from the hospitality
+accounts page or `POST /v1/amenities/services/bookings/refund` (`via` cash, provider or bank with a reference): Dr refunds payable, Cr cash or
+bank, once per booking. The provider path claims the refund (`requested`), calls the refund provider with the booking as idempotency key
+outside the transaction, then records `paid`, `failed` (declined, retryable) or `unknown` (answer lost, retryable; the provider never pays
+twice for one key). AM-10 parameters (proposed, departmental decision pending): `refundPayoutModes` (proposed cash and provider) and
+`refundSeparatePayer` (proposed yes: the canceller cannot pay). `amenityOps.refunds.ledger` reconciles refunds payable with open refunds.
+Locally only the synthetic refund provider exists. Tests: `test/amenities-refunds.test.ts`; MongoDB: `dev/mongo-amenities-check.ts`.
+
 ## Not built
 
-Online pre-booking by devotees, SMS or call-out displays, refund payout for cancelled vehicle services (recorded as due), reversal entries
-for refunds, export of the amenity journal, ANPR cameras or barrier hardware, printed token hardware.
+Online pre-booking by devotees, SMS or call-out displays, export of the amenity journal, ANPR cameras or barrier hardware, printed token hardware.
+
+## Devotee SMS with consent and unsubscribe (pre-GCP batch 2, SH-03)
+
+- A vehicle-service booking may carry the devotee's number only with `noticeConsent: true` (the devotee's explicit yes at the counter) and only where an SMS delivery adapter is configured (`notice_consent_required`, `notices_not_available`, `invalid_phone` otherwise).
+- Consent lives in `noticeConsents` (Mongo `notice_consents`, unique `key` = temple|keyed hash of the number). The booking keeps only the masked number and the consent key; evidence never holds the number.
+- Cancellation and refund payment each queue one SMS (unique dedupe key) in the shared notification store; delivery is the shared adapter (lease, retry, backoff, provider idempotency by key) and re-checks consent just before sending.
+- Every SMS ends with a personal link `/unsubscribe#<token>`. The token is a keyed MAC over temple|contact reference: it names no number and cannot be forged or moved to another temple. `POST /v1/public/notices/unsubscribe` (anonymous, idempotent) withdraws consent, erases the number from the consent and all its notices, and cancels pending ones. A later booking needs a fresh yes.
+- Code: `server/src/devotee-notices.ts`; tests `server/test/devotee-notices.test.ts`; Mongo check in `server/dev/mongo-amenities-check.ts`.
+- Not decided (department): message wording and languages, DLT template registration and sender ID, retention of withdrawn-consent records. No live SMS provider is configured.

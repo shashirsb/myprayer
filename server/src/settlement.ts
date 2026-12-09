@@ -5,6 +5,8 @@ export type LedgerEntry = {
   id: string; institution: string; jurisdiction?: string; kind: 'collection' | 'refund'; amountMinor: number; currency: 'INR';
   orderId: string; refundId?: string; receiptNumber?: string; fulfilment: 'booked' | 'unfulfilled';
   counter: string; cashier: string; shift: string; service: string; businessDay: string; at: string; source: string;
+  // M04-02: how the devotee paid at the counter, and for cash the cashier's till (absent: not recorded, treated as non-cash).
+  tender?: 'cash' | 'upi' | 'card'; till?: string;
 };
 // IST business day: the calendar date in India (00:00-24:00 IST).
 export const istDay = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(at);

@@ -140,7 +140,8 @@ export async function startLocalStack(env: Env = process.env) {
   // Per-start secrets: QR codes and payment callbacks from an earlier start no longer verify (a restart is a new demo day).
   const secrets = { qrSecret: env.MYPRAYER_QR_SECRET ?? randomBytes(32).toString('hex'), paymentSecret: env.MYPRAYER_PAYMENT_SECRET ?? randomBytes(32).toString('hex') };
   const bookingStore = await mongoBookings(db, evidence);
-  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { ...secrets, simulator: true });
+  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { ...secrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
+    tills: { openTill: (institution, counter, personId) => hospitality.tills.openTill(institution, counter, personId) } });
   const devices = await mongoDevices(db, evidence);
   const testPrinter = localTestPrinter();
   const printAgents = makePrintAgents(await mongoPrintAgents(db, evidence), devices, access);
@@ -213,6 +214,7 @@ export async function startLocalStack(env: Env = process.env) {
     catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) },
     // Module 11: cancellations close seva slots and request refunds (local synthetic refund provider); notifications use the local test delivery.
     ritualBookings: makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds, refundStore }), ritualDelivery: smsProvider,
+    tillPolicies: policies, ticketLedger: (institution, from, to) => refundStore.ledger(institution, from, to),
     sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider } });
   setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true), true, evidence,

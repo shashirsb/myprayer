@@ -26,8 +26,11 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
     (hold.offering.imageRequired ? `<dt>Receipt photo</dt><dd data-photo-required-hold>Required: attach one photo after payment, before tickets are printed</dd>` : '') +
     `<dt>Quantity</dt><dd>${hold.quantity}</dd><dt>Price</dt><dd>${hold.quantity} × ${money(hold.unit.amountMinor)} = ${money(hold.totalMinor)} (tariff from ${escapeHtml(hold.unit.effectiveOn)})</dd>` +
     `<dt>Hold</dt><dd data-hold-status="${hold.status}">${hold.status} · expires ${escapeHtml(hold.expiresAt)}</dd>` +
-    (order ? `<dt>Payment order</dt><dd data-order-status="${order.status}">${order.status}${order.reason ? ' · ' + escapeHtml(order.reason) : ''}</dd>` : '') + '</dl>';
-  const create = !order && issue && hold.status === 'active' ? form('/v1/ticketing/orders', 'order-create', hidden('hold', hold.id), 'Create payment order') : '';
+    (order ? `<dt>Payment order</dt><dd data-order-status="${order.status}">${order.status}${order.reason ? ' · ' + escapeHtml(order.reason) : ''}</dd>` : '') +
+    (order?.tender ? `<dt>Payment</dt><dd data-order-tender="${order.tender}">${order.tender === 'cash' ? 'Cash' : order.tender.toUpperCase()}${order.till ? ' · till ' + escapeHtml(order.till.slice(0, 8)) : ''}</dd>` : '') + '</dl>';
+  const create = !order && issue && hold.status === 'active' ? form('/v1/ticketing/orders', 'order-create', hidden('hold', hold.id) +
+    // M04-02: how the devotee pays; cash goes into the cashier's open till (Counter cash tills).
+    '<label>Payment <select name="tender"><option value="">Not recorded</option><option value="cash">Cash (into my open till)</option><option value="upi">UPI</option><option value="card">Card</option></select></label>', 'Create payment order') : '';
   const pay = order && simulator && issue && (order.status === 'pending' || order.status === 'failed')
     ? '<h3>Local payment simulator (synthetic, development only)</h3>' +
       form('/v1/dev/payment-simulator', 'simulate-captured', hidden('order', order.id) + hidden('outcome', 'captured'), 'Simulate successful payment') +

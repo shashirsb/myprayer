@@ -100,5 +100,41 @@ issues), `demo` with `auditor@temple-a`, and Ministry `demo` with `jurisdiction-
 ## Not built
 
 Tendering, quotations and supplier selection; prices, value-based approval limits and budgets; supplier invoices and three-way matching;
-supplier payments and accounting postings; QC units and inspection certificates; returns to supplier as a document; stores-to-stores transfers
-and destinations other than the kitchen; stock counts and adjustments in stores; a kitchen-side acknowledgement of each issue.
+supplier payments and accounting postings; destinations other than the kitchen; credit notes and replacements for returns; write-off of a short
+issue or a count loss to the journal. (Quality checks, returns, transfers, stock counts and issue acknowledgement are now built: see below.)
+
+## M07-02 (pre-GCP batch 2): quality checks, returns, transfers, counts, issue acknowledgement
+
+Service `server/src/stores-ops.ts`; store kind `storeMovements` (Mongo `stores_movements`); forms are on the stores lot drawer and the stores page.
+
+| Action | Who | Rule |
+|---|---|---|
+| Quality check | The kitchen lead (`meal.hygiene.record`), never a person who received the lot | Records hold, pass or fail with a note and an optional certificate reference. A held or failed lot is not issued. A failed lot is not transferred, only returned. |
+| Return to supplier | The storekeeper (`stores.receipt.record`) | Records the quantity, location, reason and optional supplier reference. Gets a numbered `RTS` document. The stock leaves stores. |
+| Transfer between store locations | Dispatched by a storekeeper (`stores.issue.record`); received at the destination by a different storekeeper | Numbered `TRF`. Quantity in transit is counted in on hand until received. |
+| Stock count | The storekeeper | Counts a lot at a location; numbered `CNT`. A difference needs a reason. One pending count per lot. |
+| Count adjustment | A different person with `purchase.request.approve` and an authority instrument | Approves or rejects. The adjustment applies only if the book at that location has not moved since the count; otherwise it is refused as `count_stale` and the stock is counted again. |
+| Issue acknowledgement | The kitchen lead (`meal.stock.record`), never the issuer | Records the quantity that arrived. A short receipt needs a note and shows as an exception. |
+
+Issues may now come from any store location; `main` is the default.
+
+The lot identities are checked on every page and in lineage:
+
+    accepted + count adjustments = on hand + issued + returned;   on hand = stock at the locations + in transit
+
+The stores page shows these exceptions:
+- issues awaiting the kitchen;
+- issues received short;
+- counts awaiting approval;
+- transfers in transit;
+- lots on QC hold or failed.
+
+PS-7 … PS-10 in `src/stores-policy.ts` hold the proposed rules. Each one names what the department decides.
+
+Tests:
+- `server/test/stores-ops.test.ts`
+- `server/dev/mongo-stores-check.ts` (M07-02 race check, 11/11 on Mongo 8.0 and 7.0). It covers:
+  - 12 racing returns and issues against 1000 on hand;
+  - a transfer received exactly once;
+  - a count approval racing an issue (approved first, or stale);
+  - four racing acknowledgements, of which one is recorded.

@@ -24,6 +24,7 @@ import { encodeJpeg } from '../src/receipt-image-process.ts';
 import { looksSynthetic } from '../src/fixture.ts';
 import { mongoRegistry } from '../src/registry-mongo.ts';
 import { istDay } from '../src/settlement.ts';
+import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
 import { fixtureTemples } from './registry.ts';
 import { assignmentFor, temples } from './roster.ts';
 import { fundPolicyFixtures } from './fund-policy-fixtures.ts';
@@ -80,7 +81,8 @@ const store = await mongoFunds(db, evidence, () => new Date(), { async beforeCom
 const options = { registry: registryStore, policies: fundPolicyFixtures };
 const funds = makeFunds(store, access as never, options), hundi = makeHundi(store, access as never, options);
 const corrections = makeFundCorrections(store, access as never, options), certificates = makeFundCertificates(store, access as never, options);
-const valuables = makeFundValuables(store, access as never, options), books = makeFundBooks(store, access as never, options);
+const fundSandbox = localAccountsSandbox();
+const valuables = makeFundValuables(store, access as never, options), books = makeFundBooks(store, access as never, { ...options, destination: fundSandbox });
 const alertLog: Record<string, unknown>[] = [];
 const alerts = makeFundAlerts(store, access as never, { ...options, alertLog: line => { alertLog.push(line); } });
 // Private S3-compatible object storage on loopback (optional here; the image check is reported as skipped without it).
@@ -270,6 +272,19 @@ await check('journal read for finance staff (scoped) and Ministry escalations', 
   const report = await books.ledger('accountantA', {});
   assert.equal(report.period.balanced && report.cumulative.balanced, true);
   assert.ok(report.entries.every(e => e.institution === A.institution));
+});
+await check('ledger export (pre-GCP batch 2, SH-02): four concurrent exports under different keys send every entry exactly once', async () => {
+  const runs = await Promise.allSettled(['MONGO-EXP-01', 'MONGO-EXP-02', 'MONGO-EXP-03', 'MONGO-EXP-04'].map(k => books.exportLedger('accountantA', { requestKey: k })));
+  const sent = runs.filter((r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof books.exportLedger>>> => r.status === 'fulfilled');
+  assert.ok(sent.length >= 1, JSON.stringify(runs.map(r => r.status === 'rejected' ? (r.reason as Error).message : 'ok')));
+  assert.ok(runs.every(r => r.status === 'fulfilled' || ['nothing_to_export', 'concurrent_change_retry'].includes((r.reason as Error).message)));
+  const journal = await db.collection('fund_journal').find({ institution: A.institution }).toArray();
+  assert.ok(journal.length > 0 && journal.every(e => typeof e.exportId === 'string'), 'every entry exported');
+  const ids = sent.flatMap(r => r.value.export.entryIds);
+  assert.equal(new Set(ids).size, ids.length, 'no entry in two batches');
+  const inSandbox = [...fundSandbox.received.values()].filter(x => x.batch.institution === A.institution).flatMap(x => x.batch.entries.map(e => e.sourceKey));
+  assert.equal(new Set(inSandbox).size, inSandbox.length);
+  assert.equal(inSandbox.length, journal.length);
 });
 await check('two-temple isolation and synthetic markers for cutover', async () => {
   const r = (await funds.issueDonation('counterA', { requestKey: 'mongo-key-00005', fund: 'general', amount: '10', mode: 'cash', donorKind: 'anonymous' })).receipt;

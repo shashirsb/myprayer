@@ -7,8 +7,9 @@ const base = process.env.DEMO_URL ?? 'http://localhost:8090';
 const login = process.env.DEMO_LOGIN ?? 'demo', password = process.env.DEMO_PASSWORD ?? 'Demo-Local-Only-2026';
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_BIN ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const results = [];
-// ONLY=<text> runs just the checks whose name contains it (for focused local reruns); the full run is the default.
-const check = async (name, fn) => { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; try { await fn(); results.push({ name, ok: true }); } catch (error) { results.push({ name, ok: false, error: String(error.message).slice(0, 300) + (error.stack ? " @ " + (error.stack.split("\n").find(l => l.includes("test-ui.mjs")) ?? "").trim() : "") }); } };
+// ONLY=<text> runs just the checks whose name contains it (several alternatives separated by '|'; for focused local reruns); the full run is the default.
+const only = process.env.ONLY ? process.env.ONLY.split('|').filter(Boolean) : null;
+const check = async (name, fn) => { if (only && !only.some(o => name.includes(o))) return; try { await fn(); results.push({ name, ok: true }); } catch (error) { results.push({ name, ok: false, error: String(error.message).slice(0, 300) + (error.stack ? " @ " + (error.stack.split("\n").find(l => l.includes("test-ui.mjs")) ?? "").trim() : "") }); } };
 const imagesOk = page => page.evaluate(() => [...document.images].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 && i.naturalHeight > 0 })));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // Gate admission is limited to each ticket's booked slot (IST, exact window, server clock), and the demo runs on real time. A gate check

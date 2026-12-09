@@ -424,7 +424,9 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const bookingSecrets = { qrSecret: randomBytes(32).toString('hex'), paymentSecret: randomBytes(32).toString('hex') };
   const bookingStore = memoryBookings(evidence, registryStore.serial, { holds: slotStore.holdsById, slots: slotStore.slotsById, temples: registryStore.temples,
     published: id => offeringStore.definitionsById.get(id)?.status === 'published', clock });
-  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...bookingSecrets, simulator: true });
+  // M11-01: the seva counter records SMS consent through the hospitality devotee-notice service (built below; called only at order time).
+  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...bookingSecrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
+    tills: { openTill: (institution, counter, personId) => hospitality.tills.openTill(institution, counter, personId) } });
   const printStore = memoryPrinting(evidence, registryStore.serial, { receipts: bookingStore.receiptsById, clock });
   // Synthetic counters and printers (counter 01 and 02 with a printer each, 03 without) and the local test printer: no device is reached.
   const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers, evidence);
@@ -482,10 +484,12 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   // Alerts are delivered locally: kept here (tests read them) and printed as JSON lines when MYPRAYER_DEMO_ALERT_LOG=stdout.
   const fundAlertLog: Record<string, unknown>[] = [];
   const alertLog = (line: Record<string, unknown>) => { fundAlertLog.push(line); if (env.MYPRAYER_DEMO_ALERT_LOG === 'stdout') console.log(JSON.stringify(line)); };
+  // One local accounts sandbox receives the hospitality, amenity, institutional and fund journals (SH-02).
+  const fundSandbox = localAccountsSandbox();
   const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
     corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, images: imageObjects }),
     certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
-    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog }), books: makeFundBooks(fundStore, access, fundOptions),
+    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog }), books: makeFundBooks(fundStore, access, { ...fundOptions, destination: fundSandbox }),
     demoSeedHint: true, devAlertSweep: true };
   // Opt-in seeded demo (never in tests): temple A activated through the real two-person Ministry decision, with sample records.
   if (demoFundSeedAllowed(env)) {
@@ -497,7 +501,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   // Online payments use the local test provider only (per-process secret, simulator, a separate local refund provider: no money moves);
   // accounts go to the local sandbox destination; guest IDs use the synthetic fixture policy with a throwaway sealing key.
   const hospitalityRefunds = localRefundProvider();
-  const accountsSandbox = localAccountsSandbox();
+  const accountsSandbox = fundSandbox;
   const hospitalityPaymentSecret = randomBytes(32).toString('hex');
   // One local SMS provider behind the shared notification outbox (modules 11 and 12), and a local payout provider for contractor invoices.
   const smsProvider = localSmsProvider(clock), payoutProvider = localPayoutProvider(clock);
@@ -511,6 +515,8 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     images: imageObjects, workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)),
     // Module 10: per-process key for the private access codes (codes from an earlier run do not verify after a restart).
     grievanceKey: processKey,
+    // M04-02: ticket-counter tills read the counter_till policy and the ticket settlement ledger.
+    tillPolicies: policies, ticketLedger: (institution, from, to) => refundStore.ledger(institution, from, to),
     // Module 11: the ritual calendar reads the temple's seva catalogue (read only).
     catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) },
     // Module 11: cancellations close seva slots and request refunds through the refund workflow (local synthetic refund provider only);

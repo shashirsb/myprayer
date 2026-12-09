@@ -183,7 +183,12 @@ function accountsPage(v: AccountsView, templeName: string, retry: boolean) {
       section('Other temple journals (demo account codes, not exported)', '<p class="note">Pilgrim amenity fees and institutional extensions post their own balanced entries in the same transaction as the business record, with demo-default codes until the department supplies its chart of accounts (FX-1). They are shown here read-only and are not exported.</p>' +
         v.otherJournals.map(j => `<h3>${e(j.label)}</h3>` + table({ caption: j.label + ' trial balance', head: ['Account', 'Name', 'Debit', 'Credit', 'Balance'], numeric: [2, 3, 4], attrs: `data-other-journal="${e(j.key)}"`,
           rows: j.period.rows.map(a => [`<code>${e(a.account)}</code>`, e(a.name), rupees(a.debitMinor), rupees(a.creditMinor), rupees(a.balanceMinor)]), empty: 'No entries in this period.' }) +
-          `<p data-other-balanced="${e(j.key)}:${j.period.balanced}">${j.entries.length} entr${j.entries.length === 1 ? 'y' : 'ies'} · ${j.period.balanced ? 'balanced' : 'NOT balanced'}</p>`).join('')) });
+          `<p data-other-balanced="${e(j.key)}:${j.period.balanced}">${j.entries.length} entr${j.entries.length === 1 ? 'y' : 'ies'} · ${j.period.balanced ? 'balanced' : 'NOT balanced'}</p>`).join('')) +
+      section('Amenity refunds due (cancelled vehicle services)', table({ caption: 'Amenity refunds due', head: ['Booking', 'Amount', 'Status', 'Pay'], numeric: [1], attrs: 'data-amenity-refunds',
+        rows: v.amenityRefunds.map(r => [e(r.number), rupees(r.amountMinor), `<span data-amenity-refund="${e(r.number)}:${e(r.status)}">${e(r.status)}${r.lastError ? ' · ' + e(r.lastError) : ''}</span>`,
+          !v.can.record ? '' : r.cancelledBy === v.personId ? 'You cancelled this booking; another accounts holder pays it.' : r.status === 'requested' ? 'Provider call in progress.'
+            : form('/v1/amenities/services/bookings/refund', 'amenity-refund-pay', hidden('booking', r.id) + select('via', 'Pay by', [['cash', 'Cash at the counter'], ['provider', 'Refund provider (synthetic)'], ['bank', 'Bank transfer (recorded)']]) +
+              input('reference', 'Bank reference (bank transfer only)', 'maxlength="40"'), 'Pay refund', true)]), empty: 'No amenity refunds due.' })) });
 }
 
 // ---------------- Booking and coupon drawer extras ----------------

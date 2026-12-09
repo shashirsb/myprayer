@@ -7,6 +7,7 @@ import type { Panel } from './drawer.ts';
 import { drawer as panel } from './drawer.ts';
 import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { counterPage, counterUrl } from './counter-view.ts';
+import { tillsPage } from './till-view.ts';
 import { staffPage } from './staff-view.ts';
 import type { makePolicies } from './policy.ts';
 import type { makePrintAgents } from './print-agent.ts';
@@ -219,7 +220,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const has = (...permissions: string[]) => permissions.some(p => active.permissions.includes(p));
     const caps: TempleCaps = {
       catalogue: !!ticketing && groups.has('tariff'), addItem: has('tariff.propose'), statewide: !!offerings && !!ticketing && groups.has('tariff'),
-      registry: !!registry && groups.has('tariff'), counter: !!bookings && groups.has('ticket'), reprints: !!printing && has('ticket.reprint.approve'),
+      registry: !!registry && groups.has('tariff'), counter: !!bookings && groups.has('ticket'), tills: !!hospitality && has('ticket.issue', 'staff.session.end', 'finance.reconcile', 'adjustment.approve'), reprints: !!printing && has('ticket.reprint.approve'),
       gate: !!admission && groups.has('admission') && await admission.isGate(session),
       exceptions: !!admission && has('admission.exception.approve', 'admission.exception.record'),
       refunds: !!refunds && has('refund.approve', 'refund.request'), finance: !!refunds && has('finance.reconcile'),
@@ -347,7 +348,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
         return res.end(page);
       }
-      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css')) {
+      // Devotee SMS unsubscribe page (SH-03, public): static; the token stays in the link's fragment and is posted only on the devotee's press.
+      if (req.method === 'GET' && hospitality && path === '/unsubscribe') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
+        return res.end('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stop temple messages</title>'
+          + '<link rel="stylesheet" href="/public/grievance.css"></head><body><main><h1>Stop temple messages</h1><p>Press the button to stop SMS updates from this temple to your number. '
+          + 'Your number will be removed from our records for these messages.</p><button type="button" data-unsubscribe>Stop messages</button><p role="status" data-unsubscribe-status></p></main>'
+          + '<script src="/public/unsubscribe.js"></script></body></html>');
+      }
+      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css' || path === '/public/unsubscribe.js')) {
         const content = await readFile(new URL('../assets/public/' + path.slice('/public/'.length), import.meta.url));
         res.writeHead(200, { 'content-type': (path.endsWith('.js') ? 'text/javascript' : 'text/css') + '; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
         return res.end(content);
@@ -528,6 +537,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // Cashiers (ticket.issue) get the counter board; other counter roles keep the hold lookup.
           if (slots && active.permissions.includes('ticket.issue')) return page(counterPage(name, await slots.counterBoard(session), true));
           return page(counterPanel(name));
+        }
+        // M04-02: counter cash tills of an IST day (JSON at /v1/ticketing/tills?day=).
+        if (a === 'counter' && b === 'tills' && !c) {
+          if (!hospitality || !caps.tills) return notFound();
+          return page(tillsPage(name, await hospitality.tills.day(session, { day: query.get('day') })));
         }
         if (a === 'counter' && b === 'holds' && c && !d) {
           if (!bookings) return notFound();
@@ -1284,6 +1298,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.headers.origin !== portalOrigin) return respond(res, 403, { error: 'origin_denied', expectedOrigin: portalOrigin });
 
       // Devotee complaint and private status check (module 10): anonymous, same portal origin, JSON only; the service evidences both.
+      // Devotee SMS unsubscribe (SH-03): anonymous; the token is the authority (keyed MAC); idempotent; evidenced by the service.
+      if (req.method === 'POST' && hospitality && path === '/v1/public/notices/unsubscribe') {
+        const body = await json(req, 1024);
+        const r = await hospitality.notices.unsubscribe(body.token);
+        return respond(res, r.withdrawn ? 200 : r.reason === 'invalid_link' ? 404 : 409, r);
+      }
       if (req.method === 'POST' && hospitality && /^\/v1\/public\/temples\/[^/]+\/grievances(\/status)?$/.test(path ?? '')) {
         const code = decodeURIComponent(path!.split('/')[4]);
         const body = await json(req, 8192);
@@ -1527,6 +1547,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : path === '/v1/devices/printers/assign' ? { printer: await deviceAdmin.assignPrinter(session, body) }
             : { device: await deviceAdmin.setStatus(session, body) };
           return respond(res, path.endsWith('/counters') || path.endsWith('/printers') ? 201 : 200, { ...result, drawerUrl: devicesUrl });
+        }
+        case '/v1/funds/ledger/export': {
+          // SH-02: fund journal export to the local accounts sandbox (pilot codes; departmental destination refused).
+          if (!funds?.books) throw new AccessError(404, 'not_found');
+          const r = await funds.books.exportLedger(session, await json(req));
+          return respond(res, r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/donations/ledger' });
         }
         case '/v1/funds/module/propose':
         case '/v1/funds/module/decide':

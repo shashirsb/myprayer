@@ -8,14 +8,16 @@ import type { EvidenceInput } from './evidence.ts';
 import { dayPattern, fundCore } from './fund-core.ts';
 import type { FundAccess, FundOptions } from './fund-core.ts';
 import { post, postings, reverse, trialBalance } from './fund-ledger.ts';
-import type { FundStore, FundTx, ValuableEvent } from './funds-store.ts';
+import type { FundLedgerExport, FundStore, FundTx, ValuableEvent } from './funds-store.ts';
+import { FundRefusal, Retry } from './fund-core.ts';
+import type { AccountsDestination } from './hospitality-accounts.ts';
 import { policyFor } from './fund-policy.ts';
 import { policyVersion } from './roles.ts';
 import { istDay } from './settlement.ts';
 
-export function makeFundBooks(store: FundStore, access: FundAccess, options: FundOptions) {
+export function makeFundBooks(store: FundStore, access: FundAccess, options: FundOptions & { destination?: AccountsDestination }) {
   const core = fundCore(store, access, options);
-  const { operation, event, ownTemple } = core;
+  const { operation, event, ownTemple, refuse, guarded } = core;
   return {
     async ledger(session: string, query: { from?: string | null; to?: string | null }) {
       const op = await operation(session, 'funds.ledger.read');
@@ -28,6 +30,56 @@ export function makeFundBooks(store: FundStore, access: FundAccess, options: Fun
       const report = { temple, from, to, entries: period, period: trialBalance(period), cumulative: trialBalance(all.filter(e => e.businessDay <= to)), policy: core.policy(temple.id) };
       await store.record(event(op, 'allowed', place, temple.id, { from, to, entries: period.length, balanced: report.period.balanced && report.cumulative.balanced }));
       return report;
+    },
+    // SH-02 (pre-GCP batch 2): export of unexported fund journal entries in one idempotent batch (request key) to the accounts destination. The
+    // fund ledger carries pilot codes (FC-1 / FX-1 pending), so only the local sandbox may receive it. A temporary failure is retried under the
+    // same key; a content rejection is recorded as rejected and its key is not reused (entries stay unexported for a corrected export).
+    async exportLedger(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'funds.ledger.export');
+      const { temple, place } = await ownTemple(op, ['finance.reconcile']);
+      const requestKey = typeof body.requestKey === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(body.requestKey) ? body.requestKey : null;
+      if (!requestKey) return refuse(op, 'request_key_required', 400, place);
+      const destination = options.destination;
+      if (!destination) return refuse(op, 'accounts_destination_not_configured', 409, place);
+      if (destination.name !== 'local-sandbox') return refuse(op, 'fund_codes_not_approved', 409, place);
+      const key = temple.id + '|funds|' + requestKey;
+      // Entries are claimed for the batch (conditional on being unclaimed) before it is sent, so two concurrent exports never send one entry
+      // twice; a send left unfinished for two minutes may be resent under the same key (the destination is idempotent by key).
+      const claimed = await guarded(op, place, 'ledger-export:' + requestKey, async tx => {
+        const [earlier] = await tx.find('ledgerExports', { institution: temple.id, key });
+        const at = op.at.toISOString();
+        if (earlier && earlier.status === 'sent') return { earlier: earlier as FundLedgerExport, replay: true as const };
+        if (earlier?.status === 'rejected') throw new FundRefusal('export_rejected_use_new_key', 409, { error: earlier.error ?? '' });
+        if (earlier?.status === 'sending' && op.at.getTime() - Date.parse(earlier.at) < 120_000) throw new FundRefusal('export_in_progress', 409);
+        if (earlier) {
+          if (!await tx.update('ledgerExports', earlier.id, { status: earlier.status, at: earlier.at }, { status: 'sending', at })) throw new Retry();
+          return { record: { ...earlier, status: 'sending' as const, at } };
+        }
+        const entries = (await tx.find('journal', { institution: temple.id })).filter(e => !e.exportId).sort((a, b) => a.postedAt.localeCompare(b.postedAt)).slice(0, 500);
+        if (!entries.length) throw new FundRefusal('nothing_to_export', 409);
+        const record: FundLedgerExport = { id: randomUUID(), institution: temple.id, key, entryIds: entries.map(e => e.id), totalMinor: entries.reduce((t, e) => t + e.totalMinor, 0),
+          destination: destination.name, policyVersion: String(core.policy(temple.id)?.version ?? 'invalid'), status: 'sending', by: op.actor.personId, at, ...(op.actor.synthetic ? { synthetic: true } : {}) };
+        if (await tx.insert('ledgerExports', record) === 'duplicate') throw new Retry();
+        for (const e of entries) if (!await tx.update('journal', e.id, { exportId: null }, { exportId: record.id })) throw new Retry();
+        return { record };
+      });
+      if ('replay' in claimed && claimed.earlier) { const done = claimed.earlier; await store.record(event(op, 'allowed', place, done.id, { replayed: true, entries: done.entryIds.length })); return { export: done, replayed: true }; }
+      if (!('record' in claimed) || !claimed.record) throw new Error('export_claim_missing');
+      const record0 = claimed.record;
+      const entries = (await store.find('journal', { institution: temple.id }, 50000)).filter(e => record0.entryIds.includes(e.id)).sort((a, b) => a.postedAt.localeCompare(b.postedAt));
+      const result = await destination.send({ key, institution: temple.id, mapVersion: 0, journal: 'funds',
+        entries: entries.map(e => ({ sourceKey: e.sourceKey, businessDay: e.businessDay, lines: e.lines, refs: { ...e.refs, ...(e.reversalOf ? { reversalOf: e.reversalOf } : {}) } })) });
+      return guarded(op, place, 'ledger-export:' + requestKey, async tx => {
+        const status = result.ok ? 'sent' as const : 'rejected' in result && result.rejected ? 'rejected' as const : 'failed' as const;
+        const set = { status, ...(result.ok ? { destinationRef: result.ref } : { error: result.error }) };
+        if (!await tx.update('ledgerExports', record0.id, { status: 'sending', at: record0.at }, set, result.ok ? ['error'] : [])) throw new FundRefusal('export_changed', 409);
+        // A rejected batch releases its entries for a corrected export under a new key.
+        if (status === 'rejected') for (const id of record0.entryIds) if (!await tx.update('journal', id, { exportId: record0.id }, {}, ['exportId'])) throw new Retry();
+        const record = { ...record0, ...set };
+        await tx.append({ ...event(op, result.ok ? 'allowed' : 'denied', place, record.id, { entries: record.entryIds.length, totalMinor: record.totalMinor, destination: destination.name, status,
+          ...(result.ok ? {} : { error: result.error }) }), ...(result.ok ? {} : { reason: status === 'rejected' ? 'export_rejected' : 'export_failed' }) });
+        return { export: record, replayed: false };
+      });
     },
   };
 }

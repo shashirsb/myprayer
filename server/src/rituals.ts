@@ -27,6 +27,7 @@ import { makeRitualConfig, personPattern, profileKey, settingsFor, sourcesFor, u
 import type { EffectiveSettings } from './rituals-calendar.ts';
 import { blackoutCategoryLabels, cancelCategoryLabels, notifyEventLabels, ritualRules, ritualsPending, ritualsPolicy, tithiNames } from './rituals-policy.ts';
 import type { RitualSettings } from './rituals-policy.ts';
+import type { DevoteeNotices } from './devotee-notices.ts';
 import { istDay } from './settlement.ts';
 import type { CatalogueItem } from './ticketing.ts';
 
@@ -40,7 +41,7 @@ export type RitualWorkforce = (institution: string) => Promise<Pick<Account, 'pe
 // Devotee bookings of the same seva (ticketing slots, orders and the existing refund workflow; src/ritual-bookings.ts). Synthetic payments only.
 export type AffectedBookings = {
   slots: { id: string; start: string; end: string; status: 'open' | 'closed' }[];
-  orders: { orderId: string; slotId: string; receiptNumber?: string; amountMinor: number; status: string; refundId?: string }[];
+  orders: { orderId: string; slotId: string; receiptNumber?: string; amountMinor: number; status: string; refundId?: string; consentKey?: string }[];
 };
 export type RitualBookingLink = {
   affected(input: { institution: string; itemId: string; day: string; start: string; end: string }): Promise<AffectedBookings>;
@@ -51,7 +52,7 @@ export type RitualBookingLink = {
 // Delivery adapter for notifications outside the in-app inbox (locally the test adapter; idempotent by `key`).
 export type RitualDelivery = { send(message: { key: string; recipient: string; channel: string; title: string; body: string; institution: string }): Promise<{ providerRef: string }> };
 export type RitualsOptions = HospitalityOptions & { evidenceLog?: { all(): Promise<EvidenceEvent[]> }; catalogue?: RitualCatalogue; workforce?: RitualWorkforce;
-  bookings?: RitualBookingLink; delivery?: RitualDelivery };
+  bookings?: RitualBookingLink; delivery?: RitualDelivery; notices?: DevoteeNotices };
 
 const P = ritualsPolicy.permissions;
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
@@ -274,7 +275,16 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         await notify(tx, s, fresh, 'refund_review', await refundApprovers(temple, at), o.id, { occurrence: o,
           title: `Refunds to review: ritual ${o.number} cancelled`, body: `${o.itemName} on ${when(o)} was cancelled; ${orders.filter(x => x.refundId).length} booking refund(s) wait for review.` });
       }
-      const detail = { ...occFacts(o), slots: slots.length, slotsClosed: slots.filter(x => x.outcome === 'closed').length, orders: orders.length, refundsRequested: requested,
+      // M11-01 (SH-03): the devotees of the affected bookings who asked for SMS updates are told once (one per order and cancellation).
+      let devoteeSms = 0;
+      if (options.notices) for (const order of found.orders.filter(x => x.consentKey)) {
+        const outcome = orders.find(x => x.orderId === order.orderId);
+        const refundText = outcome?.refundId ? ' A full refund has been requested for your booking.' : '';
+        if (await options.notices.queue(tx, { consentKey: order.consentKey!, purpose: 'service-updates', module: 'rituals', kind: 'ritual_cancelled', tag: o.id + ':' + order.orderId,
+          title: `Seva cancelled: ${o.itemName}`, body: `${o.itemName} on ${when(o)} at ${temple.name} was cancelled by the temple.${refundText}`, subject: { id: o.id, number: o.number },
+          maxAttempts: s.maxAttempts, backoffSeconds: s.backoffSeconds, ...(o.synthetic ? { synthetic: true } : {}) }) === 'queued') devoteeSms++;
+      }
+      const detail = { ...occFacts(o), devoteeSms, slots: slots.length, slotsClosed: slots.filter(x => x.outcome === 'closed').length, orders: orders.length, refundsRequested: requested,
         refundsExisting: orders.filter(x => x.outcome === 'refund_exists').length, notRefundable: orders.filter(x => x.outcome === 'not_refundable').length, failed: failed ? 1 : 0, state };
       await tx.append(actor ? event(actor, 'allowed', placeOf(o), o.id, detail, 'ritual.cancellation.settle') : systemEvent('ritual.cancellation.settle', o.institution, o.jurisdiction, o.id, at, detail));
     });
@@ -298,6 +308,18 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
       const claimed = await store.transact(tx => tx.update('ritualNotifications', n.id, { status: n.status, attempts: n.attempts },
         { status: 'sending', attempts: attempt, leaseUntil: new Date(nowAt.getTime() + 30_000).toISOString() }));
       if (!claimed) continue;
+      // A devotee SMS (SH-03) is sent only while the devotee's consent stands for this number; otherwise it ends unsent.
+      if (n.consentKey) {
+        const c = await store.get('noticeConsents', n.consentKey);
+        if (!c || c.status !== 'granted' || c.phone !== n.recipient) {
+          await store.transact(async tx => {
+            if (!await tx.update('ritualNotifications', n.id, { status: 'sending', attempts: attempt }, { status: 'failed', lastError: 'unsubscribed', permanentFailure: true, ...(c ? { recipient: c.phoneMasked } : {}) }, ['leaseUntil'])) return;
+            await tx.append(systemEvent((n.module ?? 'ritual') + '.notification.deliver', n.institution, n.jurisdiction, n.id, core.clock(), { notification: n.id, kind: n.kind, channel: n.channel, attempt, outcome: 'suppressed', reason: 'consent_withdrawn' }, 'denied'));
+          });
+          counts.failed++;
+          continue;
+        }
+      }
       try {
         const r = await options.delivery.send({ key: n.id, recipient: n.recipient, channel: n.channel, title: n.title, body: n.body, institution: n.institution });
         await store.transact(async tx => {

@@ -166,3 +166,11 @@ simulator; pilot-rule decisions are synthetic. MongoDB, ClickHouse and S3-compat
 
 Public self-service booking pages (public availability counts only), guest notifications, document image capture, a live payment provider
 integration, a live accounts destination, and physical printer validation.
+
+## Journal reversals, rejected batches and one receiver (pre-GCP batch 2, SH-02)
+
+- `POST /v1/hospitality/accounts/reverse` `{journal: hospitality|amenity|institutional, entry, reason}`: posts a contra entry (`kind: reversal`, sourceKey `reversal|{original}`, unique) and never edits the original, which may already be exported. Needs adjustment approval through the role decision with the poster as initiator; the poster cannot reverse their own entry; a reversal is not reversed. The reversal goes out with the next export.
+- Export takes `journal` (default hospitality). The amenity and institutional journals carry demo codes, so they export only to the local sandbox (`journal_codes_not_approved` otherwise); batches carry the journal name.
+- A destination may reject a batch on content (`rejected`): the export is recorded as `rejected` with an `export_rejected` exception, the same request key is refused (`export_rejected_use_new_key`), and the entries stay unexported for a corrected export under a new key. A temporary failure still retries under the same key. The local sandbox rejects unbalanced or empty entries and a source key already received in another batch.
+- Tests: `server/test/journal-reversals.test.ts`; Mongo race check in `server/dev/mongo-amenities-check.ts` (concurrent reversals post one contra entry).
+- Not built: a departmental receiver (needs its interface, credentials and approved chart, FX-1), and reversals through the UI (API only).

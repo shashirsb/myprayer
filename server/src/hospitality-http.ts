@@ -53,7 +53,15 @@ function heritageReply(r: object): Reply {
   return ok(x.replayed === false ? 201 : 200, { ...(r as Record<string, unknown>), drawerUrl });
 }
 
+export const tillsPageUrl = '/temple/counter/tills';
 export const hospitalityRoutes: Record<string, Handler> = {
+  // M04-02: ticket-counter cash tills (src/counter-tills.ts).
+  '/v1/ticketing/tills/issue': async (h, s, b) => { const r = await h.tills.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tillsPageUrl }); },
+  '/v1/ticketing/tills/accept': async (h, s, b) => ok(200, { ...await h.tills.accept(s, b), drawerUrl: tillsPageUrl }),
+  '/v1/ticketing/tills/cancel': async (h, s, b) => ok(200, { ...await h.tills.cancel(s, b), drawerUrl: tillsPageUrl }),
+  '/v1/ticketing/tills/close': async (h, s, b) => ok(200, { ...await h.tills.close(s, b), drawerUrl: tillsPageUrl }),
+  '/v1/ticketing/tills/receive': async (h, s, b) => ok(200, { ...await h.tills.receive(s, b), drawerUrl: tillsPageUrl }),
+  '/v1/ticketing/tills/decide': async (h, s, b) => ok(200, { ...await h.tills.decide(s, b), drawerUrl: tillsPageUrl }),
   ...institutionalRoutes,
   // Housekeeping
   '/v1/accommodation/rooms': async (h, s, b) => ok(201, { room: await h.housekeeping.registerRoom(s, b), drawerUrl: housekeepingUrl }),
@@ -91,6 +99,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/hospitality/accounts/refunds/pay': async (h, s, b) => ok(200, { ...(await h.accounts.payRefund(s, b)), drawerUrl: hospitalityAccountsUrl }),
   '/v1/hospitality/accounts/maps': async (h, s, b) => ok(201, { map: await h.accounts.proposeMap(s, b), drawerUrl: hospitalityAccountsUrl }),
   '/v1/hospitality/accounts/maps/decide': async (h, s, b) => ok(200, { map: await h.accounts.decideMap(s, b), drawerUrl: hospitalityAccountsUrl }),
+  '/v1/hospitality/accounts/reverse': async (h, s, b) => { const r = await h.accounts.reverseEntry(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: hospitalityAccountsUrl }); },
   '/v1/hospitality/accounts/exports': async (h, s, b) => { const r = await h.accounts.exportEntries(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: hospitalityAccountsUrl }); },
   // Guest ID (the response never carries the number except the explicit reveal)
   '/v1/accommodation/guest-id': async (h, s, b) => { const r = await h.guestIds.capture(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: bookingUrl(String(b.booking)) }); },
@@ -106,6 +115,14 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/stores/requests/decide': async (h, s, b) => { const request = await h.stores.decideRequest(s, b); return ok(200, { request, drawerUrl: storesRequestUrl(request.id) }); },
   '/v1/stores/receipts': async (h, s, b) => { const r = await h.stores.receive(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesRequestUrl(r.receipt.requestId) }); },
   '/v1/stores/issues': async (h, s, b) => { const r = await h.stores.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.issue.storesLotId) }); },
+  // M07-02: quality checks, returns, transfers, counts and issue acknowledgement.
+  '/v1/stores/qc': async (h, s, b) => { const r = await h.storesOps.qualityCheck(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/returns': async (h, s, b) => { const r = await h.storesOps.returnToSupplier(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/transfers': async (h, s, b) => { const r = await h.storesOps.dispatchTransfer(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/transfers/receive': async (h, s, b) => { const r = await h.storesOps.receiveTransfer(s, b); return ok(200, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/counts': async (h, s, b) => { const r = await h.storesOps.count(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/counts/decide': async (h, s, b) => { const r = await h.storesOps.decideCount(s, b); return ok(200, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/issues/acknowledge': async (h, s, b) => { const r = await h.storesOps.acknowledge(s, b); return ok(200, { ...r, drawerUrl: storesUrl }); },
   // Temple asset register and maintenance (module 8)
   '/v1/assets/register': async (h, s, b) => { const r = await h.assets.register(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: assetUrl(r.asset.id) }); },
   '/v1/assets/custody': async (h, s, b) => { const r = await h.assets.assignCustody(s, b); return ok(200, { ...r, drawerUrl: assetUrl(r.asset.id) }); },
@@ -359,6 +376,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/amenities/services': async (h, s, b) => { const r = await h.amenityOps.services.proposeService(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityServicesUrl }); },
   '/v1/amenities/services/decide': async (h, s, b) => { const r = await h.amenityOps.services.decideService(s, b); return ok(200, { ...r, drawerUrl: amenityServicesUrl }); },
   '/v1/amenities/services/withdraw': async (h, s, b) => { const r = await h.amenityOps.services.withdrawService(s, b); return ok(200, { ...r, drawerUrl: amenityServicesUrl }); },
+  '/v1/amenities/services/bookings/refund': async (h, s, b) => { const r = await h.amenityOps.refunds.pay(s, b); return ok(200, { ...r, drawerUrl: hospitalityAccountsUrl }); },
   '/v1/amenities/services/bookings': async (h, s, b) => { const r = await h.amenityOps.services.book(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityPanelUrl(r.booking.pointId, 'vehicle') }); },
   '/v1/amenities/services/bookings/complete': async (h, s, b) => { const r = await h.amenityOps.services.complete(s, b); return ok(200, { ...r, drawerUrl: amenitiesUrl + '/work' }); },
   '/v1/amenities/services/bookings/cancel': async (h, s, b) => { const r = await h.amenityOps.services.cancel(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.booking.pointId, 'vehicle') }); },

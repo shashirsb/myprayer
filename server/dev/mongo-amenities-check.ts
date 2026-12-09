@@ -19,6 +19,8 @@ import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { mongoRegistry } from '../src/registry-mongo.ts';
 import type { Assignment } from '../src/roles.ts';
 import { istDay } from '../src/settlement.ts';
+import { localRefundProvider } from '../src/refund-provider.ts';
+import { localSmsProvider } from '../src/sanitation-simulators.ts';
 import { fixtureTemples } from './registry.ts';
 import { assignmentFor, temples } from './roster.ts';
 
@@ -49,6 +51,9 @@ const people: Record<string, { personId: string; assignment: Assignment }> = {
   attendant2A: { personId: 'syn-attendant-2', assignment: at('cashier', A, 'syn-amenity-01') },
   attendant3A: { personId: 'syn-attendant-3', assignment: at('cashier', A, 'syn-amenity-01') },
   parkingA: { personId: 'syn-parking-attendant', assignment: at('cashier', A, 'syn-parking-01') },
+  accountantA: { personId: 'syn-accountant', assignment: assignmentFor('accountant', A) },
+  financeA: { personId: 'syn-finance-approver', assignment: assignmentFor('finance-approver', A) },
+  finance2A: { personId: 'syn-finance-approver-2', assignment: assignmentFor('finance-approver', A) },
   barberA: { personId: 'syn-barber', assignment: assignmentFor('ritual-worker', A) },
   barber2A: { personId: 'syn-barber-2', assignment: assignmentFor('ritual-worker', A) },
   officerB: { personId: 'syn-executive-officer', assignment: assignmentFor('executive-officer', B) },
@@ -69,7 +74,9 @@ await db.collection('temple_registry').insertMany(fixtureTemples(new Date().toIS
 let offset = 0;
 const clock = () => new Date(Date.now() + offset);
 const store = await mongoHospitality(db, evidence, clock);
-const services = makeHospitalityServices(store, access as never, { registry: registryStore, clock, evidenceLog: evidence, workforce: mongoWorkforce(db), grievanceKey: Buffer.alloc(32, 7) });
+const refundProvider = localRefundProvider();
+const sms = localSmsProvider(clock);
+const services = makeHospitalityServices(store, access as never, { refunds: refundProvider, ritualDelivery: sms, registry: registryStore, clock, evidenceLog: evidence, workforce: mongoWorkforce(db), grievanceKey: Buffer.alloc(32, 7) });
 const am = services.amenities, ops = services.amenityOps;
 const C = hospitalityCollections;
 const refused = async (run: Promise<unknown>, reason: string) => { await assert.rejects(run, (e: unknown) => e instanceof AccessError && e.message === reason, reason); };
@@ -191,6 +198,63 @@ await check('vehicle services: the daily capacity holds under concurrent booking
   const all = settle(await Promise.allSettled(Array.from({ length: 5 }, (_, i) => ops.services.book('parkingA', { service: sv.id, requestKey: key('avb'), day: today, vehicleClass: 'car', plate: 'KA03EF20' + i + i, devoteeName: 'Devotee ' + i }))));
   assert.equal(all.ok.length, 2, JSON.stringify(all.errors));
   assert.ok(all.errors.every(e => e === 'service_full'), JSON.stringify(all.errors));
+});
+await check('cancellation refunds (pre-GCP batch 2, M14-02): concurrent provider payouts pay once; a lost answer retries safely; journal reconciles', async () => {
+  const desk = await point('A', { code: 'VS-R', kind: 'vehicle', station: 'syn-parking-01' });
+  const sv = (await ops.services.proposeService('officerA', { point: desk.id, requestKey: key('avc'), code: 'VP-R', name: 'Vahana pooja', description: 'Blessing', vehicleClasses: 'car', durationMinutes: 20, dailyCapacity: 5, amount: '101', reason: 'Synthetic' })).service;
+  await ops.services.decideService('approverA', { service: sv.id, decision: 'approve', note: 'Synthetic approval' });
+  const b = (await ops.services.book('parkingA', { service: sv.id, requestKey: key('avb'), day: today, vehicleClass: 'car', plate: 'KA09RR0909', devoteeName: 'Devotee R', payment: { mode: 'upi', reference: 'SYNUPI9001' } })).booking;
+  await ops.services.cancel('parkingA', { booking: b.id, reason: 'Devotee could not come' });
+  refundProvider.script('timeout_after_payout');
+  const lost = await ops.refunds.pay('accountantA', { booking: b.id, via: 'provider' });
+  assert.equal(lost.booking.refund!.status, 'unknown');
+  const race = settle(await Promise.allSettled(Array.from({ length: 4 }, () => ops.refunds.pay('accountantA', { booking: b.id, via: 'provider' }))));
+  assert.equal(race.ok.filter(r => r.booking.refund!.status === 'paid').length, 1, JSON.stringify(race.errors));
+  assert.ok(race.errors.every(e => e === 'refund_in_progress' || e === 'refund_already_paid'), JSON.stringify(race.errors));
+  assert.equal(refundProvider.payouts.get('amenity-refund|' + b.id)!.amountMinor, 10100);
+  const entries = await db.collection(C.amenityJournal).find({ 'refs.source': b.id }).toArray();
+  assert.deepEqual(entries.map(e => e.kind).sort(), ['refund_due', 'refund_paid', 'vehicle_service_fee']);
+  const l = await ops.refunds.ledger(A.institution);
+  assert.equal(l.reconciled, true);
+});
+await check('devotee SMS (pre-GCP batch 2, SH-03): one consent per number under concurrent bookings; concurrent unsubscribes withdraw once, erase the number and stop delivery', async () => {
+  const desk = await point('A', { code: 'VS-N', kind: 'vehicle', station: 'syn-parking-01' });
+  const sv = (await ops.services.proposeService('officerA', { point: desk.id, requestKey: key('avc'), code: 'VP-N', name: 'Vahana pooja', description: 'Blessing', vehicleClasses: 'car', durationMinutes: 20, dailyCapacity: 10, amount: '101', reason: 'Synthetic' })).service;
+  await ops.services.decideService('approverA', { service: sv.id, decision: 'approve', note: 'Synthetic approval' });
+  const phone = '9988776655';
+  const made = settle(await Promise.allSettled(Array.from({ length: 4 }, (_, i) => ops.services.book('parkingA', { service: sv.id, requestKey: key('avb'), day: today, vehicleClass: 'car', plate: 'KA07NN07' + i + i,
+    devoteeName: 'Devotee N', payment: { mode: 'cash' }, phone, noticeConsent: true }))));
+  assert.equal(made.ok.length, 4, JSON.stringify(made.errors));
+  const consents = await db.collection(C.noticeConsents).find({ institution: A.institution, phone }).toArray();
+  assert.equal(consents.length, 1);
+  assert.ok(made.ok.every(r => r.booking.notice?.consentKey === consents[0].key));
+  assert.ok((await db.collection(C.noticeConsents).indexes()).some(i => i.unique && Object.keys(i.key).join() === 'key'));
+  for (const r of made.ok) await ops.services.cancel('parkingA', { booking: r.booking.id, reason: 'Devotee could not come' });
+  const queued = await db.collection(C.ritualNotifications).find({ consentKey: consents[0].key }).toArray();
+  assert.deepEqual([queued.length, queued.every(q => q.status === 'pending' && q.recipient === phone)], [4, true]);
+  const token = decodeURIComponent(String(queued[0].body).split('/unsubscribe#')[1]);
+  const runs = await Promise.all(Array.from({ length: 4 }, () => services.notices.unsubscribe(token)));
+  assert.equal(runs.filter(r => r.withdrawn && !('replayed' in r && r.replayed)).length, 1, JSON.stringify(runs));
+  assert.ok(runs.every(r => r.withdrawn), JSON.stringify(runs));
+  const after = (await db.collection(C.noticeConsents).findOne({ key: consents[0].key }))!;
+  assert.deepEqual([after.status, 'phone' in after], ['withdrawn', false]);
+  assert.equal(await db.collection(C.ritualNotifications).countDocuments({ recipient: phone }), 0, 'the number is erased from every notice');
+  const before = sms.calls;
+  await services.rituals.deliver();
+  assert.equal(sms.calls, before, 'nothing is sent after the withdrawal');
+  assert.equal(await db.collection(C.ritualNotifications).countDocuments({ consentKey: consents[0].key, status: 'failed', lastError: 'unsubscribed' }), 4);
+});
+await check('journal reversals (pre-GCP batch 2, SH-02): concurrent reversals of one fee post one contra entry; the journal stays balanced', async () => {
+  const [fee] = await db.collection(C.amenityJournal).find({ institution: A.institution, kind: 'vehicle_service_fee' }).limit(1).toArray();
+  assert.ok(fee, 'a fee entry from the vehicle-service checks');
+  const runs = settle(await Promise.allSettled(['financeA', 'finance2A', 'financeA', 'finance2A'].map(who => services.accounts.reverseEntry(who, { journal: 'amenity', entry: fee.id, reason: 'Keyed twice (synthetic)' }))));
+  assert.equal(runs.ok.filter(r => !r.replayed).length, 1, JSON.stringify(runs.errors));
+  assert.ok(runs.errors.length === 0, JSON.stringify(runs.errors));
+  assert.equal(await db.collection(C.amenityJournal).countDocuments({ institution: A.institution, sourceKey: 'reversal|' + fee.sourceKey }), 1);
+  const all = await db.collection(C.amenityJournal).find({ institution: A.institution }).toArray();
+  const dr = all.flatMap(e => e.lines).reduce((t, l) => t + l.debitMinor, 0), cr = all.flatMap(e => e.lines).reduce((t, l) => t + l.creditMinor, 0);
+  assert.equal(dr, cr);
+  await refused(services.accounts.reverseEntry('parkingA', { journal: 'amenity', entry: fee.id, reason: 'Not mine to reverse' }), 'self_review_refused');
 });
 await check('routes: one current published revision per code under concurrent publication', async () => {
   const r1 = (await ops.routes.draft('officerA', { requestKey: key('art'), code: 'PADA-1', kind: 'walking', name: 'Padayatra', from: 'River', to: 'Gate' })).route;
