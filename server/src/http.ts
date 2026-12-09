@@ -48,6 +48,7 @@ import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { hospitalityRoutes } from './hospitality-http.ts';
+import { devoteePublicGet, devoteePublicPost, devoteeTemplePage } from './devotee-http.ts';
 import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponExtras } from './hospitality-ops-pages.ts';
 import { traceHospitality } from './prasada.ts';
 import { storesMinistryPage, storesTemplePage } from './stores-pages.ts';
@@ -220,6 +221,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const has = (...permissions: string[]) => permissions.some(p => active.permissions.includes(p));
     const caps: TempleCaps = {
       catalogue: !!ticketing && groups.has('tariff'), addItem: has('tariff.propose'), statewide: !!offerings && !!ticketing && groups.has('tariff'),
+      // Pre-GCP batch 6: devotee services hub (ticketing, accommodation, prasada, amenities and fund roles; each page's service decides).
+      devotee: !!hospitality && has('ticket.issue', 'ticket.lookup', 'slot.configure', 'tariff.read', 'tariff.approve', 'policy.approve', 'room.booking.read', 'meal.shift.read', 'donation.receipt.issue', 'finance.reconcile', 'catalogue.offering.submit', 'temple.operations.read', 'support.request.read'),
       registry: !!registry && groups.has('tariff'), counter: !!bookings && groups.has('ticket'), tills: !!hospitality && has('ticket.issue', 'staff.session.end', 'finance.reconcile', 'adjustment.approve'), reprints: !!printing && has('ticket.reprint.approve'),
       gate: !!admission && groups.has('admission') && await admission.isGate(session),
       exceptions: !!admission && has('admission.exception.approve', 'admission.exception.record'),
@@ -356,7 +359,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           + 'Your number will be removed from our records for these messages.</p><button type="button" data-unsubscribe>Stop messages</button><p role="status" data-unsubscribe-status></p></main>'
           + '<script src="/public/unsubscribe.js"></script></body></html>');
       }
-      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css' || path === '/public/unsubscribe.js')) {
+      // Pre-GCP batch 6: public devotee pages (tickets, giving, stays and meals, amenity pre-booking, call-out display) and their JSON reads.
+      if (req.method === 'GET' && hospitality && (path?.startsWith('/temples/') || path?.startsWith('/v1/public/temples/'))) {
+        const r = await devoteePublicGet(hospitality, path!, new URLSearchParams(req.url?.split('?')[1]));
+        if (r?.html) {
+          res.writeHead(r.status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
+          return res.end(r.html);
+        }
+        if (r) return respond(res, r.status, r.json ?? {});
+      }
+      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css' || path === '/public/unsubscribe.js' || path === '/public/devotee.js' || path === '/public/devotee.css')) {
         const content = await readFile(new URL('../assets/public/' + path.slice('/public/'.length), import.meta.url));
         res.writeHead(200, { 'content-type': (path.endsWith('.js') ? 'text/javascript' : 'text/css') + '; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
         return res.end(content);
@@ -537,6 +549,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // Cashiers (ticket.issue) get the counter board; other counter roles keep the hold lookup.
           if (slots && active.permissions.includes('ticket.issue')) return page(counterPage(name, await slots.counterBoard(session), true));
           return page(counterPanel(name));
+        }
+        // Pre-GCP batch 6: devotee services pages (the services authorize and evidence each read).
+        if (a === 'devotee' && !d) {
+          if (!hospitality || !caps.devotee) return notFound();
+          const panel = await devoteeTemplePage(hospitality, session, name, b, c, query);
+          return panel ? page(panel) : notFound();
         }
         // M04-02: counter cash tills of an IST day (JSON at /v1/ticketing/tills?day=).
         if (a === 'counter' && b === 'tills' && !c) {
@@ -1310,6 +1328,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path!.endsWith('/status')) return respond(res, 200, await hospitality.grievances.statusCheck(code, body));
         const result = await hospitality.grievances.submitPublic(code, body);
         return respond(res, result.replayed ? 200 : 201, result);
+      }
+      // Pre-GCP batch 6: public devotee actions (anonymous, same portal origin, JSON only; each service evidences under public:online).
+      if (req.method === 'POST' && hospitality && path?.startsWith('/v1/public/temples/')) {
+        const r = await devoteePublicPost(hospitality, path, await json(req, 8192));
+        if (r) return respond(res, r.status, r.body);
       }
       if (path !== '/v1/sign-out') access.assertAvailable();
       // Local development only: script the SMS and payout simulators and deliver a provider receipt. Absent from production.

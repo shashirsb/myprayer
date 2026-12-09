@@ -13,6 +13,7 @@ import type { InstAffiliate, InstAnimal, InstApplication, InstCard, InstCourse, 
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
 // Module 19 (Institutional Extensions) adds six opt-in capabilities on the same gate: 'mantapa', 'publications', 'education', 'goshala', 'scholarships'
 // and 'affiliates'; production activation needs every IN rule decided by the department.
+import type { TicketBooking, TicketQuota } from './devotee-store.ts';
 export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
@@ -980,6 +981,8 @@ export type Kinds = {
   instAnimals: InstAnimal; instFeed: InstFeed; instProduce: InstProduce; instSponsorships: InstSponsorship; instSchemes: InstScheme; instApplications: InstApplication; instAffiliates: InstAffiliate;
   instCards: InstCard; instJournal: HospitalityJournalEntry;
   counterTills: CounterTill; storeMovements: StoreMovement;
+  // Pre-GCP batch 6 (src/devotee-store.ts).
+  ticketBookings: TicketBooking; ticketQuotas: TicketQuota;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1005,6 +1008,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
   counterTills: 'id', storeMovements: 'id',
+  ticketBookings: 'id', ticketQuotas: 'key',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1166,6 +1170,9 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   counterTills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'counter', 'open'], ['institution', 'cashierLive']],
   // M07-02: movement numbers and request keys per temple; one pending count per stores lot.
   storeMovements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['storesLotId', 'pending']],
+  // Pre-GCP batch 6. M03-01: booking numbers and request keys per temple; one quota fence per slot.
+  ticketBookings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  ticketQuotas: [['key']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

@@ -63,6 +63,8 @@ import { makeScholarships } from './institutional-scholarships.ts';
 import { makeSanitationContracts } from './sanitation-contracts.ts';
 import { makeSanitationSensors } from './sanitation-sensors.ts';
 import { makeSanitationStock } from './sanitation-stock.ts';
+import { makePublicTickets } from './public-tickets.ts';
+import type { TicketLink } from './public-tickets.ts';
 
 export type HospitalityServicesOptions = HospitalityOptions & {
   // Module 12 follow-up: the payout seam for contractor invoices (development and tests: the local simulator; none in production).
@@ -99,6 +101,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   heritageFunds?: FundStore; heritageInsurer?: HeritageInsurer;
   // M04-02: ticket-counter cash tills read the temple's counter_till policy and the ticket settlement ledger.
   tillPolicies?: TillOptions['policies']; ticketLedger?: TillOptions['ledger'];
+  // Pre-GCP batch 6 (M03-01, M03-03, M03-04): the ticketing stores and services behind public booking, closures and waitlists.
+  tickets?: TicketLink;
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -148,6 +152,9 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const amenities = makeAmenities(store, access, { ...base, notices: options.ritualDelivery ? notices : undefined });
   const amenityOps = makeAmenityOps(amenities.ctx);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
+  // Pre-GCP batch 6: devotee services. Mobile-number digests use the grievance key (32 bytes outside development).
+  const devoteeBase = { ...base, contactKey: options.grievanceKey, tickets: options.tickets ? { ...options.tickets, notices: options.ritualDelivery ? notices : undefined } : undefined };
+  const publicTickets = makePublicTickets(store, access, devoteeBase);
   return {
     accommodation, prasada, payments, guestIds,
     housekeeping: makeHousekeeping(store, access, base),
@@ -183,6 +190,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     tenders, works,
     // Module 15: Jewellery & Heritage.
     heritage, heritageOps,
+    // Pre-GCP batch 6: devotee services.
+    publicTickets,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
@@ -198,7 +207,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const oversightWork = await oversight.sweep();
       const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));
       const heritageWork = heritageOps ? await heritageOps.sweep() : null;
-      return { heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork };
+      const devoteeWork = options.tickets ? { tickets: await publicTickets.sweep() } : null;
+      return { devotee: devoteeWork, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork };
     },
   };
 }

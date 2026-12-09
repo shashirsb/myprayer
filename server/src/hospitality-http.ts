@@ -6,6 +6,7 @@ import { bookingUrl, couponUrl, prasadaUrl } from './hospitality-view.ts';
 import { assetUrl, workOrderUrl } from './assets-pages.ts';
 import { demandUrl, leaseUrl, propertyUrl } from './estate-pages.ts';
 import { institutionalRoutes } from './institutional-http.ts';
+import { devoteeRoutes } from './devotee-http.ts';
 import { grievanceUrl } from './grievance-pages.ts';
 export const staffUrl = '/temple/staffing';
 import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
@@ -55,6 +56,8 @@ function heritageReply(r: object): Reply {
 
 export const tillsPageUrl = '/temple/counter/tills';
 export const hospitalityRoutes: Record<string, Handler> = {
+  // Pre-GCP batch 6: devotee services (src/devotee-http.ts).
+  ...devoteeRoutes,
   // M04-02: ticket-counter cash tills (src/counter-tills.ts).
   '/v1/ticketing/tills/issue': async (h, s, b) => { const r = await h.tills.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tillsPageUrl }); },
   '/v1/ticketing/tills/accept': async (h, s, b) => ok(200, { ...await h.tills.accept(s, b), drawerUrl: tillsPageUrl }),

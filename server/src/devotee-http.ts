@@ -1,0 +1,63 @@
+// Pre-GCP batch 6: HTTP surface of the devotee-services features. http.ts calls these at four points: public GET pages and reads, public POST
+// actions (same portal origin, JSON only, anonymous), the staff POST routes (spread into hospitalityRoutes) and the temple pages under
+// /temple/devotee. Every service authorizes and evidences; this file only maps paths to calls.
+import type { HospitalityServices } from './hospitality-services.ts';
+import type { Panel } from './drawer.ts';
+import { localDay } from './ticketing.ts';
+import { ticketsPage } from './devotee-public.ts';
+import { devoteeHubPage, onlineBookingsPage } from './devotee-pages.ts';
+
+type Body = Record<string, unknown>;
+type Reply = { status: number; body: Record<string, unknown> };
+const ok = (status: number, body: object): Reply => ({ status, body: body as Record<string, unknown> });
+export const devoteeUrl = '/temple/devotee';
+export const onlineBookingsUrl = devoteeUrl + '/tickets';
+
+const codeOf = (path: string, prefix: string) => decodeURIComponent(path.slice(prefix.length).split('/')[0]);
+const nextDays = (from: Date, n: number) => Array.from({ length: n }, (_, i) => localDay(new Date(from.getTime() + i * 86_400_000)));
+
+// Public GET: HTML pages (/temples/{code}/…) and JSON reads (/v1/public/temples/{code}/…). Null when the path is not ours.
+export async function devoteePublicGet(h: HospitalityServices, path: string, query: URLSearchParams): Promise<{ status: number; html?: string; json?: object } | null> {
+  const page = /^\/temples\/([^/]+)\/(tickets)$/.exec(path);
+  const api = /^\/v1\/public\/temples\/([^/]+)\/(tickets)$/.exec(path);
+  const m = page ?? api;
+  if (!m) return null;
+  const code = decodeURIComponent(m[1]);
+  const now = h.publicTickets.ctx.clock();
+  if (m[2] === 'tickets') {
+    const date = query.get('date') ?? localDay(now);
+    const a = await h.publicTickets.availability(code, date);
+    if (!a) return { status: 404, json: { error: 'not_found' } };
+    return page ? { status: 200, html: ticketsPage(a, nextDays(now, 7), h.publicTickets.simulator()) } : { status: 200, json: a };
+  }
+  return null;
+}
+
+// Public POST actions. Null when the path is not ours.
+export async function devoteePublicPost(h: HospitalityServices, path: string, body: Body): Promise<Reply | null> {
+  const m = /^\/v1\/public\/temples\/([^/]+)\/([a-z-]+)\/([a-z-]+)$/.exec(path);
+  if (!m) return null;
+  const code = decodeURIComponent(m[1]), area = m[2], verb = m[3];
+  if (area === 'tickets') {
+    if (verb === 'book') { const r = await h.publicTickets.publicBook(code, body); return ok(r.replayed ? 200 : 201, r); }
+    if (verb === 'pay') return ok(200, await h.publicTickets.publicPay(code, body));
+    if (verb === 'status') return ok(200, await h.publicTickets.publicStatus(code, body));
+    if (verb === 'recover') return ok(200, await h.publicTickets.recover(code, body));
+  }
+  return null;
+}
+void codeOf;
+
+// Staff POST routes (spread into hospitalityRoutes; the services authorize).
+type Handler = (h: HospitalityServices, session: string, body: Body) => Promise<Reply>;
+export const devoteeRoutes: Record<string, Handler> = {
+  // M03-04: assisted booking on a devotee's behalf.
+  '/v1/ticketing/assisted/book': async (h, s, b) => { const r = await h.publicTickets.assistedBook(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: onlineBookingsUrl }); },
+};
+
+// Temple pages under /temple/devotee (b = sub-page). Null when not ours.
+export async function devoteeTemplePage(h: HospitalityServices, session: string, name: string, b: string | undefined, c: string | undefined, query: URLSearchParams): Promise<Panel | null> {
+  if (!b) return devoteeHubPage(name);
+  if (b === 'tickets' && !c) return onlineBookingsPage(name, await h.publicTickets.board(session, { day: query.get('day') }));
+  return null;
+}

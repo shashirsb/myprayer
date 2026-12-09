@@ -45,7 +45,9 @@ export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: bool
   // Pilgrim amenities (module 14).
   amenities?: boolean;
   // Jewellery & Heritage (module 15).
-  heritage?: boolean; tenders?: boolean; institutions?: boolean };
+  heritage?: boolean; tenders?: boolean; institutions?: boolean;
+  // Pre-GCP batch 6: devotee services (public booking, entitlements, closures, waitlists, templates, giving, stays, amenity pre-booking).
+  devotee?: boolean };
 
 export function groupsOf(active: Active) {
   const groups = new Map<string, string[]>();
@@ -110,6 +112,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Cleanliness and sanitation', icon: 'clean', href: '/temple/sanitation', match: ['/temple/sanitation'] });
   if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'finance', href: '/temple/estate', match: ['/temple/estate'] });
   if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'identity', href: '/temple/grievances', match: ['/temple/grievances'] });
+  if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'identity', href: '/temple/devotee', match: ['/temple/devotee'] });
   if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
   if (caps.devices) nav.push({ id: 'devices', label: 'Devices', icon: 'devices', href: '/temple/devices' });
   if (caps.policies) nav.push({ id: 'policies', label: 'Policies', icon: 'policy', href: '/temple/policies' });

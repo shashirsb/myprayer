@@ -193,7 +193,9 @@ async function launch() {
       // Module 11: the ritual calendar reads the temple's seva catalogue (and adopted statewide definitions); it never writes it.
       catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) }, ritualBookings,
       // M04-02: ticket-counter tills (writes refused in production until a counter_till policy version is signed off).
-      tillPolicies: policies, ...(refundStore ? { ticketLedger: (institution: string, from: string, to: string) => refundStore.ledger(institution, from, to) } : {}) }) : undefined;
+      tillPolicies: policies, ...(refundStore ? { ticketLedger: (institution: string, from: string, to: string) => refundStore.ledger(institution, from, to) } : {}),
+      // Pre-GCP batch 6 (M03-01/03/04): public and assisted booking, closures and waitlists over the same slot inventory (only where bookings exist).
+      ...(bookings && bookingStore ? { tickets: { slots: slotStore, expireDue: (filter: { slotId?: string }) => slots.expireDue(filter), items: ticketingStore, definition: (id: string) => offeringStore.definition(id), bookings, bookingStore } } : {}) }) : undefined;
     if (hospitality) setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,

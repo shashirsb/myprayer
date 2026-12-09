@@ -1,0 +1,56 @@
+// Pre-GCP batch 6: public devotee pages (no sign-in). Server-rendered forms whose script (assets/public/devotee.js) posts JSON to the public
+// endpoints and shows only what they return. The pages carry no personal data. English wording; a Kannada version awaits departmental
+// language review like the complaint page (GR-8).
+import { escapeHtml as e } from './drawer.ts';
+import { entitlementLabels } from './devotee-services-policy.ts';
+
+const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
+export function publicShell(title: string, templeName: string, body: string, refresh?: number) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(title)}</title>` +
+    `<link rel="stylesheet" href="/public/devotee.css"></head><body${refresh ? ` data-refresh="${refresh}"` : ''}><header><p class="temple">${e(templeName)}</p><h1>${e(title)}</h1></header>` +
+    `<main>${body}</main><script src="/public/devotee.js"></script></body></html>`;
+}
+export const publicForm = (name: string, endpoint: string, fields: string, button: string, result = '[data-result]') =>
+  `<form data-public data-form="${e(name)}" data-endpoint="${e(endpoint)}" data-result="${e(result)}">${fields}<button type="submit">${e(button)}</button><p role="alert" data-form-error></p></form>`;
+export const field = (label: string, name: string, attrs = '') => `<label>${e(label)} <input name="${e(name)}" ${attrs}></label>`;
+export const hiddenField = (name: string, value = '') => `<input type="hidden" name="${e(name)}" value="${e(value)}">`;
+const pilot = (source: string) => source === 'approved' ? '' : '<p class="note" data-policy-note>Pilot version: the booking limits and entitlements shown are proposals awaiting departmental approval (DS rules). Payments are simulated; no money moves.</p>';
+
+type Availability = { temple: { registryCode: string; name: string }; date: string; open: boolean; closures?: { cause: string; reason: string; from: string; to: string }[];
+  rules: { maxPerBooking: number; groupMax: number; freeCategories: string[]; maxFreePerBooking: number; holdMinutes: number; childAgeLimit: number; proofAtGate: boolean; policy: string };
+  slots: { slot: string; name: string; kind: string; start: string; end: string; remaining: number; onlineRemaining: number; amountMinor: number; waitlist?: boolean }[] };
+
+// M03-01 / M03-04: the temple's public ticket page for one day: slots with places left, booking (paid, free entitlement and group places),
+// payment through the simulator, status, ticket recovery and (when a slot is full) the waitlist.
+export function ticketsPage(a: Availability, dates: string[], simulator: boolean) {
+  const code = a.temple.registryCode, base = `/v1/public/temples/${encodeURIComponent(code)}/tickets`;
+  const closures = (a.closures ?? []).map(c => `<p class="banner" data-closure>Closed ${e(c.from)} to ${e(c.to)}: ${e(c.reason)}</p>`).join('');
+  const rows = a.slots.map(s => `<tr data-slot-row="${e(s.slot)}"><td><label><input type="radio" name="slot" value="${e(s.slot)}" form="book" ${s.onlineRemaining ? '' : 'disabled'}> ${e(s.name)}</label></td>` +
+    `<td>${e(s.start)}–${e(s.end)}</td><td class="num" data-remaining="${s.remaining}">${s.remaining}</td><td class="num" data-online-remaining="${s.onlineRemaining}">${s.onlineRemaining}</td><td class="num">${money(s.amountMinor)}</td>` +
+    `<td>${s.onlineRemaining ? '' : `<label><input type="radio" name="slot" value="${e(s.slot)}" form="waitlist"> Join waitlist</label>`}</td></tr>`).join('');
+  const table = a.slots.length ? `<table data-slots><thead><tr><th>Offering</th><th>Time</th><th>Places left</th><th>Online places left</th><th>Per person</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+    : '<p data-no-slots>No open slots on this day.</p>';
+  const freeFields = a.rules.freeCategories.length ? `<fieldset class="inline"><legend>Free places (up to ${a.rules.maxFreePerBooking}${a.rules.proofAtGate ? '; proof is checked at the gate' : ''})</legend>` +
+    a.rules.freeCategories.map(c => `<label>${e(entitlementLabels.find(([k]) => k === c)?.[1] ?? c)}${c === 'child' ? ` (under ${a.rules.childAgeLimit})` : ''} <input name="free.${e(c)}" type="number" min="0" max="10" value="0" data-number></label>`).join('') + '</fieldset>' : '';
+  const book = `<form id="book" data-public data-form="book" data-endpoint="${e(base)}/book" data-result="[data-result]">${hiddenField('requestKey')}` +
+    `<p class="hint">Choose a slot above. Up to ${a.rules.maxPerBooking} places per booking; groups up to ${a.rules.groupMax} with a group leader. Unpaid places return after ${a.rules.holdMinutes} minutes.</p>` +
+    `<label>Paid places <input name="paid" type="number" min="0" max="${a.rules.groupMax}" value="1" data-number></label>${freeFields}` +
+    `<p class="check"><label><input type="checkbox" name="group"> This is a group booking</label></p>${field('Group leader (for group bookings)', 'leader', 'maxlength="80" autocomplete="off"')}` +
+    `${field('Mobile number (to find your ticket again)', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"')}` +
+    `<p class="check"><label><input type="checkbox" name="consent"> Send me SMS updates about this booking (optional)</label></p>` +
+    `<button type="submit">Book</button><p role="alert" data-form-error></p></form>`;
+  const pay = simulator ? publicForm('pay', base + '/pay', hiddenField('booking') + '<p class="hint">Local payment simulator (no money moves).</p>', 'Pay (simulated)') : '';
+  const status = publicForm('status', base + '/status', hiddenField('booking'), 'Refresh status');
+  const recover = publicForm('recover', base + '/recover', field('Booking number', 'number', 'required autocomplete="off" placeholder="TR-…/WEB/000001"') +
+    field('Mobile number used', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"'), 'Find my ticket', '[data-recovered]');
+  const waitlist = `<form id="waitlist" data-public data-form="waitlist" data-endpoint="/v1/public/temples/${e(encodeURIComponent(code))}/waitlist/join" data-result="[data-waitlisted]">${hiddenField('requestKey')}` +
+    `<p class="hint">When a slot is full you may wait for returned places. You will be offered them in order.</p><label>Places <input name="quantity" type="number" min="1" max="${a.rules.maxPerBooking}" value="1" data-number></label>` +
+    `${field('Mobile number', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required')}<button type="submit">Join waitlist</button><p role="alert" data-form-error></p></form>`;
+  const days = dates.map(d => d === a.date ? `<strong>${e(d)}</strong>` : `<a href="?date=${e(d)}">${e(d)}</a>`).join(' · ');
+  return publicShell('Darshan and seva tickets', a.temple.name,
+    pilot(a.rules.policy) + closures + `<p data-days>${days}</p>` +
+    `<section><h2>Slots on ${e(a.date)}</h2>${a.open ? table : '<p class="banner" data-closed>Online booking is not open at this temple right now. Please book at the counter.</p>'}</section>` +
+    (a.open ? `<section><h2>Book</h2>${book}<div data-result hidden></div>${pay}${status}</section>` : '') +
+    `<section><h2>Waitlist for a full slot</h2>${waitlist}<div data-waitlisted hidden></div></section>` +
+    `<section><h2>Find my ticket</h2>${recover}<div data-recovered hidden></div></section>`);
+}
