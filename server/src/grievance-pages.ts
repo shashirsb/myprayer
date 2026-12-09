@@ -9,6 +9,9 @@ import type { Grievances } from './grievances.ts';
 import { categoryLabel, grievancePolicy } from './grievance-policy.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
 import { chip, section, table } from './layout.ts';
+import type { GrievanceSupport } from './grievance-support.ts';
+import { caseSupportSection, knNote, label, supportDrawer, supportRecordDrawer, supportUrl } from './grievance-support-pages.ts';
+import type { StaffLang } from './grievance-support-pages.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel } | null;
@@ -28,15 +31,17 @@ export const publicGrievanceUrl = (code: string, lang?: string) => '/temples/' +
 const G = grievancePolicy;
 const channelLabel = (c: string) => G.channels.find(([x]) => x === c)?.[1] ?? c;
 const outcomeLabel = (o: string) => G.outcomes.find(([x]) => x === o)?.[1] ?? o;
-const priorityChip = (p: string) => p === 'urgent' ? chip('Urgent', 'danger') : p === 'high' ? chip('High', 'warn') : chip('Normal', 'neutral');
-const statusChip = (s: string) => s === 'new' ? chip('New, not triaged', 'warn') : s === 'assigned' ? chip('Assigned', 'neutral') : s === 'responded' ? chip('Responded', 'ok') : chip('Resolved', 'ok');
+// GR-18: staff labels in Kannada with ?lang=kn (engineering draft awaiting language review).
+let L: StaffLang = 'en';
+const priorityChip = (p: string) => p === 'urgent' ? chip(label(L, 'Urgent'), 'danger') : p === 'high' ? chip(label(L, 'High'), 'warn') : chip(label(L, 'Normal'), 'neutral');
+const statusChip = (s: string) => s === 'new' ? chip(label(L, 'New, not triaged'), 'warn') : s === 'assigned' ? chip(label(L, 'Assigned'), 'neutral') : s === 'responded' ? chip(label(L, 'Responded'), 'ok') : chip(label(L, 'Resolved'), 'ok');
 type Deadline = { overdue: boolean; escalated: boolean; hoursOverdue: number; hoursLeft: number | null; missedDeadline: boolean; status: string };
 const due = (r: Deadline) => r.status === 'resolved' || r.status === 'responded' ? (r.missedDeadline ? chip(`Answered ${r.hoursOverdue} h late`, 'warn') : chip('Answered in time', 'ok'))
   : r.overdue ? chip(`Overdue ${r.hoursOverdue} h`, 'danger') + (r.escalated ? ' ' + chip('Escalated to EO', 'danger') : '') : chip(`${r.hoursLeft} h left`, 'neutral');
 const lang = (l: string) => l === 'kn' ? 'Kannada' : 'English';
 const pendingNote = (pending: { id: string; rule: string }[]) => `<details class="note" data-grievance-pending><summary>Demo defaults awaiting departmental confirmation (${pending.map(p => p.id).join(', ')})</summary><ul>${
   pending.map(p => `<li><strong>${e(p.id)}</strong> ${e(p.rule)}</li>`).join('')}</ul></details>`;
-const outOfScope = '<p class="note" data-grievance-out-of-scope>Not part of this slice: lost property, the helpline (telephone/IVR) integration, SMS or e-mail notifications to devotees, and appeals. Complaint text and contact details never enter the audit trail or the reporting mart.</p>';
+const outOfScope = '<p class="note" data-grievance-out-of-scope>Not built: a live helpline or IVR (a simulator runs in development only), e-mail notices, and a live SMS gateway (the local simulator stands in). Complaint text and contact details never enter the audit trail or the reporting mart.</p>';
 const textarea = (name: string, label: string, attrs = '') => `<label>${e(label)} <textarea name="${e(name)}" ${attrs} rows="5"></textarea></label>`;
 type Events = Detail['events'];
 function trail(events: Events) {
@@ -46,27 +51,29 @@ function trail(events: Events) {
       x.outcome === 'allowed' ? `<span data-event-outcome="${e(x.action)}:allowed">${chip('allowed', 'ok')}</span>` : `<span data-event-outcome="${e(x.action)}:refused:${e(x.reason ?? '')}">${chip('refused: ' + (x.reason ?? ''), 'danger')}</span>`]), empty: 'No events.' }));
 }
 const caseRow = (r: Row) => [`<a data-opens-drawer href="${e(grievanceUrl(r.id))}" data-grievance="${e(r.number)}">${e(r.number)}</a>${r.mine ? ' ' + chip('Assigned to you', 'neutral') : ''}`,
-  `${e(ist(r.receivedAt))}<br><small>${e(channelLabel(r.channel))} · ${lang(r.language)}</small>`, e(categoryLabel(r.category)), priorityChip(r.priority),
+  `${e(ist(r.receivedAt))}<br><small>${e(channelLabel(r.channel))} · ${lang(r.language)}</small>`, e(categoryLabel(r.category, L)), priorityChip(r.priority),
   `<span data-grievance-due="${e(r.number)}:${r.overdue ? 'overdue' : r.missedDeadline ? 'late' : 'ok'}${r.escalated ? ':escalated' : ''}">${due(r)}</span>`,
   r.assigneeRole ? `${e(r.assignee ?? '')}<br><small>${e(r.assigneeRole)}</small>` : '—', `<span data-grievance-status="${e(r.number)}:${r.status}">${statusChip(r.status)}</span>`];
 
 function templePage(v: Overview, templeName: string) {
-  const head = ['Reference', 'Received', 'Category', 'Priority', 'Response deadline', 'Assigned to', 'Status'];
+  const head = ['Reference', 'Received', 'Category', 'Priority', 'Response deadline', 'Assigned to', 'Status'].map(h => label(L, h));
   const open = v.cases.filter(c => c.status !== 'resolved');
   const resolved = v.cases.filter(c => c.status === 'resolved').slice(0, 50);
-  const overdue = v.overdue.length ? section('Overdue cases', `<p class="note">Unanswered past the response deadline. Supervisors follow these up; ${G.escalateAfterHours} hours past the deadline a case is shown as escalated to the executive officer (GR-4, demo default).</p>` +
+  const overdue = v.overdue.length ? section(label(L, 'Overdue cases'), `<p class="note">Unanswered past the response deadline. Supervisors follow these up; ${G.escalateAfterHours} hours past the deadline a case is shown as escalated to the executive officer (GR-4, demo default).</p>` +
       table({ caption: 'Overdue cases', head: [...head, 'Your follow-up'], rows: v.overdue.map(r => [...caseRow(r as Row), r.assignedByMe ? chip('You assigned this', 'warn') : '']), attrs: 'data-grievance-overdue', empty: '' }))
     : (v.can.route || v.can.oversee ? section('Overdue cases', '<p class="empty" data-grievance-overdue-none>No case is past its response deadline.</p>') : '');
   const c = v.counts;
   const moduleNote = v.module === 'active' ? '' : `<p class="note" data-grievance-module="${e(v.module)}">Devotee grievances are <strong>${e(v.module.replace('_', ' '))}</strong> for this temple: new complaints are not accepted until the Ministry activates the module. Existing cases can still be handled.</p>`;
-  return drawer({ id: 'page-title', title: 'Devotee support and grievances', subtitle: `${templeName} · ${ist(v.now)}`, close: '/temple', back: '/temple', backLabel: 'Overview',
-    actions: (v.can.record ? `<a class="button" data-opens-drawer href="${newGrievanceUrl}" data-new-grievance>Record a complaint for a devotee</a>` : '') +
+  return drawer({ id: 'page-title', title: label(L, 'Devotee support and grievances'), subtitle: `${templeName} · ${ist(v.now)}`, close: '/temple', back: '/temple', backLabel: 'Overview',
+    actions: (v.can.record ? `<a class="button" data-opens-drawer href="${newGrievanceUrl}" data-new-grievance>${e(label(L, 'Record a complaint for a devotee'))}</a>` : '') +
+      (v.can.route || v.can.oversee ? ` <a class="button btn-secondary" data-opens-drawer href="${supportUrl}" data-support>${e(label(L, 'Lost property, persons and helpline'))}</a>` : '') +
+      ` <a class="button btn-secondary" href="${grievancesUrl}${L === 'kn' ? '' : '?lang=kn'}" data-staff-lang="${L === 'kn' ? 'en' : 'kn'}" lang="${L === 'kn' ? 'en' : 'kn'}">${L === 'kn' ? 'English' : 'ಕನ್ನಡ'}</a>` +
       ` <a class="button btn-secondary" href="${e(publicGrievanceUrl(v.temple.registryCode))}" data-public-page>Public complaint page</a>`,
-    body: moduleNote + `<p class="note">Devotees complain from the temple's public page in Kannada or English, or the help desk records it for them. Each case gets a reference and a private access code for the devotee. The help desk triages and assigns it to a grievance officer with a response deadline; the officer records the response the devotee sees and the resolution. Internal notes are never shown to the devotee.</p>` +
+    body: knNote(L) + moduleNote + `<p class="note">Devotees complain from the temple's public page in Kannada or English, or the help desk records it for them. Each case gets a reference and a private access code for the devotee. The help desk triages and assigns it to a grievance officer with a response deadline; the officer records the response the devotee sees and the resolution. Internal notes are never shown to the devotee.</p>` +
       pendingNote(v.pending) + outOfScope +
       `<p data-grievance-counts="${c.total}|${c.open}|${c.overdue}|${c.escalated}|${c.resolved}">${c.open} open (${c.new} not triaged) · ${c.overdue} overdue (${c.escalated} escalated) · ${c.responded} answered, ${c.respondedInTime} in time · ${c.resolved} resolved</p>` +
-      overdue + section('Open cases', table({ caption: 'Open cases', head, rows: open.map(caseRow), attrs: 'data-grievance-open', empty: 'No open cases.' })) +
-      section('Recently resolved', table({ caption: 'Resolved cases', head, rows: resolved.map(caseRow), attrs: 'data-grievance-resolved', empty: 'Nothing resolved yet.' })) });
+      overdue + section(label(L, 'Open cases'), table({ caption: 'Open cases', head, rows: open.map(caseRow), attrs: 'data-grievance-open', empty: 'No open cases.' })) +
+      section(label(L, 'Recently resolved'), table({ caption: 'Resolved cases', head, rows: resolved.map(caseRow), attrs: 'data-grievance-resolved', empty: 'Nothing resolved yet.' })) });
 }
 
 function newCaseDrawer(v: Overview) {
@@ -83,7 +90,7 @@ function newCaseDrawer(v: Overview) {
   return drawer({ id: 'grievance-new-title', title: 'Record a complaint', subtitle: 'For a devotee at the help desk, on the telephone or by letter', close: grievancesUrl, body });
 }
 
-function caseDrawer(d: Detail) {
+function caseDrawer(d: Detail, support = '') {
   const c = d.case;
   const issued = d.accessCode ? `<div class="note" data-access-code="${e(d.accessCode)}"><p><strong>Give these to the devotee now.</strong> Reference <code>${e(c.number)}</code> · access code <code>${e(d.accessCode)}</code>. ` +
     `With both, the devotee can check the status and read the response on the temple's public page. The code is not shown again.</p></div>` : '';
@@ -112,7 +119,7 @@ function caseDrawer(d: Detail) {
       `<dt>Received</dt><dd>${e(ist(c.receivedAt))} · ${e(channelLabel(c.channel))}${c.receivedBy === 'public' ? '' : ' · recorded by ' + e(c.receivedBy)}</dd>` +
       `<dt>Response deadline</dt><dd>${e(ist(c.responseDueAt))} · ${due(c)}</dd>` +
       `<dt>Assigned to</dt><dd>${c.assignee ? `${e(c.assignee.personId)} (${e(c.assignee.role)}) by ${e(c.assignee.assignedBy)} (${e(c.assignee.assignedByRole)}) · ${e(ist(c.assignee.at))}` : 'Not yet assigned'}</dd></dl>` +
-      text + (assign ? section('Triage and assignment', assign) : '') + officerNote + shown + notes + trail(d.events) + `<h3>History</h3>${historyList(c.history)}` });
+      text + (assign ? section('Triage and assignment', assign) : '') + officerNote + shown + support + notes + trail(d.events) + `<h3>History</h3>${historyList(c.history)}` });
 }
 function contactDrawer(d: Detail) {
   const c = d.case;
@@ -123,15 +130,23 @@ function contactDrawer(d: Detail) {
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
-export async function grievanceTemplePage(g: Grievances, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams): Promise<Routed> {
+export async function grievanceTemplePage(h: { grievances: Grievances; support: GrievanceSupport }, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams): Promise<Routed> {
+  const g = h.grievances;
+  const lang: StaffLang = query.get('lang') === 'kn' ? 'kn' : 'en';
+  // Rendering is synchronous: the label language is set just for each render, so concurrent requests never share it.
+  const render = <T>(f: () => T) => { L = lang; try { return f(); } finally { L = 'en'; } };
   const v = await g.overview(session);
-  const main = templePage(v, name);
+  const main = render(() => templePage(v, name));
   if (!b) return { main };
-  if (b === 'new' && !c) return { main, drawer: newCaseDrawer(v) };
+  if (b === 'new' && !c) return { main, drawer: render(() => newCaseDrawer(v)) };
+  if (b === 'support' && !c) { const s = await optional(() => h.support.overview(session)); return s ? { main, drawer: supportDrawer(s, lang) } : null; }
+  if (b === 'support' && c) { const r = await optional(() => h.support.record(session, c)); return r ? { main, drawer: supportRecordDrawer(r) } : null; }
   if (b === 'cases' && c) {
     const contact = query.get('contact') === '1';
     const d = await optional(() => g.caseDetail(session, c, { contact, issued: query.get('issued') === '1' }));
-    return d ? { main, drawer: contact ? contactDrawer(d) : caseDrawer(d) } : null;
+    if (!d) return null;
+    const facts = contact ? null : await optional(() => h.support.forCase(session, c)).catch(() => null);
+    return { main, drawer: render(() => contact ? contactDrawer(d) : caseDrawer(d, facts ? caseSupportSection(facts) : '')) };
   }
   return null;
 }

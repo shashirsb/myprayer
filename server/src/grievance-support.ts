@@ -759,7 +759,7 @@ export function makeGrievanceSupport(store: HospitalityStore, access: FundAccess
   }
   const itemView = (r: SupportRecord, route: boolean) => route ? r : { ...r, data: { category: r.data.category, foundOn: r.data.foundOn, valuable: r.data.valuable, unclaimedAfter: r.data.unclaimedAfter } };
   // Restricted missing-person details (children, elderly, disabled): the help desk only; others see kind, status and times.
-  const missingView = (r: SupportRecord, route: boolean) => route ? r : { id: r.id, number: r.number, type: r.type, status: r.status, at: r.at, restricted: r.restricted, data: { kind: r.data.kind } };
+  const missingView = (r: SupportRecord, route: boolean) => route ? r : { id: r.id, number: r.number, type: r.type, status: r.status, at: r.at, by: r.by, restricted: r.restricted, data: { kind: r.data.kind } };
   async function record(session: string, id: string) {
     const op = await operation(session, 'grievance.support.record.read');
     const r = typeof id === 'string' && uuidPattern.test(id) ? await store.get('supportRecords', id) : null;

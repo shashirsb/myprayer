@@ -680,7 +680,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         // ---- Accommodation and prasada pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
         if (hospitality && a === 'grievances' && caps.grievances && !d) {
-          const routed = await grievanceTemplePage(hospitality.grievances, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          const routed = await grievanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
