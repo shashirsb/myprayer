@@ -48,7 +48,7 @@ import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { hospitalityRoutes } from './hospitality-http.ts';
-import { extraJson, extraPublicPage, extraTemplePage, extraTempleFile, extraUploads } from './extra-http.ts';
+import { extraJson, extraPublicPage, extraPublicRead, extraTemplePage, extraTempleFile, extraUploads } from './extra-http.ts';
 import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponExtras } from './hospitality-ops-pages.ts';
 import { traceHospitality } from './prasada.ts';
 import { storesMinistryPage, storesTemplePage } from './stores-pages.ts';
@@ -73,6 +73,7 @@ import { institutionalPublicPage } from './institutional-public.ts';
 import { institutionalPolicy, isCapability } from './institutional-policy.ts';
 import { oversightPolicy } from './oversight-policy.ts';
 import { oversightMinistryPage, oversightTemplePage } from './oversight-pages.ts';
+import { flagQueryKeys } from './oversight-views.ts';
 import { tendersPolicy } from './tenders-policy.ts';
 import { tendersMinistryPage, tendersTemplePage } from './tenders-pages.ts';
 import { heritagePolicy } from './heritage-policy.ts';
@@ -346,6 +347,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.method === 'GET' && path && extraPublicPage(path) !== undefined) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
         return res.end(extraPublicPage(path));
+      }
+      if (req.method === 'GET' && hospitality && path) {
+        const found = await extraPublicRead(hospitality, path);
+        if (found === null) return respond(res, 404, { error: 'not_found' });
+        if (found) { res.writeHead(200, { 'content-type': found.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...(found.type.startsWith('text/html') ? { 'content-security-policy': publicCsp } : {}) }); return res.end(found.body); }
       }
       // Devotee complaint page (module 10, public): the form and the private status check; it carries no case data.
       if (req.method === 'GET' && hospitality && /^\/temples\/[^/]+\/grievances$/.test(path ?? '')) {
@@ -1033,7 +1039,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const ov = hospitality;
         if (path === '/v1/oversight') return respond(res, 200, await ov.oversightViews.board(session));
         if (path === '/v1/oversight/dashboard') return respond(res, 200, await ov.oversightViews.dashboard(session));
-        if (path === '/v1/oversight/flags') return respond(res, 200, await ov.oversightViews.list(session, Object.fromEntries(['temple', 'kind', 'status', 'level', 'severity', 'district', 'cleared'].map(x => [x, q.get(x)]))));
+        if (path === '/v1/oversight/flags') return respond(res, 200, await ov.oversightViews.list(session, Object.fromEntries(flagQueryKeys.map(x => [x, q.get(x)]))));
         if (path === '/v1/oversight/flag') return respond(res, 200, await ov.oversightViews.detail(session, q.get('id') ?? ''));
         if (path === '/v1/oversight/choices') return respond(res, 200, await ov.oversightViews.choices(session, q.get('flag') ?? ''));
         if (path === '/v1/oversight/visits') return respond(res, 200, await ov.oversightViews.myVisits(session));
@@ -1046,6 +1052,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${file.filename.replace(/[^A-Za-z0-9._-]/g, '-')}"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-export-sha256': file.sha256 });
           return res.end(file.content);
         }
+        { const body = await extraJson(ov, session, path, q); if (body !== undefined) return respond(res, 200, body); }
         return respond(res, 404, { error: 'not_found' });
       }
       // Staff & Governance reads (module 17; JSON; the service authorizes, scopes and audits each read).

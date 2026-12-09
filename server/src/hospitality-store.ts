@@ -1040,6 +1040,26 @@ export type PayrollTransmission = {
   mismatches: { kind: 'row_rejected' | 'row_missing' | 'row_unknown' | 'totals_mismatch'; code?: string; detail: string }[]; resolution?: { by: string; at: string; note: string }; simulated: boolean; synthetic?: boolean;
 };
 
+// Oversight packs, disclosures and privileged review (M18-02; pre-GCP batch 7; src/oversight-packs.ts).
+type OvDecision = { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string };
+export type OvPack = {
+  id: string; number: string; seq: number; stateScope: string; scopeJurisdiction: string; month: string; requestKey: string; monthKey?: string;
+  status: 'prepared' | 'released' | 'rejected' | 'superseded'; preparedBy: string; preparedRole: string; preparedAt: string; sections: string[];
+  content: string; sha256: string; bytes: number; decision?: OvDecision; supersedes?: { packId: string; number: string; reason: string }; supersededBy?: string;
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type OvDisclosure = {
+  id: string; number: string; seq: number; stateScope: string; scopeJurisdiction: string; month: string; packId: string; packNumber: string; packSha256: string; requestKey: string;
+  status: 'drafted' | 'published' | 'rejected' | 'withdrawn'; preparedBy: string; preparedRole: string; preparedAt: string; content: string; sha256: string; suppressed: number; suppressBelow: number;
+  decision?: OvDecision; publishedAt?: string; withdrawn?: { by: string; at: string; note: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type OvAccessReview = {
+  id: string; number: string; seq: number; stateScope: string; scopeJurisdiction: string; requestKey: string; windowFrom: string; windowTo: string; dueOn: string;
+  status: 'open' | 'completed'; startedBy: string; startedRole: string; startedAt: string; completedAt?: string;
+  items: { ref: string; personId: string; roles: string[]; privileges: string[]; usage: Record<string, number>; findings: string[];
+    decision?: { outcome: 'retain' | 'removal_recommended'; by: string; role: string; at: string; note: string } }[];
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
 // Identity lifecycle (M01-01, M01-02; pre-GCP batch 7; src/identity-lifecycle.ts).
 export type Succession = {
   id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; kind: 'offboarding' | 'staff_transfer' | 'suspension' | 'retirement';
@@ -1096,6 +1116,7 @@ export type Kinds = {
   heritageAppraisals: HeritageAppraisal; heritageImports: HeritageImport; heritageNotices: HeritageNotice; heritageJournal: HospitalityJournalEntry; heritageArchives: HeritageArchive;
   govActualMaps: GovActualMap; govMartRuns: GovMartRun; payrollTransmissions: PayrollTransmission;
   successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
+  ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1125,6 +1146,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   heritageAppraisals: 'id', heritageImports: 'id', heritageNotices: 'id', heritageJournal: 'id', heritageArchives: 'id',
   govActualMaps: 'key', govMartRuns: 'id', payrollTransmissions: 'id',
   successions: 'id', accessReviews: 'id', offboardings: 'id',
+  ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1307,6 +1329,9 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   successions: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   accessReviews: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   offboardings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  ovPacks: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey'], ['monthKey']],
+  ovDisclosures: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey']],
+  ovAccessReviews: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

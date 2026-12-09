@@ -3,6 +3,7 @@
 // officer: the state; a district officer: the district; a temple: itself), so a number never reveals a temple outside it (OV-9). Lists carry
 // record numbers and facts, never free text; the response and closure texts appear only in the flag's own detail.
 import type { Operation } from './fund-core.ts';
+import { verifyChain } from './evidence.ts';
 import { daysBetween, text, uuidPattern } from './hospitality-core.ts';
 import type { OvFlag, OvRemediation, OvVisit } from './hospitality-store.ts';
 import { flagKindLabels, flagStatusLabels, levelLabels, oversightPolicy } from './oversight-policy.ts';
@@ -12,7 +13,10 @@ import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import { istDay } from './settlement.ts';
 
 const P = oversightPolicy.permissions;
-export type FlagQuery = { temple?: string | null; kind?: string | null; status?: string | null; level?: string | null; severity?: string | null; district?: string | null; cleared?: string | null; q?: string | null };
+export type FlagQuery = { temple?: string | null; kind?: string | null; status?: string | null; level?: string | null; severity?: string | null; district?: string | null; cleared?: string | null; q?: string | null; escalated?: string | null; overdue?: string | null; age?: string | null; week?: string | null };
+// The query keys the drill-down accepts; every dashboard count names one combination of these (M18-01).
+export const flagQueryKeys = ['temple', 'kind', 'status', 'level', 'severity', 'district', 'cleared', 'escalated', 'overdue', 'age', 'week'] as const;
+const ageBuckets: [string, number, number][] = [['0-7', 0, 7], ['8-30', 8, 30], ['31+', 31, 99999]];
 const weekStart = (day: string) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
 
 export function makeOversightViews(ctx: OversightContext, flags: Oversight) {
@@ -31,10 +35,15 @@ export function makeOversightViews(ctx: OversightContext, flags: Oversight) {
       occurrences: f.occurrences, steps: { total: mine.length, open: mine.filter(r => r.status === 'open').length, reported: mine.filter(r => r.status === 'reported').length, verified: mine.filter(r => r.status === 'verified').length,
         overdue: mine.filter(r => r.status === 'open' && r.dueOn < today).length }, closedOn: f.closure ? istDay(new Date(f.closure.at)) : null };
   }
-  function applyFilters(list: OvFlag[], q: FlagQuery) {
+  // Every dashboard count drills into exactly the records it counts: 'overdue' is a response past its due day (not every open flag), 'escalated' is any level
+  // above the executive officer, 'age' is the aging bucket of a live flag and 'week' the week a flag was raised in (M18-01).
+  function applyFilters(list: OvFlag[], q: FlagQuery, today: string) {
+    const bucket = q.age ? ageBuckets.find(([b]) => b === q.age) : undefined;
     return list.filter(f => (!q.temple || f.institution === q.temple) && (!q.kind || f.kind === q.kind) && (!q.severity || f.severity === q.severity) && (!q.district || f.jurisdiction === q.district)
       && (!q.level || String(f.level) === q.level) && (!q.cleared || (q.cleared === 'yes') === !!f.clearedAt)
-      && (!q.status || (q.status === 'live' ? live(f) : q.status === 'overdue' ? f.status === 'open' : f.status === q.status)));
+      && (!q.status || (q.status === 'live' ? live(f) : q.status === 'overdue' ? overdueResponse(f, today) : f.status === q.status))
+      && (!q.escalated || (q.escalated === 'yes') === (f.level > 0)) && (!q.overdue || (q.overdue === 'yes') === overdueResponse(f, today))
+      && (!bucket || (live(f) && daysBetween(f.detectedOn, today) >= bucket[1] && daysBetween(f.detectedOn, today) <= bucket[2])) && (!q.week || weekStart(f.detectedOn) === q.week));
   }
   async function namesOf(list: { institution: string }[]) {
     const names = new Map<string, { name: string; registryCode: string }>();
@@ -91,7 +100,7 @@ export function makeOversightViews(ctx: OversightContext, flags: Oversight) {
       const all = v.flags, liveFlags = all.filter(live);
       const count = (list: OvFlag[], f: (x: OvFlag) => boolean) => list.filter(f).length;
       const byKind = flagKindLabels.map(([kind, label]) => ({ kind, label, live: count(liveFlags, f => f.kind === kind), total: count(all, f => f.kind === kind), high: count(liveFlags, f => f.kind === kind && f.severity === 'high') }));
-      const aging = [['0-7', 0, 7], ['8-30', 8, 30], ['31+', 31, 99999]].map(([bucket, lo, hi]) => ({ bucket: bucket as string, live: count(liveFlags, f => { const d = daysBetween(f.detectedOn, today); return d >= (lo as number) && d <= (hi as number); }) }));
+      const aging = ageBuckets.map(([bucket, lo, hi]) => ({ bucket: bucket as string, live: count(liveFlags, f => { const d = daysBetween(f.detectedOn, today); return d >= (lo as number) && d <= (hi as number); }) }));
       const from = istDay(new Date(op.at.getTime() - s0.dashboardWindowDays * 86_400_000));
       const weeks = new Map<string, number>();
       for (const f of all) if (f.detectedOn >= from) weeks.set(weekStart(f.detectedOn), (weeks.get(weekStart(f.detectedOn)) ?? 0) + 1);
@@ -127,7 +136,8 @@ export function makeOversightViews(ctx: OversightContext, flags: Oversight) {
       const first = v.flags[0] ?? null;
       const s = (await settingsOf(v.temple ?? first ?? { stateScope: v.scope?.stateScope ?? '', jurisdiction: v.scope?.jurisdiction ?? '' })).settings;
       if (query.temple && !/^[a-z0-9-]{3,64}$/.test(query.temple)) return refuse(op, 'invalid_filter', 400);
-      const wanted = applyFilters(v.flags, query).sort((a, b) => Number(live(b)) - Number(live(a)) || (b.severity === 'high' ? 1 : 0) - (a.severity === 'high' ? 1 : 0) || a.detectedOn.localeCompare(b.detectedOn) || a.number.localeCompare(b.number));
+      if ((query.age && !ageBuckets.some(([b]) => b === query.age)) || (query.week && !/^\d{4}-\d{2}-\d{2}$/.test(query.week)) || (query.escalated && !['yes', 'no'].includes(query.escalated)) || (query.overdue && !['yes', 'no'].includes(query.overdue))) return refuse(op, 'invalid_filter', 400);
+      const wanted = applyFilters(v.flags, query, today).sort((a, b) => Number(live(b)) - Number(live(a)) || (b.severity === 'high' ? 1 : 0) - (a.severity === 'high' ? 1 : 0) || a.detectedOn.localeCompare(b.detectedOn) || a.number.localeCompare(b.number));
       const page = wanted.slice(0, s.drillDownLimit);
       const steps = await store.find('ovRemediations', v.kind === 'temple' ? { institution: v.temple.id } : { stateScope: v.scope.stateScope, ...(v.scope.jurisdiction ? { jurisdiction: v.scope.jurisdiction } : {}) }, 5000);
       const rows = page.map(f => row(f, today, new Map(), steps, v.kind === 'temple', s));
@@ -154,12 +164,15 @@ export function makeOversightViews(ctx: OversightContext, flags: Oversight) {
       const inspectorOnly = viewer.kind === 'inspector';
       const mask = viewer.kind === 'temple';
       const lineage = events ? events.map(e => mask ? { ...e, actor: e.role ?? 'staff' } : e) : null;
+      // The drill-down ends at the evidence: the whole hash chain is re-verified on each read, so a lineage shown here is one that has not been altered (M18-01).
+      const chain = options.evidenceLog ? verifyChain(await options.evidenceLog.all()) : null;
+      const integrity = chain ? { verified: chain.ok, events: events?.length ?? 0, ...(chain.ok ? {} : { brokenAt: chain.brokenAt, reason: chain.reason }) } : null;
       const closer = doc.live ? !!minCan(op, P.close, doc, { initiatorPersonId: s.closerDiffersFromResponder ? doc.responses.at(-1)?.by ?? 'oversight:none' : 'oversight:none', amountMinor: 0 }) : false;
       await store.record(event(op, 'allowed', place, doc.id, { ...ctx.flagFacts(doc), viewer: viewer.kind }, 'oversight.flag.read'));
       return { viewer: viewer.kind, flag: { ...doc, ...(mask && !s.templeSeesLevel ? { level: undefined, escalations: [] } : {}), ...(mask ? { acknowledgements: doc.acknowledgements.map(a => ({ ...a, by: a.role })) } : {}) }, label: flagLabel(doc),
         temple: { id: doc.institution, name: t?.name ?? doc.institution, registryCode: t?.registryCode ?? '', jurisdiction: doc.jurisdiction }, today, overdueResponse: overdueResponse(doc, today),
         remediations: inspectorOnly ? steps.filter(r => visits.some(x => x.remediationIds.includes(r.id) && x.inspector === op.actor.personId)) : steps,
-        visits: inspectorOnly ? visits.filter(x => x.inspector === op.actor.personId) : visits, lineage, personId: op.actor.personId,
+        visits: inspectorOnly ? visits.filter(x => x.inspector === op.actor.personId) : visits, lineage, integrity, personId: op.actor.personId,
         can: { respond: viewer.kind === 'temple' && core.can(op, P.respond, place) && doc.status === 'open', report: viewer.kind === 'temple' && core.can(op, P.respond, place),
           act: viewer.kind === 'ministry' && viewer.act && doc.live, close: viewer.kind === 'ministry' && closer, escalate: viewer.kind === 'ministry' && viewer.act && doc.live && doc.level < 2,
           return: viewer.kind === 'ministry' && viewer.act && doc.status === 'responded', schedule: viewer.kind === 'ministry' && viewer.act && doc.live,

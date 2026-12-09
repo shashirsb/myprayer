@@ -31,6 +31,7 @@ import { makeFestival } from './festival.ts';
 import { makeFestivalOps } from './festival-ops.ts';
 import { makeFestivalReview } from './festival-review.ts';
 import { makeOversight, makeOversightContext } from './oversight-flags.ts';
+import { makeOversightPacks } from './oversight-packs.ts';
 import { makeOversightViews } from './oversight-views.ts';
 import { makeOversightExports } from './oversight-exports.ts';
 import { makeTenders } from './tenders.ts';
@@ -151,6 +152,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const oversight = makeOversight(oversightCtx);
   const oversightViews = makeOversightViews(oversightCtx, oversight);
   const oversightExports = makeOversightExports(oversightCtx);
+  const oversightPacks = makeOversightPacks(oversightCtx);
   // Module 16: Tenders, Contracts & Works (vendors, tenders, sealed bids, evaluation, award, contracts, amendments, milestones, measurement, bills).
   const tenders = makeTenders(store, access, { ...base, portal: options.tenderPortal, payout: options.sanitationPayout });
   const works = makeWorks(tenders.ctx);
@@ -207,7 +209,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 19: Institutional Extensions.
     institutional, mantapa, content, education, goshala, scholarships,
     // Module 18: government oversight.
-    oversight, oversightViews, oversightExports,
+    oversight, oversightViews, oversightExports, oversightPacks,
     // Module 16: Tenders, Contracts & Works.
     tenders, works,
     // Module 15: Jewellery & Heritage.

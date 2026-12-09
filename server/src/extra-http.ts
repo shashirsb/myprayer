@@ -9,6 +9,7 @@ import { tagPublicUrl } from './assets-lifecycle-pages.ts';
 import { AccessError } from './access.ts';
 import { automationUrl, governanceAutomationPage } from './governance-automation-pages.ts';
 import { identityLifecyclePage, identityUrl } from './identity-lifecycle-pages.ts';
+import { disclosureUrl, packUrl, packsUrl, publicDisclosurePage } from './oversight-packs-pages.ts';
 import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUrl, recordsUrl } from './heritage-records-pages.ts';
 
 type Body = Record<string, unknown>;
@@ -61,6 +62,14 @@ export const extraRoutes: Record<string, Handler> = {
   '/v1/identity/reviews/decide': async (h, s, b) => ok(200, { ...await h.identity.reviewItem(s, b), drawerUrl: identityUrl }),
   '/v1/identity/offboardings': async (h, s, b) => { const r = await h.identity.requestOffboarding(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: identityUrl }); },
   '/v1/identity/offboardings/approve': async (h, s, b) => ok(200, { ...await h.identity.approveOffboarding(s, b), drawerUrl: identityUrl }),
+  // M18-02 monthly oversight packs, public disclosures and the privileged access review.
+  '/v1/oversight/packs': async (h, s, b) => { const r = await h.oversightPacks.preparePack(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: packUrl(r.pack.id) }); },
+  '/v1/oversight/packs/decide': async (h, s, b) => { const r = await h.oversightPacks.decidePack(s, b); return ok(200, { ...r, drawerUrl: packUrl(r.pack.id) }); },
+  '/v1/oversight/disclosures': async (h, s, b) => { const r = await h.oversightPacks.prepareDisclosure(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: disclosureUrl(r.disclosure.id) }); },
+  '/v1/oversight/disclosures/decide': async (h, s, b) => { const r = await h.oversightPacks.decideDisclosure(s, b); return ok(200, { ...r, drawerUrl: disclosureUrl(r.disclosure.id) }); },
+  '/v1/oversight/disclosures/withdraw': async (h, s, b) => { const r = await h.oversightPacks.withdrawDisclosure(s, b); return ok(200, { ...r, drawerUrl: disclosureUrl(r.disclosure.id) }); },
+  '/v1/oversight/access-reviews': async (h, s, b) => { const r = await h.oversightPacks.startReview(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: packsUrl }); },
+  '/v1/oversight/access-reviews/decide': async (h, s, b) => ok(200, { ...await h.oversightPacks.decideReviewItem(s, b), drawerUrl: packsUrl }),
 };
 // Raw-body uploads (image or CSV), read by src/http.ts up to the image size limit.
 export const extraUploads: Record<string, Upload> = {
@@ -75,6 +84,9 @@ export async function extraJson(h: HospitalityServices, session: string, path: s
   if (path === '/v1/heritage/records') return await records(h).overview(session);
   if (path === '/v1/governance-automation') return await h.governanceAutomation.overview(session);
   if (path === '/v1/identity/lifecycle') return await h.identity.overview(session);
+  if (path === '/v1/oversight/packs') return await h.oversightPacks.overview(session);
+  if (path === '/v1/oversight/pack') return await h.oversightPacks.pack(session, q.get('id') ?? '');
+  if (path === '/v1/oversight/disclosure') return await h.oversightPacks.disclosure(session, q.get('id') ?? '');
   if (path === '/v1/heritage/archives/verify') return await records(h).verifyArchive(session, q.get('id'));
   return undefined;
 }
@@ -101,4 +113,12 @@ export async function extraTempleFile(h: HospitalityServices, session: string, p
 export function extraPublicPage(path: string): string | undefined {
   if (/^\/asset-tag\/[A-Za-z0-9-]{1,24}$/.test(path)) return publicTagPage();
   return undefined;
+}
+// Public reads that look up one record (no session): a published oversight disclosure as a page or as JSON. Null: not found.
+export async function extraPublicRead(h: HospitalityServices, path: string): Promise<{ type: string; body: string } | null | undefined> {
+  const page = /^\/oversight-disclosures\/([0-9a-f-]{36})$/.exec(path), json = /^\/v1\/public\/oversight-disclosures\/([0-9a-f-]{36})$/.exec(path);
+  if (!page && !json) return undefined;
+  const d = await h.oversightPacks.publicDisclosure((page ?? json)![1]);
+  if (!d) return null;
+  return page ? { type: 'text/html; charset=utf-8', body: publicDisclosurePage(d)! } : { type: 'application/json', body: JSON.stringify(d) };
 }

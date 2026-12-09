@@ -85,3 +85,27 @@ Heritage (Module 15) signals read the fund-collection store when it is configure
 - `heritage_cover_lapsed`: the last bound or renewed insurance cover ended `heritageCoverLapsedDays` (1) ago and no cover is in force.
 
 Tests: `server/test/oversight-sources.test.ts` (both sets).
+
+## Pre-GCP batch 7: M18-01 drill-downs and evidence, M18-02 packs, disclosures and privileged review
+
+**M18-01 (verified, gaps fixed).** Every count on the Ministry dashboard now links to a drill-down that returns exactly the flags it counts. Before
+this, "Escalated" linked to level 1 only (level-2 flags were missing) and "Response overdue" linked to every open flag; aging and weekly trend
+counts had no drill-down. The list accepts `escalated=yes`, `overdue=yes` (or `status=overdue`), `age=0-7|8-30|31+` and `week=<Monday>`
+(`src/oversight-views.ts`, `flagQueryKeys`). A flag read re-verifies the whole evidence hash chain and shows "Evidence chain verified" or the
+event where it breaks (`integrity` in `/v1/oversight/flag`).
+
+**M18-02 (built, rules OP-1 … OP-3 provisional, `src/oversight-packs-policy.ts`).** `src/oversight-packs.ts`, pages `/ministry/oversight/packs`:
+- Monthly pack (OP-1): one district, one ended month; counts of flags, remediation, visits, exports and per temple, no names and no free text;
+  canonical JSON sealed with SHA-256; released only by a different holder of `oversight.export.approve` under an instrument. A released pack never
+  changes; reading it re-checks the checksum and lists figures that now differ from the records (`drift`). A corrected pack supersedes it with a
+  reason and its own independent release; both stay readable.
+- Public disclosure (OP-2): drafted only from a released pack; counts above zero and below `suppressBelow` (5) become "<5"; exports and people are
+  never disclosed and per-temple counts only if the rule says so. Published after an independent approval at `/oversight-disclosures/<id>` (HTML)
+  and `/v1/public/oversight-disclosures/<id>` (JSON); withdrawable with a reason, after which the page says it was withdrawn.
+- Privileged access review (OP-3): every Ministry assignment in the district (and state level) holding `oversight.flag.act`, `.close`,
+  `oversight.export.request` or `.approve`, with its use in the window from the evidence chain; findings `many_downloads`,
+  `repeated_approvals_of_one_requester`, `unused_privilege`. Each holder is retained (a finding needs an explanation) or recommended for removal by
+  someone other than that holder; removal recommendations are listed for the commissioner. Production refuses all three as
+  `oversight_pack_rules_pending` until OP-1 … OP-3 are departmentally approved.
+
+Tests: `server/test/oversight-packs.test.ts` (5).

@@ -1,8 +1,9 @@
 // Rule families added in pre-GCP batch 7 on the shared pilot-rule path (src/pilot-rules.ts): MA (asset lifecycle, src/assets-lifecycle-policy.ts),
-// GA (governance automation, src/governance-automation-policy.ts), IA (identity lifecycle and access reviews, src/identity-lifecycle-policy.ts) and RG (temple registry identity and modules, src/registry-policy.ts).
+// GA (governance automation, src/governance-automation-policy.ts), IA (identity lifecycle and access reviews, src/identity-lifecycle-policy.ts), RG (temple registry identity and modules, src/registry-policy.ts) and OP (oversight packs, disclosures and privileged review, src/oversight-packs-policy.ts).
 import { assetLifecycleFamily } from './assets-lifecycle-policy.ts';
 import { governanceAutomationFamily } from './governance-automation-policy.ts';
 import { identityLifecycleFamily } from './identity-lifecycle-policy.ts';
+import { oversightPackFamily } from './oversight-packs-policy.ts';
 import type { RuleFamilyDef } from './rule-family.ts';
 
-export const extraFamilies: RuleFamilyDef[] = [assetLifecycleFamily, governanceAutomationFamily, identityLifecycleFamily] as unknown as RuleFamilyDef[];
+export const extraFamilies: RuleFamilyDef[] = [assetLifecycleFamily, governanceAutomationFamily, identityLifecycleFamily, oversightPackFamily] as unknown as RuleFamilyDef[];
