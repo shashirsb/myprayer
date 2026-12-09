@@ -84,6 +84,8 @@ export function supportDrawer(v: Overview, lang: StaffLang = 'en') {
       section(label(lang, 'Exports'), exports) + section(label(lang, 'Blocked sources'), blocks) + section(label(lang, 'Feedback'), feedback) + forms });
 }
 
+// Field names to plain labels: "foundAt" → "Found at" (Kannada labels for staff stay on the main screens, GR-18 draft).
+const factLabel = (k: string) => { const t = k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
 // Audit trail of one support record (allowed and refused), same markup as the case drawer.
 const recordTrail = (events: RecordView['events']) => !events ? '' : section('Audit trail (allowed and refused)', table({ caption: 'Evidence events', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-grievance-events',
   rows: events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(x.actorType === 'anonymous' ? 'devotee (public page)' : x.actor)}${x.role ? ' · ' + e(x.role) : ''} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`,
@@ -116,7 +118,7 @@ export function supportRecordDrawer(v: RecordView) {
   if (r.type === 'block' && r.status === 'proposed') actions.push(c.decideBlock ? section('Decision', form('/v1/grievances/support/blocks/decide', 'block-approve', hidden('block', id) + hidden('decision', 'approve') + reason(), 'Approve block') +
     form('/v1/grievances/support/blocks/decide', 'block-reject', hidden('block', id) + hidden('decision', 'reject') + reason(), 'Reject', true)) : '<p data-block-blocked>A second help-desk person approves a block.</p>');
   if (r.type === 'block' && r.status === 'active' && c.desk) actions.push(form('/v1/grievances/support/blocks/decide', 'block-lift', hidden('block', id) + hidden('decision', 'lift') + reason(), 'Lift block', true));
-  const facts = Object.entries(d).filter(([, x]) => x !== null && x !== undefined && typeof x !== 'object').map(([k, x]) => `<dt>${e(k)}</dt><dd>${e(String(x))}</dd>`).join('');
+  const facts = Object.entries(d).filter(([, x]) => x !== null && x !== undefined && typeof x !== 'object').map(([k, x]) => `<dt>${e(factLabel(k))}</dt><dd>${e(typeof x === 'boolean' ? (x ? 'Yes' : 'No') : String(x))}</dd>`).join('');
   return drawer({ id: 'support-record-title', title: `${r.number ?? r.type}`, subtitle: `${r.type.replace(/-/g, ' ')} · ${r.status.replace(/_/g, ' ')}`, close: supportUrl, back: supportUrl,
     body: `<dl data-support-record="${e(r.number ?? r.id)}:${e(r.type)}:${e(r.status)}"><dt>Status</dt><dd>${status('en', r.status)}</dd><dt>Recorded</dt><dd>${e(r.by ?? '')} · ${e(ist(r.at))}</dd>${facts}</dl>` +
       (r.restricted && !c.desk ? '<p class="note" data-restricted>Details are restricted to the help desk.</p>' : '') + actions.join('') + recordTrail(v.events) + `<h3>History</h3>${historyList((r as unknown as { history: never[] }).history ?? [])}` });

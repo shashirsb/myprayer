@@ -28,6 +28,8 @@ const tone = (s: string) => /^(awarded|approved|held|recorded|paid|refunded|sett
 const recordTrail = (events: RecordView['events']) => !events ? '' : section('Audit trail (allowed and refused)', table({ caption: 'Evidence events', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-estate-events',
   rows: events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(x.actor)} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`,
     x.outcome === 'allowed' ? `<span data-event-outcome="${e(x.action)}:allowed">${chip('allowed', 'ok')}</span>` : `<span data-event-outcome="${e(x.action)}:refused:${e(x.reason ?? '')}">${chip('refused: ' + (x.reason ?? ''), 'danger')}</span>`]), empty: 'No events.' }));
+// Field names to plain labels: "reserveMinor" → "Reserve", "propertyNumber" → "Property number".
+const factLabel = (k: string) => { const t = k.replace(/Minor$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
 const statusChip = (s: string) => chip(s.replace(/_/g, ' '), tone(s));
 const payFields = () => select('mode', 'Mode', estatePolicy.receiptModes) + input('reference', 'UPI, bank or cheque reference (not for cash)', 'maxlength="64" spellcheck="false"');
 const recordsTable = (caption: string, attr: string, rows: EstateRecord[]) => table({ caption, head: ['Record', 'Kind', 'Summary', 'Status'], attrs: attr,
@@ -129,7 +131,7 @@ export function recordDrawer(v: RecordView, back: string) {
       input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Resolve')));
   }
   const facts = Object.entries(d).filter(([k, v]) => !['bids', 'payments', 'history'].includes(k) && v !== null && v !== undefined && typeof v !== 'object')
-    .map(([k, v]) => `<dt>${e(k)}</dt><dd>${/Minor$/.test(k) && typeof v === 'number' ? r(v) : e(String(v))}</dd>`).join('');
+    .map(([k, v]) => `<dt>${e(factLabel(k))}</dt><dd>${/Minor$/.test(k) && typeof v === 'number' ? r(v) : e(String(v))}</dd>`).join('');
   return drawer({ id: 'estate-record-title', title: `${typeLabel[x.type] ?? x.type} ${x.number ?? ''}`, subtitle: `${x.status.replace(/_/g, ' ')}${x.synthetic ? ' · synthetic' : ''}`, close: back,
     body: `<dl data-estate-record-detail="${e(x.number ?? x.id)}:${e(x.type)}:${e(x.status)}"><dt>Status</dt><dd>${statusChip(x.status)}</dd><dt>Started</dt><dd>${e(x.by)}${x.role ? ' (' + e(x.role) + ')' : ''} · ${e(ist(x.at))}</dd>${facts}${d.winner ? `<dt>Winner</dt><dd data-auction-winner>${e(d.winner.name)} at ${r(d.winner.amountMinor)} a month</dd>` : ''}</dl>` +
       (x.leaseId ? `<p><a data-opens-drawer href="/temple/estate/leases/${e(encodeURIComponent(x.leaseId))}">Open the lease</a></p>` : x.propertyId ? `<p><a data-opens-drawer href="/temple/estate/properties/${e(encodeURIComponent(x.propertyId))}">Open the property</a></p>` : '') +
