@@ -109,8 +109,8 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
       const work = await pendingWork(temple.id, outgoing!);
       const s: Succession = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, number: await numberFor(tx, temple.id, 'SUC'), requestKey: requestKey!, kind: kind!,
         outgoing: { personId: outgoing!, accountId: accountId(out), assignmentId: held.id, role: held.role }, incoming: { personId: incoming!, accountId: accountId(inn) }, effectiveOn: effectiveOn!,
-        orderReference: orderReference!, reason: reason!, status: 'proposed', proposedBy: op.actor.personId, proposedAt: at, pendingAtProposal: work.length, version: 1, history: [entry(op.actor.personId, at, 'proposed')], ...synthetic(op) };
-      if (await tx.insert('successions', s) === 'duplicate') throw new Refusal('request_key_reused', 409);
+        orderReference: orderReference!, reason: reason!, status: 'proposed', proposedBy: op.actor.personId, proposedAt: at, pendingAtProposal: work.length, openKey: temple.id + ':' + held.id, version: 1, history: [entry(op.actor.personId, at, 'proposed')], ...synthetic(op) };
+      if (await tx.insert('successions', s) === 'duplicate') throw new Refusal((await tx.find('successions', { institution: temple.id, requestKey: requestKey! })).length ? 'request_key_reused' : 'succession_pending', 409);
       await tx.append(event(op, 'allowed', place, s.id, { successionNumber: s.number, outgoing: outgoing!, incoming: incoming!, role: held.role, effectiveOn: effectiveOn!, orderReference: redactText(orderReference!), pendingWork: work.length }));
       return { succession: s, replayed: false };
     });
@@ -135,7 +135,7 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
       if (s.status !== 'proposed') throw new Refusal('succession_not_proposed', 409, { status: s.status });
       const at = tx.now().toISOString();
       const decision = { by: op.actor.personId, at, outcome, note: note!, authorityReference: authority?.authorityReference ?? '' };
-      if (!await tx.update('successions', s.id, { version: s.version }, { status: outcome, decision, version: s.version + 1, history: [...s.history, entry(op.actor.personId, at, outcome)] })) throw new Refusal('succession_changed', 409);
+      if (!await tx.update('successions', s.id, { version: s.version }, { status: outcome, decision, version: s.version + 1, history: [...s.history, entry(op.actor.personId, at, outcome)] }, outcome === 'rejected' ? ['openKey'] : undefined)) throw new Refusal('succession_changed', 409);
       await tx.append(event(op, 'allowed', place, s.id, { successionNumber: s.number, outcome, proposedBy: s.proposedBy, authorityReference: redactText(decision.authorityReference) }));
       return { succession: { ...s, status: outcome, decision } };
     });
@@ -191,7 +191,7 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
     return guarded(op, place, s.id, async tx => {
       const fresh = (await tx.get('successions', s.id))!;
       const applied = { by, at, successorAssignmentId: successorId, outgoingEnded: st.endOutgoingAssignment, moved, manual: manual.length };
-      if (!await tx.update('successions', s.id, { version: fresh.version, status: 'approved' }, { status: 'applied', applied, manual, version: fresh.version + 1, history: [...fresh.history, entry(by, at, 'applied')] })) throw new Refusal('succession_changed', 409);
+      if (!await tx.update('successions', s.id, { version: fresh.version, status: 'approved' }, { status: 'applied', applied, manual, version: fresh.version + 1, history: [...fresh.history, entry(by, at, 'applied')] }, ['openKey'])) throw new Refusal('succession_changed', 409);
       await tx.append(event(op, 'allowed', place, s.id, { successionNumber: s.number, outgoing: s.outgoing.personId, incoming: s.incoming.personId, successorAssignment: successorId, outgoingEnded: st.endOutgoingAssignment,
         moved: Object.values(moved).reduce((n, x) => n + x, 0), manual: manual.length }));
       return { succession: { ...fresh, status: 'applied' as const, applied, manual }, replayed: false };
@@ -265,8 +265,8 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
       if ((await tx.find('accessReviews', { institution: temple.id })).some(r => r.status === 'open')) throw new Refusal('review_already_open', 409);
       const at = tx.now().toISOString();
       const r: AccessReview = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, number: await numberFor(tx, temple.id, 'AR'), requestKey, startedBy: op.actor.personId, startedAt: at,
-        dueOn: addDays(istDay(op.at), 14), status: 'open', items, version: 1, ...synthetic(op) };
-      if (await tx.insert('accessReviews', r) === 'duplicate') throw new Refusal('request_key_reused', 409);
+        dueOn: addDays(istDay(op.at), 14), status: 'open', openKey: temple.id, items, version: 1, ...synthetic(op) };
+      if (await tx.insert('accessReviews', r) === 'duplicate') throw new Refusal((await tx.find('accessReviews', { institution: temple.id, requestKey })).length ? 'request_key_reused' : 'review_already_open', 409);
       await tx.append(event(op, 'allowed', place, r.id, { reviewNumber: r.number, items: items.length, conflicts: items.filter(i => i.conflicts.length).length }));
       return { review: r, replayed: false };
     });
@@ -289,13 +289,13 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
       if (outcome === 'end') {
         const o: Offboarding = { id: randomUUID(), institution: r.institution, jurisdiction: r.jurisdiction, number: await numberFor(tx, r.institution, 'OFB'), requestKey: 'review-' + r.id.slice(0, 8) + '-' + item.ref,
           accountId: item.accountId, personId: item.personId, assignmentId: item.assignmentId, role: item.role, reason: 'offboarding', note: 'Access review ' + r.number + ': ' + reason!, requestedBy: op.actor.personId, requestedAt: at,
-          approvals: [], needed: st.offboardingApprovals, status: 'pending', source: { reviewId: r.id, item: item.ref }, version: 1, ...synthetic(op) };
+          approvals: [], needed: st.offboardingApprovals, status: 'pending', source: { reviewId: r.id, item: item.ref }, openKey: r.institution + ':' + item.assignmentId, version: 1, ...synthetic(op) };
         if (await tx.insert('offboardings', o) === 'duplicate') throw new Refusal('offboarding_pending', 409);
         offboardingId = o.id;
       }
       const items = fresh.items.map(i => i.ref === item.ref ? { ...i, decision: { outcome, by: op.actor.personId, at, reason: reason!, ...(offboardingId ? { offboardingId } : {}) } } : i);
       const done = items.every(i => i.decision);
-      if (!await tx.update('accessReviews', r.id, { version: fresh.version }, { items, version: fresh.version + 1, ...(done ? { status: 'completed', completedAt: at } : {}) })) throw new Refusal('review_changed', 409);
+      if (!await tx.update('accessReviews', r.id, { version: fresh.version }, { items, version: fresh.version + 1, ...(done ? { status: 'completed', completedAt: at } : {}) }, done ? ['openKey'] : undefined)) throw new Refusal('review_changed', 409);
       await tx.append(event(op, 'allowed', place, r.id, { reviewNumber: r.number, item: item.ref, subject: item.personId, role: item.role, outcome, conflicts: item.conflicts.length, ...(offboardingId ? { offboarding: offboardingId } : {}) }));
       return { review: { ...fresh, items, status: done ? 'completed' as const : fresh.status }, offboardingId: offboardingId ?? null };
     });
@@ -321,8 +321,8 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
       if ((await tx.find('offboardings', { institution: temple.id, assignmentId })).some(o => o.status === 'pending')) throw new Refusal('offboarding_pending', 409);
       const at = tx.now().toISOString();
       const o: Offboarding = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, number: await numberFor(tx, temple.id, 'OFB'), requestKey: requestKey!, accountId: accountId(acct), personId: person, assignmentId, role: held.role,
-        reason: reason!, note: note!, requestedBy: op.actor.personId, requestedAt: at, approvals: [], needed: st.offboardingApprovals, status: 'pending', version: 1, ...synthetic(op) };
-      if (await tx.insert('offboardings', o) === 'duplicate') throw new Refusal('request_key_reused', 409);
+        reason: reason!, note: note!, requestedBy: op.actor.personId, requestedAt: at, approvals: [], needed: st.offboardingApprovals, status: 'pending', openKey: temple.id + ':' + assignmentId, version: 1, ...synthetic(op) };
+      if (await tx.insert('offboardings', o) === 'duplicate') throw new Refusal((await tx.find('offboardings', { institution: temple.id, requestKey: requestKey! })).length ? 'request_key_reused' : 'offboarding_pending', 409);
       await tx.append(event(op, 'allowed', place, o.id, { offboardingNumber: o.number, subject: person, role: held.role, reason: reason!, approvalsNeeded: o.needed }));
       return { offboarding: o, replayed: false };
     });
@@ -346,7 +346,7 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
       const at = tx.now().toISOString();
       const approvals = [...fresh.approvals, { by: op.actor.personId, at, note: note!, decision }];
       const set = decision === 'reject' ? { status: 'rejected' as const, approvals } : { approvals };
-      if (!await tx.update('offboardings', o.id, { version: fresh.version, status: 'pending' }, { ...set, version: fresh.version + 1 })) throw new Refusal('offboarding_changed', 409);
+      if (!await tx.update('offboardings', o.id, { version: fresh.version, status: 'pending' }, { ...set, version: fresh.version + 1 }, decision === 'reject' ? ['openKey'] : undefined)) throw new Refusal('offboarding_changed', 409);
       await tx.append(event(op, 'allowed', place, o.id, { offboardingNumber: o.number, decision, approvals: approvals.length, needed: o.needed, subject: o.personId }));
       return { ...fresh, ...set, version: fresh.version + 1 };
     });
@@ -360,8 +360,9 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
     if (!access.endAssignmentByDecision || !await access.endAssignmentByDecision(o.accountId, o.assignmentId, op.actor.personId, 'offboarding:' + o.number, st.offboardEndsSessions)) return refuse(op, 'lifecycle_unavailable', 503, place, o.id);
     return guarded(op, place, o.id, async tx => {
       const fresh = (await tx.get('offboardings', o.id))!;
+      if (fresh.status === 'applied') return fresh;                       // applied once, however many approvals race to the threshold
       const at = tx.now().toISOString();
-      await tx.update('offboardings', o.id, { version: fresh.version }, { status: 'applied', appliedAt: at, version: fresh.version + 1 });
+      if (!await tx.update('offboardings', o.id, { version: fresh.version, status: 'pending' }, { status: 'applied', appliedAt: at, version: fresh.version + 1 }, ['openKey'])) throw new Refusal('offboarding_changed', 409);
       await tx.append({ ...event(op, 'allowed', place, o.id, { offboardingNumber: o.number, subject: o.personId, assignment: o.assignmentId, sessionsEnded: st.offboardEndsSessions }), action: 'identity.offboarding.apply' });
       return { ...fresh, status: 'applied' as const, appliedAt: at };
     });

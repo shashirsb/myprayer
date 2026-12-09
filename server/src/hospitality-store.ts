@@ -1043,7 +1043,7 @@ export type PayrollTransmission = {
 // Oversight packs, disclosures and privileged review (M18-02; pre-GCP batch 7; src/oversight-packs.ts).
 type OvDecision = { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string };
 export type OvPack = {
-  id: string; number: string; seq: number; stateScope: string; scopeJurisdiction: string; month: string; requestKey: string; monthKey?: string;
+  id: string; number: string; seq: number; stateScope: string; scopeJurisdiction: string; month: string; requestKey: string; monthKey?: string; prepKey?: string;
   status: 'prepared' | 'released' | 'rejected' | 'superseded'; preparedBy: string; preparedRole: string; preparedAt: string; sections: string[];
   content: string; sha256: string; bytes: number; decision?: OvDecision; supersedes?: { packId: string; number: string; reason: string }; supersededBy?: string;
   version: number; history: HistoryEntry[]; synthetic?: boolean;
@@ -1054,7 +1054,7 @@ export type OvDisclosure = {
   decision?: OvDecision; publishedAt?: string; withdrawn?: { by: string; at: string; note: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 export type OvAccessReview = {
-  id: string; number: string; seq: number; stateScope: string; scopeJurisdiction: string; requestKey: string; windowFrom: string; windowTo: string; dueOn: string;
+  id: string; number: string; seq: number; stateScope: string; scopeJurisdiction: string; requestKey: string; openKey?: string; windowFrom: string; windowTo: string; dueOn: string;
   status: 'open' | 'completed'; startedBy: string; startedRole: string; startedAt: string; completedAt?: string;
   items: { ref: string; personId: string; roles: string[]; privileges: string[]; usage: Record<string, number>; findings: string[];
     decision?: { outcome: 'retain' | 'removal_recommended'; by: string; role: string; at: string; note: string } }[];
@@ -1087,17 +1087,17 @@ export type Succession = {
   status: 'proposed' | 'approved' | 'rejected' | 'applied'; proposedBy: string; proposedAt: string; pendingAtProposal: number;
   decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference: string };
   applied?: { by: string; at: string; successorAssignmentId: string; outgoingEnded: boolean; moved: Record<string, number>; manual: number };
-  manual?: { kind: string; id: string; number: string; reason: string }[]; version: number; history: HistoryEntry[]; synthetic?: boolean;
+  manual?: { kind: string; id: string; number: string; reason: string }[]; openKey?: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 export type AccessReview = {
   id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; startedBy: string; startedAt: string; dueOn: string; status: 'open' | 'completed'; completedAt?: string;
   items: { ref: string; accountId: string; personId: string; assignmentId: string; role: string; privileged: string[]; conflicts: string[]; decision?: { outcome: 'keep' | 'end'; by: string; at: string; reason: string; offboardingId?: string } }[];
-  version: number; synthetic?: boolean;
+  openKey?: string; version: number; synthetic?: boolean;
 };
 export type Offboarding = {
   id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; accountId: string; personId: string; assignmentId: string; role: string; reason: string; note: string;
   requestedBy: string; requestedAt: string; approvals: { by: string; at: string; note: string; decision: 'approve' | 'reject' }[]; needed: number; status: 'pending' | 'applied' | 'rejected'; appliedAt?: string;
-  source?: { reviewId: string; item: string }; version: number; synthetic?: boolean;
+  source?: { reviewId: string; item: string }; openKey?: string; version: number; synthetic?: boolean;
 };
 
 export type Kinds = {
@@ -1348,12 +1348,12 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   govActualMaps: [['key']],
   govMartRuns: [['id']],
   payrollTransmissions: [['id'], ['payrollId']],
-  successions: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
-  accessReviews: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
-  offboardings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
-  ovPacks: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey'], ['monthKey']],
+  successions: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
+  accessReviews: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
+  offboardings: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
+  ovPacks: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey'], ['monthKey'], ['prepKey']],
   ovDisclosures: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey']],
-  ovAccessReviews: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey']],
+  ovAccessReviews: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey'], ['openKey']],
   moduleRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
   moduleImpacts: [['id'], ['changeId', 'kind']],
   templeProfiles: [['id'], ['institution', 'version'], ['institution', 'requestKey'], ['openKey']],

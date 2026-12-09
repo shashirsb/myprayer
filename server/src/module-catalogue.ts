@@ -76,7 +76,12 @@ export function makeModuleGuard(options: { production?: boolean }) {
     const s = rg.settings as RegistrySettings, edges = edgesOf(s), today = istDay(tx.now());
     if (change.to === 'active') {
       const missing: string[] = [];
-      for (const [, needs] of edges.filter(([m]) => m === change.module)) if (await stateOf(tx, temple, needs) !== 'active') missing.push(needs);
+      // A dependency that is a module is fenced (written) here, so a concurrent suspension of it conflicts with this activation instead of
+      // committing beside it; ticketing lives in the registry store and is only read.
+      for (const [, needs] of edges.filter(([m]) => m === change.module)) {
+        if (needs === 'ticketing') { if (temple.ticketing.state !== 'active') missing.push(needs); continue; }
+        if (!await tx.update('modules', moduleKey(temple.id, needs as HospitalityModule), { state: 'active' }, { fencedAt: tx.now().toISOString() } as never)) missing.push(needs);
+      }
       if (missing.length) throw new Refusal('module_dependency_inactive', 409, { needs: missing.join(',') });
       if (change.from === 'suspended') {
         // Reactivation: what fell inside the suspension is listed for follow-up.

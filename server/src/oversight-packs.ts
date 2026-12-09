@@ -134,7 +134,7 @@ export function makeOversightPacks(ctx: OversightContext) {
     if (s.disclosureShowsTemples && content.temples) figures.temples = (content.temples as Record<string, unknown>[]).map(({ temple, name, ...n }) => ({ temple, name, ...mask(n) as object }));
     return { figures, suppressed };
   }
-  const packView = (x: OvPack, withContent = false) => { const { content, monthKey: _k, ...rest } = x; return { ...rest, ...(withContent ? { figures: JSON.parse(content) } : {}) }; };
+  const packView = (x: OvPack, withContent = false) => { const { content, monthKey: _k, prepKey: _p, ...rest } = x; return { ...rest, ...(withContent ? { figures: JSON.parse(content) } : {}) }; };
   const disclosureView = (x: OvDisclosure, withContent = false) => { const { content, ...rest } = x; return { ...rest, ...(withContent ? { figures: JSON.parse(content) } : {}) }; };
   const packFacts = (x: OvPack) => ({ pack: x.id, packNumber: x.number, month: x.month, district: x.scopeJurisdiction, sha256: x.sha256 });
 
@@ -191,9 +191,10 @@ export function makeOversightPacks(ctx: OversightContext) {
         if (open.length) throw new Refusal('pack_in_preparation', 409, { pack: open[0].number });
         const at = tx.now().toISOString(), { seq, number } = await numberFor(tx, d.stateScope, d.jurisdiction, 'PACK');
         const x: OvPack = { id: randomUUID(), number, seq, stateScope: d.stateScope, scopeJurisdiction: d.jurisdiction, month, requestKey, ...(supersedes ? {} : { monthKey: [d.stateScope, d.jurisdiction, month].join(':') }),
+          prepKey: [d.stateScope, d.jurisdiction, month].join(':'),
           status: 'prepared', preparedBy: op.actor.personId, preparedRole: role(op), preparedAt: at, sections: s.packSections, content, sha256: sha(content), bytes: Buffer.byteLength(content),
           ...(supersedes ? { supersedes: { packId: supersedes.id, number: supersedes.number, reason: reason! } } : {}), version: 1, history: [entry(op.actor.personId, at, 'prepared')], ...synthetic(op) };
-        if (await tx.insert('ovPacks', x) === 'duplicate') throw new Refusal('pack_exists', 409, { month });
+        if (await tx.insert('ovPacks', x) === 'duplicate') throw new Refusal(supersedes ? 'pack_in_preparation' : 'pack_exists', 409, { month });
         await tx.append(event(op, 'allowed', place(x), x.id, { ...packFacts(x), bytes: x.bytes, supersedes: supersedes?.number ?? '' }));
         return { pack: packView(x, true), replayed: false };
       });
@@ -217,8 +218,8 @@ export function makeOversightPacks(ctx: OversightContext) {
           const old = (await tx.get('ovPacks', x.supersedes.packId))!;
           if (old.status !== 'released') throw new Refusal('pack_not_released', 409);
           await bump(tx, 'ovPacks', old, { status: 'superseded', supersededBy: x.id }, entry(op.actor.personId, at, 'superseded', { by: x.number }), ['monthKey']);
-          next = await bump(tx, 'ovPacks', x, { status: 'released', decision, monthKey: old.monthKey }, entry(op.actor.personId, at, 'released'));
-        } else next = await bump(tx, 'ovPacks', x, { status: outcome === 'approved' ? 'released' : 'rejected', decision }, entry(op.actor.personId, at, outcome!), outcome === 'rejected' ? ['monthKey'] : undefined);
+          next = await bump(tx, 'ovPacks', x, { status: 'released', decision, monthKey: old.monthKey }, entry(op.actor.personId, at, 'released'), ['prepKey']);
+        } else next = await bump(tx, 'ovPacks', x, { status: outcome === 'approved' ? 'released' : 'rejected', decision }, entry(op.actor.personId, at, outcome!), outcome === 'rejected' ? ['monthKey', 'prepKey'] : ['prepKey']);
         await tx.append(event(op, 'allowed', place(x), x.id, { ...packFacts(x), outcome: outcome!, preparedBy: x.preparedBy, noteChars: note!.length }, 'oversight.pack.' + (outcome === 'approved' ? 'release' : 'reject')));
         return { pack: packView(next), replayed: false };
       });
@@ -331,9 +332,9 @@ export function makeOversightPacks(ctx: OversightContext) {
         if (seen) { if (seen.startedBy !== op.actor.personId || seen.scopeJurisdiction !== d.jurisdiction) throw new Refusal('request_key_reused', 409); return { review: seen, replayed: true }; }
         if ((await tx.find('ovAccessReviews', { stateScope: d.stateScope, status: 'open' })).some(x => x.scopeJurisdiction === d.jurisdiction)) throw new Refusal('review_already_open', 409);
         const at = tx.now().toISOString(), { seq, number } = await numberFor(tx, d.stateScope, d.jurisdiction, 'PRV');
-        const x: OvAccessReview = { id: randomUUID(), number, seq, stateScope: d.stateScope, scopeJurisdiction: d.jurisdiction, requestKey, windowFrom, windowTo: today, dueOn: addDays(today, 14), status: items.length ? 'open' : 'completed',
+        const x: OvAccessReview = { id: randomUUID(), number, seq, stateScope: d.stateScope, scopeJurisdiction: d.jurisdiction, requestKey, ...(items.length ? { openKey: d.stateScope + ':' + d.jurisdiction } : {}), windowFrom, windowTo: today, dueOn: addDays(today, 14), status: items.length ? 'open' : 'completed',
           startedBy: op.actor.personId, startedRole: role(op), startedAt: at, ...(items.length ? {} : { completedAt: at }), items, version: 1, history: [entry(op.actor.personId, at, 'started', { holders: items.length })], ...synthetic(op) };
-        await tx.insert('ovAccessReviews', x);
+        if (await tx.insert('ovAccessReviews', x) === 'duplicate') throw new Refusal('review_already_open', 409);
         await tx.append(event(op, 'allowed', ministryPlace(d), x.id, { review: x.id, reviewNumber: number, district: d.jurisdiction, holders: items.length, findings: items.reduce((n, i) => n + i.findings.length, 0) }));
         return { review: x, replayed: false };
       });
@@ -357,7 +358,7 @@ export function makeOversightPacks(ctx: OversightContext) {
         const at = tx.now().toISOString();
         const items = x.items.map(i => i.ref === item.ref ? { ...i, decision: { outcome: outcome!, by: op.actor.personId, role: role(op), at, note: note! } } : i);
         const done = items.every(i => !!i.decision);
-        const next = await bump(tx, 'ovAccessReviews', x, { items, ...(done ? { status: 'completed', completedAt: at } : {}) }, entry(op.actor.personId, at, outcome!, { item: item.ref }));
+        const next = await bump(tx, 'ovAccessReviews', x, { items, ...(done ? { status: 'completed', completedAt: at } : {}) }, entry(op.actor.personId, at, outcome!, { item: item.ref }), done ? ['openKey'] : undefined);
         await tx.append(event(op, 'allowed', place(x), x.id, { review: x.id, reviewNumber: x.number, item: item.ref, outcome: outcome!, findings: item.findings.length, completed: done }));
         return { review: next, replayed: false };
       });
