@@ -9,6 +9,7 @@ import type { TicketClosures } from './ticket-closures.ts';
 import type { TicketWaitlistService } from './ticket-waitlist.ts';
 import type { QueueTokens } from './queue-tokens.ts';
 import type { ReceiptTemplates } from './receipt-templates.ts';
+import type { OnlineGiving } from './online-giving.ts';
 import { assistanceLabels, closureCauseLabels, entitlementLabels, languageLabels, templateKindLabels } from './devotee-services-policy.ts';
 import type { RuleSource } from './rituals-policy.ts';
 
@@ -31,6 +32,7 @@ export function devoteeHubPage(templeName: string) {
     ['/temple/devotee/waitlist', 'Waitlist', 'Devotees waiting for places in full slots; offers in order, assisted first (M03-04).'],
     ['/temple/devotee/queue?area=tickets', 'Counter queue tokens', 'Issue and call tokens, assisted lane first; public call-out display (M03-04, M14-01).'],
     ['/temple/devotee/templates', 'Receipt templates', 'Header and footer lines of tickets, donation receipts, room slips and coupons; preview and approval (M04-01).'],
+    ['/temple/devotee/giving', 'Online giving, pledges, endowments, sponsorships', 'E-hundi and designated gifts with receipts, pledges in parts, endowments with obligations, sponsorship dates (M05-01).'],
     ['/temple/devotee/closures', 'Emergency closure', 'Close ticketing for a period with a second person\'s confirmation; slots close, holds release, paid bookings are refunded (M03-03).'],
     ['/temple/devotee/revisions', 'Offering revisions and re-reviews', 'Propose a change to an approved local offering, answer a Ministry re-review request (M03-02).'],
   ];
@@ -160,4 +162,29 @@ export function templatePage(templeName: string, p: TemplatePreview, v: Template
     body: `<p>Status: <span data-template-status="${e(t.label)}:${e(t.status)}">${e(t.status)}</span> · drafted by ${e(t.draftedBy)} · ${e(t.reason)}</p>` +
       `<div class="preview-pair"><figure data-preview="template" data-bytes="${p.bytes}" data-sha="${e(p.sha256)}"><figcaption>With this version (ESC/POS ${p.bytes} bytes, sample data)</figcaption>${p.svg}</figure>` +
       `<figure data-preview="built-in"><figcaption>Built-in wording</figcaption>${p.builtInSvg}</figure></div>` + decide + withdraw });
+}
+
+type GivingView = Awaited<ReturnType<OnlineGiving['templeView']>>;
+export function givingStaffPage(templeName: string, v: GivingView) {
+  const intents = table({ caption: 'Online gifts', attrs: 'data-gifts', head: ['Request', 'Purpose', 'Fund', 'Amount', 'Donor', 'Status', 'Receipt'], numeric: [3],
+    rows: v.intents.map(g => [e(g.number), e(g.purpose), e(g.fund), money(g.amountMinor), e(g.donorMasked), `<span data-gift-status="${e(g.number)}:${e(g.status)}">${chip(g.status.replace('_', ' '), g.status === 'paid' ? 'ok' : g.status === 'awaiting_payment' ? 'warn' : 'neutral')}</span>`, e(g.receiptNumber ?? '—')]), empty: 'No online gifts yet.' });
+  const pledges = table({ caption: 'Pledges', attrs: 'data-pledges', head: ['Pledge', 'Fund', 'Total', 'Parts paid', 'Status', 'Donor'], numeric: [2],
+    rows: v.pledges.map(p => [e(p.number), e(p.fund), money(p.totalMinor), `${p.schedule.filter(x => x.status === 'paid').length} of ${p.schedule.length}`, `${chip(p.status, p.status === 'completed' ? 'ok' : 'neutral')}${p.overdue ? ' ' + chip('part overdue', 'warn') : ''}`, e(p.donorMasked)]), empty: 'No pledges.' });
+  const endowmentRows = v.endowments.map(x => {
+    const acts: string[] = [];
+    if (x.status === 'proposed' && v.canAccept) acts.push(x.proposedBy === v.personId ? '<p>You recorded this endowment; a second person accepts it.</p>' : staffForm('endowment-decide', '/v1/giving/endowments/decide', hidden('endowment', x.id) + '<label>Decision <select name="decision"><option value="accept">Accept</option><option value="reject">Reject</option></select></label>' + reasonField(), 'Record decision'));
+    if (x.status === 'accepted' && v.simulator) acts.push(staffForm('endowment-pay', '/v1/giving/endowments/pay', hidden('endowment', x.id), 'Receive corpus (simulated)'));
+    if (x.status === 'funded' && v.canPropose) acts.push(staffForm('endowment-perform', '/v1/giving/endowments/perform', hidden('endowment', x.id) + input('Performed on', 'on', 'type="date" required') + input('Note', 'note', 'required minlength="5" maxlength="200"'), 'Record performance'));
+    return [e(x.number), money(x.corpusMinor), `${e(x.obligation.text)}<br><span class="muted">every ${e(x.obligation.every)}${x.obligation.month ? ' on ' + x.obligation.day + '/' + x.obligation.month : ' on day ' + x.obligation.day}</span>`,
+      `<span data-endowment-status="${e(x.number)}:${e(x.status)}">${chip(x.status, x.status === 'funded' ? 'ok' : 'neutral')}</span>${x.receiptNumber ? '<br>' + e(x.receiptNumber) : ''}`, String(x.performances.length), acts.join('')];
+  });
+  const endowments = table({ caption: 'Endowments', attrs: 'data-endowments', head: ['Endowment', 'Corpus', 'Obligation', 'Status', 'Performed', ''], numeric: [1], rows: endowmentRows, empty: 'No endowments.' });
+  const propose = v.canPropose && v.funds.length ? `<h3>Record an endowment</h3><p class="hint">Corpus at least ₹${v.settings.endowmentMinRupees}. A second person accepts it before the corpus is received.</p>` +
+    staffForm('endowment-propose', '/v1/giving/endowments/propose', key('end') + `<label>Fund <select name="fund">${v.funds.map(f => `<option value="${e(f.id)}">${e(f.name)}</option>`).join('')}</select></label>` +
+      input('Corpus (rupees)', 'corpus', `type="number" min="${v.settings.endowmentMinRupees}" required`) + input('Donor name', 'donorName', 'required minlength="2" maxlength="80"') +
+      input('Obligation', 'obligation', 'required minlength="5" maxlength="200"') + '<label>Every <select name="every"><option value="year">Year</option><option value="month">Month</option></select></label>' +
+      input('Day', 'day', 'type="number" min="1" max="28" required') + input('Month (yearly)', 'month', 'type="number" min="1" max="12"'), 'Record endowment') : '';
+  const sponsorships = table({ caption: 'Sponsorships', attrs: 'data-sponsorships', head: ['Sponsorship', 'Kind', 'Date', 'Amount', 'Status', 'Donor'], numeric: [3],
+    rows: v.sponsorships.map(x => [e(x.number), e(x.kind), e(x.on), money(x.amountMinor), `<span data-sponsorship-status="${e(x.number)}:${e(x.status)}">${chip(x.status.replace('_', ' '), x.status === 'confirmed' ? 'ok' : 'neutral')}</span>`, e(x.donorMasked)]), empty: 'No sponsorships.' });
+  return panel({ id: 'page-title', title: 'Online giving', subtitle: templeName, close: '/temple/devotee', body: ruleNote(v.sources, ['DS-7']) + intents + pledges + endowments + propose + sponsorships });
 }

@@ -78,3 +78,28 @@ export function queueDisplayPage(d: Display) {
     `<p data-waiting="${d.waiting.general}:${d.waiting.assisted}">Waiting: ${d.waiting.general} general${d.waiting.nextGeneral ? ' (next ' + e(d.waiting.nextGeneral) + ')' : ''}, ${d.waiting.assisted} assisted${d.waiting.nextAssisted ? ' (next ' + e(d.waiting.nextAssisted) + ')' : ''}.` +
     (d.priority ? ' Assisted tokens (A-) are called first.' : '') + '</p><p class="note">The display shows token numbers only.</p>', 5);
 }
+
+// M05-01: the temple's public giving page: e-hundi and designated funds, pledges and sponsorships, paid through the local simulator.
+type GivingInfo = { temple: { registryCode: string; name: string }; open: boolean; funds: { id: string; name: string; kind: string }[];
+  rules: { minRupees: number; maxRupees: number; pledgeMaxInstalments: number; policy: string }; sponsorshipKinds: { kind: string; label: string }[]; taken: { kind: string; on: string }[]; simulator: boolean };
+export function givingPage(g: GivingInfo) {
+  const base = `/v1/public/temples/${encodeURIComponent(g.temple.registryCode)}/giving`;
+  const fundSelect = `<label>Fund <select name="fund">${g.funds.map(f => `<option value="${e(f.id)}">${e(f.name)}</option>`).join('')}</select></label>`;
+  const donor = field('Your name (printed masked on lists)', 'name', 'maxlength="80" autocomplete="name"') + '<p class="check"><label><input type="checkbox" name="anonymous"> Give anonymously</label></p>';
+  const amount = (label: string, name = 'amount') => field(`${label} (₹${g.rules.minRupees} to ₹${g.rules.maxRupees})`, name, `type="number" min="${g.rules.minRupees}" max="${g.rules.maxRupees}" required data-number`);
+  const phone = field('Mobile number', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"');
+  const give = publicForm('give', base + '/give', hiddenField('requestKey') + fundSelect + amount('Amount in rupees') + donor, 'Give');
+  const pledge = publicForm('pledge', base + '/pledge', hiddenField('requestKey') + fundSelect + amount('Total promised', 'total') +
+    field(`Monthly parts (2 to ${g.rules.pledgeMaxInstalments})`, 'instalments', `type="number" min="2" max="${g.rules.pledgeMaxInstalments}" value="3" data-number`) + phone + donor, 'Make a pledge', '[data-pledged]');
+  const pledgePay = publicForm('pledge-pay', base + '/pledge-pay', field('Pledge number', 'number', 'required autocomplete="off"') + phone + donor, 'Pay the next part');
+  const sponsor = g.sponsorshipKinds.length ? publicForm('sponsor', base + '/sponsor', hiddenField('requestKey') +
+    `<label>Sponsorship <select name="kind">${g.sponsorshipKinds.map(k => `<option value="${e(k.kind)}">${e(k.label)}</option>`).join('')}</select></label>` +
+    field('Date', 'on', 'type="date" required') + amount('Amount in rupees') + phone + donor, 'Book the sponsorship') +
+    (g.taken.length ? `<p class="hint" data-taken>Dates already taken: ${g.taken.map(t => e(t.kind + ' ' + t.on)).join(', ')}</p>` : '') : '';
+  const pay = g.simulator ? publicForm('giving-pay', base + '/pay', hiddenField('intent') + '<p class="hint">Local payment simulator (no money moves).</p>', 'Pay (simulated)') : '';
+  const status = publicForm('giving-status', base + '/status', hiddenField('intent'), 'Refresh status');
+  const pilotNote = g.rules.policy === 'approved' ? '' : '<p class="note" data-policy-note>Pilot version: the amounts and kinds shown are proposals awaiting departmental approval (rule DS-7). Payments are simulated; no money moves.</p>';
+  return publicShell('Give online', g.temple.name, pilotNote + (g.open ? `<section><h2>Give to a fund</h2>${give}<div data-result hidden></div>${pay}${status}</section>` +
+    `<section><h2>Pledge in monthly parts</h2>${pledge}<div data-pledged hidden></div>${pledgePay}</section>` + (sponsor ? `<section><h2>Sponsor</h2>${sponsor}</section>` : '')
+    : '<p class="banner" data-closed>Online giving is not open at this temple right now. Please give at the counter.</p>'));
+}

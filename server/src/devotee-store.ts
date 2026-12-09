@@ -87,3 +87,35 @@ export type ReceiptTemplate = {
   draftedBy: string; draftedAt: string; previewedBy?: string[]; decision?: { outcome: 'approved' | 'rejected'; by: string; at: string; reason: string };
   rev: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };
+
+// ---------------- M05-01 online giving, pledges, endowments, sponsorship (src/online-giving.ts) ----------------
+// One payment request for a gift ({registry code}/GIV/000001): e-hundi or designated giving, a pledge instalment, an endowment corpus or a
+// sponsorship. A captured synthetic payment issues the fund-collection donation receipt (src/funds.ts issueSystemDonation). The donor name
+// is held only until the receipt is issued (then it lives in the fund's donor details); the mobile number only as a keyed digest.
+export type GivingIntent = {
+  id: string; institution: string; jurisdiction?: string; registryCode: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  purpose: 'ehundi' | 'pledge' | 'endowment' | 'sponsorship'; fund: string; amountMinor: number; donorKind: 'named' | 'anonymous'; donorName?: string; donorMasked: string;
+  contactDigest?: string; status: 'awaiting_payment' | 'paid' | 'failed' | 'expired'; live?: true; expiresAt: string; paidAt?: string; receiptId?: string; receiptNumber?: string; error?: string;
+  pledgeId?: string; instalment?: number; endowmentId?: string; sponsorshipId?: string; createdBy: string; createdAt: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+// A promise to give `totalMinor` in `instalments` monthly parts ({registry code}/PLG/000001); each paid part has its own receipt.
+export type GivingPledge = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; fund: string; totalMinor: number; donorMasked: string; donorKind: 'named' | 'anonymous';
+  contactDigest?: string; schedule: { n: number; amountMinor: number; dueOn: string; status: 'due' | 'paid'; receiptNumber?: string; intentId?: string }[];
+  status: 'active' | 'completed' | 'cancelled'; createdBy: string; createdAt: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+// An endowment ({registry code}/END/000001): a corpus at or above DS-7 endowmentMinRupees given to a fund with an obligation the temple
+// performs from it (yearly on a date, or monthly on a day). Recorded by the executive officer, accepted by a second person, funded by a
+// payment, then each performance of the obligation is recorded.
+export type Endowment = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; fund: string; corpusMinor: number; donorMasked: string;
+  donorName?: string; obligation: { text: string; every: 'year' | 'month'; month?: number; day: number }; status: 'proposed' | 'accepted' | 'rejected' | 'funded';
+  proposedBy: string; proposedAt: string; decidedBy?: string; decidedAt?: string; decisionReason?: string; intentId?: string; receiptNumber?: string;
+  performances: { on: string; by: string; note: string; at: string }[]; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+// A sponsorship of one DS-7 kind for one date ({registry code}/SPN/000001). One live sponsorship per kind and date; confirmed on payment.
+export type Sponsorship = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; kind: string; on: string; fund: string; amountMinor: number;
+  donorMasked: string; contactDigest?: string; status: 'awaiting_payment' | 'confirmed' | 'lapsed'; live?: true; intentId: string; receiptNumber?: string;
+  createdBy: string; createdAt: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};

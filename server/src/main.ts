@@ -198,6 +198,9 @@ async function launch() {
       tillPolicies: policies, ...(refundStore ? { ticketLedger: (institution: string, from: string, to: string) => refundStore.ledger(institution, from, to) } : {}),
       catalogueWrite: ticketingStore,
       // Pre-GCP batch 6 (M03-01/03/04): public and assisted booking, closures and waitlists over the same slot inventory (only where bookings exist).
+      // Pre-GCP batch 6 (M05-01): online gifts issue fund-collection receipts (only where fund collection is enabled).
+      ...(funds ? { giving: { funds: (id: string) => funds.donations.core.policy(id)?.funds ?? [], moduleActive: async (id: string) => (await funds.donations.module(id)).state === 'active',
+        issue: (input: Parameters<typeof funds.donations.issueSystemDonation>[0], evidence: Parameters<typeof funds.donations.issueSystemDonation>[1]) => funds.donations.issueSystemDonation(input, evidence) } } : {}),
       ...(bookings && bookingStore ? { tickets: { slots: slotStore, expireDue: (filter: { slotId?: string }) => slots.expireDue(filter), items: ticketingStore, definition: (id: string) => offeringStore.definition(id), bookings, bookingStore, ...(refunds ? { refunds } : {}) } } : {}) }) : undefined;
     if (hospitality) templateLink.active = (institution, kind) => hospitality.receiptTemplates.active(institution, kind);
     if (hospitality) setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();

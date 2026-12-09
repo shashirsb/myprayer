@@ -11,7 +11,7 @@
 // holding the policy's authority permission who is not the preparer; a rejected remittance releases its receipts.
 import { createHash, randomUUID } from 'node:crypto';
 import { AccessError } from './access.ts';
-import type { EvidenceEvent } from './evidence.ts';
+import type { EvidenceEvent, EvidenceInput } from './evidence.ts';
 import { redactText } from './evidence.ts';
 import { FundRefusal, Retry, dayPattern, fundCore, keyPattern, maskName, refPattern, text, uuidPattern } from './fund-core.ts';
 import type { FundAccess, FundOptions, Operation, Place } from './fund-core.ts';
@@ -186,6 +186,55 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
           businessDay: receipt.businessDay, admission: 'none', fundPolicy: policy.version }));
         return { receipt, replayed: false };
       });
+    },
+
+    // ---- Pre-GCP batch 6 (M05-01): a donation receipt for a captured synthetic online payment (e-hundi, designated giving, pledge
+    // instalment, endowment corpus, sponsorship). No session: the caller (src/online-giving.ts) has already authorized the act and supplies
+    // the evidence. Same numbering, fund policy, module gate, donor-detail separation and ledger posting as a counter receipt; mode 'upi',
+    // paymentSource 'simulated', counter 'online'. Idempotent by request key (same key and content returns the same receipt). ----
+    async issueSystemDonation(input: { institution: string; fund: string; amountMinor: number; reference: string; donorKind: 'named' | 'anonymous'; name?: string; phone?: string;
+      by: string; requestKey: string; synthetic?: boolean }, evidence: (receipt: DonationReceipt) => EvidenceInput): Promise<{ receipt: DonationReceipt; replayed: boolean } | { error: string }> {
+      const temple = await options.registry.temple(input.institution);
+      const policy = temple ? core.policy(temple.id) : null;
+      const fund = policy?.funds.find(f => f.id === input.fund);
+      if (!temple || !policy || !fund) return { error: !temple ? 'temple_not_found' : !policy ? 'fund_policy_invalid' : 'invalid_fund' };
+      if (input.amountMinor < policy.donation.minAmountMinor || input.amountMinor > policy.donation.maxAmountMinor) return { error: 'amount_out_of_range' };
+      const print = fingerprint({ fund: fund.id, amountMinor: input.amountMinor, mode: 'upi', reference: input.reference, donorKind: input.donorKind, name: input.name ?? '', phone: input.phone ?? '', address: '' });
+      try {
+        return await store.transact(async tx => {
+          await activeIn(tx, temple.id);
+          const now = tx.now(), at = now.toISOString();
+          const [existing] = await tx.find('donations', { institution: temple.id, requestKey: input.requestKey });
+          if (existing) {
+            if (existing.fingerprint !== print) throw new FundRefusal('request_key_reused', 409);
+            return { receipt: existing, replayed: true };
+          }
+          const series = 'DON-' + istDay(now).slice(0, 4);
+          const seq = await tx.nextNumber(temple.id, series);
+          const id = randomUUID();
+          const donorId = input.donorKind === 'named' ? randomUUID() : undefined;
+          const receipt: DonationReceipt = {
+            id, institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, templeName: temple.name, series, seq,
+            number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: input.requestKey, fingerprint: print, fund: { ...fund }, amountMinor: input.amountMinor,
+            currency: 'INR', mode: 'upi', paymentReference: input.reference, paymentSource: 'simulated', donorKind: input.donorKind,
+            donorDisplay: input.donorKind === 'named' && input.name ? maskName(input.name) : 'Anonymous', ...(donorId ? { donorId } : {}),
+            counter: 'online', cashier: input.by, shift: 'online', businessDay: istDay(now), issuedAt: at, admission: 'none', status: 'issued',
+            policy: { version: policy.version, source: policy.source }, ...(input.synthetic ? { synthetic: true } : {}),
+          };
+          if (await tx.insert('donations', receipt) === 'duplicate') throw new Retry();
+          if (donorId) {
+            const detail: DonorDetail = { id: donorId, institution: temple.id, receiptId: id, name: input.name!, ...(input.phone ? { phone: input.phone } : {}), createdAt: at, ...(input.synthetic ? { synthetic: true } : {}) };
+            if (await tx.insert('donors', detail) === 'duplicate') throw new Retry();
+          }
+          await post(tx, postings.donationIssue(policy, receipt, { institution: temple.id, jurisdiction: temple.jurisdiction, postedAt: at, postedBy: input.by, businessDay: receipt.businessDay, synthetic: receipt.synthetic }));
+          await tx.append(evidence(receipt));
+          return { receipt, replayed: false };
+        });
+      } catch (error) {
+        if (error instanceof FundRefusal) return { error: error.reason };
+        if (error instanceof Retry) return { error: 'concurrent_change_retry' };
+        throw error;
+      }
     },
 
     // Receipt as staff of its temple see it (donor masked). Missing and other-temple receipts are refused alike (404-equivalent 403).

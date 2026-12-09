@@ -527,6 +527,8 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     tenderPortal: simulatedPortal(),
     // Pre-GCP batch 6: public and assisted ticket booking over the same slot inventory, orders and receipts (synthetic payments only).
     catalogueWrite: ticketingStore,
+    giving: { funds: id => funds.donations.core.policy(id)?.funds ?? [], moduleActive: async id => (await funds.donations.module(id)).state === 'active',
+      issue: (input, evidence) => funds.donations.issueSystemDonation(input, evidence) },
     tickets: { slots: slotStore, expireDue: filter => slots.expireDue(filter), items: ticketingStore, definition: id => offeringStore.definition(id), bookings, bookingStore, refunds },
     heritageFunds: fundStore, heritageInsurer: localInsurerSimulator(clock), sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider } });
   templateLink.active = (institution, kind) => hospitality.receiptTemplates.active(institution, kind);

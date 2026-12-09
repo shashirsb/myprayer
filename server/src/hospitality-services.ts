@@ -69,6 +69,8 @@ import { makeTicketClosures } from './ticket-closures.ts';
 import { makeTicketWaitlist } from './ticket-waitlist.ts';
 import { makeQueueTokens } from './queue-tokens.ts';
 import { makeReceiptTemplates } from './receipt-templates.ts';
+import { makeOnlineGiving } from './online-giving.ts';
+import type { GivingLink } from './online-giving.ts';
 import type { CatalogueWrite } from './offering-revisions.ts';
 import type { TicketLink } from './public-tickets.ts';
 
@@ -98,6 +100,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   ritualBookings?: RitualBookingLink; ritualDelivery?: RitualDelivery;
   // SH-03: one devotee-notice service shared with the seva counter (bookings record consent through it). Built here when absent.
   devoteeNotices?: DevoteeNotices;
+  // Pre-GCP batch 6 (M05-01): fund collection's receipt issue for captured synthetic online gifts.
+  giving?: GivingLink;
   // Module 19 (institutional extensions): the simulated scholarship payout rail and link checker (development and tests: built-in simulators; none in production).
   institutionalPayout?: InstitutionalOptions['payout']; institutionalLinkCheck?: InstitutionalOptions['linkCheck'];
   // Module 16: the e-procurement portal seam (development and tests: the in-process simulator; none configured in production) and the workforce reads (panel and sanctioners).
@@ -167,6 +171,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const ticketWaitlist = makeTicketWaitlist(store, access, { ...devoteeBase, publicTickets });
   const queueTokens = makeQueueTokens(store, access, devoteeBase);
   const receiptTemplates = makeReceiptTemplates(store, access, devoteeBase);
+  const onlineGiving = makeOnlineGiving(store, access, { ...devoteeBase, giving: options.giving, simulator: options.simulator });
   const offeringRevisions = makeOfferingRevisions(store, access, { ...devoteeBase, catalogue: options.catalogueWrite });
   return {
     accommodation, prasada, payments, guestIds,
@@ -204,7 +209,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 15: Jewellery & Heritage.
     heritage, heritageOps,
     // Pre-GCP batch 6: devotee services.
-    publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates,
+    publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates, onlineGiving,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
@@ -220,7 +225,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const oversightWork = await oversight.sweep();
       const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));
       const heritageWork = heritageOps ? await heritageOps.sweep() : null;
-      const devoteeWork = options.tickets ? { tickets: await publicTickets.sweep(), closures: await ticketClosures.sweep(), waitlist: await ticketWaitlist.sweep() } : null;
+      const devoteeWork = options.tickets ? { tickets: await publicTickets.sweep(), closures: await ticketClosures.sweep(), waitlist: await ticketWaitlist.sweep(), giving: await onlineGiving.sweep() } : null;
       return { devotee: devoteeWork, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork };
     },
   };

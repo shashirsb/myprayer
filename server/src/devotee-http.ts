@@ -4,8 +4,8 @@
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { Panel } from './drawer.ts';
 import { localDay } from './ticketing.ts';
-import { queueDisplayPage, ticketsPage } from './devotee-public.ts';
-import { closuresPage, devoteeHubPage, templatePage, templatesPage, queuePage, waitlistPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
+import { givingPage, queueDisplayPage, ticketsPage } from './devotee-public.ts';
+import { closuresPage, devoteeHubPage, givingStaffPage, templatePage, templatesPage, queuePage, waitlistPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
 import { devoteeMinistryPanel, ministryRevisionsUrl } from './devotee-ministry-pages.ts';
 
 type Body = Record<string, unknown>;
@@ -16,6 +16,7 @@ export const onlineBookingsUrl = devoteeUrl + '/tickets';
 export const revisionsUrl = devoteeUrl + '/revisions';
 export const closuresUrl = devoteeUrl + '/closures';
 export const waitlistUrl = devoteeUrl + '/waitlist';
+export const givingUrl = devoteeUrl + '/giving';
 export const queueUrl = devoteeUrl + '/queue';
 
 const codeOf = (path: string, prefix: string) => decodeURIComponent(path.slice(prefix.length).split('/')[0]);
@@ -23,8 +24,8 @@ const nextDays = (from: Date, n: number) => Array.from({ length: n }, (_, i) => 
 
 // Public GET: HTML pages (/temples/{code}/…) and JSON reads (/v1/public/temples/{code}/…). Null when the path is not ours.
 export async function devoteePublicGet(h: HospitalityServices, path: string, query: URLSearchParams): Promise<{ status: number; html?: string; json?: object } | null> {
-  const page = /^\/temples\/([^/]+)\/(tickets|queue)$/.exec(path);
-  const api = /^\/v1\/public\/temples\/([^/]+)\/(tickets|queue)$/.exec(path);
+  const page = /^\/temples\/([^/]+)\/(tickets|queue|giving)$/.exec(path);
+  const api = /^\/v1\/public\/temples\/([^/]+)\/(tickets|queue|giving)$/.exec(path);
   const m = page ?? api;
   if (!m) return null;
   const code = decodeURIComponent(m[1]);
@@ -34,6 +35,11 @@ export async function devoteePublicGet(h: HospitalityServices, path: string, que
     const a = await h.publicTickets.availability(code, date);
     if (!a) return { status: 404, json: { error: 'not_found' } };
     return page ? { status: 200, html: ticketsPage(a, nextDays(now, 7), h.publicTickets.simulator()) } : { status: 200, json: a };
+  }
+  if (m[2] === 'giving') {
+    const g = await h.onlineGiving.publicInfo(code);
+    if (!g) return { status: 404, json: { error: 'not_found' } };
+    return page ? { status: 200, html: givingPage(g) } : { status: 200, json: g };
   }
   if (m[2] === 'queue') {
     const d = await h.queueTokens.display(code, query.get('area') ?? 'tickets');
@@ -53,6 +59,14 @@ export async function devoteePublicPost(h: HospitalityServices, path: string, bo
     if (verb === 'pay') return ok(200, await h.publicTickets.publicPay(code, body));
     if (verb === 'status') return ok(200, await h.publicTickets.publicStatus(code, body));
     if (verb === 'recover') return ok(200, await h.publicTickets.recover(code, body));
+  }
+  if (area === 'giving') {
+    if (verb === 'give') { const r = await h.onlineGiving.give(code, body); return ok(r.replayed ? 200 : 201, r); }
+    if (verb === 'pay') return ok(200, await h.onlineGiving.pay(code, body));
+    if (verb === 'status') return ok(200, await h.onlineGiving.status(code, body));
+    if (verb === 'pledge') { const r = await h.onlineGiving.pledge(code, body); return ok(r.replayed ? 200 : 201, r); }
+    if (verb === 'pledge-pay') { const r = await h.onlineGiving.pledgePay(code, body); return ok(r.replayed ? 200 : 201, r); }
+    if (verb === 'sponsor') { const r = await h.onlineGiving.sponsor(code, body); return ok(r.replayed ? 200 : 201, r); }
   }
   if (area === 'waitlist') {
     if (verb === 'join') { const r = await h.ticketWaitlist.publicJoin(code, body); return ok(r.replayed ? 200 : 201, r); }
@@ -74,6 +88,11 @@ export const devoteeRoutes: Record<string, Handler> = {
   '/v1/queue/tokens/issue': async (h, s, b) => { const r = await h.queueTokens.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: queueUrl + '?area=' + r.token.area }); },
   '/v1/queue/tokens/call': async (h, s, b) => { const r = await h.queueTokens.callNext(s, b); return ok(200, { ...r, drawerUrl: queueUrl + '?area=' + r.token.area }); },
   '/v1/queue/tokens/close': async (h, s, b) => { const r = await h.queueTokens.close(s, b); return ok(200, { ...r, drawerUrl: queueUrl + '?area=' + r.token.area }); },
+  // M05-01: endowments.
+  '/v1/giving/endowments/propose': async (h, s, b) => { const r = await h.onlineGiving.proposeEndowment(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: givingUrl }); },
+  '/v1/giving/endowments/decide': async (h, s, b) => ok(200, { ...await h.onlineGiving.decideEndowment(s, b), drawerUrl: givingUrl }),
+  '/v1/giving/endowments/perform': async (h, s, b) => ok(200, { ...await h.onlineGiving.recordPerformance(s, b), drawerUrl: givingUrl }),
+  '/v1/giving/endowments/pay': async (h, s, b) => ok(200, { ...await h.onlineGiving.payEndowment(s, b), drawerUrl: givingUrl }),
   // M04-01: receipt templates.
   '/v1/receipts/templates/draft': async (h, s, b) => { const r = await h.receiptTemplates.draft(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/devotee/templates/' + r.template.id }); },
   '/v1/receipts/templates/decide': async (h, s, b) => { const r = await h.receiptTemplates.decide(s, b); return ok(200, { ...r, drawerUrl: '/temple/devotee/templates/' + r.template.id }); },
@@ -99,6 +118,7 @@ export async function devoteeTemplePage(h: HospitalityServices, session: string,
   if (b === 'queue' && !c) return queuePage(name, await h.queueTokens.board(session, { area: query.get('area') }));
   if (b === 'templates' && !c) return templatesPage(name, await h.receiptTemplates.templeView(session));
   if (b === 'templates' && c && /^[0-9a-f-]{36}$/.test(c)) return templatePage(name, await h.receiptTemplates.preview(session, c), await h.receiptTemplates.templeView(session));
+  if (b === 'giving' && !c) return givingStaffPage(name, await h.onlineGiving.templeView(session));
   if (b === 'closures' && !c) return closuresPage(name, await h.ticketClosures.templeView(session));
   if (b === 'revisions' && !c) return revisionsPage(name, await h.offeringRevisions.templeView(session));
   return null;
