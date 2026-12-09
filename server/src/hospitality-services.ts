@@ -19,6 +19,7 @@ import { makePilotRules } from './pilot-rules.ts';
 import { makePrasada } from './prasada.ts';
 import { makeStores } from './stores.ts';
 import { makeStoresOps } from './stores-ops.ts';
+import { makeProcurement, makeProcurementContext } from './procurement.ts';
 import { makeAssets } from './assets.ts';
 import { makeEstate } from './estate.ts';
 import { makeGrievances } from './grievances.ts';
@@ -147,6 +148,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   // SH-03: devotee service SMS (consent, unsubscribe link, delivery-time check) through the shared notification store and adapter.
   const amenities = makeAmenities(store, access, { ...base, notices: options.ritualDelivery ? notices : undefined });
   const amenityOps = makeAmenityOps(amenities.ctx);
+  // Pre-GCP batch 4: procurement (budgets, indents, quotations, orders, invoices, payments, onboarding) on its own module gate.
+  const procurementCtx = makeProcurementContext(store, access, { ...base, payout: options.sanitationPayout, evidenceLog: options.evidenceLog });
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
     accommodation, prasada, payments, guestIds,
@@ -159,6 +162,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     stores: makeStores(store, access, base),
     // M07-02: quality checks, returns, transfers, stock counts and issue acknowledgement (src/stores-ops.ts).
     storesOps: makeStoresOps(store, access, base),
+    // Pre-GCP batch 4 (M07-01, M07-03, M12-02): src/procurement.ts.
+    procurementCtx, procurement: makeProcurement(procurementCtx),
     // Module 8: temple asset register, custody, verification and maintenance work orders (src/assets.ts).
     assets: makeAssets(store, access, base),
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).

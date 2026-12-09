@@ -1196,6 +1196,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return respond(res, 200, await hospitality.assets.ministryTemple(session, q.get('temple') ?? ''));
       }
       // Procurement and stores JSON reads (the service authorizes and scopes: own temple, or the Ministry assignment's scope).
+      // Pre-GCP batch 4: procurement board and one order with its lineage.
+      if (req.method === 'GET' && hospitality && (path === '/v1/procurement' || path === '/v1/procurement/order')) {
+        const q = new URL(req.url ?? '/', 'http://localhost').searchParams;
+        if (path === '/v1/procurement') return respond(res, 200, await hospitality.procurement.overview(session));
+        return respond(res, 200, await hospitality.procurement.order(session, q.get('id') ?? ''));
+      }
       if (req.method === 'GET' && hospitality && (path === '/v1/stores' || path === '/v1/stores/lineage' || path === '/v1/ministry/stores')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
         if (path === '/v1/stores') return respond(res, 200, await hospitality.stores.overview(session));

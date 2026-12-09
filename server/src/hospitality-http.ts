@@ -32,6 +32,8 @@ export const storesRequestUrl = (id: string) => storesUrl + '/requests/' + encod
 export const storesLotUrl = (id: string) => storesUrl + '/lots/' + encodeURIComponent(id);
 export const storesLineageUrl = (ref: string) => storesUrl + '/lineage?ref=' + encodeURIComponent(ref);
 export const ministryStoresUrl = '/ministry/stores';
+// Pre-GCP batch 4: the temple procurement board.
+export const procurementUrl = '/temple/procurement';
 export const ministryStoresLineageUrl = (temple: string, ref: string) => ministryStoresUrl + '/lineage?temple=' + encodeURIComponent(temple) + '&ref=' + encodeURIComponent(ref);
 const targetUrl = (kind: string, id: string) => kind === 'coupon' ? couponUrl(id) : bookingUrl(id);
 
@@ -123,6 +125,20 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/stores/counts': async (h, s, b) => { const r = await h.storesOps.count(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
   '/v1/stores/counts/decide': async (h, s, b) => { const r = await h.storesOps.decideCount(s, b); return ok(200, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
   '/v1/stores/issues/acknowledge': async (h, s, b) => { const r = await h.storesOps.acknowledge(s, b); return ok(200, { ...r, drawerUrl: storesUrl }); },
+  // Pre-GCP batch 4: procurement (M07-01, M07-03, M12-02).
+  '/v1/procurement/budgets': async (h, s, b) => { const r = await h.procurement.recordBudget(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/budgets/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideBudget(s, b), drawerUrl: procurementUrl }),
+  '/v1/procurement/indents': async (h, s, b) => { const r = await h.procurement.raiseIndent(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/indents/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideIndent(s, b), drawerUrl: procurementUrl }),
+  '/v1/procurement/quotes': async (h, s, b) => { const r = await h.procurement.recordQuote(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/orders': async (h, s, b) => { const r = await h.procurement.prepareOrder(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/orders/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideOrder(s, b), drawerUrl: procurementUrl }),
+  '/v1/procurement/consumables/receive': async (h, s, b) => { const r = await h.procurement.receiveConsumables(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/invoices': async (h, s, b) => { const r = await h.procurement.recordInvoice(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/invoices/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideInvoice(s, b), drawerUrl: procurementUrl }),
+  '/v1/procurement/invoices/release': async (h, s, b) => ok(200, { ...await h.procurement.releasePayment(s, b), drawerUrl: procurementUrl }),
+  '/v1/procurement/onboarding': async (h, s, b) => { const r = await h.procurement.recordOnboarding(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/onboarding/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideOnboarding(s, b), drawerUrl: procurementUrl }),
   // Temple asset register and maintenance (module 8)
   '/v1/assets/register': async (h, s, b) => { const r = await h.assets.register(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: assetUrl(r.asset.id) }); },
   '/v1/assets/custody': async (h, s, b) => { const r = await h.assets.assignCustody(s, b); return ok(200, { ...r, drawerUrl: assetUrl(r.asset.id) }); },
