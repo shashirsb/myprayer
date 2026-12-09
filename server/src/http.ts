@@ -1209,10 +1209,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       // Procurement and stores JSON reads (the service authorizes and scopes: own temple, or the Ministry assignment's scope).
       // Pre-GCP batch 4: procurement board and one order with its lineage.
-      if (req.method === 'GET' && hospitality && (path === '/v1/procurement' || path === '/v1/procurement/order' || path === '/v1/procurement/market' || path === '/v1/procurement/tender-controls')) {
+      if (req.method === 'GET' && hospitality && (path === '/v1/procurement' || path === '/v1/procurement/order' || path === '/v1/procurement/market' || path === '/v1/procurement/tender-controls' || path === '/v1/maintenance/bills')) {
         const q = new URL(req.url ?? '/', 'http://localhost').searchParams;
         if (path === '/v1/procurement') return respond(res, 200, await hospitality.procurement.overview(session));
         if (path === '/v1/procurement/market') return respond(res, 200, await hospitality.tenderMarket.view(session));
+        if (path === '/v1/maintenance/bills') return respond(res, 200, await hospitality.maintenanceBills.view(session));
         if (path === '/v1/procurement/tender-controls') return respond(res, 200, await hospitality.tenderControls.view(session, q.get('tender') ?? ''));
         return respond(res, 200, await hospitality.procurement.order(session, q.get('id') ?? ''));
       }

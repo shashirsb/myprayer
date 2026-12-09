@@ -14,7 +14,8 @@ import { procurementRules } from './procurement-policy.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel } | null;
-type H = Pick<HospitalityServices, 'procurement' | 'tenderMarket' | 'tenderControls' | 'tenders'>;
+type H = Pick<HospitalityServices, 'procurement' | 'tenderMarket' | 'tenderControls' | 'tenders' | 'maintenanceBills'>;
+type Maint = Awaited<ReturnType<H['maintenanceBills']['view']>>;
 type Board = Awaited<ReturnType<H['procurement']['overview']>>;
 type Market = Awaited<ReturnType<H['tenderMarket']['view']>>;
 type Controls = Awaited<ReturnType<H['tenderControls']['view']>>;
@@ -49,7 +50,8 @@ function boardPage(v: Board, name: string) {
   const journal = v.journal.slice(0, 50).map(j => [e(ist(j.postedAt)), e(j.kind), j.lines.map(l => `${e(l.account)} ${l.debitMinor ? 'Dr ' + money(l.debitMinor) : 'Cr ' + money(l.creditMinor)}`).join('<br>')]);
   const onboarding = v.onboarding.map(o => [`<span data-onboarding="${e(o.vendorRef)}:${o.status}">${e(o.vendorName)}</span><br><small>${e(o.number)} · bank ••${e(o.bank.accountLast4)}</small>`, e(o.labourLicenceUntil), e(o.insuranceUntil), statusChip(o.status)]);
   const actions = link(procurementBoardUrl + '/budgets', 'Budgets', 'data-open-budgets') + link(procurementBoardUrl + '/indents', 'Indents and quotations', 'data-open-indents') +
-    link(procurementBoardUrl + '/invoices', 'Invoices and payment', 'data-open-invoices') + link(procurementBoardUrl + '/onboarding', 'Contractor onboarding', 'data-open-onboarding');
+    link(procurementBoardUrl + '/invoices', 'Invoices and payment', 'data-open-invoices') + link(procurementBoardUrl + '/onboarding', 'Contractor onboarding', 'data-open-onboarding') +
+    `<a class="button btn-secondary" href="${procurementBoardUrl}/maintenance" data-open-maintenance>Maintenance bills</a> `;
   return drawer({ id: 'page-title', title: 'Procurement', subtitle: `${name} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
     body: `<p class="note">Indents are raised against an approved budget head; quotations or an awarded tender or rate contract price the order; an approver within their authority approves it; receipts, the supplier invoice and the order are matched line by line before finance approves and the accountant releases a simulated payment. Synthetic data only.</p>` +
       module + rulesNote(v.sources) +
@@ -118,7 +120,38 @@ function onboardingDrawer(v: Board) {
   const decide = v.can.approve && pending.length ? section('Approve onboarding', form('/v1/procurement/onboarding/decide', 'onboarding-decide', select('onboarding', 'Contractor', pending.map(o => [o.id, `${o.vendorName} · ${o.number}`])) + decision + reason, 'Record decision')) : '';
   return drawer({ id: 'proc-onboarding-title', title: 'Contractor onboarding', subtitle: 'Required before a sanitation or maintenance contract (PX-13, provisional)', close: back, body: (record + decide) || '<p>Nothing to do for you here.</p>' });
 }
+// Maintenance contractor bills (M08-03): its own page, so contractors reach it without the procurement board.
+function maintenancePage(v: Maint, name: string) {
+  const module = v.moduleState === 'active' ? '' : `<p class="note" data-maintenance-module="${e(v.moduleState)}">Maintenance billing is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: bills cannot be submitted or paid until the Ministry activates it.</p>`;
+  const bills = v.bills.map(b => [`<span data-maint-bill="${e(b.number)}:${b.status}${b.held ? ':held' : ''}">${e(b.number)}</span><br><small>${e(b.vendor)} · ${e(b.workOrderNumber)} · ${e(b.vendorInvoiceRef)}</small>`,
+    money(b.netMinor), money(b.taxMinor), money(b.tdsMinor), money(b.payableMinor), statusChip(b.status) + (b.held ? ' ' + chip('Held for rework', 'warn') : '')]);
+  const reworks = v.reworks.map(r => [`<span data-rework="${e(r.number)}:${r.status}">${e(r.number)}</span><br><small>${e(r.workOrderNumber)}</small>`, e(r.description), statusChip(r.status)]);
+  const blocks: string[] = [];
+  const billed = new Set(v.bills.filter(b => b.status !== 'rejected').map(b => b.workOrderId));
+  const open = v.billable.filter(w => !billed.has(w.id));
+  if (v.can.submit && open.length) blocks.push(section('Bill a signed-off work order', form('/v1/maintenance/bills', 'maint-bill-submit', hidden('requestKey', key('mb')) + select('workOrder', 'Work order', open.map(w => [w.id, `${w.number} · ${w.assetNumber}`])) +
+    input('vendorInvoiceRef', 'Your invoice number', 'required maxlength="40"') + input('labour', 'Labour (₹)', 'required inputmode="decimal"') + input('materials', 'Materials (₹)', 'required inputmode="decimal" value="0"'), 'Submit bill')));
+  const submitted = v.bills.filter(b => b.status === 'submitted');
+  if (v.can.verify && submitted.length) blocks.push(section('Verify a bill against the repair', form('/v1/maintenance/bills/verify', 'maint-bill-verify', select('bill', 'Bill', submitted.map(b => [b.id, `${b.number} · ${money(b.payableMinor)}`])) +
+    select('outcome', 'Outcome', [['accept', 'Verified'], ['reject', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record verification')));
+  const verified = v.bills.filter(b => b.status === 'verified');
+  if (v.can.approve && verified.length) blocks.push(section('Approve a bill', form('/v1/maintenance/bills/decide', 'maint-bill-decide', select('bill', 'Bill', verified.map(b => [b.id, `${b.number} · ${money(b.payableMinor)}${b.held ? ' (held)' : ''}`])) + decision + reason, 'Record decision')));
+  const payable = v.bills.filter(b => b.status === 'approved' || b.status === 'payout_failed');
+  if (v.can.release && payable.length) blocks.push(section('Release payment (simulated payout)', form('/v1/maintenance/bills/release', 'maint-bill-release', select('bill', 'Bill', payable.map(b => [b.id, `${b.number} · ${money(b.payableMinor)} · ${b.status}`])), 'Release payment')));
+  if (v.can.verify && v.billable.length) blocks.push(section('Raise a warranty rework', form('/v1/maintenance/reworks', 'maint-rework-raise', hidden('requestKey', key('rw')) + select('workOrder', 'Work order', v.billable.map(w => [w.id, `${w.number} · ${w.vendor}`])) +
+    textarea('description', 'What failed again', 'required minlength="10" maxlength="400"'), 'Raise rework')));
+  for (const r of v.reworks) {
+    if (v.mode === 'contractor' && r.status === 'open') blocks.push(section('Rectify ' + r.number, form('/v1/maintenance/reworks/rectify', 'maint-rework-rectify-' + r.seq, hidden('rework', r.id) + textarea('note', 'What was done', 'required minlength="10" maxlength="300"'), 'Mark rectified')));
+    if (v.can.accept && r.status === 'rectified') blocks.push(section('Accept ' + r.number, form('/v1/maintenance/reworks/accept', 'maint-rework-accept-' + r.seq, hidden('rework', r.id) + select('outcome', 'Outcome', [['accept', 'Accept'], ['reopen', 'Reopen']]) +
+      input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record')));
+  }
+  return drawer({ id: 'page-title', title: 'Maintenance contractor bills', subtitle: `${name} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
+    body: `<p class="note">${v.mode === 'contractor' ? 'You see the work orders assigned to you that were signed off: bill them, and rectify any warranty rework.' : 'Contractors bill signed-off work orders; the maintenance supervisor verifies; finance approves within authority; the accountant releases a simulated payout. A warranty rework holds an unpaid bill. Rules PX-7 and PX-12 are provisional.'}</p>` + module +
+      section('Bills', table({ caption: 'Bills', head: ['Bill', 'Net', 'GST', 'TDS', 'Payable', 'Status'], numeric: [1, 2, 3, 4], attrs: 'data-maint-bills', rows: bills, empty: 'No bills yet.' })) +
+      section('Warranty reworks', table({ caption: 'Reworks', head: ['Rework', 'Description', 'Status'], attrs: 'data-reworks', rows: reworks, empty: 'No reworks.' })) + blocks.join('') });
+}
 export async function procurementTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
+  if (b === 'maintenance' && !c) return { main: maintenancePage(await h.maintenanceBills.view(session), name) };
   const v = await h.procurement.overview(session);
   const main = boardPage(v, name);
   if (!b) return { main };

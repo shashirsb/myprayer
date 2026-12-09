@@ -164,6 +164,13 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/works/defects': async (h, s, b) => { const r = await h.tenderControls.reportDefect(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderMarketUrl }); },
   '/v1/works/defects/rectify': async (h, s, b) => ok(200, { ...await h.tenderControls.rectifyDefect(s, b), drawerUrl: tenderMarketUrl }),
   '/v1/works/defects/verify': async (h, s, b) => ok(200, { ...await h.tenderControls.verifyDefect(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/maintenance/bills': async (h, s, b) => { const r = await h.maintenanceBills.submit(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl + '/maintenance' }); },
+  '/v1/maintenance/bills/verify': async (h, s, b) => ok(200, { ...await h.maintenanceBills.verify(s, b), drawerUrl: procurementUrl + '/maintenance' }),
+  '/v1/maintenance/bills/decide': async (h, s, b) => ok(200, { ...await h.maintenanceBills.decide(s, b), drawerUrl: procurementUrl + '/maintenance' }),
+  '/v1/maintenance/bills/release': async (h, s, b) => ok(200, { ...await h.maintenanceBills.release(s, b), drawerUrl: procurementUrl + '/maintenance' }),
+  '/v1/maintenance/reworks': async (h, s, b) => { const r = await h.maintenanceBills.raiseRework(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl + '/maintenance' }); },
+  '/v1/maintenance/reworks/rectify': async (h, s, b) => ok(200, { ...await h.maintenanceBills.rectifyRework(s, b), drawerUrl: procurementUrl + '/maintenance' }),
+  '/v1/maintenance/reworks/accept': async (h, s, b) => ok(200, { ...await h.maintenanceBills.acceptRework(s, b), drawerUrl: procurementUrl + '/maintenance' }),
   // Temple asset register and maintenance (module 8)
   '/v1/assets/register': async (h, s, b) => { const r = await h.assets.register(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: assetUrl(r.asset.id) }); },
   '/v1/assets/custody': async (h, s, b) => { const r = await h.assets.assignCustody(s, b); return ok(200, { ...r, drawerUrl: assetUrl(r.asset.id) }); },

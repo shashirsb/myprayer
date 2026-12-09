@@ -33,6 +33,7 @@ test('procurement board: budgets, indents, invoices, onboarding drawers by role;
   assert.match(await page('/temple/procurement/indents', await who.buyer()), /data-form="quote-record"/);
   assert.match(await page('/temple/procurement/onboarding', await who.buyer()), /data-form="onboarding-record"/);
   await page('/temple/procurement/invoices', await who.accountant());
+  assert.match(await page('/temple/procurement/maintenance', await who.accountant()), /data-maintenance-module="not_requested"|Maintenance contractor bills/);
   // Temple B: its own empty board; temple A's indent is not there.
   const b = await page('/temple/procurement', await who.accountant('b'));
   assert.doesNotMatch(b, new RegExp(indent.number.replace(/\//g, '\\/')));
@@ -66,10 +67,10 @@ test('tender market: board, controls drawer per role; vendor staff see only the 
   await page('/temple/tender-market/tender/' + t.id, await who.officer('b'), 404);
 });
 
-test('every /v1/procurement route is reachable by a form in the procurement screens', async () => {
+test('every /v1/procurement and /v1/maintenance route is reachable by a form in the procurement screens', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../src/procurement-pages.ts', import.meta.url), 'utf8');
   const actions = [...new Set([...source.matchAll(/form\('(\/v1\/[^']+)'/g)].map(m => m[1]!))];
   for (const a of actions) assert.ok(Object.hasOwn(hospitalityRoutes, a), 'unknown ' + a);
-  for (const r of Object.keys(hospitalityRoutes).filter(r => r.startsWith('/v1/procurement'))) assert.ok(actions.includes(r), 'no form posts to ' + r);
+  for (const r of Object.keys(hospitalityRoutes).filter(r => r.startsWith('/v1/procurement') || r.startsWith('/v1/maintenance'))) assert.ok(actions.includes(r), 'no form posts to ' + r);
 });
