@@ -85,3 +85,31 @@ test('M09-03 mock bank reconciliation and journal export: automatic matches, an 
   assert.equal(bank.unexported, 0); assert.equal(bank.statements.length, 1); assert.equal(bank.exports.length, 2);
   assert.equal((await h.request('/v1/estate/bank/statement?id=' + s.id, x.accountantB)).status, 403, 'temple B cannot read temple A statements');
 });
+
+test('M09 screens: lifecycle sections in the lease and property drawers, record, receipt (QR), bank and statement drawers; temple B gets nothing', async () => {
+  const x = await lifecycleWorld();
+  const { w, h } = x;
+  const { p, l } = await x.lease({ startMonth: '2026-03', termMonths: '12' });
+  const d = await x.demand(l.id, '2026-11');
+  const rc = (await w.ok(x.post('/v1/estate/receipts', x.accountant, { demand: d.id, amount: '4500', mode: 'upi', reference: 'SYN-UPI-0009' }))).receipt;
+  const dep = (await w.ok(x.post('/v1/estate/deposits', x.clerk.a, { lease: l.id }))).deposit;
+  const rev = (await w.ok(x.post('/v1/estate/renewals', x.clerk.a, { lease: l.id, rent: '4800', months: '12', reason: 'Renewal on request (synthetic)' }))).record;
+  const leasePage = (await h.request('/temple/estate/leases/' + l.id, x.clerk.a)).text;
+  assert.match(leasePage, /data-lease-lifecycle/); assert.match(leasePage, /data-form="deed-record"/); assert.match(leasePage, /data-estate-record-status="[^"]+:demanded"/);
+  assert.match(leasePage, new RegExp(`data-receipt="${rc.number.replace(/\//g, '\\/')}"`));
+  assert.match((await h.request('/temple/estate/properties/' + p.id, x.clerk.a)).text, /data-form="encroachment-report"/);
+  // The record drawer offers the decision only to a different approver; the proposer sees why it is blocked.
+  assert.match((await h.request('/temple/estate/records/' + rev.id, x.approver.a)).text, /data-form="renewal-approve"/);
+  assert.match((await h.request('/temple/estate/records/' + rev.id, x.clerk.a)).text, /data-estate-record-detail="[^"]+:renewal:proposed"/);
+  assert.match((await h.request('/temple/estate/records/' + dep.id, x.accountant)).text, /data-form="deposit-receive"/);
+  assert.equal((await h.request('/temple/estate/records/' + dep.id, x.clerk.b)).status, 403, 'temple B cannot open temple A records');
+  const receiptPage = (await h.request('/temple/estate/receipts/' + rc.id, x.accountant)).text;
+  assert.match(receiptPage, /data-receipt-qr/); assert.match(receiptPage, /<svg/); assert.match(receiptPage, /data-form="receipt-print"/);
+  assert.equal((await h.request('/temple/estate/receipts/' + rc.id, x.accountantB)).status, 403);
+  const s = (await w.ok(x.post('/v1/estate/bank/statements', x.accountant, { statementRef: 'SYN-STMT-UI', lines: '2026-11-06,4500.00,SYN-UPI-0009,Rent\n2026-11-07,10.00,UNKNOWN,Charges' }))).statement;
+  const bank = (await h.request('/temple/estate/bank', x.accountant)).text;
+  assert.match(bank, /data-bank-statements/); assert.match(bank, /data-form="estate-export"/); assert.match(bank, /data-statement-status="[^"]+:exceptions"/);
+  assert.match((await h.request('/temple/estate/bank/' + s.id, x.accountant)).text, /data-clear-blocked/);
+  assert.match((await h.request('/temple/estate/bank/' + s.id, x.accountant2)).text, /data-form="line-clear-2"/);
+  assert.equal((await h.request('/temple/estate/bank/' + s.id, x.accountantB)).status, 403);
+});

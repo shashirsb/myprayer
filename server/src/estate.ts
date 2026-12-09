@@ -218,7 +218,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
       await store.record(event(op, 'allowed', place, p.id, propFacts(p)));
       return { property: p, today: istDay(op.at), personId: op.actor.personId, leases: leases.sort((a, b) => b.seq - a.seq).map(masked),
         events: await lineageEvents(p.institution, new Set([p.id, ...leases.map(l => l.id)])),
-        can: { propose: can(op, P.propose, place) && !leases.some(l => l.open) } };
+        can: { propose: can(op, P.propose, place) && !leases.some(l => l.open), clerk: can(op, P.propose, place), openLease: leases.some(l => l.open) } };
     },
 
     // ---- Lease drawer: terms, schedule with each period's demand, decision, demands, receipts, reconciliation and trail. ----
@@ -240,7 +240,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
         reconciliation: leaseReconciliation(l, r, today),
         events: await lineageEvents(l.institution, new Set([l.id, l.propertyId, ...demands.map(d => d.id), ...receipts.map(x => x.id)])),
         can: { decide: l.status === 'proposed' && l.proposedBy !== me && can(op, P.approve, place, approveExtra(l)),
-          decideHeld: l.status === 'proposed' && can(op, P.approve, place, readAs(op)), demand: l.status === 'active' && can(op, P.demand, place) } };
+          decideHeld: l.status === 'proposed' && can(op, P.approve, place, readAs(op)), demand: l.status === 'active' && can(op, P.demand, place), clerk: can(op, P.propose, place) } };
     },
 
     // ---- Demand drawer: the demand, its receipts, what is outstanding and the trail. ----
