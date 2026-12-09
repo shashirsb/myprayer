@@ -53,7 +53,15 @@ function heritageReply(r: object): Reply {
   return ok(x.replayed === false ? 201 : 200, { ...(r as Record<string, unknown>), drawerUrl });
 }
 
+export const tillsPageUrl = '/temple/counter/tills';
 export const hospitalityRoutes: Record<string, Handler> = {
+  // M04-02: ticket-counter cash tills (src/counter-tills.ts).
+  '/v1/ticketing/tills/issue': async (h, s, b) => { const r = await h.tills.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tillsPageUrl }); },
+  '/v1/ticketing/tills/accept': async (h, s, b) => ok(200, { ...await h.tills.accept(s, b), drawerUrl: tillsPageUrl }),
+  '/v1/ticketing/tills/cancel': async (h, s, b) => ok(200, { ...await h.tills.cancel(s, b), drawerUrl: tillsPageUrl }),
+  '/v1/ticketing/tills/close': async (h, s, b) => ok(200, { ...await h.tills.close(s, b), drawerUrl: tillsPageUrl }),
+  '/v1/ticketing/tills/receive': async (h, s, b) => ok(200, { ...await h.tills.receive(s, b), drawerUrl: tillsPageUrl }),
+  '/v1/ticketing/tills/decide': async (h, s, b) => ok(200, { ...await h.tills.decide(s, b), drawerUrl: tillsPageUrl }),
   ...institutionalRoutes,
   // Housekeeping
   '/v1/accommodation/rooms': async (h, s, b) => ok(201, { room: await h.housekeeping.registerRoom(s, b), drawerUrl: housekeepingUrl }),

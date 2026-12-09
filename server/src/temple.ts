@@ -22,7 +22,7 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
 export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
 
 // What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
-export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean;
+export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
   exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean; staff?: boolean; policies?: boolean;
   // Fund collection (donations counter, reconciliation, hundi).
   donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean;
@@ -64,8 +64,9 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
     ...(caps.statewide ? [{ label: 'Statewide definitions', href: '/temple/catalogue/statewide' }] : []),
     ...(caps.registry ? [{ label: 'Registry and modules', href: '/temple/settings' }] : []),
   ] });
-  if (caps.counter || caps.reprints) nav.push({ id: 'counter', label: 'Counter', icon: 'counter', links: [
+  if (caps.counter || caps.reprints || caps.tills) nav.push({ id: 'counter', label: 'Counter', icon: 'counter', links: [
     ...(caps.counter ? [{ label: 'Counter', href: '/temple/counter' }] : []),
+    ...(caps.tills ? [{ label: 'Cash tills', href: '/temple/counter/tills' }] : []),
     ...(caps.reprints ? [{ label: 'Reprint approvals', href: '/temple/reprints' }] : []),
   ] });
   if (caps.gate || caps.exceptions) nav.push({ id: 'gate', label: 'Gate', icon: 'gate', links: [

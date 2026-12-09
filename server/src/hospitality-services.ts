@@ -42,6 +42,8 @@ import { makeAmenities } from './amenities.ts';
 import { makeDevoteeNotices } from './devotee-notices.ts';
 import type { DevoteeNotices } from './devotee-notices.ts';
 import { makeAmenityOps } from './amenities-ops.ts';
+import { makeCounterTills } from './counter-tills.ts';
+import type { TillOptions } from './counter-tills.ts';
 import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
 import type { Workforce } from './assets.ts';
 import type { ObjectStore } from './object-store.ts';
@@ -94,6 +96,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   // Module 15 (Jewellery & Heritage): the fund-collection store that holds the valuables register it extends (heritage is off without it) and the
   // simulated insurer (development only; no insurer is configured in production).
   heritageFunds?: FundStore; heritageInsurer?: HeritageInsurer;
+  // M04-02: ticket-counter cash tills read the temple's counter_till policy and the ticket settlement ledger.
+  tillPolicies?: TillOptions['policies']; ticketLedger?: TillOptions['ledger'];
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -166,6 +170,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     governance, staffing,
     // Module 13: Festival Control.
     festival, festivalOps, festivalReview, amenities, amenityOps, notices,
+    // M04-02: ticket-counter cash tills (float, close, handover, variance).
+    tills: makeCounterTills(store, access, { ...base, policies: options.tillPolicies, ledger: options.ticketLedger }),
     // Module 19: Institutional Extensions.
     institutional, mantapa, content, education, goshala, scholarships,
     // Module 18: government oversight.

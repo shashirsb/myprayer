@@ -915,6 +915,21 @@ export type WorksBill = {
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 
+// M04-02 (pre-GCP batch 2): a ticket-counter cash till for one cashier's shift at one counter (src/counter-tills.ts). `open` and
+// `cashierLive` are present only until the cash is received back (one live till per counter and per cashier, by unique index).
+export type CounterTillStatus = 'issued' | 'float_disputed' | 'cancelled' | 'open' | 'closing' | 'closed' | 'variance_review' | 'handover_disputed' | 'variance_accepted';
+export type CounterTill = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; counter: string;
+  cashier: { personId: string; assignmentId?: string }; status: CounterTillStatus; open?: true; cashierLive?: string;
+  floatMinor: number; issuedBy: string; issuedAt: string; businessDay: string;
+  floatCount?: { minor: number; at: string }; openedAt?: string;
+  close?: { at: string; countedMinor: number; denominations?: Record<string, number>; cashCollectionsMinor: number; cashCollections: number; expectedMinor: number; varianceMinor: number; withinTolerance: boolean };
+  receipt?: { by: string; at: string; countedMinor: number; matchesCashier: boolean };
+  decision?: { by: string; at: string; reason: string; authorityReference: string };
+  cancelled?: { by: string; at: string; reason: string };
+  policy: { version: number; source: string; maxFloatMinor: number; varianceToleranceMinor: number; blindCount: boolean };
+  version: number; history: HistoryEntry[]; synthetic?: true;
+};
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -945,6 +960,7 @@ export type Kinds = {
   instHalls: InstHall; instHallDays: InstHallDay; instProgrammes: InstProgramme; instPublications: InstPublication; instCourses: InstCourse; instEnrolments: InstEnrolment; instSessions: InstSession;
   instAnimals: InstAnimal; instFeed: InstFeed; instProduce: InstProduce; instSponsorships: InstSponsorship; instSchemes: InstScheme; instApplications: InstApplication; instAffiliates: InstAffiliate;
   instCards: InstCard; instJournal: HospitalityJournalEntry;
+  counterTills: CounterTill;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -969,6 +985,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id',
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
+  counterTills: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1126,6 +1143,8 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   instAffiliates: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
   instCards: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['sourceId', 'current'], ['sourceId', 'draftOpen']],
   instJournal: [['id'], ['institution', 'sourceKey']],
+  // M04-02: till numbers and request keys per temple; one live till per counter and one per cashier.
+  counterTills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'counter', 'open'], ['institution', 'cashierLive']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

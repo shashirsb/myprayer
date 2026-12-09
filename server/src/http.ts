@@ -7,6 +7,7 @@ import type { Panel } from './drawer.ts';
 import { drawer as panel } from './drawer.ts';
 import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { counterPage, counterUrl } from './counter-view.ts';
+import { tillsPage } from './till-view.ts';
 import { staffPage } from './staff-view.ts';
 import type { makePolicies } from './policy.ts';
 import type { makePrintAgents } from './print-agent.ts';
@@ -219,7 +220,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const has = (...permissions: string[]) => permissions.some(p => active.permissions.includes(p));
     const caps: TempleCaps = {
       catalogue: !!ticketing && groups.has('tariff'), addItem: has('tariff.propose'), statewide: !!offerings && !!ticketing && groups.has('tariff'),
-      registry: !!registry && groups.has('tariff'), counter: !!bookings && groups.has('ticket'), reprints: !!printing && has('ticket.reprint.approve'),
+      registry: !!registry && groups.has('tariff'), counter: !!bookings && groups.has('ticket'), tills: !!hospitality && has('ticket.issue', 'staff.session.end', 'finance.reconcile', 'adjustment.approve'), reprints: !!printing && has('ticket.reprint.approve'),
       gate: !!admission && groups.has('admission') && await admission.isGate(session),
       exceptions: !!admission && has('admission.exception.approve', 'admission.exception.record'),
       refunds: !!refunds && has('refund.approve', 'refund.request'), finance: !!refunds && has('finance.reconcile'),
@@ -536,6 +537,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // Cashiers (ticket.issue) get the counter board; other counter roles keep the hold lookup.
           if (slots && active.permissions.includes('ticket.issue')) return page(counterPage(name, await slots.counterBoard(session), true));
           return page(counterPanel(name));
+        }
+        // M04-02: counter cash tills of an IST day (JSON at /v1/ticketing/tills?day=).
+        if (a === 'counter' && b === 'tills' && !c) {
+          if (!hospitality || !caps.tills) return notFound();
+          return page(tillsPage(name, await hospitality.tills.day(session, { day: query.get('day') })));
         }
         if (a === 'counter' && b === 'holds' && c && !d) {
           if (!bookings) return notFound();

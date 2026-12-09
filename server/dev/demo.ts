@@ -425,7 +425,8 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const bookingStore = memoryBookings(evidence, registryStore.serial, { holds: slotStore.holdsById, slots: slotStore.slotsById, temples: registryStore.temples,
     published: id => offeringStore.definitionsById.get(id)?.status === 'published', clock });
   // M11-01: the seva counter records SMS consent through the hospitality devotee-notice service (built below; called only at order time).
-  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...bookingSecrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) } });
+  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...bookingSecrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
+    tills: { openTill: (institution, counter, personId) => hospitality.tills.openTill(institution, counter, personId) } });
   const printStore = memoryPrinting(evidence, registryStore.serial, { receipts: bookingStore.receiptsById, clock });
   // Synthetic counters and printers (counter 01 and 02 with a printer each, 03 without) and the local test printer: no device is reached.
   const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers, evidence);
@@ -514,6 +515,8 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     images: imageObjects, workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)),
     // Module 10: per-process key for the private access codes (codes from an earlier run do not verify after a restart).
     grievanceKey: processKey,
+    // M04-02: ticket-counter tills read the counter_till policy and the ticket settlement ledger.
+    tillPolicies: policies, ticketLedger: (institution, from, to) => refundStore.ledger(institution, from, to),
     // Module 11: the ritual calendar reads the temple's seva catalogue (read only).
     catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) },
     // Module 11: cancellations close seva slots and request refunds through the refund workflow (local synthetic refund provider only);
