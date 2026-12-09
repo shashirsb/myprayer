@@ -34,6 +34,7 @@ export const storesLineageUrl = (ref: string) => storesUrl + '/lineage?ref=' + e
 export const ministryStoresUrl = '/ministry/stores';
 // Pre-GCP batch 4: the temple procurement board.
 export const procurementUrl = '/temple/procurement';
+export const tenderMarketUrl = '/temple/tender-market';
 export const ministryStoresLineageUrl = (temple: string, ref: string) => ministryStoresUrl + '/lineage?temple=' + encodeURIComponent(temple) + '&ref=' + encodeURIComponent(ref);
 const targetUrl = (kind: string, id: string) => kind === 'coupon' ? couponUrl(id) : bookingUrl(id);
 
@@ -139,6 +140,30 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/procurement/invoices/release': async (h, s, b) => ok(200, { ...await h.procurement.releasePayment(s, b), drawerUrl: procurementUrl }),
   '/v1/procurement/onboarding': async (h, s, b) => { const r = await h.procurement.recordOnboarding(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
   '/v1/procurement/onboarding/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideOnboarding(s, b), drawerUrl: procurementUrl }),
+  // Pre-GCP batch 4 (M16-01): tender market.
+  '/v1/tenders/envelopes': async (h, s, b) => ok(200, { ...await h.tenderMarket.setEnvelopes(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/bids/submit': async (h, s, b) => { const r = await h.tenderMarket.submitBid(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderMarketUrl }); },
+  '/v1/tenders/open-financial': async (h, s, b) => ok(200, { ...await h.tenderMarket.openFinancial(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/auction/start': async (h, s, b) => ok(200, { ...await h.tenderMarket.startAuction(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/auction/bid': async (h, s, b) => ok(200, { ...await h.tenderMarket.auctionBid(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/auction/close': async (h, s, b) => ok(200, { ...await h.tenderMarket.closeAuction(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/rate-contracts': async (h, s, b) => { const r = await h.tenderMarket.createRateContract(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderMarketUrl }); },
+  '/v1/tenders/rate-contracts/execute': async (h, s, b) => ok(200, { ...await h.tenderMarket.executeRateContract(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/concessions': async (h, s, b) => { const r = await h.tenderMarket.createConcession(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderMarketUrl }); },
+  '/v1/tenders/concessions/bid': async (h, s, b) => ok(200, { ...await h.tenderMarket.concessionBid(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/concessions/award': async (h, s, b) => ok(200, { ...await h.tenderMarket.awardConcession(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/clarifications': async (h, s, b) => { const r = await h.tenderControls.ask(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderMarketUrl }); },
+  '/v1/tenders/clarifications/answer': async (h, s, b) => ok(200, { ...await h.tenderControls.answer(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/challenges': async (h, s, b) => ok(201, { ...await h.tenderControls.challenge(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/challenges/decide': async (h, s, b) => ok(200, { ...await h.tenderControls.decideChallenge(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/securities/emd-release': async (h, s, b) => ok(200, { ...await h.tenderControls.releaseEmd(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/securities/emd-forfeit': async (h, s, b) => ok(200, { ...await h.tenderControls.forfeitEmd(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/securities/performance': async (h, s, b) => ok(201, { ...await h.tenderControls.recordPerformanceSecurity(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/securities/performance-release': async (h, s, b) => ok(200, { ...await h.tenderControls.releasePerformanceSecurity(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/retender': async (h, s, b) => ok(201, { ...await h.tenderControls.retender(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/works/defects': async (h, s, b) => { const r = await h.tenderControls.reportDefect(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderMarketUrl }); },
+  '/v1/works/defects/rectify': async (h, s, b) => ok(200, { ...await h.tenderControls.rectifyDefect(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/works/defects/verify': async (h, s, b) => ok(200, { ...await h.tenderControls.verifyDefect(s, b), drawerUrl: tenderMarketUrl }),
   // Temple asset register and maintenance (module 8)
   '/v1/assets/register': async (h, s, b) => { const r = await h.assets.register(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: assetUrl(r.asset.id) }); },
   '/v1/assets/custody': async (h, s, b) => { const r = await h.assets.assignCustody(s, b); return ok(200, { ...r, drawerUrl: assetUrl(r.asset.id) }); },

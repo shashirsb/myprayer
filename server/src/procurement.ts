@@ -575,7 +575,7 @@ export function makeProcurement(ctx: ProcurementCtx) {
           bank: { accountLast4: account!.slice(-4), ifsc: ifsc!, verifiedRef: 'PD-SIM-' + fingerprint({ account, ifsc }).slice(0, 10).toUpperCase(), nameMatch: true }, status: 'pending', open: true,
           recordedBy: op.actor.personId, recordedAt: at, version: 1, history: [entry(op.actor.personId, at, 'recorded')], ...synthetic(op) };
         if (await tx.insert('procOnboarding', o) === 'duplicate') throw new Refusal('onboarding_already_open', 409, { vendor: v.number });
-        await tx.append(event(op, 'allowed', place, o.id, { number, vendor: v.number, licenceUntil: licenceUntil!, insuranceUntil: insuranceUntil!, bankVerified: true, bankRef: o.bank.verifiedRef }));
+        await tx.append(event(op, 'allowed', place, o.id, { number, vendor: v.number, labourPermitUntil: licenceUntil!, insuranceUntil: insuranceUntil!, bankVerified: true, bankRef: o.bank.verifiedRef }));
         return { onboarding: o, replayed: false };
       });
     },

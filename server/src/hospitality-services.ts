@@ -20,6 +20,8 @@ import { makePrasada } from './prasada.ts';
 import { makeStores } from './stores.ts';
 import { makeStoresOps } from './stores-ops.ts';
 import { makeProcurement, makeProcurementContext } from './procurement.ts';
+import { makeTenderMarket } from './tenders-market.ts';
+import { makeTenderControls } from './tenders-controls.ts';
 import { makeAssets } from './assets.ts';
 import { makeEstate } from './estate.ts';
 import { makeGrievances } from './grievances.ts';
@@ -186,6 +188,10 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     oversight, oversightViews, oversightExports,
     // Module 16: Tenders, Contracts & Works.
     tenders, works,
+    // Pre-GCP batch 4 (M16-01): vendor-side bids, two envelopes, reverse auctions, rate contracts, concessions (src/tenders-market.ts).
+    tenderMarket: makeTenderMarket(tenders.ctx, procurementCtx),
+    // Pre-GCP batch 4 (M16-03): clarifications, award challenges, securities, retender, defect liability (src/tenders-controls.ts).
+    tenderControls: makeTenderControls(tenders.ctx, procurementCtx),
     // Module 15: Jewellery & Heritage.
     heritage, heritageOps,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
