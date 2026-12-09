@@ -194,6 +194,7 @@ async function launch() {
       catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) }, ritualBookings,
       // M04-02: ticket-counter tills (writes refused in production until a counter_till policy version is signed off).
       tillPolicies: policies, ...(refundStore ? { ticketLedger: (institution: string, from: string, to: string) => refundStore.ledger(institution, from, to) } : {}),
+      catalogueWrite: ticketingStore,
       // Pre-GCP batch 6 (M03-01/03/04): public and assisted booking, closures and waitlists over the same slot inventory (only where bookings exist).
       ...(bookings && bookingStore ? { tickets: { slots: slotStore, expireDue: (filter: { slotId?: string }) => slots.expireDue(filter), items: ticketingStore, definition: (id: string) => offeringStore.definition(id), bookings, bookingStore } } : {}) }) : undefined;
     if (hospitality) setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();

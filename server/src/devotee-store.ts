@@ -19,3 +19,24 @@ export type TicketBooking = {
 };
 // One document per slot: every online booking of the slot bumps it inside its transaction, so the online-share check is serialized.
 export type TicketQuota = { key: string; institution: string; version: number; updatedAt: string };
+
+// ---------------- M03-02 approved offering revision and re-review (src/offering-revisions.ts) ----------------
+// A proposed change to the public text of an approved local offering ({registry code}/REV/000001). The offering stays on sale under its
+// approved text while the revision waits; an approved revision is applied to the catalogue item (compare-and-set on its settings version).
+// One open revision per offering. `answersReReview` links a revision filed in answer to a Ministry re-review request.
+export type OfferingRevision = {
+  id: string; institution: string; jurisdiction?: string; stateScope: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  itemId: string; kind: 'darshan' | 'seva';
+  before: { name: string; description?: string; durationMinutes?: number }; after: { name: string; description?: string; durationMinutes?: number };
+  confirmOnly: boolean; reason: string; status: 'submitted' | 'approved' | 'rejected' | 'superseded'; open?: true; answersReReview?: string;
+  proposedBy: string; proposedRole: string; proposedAt: string; baseSettingsVersion: number;
+  decision?: { outcome: 'approved' | 'rejected'; by: string; role: string; at: string; reason: string; authorityReference: string };
+  version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+// A Ministry request that a temple re-confirm an approved offering by a due date ({state}/RRV/000001). Closed by the approval of a revision
+// that answers it. One open request per offering.
+export type OfferingReReview = {
+  id: string; institution: string; jurisdiction?: string; stateScope: string; number: string; itemId: string; itemName: string; reason: string; dueOn: string;
+  status: 'open' | 'answered' | 'closed'; open?: true; requestedBy: string; requestedAt: string; answeredBy?: string; answeredAt?: string; revisionId?: string;
+  version: number; synthetic?: boolean;
+};

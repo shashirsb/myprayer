@@ -23,6 +23,8 @@ export type CatalogueItem = TempleScope & {
   // independent approver with authority (tariff.approve), like a tariff; a draft changes directly and goes through its catalogue review.
   imageAttachmentRequired?: boolean;
   settingsVersion?: number;
+  // M03-02 (pre-GCP batch 6): public description and duration, set only through an approved revision (src/offering-revisions.ts).
+  description?: string; durationMinutes?: number; revisedBy?: string; revisedAt?: string; revisionNumber?: string;
   pendingSetting?: { imageAttachmentRequired: boolean; proposedBy: string; proposedAt: string; reason: string; eventId?: string };
 };
 export type Tariff = TempleScope & {

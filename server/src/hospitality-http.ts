@@ -15,6 +15,7 @@ import { ministryOversightRuleUrl } from './oversight-pages.ts';
 import { festivalInboxUrl, festivalPanelUrl, festivalUrl, ministryFestivalRuleUrl } from './festival-pages.ts';
 import { contractPanelUrl, contractUrl, newTenderUrl, tenderPanelUrl, tenderUrl, tendersUrl, vendorUrl as tenderVendorUrl, ministryTenderRuleUrl } from './tenders-pages.ts';
 import { heritageCoverageUrl, heritageDiscrepancyUrl, heritageInboxUrl, heritageIncidentUrl, heritageInspectionUrl, heritageIssueUrl, heritageItemUrl, heritageUrl, ministryHeritageRuleUrl } from './heritage-pages.ts';
+import { ministryDevoteeRuleUrl } from './devotee-ministry-pages.ts';
 import { amenitiesUrl, amenityPanelUrl, amenityPointUrl, amenityRoutesUrl, amenityServicesUrl, ministryAmenityRuleUrl } from './amenities-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
 
@@ -404,4 +405,4 @@ export const hospitalityRoutes: Record<string, Handler> = {
 };
 export { prasadaUrl };
 // CR rules (module 11) open in the Ministry ritual calendar, SN rules (module 12) in Ministry sanitation; HX rules in the pilot rules page.
-function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('TW-') ? ministryTenderRuleUrl(rule, jurisdiction) : rule.startsWith('JH-') ? ministryHeritageRuleUrl(rule, jurisdiction) : rule.startsWith('AM-') ? ministryAmenityRuleUrl(rule, jurisdiction) : rule.startsWith('OV-') ? ministryOversightRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }
+function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('TW-') ? ministryTenderRuleUrl(rule, jurisdiction) : rule.startsWith('JH-') ? ministryHeritageRuleUrl(rule, jurisdiction) : rule.startsWith('AM-') ? ministryAmenityRuleUrl(rule, jurisdiction) : rule.startsWith('OV-') ? ministryOversightRuleUrl(rule, jurisdiction) : rule.startsWith('DS-') ? ministryDevoteeRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }

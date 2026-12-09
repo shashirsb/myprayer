@@ -287,6 +287,8 @@ export function makeOfferings(store: OfferingStore, items: Pick<TicketingStore, 
         temple: { registryCode: temple.registryCode, name: temple.name },
         offerings: eligible.map(({ item, tariff }) => ({
           name: item.name, kind: item.kind, amountMinor: tariff!.amountMinor, effectiveOn: tariff!.effectiveOn,
+          // M03-02: the public text set by an approved revision.
+          ...(item.description ? { description: item.description } : {}), ...(item.durationMinutes ? { durationMinutes: item.durationMinutes } : {}),
           ...(item.source === 'statewide' ? { statewideCode: definitions.get(item.definitionId!)?.code } : {}),
         })),
       };

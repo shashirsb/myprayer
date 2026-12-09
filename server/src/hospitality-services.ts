@@ -64,6 +64,8 @@ import { makeSanitationContracts } from './sanitation-contracts.ts';
 import { makeSanitationSensors } from './sanitation-sensors.ts';
 import { makeSanitationStock } from './sanitation-stock.ts';
 import { makePublicTickets } from './public-tickets.ts';
+import { makeOfferingRevisions } from './offering-revisions.ts';
+import type { CatalogueWrite } from './offering-revisions.ts';
 import type { TicketLink } from './public-tickets.ts';
 
 export type HospitalityServicesOptions = HospitalityOptions & {
@@ -103,6 +105,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   tillPolicies?: TillOptions['policies']; ticketLedger?: TillOptions['ledger'];
   // Pre-GCP batch 6 (M03-01, M03-03, M03-04): the ticketing stores and services behind public booking, closures and waitlists.
   tickets?: TicketLink;
+  // M03-02: catalogue writes for approved offering revisions (the ticketing store's compare-and-set settings write).
+  catalogueWrite?: CatalogueWrite;
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -155,6 +159,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   // Pre-GCP batch 6: devotee services. Mobile-number digests use the grievance key (32 bytes outside development).
   const devoteeBase = { ...base, contactKey: options.grievanceKey, tickets: options.tickets ? { ...options.tickets, notices: options.ritualDelivery ? notices : undefined } : undefined };
   const publicTickets = makePublicTickets(store, access, devoteeBase);
+  const offeringRevisions = makeOfferingRevisions(store, access, { ...devoteeBase, catalogue: options.catalogueWrite });
   return {
     accommodation, prasada, payments, guestIds,
     housekeeping: makeHousekeeping(store, access, base),
@@ -191,7 +196,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 15: Jewellery & Heritage.
     heritage, heritageOps,
     // Pre-GCP batch 6: devotee services.
-    publicTickets,
+    publicTickets, offeringRevisions,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {

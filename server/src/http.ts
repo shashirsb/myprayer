@@ -48,7 +48,7 @@ import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { hospitalityRoutes } from './hospitality-http.ts';
-import { devoteePublicGet, devoteePublicPost, devoteeTemplePage } from './devotee-http.ts';
+import { devoteeMinistryPage, devoteePublicGet, devoteePublicPost, devoteeTemplePage } from './devotee-http.ts';
 import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponExtras } from './hospitality-ops-pages.ts';
 import { traceHospitality } from './prasada.ts';
 import { storesMinistryPage, storesTemplePage } from './stores-pages.ts';
@@ -303,6 +303,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       heritage: !!hospitality?.heritage && active.permissions.some(p => [...heritagePolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       amenities: !!hospitality && active.permissions.some(p => [...amenityPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       institutions: !!hospitality && active.permissions.some(p => [...institutionalPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
+      // Pre-GCP batch 6: devotee services (offering revisions for catalogue reviewers; DS rules for registry operators and approvers).
+      devotee: !!hospitality && active.permissions.some(p => ['catalogue.offering.review', 'registry.propose', 'registry.approve', 'oversight.state.read', 'oversight.jurisdiction.read'].includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
@@ -867,6 +869,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             change: b === 'changes' ? await registry.pendingOnboarding(session, decodeURIComponent(c)) : undefined,
           });
           return rendered ? page(rendered) : notFound();
+        }
+        // Pre-GCP batch 6: devotee services pages (offering revisions and re-reviews, DS rules); the services authorize and evidence.
+        if (a === 'devotee' && !d) {
+          if (!hospitality || !caps.devotee) return notFound();
+          const panel = await devoteeMinistryPage(hospitality, session, b, c, query);
+          return panel ? page(panel) : notFound();
         }
         if (a === 'catalogue' && !d) {
           if (!offerings || !caps.catalogue) return notFound();

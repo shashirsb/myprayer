@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { escapeHtml as e, drawer as panel } from './drawer.ts';
 import { chip, table } from './layout.ts';
 import type { PublicTickets } from './public-tickets.ts';
+import type { OfferingRevisions } from './offering-revisions.ts';
 import { assistanceLabels, entitlementLabels } from './devotee-services-policy.ts';
 import type { RuleSource } from './rituals-policy.ts';
 
@@ -23,6 +24,7 @@ const tone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { confirmed: 
 export function devoteeHubPage(templeName: string) {
   const links: [string, string, string][] = [
     ['/temple/devotee/tickets', 'Online and assisted ticket bookings', 'Public bookings, group and free places, online share per slot, assisted booking for devotees who need help (M03-01, M03-04).'],
+    ['/temple/devotee/revisions', 'Offering revisions and re-reviews', 'Propose a change to an approved local offering, answer a Ministry re-review request (M03-02).'],
   ];
   return panel({ id: 'page-title', title: 'Devotee services', subtitle: templeName, close: '/temple',
     body: '<p class="note">Pre-GCP batch 6 features. Each page shows which provisional rules (DS-1 … DS-12) apply.</p><ul class="link-list" data-devotee-links>' +
@@ -47,4 +49,23 @@ export function onlineBookingsPage(templeName: string, v: Board) {
       `<fieldset><legend>Assistance needed</legend>${assistanceLabels.filter(([k]) => v.settings.assistedNeeds.includes(k)).map(([k, l]) => `<label><input type="checkbox" name="assistance[]" value="${e(k)}"> ${e(l)}</label>`).join('')}</fieldset>`, 'Book for devotee');
   return panel({ id: 'page-title', title: 'Online and assisted bookings', subtitle: templeName, close: '/temple/devotee',
     body: ruleNote(v.sources, ['DS-1', 'DS-2', 'DS-5']) + `<form class="filters" method="get"><label>Day <input type="date" name="day"></label><button type="submit">Show</button></form>` + shares + list + assisted });
+}
+
+type RevisionView = Awaited<ReturnType<OfferingRevisions['templeView']>>;
+export function revisionsPage(templeName: string, v: RevisionView) {
+  const rows = v.offerings.map(o => [`<span data-offering="${e(o.id)}">${e(o.name)}</span><br><span class="muted">${e(o.kind)}${o.revisionNumber ? ' · revised by ' + e(o.revisionNumber) : ''}</span>`,
+    e(o.description ?? '—'), o.durationMinutes ? String(o.durationMinutes) + ' min' : '—', chip(o.review, o.review === 'approved' ? 'ok' : 'neutral'),
+    o.openRevision ? `<span data-open-revision="${e(o.openRevision)}">${chip('revision ' + o.openRevision + ' waiting', 'warn')}</span>` : '—',
+    o.reReview ? `<span data-rereview="${e(o.reReview.number)}">${e(o.reReview.number)} due ${e(o.reReview.dueOn)}${o.reReview.overdue ? ' ' + chip('overdue', 'danger') : ''}</span><br><span class="muted">${e(o.reReview.reason)}</span>` : '—']);
+  const offerings = table({ caption: 'Approved local offerings', attrs: 'data-revisable-offerings', head: ['Offering', 'Public description', 'Duration', 'Review', 'Revision', 'Re-review'], rows, empty: 'No local offerings.' });
+  const history = table({ caption: 'Revisions', attrs: 'data-revisions', head: ['Revision', 'Offering', 'Proposed', 'Status', 'Decision'],
+    rows: v.revisions.map(r => [e(r.number), e(r.before.name) + (r.before.name !== r.after.name ? ' → ' + e(r.after.name) : '') + (r.confirmOnly ? '<br>' + chip('confirmation', 'neutral') : ''),
+      `${e(r.proposedBy)}<br><span class="muted">${e(r.reason)}</span>`, `<span data-revision-status="${e(r.number)}:${e(r.status)}">${chip(r.status, r.status === 'approved' ? 'ok' : r.status === 'rejected' ? 'danger' : 'warn')}</span>`,
+      r.decision ? `${e(r.decision.by)}: ${e(r.decision.reason)}` : '—']), empty: 'No revisions yet.' });
+  const approved = v.offerings.filter(o => o.review === 'approved' && !o.openRevision);
+  const propose = v.canPropose && approved.length ? '<h3>Propose a revision</h3><p class="hint">Leave a field empty to keep it. The offering stays on sale under its approved text until an independent Ministry reviewer decides. To answer a re-review without changes, tick “confirm unchanged”.</p>' +
+    staffForm('revision-propose', '/v1/catalogue/revisions/propose', key('rev') + `<label>Offering <select name="item" required>${approved.map(o => `<option value="${e(o.id)}">${e(o.name)}</option>`).join('')}</select></label>` +
+      input('New name', 'name', 'minlength="3" maxlength="80"') + input('New public description', 'description', 'minlength="5" maxlength="400"') + input('New duration (minutes)', 'durationMinutes', 'type="number" min="5" max="600"') +
+      '<label><input type="checkbox" name="confirm" value="yes"> Confirm unchanged (answers a re-review)</label>' + reasonField(), 'Submit revision') : '';
+  return panel({ id: 'page-title', title: 'Offering revisions and re-reviews', subtitle: templeName, close: '/temple/devotee', body: ruleNote(v.sources, ['DS-3']) + offerings + history + propose });
 }

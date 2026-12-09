@@ -5,13 +5,15 @@ import type { HospitalityServices } from './hospitality-services.ts';
 import type { Panel } from './drawer.ts';
 import { localDay } from './ticketing.ts';
 import { ticketsPage } from './devotee-public.ts';
-import { devoteeHubPage, onlineBookingsPage } from './devotee-pages.ts';
+import { devoteeHubPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
+import { devoteeMinistryPanel, ministryRevisionsUrl } from './devotee-ministry-pages.ts';
 
 type Body = Record<string, unknown>;
 type Reply = { status: number; body: Record<string, unknown> };
 const ok = (status: number, body: object): Reply => ({ status, body: body as Record<string, unknown> });
 export const devoteeUrl = '/temple/devotee';
 export const onlineBookingsUrl = devoteeUrl + '/tickets';
+export const revisionsUrl = devoteeUrl + '/revisions';
 
 const codeOf = (path: string, prefix: string) => decodeURIComponent(path.slice(prefix.length).split('/')[0]);
 const nextDays = (from: Date, n: number) => Array.from({ length: n }, (_, i) => localDay(new Date(from.getTime() + i * 86_400_000)));
@@ -53,11 +55,21 @@ type Handler = (h: HospitalityServices, session: string, body: Body) => Promise<
 export const devoteeRoutes: Record<string, Handler> = {
   // M03-04: assisted booking on a devotee's behalf.
   '/v1/ticketing/assisted/book': async (h, s, b) => { const r = await h.publicTickets.assistedBook(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: onlineBookingsUrl }); },
+  // M03-02: offering revisions and re-reviews.
+  '/v1/catalogue/revisions/propose': async (h, s, b) => { const r = await h.offeringRevisions.propose(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: revisionsUrl }); },
+  '/v1/catalogue/revisions/decide': async (h, s, b) => ok(200, { ...await h.offeringRevisions.decide(s, b), drawerUrl: ministryRevisionsUrl }),
+  '/v1/catalogue/rereviews/request': async (h, s, b) => ok(201, { ...await h.offeringRevisions.requestReReview(s, b), drawerUrl: ministryRevisionsUrl }),
 };
 
 // Temple pages under /temple/devotee (b = sub-page). Null when not ours.
 export async function devoteeTemplePage(h: HospitalityServices, session: string, name: string, b: string | undefined, c: string | undefined, query: URLSearchParams): Promise<Panel | null> {
   if (!b) return devoteeHubPage(name);
   if (b === 'tickets' && !c) return onlineBookingsPage(name, await h.publicTickets.board(session, { day: query.get('day') }));
+  if (b === 'revisions' && !c) return revisionsPage(name, await h.offeringRevisions.templeView(session));
   return null;
+}
+
+// Ministry pages under /ministry/devotee (b = sub-page). Null when not ours.
+export async function devoteeMinistryPage(h: HospitalityServices, session: string, b: string | undefined, c: string | undefined, query: URLSearchParams): Promise<Panel | null> {
+  return devoteeMinistryPanel(h, session, b, c, query);
 }
