@@ -40,6 +40,7 @@ import type { HeritageInsurer } from './heritage-insurer.ts';
 import type { FundStore } from './funds-store.ts';
 import { makeAmenities } from './amenities.ts';
 import { makeDevoteeNotices } from './devotee-notices.ts';
+import type { DevoteeNotices } from './devotee-notices.ts';
 import { makeAmenityOps } from './amenities-ops.ts';
 import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
 import type { Workforce } from './assets.ts';
@@ -84,6 +85,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   // Module 11: the link to devotee seva bookings and the existing refund workflow (cancellations close slots and request refunds), and the
   // outbound notification delivery adapter (development: the local test delivery; production has none configured, so only in-app).
   ritualBookings?: RitualBookingLink; ritualDelivery?: RitualDelivery;
+  // SH-03: one devotee-notice service shared with the seva counter (bookings record consent through it). Built here when absent.
+  devoteeNotices?: DevoteeNotices;
   // Module 19 (institutional extensions): the simulated scholarship payout rail and link checker (development and tests: built-in simulators; none in production).
   institutionalPayout?: InstitutionalOptions['payout']; institutionalLinkCheck?: InstitutionalOptions['linkCheck'];
   // Module 16: the e-procurement portal seam (development and tests: the in-process simulator; none configured in production) and the workforce reads (panel and sanctioners).
@@ -105,7 +108,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     requireGuestId: (tx, booking) => guestIds.requireAtCheckIn(tx, booking),
   });
   const grievances = makeGrievances(store, access, base);
-  const rituals = makeRituals(store, access, { ...base, bookings: options.ritualBookings, delivery: options.ritualDelivery });
+  const notices = options.devoteeNotices ?? makeDevoteeNotices(store, options.grievanceKey, options.clock ?? (() => new Date()));
+  const rituals = makeRituals(store, access, { ...base, bookings: options.ritualBookings, delivery: options.ritualDelivery, notices: options.ritualDelivery ? notices : undefined });
   // Module 12: cleanliness and sanitation (areas, checklist versions, rounds, inspections, corrective actions, reinspection, escalation).
   const sanitation = makeSanitation(store, access, { ...base, delivery: options.ritualDelivery, payout: options.sanitationPayout });
   const governance = makeGovernance(store, access, { ...base, delivery: options.ritualDelivery });
@@ -136,7 +140,6 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const heritageOps = heritage ? makeHeritageOps(heritage.ctx) : undefined;
   // Module 14: Pilgrim Amenities (deposits with claim tokens, bathing and rest, tonsure, parking, vehicle services, routes).
   // SH-03: devotee service SMS (consent, unsubscribe link, delivery-time check) through the shared notification store and adapter.
-  const notices = makeDevoteeNotices(store, options.grievanceKey, options.clock ?? (() => new Date()));
   const amenities = makeAmenities(store, access, { ...base, notices: options.ritualDelivery ? notices : undefined });
   const amenityOps = makeAmenityOps(amenities.ctx);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });

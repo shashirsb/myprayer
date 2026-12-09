@@ -140,7 +140,7 @@ export async function startLocalStack(env: Env = process.env) {
   // Per-start secrets: QR codes and payment callbacks from an earlier start no longer verify (a restart is a new demo day).
   const secrets = { qrSecret: env.MYPRAYER_QR_SECRET ?? randomBytes(32).toString('hex'), paymentSecret: env.MYPRAYER_PAYMENT_SECRET ?? randomBytes(32).toString('hex') };
   const bookingStore = await mongoBookings(db, evidence);
-  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { ...secrets, simulator: true });
+  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { ...secrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) } });
   const devices = await mongoDevices(db, evidence);
   const testPrinter = localTestPrinter();
   const printAgents = makePrintAgents(await mongoPrintAgents(db, evidence), devices, access);

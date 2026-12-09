@@ -24,7 +24,7 @@ export function makeRitualBookingLink(deps: { slots: Pick<SlotStore, 'slots' | '
         for (const o of await deps.bookings.ordersForSlot?.(slot.id) ?? []) {
           if (o.institution !== institution) continue;
           const receipt = o.receiptId ? await deps.bookings.receipt(o.receiptId) : null;
-          orders.push({ orderId: o.id, slotId: slot.id, ...(receipt ? { receiptNumber: receipt.number } : {}), amountMinor: o.amountMinor, status: o.status, ...(o.refundId ? { refundId: o.refundId } : {}) });
+          orders.push({ orderId: o.id, slotId: slot.id, ...(receipt ? { receiptNumber: receipt.number } : {}), amountMinor: o.amountMinor, status: o.status, ...(o.refundId ? { refundId: o.refundId } : {}), ...(o.notice ? { consentKey: o.notice.consentKey } : {}) });
         }
       }
       return { slots: slots.map(s => ({ id: s.id, start: s.start, end: s.end, status: s.status })), orders };

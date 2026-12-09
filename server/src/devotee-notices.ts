@@ -49,6 +49,14 @@ export function makeDevoteeNotices(store: HospitalityStore, serverKey: Buffer | 
     return k;
   }
 
+  // The same, in a transaction of its own (for a caller whose record lives in another store, such as a seva order). Idempotent.
+  async function recordConsentNow(c: Parameters<typeof recordConsent>[1]) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try { return await store.transact(tx => recordConsent(tx, c)); } catch (error) { if (!(error instanceof Retry) || attempt === 4) throw error; }
+    }
+    throw new Retry();
+  }
+
   // Queues one SMS for a consented purpose inside the caller's transaction; suppressed (not queued) without standing consent.
   async function queue(tx: HospitalityTx, n: { consentKey: string; purpose: NoticePurpose; module: NonNullable<RitualNotification['module']>; kind: string; tag: string; title: string; body: string;
     subject?: { id: string; number: string }; maxAttempts?: number; backoffSeconds?: number; synthetic?: boolean }) {
@@ -93,6 +101,6 @@ export function makeDevoteeNotices(store: HospitalityStore, serverKey: Buffer | 
     return { withdrawn: false as const, reason: 'concurrent_change_retry' };
   }
 
-  return { consentKeyOf, recordConsent, queue, unsubscribe, unsubscribeToken };
+  return { consentKeyOf, recordConsent, recordConsentNow, queue, unsubscribe, unsubscribeToken };
 }
 export type DevoteeNotices = ReturnType<typeof makeDevoteeNotices>;
