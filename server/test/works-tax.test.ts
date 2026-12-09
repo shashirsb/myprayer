@@ -38,6 +38,10 @@ test('M16-02: a running works bill carries GST and TDS, posts balanced journal e
   assert.ok(ev.some(e => e.action === 'works.bill.pay' && e.detail?.payableMinor === bill.tax.payableMinor));
   const view = await x.contractView(c.id, await who.officer());
   assert.equal(view.reconciliation.ok, true, JSON.stringify(view.reconciliation.checks));
+  // The accounts page shows the procurement journal read-only beside the other temple journals.
+  const accounts = await req('/temple/hospitality-accounts', await who.accountant());
+  assert.equal(accounts.status, 200);
+  assert.match(accounts.text, /Procurement, works and contractor payments/);
   // Temple B has not activated procurement: its board refuses procurement writes and its journal is empty.
   assert.equal((await ok(req('/v1/procurement', await who.accountant('b')), 200)).journal.length, 0);
 });

@@ -123,7 +123,9 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const sanitation = makeSanitation(store, access, { ...base, delivery: options.ritualDelivery, payout: options.sanitationPayout });
   const governance = makeGovernance(store, access, { ...base, delivery: options.ritualDelivery });
   const staffing = makeStaffing(governance.ctx);
-  const sanitationContracts = makeSanitationContracts(store, access, { ...base, payout: options.sanitationPayout }, sanitation.ctx);
+  // Pre-GCP batch 4: procurement context (shared by procurement, tender market and controls, works tax/journal maintenance bills, sanitation onboarding and journal).
+  const procurementCtx = makeProcurementContext(store, access, { ...base, payout: options.sanitationPayout, evidenceLog: options.evidenceLog });
+  const sanitationContracts = makeSanitationContracts(store, access, { ...base, payout: options.sanitationPayout }, sanitation.ctx, procurementCtx);
   const sanitationStock = makeSanitationStock(store, access, base, sanitation.ctx);
   const sanitationSensors = makeSanitationSensors(store, access, base, sanitation.ctx);
   // Module 13: Festival Control (plans, shifts, counts, incidents, notices, sanitation requests, shuttles, after-action review).
@@ -141,8 +143,6 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const oversightViews = makeOversightViews(oversightCtx, oversight);
   const oversightExports = makeOversightExports(oversightCtx);
   // Module 16: Tenders, Contracts & Works (vendors, tenders, sealed bids, evaluation, award, contracts, amendments, milestones, measurement, bills).
-  // Pre-GCP batch 4: procurement context (shared by procurement, tender market and controls, works tax/journal and maintenance bills).
-  const procurementCtx = makeProcurementContext(store, access, { ...base, payout: options.sanitationPayout, evidenceLog: options.evidenceLog });
   const tenders = makeTenders(store, access, { ...base, portal: options.tenderPortal, payout: options.sanitationPayout });
   const works = makeWorks(tenders.ctx, procurementCtx);
   // Module 15: Jewellery & Heritage extends the fund-collection valuables register (src/heritage.ts, src/heritage-ops.ts).

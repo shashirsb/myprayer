@@ -136,9 +136,12 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
       const to = validDay(query.to) && query.to >= from ? query.to : today;
       // Other temple journals kept in this store (pilgrim amenity fees, institutional extensions): shown read-only beside this one with their
       // own trial balances. They use demo-default codes and are not exported (pre-GCP batch 1, shared journal view).
-      const [amenityJournal, instJournal] = await Promise.all([store.find('amenityJournal', { institution: temple.id }, 50000), store.find('instJournal', { institution: temple.id }, 50000)]);
+      const [amenityJournal, instJournal, procJournal] = await Promise.all([store.find('amenityJournal', { institution: temple.id }, 50000), store.find('instJournal', { institution: temple.id }, 50000),
+        store.find('procJournal', { institution: temple.id }, 50000)]);
       const inPeriod = (list: HospitalityJournalEntry[]) => list.filter(e => e.businessDay >= from && e.businessDay <= to).sort((a, b) => b.postedAt.localeCompare(a.postedAt));
-      const otherJournals = [{ key: 'amenities', label: 'Pilgrim amenity fees', entries: inPeriod(amenityJournal) }, { key: 'institutional', label: 'Institutional extensions', entries: inPeriod(instJournal) }]
+      const otherJournals = [{ key: 'amenities', label: 'Pilgrim amenity fees', entries: inPeriod(amenityJournal) }, { key: 'institutional', label: 'Institutional extensions', entries: inPeriod(instJournal) },
+        // Pre-GCP batch 4: procurement, works, maintenance and sanitation postings (src/procurement.ts, demo codes, PX-8 provisional).
+        { key: 'procurement', label: 'Procurement, works and contractor payments', entries: inPeriod(procJournal) }]
         .map(j => ({ ...j, period: trialBalance(j.entries) }));
       // Amenity refunds not yet paid (M14-02): listed for the accounts holder who pays them (cash, bank or the refund provider).
       const amenityRefunds = (await store.find('amenityServiceBookings', { institution: temple.id }, 20000)).filter(b => b.refund && b.refund.status !== 'paid')
