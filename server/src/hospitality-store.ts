@@ -166,7 +166,7 @@ export type AccountsMap = {
 // SH-02 (pre-GCP batch 2): `journal` names the journal exported (absent = the hospitality journal); 'rejected' = the destination refused the batch
 // on its content (not retried under the same key; corrected by reversal and a new export).
 export type AccountsExport = { id: string; institution: string; key: string; entryIds: string[]; totalMinor: number; mapVersion: number; destination: string;
-  journal?: 'amenity' | 'institutional'; status: 'sent' | 'failed' | 'rejected'; destinationRef?: string; error?: string; by: string; at: string; synthetic?: boolean };
+  journal?: 'amenity' | 'institutional'; status: 'sending' | 'sent' | 'failed' | 'rejected'; destinationRef?: string; error?: string; by: string; at: string; synthetic?: boolean };
 
 // ---------------- Guest identity documents (src/guest-id.ts) ----------------
 export type GuestIdRecord = {

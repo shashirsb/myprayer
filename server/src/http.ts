@@ -1542,6 +1542,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : { device: await deviceAdmin.setStatus(session, body) };
           return respond(res, path.endsWith('/counters') || path.endsWith('/printers') ? 201 : 200, { ...result, drawerUrl: devicesUrl });
         }
+        case '/v1/funds/ledger/export': {
+          // SH-02: fund journal export to the local accounts sandbox (pilot codes; departmental destination refused).
+          if (!funds?.books) throw new AccessError(404, 'not_found');
+          const r = await funds.books.exportLedger(session, await json(req));
+          return respond(res, r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/donations/ledger' });
+        }
         case '/v1/funds/module/propose':
         case '/v1/funds/module/decide':
         case '/v1/funds/donations':

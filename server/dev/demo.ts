@@ -483,10 +483,12 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   // Alerts are delivered locally: kept here (tests read them) and printed as JSON lines when MYPRAYER_DEMO_ALERT_LOG=stdout.
   const fundAlertLog: Record<string, unknown>[] = [];
   const alertLog = (line: Record<string, unknown>) => { fundAlertLog.push(line); if (env.MYPRAYER_DEMO_ALERT_LOG === 'stdout') console.log(JSON.stringify(line)); };
+  // One local accounts sandbox receives the hospitality, amenity, institutional and fund journals (SH-02).
+  const fundSandbox = localAccountsSandbox();
   const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
     corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, images: imageObjects }),
     certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),
-    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog }), books: makeFundBooks(fundStore, access, fundOptions),
+    alerts: makeFundAlerts(fundStore, access, { ...fundOptions, alertLog }), books: makeFundBooks(fundStore, access, { ...fundOptions, destination: fundSandbox }),
     demoSeedHint: true, devAlertSweep: true };
   // Opt-in seeded demo (never in tests): temple A activated through the real two-person Ministry decision, with sample records.
   if (demoFundSeedAllowed(env)) {
@@ -498,7 +500,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   // Online payments use the local test provider only (per-process secret, simulator, a separate local refund provider: no money moves);
   // accounts go to the local sandbox destination; guest IDs use the synthetic fixture policy with a throwaway sealing key.
   const hospitalityRefunds = localRefundProvider();
-  const accountsSandbox = localAccountsSandbox();
+  const accountsSandbox = fundSandbox;
   const hospitalityPaymentSecret = randomBytes(32).toString('hex');
   // One local SMS provider behind the shared notification outbox (modules 11 and 12), and a local payout provider for contractor invoices.
   const smsProvider = localSmsProvider(clock), payoutProvider = localPayoutProvider(clock);

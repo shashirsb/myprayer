@@ -28,7 +28,7 @@ const accountKeys = Object.keys(accountNames) as AccountKey[];
 export class LedgerInvariant extends Error {}
 
 // ---- Destination adapter (export seam) ----
-export type ExportBatch = { key: string; institution: string; mapVersion: number; journal?: 'amenity' | 'institutional'; entries: { sourceKey: string; businessDay: string; lines: HospitalityJournalLine[]; refs: Record<string, string> }[] };
+export type ExportBatch = { key: string; institution: string; mapVersion: number; journal?: 'amenity' | 'institutional' | 'funds'; entries: { sourceKey: string; businessDay: string; lines: HospitalityJournalLine[]; refs: Record<string, string> }[] };
 export interface AccountsDestination { name: 'local-sandbox' | 'departmental'; send(batch: ExportBatch): Promise<{ ok: true; ref: string } | { ok: false; error: string; rejected?: true }> }
 // In-memory sandbox: idempotent by batch key; can be told to fail (unavailable) or reject (content refused) the next sends. Like a ledger
 // receiver, it rejects a batch with an unbalanced or empty entry and never accepts the same source key twice under different batches.
@@ -349,12 +349,30 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
       if (journal && destination.name !== 'local-sandbox') return refuse(op, 'journal_codes_not_approved', 409, place, undefined, { journal });
       const kind = journalKind(journal);
       const key = temple.id + '|' + (journal ? journal + '|' : '') + requestKey;
-      const [earlier] = await store.find('exports', { institution: temple.id, key }, 1);
-      if (earlier?.status === 'sent') { await store.record(event(op, 'allowed', place, earlier.id, { replayed: true, entries: earlier.entryIds.length })); return { export: earlier, replayed: true }; }
-      if (earlier?.status === 'rejected') return refuse(op, 'export_rejected_use_new_key', 409, place, earlier.id, { error: earlier.error ?? '' });
-      const entries = (earlier ? (await store.find(kind, { institution: temple.id }, 50000)).filter(e => earlier.entryIds.includes(e.id))
-        : (await store.find(kind, { institution: temple.id }, 50000)).filter(e => !e.exportId)).sort((a, b) => a.postedAt.localeCompare(b.postedAt)).slice(0, 500);
-      if (!entries.length) return refuse(op, 'nothing_to_export', 409, place);
+      // Entries are claimed for the batch (conditional on being unclaimed) before it is sent, so concurrent exports never send one entry twice.
+      // A failed send keeps its entries for the retry under the same key; a send left unfinished for two minutes may be resent under that key
+      // (the destination is idempotent by key); a rejected batch releases its entries for a corrected export under a new key.
+      const claimed = await guarded(op, place, 'export:' + requestKey, async tx => {
+        const [earlier] = await tx.find('exports', { institution: temple.id, key });
+        const at = tx.now().toISOString();
+        if (earlier && earlier.status === 'sent') return { done: earlier };
+        if (earlier?.status === 'rejected') throw new Refusal('export_rejected_use_new_key', 409, { error: earlier.error ?? '' });
+        if (earlier?.status === 'sending' && Date.parse(at) - Date.parse(earlier.at) < 120_000) throw new Refusal('export_in_progress', 409);
+        if (earlier) {
+          if (!await tx.update('exports', earlier.id, { status: earlier.status, at: earlier.at }, { status: 'sending', at })) throw new Retry();
+          return { record: { ...earlier, status: 'sending' as const, at } };
+        }
+        const entries = (await tx.find(kind, { institution: temple.id })).filter(e => !e.exportId).sort((a, b) => a.postedAt.localeCompare(b.postedAt)).slice(0, 500);
+        if (!entries.length) throw new Refusal('nothing_to_export', 409);
+        const record: AccountsExport = { id: randomUUID(), institution: temple.id, key, entryIds: entries.map(e => e.id), totalMinor: entries.reduce((t, e) => t + e.totalMinor, 0),
+          mapVersion: map.version, destination: destination.name, ...(journal ? { journal } : {}), status: 'sending', by: op.actor.personId, at, ...synthetic(op) };
+        if (await tx.insert('exports', record) === 'duplicate') throw new Retry();
+        for (const e of entries) if (!await tx.update(kind, e.id, { exportId: null }, { exportId: record.id })) throw new Retry();
+        return { record };
+      });
+      if (claimed.done) { await store.record(event(op, 'allowed', place, claimed.done.id, { replayed: true, entries: claimed.done.entryIds.length })); return { export: claimed.done, replayed: true }; }
+      const record0 = claimed.record!;
+      const entries = (await store.find(kind, { institution: temple.id }, 50000)).filter(e => record0.entryIds.includes(e.id)).sort((a, b) => a.postedAt.localeCompare(b.postedAt));
       // The journal keeps the codes it was posted with; the export states every line in the approved map's codes (pilot codes and earlier
       // map versions are translated through their account keys), so the destination never receives a placeholder code.
       const keyOf = new Map<string, string>(Object.entries(core.policy.accounts.accounts).map(([k, c]) => [c, k]));
@@ -362,21 +380,20 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
       const restate = (l: HospitalityJournalLine) => journal ? l : ({ ...l, account: map.accounts[keyOf.get(l.account) ?? ''] ?? l.account });
       const batch: ExportBatch = { key, institution: temple.id, mapVersion: map.version, ...(journal ? { journal } : {}), entries: entries.map(e => ({ sourceKey: e.sourceKey, businessDay: e.businessDay, lines: e.lines.map(restate), refs: e.refs })) };
       const result = await destination.send(batch);
-      return guarded(op, place, key, async tx => {
+      return guarded(op, place, 'export:' + requestKey, async tx => {
         const at = tx.now().toISOString();
-        const record: AccountsExport = { id: earlier?.id ?? randomUUID(), institution: temple.id, key, entryIds: entries.map(e => e.id), totalMinor: entries.reduce((s, e) => s + e.totalMinor, 0),
-          mapVersion: map.version, destination: destination.name, ...(journal ? { journal } : {}), status: result.ok ? 'sent' : 'rejected' in result && result.rejected ? 'rejected' : 'failed',
-          ...(result.ok ? { destinationRef: result.ref } : { error: result.error }), by: op.actor.personId, at, ...synthetic(op) };
-        if (earlier) { if (!await tx.update('exports', earlier.id, { status: 'failed' }, record)) throw new Refusal('export_changed', 409); }
-        else if (await tx.insert('exports', record) === 'duplicate') throw new Retry();
-        if (result.ok) for (const e of entries) if (!await tx.update(kind, e.id, {}, { exportId: record.id })) throw new Retry();
+        const status = result.ok ? 'sent' as const : 'rejected' in result && result.rejected ? 'rejected' as const : 'failed' as const;
+        const set = { status, ...(result.ok ? { destinationRef: result.ref } : { error: result.error }) };
+        if (!await tx.update('exports', record0.id, { status: 'sending', at: record0.at }, set, result.ok ? ['error'] : [])) throw new Refusal('export_changed', 409);
+        if (status === 'rejected') for (const id of record0.entryIds) if (!await tx.update(kind, id, { exportId: record0.id }, {}, ['exportId'])) throw new Retry();
+        const record: AccountsExport = { ...record0, ...set };
         if (!result.ok) {
-          const rejected = record.status === 'rejected';
+          const rejected = status === 'rejected';
           await tx.insert('exceptions', { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, kind: rejected ? 'export_rejected' : 'export_failed', sourceId: record.id, amountMinor: 0, status: 'open',
             pending: true, raisedAt: at, raisedBy: op.actor.personId, detail: (rejected ? 'Export rejected by the destination (correct by reversal, then export under a new key): ' : 'Export failed: ') + result.error, ...synthetic(op) });
         }
         await tx.append({ ...event(op, result.ok ? 'allowed' : 'denied', place, record.id, { entries: entries.length, totalMinor: record.totalMinor, destination: destination.name,
-          mapVersion: map.version, journal: journal ?? 'hospitality', ...(result.ok ? {} : { error: result.error }) }), ...(result.ok ? {} : { reason: record.status === 'rejected' ? 'export_rejected' : 'export_failed' }) });
+          mapVersion: map.version, journal: journal ?? 'hospitality', ...(result.ok ? {} : { error: result.error }) }), ...(result.ok ? {} : { reason: status === 'rejected' ? 'export_rejected' : 'export_failed' }) });
         return { export: record, replayed: false };
       });
     },

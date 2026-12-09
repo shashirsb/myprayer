@@ -164,3 +164,7 @@ browser); SMS or e-mail alert delivery; a feed from the journal to the departmen
   `MYPRAYER_OBJECT_STORE_*` set to a loopback S3-compatible store, it also runs the photo round trip. Validated on MongoDB 8.0 and 7.0.
 - `node dev/browser/funds-ui.mjs` and `node dev/browser/funds-extended-ui.mjs`: Chrome journeys and screenshots, including the full
   sign-in and the witness step-up with Chrome's synthetic camera (live: verified; a dark Y4M file: denied).
+
+## Fund journal export (pre-GCP batch 2, SH-02)
+
+`POST /v1/funds/ledger/export {requestKey}` (finance.reconcile of the temple) sends unexported fund journal entries in one idempotent batch to the same local accounts sandbox as the hospitality, amenity and institutional journals (`journal: 'funds'`). Pilot codes only (FC-1 / FX-1 pending), so a departmental destination is refused (`fund_codes_not_approved`). Entries are claimed for a batch before it is sent (conditional on being unclaimed), so concurrent exports never send an entry twice; the same claim-before-send now applies to the hospitality export. A temporary failure retries under the same key; a content rejection is recorded as `rejected`, releases its entries and refuses its key. Tests: `server/test/fund-ledger-export.test.ts`; Mongo check in `server/dev/mongo-funds-check.ts`.

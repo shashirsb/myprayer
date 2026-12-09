@@ -210,19 +210,23 @@ export type JournalLine = { account: string; name: string; fund?: string; debitM
 export type JournalEntry = {
   id: string; institution: string; jurisdiction?: string; sourceKey: string; kind: string; businessDay: string; postedAt: string; postedBy: string;
   lines: JournalLine[]; totalMinor: number; reversalOf?: string; refs: Record<string, string>; memo: string; policy: AppliedFundPolicy; migrated?: true; synthetic?: boolean;
+  exportId?: string;   // SH-02: the export batch that carried it
 };
+// SH-02 (pre-GCP batch 2): an export of fund journal entries to the accounts destination (local sandbox only: pilot codes, FX-1 pending).
+export type FundLedgerExport = { id: string; institution: string; key: string; entryIds: string[]; totalMinor: number; destination: string; policyVersion: string;
+  status: 'sending' | 'sent' | 'failed' | 'rejected'; destinationRef?: string; error?: string; by: string; at: string; synthetic?: boolean };
 
 export type Kinds = {
   modules: FundModule; changes: FundModuleChange; donations: DonationReceipt; donors: DonorDetail; remittances: Remittance;
   boxes: HundiBox; openings: HundiOpening; valuables: Valuable;
-  corrections: Correction; certificates: TaxCertificate; alerts: FundAlert; journal: JournalEntry; imageObjects: FundImageObject;
+  corrections: Correction; certificates: TaxCertificate; alerts: FundAlert; journal: JournalEntry; imageObjects: FundImageObject; ledgerExports: FundLedgerExport;
   heritageIssues: HeritageIssue; heritageInspections: HeritageInspection; heritageDiscrepancies: HeritageDiscrepancy; heritageCoverages: HeritageCoverage; heritageIncidents: HeritageIncident;
 };
 export type Kind = keyof Kinds;
 // Natural key of each kind (the `id` field, except module settings, keyed by temple).
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   modules: 'templeId', changes: 'id', donations: 'id', donors: 'id', remittances: 'id', boxes: 'id', openings: 'id', valuables: 'id',
-  corrections: 'id', certificates: 'id', alerts: 'id', journal: 'id', imageObjects: 'key',
+  corrections: 'id', certificates: 'id', alerts: 'id', journal: 'id', imageObjects: 'key', ledgerExports: 'id',
   heritageIssues: 'id', heritageInspections: 'id', heritageDiscrepancies: 'id', heritageCoverages: 'id', heritageIncidents: 'id',
 };
 // Unique field sets. A set applies only to records that have every field (partial index semantics).
@@ -243,6 +247,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   alerts: [['id'], ['institution', 'sourceKey', 'open']],
   journal: [['id'], ['institution', 'sourceKey']],
   imageObjects: [['key']],
+  ledgerExports: [['id'], ['institution', 'key']],
   // Module 15: one open issue and one open incident per item; idempotent request keys; one discrepancy per source line and kind; one open
   // inspection per temple; one renewal per cover.
   heritageIssues: [['id'], ['institution', 'requestKey'], ['institution', 'number'], ['valuableId', 'open']],
