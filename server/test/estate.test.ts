@@ -10,7 +10,7 @@ import { reconcile } from '../src/estate.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
 
 async function estateWorld() {
-  const w = await hospitalityWorld({ activate: { accommodation: [], prasada: [] } });
+  const w = await hospitalityWorld({ activate: { accommodation: [], prasada: [], estate: ['a', 'b'] } });
   const h = w.h;
   w.minute();
   const clerk = { a: await h.signIn(demoAssetCustodian, 'asset-custodian@temple-a'), b: await h.signIn(demoAssetCustodian, 'asset-custodian@temple-b') };
@@ -109,7 +109,7 @@ test('lease journey: property, lease proposal, independent activation, one deman
   assert.equal(rec.demandedMinor, 1350000); assert.equal(rec.receivedMinor, 550000); assert.equal(rec.outstandingMinor, 800000);
   assert.equal(rec.overdueMinor, 800000); assert.equal(rec.overdueDemands, 2); assert.equal(rec.oldestDaysPastDue, 36);
   assert.deepEqual(rec.ageing.map((a: { amountMinor: number }) => a.amountMinor), [450000, 350000, 0]);
-  assert.deepEqual(rec.books, { receivableMinor: 800000, incomeMinor: 1350000, cashAndBankMinor: 550000, balanced: true });
+  assert.deepEqual(rec.books, { receivableMinor: 800000, incomeMinor: 1350000, cashAndBankMinor: 550000, balanced: true, depositsHeldMinor: 0, taxPayableMinor: 0, lateFeeIncomeMinor: 0 });
   assert.equal(rec.reconciled, true, JSON.stringify(rec.exceptions));
   assert.equal(rec.leases.find((l: { id: string }) => l.id === lease.id).outstandingMinor, 800000);
   // Exactly one journal entry per demand and per receipt (the replays posted nothing).

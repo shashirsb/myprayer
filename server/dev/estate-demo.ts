@@ -23,10 +23,19 @@ export async function seedEstate(store: HospitalityStore, options: EstateOptions
     actors['clerk@' + t.id] = { personId: people.clerk, assignment: assignmentFor('asset-custodian', place), synthetic: true };
     actors['approver@' + t.id] = { personId: people.approver, assignment: assignmentFor('appointed-administrator', place), synthetic: true };
     actors['accountant@' + t.id] = { personId: people.accountant, assignment: assignmentFor('accountant', place), synthetic: true };
+    // Pre-GCP batch 5: the estate module is activated per temple by two different Ministry people (the real two-person path).
+    actors['operator@' + t.stateScope] = { personId: 'demo-registry-operator', assignment: assignmentFor('registry-operator', { institution: t.stateScope }), synthetic: true };
+    actors['registry-approver@' + t.jurisdiction] = { personId: 'demo-registry-approver', assignment: { ...assignmentFor('registry-approver', { institution: t.stateScope, jurisdiction: t.jurisdiction }), id: 'registry-approver@' + t.jurisdiction }, synthetic: true };
   }
   const access: FundAccess = { activeActor: async (session: string) => actors[session] as never };
   const month = monthOf(istDay((options.clock ?? (() => new Date()))()));
-  const h = makeHospitalityServices(store, access, options).estate;
+  const services = makeHospitalityServices(store, access, options);
+  const h = services.estate;
+  for (const t of temples.slice(0, 2)) {
+    if ((await store.get('modules', t.id + '|estate'))?.state === 'active') continue;
+    const change = await services.accommodation.core.proposeModule('operator@' + t.stateScope, { temple: t.id, module: 'estate', state: 'active', reason: 'Seeded: estate module for the local pilot' });
+    await services.accommodation.core.decideModule('registry-approver@' + t.jurisdiction, { change: change.id, decision: 'approve', reason: 'Seeded: approved for the local pilot' });
+  }
   let n = 0;
   const k = (p: string) => `demo-seed-${p}-${++n}`;
   type Plan = { reference: string; name: string; kind: string; location: string; area?: number;
