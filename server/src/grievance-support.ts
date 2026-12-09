@@ -492,23 +492,29 @@ export function makeGrievanceSupport(store: HospitalityStore, access: FundAccess
     const temple = await templeByCode(code);
     const requestKey = keyOf(body.requestKey);
     if (!temple || !requestKey || (await moduleOf(temple.id, 'grievances')).state !== 'active') return;
+    // A form the case service will reject anyway (language, category, length) is not counted against the devotee's allowance.
+    const description = prose(body.description, G.text.minimum, G.text.maximum);
+    if ((body.language !== 'kn' && body.language !== 'en') || !G.categories.some(([c]) => c === body.category) || !description) return;
     const action = 'grievance.case.submit', at = clock(), s = await S(temple.id);
     const source = sourceOf(temple.id, ctx.address || 'unknown');
-    const text = typeof body.description === 'string' ? body.description.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase() : '';
-    const textDigest = digest(temple.id + '|' + String(body.category ?? '') + '|' + text).slice(0, 32);
+    const textDigest = digest(temple.id + '|' + String(body.category) + '|' + description.replace(/\s+/g, ' ').toLowerCase()).slice(0, 32);
     const place = { id: temple.id, jurisdiction: temple.jurisdiction } as Place;
     const detail = { sourceDigest: source.slice(0, 12) };
+    const windowMs = Math.max(1, s.duplicateWindowHours) * 3_600_000;
     await publicGuarded(temple, action, undefined, async tx => {
       if ((await tx.find('supportRecords', { institution: temple.id, dedupeKey: 'intake|' + requestKey })).length) return;
       const blocked = (await tx.find('supportRecords', { institution: temple.id, openKey: 'block|' + source }))[0];
       if (blocked?.status === 'active') throw new Refusal('source_blocked', 403, detail);
-      // Only submissions that became cases count (a rejected form does not use up the devotee's allowance).
-      const recent: SupportRecord[] = [];
-      for (const x of (await tx.find('supportRecords', { institution: temple.id, type: 'intake' })).filter(x => x.data.source === source && at.getTime() - Date.parse(x.at) < Math.max(1, s.duplicateWindowHours) * 3_600_000)) {
-        if ((await tx.find('grievances', { institution: temple.id, requestKey: x.requestKey })).length) recent.push(x);
-      }
+      // One window document per source: every screening of that source updates it, so concurrent submissions conflict and are retried
+      // instead of all passing the limit at once.
+      const [win] = await tx.find('supportRecords', { institution: temple.id, dedupeKey: 'window|' + source });
+      const recent = ((win?.data.recent ?? []) as { at: string; textDigest: string }[]).filter(x => at.getTime() - Date.parse(x.at) < Math.max(windowMs, 3_600_000));
       if (recent.filter(x => at.getTime() - Date.parse(x.at) < 3_600_000).length >= s.maxPublicPerHour) throw new Refusal('too_many_complaints', 429, { ...detail, limit: s.maxPublicPerHour });
-      if (text && recent.some(x => x.data.textDigest === textDigest && at.getTime() - Date.parse(x.at) < s.duplicateWindowHours * 3_600_000)) throw new Refusal('duplicate_complaint', 409, detail);
+      if (recent.some(x => x.textDigest === textDigest && at.getTime() - Date.parse(x.at) < windowMs)) throw new Refusal('duplicate_complaint', 409, detail);
+      const next = [...recent, { at: at.toISOString(), textDigest }];
+      if (win) { if (!await tx.update('supportRecords', win.id, { version: win.version }, { data: { source, recent: next }, version: win.version + 1 })) throw new Retry(); }
+      else if (await tx.insert('supportRecords', { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, type: 'source-window', dedupeKey: 'window|' + source, status: 'open',
+        data: { source, recent: next }, by: 'public', at: at.toISOString(), version: 1, history: [] }) === 'duplicate') throw new Retry();
       await create(tx, null, place, 'intake', { requestKey, dedupeKey: 'intake|' + requestKey, status: 'received', data: { source, textDigest } }, {},
         x => g.publicEvent(temple, 'grievance.intake.screen', 'allowed', at, randomUUID(), x.id, detail));
     });
@@ -844,8 +850,9 @@ export function makeGrievanceSupport(store: HospitalityStore, access: FundAccess
       }).catch(error => { if (!(error instanceof Retry)) throw error; });
     }
     // Source hashes of public submissions are kept only for the duplicate window (at most a week).
-    for (const r of await store.find('supportRecords', { type: 'intake' }, 20000)) {
-      if (now.getTime() - Date.parse(r.at) < 169 * 3_600_000) continue;
+    for (const r of [...await store.find('supportRecords', { type: 'intake' }, 20000), ...await store.find('supportRecords', { type: 'source-window' }, 20000)]) {
+      const last = r.type === 'source-window' ? ((r.data.recent ?? []) as { at: string }[]).reduce((m, x) => x.at > m ? x.at : m, r.at) : r.at;
+      if (r.status === 'expired' || now.getTime() - Date.parse(last) < 169 * 3_600_000) continue;
       await store.transact(async tx => { const fresh = await tx.get('supportRecords', r.id); if (fresh && await tx.update('supportRecords', r.id, { version: fresh.version }, { status: 'expired', data: {}, version: fresh.version + 1 }, ['dedupeKey'])) counts.intakePurged++; }).catch(() => null);
     }
     return counts;
