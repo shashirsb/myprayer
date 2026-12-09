@@ -18,6 +18,7 @@ import { oversightRuleIds } from './oversight-policy.ts';
 import { festivalRuleIds } from './festival-policy.ts';
 import { institutionalRuleIds, isCapability } from './institutional-policy.ts';
 import { tenderRuleIds } from './tenders-policy.ts';
+import { procurementRuleIds } from './procurement-policy.ts';
 import { amenityRuleIds } from './amenities-policy.ts';
 import { heritageRuleIds } from './heritage-policy.ts';
 import type { HospitalityModule, HospitalityStore, HospitalityTx, ModuleChange, ModuleSetting, RateRevision, RecordedPayment } from './hospitality-store.ts';
@@ -204,6 +205,12 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
             const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
             const missing = heritageRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
             if (missing.length) throw new FundRefusal('heritage_rules_pending', 409, { missing: missing.join(',') });
+          }
+          // Procurement and maintenance billing (pre-GCP batch 4): every PX rule needs a departmental (non-synthetic) approved version for the district.
+          if (options.production && change.to === 'active' && (change.module === 'procurement' || change.module === 'maintenance')) {
+            const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
+            const missing = procurementRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
+            if (missing.length) throw new FundRefusal('procurement_rules_pending', 409, { missing: missing.join(',') });
           }
           if (options.production && change.to === 'active' && (change.module === 'accommodation' || change.module === 'prasada')) {
             const pending = (await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' })).map(r => r.rule);
