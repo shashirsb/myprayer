@@ -26,7 +26,7 @@ function body(form) {
 const labels = { number: 'Booking number', status: 'Status', offering: 'Offering', date: 'Date', start: 'Starts', end: 'Ends', quantity: 'Places', paidCount: 'Paid places',
   amountMinor: 'Amount', expiresAt: 'Pay before', receiptNumber: 'Ticket number', reason: 'Reason', position: 'Place in the waitlist', token: 'Token', fund: 'Fund',
   nights: 'Nights', rooms: 'Rooms', coupons: 'Coupons', from: 'From', to: 'To', service: 'Service', callback: 'Payment', receipt: 'Receipt', instalments: 'Instalments', kind: 'Kind',
-  roomType: 'Room type', facility: 'Guest house', checkIn: 'Check-in', checkOut: 'Check-out', guests: 'Guests', window: 'Time', paid: 'Paid' };
+  roomType: 'Room type', facility: 'Guest house', checkIn: 'Check-in', checkOut: 'Check-out', guests: 'Guests', window: 'Time', paid: 'Paid', lateBy: 'Arriving by' };
 function render(box, result) {
   const dl = el('dl');
   for (const [k, label] of Object.entries(labels)) {

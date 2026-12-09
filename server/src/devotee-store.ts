@@ -132,9 +132,21 @@ export type DonationPrint = {
 // ---------------- M06-01 public room and meal booking (src/public-stays.ts) ----------------
 // Marks a room booking or prasada coupon a devotee made on the public page (the booking or coupon itself is the module's own record), with
 // the devotee's SMS consent key when given; `notified` once the confirmation notice was queued (one per booking, dedupe by key).
-export type PublicStay = { id: string; institution: string; jurisdiction?: string; kind: 'booking' | 'coupon'; targetId: string; number: string; phoneKey: string; consentKey?: string; notified?: string; createdAt: string; synthetic?: boolean };
+export type PublicStay = { id: string; institution: string; jurisdiction?: string; kind: 'booking' | 'coupon'; targetId: string; number: string; phoneKey: string; consentKey?: string; notified?: string;
+  lateArrival?: { by: string; at: string }; createdAt: string; synthetic?: boolean };
 
 // M06-02: a guest identity document picture, sealed (AES-256-GCM, guest-ID key) in private object storage; metadata only here.
 export type GuestDocument = { id: string; institution: string; jurisdiction?: string; bookingId: string; bookingNumber: string; docType: string; objectKey: string; storedBytes: number;
   width: number; height: number; imageDigest: string; seal: { iv: string; tag: string; keyId: string }; capturedBy: string; capturedAt: string; retainUntil: string; ruleVersion: string;
   status: 'held' | 'purged'; views: number; grant?: { digest: string; by: string; until: string }; purgedAt?: string; version: number; synthetic?: boolean };
+
+// M06-03: caution deposit and linen for one room booking (DS-10). Amounts in paise.
+export type RoomDeposit = { id: string; institution: string; jurisdiction?: string; bookingId: string; bookingNumber: string; requestKey: string; amountMinor: number; mode: 'cash' | 'upi';
+  reference?: string; collectedBy: string; collectedAt: string; linenIssued: number; status: 'held' | 'deduction_pending' | 'refunded' | 'settled';
+  checkout?: { by: string; at: string; linenReturned: number; linenLostMinor: number; damageMinor: number; note?: string };
+  decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; note: string }; refundMinor?: number; retainedMinor?: number; settledAt?: string;
+  version: number; policy: { version: string; source: string }; synthetic?: boolean };
+// M06-03: prepared portions sent from the kitchen to a distribution point, acknowledged by a different person (DS-11).
+export type MealDispatch = { id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; slotId: string; offeringName: string; date: string;
+  point: string; portions: number; dispatchedBy: string; dispatchedAt: string; status: 'sent' | 'received' | 'discrepancy';
+  ack?: { by: string; at: string; received: number; note?: string }; version: number; synthetic?: boolean };

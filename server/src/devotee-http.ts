@@ -5,7 +5,7 @@ import type { HospitalityServices } from './hospitality-services.ts';
 import type { Panel } from './drawer.ts';
 import { localDay } from './ticketing.ts';
 import { givingPage, queueDisplayPage, staysPage, ticketsPage } from './devotee-public.ts';
-import { closuresPage, devoteeHubPage, guestDocsPage, guestDocPage, donationPrintPage, givingStaffPage, templatePage, templatesPage, queuePage, waitlistPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
+import { closuresPage, devoteeHubPage, guestDocsPage, guestDocPage, stayDeskPage, mealDemandPage, donationPrintPage, givingStaffPage, templatePage, templatesPage, queuePage, waitlistPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
 import { devoteeMinistryPanel, ministryRevisionsUrl } from './devotee-ministry-pages.ts';
 
 type Body = Record<string, unknown>;
@@ -78,6 +78,7 @@ export async function devoteePublicPost(h: HospitalityServices, path: string, bo
     if (verb === 'book-meal') { const r = await h.publicStays.bookMeal(code, body); return ok(r.replayed ? 200 : 201, r); }
     if (verb === 'pay') return ok(200, await h.publicStays.pay(code, body));
     if (verb === 'status') return ok(200, await h.publicStays.status(code, body));
+    if (verb === 'late') return ok(200, await h.publicStays.lateNotice(code, body));
   }
   if (area === 'waitlist') {
     if (verb === 'join') { const r = await h.ticketWaitlist.publicJoin(code, body); return ok(r.replayed ? 200 : 201, r); }
@@ -109,6 +110,12 @@ export const devoteeRoutes: Record<string, Handler> = {
   // M06-02: viewing a guest document picture needs a stated reason (one read, one minute, this person).
   '/v1/accommodation/guest-documents/view': async (h, s, b) => { const r = await h.guestDocuments.requestView(s, b);
     return ok(200, { document: r.document, drawerUrl: devoteeUrl + '/guest-documents/' + r.document.id + '?grant=' + encodeURIComponent(r.grant) }); },
+  // M06-03: deposits and linen, meal dispatch.
+  '/v1/accommodation/deposits/collect': async (h, s, b) => { const r = await h.stayOperations.collectDeposit(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: devoteeUrl + '/stay-desk' }); },
+  '/v1/accommodation/deposits/checkout': async (h, s, b) => ok(200, { ...await h.stayOperations.checkoutDeposit(s, b), drawerUrl: devoteeUrl + '/stay-desk' }),
+  '/v1/accommodation/deposits/decide': async (h, s, b) => ok(200, { ...await h.stayOperations.decideDeduction(s, b), drawerUrl: devoteeUrl + '/stay-desk' }),
+  '/v1/prasada/dispatches': async (h, s, b) => { const r = await h.stayOperations.dispatch(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: devoteeUrl + '/meal-demand?day=' + r.dispatch.date }); },
+  '/v1/prasada/dispatches/acknowledge': async (h, s, b) => { const r = await h.stayOperations.acknowledge(s, b); return ok(200, { ...r, drawerUrl: devoteeUrl + '/meal-demand?day=' + r.dispatch.date }); },
   // M04-01: receipt templates.
   '/v1/receipts/templates/draft': async (h, s, b) => { const r = await h.receiptTemplates.draft(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/devotee/templates/' + r.template.id }); },
   '/v1/receipts/templates/decide': async (h, s, b) => { const r = await h.receiptTemplates.decide(s, b); return ok(200, { ...r, drawerUrl: '/temple/devotee/templates/' + r.template.id }); },
@@ -132,6 +139,8 @@ export async function devoteeTemplePage(h: HospitalityServices, session: string,
   if (b === 'tickets' && !c) return onlineBookingsPage(name, await h.publicTickets.board(session, { day: query.get('day') }));
   if (b === 'guest-documents' && !c) return guestDocsPage(name, await h.guestDocuments.board(session), query.get('booking'), query.get('docType'));
   if (b === 'guest-documents' && c) { const v = await h.guestDocuments.board(session, c); return v.documents.length ? guestDocPage(name, v.documents[0], v.can.view, query.get('grant')) : null; }
+  if (b === 'stay-desk' && !c) return stayDeskPage(name, await h.stayOperations.deskBoard(session));
+  if (b === 'meal-demand' && !c) return mealDemandPage(name, await h.stayOperations.mealBoard(session, { day: query.get('day') }));
   if (b === 'waitlist' && !c) return waitlistPage(name, await h.ticketWaitlist.board(session));
   if (b === 'queue' && !c) return queuePage(name, await h.queueTokens.board(session, { area: query.get('area') }));
   if (b === 'templates' && !c) return templatesPage(name, await h.receiptTemplates.templeView(session));

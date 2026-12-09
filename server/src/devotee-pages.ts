@@ -12,6 +12,7 @@ import type { ReceiptTemplates } from './receipt-templates.ts';
 import type { OnlineGiving } from './online-giving.ts';
 import type { DonationPrints } from './donation-print.ts';
 import type { GuestDocuments } from './guest-documents.ts';
+import type { StayOperations } from './stay-operations.ts';
 import { assistanceLabels, closureCauseLabels, entitlementLabels, languageLabels, templateKindLabels } from './devotee-services-policy.ts';
 import type { RuleSource } from './rituals-policy.ts';
 
@@ -37,6 +38,8 @@ export function devoteeHubPage(templeName: string) {
     ['/temple/devotee/giving', 'Online giving, pledges, endowments, sponsorships', 'E-hundi and designated gifts with receipts, pledges in parts, endowments with obligations, sponsorship dates (M05-01).'],
     ['/temple/devotee/closures', 'Emergency closure', 'Close ticketing for a period with a second person\'s confirmation; slots close, holds release, paid bookings are refunded (M03-03).'],
     ['/temple/devotee/guest-documents', 'Guest identity documents', 'Attach a picture of a guest\'s identity document at check-in, stored sealed and privately; viewing needs a reason; erased after retention (M06-02).'],
+    ['/temple/devotee/stay-desk', 'Arrivals, deposits and linen', 'Today\'s and overdue arrivals (late notices, no-shows), caution deposits, linen returned, deductions approved by a supervisor (M06-03).'],
+    ['/temple/devotee/meal-demand', 'Meal demand and dispatch', 'Places, coupons, plans, room guests and annadana sponsorships for a day; portions sent to distribution points and acknowledged (M06-03).'],
     ['/temple/devotee/revisions', 'Offering revisions and re-reviews', 'Propose a change to an approved local offering, answer a Ministry re-review request (M03-02).'],
   ];
   return panel({ id: 'page-title', title: 'Devotee services', subtitle: templeName, close: '/temple',
@@ -236,4 +239,41 @@ export function guestDocPage(templeName: string, d: GuestDocView, canView: boole
   const form = canView && d.status === 'held' && !grant ? '<h3>View the picture</h3>' + staffForm('guest-doc-view', '/v1/accommodation/guest-documents/view', hidden('document', d.id) +
     '<label>Reason for viewing <input name="reason" required minlength="10" maxlength="200"></label>', 'View once') : '';
   return panel({ id: 'page-title', title: 'Guest document', subtitle: templeName, close: '/temple/devotee/guest-documents', body: facts + picture + form });
+}
+
+type DeskBoard = Awaited<ReturnType<StayOperations['deskBoard']>>;
+const arrivalTone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { expected: 'neutral', late: 'warn', late_notified: 'ok', overdue: 'danger' };
+// M06-03: the desk's arrivals (late, overdue → no-show through cancellation) and deposits with linen.
+export function stayDeskPage(templeName: string, v: DeskBoard) {
+  const arrivals = table({ caption: `Arrivals up to ${v.day}`, attrs: 'data-arrivals', head: ['Booking', 'Room', 'Dates', 'State', ''], rows: v.arrivals.map(a => [
+    `<span data-arrival="${e(a.number)}">${e(a.number)}</span>`, `${e(a.roomType)}<br><span class="muted">${a.rooms} room(s), ${a.guests} guest(s)</span>`, `${e(a.checkIn)} → ${e(a.checkOut)}`,
+    `<span data-arrival-state="${e(a.number)}:${e(a.state)}">${chip(a.state.replace('_', ' '), arrivalTone[a.state])}</span>${a.lateBy ? '<br><span class="muted">arriving by ' + e(a.lateBy) + '</span>' : ''}`,
+    (v.can.collect ? staffForm('deposit-collect', '/v1/accommodation/deposits/collect', key('dep') + hidden('booking', a.id) + '<label>Deposit <select name="mode"><option value="cash">Cash</option><option value="upi">UPI</option></select></label>' + input('UPI reference', 'reference', 'pattern="[A-Za-z0-9/-]{4,40}"'), 'Take deposit') : '') +
+    (a.state === 'overdue' && v.can.cancel ? staffForm('no-show', '/v1/accommodation/bookings/cancel', hidden('booking', a.id) + hidden('reason', 'Guest did not arrive (no-show)'), 'Mark no-show') : '')]),
+    empty: 'No arrivals due.' });
+  const deposits = table({ caption: 'Caution deposits', attrs: 'data-deposits', head: ['Booking', 'Deposit', 'Linen', 'Status', ''], numeric: [1], rows: v.deposits.map(d => [
+    e(d.bookingNumber), money(d.amountMinor) + '<br><span class="muted">' + e(d.mode) + '</span>', `${d.linenIssued} issued${d.checkout ? ', ' + d.checkout.linenReturned + ' returned' : ''}`,
+    `<span data-deposit-status="${e(d.bookingNumber)}:${e(d.status)}">${chip(d.status.replace('_', ' '), d.status === 'deduction_pending' ? 'warn' : d.status === 'held' ? 'neutral' : 'ok')}</span>` +
+      (d.checkout && (d.checkout.linenLostMinor || d.checkout.damageMinor) ? `<br><span class="muted">deduction ${money(d.checkout.linenLostMinor + d.checkout.damageMinor)}</span>` : '') + (d.refundMinor !== null ? `<br><span class="muted">refunded ${money(d.refundMinor)}</span>` : ''),
+    d.status === 'held' && v.can.checkout ? staffForm('deposit-checkout', '/v1/accommodation/deposits/checkout', hidden('booking', d.booking) + input('Linen returned', 'linenReturned', `type="number" min="0" max="${d.linenIssued}" value="${d.linenIssued}" required`) +
+      input('Damage (rupees)', 'damage', 'type="number" min="0" step="0.01"') + input('Note', 'note', 'maxlength="200"'), 'Record check-out')
+    : d.status === 'deduction_pending' && v.can.decide ? staffForm('deposit-decide', '/v1/accommodation/deposits/decide', hidden('deposit', d.id) + '<label>Decision <select name="decision"><option value="approve">Approve deduction</option><option value="reject">Refund in full</option></select></label>' + input('Note', 'note', 'required minlength="5" maxlength="200"'), 'Decide') : '']),
+    empty: 'No deposits taken.' });
+  const rules = `<p class="hint">Deposit ${money(v.rules.depositRupees * 100)} per room; ${v.rules.linenSetsPerRoom} linen set(s) per room; ${money(v.rules.linenLossRupees * 100)} per set not returned; deductions ${v.rules.approval ? 'need a supervisor other than the person who recorded them' : 'are applied at once'}. Arrivals after ${'18:00'} IST show as late.</p>`;
+  return panel({ id: 'page-title', title: 'Arrivals, deposits and linen', subtitle: templeName, close: '/temple/devotee', body: ruleNote(v.sources, ['DS-10']) + rules + arrivals + deposits });
+}
+type MealBoard = Awaited<ReturnType<StayOperations['mealBoard']>>;
+export function mealDemandPage(templeName: string, v: MealBoard) {
+  const slots = table({ caption: `Meal demand on ${v.day}`, attrs: 'data-meal-demand', head: ['Service', 'Places', 'Reserved', 'Served', 'Planned', 'Dispatched', 'Received'], numeric: [1, 2, 3, 4, 5, 6],
+    rows: v.slots.map(s => [`<span data-demand="${e(s.offering)}">${e(s.offering)}</span><br><span class="muted">${e(s.window)}</span>`, String(s.capacity), String(s.reserved), String(s.served), s.planned === null ? '—' : String(s.planned), String(s.dispatched), String(s.received)]),
+    empty: 'No service slots on this day.' });
+  const sponsors = `<p data-room-guests="${v.roomGuests}">Room guests staying this night: ${v.roomGuests}.</p>` + (v.sponsorships.length ? `<ul data-meal-sponsors>${v.sponsorships.map(s => `<li>Annadana sponsored by ${e(s.donor)} (${money(s.amountMinor)}, ${e(s.number)})</li>`).join('')}</ul>` : '<p class="muted">No annadana sponsorship for this day.</p>');
+  const dispatches = table({ caption: 'Dispatches to distribution points', attrs: 'data-dispatches', head: ['Number', 'Service', 'Point', 'Portions', 'Status', ''], numeric: [3], rows: v.dispatches.map(d => [
+    e(d.number), e(d.offering), e(d.point), String(d.portions),
+    `<span data-dispatch-status="${e(d.number)}:${e(d.status)}">${chip(d.status, d.status === 'discrepancy' ? 'danger' : d.status === 'received' ? 'ok' : 'warn')}</span>${d.ack ? '<br><span class="muted">received ' + d.ack.received + ' by ' + e(d.ack.by) + '</span>' : ''}`,
+    d.status === 'sent' && v.can.acknowledge ? staffForm('dispatch-ack', '/v1/prasada/dispatches/acknowledge', hidden('dispatch', d.id) + input('Portions received', 'received', `type="number" min="0" value="${d.portions}" required`) + input('Note (if different)', 'note', 'maxlength="200"'), 'Acknowledge') : '']),
+    empty: 'Nothing dispatched.' });
+  const send = v.can.dispatch && v.slots.length ? '<h3>Send portions</h3>' + staffForm('dispatch-send', '/v1/prasada/dispatches', key('mds') + `<label>Service <select name="slot">${v.slots.map(s => `<option value="${e(s.slot)}">${e(s.offering + ' ' + s.window)}</option>`).join('')}</select></label>` +
+    input('Distribution point', 'point', 'required maxlength="60"') + input('Portions', 'portions', `type="number" min="1" max="${v.rules.maxPortions}" required`), 'Dispatch') : '';
+  return panel({ id: 'page-title', title: 'Meal demand and dispatch', subtitle: templeName, close: '/temple/devotee', body: ruleNote(v.sources, ['DS-11']) + slots + sponsors + dispatches + send });
 }

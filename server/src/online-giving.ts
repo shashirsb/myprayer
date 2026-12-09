@@ -272,7 +272,8 @@ export function makeOnlineGiving(store: HospitalityStore, access: FundAccess, op
       const funds = link().funds(temple.id);
       const fund = kind ? (funds.find(f => f.id === sponsorshipFund[kind]) ?? funds.find(f => f.kind === 'general'))! : null;
       const invalid = !requestKey ? 'request_key_required' : !kind ? 'invalid_kind' : !on || on <= today || on > addDays(today, 366) ? 'invalid_date'
-        : amount === null || !amountIn(s.settings, amount * 100) ? 'amount_out_of_range' : !phonePattern.test(phone) ? 'phone_required' : donorKind === 'named' && !name ? 'donor_name_required' : null;
+        : amount === null || !amountIn(s.settings, amount * 100) ? 'amount_out_of_range'
+        : kind === 'annadana' && amount < s.settings.mealSponsorMinRupees ? 'below_meal_sponsorship_minimum' : !phonePattern.test(phone) ? 'phone_required' : donorKind === 'named' && !name ? 'donor_name_required' : null;
       if (invalid) return dc.publicRefuse(action, invalid, 400, temple);
       // Free the date of an unpaid sponsorship whose request expired.
       for (const x of await store.find('sponsorships', { institution: temple.id, kind, on, live: true }, 5)) { const g = await store.get('givingIntents', x.intentId); if (g) await expire(g); }

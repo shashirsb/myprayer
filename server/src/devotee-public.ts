@@ -116,7 +116,8 @@ export function staysPage(s: StaysInfo) {
   const phone = field('Mobile number', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"');
   const consent = s.rules.notices ? '<p class="check"><label><input type="checkbox" name="consent"> Send me an SMS when it is confirmed (you can unsubscribe any time)</label></p>' : '';
   const pay = (kind: 'booking' | 'coupon', result: string) => (s.simulator ? publicForm('stays-pay-' + kind, base + '/pay', hiddenField(kind) + phone + '<p class="hint">Local payment simulator (no money moves).</p>', 'Pay (simulated)', result) : '') +
-    publicForm('stays-status-' + kind, base + '/status', hiddenField(kind) + phone, 'Refresh status', result);
+    publicForm('stays-status-' + kind, base + '/status', hiddenField(kind) + phone, 'Refresh status', result) +
+    (kind === 'booking' ? publicForm('stays-late', base + '/late', hiddenField(kind) + phone + field('Arriving late today, by (HH:MM)', 'arrivalBy', 'type="time" required'), 'Tell the temple', result) : '');
   let rooms = '<p class="banner" data-rooms-closed>Online room booking is not open at this temple. Please book at the front desk.</p>';
   if (s.rooms) {
     const days = s.rooms.roomTypes[0]?.nights.map(n => n.date) ?? [];

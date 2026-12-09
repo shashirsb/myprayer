@@ -147,6 +147,20 @@ export function makePublicStays(store: HospitalityStore, access: FundAccess, opt
       await store.record(dc.publicEvent(action, 'allowed', temple, target.id, { number: target.number }));
       return kind === 'booking' ? roomView(target as RoomBooking) : couponView(target as Coupon);
     },
+    // M06-03: the devotee tells the temple they will arrive late on the arrival day (shown on the desk's arrivals board).
+    async lateNotice(code: string, body: Record<string, unknown>) {
+      const action = 'accommodation.public.late_arrival';
+      const temple = await templeOf(code, action);
+      const { kind, target, marker } = await own(temple, { ...body, coupon: undefined, kind: 'booking' }, action);
+      const by = typeof body.arrivalBy === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(body.arrivalBy) ? body.arrivalBy : null;
+      if (!by) return dc.publicRefuse(action, 'arrival_time_required', 400, temple, target.id);
+      const b = target as RoomBooking;
+      if (kind !== 'booking' || b.status !== 'confirmed' || b.checkIn !== new Date(dc.clock().getTime() + 330 * 60_000).toISOString().slice(0, 10))
+        return dc.publicRefuse(action, 'late_notice_not_open', 409, temple, target.id, { number: b.number });
+      await store.transact(async tx => { await tx.update('publicStays', marker.id, {}, { lateArrival: { by, at: dc.clock().toISOString() } }); });
+      await store.record(dc.publicEvent(action, 'allowed', temple, target.id, { number: b.number, arrivalBy: by }));
+      return { ...roomView(b), lateBy: by };
+    },
     // Sweep: queue confirmations for public bookings confirmed meanwhile (for example by a provider callback).
     async sweep() {
       let queued = 0;

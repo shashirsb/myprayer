@@ -73,6 +73,8 @@ test('pledges in parts, sponsorship dates, endowments with a second person and o
   assert.equal((await pub('pledge-pay', { number: p.json().number, phone: '9876500031', name: 'Meera Rao' })).json().error, 'pledge_not_active');
   // Sponsorship: one per kind and date; an unpaid one lapses and frees the date.
   const on = w.today.slice(0, 8) + '28' > w.today ? w.today.slice(0, 8) + '28' : '2027-01-28';
+  // DS-11: an annadana sponsorship below the meal sponsorship minimum (₹5,000 proposed) is refused (M06-03).
+  assert.equal((await pub('sponsor', { kind: 'annadana', on, amount: 4999, phone: '9876500032', name: 'Gopal', requestKey: rk() })).json().error, 'below_meal_sponsorship_minimum');
   const s1 = (await pub('sponsor', { kind: 'annadana', on, amount: 5001, phone: '9876500032', name: 'Gopal', requestKey: rk() })).json();
   assert.equal((await pub('sponsor', { kind: 'annadana', on, amount: 5001, phone: '9876500033', name: 'Hari', requestKey: rk() })).json().error, 'sponsorship_date_taken');
   h.advance(31 * 60_000);
