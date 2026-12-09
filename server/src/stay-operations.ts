@@ -144,7 +144,7 @@ export function makeStayOperations(store: HospitalityStore, access: FundAccess, 
     // ---- Meal demand and dispatch (DS-11) ----
     async mealBoard(session: string, query: { day?: string | null }) {
       const op = await operation(session, 'prasada.operations.board');
-      const { place } = await dc.ownTemple(op, P.kitchen.read, true);
+      const { place } = await dc.ownTemple(op, [...P.kitchen.read, ...P.coupon.issue], true);   // kitchen, and the serving or prasada counters that acknowledge
       const today = istDay(dc.clock());
       const day = validDay(query.day) ? query.day! : today;
       const [slots, coupons, plans, stays, sponsorships, dispatches] = await Promise.all([store.find('slots', { institution: place.id, date: day }, 500), store.find('coupons', { institution: place.id, date: day }, 20000),
