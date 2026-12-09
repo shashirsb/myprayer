@@ -122,17 +122,23 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
       const today = istDay(op.at);
       const from = validDay(query.from) ? query.from : today.slice(0, 8) + '01';
       const to = validDay(query.to) && query.to >= from ? query.to : today;
+      // Other temple journals kept in this store (pilgrim amenity fees, institutional extensions): shown read-only beside this one with their
+      // own trial balances. They use demo-default codes and are not exported (pre-GCP batch 1, shared journal view).
+      const [amenityJournal, instJournal] = await Promise.all([store.find('amenityJournal', { institution: temple.id }, 50000), store.find('instJournal', { institution: temple.id }, 50000)]);
+      const inPeriod = (list: HospitalityJournalEntry[]) => list.filter(e => e.businessDay >= from && e.businessDay <= to).sort((a, b) => b.postedAt.localeCompare(a.postedAt));
+      const otherJournals = [{ key: 'amenities', label: 'Pilgrim amenity fees', entries: inPeriod(amenityJournal) }, { key: 'institutional', label: 'Institutional extensions', entries: inPeriod(instJournal) }]
+        .map(j => ({ ...j, period: trialBalance(j.entries) }));
       const [journal, exceptions, deposits, settlements, maps, exports, orders] = await Promise.all([store.find('journal', { institution: temple.id }, 50000),
         store.find('exceptions', { institution: temple.id }, 2000), store.find('deposits', { institution: temple.id }, 2000), store.find('settlements', { institution: temple.id }, 2000),
         store.find('accountMaps', { institution: temple.id }, 200), store.find('exports', { institution: temple.id }, 500), store.find('payments', { institution: temple.id }, 20000)]);
       const period = journal.filter(e => e.businessDay >= from && e.businessDay <= to).sort((a, b) => b.postedAt.localeCompare(a.postedAt));
       const unsettled = orders.filter(o => (o.status === 'captured' || o.status === 'refunded' || o.status === 'refund_pending' || o.status === 'refund_failed') && o.capturedAt && !o.settlementId);
-      await store.record(event(op, 'allowed', place, temple.id, { from, to, entries: period.length }));
+      await store.record(event(op, 'allowed', place, temple.id, { from, to, entries: period.length, otherEntries: otherJournals.reduce((s, j) => s + j.entries.length, 0) }));
       const { accounts, mapVersion } = await accountsFor(store, temple.id, core.policy);
       return { temple, from, to, entries: period, period: trialBalance(period), cumulative: trialBalance(journal.filter(e => e.businessDay <= to)), accounts, mapVersion,
         exceptions: exceptions.sort((a, b) => b.raisedAt.localeCompare(a.raisedAt)), deposits, settlements, maps: maps.sort((a, b) => b.version - a.version),
         exports: exports.sort((a, b) => b.at.localeCompare(a.at)), unexported: journal.filter(e => !e.exportId).length, unsettled, destination: options.destination?.name ?? null,
-        personId: op.actor.personId, can: { record: can(op, P.record, place), approve: can(op, P.approve, place, readAs(op)) } };
+        otherJournals, personId: op.actor.personId, can: { record: can(op, P.record, place), approve: can(op, P.approve, place, readAs(op)) } };
     },
     // Counter cash (or card/UPI slips) deposited to the bank: never more than the holding balance.
     async recordDeposit(session: string, body: Record<string, unknown>) {

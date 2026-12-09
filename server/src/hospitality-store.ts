@@ -923,6 +923,7 @@ export type Kinds = {
   tenderVendors: TenderVendor; tenders: Tender; tenderBids: TenderBid; worksContracts: WorksContract; worksAmendments: WorksAmendment; worksMeasurements: WorksMeasurement; worksBills: WorksBill;
   amenityPoints: AmenityPoint; amenityDeposits: AmenityDeposit; amenityHandovers: AmenityHandover; amenityVisits: AmenityVisit; amenitySlots: AmenitySlot; amenityAppointments: AmenityAppointment;
   amenityVehicles: AmenityVehicle; amenityServices: AmenityService; amenityServiceDays: AmenityServiceDay; amenityServiceBookings: AmenityServiceBooking; amenityRoutes: AmenityRoute;
+  amenityJournal: HospitalityJournalEntry;
   instHalls: InstHall; instHallDays: InstHallDay; instProgrammes: InstProgramme; instPublications: InstPublication; instCourses: InstCourse; instEnrolments: InstEnrolment; instSessions: InstSession;
   instAnimals: InstAnimal; instFeed: InstFeed; instProduce: InstProduce; instSponsorships: InstSponsorship; instSchemes: InstScheme; instApplications: InstApplication; instAffiliates: InstAffiliate;
   instCards: InstCard; instJournal: HospitalityJournalEntry;
@@ -947,7 +948,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   ovFlags: 'id', ovRemediations: 'id', ovVisits: 'id', ovExports: 'id',
   tenderVendors: 'id', tenders: 'id', tenderBids: 'id', worksContracts: 'id', worksAmendments: 'id', worksMeasurements: 'id', worksBills: 'id',
   amenityPoints: 'id', amenityDeposits: 'id', amenityHandovers: 'id', amenityVisits: 'id', amenitySlots: 'key', amenityAppointments: 'id', amenityVehicles: 'id', amenityServices: 'id',
-  amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id',
+  amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id',
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
 };
@@ -1085,6 +1086,8 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   amenityServiceDays: [['key']],
   amenityServiceBookings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   amenityRoutes: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'code', 'current'], ['institution', 'code', 'revision']],
+  // One journal entry per amenity fee (pre-GCP batch 1): unique per temple and source key, so a retried charge never posts twice.
+  amenityJournal: [['id'], ['institution', 'sourceKey']],
   // Module 19: numbers and request keys per temple; hall and course codes, animal tags, scheme codes and affiliate codes per temple; one booking document per hall and
   // day; one class session per course and day; one feed and produce log per shed, day and item or kind; one student per course and one applicant per scheme and year;
   // one open draft and one current published card per source; one journal entry per business event per temple.

@@ -10,7 +10,7 @@ import { Refusal, Retry, addDays, istInstant, text, timePattern, uuidPattern, va
 import type { AmenityAppointment, AmenityPoint, AmenityRoute, AmenityService, AmenityServiceBooking, AmenityVehicle, AmenityVisit, HospitalityTx } from './hospitality-store.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
-import { P, entry, fingerprint, flag, intOf, isDeposit, isVisit, lines, maskPhoneNumber, maskPlate, plateOf, systemActor } from './amenities.ts';
+import { P, entry, fingerprint, flag, intOf, isDeposit, isVisit, lines, maskPhoneNumber, maskPlate, plateOf, postAmenityFee, systemActor } from './amenities.ts';
 import type { AmenityCtx } from './amenities.ts';
 import { amenityPending, facilityLabels, routeKindLabels } from './amenities-policy.ts';
 import type { AmenitySettings } from './amenities-policy.ts';
@@ -63,6 +63,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
         const v: AmenityVisit = { id: randomUUID(), institution: p.institution, jurisdiction: p.jurisdiction, pointId: p.id, pointCode: p.code, kind: p.kind, number, seq, requestKey: requestKey!, persons: persons!,
           enteredAt: at, dueAt: new Date(op.at.getTime() + stay).toISOString(), enteredBy: op.actor.personId, inside: true, ...(paid && !('invalid' in paid) ? { fee: paid } : {}), ...synthetic(op) };
         if (await tx.insert('amenityVisits', v) === 'duplicate') throw new Retry();
+        await postAmenityFee(tx, v, v.fee, 'visit_fee', op.actor.personId, op.at, s);
         await savePoint(tx, cur, { occupancy: cur.occupancy + persons! }, 'entry', op.actor.personId, at, { visit: number, persons: persons! });
         await tx.append(event(op, 'allowed', place, v.id, { ...facts(p), visit: v.id, visitNumber: number, persons: persons!, occupancy: cur.occupancy + persons!, capacity: cur.capacity, dueAt: v.dueAt,
           ...(v.fee ? { feeMinor: v.fee.amountMinor, mode: v.fee.mode ?? '' } : {}) }));
@@ -172,6 +173,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
         await savePoint(tx, cur, {}, 'check-in', op.actor.personId, op.at.toISOString(), { appointment: a.number });
         const at = op.at.toISOString();
         const saved = await saveAppt(tx, a, { status: 'checked-in', barber, checkedInAt: at, checkedInBy: op.actor.personId, ...(paid && !('invalid' in paid) ? { fee: paid } : {}) }, 'checked in', op.actor.personId, at);
+        await postAmenityFee(tx, saved, saved.fee, 'tonsure_fee', op.actor.personId, op.at, s);
         await tx.append(event(op, 'allowed', place, a.id, { ...facts(p), ...aFacts(a), barber, persons: a.persons, lateMinutes: Math.max(0, Math.round((t - starts) / MIN)), ...(saved.fee ? { feeMinor: saved.fee.amountMinor, mode: saved.fee.mode ?? '' } : {}) }));
         return { appointment: saved };
       });
@@ -257,6 +259,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
         const v: AmenityVehicle = { id: randomUUID(), institution: p.institution, jurisdiction: p.jurisdiction, pointId: p.id, pointCode: p.code, number, seq, requestKey: requestKey!, vehicleClass: vehicleClass!, plate: plate!,
           plateMasked: maskPlate(plate!), parked: true, status: 'parked', enteredAt: at, enteredBy: op.actor.personId, ...(paid && !('invalid' in paid) ? { fee: paid } : {}), version: 1, ...synthetic(op) };
         if (await tx.insert('amenityVehicles', v) === 'duplicate') throw new Refusal('vehicle_already_parked', 409);
+        await postAmenityFee(tx, v, v.fee, 'parking_fee', op.actor.personId, op.at, s);
         await savePoint(tx, cur, { occupancy: cur.occupancy + 1, classOccupancy: { ...(cur.classOccupancy ?? {}), [vehicleClass!]: used + 1 } }, 'entry', op.actor.personId, at, { pass: number });
         await tx.append(event(op, 'allowed', place, v.id, { ...facts(p), ...vFacts(v), occupancy: used + 1, capacity: cur.classes?.[vehicleClass!] ?? 0, ...(v.fee ? { feeMinor: v.fee.amountMinor, mode: v.fee.mode ?? '' } : {}) }));
         return { pass: v, replayed: false };
@@ -432,6 +435,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
           ...(paid && !('invalid' in paid) ? { fee: { amountMinor: sv.amountMinor, feeVersion: sv.version, mode: paid.mode, ...(paid.reference ? { reference: paid.reference } : {}) } } : {}),
           bookedBy: op.actor.personId, bookedAt: at, version: 1, history: [entry(op.actor.personId, at, 'booked')], ...synthetic(op) };
         if (await tx.insert('amenityServiceBookings', b) === 'duplicate') throw new Retry();
+        await postAmenityFee(tx, b, b.fee, 'vehicle_service_fee', op.actor.personId, op.at, s);
         await tx.append(event(op, 'allowed', place, b.id, { ...facts(p), booking: b.id, bookingNumber: number, serviceCode: sv.code, day: day!, vehicleClass: vehicleClass!, plate: b.plateMasked, booked: (dayDoc?.booked ?? 0) + 1,
           capacity: sv.dailyCapacity, ...(b.fee ? { feeMinor: b.fee.amountMinor, mode: b.fee.mode ?? '' } : {}), name: redactText(name!) }));
         return { booking: b, replayed: false };

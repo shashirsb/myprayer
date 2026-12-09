@@ -179,7 +179,11 @@ function accountsPage(v: AccountsView, templeName: string, retry: boolean) {
       filter + section('Trial balance (period)', tb(v.period)) + section('Exceptions', exceptions) + record + map +
       (refundsDue.length && v.can.record ? section('Pay a counter refund', form('/v1/hospitality/accounts/refunds/pay', 'refund-pay', select('kind', 'For', [['booking', 'Booking'], ['coupon', 'Coupon']]) +
         input('target', 'Booking or coupon ID', 'required maxlength="40"') + select('via', 'Paid by', [['cash', 'Cash at the counter'], ['bank', 'Bank transfer']]), 'Record refund paid', true)) : '') +
-      section('Journal', entries) });
+      section('Journal', entries) +
+      section('Other temple journals (demo account codes, not exported)', '<p class="note">Pilgrim amenity fees and institutional extensions post their own balanced entries in the same transaction as the business record, with demo-default codes until the department supplies its chart of accounts (FX-1). They are shown here read-only and are not exported.</p>' +
+        v.otherJournals.map(j => `<h3>${e(j.label)}</h3>` + table({ caption: j.label + ' trial balance', head: ['Account', 'Name', 'Debit', 'Credit', 'Balance'], numeric: [2, 3, 4], attrs: `data-other-journal="${e(j.key)}"`,
+          rows: j.period.rows.map(a => [`<code>${e(a.account)}</code>`, e(a.name), rupees(a.debitMinor), rupees(a.creditMinor), rupees(a.balanceMinor)]), empty: 'No entries in this period.' }) +
+          `<p data-other-balanced="${e(j.key)}:${j.period.balanced}">${j.entries.length} entr${j.entries.length === 1 ? 'y' : 'ies'} · ${j.period.balanced ? 'balanced' : 'NOT balanced'}</p>`).join('')) });
 }
 
 // ---------------- Booking and coupon drawer extras ----------------

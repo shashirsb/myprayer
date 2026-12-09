@@ -167,6 +167,22 @@ await check('parking: one parked pass per plate under concurrency; class capacit
   assert.equal(p!.classOccupancy.car, 3);
   assert.equal(await db.collection(C.amenityVehicles).countDocuments({ pointId: lot.id, parked: true }), 3);
 });
+await check('fee journal (pre-GCP batch 1): concurrent paid parking and same-key retries post exactly one balanced entry per pass', async () => {
+  const lot = await point('A', { code: 'PK-J', kind: 'parking', station: 'syn-parking-01', classes: 'car:3' });
+  await am.proposeFee('officerA', { point: lot.id, unit: 'car', amount: '30', reason: 'Synthetic parking fee' });
+  await am.decideFee('approverA', { point: lot.id, decision: 'approve', note: 'Synthetic approval' });
+  const same = { point: lot.id, vehicleClass: 'car', plate: 'KA07JJ0007', requestKey: key('apk'), payment: { mode: 'cash' } };
+  const retries = settle(await Promise.allSettled(Array.from({ length: 4 }, () => ops.parking.park('parkingA', same))));
+  const many = settle(await Promise.allSettled(Array.from({ length: 4 }, (_, i) => ops.parking.park('parkingA', { point: lot.id, vehicleClass: 'car', plate: 'KA08JJ00' + i + i, requestKey: key('apk'), payment: { mode: 'upi', reference: 'SYNUPI00' + i } }))));
+  assert.ok(retries.ok.length >= 1, JSON.stringify(retries.errors));
+  assert.equal(new Set(retries.ok.map(r => r.pass.id)).size, 1, 'one pass for the retried request');
+  const passes = await db.collection(C.amenityVehicles).find({ pointId: lot.id }).toArray();
+  assert.equal(passes.length, 1 + many.ok.length);
+  const entries = await db.collection(C.amenityJournal).find({ 'refs.source': { $in: passes.map(p => p.id) } }).toArray();
+  assert.equal(entries.length, passes.length, 'one entry per charged pass');
+  assert.ok(entries.every(e => e.lines.reduce((s: number, l: { debitMinor: number; creditMinor: number }) => s + l.debitMinor - l.creditMinor, 0) === 0 && e.totalMinor === 3000));
+  assert.equal(entries.filter(e => e.lines[0].account === '1105-DEMO').length, 1, 'the cash pass');
+});
 await check('vehicle services: the daily capacity holds under concurrent bookings', async () => {
   const desk = await point('A', { code: 'VS-1', kind: 'vehicle', station: 'syn-parking-01' });
   const sv = (await ops.services.proposeService('officerA', { point: desk.id, requestKey: key('avc'), code: 'VP-1', name: 'Vahana pooja', description: 'Blessing', vehicleClasses: 'car', durationMinutes: 20, dailyCapacity: 2, reason: 'Synthetic' })).service;

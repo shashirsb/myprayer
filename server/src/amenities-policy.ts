@@ -31,7 +31,7 @@ export const disposalLabels: [string, string][] = [['police', 'Handed to the pol
 export const paymentModeLabels: [string, string][] = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']];
 
 export type AmenitySettings = {
-  independentFeeApproval: boolean; maxFeeRupees: number; paymentModes: string[];                                         // AM-1
+  independentFeeApproval: boolean; maxFeeRupees: number; paymentModes: string[]; postFeesToJournal: boolean;               // AM-1
   checkCodeDigits: number; maxCheckFailures: number; maxItemsPerToken: number; issuedViewMinutes: number;                 // AM-2
   phonesAccepted: boolean; phoneSealRequired: boolean;                                                                    // AM-3
   lostTokenApproval: boolean; lostTokenIdNoteRequired: boolean;                                                           // AM-4
@@ -48,7 +48,7 @@ type Spec = { label: string } & ({ type: 'int'; min: number; max: number } | { t
 export type AmenityRule = { id: string; title: string; rule: string; rationale: string; approver: string; parameters: Partial<Record<keyof AmenitySettings, Spec>> };
 
 export const amenityDefaults: AmenitySettings = {
-  independentFeeApproval: true, maxFeeRupees: 500, paymentModes: ['cash', 'upi'],
+  independentFeeApproval: true, maxFeeRupees: 500, paymentModes: ['cash', 'upi'], postFeesToJournal: true,
   checkCodeDigits: 4, maxCheckFailures: 3, maxItemsPerToken: 6, issuedViewMinutes: 15,
   phonesAccepted: true, phoneSealRequired: true,
   lostTokenApproval: true, lostTokenIdNoteRequired: true,
@@ -70,7 +70,9 @@ export const amenityRules: AmenityRule[] = [
     rationale: 'Devotee charges must be known, approved and traceable; independent approval keeps the person who sets a fee from collecting under it unchecked.',
     approver: commissioner,
     parameters: { independentFeeApproval: { label: 'Fees need independent approval', type: 'bool' }, maxFeeRupees: { label: 'Highest fee per unit (rupees)', type: 'int', min: 0, max: 5000 },
-      paymentModes: { label: 'Payment modes at amenity counters', type: 'list', options: paymentModeLabels, minItems: 1 } } },
+      paymentModes: { label: 'Payment modes at amenity counters', type: 'list', options: paymentModeLabels, minItems: 1 },
+      // Proposed engineering value (pre-GCP batch 1): post each collected fee to the temple journal with demo account codes; the department decides.
+      postFeesToJournal: { label: 'Post collected fees to the temple journal (demo account codes until the chart of accounts is supplied)', type: 'bool' } } },
   { id: 'AM-2', title: 'Deposit claim tokens',
     rule: 'Footwear, baggage and phone deposits are recorded at the point\'s counter by the attendant on duty. Each deposit receives a printed token number and a separate numeric check code given only to the devotee (the code is never stored; it is derived again to verify). Return needs both; wrong check codes are counted and the deposit is locked after a set number, after which only the lost-token procedure can release it. A token holds a bounded number of items.',
     rationale: 'A token alone can be picked up by someone else; a check code held only by the devotee prevents the wrong person collecting the items.',
