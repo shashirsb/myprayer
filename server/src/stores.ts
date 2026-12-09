@@ -24,6 +24,9 @@ const fingerprint = (value: object) => createHash('sha256').update(JSON.stringif
 const sum = <T>(list: T[], f: (x: T) => number) => list.reduce((s, x) => s + f(x), 0);
 const qty = (value: unknown, min: number) => { const n = Number(value); return value !== '' && value !== null && value !== undefined && Number.isInteger(n) && n >= min && n <= storesPolicy.maxQuantity ? n : null; };
 
+// M07-02: stock of a lot by store location (everything at 'main' until stock first moves elsewhere).
+export const mainLocation = 'main';
+export const balancesOf = (lot: Pick<StoresLot, 'locations' | 'onHand' | 'inTransitQty'>): Record<string, number> => lot.locations ?? { [mainLocation]: lot.onHand - (lot.inTransitQty ?? 0) };
 // Quantity reconciliation of one supplier lot across stores, the kitchen lot it fed and the batches that consumed it.
 export function reconcileLot(lot: StoresLot, kitchenLot: StockLot | null, batches: ProductionBatch[]) {
   const receiptsAccepted = sum(lot.receipts, r => r.quantity), issuesSum = sum(lot.issues, i => i.quantity);
@@ -32,7 +35,9 @@ export function reconcileLot(lot: StoresLot, kitchenLot: StockLot | null, batche
   const batchConsumption = kitchenLot ? sum(batches.flatMap(b => b.lotsUsed.filter(l => l.lotId === kitchenLot.id)), l => l.quantity) : 0;
   const checks = {
     acceptedEqualsReceipts: lot.acceptedQty === receiptsAccepted,
-    acceptedEqualsOnHandPlusIssued: lot.acceptedQty === lot.onHand + lot.issuedQty,
+    // M07-02: accepted plus count adjustments = on hand + issued + returned to the supplier; on hand = stock at the locations + in transit.
+    acceptedEqualsOnHandPlusIssued: lot.acceptedQty + (lot.countAdjustedQty ?? 0) === lot.onHand + lot.issuedQty + (lot.returnedQty ?? 0),
+    onHandEqualsLocations: lot.onHand === sum(Object.values(balancesOf(lot)), x => x) + (lot.inTransitQty ?? 0),
     issuedEqualsIssueRecords: lot.issuedQty === issuesSum,
     issuedEqualsKitchenReceived: lot.issuedQty === kitchenReceived,
     kitchenBalances: kitchenReceived === kitchenRemaining + usedInKitchen + discarded,
@@ -86,8 +91,10 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
     const [ingredients, requests, receipts, lots, issues, kitchenLots, batches] = await Promise.all([store.find('ingredients', { institution }, 1000),
       store.find('purchaseRequests', { institution }, 5000), store.find('goodsReceipts', { institution }, 10000), store.find('storesLots', { institution }, 5000),
       store.find('storeIssues', { institution }, 10000), store.find('lots', { institution }, 10000), store.find('batches', { institution }, 20000)]);
+    // M07-02: QC results, returns, transfers and counts (src/stores-ops.ts).
+    const movements = (await store.find('storeMovements', { institution }, 10000)).sort((a, b) => b.at.localeCompare(a.at));
     const recon = lots.map(l => ({ lot: l, ...reconcileLot(l, kitchenLots.find(k => k.id === l.kitchenLotId) ?? null, batches) }));
-    return { ingredients, requests, receipts, lots, issues, kitchenLots, batches, recon };
+    return { ingredients, requests, receipts, lots, issues, kitchenLots, batches, recon, movements };
   }
 
   // Lineage graph over one temple's records. Upstream walks from consumption back to the request; downstream walks from the request forward.
@@ -163,7 +170,12 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
       const extra = { initiatorPersonId: 'read-only:' + op.actor.personId, amountMinor: 0 };
       return { temple, today: istDay(op.at), personId: op.actor.personId, ...d, ingredients: d.ingredients.filter(i => i.status === 'active'),
         requests: d.requests.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)), issues: d.issues.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)),
-        can: { raise: can(op, P.raise, place), approve: can(op, P.approve, place, extra), receive: can(op, P.receive, place), issue: can(op, P.issue, place) },
+        can: { raise: can(op, P.raise, place), approve: can(op, P.approve, place, extra), receive: can(op, P.receive, place), issue: can(op, P.issue, place),
+          qc: can(op, 'meal.hygiene.record', place), acknowledge: can(op, 'meal.stock.record', place) },
+        // M07-02 exceptions: issues not yet acknowledged by the kitchen or acknowledged short, counts awaiting approval, transfers in transit, lots on QC hold or failed.
+        exceptions: { unacknowledged: d.issues.filter(i => !i.ack).length, short: d.issues.filter(i => i.ack && !i.ack.matches).length,
+          countsPending: d.movements.filter(m => m.status === 'pending_approval').length, inTransit: d.movements.filter(m => m.status === 'in_transit').length,
+          qcBlocked: d.lots.filter(l => l.qc?.status === 'held' || l.qc?.status === 'failed').length },
         moduleState: (await core.moduleOf(temple.id, 'prasada')).state, pending: storesPending };
     },
     async request(session: string, id: string) {
@@ -280,7 +292,9 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
             if (lot.supplier.toLowerCase() !== supplier!.toLowerCase()) throw new Refusal('lot_supplier_mismatch', 409, { supplierLot: supplierLot! });
             if ((lot.expiresOn ?? null) !== (expiresOn ?? null)) throw new Refusal('lot_expiry_mismatch', 409, { supplierLot: supplierLot!, expiresOn: lot.expiresOn ?? 'none' });
             if (!await tx.update('storesLots', lot.id, { version: lot.version }, { acceptedQty: lot.acceptedQty + accepted!, onHand: lot.onHand + accepted!, status: 'available',
-              receipts: [...lot.receipts, entry], version: lot.version + 1 })) throw new Retry();
+              receipts: [...lot.receipts, entry], version: lot.version + 1,
+              // M07-02: deliveries arrive at the main store.
+              ...(lot.locations ? { locations: { ...lot.locations, [mainLocation]: (lot.locations[mainLocation] ?? 0) + accepted! } } : {}) })) throw new Retry();
             storesLotId = lot.id;
           } else {
             const created: StoresLot = { id: randomUUID(), institution: request.institution, jurisdiction: request.jurisdiction, ingredientId: request.ingredientId,
@@ -313,9 +327,11 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
       const { doc: lot, place } = await recordIn(op, 'storesLots', body.storesLot, [P.issue]);
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
       const quantity = qty(body.quantity, 1);
-      const invalid = !requestKey ? 'request_key_required' : !quantity ? 'invalid_quantity' : null;
+      // M07-02: the store location issued from (default: the main store).
+      const location = body.location === undefined || body.location === '' ? mainLocation : typeof body.location === 'string' && /^[a-z0-9][a-z0-9-]{1,23}$/.test(body.location) ? body.location : null;
+      const invalid = !requestKey ? 'request_key_required' : !quantity ? 'invalid_quantity' : !location ? 'invalid_location' : null;
       if (invalid) return refuse(op, invalid, 400, place, lot.id, { field: invalid });
-      const print = fingerprint({ storesLot: lot.id, quantity, destination: 'kitchen' });
+      const print = fingerprint({ storesLot: lot.id, quantity, destination: 'kitchen', ...(location !== mainLocation ? { location } : {}) });
       return guarded(op, place, lot.id, async tx => {
         await activeIn(tx, lot.institution, 'prasada');
         const [existing] = await tx.find('storeIssues', { institution: lot.institution, requestKey });
@@ -327,7 +343,10 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
         const now = tx.now(), at = now.toISOString(), today = istDay(now);
         const fresh = (await tx.get('storesLots', lot.id))!;
         if (fresh.expiresOn && fresh.expiresOn < today) throw new Refusal('stores_lot_expired', 409, { expiresOn: fresh.expiresOn });
-        if (fresh.onHand < quantity!) throw new Refusal('insufficient_stores_stock', 409, { available: fresh.onHand, requested: quantity! });
+        // M07-02: a lot held or failed at quality check is not issued; the location must hold the quantity.
+        if (fresh.qc?.status === 'held' || fresh.qc?.status === 'failed') throw new Refusal(fresh.qc.status === 'held' ? 'stores_lot_qc_hold' : 'stores_lot_qc_failed', 409, { qc: fresh.qc.number });
+        const atLocation = balancesOf(fresh)[location!] ?? 0;
+        if (fresh.onHand < quantity! || atLocation < quantity!) throw new Refusal('insufficient_stores_stock', 409, { available: Math.min(fresh.onHand, atLocation), requested: quantity!, location: location! });
         const { seq, number } = await numberFor(tx, lot.institution, 'ISS');
         const issueId = randomUUID();
         const entry = { issueId, number, quantity: quantity!, at };
@@ -349,10 +368,11 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
         }
         const onHand = fresh.onHand - quantity!;
         if (!await tx.update('storesLots', fresh.id, { version: fresh.version }, { onHand, issuedQty: fresh.issuedQty + quantity!, status: onHand ? 'available' : 'depleted',
-          issues: [...fresh.issues, entry], kitchenLotId: kitchenLot.id, version: fresh.version + 1 })) throw new Retry();
+          issues: [...fresh.issues, entry], kitchenLotId: kitchenLot.id, version: fresh.version + 1,
+          ...(fresh.locations || location !== mainLocation ? { locations: { ...balancesOf(fresh), [location!]: atLocation - quantity! } } : {}) })) throw new Retry();
         const issue: StoreIssue = { id: issueId, institution: fresh.institution, jurisdiction: fresh.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print, storesLotId: fresh.id,
           supplierLot: fresh.supplierLot, ingredientId: fresh.ingredientId, ingredientName: fresh.ingredientName, unit: fresh.unit, quantity: quantity!, destination: 'kitchen',
-          kitchenLotId: kitchenLot.id, issuedBy: op.actor.personId, issuedAt: at, ...synthetic(op) };
+          kitchenLotId: kitchenLot.id, issuedBy: op.actor.personId, issuedAt: at, ...(location !== mainLocation ? { location: location! } : {}), ...synthetic(op) };
         if (await tx.insert('storeIssues', issue) === 'duplicate') throw new Retry();
         await tx.append(event(op, 'allowed', place, issue.id, { number, storesLot: fresh.id, supplierLot: fresh.supplierLot, quantity: quantity!, unit: fresh.unit,
           storesOnHand: onHand, kitchenLot: kitchenLot.id }));

@@ -1,0 +1,113 @@
+// Procurement and stores, M07-02 (pre-GCP batch 2): quality check (hold, pass, fail) by a person who did not receive the lot; returns to the
+// supplier as numbered documents; transfers between store locations received by a different storekeeper; stock counts whose differences apply
+// only on an independent approval against an unchanged book; the kitchen's acknowledgement of each issue (never the issuer). The lot identities
+// hold after every movement; temple isolation; retries; every step evidenced. Synthetic data only.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { demoAssetCustodian, demoLogin, demoSecondCustodian } from '../dev/demo.ts';
+import { hospitalityWorld } from './hospitality-world.ts';
+
+async function world() {
+  const w = await hospitalityWorld();
+  w.minute();
+  const keeper = await w.h.signIn(demoAssetCustodian, 'asset-custodian@temple-a');      // receives and issues
+  const keeper2 = await w.h.signIn(demoSecondCustodian, 'asset-custodian@temple-a');    // a second storekeeper
+  const keeperB = await w.h.signIn(demoAssetCustodian, 'asset-custodian@temple-b');
+  const selfKeeper = await w.h.signIn(demoLogin, 'asset-custodian@temple-a');           // the same person as the kitchen lead
+  const rice = (await w.ok(w.h.request('/v1/kitchen/ingredients', w.kitchen, { code: 'RICE', name: 'Rice', unit: 'g' }))).ingredient;
+  const request = (await w.ok(w.h.request('/v1/stores/requests', w.kitchen, { requestKey: w.next('pr'), ingredient: rice.id, quantity: 10000, purpose: 'Anna dana lunch for the week', requiredBy: w.day(3) }))).request;
+  await w.ok(w.h.request('/v1/stores/requests/decide', w.rateApprover.a, { request: request.id, decision: 'approve', reason: 'Synthetic decision' }), 200);
+  const receipt = (await w.ok(w.h.request('/v1/stores/receipts', keeper, { request: request.id, requestKey: w.next('grn'), supplier: 'Synthetic Rice Mills', supplierRef: 'INV-SYN-001',
+    supplierLot: 'RL-2027-01', receivedQty: 8000, acceptedQty: 8000, rejectedQty: 0, expiresOn: w.day(180) }))).receipt;
+  const lotId = receipt.storesLotId as string;
+  const post = (path: string, who: string, body: Record<string, unknown>) => w.h.request('/v1/stores/' + path, who, { storesLot: lotId, requestKey: w.next(path.replace(/\W/g, '')), ...body });
+  const overview = async () => (await w.ok(w.h.request('/v1/stores', keeper), 200));
+  const recon = async () => (await overview()).recon.find((r: { lot: { id: string } }) => r.lot.id === lotId);
+  return { w, keeper, keeper2, keeperB, selfKeeper, lotId, post, overview, recon };
+}
+
+test('M07-02: QC hold and pass, return, transfer, count with approval, issue acknowledgement; the lot reconciles after each step', async () => {
+  const { w, keeper, keeper2, keeperB, selfKeeper, lotId, post, overview, recon } = await world();
+  // QC: never by the receiver; the storekeeper has no QC power; another temple cannot see the lot.
+  assert.equal((await post('qc', keeper, { result: 'held', note: 'Awaiting moisture test' })).status, 403);
+  assert.equal((await post('qc', keeperB, { result: 'held', note: 'Awaiting moisture test' })).status, 403);
+  const held = await post('qc', w.kitchen, { result: 'held', note: 'Awaiting moisture test' });
+  assert.equal(held.status, 201, held.text);
+  assert.equal(held.json().lot.qc.status, 'held');
+  // A held lot is not issued.
+  assert.equal((await post('issues', keeper, { quantity: 100 })).json().error, 'stores_lot_qc_hold');
+  assert.equal((await post('qc', w.kitchen, { result: 'passed', note: 'Moisture within limit', certificateRef: 'LAB-SYN-7' })).json().lot.qc.status, 'passed');
+
+  // Return 500 g to the supplier (numbered document).
+  const ret = await post('returns', keeper, { quantity: 500, reason: 'Broken grains found on inspection', supplierRef: 'CN-SYN-1' });
+  assert.equal(ret.status, 201, ret.text);
+  assert.match(ret.json().movement.number, /\/RTS\/000001$/);
+  assert.equal((await post('returns', keeper, { quantity: 99999, reason: 'Too much' })).json().error, 'insufficient_stores_stock');
+
+  // Transfer 2000 g main → annex: in transit until another storekeeper receives it.
+  const trf = await post('transfers', keeper, { quantity: 2000, from: 'main', to: 'annex' });
+  assert.equal(trf.status, 201, trf.text);
+  let r = await recon();
+  assert.equal(r.ok, true, JSON.stringify(r.checks));
+  assert.deepEqual([r.lot.locations.main, r.lot.inTransitQty], [5500, 2000]);
+  assert.equal((await w.h.request('/v1/stores/transfers/receive', keeper, { movement: trf.json().movement.id })).json().error, 'self_custody_refused');
+  assert.equal((await w.h.request('/v1/stores/transfers/receive', keeperB, { movement: trf.json().movement.id })).status, 403);
+  assert.equal((await w.h.request('/v1/stores/transfers/receive', keeper2, { movement: trf.json().movement.id })).status, 200);
+  assert.equal((await w.h.request('/v1/stores/transfers/receive', keeper2, { movement: trf.json().movement.id })).json().error, 'transfer_not_in_transit');
+
+  // Issue 1000 g from the annex; the kitchen acknowledges (never the issuer).
+  const iss = await post('issues', keeper, { quantity: 1000, location: 'annex' });
+  assert.equal(iss.status, 201, iss.text);
+  const issueId = iss.json().issue.id;
+  assert.equal((await w.h.request('/v1/stores/issues/acknowledge', keeper, { issue: issueId, receivedQty: 1000 })).status, 403);
+  assert.equal((await w.h.request('/v1/stores/issues/acknowledge', w.kitchen, { issue: issueId, receivedQty: 900 })).json().error, 'note_required');
+  const ack = await w.h.request('/v1/stores/issues/acknowledge', w.kitchen, { issue: issueId, receivedQty: 900, note: 'One bag short on arrival' });
+  assert.equal(ack.status, 200, ack.text);
+  assert.equal(ack.json().issue.ack.matches, false);
+  assert.equal((await w.h.request('/v1/stores/issues/acknowledge', w.kitchen, { issue: issueId, receivedQty: 900, note: 'Again' })).json().error, 'issue_already_acknowledged');
+
+  // Count the annex: book 1000, counted 950: pending until an independent approver approves; the counter cannot approve.
+  const cnt = await post('counts', keeper2, { location: 'annex', counted: 950, reason: 'Spillage while shifting' });
+  assert.equal(cnt.status, 201, cnt.text);
+  assert.deepEqual([cnt.json().movement.status, cnt.json().movement.deltaQty], ['pending_approval', -50]);
+  assert.equal((await post('counts', keeper2, { location: 'annex', counted: 940, reason: 'Second count' })).json().error, 'count_pending');
+  const decide = (who: string, decision = 'approve') => w.h.request('/v1/stores/counts/decide', who, { movement: cnt.json().movement.id, decision, reason: 'Synthetic count decision' });
+  assert.equal((await decide(keeper2)).status, 403);
+  const approved = await decide(w.rateApprover.a);
+  assert.equal(approved.status, 200, approved.text);
+  r = await recon();
+  assert.equal(r.ok, true, JSON.stringify(r.checks));
+  // accepted 8000 + adjustment (-50) = on hand 6450 + issued 1000 + returned 500.
+  assert.deepEqual([r.lot.acceptedQty, r.lot.countAdjustedQty, r.lot.onHand, r.lot.issuedQty, r.lot.returnedQty, r.lot.locations.main, r.lot.locations.annex], [8000, -50, 6450, 1000, 500, 5500, 950]);
+
+  // A count whose book moves before approval is stale and must be counted again.
+  const cnt2 = await post('counts', keeper2, { location: 'main', counted: 5400, reason: 'Short on the shelf' });
+  await post('issues', keeper, { quantity: 100 });
+  const stale = await w.h.request('/v1/stores/counts/decide', w.rateApprover.a, { movement: cnt2.json().movement.id, decision: 'approve', reason: 'Synthetic count decision' });
+  assert.equal(stale.json().error, 'count_stale');
+  assert.equal((await w.h.request('/v1/stores/counts/decide', w.rateApprover.a, { movement: cnt2.json().movement.id, decision: 'reject', reason: 'Book moved, recount ordered' })).status, 200);
+
+  // QC fail stops issues and transfers; only a return is possible.
+  assert.equal((await post('qc', w.kitchen, { result: 'failed', note: 'Weevils found in the annex stock' })).json().lot.qc.status, 'failed');
+  assert.equal((await post('issues', keeper, { quantity: 10 })).json().error, 'stores_lot_qc_failed');
+  assert.equal((await post('transfers', keeper, { quantity: 10, from: 'main', to: 'annex' })).json().error, 'stores_lot_qc_failed');
+  assert.equal((await post('returns', keeper, { quantity: 950, location: 'annex', reason: 'Failed quality check' })).status, 201);
+  r = await recon();
+  assert.equal(r.ok, true, JSON.stringify(r.checks));
+
+  // Retry of a return under the same key replays; the page shows the exceptions; every step is evidenced.
+  const key = w.next('rts-fixed');
+  const once = await w.h.request('/v1/stores/returns', keeper, { storesLot: lotId, requestKey: key, quantity: 10, reason: 'Retry check return' });
+  const twice = await w.h.request('/v1/stores/returns', keeper, { storesLot: lotId, requestKey: key, quantity: 10, reason: 'Retry check return' });
+  assert.deepEqual([once.status, twice.status, twice.json().replayed, twice.json().movement.id], [201, 200, true, once.json().movement.id]);
+  const v = await overview();
+  assert.deepEqual([v.exceptions.short, v.exceptions.unacknowledged, v.exceptions.qcBlocked], [1, 1, 1]);
+  const page = await w.h.request('/temple/stores', keeper);
+  assert.match(page.text, /data-movements/);
+  const lotPage = await w.h.request('/temple/stores/lots/' + lotId, keeper);
+  assert.match(lotPage.text, /data-lot-qc="failed"/);
+  const actions = (await w.h.events()).filter(e => e.action.startsWith('stores.')).map(e => e.action + ':' + e.outcome);
+  for (const a of ['qc.record:allowed', 'qc.record:denied', 'return.record:allowed', 'transfer.dispatch:allowed', 'transfer.receive:allowed', 'transfer.receive:denied',
+    'count.record:allowed', 'count.decide:allowed', 'count.decide:denied', 'issue.acknowledge:allowed', 'issue.acknowledge:denied']) assert.ok(actions.includes('stores.' + a), a);
+  void selfKeeper;
+});

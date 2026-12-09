@@ -18,6 +18,7 @@ import { makeKitchen } from './kitchen.ts';
 import { makePilotRules } from './pilot-rules.ts';
 import { makePrasada } from './prasada.ts';
 import { makeStores } from './stores.ts';
+import { makeStoresOps } from './stores-ops.ts';
 import { makeAssets } from './assets.ts';
 import { makeEstate } from './estate.ts';
 import { makeGrievances } from './grievances.ts';
@@ -156,6 +157,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     rules: makePilotRules(store, access, base),
     // Module 7: procurement and stores feeding the kitchen lots (src/stores.ts).
     stores: makeStores(store, access, base),
+    // M07-02: quality checks, returns, transfers, stock counts and issue acknowledgement (src/stores-ops.ts).
+    storesOps: makeStoresOps(store, access, base),
     // Module 8: temple asset register, custody, verification and maintenance work orders (src/assets.ts).
     assets: makeAssets(store, access, base),
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).

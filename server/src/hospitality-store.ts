@@ -219,11 +219,30 @@ export type StoresLot = {
   expiresOn?: string; acceptedQty: number; issuedQty: number; onHand: number; status: 'available' | 'depleted';
   receipts: { receiptId: string; number: string; requestId: string; requestNumber: string; supplierRef: string; quantity: number; at: string }[];
   issues: { issueId: string; number: string; quantity: number; at: string }[]; kitchenLotId?: string; version: number; createdAt: string; synthetic?: boolean;
+  // M07-02 (pre-GCP batch 2, src/stores-ops.ts). Absent fields mean none of that happened (lots recorded before keep their meaning).
+  //   acceptedQty + countAdjustedQty = onHand + issuedQty + returnedQty;  onHand = sum(locations) + inTransitQty
+  // `locations` is absent until stock moves out of the main store: then everything on hand is at 'main'.
+  qc?: { status: 'held' | 'passed' | 'failed'; by: string; at: string; note: string; certificateRef?: string; number: string };
+  returnedQty?: number; countAdjustedQty?: number; inTransitQty?: number; locations?: Record<string, number>;
+};
+// M07-02: stores movements other than receipts and issues: QC results, returns to the supplier, transfers between store locations, and stock
+// counts with their adjustments. One record per movement, numbered per temple and series, idempotent by request key.
+export type StoreMovement = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string;
+  type: 'qc' | 'return' | 'transfer' | 'count'; storesLotId: string; supplierLot: string; ingredientName: string; unit: Ingredient['unit'];
+  quantity: number; location: string; toLocation?: string; reason?: string; supplierRef?: string; qcResult?: 'held' | 'passed' | 'failed'; certificateRef?: string;
+  // Counts: the book balance at the location when counted, what was counted and the difference (applied only on an independent approval).
+  bookQty?: number; countedQty?: number; deltaQty?: number;
+  status: 'recorded' | 'in_transit' | 'received' | 'matched' | 'pending_approval' | 'approved' | 'rejected';
+  by: string; at: string; received?: { by: string; at: string }; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
+  pending?: true; synthetic?: boolean;
 };
 export type StoreIssue = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; storesLotId: string; supplierLot: string;
   ingredientId: string; ingredientName: string; unit: Ingredient['unit']; quantity: number; destination: 'kitchen'; kitchenLotId: string;
   issuedBy: string; issuedAt: string; synthetic?: boolean;
+  // M07-02: the store location issued from (absent: main) and the kitchen's acknowledgement (a different person counts what arrived).
+  location?: string; ack?: { by: string; at: string; receivedQty: number; matches: boolean; note?: string };
 };
 
 
@@ -960,7 +979,7 @@ export type Kinds = {
   instHalls: InstHall; instHallDays: InstHallDay; instProgrammes: InstProgramme; instPublications: InstPublication; instCourses: InstCourse; instEnrolments: InstEnrolment; instSessions: InstSession;
   instAnimals: InstAnimal; instFeed: InstFeed; instProduce: InstProduce; instSponsorships: InstSponsorship; instSchemes: InstScheme; instApplications: InstApplication; instAffiliates: InstAffiliate;
   instCards: InstCard; instJournal: HospitalityJournalEntry;
-  counterTills: CounterTill;
+  counterTills: CounterTill; storeMovements: StoreMovement;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -985,7 +1004,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id',
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
-  counterTills: 'id',
+  counterTills: 'id', storeMovements: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1145,6 +1164,8 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   instJournal: [['id'], ['institution', 'sourceKey']],
   // M04-02: till numbers and request keys per temple; one live till per counter and one per cashier.
   counterTills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'counter', 'open'], ['institution', 'cashierLive']],
+  // M07-02: movement numbers and request keys per temple; one pending count per stores lot.
+  storeMovements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['storesLotId', 'pending']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

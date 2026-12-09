@@ -10,6 +10,7 @@ import type { PurchaseRequest } from './hospitality-store.ts';
 import { form, hidden, historyList, input, ist, key, reason, select } from './hospitality-view.ts';
 import { chip, section, table } from './layout.ts';
 import { storesPolicy } from './stores-policy.ts';
+import { balancesOf } from './stores.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel } | null;
@@ -33,15 +34,31 @@ function storesPage(v: StoresView, templeName: string) {
     rows: v.recon.map(r => [`<a data-opens-drawer href="${e(storesLotUrl(r.lot.id))}" data-stores-lot="${e(r.lot.supplierLot)}">${e(r.lot.supplierLot)}</a>`, e(r.lot.ingredientName),
       `${r.accepted} ${e(r.unit)}`, `${r.issued} ${e(r.unit)}`, `<span data-on-hand="${e(r.lot.supplierLot)}:${r.onHand}">${r.onHand} ${e(r.unit)}</span>`, e(expiry(r.lot.expiresOn)),
       `<span data-lot-reconciled="${e(r.lot.supplierLot)}:${r.ok}">${okChip(r.ok)}</span>`]), empty: 'Nothing received into stores yet.' });
-  const issues = table({ caption: 'Issues to the kitchen', head: ['Number', 'Supplier lot', 'Ingredient', 'Quantity', 'Issued'], numeric: [3], attrs: 'data-issues',
+  const ackCell = (i: StoresView['issues'][number]) => i.ack ? `<span data-issue-ack="${e(i.number)}:${i.ack.matches}">${i.ack.matches ? chip('Received in full', 'ok') : chip(`Received ${i.ack.receivedQty} of ${i.quantity}`, 'danger')}</span><br><small>${e(i.ack.by)}</small>`
+    : v.can.acknowledge && i.issuedBy !== v.personId ? form('/v1/stores/issues/acknowledge', 'issue-acknowledge', hidden('issue', i.id) + input('receivedQty', `Received (${i.unit})`, `type="number" min="0" max="${i.quantity}" value="${i.quantity}" required`) +
+      input('note', 'Note (needed when short)', 'maxlength="200"'), 'Acknowledge') : chip('Awaiting the kitchen', 'warn');
+  const issues = table({ caption: 'Issues to the kitchen', head: ['Number', 'Supplier lot', 'Ingredient', 'Quantity', 'Issued', 'Kitchen acknowledgement'], numeric: [3], attrs: 'data-issues',
     rows: v.issues.slice(0, 50).map(i => [`<a data-opens-drawer href="${e(storesLineageUrl(i.number))}" data-issue="${e(i.number)}">${e(i.number)}</a>`, e(i.supplierLot), e(i.ingredientName),
-      `${i.quantity} ${e(i.unit)}`, e(ist(i.issuedAt))]), empty: 'No issues yet.' });
+      `${i.quantity} ${e(i.unit)}${i.location ? `<br><small>from ${e(i.location)}</small>` : ''}`, e(ist(i.issuedAt)), ackCell(i)]), empty: 'No issues yet.' });
+  const movementLabel = { qc: 'Quality check', return: 'Return to supplier', transfer: 'Transfer', count: 'Stock count' } as const;
+  const movementAction = (m: StoresView['movements'][number]) => m.status === 'in_transit' && v.can.receive && m.by !== v.personId
+      ? form('/v1/stores/transfers/receive', 'transfer-receive', hidden('movement', m.id), 'Receive at ' + m.toLocation)
+    : m.status === 'pending_approval' && v.can.approve && m.by !== v.personId
+      ? form('/v1/stores/counts/decide', 'count-approve', hidden('movement', m.id) + hidden('decision', 'approve') + reason('Reason for approval'), 'Approve adjustment')
+        + form('/v1/stores/counts/decide', 'count-reject', hidden('movement', m.id) + hidden('decision', 'reject') + reason('Reason for rejection'), 'Reject', true) : '';
+  const movements = table({ caption: 'Quality checks, returns, transfers and counts', head: ['Number', 'Type', 'Supplier lot', 'Detail', 'Status', 'Action'], attrs: 'data-movements',
+    rows: v.movements.slice(0, 50).map(m => [`<span data-movement="${e(m.number)}">${e(m.number)}</span><br><small>${e(m.by)} · ${e(ist(m.at))}</small>`, movementLabel[m.type], e(m.supplierLot),
+      m.type === 'qc' ? `${e(m.qcResult ?? '')}: ${e(m.reason ?? '')}` : m.type === 'return' ? `${m.quantity} ${e(m.unit)} from ${e(m.location)}: ${e(m.reason ?? '')}`
+        : m.type === 'transfer' ? `${m.quantity} ${e(m.unit)} ${e(m.location)} → ${e(m.toLocation ?? '')}` : `${e(m.location)}: book ${m.bookQty}, counted ${m.countedQty} (${(m.deltaQty ?? 0) > 0 ? '+' : ''}${m.deltaQty})${m.reason ? ' · ' + e(m.reason) : ''}`,
+      `<span data-movement-status="${e(m.number)}:${m.status}">${e(m.status.replace(/_/g, ' '))}</span>`, movementAction(m)]), empty: 'None yet.' });
+  const exceptions = `<p data-stores-exceptions>${v.exceptions.unacknowledged} issues awaiting the kitchen · ${v.exceptions.short} received short · ${v.exceptions.countsPending} counts awaiting approval · ` +
+    `${v.exceptions.inTransit} transfers in transit · ${v.exceptions.qcBlocked} lots on QC hold or failed</p>`;
   const lookup = `<form class="filters filters-inline" method="get" action="${storesUrl}/lineage" data-lineage-lookup><label>Trace a request, receipt, issue, supplier lot or kitchen batch <input name="ref" required maxlength="80" spellcheck="false"></label><button type="submit" class="btn-secondary">Trace</button></form>`;
   const banner = v.moduleState === 'active' ? '' : `<p class="note" data-stores-module="${e(v.moduleState)}">The prasada module is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple; stores actions that feed the kitchen are refused until the Ministry activates it.</p>`;
   return drawer({ id: 'page-title', title: 'Procurement and stores', subtitle: `${templeName} · ${v.today} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
     actions: v.can.raise ? `<a class="button" data-opens-drawer href="${newRequestUrl}" data-new-request>New purchase request</a>` : '',
     body: banner + `<p class="note">A purchase request for one ingredient is approved or rejected by a different authorized person. The storekeeper records each delivery against an approved request with the supplier's lot; accepted quantity enters stores and is issued to the kitchen under the same lot code, where production batches consume it. Every step and every refusal is recorded.</p>` +
-      pendingNote(v.pending) + lookup + section('Purchase requests', requests) + section('Stores lots', lots) + section('Issues to the kitchen', issues) });
+      pendingNote(v.pending) + exceptions + lookup + section('Purchase requests', requests) + section('Stores lots', lots) + section('Issues to the kitchen', issues) + section('Stores movements', movements) });
 }
 function newRequestDrawer(v: StoresView) {
   const body = v.can.raise && v.ingredients.length ? form('/v1/stores/requests', 'request-create', hidden('requestKey', key('pr')) + select('ingredient', 'Ingredient', v.ingredients.map(i => [i.id, `${i.name} (${i.unit})`])) +
@@ -74,14 +91,32 @@ function requestDrawer(v: StoresView, r: PurchaseRequest) {
 }
 function lotDrawer(v: StoresView, r: StoresView['recon'][number]) {
   const lot = r.lot;
-  const issue = v.can.issue && lot.onHand > 0 ? section('Issue to the kitchen', form('/v1/stores/issues', 'issue-record', hidden('storesLot', lot.id) + hidden('requestKey', key('iss')) +
-    input('quantity', `Quantity (${lot.unit}, ${lot.onHand} on hand)`, `type="number" min="1" required`) +
+  const balances = balancesOf(lot), places = Object.keys(balances);
+  const where = select('location', 'Store location', places.map(p => [p, `${p} (${balances[p]} ${lot.unit})`]));
+  const qcBlocked = lot.qc?.status === 'held' || lot.qc?.status === 'failed';
+  const qc = v.can.qc && lot.qc?.status !== 'failed' ? section('Quality check', form('/v1/stores/qc', 'qc-record', hidden('storesLot', lot.id) + hidden('requestKey', key('qc')) +
+    select('result', 'Result', [['passed', 'Passed: may be issued'], ['held', 'Hold: not issued until checked again'], ['failed', 'Failed: return to the supplier']]) +
+    input('note', 'Note', 'required minlength="5" maxlength="200"') + input('certificateRef', 'Certificate or report reference (optional)', 'maxlength="64" spellcheck="false"'), 'Record check')) : '';
+  const ret = v.can.receive && lot.onHand > 0 ? section('Return to the supplier', form('/v1/stores/returns', 'return-record', hidden('storesLot', lot.id) + hidden('requestKey', key('rts')) + where +
+    input('quantity', `Quantity (${lot.unit})`, 'type="number" min="1" required') + input('reason', 'Reason', 'required minlength="5" maxlength="200"') +
+    input('supplierRef', 'Supplier reference (optional)', 'maxlength="64" spellcheck="false"'), 'Record return')) : '';
+  const transfer = v.can.issue && lot.onHand > 0 && lot.qc?.status !== 'failed' ? section('Transfer to another store location', form('/v1/stores/transfers', 'transfer-dispatch', hidden('storesLot', lot.id) + hidden('requestKey', key('trf')) +
+    select('from', 'From', places.map(p => [p, `${p} (${balances[p]} ${lot.unit})`])) + input('to', 'To (location code)', 'required pattern="[a-z0-9][a-z0-9-]{1,23}" maxlength="24"') +
+    input('quantity', `Quantity (${lot.unit})`, 'type="number" min="1" required') + '<p class="consequence">A different storekeeper receives it at the destination.</p>', 'Dispatch')) : '';
+  const count = v.can.receive ? section('Stock count', form('/v1/stores/counts', 'count-record', hidden('storesLot', lot.id) + hidden('requestKey', key('cnt')) + where +
+    input('counted', `Counted (${lot.unit})`, 'type="number" min="0" required') + input('reason', 'Reason for any difference', 'maxlength="200"') +
+    '<p class="consequence">A difference is applied only when a different approver approves it, and only if nothing moved at that location since the count.</p>', 'Record count')) : '';
+  const issue = v.can.issue && lot.onHand > 0 && !qcBlocked ? section('Issue to the kitchen', form('/v1/stores/issues', 'issue-record', hidden('storesLot', lot.id) + hidden('requestKey', key('iss')) +
+    (places.length > 1 ? where : '') + input('quantity', `Quantity (${lot.unit}, ${lot.onHand} on hand)`, `type="number" min="1" required`) +
     '<p class="consequence">The kitchen receives it under the same supplier lot code; production batches consume it first-expiring first.</p>', 'Issue to kitchen')) : '';
   const checks = Object.entries(r.checks).map(([k, ok]) => `<li data-check="${e(k)}:${ok}">${ok ? '✓' : '✗'} ${e(k.replace(/([A-Z])/g, ' $1').toLowerCase())}</li>`).join('');
   return drawer({ id: 'lot-title', title: 'Stores lot ' + lot.supplierLot, subtitle: `${lot.ingredientName} · ${lot.supplier}`, close: storesUrl,
     body: `<dl data-lot-detail="${e(lot.supplierLot)}"><dt>Accepted</dt><dd>${r.accepted} ${e(lot.unit)}</dd><dt>Issued</dt><dd>${r.issued} ${e(lot.unit)}</dd><dt>On hand</dt><dd data-lot-on-hand="${r.onHand}">${r.onHand} ${e(lot.unit)}</dd>` +
       `<dt>Expiry</dt><dd>${e(expiry(lot.expiresOn))}</dd><dt>Kitchen</dt><dd data-kitchen="${r.kitchenReceived}|${r.kitchenRemaining}|${r.batchConsumption}">received ${r.kitchenReceived}, remaining ${r.kitchenRemaining}, consumed by batches ${r.batchConsumption}${r.discarded ? `, discarded ${r.discarded}` : ''}</dd>` +
-      `<dt>Reconciliation</dt><dd>${okChip(r.ok)}<ul class="checks">${checks}</ul></dd></dl>` + issue +
+      `<dt>Locations</dt><dd data-lot-locations="${e(places.map(p => p + ':' + balances[p]).join(','))}">${places.map(p => `${e(p)} ${balances[p]}`).join(' · ')}${lot.inTransitQty ? ` · in transit ${lot.inTransitQty}` : ''}</dd>` +
+      `<dt>Quality check</dt><dd data-lot-qc="${e(lot.qc?.status ?? 'none')}">${lot.qc ? `${e(lot.qc.status)} by ${e(lot.qc.by)} · ${e(lot.qc.note)}` : 'Not checked'}</dd>` +
+      (lot.returnedQty ? `<dt>Returned</dt><dd>${lot.returnedQty} ${e(lot.unit)}</dd>` : '') + (lot.countAdjustedQty ? `<dt>Count adjustments</dt><dd>${lot.countAdjustedQty} ${e(lot.unit)}</dd>` : '') +
+      `<dt>Reconciliation</dt><dd>${okChip(r.ok)}<ul class="checks">${checks}</ul></dd></dl>` + qc + issue + transfer + ret + count +
       table({ caption: 'Receipts into this lot', head: ['Receipt', 'Request', 'Supplier reference', 'Accepted'], numeric: [3], rows: lot.receipts.map(x => [e(x.number), e(x.requestNumber), e(x.supplierRef), String(x.quantity)]), empty: '' }) +
       table({ caption: 'Issues from this lot', head: ['Issue', 'Quantity', 'When'], numeric: [1], attrs: 'data-lot-issues', rows: lot.issues.map(x => [e(x.number), String(x.quantity), e(ist(x.at))]), empty: 'Not issued yet.' }) +
       `<p><a data-opens-drawer href="${e(storesLineageUrl(lot.supplierLot))}" data-trace="${e(lot.supplierLot)}">Trace this lot both ways</a></p>` });

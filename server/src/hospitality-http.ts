@@ -115,6 +115,14 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/stores/requests/decide': async (h, s, b) => { const request = await h.stores.decideRequest(s, b); return ok(200, { request, drawerUrl: storesRequestUrl(request.id) }); },
   '/v1/stores/receipts': async (h, s, b) => { const r = await h.stores.receive(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesRequestUrl(r.receipt.requestId) }); },
   '/v1/stores/issues': async (h, s, b) => { const r = await h.stores.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.issue.storesLotId) }); },
+  // M07-02: quality checks, returns, transfers, counts and issue acknowledgement.
+  '/v1/stores/qc': async (h, s, b) => { const r = await h.storesOps.qualityCheck(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/returns': async (h, s, b) => { const r = await h.storesOps.returnToSupplier(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/transfers': async (h, s, b) => { const r = await h.storesOps.dispatchTransfer(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/transfers/receive': async (h, s, b) => { const r = await h.storesOps.receiveTransfer(s, b); return ok(200, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/counts': async (h, s, b) => { const r = await h.storesOps.count(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/counts/decide': async (h, s, b) => { const r = await h.storesOps.decideCount(s, b); return ok(200, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
+  '/v1/stores/issues/acknowledge': async (h, s, b) => { const r = await h.storesOps.acknowledge(s, b); return ok(200, { ...r, drawerUrl: storesUrl }); },
   // Temple asset register and maintenance (module 8)
   '/v1/assets/register': async (h, s, b) => { const r = await h.assets.register(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: assetUrl(r.asset.id) }); },
   '/v1/assets/custody': async (h, s, b) => { const r = await h.assets.assignCustody(s, b); return ok(200, { ...r, drawerUrl: assetUrl(r.asset.id) }); },
