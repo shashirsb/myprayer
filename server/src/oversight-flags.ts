@@ -230,6 +230,28 @@ export async function signalsFor(store: HospitalityStore, t: TempleRecord, now: 
     if (days >= s.rentOverdueDays) out.push({ kind: 'rent_overdue', dedupeKey: 'rent_overdue:' + d.id, subject: { kind: 'rent-demand', id: d.id, number: d.number },
       facts: { dueOn: d.dueOn, daysPastDue: days, outstandingMinor: d.amountMinor - d.receivedMinor, lease: d.leaseNumber, period: d.period }, overdueDays: days, threshold: s.rentOverdueDays, critical: false });
   }
+  // Pre-GCP batch 2 (M18-03): amenity refunds, works milestones and works bills.
+  if (on('amenity_refund_overdue')) for (const b of await store.find('amenityServiceBookings', { institution: id, status: 'cancelled' }, 5000)) {
+    if (!b.refund || b.refund.status === 'paid') continue;
+    const days = daysBetween(istDay(new Date(b.refund.dueAt)), today);
+    if (days >= s.amenityRefundOverdueDays) out.push({ kind: 'amenity_refund_overdue', dedupeKey: 'amenity_refund_overdue:' + b.id, subject: { kind: 'amenity-booking', id: b.id, number: b.number },
+      facts: { refundStatus: b.refund.status, amountMinor: b.refund.amountMinor, daysUnpaid: days, service: b.serviceCode }, overdueDays: days, threshold: s.amenityRefundOverdueDays,
+      critical: b.refund.status === 'unknown' });
+  }
+  if (on('works_milestone_overdue')) for (const c of await store.find('worksContracts', { institution: id, status: 'active' }, 5000)) {
+    for (const m of c.milestones) {
+      if (m.status === 'certified') continue;
+      const days = daysBetween(m.dueDay, today);
+      if (days >= s.worksMilestoneOverdueDays) out.push({ kind: 'works_milestone_overdue', dedupeKey: 'works_milestone_overdue:' + c.id + ':' + m.id, subject: { kind: 'works-contract', id: c.id, number: c.number },
+        facts: { milestone: m.name, dueOn: m.dueDay, daysOverdue: days, progress: m.progress, milestoneStatus: m.status, vendor: c.vendorName }, overdueDays: days, threshold: s.worksMilestoneOverdueDays, critical: false });
+    }
+  }
+  if (on('works_bill_unpaid')) for (const bill of await store.find('worksBills', { institution: id }, 5000)) {
+    if ((bill.status !== 'approved' && bill.status !== 'payout_failed') || !bill.decision) continue;
+    const days = daysBetween(istDay(new Date(bill.decision.at)), today);
+    if (days >= s.worksBillUnpaidDays) out.push({ kind: 'works_bill_unpaid', dedupeKey: 'works_bill_unpaid:' + bill.id, subject: { kind: 'works-bill', id: bill.id, number: bill.number },
+      facts: { contract: bill.contractNumber, netMinor: bill.netMinor, daysSinceApproval: days, billStatus: bill.status }, overdueDays: days, threshold: s.worksBillUnpaidDays, critical: bill.status === 'payout_failed' });
+  }
   return out;
 }
 

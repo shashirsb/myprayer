@@ -24,6 +24,10 @@ export const flagKindLabels: [string, string][] = [
   ['sanitation_action_overdue', 'Sanitation corrective action overdue (Cleanliness and sanitation)'],
   ['maintenance_overdue', 'Maintenance work order overdue (Asset register and maintenance)'],
   ['rent_overdue', 'Temple rent demand unpaid past its due date (Property and leases)'],
+  // Pre-GCP batch 2 (M18-03): sources added after module 18.
+  ['amenity_refund_overdue', 'Devotee refund for a cancelled amenity service not paid within the period (Pilgrim amenities)'],
+  ['works_milestone_overdue', 'Works contract milestone not completed past its due day (Tenders, contracts and works)'],
+  ['works_bill_unpaid', 'Approved contractor bill not paid within the period (Tenders, contracts and works)'],
 ];
 export const flagStatusLabels: [string, string][] = [['open', 'Open'], ['responded', 'Responded, awaiting closure'], ['closed', 'Closed'], ['dismissed', 'Dismissed']];
 export const levelLabels = ['Temple (executive officer)', 'District officers', 'State officers'];
@@ -40,6 +44,7 @@ export const channelLabels: [string, string][] = [['in-app', 'In-app inbox'], ['
 export type OversightSettings = {
   flagKinds: string[]; findingOverdueDays: number; directionOverdueDays: number; inspectionStaleDays: number; committeeExpiredDays: number;
   grievanceOverdueCount: number; grievanceOverdueHours: number; sanitationActionOverdueDays: number; maintenanceOverdueDays: number; rentOverdueDays: number;   // OV-1
+  amenityRefundOverdueDays: number; worksMilestoneOverdueDays: number; worksBillUnpaidDays: number;                                                         // OV-1 (batch 2)
   highSeverityFactor: number; criticalIsHigh: boolean;                                                                                                       // OV-2
   respondDays: number; returnRespondDays: number;                                                                                                            // OV-3
   escalateToDistrictAfterDays: number; escalateToStateAfterDays: number; managerEscalation: boolean;                                                        // OV-4
@@ -56,6 +61,7 @@ export type OversightRule = { id: string; title: string; rule: string; rationale
 export const oversightDefaults: OversightSettings = {
   flagKinds: flagKindLabels.map(([k]) => k), findingOverdueDays: 7, directionOverdueDays: 3, inspectionStaleDays: 180, committeeExpiredDays: 1,
   grievanceOverdueCount: 3, grievanceOverdueHours: 24, sanitationActionOverdueDays: 3, maintenanceOverdueDays: 7, rentOverdueDays: 30,
+  amenityRefundOverdueDays: 7, worksMilestoneOverdueDays: 14, worksBillUnpaidDays: 30,
   highSeverityFactor: 3, criticalIsHigh: true,
   respondDays: 7, returnRespondDays: 3,
   escalateToDistrictAfterDays: 7, escalateToStateAfterDays: 7, managerEscalation: true,
@@ -79,7 +85,10 @@ export const oversightRules: OversightRule[] = [
       inspectionStaleDays: { label: 'No inspection for (days)', type: 'int', min: 30, max: 1095 }, committeeExpiredDays: { label: 'Committee term ended for (days)', type: 'int', min: 1, max: 365 },
       grievanceOverdueCount: { label: 'Overdue grievances that raise a flag (count)', type: 'int', min: 1, max: 500 }, grievanceOverdueHours: { label: 'Grievance overdue by (hours)', type: 'int', min: 1, max: 720 },
       sanitationActionOverdueDays: { label: 'Sanitation action overdue by (days)', type: 'int', min: 1, max: 365 }, maintenanceOverdueDays: { label: 'Work order overdue by (days)', type: 'int', min: 1, max: 365 },
-      rentOverdueDays: { label: 'Rent unpaid past due by (days)', type: 'int', min: 1, max: 365 } } },
+      rentOverdueDays: { label: 'Rent unpaid past due by (days)', type: 'int', min: 1, max: 365 },
+      amenityRefundOverdueDays: { label: 'Amenity refund unpaid for (days)', type: 'int', min: 1, max: 365 },
+      worksMilestoneOverdueDays: { label: 'Works milestone overdue by (days)', type: 'int', min: 1, max: 365 },
+      worksBillUnpaidDays: { label: 'Approved works bill unpaid for (days)', type: 'int', min: 1, max: 365 } } },
   { id: 'OV-2', title: 'Flag severity',
     rule: 'A flag is high when the subject is overdue by at least the factor times the threshold, or (where set) when the subject is itself critical (a serious finding, a critical sanitation action, an urgent work order). All other flags are medium.',
     rationale: 'Severity orders the officers\' attention; the factor and the treatment of critical items are the department\'s call.',

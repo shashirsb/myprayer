@@ -69,3 +69,13 @@ actor pseudonym policy and export retention; and what lies above the state offic
 
 Live SMS delivery (the adapter is the shared simulator); state-wide exports; an escalation level above the state officers; ClickHouse reconciliation;
 new roles; signals from modules not yet built.
+
+## Sources added in pre-GCP batch 2 (M18-03)
+
+OV-1 now also watches three sources added after module 18 (proposed thresholds, demo policy only; an approved OV-1 version that lists its own signals keeps them off until the department adds them):
+
+- `amenity_refund_overdue`: a cancelled vehicle-service booking whose refund is not paid `amenityRefundOverdueDays` (7) after it fell due; high when the provider outcome is unknown.
+- `works_milestone_overdue`: an uncertified milestone of an active works contract `worksMilestoneOverdueDays` (14) past its due day (one flag per milestone).
+- `works_bill_unpaid`: an approved works bill not paid `worksBillUnpaidDays` (30) after approval; high when the payout failed.
+
+Test: `server/test/oversight-sources.test.ts`. Heritage (Module 15) signals are not added: its records live in the fund-collection store, which the scan does not read.
