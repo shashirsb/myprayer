@@ -70,6 +70,7 @@ import { makeTicketWaitlist } from './ticket-waitlist.ts';
 import { makeQueueTokens } from './queue-tokens.ts';
 import { makeReceiptTemplates } from './receipt-templates.ts';
 import { makeOnlineGiving } from './online-giving.ts';
+import { makeDonationPrints } from './donation-print.ts';
 import type { GivingLink } from './online-giving.ts';
 import type { CatalogueWrite } from './offering-revisions.ts';
 import type { TicketLink } from './public-tickets.ts';
@@ -171,6 +172,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const ticketWaitlist = makeTicketWaitlist(store, access, { ...devoteeBase, publicTickets });
   const queueTokens = makeQueueTokens(store, access, devoteeBase);
   const receiptTemplates = makeReceiptTemplates(store, access, devoteeBase);
+  const donationPrints = makeDonationPrints(store, access, { ...devoteeBase, funds: options.heritageFunds, devices: options.devices, adapter: options.adapter, printVerification: options.printVerification, templates: receiptTemplates });
   const onlineGiving = makeOnlineGiving(store, access, { ...devoteeBase, giving: options.giving, simulator: options.simulator });
   const offeringRevisions = makeOfferingRevisions(store, access, { ...devoteeBase, catalogue: options.catalogueWrite });
   return {
@@ -209,7 +211,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 15: Jewellery & Heritage.
     heritage, heritageOps,
     // Pre-GCP batch 6: devotee services.
-    publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates, onlineGiving,
+    publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates, onlineGiving, donationPrints,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {

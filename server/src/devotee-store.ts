@@ -119,3 +119,12 @@ export type Sponsorship = {
   donorMasked: string; contactDigest?: string; status: 'awaiting_payment' | 'confirmed' | 'lapsed'; live?: true; intentId: string; receiptNumber?: string;
   createdBy: string; createdAt: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };
+
+// ---------------- M05-03 donation receipt printing (src/donation-print.ts) ----------------
+// One print of a fund-collection donation receipt at a counter printer ({receipt number}#copy). Copy 1 is the original; a later copy prints
+// a DUPLICATE banner and needs a reason. An attempt whose outcome is unknown is never retried automatically (a duplicate is printed instead).
+export type DonationPrint = {
+  id: string; institution: string; jurisdiction?: string; receiptId: string; receiptNumber: string; copy: number; requestKey: string; reason?: string;
+  counterId: string; printerId: string; status: 'sending' | 'printed' | 'failed_no_paper' | 'uncertain'; layoutVersion?: string; bytes?: number; sha256?: string;
+  attempts: { n: number; outcome: string; at: string; error?: string }[]; createdBy: string; createdAt: string; updatedAt: string; version: number; synthetic?: boolean;
+};

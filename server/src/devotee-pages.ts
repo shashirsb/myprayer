@@ -10,6 +10,7 @@ import type { TicketWaitlistService } from './ticket-waitlist.ts';
 import type { QueueTokens } from './queue-tokens.ts';
 import type { ReceiptTemplates } from './receipt-templates.ts';
 import type { OnlineGiving } from './online-giving.ts';
+import type { DonationPrints } from './donation-print.ts';
 import { assistanceLabels, closureCauseLabels, entitlementLabels, languageLabels, templateKindLabels } from './devotee-services-policy.ts';
 import type { RuleSource } from './rituals-policy.ts';
 
@@ -187,4 +188,16 @@ export function givingStaffPage(templeName: string, v: GivingView) {
   const sponsorships = table({ caption: 'Sponsorships', attrs: 'data-sponsorships', head: ['Sponsorship', 'Kind', 'Date', 'Amount', 'Status', 'Donor'], numeric: [3],
     rows: v.sponsorships.map(x => [e(x.number), e(x.kind), e(x.on), money(x.amountMinor), `<span data-sponsorship-status="${e(x.number)}:${e(x.status)}">${chip(x.status.replace('_', ' '), x.status === 'confirmed' ? 'ok' : 'neutral')}</span>`, e(x.donorMasked)]), empty: 'No sponsorships.' });
   return panel({ id: 'page-title', title: 'Online giving', subtitle: templeName, close: '/temple/devotee', body: ruleNote(v.sources, ['DS-7']) + intents + pledges + endowments + propose + sponsorships });
+}
+
+type DonationPrintView = Awaited<ReturnType<DonationPrints['view']>>;
+export function donationPrintPage(templeName: string, v: DonationPrintView) {
+  const r = v.receipt;
+  const rows = v.prints.map(p => [String(p.copy), `<span data-print-status="${p.copy}:${e(p.status)}">${chip(p.status.replace(/_/g, ' '), p.status === 'printed' ? 'ok' : p.status === 'uncertain' ? 'warn' : 'neutral')}</span>`,
+    e(p.printerId), String(p.attempts.length), e(p.layoutVersion ?? 'built-in'), `<code>${e((p.sha256 ?? '').slice(0, 16))}</code>`, e(p.reason ?? '')]);
+  const list = table({ caption: 'Prints', attrs: 'data-donation-prints', head: ['Copy', 'Status', 'Printer', 'Attempts', 'Layout', 'Bytes hash', 'Reason'], rows, empty: 'Not printed yet.' });
+  const form = r.status === 'issued' ? staffForm('donation-print', '/v1/donations/print', key('dpr') + hidden('receipt', r.id) + input('Printer', 'printer', 'required pattern="[A-Za-z0-9_-]{1,64}"') +
+    (v.next.copy > 1 ? reasonField('Why a duplicate') : ''), v.next.copy > 1 ? 'Print duplicate' : 'Print receipt') : '<p>This receipt is voided and is not printed.</p>';
+  return panel({ id: 'page-title', title: 'Print donation receipt ' + r.number, subtitle: templeName, close: '/temple/donations',
+    body: `<p>${e(r.fund)} · ${money(r.amountMinor)} · ${e(r.donor)}</p>` + list + `<figure data-preview="donation" data-bytes="${v.next.bytes}"><figcaption>Copy ${v.next.copy} as the 80 mm printer would print it (no QR: a donation receipt admits nobody)</figcaption>${v.next.svg}</figure>` + form });
 }
