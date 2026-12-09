@@ -254,7 +254,11 @@ export type AssetCustody = { personId: string; role: string; assignmentId: strin
 export type Asset = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
   name: string; category: string; make?: string; serialNumber?: string; location: string; condition: AssetCondition; acquiredOn?: string;
-  status: 'in_service' | 'under_maintenance'; openWorkOrderId?: string;
+  status: 'in_service' | 'under_maintenance' | 'disposed' | 'transferred_out'; openWorkOrderId?: string;
+  // M08-01 (pre-GCP batch 7, src/assets-lifecycle.ts): the approved book value, disposal, transfer out / in, location move in transit, legal hold.
+  valuation?: { amountMinor: number; valuedOn: string; number: string; valuationId: string; usefulLifeYears: number; residualPercent: number; method: string };
+  disposedAt?: string; disposalId?: string; transferId?: string; transferredFrom?: { institution: string; assetNumber: string; transferId: string; transferNumber: string };
+  inTransitTo?: string; evidenceHold?: { by: string; at: string; reason: string };
   custodian?: AssetCustody; custodyHistory: (AssetCustody & { until: string; endedBy: string })[];
   verification: { status: 'unverified' | 'verified' | 'discrepancy'; lastId?: string; lastNumber?: string; lastAt?: string; lastBy?: string };
   registeredBy: string; registeredAt: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
@@ -271,7 +275,9 @@ export type AssetVerification = {
 export type AssetEvidence = {
   id: string; institution: string; jurisdiction?: string; assetId: string; workOrderId?: string; purpose: 'verification' | 'fault' | 'repair';
   key: string; sha256: string; width: number; height: number; size: number; contentType: 'image/jpeg'; uploadedBy: string; uploadedAt: string;
-  status: 'unlinked' | 'linked'; linkedTo?: string; synthetic?: boolean;
+  status: 'unlinked' | 'linked' | 'purged'; linkedTo?: string; synthetic?: boolean;
+  // M08-04 retention: set when the stored copy was deleted by the retention sweep (the record and digest stay).
+  purgedAt?: string; purgeReason?: string;
 };
 export type WorkOrderStatus = 'reported' | 'assigned' | 'repaired' | 'closed';
 export type WorkOrderAssignee = { personId: string; role: string; assignmentId: string; kind: 'staff' | 'contractor'; vendor?: string; workOrderRef: string; assignedBy: string; at: string };
@@ -287,7 +293,11 @@ export type WorkOrder = {
   // Set when the order was opened by a sanitation corrective action (module 12): the action and round it belongs to.
   source?: { module: 'sanitation'; actionId: string; actionNumber: string; roundNumber: string }
     // Opened by a room fault in housekeeping (M06-04 / M08-03): the maintenance task and room it belongs to.
-    | { module: 'housekeeping'; taskId: string; roomId: string; roomLabel: string; actionNumber: string };
+    | { module: 'housekeeping'; taskId: string; roomId: string; roomLabel: string; actionNumber: string }
+    // M08-02: generated from a preventive maintenance schedule for one due date.
+    | { module: 'preventive'; scheduleId: string; scheduleNumber: string; dueOn: string; actionNumber: string };
+  // M08-02: spare parts issued to this order (net of returns), by spare.
+  spares?: { spareId: string; code: string; quantity: number }[];
   closedAt?: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };
 
@@ -949,6 +959,53 @@ export type CounterTill = {
   policy: { version: number; source: string; maxFloatMinor: number; varianceToleranceMinor: number; blindCount: boolean };
   version: number; history: HistoryEntry[]; synthetic?: true;
 };
+// ---------------- Asset lifecycle (src/assets-lifecycle.ts, M08-01 / M08-02 / M08-04, pre-GCP batch 7) ----------------
+// A valuation of one asset by the independent valuer ({code}/VAL/000001); applies to the asset only once approved (MA-9).
+export type AssetValuation = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; assetId: string; assetNumber: string;
+  kind: 'acquisition' | 'revaluation'; amountMinor: number; valuedOn: string; basis: string; reference?: string; previousMinor?: number;
+  status: 'pending' | 'approved' | 'rejected'; pending?: true; by: string; role: string; at: string;
+  decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference: string }; synthetic?: boolean;
+};
+// One depreciation run per temple and financial year ("2026-27"); the lines are fixed when the run is recorded (MA-9).
+export type AssetDepreciationRun = {
+  key: string; institution: string; jurisdiction?: string; financialYear: string; asOf: string; method: string; usefulLifeYears: number; residualPercent: number;
+  lines: { assetId: string; assetNumber: string; costMinor: number; openingMinor: number; chargeMinor: number; closingMinor: number }[];
+  totalChargeMinor: number; by: string; at: string; synthetic?: boolean;
+};
+export type AssetDisposal = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; assetId: string; assetNumber: string;
+  method: string; reason: string; bookValueMinor: number; proceedsMinor: number; proceedsReference?: string; status: 'proposed' | 'approved' | 'rejected'; pending?: true;
+  proposedBy: string; proposedAt: string; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference: string }; synthetic?: boolean;
+};
+// A move between locations of one temple, or to another temple (MA-11).
+export type AssetTransfer = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; assetId: string; assetNumber: string; assetName: string;
+  type: 'location' | 'temple'; fromLocation: string; toLocation: string; toInstitution?: string; toJurisdiction?: string; reason: string; bookValueMinor?: number;
+  status: 'in_transit' | 'proposed' | 'approved' | 'received' | 'rejected' | 'lapsed'; open?: true; proposedBy: string; proposedAt: string; expiresOn?: string;
+  decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference: string };
+  received?: { by: string; at: string; newAssetId?: string; newAssetNumber?: string }; synthetic?: boolean;
+};
+// Preventive maintenance schedule of one asset (MA-12).
+export type AssetSchedule = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; assetId: string; assetNumber: string;
+  task: string; intervalDays: number; nextDueOn: string; active: boolean; createdBy: string; createdAt: string; lastGenerated?: { dueOn: string; workOrderId: string; workOrderNumber: string };
+  version: number; synthetic?: boolean;
+};
+export type AssetSpare = {
+  id: string; institution: string; jurisdiction?: string; code: string; name: string; unit: string; onHand: number; reorderLevel: number; version: number;
+  createdBy: string; createdAt: string; synthetic?: boolean;
+};
+export type AssetSpareMove = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; spareId: string; code: string;
+  type: 'receipt' | 'issue' | 'return'; quantity: number; workOrderId?: string; workOrderNumber?: string; supplierRef?: string; by: string; at: string; synthetic?: boolean;
+};
+// QR tag of one asset: a random code, at most one active tag per asset (MA-14).
+export type AssetTag = {
+  id: string; institution: string; jurisdiction?: string; code: string; assetId: string; assetNumber: string; active?: true; status: 'active' | 'retired';
+  issuedBy: string; issuedAt: string; retired?: { by: string; at: string; reason: string }; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -980,6 +1037,8 @@ export type Kinds = {
   instAnimals: InstAnimal; instFeed: InstFeed; instProduce: InstProduce; instSponsorships: InstSponsorship; instSchemes: InstScheme; instApplications: InstApplication; instAffiliates: InstAffiliate;
   instCards: InstCard; instJournal: HospitalityJournalEntry;
   counterTills: CounterTill; storeMovements: StoreMovement;
+  assetValuations: AssetValuation; assetDepreciationRuns: AssetDepreciationRun; assetDisposals: AssetDisposal; assetTransfers: AssetTransfer; assetSchedules: AssetSchedule;
+  assetSpares: AssetSpare; assetSpareMoves: AssetSpareMove; assetTags: AssetTag;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1005,6 +1064,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
   counterTills: 'id', storeMovements: 'id',
+  assetValuations: 'id', assetDepreciationRuns: 'key', assetDisposals: 'id', assetTransfers: 'id', assetSchedules: 'id', assetSpares: 'id', assetSpareMoves: 'id', assetTags: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1166,6 +1226,16 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   counterTills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'counter', 'open'], ['institution', 'cashierLive']],
   // M07-02: movement numbers and request keys per temple; one pending count per stores lot.
   storeMovements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['storesLotId', 'pending']],
+  // M08-01/02/04 (batch 7): numbers and request keys per temple; one pending valuation, disposal and open transfer per asset; one run per
+  // temple and year; one spare code per temple; one active tag per asset and one tag code everywhere.
+  assetValuations: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['assetId', 'pending']],
+  assetDepreciationRuns: [['key']],
+  assetDisposals: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['assetId', 'pending']],
+  assetTransfers: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['assetId', 'open']],
+  assetSchedules: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  assetSpares: [['id'], ['institution', 'code']],
+  assetSpareMoves: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  assetTags: [['id'], ['code'], ['assetId', 'active']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

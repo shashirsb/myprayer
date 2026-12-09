@@ -48,6 +48,7 @@ import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { hospitalityRoutes } from './hospitality-http.ts';
+import { extraJson, extraPublicPage, extraTemplePage, extraTempleFile } from './extra-http.ts';
 import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponExtras } from './hospitality-ops-pages.ts';
 import { traceHospitality } from './prasada.ts';
 import { storesMinistryPage, storesTemplePage } from './stores-pages.ts';
@@ -340,6 +341,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         res.writeHead(200, { 'content-type': art.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff',
           ...(art.type === 'image/svg+xml' ? { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } : {}) });
         return res.end(art.body);
+      }
+      // Pre-GCP batch 7 public pages (src/extra-http.ts): they look nothing up.
+      if (req.method === 'GET' && path && extraPublicPage(path) !== undefined) {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
+        return res.end(extraPublicPage(path));
       }
       // Devotee complaint page (module 10, public): the form and the private status check; it carries no case data.
       if (req.method === 'GET' && hospitality && /^\/temples\/[^/]+\/grievances$/.test(path ?? '')) {
@@ -731,6 +737,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const routed = await estateTemplePage(hospitality.estate, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
+        }
+        // Pre-GCP batch 7 temple pages (src/extra-http.ts).
+        if (hospitality) {
+          const file = await extraTempleFile(hospitality, session, path);
+          if (file) { res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" }); return res.end(file.body); }
+          const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (routed !== undefined) { if (!routed) return notFound(); return page(routed.main, routed.drawer, routed.scripts); }
         }
         if (hospitality && a === 'assets' && caps.assets && !d) {
           const routed = await assetsTemplePage(hospitality.assets, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
@@ -1185,6 +1198,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path === '/v1/estate/reconciliation') return respond(res, 200, await hospitality.estate.reconciliation(session));
         if (path === '/v1/ministry/estate') return respond(res, 200, await hospitality.estate.ministryView(session));
         return respond(res, 200, await hospitality.estate.ministryTemple(session, q.get('temple') ?? ''));
+      }
+      // Pre-GCP batch 7 JSON reads (src/extra-http.ts; each service authorizes and scopes).
+      if (req.method === 'GET' && hospitality && path?.startsWith('/v1/')) {
+        const body = await extraJson(hospitality, session, path, new URLSearchParams(req.url?.split('?')[1]));
+        if (body !== undefined) return respond(res, 200, body);
       }
       // Asset register and maintenance JSON reads (the service authorizes and scopes).
       if (req.method === 'GET' && hospitality && (path === '/v1/assets' || path === '/v1/assets/asset' || path === '/v1/assets/work-order' || path === '/v1/ministry/assets' || path === '/v1/ministry/assets/temple')) {

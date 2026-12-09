@@ -28,6 +28,8 @@ export const hospitalityCollections: Record<Kind, string> = {
   ritualSources: 'ritual_calendar_sources', ritualAdoptions: 'ritual_calendar_adoptions', ritualQualifications: 'ritual_qualifications', ritualSevaProfiles: 'ritual_seva_profiles',
   ritualNotifications: 'ritual_notifications',
   noticeConsents: 'notice_consents', counterTills: 'ticket_counter_tills', storeMovements: 'stores_movements',
+  assetValuations: 'asset_valuations', assetDepreciationRuns: 'asset_depreciation_runs', assetDisposals: 'asset_disposals', assetTransfers: 'asset_transfers',
+  assetSchedules: 'asset_schedules', assetSpares: 'asset_spares', assetSpareMoves: 'asset_spare_moves', assetTags: 'asset_tags',
   sanitationAreas: 'sanitation_areas', sanitationChecklists: 'sanitation_checklists', sanitationRounds: 'sanitation_rounds', sanitationSeries: 'sanitation_series',
   sanitationActions: 'sanitation_corrective_actions', sanitationEvidence: 'sanitation_evidence',
   sanitationContracts: 'sanitation_contracts', sanitationInvoices: 'sanitation_invoices', sanitationItems: 'sanitation_items', sanitationMoves: 'sanitation_stock_moves',

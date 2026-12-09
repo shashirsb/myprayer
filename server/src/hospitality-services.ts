@@ -20,6 +20,7 @@ import { makePrasada } from './prasada.ts';
 import { makeStores } from './stores.ts';
 import { makeStoresOps } from './stores-ops.ts';
 import { makeAssets } from './assets.ts';
+import { makeAssetLifecycle } from './assets-lifecycle.ts';
 import { makeEstate } from './estate.ts';
 import { makeGrievances } from './grievances.ts';
 import { makeRituals } from './rituals.ts';
@@ -161,6 +162,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     storesOps: makeStoresOps(store, access, base),
     // Module 8: temple asset register, custody, verification and maintenance work orders (src/assets.ts).
     assets: makeAssets(store, access, base),
+    // M08-01/02/04 (pre-GCP batch 7): valuation, depreciation, disposal, transfers, preventive schedules, spares, QR tags, evidence retention.
+    assetLifecycle: makeAssetLifecycle(store, access, base),
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).
     estate: makeEstate(store, access, base),
     // Module 10: devotee complaints, triage and assignment, responses and resolution, Ministry overdue oversight (src/grievances.ts).
