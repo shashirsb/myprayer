@@ -36,7 +36,7 @@ import { localDay } from './ticketing.ts';
 
 // What the ticket path needs from ticketing (wired by src/hospitality-services.ts from main.ts, dev/demo.ts and the tests).
 export type TicketLink = {
-  slots: Pick<SlotStore, 'slot' | 'slots' | 'hold' | 'createHold' | 'dueHolds'>;
+  slots: Pick<SlotStore, 'slot' | 'slots' | 'hold' | 'createHold' | 'dueHolds'> & Partial<Pick<SlotStore, 'updateSlot' | 'holds' | 'closeHold'>>;
   expireDue(filter: { slotId?: string }): Promise<number>;
   items: { item(id: string): Promise<CatalogueItem | null>; list(scope: { institution: string; jurisdiction?: string }): Promise<CatalogueItem[]>; revisions(item: CatalogueItem): Promise<Tariff[]> };
   definition(id: string): Promise<Definition | null>;
@@ -48,10 +48,14 @@ export type TicketLink = {
     simulatorEnabled: boolean;
   };
   bookingStore?: Pick<BookingStore, 'ordersForSlot'>;
+  // M03-03: the refund workflow, for full refunds of paid bookings on slots an emergency closure closes (DS-4).
+  refunds?: { requestForTempleCancellation(input: { orderId: string; institution: string; reason: string; requestedBy: string; requestedRole: string; assignmentId?: string; synthetic?: boolean; source: string; origin?: 'ritual.cancellation' | 'devotee.closure' }): Promise<{ refundId: string; created: boolean } | { error: string }> };
   // SH-03: SMS consent for service updates (number kept only in the consent record).
   notices?: { recordConsentNow(c: { institution: string; jurisdiction?: string; phone: string; purposes: 'service-updates'[]; by: string; at: string; source: string; synthetic?: boolean }): Promise<string> };
 };
-export type PublicTicketOptions = DevoteeOptions & { tickets?: TicketLink };
+export type PublicTicketOptions = DevoteeOptions & { tickets?: TicketLink;
+  // M03-03: confirmed emergency closures shown on the public page (src/ticket-closures.ts).
+  closureNotices?: (templeId: string, date: string) => Promise<{ cause: string; reason: string; from: string; to: string; offerings: string }[]> };
 
 const fingerprint = (v: object) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 32);
 const entry = (by: string, at: string, action: string, detail?: Record<string, string | number | boolean>) => ({ at, by, action, ...(detail ? { detail } : {}) });
@@ -269,8 +273,18 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
       const s = await dc.templeSettings(temple.id);
       const now = dc.clock(), at = now.toISOString();
       const out = [];
+      // M03-03 effective publication: each offering eligible on the day with its approved tariff in effect that day and the approved changes
+      // that take effect within the next 30 days. Offerings not eligible on the day (not approved, out of scope, no approved tariff) are not listed.
+      const prices = [];
       for (const item of await link().items.list({ institution: temple.id, jurisdiction: temple.jurisdiction })) {
         if (date < localDay(now)) break;
+        const pe = await eligibility(item, temple, date);
+        if (pe.eligible && pe.tariff) {
+          const upcoming = (await link().items.revisions(item)).filter(t => t.approval && t.effectiveOn > date && t.effectiveOn <= addDays(date, 30) && t.id !== pe.tariff!.id)
+            .sort((x, y) => x.effectiveOn.localeCompare(y.effectiveOn)).map(t => ({ effectiveOn: t.effectiveOn, amountMinor: t.amountMinor }));
+          prices.push({ name: item.name, kind: item.kind, ...(item.description ? { description: item.description } : {}), ...(item.durationMinutes ? { durationMinutes: item.durationMinutes } : {}),
+            amountMinor: pe.tariff.amountMinor, effectiveOn: pe.tariff.effectiveOn, upcoming });
+        }
         const slots = (await link().slots.slots(temple.id, item.id)).filter(x => x.date === date && x.status === 'open' && slotStart(x) > at);
         if (!slots.length) continue;
         const e = await eligibility(item, temple, date);
@@ -284,7 +298,8 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
       return { temple: { registryCode: temple.registryCode, name: temple.name }, date, open: s.settings.publicBooking && (!options.production || s.productionReady),
         rules: { maxPerBooking: s.settings.maxPerBooking, groupMax: s.settings.groupMax, freeCategories: s.settings.freeCategories, maxFreePerBooking: s.settings.maxFreePerBooking,
           holdMinutes: s.settings.publicHoldMinutes, childAgeLimit: s.settings.childAgeLimit, proofAtGate: s.settings.proofAtGate, policy: s.policy.source },
-        slots: out.sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name)) };
+        slots: out.sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name)), prices: prices.sort((a, b) => a.name.localeCompare(b.name)),
+        closures: options.closureNotices ? await options.closureNotices(temple.id, date) : [] };
     },
     async publicBook(code: string, body: Record<string, unknown>) {
       return book(await templeOf(code, 'ticketing.online.book'), body);

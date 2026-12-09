@@ -40,3 +40,18 @@ export type OfferingReReview = {
   status: 'open' | 'answered' | 'closed'; open?: true; requestedBy: string; requestedAt: string; answeredBy?: string; answeredAt?: string; revisionId?: string;
   version: number; synthetic?: boolean;
 };
+
+// ---------------- M03-03 emergency closure (src/ticket-closures.ts) ----------------
+// A temple's emergency closure of ticketing ({registry code}/CLO/000001) for whole days `from`..`to` (IST), for every offering or the listed
+// ones. Proposed by the executive officer, confirmed by a second person (DS-4). Confirmation closes the open future slots of the period,
+// releases their active holds, cancels unpaid online bookings and asks the refund workflow for a full refund of each paid booking; `applied`
+// records what was done so a re-run (or the sweep) completes the work exactly once. Reopening needs the same two people and reopens only the
+// slots this closure closed that have not started.
+export type TicketClosure = {
+  id: string; institution: string; jurisdiction?: string; registryCode: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  from: string; to: string; items: string[]; cause: string; reason: string; publicMessage: string;
+  status: 'proposed' | 'confirmed' | 'withdrawn' | 'reopening' | 'reopened'; open?: true;
+  proposedBy: string; proposedAt: string; confirmedBy?: string; confirmedRole?: string; confirmedAt?: string; reopenProposedBy?: string; reopenReason?: string; reopenedBy?: string; reopenedAt?: string;
+  applied: { complete: boolean; slots: string[]; holdsReleased: number; bookingsCancelled: number; refunds: { orderId: string; refundId?: string; error?: string }[]; reopenedSlots?: string[] };
+  version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};

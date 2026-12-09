@@ -5,7 +5,8 @@ import { escapeHtml as e, drawer as panel } from './drawer.ts';
 import { chip, table } from './layout.ts';
 import type { PublicTickets } from './public-tickets.ts';
 import type { OfferingRevisions } from './offering-revisions.ts';
-import { assistanceLabels, entitlementLabels } from './devotee-services-policy.ts';
+import type { TicketClosures } from './ticket-closures.ts';
+import { assistanceLabels, closureCauseLabels, entitlementLabels } from './devotee-services-policy.ts';
 import type { RuleSource } from './rituals-policy.ts';
 
 export const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
@@ -24,6 +25,7 @@ const tone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { confirmed: 
 export function devoteeHubPage(templeName: string) {
   const links: [string, string, string][] = [
     ['/temple/devotee/tickets', 'Online and assisted ticket bookings', 'Public bookings, group and free places, online share per slot, assisted booking for devotees who need help (M03-01, M03-04).'],
+    ['/temple/devotee/closures', 'Emergency closure', 'Close ticketing for a period with a second person\'s confirmation; slots close, holds release, paid bookings are refunded (M03-03).'],
     ['/temple/devotee/revisions', 'Offering revisions and re-reviews', 'Propose a change to an approved local offering, answer a Ministry re-review request (M03-02).'],
   ];
   return panel({ id: 'page-title', title: 'Devotee services', subtitle: templeName, close: '/temple',
@@ -68,4 +70,33 @@ export function revisionsPage(templeName: string, v: RevisionView) {
       input('New name', 'name', 'minlength="3" maxlength="80"') + input('New public description', 'description', 'minlength="5" maxlength="400"') + input('New duration (minutes)', 'durationMinutes', 'type="number" min="5" max="600"') +
       '<label><input type="checkbox" name="confirm" value="yes"> Confirm unchanged (answers a re-review)</label>' + reasonField(), 'Submit revision') : '';
   return panel({ id: 'page-title', title: 'Offering revisions and re-reviews', subtitle: templeName, close: '/temple/devotee', body: ruleNote(v.sources, ['DS-3']) + offerings + history + propose });
+}
+
+type ClosureView = Awaited<ReturnType<TicketClosures['templeView']>>;
+const closureTone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { proposed: 'warn', confirmed: 'danger', reopening: 'warn', reopened: 'ok', withdrawn: 'neutral' };
+export function closuresPage(templeName: string, v: ClosureView) {
+  const act = (c: ClosureView['closures'][number]) => {
+    const f: string[] = [];
+    const id = hidden('closure', c.id);
+    if (c.status === 'proposed' && v.canConfirm) f.push(c.proposedBy === v.personId && v.settings.closureSecondPerson ? '<p>You proposed this closure; a second person confirms it.</p>'
+      : staffForm('closure-confirm', '/v1/ticketing/closures/confirm', id, 'Confirm closure'));
+    if (c.status === 'proposed') f.push(staffForm('closure-withdraw', '/v1/ticketing/closures/withdraw', id + reasonField(), 'Withdraw'));
+    if (c.status === 'confirmed' && !c.applied.complete) f.push(staffForm('closure-resume', '/v1/ticketing/closures/resume', id, 'Finish closing'));
+    if (c.status === 'confirmed' && v.canPropose) f.push(staffForm('closure-reopen', '/v1/ticketing/closures/reopen/propose', id + reasonField('Why reopen'), 'Propose reopening'));
+    if (c.status === 'reopening' && v.canConfirm) f.push(c.reopenProposedBy === v.personId && v.settings.closureSecondPerson ? '<p>You proposed reopening; a second person confirms it.</p>'
+      : staffForm('closure-reopen-confirm', '/v1/ticketing/closures/reopen/confirm', id, 'Confirm reopening'));
+    return f.join('');
+  };
+  const rows = v.closures.map(c => [`<span data-closure-number="${e(c.number)}">${e(c.number)}</span>`, `${e(c.from)} to ${e(c.to)}<br><span class="muted">${c.items.length ? e(c.items.map(i => v.items.find(x => x.id === i)?.name ?? i).join(', ')) : 'all offerings'}</span>`,
+    `${e(closureCauseLabels.find(([k]) => k === c.cause)?.[1] ?? c.cause)}<br><span class="muted">${e(c.reason)}</span>`, `<span data-closure-status="${e(c.number)}:${e(c.status)}">${chip(c.status, closureTone[c.status] ?? 'neutral')}</span>`,
+    `<span data-closure-applied="${c.applied.slots.length}:${c.applied.holdsReleased}:${c.applied.bookingsCancelled}:${c.applied.refunds.filter(r => r.refundId).length}">${c.applied.slots.length} slots closed, ${c.applied.holdsReleased} held places released, ${c.applied.bookingsCancelled} unpaid bookings cancelled, ${c.applied.refunds.filter(r => r.refundId).length} refunds requested${c.applied.refunds.some(r => r.error) ? ', ' + c.applied.refunds.filter(r => r.error).length + ' refund requests failed (' + e([...new Set(c.applied.refunds.filter(r => r.error).map(r => r.error))].join(', ')) + ')' : ''}${c.applied.reopenedSlots ? '; ' + c.applied.reopenedSlots.length + ' slots reopened' : ''}</span>`,
+    `${e(c.proposedBy)}${c.confirmedBy ? ' · confirmed by ' + e(c.confirmedBy) : ''}`, act(c)]);
+  const list = table({ caption: 'Closures', attrs: 'data-closures', head: ['Closure', 'Period', 'Cause', 'Status', 'Effect', 'People', 'Actions'], rows, empty: 'No closures.' });
+  const propose = v.canPropose ? '<h3>Propose an emergency closure</h3><p class="hint">Whole days (IST), at most ' + v.settings.closureMaxDays + ' days. Leave offerings unticked to close all of them. ' +
+    (v.settings.closureSecondPerson ? 'A second person confirms before anything changes.' : '') + '</p>' +
+    staffForm('closure-propose', '/v1/ticketing/closures/propose', key('clo') + input('From', 'from', 'type="date" required') + input('To', 'to', 'type="date" required') +
+      `<fieldset><legend>Offerings (none ticked = all)</legend>${v.items.map(i => `<label><input type="checkbox" name="items[]" value="${e(i.id)}"> ${e(i.name)}</label>`).join('')}</fieldset>` +
+      `<label>Cause <select name="cause" required>${closureCauseLabels.map(([k, l]) => `<option value="${e(k)}">${e(l)}</option>`).join('')}</select></label>` + reasonField('Reason (staff)') +
+      input('Message for devotees', 'publicMessage', 'required minlength="5" maxlength="200"'), 'Propose closure') : '';
+  return panel({ id: 'page-title', title: 'Emergency closure', subtitle: templeName, close: '/temple/devotee', body: ruleNote(v.sources, ['DS-4']) + list + propose });
 }

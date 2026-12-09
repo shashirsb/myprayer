@@ -16,7 +16,8 @@ export const field = (label: string, name: string, attrs = '') => `<label>${e(la
 export const hiddenField = (name: string, value = '') => `<input type="hidden" name="${e(name)}" value="${e(value)}">`;
 const pilot = (source: string) => source === 'approved' ? '' : '<p class="note" data-policy-note>Pilot version: the booking limits and entitlements shown are proposals awaiting departmental approval (DS rules). Payments are simulated; no money moves.</p>';
 
-type Availability = { temple: { registryCode: string; name: string }; date: string; open: boolean; closures?: { cause: string; reason: string; from: string; to: string }[];
+type Availability = { temple: { registryCode: string; name: string }; date: string; open: boolean; closures?: { cause: string; reason: string; from: string; to: string; offerings?: string }[];
+  prices?: { name: string; kind: string; description?: string; durationMinutes?: number; amountMinor: number; effectiveOn: string; upcoming: { effectiveOn: string; amountMinor: number }[] }[];
   rules: { maxPerBooking: number; groupMax: number; freeCategories: string[]; maxFreePerBooking: number; holdMinutes: number; childAgeLimit: number; proofAtGate: boolean; policy: string };
   slots: { slot: string; name: string; kind: string; start: string; end: string; remaining: number; onlineRemaining: number; amountMinor: number; waitlist?: boolean }[] };
 
@@ -24,7 +25,11 @@ type Availability = { temple: { registryCode: string; name: string }; date: stri
 // payment through the simulator, status, ticket recovery and (when a slot is full) the waitlist.
 export function ticketsPage(a: Availability, dates: string[], simulator: boolean) {
   const code = a.temple.registryCode, base = `/v1/public/temples/${encodeURIComponent(code)}/tickets`;
-  const closures = (a.closures ?? []).map(c => `<p class="banner" data-closure>Closed ${e(c.from)} to ${e(c.to)}: ${e(c.reason)}</p>`).join('');
+  const closures = (a.closures ?? []).map(c => `<p class="banner" data-closure="${e(c.from)}:${e(c.to)}">${c.offerings === 'some' ? 'Some offerings are closed' : 'Ticketing is closed'} from ${e(c.from)} to ${e(c.to)} (${e(c.cause)}): ${e(c.reason)}. Paid bookings on closed slots are refunded in full.</p>`).join('');
+  const prices = a.prices?.length ? `<section><h2>Offerings and prices on ${e(a.date)}</h2><table data-prices><thead><tr><th>Offering</th><th>Per person</th><th>Approved price changes</th></tr></thead><tbody>` +
+    a.prices.map(p => `<tr data-price="${e(p.name)}"><td>${e(p.name)}${p.description ? `<br><span class="muted">${e(p.description)}</span>` : ''}${p.durationMinutes ? `<br><span class="muted">About ${p.durationMinutes} minutes</span>` : ''}</td>` +
+      `<td class="num" data-amount="${p.amountMinor}">${money(p.amountMinor)}<br><span class="muted">since ${e(p.effectiveOn)}</span></td><td>${p.upcoming.map(u => `<span data-upcoming="${e(u.effectiveOn)}:${u.amountMinor}">${money(u.amountMinor)} from ${e(u.effectiveOn)}</span>`).join('<br>') || '—'}</td></tr>`).join('') +
+    '</tbody></table></section>' : '';
   const rows = a.slots.map(s => `<tr data-slot-row="${e(s.slot)}"><td><label><input type="radio" name="slot" value="${e(s.slot)}" form="book" ${s.onlineRemaining ? '' : 'disabled'}> ${e(s.name)}</label></td>` +
     `<td>${e(s.start)}–${e(s.end)}</td><td class="num" data-remaining="${s.remaining}">${s.remaining}</td><td class="num" data-online-remaining="${s.onlineRemaining}">${s.onlineRemaining}</td><td class="num">${money(s.amountMinor)}</td>` +
     `<td>${s.onlineRemaining ? '' : `<label><input type="radio" name="slot" value="${e(s.slot)}" form="waitlist"> Join waitlist</label>`}</td></tr>`).join('');
@@ -49,7 +54,7 @@ export function ticketsPage(a: Availability, dates: string[], simulator: boolean
   const days = dates.map(d => d === a.date ? `<strong>${e(d)}</strong>` : `<a href="?date=${e(d)}">${e(d)}</a>`).join(' · ');
   return publicShell('Darshan and seva tickets', a.temple.name,
     pilot(a.rules.policy) + closures + `<p data-days>${days}</p>` +
-    `<section><h2>Slots on ${e(a.date)}</h2>${a.open ? table : '<p class="banner" data-closed>Online booking is not open at this temple right now. Please book at the counter.</p>'}</section>` +
+    prices + `<section><h2>Slots on ${e(a.date)}</h2>${a.open ? table : '<p class="banner" data-closed>Online booking is not open at this temple right now. Please book at the counter.</p>'}</section>` +
     (a.open ? `<section><h2>Book</h2>${book}<div data-result hidden></div>${pay}${status}</section>` : '') +
     `<section><h2>Waitlist for a full slot</h2>${waitlist}<div data-waitlisted hidden></div></section>` +
     `<section><h2>Find my ticket</h2>${recover}<div data-recovered hidden></div></section>`);

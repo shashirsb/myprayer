@@ -48,7 +48,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   amenityAppointments: 'amenity_tonsure_appointments', amenityVehicles: 'amenity_parking_passes', amenityServices: 'amenity_vehicle_services', amenityServiceDays: 'amenity_vehicle_service_days',
   amenityServiceBookings: 'amenity_vehicle_service_bookings', amenityRoutes: 'amenity_routes', amenityJournal: 'amenity_journal',
   // Pre-GCP batch 6.
-  ticketBookings: 'ticket_online_bookings', ticketQuotas: 'ticket_online_quotas', offeringRevisions: 'ticket_offering_revisions', offeringReReviews: 'ticket_offering_rereviews',
+  ticketBookings: 'ticket_online_bookings', ticketQuotas: 'ticket_online_quotas', offeringRevisions: 'ticket_offering_revisions', offeringReReviews: 'ticket_offering_rereviews', ticketClosures: 'ticket_closures',
 };
 const hidden = { projection: { _id: 0 } };
 

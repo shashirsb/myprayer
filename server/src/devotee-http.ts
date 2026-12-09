@@ -5,7 +5,7 @@ import type { HospitalityServices } from './hospitality-services.ts';
 import type { Panel } from './drawer.ts';
 import { localDay } from './ticketing.ts';
 import { ticketsPage } from './devotee-public.ts';
-import { devoteeHubPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
+import { closuresPage, devoteeHubPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
 import { devoteeMinistryPanel, ministryRevisionsUrl } from './devotee-ministry-pages.ts';
 
 type Body = Record<string, unknown>;
@@ -14,6 +14,7 @@ const ok = (status: number, body: object): Reply => ({ status, body: body as Rec
 export const devoteeUrl = '/temple/devotee';
 export const onlineBookingsUrl = devoteeUrl + '/tickets';
 export const revisionsUrl = devoteeUrl + '/revisions';
+export const closuresUrl = devoteeUrl + '/closures';
 
 const codeOf = (path: string, prefix: string) => decodeURIComponent(path.slice(prefix.length).split('/')[0]);
 const nextDays = (from: Date, n: number) => Array.from({ length: n }, (_, i) => localDay(new Date(from.getTime() + i * 86_400_000)));
@@ -55,6 +56,13 @@ type Handler = (h: HospitalityServices, session: string, body: Body) => Promise<
 export const devoteeRoutes: Record<string, Handler> = {
   // M03-04: assisted booking on a devotee's behalf.
   '/v1/ticketing/assisted/book': async (h, s, b) => { const r = await h.publicTickets.assistedBook(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: onlineBookingsUrl }); },
+  // M03-03: emergency closure.
+  '/v1/ticketing/closures/propose': async (h, s, b) => { const r = await h.ticketClosures.propose(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: closuresUrl }); },
+  '/v1/ticketing/closures/confirm': async (h, s, b) => ok(200, { ...await h.ticketClosures.confirm(s, b), drawerUrl: closuresUrl }),
+  '/v1/ticketing/closures/resume': async (h, s, b) => ok(200, { ...await h.ticketClosures.resume(s, b), drawerUrl: closuresUrl }),
+  '/v1/ticketing/closures/withdraw': async (h, s, b) => ok(200, { ...await h.ticketClosures.withdraw(s, b), drawerUrl: closuresUrl }),
+  '/v1/ticketing/closures/reopen/propose': async (h, s, b) => ok(200, { ...await h.ticketClosures.proposeReopen(s, b), drawerUrl: closuresUrl }),
+  '/v1/ticketing/closures/reopen/confirm': async (h, s, b) => ok(200, { ...await h.ticketClosures.confirmReopen(s, b), drawerUrl: closuresUrl }),
   // M03-02: offering revisions and re-reviews.
   '/v1/catalogue/revisions/propose': async (h, s, b) => { const r = await h.offeringRevisions.propose(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: revisionsUrl }); },
   '/v1/catalogue/revisions/decide': async (h, s, b) => ok(200, { ...await h.offeringRevisions.decide(s, b), drawerUrl: ministryRevisionsUrl }),
@@ -65,6 +73,7 @@ export const devoteeRoutes: Record<string, Handler> = {
 export async function devoteeTemplePage(h: HospitalityServices, session: string, name: string, b: string | undefined, c: string | undefined, query: URLSearchParams): Promise<Panel | null> {
   if (!b) return devoteeHubPage(name);
   if (b === 'tickets' && !c) return onlineBookingsPage(name, await h.publicTickets.board(session, { day: query.get('day') }));
+  if (b === 'closures' && !c) return closuresPage(name, await h.ticketClosures.templeView(session));
   if (b === 'revisions' && !c) return revisionsPage(name, await h.offeringRevisions.templeView(session));
   return null;
 }

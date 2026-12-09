@@ -190,7 +190,9 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
     // its booking slot gets a full refund request here, on the lead's behalf. No refund window applies (the temple cancelled, CR-8); the
     // decision stays with an independent refund approver (never the lead) and the payout with the provider, exactly as for any request.
     // Idempotent: an order already refunding or refunded, or with an open refund, returns that refund. Synthetic payments only. ----
-    async requestForTempleCancellation(input: { orderId: string; institution: string; reason: string; requestedBy: string; requestedRole: string; assignmentId?: string; synthetic?: boolean; source: string }):
+    async requestForTempleCancellation(input: { orderId: string; institution: string; reason: string; requestedBy: string; requestedRole: string; assignmentId?: string; synthetic?: boolean; source: string;
+      // Pre-GCP batch 6: the cancelling workflow (default the ritual calendar; 'devotee.closure' for an emergency closure, DS-4).
+      origin?: 'ritual.cancellation' | 'devotee.closure' }):
       Promise<{ refundId: string; created: boolean } | { error: string }> {
       const actor = { personId: input.requestedBy, assignment: { id: input.assignmentId ?? input.requestedRole + '@' + input.institution, role: input.requestedRole, institution: input.institution },
         ...(input.synthetic ? { synthetic: true } : {}) } as unknown as Operation['actor'];
@@ -203,7 +205,7 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
       const receipt = order.receiptId ? await store.receipt(order.receiptId) : null;
       const policy = options.policies ? await options.policies.resolve(order.institution, 'refund', op.at) : null;
       if (options.policies && !policy) {
-        await store.record({ ...event(op, 'denied', place, order.id, { kind: 'refund', source: 'ritual.cancellation', ritual: input.source }), reason: 'policy_not_signed_off' });
+        await store.record({ ...event(op, 'denied', place, order.id, { kind: 'refund', source: input.origin ?? 'ritual.cancellation', ritual: input.source }), reason: 'policy_not_signed_off' });
         return { error: 'policy_not_signed_off' };
       }
       try {
@@ -218,14 +220,14 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
             status: 'pending', open: true, attempts: [], counter: current.counter ?? 'unassigned', cashier: current.createdBy, shift: current.shift ?? 'unassigned', service: current.service ?? '',
             ...(policy ? { policy: policy.applied } : {}) };
           if (await tx.insertRefund(r) === 'open_exists') return { id: (await store.refunds({ orderId: order.id })).find(x => x.open)?.id ?? '', created: false };
-          await tx.append(event(op, 'allowed', place, r.id, { orderId: order.id, kind: 'booking', amountMinor: r.amountMinor, reason: r.reason, source: 'ritual.cancellation', ritual: input.source,
+          await tx.append(event(op, 'allowed', place, r.id, { orderId: order.id, kind: 'booking', amountMinor: r.amountMinor, reason: r.reason, source: input.origin ?? 'ritual.cancellation', ritual: input.source,
             ...(policy ? { policyKind: 'refund', policyVersion: policy.applied.version, policySource: policy.applied.source } : {}), refundWindow: 'not_applied_temple_cancellation' }));
           return { id: r.id, created: true };
         });
         return { refundId: refund.id, created: refund.created };
       } catch (error) {
         if (error instanceof RefundRefusal) {
-          await store.record({ ...event(op, 'denied', place, order.id, { source: 'ritual.cancellation', ritual: input.source, ...error.detail }), reason: error.reason });
+          await store.record({ ...event(op, 'denied', place, order.id, { source: input.origin ?? 'ritual.cancellation', ritual: input.source, ...error.detail }), reason: error.reason });
           return { error: error.reason };
         }
         throw error;
