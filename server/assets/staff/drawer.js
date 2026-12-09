@@ -177,6 +177,28 @@ if (initial) {
 }
 
 const formErrors = {
+  // Counter cash tills (M04-02).
+  till_self_issue_refused: 'You cannot issue a float to yourself. Another supervisor issues it.',
+  float_over_limit: 'This float is above the limit in the counter till policy.',
+  till_already_live: 'This counter or cashier already has a till that has not been received back.',
+  not_till_cashier: 'Only the cashier this till was issued to can do this.',
+  till_receiver_not_independent: 'The cashier cannot receive their own cash. Another supervisor receives it.',
+  till_not_open: 'There is no open till for this cashier at this counter.',
+  till_not_issued: 'This float is no longer waiting to be accepted.',
+  till_not_closing: 'This till is not waiting for its cash to be received.',
+  till_not_in_review: 'This till has no variance waiting for a decision.',
+  count_mismatch_denominations: 'The total does not match the notes and coins counted.',
+  count_required: 'Enter the amount counted.',
+  // Stores movements (M07-02).
+  stores_lot_qc_hold: 'This lot is on quality-check hold and cannot be issued.',
+  stores_lot_qc_failed: 'This lot failed its quality check. It can only be returned to the supplier.',
+  transfer_not_in_transit: 'This transfer has already been received.',
+  count_pending: 'A count of this lot is already waiting for approval.',
+  count_stale: 'Stock has moved since this count. Reject it and count again.',
+  count_already_decided: 'This count has already been decided.',
+  issue_already_acknowledged: 'This issue has already been acknowledged.',
+  more_than_issued: 'You cannot receive more than was issued.',
+  same_location: 'Choose a different destination.',
   // Jewellery and heritage (module 15).
   revaluation_required: 'This item already has a valuation. Record a revaluation instead.',
   revaluation_pending: 'A revaluation of this item is waiting for approval.',

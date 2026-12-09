@@ -36,7 +36,7 @@ function storesPage(v: StoresView, templeName: string) {
       `<span data-lot-reconciled="${e(r.lot.supplierLot)}:${r.ok}">${okChip(r.ok)}</span>`]), empty: 'Nothing received into stores yet.' });
   const ackCell = (i: StoresView['issues'][number]) => i.ack ? `<span data-issue-ack="${e(i.number)}:${i.ack.matches}">${i.ack.matches ? chip('Received in full', 'ok') : chip(`Received ${i.ack.receivedQty} of ${i.quantity}`, 'danger')}</span><br><small>${e(i.ack.by)}</small>`
     : v.can.acknowledge && i.issuedBy !== v.personId ? form('/v1/stores/issues/acknowledge', 'issue-acknowledge', hidden('issue', i.id) + input('receivedQty', `Received (${i.unit})`, `type="number" min="0" max="${i.quantity}" value="${i.quantity}" required`) +
-      input('note', 'Note (needed when short)', 'maxlength="200"'), 'Acknowledge') : chip('Awaiting the kitchen', 'warn');
+      input('note', 'Note (needed when short)', 'minlength="5" maxlength="200"'), 'Acknowledge') : chip('Awaiting the kitchen', 'warn');
   const issues = table({ caption: 'Issues to the kitchen', head: ['Number', 'Supplier lot', 'Ingredient', 'Quantity', 'Issued', 'Kitchen acknowledgement'], numeric: [3], attrs: 'data-issues',
     rows: v.issues.slice(0, 50).map(i => [`<a data-opens-drawer href="${e(storesLineageUrl(i.number))}" data-issue="${e(i.number)}">${e(i.number)}</a>`, e(i.supplierLot), e(i.ingredientName),
       `${i.quantity} ${e(i.unit)}${i.location ? `<br><small>from ${e(i.location)}</small>` : ''}`, e(ist(i.issuedAt)), ackCell(i)]), empty: 'No issues yet.' });
