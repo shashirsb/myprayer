@@ -327,3 +327,16 @@ test('M10 screens: support drawer and record drawers by role, case support secti
   assert.match(kn, /ಭಕ್ತರ ಸಹಾಯ ಮತ್ತು ದೂರುಗಳು/); assert.match(kn, /data-staff-kannada/); assert.match(kn, /ತೆರೆದ ದೂರುಗಳು/); assert.match(kn, /data-staff-lang="en"/);
   assert.doesNotMatch((await h.request('/temple/grievances', x.desk.a)).text, /ತೆರೆದ ದೂರುಗಳು/);
 });
+
+test('M10-04 public page accessibility markup: announced and focusable results, errors with ids, labelled code, recovery and case forms in both languages', async () => {
+  const x = await supportWorld();
+  const { w, h } = x;
+  for (const lang of ['kn', 'en']) {
+    const page = (await h.request('/temples/' + encodeURIComponent(w.code('a')) + '/grievances' + (lang === 'en' ? '?lang=en' : ''))).text;
+    assert.match(page, new RegExp(`<html lang="${lang}"`));
+    assert.match(page, /<div data-result role="status" tabindex="-1">/); assert.match(page, /<div data-status-result role="status" tabindex="-1">/);
+    for (const id of ['grievance-error', 'status-error', 'code-error', 'recover-error', 'attach-error', 'appeal-error', 'feedback-error']) assert.match(page, new RegExp(`id="${id}"`), id);
+    for (const id of ['code-reference', 'code-value', 'recover-reference', 'recover-code', 'attach-file', 'appeal-reason', 'feedback-comment', 'smsUpdates']) assert.match(page, new RegExp(`<label for="${id}">`), id);
+    assert.match(page, /<fieldset><legend>/);
+  }
+});
