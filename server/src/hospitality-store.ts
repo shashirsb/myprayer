@@ -595,6 +595,11 @@ export type AmenityServiceBooking = {
   id: string; institution: string; jurisdiction?: string; serviceId: string; serviceCode: string; serviceName: string; pointId: string; number: string; seq: number; requestKey: string; fingerprint: string; day: string;
   vehicleClass: string; plateMasked: string; devoteeName: string; status: 'booked' | 'completed' | 'cancelled'; performer?: string; completedAt?: string; fee?: AmenityPayment;
   bookedBy: string; bookedAt: string; cancelled?: { by: string; at: string; reason: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+  // Refund of a collected fee after cancellation (M14-02, pre-GCP batch 2): due at cancellation; paid in cash at the counter or through the
+  // (synthetic) refund provider by a person other than the canceller. 'requested' while a provider call is in flight; 'unknown' when the
+  // provider's answer was lost (a retry is safe: the provider is idempotent by key); 'failed' when declined (retry allowed).
+  refund?: { status: 'due' | 'requested' | 'paid' | 'failed' | 'unknown'; amountMinor: number; dueAt: string; attempts: number; via?: 'cash' | 'provider' | 'bank';
+    providerRef?: string; lastError?: string; requestedBy?: string; paidBy?: string; paidAt?: string; reference?: string };
 };
 // Pilgrimage route or shuttle information ({registry code}/ART/000001; one current published revision per code), published by a different person (AM-11).
 export type AmenityRoute = {

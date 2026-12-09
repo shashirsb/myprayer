@@ -10,7 +10,7 @@ import { Refusal, Retry, addDays, istInstant, text, timePattern, uuidPattern, va
 import type { AmenityAppointment, AmenityPoint, AmenityRoute, AmenityService, AmenityServiceBooking, AmenityVehicle, AmenityVisit, HospitalityTx } from './hospitality-store.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
-import { P, entry, fingerprint, flag, intOf, isDeposit, isVisit, lines, maskPhoneNumber, maskPlate, plateOf, postAmenityFee, systemActor } from './amenities.ts';
+import { P, entry, fingerprint, flag, intOf, isDeposit, isVisit, lines, maskPhoneNumber, maskPlate, plateOf, amenityAccounts, postAmenityEntry, postAmenityFee, systemActor } from './amenities.ts';
 import type { AmenityCtx } from './amenities.ts';
 import { amenityPending, facilityLabels, routeKindLabels } from './amenities-policy.ts';
 import type { AmenitySettings } from './amenities-policy.ts';
@@ -458,7 +458,8 @@ export function makeAmenityOps(ctx: AmenityCtx) {
         return { booking: { ...b, status: 'completed' as const, performer: op.actor.personId, completedAt: at } };
       });
     },
-    // Cancellation releases the place; an amount already collected is recorded as due for refund (payout is not built: recorded only).
+    // Cancellation releases the place; an amount already collected becomes a refund due (M14-02): the income is reversed into refunds payable
+    // in the same transaction (only when the fee was posted), and the refund is paid later by `payRefund`.
     async cancel(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'amenity.service.cancel');
       const b0 = await bookingFor(op, body.booking);
@@ -474,11 +475,98 @@ export function makeAmenityOps(ctx: AmenityCtx) {
           history: [...b.history, entry(op.actor.personId, at, 'cancelled')] })) throw new Refusal('booking_not_open', 409);
         const key = b.serviceId + '|' + b.day, dayDoc = await tx.get('amenityServiceDays', key);
         if (dayDoc && !await tx.update('amenityServiceDays', key, { version: dayDoc.version }, { booked: Math.max(0, dayDoc.booked - 1), version: dayDoc.version + 1 })) throw new Retry();
-        await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, serviceCode: b.serviceCode, day: b.day, refundDueMinor: b.fee?.amountMinor ?? 0, reason: redactText(reason!) }));
-        return { booking: { ...b, status: 'cancelled' as const } };
+        const due = b.fee?.mode && b.fee.amountMinor > 0 ? b.fee.amountMinor : 0;
+        let refund: AmenityServiceBooking['refund'];
+        if (due) {
+          refund = { status: 'due', amountMinor: due, dueAt: at, attempts: 0 };
+          if (!await tx.update('amenityServiceBookings', b.id, { version: b.version + 1 }, { refund, version: b.version + 2 })) throw new Retry();
+          const [feeEntry] = await tx.find('amenityJournal', { institution: b.institution, sourceKey: 'amenity-fee|' + b.id });
+          if (feeEntry) await postAmenityEntry(tx, b, 'amenity-refund-due|' + b.id, 'refund_due', 'amenityIncome', 'refundsPayable', due, op.actor.personId, op.at);
+        }
+        await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, serviceCode: b.serviceCode, day: b.day, refundDueMinor: due, reason: redactText(reason!) }));
+        return { booking: { ...b, status: 'cancelled' as const, ...(refund ? { refund } : {}) } };
       });
     },
   };
+
+  // ---------------------------------------------------------------------------------------------------------------------------------------
+  // Refund payout for cancelled vehicle services (M14-02, pre-GCP batch 2; AM-10 refundPayoutModes and refundSeparatePayer, demo policy only).
+  // Paid by an accounts holder (finance.reconcile) of the temple who did not cancel the booking. Cash and bank are recorded in one transaction;
+  // the provider path marks the refund 'requested' (one payer at a time), calls the refund provider outside the transaction with the booking as
+  // its idempotency key, and records the outcome. A lost answer leaves 'unknown' and a decline 'failed': both can be retried, and the provider
+  // never pays twice for one key. Paying debits refunds payable and credits cash or bank once (source key unique per temple).
+  const refundPayer = core.policy.permissions.accounts.record;
+  async function payRefund(session: string, body: Record<string, unknown>) {
+    const op = await operation(session, 'amenity.service.refund');
+    const b0 = await bookingFor(op, body.booking);
+    const place = placeOf(b0);
+    await core.require(op, [refundPayer], place, b0.id);
+    const s = (await settingsOf((await templeOf(b0.institution))!)).settings;
+    const via: 'cash' | 'provider' | 'bank' | null = body.via === 'cash' || body.via === 'provider' || body.via === 'bank' ? body.via : null;
+    const reference = typeof body.reference === 'string' && /^[A-Za-z0-9/._-]{4,40}$/.test(body.reference.trim()) ? body.reference.trim() : null;
+    if (!via || !s.refundPayoutModes.includes(via)) return refuse(op, 'refund_mode_not_allowed', 400, place, b0.id, { via: String(body.via ?? '').slice(0, 20) });
+    if (via === 'bank' && !reference) return refuse(op, 'reference_required', 400, place, b0.id);
+    if (!b0.refund) return refuse(op, 'no_refund_due', 409, place, b0.id);
+    if (s.refundSeparatePayer && b0.cancelled?.by === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, b0.id);
+    if (via === 'provider' && !options.refunds) return refuse(op, 'refund_provider_not_configured', 409, place, b0.id);
+    const me = op.actor.personId;
+    const paidSet = (b: AmenityServiceBooking, at: string, extra: Partial<NonNullable<AmenityServiceBooking['refund']>>) =>
+      ({ refund: { ...b.refund!, status: 'paid' as const, via: via as 'cash' | 'provider' | 'bank', paidBy: me, paidAt: at, ...extra }, version: b.version + 1, history: [...b.history, entry(me, at, 'refund paid', { via: via! })] });
+    if (via !== 'provider') {
+      return guarded(op, place, b0.id, async tx => {
+        const b = (await tx.get('amenityServiceBookings', b0.id))!;
+        if (b.refund?.status === 'paid') throw new Refusal('refund_already_paid', 409);
+        if (!b.refund || !['due', 'failed'].includes(b.refund.status)) throw new Refusal('refund_in_progress', 409, { status: b.refund?.status ?? 'none' });
+        const at = op.at.toISOString(), set = paidSet(b, at, { ...(reference ? { reference } : {}) });
+        if (!await tx.update('amenityServiceBookings', b.id, { version: b.version }, set)) throw new Retry();
+        await postAmenityEntry(tx, b, 'amenity-refund-paid|' + b.id, 'refund_paid', 'refundsPayable', via === 'cash' ? 'cash' : 'bank', b.refund.amountMinor, me, op.at, { via: via! });
+        await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, via: via!, amountMinor: b.refund.amountMinor }));
+        return { booking: { ...b, ...set } };
+      });
+    }
+    // Provider: claim the refund (one payer at a time), call the provider, record the outcome.
+    const claimed = await guarded(op, place, b0.id, async tx => {
+      const b = (await tx.get('amenityServiceBookings', b0.id))!;
+      if (b.refund?.status === 'paid') throw new Refusal('refund_already_paid', 409);
+      if (!b.refund || !['due', 'failed', 'unknown'].includes(b.refund.status)) throw new Refusal('refund_in_progress', 409, { status: b.refund?.status ?? 'none' });
+      const at = op.at.toISOString();
+      const set = { refund: { ...b.refund, status: 'requested' as const, requestedBy: me, attempts: b.refund.attempts + 1 }, version: b.version + 1, history: [...b.history, entry(me, at, 'refund requested')] };
+      if (!await tx.update('amenityServiceBookings', b.id, { version: b.version }, set)) throw new Retry();
+      await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, via: 'provider', stage: 'requested', attempt: set.refund.attempts, amountMinor: b.refund.amountMinor }));
+      return { ...b, ...set };
+    });
+    let outcome: { status: 'refunded'; providerRef: string } | { status: 'declined'; error: string } | { status: 'unknown' };
+    try { outcome = await options.refunds!.refund({ key: 'amenity-refund|' + claimed.id, orderId: claimed.id, institution: claimed.institution, amountMinor: claimed.refund!.amountMinor, currency: 'INR' }); }
+    catch { outcome = { status: 'unknown' }; }
+    return guarded({ ...op, at: new Date(op.at.getTime()) }, place, b0.id, async tx => {
+      const b = (await tx.get('amenityServiceBookings', b0.id))!;
+      if (b.refund?.status !== 'requested') throw new Refusal('refund_in_progress', 409, { status: b.refund?.status ?? 'none' });
+      const at = op.at.toISOString();
+      if (outcome.status === 'refunded') {
+        const set = paidSet(b, at, { providerRef: outcome.providerRef });
+        if (!await tx.update('amenityServiceBookings', b.id, { version: b.version }, set)) throw new Retry();
+        await postAmenityEntry(tx, b, 'amenity-refund-paid|' + b.id, 'refund_paid', 'refundsPayable', 'bank', b.refund.amountMinor, me, op.at, { via: 'provider', providerRef: outcome.providerRef });
+        await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, via: 'provider', stage: 'paid', providerRef: outcome.providerRef, amountMinor: b.refund.amountMinor }));
+        return { booking: { ...b, ...set } };
+      }
+      const status = outcome.status === 'declined' ? 'failed' as const : 'unknown' as const;
+      const set = { refund: { ...b.refund, status, lastError: outcome.status === 'declined' ? outcome.error : 'provider_response_lost' }, version: b.version + 1, history: [...b.history, entry(me, at, 'refund ' + status)] };
+      if (!await tx.update('amenityServiceBookings', b.id, { version: b.version }, set)) throw new Retry();
+      await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, via: 'provider', stage: status, error: set.refund.lastError!, amountMinor: b.refund.amountMinor }));
+      return { booking: { ...b, ...set } };
+    });
+  }
+  // Refunds due and paid for one temple, and the reconciliation of refunds payable in the amenity journal against the open refunds.
+  async function refundLedger(institution: string) {
+    const [bookings, journal] = await Promise.all([store.find('amenityServiceBookings', { institution }, 20000), store.find('amenityJournal', { institution }, 50000)]);
+    const withRefund = bookings.filter(b => b.refund);
+    const open = withRefund.filter(b => b.refund!.status !== 'paid');
+    const payable = journal.flatMap(e => e.lines).filter(l => l.account === amenityAccounts.refundsPayable.code).reduce((s, l) => s + l.creditMinor - l.debitMinor, 0);
+    const posted = new Set(journal.filter(e => e.kind === 'refund_due').map(e => e.refs.source));
+    const openPosted = open.filter(b => posted.has(b.id)).reduce((s, b) => s + b.refund!.amountMinor, 0);
+    return { open: open.map(b => ({ id: b.id, number: b.number, amountMinor: b.refund!.amountMinor, status: b.refund!.status, cancelledBy: b.cancelled?.by ?? '', dueAt: b.refund!.dueAt })),
+      paid: withRefund.filter(b => b.refund!.status === 'paid').length, payableMinor: payable, openPostedMinor: openPosted, reconciled: payable === openPosted };
+  }
 
   // ---------------------------------------------------------------------------------------------------------------------------------------
   // Routes and shuttle information (AM-11): drafted by the executive officer, published by a different person; a revision supersedes.
@@ -808,7 +896,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
     return { ...deposits, noShows, contactsErased, platesErased, overstays };
   }
 
-  return { visits, tonsure, parking, services, routes, ...reads, sweep, festivalTransport };
+  return { visits, tonsure, parking, services, routes, ...reads, sweep, festivalTransport, refunds: { pay: payRefund, ledger: refundLedger } };
 }
 export type AmenityOps = ReturnType<typeof makeAmenityOps>;
 export { routeKindLabels, facilityLabels };

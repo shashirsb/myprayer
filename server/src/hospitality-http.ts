@@ -359,6 +359,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/amenities/services': async (h, s, b) => { const r = await h.amenityOps.services.proposeService(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityServicesUrl }); },
   '/v1/amenities/services/decide': async (h, s, b) => { const r = await h.amenityOps.services.decideService(s, b); return ok(200, { ...r, drawerUrl: amenityServicesUrl }); },
   '/v1/amenities/services/withdraw': async (h, s, b) => { const r = await h.amenityOps.services.withdrawService(s, b); return ok(200, { ...r, drawerUrl: amenityServicesUrl }); },
+  '/v1/amenities/services/bookings/refund': async (h, s, b) => { const r = await h.amenityOps.refunds.pay(s, b); return ok(200, { ...r, drawerUrl: hospitalityAccountsUrl }); },
   '/v1/amenities/services/bookings': async (h, s, b) => { const r = await h.amenityOps.services.book(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: amenityPanelUrl(r.booking.pointId, 'vehicle') }); },
   '/v1/amenities/services/bookings/complete': async (h, s, b) => { const r = await h.amenityOps.services.complete(s, b); return ok(200, { ...r, drawerUrl: amenitiesUrl + '/work' }); },
   '/v1/amenities/services/bookings/cancel': async (h, s, b) => { const r = await h.amenityOps.services.cancel(s, b); return ok(200, { ...r, drawerUrl: amenityPanelUrl(r.booking.pointId, 'vehicle') }); },

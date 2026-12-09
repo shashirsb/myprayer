@@ -24,10 +24,11 @@ import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision } 
 import type { Assignment } from './roles.ts';
 import { amenityKindLabels, amenityPending, amenityPolicy, amenitySettings, audienceLabels, depositKinds, disposalLabels, vehicleClassLabels, visitKinds } from './amenities-policy.ts';
 import type { AmenitySettings } from './amenities-policy.ts';
+import type { RefundProvider } from './refund-provider.ts';
 import { istDay } from './settlement.ts';
 
 export type AmenityWorkforce = (institution: string) => Promise<Pick<Account, 'personId' | 'enabled' | 'assignments'>[]>;
-export type AmenityOptions = HospitalityOptions & { evidenceLog?: { all(): Promise<EvidenceEvent[]> }; workforce?: AmenityWorkforce; grievanceKey?: Buffer };
+export type AmenityOptions = HospitalityOptions & { evidenceLog?: { all(): Promise<EvidenceEvent[]> }; workforce?: AmenityWorkforce; grievanceKey?: Buffer; refunds?: RefundProvider };
 
 export const P = amenityPolicy.permissions;
 const HOUR = 3_600_000;
@@ -177,7 +178,20 @@ export const amenityAccounts = {
   cash: { code: '1105-DEMO', name: 'Cash on hand (demo default)' },
   bank: { code: '1110-DEMO', name: 'Bank, UPI and card in clearing (demo default)' },
   amenityIncome: { code: '4530-DEMO', name: 'Pilgrim amenity fees (demo default)' },
+  refundsPayable: { code: '2410-DEMO', name: 'Amenity refunds payable (demo default)' },
 } as const;
+type AmenityAccount = keyof typeof amenityAccounts;
+// A balanced two-line entry in the amenity journal (debit `dr`, credit `cr`), unique per temple and source key.
+export async function postAmenityEntry(tx: HospitalityTx, src: { institution: string; jurisdiction?: string; id: string; number: string; synthetic?: boolean }, sourceKey: string,
+  kind: string, dr: AmenityAccount, cr: AmenityAccount, amountMinor: number, by: string, at: Date, refs: Record<string, string> = {}): Promise<HospitalityJournalEntry> {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new Error('amenity_ledger_invalid_amount');
+  const e: HospitalityJournalEntry = { id: randomUUID(), institution: src.institution, ...(src.jurisdiction ? { jurisdiction: src.jurisdiction } : {}), sourceKey, kind, module: 'amenities',
+    businessDay: istDay(at), postedAt: at.toISOString(), postedBy: by, totalMinor: amountMinor, memo: kind.replaceAll('_', ' ') + ' ' + src.number, mapVersion: amenityAccountsMapVersion,
+    lines: [{ account: amenityAccounts[dr].code, name: amenityAccounts[dr].name, debitMinor: amountMinor, creditMinor: 0 }, { account: amenityAccounts[cr].code, name: amenityAccounts[cr].name, debitMinor: 0, creditMinor: amountMinor }],
+    refs: { source: src.id, number: src.number, ...refs }, ...(src.synthetic ? { synthetic: true } : {}) };
+  if (await tx.insert('amenityJournal', e) === 'duplicate') throw new Retry();
+  return e;
+}
 export const amenityAccountsMapVersion = 'amenities-demo-default';
 export async function postAmenityFee(tx: HospitalityTx, src: { institution: string; jurisdiction?: string; id: string; number: string; synthetic?: boolean },
   fee: AmenityPayment | undefined, kind: string, by: string, at: Date, settings: { postFeesToJournal?: boolean }): Promise<HospitalityJournalEntry | null> {

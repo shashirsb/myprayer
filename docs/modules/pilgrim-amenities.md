@@ -69,7 +69,17 @@ duplicates post once and a refused charge posts nothing. The codes are demo defa
 Accountants see these entries, read only and with their own trial balance, on the hospitality accounts page beside the institutional
 journal. Tests: `test/amenities-journal.test.ts`; MongoDB: `dev/mongo-amenities-check.ts` (fee journal under concurrency).
 
+## Cancellation refunds (M14-02, pre-GCP batch 2; demo policy only)
+
+Cancelling a paid vehicle-service booking makes a refund due and, when the fee was posted, reverses it in the same transaction (Dr amenity
+fee income, Cr amenity refunds payable `2410-DEMO`). An accounts holder (`finance.reconcile`) of the temple pays it from the hospitality
+accounts page or `POST /v1/amenities/services/bookings/refund` (`via` cash, provider or bank with a reference): Dr refunds payable, Cr cash or
+bank, once per booking. The provider path claims the refund (`requested`), calls the refund provider with the booking as idempotency key
+outside the transaction, then records `paid`, `failed` (declined, retryable) or `unknown` (answer lost, retryable; the provider never pays
+twice for one key). AM-10 parameters (proposed, departmental decision pending): `refundPayoutModes` (proposed cash and provider) and
+`refundSeparatePayer` (proposed yes: the canceller cannot pay). `amenityOps.refunds.ledger` reconciles refunds payable with open refunds.
+Locally only the synthetic refund provider exists. Tests: `test/amenities-refunds.test.ts`; MongoDB: `dev/mongo-amenities-check.ts`.
+
 ## Not built
 
-Online pre-booking by devotees, SMS or call-out displays, refund payout for cancelled vehicle services (recorded as due), reversal entries
-for refunds, export of the amenity journal, ANPR cameras or barrier hardware, printed token hardware.
+Online pre-booking by devotees, SMS or call-out displays, export of the amenity journal, ANPR cameras or barrier hardware, printed token hardware.

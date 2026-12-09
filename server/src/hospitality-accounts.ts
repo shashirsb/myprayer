@@ -128,6 +128,9 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
       const inPeriod = (list: HospitalityJournalEntry[]) => list.filter(e => e.businessDay >= from && e.businessDay <= to).sort((a, b) => b.postedAt.localeCompare(a.postedAt));
       const otherJournals = [{ key: 'amenities', label: 'Pilgrim amenity fees', entries: inPeriod(amenityJournal) }, { key: 'institutional', label: 'Institutional extensions', entries: inPeriod(instJournal) }]
         .map(j => ({ ...j, period: trialBalance(j.entries) }));
+      // Amenity refunds not yet paid (M14-02): listed for the accounts holder who pays them (cash, bank or the refund provider).
+      const amenityRefunds = (await store.find('amenityServiceBookings', { institution: temple.id }, 20000)).filter(b => b.refund && b.refund.status !== 'paid')
+        .map(b => ({ id: b.id, number: b.number, amountMinor: b.refund!.amountMinor, status: b.refund!.status, cancelledBy: b.cancelled?.by ?? '', lastError: b.refund!.lastError ?? '' }));
       const [journal, exceptions, deposits, settlements, maps, exports, orders] = await Promise.all([store.find('journal', { institution: temple.id }, 50000),
         store.find('exceptions', { institution: temple.id }, 2000), store.find('deposits', { institution: temple.id }, 2000), store.find('settlements', { institution: temple.id }, 2000),
         store.find('accountMaps', { institution: temple.id }, 200), store.find('exports', { institution: temple.id }, 500), store.find('payments', { institution: temple.id }, 20000)]);
@@ -138,7 +141,7 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
       return { temple, from, to, entries: period, period: trialBalance(period), cumulative: trialBalance(journal.filter(e => e.businessDay <= to)), accounts, mapVersion,
         exceptions: exceptions.sort((a, b) => b.raisedAt.localeCompare(a.raisedAt)), deposits, settlements, maps: maps.sort((a, b) => b.version - a.version),
         exports: exports.sort((a, b) => b.at.localeCompare(a.at)), unexported: journal.filter(e => !e.exportId).length, unsettled, destination: options.destination?.name ?? null,
-        otherJournals, personId: op.actor.personId, can: { record: can(op, P.record, place), approve: can(op, P.approve, place, readAs(op)) } };
+        otherJournals, amenityRefunds, personId: op.actor.personId, can: { record: can(op, P.record, place), approve: can(op, P.approve, place, readAs(op)) } };
     },
     // Counter cash (or card/UPI slips) deposited to the bank: never more than the holding balance.
     async recordDeposit(session: string, body: Record<string, unknown>) {
