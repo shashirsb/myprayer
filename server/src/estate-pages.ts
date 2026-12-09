@@ -27,6 +27,11 @@ export const newPropertyUrl = estateUrl + '/new';
 export const propertyUrl = (id: string) => estateUrl + '/properties/' + encodeURIComponent(id);
 export const leaseUrl = (id: string) => estateUrl + '/leases/' + encodeURIComponent(id);
 export const demandUrl = (id: string) => estateUrl + '/demands/' + encodeURIComponent(id);
+export const estateRecordUrl = (id: string) => estateUrl + '/records/' + encodeURIComponent(id);
+export const receiptUrl = (id: string) => estateUrl + '/receipts/' + encodeURIComponent(id);
+export const estateBankUrl = estateUrl + '/bank';
+export const statementUrl = (id: string) => estateBankUrl + '/' + encodeURIComponent(id);
+export const estateExportsUrl = estateBankUrl;
 export const ministryEstateUrl = '/ministry/estate';
 export const ministryEstateTempleUrl = (id: string) => ministryEstateUrl + '/temples/' + encodeURIComponent(id);
 
