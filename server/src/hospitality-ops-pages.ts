@@ -13,6 +13,8 @@ import { form, hidden, historyList, input, ist, key, money, reason, select } fro
 import { hospitalityPolicy } from './hospitality-policy.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { chip, section, table } from './layout.ts';
+import { workOrderUrl } from './assets-pages.ts';
+import { assetsPolicy } from './assets-policy.ts';
 
 const e = escapeHtml;
 type Caps = { housekeeping?: boolean; kitchen?: boolean; hospitalityAccounts?: boolean };
@@ -59,13 +61,18 @@ function taskDrawer(v: HousekeepingView, t: HousekeepingTask) {
   ].join('');
   return drawer({ id: 'task-title', title: t.kind === 'turnover' ? 'Turnover task' : 'Maintenance task', subtitle: 'Room ' + t.roomLabel, close: housekeepingUrl,
     body: `<dl data-task-status="${e(t.status)}"><dt>Status</dt><dd>${taskChip(t)}</dd><dt>Assigned</dt><dd>${e(t.assignedTo ?? '—')}</dd>` +
-      (t.cleanedBy ? `<dt>Cleaned by</dt><dd>${e(t.cleanedBy)}</dd>` : '') + (t.note ? `<dt>Note</dt><dd>${e(t.note)}</dd>` : '') + `</dl>${actions}<h3>History</h3>${historyList(t.history)}` });
+      (t.cleanedBy ? `<dt>Cleaned by</dt><dd>${e(t.cleanedBy)}</dd>` : '') + (t.note ? `<dt>Note</dt><dd>${e(t.note)}</dd>` : '') +
+      (t.workOrder ? `<dt>Asset work order</dt><dd data-task-work-order="${e(t.workOrder.number)}"><a href="${e(workOrderUrl(t.workOrder.id))}">${e(t.workOrder.number)}</a> · asset ${e(t.workOrder.assetNumber)}<br><small>Completing this task needs the work order signed off in Assets.</small></dd>` : '') + `</dl>${actions}<h3>History</h3>${historyList(t.history)}` });
 }
 function roomDrawer(v: HousekeepingView, r: Room) {
   const open = v.tasks.filter(t => t.roomId === r.id);
   const actions = [
     r.status === 'inspection' && !open.length && v.can.release ? form('/v1/housekeeping/rooms/release', 'room-release', hidden('room', r.id) + '<p class="consequence">The room becomes available for the next check-in.</p>', 'Release as ready') : '',
-    r.status !== 'out_of_service' && r.status !== 'occupied' && v.can.report ? form('/v1/housekeeping/rooms/fault', 'room-fault', hidden('room', r.id) + input('note', 'Fault', 'minlength="5" maxlength="200" required'), 'Report fault', true) : '',
+    r.status !== 'out_of_service' && r.status !== 'occupied' && v.can.report ? form('/v1/housekeeping/rooms/fault', 'room-fault', hidden('room', r.id) + input('note', 'Fault', 'minlength="5" maxlength="200" required') +
+      (v.can.linkAsset && v.assets.length ? `<label>Registered asset (optional) <select name="asset" data-fault-asset><option value="">None: housekeeping repairs it</option>${v.assets.map(a =>
+        `<option value="${e(a.id)}">${e(a.number)} · ${e(a.name)} · ${e(a.location)}${a.openWorkOrderId ? ' (open work order: joins it)' : ''}</option>`).join('')}</select></label>` +
+        `<label>Severity (for a new work order) <select name="severity">${Object.keys(assetsPolicy.dueDays).map(s => `<option value="${e(s)}"${s === 'normal' ? ' selected' : ''}>${e(s)} (due in ${assetsPolicy.dueDays[s as keyof typeof assetsPolicy.dueDays]} days)</option>`).join('')}</select></label>` +
+        '<p class="consequence">With an asset, the repair runs as an asset work order: the maintenance supervisor assigns it and a works certifier signs it off before this room can be completed, inspected and released.</p>' : ''), 'Report fault', true) : '',
     r.status !== 'out_of_service' && r.status !== 'occupied' && v.can.release ? form('/v1/housekeeping/rooms/out-of-service', 'room-oos', hidden('room', r.id) + input('from', 'From (IST)', 'type="date" required') +
       input('to', 'Until (IST, not included)', 'type="date" required') + reason() + '<p class="consequence">The room is withheld from sale on these nights (refused if every room of the type is already booked).</p>', 'Take out of service', true) : '',
     r.status === 'out_of_service' && v.can.release ? form('/v1/housekeeping/rooms/return', 'room-return', hidden('room', r.id) + '<p class="consequence">Remaining nights are released; the room goes to inspection before sale.</p>', 'Return to service') : '',
@@ -73,7 +80,7 @@ function roomDrawer(v: HousekeepingView, r: Room) {
   return drawer({ id: 'room-title', title: 'Room ' + r.label, subtitle: r.roomTypeName, close: housekeepingUrl,
     body: `<dl data-room-detail="${e(r.label)}:${r.status}"><dt>Status</dt><dd>${roomChip(r.status)}</dd>` + (r.fault ? `<dt>Fault</dt><dd>${e(r.fault.note)}</dd>` : '') +
       (r.outOfService ? `<dt>Out of service</dt><dd>${e(r.outOfService.from)} → ${e(r.outOfService.to)} · ${e(r.outOfService.reason)}</dd>` : '') +
-      `<dt>Open tasks</dt><dd>${open.length ? open.map(t => `<a data-opens-drawer href="${e(taskUrl(t.id))}">${e(t.kind)}</a>`).join(', ') : 'none'}</dd></dl>${actions}<h3>History</h3>${historyList(r.history)}` });
+      `<dt>Open tasks</dt><dd>${open.length ? open.map(t => `<a data-opens-drawer href="${e(taskUrl(t.id))}">${e(t.kind)}</a>` + (t.workOrder ? ` · work order <a href="${e(workOrderUrl(t.workOrder.id))}" data-room-work-order="${e(t.workOrder.number)}">${e(t.workOrder.number)}</a>` : '')).join(', ') : 'none'}</dd></dl>${actions}<h3>History</h3>${historyList(r.history)}` });
 }
 
 // ---------------- Kitchen ----------------
@@ -172,7 +179,11 @@ function accountsPage(v: AccountsView, templeName: string, retry: boolean) {
       filter + section('Trial balance (period)', tb(v.period)) + section('Exceptions', exceptions) + record + map +
       (refundsDue.length && v.can.record ? section('Pay a counter refund', form('/v1/hospitality/accounts/refunds/pay', 'refund-pay', select('kind', 'For', [['booking', 'Booking'], ['coupon', 'Coupon']]) +
         input('target', 'Booking or coupon ID', 'required maxlength="40"') + select('via', 'Paid by', [['cash', 'Cash at the counter'], ['bank', 'Bank transfer']]), 'Record refund paid', true)) : '') +
-      section('Journal', entries) });
+      section('Journal', entries) +
+      section('Other temple journals (demo account codes, not exported)', '<p class="note">Pilgrim amenity fees and institutional extensions post their own balanced entries in the same transaction as the business record, with demo-default codes until the department supplies its chart of accounts (FX-1). They are shown here read-only and are not exported.</p>' +
+        v.otherJournals.map(j => `<h3>${e(j.label)}</h3>` + table({ caption: j.label + ' trial balance', head: ['Account', 'Name', 'Debit', 'Credit', 'Balance'], numeric: [2, 3, 4], attrs: `data-other-journal="${e(j.key)}"`,
+          rows: j.period.rows.map(a => [`<code>${e(a.account)}</code>`, e(a.name), rupees(a.debitMinor), rupees(a.creditMinor), rupees(a.balanceMinor)]), empty: 'No entries in this period.' }) +
+          `<p data-other-balanced="${e(j.key)}:${j.period.balanced}">${j.entries.length} entr${j.entries.length === 1 ? 'y' : 'ies'} · ${j.period.balanced ? 'balanced' : 'NOT balanced'}</p>`).join('')) });
 }
 
 // ---------------- Booking and coupon drawer extras ----------------

@@ -190,8 +190,11 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
         const e = await eligible.get(key)!;
         if (!e.eligible) continue;
         const item = await items.item(slot.itemId);
+        // Same rule as public availability: places in holds past their expiry but not yet swept are already available (the next hold
+        // on this slot sweeps them first). Without this the counter showed fewer places than the public page until the 30 s sweep.
+        const lapsed = (await store.dueHolds(now, 1000, slot.id)).reduce((sum, h) => sum + h.quantity, 0);
         rows.push({ slot: slot.id, item: slot.itemId, name: item!.name, kind: slot.kind, date: slot.date, start: slot.start, end: slot.end,
-          capacity: slot.capacity, remaining: Math.max(0, slot.capacity - slot.held - (slot.booked ?? 0)), unitAmountMinor: e.tariff?.amountMinor ?? 0,
+          capacity: slot.capacity, remaining: Math.max(0, slot.capacity - slot.held - (slot.booked ?? 0) + lapsed), unitAmountMinor: e.tariff?.amountMinor ?? 0,
           imageRequired: !!item!.imageAttachmentRequired });
       }
       rows.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.name.localeCompare(b.name));

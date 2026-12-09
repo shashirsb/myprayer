@@ -59,7 +59,17 @@ AM-1 points and fees, AM-2 claim tokens, AM-3 phones, AM-4 lost tokens, AM-5 unc
 and rest, AM-8 tonsure, AM-9 parking, AM-10 vehicle services, AM-11 routes and public information, AM-12 Ministry oversight. Also: the role mapping
 above, whether fees post to the temple journal, how refunds for cancelled services are paid, and how the check-code key is managed in production.
 
+## Fee posting to the temple journal (pre-GCP batch 1)
+
+Each collected fee (deposit, bathing or rest visit, tonsure check-in, parking pass, vehicle service booking) posts one balanced entry in the
+same transaction as its record: cash to cash on hand (`1105-DEMO`), UPI and card to bank clearing (`1110-DEMO`), credit pilgrim amenity
+fee income (`4530-DEMO`). Entries are unique per temple and source (`amenityJournal`, Mongo `amenity_journal`), so retries and concurrent
+duplicates post once and a refused charge posts nothing. The codes are demo defaults until the department supplies its chart of accounts
+(FX-1); nothing is exported. Whether fees post at all is the AM-1 parameter `postFeesToJournal` (proposed: yes); the department decides.
+Accountants see these entries, read only and with their own trial balance, on the hospitality accounts page beside the institutional
+journal. Tests: `test/amenities-journal.test.ts`; MongoDB: `dev/mongo-amenities-check.ts` (fee journal under concurrency).
+
 ## Not built
 
-Online pre-booking by devotees, SMS or call-out displays, fee posting to the temple journal (fees are recorded with the token, pass or
-appointment only), refund payout for cancelled vehicle services (recorded as due), ANPR cameras or barrier hardware, printed token hardware.
+Online pre-booking by devotees, SMS or call-out displays, refund payout for cancelled vehicle services (recorded as due), reversal entries
+for refunds, export of the amenity journal, ANPR cameras or barrier hardware, printed token hardware.

@@ -18,7 +18,7 @@ import { redactText } from './evidence.ts';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
 import { Refusal, Retry, addDays, hospitalityCore, keyPattern, text, timePattern, uuidPattern } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
-import type { AmenityDeposit, AmenityFee, AmenityHandover, AmenityPayment, AmenityPoint, HistoryEntry, HospitalityStore, HospitalityTx } from './hospitality-store.ts';
+import type { AmenityDeposit, AmenityFee, AmenityHandover, AmenityPayment, AmenityPoint, HistoryEntry, HospitalityJournalEntry, HospitalityStore, HospitalityTx } from './hospitality-store.ts';
 import type { TempleRecord } from './registry.ts';
 import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision } from './roles.ts';
 import type { Assignment } from './roles.ts';
@@ -167,6 +167,33 @@ export function makeAmenityContext(store: HospitalityStore, access: FundAccess, 
     charge, lineageEvents, systemEvent, facts, requestKeyOf, myTemple };
 }
 export type AmenityCtx = ReturnType<typeof makeAmenityContext>;
+
+// ---- Fee posting to the temple journal (pre-GCP batch 1; Module 14 "fee posting to the temple journal") ----
+// Every charged amenity service posts one balanced double-entry entry in the SAME transaction as the record that charges it: cash on hand
+// (cash) or bank/UPI/card clearing (other modes) is debited, pilgrim amenity fee income credited. The source key is unique per temple
+// (amenityJournal unique index), so a retried or replayed request never posts twice and a rolled-back change leaves no entry. Account codes are
+// DEMO defaults, labelled as such, until the departmental chart of accounts is supplied (FX-1); nothing is exported or posted to a live ledger.
+export const amenityAccounts = {
+  cash: { code: '1105-DEMO', name: 'Cash on hand (demo default)' },
+  bank: { code: '1110-DEMO', name: 'Bank, UPI and card in clearing (demo default)' },
+  amenityIncome: { code: '4530-DEMO', name: 'Pilgrim amenity fees (demo default)' },
+} as const;
+export const amenityAccountsMapVersion = 'amenities-demo-default';
+export async function postAmenityFee(tx: HospitalityTx, src: { institution: string; jurisdiction?: string; id: string; number: string; synthetic?: boolean },
+  fee: AmenityPayment | undefined, kind: string, by: string, at: Date, settings: { postFeesToJournal?: boolean }): Promise<HospitalityJournalEntry | null> {
+  // AM-1 postFeesToJournal (proposed true, departmental decision pending); settings recorded before the parameter existed post too.
+  if (settings.postFeesToJournal === false || !fee || !fee.amountMinor || !fee.mode) return null;
+  if (!Number.isSafeInteger(fee.amountMinor) || fee.amountMinor < 0) throw new Error('amenity_ledger_invalid_amount');
+  const holding = fee.mode === 'cash' ? amenityAccounts.cash : amenityAccounts.bank;
+  const lines = [{ account: holding.code, name: holding.name, debitMinor: fee.amountMinor, creditMinor: 0 },
+    { account: amenityAccounts.amenityIncome.code, name: amenityAccounts.amenityIncome.name, debitMinor: 0, creditMinor: fee.amountMinor }];
+  const e: HospitalityJournalEntry = { id: randomUUID(), institution: src.institution, ...(src.jurisdiction ? { jurisdiction: src.jurisdiction } : {}), sourceKey: 'amenity-fee|' + src.id,
+    kind, module: 'amenities', businessDay: istDay(at), postedAt: at.toISOString(), postedBy: by, lines, totalMinor: fee.amountMinor,
+    refs: { source: src.id, number: src.number, mode: fee.mode, feeVersion: String(fee.feeVersion) }, memo: 'Amenity fee ' + src.number, mapVersion: amenityAccountsMapVersion,
+    ...(src.synthetic ? { synthetic: true } : {}) };
+  if (await tx.insert('amenityJournal', e) === 'duplicate') throw new Retry();
+  return e;
+}
 
 export function makeAmenities(store: HospitalityStore, access: FundAccess, options: AmenityOptions) {
   const ctx = makeAmenityContext(store, access, options);
@@ -424,6 +451,7 @@ function makeDeposits(ctx: AmenityCtx) {
           requestKey: requestKey!, fingerprint: print, items: items!, description: description!, rack, held: true, ...(seal ? { seal } : {}), status: 'held', depositedBy: op.actor.personId, depositedAt: at,
           checkFailures: 0, ...(paid && !('invalid' in paid) ? { fee: paid } : {}), version: 1, history: [entry(op.actor.personId, at, 'deposited', { items: items!, rack })], ...synthetic(op) };
         if (await tx.insert('amenityDeposits', d) === 'duplicate') throw new Retry();
+        await postAmenityFee(tx, d, d.fee, 'deposit_fee', op.actor.personId, op.at, s);
         await savePoint(tx, cur, { occupancy: cur.occupancy + 1 }, 'deposit', op.actor.personId, at, { token: d.token });
         await tx.append(event(op, 'allowed', place, d.id, { ...dFacts(d), ...facts(p), items: items!, rack, occupancy: cur.occupancy + 1, capacity: cur.capacity, ...(seal ? { seal } : {}),
           ...(d.fee ? { feeMinor: d.fee.amountMinor, feeVersion: d.fee.feeVersion, mode: d.fee.mode ?? '' } : {}) }));

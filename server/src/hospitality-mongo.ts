@@ -45,7 +45,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   worksMeasurements: 'works_measurements', worksBills: 'works_bills',
   amenityPoints: 'amenity_points', amenityDeposits: 'amenity_deposits', amenityHandovers: 'amenity_handovers', amenityVisits: 'amenity_visits', amenitySlots: 'amenity_tonsure_slots',
   amenityAppointments: 'amenity_tonsure_appointments', amenityVehicles: 'amenity_parking_passes', amenityServices: 'amenity_vehicle_services', amenityServiceDays: 'amenity_vehicle_service_days',
-  amenityServiceBookings: 'amenity_vehicle_service_bookings', amenityRoutes: 'amenity_routes',
+  amenityServiceBookings: 'amenity_vehicle_service_bookings', amenityRoutes: 'amenity_routes', amenityJournal: 'amenity_journal',
 };
 const hidden = { projection: { _id: 0 } };
 
