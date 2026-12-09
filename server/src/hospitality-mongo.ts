@@ -32,6 +32,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   assetSchedules: 'asset_schedules', assetSpares: 'asset_spares', assetSpareMoves: 'asset_spare_moves', assetTags: 'asset_tags',
   heritageAppraisals: 'heritage_appraisals', heritageImports: 'heritage_imports', heritageNotices: 'heritage_notices', heritageJournal: 'heritage_journal', heritageArchives: 'heritage_archives',
   govActualMaps: 'governance_actual_maps', govMartRuns: 'governance_mart_runs', payrollTransmissions: 'governance_payroll_transmissions',
+  successions: 'identity_successions', accessReviews: 'identity_access_reviews', offboardings: 'identity_offboardings',
   sanitationAreas: 'sanitation_areas', sanitationChecklists: 'sanitation_checklists', sanitationRounds: 'sanitation_rounds', sanitationSeries: 'sanitation_series',
   sanitationActions: 'sanitation_corrective_actions', sanitationEvidence: 'sanitation_evidence',
   sanitationContracts: 'sanitation_contracts', sanitationInvoices: 'sanitation_invoices', sanitationItems: 'sanitation_items', sanitationMoves: 'sanitation_stock_moves',

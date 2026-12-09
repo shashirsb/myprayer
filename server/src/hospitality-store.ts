@@ -749,7 +749,7 @@ export type GovResolution = {
   id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; requestKey: string;
   body: { kind: 'committee'; committeeId: string; committeeNumber: string; docket: string; members: number } | { kind: 'administrator'; appointmentId: string; personId: string };
   kind: string; title: string; text: string; meetingOn: string; proposedBy: string; proposedRole: string; proposedAt: string; votingClosesAt: string;
-  status: 'voting' | 'passed' | 'failed' | 'effective' | 'sanction_required' | 'sanctioned' | 'sanction_refused';
+  status: 'voting' | 'passed' | 'failed' | 'effective' | 'sanction_required' | 'sanctioned' | 'sanction_refused' | 'lapsed';
   votes: { personId: string; vote: 'for' | 'against' | 'abstain' | 'recused'; at: string; interest?: string }[];
   tally?: { for: number; against: number; abstain: number; recused: number; members: number; quorum: number; quorate: boolean; passed: boolean; closedBy: string; closedAt: string };
   signature?: { by: string; role: string; at: string; authorityReference: string };
@@ -1040,6 +1040,26 @@ export type PayrollTransmission = {
   mismatches: { kind: 'row_rejected' | 'row_missing' | 'row_unknown' | 'totals_mismatch'; code?: string; detail: string }[]; resolution?: { by: string; at: string; note: string }; simulated: boolean; synthetic?: boolean;
 };
 
+// Identity lifecycle (M01-01, M01-02; pre-GCP batch 7; src/identity-lifecycle.ts).
+export type Succession = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; kind: 'offboarding' | 'staff_transfer' | 'suspension' | 'retirement';
+  outgoing: { personId: string; accountId: string; assignmentId: string; role: string }; incoming: { personId: string; accountId: string }; effectiveOn: string; orderReference: string; reason: string;
+  status: 'proposed' | 'approved' | 'rejected' | 'applied'; proposedBy: string; proposedAt: string; pendingAtProposal: number;
+  decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference: string };
+  applied?: { by: string; at: string; successorAssignmentId: string; outgoingEnded: boolean; moved: Record<string, number>; manual: number };
+  manual?: { kind: string; id: string; number: string; reason: string }[]; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type AccessReview = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; startedBy: string; startedAt: string; dueOn: string; status: 'open' | 'completed'; completedAt?: string;
+  items: { ref: string; accountId: string; personId: string; assignmentId: string; role: string; privileged: string[]; conflicts: string[]; decision?: { outcome: 'keep' | 'end'; by: string; at: string; reason: string; offboardingId?: string } }[];
+  version: number; synthetic?: boolean;
+};
+export type Offboarding = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; accountId: string; personId: string; assignmentId: string; role: string; reason: string; note: string;
+  requestedBy: string; requestedAt: string; approvals: { by: string; at: string; note: string; decision: 'approve' | 'reject' }[]; needed: number; status: 'pending' | 'applied' | 'rejected'; appliedAt?: string;
+  source?: { reviewId: string; item: string }; version: number; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -1075,6 +1095,7 @@ export type Kinds = {
   assetSpares: AssetSpare; assetSpareMoves: AssetSpareMove; assetTags: AssetTag;
   heritageAppraisals: HeritageAppraisal; heritageImports: HeritageImport; heritageNotices: HeritageNotice; heritageJournal: HospitalityJournalEntry; heritageArchives: HeritageArchive;
   govActualMaps: GovActualMap; govMartRuns: GovMartRun; payrollTransmissions: PayrollTransmission;
+  successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1103,6 +1124,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   assetValuations: 'id', assetDepreciationRuns: 'key', assetDisposals: 'id', assetTransfers: 'id', assetSchedules: 'id', assetSpares: 'id', assetSpareMoves: 'id', assetTags: 'id',
   heritageAppraisals: 'id', heritageImports: 'id', heritageNotices: 'id', heritageJournal: 'id', heritageArchives: 'id',
   govActualMaps: 'key', govMartRuns: 'id', payrollTransmissions: 'id',
+  successions: 'id', accessReviews: 'id', offboardings: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1282,6 +1304,9 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   govActualMaps: [['key']],
   govMartRuns: [['id']],
   payrollTransmissions: [['id'], ['payrollId']],
+  successions: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  accessReviews: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  offboardings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

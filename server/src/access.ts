@@ -504,6 +504,24 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       await record({ attemptId: 'governance:' + newId(), actor: by, event: 'delegation_revoked', outcome: 'allowed', reason, subject: target.personId, ...snapshot(delegated), assignmentId: delegated.id });
       return true;
     },
+    // Pre-GCP batch 7 (M01-01, M01-02): applies a recorded decision chain (an approved officer replacement, an offboarding with its approvals).
+    // The caller has authorized the chain under its own rules (two people at least); this ends or grants the assignment and records who decided.
+    async endAssignmentByDecision(accountId: string, assignmentId: string, by: string, reason: string, endSessions = true) {
+      const target = await store.account(accountId);
+      const held = target?.assignments.find(a => a.id === assignmentId && !a.delegation);
+      if (!target || !held || !store.revokeAssignment || !store.endSessions) return false;
+      if (!held.revoked && !await store.revokeAssignment(target.id, held.id)) return false;
+      if (endSessions && !await store.endSessions(target.id)) return false;
+      await record({ attemptId: 'lifecycle:' + newId(), actor: by, event: 'assignment_revoked', outcome: 'allowed', reason, subject: target.personId, ...snapshot(held), assignmentId: held.id });
+      return true;
+    },
+    async grantAssignmentByDecision(accountId: string, assignment: Assignment, by: string, reason: string) {
+      const target = await store.account(accountId);
+      if (!target?.enabled || !store.addAssignment) return false;
+      if (!await store.addAssignment(target.id, assignment)) return false;
+      await record({ attemptId: 'lifecycle:' + newId(), actor: by, event: 'roster_approved', outcome: 'allowed', reason, subject: target.personId, ...snapshot(assignment) });
+      return true;
+    },
     // Ends a (non-acting) assignment before its date: offboarding, transfer, contract or roster end. Needs staff.offboard at that institution.
     async revokeAssignment(raw: string, targetAccountId: string, assignmentId: string, reason: typeof endReasons[number]) {
       const { account, session } = await context(raw);
