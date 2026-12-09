@@ -298,6 +298,18 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
       const claimed = await store.transact(tx => tx.update('ritualNotifications', n.id, { status: n.status, attempts: n.attempts },
         { status: 'sending', attempts: attempt, leaseUntil: new Date(nowAt.getTime() + 30_000).toISOString() }));
       if (!claimed) continue;
+      // A devotee SMS (SH-03) is sent only while the devotee's consent stands for this number; otherwise it ends unsent.
+      if (n.consentKey) {
+        const c = await store.get('noticeConsents', n.consentKey);
+        if (!c || c.status !== 'granted' || c.phone !== n.recipient) {
+          await store.transact(async tx => {
+            if (!await tx.update('ritualNotifications', n.id, { status: 'sending', attempts: attempt }, { status: 'failed', lastError: 'unsubscribed', permanentFailure: true, ...(c ? { recipient: c.phoneMasked } : {}) }, ['leaseUntil'])) return;
+            await tx.append(systemEvent((n.module ?? 'ritual') + '.notification.deliver', n.institution, n.jurisdiction, n.id, core.clock(), { notification: n.id, kind: n.kind, channel: n.channel, attempt, outcome: 'suppressed', reason: 'consent_withdrawn' }, 'denied'));
+          });
+          counts.failed++;
+          continue;
+        }
+      }
       try {
         const r = await options.delivery.send({ key: n.id, recipient: n.recipient, channel: n.channel, title: n.title, body: n.body, institution: n.institution });
         await store.transact(async tx => {

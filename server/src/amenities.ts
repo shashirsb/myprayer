@@ -25,10 +25,13 @@ import type { Assignment } from './roles.ts';
 import { amenityKindLabels, amenityPending, amenityPolicy, amenitySettings, audienceLabels, depositKinds, disposalLabels, vehicleClassLabels, visitKinds } from './amenities-policy.ts';
 import type { AmenitySettings } from './amenities-policy.ts';
 import type { RefundProvider } from './refund-provider.ts';
+import type { DevoteeNotices } from './devotee-notices.ts';
 import { istDay } from './settlement.ts';
 
 export type AmenityWorkforce = (institution: string) => Promise<Pick<Account, 'personId' | 'enabled' | 'assignments'>[]>;
-export type AmenityOptions = HospitalityOptions & { evidenceLog?: { all(): Promise<EvidenceEvent[]> }; workforce?: AmenityWorkforce; grievanceKey?: Buffer; refunds?: RefundProvider };
+export type AmenityOptions = HospitalityOptions & { evidenceLog?: { all(): Promise<EvidenceEvent[]> }; workforce?: AmenityWorkforce; grievanceKey?: Buffer; refunds?: RefundProvider;
+  // SH-03: devotee SMS with consent (present only where an SMS delivery adapter is configured).
+  notices?: DevoteeNotices };
 
 export const P = amenityPolicy.permissions;
 const HOUR = 3_600_000;

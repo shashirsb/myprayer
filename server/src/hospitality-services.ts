@@ -39,6 +39,7 @@ import { makeHeritageOps } from './heritage-ops.ts';
 import type { HeritageInsurer } from './heritage-insurer.ts';
 import type { FundStore } from './funds-store.ts';
 import { makeAmenities } from './amenities.ts';
+import { makeDevoteeNotices } from './devotee-notices.ts';
 import { makeAmenityOps } from './amenities-ops.ts';
 import type { RitualCatalogue, RitualBookingLink, RitualDelivery } from './rituals.ts';
 import type { Workforce } from './assets.ts';
@@ -134,7 +135,9 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     workforce: options.workforce, insurer: options.production ? undefined : options.heritageInsurer, evidenceLog: options.evidenceLog }) : undefined;
   const heritageOps = heritage ? makeHeritageOps(heritage.ctx) : undefined;
   // Module 14: Pilgrim Amenities (deposits with claim tokens, bathing and rest, tonsure, parking, vehicle services, routes).
-  const amenities = makeAmenities(store, access, base);
+  // SH-03: devotee service SMS (consent, unsubscribe link, delivery-time check) through the shared notification store and adapter.
+  const notices = makeDevoteeNotices(store, options.grievanceKey, options.clock ?? (() => new Date()));
+  const amenities = makeAmenities(store, access, { ...base, notices: options.ritualDelivery ? notices : undefined });
   const amenityOps = makeAmenityOps(amenities.ctx);
   const prasada = makePrasada(store, access, base, { onCancelled: async coupon => payments?.refundCancelled(coupon) });
   return {
@@ -159,7 +162,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.
-    festival, festivalOps, festivalReview, amenities, amenityOps,
+    festival, festivalOps, festivalReview, amenities, amenityOps, notices,
     // Module 19: Institutional Extensions.
     institutional, mantapa, content, education, goshala, scholarships,
     // Module 18: government oversight.

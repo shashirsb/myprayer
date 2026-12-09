@@ -347,7 +347,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
         return res.end(page);
       }
-      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css')) {
+      // Devotee SMS unsubscribe page (SH-03, public): static; the token stays in the link's fragment and is posted only on the devotee's press.
+      if (req.method === 'GET' && hospitality && path === '/unsubscribe') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
+        return res.end('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stop temple messages</title>'
+          + '<link rel="stylesheet" href="/public/grievance.css"></head><body><main><h1>Stop temple messages</h1><p>Press the button to stop SMS updates from this temple to your number. '
+          + 'Your number will be removed from our records for these messages.</p><button type="button" data-unsubscribe>Stop messages</button><p role="status" data-unsubscribe-status></p></main>'
+          + '<script src="/public/unsubscribe.js"></script></body></html>');
+      }
+      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css' || path === '/public/unsubscribe.js')) {
         const content = await readFile(new URL('../assets/public/' + path.slice('/public/'.length), import.meta.url));
         res.writeHead(200, { 'content-type': (path.endsWith('.js') ? 'text/javascript' : 'text/css') + '; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
         return res.end(content);
@@ -1284,6 +1292,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.headers.origin !== portalOrigin) return respond(res, 403, { error: 'origin_denied', expectedOrigin: portalOrigin });
 
       // Devotee complaint and private status check (module 10): anonymous, same portal origin, JSON only; the service evidences both.
+      // Devotee SMS unsubscribe (SH-03): anonymous; the token is the authority (keyed MAC); idempotent; evidenced by the service.
+      if (req.method === 'POST' && hospitality && path === '/v1/public/notices/unsubscribe') {
+        const body = await json(req, 1024);
+        const r = await hospitality.notices.unsubscribe(body.token);
+        return respond(res, r.withdrawn ? 200 : r.reason === 'invalid_link' ? 404 : 409, r);
+      }
       if (req.method === 'POST' && hospitality && /^\/v1\/public\/temples\/[^/]+\/grievances(\/status)?$/.test(path ?? '')) {
         const code = decodeURIComponent(path!.split('/')[4]);
         const body = await json(req, 8192);

@@ -83,3 +83,12 @@ Locally only the synthetic refund provider exists. Tests: `test/amenities-refund
 ## Not built
 
 Online pre-booking by devotees, SMS or call-out displays, export of the amenity journal, ANPR cameras or barrier hardware, printed token hardware.
+
+## Devotee SMS with consent and unsubscribe (pre-GCP batch 2, SH-03)
+
+- A vehicle-service booking may carry the devotee's number only with `noticeConsent: true` (the devotee's explicit yes at the counter) and only where an SMS delivery adapter is configured (`notice_consent_required`, `notices_not_available`, `invalid_phone` otherwise).
+- Consent lives in `noticeConsents` (Mongo `notice_consents`, unique `key` = temple|keyed hash of the number). The booking keeps only the masked number and the consent key; evidence never holds the number.
+- Cancellation and refund payment each queue one SMS (unique dedupe key) in the shared notification store; delivery is the shared adapter (lease, retry, backoff, provider idempotency by key) and re-checks consent just before sending.
+- Every SMS ends with a personal link `/unsubscribe#<token>`. The token is a keyed MAC over temple|contact reference: it names no number and cannot be forged or moved to another temple. `POST /v1/public/notices/unsubscribe` (anonymous, idempotent) withdraws consent, erases the number from the consent and all its notices, and cancels pending ones. A later booking needs a fresh yes.
+- Code: `server/src/devotee-notices.ts`; tests `server/test/devotee-notices.test.ts`; Mongo check in `server/dev/mongo-amenities-check.ts`.
+- Not decided (department): message wording and languages, DLT template registration and sender ID, retention of withdrawn-consent records. No live SMS provider is configured.

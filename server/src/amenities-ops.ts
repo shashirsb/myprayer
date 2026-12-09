@@ -414,11 +414,14 @@ export function makeAmenityOps(ctx: AmenityCtx) {
       const today = istDay(op.at), day = validDay(body.day) ? body.day : null, requestKey = requestKeyOf(body);
       const vehicleClass = typeof body.vehicleClass === 'string' && sv0.vehicleClasses.includes(body.vehicleClass) ? body.vehicleClass : null;
       const plate = plateOf(body.plate), name = text(body.devoteeName, 2, 80);
+      // SH-03: a number is taken only with the devotee's explicit yes to SMS updates, and only where SMS delivery exists.
+      const noticePhone = body.phone === undefined || body.phone === '' ? undefined : phoneOf(body.phone);
+      const noticeInvalid = noticePhone === undefined ? null : noticePhone === null ? 'invalid_phone' : body.noticeConsent !== true ? 'notice_consent_required' : !options.notices ? 'notices_not_available' : null;
       const paid = sv0.amountMinor > 0 ? core.parsePayment(body, s.paymentModes as never, sv0.amountMinor) : null;
       const invalid = sv0.status !== 'active' ? 'service_not_offered' : !requestKey ? 'request_key_required' : !day || day < today || day > addDays(today, s.bookingWindowDays) ? 'invalid_day'
-        : !vehicleClass ? 'invalid_vehicle_class' : !plate ? 'invalid_registration' : !name ? 'name_required' : paid && 'invalid' in paid ? paid.invalid : null;
-      if (invalid) return refuse(op, invalid, invalid === 'service_not_offered' ? 409 : 400, place, sv0.id, { field: invalid });
-      const print = fingerprint({ sv: sv0.id, day, vehicleClass, plate, name });
+        : !vehicleClass ? 'invalid_vehicle_class' : !plate ? 'invalid_registration' : !name ? 'name_required' : paid && 'invalid' in paid ? paid.invalid : noticeInvalid;
+      if (invalid) return refuse(op, invalid, invalid === 'service_not_offered' || invalid === 'notices_not_available' ? 409 : 400, place, sv0.id, { field: invalid });
+      const print = fingerprint({ sv: sv0.id, day, vehicleClass, plate, name, ...(noticePhone ? { noticePhone } : {}) });
       return guarded(op, place, sv0.id, async tx => {
         await activeIn(tx, p.institution, 'amenities');
         const [existing] = await tx.find('amenityServiceBookings', { institution: p.institution, requestKey });
@@ -430,9 +433,12 @@ export function makeAmenityOps(ctx: AmenityCtx) {
         if (!dayDoc) { if (await tx.insert('amenityServiceDays', { key, institution: sv.institution, serviceId: sv.id, day: day!, booked: 1, version: 1 }) === 'duplicate') throw new Retry(); }
         else if (!await tx.update('amenityServiceDays', key, { version: dayDoc.version }, { booked: dayDoc.booked + 1, version: dayDoc.version + 1 })) throw new Retry();
         const at = op.at.toISOString(), { seq, number } = await numberFor(tx, p.institution, 'AVB');
+        const consentKey = noticePhone ? await options.notices!.recordConsent(tx, { institution: p.institution, jurisdiction: p.jurisdiction, phone: noticePhone, purposes: ['service-updates'],
+          by: op.actor.personId, at, source: 'amenity counter ' + p.code, ...synthetic(op) }) : undefined;
         const b: AmenityServiceBooking = { id: randomUUID(), institution: p.institution, jurisdiction: p.jurisdiction, serviceId: sv.id, serviceCode: sv.code, serviceName: sv.name, pointId: p.id, number, seq, requestKey: requestKey!,
           fingerprint: print, day: day!, vehicleClass: vehicleClass!, plateMasked: maskPlate(plate!), devoteeName: name!, status: 'booked',
           ...(paid && !('invalid' in paid) ? { fee: { amountMinor: sv.amountMinor, feeVersion: sv.version, mode: paid.mode, ...(paid.reference ? { reference: paid.reference } : {}) } } : {}),
+          ...(consentKey ? { notice: { consentKey, phoneMasked: maskPhoneNumber(noticePhone!) } } : {}),
           bookedBy: op.actor.personId, bookedAt: at, version: 1, history: [entry(op.actor.personId, at, 'booked')], ...synthetic(op) };
         if (await tx.insert('amenityServiceBookings', b) === 'duplicate') throw new Retry();
         await postAmenityFee(tx, b, b.fee, 'vehicle_service_fee', op.actor.personId, op.at, s);
@@ -483,7 +489,9 @@ export function makeAmenityOps(ctx: AmenityCtx) {
           const [feeEntry] = await tx.find('amenityJournal', { institution: b.institution, sourceKey: 'amenity-fee|' + b.id });
           if (feeEntry) await postAmenityEntry(tx, b, 'amenity-refund-due|' + b.id, 'refund_due', 'amenityIncome', 'refundsPayable', due, op.actor.personId, op.at);
         }
-        await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, serviceCode: b.serviceCode, day: b.day, refundDueMinor: due, reason: redactText(reason!) }));
+        const sms = await serviceNotice(tx, b, 'cancelled', 'Booking ' + b.number + ' cancelled', 'Your ' + b.serviceName + ' booking ' + b.number + ' for ' + b.day + ' was cancelled.'
+          + (due ? ' A refund of Rs ' + rupees(due) + ' is due; collect it at the counter or it will be paid to the original payment.' : ''));
+        await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, serviceCode: b.serviceCode, day: b.day, refundDueMinor: due, reason: redactText(reason!), ...(sms ? { sms } : {}) }));
         return { booking: { ...b, status: 'cancelled' as const, ...(refund ? { refund } : {}) } };
       });
     },
@@ -496,6 +504,12 @@ export function makeAmenityOps(ctx: AmenityCtx) {
   // its idempotency key, and records the outcome. A lost answer leaves 'unknown' and a decline 'failed': both can be retried, and the provider
   // never pays twice for one key. Paying debits refunds payable and credits cash or bank once (source key unique per temple).
   const refundPayer = core.policy.permissions.accounts.record;
+  // SH-03: an SMS to the devotee of a booking (only with the consent recorded at booking; suppressed after an unsubscribe). One per change.
+  const rupees = (minor: number) => (minor / 100).toFixed(2);
+  async function serviceNotice(tx: HospitalityTx, b: AmenityServiceBooking, kind: string, title: string, body: string) {
+    if (!b.notice || !options.notices) return undefined;
+    return options.notices.queue(tx, { consentKey: b.notice.consentKey, purpose: 'service-updates', module: 'amenities', kind, tag: b.id, title, body, subject: { id: b.id, number: b.number }, ...(b.synthetic ? { synthetic: true } : {}) });
+  }
   async function payRefund(session: string, body: Record<string, unknown>) {
     const op = await operation(session, 'amenity.service.refund');
     const b0 = await bookingFor(op, body.booking);
@@ -520,7 +534,8 @@ export function makeAmenityOps(ctx: AmenityCtx) {
         const at = op.at.toISOString(), set = paidSet(b, at, { ...(reference ? { reference } : {}) });
         if (!await tx.update('amenityServiceBookings', b.id, { version: b.version }, set)) throw new Retry();
         await postAmenityEntry(tx, b, 'amenity-refund-paid|' + b.id, 'refund_paid', 'refundsPayable', via === 'cash' ? 'cash' : 'bank', b.refund.amountMinor, me, op.at, { via: via! });
-        await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, via: via!, amountMinor: b.refund.amountMinor }));
+        const sms = await serviceNotice(tx, b, 'refund_paid', 'Refund paid for ' + b.number, 'Your refund of Rs ' + rupees(b.refund.amountMinor) + ' for booking ' + b.number + ' was paid (' + via + ').');
+        await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, via: via!, amountMinor: b.refund.amountMinor, ...(sms ? { sms } : {}) }));
         return { booking: { ...b, ...set } };
       });
     }
@@ -546,7 +561,8 @@ export function makeAmenityOps(ctx: AmenityCtx) {
         const set = paidSet(b, at, { providerRef: outcome.providerRef });
         if (!await tx.update('amenityServiceBookings', b.id, { version: b.version }, set)) throw new Retry();
         await postAmenityEntry(tx, b, 'amenity-refund-paid|' + b.id, 'refund_paid', 'refundsPayable', 'bank', b.refund.amountMinor, me, op.at, { via: 'provider', providerRef: outcome.providerRef });
-        await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, via: 'provider', stage: 'paid', providerRef: outcome.providerRef, amountMinor: b.refund.amountMinor }));
+        const sms = await serviceNotice(tx, b, 'refund_paid', 'Refund paid for ' + b.number, 'Your refund of Rs ' + rupees(b.refund.amountMinor) + ' for booking ' + b.number + ' was sent to the original payment.');
+        await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, via: 'provider', stage: 'paid', providerRef: outcome.providerRef, amountMinor: b.refund.amountMinor, ...(sms ? { sms } : {}) }));
         return { booking: { ...b, ...set } };
       }
       const status = outcome.status === 'declined' ? 'failed' as const : 'unknown' as const;

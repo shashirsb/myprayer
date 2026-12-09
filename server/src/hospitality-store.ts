@@ -396,11 +396,20 @@ export type RitualNotification = {
   occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
   // Module 12 (sanitation) shares this notification store and its delivery adapter: `module` marks its notifications (ritual ones have none),
   // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
-  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight' | 'amenities'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  // A devotee SMS (SH-03) names the consent it relies on; delivery checks it again just before sending and never sends after a withdrawal.
+  consentKey?: string;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
   // Provider delivery receipt (simulated provider: src/sms-simulator.ts) and whether the last failure was permanent (no retry).
   receipt?: { status: 'delivered' | 'undelivered' | 'expired'; at: string; code?: string }; permanentFailure?: true;
   createdAt: string; sentAt?: string; readAt?: string; synthetic?: boolean;
+};
+
+// A devotee's consent to service SMS at one temple (SH-03, src/devotee-notices.ts). `key` = temple|contactRef, where contactRef is a keyed hash
+// of the number (the number itself is never the key). The number is kept only while consent is granted: withdrawal erases it.
+export type NoticeConsent = {
+  key: string; institution: string; jurisdiction?: string; contactRef: string; phone?: string; phoneMasked: string; purposes: string[]; status: 'granted' | 'withdrawn';
+  grantedAt: string; grantedBy: string; source: string; withdrawnAt?: string; withdrawnVia?: 'unsubscribe_link' | 'counter'; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 
 // ---------------- Cleanliness and sanitation (src/sanitation.ts, module 12) ----------------
@@ -600,6 +609,8 @@ export type AmenityServiceBooking = {
   // provider's answer was lost (a retry is safe: the provider is idempotent by key); 'failed' when declined (retry allowed).
   refund?: { status: 'due' | 'requested' | 'paid' | 'failed' | 'unknown'; amountMinor: number; dueAt: string; attempts: number; via?: 'cash' | 'provider' | 'bank';
     providerRef?: string; lastError?: string; requestedBy?: string; paidBy?: string; paidAt?: string; reference?: string };
+  // SH-03: the devotee asked for SMS updates on this booking (consent recorded at the counter; the number lives only in the consent record).
+  notice?: { consentKey: string; phoneMasked: string };
 };
 // Pilgrimage route or shuttle information ({registry code}/ART/000001; one current published revision per code), published by a different person (AM-11).
 export type AmenityRoute = {
@@ -914,7 +925,7 @@ export type Kinds = {
   properties: EstateProperty; leases: Lease; rentDemands: RentDemand; rentReceipts: RentReceipt; estateJournal: HospitalityJournalEntry;
   grievances: GrievanceCase; grievanceChecks: GrievanceCheck;
   ritualOccurrences: RitualOccurrence; ritualSeries: RitualSeries; ritualDays: RitualDay; ritualPriestDays: RitualPriestDay;
-  ritualSources: RitualSource; ritualAdoptions: RitualAdoption; ritualQualifications: RitualQualification; ritualSevaProfiles: RitualSevaProfile; ritualNotifications: RitualNotification;
+  ritualSources: RitualSource; ritualAdoptions: RitualAdoption; ritualQualifications: RitualQualification; ritualSevaProfiles: RitualSevaProfile; ritualNotifications: RitualNotification; noticeConsents: NoticeConsent;
   sanitationAreas: SanitationArea; sanitationChecklists: SanitationChecklist; sanitationRounds: SanitationRound; sanitationSeries: SanitationSeries;
   sanitationActions: SanitationAction; sanitationEvidence: SanitationEvidence;
   sanitationContracts: SanitationContract; sanitationInvoices: SanitationInvoice; sanitationItems: SanitationItem; sanitationMoves: SanitationMove;
@@ -943,7 +954,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   properties: 'id', leases: 'id', rentDemands: 'id', rentReceipts: 'id', estateJournal: 'id',
   grievances: 'id', grievanceChecks: 'id',
   ritualOccurrences: 'id', ritualSeries: 'id', ritualDays: 'key', ritualPriestDays: 'key',
-  ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id',
+  ritualSources: 'id', ritualAdoptions: 'key', ritualQualifications: 'id', ritualSevaProfiles: 'key', ritualNotifications: 'id', noticeConsents: 'key',
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
   sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
   govCases: 'id', govCourtOrders: 'id', govDirections: 'id', govCommittees: 'id', govAppointments: 'id', govResolutions: 'id', govMeetings: 'id', govInspections: 'id', govFindings: 'id',
@@ -1022,6 +1033,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   ritualQualifications: [['id'], ['institution', 'requestKey'], ['institution', 'personId', 'code', 'open']],
   ritualSevaProfiles: [['key']],
   ritualNotifications: [['id'], ['dedupeKey']],
+  noticeConsents: [['key']],
   // Module 12: area codes, checklist versions, numbers and request keys per temple; one open (pending) checklist draft per code; one live round
   // per area and start time; one open corrective action per round item.
   sanitationAreas: [['id'], ['institution', 'code'], ['institution', 'requestKey']],
