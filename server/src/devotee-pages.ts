@@ -6,6 +6,8 @@ import { chip, table } from './layout.ts';
 import type { PublicTickets } from './public-tickets.ts';
 import type { OfferingRevisions } from './offering-revisions.ts';
 import type { TicketClosures } from './ticket-closures.ts';
+import type { TicketWaitlistService } from './ticket-waitlist.ts';
+import type { QueueTokens } from './queue-tokens.ts';
 import { assistanceLabels, closureCauseLabels, entitlementLabels } from './devotee-services-policy.ts';
 import type { RuleSource } from './rituals-policy.ts';
 
@@ -25,6 +27,8 @@ const tone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { confirmed: 
 export function devoteeHubPage(templeName: string) {
   const links: [string, string, string][] = [
     ['/temple/devotee/tickets', 'Online and assisted ticket bookings', 'Public bookings, group and free places, online share per slot, assisted booking for devotees who need help (M03-01, M03-04).'],
+    ['/temple/devotee/waitlist', 'Waitlist', 'Devotees waiting for places in full slots; offers in order, assisted first (M03-04).'],
+    ['/temple/devotee/queue?area=tickets', 'Counter queue tokens', 'Issue and call tokens, assisted lane first; public call-out display (M03-04, M14-01).'],
     ['/temple/devotee/closures', 'Emergency closure', 'Close ticketing for a period with a second person\'s confirmation; slots close, holds release, paid bookings are refunded (M03-03).'],
     ['/temple/devotee/revisions', 'Offering revisions and re-reviews', 'Propose a change to an approved local offering, answer a Ministry re-review request (M03-02).'],
   ];
@@ -99,4 +103,33 @@ export function closuresPage(templeName: string, v: ClosureView) {
       `<label>Cause <select name="cause" required>${closureCauseLabels.map(([k, l]) => `<option value="${e(k)}">${e(l)}</option>`).join('')}</select></label>` + reasonField('Reason (staff)') +
       input('Message for devotees', 'publicMessage', 'required minlength="5" maxlength="200"'), 'Propose closure') : '';
   return panel({ id: 'page-title', title: 'Emergency closure', subtitle: templeName, close: '/temple/devotee', body: ruleNote(v.sources, ['DS-4']) + list + propose });
+}
+
+type WaitBoard = Awaited<ReturnType<TicketWaitlistService['board']>>;
+export function waitlistPage(templeName: string, v: WaitBoard) {
+  const list = table({ caption: 'Waitlist entries', attrs: 'data-waitlist', head: ['Entry', 'Offering and slot', 'Places', 'Status', 'Mobile', 'By'], numeric: [2],
+    rows: v.entries.map(w => [e(w.number) + (w.assisted ? '<br>' + chip('assisted', 'neutral') : ''), `${e(w.offering)}<br><span class="muted">${e(w.date)} ${e(w.start)}</span>`, String(w.quantity),
+      `<span data-waitlist-status="${e(w.number)}:${e(w.status)}">${chip(w.status, w.status === 'offered' ? 'warn' : w.status === 'booked' ? 'ok' : 'neutral')}</span>${w.offerExpiresAt ? '<br><span class="muted">offer ends ' + e(w.offerExpiresAt.slice(11, 16)) + ' UTC</span>' : ''}`,
+      e(w.contact), e(w.createdBy)]), empty: 'Nobody is waiting.' });
+  const add = '<h3>Add a devotee who needs assistance</h3><p class="hint">Assisted entries are offered places first while rule DS-5 says so.</p>' +
+    staffForm('waitlist-assisted', '/v1/ticketing/waitlist/assisted', key('wla') + input('Slot ID', 'slot', 'required pattern="[0-9a-f-]{36}" autocomplete="off"') +
+      input('Places', 'quantity', 'type="number" min="1" max="30" value="1" required') + input('Devotee mobile', 'phone', 'required inputmode="numeric" pattern="[6-9][0-9]{9}"') +
+      `<fieldset><legend>Assistance needed</legend>${assistanceLabels.map(([k, l]) => `<label><input type="checkbox" name="assistance[]" value="${e(k)}"> ${e(l)}</label>`).join('')}</fieldset>`, 'Add to waitlist');
+  return panel({ id: 'page-title', title: 'Waitlist', subtitle: templeName, close: '/temple/devotee', body: list + add });
+}
+
+type QueueBoard = Awaited<ReturnType<QueueTokens['board']>>;
+export function queuePage(templeName: string, v: QueueBoard) {
+  const other = v.area === 'tickets' ? 'amenities' : 'tickets';
+  const rows = v.tokens.map(t => [`<span data-token="${e(t.number)}">${e(t.number)}</span>`, e(t.lane) + (t.assistance?.length ? '<br><span class="muted">' + e(t.assistance.join(', ')) + '</span>' : ''),
+    `<span data-token-status="${e(t.number)}:${e(t.status)}">${chip(t.status.replace('_', ' '), t.status === 'called' ? 'warn' : t.status === 'served' ? 'ok' : 'neutral')}</span>`, e(t.desk ?? '—'),
+    t.status === 'called' ? staffForm('token-served', '/v1/queue/tokens/close', hidden('token', t.id) + hidden('outcome', 'served'), 'Served') + staffForm('token-noshow', '/v1/queue/tokens/close', hidden('token', t.id) + hidden('outcome', 'no_show'), 'No show') : '']);
+  const list = table({ caption: `Tokens today (${v.day})`, attrs: 'data-tokens', head: ['Token', 'Lane', 'Status', 'Desk', ''], rows, empty: 'No tokens issued today.' });
+  const area = hidden('area', v.area);
+  const issue = '<h3>Issue a token</h3>' + staffForm('token-issue', '/v1/queue/tokens/issue', key('tok') + area +
+    '<label>Lane <select name="lane"><option value="general">General</option><option value="assisted">Assisted</option></select></label>' +
+    `<fieldset><legend>Assistance (assisted lane)</legend>${assistanceLabels.filter(([k]) => v.assistedNeeds.includes(k)).map(([k, l]) => `<label><input type="checkbox" name="assistance[]" value="${e(k)}"> ${e(l)}</label>`).join('')}</fieldset>`, 'Issue token');
+  const call = '<h3>Call the next token</h3>' + staffForm('token-call', '/v1/queue/tokens/call', area + input('Desk', 'desk', 'required pattern="[A-Za-z0-9 -]{1,20}" value="Desk 1"'), 'Call next');
+  return panel({ id: 'page-title', title: v.area === 'tickets' ? 'Ticket counter queue' : 'Amenity desks queue', subtitle: templeName, close: '/temple/devotee',
+    body: ruleNote(v.sources, ['DS-5', 'DS-12']) + `<p>${v.priority ? 'Assisted-lane tokens are called first.' : 'Tokens are called in issue order.'} <a href="/temple/devotee/queue?area=${other}">Switch to ${other}</a></p>` + list + call + issue });
 }

@@ -51,11 +51,30 @@ export function ticketsPage(a: Availability, dates: string[], simulator: boolean
   const waitlist = `<form id="waitlist" data-public data-form="waitlist" data-endpoint="/v1/public/temples/${e(encodeURIComponent(code))}/waitlist/join" data-result="[data-waitlisted]">${hiddenField('requestKey')}` +
     `<p class="hint">When a slot is full you may wait for returned places. You will be offered them in order.</p><label>Places <input name="quantity" type="number" min="1" max="${a.rules.maxPerBooking}" value="1" data-number></label>` +
     `${field('Mobile number', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required')}<button type="submit">Join waitlist</button><p role="alert" data-form-error></p></form>`;
+  const wl = `/v1/public/temples/${encodeURIComponent(code)}/waitlist`;
+  const phoneAgain = field('Mobile number used', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"');
+  const waitFollow = '<p class="hint">Check your place with the mobile number you gave. When places are offered to you, take them before the offer ends; they then pass to the next devotee.</p>' +
+    publicForm('waitlist-status', wl + '/status', hiddenField('entry') + phoneAgain, 'Check my place', '[data-waitlisted]') +
+    publicForm('waitlist-accept', wl + '/accept', hiddenField('entry') + hiddenField('requestKey') + phoneAgain, 'Take the offered places', '[data-result]') +
+    publicForm('waitlist-leave', wl + '/leave', hiddenField('entry') + phoneAgain, 'Leave the waitlist', '[data-waitlisted]');
   const days = dates.map(d => d === a.date ? `<strong>${e(d)}</strong>` : `<a href="?date=${e(d)}">${e(d)}</a>`).join(' · ');
   return publicShell('Darshan and seva tickets', a.temple.name,
     pilot(a.rules.policy) + closures + `<p data-days>${days}</p>` +
     prices + `<section><h2>Slots on ${e(a.date)}</h2>${a.open ? table : '<p class="banner" data-closed>Online booking is not open at this temple right now. Please book at the counter.</p>'}</section>` +
     (a.open ? `<section><h2>Book</h2>${book}<div data-result hidden></div>${pay}${status}</section>` : '') +
-    `<section><h2>Waitlist for a full slot</h2>${waitlist}<div data-waitlisted hidden></div></section>` +
+    `<section><h2>Waitlist for a full slot</h2>${waitlist}<div data-waitlisted hidden></div>${waitFollow}</section>` +
     `<section><h2>Find my ticket</h2>${recover}<div data-recovered hidden></div></section>`);
+}
+
+// M03-04 / M14-01: public call-out display (token numbers and desks only), refreshed every 5 seconds.
+type Display = { temple: { registryCode: string; name: string }; area: string; day: string; priority: boolean; called: { number: string; desk: string; status: string }[];
+  waiting: { general: number; assisted: number; nextGeneral: string | null; nextAssisted: string | null } };
+export function queueDisplayPage(d: Display) {
+  const now = d.called[0];
+  const rows = d.called.map(c => `<tr data-called="${e(c.number)}"><td class="token">${e(c.number)}</td><td>${e(c.desk)}</td></tr>`).join('');
+  return publicShell(d.area === 'tickets' ? 'Ticket counter queue' : 'Amenity desks queue', d.temple.name,
+    (now ? `<p class="callout" data-now="${e(now.number)}">Now calling <strong>${e(now.number)}</strong> at ${e(now.desk)}</p>` : '<p class="callout" data-now="">No token called yet today.</p>') +
+    `<table data-callouts><thead><tr><th>Token</th><th>Desk</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<p data-waiting="${d.waiting.general}:${d.waiting.assisted}">Waiting: ${d.waiting.general} general${d.waiting.nextGeneral ? ' (next ' + e(d.waiting.nextGeneral) + ')' : ''}, ${d.waiting.assisted} assisted${d.waiting.nextAssisted ? ' (next ' + e(d.waiting.nextAssisted) + ')' : ''}.` +
+    (d.priority ? ' Assisted tokens (A-) are called first.' : '') + '</p><p class="note">The display shows token numbers only.</p>', 5);
 }

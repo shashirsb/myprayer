@@ -20,7 +20,7 @@ import { PUBLIC_ACTOR, devoteeCore, maskPhone, phonePattern } from './devotee-co
 import type { DevoteeOptions } from './devotee-core.ts';
 import { entitlementLabels } from './devotee-services-policy.ts';
 import type { DevoteeSettings } from './devotee-services-policy.ts';
-import type { TicketBooking } from './devotee-store.ts';
+import type { TicketBooking, TicketWaitlist } from './devotee-store.ts';
 import type { EvidenceInput } from './evidence.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
 import { Refusal, Retry, addDays, keyPattern, text, uuidPattern } from './hospitality-core.ts';
@@ -78,6 +78,10 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
   async function onlineUsed(reader: { find: HospitalityTx['find'] }, slotId: string, now: string) {
     return (await reader.find('ticketBookings', { slotId, live: true })).filter(b => b.channel === 'online' && (b.status !== 'awaiting_payment' || b.expiresAt > now))
       .reduce((s, b) => s + b.quantity, 0);
+  }
+  // M03-04: places offered to waitlisted devotees and not yet taken (their offer still running) are kept out of the online share.
+  async function offeredHeld(reader: { find: HospitalityTx['find'] }, slotId: string, now: string, except?: string) {
+    return (await reader.find('ticketWaitlist', { slotId, status: 'offered' })).filter(w => w.id !== except && (w.offer?.expiresAt ?? '') > now).reduce((s, w) => s + w.quantity, 0);
   }
   const lapsedOf = async (slot: Slot, now: string) => (await link().slots.dueHolds(now, 1000, slot.id)).reduce((s, h) => s + h.quantity, 0);
   const remainingOf = async (slot: Slot, now: string) => Math.max(0, slot.capacity - slot.held - (slot.booked ?? 0) + await lapsedOf(slot, now));
@@ -137,7 +141,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
   }
 
   // Shared by the public page and the assisted channel. `staff` is the operation of the helpdesk member for an assisted booking.
-  async function book(temple: TempleRecord, body: Record<string, unknown>, staff?: Operation) {
+  async function book(temple: TempleRecord, body: Record<string, unknown>, staff?: Operation, wl?: TicketWaitlist) {
     const t = link();
     const channel: 'online' | 'assisted' = staff ? 'assisted' : 'online';
     const action = staff ? 'ticketing.assisted.book' : 'ticketing.online.book';
@@ -185,8 +189,15 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
       if (fence) { if (!await tx.update('ticketQuotas', slot!.id, { version: fence.version }, { version: fence.version + 1, updatedAt: at })) throw new Retry(); }
       else if (await tx.insert('ticketQuotas', { key: slot!.id, institution: temple.id, version: 1, updatedAt: at }) === 'duplicate') throw new Retry();
       if (channel === 'online') {
-        const used = await onlineUsed(tx, slot!.id, at);
+        const used = await onlineUsed(tx, slot!.id, at) + await offeredHeld(tx, slot!.id, at, wl?.id);
         if (used + parsed.quantity! > onlineLimit(slot!, s.settings)) throw new Refusal('online_share_full', 409, { used, limit: onlineLimit(slot!, s.settings), asked: parsed.quantity! });
+      }
+      // M03-04: a booking taking up a waitlist offer closes the entry in the same transaction (the offer must still be running).
+      if (wl) {
+        const cur = await tx.get('ticketWaitlist', wl.id);
+        if (!cur || cur.status !== 'offered' || (cur.offer?.expiresAt ?? '') <= at) throw new Refusal('offer_expired', 409);
+        if (!await tx.update('ticketWaitlist', cur.id, { version: cur.version, status: 'offered' }, { status: 'booked', bookingId: id, version: cur.version + 1,
+          history: [...cur.history, entry(PUBLIC_ACTOR, at, 'booked', { booking: id })] }, ['open'])) throw new Retry();
       }
       const seq = await tx.nextNumber(temple.id, 'WEB');
       const b: TicketBooking = {
@@ -196,7 +207,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
         unitAmountMinor: tariff.amountMinor, amountMinor: tariff.amountMinor * parsed.paid!, status: 'reserving', live: true,
         contact: { digest: dc.digest('ticket-phone', phone), masked: maskPhone(phone) }, recovery: { failures: 0 },
         createdBy: staff?.actor.personId ?? PUBLIC_ACTOR, createdAt: at, expiresAt, retainUntil: addDays(slot!.date, s.settings.contactRetentionDays),
-        ...(staff ? { counter: staff.actor.assignment?.station ?? 'helpdesk' } : {}),
+        ...(staff ? { counter: staff.actor.assignment?.station ?? 'helpdesk' } : {}), ...(wl ? { waitlistId: wl.id } : {}),
         version: 1, history: [entry(staff?.actor.personId ?? PUBLIC_ACTOR, at, 'reserved')], policy: s.policy, ...synthetic,
       };
       if (await tx.insert('ticketBookings', b) === 'duplicate') throw new Retry();
@@ -261,9 +272,15 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
     return b;
   }
 
+  // M03-04: places a waitlist offer may take now (counter capacity left and online share left, other running offers excluded).
+  async function onlineFree(slot: Slot, at: string, except?: string) {
+    const s = await dc.templeSettings(slot.institution);
+    return Math.max(0, Math.min(await remainingOf(slot, at), onlineLimit(slot, s.settings) - await onlineUsed(store, slot.id, at) - await offeredHeld(store, slot.id, at, except)));
+  }
+
   return {
     ctx: dc,
-    refresh, view,
+    refresh, view, book, onlineFree,
     simulator: () => !!options.tickets?.bookings.simulatorEnabled && !options.production,
     // ---- Public (no session) ----
     // Open, eligible slots of one IST day with remaining places, the online places left (DS-1 share) and the free categories offered.
@@ -291,7 +308,7 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
         if (!e.eligible) continue;
         for (const slot of slots) {
           const remaining = await remainingOf(slot, at);
-          const online = Math.max(0, Math.min(remaining, onlineLimit(slot, s.settings) - await onlineUsed(store, slot.id, at)));
+          const online = Math.max(0, Math.min(remaining, onlineLimit(slot, s.settings) - await onlineUsed(store, slot.id, at) - await offeredHeld(store, slot.id, at)));
           out.push({ slot: slot.id, name: item.name, kind: item.kind, date: slot.date, start: slot.start, end: slot.end, remaining, onlineRemaining: online, amountMinor: e.tariff!.amountMinor });
         }
       }

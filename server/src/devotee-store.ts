@@ -55,3 +55,24 @@ export type TicketClosure = {
   applied: { complete: boolean; slots: string[]; holdsReleased: number; bookingsCancelled: number; refunds: { orderId: string; refundId?: string; error?: string }[]; reopenedSlots?: string[] };
   version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };
+
+// ---------------- M03-04 waitlist and queue tokens (src/ticket-waitlist.ts, src/queue-tokens.ts) ----------------
+// A devotee waiting for places in a full slot ({registry code}/WL/000001). When places return the first waiting entry (assisted entries
+// first while DS-5 assistedPriority is on, otherwise in joining order) is offered them for DS-5 offerMinutes; the offered places are kept out
+// of the online share until the offer is taken (a booking with `waitlistId`) or lapses (the next entry is offered). The mobile number is kept
+// only as a keyed digest, erased after `retainUntil` like a booking's.
+export type TicketWaitlist = {
+  id: string; institution: string; jurisdiction?: string; registryCode: string; number: string; seq: number; requestKey: string; fingerprint: string;
+  slotId: string; itemId: string; offeringName: string; slot: { date: string; start: string; end: string }; quantity: number;
+  contactDigest?: string; contactMasked?: string; contactErasedAt?: string; assisted: boolean; assistance?: string[];
+  status: 'waiting' | 'offered' | 'booked' | 'lapsed' | 'left' | 'closed'; open?: true; offer?: { at: string; expiresAt: string }; bookingId?: string;
+  createdBy: string; createdAt: string; retainUntil: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};
+// A counter queue token ({lane letter}-{001}) for one IST day and one service area (ticket counter, amenity desks). Called in order, the
+// assisted lane first while the area's priority rule is on (DS-5 for tickets, DS-12 for amenities); the public display shows the recent calls
+// by token number only.
+export type QueueToken = {
+  id: string; institution: string; jurisdiction?: string; area: 'tickets' | 'amenities'; day: string; lane: 'general' | 'assisted'; seq: number; number: string; requestKey: string;
+  status: 'waiting' | 'called' | 'served' | 'no_show' | 'cancelled'; open?: true; desk?: string; assistance?: string[];
+  issuedBy: string; issuedAt: string; calledBy?: string; calledAt?: string; closedBy?: string; closedAt?: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};

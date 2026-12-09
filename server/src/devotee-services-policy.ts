@@ -43,7 +43,7 @@ export type DevoteeSettings = {
   guestDocRetentionDays: number; guestDocMaxKb: number; guestDocRevealReason: boolean;                                                               // DS-9
   roomDepositRupees: number; depositDeductionApproval: boolean; linenSetsPerRoom: number; linenLossRupees: number;                                  // DS-10
   mealSponsorMinRupees: number; dispatchAckRequired: boolean; dispatchMaxPortions: number;                                                            // DS-11
-  amenityPublicTonsure: boolean; amenityPublicVehicle: boolean; calloutRecent: number; calloutShowsNames: boolean;                                   // DS-12
+  amenityPublicTonsure: boolean; amenityPublicVehicle: boolean; calloutRecent: number; calloutShowsNames: boolean; amenityAssistedPriority: boolean; // DS-12
 };
 type Spec = { label: string } & ({ type: 'int'; min: number; max: number } | { type: 'bool' } | { type: 'list'; options: [string, string][]; minItems: number });
 export type DevoteeRule = { id: string; title: string; rule: string; rationale: string; approver: string; parameters: Partial<Record<keyof DevoteeSettings, Spec>> };
@@ -60,7 +60,7 @@ export const devoteeDefaults: DevoteeSettings = {
   guestDocRetentionDays: 30, guestDocMaxKb: 2048, guestDocRevealReason: true,
   roomDepositRupees: 500, depositDeductionApproval: true, linenSetsPerRoom: 2, linenLossRupees: 200,
   mealSponsorMinRupees: 5000, dispatchAckRequired: true, dispatchMaxPortions: 5000,
-  amenityPublicTonsure: true, amenityPublicVehicle: true, calloutRecent: 8, calloutShowsNames: false,
+  amenityPublicTonsure: true, amenityPublicVehicle: true, calloutRecent: 8, calloutShowsNames: false, amenityAssistedPriority: true,
 };
 
 const commissioner = 'Commissioner, Hindu Religious Institutions and Charitable Endowments (or the officer the department names)';
@@ -139,11 +139,12 @@ export const devoteeRules: DevoteeRule[] = [
     parameters: { mealSponsorMinRupees: { label: 'Lowest meal sponsorship (rupees)', type: 'int', min: 1, max: 10000000 }, dispatchAckRequired: { label: 'Distribution points acknowledge', type: 'bool' },
       dispatchMaxPortions: { label: 'Portions per dispatch', type: 'int', min: 1, max: 100000 } } },
   { id: 'DS-12', title: 'Amenity pre-booking and call-out display',
-    rule: 'Devotees may pre-book tonsure appointments and vehicle services online from the same capacity as the counter. Tokens are called on a public display that shows token numbers only, never names or registration numbers.',
+    rule: 'Devotees may pre-book tonsure appointments and vehicle services online from the same capacity as the counter. Tokens are called on a public display that shows token numbers only, never names or registration numbers; assisted-lane tokens are called first where the rule says so.',
     rationale: 'Pre-booking spreads demand; a display without personal data respects privacy.',
     approver: temple,
     parameters: { amenityPublicTonsure: { label: 'Public tonsure pre-booking', type: 'bool' }, amenityPublicVehicle: { label: 'Public vehicle-service pre-booking', type: 'bool' },
-      calloutRecent: { label: 'Recent calls shown', type: 'int', min: 1, max: 30 }, calloutShowsNames: { label: 'Display shows names', type: 'bool' } } },
+      calloutRecent: { label: 'Recent calls shown', type: 'int', min: 1, max: 30 }, calloutShowsNames: { label: 'Display shows names', type: 'bool' },
+      amenityAssistedPriority: { label: 'Assisted-lane tokens called first at amenity desks', type: 'bool' } } },
 ];
 export const devoteeRuleIds = devoteeRules.map(r => r.id);
 export const devoteePending = devoteeRules.map(r => ({ id: r.id, rule: r.rule }));

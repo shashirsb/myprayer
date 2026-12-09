@@ -4,8 +4,8 @@
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { Panel } from './drawer.ts';
 import { localDay } from './ticketing.ts';
-import { ticketsPage } from './devotee-public.ts';
-import { closuresPage, devoteeHubPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
+import { queueDisplayPage, ticketsPage } from './devotee-public.ts';
+import { closuresPage, devoteeHubPage, queuePage, waitlistPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
 import { devoteeMinistryPanel, ministryRevisionsUrl } from './devotee-ministry-pages.ts';
 
 type Body = Record<string, unknown>;
@@ -15,14 +15,16 @@ export const devoteeUrl = '/temple/devotee';
 export const onlineBookingsUrl = devoteeUrl + '/tickets';
 export const revisionsUrl = devoteeUrl + '/revisions';
 export const closuresUrl = devoteeUrl + '/closures';
+export const waitlistUrl = devoteeUrl + '/waitlist';
+export const queueUrl = devoteeUrl + '/queue';
 
 const codeOf = (path: string, prefix: string) => decodeURIComponent(path.slice(prefix.length).split('/')[0]);
 const nextDays = (from: Date, n: number) => Array.from({ length: n }, (_, i) => localDay(new Date(from.getTime() + i * 86_400_000)));
 
 // Public GET: HTML pages (/temples/{code}/…) and JSON reads (/v1/public/temples/{code}/…). Null when the path is not ours.
 export async function devoteePublicGet(h: HospitalityServices, path: string, query: URLSearchParams): Promise<{ status: number; html?: string; json?: object } | null> {
-  const page = /^\/temples\/([^/]+)\/(tickets)$/.exec(path);
-  const api = /^\/v1\/public\/temples\/([^/]+)\/(tickets)$/.exec(path);
+  const page = /^\/temples\/([^/]+)\/(tickets|queue)$/.exec(path);
+  const api = /^\/v1\/public\/temples\/([^/]+)\/(tickets|queue)$/.exec(path);
   const m = page ?? api;
   if (!m) return null;
   const code = decodeURIComponent(m[1]);
@@ -32,6 +34,11 @@ export async function devoteePublicGet(h: HospitalityServices, path: string, que
     const a = await h.publicTickets.availability(code, date);
     if (!a) return { status: 404, json: { error: 'not_found' } };
     return page ? { status: 200, html: ticketsPage(a, nextDays(now, 7), h.publicTickets.simulator()) } : { status: 200, json: a };
+  }
+  if (m[2] === 'queue') {
+    const d = await h.queueTokens.display(code, query.get('area') ?? 'tickets');
+    if (!d) return { status: 404, json: { error: 'not_found' } };
+    return page ? { status: 200, html: queueDisplayPage(d) } : { status: 200, json: d };
   }
   return null;
 }
@@ -47,6 +54,12 @@ export async function devoteePublicPost(h: HospitalityServices, path: string, bo
     if (verb === 'status') return ok(200, await h.publicTickets.publicStatus(code, body));
     if (verb === 'recover') return ok(200, await h.publicTickets.recover(code, body));
   }
+  if (area === 'waitlist') {
+    if (verb === 'join') { const r = await h.ticketWaitlist.publicJoin(code, body); return ok(r.replayed ? 200 : 201, r); }
+    if (verb === 'status') return ok(200, await h.ticketWaitlist.publicStatus(code, body));
+    if (verb === 'leave') return ok(200, await h.ticketWaitlist.publicLeave(code, body));
+    if (verb === 'accept') { const r = await h.ticketWaitlist.publicAccept(code, body); return ok(r.replayed ? 200 : 201, r); }
+  }
   return null;
 }
 void codeOf;
@@ -56,6 +69,11 @@ type Handler = (h: HospitalityServices, session: string, body: Body) => Promise<
 export const devoteeRoutes: Record<string, Handler> = {
   // M03-04: assisted booking on a devotee's behalf.
   '/v1/ticketing/assisted/book': async (h, s, b) => { const r = await h.publicTickets.assistedBook(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: onlineBookingsUrl }); },
+  // M03-04: waitlist on a devotee's behalf, counter queue tokens.
+  '/v1/ticketing/waitlist/assisted': async (h, s, b) => { const r = await h.ticketWaitlist.assistedJoin(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: waitlistUrl }); },
+  '/v1/queue/tokens/issue': async (h, s, b) => { const r = await h.queueTokens.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: queueUrl + '?area=' + r.token.area }); },
+  '/v1/queue/tokens/call': async (h, s, b) => { const r = await h.queueTokens.callNext(s, b); return ok(200, { ...r, drawerUrl: queueUrl + '?area=' + r.token.area }); },
+  '/v1/queue/tokens/close': async (h, s, b) => { const r = await h.queueTokens.close(s, b); return ok(200, { ...r, drawerUrl: queueUrl + '?area=' + r.token.area }); },
   // M03-03: emergency closure.
   '/v1/ticketing/closures/propose': async (h, s, b) => { const r = await h.ticketClosures.propose(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: closuresUrl }); },
   '/v1/ticketing/closures/confirm': async (h, s, b) => ok(200, { ...await h.ticketClosures.confirm(s, b), drawerUrl: closuresUrl }),
@@ -73,6 +91,8 @@ export const devoteeRoutes: Record<string, Handler> = {
 export async function devoteeTemplePage(h: HospitalityServices, session: string, name: string, b: string | undefined, c: string | undefined, query: URLSearchParams): Promise<Panel | null> {
   if (!b) return devoteeHubPage(name);
   if (b === 'tickets' && !c) return onlineBookingsPage(name, await h.publicTickets.board(session, { day: query.get('day') }));
+  if (b === 'waitlist' && !c) return waitlistPage(name, await h.ticketWaitlist.board(session));
+  if (b === 'queue' && !c) return queuePage(name, await h.queueTokens.board(session, { area: query.get('area') }));
   if (b === 'closures' && !c) return closuresPage(name, await h.ticketClosures.templeView(session));
   if (b === 'revisions' && !c) return revisionsPage(name, await h.offeringRevisions.templeView(session));
   return null;
