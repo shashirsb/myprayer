@@ -91,6 +91,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/hospitality/accounts/refunds/pay': async (h, s, b) => ok(200, { ...(await h.accounts.payRefund(s, b)), drawerUrl: hospitalityAccountsUrl }),
   '/v1/hospitality/accounts/maps': async (h, s, b) => ok(201, { map: await h.accounts.proposeMap(s, b), drawerUrl: hospitalityAccountsUrl }),
   '/v1/hospitality/accounts/maps/decide': async (h, s, b) => ok(200, { map: await h.accounts.decideMap(s, b), drawerUrl: hospitalityAccountsUrl }),
+  '/v1/hospitality/accounts/reverse': async (h, s, b) => { const r = await h.accounts.reverseEntry(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: hospitalityAccountsUrl }); },
   '/v1/hospitality/accounts/exports': async (h, s, b) => { const r = await h.accounts.exportEntries(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: hospitalityAccountsUrl }); },
   // Guest ID (the response never carries the number except the explicit reveal)
   '/v1/accommodation/guest-id': async (h, s, b) => { const r = await h.guestIds.capture(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: bookingUrl(String(b.booking)) }); },

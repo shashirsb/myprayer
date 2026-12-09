@@ -156,15 +156,17 @@ export type ProviderSettlement = {
   expectedMinor: number; status: 'matched' | 'exception'; recordedBy: string; recordedAt: string; synthetic?: boolean;
 };
 export type AccountsException = {
-  id: string; institution: string; jurisdiction?: string; kind: 'settlement_mismatch' | 'late_capture' | 'refund_failed' | 'export_failed'; sourceId: string; amountMinor: number;
+  id: string; institution: string; jurisdiction?: string; kind: 'settlement_mismatch' | 'late_capture' | 'refund_failed' | 'export_failed' | 'export_rejected'; sourceId: string; amountMinor: number;
   status: 'open' | 'resolved'; raisedAt: string; raisedBy: string; detail: string; resolvedBy?: string; resolvedAt?: string; resolution?: string; pending?: true; synthetic?: boolean;
 };
 export type AccountsMap = {
   id: string; institution: string; jurisdiction?: string; version: number; accounts: Record<string, string>; destination: 'local-sandbox' | 'departmental';
   status: 'proposed' | 'approved' | 'rejected'; pending?: true; proposedBy: string; proposedAt: string; reason: string; decidedBy?: string; decidedAt?: string; decisionReason?: string; synthetic?: boolean;
 };
+// SH-02 (pre-GCP batch 2): `journal` names the journal exported (absent = the hospitality journal); 'rejected' = the destination refused the batch
+// on its content (not retried under the same key; corrected by reversal and a new export).
 export type AccountsExport = { id: string; institution: string; key: string; entryIds: string[]; totalMinor: number; mapVersion: number; destination: string;
-  status: 'sent' | 'failed'; destinationRef?: string; error?: string; by: string; at: string; synthetic?: boolean };
+  journal?: 'amenity' | 'institutional'; status: 'sent' | 'failed' | 'rejected'; destinationRef?: string; error?: string; by: string; at: string; synthetic?: boolean };
 
 // ---------------- Guest identity documents (src/guest-id.ts) ----------------
 export type GuestIdRecord = {

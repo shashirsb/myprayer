@@ -52,6 +52,8 @@ const people: Record<string, { personId: string; assignment: Assignment }> = {
   attendant3A: { personId: 'syn-attendant-3', assignment: at('cashier', A, 'syn-amenity-01') },
   parkingA: { personId: 'syn-parking-attendant', assignment: at('cashier', A, 'syn-parking-01') },
   accountantA: { personId: 'syn-accountant', assignment: assignmentFor('accountant', A) },
+  financeA: { personId: 'syn-finance-approver', assignment: assignmentFor('finance-approver', A) },
+  finance2A: { personId: 'syn-finance-approver-2', assignment: assignmentFor('finance-approver', A) },
   barberA: { personId: 'syn-barber', assignment: assignmentFor('ritual-worker', A) },
   barber2A: { personId: 'syn-barber-2', assignment: assignmentFor('ritual-worker', A) },
   officerB: { personId: 'syn-executive-officer', assignment: assignmentFor('executive-officer', B) },
@@ -241,6 +243,18 @@ await check('devotee SMS (pre-GCP batch 2, SH-03): one consent per number under 
   await services.rituals.deliver();
   assert.equal(sms.calls, before, 'nothing is sent after the withdrawal');
   assert.equal(await db.collection(C.ritualNotifications).countDocuments({ consentKey: consents[0].key, status: 'failed', lastError: 'unsubscribed' }), 4);
+});
+await check('journal reversals (pre-GCP batch 2, SH-02): concurrent reversals of one fee post one contra entry; the journal stays balanced', async () => {
+  const [fee] = await db.collection(C.amenityJournal).find({ institution: A.institution, kind: 'vehicle_service_fee' }).limit(1).toArray();
+  assert.ok(fee, 'a fee entry from the vehicle-service checks');
+  const runs = settle(await Promise.allSettled(['financeA', 'finance2A', 'financeA', 'finance2A'].map(who => services.accounts.reverseEntry(who, { journal: 'amenity', entry: fee.id, reason: 'Keyed twice (synthetic)' }))));
+  assert.equal(runs.ok.filter(r => !r.replayed).length, 1, JSON.stringify(runs.errors));
+  assert.ok(runs.errors.length === 0, JSON.stringify(runs.errors));
+  assert.equal(await db.collection(C.amenityJournal).countDocuments({ institution: A.institution, sourceKey: 'reversal|' + fee.sourceKey }), 1);
+  const all = await db.collection(C.amenityJournal).find({ institution: A.institution }).toArray();
+  const dr = all.flatMap(e => e.lines).reduce((t, l) => t + l.debitMinor, 0), cr = all.flatMap(e => e.lines).reduce((t, l) => t + l.creditMinor, 0);
+  assert.equal(dr, cr);
+  await refused(services.accounts.reverseEntry('parkingA', { journal: 'amenity', entry: fee.id, reason: 'Not mine to reverse' }), 'self_review_refused');
 });
 await check('routes: one current published revision per code under concurrent publication', async () => {
   const r1 = (await ops.routes.draft('officerA', { requestKey: key('art'), code: 'PADA-1', kind: 'walking', name: 'Padayatra', from: 'River', to: 'Gate' })).route;
