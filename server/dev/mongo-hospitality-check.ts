@@ -268,15 +268,26 @@ await check('room readiness on MongoDB: one registered room; after check-out con
   const night = await db.collection(hospitalityCollections.nights).findOne({ roomTypeId: one.id, date: today });
   assert.equal(night!.booked, 1);
   await acc.checkIn('deskA', { booking: race.ok[0].booking.id });
-  // Two rooms, one faulted while four same-day bookings race: exactly one booking (the fault bumps the room type's version).
+  // Two rooms, one faulted while four same-day bookings race (the fault bumps the room type's version, so they serialize). The outcome
+  // depends on commit order, read from the evidence chain (seq is the commit order): a booking committed before the fault was sold
+  // against two ready rooms; after the fault only one room is ready. So bookings committed after the fault never exceed the ready rooms
+  // left (1 minus those already sold), and the total never exceeds the two units. With the fault first, exactly one booking is made.
+  // (Before 2026-12-09 this asserted exactly one booking, which failed intermittently on MongoDB 7 when two bookings committed before the fault.)
   const two = await acc.createRoomType('officerA', { facility: facility.id, code: 'RR-2', name: 'Twin cell', units: 2, maxGuests: 1, charge: 'free' });
   const r21 = await services.housekeeping.registerRoom('officerA', { roomType: two.id, label: 'R21' });
   await services.housekeeping.registerRoom('officerA', { roomType: two.id, label: 'R22' });
   const [fault, ...books] = await Promise.allSettled([services.housekeeping.reportFault('housekeeperA', { room: r21.id, note: 'Broken latch on door' }),
     ...Array.from({ length: 4 }, () => acc.book('deskA', { ...req(key('acm')), roomType: two.id }))]);
   assert.equal(fault.status, 'fulfilled');
-  const made = settle(books as PromiseSettledResult<unknown>[]);
-  assert.equal(made.ok.length, 1, JSON.stringify(made.errors));
+  const made = settle(books as PromiseSettledResult<{ booking: { id: string } }>[]);
+  assert.ok(made.errors.every(e => e === 'no_availability' || e === 'rooms_not_ready'), JSON.stringify(made.errors));
+  const seqOf = async (filter: object) => (await db.collection('staff_evidence').findOne({ ...filter, outcome: 'allowed' }))!.seq as number;
+  const faultSeq = await seqOf({ action: 'housekeeping.room.fault', record: r21.id });
+  const bookedSeq = await Promise.all(made.ok.map(b => seqOf({ action: 'accommodation.booking.create', record: b.booking.id })));
+  const before = bookedSeq.filter(s => s < faultSeq).length, after = bookedSeq.filter(s => s > faultSeq).length;
+  assert.ok(made.ok.length >= 1 && before + after <= 2 && after <= Math.max(0, 1 - before), JSON.stringify({ faultSeq, bookedSeq, errors: made.errors }));
+  const twoNight = await db.collection(hospitalityCollections.nights).findOne({ roomTypeId: two.id, date: today });
+  assert.equal(twoNight!.booked, made.ok.length, 'counter matches bookings');
 });
 await check('kitchen: concurrent batches drawing on one lot never overdraw it; serving draws batches inside the coupon transaction', async () => {
   const rice = await services.kitchen.createIngredient('kitchenA', { code: 'RICE-M', name: 'Rice', unit: 'g' });

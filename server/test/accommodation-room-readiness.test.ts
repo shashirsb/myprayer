@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hospitalityWorld } from './hospitality-world.ts';
+import { addDays } from '../src/hospitality-core.ts';
 
 type World = Awaited<ReturnType<typeof hospitalityWorld>>;
 type T = 'a' | 'b';
@@ -183,4 +184,73 @@ test('room readiness: Temple B is isolated; its dirty room does not affect Templ
   assert.equal((await w.h.hospitalityStore.get('rooms', b.room.id))!.status, 'dirty');
   await w.ok(w.book('a', a.roomType.id, { guests: 1 }));
   assert.equal((await w.book('a', a.roomType.id, { guests: 1 })).json().error, 'no_availability');
+});
+
+// M06-04 (Pre-GCP batch 1, 2026-12-09): the readiness gate under concurrency at every housekeeping stage, across IST midnight, at fixed
+// instants. Check-out (early, releasing tonight) races same-day bookings and availability reads; inspection-pass races bookings; the Ready
+// release races bookings. No same-day booking is ever accepted before the authorized release, and exactly one after it.
+test('M06-04 fixed instants: check-out, inspection and release each race same-day bookings across IST midnight; nothing sells before release', async () => {
+  const ist = (local: string) => Date.parse(local + '+05:30');
+  const w = await hospitalityWorld({ startAt: ist('2027-01-10T23:40:00') });
+  const { h } = w;
+  assert.equal(w.today, '2027-01-10');
+  const { roomType, room } = await oneRoom(w, 'a');
+  // A two-night stay from tonight, checked in at 23:45 IST.
+  const stay = (await w.ok(w.book('a', roomType.id, { guests: 1, checkOut: w.day(2), requestKey: 'm0604-stay' }))).booking;
+  h.freeze(ist('2027-01-10T23:45:00'));
+  await w.ok(h.request('/v1/accommodation/bookings/check-in', w.desk.a, { booking: stay.id }), 200);
+  const sameDay = (date: string, key: string) => w.book('a', roomType.id, { guests: 1, checkIn: date, checkOut: addDays(date, 1), requestKey: key, guest });
+  const tonight = async (date: string) => (await available(w, 'a', roomType, date));
+
+  // 23:55 IST: an early check-out (releasing 10 and 11 January) races six same-day bookings and two availability reads.
+  h.freeze(ist('2027-01-10T23:55:00'));
+  const [out, ...rest] = await Promise.all([
+    h.request('/v1/accommodation/bookings/check-out', w.desk.a, { booking: stay.id }),
+    ...Array.from({ length: 6 }, (_, i) => sameDay('2027-01-10', 'm0604-co-' + i)),
+  ]);
+  assert.equal(out.status, 200, out.text);
+  assert.ok(rest.every(r => r.status === 409 && ['no_availability', 'rooms_not_ready'].includes(r.json().error)),
+    'each racing booking is refused as full (before check-out) or not ready (after): ' + rest.map(r => r.status + ':' + r.json().error).join(' '));
+  assert.equal((await h.hospitalityStore.get('rooms', room.id))!.status, 'dirty');
+  assert.deepEqual(await tonight('2027-01-10'), { publicCount: 0, staff: 0 });
+
+  // 00:00:00 IST, 11 January: a new IST day. The released night counts are free, but the room is still dirty: same-day sales stay refused.
+  h.freeze(ist('2027-01-11T00:00:00'));
+  const night11 = (await h.hospitalityStore.find('nights', { roomTypeId: roomType.id })).find(n => n.date === '2027-01-11')!;
+  assert.deepEqual([night11.booked, night11.blocked], [0, 0], 'check-out released 11 January from the counters');
+  const afterMidnight = await Promise.all(Array.from({ length: 4 }, (_, i) => sameDay('2027-01-11', 'm0604-mid-' + i)));
+  assert.deepEqual([...new Set(afterMidnight.map(r => r.json().error))], ['rooms_not_ready']);
+  assert.deepEqual(await tonight('2027-01-11'), { publicCount: 0, staff: 0 });
+  assert.deepEqual(await tonight('2027-01-12'), { publicCount: 1, staff: 1 }, 'future nights keep counter availability');
+
+  // Housekeeping: cleaning and completion; inspection pass races four bookings (none may succeed: passed is not Ready).
+  const [task] = await h.hospitalityStore.find('tasks', { roomId: room.id });
+  for (const step of ['assign', 'start', 'complete']) await w.ok(h.request('/v1/housekeeping/tasks/' + step, w.housekeeper, { task: task.id }), 200);
+  const [inspected, ...duringInspection] = await Promise.all([
+    h.request('/v1/housekeeping/tasks/inspect', w.supervisor, { task: task.id, result: 'pass', note: 'Clean' }),
+    ...Array.from({ length: 4 }, (_, i) => sameDay('2027-01-11', 'm0604-insp-' + i)),
+  ]);
+  assert.equal(inspected.status, 200, inspected.text);
+  assert.deepEqual([...new Set(duringInspection.map(r => r.json().error))], ['rooms_not_ready']);
+  assert.equal((await h.hospitalityStore.get('rooms', room.id))!.status, 'inspection');
+
+  // 00:20 IST: the authorized Ready release races six bookings: exactly one booking overall, never two, and only once the room is Ready.
+  h.freeze(ist('2027-01-11T00:20:00'));
+  const [released, ...duringRelease] = await Promise.all([
+    h.request('/v1/housekeeping/rooms/release', w.supervisor, { room: room.id }),
+    ...Array.from({ length: 6 }, (_, i) => sameDay('2027-01-11', 'm0604-rel-' + i)),
+  ]);
+  assert.equal(released.status, 200, released.text);
+  const won = duringRelease.filter(r => r.status === 201);
+  assert.ok(won.length <= 1, duringRelease.map(r => r.status + ':' + (r.json().error ?? '')).join(' '));
+  assert.ok(duringRelease.every(r => r.status === 201 || ['rooms_not_ready', 'no_availability'].includes(r.json().error)));
+  const after = won.length ? won[0].json().booking : (await w.ok(sameDay('2027-01-11', 'm0604-after-release'))).booking;
+  assert.equal((await sameDay('2027-01-11', 'm0604-late')).json().error, 'no_availability');
+  const live = (await h.hospitalityStore.find('bookings', { roomTypeId: roomType.id })).filter(b => b.status === 'confirmed' && b.checkIn === '2027-01-11');
+  assert.deepEqual(live.map(b => b.id), [after.id]);
+  const checked = await w.ok(h.request('/v1/accommodation/bookings/check-in', w.desk.a, { booking: after.id }), 200);
+  assert.deepEqual(checked.booking.checkedIn.roomLabels, ['101']);
+  const events = await w.h.events();
+  assert.equal(events.filter(e => e.action === 'housekeeping.room.release' && e.outcome === 'allowed').length, 1);
+  assert.ok(events.filter(e => e.action === 'accommodation.booking.create' && e.outcome === 'denied').length >= 14, 'every refusal is evidenced');
 });
