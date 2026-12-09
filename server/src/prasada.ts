@@ -11,6 +11,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import { Refusal, Retry, addDays, codePattern, daysBetween, hospitalityCore, istInstant, keyPattern, text, timePattern, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
+import type { TempleRecord } from './registry.ts';
 import type { FundAccess, Operation } from './fund-core.ts';
 import type { Coupon, HistoryEntry, HospitalityStore, Offering, ServiceSlot } from './hospitality-store.ts';
 import { istDay, shiftOf } from './settlement.ts';
@@ -38,7 +39,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
     return { coupon: coupon!, place: placeOf(coupon!) };
   }
 
-  return {
+  const api = {
     core,
 
     // ---- Configuration: offerings (slot.configure), service slots (slot.configure or meal.stock.record), stock/capacity (meal.stock.record). ----
@@ -123,6 +124,15 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
     async issue(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'prasada.coupon.issue');
       const { temple, place } = await ownTemple(op, P.coupon.issue);
+      return issueAs(op, temple, place, body);
+    },
+    // Pre-GCP batch 6 (M06-01): a devotee's own meal or prasada coupon from the public page (src/public-stays.ts authorizes it and supplies an
+    // anonymous public actor). Same slots, limits and rates; a paid coupon is always paid online.
+    issuePublic: (op: Operation, temple: TempleRecord, body: Record<string, unknown>) => issueAs(op, temple, { id: temple.id, jurisdiction: temple.jurisdiction }, body, true),
+  };
+  async function issueAs(op: Operation, temple: TempleRecord, place: { id: string; jurisdiction?: string }, body: Record<string, unknown>, pub = false) {
+      const event = (o: Operation, outcome: Parameters<typeof core.event>[1], pl: Parameters<typeof core.event>[2], record?: string, detail?: Parameters<typeof core.event>[4]) =>
+        ({ ...core.event(o, outcome, pl, record, detail), ...(pub ? { actorType: 'anonymous' as const } : {}) });
       const slot = typeof body.slot === 'string' && uuidPattern.test(body.slot) ? await store.get('slots', body.slot) : null;
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
       const quantity = Number(body.quantity);
@@ -152,10 +162,10 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         if (offering.charge === 'paid' && !rate) throw new Refusal('rate_not_approved', 409, { date: fresh.date });
         const unitAmountMinor = rate?.amountMinor ?? 0, amountMinor = unitAmountMinor * quantity;
         // Online: the places are held while the provider collects (released if the order expires); offline: recorded at the counter now.
-        const online = rawPayment.mode === 'online';
+        const online = pub ? amountMinor > 0 : rawPayment.mode === 'online';
         if (online && !options.onlinePayments) throw new Refusal('online_payment_not_enabled', 409);
         if (online && !amountMinor) throw new Refusal('payment_not_expected', 400);
-        const payment = online ? null : core.parsePayment(body, policy.prasada.paymentModes, amountMinor);
+        const payment = online ? null : core.parsePayment(pub ? {} : body, policy.prasada.paymentModes, amountMinor);
         if (payment && 'invalid' in payment) throw new Refusal(payment.invalid, payment.invalid === 'charge_changed' ? 409 : 400, { field: payment.invalid, amountMinor });
         if (!await tx.update('slots', fresh.id, { version: fresh.version }, { allocated: fresh.allocated + quantity, version: fresh.version + 1 })) throw new Retry();
         const series = 'PRS-' + today.slice(0, 4);
@@ -183,7 +193,9 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
           ...(station ? { counter: station } : {}), shift: shiftOf(op.actor.assignment?.shift, now), businessDay: today, policy: policy.version }));
         return { coupon, replayed: false };
       });
-    },
+  }
+  return {
+    ...api,
     async coupon(session: string, ref: string) {
       const op = await operation(session, 'prasada.coupon.read');
       const { coupon, place } = await couponIn(op, ref, readPermissions, readAs(op));
@@ -278,7 +290,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       const [slots, offerings] = await Promise.all([store.find('slots', { institution: temple.id, date, status: 'open' }, 500), store.find('offerings', { institution: temple.id, status: 'active' }, 500)]);
       return { temple: { name: temple.name, registryCode: code }, date, slots: (await Promise.all(slots.filter(s => offerings.some(o => o.id === s.offeringId)).map(async s => {
         const o = offerings.find(x => x.id === s.offeringId)!;
-        return { offering: o.name, kind: o.kind, unit: o.unit, charge: o.charge, priceMinor: o.charge === 'paid' ? (await core.rateOn(store, o.id, date))?.amountMinor ?? null : 0,
+        return { slot: s.id, offering: o.name, kind: o.kind, unit: o.unit, charge: o.charge, priceMinor: o.charge === 'paid' ? (await core.rateOn(store, o.id, date))?.amountMinor ?? null : 0,
           window: s.start + '–' + s.end, remaining: Math.max(s.capacity - s.allocated, 0), perCouponLimit: Math.min(o.perReservationLimit, policy.prasada.maxPerCoupon) };
       }))).sort((a, b) => a.window.localeCompare(b.window)) };
     },

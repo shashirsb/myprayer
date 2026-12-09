@@ -13,7 +13,7 @@ import type { InstAffiliate, InstAnimal, InstApplication, InstCard, InstCourse, 
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
 // Module 19 (Institutional Extensions) adds six opt-in capabilities on the same gate: 'mantapa', 'publications', 'education', 'goshala', 'scholarships'
 // and 'affiliates'; production activation needs every IN rule decided by the department.
-import type { DonationPrint, Endowment, GivingIntent, GivingPledge, Sponsorship, OfferingReReview, OfferingRevision, QueueToken, ReceiptTemplate, TicketBooking, TicketClosure, TicketQuota, TicketWaitlist } from './devotee-store.ts';
+import type { DonationPrint, Endowment, PublicStay, GivingIntent, GivingPledge, Sponsorship, OfferingReReview, OfferingRevision, QueueToken, ReceiptTemplate, TicketBooking, TicketClosure, TicketQuota, TicketWaitlist } from './devotee-store.ts';
 export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
@@ -418,7 +418,7 @@ export type RitualNotification = {
   occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
   // Module 12 (sanitation) shares this notification store and its delivery adapter: `module` marks its notifications (ritual ones have none),
   // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
-  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight' | 'amenities' | 'rituals'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight' | 'amenities' | 'rituals' | 'devotee'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
   // A devotee SMS (SH-03) names the consent it relies on; delivery checks it again just before sending and never sends after a withdrawal.
   consentKey?: string;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
@@ -982,7 +982,7 @@ export type Kinds = {
   instCards: InstCard; instJournal: HospitalityJournalEntry;
   counterTills: CounterTill; storeMovements: StoreMovement;
   // Pre-GCP batch 6 (src/devotee-store.ts).
-  ticketBookings: TicketBooking; ticketQuotas: TicketQuota; offeringRevisions: OfferingRevision; offeringReReviews: OfferingReReview; ticketClosures: TicketClosure; ticketWaitlist: TicketWaitlist; queueTokens: QueueToken; receiptTemplates: ReceiptTemplate; givingIntents: GivingIntent; givingPledges: GivingPledge; endowments: Endowment; sponsorships: Sponsorship; donationPrints: DonationPrint;
+  ticketBookings: TicketBooking; ticketQuotas: TicketQuota; offeringRevisions: OfferingRevision; offeringReReviews: OfferingReReview; ticketClosures: TicketClosure; ticketWaitlist: TicketWaitlist; queueTokens: QueueToken; receiptTemplates: ReceiptTemplate; givingIntents: GivingIntent; givingPledges: GivingPledge; endowments: Endowment; sponsorships: Sponsorship; donationPrints: DonationPrint; publicStays: PublicStay;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1008,7 +1008,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
   counterTills: 'id', storeMovements: 'id',
-  ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id',
+  ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1185,6 +1185,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   endowments: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   sponsorships: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'kind', 'on', 'live']],
   donationPrints: [['id'], ['institution', 'requestKey'], ['receiptId', 'copy']],
+  publicStays: [['id'], ['targetId']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

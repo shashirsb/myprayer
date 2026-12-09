@@ -103,3 +103,39 @@ export function givingPage(g: GivingInfo) {
     `<section><h2>Pledge in monthly parts</h2>${pledge}<div data-pledged hidden></div>${pledgePay}</section>` + (sponsor ? `<section><h2>Sponsor</h2>${sponsor}</section>` : '')
     : '<p class="banner" data-closed>Online giving is not open at this temple right now. Please give at the counter.</p>'));
 }
+
+type StaysInfo = { temple: { registryCode: string; name: string };
+  rooms: { from: string; roomTypes: { id: string; name: string; facility: string; maxGuests: number; charge: string; rateMinor: number | null; nights: { date: string; available: number }[] }[] } | null;
+  meals: { date: string; slots: { slot: string; offering: string; unit: string; charge: string; priceMinor: number | null; window: string; remaining: number; perCouponLimit: number }[] } | null;
+  rules: { maxNights: number; maxRooms: number; maxCoupons: number; notices: boolean; policy: string }; simulator: boolean };
+
+// M06-01: the temple's public stay and prasada page: room availability for seven nights, room booking, prasada coupons for a day, simulated
+// payment and status (booking id kept in the page; status needs the same mobile number).
+export function staysPage(s: StaysInfo) {
+  const base = `/v1/public/temples/${encodeURIComponent(s.temple.registryCode)}/stays`;
+  const phone = field('Mobile number', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"');
+  const consent = s.rules.notices ? '<p class="check"><label><input type="checkbox" name="consent"> Send me an SMS when it is confirmed (you can unsubscribe any time)</label></p>' : '';
+  const pay = (kind: 'booking' | 'coupon', result: string) => (s.simulator ? publicForm('stays-pay-' + kind, base + '/pay', hiddenField(kind) + phone + '<p class="hint">Local payment simulator (no money moves).</p>', 'Pay (simulated)', result) : '') +
+    publicForm('stays-status-' + kind, base + '/status', hiddenField(kind) + phone, 'Refresh status', result);
+  let rooms = '<p class="banner" data-rooms-closed>Online room booking is not open at this temple. Please book at the front desk.</p>';
+  if (s.rooms) {
+    const days = s.rooms.roomTypes[0]?.nights.map(n => n.date) ?? [];
+    const grid = `<table data-rooms><thead><tr><th>Room type</th><th>Per night</th>${days.map(d => `<th>${e(d.slice(5))}</th>`).join('')}</tr></thead><tbody>` +
+      s.rooms.roomTypes.map(t => `<tr data-room-type="${e(t.name)}"><td>${e(t.name)}<br><span class="muted">${e(t.facility)}, up to ${t.maxGuests} guests</span></td><td>${t.charge === 'free' ? 'Free' : t.rateMinor === null ? 'Not available' : money(t.rateMinor)}</td>` +
+        t.nights.map(n => `<td>${n.available}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
+    const form = publicForm('stays-room', base + '/book-room', hiddenField('requestKey') +
+      `<label>Room type <select name="roomType">${s.rooms.roomTypes.map(t => `<option value="${e(t.id)}">${e(t.name)}</option>`).join('')}</select></label>` +
+      field('Check-in', 'checkIn', `type="date" required min="${e(s.rooms.from)}"`) + field('Check-out', 'checkOut', 'type="date" required') +
+      field(`Rooms (up to ${s.rules.maxRooms})`, 'rooms', `type="number" min="1" max="${s.rules.maxRooms}" value="1" data-number`) + field('Guests', 'guests', 'type="number" min="1" value="1" data-number') +
+      field('Guest name', 'name', 'required maxlength="80" autocomplete="name"') + phone + consent, 'Book the room', '[data-room-result]');
+    rooms = grid + `<p class="hint">Up to ${s.rules.maxNights} nights. Please bring a photo identity at check-in.</p>` + form + '<div data-room-result hidden></div>' + pay('booking', '[data-room-result]');
+  }
+  let meals = '<p class="banner" data-meals-closed>Online prasada coupons are not available at this temple today.</p>';
+  if (s.meals && s.meals.slots.length) {
+    const form = publicForm('stays-meal', base + '/book-meal', hiddenField('requestKey') +
+      `<label>Prasada <select name="slot">${s.meals.slots.map(m => `<option value="${e(m.slot)}" data-meal="${e(m.offering)}">${e(m.offering + ' ' + m.window + ' (' + m.remaining + ' left, ' + (m.charge === 'free' ? 'free' : m.priceMinor === null ? 'not available' : money(m.priceMinor) + ' each') + ')')}</option>`).join('')}</select></label>` +
+      field(`Quantity (up to ${s.rules.maxCoupons})`, 'quantity', `type="number" min="1" max="${s.rules.maxCoupons}" value="1" required data-number`) + phone + consent, 'Get the coupon', '[data-meal-result]');
+    meals = `<p class="hint">For ${e(s.meals.date)}.</p>` + form + '<div data-meal-result hidden></div>' + pay('coupon', '[data-meal-result]');
+  }
+  return publicShell('Stay and prasada', s.temple.name, pilot(s.rules.policy) + `<section><h2>Rooms</h2>${rooms}</section><section><h2>Prasada coupons</h2>${meals}</section>`);
+}

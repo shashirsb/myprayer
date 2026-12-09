@@ -128,3 +128,8 @@ export type DonationPrint = {
   counterId: string; printerId: string; status: 'sending' | 'printed' | 'failed_no_paper' | 'uncertain'; layoutVersion?: string; bytes?: number; sha256?: string;
   attempts: { n: number; outcome: string; at: string; error?: string }[]; createdBy: string; createdAt: string; updatedAt: string; version: number; synthetic?: boolean;
 };
+
+// ---------------- M06-01 public room and meal booking (src/public-stays.ts) ----------------
+// Marks a room booking or prasada coupon a devotee made on the public page (the booking or coupon itself is the module's own record), with
+// the devotee's SMS consent key when given; `notified` once the confirmation notice was queued (one per booking, dedupe by key).
+export type PublicStay = { id: string; institution: string; jurisdiction?: string; kind: 'booking' | 'coupon'; targetId: string; number: string; phoneKey: string; consentKey?: string; notified?: string; createdAt: string; synthetic?: boolean };

@@ -4,7 +4,7 @@
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { Panel } from './drawer.ts';
 import { localDay } from './ticketing.ts';
-import { givingPage, queueDisplayPage, ticketsPage } from './devotee-public.ts';
+import { givingPage, queueDisplayPage, staysPage, ticketsPage } from './devotee-public.ts';
 import { closuresPage, devoteeHubPage, donationPrintPage, givingStaffPage, templatePage, templatesPage, queuePage, waitlistPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
 import { devoteeMinistryPanel, ministryRevisionsUrl } from './devotee-ministry-pages.ts';
 
@@ -24,8 +24,8 @@ const nextDays = (from: Date, n: number) => Array.from({ length: n }, (_, i) => 
 
 // Public GET: HTML pages (/temples/{code}/…) and JSON reads (/v1/public/temples/{code}/…). Null when the path is not ours.
 export async function devoteePublicGet(h: HospitalityServices, path: string, query: URLSearchParams): Promise<{ status: number; html?: string; json?: object } | null> {
-  const page = /^\/temples\/([^/]+)\/(tickets|queue|giving)$/.exec(path);
-  const api = /^\/v1\/public\/temples\/([^/]+)\/(tickets|queue|giving)$/.exec(path);
+  const page = /^\/temples\/([^/]+)\/(tickets|queue|giving|stays)$/.exec(path);
+  const api = /^\/v1\/public\/temples\/([^/]+)\/(tickets|queue|giving|stays)$/.exec(path);
   const m = page ?? api;
   if (!m) return null;
   const code = decodeURIComponent(m[1]);
@@ -40,6 +40,11 @@ export async function devoteePublicGet(h: HospitalityServices, path: string, que
     const g = await h.onlineGiving.publicInfo(code);
     if (!g) return { status: 404, json: { error: 'not_found' } };
     return page ? { status: 200, html: givingPage(g) } : { status: 200, json: g };
+  }
+  if (m[2] === 'stays') {
+    const st = await h.publicStays.info(code, query.get('from'));
+    if (!st) return { status: 404, json: { error: 'not_found' } };
+    return page ? { status: 200, html: staysPage(st) } : { status: 200, json: st };
   }
   if (m[2] === 'queue') {
     const d = await h.queueTokens.display(code, query.get('area') ?? 'tickets');
@@ -67,6 +72,12 @@ export async function devoteePublicPost(h: HospitalityServices, path: string, bo
     if (verb === 'pledge') { const r = await h.onlineGiving.pledge(code, body); return ok(r.replayed ? 200 : 201, r); }
     if (verb === 'pledge-pay') { const r = await h.onlineGiving.pledgePay(code, body); return ok(r.replayed ? 200 : 201, r); }
     if (verb === 'sponsor') { const r = await h.onlineGiving.sponsor(code, body); return ok(r.replayed ? 200 : 201, r); }
+  }
+  if (area === 'stays') {
+    if (verb === 'book-room') { const r = await h.publicStays.bookRoom(code, body); return ok(r.replayed ? 200 : 201, r); }
+    if (verb === 'book-meal') { const r = await h.publicStays.bookMeal(code, body); return ok(r.replayed ? 200 : 201, r); }
+    if (verb === 'pay') return ok(200, await h.publicStays.pay(code, body));
+    if (verb === 'status') return ok(200, await h.publicStays.status(code, body));
   }
   if (area === 'waitlist') {
     if (verb === 'join') { const r = await h.ticketWaitlist.publicJoin(code, body); return ok(r.replayed ? 200 : 201, r); }
