@@ -1189,6 +1189,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.method === 'GET' && hospitality && (path?.startsWith('/v1/estate/') || path?.startsWith('/v1/grievances/support'))) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
         const v = await estateReads(hospitality, session, path!, q) ?? await supportReads(hospitality, session, path!, q);
+        if (v && '__file' in v) {
+          // Attachments and approved exports: served as a download, never rendered by the browser.
+          const f = (v as { __file: { name: string; contentType: string; content: Buffer } }).__file;
+          res.writeHead(200, { 'Content-Type': f.contentType, 'Content-Length': f.content.length, 'Content-Disposition': `attachment; filename="${f.name.replace(/[^A-Za-z0-9._-]/g, '_')}"`,
+            'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cache-Control': 'no-store' });
+          return res.end(f.content);
+        }
         if (v) return respond(res, 200, v);
       }
       if (req.method === 'GET' && hospitality && (path === '/v1/estate' || path === '/v1/estate/property' || path === '/v1/estate/lease' || path === '/v1/estate/demand'

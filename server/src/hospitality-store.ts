@@ -337,7 +337,9 @@ export type GrievanceAssignee = { personId: string; role: string; assignmentId: 
 export type GrievanceCase = {
   id: string; institution: string; jurisdiction?: string; registryCode: string; templeName: string; number: string; seq: number; requestKey: string; fingerprint: string;
   channel: string; language: 'kn' | 'en'; category: string; description: string;
-  devotee: { name?: string; contact?: { kind: 'phone' | 'email'; value: string } }; contactErasedAt?: string;
+  devotee: { name?: string; contact?: { kind: 'phone' | 'email'; value: string }; smsUpdates?: boolean }; contactErasedAt?: string;
+  // Pre-GCP batch 5 (M10-02): an appeal reopens the case; the deadline then runs from reopenedAt and earlier deciding officers are excluded.
+  reopenedAt?: string; appeals?: number; excludedOfficers?: string[];
   status: GrievanceStatus; priority: 'urgent' | 'high' | 'normal'; receivedAt: string; receivedBy: string; receivedRole?: string; responseDueAt: string;
   triage?: { by: string; role: string; at: string; category: string; priority: string };
   assignee?: GrievanceAssignee; previousAssignees: (GrievanceAssignee & { until: string })[];

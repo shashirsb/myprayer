@@ -117,6 +117,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   });
   const grievances = makeGrievances(store, access, base);
   const notices = options.devoteeNotices ?? makeDevoteeNotices(store, options.grievanceKey, options.clock ?? (() => new Date()));
+  const support = makeGrievanceSupport(store, access, { ...base, notices, grievances });
   const rituals = makeRituals(store, access, { ...base, bookings: options.ritualBookings, delivery: options.ritualDelivery, notices: options.ritualDelivery ? notices : undefined });
   // Module 12: cleanliness and sanitation (areas, checklist versions, rounds, inspections, corrective actions, reinspection, escalation).
   const sanitation = makeSanitation(store, access, { ...base, delivery: options.ritualDelivery, payout: options.sanitationPayout });
@@ -170,7 +171,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     estateLifecycle: makeEstateLifecycle(store, access, base),
     estateRevenue: makeEstateRevenue(store, access, { ...base, receiptKey: options.grievanceKey }),
     // Pre-GCP batch 5 (M10-01 … M10-04): lost property and persons, attachments, appeals, feedback, exports, abuse controls, helpline/IVR, OTP, notices.
-    support: makeGrievanceSupport(store, access, { ...base, notices, grievances }),
+    support,
     // Module 10: devotee complaints, triage and assignment, responses and resolution, Ministry overdue oversight (src/grievances.ts).
     grievances,
     // Module 11: seva occurrences, temple blackout dates, priest assignment and fulfilment (src/rituals.ts).
@@ -197,6 +198,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const expired = payments ? await payments.expireDue() : null;
       const purged = await guestIds.purgeDue();
       const grievanceContactsErased = await grievances.purgeDue();
+      const supportWork = await support.sweep();   // pre-GCP batch 5: status SMS (queued before the ritual delivery below), escalation, retention
       const ritualWork = await rituals.sweep();
       const sanitationWork = await sanitation.sweep();
       const sanitationPayouts = await sanitationContracts.sweep();
@@ -206,7 +208,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const oversightWork = await oversight.sweep();
       const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));
       const heritageWork = heritageOps ? await heritageOps.sweep() : null;
-      return { heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork };
+      return { support: supportWork, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork };
     },
   };
 }
