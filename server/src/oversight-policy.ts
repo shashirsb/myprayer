@@ -28,6 +28,9 @@ export const flagKindLabels: [string, string][] = [
   ['amenity_refund_overdue', 'Devotee refund for a cancelled amenity service not paid within the period (Pilgrim amenities)'],
   ['works_milestone_overdue', 'Works contract milestone not completed past its due day (Tenders, contracts and works)'],
   ['works_bill_unpaid', 'Approved contractor bill not paid within the period (Tenders, contracts and works)'],
+  ['heritage_return_overdue', 'Temple valuable issued for a ritual not returned past its due time (Jewellery and heritage)'],
+  ['heritage_discrepancy_overdue', 'Valuables discrepancy unanswered past its due day (Jewellery and heritage)'],
+  ['heritage_cover_lapsed', 'Insurance cover of temple valuables ended with no cover in force (Jewellery and heritage)'],
 ];
 export const flagStatusLabels: [string, string][] = [['open', 'Open'], ['responded', 'Responded, awaiting closure'], ['closed', 'Closed'], ['dismissed', 'Dismissed']];
 export const levelLabels = ['Temple (executive officer)', 'District officers', 'State officers'];
@@ -44,7 +47,7 @@ export const channelLabels: [string, string][] = [['in-app', 'In-app inbox'], ['
 export type OversightSettings = {
   flagKinds: string[]; findingOverdueDays: number; directionOverdueDays: number; inspectionStaleDays: number; committeeExpiredDays: number;
   grievanceOverdueCount: number; grievanceOverdueHours: number; sanitationActionOverdueDays: number; maintenanceOverdueDays: number; rentOverdueDays: number;   // OV-1
-  amenityRefundOverdueDays: number; worksMilestoneOverdueDays: number; worksBillUnpaidDays: number;                                                         // OV-1 (batch 2)
+  amenityRefundOverdueDays: number; worksMilestoneOverdueDays: number; worksBillUnpaidDays: number; heritageReturnOverdueDays: number; heritageDiscrepancyOverdueDays: number; heritageCoverLapsedDays: number;                                                         // OV-1 (batch 2)
   highSeverityFactor: number; criticalIsHigh: boolean;                                                                                                       // OV-2
   respondDays: number; returnRespondDays: number;                                                                                                            // OV-3
   escalateToDistrictAfterDays: number; escalateToStateAfterDays: number; managerEscalation: boolean;                                                        // OV-4
@@ -61,7 +64,7 @@ export type OversightRule = { id: string; title: string; rule: string; rationale
 export const oversightDefaults: OversightSettings = {
   flagKinds: flagKindLabels.map(([k]) => k), findingOverdueDays: 7, directionOverdueDays: 3, inspectionStaleDays: 180, committeeExpiredDays: 1,
   grievanceOverdueCount: 3, grievanceOverdueHours: 24, sanitationActionOverdueDays: 3, maintenanceOverdueDays: 7, rentOverdueDays: 30,
-  amenityRefundOverdueDays: 7, worksMilestoneOverdueDays: 14, worksBillUnpaidDays: 30,
+  amenityRefundOverdueDays: 7, worksMilestoneOverdueDays: 14, worksBillUnpaidDays: 30, heritageReturnOverdueDays: 1, heritageDiscrepancyOverdueDays: 7, heritageCoverLapsedDays: 1,
   highSeverityFactor: 3, criticalIsHigh: true,
   respondDays: 7, returnRespondDays: 3,
   escalateToDistrictAfterDays: 7, escalateToStateAfterDays: 7, managerEscalation: true,
@@ -88,7 +91,10 @@ export const oversightRules: OversightRule[] = [
       rentOverdueDays: { label: 'Rent unpaid past due by (days)', type: 'int', min: 1, max: 365 },
       amenityRefundOverdueDays: { label: 'Amenity refund unpaid for (days)', type: 'int', min: 1, max: 365 },
       worksMilestoneOverdueDays: { label: 'Works milestone overdue by (days)', type: 'int', min: 1, max: 365 },
-      worksBillUnpaidDays: { label: 'Approved works bill unpaid for (days)', type: 'int', min: 1, max: 365 } } },
+      worksBillUnpaidDays: { label: 'Approved works bill unpaid for (days)', type: 'int', min: 1, max: 365 },
+      heritageReturnOverdueDays: { label: 'Issued valuable not returned for (days past due)', type: 'int', min: 1, max: 60 },
+      heritageDiscrepancyOverdueDays: { label: 'Valuables discrepancy unanswered for (days past due)', type: 'int', min: 1, max: 365 },
+      heritageCoverLapsedDays: { label: 'Valuables insurance lapsed for (days)', type: 'int', min: 1, max: 365 } } },
   { id: 'OV-2', title: 'Flag severity',
     rule: 'A flag is high when the subject is overdue by at least the factor times the threshold, or (where set) when the subject is itself critical (a serious finding, a critical sanitation action, an urgent work order). All other flags are medium.',
     rationale: 'Severity orders the officers\' attention; the factor and the treatment of critical items are the department\'s call.',

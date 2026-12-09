@@ -64,3 +64,40 @@ test('new red-flag sources: amenity refunds, works milestones and works bills fl
   assert.equal(again.json().raised, 0, again.text);
   assert.equal((await h.hospitalityStore.find('ovFlags', {}, 1000)).length, list.flags.length);
 });
+
+test('heritage red flags (fund-collection store): valuables not returned, discrepancies unanswered, insurance lapsed; once, per temple', async () => {
+  const w = await hospitalityWorld({ activate: { accommodation: [], prasada: [], oversight: ['a', 'b'] } });
+  const h = w.h;
+  w.minute();
+  const deputy = await h.signIn(demoOvDeputy, 'deputy-commissioner@syn-state@syn-dist-1');
+  const funds = (h as unknown as { fundStore: { transact<T>(run: (tx: { insert(kind: string, doc: unknown): Promise<string> }) => Promise<T>): Promise<T> } }).fundStore;
+  const put = (kind: string, doc: Record<string, unknown>) => funds.transact(tx => tx.insert(kind, { synthetic: true, version: 1, history: [], ...doc }));
+  const ago = (hours: number) => new Date(h.clock().getTime() - hours * 3_600_000).toISOString();
+  const A = w.temple('a'), B = w.temple('b');
+  let n = 0;
+  const issue = (t: string, dueHoursAgo: number, status: string) => put('heritageIssues', { id: randomUUID(), institution: t, number: 'SYN/HI/' + (++n), requestKey: 'k' + n, valuableId: 'v' + n,
+    registerNumber: 'SYN/VR/' + n, purpose: 'Utsava', occasion: 'Synthetic', recipient: 'p', requestedBy: 'x', requestedAt: ago(100), outAt: ago(90), dueBack: ago(dueHoursAgo), status, ...(status !== 'returned' ? { open: true } : {}) });
+  const discrepancy = (t: string, dueDaysAgo: number, status: string, escalation?: string) => put('heritageDiscrepancies', { id: randomUUID(), institution: t, number: 'SYN/HD/' + (++n), sourceKey: 's' + n,
+    source: { kind: 'inspection', id: 'i', number: 'I' }, valuableId: 'v', registerNumber: 'SYN/VR/' + n, kind: 'weight_mismatch', facts: {}, owner: 'o', raisedAt: ago(500), dueDay: addDays(w.today, -dueDaysAgo), status,
+    ...(escalation ? { escalation } : {}) });
+  const cover = (t: string, endDaysAgo: number, status = 'bound') => put('heritageCoverages', { id: randomUUID(), institution: t, number: 'SYN/HC/' + (++n), requestKey: 'k' + n, insurer: 'sim', insurerName: 'Synthetic Insurer',
+    startDay: addDays(w.today, -365 - endDaysAgo), endDay: addDays(w.today, -endDaysAgo), sumInsuredMinor: 1, premiumMinor: 1, items: [], status, proposedBy: 'x', proposedAt: ago(9000) });
+  await issue(A, 30, 'issued');                 // 1 day 6 h past due: flag (high)
+  await issue(A, 10, 'issued');                 // within a day: no flag
+  await issue(A, 200, 'returned');              // returned: no flag
+  await discrepancy(A, 7, 'open');              // at the threshold: flag
+  await discrepancy(A, 10, 'open', 'ministry'); // escalated to the Ministry: high
+  await discrepancy(A, 30, 'closed');           // closed: no flag
+  await cover(A, 3);                            // ended 3 days ago, nothing in force: flag
+  await cover(B, -30);                          // B is covered (ends in 30 days): no flag
+  await issue(B, 72, 'return_offered');         // B's own overdue return
+  assert.equal((await h.request('/v1/oversight/scan', deputy, {})).status, 200);
+  const flags = await h.hospitalityStore.find('ovFlags', {}, 1000);
+  const of = (t: string, k: string) => flags.filter(f => f.institution === t && f.kind === k);
+  assert.deepEqual(of(A, 'heritage_return_overdue').map(f => f.severity), ['high']);
+  assert.deepEqual(of(A, 'heritage_discrepancy_overdue').map(f => f.severity).sort(), ['high', 'medium']);
+  assert.equal(of(A, 'heritage_cover_lapsed').length, 1);
+  assert.equal(of(B, 'heritage_cover_lapsed').length, 0);
+  assert.equal(of(B, 'heritage_return_overdue').length, 1);
+  assert.equal((await h.request('/v1/oversight/scan', deputy, {})).json().raised, 0, 'a rescan raises nothing new');
+});

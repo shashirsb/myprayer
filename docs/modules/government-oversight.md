@@ -78,4 +78,10 @@ OV-1 now also watches three sources added after module 18 (proposed thresholds, 
 - `works_milestone_overdue`: an uncertified milestone of an active works contract `worksMilestoneOverdueDays` (14) past its due day (one flag per milestone).
 - `works_bill_unpaid`: an approved works bill not paid `worksBillUnpaidDays` (30) after approval; high when the payout failed.
 
-Test: `server/test/oversight-sources.test.ts`. Heritage (Module 15) signals are not added: its records live in the fund-collection store, which the scan does not read.
+Heritage (Module 15) signals read the fund-collection store when it is configured (`heritageFunds`):
+
+- `heritage_return_overdue`: a valuable issued for a ritual (handed over, issued or return offered) not returned `heritageReturnOverdueDays` (1) after its due time; always high.
+- `heritage_discrepancy_overdue`: an open valuables discrepancy `heritageDiscrepancyOverdueDays` (7) past its due day; high when escalated to the Ministry.
+- `heritage_cover_lapsed`: the last bound or renewed insurance cover ended `heritageCoverLapsedDays` (1) ago and no cover is in force.
+
+Tests: `server/test/oversight-sources.test.ts` (both sets).

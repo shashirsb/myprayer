@@ -127,7 +127,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const mantapa = makeMantapa(institutionalContext), content = makeContent(institutionalContext), education = makeEducation(institutionalContext);
   const goshala = makeGoshala(institutionalContext), scholarships = makeScholarships(institutionalContext);
   // Module 18: government oversight (red flags, escalation, remediation and follow-up visits, dashboards, controlled exports).
-  const oversightCtx = makeOversightContext(store, access, { ...base, delivery: options.ritualDelivery });
+  const oversightCtx = makeOversightContext(store, access, { ...base, delivery: options.ritualDelivery, heritageFunds: options.heritageFunds });
   const oversight = makeOversight(oversightCtx);
   const oversightViews = makeOversightViews(oversightCtx, oversight);
   const oversightExports = makeOversightExports(oversightCtx);

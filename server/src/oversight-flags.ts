@@ -20,6 +20,7 @@ import { current, effectiveDue, entry, fingerprint, intOf, linesOf } from './gov
 import type { GovernanceOptions } from './governance.ts';
 import { Refusal, Retry, addDays, daysBetween, hospitalityCore, keyPattern, text, uuidPattern } from './hospitality-core.ts';
 import type { HistoryEntry, HospitalityStore, HospitalityTx, Kind, Kinds, OvFlag, OvRemediation, OvVisit, RitualNotification } from './hospitality-store.ts';
+import type { FundStore } from './funds-store.ts';
 import { flagKindLabels, oversightPolicy, oversightSettings } from './oversight-policy.ts';
 import type { OversightSettings } from './oversight-policy.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
@@ -30,7 +31,8 @@ const P = oversightPolicy.permissions;
 const systemActor = 'system:oversight';
 const kinds = new Map(flagKindLabels);
 type OvKind = 'ovFlags' | 'ovRemediations' | 'ovVisits' | 'ovExports';
-export type OversightOptions = GovernanceOptions;
+// M18-03 (pre-GCP batch 2): heritage records live in the fund-collection store; the scan reads them when that store is configured.
+export type OversightOptions = GovernanceOptions & { heritageFunds?: Pick<FundStore, 'find'> };
 
 // What one scan finds for a temple: a candidate flag per live signal.
 export type Candidate = { kind: string; dedupeKey: string; subject: OvFlag['subject']; facts: OvFlag['facts']; overdueDays: number; threshold: number; critical: boolean };
@@ -167,7 +169,7 @@ export type OversightContext = ReturnType<typeof makeOversightContext>;
 // ======================================================================================================================================
 // Signals (OV-1): read from the records other modules keep; nothing is copied.
 // ======================================================================================================================================
-export async function signalsFor(store: HospitalityStore, t: TempleRecord, now: Date, s: OversightSettings): Promise<Candidate[]> {
+export async function signalsFor(store: HospitalityStore, t: TempleRecord, now: Date, s: OversightSettings, funds?: Pick<FundStore, 'find'>): Promise<Candidate[]> {
   const today = istDay(now), out: Candidate[] = [];
   const on = (k: string) => s.flagKinds.includes(k);
   const id = t.id;
@@ -229,6 +231,28 @@ export async function signalsFor(store: HospitalityStore, t: TempleRecord, now: 
     const days = daysBetween(d.dueOn, today);
     if (days >= s.rentOverdueDays) out.push({ kind: 'rent_overdue', dedupeKey: 'rent_overdue:' + d.id, subject: { kind: 'rent-demand', id: d.id, number: d.number },
       facts: { dueOn: d.dueOn, daysPastDue: days, outstandingMinor: d.amountMinor - d.receivedMinor, lease: d.leaseNumber, period: d.period }, overdueDays: days, threshold: s.rentOverdueDays, critical: false });
+  }
+  // Pre-GCP batch 2 (M18-03): heritage (fund-collection store, when configured).
+  if (funds && on('heritage_return_overdue')) for (const i of await funds.find('heritageIssues', { institution: id }, 5000)) {
+    if (!['handed_over', 'issued', 'return_offered'].includes(i.status)) continue;
+    const days = Math.floor((now.getTime() - Date.parse(i.dueBack)) / 86_400_000);
+    if (days >= s.heritageReturnOverdueDays) out.push({ kind: 'heritage_return_overdue', dedupeKey: 'heritage_return_overdue:' + i.id, subject: { kind: 'heritage-issue', id: i.id, number: i.number },
+      facts: { register: i.registerNumber, dueBack: i.dueBack, daysOverdue: days, issueStatus: i.status }, overdueDays: days, threshold: s.heritageReturnOverdueDays, critical: true });
+  }
+  if (funds && on('heritage_discrepancy_overdue')) for (const d of await funds.find('heritageDiscrepancies', { institution: id }, 5000)) {
+    if (d.status !== 'open') continue;
+    const days = daysBetween(d.dueDay, today);
+    if (days >= s.heritageDiscrepancyOverdueDays) out.push({ kind: 'heritage_discrepancy_overdue', dedupeKey: 'heritage_discrepancy_overdue:' + d.id, subject: { kind: 'heritage-discrepancy', id: d.id, number: d.number },
+      facts: { register: d.registerNumber, discrepancy: d.kind, dueOn: d.dueDay, daysOverdue: days }, overdueDays: days, threshold: s.heritageDiscrepancyOverdueDays, critical: d.escalation === 'ministry' });
+  }
+  if (funds && on('heritage_cover_lapsed')) {
+    const covers = (await funds.find('heritageCoverages', { institution: id }, 2000)).filter(c => c.status === 'bound' || c.status === 'renewed');
+    const last = covers.sort((a, b) => a.endDay.localeCompare(b.endDay)).at(-1);
+    if (last && !covers.some(c => c.startDay <= today && c.endDay >= today)) {
+      const days = daysBetween(last.endDay, today);
+      if (days >= s.heritageCoverLapsedDays) out.push({ kind: 'heritage_cover_lapsed', dedupeKey: 'heritage_cover_lapsed:' + last.id, subject: { kind: 'heritage-coverage', id: last.id, number: last.number },
+        facts: { endedOn: last.endDay, daysLapsed: days, insurer: last.insurerName }, overdueDays: days, threshold: s.heritageCoverLapsedDays, critical: false });
+    }
   }
   // Pre-GCP batch 2 (M18-03): amenity refunds, works milestones and works bills.
   if (on('amenity_refund_overdue')) for (const b of await store.find('amenityServiceBookings', { institution: id, status: 'cancelled' }, 5000)) {
@@ -319,7 +343,7 @@ export function makeOversight(ctx: OversightContext) {
   // ---- Scan one temple (OV-1, OV-5): candidates are applied in one transaction; live flags whose condition is gone are marked cleared (or closed). ----
   async function scanTemple(t: TempleRecord, at: Date) {
     const s = (await settingsOf(t)).settings;
-    const found = await signalsFor(store, t, at, s);
+    const found = await signalsFor(store, t, at, s, options.heritageFunds);
     return store.transact(async tx => {
       await activeIn(tx, t.id);
       const tally = { raised: 0, updated: 0, suppressed: 0, cleared: 0, autoClosed: 0 };
