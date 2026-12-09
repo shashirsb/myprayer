@@ -1,0 +1,218 @@
+// Pre-GCP batch 4 screens. Temple procurement board (/temple/procurement): budgets, multi-line indents, quotations, priced purchase orders,
+// three-way matched invoices, simulated payment, contractor onboarding, consumables receipt and the procurement journal (M07-01, M07-03, M12-02,
+// M16-02). Tender market (/temple/tender-market): two envelopes, vendor-side bids, financial opening, reverse auctions, rate contracts,
+// concessions (M16-01) and the e-procurement controls of one tender: clarifications, challenges, securities, retender, defects (M16-03).
+// The services authorize every read and action; these pages only decide what to show. Every rule shown is provisional (PX-1 … PX-13).
+import { AccessError } from './access.ts';
+import { drawer, escapeHtml } from './drawer.ts';
+import type { Panel } from './drawer.ts';
+import { rupees } from './fund-policy.ts';
+import type { HospitalityServices } from './hospitality-services.ts';
+import { form, hidden, input, ist, key, select } from './hospitality-view.ts';
+import { chip, section, table } from './layout.ts';
+import { procurementRules } from './procurement-policy.ts';
+
+const e = escapeHtml;
+type Routed = { main: Panel; drawer?: Panel } | null;
+type H = Pick<HospitalityServices, 'procurement' | 'tenderMarket' | 'tenderControls' | 'tenders'>;
+type Board = Awaited<ReturnType<H['procurement']['overview']>>;
+type Market = Awaited<ReturnType<H['tenderMarket']['view']>>;
+type Controls = Awaited<ReturnType<H['tenderControls']['view']>>;
+
+export const procurementBoardUrl = '/temple/procurement';
+export const tenderMarketBoardUrl = '/temple/tender-market';
+const money = (minor: number | null | undefined) => minor === null || minor === undefined ? '—' : rupees(minor);
+const textarea = (name: string, text: string, attrs = '', value = '') => `<label>${e(text)} <textarea name="${e(name)}" ${attrs}>${e(value)}</textarea></label>`;
+const reason = input('reason', 'Reason', 'required minlength="5" maxlength="300"');
+const decision = select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]);
+const link = (href: string, text: string, attr = '') => `<a class="button btn-secondary" data-opens-drawer href="${e(href)}" ${attr}>${e(text)}</a> `;
+const statusChip = (s: string) => chip(s.replace(/_/g, ' '), ['approved', 'matched', 'paid', 'active', 'awarded', 'closed', 'released', 'verified', 'answered'].includes(s) ? 'ok'
+  : ['rejected', 'cancelled', 'forfeited', 'payout_failed', 'exception', 'upheld'].includes(s) ? 'danger' : 'warn');
+async function optional<T>(run: () => Promise<T>): Promise<T | null> {
+  try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400 || error.status === 403)) return null; throw error; }
+}
+function rulesNote(sources: Board['sources']) {
+  return `<details class="note" data-procurement-rules><summary>Procurement rules PX-1 to PX-13: provisional. Production use is blocked until the department decides each rule.</summary><ul>${
+    procurementRules.map(r => `<li data-rule-state="${e(r.id)}:${e(sources[r.id]?.state ?? 'demo-default')}"><strong>${e(r.id)} ${e(r.title)}</strong> ${sources[r.id]?.state === 'approved' ? chip('Approved', 'ok') : chip(sources[r.id]?.state === 'approved-synthetic-fixture' ? 'Approved synthetic fixture (local only)' : 'Demo default (not approved)', 'warn')}</li>`).join('')}</ul></details>`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Procurement board
+function boardPage(v: Board, name: string) {
+  const module = v.moduleState === 'active' ? '' : `<p class="note" data-procurement-module="${e(v.moduleState)}">Procurement is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: nothing can be ordered or paid until the Ministry activates it.</p>`;
+  const budgets = v.budgets.map(b => [`<span data-budget="${e(b.head)}">${e(b.head)} · ${e(b.name)}</span><br><small>${e(b.number)} · FY ${e(b.fiscalYear)}</small>`, money(b.allottedMinor), money(b.committedMinor), money(b.spentMinor), statusChip(b.status)]);
+  const indents = v.indents.map(i => [`<span data-indent="${e(i.number)}:${i.status}">${e(i.number)}</span><br><small>${e(i.purpose)}</small>`, e(i.budgetHead), String(i.lines.length), money(i.estimateMinor), statusChip(i.status)]);
+  const orders = v.orders.map(o => [`<a data-opens-drawer href="${e(procurementBoardUrl + '/orders/' + o.id)}" data-order="${e(o.number)}:${o.status}">${e(o.number)}</a><br><small>${e(o.vendorName)} · ${e(o.source.kind.replace('_', ' '))}</small>`,
+    money(o.grossMinor), money(o.invoicedMinor), money(o.paidMinor), statusChip(o.status)]);
+  const invoices = v.invoices.map(i => [`<span data-invoice="${e(i.number)}:${i.status}">${e(i.number)}</span><br><small>${e(i.vendorName)} · ${e(i.vendorInvoiceRef)} · order ${e(i.orderNumber)}</small>`, money(i.grossMinor), money(i.tdsMinor), money(i.payableMinor),
+    statusChip(i.status) + (i.exceptions.length ? `<br><small data-invoice-exceptions>${e(i.exceptions.join(', '))}</small>` : '')]);
+  const journal = v.journal.slice(0, 50).map(j => [e(ist(j.postedAt)), e(j.kind), j.lines.map(l => `${e(l.account)} ${l.debitMinor ? 'Dr ' + money(l.debitMinor) : 'Cr ' + money(l.creditMinor)}`).join('<br>')]);
+  const onboarding = v.onboarding.map(o => [`<span data-onboarding="${e(o.vendorRef)}:${o.status}">${e(o.vendorName)}</span><br><small>${e(o.number)} · bank ••${e(o.bank.accountLast4)}</small>`, e(o.labourLicenceUntil), e(o.insuranceUntil), statusChip(o.status)]);
+  const actions = link(procurementBoardUrl + '/budgets', 'Budgets', 'data-open-budgets') + link(procurementBoardUrl + '/indents', 'Indents and quotations', 'data-open-indents') +
+    link(procurementBoardUrl + '/invoices', 'Invoices and payment', 'data-open-invoices') + link(procurementBoardUrl + '/onboarding', 'Contractor onboarding', 'data-open-onboarding');
+  return drawer({ id: 'page-title', title: 'Procurement', subtitle: `${name} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
+    body: `<p class="note">Indents are raised against an approved budget head; quotations or an awarded tender or rate contract price the order; an approver within their authority approves it; receipts, the supplier invoice and the order are matched line by line before finance approves and the accountant releases a simulated payment. Synthetic data only.</p>` +
+      module + rulesNote(v.sources) +
+      `<p data-procurement-exceptions="${v.exceptions.invoiceExceptions}:${v.exceptions.payoutFailed}:${v.exceptions.ordersAwaiting}">Invoice exceptions ${v.exceptions.invoiceExceptions} · failed payouts ${v.exceptions.payoutFailed} · orders awaiting approval ${v.exceptions.ordersAwaiting}</p>` +
+      section('Budget heads', table({ caption: 'Budgets', head: ['Head', 'Allotted', 'Committed', 'Spent', 'Status'], numeric: [1, 2, 3], attrs: 'data-budget-list', rows: budgets, empty: 'No budget heads yet.' })) +
+      section('Indents', table({ caption: 'Indents', head: ['Indent', 'Budget', 'Lines', 'Estimate', 'Status'], numeric: [2, 3], attrs: 'data-indent-list', rows: indents, empty: 'No indents yet.' })) +
+      section('Purchase orders', table({ caption: 'Orders', head: ['Order', 'Gross', 'Invoiced', 'Paid', 'Status'], numeric: [1, 2, 3], attrs: 'data-order-list', rows: orders, empty: 'No orders yet.' })) +
+      section('Supplier invoices', table({ caption: 'Invoices', head: ['Invoice', 'Gross', 'TDS', 'Payable', 'Status'], numeric: [1, 2, 3], attrs: 'data-invoice-list', rows: invoices, empty: 'No invoices yet.' })) +
+      section('Contractor onboarding', table({ caption: 'Onboarding', head: ['Contractor', 'Labour permit until', 'Insurance until', 'Status'], attrs: 'data-onboarding-list', rows: onboarding, empty: 'No onboarding records.' })) +
+      section(`Procurement journal (${v.journalBalanced ? 'balanced' : 'NOT balanced'}, demo account codes)`, table({ caption: 'Journal', head: ['Posted', 'Kind', 'Lines'], attrs: `data-procurement-journal="${v.journalBalanced}"`, rows: journal, empty: 'No postings yet.' })) });
+}
+const back = procurementBoardUrl;
+function budgetsDrawer(v: Board) {
+  const record = v.can.budget ? section('Record a budget head', form('/v1/procurement/budgets', 'budget-record', hidden('requestKey', key('bud')) + input('head', 'Head code', 'required maxlength="16" placeholder="KIT-PROV"') +
+    input('name', 'Name', 'required minlength="3" maxlength="80"') + input('fiscalYear', 'Financial year', 'required placeholder="2026-27"') + input('amount', 'Allotment (₹)', 'required inputmode="decimal"'), 'Record budget')) : '';
+  const pending = v.budgets.filter(b => b.status === 'pending');
+  const decide = v.can.approve && pending.length ? section('Approve a budget head', form('/v1/procurement/budgets/decide', 'budget-decide', select('budget', 'Budget', pending.map(b => [b.id, `${b.head} · ${money(b.allottedMinor)}`])) + decision + reason, 'Record decision')) : '';
+  return drawer({ id: 'proc-budgets-title', title: 'Budgets', subtitle: 'Hard stop on the approved allotment (PX-2)', close: back, body: (record + decide) || '<p>Nothing to do for you here.</p>' });
+}
+function indentsDrawer(v: Board) {
+  const items = [...v.ingredients.map(i => `ingredient:${i.id} (${i.name})`), ...v.consumables.map(i => `consumable:${i.id} (${i.name})`)];
+  const budgets = v.budgets.filter(b => b.status === 'approved');
+  const raise = v.can.raise && budgets.length ? section('Raise an indent', form('/v1/procurement/indents', 'indent-raise', hidden('requestKey', key('ind')) + select('budget', 'Budget head', budgets.map(b => [b.id, `${b.head} · ${b.name}`])) +
+    input('purpose', 'Purpose', 'required minlength="5" maxlength="200"') + input('requiredBy', 'Required by', 'required type="date"') +
+    textarea('lines', `Lines, one per line: item; quantity; estimated rate (₹). Items: ${items.join(', ') || 'none'}`, 'required rows="4"'), 'Raise indent')) : '';
+  const pending = v.indents.filter(i => i.status === 'pending'), approved = v.indents.filter(i => i.status === 'approved');
+  const decide = v.can.approve && pending.length ? section('Approve an indent', form('/v1/procurement/indents/decide', 'indent-decide', select('indent', 'Indent', pending.map(i => [i.id, `${i.number} · ${money(i.estimateMinor)}`])) + decision + reason, 'Record decision')) : '';
+  const quote = v.can.buyer && approved.length ? section('Record a quotation', form('/v1/procurement/quotes', 'quote-record', hidden('requestKey', key('qt')) + select('indent', 'Indent', approved.map(i => [i.id, i.number])) +
+    select('vendor', 'Vendor', v.vendors.map(x => [x.id, `${x.name} (${x.number})`])) + input('quoteRef', 'Vendor quotation reference', 'required maxlength="40"') + input('validUntil', 'Valid until', 'required type="date"') +
+    textarea('rates', 'Rates per line, one per line as n=rate (₹)', 'required rows="3"'), 'Record quotation')) : '';
+  const order = v.can.buyer && approved.length ? section('Prepare a purchase order', form('/v1/procurement/orders', 'order-prepare', hidden('requestKey', key('po')) + select('indent', 'Indent', approved.map(i => [i.id, i.number])) +
+    select('source', 'Priced by', [['quotes', 'Quotations (lowest, or a justification)'], ['tender', 'An awarded tender'], ['rate_contract', 'An active rate contract']]) + input('quote', 'Quotation id (quotations)', 'maxlength="40"') +
+    input('tender', 'Tender id (tender)', 'maxlength="40"') + input('rateContract', 'Rate contract id (rate contract)', 'maxlength="40"') + textarea('items', 'Tender or rate contract items per line as n=ITEMCODE', 'rows="3"') +
+    input('justification', 'Justification (single or not lowest quotation)', 'maxlength="300"'), 'Prepare order')) : '';
+  const awaiting = v.orders.filter(o => o.status === 'pending');
+  const decideOrder = v.can.approve && awaiting.length ? section('Approve a purchase order', form('/v1/procurement/orders/decide', 'order-decide', select('order', 'Order', awaiting.map(o => [o.id, `${o.number} · ${o.vendorName} · ${money(o.grossMinor)}`])) + decision + reason, 'Record decision')) : '';
+  const quotes = table({ caption: 'Quotations', head: ['Quotation', 'Indent', 'Vendor', 'Net'], numeric: [3], attrs: 'data-quote-list', rows: v.quotes.map(q => [`${e(q.number)}<br><small>${e(q.id)}</small>`, e(q.indentNumber), e(q.vendorName), money(q.netMinor)]), empty: 'No quotations.' });
+  return drawer({ id: 'proc-indents-title', title: 'Indents, quotations and orders', subtitle: `At least ${v.settings.minQuotes} quotations above ${money(v.settings.singleQuoteBelowMinor)} (PX-3)`, close: back, body: raise + decide + quote + quotes + order + decideOrder });
+}
+function orderDrawer(v: Board, o: Awaited<ReturnType<H['procurement']['order']>>) {
+  const ord = o.order;
+  const consumable = ord.lines.some(l => l.kind === 'consumable');
+  const receive = v.can.receive && ord.status === 'approved' && consumable ? section('Receive consumables (sanitation store)', form('/v1/procurement/consumables/receive', 'consumables-receive', hidden('order', ord.id) + hidden('requestKey', key('rcv')) +
+    input('line', 'Order line n', 'required inputmode="numeric"') + input('receivedQty', 'Received', 'required inputmode="numeric"') + input('acceptedQty', 'Accepted', 'required inputmode="numeric"') +
+    input('supplierRef', 'Delivery challan', 'required maxlength="40"') + input('supplierLot', 'Lot', 'maxlength="40"'), 'Record receipt')) : '';
+  const lines = table({ caption: 'Lines', head: ['n', 'Item', 'Qty', 'Rate', 'Received', 'Invoiced'], numeric: [0, 2, 3, 4, 5], attrs: 'data-order-lines',
+    rows: ord.lines.map(l => [String(l.n), e(l.name), String(l.quantity), money(l.rateMinor), String(l.acceptedQty), String(l.invoicedQty)]), empty: '' });
+  const trail = table({ caption: 'Lineage', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-order-events', rows: (o.events ?? []).map(x => [String(x.seq), e(x.action), e(x.outcome)]), empty: 'No events.' });
+  return drawer({ id: 'proc-order-title', title: ord.number, subtitle: `${ord.vendorName} · ${ord.source.kind.replace('_', ' ')} · ${ord.status}`, close: back, body: lines + receive + section('Audit trail (allowed and refused)', trail) });
+}
+function invoicesDrawer(v: Board) {
+  const open = v.orders.filter(o => o.status === 'approved');
+  const record = v.can.invoice && open.length ? section('Record a supplier invoice (three-way match)', form('/v1/procurement/invoices', 'invoice-record', hidden('requestKey', key('inv')) + select('order', 'Order', open.map(o => [o.id, `${o.number} · ${o.vendorName}`])) +
+    input('vendorInvoiceRef', 'Supplier invoice number', 'required maxlength="40"') + input('invoiceDay', 'Invoice date', 'required type="date"') + textarea('lines', 'Lines, one per line: n; quantity; rate (₹); tax (₹)', 'required rows="3"'), 'Record invoice')) : '';
+  const matched = v.invoices.filter(i => i.status === 'matched');
+  const decide = v.can.pay && matched.length ? section('Approve a matched invoice', form('/v1/procurement/invoices/decide', 'invoice-decide', select('invoice', 'Invoice', matched.map(i => [i.id, `${i.number} · ${money(i.payableMinor)}`])) + decision + reason, 'Record decision')) : '';
+  const payable = v.invoices.filter(i => i.status === 'approved' || i.status === 'payout_failed');
+  const release = v.can.release && payable.length ? section('Release payment (simulated payout)', form('/v1/procurement/invoices/release', 'invoice-release', select('invoice', 'Invoice', payable.map(i => [i.id, `${i.number} · ${money(i.payableMinor)} · ${i.status}`])), 'Release payment')) : '';
+  return drawer({ id: 'proc-invoices-title', title: 'Invoices and payment', subtitle: 'Rate, quantity and tax tolerances PX-4 (provisional)', close: back, body: (record + decide + release) || '<p>Nothing to do for you here.</p>' });
+}
+function onboardingDrawer(v: Board) {
+  const record = v.can.buyer ? section('Onboard a contractor (synthetic documents, simulated bank check)', form('/v1/procurement/onboarding', 'onboarding-record', hidden('requestKey', key('onb')) + select('vendor', 'Vendor', v.vendors.map(x => [x.id, `${x.name} (${x.registrationRef})`])) +
+    input('pan', 'PAN (synthetic)', 'required maxlength="10"') + input('gstin', 'GSTIN (synthetic)', 'required maxlength="15"') + input('labourLicenceRef', 'Labour permit reference', 'required maxlength="40"') + input('labourLicenceUntil', 'Labour permit valid until', 'required type="date"') +
+    input('insuranceRef', 'Insurance policy reference', 'required maxlength="40"') + input('insuranceUntil', 'Insurance valid until', 'required type="date"') + input('bankAccount', 'Bank account (synthetic)', 'required maxlength="18"') + input('ifsc', 'IFSC (synthetic)', 'required maxlength="11"'), 'Record onboarding')) : '';
+  const pending = v.onboarding.filter(o => o.status === 'pending');
+  const decide = v.can.approve && pending.length ? section('Approve onboarding', form('/v1/procurement/onboarding/decide', 'onboarding-decide', select('onboarding', 'Contractor', pending.map(o => [o.id, `${o.vendorName} · ${o.number}`])) + decision + reason, 'Record decision')) : '';
+  return drawer({ id: 'proc-onboarding-title', title: 'Contractor onboarding', subtitle: 'Required before a sanitation or maintenance contract (PX-13, provisional)', close: back, body: (record + decide) || '<p>Nothing to do for you here.</p>' });
+}
+export async function procurementTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
+  const v = await h.procurement.overview(session);
+  const main = boardPage(v, name);
+  if (!b) return { main };
+  if (b === 'budgets' && !c) return { main, drawer: budgetsDrawer(v) };
+  if (b === 'indents' && !c) return { main, drawer: indentsDrawer(v) };
+  if (b === 'invoices' && !c) return { main, drawer: invoicesDrawer(v) };
+  if (b === 'onboarding' && !c) return { main, drawer: onboardingDrawer(v) };
+  if (b === 'orders' && c) { const o = await optional(() => h.procurement.order(session, c)); return o ? { main, drawer: orderDrawer(v, o) } : null; }
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Tender market and controls
+type Tenders = Awaited<ReturnType<H['tenders']['overview']>>['tenders'];
+function marketPage(v: Market, tenders: Tenders, name: string) {
+  const list = tenders.map(t => [`<a data-opens-drawer href="${e(tenderMarketBoardUrl + '/tender/' + t.id)}" data-market-tender="${e(t.code)}">${e(t.title)}</a><br><small>${e(t.number)} · ${e(t.code)}</small>`, statusChip(t.status)]);
+  const auctions = v.auctions.map(a => [`<span data-auction="${e(a.tender.code)}:${a.status}">${e(a.tender.number)}</span>`, money(a.lowestMinor), String(a.bids), e(ist(a.closesAt)), String(a.extensions)]);
+  const rcs = v.rateContracts.map(r => [`<span data-rate-contract="${e(r.number)}:${r.status}">${e(r.number)}</span><br><small>${e(r.vendorName)}</small>`, `${e(r.validFrom)} to ${e(r.validTo)}`, statusChip(r.status)]);
+  const cons = v.concessions.map(c => [`<span data-concession="${e(c.code)}:${c.status}">${e(c.title)}</span><br><small>${e(c.number)} · ${e(c.space)}</small>`, money(c.reserveFeeMinor), String(c.bids.length), statusChip(c.status)]);
+  const actions = link(tenderMarketBoardUrl + '/rate-contracts', 'Rate contracts', 'data-open-rate-contracts') + link(tenderMarketBoardUrl + '/concessions', 'Concessions', 'data-open-concessions');
+  return drawer({ id: 'page-title', title: 'Tender market and controls', subtitle: `${name} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple/tenders', backLabel: 'Tenders', actions,
+    body: '<p class="note">Two-envelope tenders, bids by the vendor\'s own staff, reverse auctions among technically qualified bidders, rate contracts and concessions; clarifications, award challenges, securities, retender and defects. Portal, e-sign and payouts are simulated. Rules are provisional (PX-10, PX-11).</p>' +
+      section('Tenders', table({ caption: 'Tenders', head: ['Tender', 'Status'], attrs: 'data-market-tenders', rows: list, empty: 'No tenders you can see.' })) +
+      section('Reverse auctions', table({ caption: 'Auctions', head: ['Tender', 'Lowest', 'Bids', 'Closes', 'Extensions'], numeric: [1, 2, 4], attrs: 'data-auction-list', rows: auctions, empty: 'No auctions.' })) +
+      section('Rate contracts', table({ caption: 'Rate contracts', head: ['Contract', 'Validity', 'Status'], attrs: 'data-rate-contract-list', rows: rcs, empty: 'No rate contracts.' })) +
+      section('Concessions', table({ caption: 'Concessions', head: ['Concession', 'Reserve fee', 'Bids', 'Status'], numeric: [1, 2], attrs: 'data-concession-list', rows: cons, empty: 'No concessions.' })) });
+}
+function controlsDrawer(x: Controls) {
+  const t = x.tender, id = hidden('tender', t.id), temple = x.mode === 'temple', vendor = x.mode === 'contractor';
+  const blocks: string[] = [];
+  if (temple && x.can.answer && t.status === 'draft') blocks.push(section('Envelopes', form('/v1/tenders/envelopes', 'tender-envelopes', id + select('envelopes', 'Bids are received in', [['single', 'One envelope'], ['two', 'Two envelopes (technical, then financial)']]), 'Save')));
+  if (vendor && t.status === 'published') {
+    blocks.push(section('Submit your sealed bid', form('/v1/tenders/bids/submit', 'vendor-bid', id + hidden('requestKey', key('vbid')) + textarea('rates', 'Rates in rupees, one per line as CODE=rate', 'required rows="3"') +
+      input('emdReference', 'Earnest money reference', 'required maxlength="64"') + input('emdAmount', 'Earnest money (₹)', 'required inputmode="decimal"') + input('technicalRef', 'Technical envelope reference (two envelopes)', 'maxlength="40"') +
+      textarea('technicalSummary', 'Technical envelope summary', 'maxlength="600"'), 'Submit sealed bid')));
+    blocks.push(section('Ask a clarification', form('/v1/tenders/clarifications', 'clarification-ask', id + hidden('requestKey', key('clr')) + textarea('question', 'Question (answers are published to every bidder without your name)', 'required minlength="10" maxlength="600"'), 'Ask')));
+  }
+  if (temple && x.can.answer) for (const q of x.openQuestions) blocks.push(section('Answer ' + q.number, `<p>${e(q.question)}</p>` + form('/v1/tenders/clarifications/answer', 'clarification-answer-' + q.number, hidden('clarification', q.id) +
+    textarea('answer', 'Answer (published)', 'required minlength="10" maxlength="1000"') + select('corrigendum', 'Changes the scope?', [['false', 'No'], ['true', 'Yes: a corrigendum was issued after the question']]), 'Publish answer')));
+  if (temple && t.status === 'opened') blocks.push(section('Open the financial envelopes (qualified bids only)', form('/v1/tenders/open-financial', 'tender-open-financial', id + textarea('present', 'Panel members present (one per line)', 'required rows="2"'), 'Open financial envelopes')));
+  if (temple && t.status === 'opened') blocks.push(section('Reverse auction', form('/v1/tenders/auction/start', 'auction-start', id + input('minutes', 'Duration (minutes)', 'required inputmode="numeric" value="30"'), 'Start auction') +
+    form('/v1/tenders/auction/close', 'auction-close', id, 'Close auction', true)));
+  if (vendor && t.status === 'opened') blocks.push(section('Auction bid', form('/v1/tenders/auction/bid', 'auction-bid', id + input('total', 'Your new total (₹), lower than the current lowest by the step', 'required inputmode="decimal"'), 'Bid')));
+  if (vendor && t.status === 'awarded' && !t.contractId) blocks.push(section('Challenge the award (standstill period)', form('/v1/tenders/challenges', 'challenge-file', id + hidden('requestKey', key('chl')) + textarea('grounds', 'Grounds', 'required minlength="20" maxlength="1000"'), 'File challenge')));
+  for (const c of x.challenges.filter(c => c.status === 'open')) if (x.can.decide) blocks.push(section('Decide challenge ' + c.number, `<p>${e(c.vendorName)}: ${e(c.grounds)}</p>` + form('/v1/tenders/challenges/decide', 'challenge-decide-' + c.number, hidden('challenge', c.id) +
+    select('outcome', 'Outcome', [['dismissed', 'Dismiss'], ['upheld', 'Uphold (the tender is cancelled)']]) + reason, 'Record decision')));
+  if (temple && (t.status === 'awarded' || t.status === 'cancelled')) {
+    const settled = new Set(x.securities.filter(s => s.kind === 'emd').map(s => s.bidId));
+    const open = x.bids.filter(b => !settled.has(b.id) && b.id !== t.award?.bidId);
+    if (open.length && x.can.release) blocks.push(section('Release earnest money', form('/v1/tenders/securities/emd-release', 'emd-release', select('bid', 'Bid', open.map(b => [b.id, `${b.number} · ${b.vendorName} · ${money(b.emdMinor)}`])) + input('reference', 'Release reference', 'required maxlength="40"'), 'Release')));
+    if (open.length && x.can.decide) blocks.push(section('Forfeit earnest money', form('/v1/tenders/securities/emd-forfeit', 'emd-forfeit', select('bid', 'Bid', open.map(b => [b.id, `${b.number} · ${b.vendorName}`])) + reason, 'Forfeit', true)));
+  }
+  if (temple && t.contractId && x.can.answer && !x.securities.some(s => s.kind === 'performance')) blocks.push(section('Record the performance security', form('/v1/tenders/securities/performance', 'performance-security', hidden('contract', t.contractId) +
+    input('reference', 'Bank guarantee reference', 'required maxlength="40"') + input('amount', 'Amount (₹)', 'required inputmode="decimal"') + input('validUntil', 'Valid until (covers the defect liability period)', 'required type="date"'), 'Record security')));
+  for (const s of x.securities.filter(s => s.kind === 'performance' && s.status === 'held')) if (x.can.release) blocks.push(section('Release the performance security', form('/v1/tenders/securities/performance-release', 'performance-release', hidden('security', s.id), 'Release after closure')));
+  if (temple && t.status === 'cancelled' && !t.retenderedAs && x.can.answer) blocks.push(section('Retender', form('/v1/tenders/retender', 'tender-retender', id + hidden('requestKey', key('rt')) + input('code', 'New tender code', 'required maxlength="24"') +
+    input('bidDueDay', 'Bids due on', 'required type="date"') + input('bidDueTime', 'Bids due at (IST)', 'required type="time" value="15:00"'), 'Create retender draft')));
+  if (t.contractId && x.can.engineer) blocks.push(section('Report a defect (defect liability period)', form('/v1/works/defects', 'defect-report', hidden('contract', t.contractId) + hidden('requestKey', key('def')) +
+    textarea('description', 'Defect', 'required minlength="10" maxlength="400"') + input('location', 'Location', 'required maxlength="120"') + input('dueDay', 'Rectify by', 'required type="date"'), 'Report defect')));
+  for (const d of x.defects) {
+    if (vendor && d.status === 'open') blocks.push(section('Rectify ' + d.number, form('/v1/works/defects/rectify', 'defect-rectify-' + d.number, hidden('defect', d.id) + textarea('note', 'What was done', 'required minlength="10" maxlength="300"'), 'Mark rectified')));
+    if (temple && d.status === 'rectified' && x.can.certify) blocks.push(section('Verify ' + d.number, form('/v1/works/defects/verify', 'defect-verify-' + d.number, hidden('defect', d.id) + select('outcome', 'Outcome', [['accept', 'Accept'], ['reopen', 'Reopen']]) +
+      input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record verification')));
+  }
+  const published = table({ caption: 'Published answers', head: ['#', 'Question', 'Answer'], attrs: 'data-clarifications', rows: x.published.map(p => [e(p.number), e(p.question), e(p.answer) + (p.corrigendum ? ' ' + chip('With corrigendum', 'warn') : '')]), empty: 'No published answers.' });
+  const lists = (x.challenges.length ? table({ caption: 'Challenges', head: ['#', 'Bidder', 'Status'], attrs: 'data-challenges', rows: x.challenges.map(c => [e(c.number), e(c.vendorName), statusChip(c.status)]), empty: '' }) : '') +
+    (x.securities.length ? table({ caption: 'Securities', head: ['Kind', 'Vendor', 'Amount', 'Status'], numeric: [2], attrs: 'data-securities', rows: x.securities.map(s => [e(s.kind), e(s.vendorName), money(s.amountMinor), `<span data-security="${e(s.kind)}:${s.status}">${statusChip(s.status)}</span>`]), empty: '' }) : '') +
+    (x.defects.length ? table({ caption: 'Defects', head: ['#', 'Defect', 'Status'], attrs: 'data-defects', rows: x.defects.map(d => [e(d.number), e(d.description), `<span data-defect="${e(d.number)}:${d.status}">${statusChip(d.status)}</span>`]), empty: '' }) : '');
+  return drawer({ id: 'tender-controls-title', title: t.title, subtitle: `${t.number} · ${t.status}${t.retenderOf ? ' · retender of ' + t.retenderOf.number : ''}${t.retenderedAs ? ' · retendered as ' + t.retenderedAs.number : ''}`, close: tenderMarketBoardUrl,
+    body: section('Clarifications', published) + lists + (blocks.join('') || '<p>Nothing to do for you at this stage.</p>') });
+}
+function rateContractsDrawer(v: Market) {
+  const create = v.can.draft && v.awardedTenders.length ? section('Rate contract from an awarded tender', form('/v1/tenders/rate-contracts', 'rate-contract-create', hidden('requestKey', key('rc')) + select('tender', 'Tender', v.awardedTenders.map(t => [t.id, `${t.number} · ${t.title}`])) +
+    input('validFrom', 'Valid from', 'required type="date"') + input('validTo', 'Valid to', 'required type="date"') + textarea('ceilings', 'Quantity ceilings, one per line as CODE=quantity', 'rows="3"'), 'Draft rate contract')) : '';
+  const drafts = v.rateContracts.filter(r => r.status === 'draft');
+  const execute = drafts.length ? section('Execute a rate contract (a sanctioner bound to the tender)', form('/v1/tenders/rate-contracts/execute', 'rate-contract-execute', select('rateContract', 'Rate contract', drafts.map(r => [r.id, `${r.number} · ${r.vendorName}`])) + reason, 'Execute')) : '';
+  return drawer({ id: 'rate-contracts-title', title: 'Rate contracts', subtitle: 'Validity at most PX-10 days (provisional)', close: tenderMarketBoardUrl, body: (create + execute) || '<p>Nothing to do for you here.</p>' });
+}
+function concessionsDrawer(v: Market) {
+  const create = v.can.draft ? section('Let a concession by forward auction', form('/v1/tenders/concessions', 'concession-create', hidden('requestKey', key('con')) + input('code', 'Code', 'required maxlength="24"') + input('title', 'Title', 'required maxlength="120"') +
+    input('space', 'Space', 'required maxlength="120"') + input('estateRef', 'Property reference (optional)', 'maxlength="40"') + input('reserveFee', 'Reserve fee per year (₹)', 'required inputmode="decimal"') + input('years', 'Years', 'required inputmode="numeric"') +
+    input('closesDay', 'Bids close on', 'required type="date"') + input('closesTime', 'Bids close at (IST)', 'required type="time" value="18:00"'), 'Open concession')) : '';
+  const open = v.concessions.filter(c => c.status === 'open');
+  const bid = open.length ? section('Bid (bidder\'s own staff)', form('/v1/tenders/concessions/bid', 'concession-bid', select('concession', 'Concession', open.map(c => [c.id, `${c.number} · ${c.title}`])) + input('fee', 'Yearly fee (₹)', 'required inputmode="decimal"'), 'Bid')) : '';
+  const award = open.length ? section('Award (a sanctioner bound to the concession)', form('/v1/tenders/concessions/award', 'concession-award', select('concession', 'Concession', open.map(c => [c.id, `${c.number} · ${c.bids.length} bid(s)`])) + reason, 'Award')) : '';
+  return drawer({ id: 'concessions-title', title: 'Concessions', subtitle: 'Minimum increment and term are PX-10 (provisional)', close: tenderMarketBoardUrl, body: (create + bid + award) || '<p>Nothing to do for you here.</p>' });
+}
+export async function tenderMarketTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
+  const v = await h.tenderMarket.view(session);
+  const tenders = (await h.tenders.overview(session)).tenders;
+  const main = marketPage(v, tenders, name);
+  if (!b) return { main };
+  if (b === 'rate-contracts' && !c) return { main, drawer: rateContractsDrawer(v) };
+  if (b === 'concessions' && !c) return { main, drawer: concessionsDrawer(v) };
+  if (b === 'tender' && c) { const x = await optional(() => h.tenderControls.view(session, c)); return x ? { main, drawer: controlsDrawer(x) } : null; }
+  return null;
+}

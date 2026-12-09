@@ -129,6 +129,8 @@ export function makeWorks(ctx: TenderCtx) {
         if (prior) { if (prior.fingerprintKey !== print) throw new Refusal('request_key_reused', 409); return { contract: prior, replayed: true }; }
         const t = await tx.get('tenders', tender!.id);
         if (!t || t.status !== 'awarded' || t.contractId) throw new Refusal('contract_exists', 409);
+        // Pre-GCP batch 4 (M16-03): no contract is drafted while an award challenge is open (src/tenders-controls.ts).
+        if ((await tx.find('tenderChallenges', { tenderId: t.id })).some(x => x.status === 'open')) throw new Refusal('challenge_pending', 409);
         const at = tx.now().toISOString();
         const { seq, number } = await numberFor(tx, t.institution, 'WC');
         const milestones: WorksMilestone[] = ms.map(m => ({ id: randomUUID(), name: m.name!, dueDay: m.dueDay, weight: m.weight!, status: 'open', progress: 0 }));
@@ -419,6 +421,7 @@ export function makeWorks(ctx: TenderCtx) {
           if (f.status !== 'completed' || !f.completion) throw new Refusal('contract_not_completed', 409, { status: f.status });
           if (istDay(tx.now()) <= f.completion.dlpUntil) throw new Refusal('defect_liability_period_running', 409, { until: f.completion.dlpUntil });
           if (bills.some(b => b.kind === 'final' && b.status !== 'rejected')) throw new Refusal('final_bill_exists', 409);
+          if ((await tx.find('worksDefects', { contractId: c.id })).some(d => d.status !== 'verified')) throw new Refusal('defects_open', 409);
           if (bills.some(b => b.kind === 'running' && !['paid', 'rejected'].includes(b.status))) throw new Refusal('running_bills_unsettled', 409);
           gross = bills.filter(b => b.kind === 'running' && b.status === 'paid').reduce((n, b) => n + b.retentionMinor, 0);
           if (gross <= 0) throw new Refusal('no_retention_held', 409);
@@ -515,6 +518,7 @@ export function makeWorks(ctx: TenderCtx) {
         if (f.status !== 'completed' || !f.completion) throw new Refusal('contract_not_completed', 409, { status: f.status });
         if (istDay(tx.now()) <= f.completion.dlpUntil) throw new Refusal('defect_liability_period_running', 409, { until: f.completion.dlpUntil });
         const bills = await tx.find('worksBills', { contractId: c.id });
+        if ((await tx.find('worksDefects', { contractId: c.id })).some(d => d.status !== 'verified')) throw new Refusal('defects_open', 409);
         const held = bills.filter(b => b.kind === 'running' && b.status === 'paid').reduce((n, b) => n + b.retentionMinor, 0);
         if (bills.some(b => !['paid', 'rejected'].includes(b.status))) throw new Refusal('bills_unsettled', 409);
         if (held > 0 && !bills.some(b => b.kind === 'final' && b.status === 'paid')) throw new Refusal('retention_not_released', 409, { heldMinor: held });
