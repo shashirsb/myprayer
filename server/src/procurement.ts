@@ -25,6 +25,7 @@ import { Refusal, Retry, addDays, hospitalityCore, keyPattern, refPattern, text,
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { HistoryEntry, HospitalityJournalEntry, Kinds, HospitalityStore, HospitalityTx, ProcBudget, ProcIndent, ProcInvoice, ProcLine, ProcOnboarding, ProcOrder, ProcOrderLine, ProcQuote,
   PurchaseRequest, SanitationMove, TenderVendor } from './hospitality-store.ts';
+import { moduleKey } from './hospitality-store.ts';
 import { gstPercentOf, pct, procurementAccounts, procurementMapVersion, procurementPending, procurementSettings } from './procurement-policy.ts';
 import type { ProcurementAccount, ProcurementSettings } from './procurement-policy.ts';
 import type { TempleRecord } from './registry.ts';
@@ -100,7 +101,7 @@ export function makeProcurementContext(store: HospitalityStore, access: FundAcce
     return e;
   }
   // Whether the batch-4 links (journal, tax, onboarding checks) apply at a temple: the procurement module is active there.
-  const linked = async (reader: { get: HospitalityTx['get'] }, institution: string) => ((await reader.get('modules', institution + ':procurement'))?.state ?? 'not_requested') === 'active';
+  const linked = async (reader: { get: HospitalityTx['get'] }, institution: string) => ((await reader.get('modules', moduleKey(institution, 'procurement')))?.state ?? 'not_requested') === 'active';
   const lineageEvents = async (institution: string, ids: Set<string>) => options.evidenceLog
     ? (await options.evidenceLog.all()).filter(e => e.institution === institution && e.record && ids.has(e.record))
       .map(e => ({ seq: e.seq, at: e.at, action: e.action, outcome: e.outcome, reason: e.reason ?? null, actor: e.actor, role: e.role ?? null, record: e.record!, detail: e.detail ?? {} }))

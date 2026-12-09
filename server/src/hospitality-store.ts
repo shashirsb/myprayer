@@ -940,6 +940,8 @@ export type WorksBill = {
   status: 'recorded' | 'approved' | 'rejected' | 'paid' | 'payout_failed'; recordedBy: string; recordedAt: string;
   decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
   payout?: { releasedBy: string; releasedAt: string; attempts: number; reference?: string; paidAt?: string; lastError?: string };
+  // Pre-GCP batch 4 (M16-02): synthetic GST and TDS on a running bill when the temple's procurement module is active (PX-7, provisional).
+  tax?: { gstPercent: number; gstMinor: number; tdsPercent: number; tdsMinor: number; payableMinor: number; mapVersion: string };
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 

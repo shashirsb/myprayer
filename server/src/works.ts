@@ -20,6 +20,8 @@ import { istDay } from './settlement.ts';
 import { P, current, entry, fingerprint, flag, intOf, itemCodePattern, lines, percentOf } from './tenders.ts';
 import type { TenderCtx } from './tenders.ts';
 import { unitLabels } from './tenders-policy.ts';
+import { pct, procurementMapVersion } from './procurement-policy.ts';
+import type { ProcurementCtx } from './procurement.ts';
 
 export const contractValue = (items: Pick<WorksItem, 'quantity' | 'rateMinor'>[]) => items.reduce((n, i) => n + i.quantity * i.rateMinor, 0);
 // Quantities measured so far per item (rejected entries do not count) and certified so far.
@@ -49,12 +51,19 @@ export function reconcileContract(c: WorksContract, measurements: WorksMeasureme
     paidMinor: bills.filter(b => b.status === 'paid').reduce((n, b) => n + b.netMinor, 0), checks, ok: Object.values(checks).every(Boolean) };
 }
 
-export function makeWorks(ctx: TenderCtx) {
+export function makeWorks(ctx: TenderCtx, pctx?: ProcurementCtx) {
   const { store, core, options, numberFor, gate, myTemple, versionOf, tenderFacts, contractorOf, people } = ctx;
   const { operation, event, refuse, guarded, require, synthetic, placeOf, decide, can, activeIn } = core;
   const reasonOf = (body: Record<string, unknown>, key = 'reason') => text(body[key], 5, 250);
   const keyOf = (body: Record<string, unknown>) => typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
   const facts = (c: Pick<WorksContract, 'id' | 'number' | 'tenderNumber'>) => ({ contract: c.id, contractNumber: c.number, tenderNumber: c.tenderNumber });
+  // Pre-GCP batch 4 (M16-02): when the temple's procurement module is active, running bills carry synthetic GST and TDS (PX-7) and approval and
+  // payment post to the procurement journal (PX-8). Without it, bills behave exactly as in Module 16.
+  async function procurementLink(tx: import('./hospitality-store.ts').HospitalityTx, institution: string) {
+    if (!pctx || !await pctx.linked(tx, institution)) return null;
+    return (await pctx.settingsOf(await ctx.templeOf(institution))).settings;
+  }
+  const payableOf = (b: WorksBill) => b.tax?.payableMinor ?? b.netMinor;
 
   // A contract loaded for an action needing one of `permissions` (the tender code is both the case and the work binding).
   async function contractFor(op: Operation, id: unknown, permissions: string[], extra: (c: WorksContract) => Record<string, unknown> = () => ({})) {
@@ -428,14 +437,18 @@ export function makeWorks(ctx: TenderCtx) {
         }
         const at = tx.now().toISOString();
         const { seq, number } = await numberFor(tx, c.institution, 'WB');
+        const px = kind === 'running' ? await procurementLink(tx, c.institution) : null;
+        const tax = px?.worksTaxOnBills ? { gstPercent: px.gstWorksPercent, gstMinor: pct(gross, px.gstWorksPercent), tdsPercent: px.tdsWorksPercent, tdsMinor: pct(gross, px.tdsWorksPercent), payableMinor: 0, mapVersion: procurementMapVersion } : undefined;
+        if (tax) tax.payableMinor = gross - retention + tax.gstMinor - tax.tdsMinor;
         const bill: WorksBill = { id: randomUUID(), institution: c.institution, jurisdiction: c.jurisdiction, contractId: c.id, contractNumber: c.number, vendorName: c.vendorName, number, seq, requestKey: requestKey!, kind,
-          measurementIds, grossMinor: gross, retentionMinor: retention, netMinor: gross - retention, status: 'recorded', recordedBy: op.actor.personId, recordedAt: at, version: 1, history: [entry(op.actor.personId, at, 'recorded')], ...synthetic(op) };
+          measurementIds, grossMinor: gross, retentionMinor: retention, netMinor: gross - retention, ...(tax ? { tax } : {}), status: 'recorded', recordedBy: op.actor.personId, recordedAt: at, version: 1, history: [entry(op.actor.personId, at, 'recorded')], ...synthetic(op) };
         if (await tx.insert('worksBills', bill) === 'duplicate') throw new Refusal('request_key_reused', 409);
         for (const id of measurementIds) {
           const m = all.find(x => x.id === id)!;
           if (!await tx.update('worksMeasurements', id, { status: 'certified', version: m.version }, { status: 'billed', billId: bill.id, version: m.version + 1, history: [...m.history, entry(op.actor.personId, at, 'billed', { bill: number })] })) throw new Retry();
         }
-        await tx.append(event(op, 'allowed', place, bill.id, { ...facts(c), bill: bill.id, billNumber: number, kind, measurements: measurementIds.length, grossMinor: gross, retentionMinor: retention, netMinor: bill.netMinor }, 'works.bill.record'));
+        await tx.append(event(op, 'allowed', place, bill.id, { ...facts(c), bill: bill.id, billNumber: number, kind, measurements: measurementIds.length, grossMinor: gross, retentionMinor: retention, netMinor: bill.netMinor,
+          ...(tax ? { gstMinor: tax.gstMinor, tdsMinor: tax.tdsMinor, payableMinor: tax.payableMinor } : {}) }, 'works.bill.record'));
         return { bill, replayed: false };
       });
     },
@@ -452,6 +465,13 @@ export function makeWorks(ctx: TenderCtx) {
         const d = { by: op.actor.personId, at, outcome: decision === 'approve' ? 'approved' as const : 'rejected' as const, reason: reason!, authorityReference: authority?.authorityReference ?? '' };
         const next = { status: decision === 'approve' ? 'approved' as const : 'rejected' as const, decision: d, version: b!.version + 1, history: [...b!.history, entry(op.actor.personId, at, decision === 'approve' ? 'approved' : 'rejected')] };
         if (!await tx.update('worksBills', b!.id, { status: 'recorded', version: b!.version }, next)) throw new Refusal('bill_already_decided', 409);
+        if (decision === 'approve' && pctx && (await procurementLink(tx, b!.institution))?.postToJournal) {
+          const src = { institution: b!.institution, jurisdiction: b!.jurisdiction, id: b!.id, number: b!.number, synthetic: b!.synthetic };
+          const refs = { contract: c.number, kind: b!.kind };
+          if (b!.kind === 'final') await pctx.post(tx, src, 'works-bill|' + b!.id, 'works_retention_release', [['retention', b!.grossMinor, 0], ['payables', 0, b!.grossMinor]], op.actor.personId, tx.now(), refs);
+          else await pctx.post(tx, src, 'works-bill|' + b!.id, 'works_bill', [['worksCapital', b!.grossMinor, 0], ['gstInput', b!.tax?.gstMinor ?? 0, 0], ['payables', 0, payableOf(b!)],
+            ['retention', 0, b!.retentionMinor], ['tdsPayable', 0, b!.tax?.tdsMinor ?? 0]], op.actor.personId, tx.now(), refs);
+        }
         if (decision === 'reject') for (const id of b!.measurementIds) {
           const m = await tx.get('worksMeasurements', id);
           if (m && m.billId === b!.id) await tx.update('worksMeasurements', id, { status: 'billed', version: m.version }, { status: 'certified', version: m.version + 1, history: [...m.history, entry(op.actor.personId, at, 'unbilled', { bill: b!.number })] }, ['billId']);
@@ -469,7 +489,7 @@ export function makeWorks(ctx: TenderCtx) {
       if (!options.payout) return refuse(op, 'payout_not_configured', 409, place, b!.id);
       if (!['approved', 'payout_failed'].includes(b!.status)) return refuse(op, 'bill_not_approved', 409, place, b!.id, { status: b!.status });
       let outcome: { ok: true; reference: string } | { ok: false; error: string };
-      try { outcome = { ok: true, reference: (await options.payout.pay({ key: b!.id, amountMinor: b!.netMinor, currency: 'INR', payee: `${c.vendorName} (${c.number})`, narration: `Works bill ${b!.number}` })).reference }; }
+      try { outcome = { ok: true, reference: (await options.payout.pay({ key: b!.id, amountMinor: payableOf(b!), currency: 'INR', payee: `${c.vendorName} (${c.number})`, narration: `Works bill ${b!.number}` })).reference }; }
       catch (e) { outcome = { ok: false, error: String((e as Error).message).slice(0, 80) }; }
       return guarded(op, place, b!.id, async tx => {
         const cur = await tx.get('worksBills', b!.id);
@@ -480,7 +500,10 @@ export function makeWorks(ctx: TenderCtx) {
           : { status: 'payout_failed' as const, payout: { releasedBy: op.actor.personId, releasedAt: at, attempts, lastError: outcome.error } };
         const set = { ...next, version: cur.version + 1, history: [...cur.history, entry(op.actor.personId, at, outcome.ok ? 'paid' : 'payout_failed')] };
         if (!await tx.update('worksBills', cur.id, { status: cur.status, version: cur.version }, set)) throw new Retry();
-        await tx.append(event(op, 'allowed', place, cur.id, { ...facts(c), bill: cur.id, billNumber: cur.number, netMinor: cur.netMinor, attempt: attempts, ...(outcome.ok ? { reference: outcome.reference } : { error: outcome.error }) },
+        if (outcome.ok && pctx && (await procurementLink(tx, cur.institution))?.postToJournal && (await tx.find('procJournal', { institution: cur.institution, sourceKey: 'works-bill|' + cur.id })).length)
+          await pctx.post(tx, { institution: cur.institution, jurisdiction: cur.jurisdiction, id: cur.id, number: cur.number, synthetic: cur.synthetic }, 'works-payment|' + cur.id, 'works_payment',
+            [['payables', payableOf(cur), 0], ['bank', 0, payableOf(cur)]], op.actor.personId, tx.now(), { contract: c.number, reference: outcome.reference });
+        await tx.append(event(op, 'allowed', place, cur.id, { ...facts(c), bill: cur.id, billNumber: cur.number, netMinor: cur.netMinor, payableMinor: payableOf(cur), attempt: attempts, ...(outcome.ok ? { reference: outcome.reference } : { error: outcome.error }) },
           'works.bill.' + (outcome.ok ? 'pay' : 'payout_failed')));
         return { bill: { ...cur, ...set } as WorksBill };
       });
