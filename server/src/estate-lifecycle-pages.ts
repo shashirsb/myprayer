@@ -24,6 +24,10 @@ const typeLabel: Record<string, string> = { auction: 'Auction', bid: 'Bid', deed
   closure: 'Closure', charge: 'Charge (SAMPLE)', notice: 'Notice', encroachment: 'Encroachment', statement: 'Bank statement (mock)', export: 'Journal export', print: 'Printed copy' };
 const tone = (s: string) => /^(awarded|approved|held|recorded|paid|refunded|settled|resolved|acknowledged|reconciled|sent|converted)$/.test(s) ? 'ok' as const
   : /^(failed|rejected|returned_undelivered|cancelled|exceptions)$/.test(s) ? 'danger' as const : /^(open|proposed|requested|demanded|refund_due|issued|dispatched|reported|notice_issued|part_paid)$/.test(s) ? 'warn' as const : 'neutral' as const;
+// Audit trail of one record (allowed and refused), same markup as the property and lease drawers.
+const recordTrail = (events: RecordView['events']) => !events ? '' : section('Audit trail (allowed and refused)', table({ caption: 'Evidence events', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-estate-events',
+  rows: events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(x.actor)} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`,
+    x.outcome === 'allowed' ? `<span data-event-outcome="${e(x.action)}:allowed">${chip('allowed', 'ok')}</span>` : `<span data-event-outcome="${e(x.action)}:refused:${e(x.reason ?? '')}">${chip('refused: ' + (x.reason ?? ''), 'danger')}</span>`]), empty: 'No events.' }));
 const statusChip = (s: string) => chip(s.replace(/_/g, ' '), tone(s));
 const payFields = () => select('mode', 'Mode', estatePolicy.receiptModes) + input('reference', 'UPI, bank or cheque reference (not for cash)', 'maxlength="64" spellcheck="false"');
 const recordsTable = (caption: string, attr: string, rows: EstateRecord[]) => table({ caption, head: ['Record', 'Kind', 'Summary', 'Status'], attrs: attr,
@@ -129,7 +133,7 @@ export function recordDrawer(v: RecordView, back: string) {
   return drawer({ id: 'estate-record-title', title: `${typeLabel[x.type] ?? x.type} ${x.number ?? ''}`, subtitle: `${x.status.replace(/_/g, ' ')}${x.synthetic ? ' · synthetic' : ''}`, close: back,
     body: `<dl data-estate-record-detail="${e(x.number ?? x.id)}:${e(x.type)}:${e(x.status)}"><dt>Status</dt><dd>${statusChip(x.status)}</dd><dt>Started</dt><dd>${e(x.by)}${x.role ? ' (' + e(x.role) + ')' : ''} · ${e(ist(x.at))}</dd>${facts}${d.winner ? `<dt>Winner</dt><dd data-auction-winner>${e(d.winner.name)} at ${r(d.winner.amountMinor)} a month</dd>` : ''}</dl>` +
       (x.leaseId ? `<p><a data-opens-drawer href="/temple/estate/leases/${e(encodeURIComponent(x.leaseId))}">Open the lease</a></p>` : x.propertyId ? `<p><a data-opens-drawer href="/temple/estate/properties/${e(encodeURIComponent(x.propertyId))}">Open the property</a></p>` : '') +
-      actions.join('') + `<h3>History</h3>${historyList(x.history)}` });
+      actions.join('') + recordTrail(v.events) + `<h3>History</h3>${historyList(x.history)}` });
 }
 
 // ---- Rent receipt: QR verification code and simulated prints ----

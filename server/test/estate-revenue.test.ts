@@ -103,6 +103,8 @@ test('M09 screens: lifecycle sections in the lease and property drawers, record,
   assert.match((await h.request('/temple/estate/records/' + rev.id, x.clerk.a)).text, /data-estate-record-detail="[^"]+:renewal:proposed"/);
   assert.match((await h.request('/temple/estate/records/' + dep.id, x.accountant)).text, /data-form="deposit-receive"/);
   assert.equal((await h.request('/temple/estate/records/' + dep.id, x.clerk.b)).status, 403, 'temple B cannot open temple A records');
+  assert.equal((await x.post('/v1/estate/deposits/receive', x.clerk.a, { deposit: dep.id, mode: 'cash' })).status, 403, 'the clerk does not receive money');
+  assert.match((await h.request('/temple/estate/records/' + dep.id, x.accountant)).text, /data-event-outcome="estate\.deposit\.receive:refused:permission_denied"/, 'the record trail shows the refusal');
   const receiptPage = (await h.request('/temple/estate/receipts/' + rc.id, x.accountant)).text;
   assert.match(receiptPage, /data-receipt-qr/); assert.match(receiptPage, /<svg/); assert.match(receiptPage, /data-form="receipt-print"/);
   assert.equal((await h.request('/temple/estate/receipts/' + rc.id, x.accountantB)).status, 403);

@@ -312,7 +312,10 @@ test('M10 screens: support drawer and record drawers by role, case support secti
   assert.doesNotMatch(eoChild, /Ravi/); assert.match(eoChild, /data-restricted/);
   assert.equal((await h.request('/temple/grievances/support/' + item.id, x.desk.b)).status, 403);
   await w.ok(x.post('found-items/claim', x.desk.a, { item: item.id, claimantName: 'Synthetic Owner', descriptionMatched: 'yes', identityKind: 'photo-identity-seen', identityChecked: 'yes' }), 200);
-  assert.match((await h.request('/temple/grievances/support/' + item.id, x.desk.a)).text, /data-release-blocked/);
+  const itemPage = (await h.request('/temple/grievances/support/' + item.id, x.desk.a)).text;
+  assert.match(itemPage, /data-release-blocked/);
+  assert.match(itemPage, /data-grievance-events/); assert.match(itemPage, /data-event-outcome="grievance\.found\.claim:allowed"/);
+  assert.doesNotMatch(itemPage.split('data-grievance-events')[1], /Synthetic Owner|Gold chain/, 'the trail has no names or descriptions');
   assert.match((await h.request('/temple/grievances/support/' + item.id, x.desk2)).text, /data-form="found-release"/);
   // Case drawer: the help desk sees attachments and the recovery and block forms; oversight sees only the count.
   const r = await w.ok(x.submit('a', { contactKind: 'phone', contact: phone, consent: 'yes' }));

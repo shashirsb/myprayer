@@ -675,7 +675,10 @@ export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess,
     const decidable = (r.type === 'auction' && r.status === 'open') || ((r.type === 'renewal' || r.type === 'revision') && r.status === 'proposed') || (r.type === 'closure' && r.status === 'requested')
       || (r.type === 'encroachment' && r.status !== 'resolved');
     const bids = r.type === 'auction' ? (r.data.bids as { phone?: string }[]).map(({ phone, ...b }) => ({ ...b, ...(phone ? { phone: '••••••' + phone.slice(-4) } : {}) })) : undefined;
-    return { record: { ...r, data: { ...r.data, ...(bids ? { bids } : {}) } }, today: istDay(op.at), personId: me,
+    // Audit trail of this record (allowed and refused steps), from the evidence log when one is configured.
+    const events = options.evidenceLog ? (await options.evidenceLog.all()).filter(e => e.institution === r.institution && e.record === r.id)
+      .map(e => ({ seq: e.seq, at: e.at, action: e.action, outcome: e.outcome, reason: e.reason ?? null, actor: e.actor })) : null;
+    return { record: { ...r, data: { ...r.data, ...(bids ? { bids } : {}) } }, today: istDay(op.at), personId: me, events,
       can: { decide: decidable && r.by !== me && can(op, P.approve, place, { initiatorPersonId: r.by, amountMinor: 0 }), decideHeld: decidable && r.by === me,
         bid: r.type === 'auction' && r.status === 'open' && can(op, P.propose, place), clerk: can(op, P.propose, place), accountant: can(op, P.receipt, place) } };
   }

@@ -84,6 +84,10 @@ export function supportDrawer(v: Overview, lang: StaffLang = 'en') {
       section(label(lang, 'Exports'), exports) + section(label(lang, 'Blocked sources'), blocks) + section(label(lang, 'Feedback'), feedback) + forms });
 }
 
+// Audit trail of one support record (allowed and refused), same markup as the case drawer.
+const recordTrail = (events: RecordView['events']) => !events ? '' : section('Audit trail (allowed and refused)', table({ caption: 'Evidence events', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-grievance-events',
+  rows: events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(x.actorType === 'anonymous' ? 'devotee (public page)' : x.actor)}${x.role ? ' · ' + e(x.role) : ''} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`,
+    x.outcome === 'allowed' ? `<span data-event-outcome="${e(x.action)}:allowed">${chip('allowed', 'ok')}</span>` : `<span data-event-outcome="${e(x.action)}:refused:${e(x.reason ?? '')}">${chip('refused: ' + (x.reason ?? ''), 'danger')}</span>`]), empty: 'No events.' }));
 export function supportRecordDrawer(v: RecordView) {
   const r = v.record as Rec & { type: string }, d = r.data, c = v.can, id = r.id;
   const actions: string[] = [];
@@ -115,7 +119,7 @@ export function supportRecordDrawer(v: RecordView) {
   const facts = Object.entries(d).filter(([, x]) => x !== null && x !== undefined && typeof x !== 'object').map(([k, x]) => `<dt>${e(k)}</dt><dd>${e(String(x))}</dd>`).join('');
   return drawer({ id: 'support-record-title', title: `${r.number ?? r.type}`, subtitle: `${r.type.replace(/-/g, ' ')} · ${r.status.replace(/_/g, ' ')}`, close: supportUrl, back: supportUrl,
     body: `<dl data-support-record="${e(r.number ?? r.id)}:${e(r.type)}:${e(r.status)}"><dt>Status</dt><dd>${status('en', r.status)}</dd><dt>Recorded</dt><dd>${e(r.by ?? '')} · ${e(ist(r.at))}</dd>${facts}</dl>` +
-      (r.restricted && !c.desk ? '<p class="note" data-restricted>Details are restricted to the help desk.</p>' : '') + actions.join('') + `<h3>History</h3>${historyList((r as unknown as { history: never[] }).history ?? [])}` });
+      (r.restricted && !c.desk ? '<p class="note" data-restricted>Details are restricted to the help desk.</p>' : '') + actions.join('') + recordTrail(v.events) + `<h3>History</h3>${historyList((r as unknown as { history: never[] }).history ?? [])}` });
 }
 
 // Support section of the case drawer: attachments (list and download for those who may open them), appeals, feedback, recovery, block.

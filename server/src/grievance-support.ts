@@ -779,7 +779,10 @@ export function makeGrievanceSupport(store: HospitalityStore, access: FundAccess
     const view = visible.type === 'missing' ? missingView(visible, route) : visible.type === 'found-item' ? itemView(visible, route) : visible.type === 'callback' ? (() => { const { callerPhone: _p, ...data } = visible.data; return { ...visible, data }; })()
       : visible.type === 'block' ? (() => { const { source: _s, ...data } = visible.data; return { ...visible, data }; })() : visible;
     const me = op.actor.personId;
-    return { record: view, personId: me, can: { desk: route, oversee: overseer,
+    // Audit trail of this record (allowed and refused), actions and outcomes only: evidence never holds names, numbers or descriptions.
+    const events = options.evidenceLog ? (await options.evidenceLog.all()).filter(e => e.institution === visible.institution && e.record === visible.id)
+      .map(e => ({ seq: e.seq, at: e.at, action: e.action, outcome: e.outcome, reason: e.reason ?? null, actor: e.actor, actorType: e.actorType, role: e.role ?? null })) : null;
+    return { record: view, personId: me, events, can: { desk: route, oversee: overseer,
       release: route && visible.status === 'release_pending' && visible.data.claim?.by !== me, reunite: route && visible.status === 'found' && !(visible.restricted && visible.data.found?.by === me),
       decideExport: overseer && visible.type === 'export' && visible.status === 'requested' && visible.by !== me, decideBlock: route && visible.type === 'block' && visible.status === 'proposed' && visible.by !== me } };
   }
