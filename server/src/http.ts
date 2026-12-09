@@ -1049,7 +1049,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return respond(res, 404, { error: 'not_found' });
       }
       // Staff & Governance reads (module 17; JSON; the service authorizes, scopes and audits each read).
-      if (req.method === 'GET' && hospitality && (path?.startsWith('/v1/governance') || path?.startsWith('/v1/ministry/governance'))) {
+      if (req.method === 'GET' && hospitality && (path === '/v1/governance' || path?.startsWith('/v1/governance/') || path?.startsWith('/v1/ministry/governance'))) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
         const gv = hospitality.governance, id = q.get('id') ?? '';
         if (path === '/v1/governance') { const { place: _place, ...v } = await gv.overview(session); return respond(res, 200, v); }

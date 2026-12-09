@@ -38,6 +38,8 @@ import type { PortalSeam } from './tenders.ts';
 import { makeWorks } from './works.ts';
 import { makeHeritage } from './heritage.ts';
 import { makeHeritageOps } from './heritage-ops.ts';
+import { makeGovernanceAutomation, payrollReceiverSimulator } from './governance-automation.ts';
+import type { MartRowLike, PayrollReceiver } from './governance-automation.ts';
 import { heritageNoticeSimulator, makeHeritageRecords } from './heritage-records.ts';
 import type { HeritageNoticeChannel } from './heritage-records.ts';
 import type { HeritageInsurer } from './heritage-insurer.ts';
@@ -102,6 +104,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   heritageFunds?: FundStore; heritageInsurer?: HeritageInsurer;
   // M15-02 (pre-GCP batch 7): the external notice channel for heritage incidents (development: the in-process simulator; none in production).
   heritageNoticeChannel?: HeritageNoticeChannel;
+  // M17-01 / M17-03 (pre-GCP batch 7): the reporting mart reader (ClickHouse in deployment) and the payroll receiver (development: the simulator).
+  mart?: { rows(): Promise<MartRowLike[]> }; payrollReceiver?: PayrollReceiver;
   // M04-02: ticket-counter cash tills read the temple's counter_till policy and the ticket settlement ledger.
   tillPolicies?: TillOptions['policies']; ticketLedger?: TillOptions['ledger'];
 };
@@ -124,6 +128,9 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const sanitation = makeSanitation(store, access, { ...base, delivery: options.ritualDelivery, payout: options.sanitationPayout });
   const governance = makeGovernance(store, access, { ...base, delivery: options.ritualDelivery });
   const staffing = makeStaffing(governance.ctx);
+  // M17-01..03 (pre-GCP batch 7): automatic budget actuals, governance mart reconciliation, payroll receiver reconciliation.
+  const payrollReceiverSim = options.production ? undefined : payrollReceiverSimulator();
+  const governanceAutomation = makeGovernanceAutomation(store, access, { ...base, evidenceLog: options.evidenceLog, mart: options.mart, receiver: options.production ? undefined : options.payrollReceiver ?? payrollReceiverSim });
   const sanitationContracts = makeSanitationContracts(store, access, { ...base, payout: options.sanitationPayout }, sanitation.ctx);
   const sanitationStock = makeSanitationStock(store, access, base, sanitation.ctx);
   const sanitationSensors = makeSanitationSensors(store, access, base, sanitation.ctx);
@@ -179,7 +186,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     assets: makeAssets(store, access, base),
     // M08-01/02/04 (pre-GCP batch 7): valuation, depreciation, disposal, transfers, preventive schedules, spares, QR tags, evidence retention.
     assetLifecycle: makeAssetLifecycle(store, access, base),
-    heritageRecords, heritageNoticeSim,
+    heritageRecords, heritageNoticeSim, governanceAutomation, payrollReceiverSim,
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).
     estate: makeEstate(store, access, base),
     // Module 10: devotee complaints, triage and assignment, responses and resolution, Ministry overdue oversight (src/grievances.ts).
@@ -211,7 +218,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const ritualWork = await rituals.sweep();
       const sanitationWork = await sanitation.sweep();
       const sanitationPayouts = await sanitationContracts.sweep();
-      const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep() };
+      const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep(), automation: await governanceAutomation.sweep() };
       const festivalWork = await festivalOps.sweep();
       const institutionalWork = await institutional.sweep();
       const oversightWork = await oversight.sweep();

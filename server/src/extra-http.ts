@@ -7,6 +7,7 @@ import type { HospitalityServices } from './hospitality-services.ts';
 import { qrSvg } from './qr-image.ts';
 import { tagPublicUrl } from './assets-lifecycle-pages.ts';
 import { AccessError } from './access.ts';
+import { automationUrl, governanceAutomationPage } from './governance-automation-pages.ts';
 import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUrl, recordsUrl } from './heritage-records-pages.ts';
 
 type Body = Record<string, unknown>;
@@ -45,6 +46,12 @@ export const extraRoutes: Record<string, Handler> = {
   '/v1/heritage/notices/retry': async (h, s, b) => { const r = await records(h).retryNotice(s, b); return ok(200, { ...r, drawerUrl: recordsUrl }); },
   '/v1/heritage/archives': async (h, s, b) => { const r = await records(h).sealArchive(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsArchiveUrl(r.archive.id) }); },
   '/v1/heritage/archives/restore': async (h, s, b) => { const r = await records(h).restoreArchive(s, b); return ok(200, { ...r, drawerUrl: recordsArchiveUrl(r.archive.id) }); },
+  // M17-01..03 governance automation.
+  '/v1/governance-automation/actuals/map': async (h, s, b) => ok(200, { ...await h.governanceAutomation.setActualMap(s, b), drawerUrl: automationUrl }),
+  '/v1/governance-automation/actuals/collect': async (h, s, b) => ok(200, { ...await h.governanceAutomation.collectNow(s, b), drawerUrl: automationUrl }),
+  '/v1/governance-automation/mart/reconcile': async (h, s) => ok(200, { ...await h.governanceAutomation.reconcileMart(s), drawerUrl: automationUrl }),
+  '/v1/governance-automation/payroll/send': async (h, s, b) => { const r = await h.governanceAutomation.sendPayroll(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: automationUrl }); },
+  '/v1/governance-automation/payroll/resolve': async (h, s, b) => ok(200, { ...await h.governanceAutomation.resolvePayroll(s, b), drawerUrl: automationUrl }),
 };
 // Raw-body uploads (image or CSV), read by src/http.ts up to the image size limit.
 export const extraUploads: Record<string, Upload> = {
@@ -57,11 +64,13 @@ export async function extraJson(h: HospitalityServices, session: string, path: s
   if (path === '/v1/assets/lifecycle') return await h.assetLifecycle.overview(session);
   if (path === '/v1/assets/tags/scan') return await h.assetLifecycle.scan(session, q.get('code'));
   if (path === '/v1/heritage/records') return await records(h).overview(session);
+  if (path === '/v1/governance-automation') return await h.governanceAutomation.overview(session);
   if (path === '/v1/heritage/archives/verify') return await records(h).verifyArchive(session, q.get('id'));
   return undefined;
 }
 // Temple pages under /temple/<a>/<b>/<c>/<d>. Undefined: not one of these pages; null: not found.
 export async function extraTemplePage(h: HospitalityServices, session: string, name: string, [a, b, c, d]: (string | undefined)[]): Promise<Routed | undefined> {
+  if (a === 'governance-automation' && !b) return governanceAutomationPage(h.governanceAutomation, session);
   if (a === 'heritage-records' && !d) { if (!h.heritageRecords) return null; if (c && b === 'appraisals') return undefined; return heritageRecordsPage(h.heritageRecords, session, [b, c]); }
   if (a === 'assets' && b === 'lifecycle') {
     if (c === 'tags' && d && d.endsWith('.svg')) return undefined;

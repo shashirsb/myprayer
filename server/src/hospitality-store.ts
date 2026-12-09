@@ -1031,6 +1031,15 @@ export type HeritageArchive = {
   restores: { by: string; at: string; restored: number; present: number; kinds: string }[]; synthetic?: boolean;
 };
 
+// Governance automation (M17-01, M17-03; pre-GCP batch 7; src/governance-automation.ts).
+export type GovActualMap = { key: string; budgetId: string; budgetNumber: string; institution: string; jurisdiction?: string; map: { code: string; accounts: string[] }[]; setBy: string; setAt: string; version: number; synthetic?: boolean };
+export type GovMartRun = { id: string; institution: string; jurisdiction?: string; at: string; by: string; events: number; missing: number; altered: number; missingSeqs: number[]; alteredSeqs: number[]; status: 'consistent' | 'exception'; synthetic?: boolean };
+export type PayrollTransmission = {
+  id: string; institution: string; jurisdiction?: string; payrollId: string; payrollNumber: string; fingerprint: string; status: 'failed' | 'reconciled' | 'exception' | 'resolved'; attempts: number;
+  sentBy: string; sentAt: string; receiverRef?: string; ack?: { accepted: number; rejected: number; workers: number; minutes: number }; lastError?: string;
+  mismatches: { kind: 'row_rejected' | 'row_missing' | 'row_unknown' | 'totals_mismatch'; code?: string; detail: string }[]; resolution?: { by: string; at: string; note: string }; simulated: boolean; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -1065,6 +1074,7 @@ export type Kinds = {
   assetValuations: AssetValuation; assetDepreciationRuns: AssetDepreciationRun; assetDisposals: AssetDisposal; assetTransfers: AssetTransfer; assetSchedules: AssetSchedule;
   assetSpares: AssetSpare; assetSpareMoves: AssetSpareMove; assetTags: AssetTag;
   heritageAppraisals: HeritageAppraisal; heritageImports: HeritageImport; heritageNotices: HeritageNotice; heritageJournal: HospitalityJournalEntry; heritageArchives: HeritageArchive;
+  govActualMaps: GovActualMap; govMartRuns: GovMartRun; payrollTransmissions: PayrollTransmission;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1092,6 +1102,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   counterTills: 'id', storeMovements: 'id',
   assetValuations: 'id', assetDepreciationRuns: 'key', assetDisposals: 'id', assetTransfers: 'id', assetSchedules: 'id', assetSpares: 'id', assetSpareMoves: 'id', assetTags: 'id',
   heritageAppraisals: 'id', heritageImports: 'id', heritageNotices: 'id', heritageJournal: 'id', heritageArchives: 'id',
+  govActualMaps: 'key', govMartRuns: 'id', payrollTransmissions: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1268,6 +1279,9 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   heritageNotices: [['id'], ['dedupeKey']],
   heritageJournal: [['id'], ['institution', 'sourceKey']],
   heritageArchives: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  govActualMaps: [['key']],
+  govMartRuns: [['id']],
+  payrollTransmissions: [['id'], ['payrollId']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

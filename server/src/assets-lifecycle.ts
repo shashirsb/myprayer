@@ -20,6 +20,7 @@ import type { AssetsOptions } from './assets.ts';
 import { assetLifecycleFamily, disposalMethodLabels } from './assets-lifecycle-policy.ts';
 import type { AssetLifecycleSettings } from './assets-lifecycle-policy.ts';
 import { assetsPolicy } from './assets-policy.ts';
+import { courtHold, holdsApply } from './court-holds.ts';
 import { redactText } from './evidence.ts';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
 import { toPaise } from './fund-policy.ts';
@@ -72,6 +73,12 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
     const s = await settingsFor(place.id);
     if (options.production && !s.productionReady) return refuse(op, 'asset_lifecycle_rules_pending', 409, place, record, { missing: s.missing.join(',') });
     return s.settings as AssetLifecycleSettings;
+  }
+  // M17-02 (GA-4): a stayed court order linked to the asset holds it; valuation, disposal and transfer are refused meanwhile.
+  async function held(op: Operation, place: Place, a: Pick<Asset, 'id' | 'number'>) {
+    if (!await holdsApply(store, await options.registry.temple(place.id), 'asset', !!options.production)) return;
+    const order = await courtHold(store, place.id, 'asset', [a.id, a.number]);
+    if (order) return refuse(op, 'held_by_court_order', 409, place, a.id, { ...facts(a), courtOrder: order.number });
   }
   const numberFor = async (tx: HospitalityTx, institution: string, series: string) => {
     const temple = await options.registry.temple(institution);
@@ -152,6 +159,7 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
       const op = await operation(session, 'assets.valuation.record');
       const { a, place } = await loadAsset(op, body.asset, [VALUE]);
       const st = await gate(op, place, a.id);
+      await held(op, place, a);
       if (a.custodian?.personId === op.actor.personId) return refuse(op, 'self_valuation_refused', 403, place, a.id, facts(a));
       if (!live(a)) return refuse(op, 'asset_not_in_register', 409, place, a.id, facts(a));
       const requestKey = keyOf(body), amountMinor = toPaise(body.amount), basis = text(body.basis, 5, 200), today = istDay(op.at);
@@ -234,6 +242,7 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
       const op = await operation(session, 'assets.disposal.propose');
       const { a, place } = await loadAsset(op, body.asset, [CUSTODY]);
       const st = await gate(op, place, a.id);
+      await held(op, place, a);
       const requestKey = keyOf(body), reason = text(body.reason, 10, 300);
       const method = typeof body.method === 'string' && st.disposalMethods.includes(body.method) ? body.method : null;
       const proceedsMinor = body.proceeds === undefined || body.proceeds === '' ? 0 : toPaise(body.proceeds);
@@ -270,6 +279,7 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
       await require(op, [APPROVE], place, typeof body.disposal === 'string' ? body.disposal.slice(0, 64) : undefined, extra);
       await gate(op, place!, d!.id);
       const authority = core.decide(op, APPROVE, place!, extra)!;
+      if (body.decision === 'approve') await held(op, place!, { id: d!.assetId, number: d!.assetNumber });
       const outcome = body.decision === 'approve' ? 'approved' as const : body.decision === 'reject' ? 'rejected' as const : null;
       const note = text(body.note, 5, 250);
       if (!outcome || !note) return refuse(op, 'invalid_decision', 400, place!, d!.id);
@@ -299,6 +309,7 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
       const op = await operation(session, 'assets.transfer.propose');
       const { a, place } = await loadAsset(op, body.asset, [CUSTODY]);
       const st = await gate(op, place, a.id);
+      await held(op, place, a);
       const requestKey = keyOf(body), reason = text(body.reason, 5, 200), toLocation = text(body.toLocation, 3, 120);
       const type = body.type === 'temple' ? 'temple' as const : body.type === 'location' || body.type === undefined ? 'location' as const : null;
       const target = type === 'temple' && typeof body.toTemple === 'string' && /^[a-z0-9-]{3,64}$/.test(body.toTemple) ? await options.registry.temple(body.toTemple) : null;
@@ -335,6 +346,7 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
       await require(op, [APPROVE], place, typeof body.transfer === 'string' ? body.transfer.slice(0, 64) : undefined, extra);
       await gate(op, place!, t!.id);
       const authority = core.decide(op, APPROVE, place!, extra)!;
+      if (body.decision === 'approve') await held(op, place!, { id: t!.assetId, number: t!.assetNumber });
       const outcome = body.decision === 'approve' ? 'approved' as const : body.decision === 'reject' ? 'rejected' as const : null;
       const note = text(body.note, 5, 250);
       if (!outcome || !note || t!.type !== 'temple') return refuse(op, !outcome || !note ? 'invalid_decision' : 'transfer_not_decidable', 400, place!, t!.id);

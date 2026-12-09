@@ -32,9 +32,9 @@ import { istDay } from './settlement.ts';
 // Rule families on the same path: HX (accommodation and prasada, module 6), CR (calendar and ritual fulfilment, module 11) and SN
 // (cleanliness and sanitation, module 12), FE (Festival Control, module 13), AM (Pilgrim Amenities, module 14), JH (Jewellery & Heritage, module 15), TW (Tenders, module 16), OV (Government Oversight, module 18) and GV (staff and governance, module 17).
 // Pre-GCP batch 7 adds further families through src/extra-rule-families.ts (MA asset lifecycle, IA identity and access, RG temple registry).
-export type RuleFamily = 'HX' | 'CR' | 'SN' | 'FE' | 'GV' | 'AM' | 'JH' | 'TW' | 'OV' | 'IN' | 'MA' | 'IA' | 'RG';
+export type RuleFamily = 'HX' | 'CR' | 'SN' | 'FE' | 'GV' | 'AM' | 'JH' | 'TW' | 'OV' | 'IN' | 'MA' | 'IA' | 'RG' | 'GA';
 const families: Record<RuleFamily, { id: string; rule: string }[]> = { HX: hospitalityPending, CR: ritualsPending, SN: sanitationPending, FE: festivalPending, GV: governancePending, AM: amenityPending, JH: heritagePending, TW: tendersPending, OV: oversightPending, IN: institutionalPending,
-  ...Object.fromEntries(extraFamilies.map(f => [f.code, f.pending])) as Record<'MA' | 'IA' | 'RG', { id: string; rule: string }[]> };
+  ...Object.fromEntries(extraFamilies.map(f => [f.code, f.pending])) as Record<'MA' | 'IA' | 'RG' | 'GA', { id: string; rule: string }[]> };
 const extraFamilyOf = (rule: string) => extraFamilies.find(f => rule.startsWith(f.code + '-'));
 export const familyOf = (rule: string): RuleFamily => extraFamilyOf(rule) ? extraFamilyOf(rule)!.code as RuleFamily : rule.startsWith('CR-') ? 'CR' : rule.startsWith('SN-') ? 'SN' : rule.startsWith('FE-') ? 'FE' : rule.startsWith('GV-') ? 'GV' : rule.startsWith('AM-') ? 'AM' : rule.startsWith('JH-') ? 'JH' : rule.startsWith('TW-') ? 'TW' : rule.startsWith('OV-') ? 'OV' : rule.startsWith('IN-') ? 'IN' : 'HX';
 export const pilotRuleIds = [...hospitalityPending, ...ritualsPending, ...sanitationPending, ...festivalPending, ...governancePending, ...amenityPending, ...heritagePending, ...tendersPending, ...oversightPending, ...institutionalPending, ...extraFamilies.flatMap(f => f.pending)].map(r => r.id);
