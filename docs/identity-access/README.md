@@ -73,6 +73,6 @@ The role-by-role, account-by-account matrix (every role, every catalog permissio
 6. Rollback tested; owner approves the one merge and deploy.
 
 ## Local validation and the pending packaged run
-Local: `cd server && npm run check && npm test` (71 passing, 0 failing; 14 further `todo` placeholders for later modules are not counted), browser suites `server/dev/browser/test-ui.mjs` (8 checks) and `lifecycle-ui.mjs` (3 checks; starts its own demo on port 8091), run with puppeteer-core and `CHROME_BIN`.
+Local: `cd server && npm run check && npm test` (71 passing, 0 failing; 14 further `todo` placeholders for later modules are not counted), browser suites `server/dev/browser/test-ui.mjs` (8 checks; since the layout redesign it runs the maintained drawer checks from `deploy/wave2/test-ui.mjs`) and `lifecycle-ui.mjs` (3 checks; starts its own demo on port 8091), run with puppeteer-core and `CHROME_BIN`.
 Pending, needs a Docker-capable machine: the packaged MongoDB + ClickHouse run (`bash deploy/wave2/test-stack.sh`, which sources `extended-checks.sh`). It now includes `server/dev/packaged-lifecycle.ts` against the real MongoDB (evidence contention, idempotent `addAssignment`, raced roster propose/confirm/approve, exception routing, once-only expiry and idle events, roster-import evidence) before the ClickHouse retry, drain, duplicate and reconciliation steps, which then carry those events.
 Operating notes for the ClickHouse mart: `docs/identity-access/clickhouse-operations.md`.
