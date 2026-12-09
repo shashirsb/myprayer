@@ -29,7 +29,7 @@ import { makeBookings } from '../src/bookings.ts';
 import { memoryBookings } from './bookings.ts';
 import { makePrinting } from '../src/printing.ts';
 import { memoryPrinting } from './printing.ts';
-import { memoryObjectStore } from '../src/object-store.ts';
+import { memoryObjectStore, s3ConfigFromEnv, s3ObjectStore } from '../src/object-store.ts';
 import { memoryDevices, syntheticDevices } from './devices.ts';
 import { localTestPrinter, routingAdapter } from '../src/printer-adapter.ts';
 import { makeAdmission } from '../src/admission.ts';
@@ -436,6 +436,10 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const printAgents = makePrintAgents(printAgentStore, devices, access, { clock, timings: env.MYPRAYER_AGENT_TIMINGS ? JSON.parse(env.MYPRAYER_AGENT_TIMINGS) : undefined });
   // Receipt images: in-process private object store for the isolated demo (the local stack and production use S3-compatible storage).
   const imageObjects = memoryObjectStore();
+  // M06-02: guest document pictures go to the local S3-compatible store when MYPRAYER_GUEST_DOC_STORE=s3 (dev/local-s3.sh), else in-process.
+  const guestS3 = env.MYPRAYER_GUEST_DOC_STORE === 's3' ? s3ConfigFromEnv(env as NodeJS.ProcessEnv, true) : undefined;
+  if (env.MYPRAYER_GUEST_DOC_STORE === 's3' && !guestS3) throw new Error('MYPRAYER_GUEST_DOC_STORE=s3 needs MYPRAYER_OBJECT_STORE_* (dev/local-s3.sh)');
+  const guestDocObjects = guestS3 ? s3ObjectStore(guestS3) : imageObjects;
   // M04-01: the ticket template comes from the hospitality services, built later (late-bound link).
   const templateLink: { active?: (institution: string, kind: 'ticket') => Promise<{ header: string[]; footer: string[]; label: string } | null> } = {};
   const printing = makePrinting(printStore, registryStore, access, devices, routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), { clock, qrSecret: bookingSecrets.qrSecret, testPrinter, images: imageObjects, templates: templateLink });
@@ -514,7 +518,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     refunds: hospitalityRefunds, simulator: true, destination: accountsSandbox, guestIdKey: randomBytes(32), syntheticIdPolicy: true, devices,
     adapter: routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence,
     // Module 8: asset evidence photos in the in-process private object store; custodian and assignee choices from the demo's accounts.
-    images: imageObjects, workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)),
+    images: imageObjects, guestDocs: guestDocObjects, workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)),
     // Module 10: per-process key for the private access codes (codes from an earlier run do not verify after a restart).
     grievanceKey: processKey,
     // M04-02: ticket-counter tills read the counter_till policy and the ticket settlement ledger.
@@ -637,7 +641,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       { operator: demoRegistryOperator, approver: demoRegistryApprover, requester: demoPerson, decider: demoApprover, keeper: demoAssetCustodian });
   }
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds, hospitality);
-  return { grievanceSeed, ritualDelivery, smsProvider, payoutProvider, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
+  return { grievanceSeed, ritualDelivery, smsProvider, payoutProvider, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, guestDocObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

@@ -70,6 +70,7 @@ import { makeTicketWaitlist } from './ticket-waitlist.ts';
 import { makeQueueTokens } from './queue-tokens.ts';
 import { makeReceiptTemplates } from './receipt-templates.ts';
 import { makePublicStays } from './public-stays.ts';
+import { makeGuestDocuments } from './guest-documents.ts';
 import { makeOnlineGiving } from './online-giving.ts';
 import { makeDonationPrints } from './donation-print.ts';
 import type { GivingLink } from './online-giving.ts';
@@ -93,6 +94,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   evidenceLog?: { all(): Promise<EvidenceEvent[]> };
   // Module 8 (asset register and maintenance): private evidence photo storage and the temple workforce (custodian and assignee choices).
   images?: ObjectStore; workforce?: Workforce;
+  // M06-02: private object storage for sealed guest document pictures (defaults to `images`).
+  guestDocs?: ObjectStore;
   // Module 10 (devotee grievances): key for the private status access codes (32 bytes; development may pass a per-process key).
   grievanceKey?: Buffer;
   // Module 11 (calendar and ritual fulfilment): read-only access to the temple's seva catalogue (the priests come from `workforce`).
@@ -177,6 +180,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const onlineGiving = makeOnlineGiving(store, access, { ...devoteeBase, giving: options.giving, simulator: options.simulator });
   const publicStays = makePublicStays(store, access, { ...devoteeBase, accommodation, prasada, notices: options.ritualDelivery ? notices : undefined,
     simulate: payments && options.simulator && !options.production ? (orderId, outcome) => payments.simulateOrder(orderId, outcome) : undefined });
+  const guestDocuments = makeGuestDocuments(store, access, { ...devoteeBase, guestIds, objects: options.guestDocs ?? options.images });
   const offeringRevisions = makeOfferingRevisions(store, access, { ...devoteeBase, catalogue: options.catalogueWrite });
   return {
     accommodation, prasada, payments, guestIds,
@@ -214,12 +218,13 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 15: Jewellery & Heritage.
     heritage, heritageOps,
     // Pre-GCP batch 6: devotee services.
-    publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates, onlineGiving, donationPrints, publicStays,
+    publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates, onlineGiving, donationPrints, publicStays, guestDocuments,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {
       const expired = payments ? await payments.expireDue() : null;
       const purged = await guestIds.purgeDue();
+      const guestDocumentsErased = await guestDocuments.purgeDue();
       const grievanceContactsErased = await grievances.purgeDue();
       const ritualWork = await rituals.sweep();
       const sanitationWork = await sanitation.sweep();
@@ -230,8 +235,9 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const oversightWork = await oversight.sweep();
       const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));
       const heritageWork = heritageOps ? await heritageOps.sweep() : null;
-      const devoteeWork = options.tickets ? { tickets: await publicTickets.sweep(), closures: await ticketClosures.sweep(), waitlist: await ticketWaitlist.sweep(), giving: await onlineGiving.sweep(), stays: await publicStays.sweep() } : null;
-      return { devotee: devoteeWork, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork };
+      const devoteeWork = options.tickets ? { tickets: await publicTickets.sweep(), closures: await ticketClosures.sweep(), waitlist: await ticketWaitlist.sweep(), giving: await onlineGiving.sweep() } : null;
+      const staysWork = await publicStays.sweep();
+      return { devotee: devoteeWork, stays: staysWork, guestDocumentsErased, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork };
     },
   };
 }

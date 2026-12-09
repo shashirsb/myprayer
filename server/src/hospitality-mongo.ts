@@ -48,7 +48,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   amenityAppointments: 'amenity_tonsure_appointments', amenityVehicles: 'amenity_parking_passes', amenityServices: 'amenity_vehicle_services', amenityServiceDays: 'amenity_vehicle_service_days',
   amenityServiceBookings: 'amenity_vehicle_service_bookings', amenityRoutes: 'amenity_routes', amenityJournal: 'amenity_journal',
   // Pre-GCP batch 6.
-  ticketBookings: 'ticket_online_bookings', ticketQuotas: 'ticket_online_quotas', offeringRevisions: 'ticket_offering_revisions', offeringReReviews: 'ticket_offering_rereviews', ticketClosures: 'ticket_closures', ticketWaitlist: 'ticket_waitlist', queueTokens: 'queue_tokens', receiptTemplates: 'receipt_templates', givingIntents: 'giving_intents', givingPledges: 'giving_pledges', endowments: 'giving_endowments', sponsorships: 'giving_sponsorships', donationPrints: 'donation_prints', publicStays: 'public_stays',
+  ticketBookings: 'ticket_online_bookings', ticketQuotas: 'ticket_online_quotas', offeringRevisions: 'ticket_offering_revisions', offeringReReviews: 'ticket_offering_rereviews', ticketClosures: 'ticket_closures', ticketWaitlist: 'ticket_waitlist', queueTokens: 'queue_tokens', receiptTemplates: 'receipt_templates', givingIntents: 'giving_intents', givingPledges: 'giving_pledges', endowments: 'giving_endowments', sponsorships: 'giving_sponsorships', donationPrints: 'donation_prints', publicStays: 'public_stays', guestDocuments: 'guest_documents',
 };
 const hidden = { projection: { _id: 0 } };
 

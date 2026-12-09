@@ -474,6 +474,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox" });
         return res.end(image.body);
       }
+      // M06-02: a guest document picture, once, for the person who stated a reason (the service authorizes, checks the grant and audits).
+      if (req.method === 'GET' && hospitality && /^\/temple\/devotee\/guest-documents\/[^/]+\/image$/.test(path ?? '')) {
+        const image = await hospitality.guestDocuments.image(session, decodeURIComponent(path!.split('/')[4]), new URLSearchParams(req.url?.split('?')[1]).get('grant'));
+        res.writeHead(200, { 'content-type': image.contentType, 'content-length': image.body.length, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
+          'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox", 'referrer-policy': 'no-referrer' });
+        return res.end(image.body);
+      }
       // Sanitation evidence photos (private; the service authorizes and audits each read: temple readers, the round's cleaner, the action owner).
       if (req.method === 'GET' && hospitality && /^\/temple\/sanitation\/evidence\/[^/]+$/.test(path ?? '')) {
         const image = await hospitality.sanitation.readEvidence(session, decodeURIComponent(path!.split('/')[4]));
@@ -556,7 +563,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (a === 'devotee' && !d) {
           if (!hospitality || !caps.devotee) return notFound();
           const panel = await devoteeTemplePage(hospitality, session, name, b, c, query);
-          return panel ? page(panel) : notFound();
+          return panel ? page(panel, undefined, b === 'guest-documents' && !c ? ['/staff/receipt-image.js'] : undefined) : notFound();
         }
         // M04-02: counter cash tills of an IST day (JSON at /v1/ticketing/tills?day=).
         if (a === 'counter' && b === 'tills' && !c) {
@@ -1697,6 +1704,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const params = new URL(req.url ?? '', 'http://local').searchParams;
           const result = await hospitality.assets.attachEvidence(session, { asset: params.get('asset'), workOrder: params.get('workOrder'), purpose: params.get('purpose') }, declared, Buffer.concat(chunks));
           return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: result.workOrderId ? workOrderUrl(result.workOrderId) : assetUrl(result.assetId) });
+        }
+        case '/v1/accommodation/guest-documents': {
+          // M06-02: raw guest document picture for a booking, read up to the size limit plus one byte.
+          if (!hospitality) throw new AccessError(404, 'not_found');
+          const declared = req.headers['content-type']?.split(';')[0].trim().toLowerCase() ?? '';
+          const chunks: Buffer[] = [];
+          let length = 0;
+          const cap = 8 * 1024 * 1024 + 1;
+          for await (const chunk of req as AsyncIterable<Buffer>) {
+            const room = cap - length;
+            if (room <= 0) break;
+            chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+            length += Math.min(chunk.length, room);
+          }
+          const params = new URL(req.url ?? '', 'http://local').searchParams;
+          const result = await hospitality.guestDocuments.attach(session, { booking: params.get('booking'), docType: params.get('docType'), sample: params.get('sample') }, declared, Buffer.concat(chunks));
+          return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: '/temple/devotee/guest-documents/' + result.document.id });
         }
         case '/v1/sanitation/evidence': {
           // Raw evidence photo body for a sanitation step (completion, inspection, reinspection or a corrective action), up to the limit plus one byte.

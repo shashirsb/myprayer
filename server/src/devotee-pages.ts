@@ -11,6 +11,7 @@ import type { QueueTokens } from './queue-tokens.ts';
 import type { ReceiptTemplates } from './receipt-templates.ts';
 import type { OnlineGiving } from './online-giving.ts';
 import type { DonationPrints } from './donation-print.ts';
+import type { GuestDocuments } from './guest-documents.ts';
 import { assistanceLabels, closureCauseLabels, entitlementLabels, languageLabels, templateKindLabels } from './devotee-services-policy.ts';
 import type { RuleSource } from './rituals-policy.ts';
 
@@ -35,6 +36,7 @@ export function devoteeHubPage(templeName: string) {
     ['/temple/devotee/templates', 'Receipt templates', 'Header and footer lines of tickets, donation receipts, room slips and coupons; preview and approval (M04-01).'],
     ['/temple/devotee/giving', 'Online giving, pledges, endowments, sponsorships', 'E-hundi and designated gifts with receipts, pledges in parts, endowments with obligations, sponsorship dates (M05-01).'],
     ['/temple/devotee/closures', 'Emergency closure', 'Close ticketing for a period with a second person\'s confirmation; slots close, holds release, paid bookings are refunded (M03-03).'],
+    ['/temple/devotee/guest-documents', 'Guest identity documents', 'Attach a picture of a guest\'s identity document at check-in, stored sealed and privately; viewing needs a reason; erased after retention (M06-02).'],
     ['/temple/devotee/revisions', 'Offering revisions and re-reviews', 'Propose a change to an approved local offering, answer a Ministry re-review request (M03-02).'],
   ];
   return panel({ id: 'page-title', title: 'Devotee services', subtitle: templeName, close: '/temple',
@@ -200,4 +202,38 @@ export function donationPrintPage(templeName: string, v: DonationPrintView) {
     (v.next.copy > 1 ? reasonField('Why a duplicate') : ''), v.next.copy > 1 ? 'Print duplicate' : 'Print receipt') : '<p>This receipt is voided and is not printed.</p>';
   return panel({ id: 'page-title', title: 'Print donation receipt ' + r.number, subtitle: templeName, close: '/temple/donations',
     body: `<p>${e(r.fund)} · ${money(r.amountMinor)} · ${e(r.donor)}</p>` + list + `<figure data-preview="donation" data-bytes="${v.next.bytes}"><figcaption>Copy ${v.next.copy} as the 80 mm printer would print it (no QR: a donation receipt admits nobody)</figcaption>${v.next.svg}</figure>` + form });
+}
+
+type GuestDocBoard = Awaited<ReturnType<GuestDocuments['board']>>;
+type GuestDocView = GuestDocBoard['documents'][number];
+const docTone = (s: string) => s === 'held' ? chip('held, sealed', 'ok') : chip('erased', 'neutral');
+// M06-02: guest documents of the temple (metadata only) and the attach control for one booking.
+export function guestDocsPage(templeName: string, v: GuestDocBoard, booking: string | null, docType: string | null) {
+  const rows = v.documents.map(d => [`<a href="/temple/devotee/guest-documents/${e(d.id)}" data-guest-doc="${e(d.bookingNumber)}">${e(d.bookingNumber)}</a>`, e(d.docType),
+    `<span data-guest-doc-status="${e(d.bookingNumber)}:${e(d.status)}">${docTone(d.status)}</span>`, e(d.retainUntil), String(d.views), e(d.capturedBy)]);
+  const list = table({ caption: 'Guest documents', attrs: 'data-guest-docs', head: ['Booking', 'Document', 'Status', 'Kept until', 'Views', 'Attached by'], numeric: [4], rows, empty: 'No guest documents attached.' });
+  const policy = v.idPolicy;
+  const pick = policy ? `<h3>Attach for a booking</h3><form method="get" action="/temple/devotee/guest-documents" class="inline-form" data-form="guest-doc-pick">` +
+    input('Booking ID', 'booking', `required pattern="[0-9a-f-]{36}" autocomplete="off" value="${e(booking ?? '')}"`) +
+    `<label>Document <select name="docType">${policy.docTypes.map(t => `<option value="${e(t)}"${t === docType ? ' selected' : ''}>${e(t)}</option>`).join('')}</select></label><button type="submit">Choose</button></form>`
+    : '<p class="note" data-guest-id-pending>The guest identity rule (HX-3) has no approved version for this district, so no document can be attached.</p>';
+  const upload = policy && booking && docType && /^[0-9a-f-]{36}$/.test(booking) ? `<section class="receipt-image" data-guest-doc-capture><h3>Picture of the ${e(docType)} for booking ${e(booking.slice(0, 8))}…</h3>` +
+    (policy.fixture ? '<p class="note" data-fixture-only>Development: only the synthetic samples in dev/samples/guest-docs may be attached (synthetic fixture policy).</p>' : '') +
+    `<div class="image-capture" data-image-capture data-upload-url="${e('/v1/accommodation/guest-documents?booking=' + encodeURIComponent(booking) + '&docType=' + encodeURIComponent(docType) + (policy.fixture ? '&sample=synthetic' : ''))}">` +
+    `<div class="image-actions"><button type="button" data-image-camera>Take photo</button><label class="btn btn-secondary file-pick">Choose from files<input type="file" accept="image/jpeg,image/png" data-image-file></label>` +
+    `<input type="file" accept="image/*" capture="environment" data-image-camera-fallback hidden></div>` +
+    `<div class="image-live" data-image-live hidden><video data-image-video playsinline muted aria-label="Live camera preview"></video><div class="image-actions"><button type="button" data-image-shoot>Capture</button><button type="button" class="btn-secondary" data-image-cancel>Cancel</button></div></div>` +
+    `<div class="image-preview" data-image-preview hidden><img data-image-preview-img alt="Preview of the picture to attach"><p data-image-preview-info></p><div class="image-actions"><button type="button" data-image-attach>Attach picture</button><button type="button" class="btn-secondary" data-image-retake>Choose another</button></div></div>` +
+    `<p class="note">Up to ${v.rules.maxKb} KB. Camera details are removed; the picture is sealed and stored privately, never shown in lists, and erased ${v.rules.retentionDays} days after check-out.</p>` +
+    `<p role="alert" data-image-error></p><p aria-live="polite" data-image-progress></p></div></section>` : '';
+  return panel({ id: 'page-title', title: 'Guest identity documents', subtitle: templeName, close: '/temple/devotee', body: ruleNote(v.sources, ['DS-9']) + list + pick + upload });
+}
+// One guest document: metadata, the reason form, and (with a fresh grant) the picture, read once.
+export function guestDocPage(templeName: string, d: GuestDocView, canView: boolean, grant: string | null) {
+  const facts = `<dl class="facts" data-guest-doc-facts><dt>Booking</dt><dd>${e(d.bookingNumber)}</dd><dt>Document</dt><dd>${e(d.docType)}</dd><dt>Status</dt><dd>${docTone(d.status)}</dd>` +
+    `<dt>Kept until</dt><dd>${e(d.retainUntil)}</dd><dt>Views</dt><dd data-views="${d.views}">${d.views}</dd><dt>Attached by</dt><dd>${e(d.capturedBy)}</dd></dl>`;
+  const picture = grant && d.status === 'held' ? `<figure class="receipt-photo" data-guest-doc-image><img src="/temple/devotee/guest-documents/${e(d.id)}/image?grant=${encodeURIComponent(grant)}" alt="Guest identity document" width="${d.width}" height="${d.height}"><figcaption>Shown once; reload needs a new reason.</figcaption></figure>` : '';
+  const form = canView && d.status === 'held' && !grant ? '<h3>View the picture</h3>' + staffForm('guest-doc-view', '/v1/accommodation/guest-documents/view', hidden('document', d.id) +
+    '<label>Reason for viewing <input name="reason" required minlength="10" maxlength="200"></label>', 'View once') : '';
+  return panel({ id: 'page-title', title: 'Guest document', subtitle: templeName, close: '/temple/devotee/guest-documents', body: facts + picture + form });
 }

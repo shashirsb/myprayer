@@ -5,7 +5,7 @@ import type { HospitalityServices } from './hospitality-services.ts';
 import type { Panel } from './drawer.ts';
 import { localDay } from './ticketing.ts';
 import { givingPage, queueDisplayPage, staysPage, ticketsPage } from './devotee-public.ts';
-import { closuresPage, devoteeHubPage, donationPrintPage, givingStaffPage, templatePage, templatesPage, queuePage, waitlistPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
+import { closuresPage, devoteeHubPage, guestDocsPage, guestDocPage, donationPrintPage, givingStaffPage, templatePage, templatesPage, queuePage, waitlistPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
 import { devoteeMinistryPanel, ministryRevisionsUrl } from './devotee-ministry-pages.ts';
 
 type Body = Record<string, unknown>;
@@ -106,6 +106,9 @@ export const devoteeRoutes: Record<string, Handler> = {
   '/v1/giving/endowments/decide': async (h, s, b) => ok(200, { ...await h.onlineGiving.decideEndowment(s, b), drawerUrl: givingUrl }),
   '/v1/giving/endowments/perform': async (h, s, b) => ok(200, { ...await h.onlineGiving.recordPerformance(s, b), drawerUrl: givingUrl }),
   '/v1/giving/endowments/pay': async (h, s, b) => ok(200, { ...await h.onlineGiving.payEndowment(s, b), drawerUrl: givingUrl }),
+  // M06-02: viewing a guest document picture needs a stated reason (one read, one minute, this person).
+  '/v1/accommodation/guest-documents/view': async (h, s, b) => { const r = await h.guestDocuments.requestView(s, b);
+    return ok(200, { document: r.document, drawerUrl: devoteeUrl + '/guest-documents/' + r.document.id + '?grant=' + encodeURIComponent(r.grant) }); },
   // M04-01: receipt templates.
   '/v1/receipts/templates/draft': async (h, s, b) => { const r = await h.receiptTemplates.draft(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/devotee/templates/' + r.template.id }); },
   '/v1/receipts/templates/decide': async (h, s, b) => { const r = await h.receiptTemplates.decide(s, b); return ok(200, { ...r, drawerUrl: '/temple/devotee/templates/' + r.template.id }); },
@@ -127,6 +130,8 @@ export const devoteeRoutes: Record<string, Handler> = {
 export async function devoteeTemplePage(h: HospitalityServices, session: string, name: string, b: string | undefined, c: string | undefined, query: URLSearchParams): Promise<Panel | null> {
   if (!b) return devoteeHubPage(name);
   if (b === 'tickets' && !c) return onlineBookingsPage(name, await h.publicTickets.board(session, { day: query.get('day') }));
+  if (b === 'guest-documents' && !c) return guestDocsPage(name, await h.guestDocuments.board(session), query.get('booking'), query.get('docType'));
+  if (b === 'guest-documents' && c) { const v = await h.guestDocuments.board(session, c); return v.documents.length ? guestDocPage(name, v.documents[0], v.can.view, query.get('grant')) : null; }
   if (b === 'waitlist' && !c) return waitlistPage(name, await h.ticketWaitlist.board(session));
   if (b === 'queue' && !c) return queuePage(name, await h.queueTokens.board(session, { area: query.get('area') }));
   if (b === 'templates' && !c) return templatesPage(name, await h.receiptTemplates.templeView(session));

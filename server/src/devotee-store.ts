@@ -133,3 +133,8 @@ export type DonationPrint = {
 // Marks a room booking or prasada coupon a devotee made on the public page (the booking or coupon itself is the module's own record), with
 // the devotee's SMS consent key when given; `notified` once the confirmation notice was queued (one per booking, dedupe by key).
 export type PublicStay = { id: string; institution: string; jurisdiction?: string; kind: 'booking' | 'coupon'; targetId: string; number: string; phoneKey: string; consentKey?: string; notified?: string; createdAt: string; synthetic?: boolean };
+
+// M06-02: a guest identity document picture, sealed (AES-256-GCM, guest-ID key) in private object storage; metadata only here.
+export type GuestDocument = { id: string; institution: string; jurisdiction?: string; bookingId: string; bookingNumber: string; docType: string; objectKey: string; storedBytes: number;
+  width: number; height: number; imageDigest: string; seal: { iv: string; tag: string; keyId: string }; capturedBy: string; capturedAt: string; retainUntil: string; ruleVersion: string;
+  status: 'held' | 'purged'; views: number; grant?: { digest: string; by: string; until: string }; purgedAt?: string; version: number; synthetic?: boolean };
