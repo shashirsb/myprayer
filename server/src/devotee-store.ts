@@ -150,3 +150,7 @@ export type RoomDeposit = { id: string; institution: string; jurisdiction?: stri
 export type MealDispatch = { id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; slotId: string; offeringName: string; date: string;
   point: string; portions: number; dispatchedBy: string; dispatchedAt: string; status: 'sent' | 'received' | 'discrepancy';
   ack?: { by: string; at: string; received: number; note?: string }; version: number; synthetic?: boolean };
+
+// M14-01: an amenity appointment or vehicle-service booking made on the public page (the devotee's own view needs its id and mobile number).
+export type PublicAmenityBooking = { id: string; institution: string; jurisdiction?: string; kind: 'tonsure' | 'vehicle'; targetId: string; number: string; phoneKey: string; consentKey?: string;
+  notified?: string; createdAt: string; synthetic?: boolean };

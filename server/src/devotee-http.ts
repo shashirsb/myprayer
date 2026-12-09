@@ -4,7 +4,7 @@
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { Panel } from './drawer.ts';
 import { localDay } from './ticketing.ts';
-import { givingPage, queueDisplayPage, staysPage, ticketsPage } from './devotee-public.ts';
+import { amenityBookingPage, givingPage, queueDisplayPage, staysPage, ticketsPage } from './devotee-public.ts';
 import { closuresPage, devoteeHubPage, guestDocsPage, guestDocPage, stayDeskPage, mealDemandPage, donationPrintPage, givingStaffPage, templatePage, templatesPage, queuePage, waitlistPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
 import { devoteeMinistryPanel, ministryRevisionsUrl } from './devotee-ministry-pages.ts';
 
@@ -24,8 +24,8 @@ const nextDays = (from: Date, n: number) => Array.from({ length: n }, (_, i) => 
 
 // Public GET: HTML pages (/temples/{code}/…) and JSON reads (/v1/public/temples/{code}/…). Null when the path is not ours.
 export async function devoteePublicGet(h: HospitalityServices, path: string, query: URLSearchParams): Promise<{ status: number; html?: string; json?: object } | null> {
-  const page = /^\/temples\/([^/]+)\/(tickets|queue|giving|stays)$/.exec(path);
-  const api = /^\/v1\/public\/temples\/([^/]+)\/(tickets|queue|giving|stays)$/.exec(path);
+  const page = /^\/temples\/([^/]+)\/(tickets|queue|giving|stays|amenity-booking)$/.exec(path);
+  const api = /^\/v1\/public\/temples\/([^/]+)\/(tickets|queue|giving|stays|amenity-booking)$/.exec(path);
   const m = page ?? api;
   if (!m) return null;
   const code = decodeURIComponent(m[1]);
@@ -45,6 +45,11 @@ export async function devoteePublicGet(h: HospitalityServices, path: string, que
     const st = await h.publicStays.info(code, query.get('from'));
     if (!st) return { status: 404, json: { error: 'not_found' } };
     return page ? { status: 200, html: staysPage(st) } : { status: 200, json: st };
+  }
+  if (m[2] === 'amenity-booking') {
+    const a = await h.amenityPrebooking.info(code, query.get('day'));
+    if (!a) return { status: 404, json: { error: 'not_found' } };
+    return page ? { status: 200, html: amenityBookingPage(a) } : { status: 200, json: a };
   }
   if (m[2] === 'queue') {
     const d = await h.queueTokens.display(code, query.get('area') ?? 'tickets');
@@ -79,6 +84,11 @@ export async function devoteePublicPost(h: HospitalityServices, path: string, bo
     if (verb === 'pay') return ok(200, await h.publicStays.pay(code, body));
     if (verb === 'status') return ok(200, await h.publicStays.status(code, body));
     if (verb === 'late') return ok(200, await h.publicStays.lateNotice(code, body));
+  }
+  if (area === 'amenity-booking') {
+    if (verb === 'tonsure') { const r = await h.amenityPrebooking.bookTonsure(code, body); return ok(r.replayed ? 200 : 201, r); }
+    if (verb === 'vehicle') { const r = await h.amenityPrebooking.bookService(code, body); return ok(r.replayed ? 200 : 201, r); }
+    if (verb === 'status') return ok(200, await h.amenityPrebooking.status(code, body));
   }
   if (area === 'waitlist') {
     if (verb === 'join') { const r = await h.ticketWaitlist.publicJoin(code, body); return ok(r.replayed ? 200 : 201, r); }

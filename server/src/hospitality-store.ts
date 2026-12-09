@@ -13,7 +13,7 @@ import type { InstAffiliate, InstAnimal, InstApplication, InstCard, InstCourse, 
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
 // Module 19 (Institutional Extensions) adds six opt-in capabilities on the same gate: 'mantapa', 'publications', 'education', 'goshala', 'scholarships'
 // and 'affiliates'; production activation needs every IN rule decided by the department.
-import type { DonationPrint, Endowment, PublicStay, GuestDocument, RoomDeposit, MealDispatch, GivingIntent, GivingPledge, Sponsorship, OfferingReReview, OfferingRevision, QueueToken, ReceiptTemplate, TicketBooking, TicketClosure, TicketQuota, TicketWaitlist } from './devotee-store.ts';
+import type { DonationPrint, Endowment, PublicStay, GuestDocument, RoomDeposit, MealDispatch, PublicAmenityBooking, GivingIntent, GivingPledge, Sponsorship, OfferingReReview, OfferingRevision, QueueToken, ReceiptTemplate, TicketBooking, TicketClosure, TicketQuota, TicketWaitlist } from './devotee-store.ts';
 export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
@@ -625,6 +625,8 @@ export type AmenityServiceDay = { key: string; institution: string; serviceId: s
 export type AmenityServiceBooking = {
   id: string; institution: string; jurisdiction?: string; serviceId: string; serviceCode: string; serviceName: string; pointId: string; number: string; seq: number; requestKey: string; fingerprint: string; day: string;
   vehicleClass: string; plateMasked: string; devoteeName: string; status: 'booked' | 'completed' | 'cancelled'; performer?: string; completedAt?: string; fee?: AmenityPayment;
+  // M14-01 (pre-GCP batch 6): booked online; the fee of a paid service is taken at the counter when it is performed.
+  payAtCounter?: true;
   bookedBy: string; bookedAt: string; cancelled?: { by: string; at: string; reason: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
   // Refund of a collected fee after cancellation (M14-02, pre-GCP batch 2): due at cancellation; paid in cash at the counter or through the
   // (synthetic) refund provider by a person other than the canceller. 'requested' while a provider call is in flight; 'unknown' when the
@@ -982,7 +984,7 @@ export type Kinds = {
   instCards: InstCard; instJournal: HospitalityJournalEntry;
   counterTills: CounterTill; storeMovements: StoreMovement;
   // Pre-GCP batch 6 (src/devotee-store.ts).
-  ticketBookings: TicketBooking; ticketQuotas: TicketQuota; offeringRevisions: OfferingRevision; offeringReReviews: OfferingReReview; ticketClosures: TicketClosure; ticketWaitlist: TicketWaitlist; queueTokens: QueueToken; receiptTemplates: ReceiptTemplate; givingIntents: GivingIntent; givingPledges: GivingPledge; endowments: Endowment; sponsorships: Sponsorship; donationPrints: DonationPrint; publicStays: PublicStay; guestDocuments: GuestDocument; roomDeposits: RoomDeposit; mealDispatches: MealDispatch;
+  ticketBookings: TicketBooking; ticketQuotas: TicketQuota; offeringRevisions: OfferingRevision; offeringReReviews: OfferingReReview; ticketClosures: TicketClosure; ticketWaitlist: TicketWaitlist; queueTokens: QueueToken; receiptTemplates: ReceiptTemplate; givingIntents: GivingIntent; givingPledges: GivingPledge; endowments: Endowment; sponsorships: Sponsorship; donationPrints: DonationPrint; publicStays: PublicStay; guestDocuments: GuestDocument; roomDeposits: RoomDeposit; mealDispatches: MealDispatch; publicAmenityBookings: PublicAmenityBooking;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1008,7 +1010,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
   counterTills: 'id', storeMovements: 'id',
-  ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id',
+  ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id', publicAmenityBookings: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1188,6 +1190,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   publicStays: [['id'], ['targetId']],
   guestDocuments: [['id'], ['bookingId']],
   roomDeposits: [['id'], ['bookingId']],
+  publicAmenityBookings: [['id'], ['targetId']],
   mealDispatches: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
 };
 export type Expect = Record<string, unknown>;

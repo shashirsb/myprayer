@@ -67,7 +67,7 @@ export function ticketsPage(a: Availability, dates: string[], simulator: boolean
 }
 
 // M03-04 / M14-01: public call-out display (token numbers and desks only), refreshed every 5 seconds.
-type Display = { temple: { registryCode: string; name: string }; area: string; day: string; priority: boolean; called: { number: string; desk: string; status: string }[];
+type Display = { temple: { registryCode: string; name: string }; area: string; day: string; priority: boolean; called: { number: string; desk: string; status: string }[]; serving?: { number: string; start: string }[];
   waiting: { general: number; assisted: number; nextGeneral: string | null; nextAssisted: string | null } };
 export function queueDisplayPage(d: Display) {
   const now = d.called[0];
@@ -76,7 +76,9 @@ export function queueDisplayPage(d: Display) {
     (now ? `<p class="callout" data-now="${e(now.number)}">Now calling <strong>${e(now.number)}</strong> at ${e(now.desk)}</p>` : '<p class="callout" data-now="">No token called yet today.</p>') +
     `<table data-callouts><thead><tr><th>Token</th><th>Desk</th></tr></thead><tbody>${rows}</tbody></table>` +
     `<p data-waiting="${d.waiting.general}:${d.waiting.assisted}">Waiting: ${d.waiting.general} general${d.waiting.nextGeneral ? ' (next ' + e(d.waiting.nextGeneral) + ')' : ''}, ${d.waiting.assisted} assisted${d.waiting.nextAssisted ? ' (next ' + e(d.waiting.nextAssisted) + ')' : ''}.` +
-    (d.priority ? ' Assisted tokens (A-) are called first.' : '') + '</p><p class="note">The display shows token numbers only.</p>', 5);
+    (d.priority ? ' Assisted tokens (A-) are called first.' : '') + '</p>' +
+    (d.serving ? (d.serving.length ? `<h2>Tonsure appointments being served</h2><p data-serving="${e(d.serving.map(x => x.number).join(','))}">${d.serving.map(x => `<span class="token">${e(x.number)}</span> (${e(x.start)})`).join(', ')}</p>` : '<p data-serving="">No tonsure appointment being served now.</p>') : '') +
+    '<p class="note">The display shows token and appointment numbers only.</p>', 5);
 }
 
 // M05-01: the temple's public giving page: e-hundi and designated funds, pledges and sponsorships, paid through the local simulator.
@@ -139,4 +141,26 @@ export function staysPage(s: StaysInfo) {
     meals = `<p class="hint">For ${e(s.meals.date)}.</p>` + form + '<div data-meal-result hidden></div>' + pay('coupon', '[data-meal-result]');
   }
   return publicShell('Stay and prasada', s.temple.name, pilot(s.rules.policy) + `<section><h2>Rooms</h2>${rooms}</section><section><h2>Prasada coupons</h2>${meals}</section>`);
+}
+
+// M14-01: public pre-booking of tonsure appointments and vehicle services.
+type AmenityInfo = { temple: { registryCode: string; name: string }; day: string; open: boolean; halls: { id: string; name: string; location: string; slots: { start: string; free: number }[] }[];
+  services: { id: string; name: string; vehicleClasses: string[]; amountMinor: number; left: number }[]; rules: { maxPersons: number; lastDay: string; notices: boolean; policy: string } };
+export function amenityBookingPage(a: AmenityInfo) {
+  const base = `/v1/public/temples/${encodeURIComponent(a.temple.registryCode)}/amenity-booking`;
+  const phone = field('Mobile number', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"');
+  const consent = a.rules.notices ? '<p class="check"><label><input type="checkbox" name="consent"> Send me an SMS confirmation (you can unsubscribe any time)</label></p>' : '';
+  const name = field('Name', 'devoteeName', 'required maxlength="80" autocomplete="name"');
+  const tonsure = a.halls.map(h => `<section data-hall="${e(h.name)}"><h2>Tonsure: ${e(h.name)}</h2><p class="hint">${e(h.location)}. Places free on ${e(a.day)}: ${h.slots.map(s => `<span data-slot-free="${e(s.start)}:${s.free}">${e(s.start)} (${s.free})</span>`).join(', ') || 'none'}.</p>` +
+    publicForm('amenity-tonsure', base + '/tonsure', hiddenField('requestKey') + hiddenField('point', h.id) + hiddenField('day', a.day) +
+      `<label>Time <select name="start">${h.slots.filter(s => s.free > 0).map(s => `<option value="${e(s.start)}">${e(s.start)}</option>`).join('')}</select></label>` +
+      field(`Persons (up to ${a.rules.maxPersons})`, 'persons', `type="number" min="1" max="${a.rules.maxPersons}" value="1" required data-number`) + name + phone + consent, 'Book the appointment') + '</section>').join('');
+  const vehicle = a.services.map(v => `<section data-service="${e(v.name)}"><h2>${e(v.name)}</h2><p class="hint">${v.left} place(s) left on ${e(a.day)}${v.amountMinor ? ', ' + money(v.amountMinor) + ' paid at the counter' : ', free'}.</p>` +
+    publicForm('amenity-vehicle', base + '/vehicle', hiddenField('requestKey') + hiddenField('service', v.id) + hiddenField('day', a.day) +
+      `<label>Vehicle <select name="vehicleClass">${v.vehicleClasses.map(c => `<option value="${e(c)}">${e(c)}</option>`).join('')}</select></label>` +
+      field('Registration number', 'plate', 'required maxlength="12" autocomplete="off"') + name + phone + consent, 'Book the service') + '</section>').join('');
+  const status = '<section><h2>Your booking</h2>' + publicForm('amenity-status', base + '/status', hiddenField('booking') + phone, 'Refresh status') + '</section>';
+  const days = `<p><a href="/temples/${encodeURIComponent(a.temple.registryCode)}/queue?area=amenities">Call-out display</a></p>`;
+  return publicShell('Tonsure and vehicle services', a.temple.name, pilot(a.rules.policy) + (a.open && (tonsure || vehicle) ? tonsure + vehicle + '<div data-result hidden></div>' + status
+    : '<p class="banner" data-closed>Online pre-booking is not open at this temple right now. Please book at the counter.</p>') + days);
 }

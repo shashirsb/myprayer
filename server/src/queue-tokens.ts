@@ -114,7 +114,10 @@ export function makeQueueTokens(store: HospitalityStore, access: FundAccess, opt
       const waiting = (lane: QueueToken['lane']) => tokens.filter(t => t.status === 'waiting' && t.lane === lane).sort((a, b) => a.seq - b.seq);
       return { temple: { registryCode: temple.registryCode, name: temple.name }, area, day, priority: await priorityOn(temple.id, area),
         called: recent.map(t => ({ number: t.number, desk: t.desk ?? '', status: t.status })),
-        waiting: { general: waiting('general').length, assisted: waiting('assisted').length, nextGeneral: waiting('general')[0]?.number ?? null, nextAssisted: waiting('assisted')[0]?.number ?? null } };
+        waiting: { general: waiting('general').length, assisted: waiting('assisted').length, nextGeneral: waiting('general')[0]?.number ?? null, nextAssisted: waiting('assisted')[0]?.number ?? null },
+        // M14-01: at the amenity desks, tonsure appointments now being served, by the number's last part only (never names).
+        ...(area === 'amenities' ? { serving: (await store.find('amenityAppointments', { institution: temple.id, day }, 5000)).filter(a => a.status === 'checked-in' && a.checkedInAt)
+          .sort((a, b) => b.checkedInAt!.localeCompare(a.checkedInAt!)).slice(0, s.settings.calloutRecent).map(a => ({ number: a.number.split('/').pop()!, start: a.start })) } : {}) };
     },
   };
 }
