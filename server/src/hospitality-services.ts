@@ -38,6 +38,8 @@ import type { PortalSeam } from './tenders.ts';
 import { makeWorks } from './works.ts';
 import { makeHeritage } from './heritage.ts';
 import { makeHeritageOps } from './heritage-ops.ts';
+import { heritageNoticeSimulator, makeHeritageRecords } from './heritage-records.ts';
+import type { HeritageNoticeChannel } from './heritage-records.ts';
 import type { HeritageInsurer } from './heritage-insurer.ts';
 import type { FundStore } from './funds-store.ts';
 import { makeAmenities } from './amenities.ts';
@@ -98,6 +100,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   // Module 15 (Jewellery & Heritage): the fund-collection store that holds the valuables register it extends (heritage is off without it) and the
   // simulated insurer (development only; no insurer is configured in production).
   heritageFunds?: FundStore; heritageInsurer?: HeritageInsurer;
+  // M15-02 (pre-GCP batch 7): the external notice channel for heritage incidents (development: the in-process simulator; none in production).
+  heritageNoticeChannel?: HeritageNoticeChannel;
   // M04-02: ticket-counter cash tills read the temple's counter_till policy and the ticket settlement ledger.
   tillPolicies?: TillOptions['policies']; ticketLedger?: TillOptions['ledger'];
 };
@@ -144,6 +148,17 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const heritage = options.heritageFunds ? makeHeritage(options.heritageFunds, access, { clock: options.clock, registry: options.registry, hospitality: store, production: options.production,
     workforce: options.workforce, insurer: options.production ? undefined : options.heritageInsurer, evidenceLog: options.evidenceLog }) : undefined;
   const heritageOps = heritage ? makeHeritageOps(heritage.ctx) : undefined;
+  // M15-01..03 (pre-GCP batch 7): appraisals, staged import, write-off and claim postings, external notices, archives (src/heritage-records.ts).
+  const heritageNoticeSim = options.production ? undefined : heritageNoticeSimulator();
+  const heritageRecords = heritage ? makeHeritageRecords(heritage, heritage.ctx, { images: options.images, channel: options.production ? undefined : options.heritageNoticeChannel ?? heritageNoticeSim }) : undefined;
+  if (heritage && heritageOps && heritageRecords) {
+    // Valuations above the JH-11 threshold rest on a current appraisal document; postings and notices follow a closure or claim decision.
+    heritage.ctx.appraisalLookup.current = heritageRecords.currentAppraisal;
+    const close = heritageOps.closeIncident, decide = heritageOps.decideClaim, report = heritageOps.reportIncident;
+    heritageOps.closeIncident = async (session, body) => { const r = await close(session, body); await heritageRecords.settleIncident(r.id).catch(() => undefined); return r; };
+    heritageOps.decideClaim = async (session, body) => { const r = await decide(session, body); await heritageRecords.settleIncident(r.id).catch(() => undefined); return r; };
+    heritageOps.reportIncident = async (session, body) => { const r = await report(session, body); const id = (r as { incident?: { id: string } }).incident?.id; if (id) await heritageRecords.settleIncident(id).catch(() => undefined); return r; };
+  }
   // Module 14: Pilgrim Amenities (deposits with claim tokens, bathing and rest, tonsure, parking, vehicle services, routes).
   // SH-03: devotee service SMS (consent, unsubscribe link, delivery-time check) through the shared notification store and adapter.
   const amenities = makeAmenities(store, access, { ...base, notices: options.ritualDelivery ? notices : undefined });
@@ -164,6 +179,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     assets: makeAssets(store, access, base),
     // M08-01/02/04 (pre-GCP batch 7): valuation, depreciation, disposal, transfers, preventive schedules, spares, QR tags, evidence retention.
     assetLifecycle: makeAssetLifecycle(store, access, base),
+    heritageRecords, heritageNoticeSim,
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).
     estate: makeEstate(store, access, base),
     // Module 10: devotee complaints, triage and assignment, responses and resolution, Ministry overdue oversight (src/grievances.ts).
@@ -200,7 +216,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const institutionalWork = await institutional.sweep();
       const oversightWork = await oversight.sweep();
       const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));
-      const heritageWork = heritageOps ? await heritageOps.sweep() : null;
+      const heritageWork = heritageOps ? { ...await heritageOps.sweep(), records: heritageRecords ? await heritageRecords.sweep() : null } : null;
       return { heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork };
     },
   };

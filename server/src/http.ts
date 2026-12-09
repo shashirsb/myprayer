@@ -48,7 +48,7 @@ import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { hospitalityRoutes } from './hospitality-http.ts';
-import { extraJson, extraPublicPage, extraTemplePage, extraTempleFile } from './extra-http.ts';
+import { extraJson, extraPublicPage, extraTemplePage, extraTempleFile, extraUploads } from './extra-http.ts';
 import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponExtras } from './hospitality-ops-pages.ts';
 import { traceHospitality } from './prasada.ts';
 import { storesMinistryPage, storesTemplePage } from './stores-pages.ts';
@@ -324,7 +324,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -741,7 +741,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         // Pre-GCP batch 7 temple pages (src/extra-http.ts).
         if (hospitality) {
           const file = await extraTempleFile(hospitality, session, path);
-          if (file) { res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" }); return res.end(file.body); }
+          if (file) { res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff', 'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }); return res.end(file.body); }
           const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)));
           if (routed !== undefined) { if (!routed) return notFound(); return page(routed.main, routed.drawer, routed.scripts); }
         }
@@ -1343,6 +1343,21 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (body.action === 'sweep') return respond(res, 200, await hospitality.sweep());
         throw new AccessError(400, 'invalid_simulator_action');
+      }
+      // Pre-GCP batch 7 raw uploads (src/extra-http.ts): the body is read up to the image limit plus one byte, never parsed as JSON.
+      if (req.method === 'POST' && hospitality && path && Object.hasOwn(extraUploads, path)) {
+        const declared = req.headers['content-type']?.split(';')[0].trim().toLowerCase() ?? '';
+        const chunks: Buffer[] = [];
+        let length = 0;
+        const cap = 5 * 1024 * 1024 + 1;
+        for await (const chunk of req as AsyncIterable<Buffer>) {
+          const room = cap - length;
+          if (room <= 0) break;
+          chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+          length += Math.min(chunk.length, room);
+        }
+        const reply = await extraUploads[path](hospitality, session, new URL(req.url ?? '', 'http://local').searchParams, declared, Buffer.concat(chunks));
+        return respond(res, reply.status, reply.body);
       }
       if (hospitality && path && Object.hasOwn(hospitalityRoutes, path)) {
         const reply = await hospitalityRoutes[path](hospitality, session, await json(req));

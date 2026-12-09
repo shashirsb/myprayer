@@ -1006,6 +1006,31 @@ export type AssetTag = {
   issuedBy: string; issuedAt: string; retired?: { by: string; at: string; reason: string }; synthetic?: boolean;
 };
 
+// Jewellery & Heritage records (M15-01..03, pre-GCP batch 7; src/heritage-records.ts). The valuables stay in the fund store; these sit beside the
+// module's rules and notifications.
+export type HeritageAppraisal = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; valuableId: string; registerNumber: string; appraiser: string; reference: string;
+  appraisedOn: string; valueMinor: number; key: string; sha256: string; width: number; height: number; size: number; contentType: 'image/jpeg';
+  uploadedBy: string; uploadedAt: string; status: 'attached' | 'withdrawn'; withdrawn?: { by: string; at: string; reason: string }; synthetic?: boolean;
+};
+export type HeritageImportRow = { line: number; fields: Record<string, string>; errors: string[]; valuableId?: string; registerNumber?: string; outcome?: 'intaken' | 'replayed' | 'refused'; refusal?: string };
+export type HeritageImport = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; reference: string; status: 'staged' | 'approved' | 'rejected' | 'applied';
+  rows: HeritageImportRow[]; validRows: number; invalidRows: number; stagedBy: string; stagedAt: string; digest: string;
+  review?: { by: string; at: string; decision: 'approve' | 'reject'; reason: string }; applied?: { by: string; at: string; intaken: number; replayed: number; refused: number }; synthetic?: boolean;
+};
+export type HeritageNotice = {
+  id: string; institution: string; jurisdiction?: string; dedupeKey: string; incidentId: string; incidentNumber: string; registerNumber: string; recipient: 'police' | 'insurer' | 'ministry';
+  trigger: 'reported' | 'written_off' | 'claim_settled'; status: 'queued' | 'sent' | 'failed' | 'held'; attempts: number; nextAttemptAt: string; createdAt: string;
+  sentAt?: string; providerRef?: string; lastError?: string; simulated: boolean; synthetic?: boolean;
+};
+export type HeritageArchiveEntry = { kind: string; id: string; number: string; sha256: string; chain: string };
+export type HeritageArchive = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; cutoffDay: string; sealedBy: string; sealedAt: string; retainUntil: string;
+  entries: HeritageArchiveEntry[]; payload: { kind: string; record: Record<string, unknown> }[]; root: string;
+  restores: { by: string; at: string; restored: number; present: number; kinds: string }[]; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -1039,6 +1064,7 @@ export type Kinds = {
   counterTills: CounterTill; storeMovements: StoreMovement;
   assetValuations: AssetValuation; assetDepreciationRuns: AssetDepreciationRun; assetDisposals: AssetDisposal; assetTransfers: AssetTransfer; assetSchedules: AssetSchedule;
   assetSpares: AssetSpare; assetSpareMoves: AssetSpareMove; assetTags: AssetTag;
+  heritageAppraisals: HeritageAppraisal; heritageImports: HeritageImport; heritageNotices: HeritageNotice; heritageJournal: HospitalityJournalEntry; heritageArchives: HeritageArchive;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1065,6 +1091,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
   counterTills: 'id', storeMovements: 'id',
   assetValuations: 'id', assetDepreciationRuns: 'key', assetDisposals: 'id', assetTransfers: 'id', assetSchedules: 'id', assetSpares: 'id', assetSpareMoves: 'id', assetTags: 'id',
+  heritageAppraisals: 'id', heritageImports: 'id', heritageNotices: 'id', heritageJournal: 'id', heritageArchives: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1236,6 +1263,11 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   assetSpares: [['id'], ['institution', 'code']],
   assetSpareMoves: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   assetTags: [['id'], ['code'], ['assetId', 'active']],
+  heritageAppraisals: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  heritageImports: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  heritageNotices: [['id'], ['dedupeKey']],
+  heritageJournal: [['id'], ['institution', 'sourceKey']],
+  heritageArchives: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

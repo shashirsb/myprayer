@@ -103,7 +103,16 @@ document.addEventListener('click', async event => {
       const button = is('attach');
       button.disabled = true; p.error.textContent = ''; p.progress.textContent = 'Uploading photo…';
       try {
-        const response = await fetch(box.dataset.uploadUrl, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, credentials: 'same-origin', body: pending.blob });
+        // Optional details form (for example an appraisal's reference and value): its fields travel as query parameters with the image.
+        let uploadUrl = box.dataset.uploadUrl;
+        const details = box.dataset.uploadForm ? document.getElementById(box.dataset.uploadForm) : null;
+        if (details) {
+          if (!details.reportValidity()) { button.disabled = false; p.progress.textContent = ''; return; }
+          const u = new URL(uploadUrl, location.href);
+          for (const [k, v] of new FormData(details)) u.searchParams.set(k, String(v));
+          uploadUrl = u.pathname + u.search;
+        }
+        const response = await fetch(uploadUrl, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, credentials: 'same-origin', body: pending.blob });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw Object.assign(new Error(result.error ?? 'upload_failed'), { code: result.error });
         p.progress.textContent = result.replayed ? 'This photo is already attached.' : 'Photo attached.';

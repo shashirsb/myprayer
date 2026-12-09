@@ -32,6 +32,8 @@ export const notifyEventLabels: [string, string][] = [['issue_requested', 'Ritua
   ['return_overdue', 'Return overdue (to the custodian and authorisers)'], ['discrepancy_raised', 'Discrepancy raised (to its owner)'], ['discrepancy_escalated', 'Discrepancy escalated (to approvers)'],
   ['incident_reported', 'Loss or damage reported (to custodians and approvers)'], ['coverage_proposed', 'Insurance cover proposed (to approvers)'], ['coverage_expiring', 'Insurance renewal due (to accountants)'], ['revaluation_pending', 'Revaluation awaiting approval (to approvers)']];
 
+export const noticeRecipientLabels: [string, string][] = [['police', 'Police station (theft and loss)'], ['insurer', 'Insurer (items under cover)'], ['ministry', 'Ministry (above the escalation value, and every write-off)']];
+
 export type HeritageSettings = {
   intakeKinds: string[]; weightRequired: boolean; evidenceRefRequired: boolean;                                                      // JH-1
   revaluationIntervalMonths: number; revaluationApprovalPercent: number; revaluationAlwaysApproved: boolean;                         // JH-2
@@ -43,6 +45,11 @@ export type HeritageSettings = {
   incidentKinds: string[]; policeReferenceForTheft: boolean; reportWithinHours: number; writeOffApproval: boolean;                    // JH-8
   ministryShowsValues: boolean; ministryShowsDescriptions: boolean;                                                                  // JH-9
   notifyEvents: string[];                                                                                                            // JH-10
+  // Pre-GCP batch 7 (src/heritage-records.ts): appraisal attachments and staged imports (JH-11), write-off postings and external notices
+  // (JH-12), archives (JH-13).
+  appraisalAboveRupees: number; appraisalMaxAgeDays: number; importMaxRows: number; importReviewIndependent: boolean;                // JH-11
+  postWriteOffs: boolean; noticeRecipients: string[]; noticeMaxAttempts: number;                                                     // JH-12
+  archiveAfterDays: number; archiveRetentionYears: number;                                                                           // JH-13
 };
 type Spec = { label: string } & ({ type: 'int'; min: number; max: number } | { type: 'bool' } | { type: 'list'; options: [string, string][]; minItems: number });
 export type HeritageRule = { id: string; title: string; rule: string; rationale: string; approver: string; parameters: Partial<Record<keyof HeritageSettings, Spec>> };
@@ -58,6 +65,9 @@ export const heritageDefaults: HeritageSettings = {
   incidentKinds: incidentKindLabels.map(([k]) => k), policeReferenceForTheft: true, reportWithinHours: 24, writeOffApproval: true,
   ministryShowsValues: true, ministryShowsDescriptions: false,
   notifyEvents: notifyEventLabels.map(([k]) => k),
+  appraisalAboveRupees: 500000, appraisalMaxAgeDays: 30, importMaxRows: 200, importReviewIndependent: true,
+  postWriteOffs: true, noticeRecipients: noticeRecipientLabels.map(([k]) => k), noticeMaxAttempts: 3,
+  archiveAfterDays: 90, archiveRetentionYears: 30,
 };
 
 const commissioner = 'Commissioner, Hindu Religious Institutions and Charitable Endowments (or the officer the department names)';
@@ -120,6 +130,23 @@ export const heritageRules: HeritageRule[] = [
     rationale: 'People must learn of custody work and risks in time; deduplication avoids repeated messages on retries.',
     approver: 'Executive officer of each temple, within limits set by the ' + commissioner,
     parameters: { notifyEvents: { label: 'Events notified', type: 'list', options: notifyEventLabels, minItems: 0 } } },
+  { id: 'JH-11', title: 'Appraisal attachments and staged inventory import',
+    rule: 'A valuation above ₹5,00,000 needs the valuer\'s appraisal certificate attached (a photo or scan, kept privately for the temple) no older than 30 days. A legacy inventory register is imported in batches of up to 200 rows: an asset custodian stages the rows, every row is validated against JH-1, and a different custodian or valuer reviews the batch before the valid rows enter the register as existing inventory awaiting independent custody.',
+    rationale: 'High values need documentary support, and a bulk import must be checked by a second person before it creates permanent register numbers.',
+    approver: withFinance,
+    parameters: { appraisalAboveRupees: { label: 'Appraisal attachment needed above (₹)', type: 'int', min: 0, max: 100000000 }, appraisalMaxAgeDays: { label: 'Appraisal attachment valid for (days)', type: 'int', min: 1, max: 365 },
+      importMaxRows: { label: 'Rows per import batch', type: 'int', min: 1, max: 1000 }, importReviewIndependent: { label: 'A different person reviews an import', type: 'bool' } } },
+  { id: 'JH-12', title: 'Write-off postings and external notices',
+    rule: 'A write-off posts one balanced journal entry at the recorded value (heritage loss against the heritage items account), and a settled claim posts the recovery (insurance receivable against insurance recovery), each once. A theft or loss is notified to the police station, an item under cover to the insurer, and an incident above the escalation value or any write-off to the Ministry, through the notice channel, at most once each, retried up to 3 times. The account codes are demo codes until the chart of accounts is decided (FX-1).',
+    rationale: 'Losses must reach the books and the authorities that act on them, once and traceably.',
+    approver: withFinance,
+    parameters: { postWriteOffs: { label: 'Post write-offs and recoveries to the journal', type: 'bool' }, noticeRecipients: { label: 'Notice recipients', type: 'list', options: noticeRecipientLabels, minItems: 0 },
+      noticeMaxAttempts: { label: 'Delivery attempts per notice', type: 'int', min: 1, max: 10 } } },
+  { id: 'JH-13', title: 'Heritage archive',
+    rule: 'Closed incidents, countersigned inspections, returned issues and written-off or disposed items older than 90 days are sealed into the heritage archive by an asset custodian: a numbered bundle with a SHA-256 of every record and of the bundle, chained to the previous bundle. Any later change to an archived record is detected on verification. Archives are kept 30 years.',
+    rationale: 'Heritage custody records are evidence for decades; a sealed, chained archive shows they were not altered after closure.',
+    approver: commissioner + ', with the records officer',
+    parameters: { archiveAfterDays: { label: 'Archive closed records after (days)', type: 'int', min: 0, max: 3650 }, archiveRetentionYears: { label: 'Keep archives for (years)', type: 'int', min: 1, max: 100 } } },
 ];
 export const heritageRuleIds = heritageRules.map(r => r.id);
 export const heritagePending = heritageRules.map(r => ({ id: r.id, rule: r.rule }));

@@ -6,10 +6,14 @@ import type { Panel } from './drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { qrSvg } from './qr-image.ts';
 import { tagPublicUrl } from './assets-lifecycle-pages.ts';
+import { AccessError } from './access.ts';
+import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUrl, recordsUrl } from './heritage-records-pages.ts';
 
 type Body = Record<string, unknown>;
 type Reply = { status: number; body: Record<string, unknown> };
 type Handler = (h: HospitalityServices, session: string, body: Body) => Promise<Reply>;
+type Upload = (h: HospitalityServices, session: string, q: URLSearchParams, declaredType: string, data: Buffer) => Promise<Reply>;
+const records = (h: HospitalityServices) => { if (!h.heritageRecords) throw new AccessError(404, 'not_found'); return h.heritageRecords; };
 const ok = (status: number, body: Record<string, unknown>): Reply => ({ status, body });
 export type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
 
@@ -35,16 +39,30 @@ export const extraRoutes: Record<string, Handler> = {
   '/v1/assets/tags/scan': async (h, s, b) => { const r = await h.assetLifecycle.scan(s, b.code); return ok(200, { ...r, drawerUrl: r.view === 'reader' ? lifecycleAssetUrl(r.asset.id) : workOrderUrl(r.workOrder!.id) }); },
   '/v1/assets/evidence/hold': async (h, s, b) => { const r = await h.assetLifecycle.setHold(s, b); return ok(200, { ...r, drawerUrl: lifecycleAssetUrl(r.asset.id) }); },
   '/v1/assets/evidence/sweep': async (h, s) => { const r = await h.assetLifecycle.sweepEvidence(s); return ok(200, { ...r, drawerUrl: lifecycleUrl }); },
+  // M15-01..03 heritage records.
+  '/v1/heritage/imports/review': async (h, s, b) => { const r = await records(h).reviewImport(s, b); return ok(200, { ...r, drawerUrl: recordsImportUrl(r.batch.id) }); },
+  '/v1/heritage/imports/apply': async (h, s, b) => { const r = await records(h).applyImport(s, b); return ok(200, { ...r, drawerUrl: recordsImportUrl(r.batch.id) }); },
+  '/v1/heritage/notices/retry': async (h, s, b) => { const r = await records(h).retryNotice(s, b); return ok(200, { ...r, drawerUrl: recordsUrl }); },
+  '/v1/heritage/archives': async (h, s, b) => { const r = await records(h).sealArchive(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsArchiveUrl(r.archive.id) }); },
+  '/v1/heritage/archives/restore': async (h, s, b) => { const r = await records(h).restoreArchive(s, b); return ok(200, { ...r, drawerUrl: recordsArchiveUrl(r.archive.id) }); },
+};
+// Raw-body uploads (image or CSV), read by src/http.ts up to the image size limit.
+export const extraUploads: Record<string, Upload> = {
+  '/v1/heritage/appraisals': async (h, s, q, t, d) => { const r = await records(h).attachAppraisal(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsItemUrl(r.appraisal.valuableId) }); },
+  '/v1/heritage/imports': async (h, s, q, t, d) => { const r = await records(h).stageImport(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsImportUrl(r.batch.id) }); },
 };
 
 // JSON reads. Undefined: not one of these paths.
 export async function extraJson(h: HospitalityServices, session: string, path: string, q: URLSearchParams): Promise<Record<string, unknown> | undefined> {
   if (path === '/v1/assets/lifecycle') return await h.assetLifecycle.overview(session);
   if (path === '/v1/assets/tags/scan') return await h.assetLifecycle.scan(session, q.get('code'));
+  if (path === '/v1/heritage/records') return await records(h).overview(session);
+  if (path === '/v1/heritage/archives/verify') return await records(h).verifyArchive(session, q.get('id'));
   return undefined;
 }
 // Temple pages under /temple/<a>/<b>/<c>/<d>. Undefined: not one of these pages; null: not found.
 export async function extraTemplePage(h: HospitalityServices, session: string, name: string, [a, b, c, d]: (string | undefined)[]): Promise<Routed | undefined> {
+  if (a === 'heritage-records' && !d) { if (!h.heritageRecords) return null; if (c && b === 'appraisals') return undefined; return heritageRecordsPage(h.heritageRecords, session, [b, c]); }
   if (a === 'assets' && b === 'lifecycle') {
     if (c === 'tags' && d && d.endsWith('.svg')) return undefined;
     return assetLifecyclePage(h.assetLifecycle, session, name, [c, d]);
@@ -52,7 +70,9 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
   return undefined;
 }
 // Printable QR label (SVG) of one tag, for the custodian.
-export async function extraTempleFile(h: HospitalityServices, session: string, path: string): Promise<{ type: string; body: string } | undefined> {
+export async function extraTempleFile(h: HospitalityServices, session: string, path: string): Promise<{ type: string; body: string | Buffer } | undefined> {
+  const ap = /^\/temple\/heritage-records\/appraisals\/([0-9a-f-]{36})\/image$/.exec(path);
+  if (ap) { const img = await records(h).readAppraisal(session, ap[1]); return { type: img.contentType, body: img.body }; }
   const m = /^\/temple\/assets\/lifecycle\/tags\/([0-9a-f-]{36})\/label\.svg$/.exec(path);
   if (m) { const tag = await h.assetLifecycle.tagLabel(session, m[1]); return { type: 'image/svg+xml', body: qrSvg(tagPublicUrl(tag.code), 'QR tag ' + tag.code + ' for ' + tag.assetNumber, 6) }; }
   return undefined;
