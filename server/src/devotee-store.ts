@@ -76,3 +76,14 @@ export type QueueToken = {
   status: 'waiting' | 'called' | 'served' | 'no_show' | 'cancelled'; open?: true; desk?: string; assistance?: string[];
   issuedBy: string; issuedAt: string; calledBy?: string; calledAt?: string; closedBy?: string; closedAt?: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
+
+// ---------------- M04-01 receipt templates (src/receipt-templates.ts) ----------------
+// One version of the header and footer lines printed on one kind of slip at a temple ({registry code}/TPL/{kind}/v{n}). Drafted, previewed
+// with synthetic data, approved by a different person (DS-6). The latest approved version of a kind applies to every later print of that
+// kind and is named on the print; approving a version supersedes the earlier approved one. One draft or submitted version per kind.
+export type ReceiptTemplate = {
+  id: string; institution: string; jurisdiction?: string; registryCode: string; kind: 'ticket' | 'donation' | 'room' | 'coupon'; version: number; label: string; requestKey: string;
+  language: string; header: string[]; footer: string[]; reason: string; status: 'submitted' | 'approved' | 'rejected' | 'superseded' | 'withdrawn'; open?: true; current?: true;
+  draftedBy: string; draftedAt: string; previewedBy?: string[]; decision?: { outcome: 'approved' | 'rejected'; by: string; at: string; reason: string };
+  rev: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+};

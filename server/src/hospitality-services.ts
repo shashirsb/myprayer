@@ -68,6 +68,7 @@ import { makeOfferingRevisions } from './offering-revisions.ts';
 import { makeTicketClosures } from './ticket-closures.ts';
 import { makeTicketWaitlist } from './ticket-waitlist.ts';
 import { makeQueueTokens } from './queue-tokens.ts';
+import { makeReceiptTemplates } from './receipt-templates.ts';
 import type { CatalogueWrite } from './offering-revisions.ts';
 import type { TicketLink } from './public-tickets.ts';
 
@@ -165,13 +166,14 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const publicTickets = makePublicTickets(store, access, { ...devoteeBase, closureNotices: ticketClosures.publicNotices });
   const ticketWaitlist = makeTicketWaitlist(store, access, { ...devoteeBase, publicTickets });
   const queueTokens = makeQueueTokens(store, access, devoteeBase);
+  const receiptTemplates = makeReceiptTemplates(store, access, devoteeBase);
   const offeringRevisions = makeOfferingRevisions(store, access, { ...devoteeBase, catalogue: options.catalogueWrite });
   return {
     accommodation, prasada, payments, guestIds,
     housekeeping: makeHousekeeping(store, access, base),
     kitchen: makeKitchen(store, access, base),
     accounts: makeHospitalityAccounts(store, access, base),
-    slips: makeHospitalitySlips(store, access, base),
+    slips: makeHospitalitySlips(store, access, { ...base, templates: receiptTemplates }),
     rules: makePilotRules(store, access, base),
     // Module 7: procurement and stores feeding the kitchen lots (src/stores.ts).
     stores: makeStores(store, access, base),
@@ -202,7 +204,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 15: Jewellery & Heritage.
     heritage, heritageOps,
     // Pre-GCP batch 6: devotee services.
-    publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens,
+    publicTickets, offeringRevisions, ticketClosures, ticketWaitlist, queueTokens, receiptTemplates,
     online, sanitationSimulators: options.production ? undefined : options.sanitationSimulators,
     // Background sweeps (payment expiry, guest ID retention); the servers call this on an interval.
     async sweep() {

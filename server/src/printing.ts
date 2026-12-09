@@ -119,7 +119,9 @@ type PrintAccess = Pick<ReturnType<typeof makeAccess>, 'activeActor' | 'requireP
 const explicit = new Set(['self_approval_refused', 'fresh_verification_required', 'stale_verification', 'station_mismatch', 'counter_not_assigned',
   'printer_not_assigned', 'counter_mismatch']);
 export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'byCode'>, access: PrintAccess, devices: DeviceStore, adapter: PrinterAdapter | undefined,
-  options: { clock?: () => Date; qrSecret: string; images?: ObjectStore; testPrinter?: { latest(jobId: string): { document: string } | undefined; script(printerId: string, outcome: never): void } }) {
+  options: { clock?: () => Date; qrSecret: string; images?: ObjectStore; testPrinter?: { latest(jobId: string): { document: string } | undefined; script(printerId: string, outcome: never): void };
+    // M04-01 (pre-GCP batch 6): the temple's current approved ticket template (late-bound: set once the hospitality services exist).
+    templates?: { active?(institution: string, kind: 'ticket'): Promise<{ header: string[]; footer: string[]; label: string } | null> } }) {
   const clock = options.clock ?? (() => new Date());
   if (options.qrSecret.length < 32) throw new Error('QR secret must be at least 32 characters');
   async function operation(session: string, action: string): Promise<Operation> {
@@ -203,11 +205,13 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
     const n = job.attempts.filter(a => a.phase === 'sent').length;
     const document = printPage({ kind: job.kind, tickets, printedAt: op.at.toISOString(), printer: printer.name, jobId: job.id, attempt: n });
     let result: Awaited<ReturnType<PrinterAdapter['send']>>;
+    const template = await options.templates?.active?.(job.institution, 'ticket').catch(() => null) ?? null;
     try {
       result = await adapter!.send({ jobId: job.id, attempt: n, printerId: printer.id, institution: job.institution, document, numbers: job.numbers, copies: job.copies,
         adapter: printer.adapter, ...(printer.dots ? { dots: printer.dots } : {}),
         tickets: tickets.map(t => ({ templeName: t.templeName, registryCode: t.registryCode, offeringName: t.offeringName, kind: t.kind, date: t.slot.date, start: t.slot.start,
-          end: t.slot.end, number: t.number, index: t.index, of: t.of, copy: t.copy, qr: t.qr, amountMinor: t.unitAmountMinor, issuedAt: t.issuedAt })) });
+          end: t.slot.end, number: t.number, index: t.index, of: t.of, copy: t.copy, qr: t.qr, amountMinor: t.unitAmountMinor, issuedAt: t.issuedAt,
+          ...(template ? { headerLines: template.header, footerLines: template.footer, template: template.label } : {}) })) });
     } catch {
       result = { outcome: 'unknown', error: 'adapter_error' };
     }
@@ -221,7 +225,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         throw new Error('print_job_state');
       }
       await tx.append({ ...event(op, status === 'printed' ? 'allowed' : 'denied', place, job.id, { kind: job.kind, attempt: n, printer: printer.id, counter: job.counterId,
-        numbers: job.numbers, copies: job.copies.map(String), status }), action: 'ticketing.ticket.print.dispatch', ...(error ? { reason: status === 'uncertain' ? 'printer_outcome_unknown' : 'printer_failed_before_paper' } : {}) });
+        numbers: job.numbers, copies: job.copies.map(String), status, ...(template ? { layoutVersion: template.label } : {}) }), action: 'ticketing.ticket.print.dispatch', ...(error ? { reason: status === 'uncertain' ? 'printer_outcome_unknown' : 'printer_failed_before_paper' } : {}) });
       return (await tx.job(job.id))!;
     });
   }

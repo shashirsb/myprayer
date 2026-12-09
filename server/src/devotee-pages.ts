@@ -8,7 +8,8 @@ import type { OfferingRevisions } from './offering-revisions.ts';
 import type { TicketClosures } from './ticket-closures.ts';
 import type { TicketWaitlistService } from './ticket-waitlist.ts';
 import type { QueueTokens } from './queue-tokens.ts';
-import { assistanceLabels, closureCauseLabels, entitlementLabels } from './devotee-services-policy.ts';
+import type { ReceiptTemplates } from './receipt-templates.ts';
+import { assistanceLabels, closureCauseLabels, entitlementLabels, languageLabels, templateKindLabels } from './devotee-services-policy.ts';
 import type { RuleSource } from './rituals-policy.ts';
 
 export const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
@@ -29,6 +30,7 @@ export function devoteeHubPage(templeName: string) {
     ['/temple/devotee/tickets', 'Online and assisted ticket bookings', 'Public bookings, group and free places, online share per slot, assisted booking for devotees who need help (M03-01, M03-04).'],
     ['/temple/devotee/waitlist', 'Waitlist', 'Devotees waiting for places in full slots; offers in order, assisted first (M03-04).'],
     ['/temple/devotee/queue?area=tickets', 'Counter queue tokens', 'Issue and call tokens, assisted lane first; public call-out display (M03-04, M14-01).'],
+    ['/temple/devotee/templates', 'Receipt templates', 'Header and footer lines of tickets, donation receipts, room slips and coupons; preview and approval (M04-01).'],
     ['/temple/devotee/closures', 'Emergency closure', 'Close ticketing for a period with a second person\'s confirmation; slots close, holds release, paid bookings are refunded (M03-03).'],
     ['/temple/devotee/revisions', 'Offering revisions and re-reviews', 'Propose a change to an approved local offering, answer a Ministry re-review request (M03-02).'],
   ];
@@ -132,4 +134,30 @@ export function queuePage(templeName: string, v: QueueBoard) {
   const call = '<h3>Call the next token</h3>' + staffForm('token-call', '/v1/queue/tokens/call', area + input('Desk', 'desk', 'required pattern="[A-Za-z0-9 -]{1,20}" value="Desk 1"'), 'Call next');
   return panel({ id: 'page-title', title: v.area === 'tickets' ? 'Ticket counter queue' : 'Amenity desks queue', subtitle: templeName, close: '/temple/devotee',
     body: ruleNote(v.sources, ['DS-5', 'DS-12']) + `<p>${v.priority ? 'Assisted-lane tokens are called first.' : 'Tokens are called in issue order.'} <a href="/temple/devotee/queue?area=${other}">Switch to ${other}</a></p>` + list + call + issue });
+}
+
+type TemplateView = Awaited<ReturnType<ReceiptTemplates['templeView']>>;
+type TemplatePreview = Awaited<ReturnType<ReceiptTemplates['preview']>>;
+const kindLabel = (k: string) => templateKindLabels.find(([x]) => x === k)?.[1] ?? k;
+export function templatesPage(templeName: string, v: TemplateView) {
+  const rows = v.templates.map(t => [`<a href="/temple/devotee/templates/${e(t.id)}" data-template="${e(t.label)}">${e(t.label)}</a>`, e(kindLabel(t.kind)), e(t.language),
+    `<span data-template-status="${e(t.label)}:${e(t.status)}">${chip(t.status + (t.current ? ' (current)' : ''), t.current ? 'ok' : t.status === 'submitted' ? 'warn' : 'neutral')}</span>`,
+    `${t.header.length} + ${t.footer.length}`, `${e(t.draftedBy)}${t.decision ? ' · ' + e(t.decision.outcome) + ' by ' + e(t.decision.by) : ''}`]);
+  const list = table({ caption: 'Template versions', attrs: 'data-templates', head: ['Version', 'Slip', 'Language', 'Status', 'Header + footer lines', 'People'], rows, empty: 'No templates yet: slips print the built-in wording.' });
+  const draft = v.canDraft ? `<h3>Draft a version</h3><p class="hint">One line per row, at most ${v.settings.templateMaxLines} lines each, 40 characters, Latin letters (the thermal printer prints capitals). A different person approves after previewing.</p>` +
+    staffForm('template-draft', '/v1/receipts/templates/draft', key('tpl') + `<label>Slip <select name="kind">${templateKindLabels.map(([k, l]) => `<option value="${e(k)}">${e(l)}</option>`).join('')}</select></label>` +
+      `<label>Language <select name="language">${languageLabels.filter(([k]) => v.settings.templateLanguages.includes(k)).map(([k, l]) => `<option value="${e(k)}"${k === 'en' ? ' selected' : ''}>${e(l)}</option>`).join('')}</select></label>` +
+      '<label>Header lines <textarea name="header" rows="3" maxlength="500"></textarea></label><label>Footer lines <textarea name="footer" rows="3" maxlength="500"></textarea></label>' + reasonField(), 'Submit for approval') : '';
+  return panel({ id: 'page-title', title: 'Receipt templates', subtitle: templeName, close: '/temple/devotee', body: ruleNote(v.sources, ['DS-6']) + list + draft });
+}
+export function templatePage(templeName: string, p: TemplatePreview, v: TemplateView) {
+  const t = p.template;
+  const id = hidden('template', t.id);
+  const decide = t.status === 'submitted' && v.canApprove ? (t.draftedBy === v.personId && v.settings.templateIndependentApproval ? '<p>You drafted this version; a different person approves it.</p>'
+    : '<h3>Decide</h3>' + staffForm('template-decide', '/v1/receipts/templates/decide', id + '<label>Decision <select name="decision"><option value="approve">Approve</option><option value="reject">Reject</option></select></label>' + reasonField(), 'Record decision')) : '';
+  const withdraw = t.status === 'submitted' && v.canDraft ? staffForm('template-withdraw', '/v1/receipts/templates/withdraw', id, 'Withdraw') : '';
+  return panel({ id: 'page-title', title: t.label, subtitle: `${kindLabel(t.kind)} · ${templeName}`, close: '/temple/devotee/templates',
+    body: `<p>Status: <span data-template-status="${e(t.label)}:${e(t.status)}">${e(t.status)}</span> · drafted by ${e(t.draftedBy)} · ${e(t.reason)}</p>` +
+      `<div class="preview-pair"><figure data-preview="template" data-bytes="${p.bytes}" data-sha="${e(p.sha256)}"><figcaption>With this version (ESC/POS ${p.bytes} bytes, sample data)</figcaption>${p.svg}</figure>` +
+      `<figure data-preview="built-in"><figcaption>Built-in wording</figcaption>${p.builtInSvg}</figure></div>` + decide + withdraw });
 }

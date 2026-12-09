@@ -436,7 +436,9 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const printAgents = makePrintAgents(printAgentStore, devices, access, { clock, timings: env.MYPRAYER_AGENT_TIMINGS ? JSON.parse(env.MYPRAYER_AGENT_TIMINGS) : undefined });
   // Receipt images: in-process private object store for the isolated demo (the local stack and production use S3-compatible storage).
   const imageObjects = memoryObjectStore();
-  const printing = makePrinting(printStore, registryStore, access, devices, routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), { clock, qrSecret: bookingSecrets.qrSecret, testPrinter, images: imageObjects });
+  // M04-01: the ticket template comes from the hospitality services, built later (late-bound link).
+  const templateLink: { active?: (institution: string, kind: 'ticket') => Promise<{ header: string[]; footer: string[]; label: string } | null> } = {};
+  const printing = makePrinting(printStore, registryStore, access, devices, routingAdapter({ 'local-test': testPrinter, 'escpos-agent': printAgents.adapter }), { clock, qrSecret: bookingSecrets.qrSecret, testPrinter, images: imageObjects, templates: templateLink });
   // Gate redemption over the same tickets.
   const admissionStore = memoryAdmission(evidence, registryStore.serial, { tickets: printStore.ticketsById, clock });
   // Versioned refund and gate-exception policies (pilot defaults until a temple approves its own version).
@@ -527,6 +529,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     catalogueWrite: ticketingStore,
     tickets: { slots: slotStore, expireDue: filter => slots.expireDue(filter), items: ticketingStore, definition: id => offeringStore.definition(id), bookings, bookingStore, refunds },
     heritageFunds: fundStore, heritageInsurer: localInsurerSimulator(clock), sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider } });
+  templateLink.active = (institution, kind) => hospitality.receiptTemplates.active(institution, kind);
   // Opt-in asset register seed (never in tests): two synthetic temples with registered assets, custody, a verification and open work orders.
   if (demoAssetsSeedAllowed(env)) {
     const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);

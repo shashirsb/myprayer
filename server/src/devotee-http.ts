@@ -5,7 +5,7 @@ import type { HospitalityServices } from './hospitality-services.ts';
 import type { Panel } from './drawer.ts';
 import { localDay } from './ticketing.ts';
 import { queueDisplayPage, ticketsPage } from './devotee-public.ts';
-import { closuresPage, devoteeHubPage, queuePage, waitlistPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
+import { closuresPage, devoteeHubPage, templatePage, templatesPage, queuePage, waitlistPage, onlineBookingsPage, revisionsPage } from './devotee-pages.ts';
 import { devoteeMinistryPanel, ministryRevisionsUrl } from './devotee-ministry-pages.ts';
 
 type Body = Record<string, unknown>;
@@ -74,6 +74,10 @@ export const devoteeRoutes: Record<string, Handler> = {
   '/v1/queue/tokens/issue': async (h, s, b) => { const r = await h.queueTokens.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: queueUrl + '?area=' + r.token.area }); },
   '/v1/queue/tokens/call': async (h, s, b) => { const r = await h.queueTokens.callNext(s, b); return ok(200, { ...r, drawerUrl: queueUrl + '?area=' + r.token.area }); },
   '/v1/queue/tokens/close': async (h, s, b) => { const r = await h.queueTokens.close(s, b); return ok(200, { ...r, drawerUrl: queueUrl + '?area=' + r.token.area }); },
+  // M04-01: receipt templates.
+  '/v1/receipts/templates/draft': async (h, s, b) => { const r = await h.receiptTemplates.draft(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: '/temple/devotee/templates/' + r.template.id }); },
+  '/v1/receipts/templates/decide': async (h, s, b) => { const r = await h.receiptTemplates.decide(s, b); return ok(200, { ...r, drawerUrl: '/temple/devotee/templates/' + r.template.id }); },
+  '/v1/receipts/templates/withdraw': async (h, s, b) => { const r = await h.receiptTemplates.withdraw(s, b); return ok(200, { ...r, drawerUrl: '/temple/devotee/templates' }); },
   // M03-03: emergency closure.
   '/v1/ticketing/closures/propose': async (h, s, b) => { const r = await h.ticketClosures.propose(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: closuresUrl }); },
   '/v1/ticketing/closures/confirm': async (h, s, b) => ok(200, { ...await h.ticketClosures.confirm(s, b), drawerUrl: closuresUrl }),
@@ -93,6 +97,8 @@ export async function devoteeTemplePage(h: HospitalityServices, session: string,
   if (b === 'tickets' && !c) return onlineBookingsPage(name, await h.publicTickets.board(session, { day: query.get('day') }));
   if (b === 'waitlist' && !c) return waitlistPage(name, await h.ticketWaitlist.board(session));
   if (b === 'queue' && !c) return queuePage(name, await h.queueTokens.board(session, { area: query.get('area') }));
+  if (b === 'templates' && !c) return templatesPage(name, await h.receiptTemplates.templeView(session));
+  if (b === 'templates' && c && /^[0-9a-f-]{36}$/.test(c)) return templatePage(name, await h.receiptTemplates.preview(session, c), await h.receiptTemplates.templeView(session));
   if (b === 'closures' && !c) return closuresPage(name, await h.ticketClosures.templeView(session));
   if (b === 'revisions' && !c) return revisionsPage(name, await h.offeringRevisions.templeView(session));
   return null;
