@@ -75,3 +75,35 @@ Reads are never gated, so existing records stay visible in every state.
 4. The registry code format (`TR-<STATE>-NNNNNN`) and its per-state sequence.
 5. The state scope for catalogue-only legacy institutions (`unscoped`).
 6. Cross-tenant attempts are visible only to the actor's temple. A state-level security view of attempts against a temple is not built.
+
+## Pre-GCP batch 7: module catalogue, temple identity, suspension impact (M02-01, M02-02, M02-03)
+
+Rules RG-1 … RG-3 (`server/src/registry-policy.ts`) are provisional engineering proposals on the Ministry pilot-rule path; they change behaviour only
+through an approved version (a synthetic fixture in development).
+
+**M02-01 shared module catalogue** (`server/src/module-catalogue.ts`, page `/temple/modules`, Ministry `/ministry/modules`). The executive officer
+sees every hospitality module with its state, what it does, the setup records already made, how many of its rules are decided, any pending
+Ministry change, its dated commitments and a preview of each possible change (what activation still needs; what suspension or retirement
+affects). Ticketing stays in the registry flow above and is shown read-only. The EO requests activation, suspension or retirement
+(`registry.module.request`, one open request per module); a Ministry registry operator forwards it as the usual two-person module change or
+declines it. RG-1 lists five recommended dependencies (rituals→ticketing, festivals→sanitation, tenders→governance, heritage→governance,
+scholarships→education). **None is enforced by default**: enforcing them broke 70+ existing fixtures that activate modules alone, and the modules
+work (with less function) without them, so the department names the binding ones. An enforced dependency refuses activation
+(`module_dependency_inactive`) and refuses suspending or retiring the module another active module depends on (`module_has_active_dependents`).
+The checks run inside the approving decision's transaction (`moduleGuard` hook in `hospitality-core.ts`).
+
+**M02-02 temple identity** (`server/src/temple-identity.ts`). Names of the temple, campuses and shrines and the deities in every RG-2 language
+(proposed: English and Kannada; each value must be in its own script, so English copied into the Kannada field is refused). The EO
+(`temple.publish`) drafts and submits; a Ministry `registry.approve` holder with jurisdiction, not the drafter, publishes. Published versions are
+never edited: a new one supersedes, and a rollback publishes an earlier version's content as a new version with a reason and (RG-2) the same
+approval. Public: `/temple-identity/<temple>?lang=kn` and `/v1/public/temple-identity/<temple>`.
+
+**M02-03 suspension and retirement impact.** Dated commitments from today (room bookings, ritual occurrences, amenity appointments and vehicle
+service bookings, hall programmes, festivals) are counted in the catalogue and in an impact assessment a Ministry officer acknowledges for a
+pending suspension or retirement. With RG-3's acknowledgement on (proposed default: advisory) the approval is refused without a current
+acknowledged assessment (`impact_assessment_required`, `impact_assessment_stale`) or when the commitments changed since
+(`impact_changed_since_assessment`). Retirement is refused while future commitments remain (`module_has_future_commitments`, default on).
+Reactivation from suspension records the commitments that fell inside the suspension for follow-up. Production refuses EO requests and identity
+drafts until RG is departmentally approved; module decisions themselves keep working with the defaults.
+
+Tests: `server/test/module-catalogue.test.ts` (5).

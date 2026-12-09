@@ -48,7 +48,7 @@ import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { hospitalityRoutes } from './hospitality-http.ts';
-import { extraJson, extraPublicPage, extraPublicRead, extraTemplePage, extraTempleFile, extraUploads } from './extra-http.ts';
+import { extraJson, extraMinistryPage, extraPublicPage, extraPublicRead, extraTemplePage, extraTempleFile, extraUploads } from './extra-http.ts';
 import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponExtras } from './hospitality-ops-pages.ts';
 import { traceHospitality } from './prasada.ts';
 import { storesMinistryPage, storesTemplePage } from './stores-pages.ts';
@@ -349,7 +349,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return res.end(extraPublicPage(path));
       }
       if (req.method === 'GET' && hospitality && path) {
-        const found = await extraPublicRead(hospitality, path);
+        const found = await extraPublicRead(hospitality, path, new URLSearchParams(req.url?.split('?')[1]));
         if (found === null) return respond(res, 404, { error: 'not_found' });
         if (found) { res.writeHead(200, { 'content-type': found.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...(found.type.startsWith('text/html') ? { 'content-security-policy': publicCsp } : {}) }); return res.end(found.body); }
       }
@@ -846,6 +846,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const notFound = () => respond(res, 404, { error: 'not_found' });
         const page = (panel: Panel, drawerPanel?: Panel) => html(res, ministryShell(active, nav, current, panel.options.title, panel.page(), { drawer: drawerPanel?.drawer() }));
         if (!a) return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts)));
+        // Pre-GCP batch 7 Ministry pages (src/extra-http.ts; each service authorizes).
+        if (hospitality) { const routed = await extraMinistryPage(hospitality, session, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query); if (routed !== undefined) return routed ? page(routed.main, routed.drawer) : notFound(); }
         if (a === 'districts' && !c) {
           if (!oversight) return notFound();
           const temples = await oversight.list(active);

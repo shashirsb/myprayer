@@ -4,6 +4,7 @@ import { assetLifecycleFamily } from './assets-lifecycle-policy.ts';
 import { governanceAutomationFamily } from './governance-automation-policy.ts';
 import { identityLifecycleFamily } from './identity-lifecycle-policy.ts';
 import { oversightPackFamily } from './oversight-packs-policy.ts';
+import { registryFamily } from './registry-policy.ts';
 import type { RuleFamilyDef } from './rule-family.ts';
 
-export const extraFamilies: RuleFamilyDef[] = [assetLifecycleFamily, governanceAutomationFamily, identityLifecycleFamily, oversightPackFamily] as unknown as RuleFamilyDef[];
+export const extraFamilies: RuleFamilyDef[] = [assetLifecycleFamily, governanceAutomationFamily, identityLifecycleFamily, oversightPackFamily, registryFamily] as unknown as RuleFamilyDef[];

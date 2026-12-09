@@ -1060,6 +1060,26 @@ export type OvAccessReview = {
     decision?: { outcome: 'retain' | 'removal_recommended'; by: string; role: string; at: string; note: string } }[];
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
+// Module catalogue, impact and temple identity (M02-01..03; pre-GCP batch 7; src/module-catalogue.ts, src/temple-identity.ts).
+export type ModuleRequest = {
+  id: string; institution: string; jurisdiction?: string; stateScope: string; number: string; requestKey: string; module: string; to: 'active' | 'suspended' | 'retired'; reason: string;
+  status: 'requested' | 'forwarded' | 'declined' | 'withdrawn'; openKey?: string; requestedBy: string; requestedAt: string;
+  preview: { from: string; missingDependencies: string[]; activeDependents: string[]; setup: Record<string, number>; rulesReady: boolean; commitments: number };
+  forwarded?: { by: string; at: string; changeId: string }; declined?: { by: string; at: string; note: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type ModuleImpact = {
+  id: string; kind: 'assessment' | 'reactivation'; changeId: string; institution: string; jurisdiction?: string; module: string; from: string; to: string; at: string; by: string;
+  commitments: { kind: string; id: string; number: string; day: string }[]; count: number; byKind: Record<string, number>; since?: string;
+  acknowledged?: { by: string; at: string; note: string }; version: number; synthetic?: boolean;
+};
+type Names = Record<string, string>;
+export type TempleProfile = {
+  id: string; institution: string; jurisdiction?: string; stateScope: string; version: number; requestKey: string; openKey?: string;
+  status: 'draft' | 'submitted' | 'published' | 'rejected' | 'superseded'; languages: string[];
+  content: { names: Names; deity: Names; description: Names; campuses: { code: string; names: Names }[]; shrines: { code: string; campus: string; names: Names; deity: Names }[] }; sha256: string;
+  draftedBy: string; draftedAt: string; submittedAt?: string; decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string };
+  publishedAt?: string; rollbackOf?: { version: number; reason: string }; supersededBy?: number; history: HistoryEntry[]; synthetic?: boolean;
+};
 // Identity lifecycle (M01-01, M01-02; pre-GCP batch 7; src/identity-lifecycle.ts).
 export type Succession = {
   id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; kind: 'offboarding' | 'staff_transfer' | 'suspension' | 'retirement';
@@ -1117,6 +1137,7 @@ export type Kinds = {
   govActualMaps: GovActualMap; govMartRuns: GovMartRun; payrollTransmissions: PayrollTransmission;
   successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
   ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
+  moduleRequests: ModuleRequest; moduleImpacts: ModuleImpact; templeProfiles: TempleProfile;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1147,6 +1168,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   govActualMaps: 'key', govMartRuns: 'id', payrollTransmissions: 'id',
   successions: 'id', accessReviews: 'id', offboardings: 'id',
   ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
+  moduleRequests: 'id', moduleImpacts: 'id', templeProfiles: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1332,6 +1354,9 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   ovPacks: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey'], ['monthKey']],
   ovDisclosures: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey']],
   ovAccessReviews: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey']],
+  moduleRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
+  moduleImpacts: [['id'], ['changeId', 'kind']],
+  templeProfiles: [['id'], ['institution', 'version'], ['institution', 'requestKey'], ['openKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

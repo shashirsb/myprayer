@@ -32,6 +32,8 @@ import { makeFestivalOps } from './festival-ops.ts';
 import { makeFestivalReview } from './festival-review.ts';
 import { makeOversight, makeOversightContext } from './oversight-flags.ts';
 import { makeOversightPacks } from './oversight-packs.ts';
+import { makeModuleCatalogue, makeModuleGuard } from './module-catalogue.ts';
+import { makeTempleIdentity } from './temple-identity.ts';
 import { makeOversightViews } from './oversight-views.ts';
 import { makeOversightExports } from './oversight-exports.ts';
 import { makeTenders } from './tenders.ts';
@@ -114,7 +116,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
   const online = !!(options.onlinePayments && options.paymentSecret && options.refunds);
-  const base: HospitalityServicesOptions = { ...options, onlinePayments: online };
+  // M02-01/M02-03 (pre-GCP batch 7): module dependency and commitment checks inside every approving module decision.
+  const base: HospitalityServicesOptions = { ...options, onlinePayments: online, moduleGuard: makeModuleGuard(options) };
   const payments = options.paymentSecret && options.refunds
     ? makeHospitalityPayments(store, access, { ...base, paymentSecret: options.paymentSecret, refunds: options.refunds, online, simulator: !!options.simulator && !options.production })
     : undefined;
@@ -153,6 +156,9 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const oversightViews = makeOversightViews(oversightCtx, oversight);
   const oversightExports = makeOversightExports(oversightCtx);
   const oversightPacks = makeOversightPacks(oversightCtx);
+  // M02-01..03 (pre-GCP batch 7): shared module catalogue, EO module requests, impact assessments; bilingual temple identity with rollback.
+  const moduleCatalogue = makeModuleCatalogue(store, access, { ...base, proposeModule: (session, body) => accommodation.core.proposeModule(session, body) });
+  const templeIdentity = makeTempleIdentity(store, access, base);
   // Module 16: Tenders, Contracts & Works (vendors, tenders, sealed bids, evaluation, award, contracts, amendments, milestones, measurement, bills).
   const tenders = makeTenders(store, access, { ...base, portal: options.tenderPortal, payout: options.sanitationPayout });
   const works = makeWorks(tenders.ctx);
@@ -209,7 +215,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 19: Institutional Extensions.
     institutional, mantapa, content, education, goshala, scholarships,
     // Module 18: government oversight.
-    oversight, oversightViews, oversightExports, oversightPacks,
+    oversight, oversightViews, oversightExports, oversightPacks, moduleCatalogue, templeIdentity,
     // Module 16: Tenders, Contracts & Works.
     tenders, works,
     // Module 15: Jewellery & Heritage.

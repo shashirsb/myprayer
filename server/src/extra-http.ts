@@ -10,6 +10,7 @@ import { AccessError } from './access.ts';
 import { automationUrl, governanceAutomationPage } from './governance-automation-pages.ts';
 import { identityLifecyclePage, identityUrl } from './identity-lifecycle-pages.ts';
 import { disclosureUrl, packUrl, packsUrl, publicDisclosurePage } from './oversight-packs-pages.ts';
+import { ministryModulesPage, publicIdentityPage, templeModulesPage, ministryModulesUrl, templeModulesUrl } from './module-catalogue-pages.ts';
 import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUrl, recordsUrl } from './heritage-records-pages.ts';
 
 type Body = Record<string, unknown>;
@@ -70,7 +71,21 @@ export const extraRoutes: Record<string, Handler> = {
   '/v1/oversight/disclosures/withdraw': async (h, s, b) => { const r = await h.oversightPacks.withdrawDisclosure(s, b); return ok(200, { ...r, drawerUrl: disclosureUrl(r.disclosure.id) }); },
   '/v1/oversight/access-reviews': async (h, s, b) => { const r = await h.oversightPacks.startReview(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: packsUrl }); },
   '/v1/oversight/access-reviews/decide': async (h, s, b) => ok(200, { ...await h.oversightPacks.decideReviewItem(s, b), drawerUrl: packsUrl }),
+  // M02-01..03 module catalogue, executive officer requests, impact assessment; M02-02 temple identity.
+  '/v1/modules/requests': async (h, s, b) => { const r = await h.moduleCatalogue.request(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },
+  '/v1/modules/requests/handle': async (h, s, b) => ok(200, { ...await h.moduleCatalogue.handleRequest(s, b), drawerUrl: ministryModulesUrl }),
+  '/v1/modules/requests/withdraw': async (h, s, b) => ok(200, { ...await h.moduleCatalogue.withdrawRequest(s, b), drawerUrl: templeModulesUrl }),
+  '/v1/modules/impact': async (h, s, b) => ok(200, { ...await h.moduleCatalogue.assessImpact(s, b), drawerUrl: ministryModulesUrl }),
+  '/v1/temple-identity': async (h, s, b) => { const r = await h.templeIdentity.draft(s, withContent(b)); return ok(r.replayed || b.profile ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },
+  '/v1/temple-identity/submit': async (h, s, b) => ok(200, { ...await h.templeIdentity.submit(s, b), drawerUrl: templeModulesUrl }),
+  '/v1/temple-identity/decide': async (h, s, b) => { const r = await h.templeIdentity.decide(s, b); return ok(200, { ...r, drawerUrl: ministryModulesUrl + '?temple=' + encodeURIComponent(r.profile.institution) }); },
+  '/v1/temple-identity/rollback': async (h, s, b) => { const r = await h.templeIdentity.rollback(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },
 };
+// The identity form sends its content as one JSON text field.
+function withContent(b: Body): Body {
+  if (b.content !== undefined || typeof b.contentJson !== 'string') return b;
+  try { return { ...b, content: JSON.parse(b.contentJson) }; } catch { return { ...b, content: null }; }
+}
 // Raw-body uploads (image or CSV), read by src/http.ts up to the image size limit.
 export const extraUploads: Record<string, Upload> = {
   '/v1/heritage/appraisals': async (h, s, q, t, d) => { const r = await records(h).attachAppraisal(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsItemUrl(r.appraisal.valuableId) }); },
@@ -87,11 +102,15 @@ export async function extraJson(h: HospitalityServices, session: string, path: s
   if (path === '/v1/oversight/packs') return await h.oversightPacks.overview(session);
   if (path === '/v1/oversight/pack') return await h.oversightPacks.pack(session, q.get('id') ?? '');
   if (path === '/v1/oversight/disclosure') return await h.oversightPacks.disclosure(session, q.get('id') ?? '');
+  if (path === '/v1/modules/catalogue') return await h.moduleCatalogue.catalogue(session, q.get('temple') ?? undefined);
+  if (path === '/v1/modules/queue') return await h.moduleCatalogue.ministryQueue(session);
+  if (path === '/v1/temple-identity') return await h.templeIdentity.versions(session, q.get('temple') ?? undefined);
   if (path === '/v1/heritage/archives/verify') return await records(h).verifyArchive(session, q.get('id'));
   return undefined;
 }
 // Temple pages under /temple/<a>/<b>/<c>/<d>. Undefined: not one of these pages; null: not found.
 export async function extraTemplePage(h: HospitalityServices, session: string, name: string, [a, b, c, d]: (string | undefined)[]): Promise<Routed | undefined> {
+  if (a === 'modules' && !b) return templeModulesPage(h.moduleCatalogue, h.templeIdentity, session);
   if (a === 'governance-automation' && !b) return governanceAutomationPage(h.governanceAutomation, session);
   if (a === 'identity-lifecycle' && !b) return identityLifecyclePage(h.identity, session);
   if (a === 'heritage-records' && !d) { if (!h.heritageRecords) return null; if (c && b === 'appraisals') return undefined; return heritageRecordsPage(h.heritageRecords, session, [b, c]); }
@@ -115,10 +134,21 @@ export function extraPublicPage(path: string): string | undefined {
   return undefined;
 }
 // Public reads that look up one record (no session): a published oversight disclosure as a page or as JSON. Null: not found.
-export async function extraPublicRead(h: HospitalityServices, path: string): Promise<{ type: string; body: string } | null | undefined> {
+export async function extraPublicRead(h: HospitalityServices, path: string, q: URLSearchParams = new URLSearchParams()): Promise<{ type: string; body: string } | null | undefined> {
+  const idPage = /^\/temple-identity\/([a-z0-9-]{3,64})$/.exec(path), idJson = /^\/v1\/public\/temple-identity\/([a-z0-9-]{3,64})$/.exec(path);
+  if (idPage || idJson) {
+    const p = await h.templeIdentity.publicProfile((idPage ?? idJson)![1]);
+    if (!p) return null;
+    return idPage ? { type: 'text/html; charset=utf-8', body: publicIdentityPage(p, q.get('lang')) } : { type: 'application/json', body: JSON.stringify(p) };
+  }
   const page = /^\/oversight-disclosures\/([0-9a-f-]{36})$/.exec(path), json = /^\/v1\/public\/oversight-disclosures\/([0-9a-f-]{36})$/.exec(path);
   if (!page && !json) return undefined;
   const d = await h.oversightPacks.publicDisclosure((page ?? json)![1]);
   if (!d) return null;
   return page ? { type: 'text/html; charset=utf-8', body: publicDisclosurePage(d)! } : { type: 'application/json', body: JSON.stringify(d) };
+}
+// Ministry pages under /ministry/<a>/<b>/<c>. Undefined: not one of these pages.
+export async function extraMinistryPage(h: HospitalityServices, session: string, [a, b]: (string | undefined)[], query: URLSearchParams): Promise<Routed | undefined> {
+  if (a === 'modules' && !b) return ministryModulesPage(h.moduleCatalogue, h.templeIdentity, session, query);
+  return undefined;
 }
