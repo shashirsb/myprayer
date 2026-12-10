@@ -1200,6 +1200,34 @@ export type ModuleImpact = {
   acknowledged?: { by: string; at: string; note: string }; version: number; synthetic?: boolean;
 };
 type Names = Record<string, string>;
+// ---------------- Shared bank reconciliation (src/bank-settlement.ts, SH-01, pre-GCP batch 11) ----------------
+// One imported bank statement ({registry code}/BST/000001) of a temple; its lines are separate records so each can be matched, reviewed and
+// claimed on its own. A line's `txnKey` (the bank's transaction id, else a hash of date, direction, amount and reference) is unique per temple,
+// so a line delivered twice is recorded once and the repeat is a duplicate; `claim` (temple|journal|entry) is unique, so one book movement is
+// matched to at most one line however many statements arrive concurrently.
+export type BankStatement = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; statementRef: string; from: string; to: string;
+  lines: number; creditsMinor: number; debitsMinor: number; by: string; role?: string; at: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type BankMovementRef = { journal: string; entryId: string; sourceKey: string; kind: string; memo: string; businessDay: string; amountMinor: number; module: string };
+export type BankLine = {
+  id: string; institution: string; jurisdiction?: string; statementId: string; statementNumber: string; n: number; date: string; direction: 'credit' | 'debit'; amountMinor: number;
+  reference: string; bankTxnId?: string; txnKey?: string; duplicateOf?: string; narration: string;
+  status: 'matched' | 'suggested' | 'unmatched' | 'amount_mismatch' | 'duplicate' | 'excluded'; claim?: string;
+  match?: BankMovementRef & { how: 'reference' | 'amount_date' | 'manual'; by: string; at: string }; candidate?: BankMovementRef;
+  review?: { by: string; at: string; action: string; reason: string }; importedBy: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// ---------------- Assistive helpers (src/assistive-helpers.ts, SH-05, pre-GCP batch 11) ----------------
+// One suggestion of a local helper for one record; at most one open (undecided) suggestion per helper and record. It changes nothing by
+// itself: staff accept, override or dismiss it (AI-2). Holds no complaint text, only the suggested values and the cues that explain them.
+export type HelperSuggestion = {
+  id: string; institution: string; jurisdiction?: string; helper: string; helperVersion: string; subjectKind: 'grievance'; subjectId: string; subjectNumber: string; open?: true;
+  suggestion: { category?: string; priority?: string; duplicates?: { id: string; number: string; similarityPercent: number }[] }; explanation: string[]; confidencePercent: number;
+  evaluation: { accuracyPercent: number; cases: number }; requestedBy: string; requestedRole: string; requestedAt: string; expiresAt: string;
+  status: 'pending' | 'accepted' | 'overridden' | 'dismissed' | 'expired';
+  decision?: { by: string; role: string; at: string; outcome: 'accepted' | 'overridden' | 'dismissed'; reason?: string; final?: { category?: string; priority?: string; duplicateOf?: string } };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
 export type TempleProfile = {
   id: string; institution: string; jurisdiction?: string; stateScope: string; version: number; requestKey: string; openKey?: string;
   status: 'draft' | 'submitted' | 'published' | 'rejected' | 'superseded'; languages: string[];
@@ -1277,6 +1305,7 @@ export type Kinds = {
   // Pre-GCP batch 8 (src/ritual-ops-store.ts).
   ritualRates: RitualRate; ritualStatements: RitualStatement; ritualPayClaims: RitualPayClaim; ritualEndowmentLinks: RitualEndowmentLink;
   ritualMaterialProfiles: RitualMaterialProfile; ritualMaterialIssues: RitualMaterialIssue; ritualJournal: HospitalityJournalEntry;
+  bankStatements: BankStatement; bankLines: BankLine; helperSuggestions: HelperSuggestion;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1315,6 +1344,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   festivalBroadcasts: 'id', festivalAnnouncements: 'id', festivalPriceLists: 'id', festivalSales: 'id', festivalCounterCloses: 'id', festivalJournal: 'id', festivalFeeds: 'id', festivalFeedReadings: 'key',
   festivalCalendarReviews: 'id', festivalForecasts: 'id', festivalReferrals: 'id',
   ritualRates: 'id', ritualStatements: 'id', ritualPayClaims: 'key', ritualEndowmentLinks: 'id', ritualMaterialProfiles: 'key', ritualMaterialIssues: 'id', ritualJournal: 'id',
+  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1563,6 +1593,11 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   ritualMaterialProfiles: [['key']],
   ritualMaterialIssues: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   ritualJournal: [['id'], ['institution', 'sourceKey']],
+  // SH-01 (pre-GCP batch 11): one statement per bank reference; a bank transaction once per temple; a book movement matched once.
+  bankStatements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'statementRef']],
+  bankLines: [['id'], ['institution', 'txnKey'], ['claim']],
+  // SH-05: one undecided suggestion per helper and record.
+  helperSuggestions: [['id'], ['institution', 'helper', 'subjectId', 'open']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

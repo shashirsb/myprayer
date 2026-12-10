@@ -15,6 +15,7 @@ import { batch10Json, batch10MinistryPage, batch10PublicRead, batch10Routes, bat
 import { festivalExtraJson, festivalExtraMinistryPage, festivalExtraRoutes, festivalExtraTemplePage } from './festival-extra-http.ts';
 import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUrl, recordsUrl } from './heritage-records-pages.ts';
 import { batch8Json, batch8MinistryPage, batch8Routes, batch8TempleFile, batch8TemplePage } from './batch8-http.ts';
+import { batch11Json, batch11Routes, batch11TemplePage } from './batch11-http.ts';
 
 type Body = Record<string, unknown>;
 type Reply = { status: number; body: Record<string, unknown> };
@@ -89,6 +90,8 @@ export const extraRoutes: Record<string, Handler> = {
   ...festivalExtraRoutes,
   // Pre-GCP batch 8 (src/batch8-http.ts).
   ...batch8Routes,
+  // Pre-GCP batch 11 (src/batch11-http.ts).
+  ...batch11Routes,
 };
 // The identity form sends its content as one JSON text field.
 function withContent(b: Body): Body {
@@ -117,6 +120,7 @@ export async function extraJson(h: HospitalityServices, session: string, path: s
   if (path === '/v1/temple-identity') return await h.templeIdentity.versions(session, q.get('temple') ?? undefined);
   if (path === '/v1/heritage/archives/verify') return await records(h).verifyArchive(session, q.get('id'));
   { const b8 = await batch8Json(h, session, path, q); if (b8 !== undefined) return b8; }
+  { const b11 = await batch11Json(h, session, path, q); if (b11 !== undefined) return b11; }
   return batch10Json(h, session, path);
 }
 // Temple pages under /temple/<a>/<b>/<c>/<d>. Undefined: not one of these pages; null: not found.
@@ -131,6 +135,7 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
     if (c === 'tags' && d && d.endsWith('.svg')) return undefined;
     return assetLifecyclePage(h.assetLifecycle, session, name, [c, d]);
   }
+  { const b11 = await batch11TemplePage(h, session, [a, b, c, d]); if (b11 !== undefined) return b11; }
   return batch10TemplePage(h, session, [a, b, c, d]);
 }
 // Printable QR label (SVG) of one tag, for the custodian.

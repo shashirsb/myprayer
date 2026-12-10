@@ -194,20 +194,28 @@ try {
   });
 
   await check('5 tonsure pre-booking on the public page; check-in at the counter; numbers only on the call-out display', async () => {
+    // Independent of the time of day (pre-GCP batch 11): the hall's opening minute is chosen so that a 30-minute slot starts at the current IST
+    // minute (latest 23:29, the last slot that ends by 23:59); check-in is allowed until 20 minutes after the slot starts (AM-8 proposed), so
+    // the booking and the check-in fall inside it. In the last quarter hour of the IST day the check waits for midnight and uses the new day.
+    const ist = () => { const t = new Date(Date.now() + 330 * 60000).toISOString(); return { day: t.slice(0, 10), min: Number(t.slice(11, 13)) * 60 + Number(t.slice(14, 16)) }; };
+    if (ist().min >= 23 * 60 + 45) await wait((24 * 60 - ist().min + 1) * 60000);
+    const now = ist(), slotStart = Math.min(now.min, 23 * 60 + 29), hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
     const hall = (await ok(api(eo, '/v1/amenities/points', { requestKey: 'dvt-hall-' + Date.now(), code: 'TN-DVT', kind: 'tonsure', name: 'Synthetic tonsure hall', location: 'East gate', station: 'syn-amenity-01',
-      capacity: 3, opens: '00:00', closes: '23:59', reason: 'Synthetic registration' }))).point;
+      capacity: 3, opens: hhmm(slotStart % 30), closes: '23:59', reason: 'Synthetic registration' }))).point;
     await ok(api(amenitySup, '/v1/amenities/points/status', { point: hall.id, status: 'open', reason: 'Synthetic opening' }));
-    await ok(api(amenitySup, '/v1/amenities/barbers', { point: hall.id, day: today, barbers: 'demo-barber\ndemo-second-barber' }));
+    await ok(api(amenitySup, '/v1/amenities/barbers', { point: hall.id, day: now.day, barbers: 'demo-barber\ndemo-second-barber' }));
     const info = await (await fetch(`${base}/v1/public/temples/${state.codeA}/amenity-booking`)).json();
-    const nowMin = (() => { const t = new Date(Date.now() + 330 * 60000).toISOString().slice(11, 16); return Number(t.slice(0, 2)) * 60 + Number(t.slice(3)); })();
-    const slots = info.halls[0].slots.filter(s => s.free > 0);
-    const current = slots.filter(s => Number(s.start.slice(0, 2)) * 60 + Number(s.start.slice(3)) <= nowMin).at(-1) ?? slots[0];
+    const ours = info.halls.find(h => h.id === hall.id);
+    assert.ok(ours, 'the new hall is offered publicly');
+    const current = ours.slots.find(s => s.start === hhmm(slotStart) && s.free > 0);
+    assert.ok(current, 'a slot starts at ' + hhmm(slotStart) + ' IST: ' + JSON.stringify(ours.slots.slice(0, 3)));
+    const form = `section[data-hall="Synthetic tonsure hall"] form[data-form="amenity-tonsure"]`;
     const page = await publicPage();
     await open(page, `/temples/${state.codeA}/amenity-booking`);
-    await page.select('form[data-form="amenity-tonsure"] select[name=start]', current.start);
-    await fill(page, 'form[data-form="amenity-tonsure"] [name=devoteeName]', 'Synthetic Devotee Journey');
-    await fill(page, 'form[data-form="amenity-tonsure"] [name=phone]', '9876500102');
-    await submit(page, 'amenity-tonsure');
+    await page.select(form + ' select[name=start]', current.start);
+    await fill(page, form + ' [name=devoteeName]', 'Synthetic Devotee Journey');
+    await fill(page, form + ' [name=phone]', '9876500102');
+    await submit(page, 'amenity-tonsure', 'section[data-hall="Synthetic tonsure hall"]');
     const number = await page.$eval('[data-result] [data-number]', el => el.dataset.number);
     const id = await page.$eval('form[data-form="amenity-status"] input[name=booking]', el => el.value);
     await shot(page, '11-public-tonsure-booked');

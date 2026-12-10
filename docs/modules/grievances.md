@@ -101,3 +101,7 @@ to them), `demo` with `executive-officer@temple-a` (overdue and escalated, no te
 Lost property, helpline (telephone/IVR) integration, SMS or e-mail notifications to devotees, OTP-based status access, attachments, appeals and
 reopening, satisfaction feedback, Kannada translation of staff screens and of outcome labels on the public page, CAPTCHA or rate limiting of public
 intake beyond the request key, and reporting exports.
+
+## Succession (Batch 11)
+Identity succession (IA-1) moves grievances assigned to the outgoing officer (assigned or responded) to the successor's case-bound assignment,
+with history `reassigned`. An appeal that excludes the successor, or a successor without a case-bound scope, is left for manual reassignment.
