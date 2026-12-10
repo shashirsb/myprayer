@@ -333,7 +333,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/festival-feed.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -1385,6 +1385,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const token = req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_.-]{40,120})$/)?.[1];
         const result = await hospitality.sanitationSensors.ingest(token, body);
         return respond(res, result.replayed ? 200 : 201, result);
+      }
+      // Pre-GCP batch 9 (M13-01, FV-4): festival gate-counter feeds (server to server, no staff session or browser origin; the feed key authenticates).
+      if (path === '/v1/festival/feed/readings' && hospitality) {
+        if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
+        const body = await json(req, 65536);
+        const result = await hospitality.festivalExtensions.ingest(req.headers.authorization?.match(/^Bearer (fvf_[A-Za-z0-9_-]{32})$/)?.[1] ?? null, body);
+        return respond(res, result.status, result.body);
       }
       // Print agents (server to server, no staff session or browser origin). Enrollment by one-time code; then a bearer token.
       if (path?.startsWith('/v1/print-agent/') && printAgents) {

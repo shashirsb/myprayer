@@ -11,6 +11,7 @@ import { automationUrl, governanceAutomationPage } from './governance-automation
 import { identityLifecyclePage, identityUrl } from './identity-lifecycle-pages.ts';
 import { disclosureUrl, packUrl, packsUrl, publicDisclosurePage } from './oversight-packs-pages.ts';
 import { ministryModulesPage, publicIdentityPage, templeModulesPage, ministryModulesUrl, templeModulesUrl } from './module-catalogue-pages.ts';
+import { festivalExtraJson, festivalExtraMinistryPage, festivalExtraRoutes, festivalExtraTemplePage } from './festival-extra-http.ts';
 import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUrl, recordsUrl } from './heritage-records-pages.ts';
 
 type Body = Record<string, unknown>;
@@ -80,6 +81,8 @@ export const extraRoutes: Record<string, Handler> = {
   '/v1/temple-identity/submit': async (h, s, b) => ok(200, { ...await h.templeIdentity.submit(s, b), drawerUrl: templeModulesUrl }),
   '/v1/temple-identity/decide': async (h, s, b) => { const r = await h.templeIdentity.decide(s, b); return ok(200, { ...r, drawerUrl: ministryModulesUrl + '?temple=' + encodeURIComponent(r.profile.institution) }); },
   '/v1/temple-identity/rollback': async (h, s, b) => { const r = await h.templeIdentity.rollback(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },
+  // Pre-GCP batch 9: Festival Control extensions (src/festival-extra-http.ts).
+  ...festivalExtraRoutes,
 };
 // The identity form sends its content as one JSON text field.
 function withContent(b: Body): Body {
@@ -94,6 +97,7 @@ export const extraUploads: Record<string, Upload> = {
 
 // JSON reads. Undefined: not one of these paths.
 export async function extraJson(h: HospitalityServices, session: string, path: string, q: URLSearchParams): Promise<Record<string, unknown> | undefined> {
+  { const fx = await festivalExtraJson(h, session, path, q); if (fx !== undefined) return fx; }
   if (path === '/v1/assets/lifecycle') return await h.assetLifecycle.overview(session);
   if (path === '/v1/assets/tags/scan') return await h.assetLifecycle.scan(session, q.get('code'));
   if (path === '/v1/heritage/records') return await records(h).overview(session);
@@ -110,6 +114,7 @@ export async function extraJson(h: HospitalityServices, session: string, path: s
 }
 // Temple pages under /temple/<a>/<b>/<c>/<d>. Undefined: not one of these pages; null: not found.
 export async function extraTemplePage(h: HospitalityServices, session: string, name: string, [a, b, c, d]: (string | undefined)[]): Promise<Routed | undefined> {
+  { const fx = await festivalExtraTemplePage(h, session, [a, b, c]); if (fx !== undefined) return fx; }
   if (a === 'modules' && !b) return templeModulesPage(h.moduleCatalogue, h.templeIdentity, session);
   if (a === 'governance-automation' && !b) return governanceAutomationPage(h.governanceAutomation, session);
   if (a === 'identity-lifecycle' && !b) return identityLifecyclePage(h.identity, session);
@@ -149,6 +154,7 @@ export async function extraPublicRead(h: HospitalityServices, path: string, q: U
 }
 // Ministry pages under /ministry/<a>/<b>/<c>. Undefined: not one of these pages.
 export async function extraMinistryPage(h: HospitalityServices, session: string, [a, b]: (string | undefined)[], query: URLSearchParams): Promise<Routed | undefined> {
+  { const fx = await festivalExtraMinistryPage(h, session, [a, b], query); if (fx !== undefined) return fx; }
   if (a === 'modules' && !b) return ministryModulesPage(h.moduleCatalogue, h.templeIdentity, session, query);
   return undefined;
 }

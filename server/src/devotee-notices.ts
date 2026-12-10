@@ -13,7 +13,8 @@ import { Retry } from './hospitality-core.ts';
 import type { HistoryEntry, HospitalityStore, HospitalityTx, NoticeConsent, RitualNotification } from './hospitality-store.ts';
 import { policyVersion } from './roles.ts';
 
-export const noticePurposes = ['service-updates'] as const;
+// 'festival-updates' (pre-GCP batch 9, FV-1): published festival notices texted to devotees who consented at a temple counter.
+export const noticePurposes = ['service-updates', 'festival-updates'] as const;
 export type NoticePurpose = typeof noticePurposes[number];
 const systemActor = 'system:devotee-notices';
 class ChangedMeanwhile extends Error {}

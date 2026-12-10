@@ -153,7 +153,10 @@ export function makeContext(store: HospitalityStore, access: FundAccess, options
   }
   const facts = (f: Pick<Festival, 'id' | 'number' | 'code' | 'startDay' | 'endDay'>) => ({ festival: f.id, festivalNumber: f.number, code: f.code, startDay: f.startDay, endDay: f.endDay });
 
-  return { store, core, options, settingsOf, templeOf, numberFor, full, staffer, myTemple, gate, loadFestival, lineageEvents, systemEvent, people, notify, fresh, save, facts, policyRef, production };
+  // Extra readiness checks registered by other festival services (pre-GCP batch 9: open calendar-version reviews and demand forecasts, src/festival-planning.ts).
+  const readinessHooks: ((f: Festival, at: Date, phase: 'submit' | 'live') => Promise<{ code: string; text: string }[]>)[] = [];
+
+  return { store, core, options, settingsOf, templeOf, numberFor, full, staffer, myTemple, gate, loadFestival, lineageEvents, systemEvent, people, notify, fresh, save, facts, policyRef, production, readinessHooks };
 }
 export type FestivalCtx = ReturnType<typeof makeContext>;
 export function makeFestival(store: HospitalityStore, access: FundAccess, options: FestivalOptions) {
@@ -269,6 +272,7 @@ function makePlan(ctx: FestivalCtx) {
         for (const d of festivalDays(f)) if (rounds.filter(r => r.day === d).length < s.minRoundsPerAreaPerDay) add('sanitation_rounds', `${z.areaCode} has fewer than ${s.minRoundsPerAreaPerDay} rounds on ${d}.`);
       }
     }
+    for (const hook of ctx.readinessHooks) problems.push(...await hook(f, at, phase));
     return problems;
   }
 

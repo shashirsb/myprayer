@@ -6,5 +6,7 @@ import { identityLifecycleFamily } from './identity-lifecycle-policy.ts';
 import { oversightPackFamily } from './oversight-packs-policy.ts';
 import { registryFamily } from './registry-policy.ts';
 import type { RuleFamilyDef } from './rule-family.ts';
+// Pre-GCP batch 9: FV (festival control extensions, src/festival-extensions-policy.ts).
+import { festivalExtensionFamily } from './festival-extensions-policy.ts';
 
-export const extraFamilies: RuleFamilyDef[] = [assetLifecycleFamily, governanceAutomationFamily, identityLifecycleFamily, oversightPackFamily, registryFamily] as unknown as RuleFamilyDef[];
+export const extraFamilies: RuleFamilyDef[] = [assetLifecycleFamily, governanceAutomationFamily, identityLifecycleFamily, oversightPackFamily, registryFamily, festivalExtensionFamily] as unknown as RuleFamilyDef[];
