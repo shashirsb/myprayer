@@ -6,6 +6,7 @@
 // advance is in. A cancellation refunds by the rule in effect (full, share, none) and the accountant records the refund.
 //     hall: proposed ─► active (independent approval) ─► tariff revision: pending ─► applied
 //     programme: requested ─► confirmed (advance) ─► completed         └─► cancelled (refund due ─► refunded)
+import { windowClash } from './ritual-windows.ts';
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import { toPaise } from './fund-policy.ts';
@@ -52,6 +53,9 @@ export function makeMantapa(ctx: Ctx) {
   async function dayConflicts(tx: { get: any; find: any }, op: { at: Date }, hall: InstHall, day: string, start: string, end: string, s: Awaited<ReturnType<Ctx['mine']>>['s'], ignore?: string) {
     const blackout = await tx.get('ritualDays', hall.institution + ':' + day);
     if (s.blockOnBlackout && blackout?.blackout) throw new Refusal('blackout_day', 409, { day, category: blackout.blackout.category });
+    // Pre-GCP batch 8 (M11-02): a partial-day blackout window of the calendar day blocks the hours it covers, like a whole-day blackout.
+    const window = s.blockOnBlackout ? windowClash(blackout, start, end) : null;
+    if (window) throw new Refusal('blackout_window', 409, { day, category: window.category, windowFrom: window.from, windowTo: window.to });
     if (s.blockOnFestival) {
       const festivals = (await tx.find('festivals', { institution: hall.institution })).filter((f: { status: string; startDay: string; endDay: string }) => (f.status === 'approved' || f.status === 'live') && f.startDay <= day && day <= f.endDay);
       if (festivals.length) throw new Refusal('festival_day', 409, { day, festival: festivals[0].number });

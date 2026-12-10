@@ -43,6 +43,8 @@ export const hospitalityCollections: Record<Kind, string> = {
   festivalBroadcasts: 'festival_broadcasts', festivalAnnouncements: 'festival_announcements', festivalPriceLists: 'festival_price_lists', festivalSales: 'festival_sales',
   festivalCounterCloses: 'festival_counter_closes', festivalJournal: 'festival_journal', festivalFeeds: 'festival_feeds', festivalFeedReadings: 'festival_feed_readings',
   festivalCalendarReviews: 'festival_calendar_reviews', festivalForecasts: 'festival_forecasts', festivalReferrals: 'festival_referrals',
+  ritualRates: 'ritual_rates', ritualStatements: 'ritual_remuneration_statements', ritualPayClaims: 'ritual_pay_claims', ritualEndowmentLinks: 'ritual_endowment_links',
+  ritualMaterialProfiles: 'ritual_material_profiles', ritualMaterialIssues: 'ritual_material_issues', ritualJournal: 'ritual_journal',
   sanitationAreas: 'sanitation_areas', sanitationChecklists: 'sanitation_checklists', sanitationRounds: 'sanitation_rounds', sanitationSeries: 'sanitation_series',
   sanitationActions: 'sanitation_corrective_actions', sanitationEvidence: 'sanitation_evidence',
   sanitationContracts: 'sanitation_contracts', sanitationInvoices: 'sanitation_invoices', sanitationItems: 'sanitation_items', sanitationMoves: 'sanitation_stock_moves',

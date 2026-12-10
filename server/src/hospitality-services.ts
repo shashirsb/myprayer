@@ -85,6 +85,8 @@ import { makeFundNotices } from './fund-notices.ts';
 import { makeSanitationContracts } from './sanitation-contracts.ts';
 import { makeSanitationSensors } from './sanitation-sensors.ts';
 import { makeSanitationStock } from './sanitation-stock.ts';
+import { makeRitualOps } from './ritual-ops.ts';
+import { makeSanitationInsights } from './sanitation-insights.ts';
 import { makePublicTickets } from './public-tickets.ts';
 import { makeOfferingRevisions } from './offering-revisions.ts';
 import { makeTicketClosures } from './ticket-closures.ts';
@@ -182,6 +184,10 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const sanitationContracts = makeSanitationContracts(store, access, { ...base, payout: options.sanitationPayout }, sanitation.ctx, procurementCtx);
   const sanitationStock = makeSanitationStock(store, access, base, sanitation.ctx);
   const sanitationSensors = makeSanitationSensors(store, access, base, sanitation.ctx);
+  // Pre-GCP batch 8: ritual operations (M11-02 partial-day blackouts and priest remuneration, M11-03 endowment sevas, materials, promised vs
+  // performed; src/ritual-ops.ts) and sanitation insights (M12-01 location report and repeat failures; src/sanitation-insights.ts).
+  const ritualOps = makeRitualOps(store, access, { ...base, schedule: (s, b) => rituals.schedule(s, b), payout: options.sanitationPayout });
+  const sanitationInsights = makeSanitationInsights(store, access, base);
   // Module 13: Festival Control (plans, shifts, counts, incidents, notices, sanitation requests, shuttles, after-action review).
   const festival = makeFestival(store, access, { ...base, delivery: options.ritualDelivery });
   const festivalOps = makeFestivalOps(festival.ctx);
@@ -282,6 +288,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     rituals,
     // Module 12: cleanliness and sanitation rounds, inspections and corrective actions (src/sanitation.ts).
     sanitation, sanitationContracts, sanitationStock, sanitationSensors,
+    // Pre-GCP batch 8.
+    ritualOps, sanitationInsights,
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.
@@ -319,6 +327,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       // Pre-GCP batch 10: notices are queued before the ritual sweep below delivers the outbox.
       const batch10 = { fundNotices: fundNotices ? await fundNotices.sweep() : null, institutionalNotices: await institutionalNotices.sweep(), institutionalMedia: await institutionalMedia.sweep() };
       const ritualWork = await rituals.sweep();
+      const batch8Work = { ritualOps: await ritualOps.sweep(), sanitationInsights: await sanitationInsights.sweep() };   // pre-GCP batch 8
       const sanitationWork = await sanitation.sweep();
       const sanitationPayouts = await sanitationContracts.sweep();
       const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep(), automation: await governanceAutomation.sweep(), succession: await identity.sweep() };
@@ -329,7 +338,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const heritageWork = heritageOps ? { ...await heritageOps.sweep(), records: heritageRecords ? await heritageRecords.sweep() : null } : null;
       const devoteeWork = options.tickets ? { tickets: await publicTickets.sweep(), closures: await ticketClosures.sweep(), waitlist: await ticketWaitlist.sweep(), giving: await onlineGiving.sweep() } : null;
       const staysWork = await publicStays.sweep();
-      return { support: supportWork, devotee: devoteeWork, stays: staysWork, guestDocumentsErased, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork, batch10 };
+      return { support: supportWork, devotee: devoteeWork, stays: staysWork, guestDocumentsErased, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, batch8: batch8Work, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork, batch10 };
     },
   };
 }

@@ -14,6 +14,7 @@ import { ministryModulesPage, publicIdentityPage, templeModulesPage, ministryMod
 import { batch10Json, batch10MinistryPage, batch10PublicRead, batch10Routes, batch10TemplePage, batch10TempleFile, batch10Uploads } from './batch10-http.ts';
 import { festivalExtraJson, festivalExtraMinistryPage, festivalExtraRoutes, festivalExtraTemplePage } from './festival-extra-http.ts';
 import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUrl, recordsUrl } from './heritage-records-pages.ts';
+import { batch8Json, batch8MinistryPage, batch8Routes, batch8TempleFile, batch8TemplePage } from './batch8-http.ts';
 
 type Body = Record<string, unknown>;
 type Reply = { status: number; body: Record<string, unknown> };
@@ -86,6 +87,8 @@ export const extraRoutes: Record<string, Handler> = {
   ...batch10Routes,
   // Pre-GCP batch 9: Festival Control extensions (src/festival-extra-http.ts).
   ...festivalExtraRoutes,
+  // Pre-GCP batch 8 (src/batch8-http.ts).
+  ...batch8Routes,
 };
 // The identity form sends its content as one JSON text field.
 function withContent(b: Body): Body {
@@ -113,10 +116,12 @@ export async function extraJson(h: HospitalityServices, session: string, path: s
   if (path === '/v1/modules/queue') return await h.moduleCatalogue.ministryQueue(session);
   if (path === '/v1/temple-identity') return await h.templeIdentity.versions(session, q.get('temple') ?? undefined);
   if (path === '/v1/heritage/archives/verify') return await records(h).verifyArchive(session, q.get('id'));
+  { const b8 = await batch8Json(h, session, path, q); if (b8 !== undefined) return b8; }
   return batch10Json(h, session, path);
 }
 // Temple pages under /temple/<a>/<b>/<c>/<d>. Undefined: not one of these pages; null: not found.
-export async function extraTemplePage(h: HospitalityServices, session: string, name: string, [a, b, c, d]: (string | undefined)[]): Promise<Routed | undefined> {
+export async function extraTemplePage(h: HospitalityServices, session: string, name: string, [a, b, c, d]: (string | undefined)[], query: URLSearchParams = new URLSearchParams()): Promise<Routed | undefined> {
+  { const routed = await batch8TemplePage(h, session, [a, b, c, d], query); if (routed !== undefined) return routed; }
   { const fx = await festivalExtraTemplePage(h, session, [a, b, c]); if (fx !== undefined) return fx; }
   if (a === 'modules' && !b) return templeModulesPage(h.moduleCatalogue, h.templeIdentity, session);
   if (a === 'governance-automation' && !b) return governanceAutomationPage(h.governanceAutomation, session);
@@ -129,7 +134,8 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
   return batch10TemplePage(h, session, [a, b, c, d]);
 }
 // Printable QR label (SVG) of one tag, for the custodian.
-export async function extraTempleFile(h: HospitalityServices, session: string, path: string): Promise<{ type: string; body: string | Buffer; disposition?: string } | undefined> {
+export async function extraTempleFile(h: HospitalityServices, session: string, path: string, query: URLSearchParams = new URLSearchParams()): Promise<{ type: string; body: string | Buffer; disposition?: string; filename?: string } | undefined> {
+  { const file = await batch8TempleFile(h, session, path, query); if (file) return file; }
   const b10 = await batch10TempleFile(h, session, path);
   if (b10) return b10;
   const ap = /^\/temple\/heritage-records\/appraisals\/([0-9a-f-]{36})\/image$/.exec(path);
@@ -160,7 +166,8 @@ export async function extraPublicRead(h: HospitalityServices, path: string, q: U
   return page ? { type: 'text/html; charset=utf-8', body: publicDisclosurePage(d)! } : { type: 'application/json', body: JSON.stringify(d) };
 }
 // Ministry pages under /ministry/<a>/<b>/<c>. Undefined: not one of these pages.
-export async function extraMinistryPage(h: HospitalityServices, session: string, [a, b]: (string | undefined)[], query: URLSearchParams): Promise<Routed | undefined> {
+export async function extraMinistryPage(h: HospitalityServices, session: string, [a, b, c]: (string | undefined)[], query: URLSearchParams): Promise<Routed | undefined> {
+  { const routed = await batch8MinistryPage(h, session, [a, b, c], query); if (routed !== undefined) return routed; }
   { const fx = await festivalExtraMinistryPage(h, session, [a, b], query); if (fx !== undefined) return fx; }
   if (a === 'modules' && !b) return ministryModulesPage(h.moduleCatalogue, h.templeIdentity, session, query);
   return batch10MinistryPage(h, session, [a, b]);
