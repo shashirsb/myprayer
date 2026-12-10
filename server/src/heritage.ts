@@ -173,8 +173,10 @@ export function makeHeritageContext(store: FundStore, access: FundAccess, option
     : null;
   // Valuation in force (applied), for escalation, cover and authority limits.
   const valueOf = (v: Pick<Valuable, 'valuation'>) => v.valuation?.valueMinor ?? 0;
+  // M15-01 (pre-GCP batch 7): set by src/heritage-records.ts; the current appraisal document of an item (none when records are not wired).
+  const appraisalLookup: { current?: (valuableId: string, at: Date, maxAgeDays: number) => Promise<{ id: string; number: string; valueMinor: number } | null> } = {};
   return { core, store, hosp, options, production, settingsOf, templeOf, moduleState, gate, numberFor, entry, stepValuable, stepRecord, facts, synthetic, loadValuable, loadRecord, reader, holderOf,
-    people, notify, systemEvent, lineageEvents, valueOf, operation, event, refuse, guarded, can, require, readAs, activeIn };
+    people, notify, systemEvent, lineageEvents, valueOf, appraisalLookup, operation, event, refuse, guarded, can, require, readAs, activeIn };
 }
 export type HeritageContext = ReturnType<typeof makeHeritageContext>;
 type Eff = Awaited<ReturnType<HeritageContext['settingsOf']>>;
@@ -250,6 +252,9 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
       const valueMinor = toPaise(body.value), basis = text(body.basis, 5, 200);
       if (valueMinor === null || valueMinor <= 0 || !basis) return refuse(op, 'invalid_valuation', 400, place, v.id, facts(v));
       if (v.pendingRevaluation) return refuse(op, 'revaluation_pending', 409, place, v.id, facts(v));
+      // JH-11: a value above the appraisal threshold needs a current appraisal document attached to the item.
+      const appraisal = ctx.appraisalLookup.current && valueMinor > s.settings.appraisalAboveRupees * 100 ? await ctx.appraisalLookup.current(v.id, op.at, s.settings.appraisalMaxAgeDays) : undefined;
+      if (appraisal === null) return refuse(op, 'appraisal_required', 409, place, v.id, { ...facts(v), valueMinor, thresholdMinor: s.settings.appraisalAboveRupees * 100 });
       const previous = v.valuation?.valueMinor;
       const changePermille = previous ? Math.round(Math.abs(valueMinor - previous) * 1000 / previous) : 0;
       const needsApproval = previous !== undefined && (s.settings.revaluationAlwaysApproved || changePermille > s.settings.revaluationApprovalPercent * 10);
@@ -266,7 +271,7 @@ export function makeHeritage(store: FundStore, access: FundAccess, options: Heri
           ? await stepValuable(tx, v.id, states, { valuations, pendingRevaluation: true }, 'revaluation_proposed', op.actor.personId, { valueMinor, previousMinor: previous!, changePermille })
           : await stepValuable(tx, v.id, states, { valuations, valuation: { valueMinor, basis: basis!, by: op.actor.personId, at } }, previous === undefined ? 'valued' : 'revalued', op.actor.personId,
             { valueMinor, ...(previous !== undefined ? { previousMinor: previous, changePermille } : {}) });
-        await tx.append(event(op, 'allowed', place, v.id, { ...facts(v), valueMinor, basis: redactText(basis!, 200), kind: e.kind, status: e.status, ...(previous !== undefined ? { previousMinor: previous, changePermille } : {}) }));
+        await tx.append(event(op, 'allowed', place, v.id, { ...facts(v), valueMinor, basis: redactText(basis!, 200), kind: e.kind, status: e.status, ...(appraisal ? { appraisalNumber: appraisal.number } : {}), ...(previous !== undefined ? { previousMinor: previous, changePermille } : {}) }));
         return next;
       });
       if (needsApproval) {

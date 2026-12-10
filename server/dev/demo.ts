@@ -537,7 +537,8 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     giving: { funds: id => funds.donations.core.policy(id)?.funds ?? [], moduleActive: async id => (await funds.donations.module(id)).state === 'active',
       issue: (input, evidence) => funds.donations.issueSystemDonation(input, evidence) },
     tickets: { slots: slotStore, expireDue: filter => slots.expireDue(filter), items: ticketingStore, definition: id => offeringStore.definition(id), bookings, bookingStore, refunds },
-    heritageFunds: fundStore, heritageInsurer: localInsurerSimulator(clock), sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider } });
+    heritageFunds: fundStore, heritageInsurer: localInsurerSimulator(clock), sanitationPayout: payoutProvider, sanitationSimulators: { sms: smsProvider, payout: payoutProvider },
+    mart: { rows: async () => [...mart.rows.values()] } });
   templateLink.active = (institution, kind) => hospitality.receiptTemplates.active(institution, kind);
   // Opt-in asset register seed (never in tests): two synthetic temples with registered assets, custody, a verification and open work orders.
   if (demoAssetsSeedAllowed(env)) {

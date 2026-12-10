@@ -9,6 +9,7 @@ import { institutionalRoutes } from './institutional-http.ts';
 import { devoteeRoutes } from './devotee-http.ts';
 import { estateRoutes } from './estate-http.ts';
 import { supportRoutes } from './grievance-support-http.ts';
+import { extraRoutes } from './extra-http.ts';
 import { grievanceUrl } from './grievance-pages.ts';
 export const staffUrl = '/temple/staffing';
 import { contractsUrl, invoiceUrl, itemUrl, sensorUrl, sensorsUrl, stockUrl } from './sanitation-ops-pages.ts';
@@ -75,6 +76,8 @@ export const hospitalityRoutes: Record<string, Handler> = {
   // Pre-GCP batch 5: module 9 lease lifecycle and revenue office, module 10 devotee support (src/estate-http.ts, src/grievance-support-http.ts).
   ...estateRoutes,
   ...supportRoutes,
+  // Pre-GCP batch 7 routes (src/extra-http.ts).
+  ...extraRoutes,
   // Housekeeping
   '/v1/accommodation/rooms': async (h, s, b) => ok(201, { room: await h.housekeeping.registerRoom(s, b), drawerUrl: housekeepingUrl }),
   '/v1/housekeeping/tasks/assign': async (h, s, b) => { const task = await h.housekeeping.assign(s, b); return ok(200, { task, drawerUrl: taskUrl(task.id) }); },

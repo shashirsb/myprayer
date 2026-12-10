@@ -82,7 +82,7 @@ function templePage(v: Overview, templeName: string) {
       a.openWorkOrderId ? `<a data-opens-drawer href="${e(workOrderUrl(a.openWorkOrderId))}">${chip('Under maintenance', 'warn')}</a>` : chip('In service', 'ok')]),
     empty: 'No assets registered yet.' });
   return drawer({ id: 'page-title', title: 'Assets and maintenance', subtitle: `${templeName} · ${v.today} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
-    actions: v.can.register ? `<a class="button" data-opens-drawer href="${newAssetUrl}" data-new-asset>Register an asset</a>` : '',
+    actions: (v.can.register ? `<a class="button" data-opens-drawer href="${newAssetUrl}" data-new-asset>Register an asset</a>` : '') + ` <a class="button btn-secondary" href="${assetsUrl}/lifecycle" data-asset-lifecycle>Asset lifecycle</a>`,
     body: `<p class="note">Fixed temple assets keep a permanent number. A named custodian looks after each asset and a different person verifies it. Faults become work orders that are assigned to temple maintenance staff or a contractor; the repair is recorded with photos and a different authorised person signs it off before the order closes. Every step and every refusal is recorded.</p>` +
       pendingNote(v.pending) + section('Asset register', assets) + section('Work orders', orders) });
 }

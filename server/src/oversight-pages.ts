@@ -11,6 +11,8 @@ import { chip, section, table } from './layout.ts';
 import { exportKindLabels, flagKindLabels, flagStatusLabels, levelLabels, oversightDefaults, oversightRules } from './oversight-policy.ts';
 import type { OversightSettings } from './oversight-policy.ts';
 import type { PilotRules } from './pilot-rules.ts';
+import { flagQueryKeys } from './oversight-views.ts';
+import { oversightPacksPage, packsUrl } from './oversight-packs-pages.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel } | null;
@@ -39,7 +41,7 @@ const stat = (s: string) => chip(s.replaceAll('_', ' '), s === 'closed' || s ===
 const history = (rows: { at: string; by: string; action: string }[]) => table({ caption: 'History', head: ['When', 'By', 'What'], rows: rows.map(h => [e(ist(h.at)), e(h.by), e(h.action.replaceAll('_', ' '))]), empty: '' });
 const link = (href: string, label: string, attr = '') => `<a data-opens-drawer href="${e(href)}" ${attr}>${e(label)}</a>`;
 const button = (href: string, label: string, attr = '', secondary = true) => `<a class="button${secondary ? ' btn-secondary' : ''}" data-opens-drawer href="${e(href)}" ${attr}>${e(label)}</a> `;
-const countLink = (n: number, href: string, attr: string) => `<a data-count ${attr} href="${e(href)}">${n}</a>`;
+const countLink = (n: number, href: string, attr = '') => `<a data-count ${attr} href="${e(href)}">${n}</a>`;
 type Row = Awaited<ReturnType<H['oversightViews']['list']>>['flags'][number];
 const flagTable = (rows: Row[], base: (id: string) => string, withTemple: boolean) => table({ caption: 'Red flags', attrs: 'data-oversight-flags', head: ['Flag', ...(withTemple ? ['Temple'] : []), 'Signal', 'Severity', 'Status', 'Level', 'Detected', 'Response due', 'Steps'],
   rows: rows.map(r => [link(base(r.id), r.number, `data-flag="${e(r.number)}"`), ...(withTemple ? [e(r.templeName)] : []), e(r.label), sev(r.severity), stat(r.status) + (r.cleared ? ' ' + chip('cleared', 'ok') : ''),
@@ -78,6 +80,7 @@ function flagDrawer(d: Detail, name: string, closeTo: string) {
   const facts = Object.entries(f.facts).map(([a, b]) => [a.replace(/([A-Z])/g, ' $1').toLowerCase(), e(String(b))] as [string, string]);
   const lineage = d.lineage === null ? '<p class="empty">The evidence chain is not available here.</p>' : table({ caption: 'Evidence', attrs: 'data-flag-lineage', head: ['#', 'When', 'Action', 'Outcome', 'By'],
     rows: d.lineage.map(x => [String(x.seq), e(ist(x.at)), e(x.action), e(x.outcome + (x.reason ? ' · ' + x.reason : '')), e(x.actor)]), empty: 'No events.' });
+  const integrity = d.integrity ? `<p data-evidence-integrity="${d.integrity.verified ? 'verified' : 'broken'}">${d.integrity.verified ? chip('Evidence chain verified', 'ok') : chip('Evidence chain broken at #' + d.integrity.brokenAt, 'danger')}</p>` : '';
   const respond = d.can.respond ? section('Respond', `<p class="note">State what was done or will be done. Add one remediation step per line as <code>what | days</code>; each must later be reported and verified by an inspector.</p>` +
     form('/v1/oversight/flags/respond', 'oversight-respond', hidden('flag', f.id) + k('ovr') + area('text', 'Response', 'What was done or will be done') + area('remediation', 'Remediation steps (optional)', 'Repair the leaking roof | 14', false), 'Send response')) : '';
   const actions = ministry && d.can.act ? section('Officer actions',
@@ -93,7 +96,7 @@ function flagDrawer(d: Detail, name: string, closeTo: string) {
       ...(f.level === undefined ? [] : [['Level', `<span data-flag-level="${f.level}">${e(levelLabels[f.level] ?? String(f.level))}</span>`] as [string, string]]), ['Temple', e(d.temple.name)], ['Record', e(f.subject.number ?? f.subject.kind)],
       ['Detected', e(f.detectedOn) + ` · seen ${f.occurrences}×`], ['Response due', e(f.responseDueOn) + (d.overdueResponse ? ' ' + chip('Overdue', 'danger') : '')], ...(f.closure ? [['Closed', `${e(ist(f.closure.at))} · ${e(f.closure.role)}: ${e(f.closure.note)}`] as [string, string]] : [])]) +
       section('Why it was raised', kvs(facts)) + section('Escalation', trail) + section('Responses', responses + returns) + section('Remediation', steps) + section('Follow-up visits', visits) + respond + actions + close +
-      section('Evidence', lineage) + section('History', history(f.history)) });
+      section('Evidence', integrity + lineage) + section('History', history(f.history)) });
 }
 
 // ======================== Ministry ========================
@@ -101,38 +104,39 @@ type Dash = Awaited<ReturnType<H['oversightViews']['dashboard']>>;
 function dashboardBody(v: Dash, can: { scan: boolean }) {
   const d = v.totals, drill = (q: Record<string, string | undefined>) => ministryFlagsUrl(q);
   const tiles = `<div class="tiles" data-oversight-totals>` + ([['Live flags', d.live, { status: 'live' }, 'live'], ['High severity', d.high, { status: 'live', severity: 'high' }, 'high'], ['Awaiting response', d.open, { status: 'open' }, 'open'],
-    ['Responded', d.responded, { status: 'responded' }, 'responded'], ['Escalated', d.escalated, { status: 'live', level: undefined }, 'escalated'], ['Response overdue', d.overdueResponses, { status: 'open' }, 'overdue']] as [string, number, Record<string, string | undefined>, string][])
-    .map(([label, n, q, id]) => `<div class="tile"><span>${e(label)}</span> ${countLink(n, id === 'escalated' ? drill({ status: 'live', level: '1' }) : drill(q), `data-total="${id}"`)}</div>`).join('') + '</div>';
+    ['Responded', d.responded, { status: 'responded' }, 'responded'], ['Escalated', d.escalated, { status: 'live', escalated: 'yes' }, 'escalated'], ['Response overdue', d.overdueResponses, { status: 'live', overdue: 'yes' }, 'overdue']] as [string, number, Record<string, string | undefined>, string][])
+    .map(([label, n, q, id]) => `<div class="tile"><span>${e(label)}</span> ${countLink(n, drill(q), `data-total="${id}"`)}</div>`).join('') + '</div>';
   const scanForm = can.scan ? form('/v1/oversight/scan', 'oversight-scan', '', 'Scan temples now', true) : '';
   return `<p data-oversight-scope>Scope: <strong>${e(v.scope.jurisdiction ?? 'whole state')}</strong> · temples ${v.totals.temples} (watched ${v.totals.watched}) · all flags ${d.flags} (closed ${d.closed}, dismissed ${d.dismissed})</p>` + tiles + scanForm +
-    section('By signal', table({ caption: 'Flags by signal', attrs: 'data-oversight-by-kind', head: ['Signal', 'Live', 'High', 'All time'], numeric: [1, 2, 3], rows: v.byKind.filter(x => x.total).map(x => [e(x.label), countLink(x.live, drill({ kind: x.kind, status: 'live' }), `data-kind="${e(x.kind)}"`), String(x.high), String(x.total)]), empty: 'No flags yet.' })) +
+    section('By signal', table({ caption: 'Flags by signal', attrs: 'data-oversight-by-kind', head: ['Signal', 'Live', 'High', 'All time'], numeric: [1, 2, 3], rows: v.byKind.filter(x => x.total).map(x => [e(x.label), countLink(x.live, drill({ kind: x.kind, status: 'live' }), `data-kind="${e(x.kind)}"`), countLink(x.high, drill({ kind: x.kind, status: 'live', severity: 'high' }), `data-kind-high="${e(x.kind)}"`), String(x.total)]), empty: 'No flags yet.' })) +
     section('By level', table({ caption: 'Flags by level', attrs: 'data-oversight-by-level', head: ['Level', 'Live'], numeric: [1], rows: v.byLevel.map(x => [e(x.label), countLink(x.live, drill({ status: 'live', level: String(x.level) }), `data-level="${x.level}"`)]), empty: '' })) +
-    section('Age of live flags', table({ caption: 'Aging', head: ['Days open', 'Live'], numeric: [1], rows: v.aging.map(x => [e(x.bucket), String(x.live)]), empty: '' })) +
+    section('Age of live flags', table({ caption: 'Aging', head: ['Days open', 'Live'], numeric: [1], attrs: 'data-oversight-aging', rows: v.aging.map(x => [e(x.bucket), countLink(x.live, drill({ status: 'live', age: x.bucket }), `data-age="${e(x.bucket)}"`)]), empty: '' })) +
     (v.byDistrict.length ? section('By district', table({ caption: 'Districts', attrs: 'data-oversight-by-district', head: ['District', 'Temples', 'Watched', 'Live', 'High', 'Escalated'], numeric: [1, 2, 3, 4, 5],
-      rows: v.byDistrict.map(x => [e(x.jurisdiction), String(x.temples), String(x.watched), countLink(x.live, drill({ district: x.jurisdiction, status: 'live' }), `data-district="${e(x.jurisdiction)}"`), String(x.high), String(x.escalated)]), empty: '' })) : '') +
+      rows: v.byDistrict.map(x => [e(x.jurisdiction), String(x.temples), String(x.watched), countLink(x.live, drill({ district: x.jurisdiction, status: 'live' }), `data-district="${e(x.jurisdiction)}"`), countLink(x.high, drill({ district: x.jurisdiction, status: 'live', severity: 'high' })), countLink(x.escalated, drill({ district: x.jurisdiction, status: 'live', escalated: 'yes' }))]), empty: '' })) : '') +
     section('By temple', table({ caption: 'Temples', attrs: 'data-oversight-by-temple', head: ['Temple', 'District', 'Watched', 'Live', 'High', 'Top level', 'Awaiting', 'Overdue', 'Steps unverified', 'Visits'], numeric: [3, 4, 5, 6, 7, 8, 9],
-      rows: v.byTemple.map(x => [e(x.name), e(x.jurisdiction), x.watched ? 'Yes' : 'No', countLink(x.live, drill({ temple: x.id, status: 'live' }), `data-temple="${e(x.id)}"`), String(x.high), String(x.topLevel), String(x.live - x.responded), String(x.overdueResponses), String(x.remediationOpen), String(x.visitsScheduled)]), empty: 'No temples in scope.' })) +
+      rows: v.byTemple.map(x => [e(x.name), e(x.jurisdiction), x.watched ? 'Yes' : 'No', countLink(x.live, drill({ temple: x.id, status: 'live' }), `data-temple="${e(x.id)}"`), countLink(x.high, drill({ temple: x.id, status: 'live', severity: 'high' })), String(x.topLevel), countLink(x.live - x.responded, drill({ temple: x.id, status: 'open' })), countLink(x.overdueResponses, drill({ temple: x.id, status: 'live', overdue: 'yes' })), String(x.remediationOpen), String(x.visitsScheduled)]), empty: 'No temples in scope.' })) +
     section('Remediation and visits', `<p data-oversight-remediation>Steps open ${v.remediation.open} · reported ${v.remediation.reported} · overdue ${v.remediation.overdue} · verified ${v.remediation.verified}. Visits scheduled ${v.visits.scheduled} · done ${v.visits.done} · missed ${v.visits.missed}.</p>`) +
-    section(`Raised in the last ${v.windowDays} days`, table({ caption: 'Trend', head: ['Week starting', 'Raised'], numeric: [1], rows: v.trend.map(x => [e(x.week), String(x.raised)]), empty: 'Nothing raised in the window.' }));
+    section(`Raised in the last ${v.windowDays} days`, table({ caption: 'Trend', head: ['Week starting', 'Raised'], numeric: [1], attrs: 'data-oversight-trend', rows: v.trend.map(x => [e(x.week), countLink(x.raised, drill({ week: x.week }), `data-week="${e(x.week)}"`)]), empty: 'Nothing raised in the window.' }));
 }
 export async function oversightMinistryPage(h: H, session: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams()): Promise<Routed> {
   const v = await optional(() => h.oversightViews.dashboard(session));
   const mods = await optional(() => h.oversightViews.modules(session));
-  const actions = `${button(ministryFlagsUrl(), 'All flags', 'data-oversight-all')}${button(ministryVisitsUrl, 'Follow-up visits', 'data-oversight-visits-link')}${button(ministryExportsUrl, 'Evidence exports', 'data-oversight-exports')}${button(ministryOversightRulesUrl, 'Rules OV-1 to OV-10', 'data-oversight-rules')}`;
+  const actions = `${button(ministryFlagsUrl(), 'All flags', 'data-oversight-all')}${button(ministryVisitsUrl, 'Follow-up visits', 'data-oversight-visits-link')}${button(ministryExportsUrl, 'Evidence exports', 'data-oversight-exports')}${button(packsUrl, 'Monthly packs and disclosures', 'data-oversight-packs')}${button(ministryOversightRulesUrl, 'Rules OV-1 to OV-10', 'data-oversight-rules')}`;
   const main = v ? drawer({ id: 'page-title', title: 'Government oversight', subtitle: 'Red flags, escalation and follow-up in your scope', close: '/ministry', actions, body: dashboardBody(v, { scan: true }) + (mods ? modulesSection(mods) : '') })
     : drawer({ id: 'page-title', title: 'Government oversight', subtitle: 'Follow-up, exports and rules', close: '/ministry', actions, body: '<p class="note">Your assignment does not include the oversight dashboard; you can use the actions above that your role allows.</p>' + (mods ? modulesSection(mods) : '') });
   if (!b) return { main };
   if (b === 'flags' && !c) {
-    const q = Object.fromEntries(['temple', 'kind', 'status', 'level', 'severity', 'district', 'cleared'].map(x => [x, query.get(x) ?? undefined]));
+    const q = Object.fromEntries(flagQueryKeys.map(x => [x, query.get(x) ?? undefined]));
     const l = await h.oversightViews.list(session, q);
     const opt = (name: string, label: string, options: [string, string][], chosen = '') => `<label>${e(label)} <select name="${name}">${options.map(([v, t]) => `<option value="${e(v)}"${v === chosen ? ' selected' : ''}>${e(t)}</option>`).join('')}</select></label>`;
     const filters = `<form class="filters filters-inline" method="get" action="${ministryOversightUrl}/flags" data-oversight-filters>` + opt('status', 'Status', [['', 'Any'], ['live', 'Live'], ...flagStatusLabels as [string, string][]], q.status ?? '') +
       opt('kind', 'Signal', [['', 'Any'], ...flagKindLabels], q.kind ?? '') + opt('severity', 'Severity', [['', 'Any'], ['high', 'High'], ['medium', 'Medium']], q.severity ?? '') +
-      (q.temple ? hidden('temple', q.temple) : '') + (q.district ? hidden('district', q.district) : '') + (q.level ? hidden('level', q.level) : '') + `<button type="submit" class="btn-secondary">Filter</button></form>`;
+      (q.temple ? hidden('temple', q.temple) : '') + (q.district ? hidden('district', q.district) : '') + (q.level ? hidden('level', q.level) : '') + (['escalated', 'overdue', 'age', 'week', 'cleared'] as const).map(k => q[k] ? hidden(k, q[k]!) : '').join('') + `<button type="submit" class="btn-secondary">Filter</button></form>`;
     return { main: drawer({ id: 'page-title', title: 'Red flags', subtitle: `${l.total} match${l.total === 1 ? '' : 'es'}${l.truncated ? `, first ${l.limit} shown` : ''}`, close: ministryOversightUrl, body: filters + flagTable(l.flags, ministryFlagUrl, true) }) };
   }
   if (b === 'flags' && c) { const d = await optional(() => h.oversightViews.detail(session, c)); return d ? { main, drawer: flagDrawer(d, d.temple.name, ministryOversightUrl) } : null; }
   if (b === 'visits') return visitsRoute(h, session, main, c, query);
+  if (b === 'packs' || b === 'disclosures') return oversightPacksPage(h.oversightPacks, session, [b, c]);
   if (b === 'exports') return exportsRoute(h, session, main, c);
   if (b === 'rules') {
     const rv = await h.rules.overview(session, { jurisdiction: query.get('jurisdiction'), family: 'OV' });

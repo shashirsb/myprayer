@@ -12,7 +12,7 @@ import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { heritageWorld } from './heritage-world.ts';
 
 test('JH rules: every rule has a proposed value, rationale and approver; parameters are validated; none is production ready on its own', () => {
-  assert.equal(heritageRuleIds.length, 10);
+  assert.equal(heritageRuleIds.length, 13);   // JH-11 … JH-13 added in pre-GCP batch 7
   for (const r of heritageRules) { assert.ok(r.rationale.length > 10, r.id); assert.ok(r.approver.length > 3, r.id); }
   assert.equal(heritageSettings([], true).productionReady, false);
   assert.equal(heritageSettings([], false).productionReady, false);

@@ -257,7 +257,11 @@ export type AssetCustody = { personId: string; role: string; assignmentId: strin
 export type Asset = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string;
   name: string; category: string; make?: string; serialNumber?: string; location: string; condition: AssetCondition; acquiredOn?: string;
-  status: 'in_service' | 'under_maintenance'; openWorkOrderId?: string;
+  status: 'in_service' | 'under_maintenance' | 'disposed' | 'transferred_out'; openWorkOrderId?: string;
+  // M08-01 (pre-GCP batch 7, src/assets-lifecycle.ts): the approved book value, disposal, transfer out / in, location move in transit, legal hold.
+  valuation?: { amountMinor: number; valuedOn: string; number: string; valuationId: string; usefulLifeYears: number; residualPercent: number; method: string };
+  disposedAt?: string; disposalId?: string; transferId?: string; transferredFrom?: { institution: string; assetNumber: string; transferId: string; transferNumber: string };
+  inTransitTo?: string; evidenceHold?: { by: string; at: string; reason: string };
   custodian?: AssetCustody; custodyHistory: (AssetCustody & { until: string; endedBy: string })[];
   verification: { status: 'unverified' | 'verified' | 'discrepancy'; lastId?: string; lastNumber?: string; lastAt?: string; lastBy?: string };
   registeredBy: string; registeredAt: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
@@ -274,7 +278,9 @@ export type AssetVerification = {
 export type AssetEvidence = {
   id: string; institution: string; jurisdiction?: string; assetId: string; workOrderId?: string; purpose: 'verification' | 'fault' | 'repair';
   key: string; sha256: string; width: number; height: number; size: number; contentType: 'image/jpeg'; uploadedBy: string; uploadedAt: string;
-  status: 'unlinked' | 'linked'; linkedTo?: string; synthetic?: boolean;
+  status: 'unlinked' | 'linked' | 'purged'; linkedTo?: string; synthetic?: boolean;
+  // M08-04 retention: set when the stored copy was deleted by the retention sweep (the record and digest stay).
+  purgedAt?: string; purgeReason?: string;
 };
 export type WorkOrderStatus = 'reported' | 'assigned' | 'repaired' | 'closed';
 export type WorkOrderAssignee = { personId: string; role: string; assignmentId: string; kind: 'staff' | 'contractor'; vendor?: string; workOrderRef: string; assignedBy: string; at: string };
@@ -290,7 +296,11 @@ export type WorkOrder = {
   // Set when the order was opened by a sanitation corrective action (module 12): the action and round it belongs to.
   source?: { module: 'sanitation'; actionId: string; actionNumber: string; roundNumber: string }
     // Opened by a room fault in housekeeping (M06-04 / M08-03): the maintenance task and room it belongs to.
-    | { module: 'housekeeping'; taskId: string; roomId: string; roomLabel: string; actionNumber: string };
+    | { module: 'housekeeping'; taskId: string; roomId: string; roomLabel: string; actionNumber: string }
+    // M08-02: generated from a preventive maintenance schedule for one due date.
+    | { module: 'preventive'; scheduleId: string; scheduleNumber: string; dueOn: string; actionNumber: string };
+  // M08-02: spare parts issued to this order (net of returns), by spare.
+  spares?: { spareId: string; code: string; quantity: number }[];
   closedAt?: string; version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
 };
 
@@ -761,7 +771,7 @@ export type GovResolution = {
   id: string; number: string; seq: number; institution: string; jurisdiction: string; stateScope: string; requestKey: string;
   body: { kind: 'committee'; committeeId: string; committeeNumber: string; docket: string; members: number } | { kind: 'administrator'; appointmentId: string; personId: string };
   kind: string; title: string; text: string; meetingOn: string; proposedBy: string; proposedRole: string; proposedAt: string; votingClosesAt: string;
-  status: 'voting' | 'passed' | 'failed' | 'effective' | 'sanction_required' | 'sanctioned' | 'sanction_refused';
+  status: 'voting' | 'passed' | 'failed' | 'effective' | 'sanction_required' | 'sanctioned' | 'sanction_refused' | 'lapsed';
   votes: { personId: string; vote: 'for' | 'against' | 'abstain' | 'recused'; at: string; interest?: string }[];
   tally?: { for: number; against: number; abstain: number; recused: number; members: number; quorum: number; quorate: boolean; passed: boolean; closedBy: string; closedAt: string };
   signature?: { by: string; role: string; at: string; authorityReference: string };
@@ -1068,6 +1078,146 @@ export type MaintRework = {
   raisedBy: string; raisedAt: string; status: 'open' | 'rectified' | 'accepted'; open?: true; rectification?: { by: string; at: string; note: string }; acceptance?: { by: string; at: string; note: string };
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
+// ---------------- Asset lifecycle (src/assets-lifecycle.ts, M08-01 / M08-02 / M08-04, pre-GCP batch 7) ----------------
+// A valuation of one asset by the independent valuer ({code}/VAL/000001); applies to the asset only once approved (MA-9).
+export type AssetValuation = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; assetId: string; assetNumber: string;
+  kind: 'acquisition' | 'revaluation'; amountMinor: number; valuedOn: string; basis: string; reference?: string; previousMinor?: number;
+  status: 'pending' | 'approved' | 'rejected'; pending?: true; by: string; role: string; at: string;
+  decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference: string }; synthetic?: boolean;
+};
+// One depreciation run per temple and financial year ("2026-27"); the lines are fixed when the run is recorded (MA-9).
+export type AssetDepreciationRun = {
+  key: string; institution: string; jurisdiction?: string; financialYear: string; asOf: string; method: string; usefulLifeYears: number; residualPercent: number;
+  lines: { assetId: string; assetNumber: string; costMinor: number; openingMinor: number; chargeMinor: number; closingMinor: number }[];
+  totalChargeMinor: number; by: string; at: string; synthetic?: boolean;
+};
+export type AssetDisposal = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; assetId: string; assetNumber: string;
+  method: string; reason: string; bookValueMinor: number; proceedsMinor: number; proceedsReference?: string; status: 'proposed' | 'approved' | 'rejected'; pending?: true;
+  proposedBy: string; proposedAt: string; decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference: string }; synthetic?: boolean;
+};
+// A move between locations of one temple, or to another temple (MA-11).
+export type AssetTransfer = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; assetId: string; assetNumber: string; assetName: string;
+  type: 'location' | 'temple'; fromLocation: string; toLocation: string; toInstitution?: string; toJurisdiction?: string; reason: string; bookValueMinor?: number;
+  status: 'in_transit' | 'proposed' | 'approved' | 'received' | 'rejected' | 'lapsed'; open?: true; proposedBy: string; proposedAt: string; expiresOn?: string;
+  decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference: string };
+  received?: { by: string; at: string; newAssetId?: string; newAssetNumber?: string }; synthetic?: boolean;
+};
+// Preventive maintenance schedule of one asset (MA-12).
+export type AssetSchedule = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; assetId: string; assetNumber: string;
+  task: string; intervalDays: number; nextDueOn: string; active: boolean; createdBy: string; createdAt: string; lastGenerated?: { dueOn: string; workOrderId: string; workOrderNumber: string };
+  version: number; synthetic?: boolean;
+};
+export type AssetSpare = {
+  id: string; institution: string; jurisdiction?: string; code: string; name: string; unit: string; onHand: number; reorderLevel: number; version: number;
+  createdBy: string; createdAt: string; synthetic?: boolean;
+};
+export type AssetSpareMove = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; fingerprint: string; spareId: string; code: string;
+  type: 'receipt' | 'issue' | 'return'; quantity: number; workOrderId?: string; workOrderNumber?: string; supplierRef?: string; by: string; at: string; synthetic?: boolean;
+};
+// QR tag of one asset: a random code, at most one active tag per asset (MA-14).
+export type AssetTag = {
+  id: string; institution: string; jurisdiction?: string; code: string; assetId: string; assetNumber: string; active?: true; status: 'active' | 'retired';
+  issuedBy: string; issuedAt: string; retired?: { by: string; at: string; reason: string }; synthetic?: boolean;
+};
+
+// Jewellery & Heritage records (M15-01..03, pre-GCP batch 7; src/heritage-records.ts). The valuables stay in the fund store; these sit beside the
+// module's rules and notifications.
+export type HeritageAppraisal = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; valuableId: string; registerNumber: string; appraiser: string; reference: string;
+  appraisedOn: string; valueMinor: number; key: string; sha256: string; width: number; height: number; size: number; contentType: 'image/jpeg';
+  uploadedBy: string; uploadedAt: string; status: 'attached' | 'withdrawn'; withdrawn?: { by: string; at: string; reason: string }; synthetic?: boolean;
+};
+export type HeritageImportRow = { line: number; fields: Record<string, string>; errors: string[]; valuableId?: string; registerNumber?: string; outcome?: 'intaken' | 'replayed' | 'refused'; refusal?: string };
+export type HeritageImport = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; reference: string; status: 'staged' | 'approved' | 'rejected' | 'applied';
+  rows: HeritageImportRow[]; validRows: number; invalidRows: number; stagedBy: string; stagedAt: string; digest: string;
+  review?: { by: string; at: string; decision: 'approve' | 'reject'; reason: string }; applied?: { by: string; at: string; intaken: number; replayed: number; refused: number }; synthetic?: boolean;
+};
+export type HeritageNotice = {
+  id: string; institution: string; jurisdiction?: string; dedupeKey: string; incidentId: string; incidentNumber: string; registerNumber: string; recipient: 'police' | 'insurer' | 'ministry';
+  trigger: 'reported' | 'written_off' | 'claim_settled'; status: 'queued' | 'sent' | 'failed' | 'held'; attempts: number; nextAttemptAt: string; createdAt: string;
+  sentAt?: string; providerRef?: string; lastError?: string; simulated: boolean; synthetic?: boolean;
+};
+export type HeritageArchiveEntry = { kind: string; id: string; number: string; sha256: string; chain: string };
+export type HeritageArchive = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; cutoffDay: string; sealedBy: string; sealedAt: string; retainUntil: string;
+  entries: HeritageArchiveEntry[]; payload: { kind: string; record: Record<string, unknown> }[]; root: string;
+  restores: { by: string; at: string; restored: number; present: number; kinds: string }[]; synthetic?: boolean;
+};
+
+// Governance automation (M17-01, M17-03; pre-GCP batch 7; src/governance-automation.ts).
+export type GovActualMap = { key: string; budgetId: string; budgetNumber: string; institution: string; jurisdiction?: string; map: { code: string; accounts: string[] }[]; setBy: string; setAt: string; version: number; synthetic?: boolean };
+export type GovMartRun = { id: string; institution: string; jurisdiction?: string; at: string; by: string; events: number; missing: number; altered: number; missingSeqs: number[]; alteredSeqs: number[]; status: 'consistent' | 'exception'; synthetic?: boolean };
+export type PayrollTransmission = {
+  id: string; institution: string; jurisdiction?: string; payrollId: string; payrollNumber: string; fingerprint: string; status: 'failed' | 'reconciled' | 'exception' | 'resolved'; attempts: number;
+  sentBy: string; sentAt: string; receiverRef?: string; ack?: { accepted: number; rejected: number; workers: number; minutes: number }; lastError?: string;
+  mismatches: { kind: 'row_rejected' | 'row_missing' | 'row_unknown' | 'totals_mismatch'; code?: string; detail: string }[]; resolution?: { by: string; at: string; note: string }; simulated: boolean; synthetic?: boolean;
+};
+
+// Oversight packs, disclosures and privileged review (M18-02; pre-GCP batch 7; src/oversight-packs.ts).
+type OvDecision = { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string };
+export type OvPack = {
+  id: string; number: string; seq: number; stateScope: string; scopeJurisdiction: string; month: string; requestKey: string; monthKey?: string; prepKey?: string;
+  status: 'prepared' | 'released' | 'rejected' | 'superseded'; preparedBy: string; preparedRole: string; preparedAt: string; sections: string[];
+  content: string; sha256: string; bytes: number; decision?: OvDecision; supersedes?: { packId: string; number: string; reason: string }; supersededBy?: string;
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type OvDisclosure = {
+  id: string; number: string; seq: number; stateScope: string; scopeJurisdiction: string; month: string; packId: string; packNumber: string; packSha256: string; requestKey: string;
+  status: 'drafted' | 'published' | 'rejected' | 'withdrawn'; preparedBy: string; preparedRole: string; preparedAt: string; content: string; sha256: string; suppressed: number; suppressBelow: number;
+  decision?: OvDecision; publishedAt?: string; withdrawn?: { by: string; at: string; note: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type OvAccessReview = {
+  id: string; number: string; seq: number; stateScope: string; scopeJurisdiction: string; requestKey: string; openKey?: string; windowFrom: string; windowTo: string; dueOn: string;
+  status: 'open' | 'completed'; startedBy: string; startedRole: string; startedAt: string; completedAt?: string;
+  items: { ref: string; personId: string; roles: string[]; privileges: string[]; usage: Record<string, number>; findings: string[];
+    decision?: { outcome: 'retain' | 'removal_recommended'; by: string; role: string; at: string; note: string } }[];
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// Module catalogue, impact and temple identity (M02-01..03; pre-GCP batch 7; src/module-catalogue.ts, src/temple-identity.ts).
+export type ModuleRequest = {
+  id: string; institution: string; jurisdiction?: string; stateScope: string; number: string; requestKey: string; module: string; to: 'active' | 'suspended' | 'retired'; reason: string;
+  status: 'requested' | 'forwarded' | 'declined' | 'withdrawn'; openKey?: string; requestedBy: string; requestedAt: string;
+  preview: { from: string; missingDependencies: string[]; activeDependents: string[]; setup: Record<string, number>; rulesReady: boolean; commitments: number };
+  forwarded?: { by: string; at: string; changeId: string }; declined?: { by: string; at: string; note: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type ModuleImpact = {
+  id: string; kind: 'assessment' | 'reactivation'; changeId: string; institution: string; jurisdiction?: string; module: string; from: string; to: string; at: string; by: string;
+  commitments: { kind: string; id: string; number: string; day: string }[]; count: number; byKind: Record<string, number>; since?: string;
+  acknowledged?: { by: string; at: string; note: string }; version: number; synthetic?: boolean;
+};
+type Names = Record<string, string>;
+export type TempleProfile = {
+  id: string; institution: string; jurisdiction?: string; stateScope: string; version: number; requestKey: string; openKey?: string;
+  status: 'draft' | 'submitted' | 'published' | 'rejected' | 'superseded'; languages: string[];
+  content: { names: Names; deity: Names; description: Names; campuses: { code: string; names: Names }[]; shrines: { code: string; campus: string; names: Names; deity: Names }[] }; sha256: string;
+  draftedBy: string; draftedAt: string; submittedAt?: string; decision?: { by: string; role: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference?: string };
+  publishedAt?: string; rollbackOf?: { version: number; reason: string }; supersededBy?: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// Identity lifecycle (M01-01, M01-02; pre-GCP batch 7; src/identity-lifecycle.ts).
+export type Succession = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; kind: 'offboarding' | 'staff_transfer' | 'suspension' | 'retirement';
+  outgoing: { personId: string; accountId: string; assignmentId: string; role: string }; incoming: { personId: string; accountId: string }; effectiveOn: string; orderReference: string; reason: string;
+  status: 'proposed' | 'approved' | 'rejected' | 'applied'; proposedBy: string; proposedAt: string; pendingAtProposal: number;
+  decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; note: string; authorityReference: string };
+  applied?: { by: string; at: string; successorAssignmentId: string; outgoingEnded: boolean; moved: Record<string, number>; manual: number };
+  manual?: { kind: string; id: string; number: string; reason: string }[]; openKey?: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type AccessReview = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; startedBy: string; startedAt: string; dueOn: string; status: 'open' | 'completed'; completedAt?: string;
+  items: { ref: string; accountId: string; personId: string; assignmentId: string; role: string; privileged: string[]; conflicts: string[]; decision?: { outcome: 'keep' | 'end'; by: string; at: string; reason: string; offboardingId?: string } }[];
+  openKey?: string; version: number; synthetic?: boolean;
+};
+export type Offboarding = {
+  id: string; institution: string; jurisdiction?: string; number: string; requestKey: string; accountId: string; personId: string; assignmentId: string; role: string; reason: string; note: string;
+  requestedBy: string; requestedAt: string; approvals: { by: string; at: string; note: string; decision: 'approve' | 'reject' }[]; needed: number; status: 'pending' | 'applied' | 'rejected'; appliedAt?: string;
+  source?: { reviewId: string; item: string }; openKey?: string; version: number; synthetic?: boolean;
+};
 
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
@@ -1106,6 +1256,13 @@ export type Kinds = {
   maintBills: MaintBill; maintReworks: MaintRework;
   // Pre-GCP batch 6 (src/devotee-store.ts).
   ticketBookings: TicketBooking; ticketQuotas: TicketQuota; offeringRevisions: OfferingRevision; offeringReReviews: OfferingReReview; ticketClosures: TicketClosure; ticketWaitlist: TicketWaitlist; queueTokens: QueueToken; receiptTemplates: ReceiptTemplate; givingIntents: GivingIntent; givingPledges: GivingPledge; endowments: Endowment; sponsorships: Sponsorship; donationPrints: DonationPrint; publicStays: PublicStay; guestDocuments: GuestDocument; roomDeposits: RoomDeposit; mealDispatches: MealDispatch; publicAmenityBookings: PublicAmenityBooking;
+  assetValuations: AssetValuation; assetDepreciationRuns: AssetDepreciationRun; assetDisposals: AssetDisposal; assetTransfers: AssetTransfer; assetSchedules: AssetSchedule;
+  assetSpares: AssetSpare; assetSpareMoves: AssetSpareMove; assetTags: AssetTag;
+  heritageAppraisals: HeritageAppraisal; heritageImports: HeritageImport; heritageNotices: HeritageNotice; heritageJournal: HospitalityJournalEntry; heritageArchives: HeritageArchive;
+  govActualMaps: GovActualMap; govMartRuns: GovMartRun; payrollTransmissions: PayrollTransmission;
+  successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
+  ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
+  moduleRequests: ModuleRequest; moduleImpacts: ModuleImpact; templeProfiles: TempleProfile;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1135,6 +1292,12 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   procBudgets: 'id', procIndents: 'id', procQuotes: 'id', procOrders: 'id', procInvoices: 'id', procJournal: 'id', procOnboarding: 'id', rateContracts: 'id', concessions: 'id',
   tenderClarifications: 'id', tenderChallenges: 'id', tenderSecurities: 'id', worksDefects: 'id', maintBills: 'id', maintReworks: 'id',
   ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id', publicAmenityBookings: 'id',
+  assetValuations: 'id', assetDepreciationRuns: 'key', assetDisposals: 'id', assetTransfers: 'id', assetSchedules: 'id', assetSpares: 'id', assetSpareMoves: 'id', assetTags: 'id',
+  heritageAppraisals: 'id', heritageImports: 'id', heritageNotices: 'id', heritageJournal: 'id', heritageArchives: 'id',
+  govActualMaps: 'key', govMartRuns: 'id', payrollTransmissions: 'id',
+  successions: 'id', accessReviews: 'id', offboardings: 'id',
+  ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
+  moduleRequests: 'id', moduleImpacts: 'id', templeProfiles: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1337,6 +1500,33 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   roomDeposits: [['id'], ['bookingId']],
   publicAmenityBookings: [['id'], ['targetId']],
   mealDispatches: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  // M08-01/02/04 (batch 7): numbers and request keys per temple; one pending valuation, disposal and open transfer per asset; one run per
+  // temple and year; one spare code per temple; one active tag per asset and one tag code everywhere.
+  assetValuations: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['assetId', 'pending']],
+  assetDepreciationRuns: [['key']],
+  assetDisposals: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['assetId', 'pending']],
+  assetTransfers: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['assetId', 'open']],
+  assetSchedules: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  assetSpares: [['id'], ['institution', 'code']],
+  assetSpareMoves: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  assetTags: [['id'], ['code'], ['assetId', 'active']],
+  heritageAppraisals: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  heritageImports: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  heritageNotices: [['id'], ['dedupeKey']],
+  heritageJournal: [['id'], ['institution', 'sourceKey']],
+  heritageArchives: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  govActualMaps: [['key']],
+  govMartRuns: [['id']],
+  payrollTransmissions: [['id'], ['payrollId']],
+  successions: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
+  accessReviews: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
+  offboardings: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
+  ovPacks: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey'], ['monthKey'], ['prepKey']],
+  ovDisclosures: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey']],
+  ovAccessReviews: [['id'], ['stateScope', 'number'], ['stateScope', 'requestKey'], ['openKey']],
+  moduleRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
+  moduleImpacts: [['id'], ['changeId', 'kind']],
+  templeProfiles: [['id'], ['institution', 'version'], ['institution', 'requestKey'], ['openKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

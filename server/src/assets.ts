@@ -63,6 +63,8 @@ export async function openFaultOrder(tx: HospitalityTx, input: { id: string; ass
   severity: Severity; reportedBy: string; reportedRole: string; at: Date; evidenceIds: string[]; synthetic: boolean; source?: WorkOrder['source'] }) {
   const fresh = await tx.get('assets', input.assetId);
   if (!fresh) throw new Refusal('asset_not_found', 404);
+  // M08-01: a disposed or transferred asset takes no new work.
+  if (fresh.status === 'disposed' || fresh.status === 'transferred_out') throw new Refusal('asset_not_in_register', 409, { asset: fresh.id, assetNumber: fresh.number });
   if (fresh.openWorkOrderId) {
     const open = await tx.get('workOrders', fresh.openWorkOrderId);
     throw new Refusal('fault_already_open', 409, { asset: fresh.id, assetNumber: fresh.number, workOrderNumber: open?.number ?? 'unknown' });
@@ -302,6 +304,7 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
       const reason = text(body.reason, 5, 200);
       if (!to || !reason) return refuse(op, !to ? 'custodian_required' : 'reason_required', 400, place, a.id, factsOf(a));
       if (to === me) return refuse(op, 'self_custody_refused', 403, place, a.id, factsOf(a));
+      if (a.status === 'disposed' || a.status === 'transferred_out') return refuse(op, 'asset_not_in_register', 409, place, a.id, factsOf(a));
       const temple = (await options.registry.temple(a.institution))!;
       const person = (await people(temple, op.at)).custodians.find(c => c.personId === to);
       if (!person) return refuse(op, 'custodian_not_eligible', 409, place, a.id, { ...factsOf(a), to });
@@ -330,6 +333,7 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
       const { doc, ref } = await load(op, 'assets', body.asset);
       await require(op, P.verify, doc ? placeOf(doc) : null, ref);
       const a = doc!, place = placeOf(a), me = op.actor.personId;
+      if (a.status === 'disposed' || a.status === 'transferred_out') return refuse(op, 'asset_not_in_register', 409, place, a.id, factsOf(a));
       if (!a.custodian) return refuse(op, 'custodian_required', 409, place, a.id, factsOf(a));
       if (a.custodian.personId === me) return refuse(op, 'self_verification_refused', 403, place, a.id, factsOf(a));
       if (a.registeredBy === me || a.custodian.assignedBy === me) return refuse(op, 'verifier_not_independent', 403, place, a.id, factsOf(a));

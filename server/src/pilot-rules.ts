@@ -30,14 +30,18 @@ import { supportRulesPending, validateSupportParameters } from './grievance-rule
 import { devoteePending, validateDevoteeParameters } from './devotee-services-policy.ts';
 import type { HospitalityStore, PilotRuleVersion } from './hospitality-store.ts';
 import { grantedPermissions } from './roles.ts';
+import { extraFamilies } from './extra-rule-families.ts';
 import { istDay } from './settlement.ts';
 
 // Rule families on the same path: HX (accommodation and prasada, module 6), CR (calendar and ritual fulfilment, module 11) and SN
 // (cleanliness and sanitation, module 12), FE (Festival Control, module 13), AM (Pilgrim Amenities, module 14), JH (Jewellery & Heritage, module 15), TW (Tenders, module 16), OV (Government Oversight, module 18) and GV (staff and governance, module 17).
-export type RuleFamily = 'HX' | 'CR' | 'SN' | 'FE' | 'GV' | 'AM' | 'JH' | 'TW' | 'OV' | 'IN' | 'LR' | 'GR' | 'PX' | 'DS';
-const families: Record<RuleFamily, { id: string; rule: string }[]> = { HX: hospitalityPending, CR: ritualsPending, SN: sanitationPending, FE: festivalPending, GV: governancePending, AM: amenityPending, JH: heritagePending, TW: tendersPending, OV: oversightPending, IN: institutionalPending, LR: estateRulesPending, GR: supportRulesPending, PX: procurementPending, DS: devoteePending };
-export const familyOf = (rule: string): RuleFamily => rule.startsWith('CR-') ? 'CR' : rule.startsWith('SN-') ? 'SN' : rule.startsWith('FE-') ? 'FE' : rule.startsWith('GV-') ? 'GV' : rule.startsWith('AM-') ? 'AM' : rule.startsWith('JH-') ? 'JH' : rule.startsWith('TW-') ? 'TW' : rule.startsWith('OV-') ? 'OV' : rule.startsWith('IN-') ? 'IN' : rule.startsWith('LR-') ? 'LR' : rule.startsWith('GR-') ? 'GR' : rule.startsWith('PX-') ? 'PX' : rule.startsWith('DS-') ? 'DS' : 'HX';
-export const pilotRuleIds = [...hospitalityPending, ...ritualsPending, ...sanitationPending, ...festivalPending, ...governancePending, ...amenityPending, ...heritagePending, ...tendersPending, ...oversightPending, ...institutionalPending, ...estateRulesPending, ...supportRulesPending, ...procurementPending, ...devoteePending].map(r => r.id);
+// Pre-GCP batch 7 adds further families through src/extra-rule-families.ts (MA asset lifecycle, IA identity and access, RG temple registry).
+export type RuleFamily = 'HX' | 'CR' | 'SN' | 'FE' | 'GV' | 'AM' | 'JH' | 'TW' | 'OV' | 'IN' | 'LR' | 'GR' | 'PX' | 'DS' | 'MA' | 'IA' | 'RG' | 'GA' | 'OP';
+const families: Record<RuleFamily, { id: string; rule: string }[]> = { HX: hospitalityPending, CR: ritualsPending, SN: sanitationPending, FE: festivalPending, GV: governancePending, AM: amenityPending, JH: heritagePending, TW: tendersPending, OV: oversightPending, IN: institutionalPending, LR: estateRulesPending, GR: supportRulesPending, PX: procurementPending, DS: devoteePending,
+  ...Object.fromEntries(extraFamilies.map(f => [f.code, f.pending])) as Record<'MA' | 'IA' | 'RG' | 'GA' | 'OP', { id: string; rule: string }[]> };
+const extraFamilyOf = (rule: string) => extraFamilies.find(f => rule.startsWith(f.code + '-'));
+export const familyOf = (rule: string): RuleFamily => extraFamilyOf(rule) ? extraFamilyOf(rule)!.code as RuleFamily : rule.startsWith('CR-') ? 'CR' : rule.startsWith('SN-') ? 'SN' : rule.startsWith('FE-') ? 'FE' : rule.startsWith('GV-') ? 'GV' : rule.startsWith('AM-') ? 'AM' : rule.startsWith('JH-') ? 'JH' : rule.startsWith('TW-') ? 'TW' : rule.startsWith('OV-') ? 'OV' : rule.startsWith('IN-') ? 'IN' : rule.startsWith('LR-') ? 'LR' : rule.startsWith('GR-') ? 'GR' : rule.startsWith('PX-') ? 'PX' : rule.startsWith('DS-') ? 'DS' : 'HX';
+export const pilotRuleIds = [...hospitalityPending, ...ritualsPending, ...sanitationPending, ...festivalPending, ...governancePending, ...amenityPending, ...heritagePending, ...tendersPending, ...oversightPending, ...institutionalPending, ...estateRulesPending, ...supportRulesPending, ...procurementPending, ...devoteePending, ...extraFamilies.flatMap(f => f.pending)].map(r => r.id);
 const scopeKeyOf = (stateScope: string, jurisdiction: string) => stateScope + '|' + jurisdiction;
 // Form values arrive as strings: "true"/"false" become booleans and plain whole numbers become numbers.
 const paramValue = (v: unknown) => v === 'true' || v === 'false' ? v === 'true' : typeof v === 'string' && /^\d{1,6}$/.test(v) ? Number(v) : typeof v === 'string' ? v.slice(0, 120) : typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'boolean' ? v
@@ -89,7 +93,7 @@ export function makePilotRules(store: HospitalityStore, access: FundAccess, opti
       const scope = scopeOf(op, { jurisdiction: query.jurisdiction ?? undefined });
       const readable = a && ['registry.propose', 'registry.approve', 'oversight.state.read', 'oversight.jurisdiction.read'].some(p => grantedPermissions(a).includes(p));
       if (!scope || !readable) return core.refuse(op, 'permission_denied', 403);
-      const family: RuleFamily = query.family === 'CR' || query.family === 'SN' || query.family === 'FE' || query.family === 'GV' || query.family === 'AM' || query.family === 'JH' || query.family === 'TW' || query.family === 'OV' || query.family === 'IN' || query.family === 'PX' || query.family === 'DS' ? query.family : 'HX';
+      const family: RuleFamily = query.family && extraFamilies.some(f => f.code === query.family) ? query.family : query.family === 'CR' || query.family === 'SN' || query.family === 'FE' || query.family === 'GV' || query.family === 'AM' || query.family === 'JH' || query.family === 'TW' || query.family === 'OV' || query.family === 'IN' || query.family === 'PX' || query.family === 'DS' ? query.family : 'HX';
       const rules = await ruleStatus(store, scope.stateScope, scope.jurisdiction, family);
       await store.record(event(op, 'allowed', scope.stateScope, { scopeJurisdiction: scope.jurisdiction, family, approved: rules.filter(r => r.approved).length }));
       return { scope, rules, personId: op.actor.personId, can: { propose: grantedPermissions(a!).includes(P.propose), review: grantedPermissions(a!).includes(P.review), decide: grantedPermissions(a!).includes(P.decide) } };
@@ -104,7 +108,7 @@ export function makePilotRules(store: HospitalityStore, access: FundAccess, opti
       const rawParams = body.parameters && typeof body.parameters === 'object' && !Array.isArray(body.parameters) ? body.parameters as Record<string, unknown> : {};
       // CR, SN and FE rules carry typed parameters (src/rituals-policy.ts, src/sanitation-policy.ts, src/festival-policy.ts): every parameter of the rule is validated and
       // stored, defaults filled in.
-      const typed = rule && familyOf(rule) === 'CR' ? validateRitualParameters(rule, rawParams) : rule && familyOf(rule) === 'SN' ? validateSanitationParameters(rule, rawParams) : rule && familyOf(rule) === 'FE' ? validateFestivalParameters(rule, rawParams)
+      const typed = rule && extraFamilyOf(rule) ? extraFamilyOf(rule)!.validate(rule, rawParams) : rule && familyOf(rule) === 'CR' ? validateRitualParameters(rule, rawParams) : rule && familyOf(rule) === 'SN' ? validateSanitationParameters(rule, rawParams) : rule && familyOf(rule) === 'FE' ? validateFestivalParameters(rule, rawParams)
         : rule && familyOf(rule) === 'GV' ? validateGovernanceParameters(rule, rawParams) : rule && familyOf(rule) === 'AM' ? validateAmenityParameters(rule, rawParams) : rule && familyOf(rule) === 'JH' ? validateHeritageParameters(rule, rawParams) : rule && familyOf(rule) === 'TW' ? validateTenderParameters(rule, rawParams) : rule && familyOf(rule) === 'IN' ? validateInstitutionalParameters(rule, rawParams) : rule && familyOf(rule) === 'OV' ? validateOversightParameters(rule, rawParams)
         : rule && familyOf(rule) === 'LR' ? validateEstateParameters(rule, rawParams) : rule && familyOf(rule) === 'GR' ? validateSupportParameters(rule, rawParams) : rule && familyOf(rule) === 'PX' ? validateProcurementParameters(rule, rawParams) : rule && familyOf(rule) === 'DS' ? validateDevoteeParameters(rule, rawParams) : null;
       const parameters = (typed && 'parameters' in typed ? typed.parameters

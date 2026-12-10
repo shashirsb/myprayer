@@ -37,6 +37,8 @@ export type HospitalityOptions = {
   production?: boolean;
   // Online payment through the provider seam (src/hospitality-payments.ts): on only where a provider is configured (development: local test provider).
   onlinePayments?: boolean;
+  // M02-01/M02-03 (pre-GCP batch 7, src/module-catalogue.ts): dependency and commitment checks run inside an approving module decision.
+  moduleGuard?: (tx: HospitalityTx, change: ModuleChange, temple: TempleRecord) => Promise<void>;
 };
 export { FundRefusal as Refusal, Retry, dayPattern, refPattern, text, uuidPattern };
 export const codePattern = /^[A-Z0-9][A-Z0-9-]{1,23}$/;
@@ -230,6 +232,7 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
             const missing = hospitalityPending.map(r => r.id).filter(id => !pending.includes(id));
             if (missing.length) throw new FundRefusal('pilot_rules_pending', 409, { missing: missing.join(',') });
           }
+          if (options.moduleGuard) await options.moduleGuard(tx, change, temple);
           const current = await tx.get('modules', change.moduleKey);
           if ((current?.version ?? 0) !== change.baseVersion || (current?.state ?? 'not_requested') !== change.from) throw new FundRefusal('module_changed_since_proposal', 409);
           const next = { state: change.to, version: change.baseVersion + 1, updatedAt: at, lastChangeId: change.id };
