@@ -131,6 +131,8 @@ export function tenantEvent(actor: Actor, base: Omit<EvidenceInput, 'actor' | 'i
     return { ...base, ...own, institution: assignment!.institution, jurisdiction: assignment!.jurisdiction, record: undefined, approvals: undefined,
       detail: { crossTenant: true, referenceDigest: digest(base.record ?? place!.id!), ...(synthetic ? { syntheticActor: true } : {}) } };
   }
+  // Pre-GCP batch 6: module code acting for an anonymous devotee on a public page (src/devotee-core.ts PUBLIC_ACTOR) is evidenced as anonymous.
+  if (personId === 'public:online') Object.assign(own, { actorType: 'anonymous' as const });
   return { ...base, ...own, institution: place?.id || assignment?.institution, jurisdiction: place ? place.jurisdiction || undefined : assignment?.jurisdiction,
     detail: { ...base.detail, ...extra, ...(synthetic ? { syntheticActor: true } : {}) } };
 }

@@ -120,11 +120,12 @@ export function makeAmenityOps(ctx: AmenityCtx) {
     return a;
   }
   const aFacts = (a: Pick<AmenityAppointment, 'id' | 'number' | 'day' | 'start'>) => ({ appointment: a.id, appointmentNumber: a.number, day: a.day, start: a.start });
-  const tonsure = {
-    async book(session: string, body: Record<string, unknown>) {
-      const op = await operation(session, 'amenity.tonsure.book');
-      const { p, place, s } = await pointFor(op, body.point, 'counter');
-      const today = istDay(op.at), walkIn = flag(body.walkIn), requestKey = requestKeyOf(body);
+  // Pre-GCP batch 6 (M14-01): the same booking for the public page (anonymous actor, no walk-in, mobile number required; DS-12).
+  // A public pre-booking draws on the same slot places as the counter and is evidenced under the anonymous public actor.
+  async function bookTonsure(op: Operation, p: AmenityPoint, place: { id: string; jurisdiction?: string }, s: AmenitySettings, body: Record<string, unknown>, pub = false) {
+      const event = (o: Operation, outcome: Parameters<typeof core.event>[1], pl: Parameters<typeof core.event>[2], record?: string, detail?: Parameters<typeof core.event>[4]) =>
+        ({ ...core.event(o, outcome, pl, record, detail), ...(pub ? { actorType: 'anonymous' as const } : {}) });
+      const today = istDay(op.at), walkIn = pub ? false : flag(body.walkIn), requestKey = requestKeyOf(body);
       const day = walkIn ? today : validDay(body.day) ? body.day : null;
       const nowMin = minutesOf(new Date(op.at.getTime() + 19_800_000).toISOString().slice(11, 16));
       const starts = slotStarts(p, s);
@@ -132,8 +133,8 @@ export function makeAmenityOps(ctx: AmenityCtx) {
       const persons = intOf(body.persons), name = text(body.devoteeName, 2, 80), phone = body.phone === undefined || body.phone === '' ? undefined : phoneOf(body.phone);
       const invalid = p.kind !== 'tonsure' ? 'not_a_tonsure_hall' : !requestKey ? 'request_key_required' : !day || day < today || day > addDays(today, s.bookingWindowDays) ? 'invalid_day'
         : !start ? (walkIn ? 'no_slot_now' : 'invalid_slot') : !walkIn && day === today && minutesOf(start) + s.slotMinutes <= nowMin ? 'slot_in_the_past' : persons === null || persons < 1 || persons > s.maxPersonsPerAppointment ? 'invalid_persons'
-        : !name ? 'name_required' : phone === null ? 'invalid_phone' : null;
-      if (invalid) return refuse(op, invalid, 400, place, p.id, { field: invalid });
+        : !name ? 'name_required' : phone === null || (pub && !phone) ? 'invalid_phone' : null;
+      if (invalid) { if (pub) throw new Refusal(invalid, 400, { field: invalid }); return refuse(op, invalid, 400, place, p.id, { field: invalid }); }
       const print = fingerprint({ p: p.id, day, start, persons, name, walkIn });
       return guarded(op, place, p.id, async tx => {
         await activeIn(tx, p.institution, 'amenities');
@@ -147,9 +148,15 @@ export function makeAmenityOps(ctx: AmenityCtx) {
           startsAt: istInstant(day!, start!).toISOString(), persons: persons!, devoteeName: name!, ...(phone ? { phone, phoneMasked: maskPhoneNumber(phone) } : {}), walkIn, status: 'booked', bookedBy: op.actor.personId, bookedAt: at,
           version: 1, history: [entry(op.actor.personId, at, walkIn ? 'walk-in' : 'booked')], ...synthetic(op) };
         if (await tx.insert('amenityAppointments', a) === 'duplicate') throw new Retry();
-        await tx.append(event(op, 'allowed', place, a.id, { ...facts(p), ...aFacts(a), persons: persons!, walkIn, slotBooked: places.booked, slotWalkIns: places.walkIns, slotCapacity: places.capacity.total, name: redactText(name!) }));
+        await tx.append(event(op, 'allowed', place, a.id, { ...facts(p), ...aFacts(a), persons: persons!, walkIn, slotBooked: places.booked, slotWalkIns: places.walkIns, slotCapacity: places.capacity.total, name: redactText(name!), ...(pub ? { channel: 'online' } : {}) }));
         return { appointment: a, replayed: false };
       });
+  }
+  const tonsure = {
+    async book(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'amenity.tonsure.book');
+      const { p, place, s } = await pointFor(op, body.point, 'counter');
+      return bookTonsure(op, p, place, s, body);
     },
     // Check-in at the counter: on the day, from 30 minutes before the slot to the no-show grace after it; to a barber on duty who is not busy; fee if approved.
     async checkIn(session: string, body: Record<string, unknown>) {
@@ -338,6 +345,46 @@ export function makeAmenityOps(ctx: AmenityCtx) {
     if (!await tx.update('amenityServices', sv.id, { version: sv.version }, next)) throw new Retry();
     return { ...sv, ...next } as AmenityService;
   }
+  // Pre-GCP batch 6 (M14-01): the same booking for the public page (anonymous actor; a paid service is paid at the counter when performed).
+  async function bookService(op: Operation, sv0: AmenityService, p: AmenityPoint, place: { id: string; jurisdiction?: string }, s: AmenitySettings, body: Record<string, unknown>, pub = false) {
+      const event = (o: Operation, outcome: Parameters<typeof core.event>[1], pl: Parameters<typeof core.event>[2], record?: string, detail?: Parameters<typeof core.event>[4]) =>
+        ({ ...core.event(o, outcome, pl, record, detail), ...(pub ? { actorType: 'anonymous' as const } : {}) });
+      const today = istDay(op.at), day = validDay(body.day) ? body.day : null, requestKey = requestKeyOf(body);
+      const vehicleClass = typeof body.vehicleClass === 'string' && sv0.vehicleClasses.includes(body.vehicleClass) ? body.vehicleClass : null;
+      const plate = plateOf(body.plate), name = text(body.devoteeName, 2, 80);
+      // SH-03: a number is taken only with the devotee's explicit yes to SMS updates, and only where SMS delivery exists.
+      const noticePhone = body.phone === undefined || body.phone === '' ? undefined : phoneOf(body.phone);
+      const noticeInvalid = noticePhone === undefined ? null : noticePhone === null ? 'invalid_phone' : body.noticeConsent !== true ? 'notice_consent_required' : !options.notices ? 'notices_not_available' : null;
+      const paid = sv0.amountMinor > 0 && !pub ? core.parsePayment(body, s.paymentModes as never, sv0.amountMinor) : null;
+      const invalid = sv0.status !== 'active' ? 'service_not_offered' : !requestKey ? 'request_key_required' : !day || day < today || day > addDays(today, s.bookingWindowDays) ? 'invalid_day'
+        : !vehicleClass ? 'invalid_vehicle_class' : !plate ? 'invalid_registration' : !name ? 'name_required' : paid && 'invalid' in paid ? paid.invalid : noticeInvalid;
+      if (invalid) { const st = invalid === 'service_not_offered' || invalid === 'notices_not_available' ? 409 : 400; if (pub) throw new Refusal(invalid, st, { field: invalid }); return refuse(op, invalid, st, place, sv0.id, { field: invalid }); }
+      const print = fingerprint({ sv: sv0.id, day, vehicleClass, plate, name, ...(noticePhone ? { noticePhone } : {}) });
+      return guarded(op, place, sv0.id, async tx => {
+        await activeIn(tx, p.institution, 'amenities');
+        const [existing] = await tx.find('amenityServiceBookings', { institution: p.institution, requestKey });
+        if (existing) { replayCheck(existing, print, existing.bookedBy, op.actor.personId); return { booking: existing, replayed: true }; }
+        const sv = (await tx.get('amenityServices', sv0.id))!;
+        if (sv.status !== 'active') throw new Refusal('service_not_offered', 409);
+        const key = sv.id + '|' + day, dayDoc = await tx.get('amenityServiceDays', key);
+        if ((dayDoc?.booked ?? 0) >= sv.dailyCapacity) throw new Refusal('service_full', 409, { capacity: sv.dailyCapacity });
+        if (!dayDoc) { if (await tx.insert('amenityServiceDays', { key, institution: sv.institution, serviceId: sv.id, day: day!, booked: 1, version: 1 }) === 'duplicate') throw new Retry(); }
+        else if (!await tx.update('amenityServiceDays', key, { version: dayDoc.version }, { booked: dayDoc.booked + 1, version: dayDoc.version + 1 })) throw new Retry();
+        const at = op.at.toISOString(), { seq, number } = await numberFor(tx, p.institution, 'AVB');
+        const consentKey = noticePhone ? await options.notices!.recordConsent(tx, { institution: p.institution, jurisdiction: p.jurisdiction, phone: noticePhone, purposes: ['service-updates'],
+          by: op.actor.personId, at, source: (pub ? 'online pre-booking ' : 'amenity counter ') + p.code, ...synthetic(op) }) : undefined;
+        const b: AmenityServiceBooking = { id: randomUUID(), institution: p.institution, jurisdiction: p.jurisdiction, serviceId: sv.id, serviceCode: sv.code, serviceName: sv.name, pointId: p.id, number, seq, requestKey: requestKey!,
+          fingerprint: print, day: day!, vehicleClass: vehicleClass!, plateMasked: maskPlate(plate!), devoteeName: name!, status: 'booked',
+          ...(paid && !('invalid' in paid) ? { fee: { amountMinor: sv.amountMinor, feeVersion: sv.version, mode: paid.mode, ...(paid.reference ? { reference: paid.reference } : {}) } } : {}),
+          ...(consentKey ? { notice: { consentKey, phoneMasked: maskPhoneNumber(noticePhone!) } } : {}), ...(pub && sv0.amountMinor > 0 ? { payAtCounter: true as const } : {}),
+          bookedBy: op.actor.personId, bookedAt: at, version: 1, history: [entry(op.actor.personId, at, 'booked')], ...synthetic(op) };
+        if (await tx.insert('amenityServiceBookings', b) === 'duplicate') throw new Retry();
+        await postAmenityFee(tx, b, b.fee, 'vehicle_service_fee', op.actor.personId, op.at, s);
+        await tx.append(event(op, 'allowed', place, b.id, { ...facts(p), booking: b.id, bookingNumber: number, serviceCode: sv.code, day: day!, vehicleClass: vehicleClass!, plate: b.plateMasked, booked: (dayDoc?.booked ?? 0) + 1,
+          capacity: sv.dailyCapacity, ...(b.fee ? { feeMinor: b.fee.amountMinor, mode: b.fee.mode ?? '' } : {}), name: redactText(name!), ...(pub ? { channel: 'online', payAtCounter: !!b.payAtCounter } : {}) }));
+        return { booking: b, replayed: false };
+      });
+  }
   async function bookingFor(op: Operation, id: unknown) {
     const b = typeof id === 'string' && uuidPattern.test(id) ? await store.get('amenityServiceBookings', id) : null;
     if (!b || b.institution !== op.actor.assignment?.institution) return refuse(op, 'booking_not_found', 404);
@@ -411,41 +458,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
       const op = await operation(session, 'amenity.service.book');
       const sv0 = await serviceFor(op, body.service);
       const { p, place, s } = await pointFor(op, sv0.pointId, 'counter');
-      const today = istDay(op.at), day = validDay(body.day) ? body.day : null, requestKey = requestKeyOf(body);
-      const vehicleClass = typeof body.vehicleClass === 'string' && sv0.vehicleClasses.includes(body.vehicleClass) ? body.vehicleClass : null;
-      const plate = plateOf(body.plate), name = text(body.devoteeName, 2, 80);
-      // SH-03: a number is taken only with the devotee's explicit yes to SMS updates, and only where SMS delivery exists.
-      const noticePhone = body.phone === undefined || body.phone === '' ? undefined : phoneOf(body.phone);
-      const noticeInvalid = noticePhone === undefined ? null : noticePhone === null ? 'invalid_phone' : body.noticeConsent !== true ? 'notice_consent_required' : !options.notices ? 'notices_not_available' : null;
-      const paid = sv0.amountMinor > 0 ? core.parsePayment(body, s.paymentModes as never, sv0.amountMinor) : null;
-      const invalid = sv0.status !== 'active' ? 'service_not_offered' : !requestKey ? 'request_key_required' : !day || day < today || day > addDays(today, s.bookingWindowDays) ? 'invalid_day'
-        : !vehicleClass ? 'invalid_vehicle_class' : !plate ? 'invalid_registration' : !name ? 'name_required' : paid && 'invalid' in paid ? paid.invalid : noticeInvalid;
-      if (invalid) return refuse(op, invalid, invalid === 'service_not_offered' || invalid === 'notices_not_available' ? 409 : 400, place, sv0.id, { field: invalid });
-      const print = fingerprint({ sv: sv0.id, day, vehicleClass, plate, name, ...(noticePhone ? { noticePhone } : {}) });
-      return guarded(op, place, sv0.id, async tx => {
-        await activeIn(tx, p.institution, 'amenities');
-        const [existing] = await tx.find('amenityServiceBookings', { institution: p.institution, requestKey });
-        if (existing) { replayCheck(existing, print, existing.bookedBy, op.actor.personId); return { booking: existing, replayed: true }; }
-        const sv = (await tx.get('amenityServices', sv0.id))!;
-        if (sv.status !== 'active') throw new Refusal('service_not_offered', 409);
-        const key = sv.id + '|' + day, dayDoc = await tx.get('amenityServiceDays', key);
-        if ((dayDoc?.booked ?? 0) >= sv.dailyCapacity) throw new Refusal('service_full', 409, { capacity: sv.dailyCapacity });
-        if (!dayDoc) { if (await tx.insert('amenityServiceDays', { key, institution: sv.institution, serviceId: sv.id, day: day!, booked: 1, version: 1 }) === 'duplicate') throw new Retry(); }
-        else if (!await tx.update('amenityServiceDays', key, { version: dayDoc.version }, { booked: dayDoc.booked + 1, version: dayDoc.version + 1 })) throw new Retry();
-        const at = op.at.toISOString(), { seq, number } = await numberFor(tx, p.institution, 'AVB');
-        const consentKey = noticePhone ? await options.notices!.recordConsent(tx, { institution: p.institution, jurisdiction: p.jurisdiction, phone: noticePhone, purposes: ['service-updates'],
-          by: op.actor.personId, at, source: 'amenity counter ' + p.code, ...synthetic(op) }) : undefined;
-        const b: AmenityServiceBooking = { id: randomUUID(), institution: p.institution, jurisdiction: p.jurisdiction, serviceId: sv.id, serviceCode: sv.code, serviceName: sv.name, pointId: p.id, number, seq, requestKey: requestKey!,
-          fingerprint: print, day: day!, vehicleClass: vehicleClass!, plateMasked: maskPlate(plate!), devoteeName: name!, status: 'booked',
-          ...(paid && !('invalid' in paid) ? { fee: { amountMinor: sv.amountMinor, feeVersion: sv.version, mode: paid.mode, ...(paid.reference ? { reference: paid.reference } : {}) } } : {}),
-          ...(consentKey ? { notice: { consentKey, phoneMasked: maskPhoneNumber(noticePhone!) } } : {}),
-          bookedBy: op.actor.personId, bookedAt: at, version: 1, history: [entry(op.actor.personId, at, 'booked')], ...synthetic(op) };
-        if (await tx.insert('amenityServiceBookings', b) === 'duplicate') throw new Retry();
-        await postAmenityFee(tx, b, b.fee, 'vehicle_service_fee', op.actor.personId, op.at, s);
-        await tx.append(event(op, 'allowed', place, b.id, { ...facts(p), booking: b.id, bookingNumber: number, serviceCode: sv.code, day: day!, vehicleClass: vehicleClass!, plate: b.plateMasked, booked: (dayDoc?.booked ?? 0) + 1,
-          capacity: sv.dailyCapacity, ...(b.fee ? { feeMinor: b.fee.amountMinor, mode: b.fee.mode ?? '' } : {}), name: redactText(name!) }));
-        return { booking: b, replayed: false };
-      });
+      return bookService(op, sv0, p, place, s, body);
     },
     async complete(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'amenity.service.complete');
@@ -455,13 +468,20 @@ export function makeAmenityOps(ctx: AmenityCtx) {
       await gate(op, await templeOf(b0.institution), place);
       if (b0.status !== 'booked') return refuse(op, 'booking_not_open', 409, place, b0.id);
       if (b0.day !== istDay(op.at)) return refuse(op, 'not_the_booked_day', 409, place, b0.id);
+      // M14-01: an online pre-booking of a paid service is paid here, at the fee version in force when it was booked.
+      const sv = b0.payAtCounter && !b0.fee ? await store.get('amenityServices', b0.serviceId) : null;
+      const s = sv ? (await settingsOf((await templeOf(b0.institution))!)).settings : null;
+      const paid = sv && s ? core.parsePayment(body, s.paymentModes as never, sv.amountMinor) : null;
+      if (paid && 'invalid' in paid) return refuse(op, paid.invalid, 400, place, b0.id, { field: paid.invalid });
       return guarded(op, place, b0.id, async tx => {
         await activeIn(tx, b0.institution, 'amenities', ['suspended']);
         const b = (await tx.get('amenityServiceBookings', b0.id))!;
         const at = op.at.toISOString();
-        if (!await tx.update('amenityServiceBookings', b.id, { status: 'booked', version: b.version }, { status: 'completed', performer: op.actor.personId, completedAt: at, version: b.version + 1, history: [...b.history, entry(op.actor.personId, at, 'completed')] })) throw new Refusal('booking_not_open', 409);
-        await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, serviceCode: b.serviceCode, day: b.day }));
-        return { booking: { ...b, status: 'completed' as const, performer: op.actor.personId, completedAt: at } };
+        const fee = paid && sv ? { amountMinor: sv.amountMinor, feeVersion: sv.version, mode: paid.mode, ...(paid.reference ? { reference: paid.reference } : {}) } : undefined;
+        if (!await tx.update('amenityServiceBookings', b.id, { status: 'booked', version: b.version }, { status: 'completed', performer: op.actor.personId, completedAt: at, ...(fee ? { fee } : {}), version: b.version + 1, history: [...b.history, entry(op.actor.personId, at, 'completed')] })) throw new Refusal('booking_not_open', 409);
+        if (fee) await postAmenityFee(tx, b, fee, 'vehicle_service_fee', op.actor.personId, op.at, s!);
+        await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, serviceCode: b.serviceCode, day: b.day, ...(fee ? { feeMinor: fee.amountMinor, mode: fee.mode ?? '', paidAtCounter: true } : {}) }));
+        return { booking: { ...b, status: 'completed' as const, performer: op.actor.personId, completedAt: at, ...(fee ? { fee } : {}) } };
       });
     },
     // Cancellation releases the place; an amount already collected becomes a refund due (M14-02): the income is reversed into refunds payable
@@ -912,7 +932,42 @@ export function makeAmenityOps(ctx: AmenityCtx) {
     return { ...deposits, noShows, contactsErased, platesErased, overstays };
   }
 
-  return { visits, tonsure, parking, services, routes, ...reads, sweep, festivalTransport, refunds: { pay: payRefund, ledger: refundLedger } };
+  // Pre-GCP batch 6 (M14-01): bookings from the public page (src/amenity-prebooking.ts checks DS-12 and records consent markers). The point
+  // or service must belong to the temple named by the public registry code; module gate, slot places, daily capacity and fees as at the counter.
+  const publicBook = {
+    async tonsure(op: Operation, temple: TempleRecord, body: Record<string, unknown>) {
+      const p = typeof body.point === 'string' && uuidPattern.test(body.point) ? await store.get('amenityPoints', body.point) : null;
+      if (!p || p.institution !== temple.id || p.kind !== 'tonsure') throw new Refusal('point_not_found', 404);
+      const eff = await settingsOf(temple);
+      if (ctx.production && !eff.productionReady) throw new Refusal('amenity_rules_pending', 409);
+      return bookTonsure(op, p, placeOf(p), eff.settings, body, true);
+    },
+    async service(op: Operation, temple: TempleRecord, body: Record<string, unknown>) {
+      const sv = typeof body.service === 'string' && uuidPattern.test(body.service) ? await store.get('amenityServices', body.service) : null;
+      const p = sv ? await store.get('amenityPoints', sv.pointId) : null;
+      if (!sv || !p || sv.institution !== temple.id) throw new Refusal('service_not_found', 404);
+      const eff = await settingsOf(temple);
+      if (ctx.production && !eff.productionReady) throw new Refusal('amenity_rules_pending', 409);
+      return bookService(op, sv, p, placeOf(p), eff.settings, body, true);
+    },
+    // Open tonsure halls with their free appointment places per slot for a day, and active vehicle services with places left (no names).
+    async options(temple: TempleRecord, day: string) {
+      const eff = await settingsOf(temple), s = eff.settings;
+      const points = (await store.find('amenityPoints', { institution: temple.id }, 500)).filter(p => p.status === 'open');
+      const halls = await Promise.all(points.filter(p => p.kind === 'tonsure').map(async p => {
+        const cap = slotCapacity(p, day, s);
+        const slots = await Promise.all(slotStarts(p, s).map(async start => { const doc = await store.get('amenitySlots', p.id + '|' + day + '|' + start);
+          return { start, free: Math.max(0, Math.min(cap.appointments - (doc?.booked ?? 0), cap.total - (doc?.booked ?? 0) - (doc?.walkIns ?? 0))) }; }));
+        return { id: p.id, name: p.name, location: p.location, slots };
+      }));
+      const services = await Promise.all((await store.find('amenityServices', { institution: temple.id, status: 'active' }, 500)).map(async sv => {
+        const d = await store.get('amenityServiceDays', sv.id + '|' + day);
+        return { id: sv.id, name: sv.name, vehicleClasses: sv.vehicleClasses, amountMinor: sv.amountMinor, left: Math.max(0, sv.dailyCapacity - (d?.booked ?? 0)) };
+      }));
+      return { halls, services, bookingWindowDays: s.bookingWindowDays, maxPersons: s.maxPersonsPerAppointment, ready: !(ctx.production && !eff.productionReady) };
+    },
+  };
+  return { visits, tonsure, parking, services, routes, ...reads, sweep, festivalTransport, refunds: { pay: payRefund, ledger: refundLedger }, publicBook };
 }
 export type AmenityOps = ReturnType<typeof makeAmenityOps>;
 export { routeKindLabels, facilityLabels };

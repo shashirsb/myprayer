@@ -15,6 +15,8 @@ export interface ObjectStore {
 export class ObjectStoreError extends Error {}
 // Keys: opaque, durable, never derived from user input or receipt numbers.
 export const keyPattern = /^receipt-images\/v1\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.jpg$/;
+// Pre-GCP batch 6 (M06-02): sealed guest identity document pictures (ciphertext only; src/guest-documents.ts).
+export const guestDocKeyPattern = /^guest-documents\/v1\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.bin$/;
 
 export function memoryObjectStore(): ObjectStore & { objects: Map<string, { body: Buffer; contentType: string }>; failNext?: (op: string, key: string) => boolean } {
   const objects = new Map<string, { body: Buffer; contentType: string }>();
@@ -83,7 +85,7 @@ export function s3ObjectStore(config: S3Config, request: typeof fetch = fetch, c
       throw new ObjectStoreError('object_store_unreachable');
     }
   }
-  const check = (key: string) => { if (!keyPattern.test(key)) throw new ObjectStoreError('object_key_invalid'); };
+  const check = (key: string) => { if (!keyPattern.test(key) && !guestDocKeyPattern.test(key)) throw new ObjectStoreError('object_key_invalid'); };
   return {
     kind: 's3',
     async put(key, body, contentType) {

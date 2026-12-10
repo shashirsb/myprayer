@@ -1,0 +1,12 @@
+/* Public devotee pages (pre-GCP batch 6): same look as the complaint page. */
+@import url('/public/grievance.css');
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 12px 0; }
+.inline label { display: inline-block; margin-right: 12px; font-weight: 400; }
+.inline input { width: 6em; }
+figure.qr svg { width: 220px; height: 220px; }
+.banner { background: #fff1ee; border: 1px solid var(--accent); padding: 10px 14px; border-radius: 6px; }
+.callout { font-size: 64px; font-weight: 800; letter-spacing: 2px; }
+.callout-list { display: flex; gap: 18px; flex-wrap: wrap; font-size: 28px; font-family: ui-monospace, monospace; }

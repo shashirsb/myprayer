@@ -48,6 +48,7 @@ import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { hospitalityRoutes } from './hospitality-http.ts';
+import { devoteeMinistryPage, devoteePublicGet, devoteePublicPost, devoteeTemplePage } from './devotee-http.ts';
 import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponExtras } from './hospitality-ops-pages.ts';
 import { traceHospitality } from './prasada.ts';
 import { storesMinistryPage, storesTemplePage } from './stores-pages.ts';
@@ -223,6 +224,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const has = (...permissions: string[]) => permissions.some(p => active.permissions.includes(p));
     const caps: TempleCaps = {
       catalogue: !!ticketing && groups.has('tariff'), addItem: has('tariff.propose'), statewide: !!offerings && !!ticketing && groups.has('tariff'),
+      // Pre-GCP batch 6: devotee services hub (ticketing, accommodation, prasada, amenities and fund roles; each page's service decides).
+      devotee: !!hospitality && has('ticket.issue', 'ticket.lookup', 'slot.configure', 'tariff.read', 'tariff.approve', 'policy.approve', 'room.booking.read', 'meal.shift.read', 'donation.receipt.issue', 'finance.reconcile', 'catalogue.offering.submit', 'temple.operations.read', 'support.request.read'),
       registry: !!registry && groups.has('tariff'), counter: !!bookings && groups.has('ticket'), tills: !!hospitality && has('ticket.issue', 'staff.session.end', 'finance.reconcile', 'adjustment.approve'), reprints: !!printing && has('ticket.reprint.approve'),
       gate: !!admission && groups.has('admission') && await admission.isGate(session),
       exceptions: !!admission && has('admission.exception.approve', 'admission.exception.record'),
@@ -303,6 +306,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       heritage: !!hospitality?.heritage && active.permissions.some(p => [...heritagePolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       amenities: !!hospitality && active.permissions.some(p => [...amenityPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       institutions: !!hospitality && active.permissions.some(p => [...institutionalPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
+      // Pre-GCP batch 6: devotee services (offering revisions for catalogue reviewers; DS rules for registry operators and approvers).
+      devotee: !!hospitality && active.permissions.some(p => ['catalogue.offering.review', 'registry.propose', 'registry.approve', 'oversight.state.read', 'oversight.jurisdiction.read'].includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
@@ -367,7 +372,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           + 'Your number will be removed from our records for these messages.</p><button type="button" data-unsubscribe>Stop messages</button><p role="status" data-unsubscribe-status></p></main>'
           + '<script src="/public/unsubscribe.js"></script></body></html>');
       }
-      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css' || path === '/public/unsubscribe.js')) {
+      // Pre-GCP batch 6: public devotee pages (tickets, giving, stays and meals, amenity pre-booking, call-out display) and their JSON reads.
+      if (req.method === 'GET' && hospitality && (path?.startsWith('/temples/') || path?.startsWith('/v1/public/temples/'))) {
+        const r = await devoteePublicGet(hospitality, path!, new URLSearchParams(req.url?.split('?')[1]));
+        if (r?.html) {
+          res.writeHead(r.status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
+          return res.end(r.html);
+        }
+        if (r) return respond(res, r.status, r.json ?? {});
+      }
+      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css' || path === '/public/unsubscribe.js' || path === '/public/devotee.js' || path === '/public/devotee.css')) {
         const content = await readFile(new URL('../assets/public/' + path.slice('/public/'.length), import.meta.url));
         res.writeHead(200, { 'content-type': (path.endsWith('.js') ? 'text/javascript' : 'text/css') + '; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
         return res.end(content);
@@ -471,6 +485,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox" });
         return res.end(image.body);
       }
+      // M06-02: a guest document picture, once, for the person who stated a reason (the service authorizes, checks the grant and audits).
+      if (req.method === 'GET' && hospitality && /^\/temple\/devotee\/guest-documents\/[^/]+\/image$/.test(path ?? '')) {
+        const image = await hospitality.guestDocuments.image(session, decodeURIComponent(path!.split('/')[4]), new URLSearchParams(req.url?.split('?')[1]).get('grant'));
+        res.writeHead(200, { 'content-type': image.contentType, 'content-length': image.body.length, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
+          'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox", 'referrer-policy': 'no-referrer' });
+        return res.end(image.body);
+      }
       // Sanitation evidence photos (private; the service authorizes and audits each read: temple readers, the round's cleaner, the action owner).
       if (req.method === 'GET' && hospitality && /^\/temple\/sanitation\/evidence\/[^/]+$/.test(path ?? '')) {
         const image = await hospitality.sanitation.readEvidence(session, decodeURIComponent(path!.split('/')[4]));
@@ -548,6 +569,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // Cashiers (ticket.issue) get the counter board; other counter roles keep the hold lookup.
           if (slots && active.permissions.includes('ticket.issue')) return page(counterPage(name, await slots.counterBoard(session), true));
           return page(counterPanel(name));
+        }
+        // Pre-GCP batch 6: devotee services pages (the services authorize and evidence each read).
+        if (a === 'devotee' && !d) {
+          if (!hospitality || !caps.devotee) return notFound();
+          const panel = await devoteeTemplePage(hospitality, session, name, b, c, query);
+          return panel ? page(panel, undefined, b === 'guest-documents' && !c ? ['/staff/receipt-image.js'] : undefined) : notFound();
         }
         // M04-02: counter cash tills of an IST day (JSON at /v1/ticketing/tills?day=).
         if (a === 'counter' && b === 'tills' && !c) {
@@ -871,6 +898,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             change: b === 'changes' ? await registry.pendingOnboarding(session, decodeURIComponent(c)) : undefined,
           });
           return rendered ? page(rendered) : notFound();
+        }
+        // Pre-GCP batch 6: devotee services pages (offering revisions and re-reviews, DS rules); the services authorize and evidence.
+        if (a === 'devotee' && !d) {
+          if (!hospitality || !caps.devotee) return notFound();
+          const panel = await devoteeMinistryPage(hospitality, session, b, c, query);
+          return panel ? page(panel) : notFound();
         }
         if (a === 'catalogue' && !d) {
           if (!offerings || !caps.catalogue) return notFound();
@@ -1362,6 +1395,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const result = await hospitality.grievances.submitPublic(code, body);
         return respond(res, result.replayed ? 200 : 201, result);
       }
+      // Pre-GCP batch 6: public devotee actions (anonymous, same portal origin, JSON only; each service evidences under public:online).
+      if (req.method === 'POST' && hospitality && path?.startsWith('/v1/public/temples/')) {
+        const r = await devoteePublicPost(hospitality, path, await json(req, 8192));
+        if (r) return respond(res, r.status, r.body);
+      }
       if (path !== '/v1/sign-out') access.assertAvailable();
       // Local development only: script the SMS and payout simulators and deliver a provider receipt. Absent from production.
       if (hospitality?.sanitationSimulators && path === '/v1/dev/sanitation-simulator') {
@@ -1717,6 +1755,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const params = new URL(req.url ?? '', 'http://local').searchParams;
           const result = await hospitality.assets.attachEvidence(session, { asset: params.get('asset'), workOrder: params.get('workOrder'), purpose: params.get('purpose') }, declared, Buffer.concat(chunks));
           return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: result.workOrderId ? workOrderUrl(result.workOrderId) : assetUrl(result.assetId) });
+        }
+        case '/v1/accommodation/guest-documents': {
+          // M06-02: raw guest document picture for a booking, read up to the size limit plus one byte.
+          if (!hospitality) throw new AccessError(404, 'not_found');
+          const declared = req.headers['content-type']?.split(';')[0].trim().toLowerCase() ?? '';
+          const chunks: Buffer[] = [];
+          let length = 0;
+          const cap = 8 * 1024 * 1024 + 1;
+          for await (const chunk of req as AsyncIterable<Buffer>) {
+            const room = cap - length;
+            if (room <= 0) break;
+            chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+            length += Math.min(chunk.length, room);
+          }
+          const params = new URL(req.url ?? '', 'http://local').searchParams;
+          const result = await hospitality.guestDocuments.attach(session, { booking: params.get('booking'), docType: params.get('docType'), sample: params.get('sample') }, declared, Buffer.concat(chunks));
+          return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: '/temple/devotee/guest-documents/' + result.document.id });
         }
         case '/v1/sanitation/evidence': {
           // Raw evidence photo body for a sanitation step (completion, inspection, reinspection or a corrective action), up to the limit plus one byte.

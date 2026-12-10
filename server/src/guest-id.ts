@@ -65,8 +65,22 @@ export function makeGuestIds(store: HospitalityStore, access: FundAccess, option
   const view = (r: GuestIdRecord | null) => r ? { id: r.id, docType: r.docType, masked: maskedId(r), purpose: r.purpose, capturedAt: r.capturedAt, capturedBy: r.capturedBy,
     retainUntil: r.retainUntil, ruleVersion: r.ruleVersion, status: r.status } : null;
 
+  // Pre-GCP batch 6 (M06-02): the same key seals guest identity document pictures before they reach object storage.
+  const sealBytes = (value: Buffer) => {
+    const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', key, iv);
+    const data = Buffer.concat([cipher.update(value), cipher.final()]);
+    return { iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data, keyId };
+  };
+  const unsealBytes = (s: { iv: string; tag: string; keyId: string }, data: Buffer) => {
+    if (s.keyId !== keyId) throw new Refusal('guest_id_key_unavailable', 409);
+    const d = createDecipheriv('aes-256-gcm', key, Buffer.from(s.iv, 'base64'));
+    d.setAuthTag(Buffer.from(s.tag, 'base64'));
+    return Buffer.concat([d.update(data), d.final()]);
+  };
+  const keyedDigest = (value: Buffer) => createHmac('sha256', key).update(value).digest('hex');
+
   return {
-    policyFor,
+    policyFor, sealBytes, unsealBytes, keyedDigest,
     // Check-in hook: when the approved rule makes the ID mandatory, a check-in without a captured ID is refused.
     async requireAtCheckIn(tx: HospitalityTx, booking: RoomBooking) {
       const p = await policyFor(booking.institution);

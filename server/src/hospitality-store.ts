@@ -13,6 +13,7 @@ import type { InstAffiliate, InstAnimal, InstApplication, InstCard, InstCourse, 
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
 // Module 19 (Institutional Extensions) adds six opt-in capabilities on the same gate: 'mantapa', 'publications', 'education', 'goshala', 'scholarships'
 // and 'affiliates'; production activation needs every IN rule decided by the department.
+import type { DonationPrint, Endowment, PublicStay, GuestDocument, RoomDeposit, MealDispatch, PublicAmenityBooking, GivingIntent, GivingPledge, Sponsorship, OfferingReReview, OfferingRevision, QueueToken, ReceiptTemplate, TicketBooking, TicketClosure, TicketQuota, TicketWaitlist } from './devotee-store.ts';
 export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'estate', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates', 'procurement', 'maintenance'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
@@ -436,7 +437,7 @@ export type RitualNotification = {
   occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
   // Module 12 (sanitation) shares this notification store and its delivery adapter: `module` marks its notifications (ritual ones have none),
   // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
-  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight' | 'amenities' | 'rituals' | 'grievances' | 'estate'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight' | 'amenities' | 'rituals' | 'grievances' | 'estate' | 'devotee'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
   // A devotee SMS (SH-03) names the consent it relies on; delivery checks it again just before sending and never sends after a withdrawal.
   consentKey?: string;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
@@ -643,6 +644,8 @@ export type AmenityServiceDay = { key: string; institution: string; serviceId: s
 export type AmenityServiceBooking = {
   id: string; institution: string; jurisdiction?: string; serviceId: string; serviceCode: string; serviceName: string; pointId: string; number: string; seq: number; requestKey: string; fingerprint: string; day: string;
   vehicleClass: string; plateMasked: string; devoteeName: string; status: 'booked' | 'completed' | 'cancelled'; performer?: string; completedAt?: string; fee?: AmenityPayment;
+  // M14-01 (pre-GCP batch 6): booked online; the fee of a paid service is taken at the counter when it is performed.
+  payAtCounter?: true;
   bookedBy: string; bookedAt: string; cancelled?: { by: string; at: string; reason: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
   // Refund of a collected fee after cancellation (M14-02, pre-GCP batch 2): due at cancellation; paid in cash at the counter or through the
   // (synthetic) refund provider by a person other than the canceller. 'requested' while a provider call is in flight; 'unknown' when the
@@ -1101,6 +1104,8 @@ export type Kinds = {
   procBudgets: ProcBudget; procIndents: ProcIndent; procQuotes: ProcQuote; procOrders: ProcOrder; procInvoices: ProcInvoice; procJournal: HospitalityJournalEntry; procOnboarding: ProcOnboarding;
   rateContracts: RateContract; concessions: Concession; tenderClarifications: TenderClarification; tenderChallenges: TenderChallenge; tenderSecurities: TenderSecurity; worksDefects: WorksDefect;
   maintBills: MaintBill; maintReworks: MaintRework;
+  // Pre-GCP batch 6 (src/devotee-store.ts).
+  ticketBookings: TicketBooking; ticketQuotas: TicketQuota; offeringRevisions: OfferingRevision; offeringReReviews: OfferingReReview; ticketClosures: TicketClosure; ticketWaitlist: TicketWaitlist; queueTokens: QueueToken; receiptTemplates: ReceiptTemplate; givingIntents: GivingIntent; givingPledges: GivingPledge; endowments: Endowment; sponsorships: Sponsorship; donationPrints: DonationPrint; publicStays: PublicStay; guestDocuments: GuestDocument; roomDeposits: RoomDeposit; mealDispatches: MealDispatch; publicAmenityBookings: PublicAmenityBooking;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1129,6 +1134,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   counterTills: 'id', storeMovements: 'id',
   procBudgets: 'id', procIndents: 'id', procQuotes: 'id', procOrders: 'id', procInvoices: 'id', procJournal: 'id', procOnboarding: 'id', rateContracts: 'id', concessions: 'id',
   tenderClarifications: 'id', tenderChallenges: 'id', tenderSecurities: 'id', worksDefects: 'id', maintBills: 'id', maintReworks: 'id',
+  ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id', publicAmenityBookings: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1311,6 +1317,26 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   worksDefects: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   maintBills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['workOrderId', 'live']],
   maintReworks: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['workOrderId', 'open']],
+  // Pre-GCP batch 6. M03-01: booking numbers and request keys per temple; one quota fence per slot.
+  ticketBookings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  ticketQuotas: [['key']],
+  // M03-02: one open revision and one open re-review request per offering.
+  offeringRevisions: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['itemId', 'open']],
+  offeringReReviews: [['id'], ['stateScope', 'number'], ['itemId', 'open']],
+  ticketClosures: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  ticketWaitlist: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['slotId', 'contactDigest', 'open']],
+  queueTokens: [['id'], ['institution', 'area', 'day', 'number'], ['institution', 'requestKey']],
+  receiptTemplates: [['id'], ['institution', 'kind', 'version'], ['institution', 'requestKey'], ['institution', 'kind', 'open'], ['institution', 'kind', 'current']],
+  givingIntents: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  givingPledges: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  endowments: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  sponsorships: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'kind', 'on', 'live']],
+  donationPrints: [['id'], ['institution', 'requestKey'], ['receiptId', 'copy']],
+  publicStays: [['id'], ['targetId']],
+  guestDocuments: [['id'], ['bookingId']],
+  roomDeposits: [['id'], ['bookingId']],
+  publicAmenityBookings: [['id'], ['targetId']],
+  mealDispatches: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

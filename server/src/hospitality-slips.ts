@@ -26,6 +26,8 @@ import { escapeHtml } from './drawer.ts';
 
 export type SlipKind = 'booking' | 'coupon';
 export type SlipsOptions = HospitalityOptions & { devices?: DeviceStore; adapter?: PrinterAdapter;
+  // M04-01 (pre-GCP batch 6): the temple's current approved room-slip or coupon template.
+  templates?: { active(institution: string, kind: 'room' | 'coupon'): Promise<{ header: string[]; footer: string[]; label: string } | null> };
   printVerification?: (session: string, station: string) => Promise<unknown> };
 
 const devicePattern = /^[A-Za-z0-9_-]{1,64}$/;
@@ -99,7 +101,8 @@ export function makeHospitalitySlips(store: HospitalityStore, access: FundAccess
   // One attempt of a job (the job is already 'sending'); records the outcome.
   async function dispatch(op: Operation, job: SlipJob, target: RoomBooking | Coupon, printer: Printer) {
     const n = job.attempts.length;
-    const face = slipFace(job.kind, target, job.copy);
+    const template = await options.templates?.active(job.institution, job.kind === 'booking' ? 'room' : 'coupon').catch(() => null) ?? null;
+    const face = { ...slipFace(job.kind, target, job.copy), ...(template ? { headerLines: template.header, footerLines: template.footer, template: template.label } : {}) };
     const { lines: _lines, ...ticket } = face;
     let result: Awaited<ReturnType<PrinterAdapter['send']>>;
     try {
@@ -116,7 +119,7 @@ export function makeHospitalitySlips(store: HospitalityStore, access: FundAccess
       const attempts = fresh.attempts.map(a => a.n === n ? { ...a, outcome: status, at, ...(error ? { error } : {}) } : a);
       if (!await tx.update('slips', job.id, { version: fresh.version, status: 'sending' }, { status, attempts, updatedAt: at, version: fresh.version + 1 })) throw new Error('slip_job_state');
       await tx.append({ ...event(op, status === 'printed' ? 'allowed' : 'denied', placeOf(job), job.id, { kind: job.kind, number: job.number, copy: job.copy, attempt: n, printer: printer.id,
-        counter: job.counterId, status }), action: 'hospitality.slip.print.dispatch', ...(error ? { reason: status === 'uncertain' ? 'printer_outcome_unknown' : 'printer_failed_before_paper' } : {}) });
+        counter: job.counterId, status, ...(template ? { layoutVersion: template.label } : {}) }), action: 'hospitality.slip.print.dispatch', ...(error ? { reason: status === 'uncertain' ? 'printer_outcome_unknown' : 'printer_failed_before_paper' } : {}) });
       return { ...fresh, status, attempts, updatedAt: at, version: fresh.version + 1 } as SlipJob;
     });
   }
