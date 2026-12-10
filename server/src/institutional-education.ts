@@ -11,6 +11,7 @@ import type { InstCourse, InstEnrolment, InstSession } from './institutional-sto
 import { languageLabels } from './institutional-policy.ts';
 import { P, ageOn, codePattern, entry, fingerprint, intOf, minutesOf, phonePattern, studentKeyOf, timePattern } from './institutional.ts';
 import type { Ctx } from './institutional.ts';
+import { institutionalConsent } from './institutional-consent.ts';
 import { istDay } from './settlement.ts';
 
 const weekday = (day: string) => new Date(Date.parse(day + 'T12:00:00Z')).getUTCDay();
@@ -143,8 +144,10 @@ export function makeEducation(ctx: Ctx) {
           student: { name: name!, dob: dob!, ...(guardianName ? { guardianName } : {}), ...(guardianPhone ? { guardianPhone } : {}) }, studentKey, status: 'enrolled', enrolledBy: op.actor.personId, enrolledAt: at, version: 1,
           history: [entry(op.actor.personId, at, 'enrolled')], policy: policyRef(await ctx.settingsOf(await ctx.templeOf(c.institution))), ...synthetic(op) };
         e.live = true;
+        const consentKey = await institutionalConsent(ctx.options.notices, tx, { consent: body.smsConsent, phone: guardianPhone, institution: c.institution, jurisdiction: c.jurisdiction, by: op.actor.personId, at, source: 'institutional-enrolment', ...synthetic(op) });
+        if (consentKey) e.consentKey = consentKey;
         if (await tx.insert('instEnrolments', e) === 'duplicate') throw new Retry();
-        await tx.append(event(op, 'allowed', place, e.id, { ...enrFacts(e), age: age!, guardianRecorded: !!guardianName, place: live.length + 1, capacity: c.capacity }));
+        await tx.append(event(op, 'allowed', place, e.id, { ...enrFacts(e), age: age!, guardianRecorded: !!guardianName, place: live.length + 1, capacity: c.capacity, smsConsent: !!e.consentKey }));
         return { enrolment: showStudent(e, true), replayed: false };
       });
     },

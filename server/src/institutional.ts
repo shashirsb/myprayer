@@ -13,6 +13,7 @@
 //   - Clinical records stay in the designated health system (IN-11): requests carrying clinical fields are refused and evidenced.
 //   - Defaults are provisional and synthetic; production writes are refused until every IN rule has a departmental decision.
 import { createHash, randomUUID } from 'node:crypto';
+import type { DevoteeNotices } from './devotee-notices.ts';
 import type { EvidenceEvent, EvidenceInput } from './evidence.ts';
 import { redactText } from './evidence.ts';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
@@ -32,6 +33,8 @@ export type InstitutionalOptions = HospitalityOptions & {
   payout?: (request: { institution: string; applicationNumber: string; amountMinor: number; payee: string; mode: string }) => Promise<{ reference: string }>;
   // Simulated link checker for affiliated institutions' public links (no network call is made by this system).
   linkCheck?: (url: string) => Promise<{ ok: boolean; note: string }>;
+  // IN-15 (pre-GCP batch 10): devotee SMS consent and queueing (only where an outbound adapter exists; development: the local SMS simulator).
+  notices?: DevoteeNotices;
 };
 export const P = institutionalPolicy.permissions;
 export const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
@@ -322,7 +325,7 @@ export function makeInstitutional(ctx: Ctx) {
       for (const c of published.sort((a, b) => a.number.localeCompare(b.number))) {
         const src = await sourceOf(c.sourceKind, c.sourceId);
         if (!src || ineligible(c.sourceKind, src, today, s) || stampOf(c.sourceKind, src) !== c.sourceStamp) continue;
-        const extra = c.sourceKind === 'affiliate' ? { kind: src.kind, operatedBy: src.operatedBy, services: src.services } : c.sourceKind === 'publication' ? { kind: src.kind, language: src.language, mediaType: src.media?.mime ?? null }
+        const extra = c.sourceKind === 'affiliate' ? { kind: src.kind, operatedBy: src.operatedBy, services: src.services } : c.sourceKind === 'publication' ? { kind: src.kind, language: src.language, mediaType: src.media?.mime ?? null, ...(src.media?.stored && s.mediaStorage && s.publicMediaDownload ? { mediaUrl: '/v1/public/institutions/media/' + c.id, mediaBytes: src.media.sizeBytes } : {}) }
           : c.sourceKind === 'programme' ? { kind: src.kind, day: src.day, start: src.start, end: src.end, hall: src.hallName } : c.sourceKind === 'course' ? { language: src.language, level: src.level, startDay: src.startDay, endDay: src.endDay }
           : { windowFrom: src.windowFrom, windowTo: src.windowTo, classes: src.classes };
         (sections[c.sourceKind + 's'] ??= []).push({ number: c.number, revision: c.revision, texts: c.texts, ...(c.link ? { link: c.link } : {}), ...extra, publishedAt: c.publishedAt ?? null });

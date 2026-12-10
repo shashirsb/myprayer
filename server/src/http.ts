@@ -333,7 +333,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -359,7 +359,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (req.method === 'GET' && hospitality && path) {
         const found = await extraPublicRead(hospitality, path, new URLSearchParams(req.url?.split('?')[1]));
         if (found === null) return respond(res, 404, { error: 'not_found' });
-        if (found) { res.writeHead(200, { 'content-type': found.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...(found.type.startsWith('text/html') ? { 'content-security-policy': publicCsp } : {}) }); return res.end(found.body); }
+        if (found) { res.writeHead(200, { 'content-type': found.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...(found.type.startsWith('text/html') ? { 'content-security-policy': publicCsp } : { 'content-security-policy': "default-src 'none'; sandbox" }), ...(found.disposition ? { 'content-disposition': found.disposition } : {}) }); return res.end(found.body); }
       }
       // Devotee complaint page (module 10, public): the form and the private status check; it carries no case data.
       if (req.method === 'GET' && hospitality && /^\/temples\/[^/]+\/grievances$/.test(path ?? '')) {
@@ -745,7 +745,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (hospitality && a === 'institutions' && caps.institutions && !d) {
           const routed = await institutionalTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
           if (!routed) return notFound();
-          return page(routed.main, routed.drawer);
+          return page(routed.main, routed.drawer, routed.scripts);
         }
         if (hospitality && a === 'oversight' && caps.oversight && !d) {
           const routed = await oversightTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
@@ -796,7 +796,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         // Pre-GCP batch 7 temple pages (src/extra-http.ts).
         if (hospitality) {
           const file = await extraTempleFile(hospitality, session, path);
-          if (file) { res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff', 'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }); return res.end(file.body); }
+          if (file) { res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff', 'content-disposition': file.disposition ?? 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }); return res.end(file.body); }
           const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)));
           if (routed !== undefined) { if (!routed) return notFound(); return page(routed.main, routed.drawer, routed.scripts); }
         }

@@ -16,6 +16,7 @@ import { feedItems, produceKinds, sourceLabels } from './institutional-goshala.t
 import { docTypes } from './institutional-scholarships.ts';
 import { rightsBasisLabels } from './institutional-content.ts';
 import { chip, section, table } from './layout.ts';
+import { batch10Scripts, institutionalNoticesUrl, mediaSection } from './batch10-pages.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import type { RuleSource } from './rituals-policy.ts';
 
@@ -65,7 +66,7 @@ function hubPage(v: Ov, templeName: string) {
     + `<p><small>${Object.entries(c.counts).map(([k, n]) => `${n} ${e(k)}`).join(' · ')}</small></p>${c.pending ? `<p><small data-module-pending>${e(c.pending.from)} → ${e(c.pending.to)} proposed; awaiting a second Ministry decision</small></p>` : ''}</article>`).join('');
   const publicLink = `<a href="${e(publicInstitutionsUrl(v.temple.registryCode))}" data-public-page>Public page</a>`;
   return drawer({ id: 'page-title', title: 'Institutional extensions', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
-    actions: button(instUrl('cards'), 'Public cards', 'data-public-cards') + ' ' + publicLink,
+    actions: button(instUrl('cards'), 'Public cards', 'data-public-cards') + ' ' + `<a class="button btn-secondary" href="${e(institutionalNoticesUrl)}" data-institutional-notices-link>Notices</a>` + ' ' + publicLink,
     body: '<p class="note">Opt-in capabilities for this temple. Each is switched on by two Ministry people; until then it records nothing and shows nothing publicly. Clinical records of affiliated hospitals stay in their own health systems. Everything on the public page is a public card that a second person approved.</p>'
       + rulesNote(v.sources, v.productionReady, ['IN-12', 'IN-13', 'IN-14']) + `<div class="cards" data-capabilities>${cards}</div>` });
 }
@@ -155,7 +156,7 @@ function publicationDrawer(v: PubD) {
   const withdraw = c.withdraw ? form('/v1/institutional/publications/withdraw', 'publication-withdraw', hidden('publication', p.id) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Withdraw', true) : '';
   return sideDrawer('publication-title', p.title, `${p.number} · ${p.kind} · ${p.language}`, instUrl('publications'), `<dl><dt>Status</dt><dd>${statusChip(p.status)}</dd><dt>Author</dt><dd>${e(p.author)}</dd><dt>Summary</dt><dd>${e(p.summary)}</dd>`
     + (p.media ? `<dt>File</dt><dd>${e(p.media.name)} · ${e(p.media.mime)} · ${p.media.sizeBytes} bytes<br><small>${e(p.media.sha256)}</small></dd>` : '') + (p.rights ? `<dt>Permission</dt><dd data-rights>${e(p.rights.holder)} · ${e(label(rightsBasisLabels, p.rights.basis))} · until ${e(p.rights.expiresOn)}</dd>` : '') + '</dl>'
-    + rights + clear + withdraw + section('Public card', cardsList(v.cards) + cardAction('publication', p.id, c.draftCard)) + trail(v.events, 'data-publication-events'));
+    + rights + clear + withdraw + mediaSection(p, { upload: c.rights }, v.settings) + section('Public card', cardsList(v.cards) + cardAction('publication', p.id, c.draftCard)) + trail(v.events, 'data-publication-events'));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -369,7 +370,7 @@ export async function institutionalTemplePage(h: H, session: string, name: strin
     const v = await h.content.publications(session), main = publicationsPage(v, name);
     if (b === 'publications') return { main };
     if (b === 'new-publication') return { main, drawer: newPublicationDrawer(v) };
-    if (b === 'publication' && c) { const d = await optional(() => h.content.publication(session, c)); return d ? { main, drawer: publicationDrawer(d) } : null; }
+    if (b === 'publication' && c) { const d = await optional(() => h.content.publication(session, c)); return d ? { main, drawer: publicationDrawer(d), scripts: batch10Scripts } : null; }
   }
   if (cap === 'education') {
     const v = await h.education.overview(session), main = educationPage(v, name);

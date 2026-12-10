@@ -59,6 +59,11 @@ export type FundPolicy = {
   // Alert escalation for open variances and exceptions: raised to the temple reviewer at once, escalated to Ministry finance oversight
   // after this many hours or at once when the amount is at least ministryAmountMinor.
   escalation: { escalateAfterHours: number; ministryAmountMinor: number };
+  // Variance notices (FX-2, pre-GCP batch 10): which alert changes notify whom and through which channels. Temple notices go to holders of
+  // `templePermissions` at the temple; escalations also notify Ministry holders of `ministryPermission` whose scope covers the temple. SMS is
+  // queued only where a delivery adapter exists (development: the local SMS simulator). Pilot values, pending the department (FX-2).
+  notices: { channels: ('in-app' | 'sms')[]; events: ('raise' | 'escalate' | 'resolve')[]; templePermissions: string[]; ministryPermission: string; lookbackHours: number;
+    maxAttempts: number; backoffSeconds: number };
   // Valuables register: who values items and who approves disposal; how often items must be physically verified.
   valuables: { valuerPermission: string; dispositionApproverPermission: string; verifierPermissions: string[]; verificationIntervalDays: number; dispositionMethods: string[] };
   // Chart of accounts for double-entry posting (codes illustrative, pending the departmental chart: FC-1).
@@ -100,6 +105,8 @@ export const defaultFundPolicy: FundPolicy = Object.freeze({
     requesterPermission: 'finance.reconcile', approverPermission: 'adjustment.approve',
   },
   escalation: { escalateAfterHours: 48, ministryAmountMinor: 1_000_000 },
+  notices: { channels: ['in-app', 'sms'], events: ['raise', 'escalate', 'resolve'], templePermissions: ['adjustment.approve', 'finance.reconcile'], ministryPermission: 'finance.oversight.read',
+    lookbackHours: 72, maxAttempts: 5, backoffSeconds: 60 },
   valuables: { valuerPermission: 'asset.valuation.record', dispositionApproverPermission: 'adjustment.approve', verifierPermissions: ['asset.custody.record', 'asset.valuation.record', 'audit.read'],
     verificationIntervalDays: 90, dispositionMethods: ['deposited_to_treasury', 'transferred_to_department', 'returned_to_owner', 'auctioned_with_sanction'] },
   ledger: {
@@ -124,7 +131,7 @@ export const pendingConfirmation: { id: string; rule: string }[] = [
 // Further engineering choices in this build that need an external decision (reported with FC-1..FC-10; none blocks local testing).
 export const pendingExternal: { id: string; rule: string }[] = [
   { id: 'FX-1', rule: 'Chart-of-accounts codes and posting rules for donations, hundi, remittances and variances (pilot codes 1100-4900), and how the journal feeds the departmental accounting system.' },
-  { id: 'FX-2', rule: 'Variance alert thresholds and recipients (pilot: temple reviewer at once; Ministry finance oversight after 48 hours or at ₹10,000), and any delivery channel beyond the in-app queue (SMS or e-mail are not built).' },
+  { id: 'FX-2', rule: 'Variance alert thresholds and recipients (pilot: temple reviewer at once; Ministry finance oversight after 48 hours or at ₹10,000), and the notice channels: built locally as in-app notices plus SMS through the local simulator only (pilot: raise, escalation and resolution to the temple\'s adjustment approvers and accountants; escalations also to Ministry finance oversight in scope). Whether SMS or e-mail is used, which provider, and the recipients are departmental decisions; no live channel is configured.' },
   { id: 'FX-3', rule: 'Photo retention period and access for donation and hundi photos; whether a donation photo may show the donor.' },
 ];
 
@@ -157,6 +164,8 @@ export function validPolicy(p: FundPolicy): boolean {
     && Number.isInteger(p.taxCertificate.financialYearStartMonth) && p.taxCertificate.financialYearStartMonth >= 1 && p.taxCertificate.financialYearStartMonth <= 12
     && p.taxCertificate.requesterPermission !== p.taxCertificate.approverPermission
     && p.escalation.escalateAfterHours > 0 && Number.isSafeInteger(p.escalation.ministryAmountMinor) && p.escalation.ministryAmountMinor > 0
+    && p.notices.channels.includes('in-app') && p.notices.channels.every(c => c === 'in-app' || c === 'sms') && p.notices.templePermissions.length > 0
+    && Number.isInteger(p.notices.lookbackHours) && p.notices.lookbackHours > 0 && Number.isInteger(p.notices.maxAttempts) && p.notices.maxAttempts >= 1 && p.notices.maxAttempts <= 10
     && p.valuables.verificationIntervalDays > 0 && p.valuables.dispositionMethods.length > 0
     // Every account code is distinct and every fund maps to its own income account (a balanced journal needs an unambiguous chart).
     && Object.values(p.ledger.accounts).every(c => /^[0-9A-Z-]{2,12}$/.test(c)) && p.funds.every(f => /^[0-9A-Z-]{2,12}$/.test(p.ledger.fundIncome[f.id] ?? ''))

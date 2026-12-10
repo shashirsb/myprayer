@@ -14,7 +14,7 @@ const DAY = 86_400_000;
 const has = (reason: string) => (e: unknown) => String((e as Error).message).includes(reason) || JSON.stringify(e).includes(reason);
 
 test('IN rules: fourteen rules with proposed values, locked clinical boundary, validated parameters, only departmental decisions make production ready', () => {
-  assert.deepEqual(institutionalRuleIds, Array.from({ length: 14 }, (_, i) => 'IN-' + (i + 1)));
+  assert.deepEqual(institutionalRuleIds, Array.from({ length: 16 }, (_, i) => 'IN-' + (i + 1)));
   const none = institutionalSettings([], false);
   assert.equal(none.productionReady, false); assert.deepEqual(none.missing, institutionalRuleIds); assert.equal(none.policy.source, 'demo-default');
   assert.equal(institutionalDefaults.clinicalDataBlocked, true);
