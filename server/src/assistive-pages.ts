@@ -27,7 +27,12 @@ function page(v: View) {
       form('/v1/assist/suggest', 'assist-duplicates', hidden('helper', 'grievance-duplicates') + hidden('case', c.id), 'Find look-alikes', true)]), empty: 'No open complaint.' }) : '';
   const cats = grievancePolicy.categories.map(([k, l]) => [k, l] as [string, string]);
   const decide = (s: View['suggestions'][number]) => {
-    if (!v.can.run || s.status !== 'pending') return s.decision ? `<small>${e(s.decision.outcome)} by ${e(s.decision.by)}${s.decision.reason ? ': ' + e(s.decision.reason) : ''}</small>` : '';
+    if (!v.can.run || s.status !== 'pending') {
+      if (!s.decision) return '';
+      const f = s.decision.final;
+      const chosen = f?.category ? ` · chosen: ${e(categoryLabel(f.category))} · ${e(f.priority ?? '')}` : f?.duplicateOf ? ` · same as ${e(s.suggestion.duplicates?.find(d => d.id === f.duplicateOf)?.number ?? f.duplicateOf)}` : '';
+      return `<small data-decision-final>${e(s.decision.outcome)} by ${e(s.decision.by)}${chosen}${s.decision.reason ? ': ' + e(s.decision.reason) : ''}. Apply it to the complaint through the grievance workflow.</small>`;
+    }
     if (s.helper === 'grievance-triage') return form('/v1/assist/review', 'assist-accept', hidden('suggestion', s.id) + hidden('decision', 'accept'), 'Accept', true) +
       form('/v1/assist/review', 'assist-override', hidden('suggestion', s.id) + hidden('decision', 'override') + `<label>Category <select name="category">${options(cats, s.suggestion.category)}</select></label>` +
         `<label>Priority <select name="priority">${options([['urgent', 'Urgent'], ['high', 'High'], ['normal', 'Normal']], s.suggestion.priority)}</select></label>` + reasonField(true), 'Override', true) +
