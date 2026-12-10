@@ -104,7 +104,12 @@ export function wrap(text: string, perLine: number) {
 export type TicketFace = { templeName: string; registryCode: string; offeringName: string; kind: string; date: string; start: string; end: string;
   number: string; index: number; of: number; copy: number; qr: string; amountMinor: number; issuedAt: string;
   // Hospitality slips (src/hospitality-slips.ts) replace the ticket wording: a kind label, a detail line and the footer.
-  label?: string; detail?: string; footer?: string };
+  label?: string; detail?: string; footer?: string;
+  // M04-01 (pre-GCP batch 6): the approved receipt template's header lines (under the registry code) and footer lines (after the footer),
+  // and its version, recorded on the print. Absent: the built-in wording only.
+  headerLines?: string[]; footerLines?: string[]; template?: string;
+  // M05-03: a donation receipt admits nobody and carries no QR.
+  noQr?: boolean };
 // One printed ticket per face, each ending in a partial cut. A copy above 1 prints a reversed "DUPLICATE" banner (reprints replace the
 // earlier copy, whose QR the gate then refuses as superseded).
 export function ticketBytes(faces: TicketFace[], options: { dots?: number } = {}) {
@@ -120,14 +125,16 @@ export function ticketBytes(faces: TicketFace[], options: { dots?: number } = {}
     if (f.copy > 1) text(`DUPLICATE (COPY ${f.copy})`, 4, true, true);
     text(f.templeName, 3);
     text(f.registryCode, 2);
+    for (const l of f.headerLines ?? []) text(l, 2);
     parts.push(feedLines(1));
     text(f.offeringName, 4);
     text(f.label ?? (f.kind === 'seva' ? 'SEVA' : 'DARSHAN'), 2);
     text(`${f.date}  ${f.start}-${f.end} IST`, 3);
     text(f.detail ? `${f.detail}  ${rupees(f.amountMinor)}` : `TICKET ${f.index} OF ${f.of}  ${rupees(f.amountMinor)}`, 3);
-    parts.push(align(true), qr(f.qr), lineFeed(), align(false));
+    if (!f.noQr) parts.push(align(true), qr(f.qr), lineFeed(), align(false));
     text(f.number, 3);
     text(f.footer ?? 'VALID ONLY IN THE BOOKED SLOT', 2);
+    for (const l of f.footerLines ?? []) text(l, 2);
     parts.push(feedLines(4), partialCut(0));
   }
   return Buffer.concat(parts);

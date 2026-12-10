@@ -15,8 +15,14 @@ import type { T } from './hospitality-world.ts';
 const DAY = 86_400_000;
 export type Tender = { id: string; code: string; number: string; version: number; status: string; estimateMinor: number; emdMinor: number; bidDueAt: string; items: { code: string }[]; report?: { lowCompetition?: boolean; checksum: string; recommended?: { bidId: string; vendorId: string; totalMinor: number } }; award?: { status: string; signatures: unknown[]; required: number } };
 export type Contract = { id: string; code?: string; number: string; version: number; status: string; valueMinor: number; endDay: string; startDay: string; milestones: { id: string; name: string; weight: number; status: string; progress: number }[]; items: { code: string; quantity: number; rateMinor: number }[] };
-export async function tendersWorld(options: { activate?: { tenders?: T[] } } = {}) {
-  const w = await hospitalityWorld({ activate: { accommodation: [], prasada: [], tenders: options.activate?.tenders ?? ['a', 'b'] } });
+export async function tendersWorld(options: { activate?: { tenders?: T[]; prasada?: T[]; sanitation?: T[]; procurement?: T[] } } = {}) {
+  const w = await hospitalityWorld({ activate: { accommodation: [], prasada: options.activate?.prasada ?? [], sanitation: options.activate?.sanitation ?? [], tenders: options.activate?.tenders ?? ['a', 'b'] } });
+  // Pre-GCP batch 4: the procurement module, through the two-person Ministry decision (src/procurement.ts links bills, tax and journal to it).
+  for (const t of options.activate?.procurement ?? []) {
+    const p = await w.h.request('/v1/hospitality/module/propose', w.operator, { temple: w.temple(t), module: 'procurement', state: 'active', reason: 'Synthetic procurement activation' });
+    if (p.status !== 201) throw new Error(p.text);
+    await w.ok(w.h.request('/v1/hospitality/module/decide', w.approver, { change: p.json().change.id, decision: 'approve', reason: 'Synthetic approval' }), 200);
+  }
   const h = w.h;
   const ok = w.ok;
   const req = (path: string, who: string, body?: Record<string, unknown>) => h.request(path, who, body);

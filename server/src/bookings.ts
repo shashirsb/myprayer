@@ -28,6 +28,8 @@ export type Order = {
   notice?: { consentKey: string; phoneMasked: string };
   // M04-02: tender taken at the counter; cash goes into the cashier's open till (src/counter-tills.ts).
   tender?: 'cash' | 'upi' | 'card'; till?: string;
+  // M03-01 (pre-GCP batch 6): an online or assisted booking's order (src/public-tickets.ts); absent = a counter order.
+  channel?: 'online' | 'assisted';
 };
 export type CallbackOutcome = 'booked' | 'failed_recorded' | 'duplicate_capture' | 'late_unfulfilled' | 'rejected' | 'ignored';
 export type PaymentEvent = {
@@ -47,6 +49,10 @@ export type Receipt = {
   imageRequired?: boolean;
   // The attached receipt image (metadata only; the cleaned bytes are stored separately and served only to authorized staff of the temple).
   image?: ReceiptImage;
+  // M03-01 (pre-GCP batch 6): free entitlement places inside `quantity` (from the hold), printed on the ticket and checked at the gate per DS-2.
+  free?: { category: string; count: number }[];
+  // M03-01: issued from an online booking (src/public-tickets.ts) rather than at a counter.
+  channel?: 'online' | 'assisted';
 };
 // `key`: the durable, opaque object key in private object storage (src/object-store.ts). No image bytes are ever stored in MongoDB.
 export type ReceiptImage = { key: string; version: number; contentType: 'image/jpeg'; size: number; width: number; height: number; sha256: string;
@@ -101,7 +107,7 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
   access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, options: { clock?: () => Date; qrSecret: string; paymentSecret: string; simulator?: boolean;
     notices?: { recordConsentNow(c: { institution: string; jurisdiction?: string; phone: string; purposes: 'service-updates'[]; by: string; at: string; source: string; synthetic?: boolean }): Promise<string> };
     // M04-02: the cashier's open till at this counter (cash is taken only into an open till of the cashier at that counter).
-    tills?: { openTill(institution: string, counter: string, personId: string): Promise<string | null> } }) {
+    tills?: { cashTill(institution: string, counter: string, personId: string, at: Date): Promise<{ required: boolean; till: string | null }> } }) {
   const clock = options.clock ?? (() => new Date());
   if (options.qrSecret.length < 32 || options.paymentSecret.length < 32) throw new Error('Booking secrets must be at least 32 characters');
   async function operation(session: string, action: string): Promise<Operation> {
@@ -133,8 +139,9 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
     date: receipt.slot.date, start: receipt.slot.start, end: receipt.slot.end, quantity: receipt.quantity, totalMinor: receipt.totalMinor, issuedAt: receipt.issuedAt, status: receipt.status ?? 'confirmed',
   });
 
-  async function apply(raw: string, event: { eventId: string; orderId: string; temple: string; amountMinor: number; currency: string; status: 'captured' | 'failed' }) {
+  async function apply(raw: string, event: { eventId: string; orderId: string; temple: string; amountMinor: number; currency: string; status: 'captured' | 'failed' }, source = 'payment:simulator') {
     const digest = sha(raw);
+    const ev = (...a: Parameters<typeof callbackEvidence>): EvidenceInput => ({ ...callbackEvidence(...a), actor: source });
     const temple = await registry.byCode(event.temple);
     for (let attempt = 0; ; attempt++) {
       try {
@@ -152,12 +159,12 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
           if (binding || !order) {
             const record: PaymentEvent = { ...base, institution: order?.institution, outcome: 'rejected', reason: binding! };
             await tx.insertPaymentEvent(record);
-            await tx.append(callbackEvidence({ ...detail, ...(order ? { orderAmountMinor: order.amountMinor, claimedTemple: event.temple } : {}) }, 'denied', now, order?.institution, order?.jurisdiction, order?.id, binding!));
+            await tx.append(ev({ ...detail, ...(order ? { orderAmountMinor: order.amountMinor, claimedTemple: event.temple } : {}) }, 'denied', now, order?.institution, order?.jurisdiction, order?.id, binding!));
             return { replay: false as const, record };
           }
           const finish = async (record: PaymentEvent, outcome: EvidenceInput['outcome'], extra: EvidenceInput['detail'] = {}) => {
             await tx.insertPaymentEvent(record);
-            await tx.append(callbackEvidence({ ...detail, outcome: record.outcome, ...extra }, outcome, now, order.institution, order.jurisdiction, order.id, record.reason));
+            await tx.append(ev({ ...detail, outcome: record.outcome, ...extra }, outcome, now, order.institution, order.jurisdiction, order.id, record.reason));
             return { replay: false as const, record };
           };
           if (event.status === 'failed') {
@@ -179,7 +186,7 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
           const collection = (fulfilment: LedgerEntry['fulfilment'], receiptNumber?: string): LedgerEntry => ({ id: randomUUID(), institution: order.institution,
             jurisdiction: order.jurisdiction, kind: 'collection', amountMinor: order.amountMinor, currency: 'INR', orderId: order.id, ...(receiptNumber ? { receiptNumber } : {}),
             fulfilment, counter: order.counter ?? 'unassigned', cashier: order.createdBy, shift: order.shift ?? shiftOf(undefined, now), service: order.service ?? (hold?.offering.name ?? ''),
-            businessDay: istDay(now), at, source: 'payment:simulator', ...(order.tender ? { tender: order.tender } : {}), ...(order.till ? { till: order.till } : {}) });
+            businessDay: istDay(now), at, source: source, ...(order.tender ? { tender: order.tender } : {}), ...(order.till ? { till: order.till } : {}) });
           if (late || !hold) {
             if (!await tx.setOrder(order.id, ['pending', 'failed'], { status: 'captured_unfulfilled', updatedAt: at, reason: late! })) throw new Retry();
             await tx.insertLedger(collection('unfulfilled'));
@@ -195,10 +202,11 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
             itemId: hold.itemId, quantity: hold.quantity, unit: hold.unit, totalMinor: hold.totalMinor, slot: hold.slot, offering: hold.offering, status: 'confirmed', confirmedAt: at });
           await tx.insertReceipt({ id: receiptId, institution: hold.institution, jurisdiction: hold.jurisdiction, bookingId, orderId: order.id, registryCode, templeName: temple!.name,
             series, seq, number, qr: qrFor(registryCode, number, receiptId), issuedAt: at, quantity: hold.quantity, unitAmountMinor: hold.unit.amountMinor,
-            totalMinor: hold.totalMinor, offeringName: hold.offering.name, kind: hold.offering.kind, slot: hold.slot, ...(hold.offering.imageRequired ? { imageRequired: true } : {}) });
+            totalMinor: hold.totalMinor, offeringName: hold.offering.name, kind: hold.offering.kind, slot: hold.slot, ...(hold.offering.imageRequired ? { imageRequired: true } : {}),
+            ...(hold.free?.length ? { free: hold.free } : {}), ...(order.channel ? { channel: order.channel } : {}) });
           if (!await tx.setOrder(order.id, ['pending', 'failed'], { status: 'paid', updatedAt: at, bookingId, receiptId, reason: undefined })) throw new Retry();
           await tx.insertLedger(collection('booked', number));
-          await tx.append({ actor: 'payment:simulator', action: 'ticketing.receipt.issue', outcome: 'allowed', at: now, policyVersion, institution: hold.institution,
+          await tx.append({ actor: source, action: 'ticketing.receipt.issue', outcome: 'allowed', at: now, policyVersion, institution: hold.institution,
             jurisdiction: hold.jurisdiction, record: receiptId, detail: { number, series, seq, bookingId, orderId: order.id, holdId: hold.id, quantity: hold.quantity,
               totalMinor: hold.totalMinor, tariffId: hold.unit.tariffId } });
           return finish({ ...base, institution: order.institution, outcome: 'booked', bookingId, receiptNumber: number }, 'allowed', { bookingId, receiptNumber: number });
@@ -227,12 +235,14 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
       const phone = body.phone === undefined || body.phone === '' ? undefined : typeof body.phone === 'string' && /^[6-9]\d{9}$/.test(body.phone.trim()) ? body.phone.trim() : null;
       const noticeInvalid = phone === undefined ? null : phone === null ? 'invalid_phone' : body.noticeConsent !== true ? 'notice_consent_required' : !options.notices ? 'notices_not_available' : null;
       if (noticeInvalid) return refuse(op, noticeInvalid, noticeInvalid === 'notices_not_available' ? 409 : 400, place, hold.id, { field: noticeInvalid });
-      // M04-02: tender. Cash needs the cashier's open till at this counter (where tills are configured); UPI and card need none.
+      // M04-02: tender. Cash goes into the cashier's open till at this counter; the counter_till policy decides whether cash without one is
+      // refused (batch 3). UPI and card need none.
       const tender = body.tender === undefined || body.tender === '' ? undefined : body.tender === 'cash' || body.tender === 'upi' || body.tender === 'card' ? body.tender : null;
       if (tender === null) return refuse(op, 'invalid_tender', 400, place, hold.id);
       const counterId = op.actor.assignment?.station ?? 'unassigned';
-      const till = tender === 'cash' && options.tills ? await options.tills.openTill(hold.institution, counterId, op.actor.personId) : undefined;
-      if (tender === 'cash' && options.tills && !till) return refuse(op, 'till_not_open', 409, place, hold.id, { counter: counterId });
+      const cash = tender === 'cash' && options.tills ? await options.tills.cashTill(hold.institution, counterId, op.actor.personId, op.at) : undefined;
+      if (cash?.required && !cash.till) return refuse(op, 'till_not_open', 409, place, hold.id, { counter: counterId });
+      const till = cash?.till ?? undefined;
       const at = op.at.toISOString();
       const consentKey = phone ? await options.notices!.recordConsentNow({ institution: hold.institution, jurisdiction: hold.jurisdiction, phone, purposes: ['service-updates'], by: op.actor.personId, at,
         source: 'seva counter ' + (op.actor.assignment?.station ?? 'unassigned'), ...(op.actor.synthetic ? { synthetic: true } : {}) }) : undefined;
@@ -291,6 +301,42 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
       });
       return this.callback(payload, signCallback(options.paymentSecret, payload));
     },
+
+    // M03-01 (pre-GCP batch 6): the local simulator for an online booking's order (no staff session: the devotee's own page). Development only,
+    // exactly as `simulate`: the payload is signed with the provider secret and goes through the same authenticated callback.
+    async simulateOnline(orderId: string, outcome: 'captured' | 'failed') {
+      if (!options.simulator) throw new AccessError(404, 'not_found');
+      const order = idPattern.test(orderId) ? await store.order(orderId) : null;
+      if (!order || !order.channel) throw new AccessError(404, 'not_found');
+      const temple = await registry.temple(order.institution);
+      const payload = JSON.stringify({ eventId: 'sim_' + randomUUID().replaceAll('-', ''), orderId: order.id, temple: temple!.registryCode, amountMinor: order.amountMinor,
+        currency: 'INR', status: outcome, occurredAt: clock().toISOString() });
+      return this.callback(payload, signCallback(options.paymentSecret, payload));
+    },
+    // M03-01 / DS-2: an order of amount zero (free entitlement places only) is confirmed without a payment, through the same conversion
+    // (fences, hold active and unexpired at a fresh clock, places moved once, numbered receipt, evidence). Idempotent by order.
+    async confirmFree(orderId: string, by: string) {
+      const order = idPattern.test(orderId) ? await store.order(orderId) : null;
+      if (!order || order.amountMinor !== 0) throw new AccessError(409, 'order_not_free');
+      const temple = await registry.temple(order.institution);
+      const eventId = 'free_' + order.id.replaceAll('-', '');
+      const raw = JSON.stringify({ eventId, orderId: order.id, temple: temple!.registryCode, amountMinor: 0, currency: 'INR', status: 'captured', by });
+      const result = await apply(raw, { eventId, orderId: order.id, temple: temple!.registryCode, amountMinor: 0, currency: 'INR', status: 'captured' }, 'entitlement:free');
+      return result.replay ? { outcome: result.earlier.outcome, replayed: true } : { outcome: result.record.outcome, reason: result.record.reason, replayed: false };
+    },
+    // M03-01: create an order for an online or assisted booking's hold (the caller, src/public-tickets.ts, has authorized and fenced it).
+    async createChannelOrder(hold: Hold, channel: 'online' | 'assisted', by: string, event: EvidenceInput, extra: Partial<Order> = {}) {
+      const existing = await store.orderForHold(hold.id);
+      if (existing) return existing;
+      const at = clock().toISOString();
+      const order: Order = { id: randomUUID(), institution: hold.institution, jurisdiction: hold.jurisdiction, holdId: hold.id, slotId: hold.slotId, itemId: hold.itemId,
+        amountMinor: hold.totalMinor, currency: 'INR', status: 'pending', createdBy: by, createdAt: at, expiresAt: hold.expiresAt, updatedAt: at,
+        counter: channel === 'online' ? 'online' : (extra.counter ?? 'assisted'), shift: shiftOf(undefined, clock()), service: hold.offering.name, channel, ...extra };
+      if (await store.createOrder(order, { ...event, record: order.id }) === 'exists') return (await store.orderForHold(hold.id))!;
+      return order;
+    },
+    order: (id: string) => idPattern.test(id) ? store.order(id) : Promise.resolve(null),
+    receipt: (id: string) => idPattern.test(id) ? store.receipt(id) : Promise.resolve(null),
 
     // The hold behind one of the caller's own orders (for the simulator's drawer link).
     async holdForOrder(session: string, orderId: string) {

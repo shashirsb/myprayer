@@ -28,7 +28,7 @@ const accountKeys = Object.keys(accountNames) as AccountKey[];
 export class LedgerInvariant extends Error {}
 
 // ---- Destination adapter (export seam) ----
-export type ExportBatch = { key: string; institution: string; mapVersion: number; journal?: 'amenity' | 'institutional' | 'funds'; entries: { sourceKey: string; businessDay: string; lines: HospitalityJournalLine[]; refs: Record<string, string> }[] };
+export type ExportBatch = { key: string; institution: string; mapVersion: number; journal?: 'amenity' | 'institutional' | 'funds' | 'estate'; entries: { sourceKey: string; businessDay: string; lines: HospitalityJournalLine[]; refs: Record<string, string> }[] };
 export interface AccountsDestination { name: 'local-sandbox' | 'departmental'; send(batch: ExportBatch): Promise<{ ok: true; ref: string } | { ok: false; error: string; rejected?: true }> }
 // In-memory sandbox: idempotent by batch key; can be told to fail (unavailable) or reject (content refused) the next sends. Like a ledger
 // receiver, it rejects a batch with an unbalanced or empty entry and never accepts the same source key twice under different batches.
@@ -136,9 +136,12 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
       const to = validDay(query.to) && query.to >= from ? query.to : today;
       // Other temple journals kept in this store (pilgrim amenity fees, institutional extensions): shown read-only beside this one with their
       // own trial balances. They use demo-default codes and are not exported (pre-GCP batch 1, shared journal view).
-      const [amenityJournal, instJournal] = await Promise.all([store.find('amenityJournal', { institution: temple.id }, 50000), store.find('instJournal', { institution: temple.id }, 50000)]);
+      const [amenityJournal, instJournal, procJournal] = await Promise.all([store.find('amenityJournal', { institution: temple.id }, 50000), store.find('instJournal', { institution: temple.id }, 50000),
+        store.find('procJournal', { institution: temple.id }, 50000)]);
       const inPeriod = (list: HospitalityJournalEntry[]) => list.filter(e => e.businessDay >= from && e.businessDay <= to).sort((a, b) => b.postedAt.localeCompare(a.postedAt));
-      const otherJournals = [{ key: 'amenities', label: 'Pilgrim amenity fees', entries: inPeriod(amenityJournal) }, { key: 'institutional', label: 'Institutional extensions', entries: inPeriod(instJournal) }]
+      const otherJournals = [{ key: 'amenities', label: 'Pilgrim amenity fees', entries: inPeriod(amenityJournal) }, { key: 'institutional', label: 'Institutional extensions', entries: inPeriod(instJournal) },
+        // Pre-GCP batch 4: procurement, works, maintenance and sanitation postings (src/procurement.ts, demo codes, PX-8 provisional).
+        { key: 'procurement', label: 'Procurement, works and contractor payments', entries: inPeriod(procJournal) }]
         .map(j => ({ ...j, period: trialBalance(j.entries) }));
       // Amenity refunds not yet paid (M14-02): listed for the accounts holder who pays them (cash, bank or the refund provider).
       const amenityRefunds = (await store.find('amenityServiceBookings', { institution: temple.id }, 20000)).filter(b => b.refund && b.refund.status !== 'paid')
@@ -360,6 +363,12 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
         if (earlier?.status === 'sending' && Date.parse(at) - Date.parse(earlier.at) < 120_000) throw new Refusal('export_in_progress', 409);
         if (earlier) {
           if (!await tx.update('exports', earlier.id, { status: earlier.status, at: earlier.at }, { status: 'sending', at })) throw new Retry();
+          // A batch failed by the release before claims (pre-GCP batch 2) left its entries unclaimed: claim them now, so the retry and a later
+          // export never both send one (found by the batch 3 migration rehearsal). An entry another batch already carries is refused.
+          for (const id of earlier.entryIds) {
+            if (await tx.update(kind, id, { exportId: null }, { exportId: earlier.id })) continue;
+            if ((await tx.get(kind, id))?.exportId !== earlier.id) throw new Refusal('export_entry_claimed_elsewhere', 409, { entry: id });
+          }
           return { record: { ...earlier, status: 'sending' as const, at } };
         }
         const entries = (await tx.find(kind, { institution: temple.id })).filter(e => !e.exportId).sort((a, b) => a.postedAt.localeCompare(b.postedAt)).slice(0, 500);

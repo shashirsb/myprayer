@@ -10,6 +10,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { AccessError } from './access.ts';
 import { estatePending, estatePolicy } from './estate-policy.ts';
+import { estateFamily } from './estate-rules.ts';
 import { redactText } from './evidence.ts';
 import type { EvidenceEvent } from './evidence.ts';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
@@ -17,7 +18,7 @@ import { toPaise } from './fund-policy.ts';
 import { trialBalance } from './hospitality-accounts.ts';
 import { Refusal, Retry, addDays, daysBetween, hospitalityCore, keyPattern, refPattern, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
-import type { EstateProperty, HospitalityJournalEntry, HospitalityTx, HospitalityStore, Lease, LeasePeriod, RentDemand, RentReceipt } from './hospitality-store.ts';
+import type { EstateProperty, EstateRecord, HospitalityJournalEntry, HospitalityTx, HospitalityStore, Lease, LeasePeriod, RentDemand, RentReceipt } from './hospitality-store.ts';
 import type { RegistryScope, TempleRecord } from './registry.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import { istDay } from './settlement.ts';
@@ -55,7 +56,10 @@ export function demandState(d: Pick<RentDemand, 'amountMinor' | 'receivedMinor' 
 }
 
 // Reconciliation of demands against the receipt trail and the journal (per temple, or per lease when given one lease's records).
-export function reconcile(demands: RentDemand[], receipts: RentReceipt[], journal: HospitalityJournalEntry[], today: string) {
+// `extra` carries money that sits beside rent (pre-GCP batch 5): charges still receivable, and cash or bank movements that are not rent receipts
+// (deposits held, charges paid, deposit refunds) less rent settled from a deposit rather than paid in cash. Callers compute it from src/estate-lifecycle.ts records.
+export type ReconcileExtra = { receivableMinor: number; cashMinor: number; depositLiabilityMinor?: number };
+export function reconcile(demands: RentDemand[], receipts: RentReceipt[], journal: HospitalityJournalEntry[], today: string, extra: ReconcileExtra = { receivableMinor: 0, cashMinor: 0 }) {
   const A = estatePolicy.accounts;
   const exceptions: { kind: string; ref: string; detail: string }[] = [];
   const byDemand = new Map<string, RentReceipt[]>();
@@ -84,20 +88,33 @@ export function reconcile(demands: RentDemand[], receipts: RentReceipt[], journa
   const receivedMinor = receipts.reduce((s, r) => s + r.amountMinor, 0);
   const tb = trialBalance(journal);
   const balance = (code: string) => tb.rows.find(r => r.account === code)?.balanceMinor ?? 0;
-  const books = { receivableMinor: balance(A.rentReceivable.code), incomeMinor: 0 - balance(A.rentIncome.code) || 0, cashAndBankMinor: balance(A.cashOnHand.code) + balance(A.bank.code), balanced: tb.balanced };
+  const books = { receivableMinor: balance(A.rentReceivable.code), incomeMinor: 0 - balance(A.rentIncome.code) || 0, cashAndBankMinor: balance(A.cashOnHand.code) + balance(A.bank.code), balanced: tb.balanced,
+    depositsHeldMinor: 0 - balance(A.depositLiability.code) || 0, taxPayableMinor: 0 - balance(A.taxPayable.code) || 0, lateFeeIncomeMinor: 0 - balance(A.lateFeeIncome.code) || 0 };
   const outstandingMinor = demandedMinor - receivedMinor;
   if (allocatedMinor !== receivedMinor) exceptions.push({ kind: 'allocation_mismatch', ref: 'total', detail: `allocated ${allocatedMinor} ≠ receipts ${receivedMinor} (paise)` });
-  if (books.receivableMinor !== outstandingMinor) exceptions.push({ kind: 'receivable_mismatch', ref: A.rentReceivable.code, detail: `journal ${books.receivableMinor} ≠ outstanding ${outstandingMinor} (paise)` });
+  if (books.receivableMinor !== outstandingMinor + extra.receivableMinor) exceptions.push({ kind: 'receivable_mismatch', ref: A.rentReceivable.code, detail: `journal ${books.receivableMinor} ≠ outstanding ${outstandingMinor + extra.receivableMinor} (paise)` });
+  if (extra.depositLiabilityMinor !== undefined && books.depositsHeldMinor !== extra.depositLiabilityMinor) exceptions.push({ kind: 'deposit_mismatch', ref: A.depositLiability.code, detail: `journal ${books.depositsHeldMinor} ≠ deposits held ${extra.depositLiabilityMinor} (paise)` });
   if (books.incomeMinor !== demandedMinor) exceptions.push({ kind: 'income_mismatch', ref: A.rentIncome.code, detail: `journal ${books.incomeMinor} ≠ demanded ${demandedMinor} (paise)` });
-  if (books.cashAndBankMinor !== receivedMinor) exceptions.push({ kind: 'collection_mismatch', ref: A.cashOnHand.code + '+' + A.bank.code, detail: `journal ${books.cashAndBankMinor} ≠ receipts ${receivedMinor} (paise)` });
+  if (books.cashAndBankMinor !== receivedMinor + extra.cashMinor) exceptions.push({ kind: 'collection_mismatch', ref: A.cashOnHand.code + '+' + A.bank.code, detail: `journal ${books.cashAndBankMinor} ≠ receipts ${receivedMinor + extra.cashMinor} (paise)` });
   if (!books.balanced) exceptions.push({ kind: 'journal_unbalanced', ref: 'journal', detail: 'Debits and credits differ' });
   return { demands: demands.length, receipts: receipts.length, demandedMinor, receivedMinor, allocatedMinor, outstandingMinor, overdueMinor, overdueDemands, oldestDaysPastDue,
     ageing: ageing.map(({ label, amountMinor, demands }) => ({ label, amountMinor, demands })), books, exceptions, reconciled: exceptions.length === 0 };
 }
 export type Reconciliation = ReturnType<typeof reconcile>;
+// Money beside rent, from the lifecycle records (pre-GCP batch 5): charges (late fees, sample taxes) and their payments, deposits received and
+// refunded, and rent settled from a deposit at closure (deposit-adjustment receipts: rent received without cash).
+export function reconcileExtra(records: EstateRecord[], receipts: RentReceipt[], leaseId?: string): ReconcileExtra {
+  const mine = leaseId ? records.filter(r => r.leaseId === leaseId) : records;
+  const adjusted = receipts.filter(r => r.mode === 'deposit-adjustment' && (!leaseId || r.leaseId === leaseId)).reduce((t, r) => t + r.amountMinor, 0);
+  if (leaseId) return { receivableMinor: 0, cashMinor: -adjusted };
+  const charges = mine.filter(r => r.type === 'charge'), deposits = mine.filter(r => r.type === 'deposit');
+  const chargeDue = charges.reduce((t, c) => t + c.data.amountMinor - c.data.receivedMinor, 0), chargePaid = charges.reduce((t, c) => t + c.data.receivedMinor, 0);
+  const received = deposits.reduce((t, d) => t + d.data.receivedMinor, 0), refunded = deposits.reduce((t, d) => t + d.data.refundedMinor, 0), offset = deposits.reduce((t, d) => t + d.data.adjustedMinor, 0);
+  return { receivableMinor: chargeDue, cashMinor: chargePaid + received - refunded - adjusted, depositLiabilityMinor: received - refunded - offset };
+}
 
 // One balanced journal entry per business event, keyed by a source key unique per temple, in the SAME transaction as the business change.
-async function post(tx: HospitalityTx, base: { institution: string; jurisdiction?: string; sourceKey: string; kind: string; by: string; at: Date; refs: Record<string, string>; memo: string; synthetic?: boolean },
+export async function postEstateEntry(tx: HospitalityTx, base: { institution: string; jurisdiction?: string; sourceKey: string; kind: string; by: string; at: Date; refs: Record<string, string>; memo: string; synthetic?: boolean },
   lines: [AccountKey, number][]) {
   const out = lines.filter(([, v]) => v).map(([k, v]) => ({ account: estatePolicy.accounts[k].code, name: estatePolicy.accounts[k].name, debitMinor: Math.max(v, 0), creditMinor: Math.max(-v, 0) }));
   const debit = out.reduce((s, l) => s + l.debitMinor, 0), credit = out.reduce((s, l) => s + l.creditMinor, 0);
@@ -133,14 +150,20 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
     : null;
   const masked = (l: Lease) => ({ ...l, lessee: { ...l.lessee, ...(l.lessee.phone ? { phone: '••••••' + l.lessee.phone.slice(-4) } : {}) } });
   async function templeRecords(institution: string) {
-    const [properties, leases, demands, receipts, journal] = await Promise.all([store.find('properties', { institution }, 20000), store.find('leases', { institution }, 20000),
-      store.find('rentDemands', { institution }, 50000), store.find('rentReceipts', { institution }, 50000), store.find('estateJournal', { institution }, 100000)]);
-    return { properties, leases, demands, receipts, journal };
+    const [properties, leases, demands, receipts, journal, records] = await Promise.all([store.find('properties', { institution }, 20000), store.find('leases', { institution }, 20000),
+      store.find('rentDemands', { institution }, 50000), store.find('rentReceipts', { institution }, 50000), store.find('estateJournal', { institution }, 100000),
+      store.find('estateRecords', { institution }, 50000)]);
+    return { properties, leases, demands, receipts, journal, records };
   }
   const leaseReconciliation = (l: Lease, r: Awaited<ReturnType<typeof templeRecords>>, today: string) => {
     const demands = r.demands.filter(d => d.leaseId === l.id), receipts = r.receipts.filter(x => x.leaseId === l.id);
     const keys = new Set([...demands.map(d => 'rent-demand|' + d.id), ...receipts.map(x => 'rent-receipt|' + x.id)]);
-    return reconcile(demands, receipts, r.journal.filter(e => keys.has(e.sourceKey)), today);
+    return reconcile(demands, receipts, r.journal.filter(e => keys.has(e.sourceKey)), today, reconcileExtra(r.records, receipts, l.id));
+  };
+  const templeReconciliation = (r: Awaited<ReturnType<typeof templeRecords>>, today: string) => reconcile(r.demands, r.receipts, r.journal, today, reconcileExtra(r.records, r.receipts));
+  const settingsOf = async (institution: string) => {
+    const t = await options.registry.temple(institution);
+    return estateFamily.forTemple(store as never, { stateScope: t?.stateScope ?? '', jurisdiction: t?.jurisdiction ?? '' }, !!options.production);
   };
 
   // Ministry read scope: the assignment's state and (when set) jurisdiction, for holders of an oversight permission.
@@ -156,7 +179,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
   }
   async function oversightOf(t: TempleRecord, today: string) {
     const r = await templeRecords(t.id);
-    const rec = reconcile(r.demands, r.receipts, r.journal, today);
+    const rec = templeReconciliation(r, today);
     return { r, rec, summary: { properties: r.properties.length, leased: r.properties.filter(p => p.status === 'leased').length, activeLeases: r.leases.filter(l => l.status === 'active').length,
       proposedLeases: r.leases.filter(l => l.status === 'proposed').length, demandedMinor: rec.demandedMinor, receivedMinor: rec.receivedMinor, outstandingMinor: rec.outstandingMinor,
       overdueMinor: rec.overdueMinor, overdueDemands: rec.overdueDemands, oldestDaysPastDue: rec.oldestDaysPastDue, reconciled: rec.reconciled, exceptions: rec.exceptions.length } };
@@ -171,9 +194,11 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
       const { temple, place } = await core.ownTemple(op, P.read, true);
       const today = istDay(op.at);
       const r = await templeRecords(temple.id);
-      const rec = reconcile(r.demands, r.receipts, r.journal, today);
+      const rec = templeReconciliation(r, today);
       await store.record(event(op, 'allowed', place, temple.id, { properties: r.properties.length, leases: r.leases.length, demands: r.demands.length, reconciled: rec.reconciled }));
-      return { temple, place, today, personId: op.actor.personId,
+      const module = await core.moduleOf(temple.id, 'estate');
+      const rules = await settingsOf(temple.id);
+      return { temple, place, today, personId: op.actor.personId, module: module.state, rules: { sources: rules.sources, productionReady: rules.productionReady, source: rules.policy.source },
         properties: r.properties.sort((a, b) => a.seq - b.seq),
         leases: r.leases.sort((a, b) => b.seq - a.seq).map(masked),
         demands: r.demands.sort((a, b) => b.seq - a.seq).map(d => ({ ...d, ...demandState(d, today) })),
@@ -193,7 +218,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
       await store.record(event(op, 'allowed', place, p.id, propFacts(p)));
       return { property: p, today: istDay(op.at), personId: op.actor.personId, leases: leases.sort((a, b) => b.seq - a.seq).map(masked),
         events: await lineageEvents(p.institution, new Set([p.id, ...leases.map(l => l.id)])),
-        can: { propose: can(op, P.propose, place) && !leases.some(l => l.open) } };
+        can: { propose: can(op, P.propose, place) && !leases.some(l => l.open), clerk: can(op, P.propose, place), openLease: leases.some(l => l.open) } };
     },
 
     // ---- Lease drawer: terms, schedule with each period's demand, decision, demands, receipts, reconciliation and trail. ----
@@ -215,7 +240,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
         reconciliation: leaseReconciliation(l, r, today),
         events: await lineageEvents(l.institution, new Set([l.id, l.propertyId, ...demands.map(d => d.id), ...receipts.map(x => x.id)])),
         can: { decide: l.status === 'proposed' && l.proposedBy !== me && can(op, P.approve, place, approveExtra(l)),
-          decideHeld: l.status === 'proposed' && can(op, P.approve, place, readAs(op)), demand: l.status === 'active' && can(op, P.demand, place) } };
+          decideHeld: l.status === 'proposed' && can(op, P.approve, place, readAs(op)), demand: l.status === 'active' && can(op, P.demand, place), clerk: can(op, P.propose, place) } };
     },
 
     // ---- Demand drawer: the demand, its receipts, what is outstanding and the trail. ----
@@ -296,15 +321,26 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
         }
         const [open] = await tx.find('leases', { propertyId: p.id, open: true });
         if (open) throw new Refusal('property_has_open_lease', 409, { ...propFacts(p), leaseNumber: open.number, leaseStatus: open.status });
+        // LR-9: while an auction is open no lease is proposed; an awarded auction is let only to its winner at no less than the winning bid.
+        const [auction] = await tx.find('estateRecords', { institution: p.institution, openKey: 'auction|' + p.id });
+        if (auction?.status === 'open') throw new Refusal('auction_open', 409, { ...propFacts(p), auctionNumber: auction.number ?? '' });
+        if (auction?.status === 'awarded') {
+          const winner = auction.data.winner as { name: string; amountMinor: number };
+          if (body.auction !== auction.id) throw new Refusal('auction_award_pending', 409, { ...propFacts(p), auctionNumber: auction.number ?? '' });
+          if (winner.name !== lesseeName) throw new Refusal('lessee_not_auction_winner', 409, { auctionNumber: auction.number ?? '' });
+          if (rentMinor! < winner.amountMinor) throw new Refusal('rent_below_winning_bid', 409, { auctionNumber: auction.number ?? '', winningBidMinor: winner.amountMinor });
+        } else if (body.auction !== undefined && body.auction !== '') throw new Refusal('auction_not_awarded', 409, propFacts(p));
         const at = op.at.toISOString();
         const { seq, number } = await numberFor(tx, p.institution, 'LSE');
         const lease: Lease = { id: randomUUID(), institution: p.institution, jurisdiction: p.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print,
           propertyId: p.id, propertyNumber: p.number, propertyReference: p.reference, propertyName: p.name, open: true,
           lessee: { name: lesseeName!, kind: lesseeKind!, ...(phone ? { phone } : {}) }, rentMinor: rentMinor!, startMonth: startMonth!, termMonths: termMonths!,
           endMonth: addMonths(startMonth!, termMonths! - 1), dueDay: dueDay!, schedule: leaseSchedule(startMonth!, termMonths!, dueDay!), purpose: purpose!,
-          status: 'proposed', proposedBy: op.actor.personId, proposedRole: op.actor.assignment!.role, proposedAt: at, version: 1,
+          status: 'proposed', proposedBy: op.actor.personId, proposedRole: op.actor.assignment!.role, proposedAt: at, version: 1, ...(auction?.status === 'awarded' ? { auctionId: auction.id } : {}),
           history: [entry(op.actor.personId, at, 'proposed', { rentMinor: rentMinor!, startMonth: startMonth!, termMonths: termMonths! })], policy: policyRef, ...synthetic(op) };
         if (await tx.insert('leases', lease) === 'duplicate') throw new Retry();
+        if (auction?.status === 'awarded' && !await tx.update('estateRecords', auction.id, { version: auction.version, status: 'awarded' }, { status: 'converted', version: auction.version + 1,
+          data: { ...auction.data, leaseId: lease.id, leaseNumber: number }, history: [...auction.history, entry(op.actor.personId, at, 'lease proposed', { lease: number })] }, ['openKey'])) throw new Retry();
         await tx.append(event(op, 'allowed', place, lease.id, { ...leaseFacts(lease), lessee: redactText(lesseeName!), lesseeKind: lesseeKind!, rentMinor: rentMinor!, startMonth: startMonth!,
           termMonths: termMonths!, endMonth: lease.endMonth, dueDay: dueDay!, periods: lease.schedule.length }));
         return { lease: masked(lease), replayed: false };
@@ -329,6 +365,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
       const reason = text(body.reason, 5, 250);
       if (!decision || !reason) return refuse(op, !decision ? 'invalid_decision' : 'reason_required', 400, place!, l.id, leaseFacts(l));
       return guarded(op, place!, l.id, async tx => {
+        await core.activeIn(tx, l.institution, 'estate');
         const fresh = (await tx.get('leases', l.id))!;
         if (fresh.status !== 'proposed') throw new Refusal('lease_already_decided', 409, { ...leaseFacts(fresh), status: fresh.status });
         const at = op.at.toISOString();
@@ -367,16 +404,21 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
           await tx.append(event(op, 'allowed', place, existing.id, { ...demandFacts(existing), replayed: true }));
           return { demand: existing, replayed: true };
         }
+        await core.activeIn(tx, l.institution, 'estate');
         const fresh = (await tx.get('leases', l.id))!;
         if (fresh.status !== 'active') throw new Refusal('lease_not_active', 409, { ...leaseFacts(fresh), status: fresh.status });
+        // The schedule read inside the transaction: a revision or renewal approved meanwhile sets the rent of the month (LR-14, LR-12).
+        const period = fresh.schedule.find(x => x.period === slot!.period);
+        if (!period) throw new Refusal('period_outside_term', 409, { ...leaseFacts(fresh), period: slot!.period });
+        if (!fresh.deed && (await settingsOf(l.institution)).settings.deedBeforeFirstDemand) throw new Refusal('deed_not_recorded', 409, leaseFacts(fresh));
         const [raised] = await tx.find('rentDemands', { leaseId: l.id, period: slot!.period });
         if (raised) throw new Refusal('demand_already_raised', 409, { ...demandFacts(raised) });
         const at = op.at.toISOString();
         const { seq, number } = await numberFor(tx, l.institution, 'DMD');
         const d: RentDemand = { id: randomUUID(), institution: l.institution, jurisdiction: l.jurisdiction, number, seq, requestKey: requestKey!, leaseId: l.id, leaseNumber: l.number,
-          propertyId: l.propertyId, propertyNumber: l.propertyNumber, period: slot!.period, dueOn: slot!.dueOn, amountMinor: fresh.rentMinor, receivedMinor: 0, receiptIds: [],
+          propertyId: l.propertyId, propertyNumber: l.propertyNumber, period: slot!.period, dueOn: slot!.dueOn, amountMinor: period.rentMinor ?? fresh.rentMinor, receivedMinor: 0, receiptIds: [],
           status: 'open', raisedBy: op.actor.personId, raisedAt: at, version: 1, ...synthetic(op) };
-        const posted = await post(tx, { institution: d.institution, jurisdiction: d.jurisdiction, sourceKey: 'rent-demand|' + d.id, kind: 'rent_demand', by: op.actor.personId, at: op.at,
+        const posted = await postEstateEntry(tx, { institution: d.institution, jurisdiction: d.jurisdiction, sourceKey: 'rent-demand|' + d.id, kind: 'rent_demand', by: op.actor.personId, at: op.at,
           refs: { demand: d.id, number: d.number, lease: l.number, period: d.period }, memo: `Rent demand ${d.number} for ${d.period}`, synthetic: d.synthetic },
           [['rentReceivable', d.amountMinor], ['rentIncome', -d.amountMinor]]);
         d.journalEntryId = posted.id;
@@ -409,6 +451,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
           await tx.append(event(op, 'allowed', place, existing.id, { ...demandFacts(d), receipt: existing.id, receiptNumber: existing.number, amountMinor: existing.amountMinor, replayed: true }));
           return { receipt: existing, demand: (await tx.get('rentDemands', d.id))!, replayed: true };
         }
+        await core.activeIn(tx, d.institution, 'estate', ['suspended']);
         const fresh = (await tx.get('rentDemands', d.id))!;
         const outstanding = fresh.amountMinor - fresh.receivedMinor;
         if (outstanding <= 0) throw new Refusal('demand_already_paid', 409, { ...demandFacts(fresh), receivedMinor: fresh.receivedMinor });
@@ -416,7 +459,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
         const at = op.at.toISOString();
         const { seq, number } = await numberFor(tx, d.institution, 'RRC');
         const id = randomUUID();
-        const posted = await post(tx, { institution: d.institution, jurisdiction: d.jurisdiction, sourceKey: 'rent-receipt|' + id, kind: 'rent_receipt', by: me, at: op.at,
+        const posted = await postEstateEntry(tx, { institution: d.institution, jurisdiction: d.jurisdiction, sourceKey: 'rent-receipt|' + id, kind: 'rent_receipt', by: me, at: op.at,
           refs: { receipt: id, number, demand: fresh.number, mode: mode! }, memo: `Rent receipt ${number} against ${fresh.number}`, synthetic: !!op.actor.synthetic },
           [[mode === 'cash' ? 'cashOnHand' : 'bank', amountMinor!], ['rentReceivable', -amountMinor!]]);
         const receipt: RentReceipt = { id, institution: d.institution, jurisdiction: d.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print, demandId: d.id, demandNumber: fresh.number,
@@ -440,7 +483,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
       const { temple, place } = await core.ownTemple(op, P.read, true);
       const today = istDay(op.at);
       const r = await templeRecords(temple.id);
-      const rec = reconcile(r.demands, r.receipts, r.journal, today);
+      const rec = templeReconciliation(r, today);
       await store.record(event(op, 'allowed', place, temple.id, { demands: rec.demands, receipts: rec.receipts, outstandingMinor: rec.outstandingMinor, overdueMinor: rec.overdueMinor, reconciled: rec.reconciled }));
       return { temple: { id: temple.id, name: temple.name ?? temple.id }, today, ...rec,
         leases: r.leases.filter(l => l.status === 'active').sort((a, b) => a.seq - b.seq).map(l => ({ lease: l.number, id: l.id, property: l.propertyNumber, ...pick(leaseReconciliation(l, r, today)) })) };

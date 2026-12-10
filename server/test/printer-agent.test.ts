@@ -130,8 +130,9 @@ test('print agent fencing: no agent -> failed before paper (retry allowed); leas
   assert.equal((await p4).json().job.status, 'uncertain');
 });
 
-const simDir = process.env.THERMAL_SIM_DIR;
-test('print agent with the thermal printer simulator (loopback TCP): printed with device status; offline and paper-out fail before paper and retry; mid-job and after-cut disconnects are unknown and need an approved reprint, which supersedes the earlier QR; printing works while ticketing is suspended; restart recovery reports unknown', { skip: !simDir && 'set THERMAL_SIM_DIR to the MyPrayer thermal printer simulator folder' }, async () => {
+// THERMAL_SIM_DIR runs this against the external MyPrayer thermal printer simulator; otherwise the in-repo local stand-in (batch 3).
+const simDir = process.env.THERMAL_SIM_DIR || join(import.meta.dirname, '..', 'dev', 'thermal-sim');
+test('print agent with the thermal printer simulator (loopback TCP): printed with device status; offline and paper-out fail before paper and retry; mid-job and after-cut disconnects are unknown and need an approved reprint, which supersedes the earlier QR; printing works while ticketing is suspended; restart recovery reports unknown', async () => {
   const { createBench } = createRequire(import.meta.url)(join(simDir!, 'simulator.js'));
   const bench = createBench({ dots: 576, printerPort: 0, webPort: 0 });
   const { printerPort, webPort } = await bench.start();

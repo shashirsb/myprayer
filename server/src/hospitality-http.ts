@@ -6,6 +6,9 @@ import { bookingUrl, couponUrl, prasadaUrl } from './hospitality-view.ts';
 import { assetUrl, workOrderUrl } from './assets-pages.ts';
 import { demandUrl, leaseUrl, propertyUrl } from './estate-pages.ts';
 import { institutionalRoutes } from './institutional-http.ts';
+import { devoteeRoutes } from './devotee-http.ts';
+import { estateRoutes } from './estate-http.ts';
+import { supportRoutes } from './grievance-support-http.ts';
 import { extraRoutes } from './extra-http.ts';
 import { grievanceUrl } from './grievance-pages.ts';
 export const staffUrl = '/temple/staffing';
@@ -15,6 +18,7 @@ import { ministryOversightRuleUrl } from './oversight-pages.ts';
 import { festivalInboxUrl, festivalPanelUrl, festivalUrl, ministryFestivalRuleUrl } from './festival-pages.ts';
 import { contractPanelUrl, contractUrl, newTenderUrl, tenderPanelUrl, tenderUrl, tendersUrl, vendorUrl as tenderVendorUrl, ministryTenderRuleUrl } from './tenders-pages.ts';
 import { heritageCoverageUrl, heritageDiscrepancyUrl, heritageInboxUrl, heritageIncidentUrl, heritageInspectionUrl, heritageIssueUrl, heritageItemUrl, heritageUrl, ministryHeritageRuleUrl } from './heritage-pages.ts';
+import { ministryDevoteeRuleUrl } from './devotee-ministry-pages.ts';
 import { amenitiesUrl, amenityPanelUrl, amenityPointUrl, amenityRoutesUrl, amenityServicesUrl, ministryAmenityRuleUrl } from './amenities-pages.ts';
 import { blackoutsUrl, inboxUrl, ministryRuleUrl, ministrySourceUrl, occurrenceUrl, qualificationsUrl, ritualSourceUrl, ritualSourcesUrl, seriesUrl } from './rituals-pages.ts';
 
@@ -33,6 +37,9 @@ export const storesRequestUrl = (id: string) => storesUrl + '/requests/' + encod
 export const storesLotUrl = (id: string) => storesUrl + '/lots/' + encodeURIComponent(id);
 export const storesLineageUrl = (ref: string) => storesUrl + '/lineage?ref=' + encodeURIComponent(ref);
 export const ministryStoresUrl = '/ministry/stores';
+// Pre-GCP batch 4: the temple procurement board.
+export const procurementUrl = '/temple/procurement';
+export const tenderMarketUrl = '/temple/tender-market';
 export const ministryStoresLineageUrl = (temple: string, ref: string) => ministryStoresUrl + '/lineage?temple=' + encodeURIComponent(temple) + '&ref=' + encodeURIComponent(ref);
 const targetUrl = (kind: string, id: string) => kind === 'coupon' ? couponUrl(id) : bookingUrl(id);
 
@@ -56,6 +63,8 @@ function heritageReply(r: object): Reply {
 
 export const tillsPageUrl = '/temple/counter/tills';
 export const hospitalityRoutes: Record<string, Handler> = {
+  // Pre-GCP batch 6: devotee services (src/devotee-http.ts).
+  ...devoteeRoutes,
   // M04-02: ticket-counter cash tills (src/counter-tills.ts).
   '/v1/ticketing/tills/issue': async (h, s, b) => { const r = await h.tills.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tillsPageUrl }); },
   '/v1/ticketing/tills/accept': async (h, s, b) => ok(200, { ...await h.tills.accept(s, b), drawerUrl: tillsPageUrl }),
@@ -64,6 +73,9 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/ticketing/tills/receive': async (h, s, b) => ok(200, { ...await h.tills.receive(s, b), drawerUrl: tillsPageUrl }),
   '/v1/ticketing/tills/decide': async (h, s, b) => ok(200, { ...await h.tills.decide(s, b), drawerUrl: tillsPageUrl }),
   ...institutionalRoutes,
+  // Pre-GCP batch 5: module 9 lease lifecycle and revenue office, module 10 devotee support (src/estate-http.ts, src/grievance-support-http.ts).
+  ...estateRoutes,
+  ...supportRoutes,
   // Pre-GCP batch 7 routes (src/extra-http.ts).
   ...extraRoutes,
   // Housekeeping
@@ -126,6 +138,51 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/stores/counts': async (h, s, b) => { const r = await h.storesOps.count(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
   '/v1/stores/counts/decide': async (h, s, b) => { const r = await h.storesOps.decideCount(s, b); return ok(200, { ...r, drawerUrl: storesLotUrl(r.movement.storesLotId) }); },
   '/v1/stores/issues/acknowledge': async (h, s, b) => { const r = await h.storesOps.acknowledge(s, b); return ok(200, { ...r, drawerUrl: storesUrl }); },
+  // Pre-GCP batch 4: procurement (M07-01, M07-03, M12-02).
+  '/v1/procurement/budgets': async (h, s, b) => { const r = await h.procurement.recordBudget(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/budgets/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideBudget(s, b), drawerUrl: procurementUrl }),
+  '/v1/procurement/indents': async (h, s, b) => { const r = await h.procurement.raiseIndent(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/indents/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideIndent(s, b), drawerUrl: procurementUrl }),
+  '/v1/procurement/quotes': async (h, s, b) => { const r = await h.procurement.recordQuote(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/orders': async (h, s, b) => { const r = await h.procurement.prepareOrder(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/orders/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideOrder(s, b), drawerUrl: procurementUrl }),
+  '/v1/procurement/consumables/receive': async (h, s, b) => { const r = await h.procurement.receiveConsumables(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/invoices': async (h, s, b) => { const r = await h.procurement.recordInvoice(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/invoices/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideInvoice(s, b), drawerUrl: procurementUrl }),
+  '/v1/procurement/invoices/release': async (h, s, b) => ok(200, { ...await h.procurement.releasePayment(s, b), drawerUrl: procurementUrl }),
+  '/v1/procurement/onboarding': async (h, s, b) => { const r = await h.procurement.recordOnboarding(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl }); },
+  '/v1/procurement/onboarding/decide': async (h, s, b) => ok(200, { ...await h.procurement.decideOnboarding(s, b), drawerUrl: procurementUrl }),
+  // Pre-GCP batch 4 (M16-01): tender market.
+  '/v1/tenders/envelopes': async (h, s, b) => ok(200, { ...await h.tenderMarket.setEnvelopes(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/bids/submit': async (h, s, b) => { const r = await h.tenderMarket.submitBid(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderMarketUrl }); },
+  '/v1/tenders/open-financial': async (h, s, b) => ok(200, { ...await h.tenderMarket.openFinancial(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/auction/start': async (h, s, b) => ok(200, { ...await h.tenderMarket.startAuction(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/auction/bid': async (h, s, b) => ok(200, { ...await h.tenderMarket.auctionBid(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/auction/close': async (h, s, b) => ok(200, { ...await h.tenderMarket.closeAuction(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/rate-contracts': async (h, s, b) => { const r = await h.tenderMarket.createRateContract(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderMarketUrl }); },
+  '/v1/tenders/rate-contracts/execute': async (h, s, b) => ok(200, { ...await h.tenderMarket.executeRateContract(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/concessions': async (h, s, b) => { const r = await h.tenderMarket.createConcession(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderMarketUrl }); },
+  '/v1/tenders/concessions/bid': async (h, s, b) => ok(200, { ...await h.tenderMarket.concessionBid(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/concessions/award': async (h, s, b) => ok(200, { ...await h.tenderMarket.awardConcession(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/clarifications': async (h, s, b) => { const r = await h.tenderControls.ask(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderMarketUrl }); },
+  '/v1/tenders/clarifications/answer': async (h, s, b) => ok(200, { ...await h.tenderControls.answer(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/challenges': async (h, s, b) => ok(201, { ...await h.tenderControls.challenge(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/challenges/decide': async (h, s, b) => ok(200, { ...await h.tenderControls.decideChallenge(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/securities/emd-release': async (h, s, b) => ok(200, { ...await h.tenderControls.releaseEmd(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/securities/emd-forfeit': async (h, s, b) => ok(200, { ...await h.tenderControls.forfeitEmd(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/securities/performance': async (h, s, b) => ok(201, { ...await h.tenderControls.recordPerformanceSecurity(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/securities/performance-release': async (h, s, b) => ok(200, { ...await h.tenderControls.releasePerformanceSecurity(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/tenders/retender': async (h, s, b) => ok(201, { ...await h.tenderControls.retender(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/works/defects': async (h, s, b) => { const r = await h.tenderControls.reportDefect(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tenderMarketUrl }); },
+  '/v1/works/defects/rectify': async (h, s, b) => ok(200, { ...await h.tenderControls.rectifyDefect(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/works/defects/verify': async (h, s, b) => ok(200, { ...await h.tenderControls.verifyDefect(s, b), drawerUrl: tenderMarketUrl }),
+  '/v1/maintenance/bills': async (h, s, b) => { const r = await h.maintenanceBills.submit(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl + '/maintenance' }); },
+  '/v1/maintenance/bills/verify': async (h, s, b) => ok(200, { ...await h.maintenanceBills.verify(s, b), drawerUrl: procurementUrl + '/maintenance' }),
+  '/v1/maintenance/bills/decide': async (h, s, b) => ok(200, { ...await h.maintenanceBills.decide(s, b), drawerUrl: procurementUrl + '/maintenance' }),
+  '/v1/maintenance/bills/release': async (h, s, b) => ok(200, { ...await h.maintenanceBills.release(s, b), drawerUrl: procurementUrl + '/maintenance' }),
+  '/v1/maintenance/reworks': async (h, s, b) => { const r = await h.maintenanceBills.raiseRework(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: procurementUrl + '/maintenance' }); },
+  '/v1/maintenance/reworks/rectify': async (h, s, b) => ok(200, { ...await h.maintenanceBills.rectifyRework(s, b), drawerUrl: procurementUrl + '/maintenance' }),
+  '/v1/maintenance/reworks/accept': async (h, s, b) => ok(200, { ...await h.maintenanceBills.acceptRework(s, b), drawerUrl: procurementUrl + '/maintenance' }),
   // Temple asset register and maintenance (module 8)
   '/v1/assets/register': async (h, s, b) => { const r = await h.assets.register(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: assetUrl(r.asset.id) }); },
   '/v1/assets/custody': async (h, s, b) => { const r = await h.assets.assignCustody(s, b); return ok(200, { ...r, drawerUrl: assetUrl(r.asset.id) }); },
@@ -404,4 +461,4 @@ export const hospitalityRoutes: Record<string, Handler> = {
 };
 export { prasadaUrl };
 // CR rules (module 11) open in the Ministry ritual calendar, SN rules (module 12) in Ministry sanitation; HX rules in the pilot rules page.
-function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('TW-') ? ministryTenderRuleUrl(rule, jurisdiction) : rule.startsWith('JH-') ? ministryHeritageRuleUrl(rule, jurisdiction) : rule.startsWith('AM-') ? ministryAmenityRuleUrl(rule, jurisdiction) : rule.startsWith('OV-') ? ministryOversightRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }
+function ruleUrlOf(rule: string, jurisdiction?: string) { return rule.startsWith('CR-') ? ministryRuleUrl(rule, jurisdiction) : rule.startsWith('SN-') ? ministrySanitationRuleUrl(rule, jurisdiction) : rule.startsWith('FE-') ? ministryFestivalRuleUrl(rule, jurisdiction) : rule.startsWith('TW-') ? ministryTenderRuleUrl(rule, jurisdiction) : rule.startsWith('JH-') ? ministryHeritageRuleUrl(rule, jurisdiction) : rule.startsWith('AM-') ? ministryAmenityRuleUrl(rule, jurisdiction) : rule.startsWith('OV-') ? ministryOversightRuleUrl(rule, jurisdiction) : rule.startsWith('DS-') ? ministryDevoteeRuleUrl(rule, jurisdiction) : pilotRuleUrl(rule, jurisdiction); }

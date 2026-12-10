@@ -58,7 +58,8 @@ test('temple screens: board, tender panels, vendor, contract panels; every form 
 
 test('every form action in the tender and works drawers is a known route and every route is reachable by a form', async () => {
   const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('../src/tenders-pages.ts', import.meta.url), 'utf8');
+  // Pre-GCP batch 4: the market and controls drawers live in src/procurement-pages.ts.
+  const source = await readFile(new URL('../src/tenders-pages.ts', import.meta.url), 'utf8') + await readFile(new URL('../src/procurement-pages.ts', import.meta.url), 'utf8');
   const actions = [...new Set([...source.matchAll(/form\('(\/v1\/[^']+)'/g)].map(m => m[1]!))];
   assert.ok(actions.length >= 35, 'actions: ' + actions.length);
   for (const a of actions) assert.ok(Object.hasOwn(hospitalityRoutes, a) || a.startsWith('/v1/hospitality/'), 'unknown ' + a);

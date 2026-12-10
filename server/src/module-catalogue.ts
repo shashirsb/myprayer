@@ -44,6 +44,10 @@ export const moduleMeta: Record<HospitalityModule, Meta> = {
   goshala: { label: 'Goshala', does: 'Animals, feed, produce and sponsorships.', family: 'IN', setup: [['instAnimals', 'Animals']] },
   scholarships: { label: 'Scholarships', does: 'Schemes, applications and payouts.', family: 'IN', setup: [['instSchemes', 'Schemes']] },
   affiliates: { label: 'Affiliated institutions', does: 'Affiliated institutions and public cards.', family: 'IN', setup: [['instAffiliates', 'Affiliates']] },
+  // Gates added by pre-GCP batches 4 and 5 (merged after batch 7 was cut).
+  estate: { label: 'Temple property and leases', does: 'Properties, leases, auctions, rent demands and receipts.', family: 'LR', setup: [['properties', 'Properties']] },
+  procurement: { label: 'Procurement', does: 'Budget heads, indents, quotations, orders, invoices and payments.', family: 'PX', setup: [['procBudgets', 'Budget heads']] },
+  maintenance: { label: 'Maintenance contractor bills', does: 'Contractor bills for maintenance work orders, payout and warranty rework.', family: 'PX', setup: [] },
 };
 const isModule = (v: unknown): v is HospitalityModule => typeof v === 'string' && (hospitalityModules as readonly string[]).includes(v);
 const transitions: Record<string, string[]> = { not_requested: ['active'], active: ['suspended', 'retired'], suspended: ['active', 'retired'], retired: ['active'] };

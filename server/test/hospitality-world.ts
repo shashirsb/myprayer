@@ -9,7 +9,7 @@ import { harness } from './demo-harness.ts';
 export type T = 'a' | 'b';
 // 2027-01-10 10:00 IST.
 export const startAt = Date.parse('2027-01-10T04:30:00Z');
-export async function hospitalityWorld(options: { activate?: { accommodation?: T[]; prasada?: T[]; rituals?: T[]; sanitation?: T[]; governance?: T[]; festivals?: T[]; amenities?: T[]; heritage?: T[]; oversight?: T[]; tenders?: T[]; mantapa?: T[]; publications?: T[]; education?: T[]; goshala?: T[]; scholarships?: T[]; affiliates?: T[] }; startAt?: number } = {}) {
+export async function hospitalityWorld(options: { activate?: { accommodation?: T[]; prasada?: T[]; rituals?: T[]; sanitation?: T[]; governance?: T[]; festivals?: T[]; amenities?: T[]; heritage?: T[]; estate?: T[]; oversight?: T[]; tenders?: T[]; mantapa?: T[]; publications?: T[]; education?: T[]; goshala?: T[]; scholarships?: T[]; affiliates?: T[] }; startAt?: number } = {}) {
   const h = await harness({ startAt: options.startAt ?? startAt });
   const minute = () => h.advance(61_000);   // sign-in is throttled to 5 per login per minute
   const operator = await h.signIn(demoRegistryOperator, 'registry-operator@syn-state');
@@ -36,7 +36,7 @@ export async function hospitalityWorld(options: { activate?: { accommodation?: T
   const code = (t: T) => h.registryStore.temples.get(temple(t))!.registryCode;
   const today = istDay(h.clock());
   const day = (n: number) => addDays(today, n);
-  const setModule = async (t: T, module: 'accommodation' | 'prasada' | 'rituals' | 'sanitation' | 'governance' | 'festivals' | 'amenities' | 'heritage' | 'tenders' | 'oversight' | 'mantapa' | 'publications' | 'education' | 'goshala' | 'scholarships' | 'affiliates', state: string) => {
+  const setModule = async (t: T, module: 'accommodation' | 'prasada' | 'rituals' | 'sanitation' | 'governance' | 'festivals' | 'amenities' | 'heritage' | 'tenders' | 'oversight' | 'estate' | 'mantapa' | 'publications' | 'education' | 'goshala' | 'scholarships' | 'affiliates', state: string) => {
     const proposed = await h.request('/v1/hospitality/module/propose', operator, { temple: temple(t), module, state, reason: 'Synthetic module change' });
     assert.equal(proposed.status, 201, proposed.text);
     const decided = await h.request('/v1/hospitality/module/decide', approver, { change: proposed.json().change.id, decision: 'approve', reason: 'Synthetic approval' });
@@ -52,6 +52,7 @@ export async function hospitalityWorld(options: { activate?: { accommodation?: T
   for (const t of options.activate?.tenders ?? []) await setModule(t, 'tenders', 'active');
   for (const t of options.activate?.heritage ?? []) await setModule(t, 'heritage', 'active');
   for (const t of options.activate?.amenities ?? []) await setModule(t, 'amenities', 'active');
+  for (const t of options.activate?.estate ?? []) await setModule(t, 'estate', 'active');
   for (const m of ['mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates'] as const) for (const t of options.activate?.[m] ?? []) await setModule(t, m, 'active');
   let k = 0;
   const next = (prefix: string) => prefix + '-key-' + String(++k).padStart(6, '0');

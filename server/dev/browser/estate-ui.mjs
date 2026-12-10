@@ -105,7 +105,10 @@ try {
   });
 
   await check('Self-approval: a person who proposed a lease sees the block and is refused by the server', async () => {
-    await open(selfClerk, '/temple/estate/properties/' + (await getJson(selfClerk, '/v1/estate')).body.properties.find(p => p.status === 'vacant' && p.kind === 'hall').id);
+    // The seeded hall carries an open auction (batch 5), which blocks a direct lease; this step registers its own vacant hall.
+    const hall = await api(selfClerk, '/v1/estate/properties', { requestKey: 'prp-ui-self-hall-0001', reference: 'SYN-SY-UI-31', name: 'Synthetic community hall', kind: 'hall', location: 'West gate (synthetic)' });
+    assert.equal(hall.status, 201, JSON.stringify(hall.body));
+    await open(selfClerk, '/temple/estate/properties/' + hall.body.property.id);
     await selfClerk.waitForSelector(`${D} form[data-form="lease-propose"]`, { visible: true });
     await fill(selfClerk, 'lease-propose', { lesseeName: 'Synthetic Wedding Services', purpose: 'Weekend functions', rent: '9000', termMonths: '6' });
     await submitIn(selfClerk, 'lease-propose');

@@ -256,6 +256,16 @@ export function makeHospitalityPayments(store: HospitalityStore, access: FundAcc
       await store.record(event(op, 'allowed', place!, order!.id, { number: order!.number, outcome: body.outcome === 'failed' ? 'failed' : 'captured', simulator: true, target: redactText(order!.target) }));
       return this.callback(payload, signHospitalityCallback(options.paymentSecret, payload));
     },
+    // Development only (pre-GCP batch 6, M06-01): the public page's simulated checkout for an order the devotee holds (the caller has already
+    // matched the booking id and mobile number); signs and delivers a synthetic callback exactly like simulate().
+    async simulateOrder(orderId: string, outcome: 'captured' | 'failed') {
+      if (!options.simulator) throw new AccessError(404, 'not_found');
+      const order = await store.get('payments', orderId);
+      if (!order) throw new AccessError(404, 'not_found');
+      const payload = JSON.stringify({ eventId: 'hsim_' + randomUUID().replaceAll('-', ''), orderId: order.id, amountMinor: order.amountMinor, currency: 'INR', status: outcome,
+        providerRef: 'synpay_' + randomUUID().replaceAll('-', '').slice(0, 16), occurredAt: (options.clock ?? (() => new Date()))().toISOString() });
+      return this.callback(payload, signHospitalityCallback(options.paymentSecret, payload));
+    },
     sourceOf,
   };
 }

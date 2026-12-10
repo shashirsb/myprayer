@@ -34,6 +34,8 @@ export type Hold = {
     // "Image attachment required?" as in effect when the hold was made; the receipt keeps it (later catalogue changes do not apply).
     imageRequired?: boolean };
   createdBy: string; createdAt: string; expiresAt: string; closedAt?: string; closedBy?: string; closedReason?: string;
+  // M03-01 (pre-GCP batch 6): free entitlement places included in `quantity` (not charged: totalMinor = unit x (quantity - free)).
+  free?: { category: string; count: number }[];
 };
 export type HoldResult = { result: 'saved' } | { result: 'replay' | 'key_reused'; hold: Hold } | { result: 'sold_out' | 'slot_closed' | 'slot_started' | 'closed' | 'definition_closed' };
 // IST is UTC+05:30 with no daylight saving.

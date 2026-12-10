@@ -12,6 +12,7 @@ import { redactText } from './evidence.ts';
 import { Refusal, Retry, addDays, codePattern, daysBetween, hospitalityCore, keyPattern, maskName, maskPhone, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
+import type { TempleRecord } from './registry.ts';
 import { nightKey } from './hospitality-store.ts';
 import type { Facility, HistoryEntry, HospitalityStore, HospitalityTx, RoomBlock, RoomBooking, RoomType } from './hospitality-store.ts';
 import { istDay, shiftOf } from './settlement.ts';
@@ -92,7 +93,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
     });
   }
 
-  return {
+  const api = {
     core,
     availability,
 
@@ -196,6 +197,15 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
     async book(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'accommodation.booking.create');
       const { temple, place } = await ownTemple(op, [P.booking.write]);
+      return bookAs(op, temple, place, body);
+    },
+    // Pre-GCP batch 6 (M06-01): a devotee's own booking from the public page (src/public-stays.ts authorizes it and supplies an anonymous
+    // public actor). Same inventory, rates, limits and payment path as the front desk; a paid stay is always paid online.
+    bookPublic: (op: Operation, temple: TempleRecord, body: Record<string, unknown>) => bookAs(op, temple, { id: temple.id, jurisdiction: temple.jurisdiction }, body, true),
+  };
+  async function bookAs(op: Operation, temple: TempleRecord, place: { id: string; jurisdiction?: string }, body: Record<string, unknown>, pub = false) {
+      const event = (o: Operation, outcome: Parameters<typeof core.event>[1], pl: Parameters<typeof core.event>[2], record?: string, detail?: Parameters<typeof core.event>[4]) =>
+        ({ ...core.event(o, outcome, pl, record, detail), ...(pub ? { actorType: 'anonymous' as const } : {}) });
       const roomType = typeof body.roomType === 'string' && uuidPattern.test(body.roomType) ? await store.get('roomTypes', body.roomType) : null;
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : null;
       const today = istDay(op.at);
@@ -232,10 +242,10 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
         }
         const amountMinor = nightlyRates.reduce((s, n) => s + n.amountMinor, 0);
         // Online: the stay is held while the provider collects; offline: recorded at the counter now.
-        const online = rawPayment.mode === 'online';
+        const online = pub ? amountMinor > 0 : rawPayment.mode === 'online';
         if (online && !options.onlinePayments) throw new Refusal('online_payment_not_enabled', 409);
         if (online && !amountMinor) throw new Refusal('payment_not_expected', 400);
-        const payment = online ? null : core.parsePayment(body, A.paymentModes, amountMinor);
+        const payment = online ? null : core.parsePayment(pub ? {} : body, A.paymentModes, amountMinor);
         if (payment && 'invalid' in payment) throw new Refusal(payment.invalid, payment.invalid === 'charge_changed' ? 409 : 400, { field: payment.invalid, amountMinor });
         const fresh = (await tx.get('roomTypes', roomType!.id))!;
         // Same-day arrival: only rooms that can be checked into today can be sold for tonight (dirty, in inspection, not yet released,
@@ -276,7 +286,9 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
           ...(station ? { counter: station } : {}), shift: shiftOf(op.actor.assignment?.shift, now), businessDay: today, policy: policy.version }));
         return { booking, replayed: false };
       });
-    },
+  }
+  return {
+    ...api,
     async booking(session: string, id: string) {
       const op = await operation(session, 'accommodation.booking.read');
       const { booking, place } = await bookingIn(op, id, readPermissions, readAs(op));
@@ -416,7 +428,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const facilities = await store.find('facilities', { institution: temple.id }, 500);
       const grid = await availability(temple.id, types, start, 7, istDay(core.clock()));
       return { temple: { name: temple.name, registryCode: code }, from: start, roomTypes: await Promise.all(grid.map(async g => ({
-        name: g.roomType.name, facility: facilities.find(f => f.id === g.roomType.facilityId)?.name ?? '', maxGuests: g.roomType.maxGuests, charge: g.roomType.charge,
+        id: g.roomType.id, name: g.roomType.name, facility: facilities.find(f => f.id === g.roomType.facilityId)?.name ?? '', maxGuests: g.roomType.maxGuests, charge: g.roomType.charge,
         rateMinor: g.roomType.charge === 'paid' ? (await core.rateOn(store, g.roomType.id, start))?.amountMinor ?? null : 0,
         nights: g.nights.map(n => ({ date: n.date, available: n.available })) }))) };
     },

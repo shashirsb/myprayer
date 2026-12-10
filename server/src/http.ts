@@ -48,6 +48,7 @@ import { donationsPage, fundsLineagePage, hundiPage, hundiUrl, ministryFundsPage
 import { holdDrawer, holdUrl } from './booking-drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { hospitalityRoutes } from './hospitality-http.ts';
+import { devoteeMinistryPage, devoteePublicGet, devoteePublicPost, devoteeTemplePage } from './devotee-http.ts';
 import { extraJson, extraMinistryPage, extraPublicPage, extraPublicRead, extraTemplePage, extraTempleFile, extraUploads } from './extra-http.ts';
 import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponExtras } from './hospitality-ops-pages.ts';
 import { traceHospitality } from './prasada.ts';
@@ -60,6 +61,8 @@ import { estateMinistryPage, estateTemplePage } from './estate-pages.ts';
 import { grievancePolicy } from './grievance-policy.ts';
 import { grievanceMinistryPage, grievanceTemplePage, ministryGrievancesUrl } from './grievance-pages.ts';
 import { grievancePublicPage, publicCsp } from './grievance-public.ts';
+import { estateReads } from './estate-http.ts';
+import { batch5PublicPage, supportPublicPath, supportPublicPost, supportReads } from './grievance-support-http.ts';
 import { ritualsPolicy } from './rituals-policy.ts';
 import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
@@ -76,6 +79,7 @@ import { oversightMinistryPage, oversightTemplePage } from './oversight-pages.ts
 import { flagQueryKeys } from './oversight-views.ts';
 import { tendersPolicy } from './tenders-policy.ts';
 import { tendersMinistryPage, tendersTemplePage } from './tenders-pages.ts';
+import { procurementTemplePage, tenderMarketTemplePage } from './procurement-pages.ts';
 import { heritagePolicy } from './heritage-policy.ts';
 import { heritageMinistryPage, heritageTemplePage } from './heritage-pages.ts';
 import { festivalMinistryPage, festivalTemplePage, ministryFestivalsUrl } from './festival-pages.ts';
@@ -222,6 +226,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const has = (...permissions: string[]) => permissions.some(p => active.permissions.includes(p));
     const caps: TempleCaps = {
       catalogue: !!ticketing && groups.has('tariff'), addItem: has('tariff.propose'), statewide: !!offerings && !!ticketing && groups.has('tariff'),
+      // Pre-GCP batch 6: devotee services hub (ticketing, accommodation, prasada, amenities and fund roles; each page's service decides).
+      devotee: !!hospitality && has('ticket.issue', 'ticket.lookup', 'slot.configure', 'tariff.read', 'tariff.approve', 'policy.approve', 'room.booking.read', 'meal.shift.read', 'donation.receipt.issue', 'finance.reconcile', 'catalogue.offering.submit', 'temple.operations.read', 'support.request.read'),
       registry: !!registry && groups.has('tariff'), counter: !!bookings && groups.has('ticket'), tills: !!hospitality && has('ticket.issue', 'staff.session.end', 'finance.reconcile', 'adjustment.approve'), reprints: !!printing && has('ticket.reprint.approve'),
       gate: !!admission && groups.has('admission') && await admission.isGate(session),
       exceptions: !!admission && has('admission.exception.approve', 'admission.exception.record'),
@@ -302,6 +308,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       heritage: !!hospitality?.heritage && active.permissions.some(p => [...heritagePolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       amenities: !!hospitality && active.permissions.some(p => [...amenityPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
       institutions: !!hospitality && active.permissions.some(p => [...institutionalPolicy.permissions.ministry, 'registry.propose', 'registry.approve'].includes(p)),
+      // Pre-GCP batch 6: devotee services (offering revisions for catalogue reviewers; DS rules for registry operators and approvers).
+      devotee: !!hospitality && active.permissions.some(p => ['catalogue.offering.review', 'registry.propose', 'registry.approve', 'oversight.state.read', 'oversight.jurisdiction.read'].includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
@@ -360,6 +368,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
         return res.end(page);
       }
+      // Pre-GCP batch 5 public pages: rent receipt verification (M09-03) and devotee support pages (M10). Each service evidences its reads.
+      if (req.method === 'GET' && hospitality) {
+        const page = await batch5PublicPage(hospitality, path ?? '', new URLSearchParams(req.url?.split('?')[1]));
+        if (page) {
+          res.writeHead(page.status, { 'content-type': page.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
+          return res.end(page.body);
+        }
+      }
       // Devotee SMS unsubscribe page (SH-03, public): static; the token stays in the link's fragment and is posted only on the devotee's press.
       if (req.method === 'GET' && hospitality && path === '/unsubscribe') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
@@ -368,7 +384,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           + 'Your number will be removed from our records for these messages.</p><button type="button" data-unsubscribe>Stop messages</button><p role="status" data-unsubscribe-status></p></main>'
           + '<script src="/public/unsubscribe.js"></script></body></html>');
       }
-      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css' || path === '/public/unsubscribe.js')) {
+      // Pre-GCP batch 6: public devotee pages (tickets, giving, stays and meals, amenity pre-booking, call-out display) and their JSON reads.
+      if (req.method === 'GET' && hospitality && (path?.startsWith('/temples/') || path?.startsWith('/v1/public/temples/'))) {
+        const r = await devoteePublicGet(hospitality, path!, new URLSearchParams(req.url?.split('?')[1]));
+        if (r?.html) {
+          res.writeHead(r.status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': publicCsp });
+          return res.end(r.html);
+        }
+        if (r) return respond(res, r.status, r.json ?? {});
+      }
+      if (req.method === 'GET' && (path === '/public/grievance.js' || path === '/public/grievance.css' || path === '/public/unsubscribe.js' || path === '/public/devotee.js' || path === '/public/devotee.css')) {
         const content = await readFile(new URL('../assets/public/' + path.slice('/public/'.length), import.meta.url));
         res.writeHead(200, { 'content-type': (path.endsWith('.js') ? 'text/javascript' : 'text/css') + '; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
         return res.end(content);
@@ -472,6 +497,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox" });
         return res.end(image.body);
       }
+      // M06-02: a guest document picture, once, for the person who stated a reason (the service authorizes, checks the grant and audits).
+      if (req.method === 'GET' && hospitality && /^\/temple\/devotee\/guest-documents\/[^/]+\/image$/.test(path ?? '')) {
+        const image = await hospitality.guestDocuments.image(session, decodeURIComponent(path!.split('/')[4]), new URLSearchParams(req.url?.split('?')[1]).get('grant'));
+        res.writeHead(200, { 'content-type': image.contentType, 'content-length': image.body.length, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
+          'content-disposition': 'inline', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox", 'referrer-policy': 'no-referrer' });
+        return res.end(image.body);
+      }
       // Sanitation evidence photos (private; the service authorizes and audits each read: temple readers, the round's cleaner, the action owner).
       if (req.method === 'GET' && hospitality && /^\/temple\/sanitation\/evidence\/[^/]+$/.test(path ?? '')) {
         const image = await hospitality.sanitation.readEvidence(session, decodeURIComponent(path!.split('/')[4]));
@@ -549,6 +581,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // Cashiers (ticket.issue) get the counter board; other counter roles keep the hold lookup.
           if (slots && active.permissions.includes('ticket.issue')) return page(counterPage(name, await slots.counterBoard(session), true));
           return page(counterPanel(name));
+        }
+        // Pre-GCP batch 6: devotee services pages (the services authorize and evidence each read).
+        if (a === 'devotee' && !d) {
+          if (!hospitality || !caps.devotee) return notFound();
+          const panel = await devoteeTemplePage(hospitality, session, name, b, c, query);
+          return panel ? page(panel, undefined, b === 'guest-documents' && !c ? ['/staff/receipt-image.js'] : undefined) : notFound();
         }
         // M04-02: counter cash tills of an IST day (JSON at /v1/ticketing/tills?day=).
         if (a === 'counter' && b === 'tills' && !c) {
@@ -682,7 +720,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         // ---- Accommodation and prasada pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
         if (hospitality && a === 'grievances' && caps.grievances && !d) {
-          const routed = await grievanceTemplePage(hospitality.grievances, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          const routed = await grievanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
@@ -714,6 +752,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        // Pre-GCP batch 4: procurement board, tender market and e-procurement controls (src/procurement-pages.ts).
+        if (hospitality && a === 'procurement' && (caps.stores || caps.tenders) && !d) {
+          const routed = await procurementTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
+        if (hospitality && a === 'tender-market' && caps.tenders && !d) {
+          const routed = await tenderMarketTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (hospitality && a === 'tenders' && caps.tenders) {
           const routed = await tendersTemplePage(hospitality, session, name, [b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)));
           if (!routed) return notFound();
@@ -740,7 +789,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer, routed.scripts);
         }
         if (hospitality && a === 'estate' && caps.estate && !d) {
-          const routed = await estateTemplePage(hospitality.estate, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          const routed = await estateTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
@@ -870,6 +919,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             change: b === 'changes' ? await registry.pendingOnboarding(session, decodeURIComponent(c)) : undefined,
           });
           return rendered ? page(rendered) : notFound();
+        }
+        // Pre-GCP batch 6: devotee services pages (offering revisions and re-reviews, DS rules); the services authorize and evidence.
+        if (a === 'devotee' && !d) {
+          if (!hospitality || !caps.devotee) return notFound();
+          const panel = await devoteeMinistryPage(hospitality, session, b, c, query);
+          return panel ? page(panel) : notFound();
         }
         if (a === 'catalogue' && !d) {
           if (!offerings || !caps.catalogue) return notFound();
@@ -1197,6 +1252,19 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (path === '/v1/ministry/grievances') return respond(res, 200, await hospitality.grievances.ministryView(session));
         return respond(res, 200, await hospitality.grievances.ministryCase(session, q.get('id') ?? ''));
       }
+      // Pre-GCP batch 5: module 9 lease lifecycle and revenue office, module 10 devotee support reads (src/estate-http.ts, src/grievance-support-http.ts).
+      if (req.method === 'GET' && hospitality && (path?.startsWith('/v1/estate/') || path?.startsWith('/v1/grievances/support'))) {
+        const q = new URLSearchParams(req.url?.split('?')[1]);
+        const v = await estateReads(hospitality, session, path!, q) ?? await supportReads(hospitality, session, path!, q);
+        if (v && '__file' in v) {
+          // Attachments and approved exports: served as a download, never rendered by the browser.
+          const f = (v as { __file: { name: string; contentType: string; content: Buffer } }).__file;
+          res.writeHead(200, { 'Content-Type': f.contentType, 'Content-Length': f.content.length, 'Content-Disposition': `attachment; filename="${f.name.replace(/[^A-Za-z0-9._-]/g, '_')}"`,
+            'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cache-Control': 'no-store' });
+          return res.end(f.content);
+        }
+        if (v) return respond(res, 200, v);
+      }
       if (req.method === 'GET' && hospitality && (path === '/v1/estate' || path === '/v1/estate/property' || path === '/v1/estate/lease' || path === '/v1/estate/demand'
         || path === '/v1/estate/reconciliation' || path === '/v1/ministry/estate' || path === '/v1/ministry/estate/temple')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
@@ -1223,6 +1291,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return respond(res, 200, await hospitality.assets.ministryTemple(session, q.get('temple') ?? ''));
       }
       // Procurement and stores JSON reads (the service authorizes and scopes: own temple, or the Ministry assignment's scope).
+      // Pre-GCP batch 4: procurement board and one order with its lineage.
+      if (req.method === 'GET' && hospitality && (path === '/v1/procurement' || path === '/v1/procurement/order' || path === '/v1/procurement/market' || path === '/v1/procurement/tender-controls' || path === '/v1/maintenance/bills')) {
+        const q = new URL(req.url ?? '/', 'http://localhost').searchParams;
+        if (path === '/v1/procurement') return respond(res, 200, await hospitality.procurement.overview(session));
+        if (path === '/v1/procurement/market') return respond(res, 200, await hospitality.tenderMarket.view(session));
+        if (path === '/v1/maintenance/bills') return respond(res, 200, await hospitality.maintenanceBills.view(session));
+        if (path === '/v1/procurement/tender-controls') return respond(res, 200, await hospitality.tenderControls.view(session, q.get('tender') ?? ''));
+        return respond(res, 200, await hospitality.procurement.order(session, q.get('id') ?? ''));
+      }
       if (req.method === 'GET' && hospitality && (path === '/v1/stores' || path === '/v1/stores/lineage' || path === '/v1/ministry/stores')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
         if (path === '/v1/stores') return respond(res, 200, await hospitality.stores.overview(session));
@@ -1331,12 +1408,24 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const r = await hospitality.notices.unsubscribe(body.token);
         return respond(res, r.withdrawn ? 200 : r.reason === 'invalid_link' ? 404 : 409, r);
       }
+      // Pre-GCP batch 5 public devotee support (M10): OTP status, attachments, appeals, feedback; abuse controls see a keyed hash of the address.
+      if (req.method === 'POST' && hospitality && supportPublicPath(path ?? '')) {
+        const r = await supportPublicPost(hospitality, path!, await json(req, 900_000), { address: req.socket?.remoteAddress ?? '' });
+        return respond(res, r.status, r.body);
+      }
       if (req.method === 'POST' && hospitality && /^\/v1\/public\/temples\/[^/]+\/grievances(\/status)?$/.test(path ?? '')) {
         const code = decodeURIComponent(path!.split('/')[4]);
         const body = await json(req, 8192);
         if (path!.endsWith('/status')) return respond(res, 200, await hospitality.grievances.statusCheck(code, body));
+        // M10-02 abuse controls (GR-15): per-source hourly limit, duplicate window and blocked sources, before the case is created.
+        await hospitality.support.guardPublicIntake(code, body, { address: req.socket?.remoteAddress ?? '' });
         const result = await hospitality.grievances.submitPublic(code, body);
         return respond(res, result.replayed ? 200 : 201, result);
+      }
+      // Pre-GCP batch 6: public devotee actions (anonymous, same portal origin, JSON only; each service evidences under public:online).
+      if (req.method === 'POST' && hospitality && path?.startsWith('/v1/public/temples/')) {
+        const r = await devoteePublicPost(hospitality, path, await json(req, 8192));
+        if (r) return respond(res, r.status, r.body);
       }
       if (path !== '/v1/sign-out') access.assertAvailable();
       // Local development only: script the SMS and payout simulators and deliver a provider receipt. Absent from production.
@@ -1708,6 +1797,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const params = new URL(req.url ?? '', 'http://local').searchParams;
           const result = await hospitality.assets.attachEvidence(session, { asset: params.get('asset'), workOrder: params.get('workOrder'), purpose: params.get('purpose') }, declared, Buffer.concat(chunks));
           return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: result.workOrderId ? workOrderUrl(result.workOrderId) : assetUrl(result.assetId) });
+        }
+        case '/v1/accommodation/guest-documents': {
+          // M06-02: raw guest document picture for a booking, read up to the size limit plus one byte.
+          if (!hospitality) throw new AccessError(404, 'not_found');
+          const declared = req.headers['content-type']?.split(';')[0].trim().toLowerCase() ?? '';
+          const chunks: Buffer[] = [];
+          let length = 0;
+          const cap = 8 * 1024 * 1024 + 1;
+          for await (const chunk of req as AsyncIterable<Buffer>) {
+            const room = cap - length;
+            if (room <= 0) break;
+            chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+            length += Math.min(chunk.length, room);
+          }
+          const params = new URL(req.url ?? '', 'http://local').searchParams;
+          const result = await hospitality.guestDocuments.attach(session, { booking: params.get('booking'), docType: params.get('docType'), sample: params.get('sample') }, declared, Buffer.concat(chunks));
+          return respond(res, result.replayed ? 200 : 201, { ...result, drawerUrl: '/temple/devotee/guest-documents/' + result.document.id });
         }
         case '/v1/sanitation/evidence': {
           // Raw evidence photo body for a sanitation step (completion, inspection, reinspection or a corrective action), up to the limit plus one byte.

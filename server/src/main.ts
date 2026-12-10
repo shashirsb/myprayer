@@ -109,9 +109,12 @@ async function launch() {
     const simulator = process.env.MYPRAYER_PAYMENT_SIMULATOR === 'on';
     if (simulator && mode === 'production') throw new Error('Payment simulator is not allowed in production');
     const bookingStore = process.env.MYPRAYER_QR_SECRET && process.env.MYPRAYER_PAYMENT_SECRET ? await mongoBookings(database, evidence) : undefined;
+    const tillLink: { cashTill?: (institution: string, counter: string, personId: string, at: Date) => Promise<{ required: boolean; till: string | null }> } = {};
     const bookings = bookingStore
       ? makeBookings(bookingStore, slotStore, registryStore, access,
-        { qrSecret: process.env.MYPRAYER_QR_SECRET!, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET!, simulator })
+        { qrSecret: process.env.MYPRAYER_QR_SECRET!, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET!, simulator,
+          // M04-02 (batch 3): cash into the cashier's open till where the counter_till policy requires it (hospitality is built below).
+          tills: { cashTill: (institution, counter, personId, at) => tillLink.cashTill ? tillLink.cashTill(institution, counter, personId, at) : Promise.resolve({ required: false, till: null }) } })
       : undefined;
     // Printing needs a printer adapter. Only the local test printer exists; it is refused in production and off unless asked for.
     if (process.env.MYPRAYER_TEST_PRINTER === 'local' && mode === 'production') throw new Error('The local test printer is not allowed in production');
@@ -142,8 +145,10 @@ async function launch() {
     // Receipt images live only in private S3-compatible object storage (MYPRAYER_OBJECT_STORE_*); without it attaching is refused.
     const objectConfig = s3ConfigFromEnv(process.env, mode === 'development');
     const images = objectConfig ? s3ObjectStore(objectConfig) : undefined;
+    // M04-01: the ticket template comes from the hospitality services, built below (late-bound link).
+    const templateLink: { active?: (institution: string, kind: 'ticket') => Promise<{ header: string[]; footer: string[]; label: string } | null> } = {};
     const printing = bookings ? makePrinting(await mongoPrinting(database, evidence), registryStore, access, devices,
-      printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter, images }) : undefined;
+      printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter, { qrSecret: process.env.MYPRAYER_QR_SECRET!, testPrinter, images, templates: templateLink }) : undefined;
     // Unreferenced receipt-image objects (replaced, or uploads whose reference was never written) are deleted by a periodic sweep.
     if (printing && images) setInterval(() => { void printing.sweepImageObjects().catch(() => console.error('image_sweep_failed')); }, 60_000).unref();
     // Fund collection (docs/modules/fund-collection.md) runs on pilot-default policy that awaits departmental confirmation. It is wired only
@@ -196,7 +201,15 @@ async function launch() {
       // Module 11: the ritual calendar reads the temple's seva catalogue (and adopted statewide definitions); it never writes it.
       catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) }, ritualBookings,
       // M04-02: ticket-counter tills (writes refused in production until a counter_till policy version is signed off).
-      tillPolicies: policies, ...(refundStore ? { ticketLedger: (institution: string, from: string, to: string) => refundStore.ledger(institution, from, to) } : {}) }) : undefined;
+      tillPolicies: policies, ...(refundStore ? { ticketLedger: (institution: string, from: string, to: string) => refundStore.ledger(institution, from, to) } : {}),
+      catalogueWrite: ticketingStore,
+      // Pre-GCP batch 6 (M03-01/03/04): public and assisted booking, closures and waitlists over the same slot inventory (only where bookings exist).
+      // Pre-GCP batch 6 (M05-01): online gifts issue fund-collection receipts (only where fund collection is enabled).
+      ...(funds ? { giving: { funds: (id: string) => funds.donations.core.policy(id)?.funds ?? [], moduleActive: async (id: string) => (await funds.donations.module(id)).state === 'active',
+        issue: (input: Parameters<typeof funds.donations.issueSystemDonation>[0], evidence: Parameters<typeof funds.donations.issueSystemDonation>[1]) => funds.donations.issueSystemDonation(input, evidence) } } : {}),
+      ...(bookings && bookingStore ? { tickets: { slots: slotStore, expireDue: (filter: { slotId?: string }) => slots.expireDue(filter), items: ticketingStore, definition: (id: string) => offeringStore.definition(id), bookings, bookingStore, ...(refunds ? { refunds } : {}) } } : {}) }) : undefined;
+    if (hospitality) templateLink.active = (institution, kind) => hospitality.receiptTemplates.active(institution, kind);
+    if (hospitality) tillLink.cashTill = (institution, counter, personId, at) => hospitality.tills.cashTill(institution, counter, personId, at);
     if (hospitality) setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,

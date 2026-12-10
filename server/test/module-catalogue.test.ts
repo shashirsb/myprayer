@@ -8,6 +8,7 @@ import { demoLogin, demoRegistryApprover, demoRegistryOperator } from '../dev/de
 import { hospitalityWorld } from './hospitality-world.ts';
 import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { addDays } from '../src/hospitality-core.ts';
+import { hospitalityModules } from '../src/hospitality-store.ts';
 
 async function world() {
   const w = await hospitalityWorld({ activate: { accommodation: ['a'], prasada: [] } });
@@ -35,7 +36,7 @@ async function world() {
 test('M02-01: the executive officer sees every module with dependencies, setup, rules, commitments and a preview, requests one, and the Ministry forwards it', async () => {
   const g = await world(), { w, h } = g;
   const cat = await w.ok(h.request('/v1/modules/catalogue', g.eoA), 200);
-  assert.equal(cat.viewer, 'temple'); assert.equal(cat.modules.length, 17);
+  assert.equal(cat.viewer, 'temple'); assert.equal(cat.modules.length, hospitalityModules.length); assert.equal(hospitalityModules.length, 20);
   const acc = cat.modules.find((m: { module: string }) => m.module === 'accommodation'), fest = cat.modules.find((m: { module: string }) => m.module === 'festivals');
   assert.equal(acc.state, 'active'); assert.deepEqual(acc.next, ['suspended', 'retired']);
   assert.equal(fest.state, 'not_requested');
