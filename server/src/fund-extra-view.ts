@@ -251,8 +251,10 @@ export function valuableDrawer(view: Awaited<ReturnType<FundValuables['item']>>)
 const alertLabel: Record<FundAlert['source']['kind'], string> = { remittance_variance: 'Donation remittance variance', seal_discrepancy: 'Hundi seal discrepancy', witness_dispute: 'Hundi witness dispute',
   hundi_remittance_variance: 'Hundi deposit variance', valuable_missing: 'Valuable missing at verification' };
 export function alertsSection(alerts: FundAlert[], canAcknowledge: boolean) {
-  if (!alerts.length) return section('Alerts', '<p class="empty" data-alerts-empty>No open variance or exception alerts.</p>');
-  return section('Alerts', `<ul class="links" data-fund-alerts>${alerts.map(a => `<li data-alert="${e(a.id)}" data-alert-level="${a.level}" data-alert-status="${a.status}"><strong>${e(alertLabel[a.source.kind])}</strong> · ${e(a.source.ref)}` +
+  // Pre-GCP batch 10 (M05-02): the notice inbox and delivery log of these alerts.
+  const notices = '<p><a href="/temple/notices/funds" data-fund-notices-link>Alert notices and delivery log</a></p>';
+  if (!alerts.length) return section('Alerts', notices + '<p class="empty" data-alerts-empty>No open variance or exception alerts.</p>');
+  return section('Alerts', notices + `<ul class="links" data-fund-alerts>${alerts.map(a => `<li data-alert="${e(a.id)}" data-alert-level="${a.level}" data-alert-status="${a.status}"><strong>${e(alertLabel[a.source.kind])}</strong> · ${e(a.source.ref)}` +
     `${a.amountMinor !== undefined ? ' · ' + rupees(a.amountMinor) : ''} · ${a.level === 'ministry' ? chip('Escalated to Ministry', 'danger') : chip('Temple reviewer', 'warn')} · ${e(a.status)} · raised ${e(ist(a.raisedAt))}` +
     `${a.acknowledged ? ' · acknowledged by ' + e(a.acknowledged.by) + ': ' + e(a.acknowledged.note) : ''}` +
     (a.status === 'open' && canAcknowledge ? form('/v1/funds/alerts/acknowledge', 'alert-acknowledge', hidden('alert', a.id) + '<label>Note <input name="note" minlength="5" maxlength="300" required></label>', 'Acknowledge', true) : '') + '</li>').join('')}</ul>` +

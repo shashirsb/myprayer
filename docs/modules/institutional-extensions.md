@@ -1,12 +1,13 @@
 # Institutional Extensions (Module 19)
 
 Branch `institutional-extensions`, built locally from `main` (merged with Module 14 at b37a00b). Local only: synthetic fixtures, simulated integrations
-(scholarship payout rail, link checker), no live payment rails, no storage of media files, no outbound messages. Nothing here claims departmental
+(scholarship payout rail, link checker, SMS simulator), no live payment rails, no live outbound messages; media files only in private
+local/test object storage (Pre-GCP Batch 10). Nothing here claims departmental
 approval. (Numbering: Government Oversight is Module 18, built on another branch; this module is independent of it.)
 
 Six opt-in capabilities per temple, each its own key on the existing hospitality module gate (two-person Ministry activation, strict gate for writes,
 `<capability>_module_not_active`): `mantapa`, `publications`, `education`, `goshala`, `scholarships`, `affiliates`. Fourteen departmental rules,
-**IN-1 … IN-14**, live in `server/src/institutional-policy.ts` and are decided through the Ministry pilot-rule path (family IN: propose, review, decide
+**IN-1 … IN-16**, live in `server/src/institutional-policy.ts` and are decided through the Ministry pilot-rule path (family IN: propose, review, decide
 by a third person with an authority instrument). A decision recorded by synthetic accounts is labelled `approved-synthetic-fixture` and is never
 production eligible. In production the capability activation and every write are refused (`institutional_rules_pending`) until each rule has a
 non-synthetic approved version for the temple's district. Demo defaults are never production policy.
@@ -38,6 +39,16 @@ non-synthetic approved version for the temple's district. Demo defaults are neve
    the retention period (numbers, counts and amounts stay).
 10. **Ministry oversight** (IN-14): `/ministry/institutions`, `/v1/ministry/institutions*`: capability state and aggregate counts and amounts per temple in
     the reviewer's jurisdiction, never names, contacts or text; enablement by two Ministry people; the IN rules page.
+11. **Notices** (IN-15, Pre-GCP Batch 10): the sweep queues staff notices (in-app, optional SMS simulator) for proposals waiting on another
+    person (halls, tariffs, schemes, certificates, verified applications, awards to disburse), card drafts and automatic withdrawals,
+    goshala deaths and transfers out, affiliate reviews falling due and lapsing media rights; the initiator is never notified. Devotees get
+    SMS updates (programme confirmed, rescheduled, cancelled, refund; application decided; disbursement; certificate issued) only with
+    recorded consent from the booking, enrolment or application form, rechecked at delivery, with an unsubscribe link. Page
+    `/temple/notices/institutions`. Code `src/institutional-notices.ts`, `src/institutional-consent.ts`.
+12. **Media files** (IN-16, Pre-GCP Batch 10): a draft publication's file (PDF, JPEG, PNG, MP4, MP3, signature-checked, 5 MB cap) is
+    uploaded from the publication drawer into private object storage under `institutional-media/v1/<uuid>.bin`, checksum and size
+    checked against the catalogue entry, version-fenced and replay-safe. Staff downloads are audited; the public can download only from a
+    published card, and only if IN-16 allows it. Withdrawn files are erased after the retention period. Code `src/institutional-media.ts`.
 
 Reused: temple module settings and the two-person gate, pilot-rule path, Module 11 blackout days, Module 13 festival plans, draft-then-independent
 publish pattern of festival notices, right drawer, audit lineage, evidence chain and outbox. No new roles or permissions.
@@ -54,7 +65,7 @@ publish pattern of festival notices, right drawer, audit lineage, evidence chain
 | Help desk | `support.request.route` | enrols students and records applications |
 | Ministry | `oversight.*`, `registry.propose/approve` | read only; enablement |
 
-## Open departmental decisions (IN-1 … IN-14)
+## Open departmental decisions (IN-1 … IN-16)
 
 | Rule | Subject | Decision needed from |
 |---|---|---|
@@ -68,10 +79,11 @@ publish pattern of festival notices, right drawer, audit lineage, evidence chain
 | IN-10, IN-11 | Affiliate kinds, review interval, who operates; clinical boundary (locked on) | Commissioner with Health and Family Welfare |
 | IN-12 | Independent publishing, public languages, republish on change | executive officer within limits |
 | IN-13, IN-14 | Retention periods; Ministry view | Commissioner |
+| IN-15 | Notice channels, staff and devotee notice kinds, retries, lookback | Commissioner |
+| IN-16 | Media storage on or off, public download, file types and size, retention after withdrawal | Commissioner |
 
 Other open points: whether "permitted media" also means filming or photography permits inside the temple (read here as rights-cleared publishable
-media); the chart of accounts (demo codes `…-DEMO`); the role mapping above; the live payout rail and storage for media files (not built); notifications
-(not built); whether a marriage may ever be listed with the family's consent (modelled as never).
+media); the chart of accounts (demo codes `…-DEMO`); the role mapping above; the live payout rail; production media storage and a live SMS provider (local simulators only); whether a marriage may ever be listed with the family's consent (modelled as never).
 
 ## Where things are
 

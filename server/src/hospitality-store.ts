@@ -447,7 +447,9 @@ export type RitualNotification = {
   occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
   // Module 12 (sanitation) shares this notification store and its delivery adapter: `module` marks its notifications (ritual ones have none),
   // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
-  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight' | 'amenities' | 'rituals' | 'grievances' | 'estate' | 'devotee'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight' | 'amenities' | 'rituals' | 'grievances' | 'estate' | 'devotee'
+    // Pre-GCP batch 10: fund variance notices (M05-02) and institutional extension notices (M19-02), derived by sweeps (src/fund-notices.ts, src/institutional-notices.ts).
+    | 'funds' | 'institutional'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
   // A devotee SMS (SH-03) names the consent it relies on; delivery checks it again just before sending and never sends after a withdrawal.
   consentKey?: string;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;

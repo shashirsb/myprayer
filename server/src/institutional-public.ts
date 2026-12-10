@@ -11,9 +11,9 @@ export async function institutionalPublicPage(h: HospitalityServices, code: stri
   if (!view) return null;
   const known = languageLabels.map(([k]) => k), lang = langParam && known.includes(langParam) ? langParam : (view.open ? view.languages[0] : 'en') ?? 'en';
   const body = !view.open ? '<p class="note" data-institutions-closed>Nothing has been published here yet.</p>'
-    : Object.entries(view.sections).map(([k, cards]) => `<section aria-labelledby="h-${e(k)}" data-public-section="${e(k)}"><h2 id="h-${e(k)}">${e(headings[k] ?? k)}</h2>${(cards as { number: string; texts: Record<string, { title: string; summary: string }>; link?: string }[]).map(c => {
+    : Object.entries(view.sections).map(([k, cards]) => `<section aria-labelledby="h-${e(k)}" data-public-section="${e(k)}"><h2 id="h-${e(k)}">${e(headings[k] ?? k)}</h2>${(cards as { number: string; texts: Record<string, { title: string; summary: string }>; link?: string; mediaUrl?: string; mediaType?: string; mediaBytes?: number }[]).map(c => {
       const t = c.texts[lang] ?? c.texts[view.languages[0]] ?? Object.values(c.texts)[0];
-      return `<article data-public-card="${e(c.number)}"><h3>${e(t?.title)}</h3><p>${e(t?.summary)}</p>${c.link ? `<p><a href="${e(c.link)}" rel="noopener noreferrer nofollow" data-public-link>Visit the institution's own site</a><br><small>Clinical and personal records are kept only in that institution's own system.</small></p>` : ''}</article>`;
+      return `<article data-public-card="${e(c.number)}"><h3>${e(t?.title)}</h3><p>${e(t?.summary)}</p>${c.link ? `<p><a href="${e(c.link)}" rel="noopener noreferrer nofollow" data-public-link>Visit the institution's own site</a><br><small>Clinical and personal records are kept only in that institution's own system.</small></p>` : ''}${c.mediaUrl ? `<p><a href="${e(c.mediaUrl)}" download data-public-media>Download (${e(c.mediaType ?? '')}, ${Math.max(1, Math.round((c.mediaBytes ?? 0) / 1024))} KB)</a></p>` : ''}</article>`;
     }).join('')}</section>`).join('');
   const base = '/temples/' + encodeURIComponent(view.temple.code) + '/institutions';
   const langs = view.open ? view.languages.map(l => `<a href="${e(base)}?lang=${e(l)}" lang="${e(l)}" data-switch-lang="${e(l)}">${e(languageLabels.find(([k]) => k === l)?.[1] ?? l)}</a>`).join(' · ') : '';

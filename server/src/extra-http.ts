@@ -11,6 +11,7 @@ import { automationUrl, governanceAutomationPage } from './governance-automation
 import { identityLifecyclePage, identityUrl } from './identity-lifecycle-pages.ts';
 import { disclosureUrl, packUrl, packsUrl, publicDisclosurePage } from './oversight-packs-pages.ts';
 import { ministryModulesPage, publicIdentityPage, templeModulesPage, ministryModulesUrl, templeModulesUrl } from './module-catalogue-pages.ts';
+import { batch10Json, batch10MinistryPage, batch10PublicRead, batch10Routes, batch10TemplePage, batch10TempleFile, batch10Uploads } from './batch10-http.ts';
 import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUrl, recordsUrl } from './heritage-records-pages.ts';
 
 type Body = Record<string, unknown>;
@@ -79,7 +80,8 @@ export const extraRoutes: Record<string, Handler> = {
   '/v1/temple-identity': async (h, s, b) => { const r = await h.templeIdentity.draft(s, withContent(b)); return ok(r.replayed || b.profile ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },
   '/v1/temple-identity/submit': async (h, s, b) => ok(200, { ...await h.templeIdentity.submit(s, b), drawerUrl: templeModulesUrl }),
   '/v1/temple-identity/decide': async (h, s, b) => { const r = await h.templeIdentity.decide(s, b); return ok(200, { ...r, drawerUrl: ministryModulesUrl + '?temple=' + encodeURIComponent(r.profile.institution) }); },
-  '/v1/temple-identity/rollback': async (h, s, b) => { const r = await h.templeIdentity.rollback(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },
+  '/v1/temple-identity/rollback': async (h, s, b) => { const r = await h.templeIdentity.rollback(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },  // Pre-GCP batch 10 (src/batch10-http.ts).
+  ...batch10Routes,
 };
 // The identity form sends its content as one JSON text field.
 function withContent(b: Body): Body {
@@ -89,7 +91,7 @@ function withContent(b: Body): Body {
 // Raw-body uploads (image or CSV), read by src/http.ts up to the image size limit.
 export const extraUploads: Record<string, Upload> = {
   '/v1/heritage/appraisals': async (h, s, q, t, d) => { const r = await records(h).attachAppraisal(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsItemUrl(r.appraisal.valuableId) }); },
-  '/v1/heritage/imports': async (h, s, q, t, d) => { const r = await records(h).stageImport(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsImportUrl(r.batch.id) }); },
+  '/v1/heritage/imports': async (h, s, q, t, d) => { const r = await records(h).stageImport(s, q, t, d); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: recordsImportUrl(r.batch.id) }); },  ...batch10Uploads,
 };
 
 // JSON reads. Undefined: not one of these paths.
@@ -106,7 +108,7 @@ export async function extraJson(h: HospitalityServices, session: string, path: s
   if (path === '/v1/modules/queue') return await h.moduleCatalogue.ministryQueue(session);
   if (path === '/v1/temple-identity') return await h.templeIdentity.versions(session, q.get('temple') ?? undefined);
   if (path === '/v1/heritage/archives/verify') return await records(h).verifyArchive(session, q.get('id'));
-  return undefined;
+  return batch10Json(h, session, path);
 }
 // Temple pages under /temple/<a>/<b>/<c>/<d>. Undefined: not one of these pages; null: not found.
 export async function extraTemplePage(h: HospitalityServices, session: string, name: string, [a, b, c, d]: (string | undefined)[]): Promise<Routed | undefined> {
@@ -118,10 +120,12 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
     if (c === 'tags' && d && d.endsWith('.svg')) return undefined;
     return assetLifecyclePage(h.assetLifecycle, session, name, [c, d]);
   }
-  return undefined;
+  return batch10TemplePage(h, session, [a, b, c, d]);
 }
 // Printable QR label (SVG) of one tag, for the custodian.
-export async function extraTempleFile(h: HospitalityServices, session: string, path: string): Promise<{ type: string; body: string | Buffer } | undefined> {
+export async function extraTempleFile(h: HospitalityServices, session: string, path: string): Promise<{ type: string; body: string | Buffer; disposition?: string } | undefined> {
+  const b10 = await batch10TempleFile(h, session, path);
+  if (b10) return b10;
   const ap = /^\/temple\/heritage-records\/appraisals\/([0-9a-f-]{36})\/image$/.exec(path);
   if (ap) { const img = await records(h).readAppraisal(session, ap[1]); return { type: img.contentType, body: img.body }; }
   const m = /^\/temple\/assets\/lifecycle\/tags\/([0-9a-f-]{36})\/label\.svg$/.exec(path);
@@ -134,7 +138,9 @@ export function extraPublicPage(path: string): string | undefined {
   return undefined;
 }
 // Public reads that look up one record (no session): a published oversight disclosure as a page or as JSON. Null: not found.
-export async function extraPublicRead(h: HospitalityServices, path: string, q: URLSearchParams = new URLSearchParams()): Promise<{ type: string; body: string } | null | undefined> {
+export async function extraPublicRead(h: HospitalityServices, path: string, q: URLSearchParams = new URLSearchParams()): Promise<{ type: string; body: string | Buffer; disposition?: string } | null | undefined> {
+  const b10 = await batch10PublicRead(h, path);
+  if (b10 !== undefined) return b10;
   const idPage = /^\/temple-identity\/([a-z0-9-]{3,64})$/.exec(path), idJson = /^\/v1\/public\/temple-identity\/([a-z0-9-]{3,64})$/.exec(path);
   if (idPage || idJson) {
     const p = await h.templeIdentity.publicProfile((idPage ?? idJson)![1]);
@@ -150,5 +156,5 @@ export async function extraPublicRead(h: HospitalityServices, path: string, q: U
 // Ministry pages under /ministry/<a>/<b>/<c>. Undefined: not one of these pages.
 export async function extraMinistryPage(h: HospitalityServices, session: string, [a, b]: (string | undefined)[], query: URLSearchParams): Promise<Routed | undefined> {
   if (a === 'modules' && !b) return ministryModulesPage(h.moduleCatalogue, h.templeIdentity, session, query);
-  return undefined;
+  return batch10MinistryPage(h, session, [a, b]);
 }

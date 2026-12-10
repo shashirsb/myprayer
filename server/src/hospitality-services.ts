@@ -76,6 +76,9 @@ import { makeContent } from './institutional-content.ts';
 import { makeEducation } from './institutional-education.ts';
 import { makeGoshala } from './institutional-goshala.ts';
 import { makeScholarships } from './institutional-scholarships.ts';
+import { makeInstitutionalNotices } from './institutional-notices.ts';
+import { makeInstitutionalMedia } from './institutional-media.ts';
+import { makeFundNotices } from './fund-notices.ts';
 import { makeSanitationContracts } from './sanitation-contracts.ts';
 import { makeSanitationSensors } from './sanitation-sensors.ts';
 import { makeSanitationStock } from './sanitation-stock.ts';
@@ -179,7 +182,12 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const festivalOps = makeFestivalOps(festival.ctx);
   const festivalReview = makeFestivalReview(festival.ctx);
   // Module 19: Institutional Extensions (kalyana mantapa, publications and media, religious education, goshala, scholarships, affiliated institutions, public cards).
-  const institutionalContext = makeInstitutionalContext(store, access, { ...base, payout: options.institutionalPayout, linkCheck: options.institutionalLinkCheck });
+  const institutionalContext = makeInstitutionalContext(store, access, { ...base, payout: options.institutionalPayout, linkCheck: options.institutionalLinkCheck,
+    notices: options.ritualDelivery ? notices : undefined });
+  // Pre-GCP batch 10 (M19-02): institutional notices (IN-15) and publication media files (IN-16); (M05-02) fund variance notices (FX-2) through the same outbox.
+  const institutionalNotices = makeInstitutionalNotices(institutionalContext, { notices: options.ritualDelivery ? notices : undefined, delivery: options.ritualDelivery, workforce: options.workforce });
+  const institutionalMedia = makeInstitutionalMedia(institutionalContext, options.images);
+  const fundNotices = options.heritageFunds ? makeFundNotices(store, access, { ...base, funds: options.heritageFunds, delivery: options.ritualDelivery, workforce: options.workforce }) : undefined;
   const institutional = makeInstitutional(institutionalContext);
   const mantapa = makeMantapa(institutionalContext), content = makeContent(institutionalContext), education = makeEducation(institutionalContext);
   const goshala = makeGoshala(institutionalContext), scholarships = makeScholarships(institutionalContext);
@@ -270,6 +278,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     tills: makeCounterTills(store, access, { ...base, policies: options.tillPolicies, ledger: options.ticketLedger }),
     // Module 19: Institutional Extensions.
     institutional, mantapa, content, education, goshala, scholarships,
+    // Pre-GCP batch 10: institutional notices and media files; fund variance notices (only where fund collection is wired).
+    institutionalNotices, institutionalMedia, fundNotices,
     // Module 18: government oversight.
     oversight, oversightViews, oversightExports, oversightPacks, moduleCatalogue, templeIdentity,
     // Module 16: Tenders, Contracts & Works.
@@ -292,6 +302,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const guestDocumentsErased = await guestDocuments.purgeDue();
       const grievanceContactsErased = await grievances.purgeDue();
       const supportWork = await support.sweep();   // pre-GCP batch 5: status SMS (queued before the ritual delivery below), escalation, retention
+      // Pre-GCP batch 10: notices are queued before the ritual sweep below delivers the outbox.
+      const batch10 = { fundNotices: fundNotices ? await fundNotices.sweep() : null, institutionalNotices: await institutionalNotices.sweep(), institutionalMedia: await institutionalMedia.sweep() };
       const ritualWork = await rituals.sweep();
       const sanitationWork = await sanitation.sweep();
       const sanitationPayouts = await sanitationContracts.sweep();
@@ -303,7 +315,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const heritageWork = heritageOps ? { ...await heritageOps.sweep(), records: heritageRecords ? await heritageRecords.sweep() : null } : null;
       const devoteeWork = options.tickets ? { tickets: await publicTickets.sweep(), closures: await ticketClosures.sweep(), waitlist: await ticketWaitlist.sweep(), giving: await onlineGiving.sweep() } : null;
       const staysWork = await publicStays.sweep();
-      return { support: supportWork, devotee: devoteeWork, stays: staysWork, guestDocumentsErased, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork };
+      return { support: supportWork, devotee: devoteeWork, stays: staysWork, guestDocumentsErased, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork, batch10 };
     },
   };
 }

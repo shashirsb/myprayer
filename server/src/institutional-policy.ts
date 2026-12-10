@@ -35,6 +35,13 @@ export const sponsorModeLabels: [string, string][] = [['cash', 'Cash at the temp
 export const payeeLabels: [string, string][] = [['institution', 'The school or college'], ['applicant', 'The applicant or guardian']];
 export const disburseLabels: [string, string][] = [['bank-transfer', 'Bank transfer (simulated)'], ['cheque', 'Cheque (reference recorded)']];
 export const affiliateKindLabels: [string, string][] = [['hospital', 'Hospital'], ['dispensary', 'Dispensary or clinic'], ['charity', 'Charitable trust'], ['school', 'School or vidyapeetha'], ['other', 'Other']];
+// Notices (IN-15, pre-GCP batch 10): staff notices of pending work and devotee SMS (with recorded consent) about their own booking, application or certificate.
+export const noticeChannelLabels: [string, string][] = [['in-app', 'In-app inbox'], ['sms', 'SMS (local simulator only in this build)']];
+export const staffNoticeLabels: [string, string][] = [['hall_proposed', 'A hall or tariff awaits approval'], ['scheme_proposed', 'A scholarship scheme awaits approval'], ['card_draft', 'A public card awaits publishing'],
+  ['certificate_proposed', 'A course certificate awaits a decision'], ['animal_event', 'A goshala death or transfer awaits confirmation'], ['application_verified', 'A verified application awaits an award decision'],
+  ['award_disburse', 'An award awaits disbursement'], ['affiliate_review', 'An affiliated institution is due for review'], ['rights_lapsing', 'A media permission is about to lapse'], ['card_withdrawn', 'A public card was withdrawn automatically']];
+export const devoteeNoticeLabels: [string, string][] = [['programme_confirmed', 'Programme booking confirmed'], ['programme_rescheduled', 'Programme rescheduled'], ['programme_cancelled', 'Programme cancelled (with any refund due)'],
+  ['programme_refund', 'Refund paid'], ['application_decided', 'Scholarship application decided'], ['disbursement', 'Scholarship disbursed'], ['certificate_issued', 'Course certificate issued']];
 export const operatedByLabels: [string, string][] = [['temple', 'Operated by this temple'], ['trust', 'Operated by the temple\'s trust'], ['partner', 'Independent partner']];
 
 export type InstitutionalSettings = {
@@ -52,6 +59,8 @@ export type InstitutionalSettings = {
   publishIndependent: boolean; publicLanguages: string[]; republishOnChange: boolean; publicPages: boolean;                                                                                              // IN-12
   contactRetentionDays: number; ministryShowsNames: boolean;                                                                                                                                              // IN-13
   ministryWindowDays: number;                                                                                                                                                                             // IN-14
+  noticeChannels: string[]; staffNoticeEvents: string[]; devoteeNoticeEvents: string[]; noticeLookbackHours: number; rightsWarnDays: number; reviewWarnDays: number;                                   // IN-15
+  mediaStorage: boolean; publicMediaDownload: boolean; mediaRetentionDays: number;                                                                                                                       // IN-16
 };
 type Spec = { label: string } & ({ type: 'int'; min: number; max: number } | { type: 'bool'; locked?: true } | { type: 'list'; options: [string, string][]; minItems: number });
 export type InstitutionalRule = { id: string; title: string; rule: string; rationale: string; approver: string; capability: Capability | 'all'; parameters: Partial<Record<keyof InstitutionalSettings, Spec>> };
@@ -72,6 +81,8 @@ export const institutionalDefaults: InstitutionalSettings = {
   publishIndependent: true, publicLanguages: ['kn', 'en'], republishOnChange: true, publicPages: true,
   contactRetentionDays: 365, ministryShowsNames: false,
   ministryWindowDays: 90,
+  noticeChannels: ['in-app', 'sms'], staffNoticeEvents: ids(staffNoticeLabels), devoteeNoticeEvents: ids(devoteeNoticeLabels), noticeLookbackHours: 72, rightsWarnDays: 30, reviewWarnDays: 14,
+  mediaStorage: true, publicMediaDownload: true, mediaRetentionDays: 365,
 };
 
 const commissioner = 'Commissioner, Hindu Religious Institutions and Charitable Endowments (or the officer the department names)';
@@ -147,6 +158,15 @@ export const institutionalRules: InstitutionalRule[] = [
     rule: 'Ministry readers see, for temples in their state or district only, which capabilities are active and aggregate counts and amounts (bookings and hall use, publications published, courses and enrolments, animals by status, scheme budget committed and disbursed, affiliated institutions overdue for review) in a window around today. They see no personal details; a record outside their scope is refused.',
     rationale: 'Oversight needs volumes and exceptions, not personal data.',
     parameters: { ministryWindowDays: n('Window around today (days)', 7, 365) } },
+  { id: 'IN-15', title: 'Notices to staff and devotees', capability: 'all', approver: commissioner,
+    rule: 'Staff are told of work waiting for them (a hall, tariff or scheme to approve, a public card to publish, a certificate, a goshala death or transfer to confirm, an award to decide or disburse, an affiliate review or a media permission falling due, a card withdrawn automatically) in their in-app inbox and, where the department allows, by SMS. A family, organiser or guardian receives an SMS about their own programme booking, scholarship application or certificate only if they consented when the record was made; every SMS carries an unsubscribe link and nothing is sent after withdrawal. Notices carry the record number and dates, never income, documents, clinical or family details. Changes older than the look-back are not notified.',
+    rationale: 'Pending approvals stall without a prompt, and families need to know about their own booking or award; consent and minimal content protect their privacy.',
+    parameters: { noticeChannels: l('Staff notice channels', noticeChannelLabels), staffNoticeEvents: l('Staff notices sent', staffNoticeLabels, 0), devoteeNoticeEvents: l('Devotee SMS sent (with consent)', devoteeNoticeLabels, 0),
+      noticeLookbackHours: n('Notify changes made within (hours)', 1, 720), rightsWarnDays: n('Warn before a media permission lapses (days)', 1, 180), reviewWarnDays: n('Warn before an affiliate review falls due (days)', 1, 90) } },
+  { id: 'IN-16', title: 'Media file storage', capability: 'publications', approver: commissioner,
+    rule: 'A catalogued publication may carry its media file. The file is kept in the department\'s private object storage (never on the public web server); its type is checked from its content and its size and SHA-256 must match the catalogue entry. Staff of the temple may download it. The public may download it only from a published public card of a cleared publication whose permission is current, if the department allows public download. A withdrawn publication\'s file is deleted after the retention period.',
+    rationale: 'Rights-cleared media is part of the temple\'s outreach, but storage, public access and deletion are department decisions with copyright and storage-cost consequences.',
+    parameters: { mediaStorage: b('Store media files'), publicMediaDownload: b('Public may download from a published card'), mediaRetentionDays: n('Delete a withdrawn publication\'s file after (days)', 0, 3650) } },
 ];
 export const institutionalRuleIds = institutionalRules.map(r => r.id);
 export const institutionalPending = institutionalRules.map(r => ({ id: r.id, rule: r.rule }));
@@ -173,6 +193,7 @@ export function validateInstitutionalParameters(ruleId: string, raw: Record<stri
       out[key] = [...new Set(list)];
     }
   }
+  if (ruleId === 'IN-15' && !(out.noticeChannels as string[]).includes('in-app')) return { error: 'invalid_parameters', field: 'noticeChannels' };
   if (ruleId === 'IN-12' && !(out.publicLanguages as string[]).includes('en')) return { error: 'invalid_parameters', field: 'publicLanguages' };
   if (ruleId === 'IN-1' && (out.hallLeadDays as number) > (out.hallAdvanceDays as number)) return { error: 'invalid_parameters', field: 'hallLeadDays' };
   if (ruleId === 'IN-4' && (out.educationMinAge as number) > (out.guardianBelowAge as number)) return { error: 'invalid_parameters', field: 'educationMinAge' };
