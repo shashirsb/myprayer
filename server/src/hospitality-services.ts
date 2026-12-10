@@ -57,6 +57,9 @@ import type { HeritageInsurer } from './heritage-insurer.ts';
 import type { FundStore } from './funds-store.ts';
 import { makeAmenities } from './amenities.ts';
 import { makeDevoteeNotices } from './devotee-notices.ts';
+import { agencyReferralSimulator, makeExtensionContext, makeFestivalExtensions, publicAddressSimulator } from './festival-extensions.ts';
+import type { AgencyChannel, PublicAddress } from './festival-extensions.ts';
+import { makeFestivalPlanning } from './festival-planning.ts';
 import type { DevoteeNotices } from './devotee-notices.ts';
 import { makeAmenityOps } from './amenities-ops.ts';
 import { makeCounterTills } from './counter-tills.ts';
@@ -145,6 +148,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   tickets?: TicketLink;
   // M03-02: catalogue writes for approved offering revisions (the ticketing store's compare-and-set settings write).
   catalogueWrite?: CatalogueWrite;
+  // Pre-GCP batch 9 (M13-01, M13-03): the public-address and agency referral adapters (development and tests: built-in simulators; none in production).
+  festivalPublicAddress?: PublicAddress; festivalAgency?: AgencyChannel;
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -181,6 +186,13 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const festival = makeFestival(store, access, { ...base, delivery: options.ritualDelivery });
   const festivalOps = makeFestivalOps(festival.ctx);
   const festivalReview = makeFestivalReview(festival.ctx);
+  // Pre-GCP batch 9: devotee notice broadcasts, simulated public address, counter sales, attendance feeds (M13-01); calendar-version impact review (M13-02);
+  // demand forecast and simulated agency referrals (M13-03). Simulators only outside production.
+  const festivalPaSim = options.production ? undefined : publicAddressSimulator(), festivalAgencySim = options.production ? undefined : agencyReferralSimulator();
+  const festivalExtCtx = makeExtensionContext(festival.ctx, { notices: options.ritualDelivery ? notices : undefined, simulator: !options.production,
+    publicAddress: options.production ? undefined : options.festivalPublicAddress ?? festivalPaSim, agency: options.production ? undefined : options.festivalAgency ?? festivalAgencySim });
+  const festivalExtensions = makeFestivalExtensions(festivalExtCtx);
+  const festivalPlanning = makeFestivalPlanning(festivalExtCtx);
   // Module 19: Institutional Extensions (kalyana mantapa, publications and media, religious education, goshala, scholarships, affiliated institutions, public cards).
   const institutionalContext = makeInstitutionalContext(store, access, { ...base, payout: options.institutionalPayout, linkCheck: options.institutionalLinkCheck,
     notices: options.ritualDelivery ? notices : undefined });
@@ -274,6 +286,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     governance, staffing,
     // Module 13: Festival Control.
     festival, festivalOps, festivalReview, amenities, amenityOps, notices,
+    // Pre-GCP batch 9: Festival Control extensions and their local simulators.
+    festivalExtensions, festivalPlanning, festivalPaSim, festivalAgencySim,
     // M04-02: ticket-counter cash tills (float, close, handover, variance).
     tills: makeCounterTills(store, access, { ...base, policies: options.tillPolicies, ledger: options.ticketLedger }),
     // Module 19: Institutional Extensions.
@@ -308,7 +322,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const sanitationWork = await sanitation.sweep();
       const sanitationPayouts = await sanitationContracts.sweep();
       const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep(), automation: await governanceAutomation.sweep(), succession: await identity.sweep() };
-      const festivalWork = await festivalOps.sweep();
+      const festivalWork = { ...await festivalOps.sweep(), extensions: await festivalExtensions.sweep(), planning: await festivalPlanning.sweep() };
       const institutionalWork = await institutional.sweep();
       const oversightWork = await oversight.sweep();
       const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));

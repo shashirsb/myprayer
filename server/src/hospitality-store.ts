@@ -13,6 +13,7 @@ import type { InstAffiliate, InstAnimal, InstApplication, InstCard, InstCourse, 
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
 // Module 19 (Institutional Extensions) adds six opt-in capabilities on the same gate: 'mantapa', 'publications', 'education', 'goshala', 'scholarships'
 // and 'affiliates'; production activation needs every IN rule decided by the department.
+import type { FestivalAnnouncement, FestivalBroadcast, FestivalCalendarReview, FestivalCounterClose, FestivalFeed, FestivalFeedReading, FestivalForecast, FestivalPriceList, FestivalReferral, FestivalSale } from './festival-extensions-store.ts';
 import type { DonationPrint, Endowment, PublicStay, GuestDocument, RoomDeposit, MealDispatch, PublicAmenityBooking, GivingIntent, GivingPledge, Sponsorship, OfferingReReview, OfferingRevision, QueueToken, ReceiptTemplate, TicketBooking, TicketClosure, TicketQuota, TicketWaitlist } from './devotee-store.ts';
 export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'estate', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates', 'procurement', 'maintenance'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
@@ -1265,6 +1266,9 @@ export type Kinds = {
   successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
   ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
   moduleRequests: ModuleRequest; moduleImpacts: ModuleImpact; templeProfiles: TempleProfile;
+  // Pre-GCP batch 9 (src/festival-extensions-store.ts): festival broadcasts, public address, counter sales, feeds, calendar reviews, forecasts, referrals.
+  festivalBroadcasts: FestivalBroadcast; festivalAnnouncements: FestivalAnnouncement; festivalPriceLists: FestivalPriceList; festivalSales: FestivalSale; festivalCounterCloses: FestivalCounterClose;
+  festivalJournal: HospitalityJournalEntry; festivalFeeds: FestivalFeed; festivalFeedReadings: FestivalFeedReading; festivalCalendarReviews: FestivalCalendarReview; festivalForecasts: FestivalForecast; festivalReferrals: FestivalReferral;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1300,6 +1304,8 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   successions: 'id', accessReviews: 'id', offboardings: 'id',
   ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
   moduleRequests: 'id', moduleImpacts: 'id', templeProfiles: 'id',
+  festivalBroadcasts: 'id', festivalAnnouncements: 'id', festivalPriceLists: 'id', festivalSales: 'id', festivalCounterCloses: 'id', festivalJournal: 'id', festivalFeeds: 'id', festivalFeedReadings: 'key',
+  festivalCalendarReviews: 'id', festivalForecasts: 'id', festivalReferrals: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1529,6 +1535,17 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   moduleRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
   moduleImpacts: [['id'], ['changeId', 'kind']],
   templeProfiles: [['id'], ['institution', 'version'], ['institution', 'requestKey'], ['openKey']],
+  festivalBroadcasts: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['noticeId']],
+  festivalAnnouncements: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  festivalPriceLists: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey'], ['currentKey']],
+  festivalSales: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  festivalCounterCloses: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['sessionKey']],
+  festivalJournal: [['id'], ['institution', 'sourceKey']],
+  festivalFeeds: [['id'], ['tokenHash'], ['festivalId', 'code']],
+  festivalFeedReadings: [['key']],
+  festivalCalendarReviews: [['id'], ['institution', 'number'], ['detectionKey'], ['openKey']],
+  festivalForecasts: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['currentKey']],
+  festivalReferrals: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;
