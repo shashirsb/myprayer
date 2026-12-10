@@ -1209,6 +1209,17 @@ export type BankLine = {
   match?: BankMovementRef & { how: 'reference' | 'amount_date' | 'manual'; by: string; at: string }; candidate?: BankMovementRef;
   review?: { by: string; at: string; action: string; reason: string }; importedBy: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
+// ---------------- Assistive helpers (src/assistive-helpers.ts, SH-05, pre-GCP batch 11) ----------------
+// One suggestion of a local helper for one record; at most one open (undecided) suggestion per helper and record. It changes nothing by
+// itself: staff accept, override or dismiss it (AI-2). Holds no complaint text, only the suggested values and the cues that explain them.
+export type HelperSuggestion = {
+  id: string; institution: string; jurisdiction?: string; helper: string; helperVersion: string; subjectKind: 'grievance'; subjectId: string; subjectNumber: string; open?: true;
+  suggestion: { category?: string; priority?: string; duplicates?: { id: string; number: string; similarityPercent: number }[] }; explanation: string[]; confidencePercent: number;
+  evaluation: { accuracyPercent: number; cases: number }; requestedBy: string; requestedRole: string; requestedAt: string; expiresAt: string;
+  status: 'pending' | 'accepted' | 'overridden' | 'dismissed' | 'expired';
+  decision?: { by: string; role: string; at: string; outcome: 'accepted' | 'overridden' | 'dismissed'; reason?: string; final?: { category?: string; priority?: string; duplicateOf?: string } };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
 export type TempleProfile = {
   id: string; institution: string; jurisdiction?: string; stateScope: string; version: number; requestKey: string; openKey?: string;
   status: 'draft' | 'submitted' | 'published' | 'rejected' | 'superseded'; languages: string[];
@@ -1280,7 +1291,7 @@ export type Kinds = {
   successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
   ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
   moduleRequests: ModuleRequest; moduleImpacts: ModuleImpact; templeProfiles: TempleProfile;
-  bankStatements: BankStatement; bankLines: BankLine;
+  bankStatements: BankStatement; bankLines: BankLine; helperSuggestions: HelperSuggestion;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1316,7 +1327,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   successions: 'id', accessReviews: 'id', offboardings: 'id',
   ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
   moduleRequests: 'id', moduleImpacts: 'id', templeProfiles: 'id',
-  bankStatements: 'id', bankLines: 'id',
+  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1549,6 +1560,8 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   // SH-01 (pre-GCP batch 11): one statement per bank reference; a bank transaction once per temple; a book movement matched once.
   bankStatements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'statementRef']],
   bankLines: [['id'], ['institution', 'txnKey'], ['claim']],
+  // SH-05: one undecided suggestion per helper and record.
+  helperSuggestions: [['id'], ['institution', 'helper', 'subjectId', 'open']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

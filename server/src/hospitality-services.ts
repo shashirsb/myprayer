@@ -49,6 +49,7 @@ import { makeWorks } from './works.ts';
 import { makeHeritage } from './heritage.ts';
 import { makeHeritageOps } from './heritage-ops.ts';
 import { makeBankSettlement } from './bank-settlement.ts';
+import { makeAssistiveHelpers } from './assistive-helpers.ts';
 import { makeGovernanceAutomation, payrollReceiverSimulator } from './governance-automation.ts';
 import { makeIdentityLifecycle } from './identity-lifecycle.ts';
 import type { MartRowLike, PayrollReceiver } from './governance-automation.ts';
@@ -252,6 +253,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     heritageRecords, heritageNoticeSim, governanceAutomation, payrollReceiverSim, identity,
     // SH-01 (pre-GCP batch 11): shared bank-statement reconciliation across the module journals (src/bank-settlement.ts).
     bankSettlement: makeBankSettlement(store, access, base),
+    // SH-05 (pre-GCP batch 11): provisional assistive helpers with labelled local fixtures and staff review (src/assistive-helpers.ts).
+    assistive: makeAssistiveHelpers(store, access, base),
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).
     estate: makeEstate(store, access, base),
     // Pre-GCP batch 5 (M09-01 … M09-03): lease lifecycle and revenue office (src/estate-lifecycle.ts, src/estate-revenue.ts).

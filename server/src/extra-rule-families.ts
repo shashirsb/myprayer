@@ -2,10 +2,11 @@
 // GA (governance automation, src/governance-automation-policy.ts), IA (identity lifecycle and access reviews, src/identity-lifecycle-policy.ts), RG (temple registry identity and modules, src/registry-policy.ts) and OP (oversight packs, disclosures and privileged review, src/oversight-packs-policy.ts).
 import { assetLifecycleFamily } from './assets-lifecycle-policy.ts';
 import { bankFamily } from './bank-settlement-policy.ts';
+import { assistiveFamily } from './assistive-policy.ts';
 import { governanceAutomationFamily } from './governance-automation-policy.ts';
 import { identityLifecycleFamily } from './identity-lifecycle-policy.ts';
 import { oversightPackFamily } from './oversight-packs-policy.ts';
 import { registryFamily } from './registry-policy.ts';
 import type { RuleFamilyDef } from './rule-family.ts';
 
-export const extraFamilies: RuleFamilyDef[] = [assetLifecycleFamily, governanceAutomationFamily, identityLifecycleFamily, oversightPackFamily, registryFamily, bankFamily /* SH-01, batch 11 */] as unknown as RuleFamilyDef[];
+export const extraFamilies: RuleFamilyDef[] = [assetLifecycleFamily, governanceAutomationFamily, identityLifecycleFamily, oversightPackFamily, registryFamily, bankFamily, assistiveFamily /* SH-01, SH-05: batch 11 */] as unknown as RuleFamilyDef[];
