@@ -156,7 +156,7 @@ async function launch() {
     if (process.env.MYPRAYER_FUNDS === 'enabled' && mode === 'production') throw new Error('Fund collection is not allowed in production before policy sign-off');
     const fundStore = process.env.MYPRAYER_FUNDS === 'enabled' ? await mongoFunds(database, evidence) : undefined;
     const fundOptions = { registry: registryStore };
-    // Alerts are delivered to the in-app queue and the service log only (no SMS or e-mail channel exists; FX-2).
+    // Alerts become notices in the shared outbox (in-app, and SMS via the local simulator only; FX-2, src/fund-notices.ts).
     const funds = fundStore ? { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
       corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
       certificates: makeFundCertificates(fundStore, access, fundOptions), valuables: makeFundValuables(fundStore, access, fundOptions),

@@ -121,8 +121,14 @@ project-end cutover removes them.
   Code: `src/fund-valuables.ts`.
 - **Variance alerts (FX-2).** One open alert per source: a donation remittance or hundi deposit variance, an open hundi exception, or a
   missing valuable. Alerts go to the temple reviewer at once, and to Ministry finance oversight after 48 hours or at once at ₹10,000 or
-  more. They can be acknowledged with a note and resolve automatically when the source is decided. Delivery is the in-app queue and the
-  local log only; no SMS or e-mail. The sweep is idempotent and safe to run concurrently. Code: `src/fund-alerts.ts`.
+  more. They can be acknowledged with a note and resolve automatically when the source is decided. The sweep is idempotent and safe to run
+  concurrently. Code: `src/fund-alerts.ts`.
+- **Variance notices (FX-2, Pre-GCP Batch 10, M05-02).** Each alert raise, escalation and resolution becomes a notice in the shared
+  notification outbox (one per recipient and channel, unique by key, so concurrent sweeps queue it once). Temple recipients hold
+  `adjustment.approve` or `finance.reconcile`; escalations also reach Ministry holders of `finance.oversight.read` in the jurisdiction.
+  Channels are in-app and SMS through the local simulator only (retries and backoff from the policy). Content carries the alert reference,
+  kind and amount only. Pages `/temple/notices/funds` (inbox plus delivery log) and `/ministry/notices/funds`. Recipients, channels, events,
+  lookback and retry settings are provisional policy (`notices` in the fund policy). Code: `src/fund-notices.ts`, `src/staff-notices.ts`.
 - **Double-entry journal (FX-1).** Every money event posts one balanced entry, keyed uniquely by source: issue, void reversal, remittance,
   accepted variance, rejection reversal, hundi finalization, adjustment and deposit. The pilot account codes come from the policy. The
   journal page shows period and cumulative trial balances. A migration (`migrateFunds`) backfills journal entries, acknowledgement and
@@ -154,7 +160,7 @@ Ministry visibility (aggregates only); handling of ₹2000 and soiled/counterfei
 ## Not in this slice
 
 Online payment gateways; a real (departmentally approved) statutory certificate; thermal printing of donation receipts (A4 through the
-browser); SMS or e-mail alert delivery; a feed from the journal to the departmental accounting system.
+browser); live SMS or e-mail alert delivery (only the local simulator exists); a feed from the journal to the departmental accounting system.
 
 ## Local validation
 

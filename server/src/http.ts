@@ -745,7 +745,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (hospitality && a === 'institutions' && caps.institutions && !d) {
           const routed = await institutionalTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
           if (!routed) return notFound();
-          return page(routed.main, routed.drawer, routed.scripts);
+          // Pre-GCP batch 10: the media upload script on every institutions page (publication drawers also open client-side).
+          return page(routed.main, routed.drawer, routed.scripts ?? ['/staff/media-upload.js']);
         }
         if (hospitality && a === 'oversight' && caps.oversight && !d) {
           const routed = await oversightTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
