@@ -74,6 +74,7 @@ import { oversightPolicy } from './oversight-policy.ts';
 import { oversightMinistryPage, oversightTemplePage } from './oversight-pages.ts';
 import { tendersPolicy } from './tenders-policy.ts';
 import { tendersMinistryPage, tendersTemplePage } from './tenders-pages.ts';
+import { procurementTemplePage, tenderMarketTemplePage } from './procurement-pages.ts';
 import { heritagePolicy } from './heritage-policy.ts';
 import { heritageMinistryPage, heritageTemplePage } from './heritage-pages.ts';
 import { festivalMinistryPage, festivalTemplePage, ministryFestivalsUrl } from './festival-pages.ts';
@@ -702,6 +703,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        // Pre-GCP batch 4: procurement board, tender market and e-procurement controls (src/procurement-pages.ts).
+        if (hospitality && a === 'procurement' && (caps.stores || caps.tenders) && !d) {
+          const routed = await procurementTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
+        if (hospitality && a === 'tender-market' && caps.tenders && !d) {
+          const routed = await tenderMarketTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          if (!routed) return notFound();
+          return page(routed.main, routed.drawer);
+        }
         if (hospitality && a === 'tenders' && caps.tenders) {
           const routed = await tendersTemplePage(hospitality, session, name, [b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)));
           if (!routed) return notFound();
@@ -1196,6 +1208,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return respond(res, 200, await hospitality.assets.ministryTemple(session, q.get('temple') ?? ''));
       }
       // Procurement and stores JSON reads (the service authorizes and scopes: own temple, or the Ministry assignment's scope).
+      // Pre-GCP batch 4: procurement board and one order with its lineage.
+      if (req.method === 'GET' && hospitality && (path === '/v1/procurement' || path === '/v1/procurement/order' || path === '/v1/procurement/market' || path === '/v1/procurement/tender-controls' || path === '/v1/maintenance/bills')) {
+        const q = new URL(req.url ?? '/', 'http://localhost').searchParams;
+        if (path === '/v1/procurement') return respond(res, 200, await hospitality.procurement.overview(session));
+        if (path === '/v1/procurement/market') return respond(res, 200, await hospitality.tenderMarket.view(session));
+        if (path === '/v1/maintenance/bills') return respond(res, 200, await hospitality.maintenanceBills.view(session));
+        if (path === '/v1/procurement/tender-controls') return respond(res, 200, await hospitality.tenderControls.view(session, q.get('tender') ?? ''));
+        return respond(res, 200, await hospitality.procurement.order(session, q.get('id') ?? ''));
+      }
       if (req.method === 'GET' && hospitality && (path === '/v1/stores' || path === '/v1/stores/lineage' || path === '/v1/ministry/stores')) {
         const q = new URLSearchParams(req.url?.split('?')[1]);
         if (path === '/v1/stores') return respond(res, 200, await hospitality.stores.overview(session));
