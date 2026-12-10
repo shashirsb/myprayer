@@ -29,6 +29,7 @@ import { blackoutCategoryLabels, cancelCategoryLabels, notifyEventLabels, ritual
 import type { RitualSettings } from './rituals-policy.ts';
 import type { DevoteeNotices } from './devotee-notices.ts';
 import { istDay } from './settlement.ts';
+import { windowClash } from './ritual-windows.ts';
 import type { CatalogueItem } from './ticketing.ts';
 
 // The temple's darshan and seva catalogue (read only): items by ID and by temple, and statewide definitions for adopted items.
@@ -548,12 +549,15 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         for (const day of days) {
           const doc = await tx.get('ritualDays', dayKey(temple.id, day));
           if (doc?.blackout) { skipped.push({ day, reason: 'blackout:' + doc.blackout.category }); continue; }
+          // Batch 8 (M11-02, RX-1): a partial-day blackout window overlapping the ritual skips the day like a whole-day blackout.
+          const window = windowClash(doc, start!, end);
+          if (window) { skipped.push({ day, reason: 'blackout-window:' + window.category + ':' + window.from + '-' + window.to }); continue; }
           const [clash] = await tx.find('ritualOccurrences', { slotKey: `${item.id}|${day}|${start}`, live: true });
           if (clash && S.clash === 'refuse-series') throw new Refusal('occurrence_exists', 409, { seva: item.id, day, start: start!, occurrenceNumber: clash.number });
           if (clash) { skipped.push({ day, reason: 'clash:' + clash.number }); continue; }
           kept.push({ day, doc });
         }
-        if (!kept.length) throw new Refusal(skipped.every(x => x.reason.startsWith('blackout')) ? (repeat === 'once' ? 'blackout_day' : 'all_days_blacked_out') : 'occurrence_exists', 409,
+        if (!kept.length) throw new Refusal(skipped.every(x => x.reason.startsWith('blackout')) ? (repeat === 'once' ? (skipped[0]?.reason.startsWith('blackout-window') ? 'blackout_window' : 'blackout_day') : 'all_days_blacked_out') : 'occurrence_exists', 409,
           { seva: item.id, day: days[0], skipped: skipped.length });
         for (const { day, doc } of kept) await touchDay(tx, doc, { institution: temple.id, jurisdiction: temple.jurisdiction, day });
         const iso = at.toISOString();
@@ -676,6 +680,8 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
         if (fresh.day === day && fresh.start === start && fresh.durationMinutes === duration) throw new Refusal('no_change', 409, occFacts(fresh));
         const target = await tx.get('ritualDays', dayKey(fresh.institution, day!));
         if (target?.blackout) throw new Refusal('blackout_day', 409, { ...occFacts(fresh), toDay: day! });
+        const window = windowClash(target, start!, end);
+        if (window) throw new Refusal('blackout_window', 409, { ...occFacts(fresh), toDay: day!, windowFrom: window.from, windowTo: window.to });
         const slotKey = `${fresh.itemId}|${day}|${start}`;
         const [clash] = slotKey === fresh.slotKey ? [] : await tx.find('ritualOccurrences', { slotKey, live: true });
         if (clash) throw new Refusal('occurrence_exists', 409, { ...occFacts(fresh), occurrenceNumber: clash.number });

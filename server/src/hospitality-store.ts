@@ -13,6 +13,8 @@ import type { InstAffiliate, InstAnimal, InstApplication, InstCard, InstCourse, 
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
 // Module 19 (Institutional Extensions) adds six opt-in capabilities on the same gate: 'mantapa', 'publications', 'education', 'goshala', 'scholarships'
 // and 'affiliates'; production activation needs every IN rule decided by the department.
+import type { FestivalAnnouncement, FestivalBroadcast, FestivalCalendarReview, FestivalCounterClose, FestivalFeed, FestivalFeedReading, FestivalForecast, FestivalPriceList, FestivalReferral, FestivalSale } from './festival-extensions-store.ts';
+import type { RitualEndowmentLink, RitualMaterialIssue, RitualMaterialProfile, RitualPayClaim, RitualRate, RitualStatement, RitualWindow } from './ritual-ops-store.ts';
 import type { DonationPrint, Endowment, PublicStay, GuestDocument, RoomDeposit, MealDispatch, PublicAmenityBooking, GivingIntent, GivingPledge, Sponsorship, OfferingReReview, OfferingRevision, QueueToken, ReceiptTemplate, TicketBooking, TicketClosure, TicketQuota, TicketWaitlist } from './devotee-store.ts';
 export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'estate', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates', 'procurement', 'maintenance'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
@@ -227,6 +229,8 @@ export type StoresLot = {
   // `locations` is absent until stock moves out of the main store: then everything on hand is at 'main'.
   qc?: { status: 'held' | 'passed' | 'failed'; by: string; at: string; note: string; certificateRef?: string; number: string };
   returnedQty?: number; countAdjustedQty?: number; inTransitQty?: number; locations?: Record<string, number>;
+  // Pre-GCP batch 8 (M11-03, RX-4): seva materials issued to rituals from this lot (src/ritual-ops.ts); absent means none.
+  ritualIssuedQty?: number; ritualIssues?: { issueId: string; number: string; occurrenceNumber: string; quantity: number; at: string }[];
 };
 // M07-02: stores movements other than receipts and issues: QC results, returns to the supplier, transfers between store locations, and stock
 // counts with their adjustments. One record per movement, numbered per temple and series, idempotent by request key.
@@ -414,6 +418,8 @@ export type RitualSeries = {
 export type RitualDay = {
   key: string; institution: string; jurisdiction?: string; day: string; version: number;
   blackout?: { category: string; reason: string; by: string; role: string; at: string; requestKey: string };
+  // Pre-GCP batch 8 (M11-02, RX-1): partial-day blackout windows (src/ritual-ops.ts); a lifted window stays with `lifted`.
+  windows?: RitualWindow[];
   history: HistoryEntry[]; synthetic?: boolean;
 };
 // One priest's IST day across ALL temples (`key` = person:day): the time ranges they hold. Every assignment, reassignment, reschedule or
@@ -447,7 +453,9 @@ export type RitualNotification = {
   occurrenceId?: string; occurrenceNumber?: string; title: string; body: string;
   // Module 12 (sanitation) shares this notification store and its delivery adapter: `module` marks its notifications (ritual ones have none),
   // `subjectId`/`subjectNumber` name the round or corrective action, and the attempt limit and backoff come from SN-12 on the notification.
-  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight' | 'amenities' | 'rituals' | 'grievances' | 'estate' | 'devotee'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
+  module?: 'sanitation' | 'governance' | 'festival' | 'heritage' | 'oversight' | 'amenities' | 'rituals' | 'grievances' | 'estate' | 'devotee'
+    // Pre-GCP batch 10: fund variance notices (M05-02) and institutional extension notices (M19-02), derived by sweeps (src/fund-notices.ts, src/institutional-notices.ts).
+    | 'funds' | 'institutional'; subjectId?: string; subjectNumber?: string; maxAttempts?: number; backoffSeconds?: number;
   // A devotee SMS (SH-03) names the consent it relies on; delivery checks it again just before sending and never sends after a withdrawal.
   consentKey?: string;
   status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; nextAttemptAt: string; leaseUntil?: string; lastError?: string; providerRef?: string;
@@ -1192,6 +1200,34 @@ export type ModuleImpact = {
   acknowledged?: { by: string; at: string; note: string }; version: number; synthetic?: boolean;
 };
 type Names = Record<string, string>;
+// ---------------- Shared bank reconciliation (src/bank-settlement.ts, SH-01, pre-GCP batch 11) ----------------
+// One imported bank statement ({registry code}/BST/000001) of a temple; its lines are separate records so each can be matched, reviewed and
+// claimed on its own. A line's `txnKey` (the bank's transaction id, else a hash of date, direction, amount and reference) is unique per temple,
+// so a line delivered twice is recorded once and the repeat is a duplicate; `claim` (temple|journal|entry) is unique, so one book movement is
+// matched to at most one line however many statements arrive concurrently.
+export type BankStatement = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; statementRef: string; from: string; to: string;
+  lines: number; creditsMinor: number; debitsMinor: number; by: string; role?: string; at: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type BankMovementRef = { journal: string; entryId: string; sourceKey: string; kind: string; memo: string; businessDay: string; amountMinor: number; module: string };
+export type BankLine = {
+  id: string; institution: string; jurisdiction?: string; statementId: string; statementNumber: string; n: number; date: string; direction: 'credit' | 'debit'; amountMinor: number;
+  reference: string; bankTxnId?: string; txnKey?: string; duplicateOf?: string; narration: string;
+  status: 'matched' | 'suggested' | 'unmatched' | 'amount_mismatch' | 'duplicate' | 'excluded'; claim?: string;
+  match?: BankMovementRef & { how: 'reference' | 'amount_date' | 'manual'; by: string; at: string }; candidate?: BankMovementRef;
+  review?: { by: string; at: string; action: string; reason: string }; importedBy: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// ---------------- Assistive helpers (src/assistive-helpers.ts, SH-05, pre-GCP batch 11) ----------------
+// One suggestion of a local helper for one record; at most one open (undecided) suggestion per helper and record. It changes nothing by
+// itself: staff accept, override or dismiss it (AI-2). Holds no complaint text, only the suggested values and the cues that explain them.
+export type HelperSuggestion = {
+  id: string; institution: string; jurisdiction?: string; helper: string; helperVersion: string; subjectKind: 'grievance'; subjectId: string; subjectNumber: string; open?: true;
+  suggestion: { category?: string; priority?: string; duplicates?: { id: string; number: string; similarityPercent: number }[] }; explanation: string[]; confidencePercent: number;
+  evaluation: { accuracyPercent: number; cases: number }; requestedBy: string; requestedRole: string; requestedAt: string; expiresAt: string;
+  status: 'pending' | 'accepted' | 'overridden' | 'dismissed' | 'expired';
+  decision?: { by: string; role: string; at: string; outcome: 'accepted' | 'overridden' | 'dismissed'; reason?: string; final?: { category?: string; priority?: string; duplicateOf?: string } };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
 export type TempleProfile = {
   id: string; institution: string; jurisdiction?: string; stateScope: string; version: number; requestKey: string; openKey?: string;
   status: 'draft' | 'submitted' | 'published' | 'rejected' | 'superseded'; languages: string[];
@@ -1263,6 +1299,13 @@ export type Kinds = {
   successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
   ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
   moduleRequests: ModuleRequest; moduleImpacts: ModuleImpact; templeProfiles: TempleProfile;
+  // Pre-GCP batch 9 (src/festival-extensions-store.ts): festival broadcasts, public address, counter sales, feeds, calendar reviews, forecasts, referrals.
+  festivalBroadcasts: FestivalBroadcast; festivalAnnouncements: FestivalAnnouncement; festivalPriceLists: FestivalPriceList; festivalSales: FestivalSale; festivalCounterCloses: FestivalCounterClose;
+  festivalJournal: HospitalityJournalEntry; festivalFeeds: FestivalFeed; festivalFeedReadings: FestivalFeedReading; festivalCalendarReviews: FestivalCalendarReview; festivalForecasts: FestivalForecast; festivalReferrals: FestivalReferral;
+  // Pre-GCP batch 8 (src/ritual-ops-store.ts).
+  ritualRates: RitualRate; ritualStatements: RitualStatement; ritualPayClaims: RitualPayClaim; ritualEndowmentLinks: RitualEndowmentLink;
+  ritualMaterialProfiles: RitualMaterialProfile; ritualMaterialIssues: RitualMaterialIssue; ritualJournal: HospitalityJournalEntry;
+  bankStatements: BankStatement; bankLines: BankLine; helperSuggestions: HelperSuggestion;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1298,6 +1341,10 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   successions: 'id', accessReviews: 'id', offboardings: 'id',
   ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
   moduleRequests: 'id', moduleImpacts: 'id', templeProfiles: 'id',
+  festivalBroadcasts: 'id', festivalAnnouncements: 'id', festivalPriceLists: 'id', festivalSales: 'id', festivalCounterCloses: 'id', festivalJournal: 'id', festivalFeeds: 'id', festivalFeedReadings: 'key',
+  festivalCalendarReviews: 'id', festivalForecasts: 'id', festivalReferrals: 'id',
+  ritualRates: 'id', ritualStatements: 'id', ritualPayClaims: 'key', ritualEndowmentLinks: 'id', ritualMaterialProfiles: 'key', ritualMaterialIssues: 'id', ritualJournal: 'id',
+  bankStatements: 'id', bankLines: 'id', helperSuggestions: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1527,6 +1574,30 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   moduleRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
   moduleImpacts: [['id'], ['changeId', 'kind']],
   templeProfiles: [['id'], ['institution', 'version'], ['institution', 'requestKey'], ['openKey']],
+  festivalBroadcasts: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['noticeId']],
+  festivalAnnouncements: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  festivalPriceLists: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey'], ['currentKey']],
+  festivalSales: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  festivalCounterCloses: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['sessionKey']],
+  festivalJournal: [['id'], ['institution', 'sourceKey']],
+  festivalFeeds: [['id'], ['tokenHash'], ['festivalId', 'code']],
+  festivalFeedReadings: [['key']],
+  festivalCalendarReviews: [['id'], ['institution', 'number'], ['detectionKey'], ['openKey']],
+  festivalForecasts: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['currentKey']],
+  festivalReferrals: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  // Pre-GCP batch 8: one open rate proposal per seva, one live statement per priest and month, one live endowment link per endowment.
+  ritualRates: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
+  ritualStatements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
+  ritualPayClaims: [['key']],
+  ritualEndowmentLinks: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['liveKey']],
+  ritualMaterialProfiles: [['key']],
+  ritualMaterialIssues: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  ritualJournal: [['id'], ['institution', 'sourceKey']],
+  // SH-01 (pre-GCP batch 11): one statement per bank reference; a bank transaction once per temple; a book movement matched once.
+  bankStatements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'statementRef']],
+  bankLines: [['id'], ['institution', 'txnKey'], ['claim']],
+  // SH-05: one undecided suggestion per helper and record.
+  helperSuggestions: [['id'], ['institution', 'helper', 'subjectId', 'open']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

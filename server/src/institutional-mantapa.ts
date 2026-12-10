@@ -6,6 +6,7 @@
 // advance is in. A cancellation refunds by the rule in effect (full, share, none) and the accountant records the refund.
 //     hall: proposed ─► active (independent approval) ─► tariff revision: pending ─► applied
 //     programme: requested ─► confirmed (advance) ─► completed         └─► cancelled (refund due ─► refunded)
+import { windowClash } from './ritual-windows.ts';
 import { randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import { toPaise } from './fund-policy.ts';
@@ -15,6 +16,7 @@ import type { InstHall, InstHallDay, InstPayment, InstProgramme } from './instit
 import { programmeKindLabels } from './institutional-policy.ts';
 import { entry, fingerprint, intOf, minutesOf, phonePattern, P, timePattern } from './institutional.ts';
 import type { Ctx } from './institutional.ts';
+import { institutionalConsent } from './institutional-consent.ts';
 import { maskName, maskPhone } from './fund-core.ts';
 import { istDay } from './settlement.ts';
 
@@ -51,6 +53,9 @@ export function makeMantapa(ctx: Ctx) {
   async function dayConflicts(tx: { get: any; find: any }, op: { at: Date }, hall: InstHall, day: string, start: string, end: string, s: Awaited<ReturnType<Ctx['mine']>>['s'], ignore?: string) {
     const blackout = await tx.get('ritualDays', hall.institution + ':' + day);
     if (s.blockOnBlackout && blackout?.blackout) throw new Refusal('blackout_day', 409, { day, category: blackout.blackout.category });
+    // Pre-GCP batch 8 (M11-02): a partial-day blackout window of the calendar day blocks the hours it covers, like a whole-day blackout.
+    const window = s.blockOnBlackout ? windowClash(blackout, start, end) : null;
+    if (window) throw new Refusal('blackout_window', 409, { day, category: window.category, windowFrom: window.from, windowTo: window.to });
     if (s.blockOnFestival) {
       const festivals = (await tx.find('festivals', { institution: hall.institution })).filter((f: { status: string; startDay: string; endDay: string }) => (f.status === 'approved' || f.status === 'live') && f.startDay <= day && day <= f.endDay);
       if (festivals.length) throw new Refusal('festival_day', 409, { day, festival: festivals[0].number });
@@ -204,9 +209,12 @@ export function makeMantapa(ctx: Ctx) {
         const p: InstProgramme = { id: randomUUID(), institution: h0.institution, jurisdiction: h0.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print, kind: c.kind!, hallId: hall.id, hallCode: hall.code, hallName: hall.name,
           day: c.day!, start: c.start!, end: c.end!, title: title!, organiser: { name: organiserName!, phone: phone! }, expectedGuests: guests!, status: advance === 0 ? 'confirmed' : 'requested', tariffMinor: hall.tariffMinor, advanceDueMinor: advance,
           receivedMinor: 0, refundDueMinor: 0, refundedMinor: 0, payments: [], requestedBy: op.actor.personId, requestedAt: at, version: 1, history: [entry(op.actor.personId, at, 'requested', { hall: hall.code, day: c.day! })], policy: policyRef(await ctx.settingsOf(temple)), ...synthetic(op) };
+        // IN-15: the organiser's SMS consent, only when they agreed at the counter (no consent: no SMS about this booking).
+        const consentKey = await institutionalConsent(ctx.options.notices, tx, { consent: body.smsConsent, phone: phone!, institution: h0.institution, jurisdiction: h0.jurisdiction, by: op.actor.personId, at, source: 'institutional-programme', ...synthetic(op) });
+        if (consentKey) p.consentKey = consentKey;
         await writeDay(tx, hall, c.day!, doc, [...entries, { programmeId: p.id, start: c.start!, end: c.end! }]);
         if (await tx.insert('instProgrammes', p) === 'duplicate') throw new Retry();
-        await tx.append(event(op, 'allowed', place, p.id, { ...prgFacts(p), start: p.start, end: p.end, guests: guests!, tariffMinor: p.tariffMinor, advanceDueMinor: advance }));
+        await tx.append(event(op, 'allowed', place, p.id, { ...prgFacts(p), start: p.start, end: p.end, guests: guests!, tariffMinor: p.tariffMinor, advanceDueMinor: advance, smsConsent: !!p.consentKey }));
         return { programme: masked(p, true), replayed: false };
       });
     },

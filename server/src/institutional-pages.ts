@@ -16,6 +16,7 @@ import { feedItems, produceKinds, sourceLabels } from './institutional-goshala.t
 import { docTypes } from './institutional-scholarships.ts';
 import { rightsBasisLabels } from './institutional-content.ts';
 import { chip, section, table } from './layout.ts';
+import { batch10Scripts, institutionalNoticesUrl, mediaSection } from './batch10-pages.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import type { RuleSource } from './rituals-policy.ts';
 
@@ -51,6 +52,8 @@ function trail(events: { seq: number; at: string | Date; action: string; actor: 
     rows: events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(x.actor)} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`,
       x.outcome === 'allowed' ? `<span data-event-outcome="${e(x.action)}:allowed">${chip('allowed', 'ok')}</span>` : `<span data-event-outcome="${e(x.action)}:refused:${e(x.reason ?? '')}">${chip('refused: ' + (x.reason ?? ''), 'danger')}</span>`]), empty: 'No events yet.' }));
 }
+// IN-15 (pre-GCP batch 10): the person's own SMS consent, asked at the counter; unticked means no SMS about this record.
+const consentBox = (who: string) => `<label class="check" data-sms-consent><input type="checkbox" name="smsConsent" value="on"> The ${e(who)} agrees to receive SMS about this record (each message has a link to stop them)</label>`;
 const link = (href: string, text: string, attrs = '') => `<a data-opens-drawer href="${e(href)}" ${attrs}>${e(text)}</a>`;
 const button = (href: string, text: string, attrs = '', secondary = false) => `<a class="button${secondary ? ' btn-secondary' : ''}" data-opens-drawer href="${e(href)}" ${attrs}>${e(text)}</a>`;
 const shell = (id: string, title: string, subtitle: string, body: string, actions = '') => drawer({ id, title, subtitle, close: institutionsUrl, back: institutionsUrl, backLabel: 'Institutions', actions, body });
@@ -65,7 +68,7 @@ function hubPage(v: Ov, templeName: string) {
     + `<p><small>${Object.entries(c.counts).map(([k, n]) => `${n} ${e(k)}`).join(' · ')}</small></p>${c.pending ? `<p><small data-module-pending>${e(c.pending.from)} → ${e(c.pending.to)} proposed; awaiting a second Ministry decision</small></p>` : ''}</article>`).join('');
   const publicLink = `<a href="${e(publicInstitutionsUrl(v.temple.registryCode))}" data-public-page>Public page</a>`;
   return drawer({ id: 'page-title', title: 'Institutional extensions', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
-    actions: button(instUrl('cards'), 'Public cards', 'data-public-cards') + ' ' + publicLink,
+    actions: button(instUrl('cards'), 'Public cards', 'data-public-cards') + ' ' + `<a class="button btn-secondary" href="${e(institutionalNoticesUrl)}" data-institutional-notices-link>Notices</a>` + ' ' + publicLink,
     body: '<p class="note">Opt-in capabilities for this temple. Each is switched on by two Ministry people; until then it records nothing and shows nothing publicly. Clinical records of affiliated hospitals stay in their own health systems. Everything on the public page is a public card that a second person approved.</p>'
       + rulesNote(v.sources, v.productionReady, ['IN-12', 'IN-13', 'IN-14']) + `<div class="cards" data-capabilities>${cards}</div>` });
 }
@@ -107,7 +110,7 @@ function newProgrammeDrawer(v: MV, hall?: string) {
     : form('/v1/institutional/programmes', 'programme-book', hidden('requestKey', key('prg')) + select('hall', 'Hall', halls.map(h => [h.id, `${h.name} (${rs(h.tariffMinor)})`]), hall) + select('kind', 'Kind', v.kinds)
       + input('title', 'Title', 'required minlength="3" maxlength="120"') + input('day', 'Day', 'type="date" required') + input('start', 'Start (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d" placeholder="09:00"') + input('end', 'End (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d" placeholder="13:00"')
       + input('guests', 'Expected guests', 'required inputmode="numeric" pattern="\\d{1,5}"') + input('organiserName', 'Organiser or family contact', 'required minlength="3" maxlength="100"')
-      + input('organiserPhone', 'Mobile number', 'required inputmode="numeric" pattern="[6-9]\\d{9}"'), 'Book'));
+      + input('organiserPhone', 'Mobile number', 'required inputmode="numeric" pattern="[6-9]\\d{9}"') + consentBox('organiser'), 'Book'));
 }
 type PV = Awaited<ReturnType<H['mantapa']['programme']>>;
 function programmeDrawer(v: PV) {
@@ -135,7 +138,7 @@ function publicationsPage(v: PubV, name: string) {
     p.media ? `${e(p.media.mime)} · ${Math.round(p.media.sizeBytes / 1024)} KB` : '—', p.rights ? `${e(p.rights.holder)} until ${e(p.rights.expiresOn)}${p.rightsLapsed ? ' ' + chip('lapsed', 'danger') : ''}` : '—',
     `<span data-publication-status="${e(p.number)}:${p.status}">${statusChip(p.status)}</span>`, p.card ? statusChip(p.card) : '—']);
   return drawer({ id: 'page-title', title: 'Publications and permitted media', subtitle: name, close: institutionsUrl, back: institutionsUrl, backLabel: 'Institutions', actions: v.can.create ? button(instUrl('new-publication'), 'Catalogue a publication', 'data-new-publication') : '',
-    body: banner('publications', v.moduleState) + '<p class="note">Media is published only with a recorded permission that a different person clears; no file is stored here, only its name, type, size and checksum.</p>'
+    body: banner('publications', v.moduleState) + '<p class="note">Media is published only with a recorded permission that a different person clears. A file is described by name, type, size and checksum; when uploaded (IN-16) it is kept only in private storage, and the public can download it only from a published card.</p>'
       + section('Catalogue', table({ caption: 'Publications and media', head: ['Title', 'Author', 'File', 'Permission', 'Status', 'Public card'], attrs: 'data-publications', rows, empty: 'Nothing catalogued yet.' })) });
 }
 function newPublicationDrawer(v: PubV) {
@@ -155,7 +158,7 @@ function publicationDrawer(v: PubD) {
   const withdraw = c.withdraw ? form('/v1/institutional/publications/withdraw', 'publication-withdraw', hidden('publication', p.id) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Withdraw', true) : '';
   return sideDrawer('publication-title', p.title, `${p.number} · ${p.kind} · ${p.language}`, instUrl('publications'), `<dl><dt>Status</dt><dd>${statusChip(p.status)}</dd><dt>Author</dt><dd>${e(p.author)}</dd><dt>Summary</dt><dd>${e(p.summary)}</dd>`
     + (p.media ? `<dt>File</dt><dd>${e(p.media.name)} · ${e(p.media.mime)} · ${p.media.sizeBytes} bytes<br><small>${e(p.media.sha256)}</small></dd>` : '') + (p.rights ? `<dt>Permission</dt><dd data-rights>${e(p.rights.holder)} · ${e(label(rightsBasisLabels, p.rights.basis))} · until ${e(p.rights.expiresOn)}</dd>` : '') + '</dl>'
-    + rights + clear + withdraw + section('Public card', cardsList(v.cards) + cardAction('publication', p.id, c.draftCard)) + trail(v.events, 'data-publication-events'));
+    + rights + clear + withdraw + mediaSection(p, { upload: c.rights }, v.settings) + section('Public card', cardsList(v.cards) + cardAction('publication', p.id, c.draftCard)) + trail(v.events, 'data-publication-events'));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -181,7 +184,7 @@ function courseDrawer(v: CV) {
   const status = k.status ? (c.status === 'draft' ? form('/v1/institutional/courses/status', 'course-open', hidden('course', c.id) + hidden('status', 'open'), 'Open for enrolment') : c.status === 'open'
     ? form('/v1/institutional/courses/status', 'course-close', hidden('course', c.id) + hidden('status', 'closed') + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Close course', true) : '') : '';
   const enrol = k.enrol ? form('/v1/institutional/enrolments', 'course-enrol', hidden('requestKey', key('enr')) + hidden('course', c.id) + input('studentName', 'Student name', 'required minlength="3" maxlength="100"') + input('dob', 'Date of birth', 'type="date" required')
-    + input('guardianName', `Guardian (needed under ${v.settings.guardianBelowAge})`, 'maxlength="100"') + input('guardianPhone', 'Guardian mobile', 'inputmode="numeric" pattern="[6-9]\\d{9}"'), 'Enrol') : '';
+    + input('guardianName', `Guardian (needed under ${v.settings.guardianBelowAge})`, 'maxlength="100"') + input('guardianPhone', 'Guardian mobile', 'inputmode="numeric" pattern="[6-9]\\d{9}"') + consentBox('guardian'), 'Enrol') : '';
   const live = v.roster.filter(r => r.status === 'enrolled');
   const attend = k.attend && live.length ? form('/v1/institutional/attendance', 'course-attendance', hidden('course', c.id) + input('day', 'Class day', 'type="date" required') + live.map(r => select('marks.' + r.id, r.student.name, [['present', 'Present'], ['absent', 'Absent']])).join('')
     + input('reason', 'Reason (only to correct a recorded day)', 'maxlength="250"'), 'Record attendance') : '';
@@ -266,7 +269,7 @@ function schemeDrawer(v: SD) {
     + form('/v1/institutional/schemes/decide', 'scheme-reject', hidden('scheme', x.id) + hidden('decision', 'reject') + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Reject', true)
     : `<p data-scheme-awaiting>${c.decideHeld ? 'You proposed this, or your authority does not cover the budget; a different approver decides.' : 'Awaiting a different administrator.'}</p>`) : '';
   const apply = c.apply ? form('/v1/institutional/applications', 'application-create', hidden('requestKey', key('app')) + hidden('scheme', x.id) + input('applicantName', 'Applicant', 'required minlength="3" maxlength="100"') + input('dob', 'Date of birth', 'type="date" required')
-    + input('guardianName', 'Guardian (for a minor)', 'maxlength="100"') + input('guardianPhone', 'Guardian mobile', 'inputmode="numeric" pattern="[6-9]\\d{9}"') + input('school', 'School or college', 'required minlength="3" maxlength="120"')
+    + input('guardianName', 'Guardian (for a minor)', 'maxlength="100"') + input('guardianPhone', 'Guardian mobile', 'inputmode="numeric" pattern="[6-9]\\d{9}"') + consentBox('guardian') + input('school', 'School or college', 'required minlength="3" maxlength="120"')
     + select('className', 'Class', x.classes.map(k => [k, k])) + input('income', 'Family income (₹ a year)', 'required inputmode="decimal"') + [1, 2, 3].map(n => select('docType' + n, 'Document ' + n, [['', n === 3 ? 'None' : 'Choose'], ...pairs(docTypes)]).replace(' required', '') + input('docRef' + n, 'Reference ' + n, 'maxlength="64"')).join(''), 'Record application') : '';
   const close = c.close ? form('/v1/institutional/schemes/close', 'scheme-close', hidden('scheme', x.id) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Close scheme', true) : '';
   return sideDrawer('scheme-title', x.name, `${x.number} · ${x.code}`, instUrl('scholarships'), `<dl><dt>Status</dt><dd>${statusChip(x.status)}</dd><dt>Window</dt><dd>${e(x.windowFrom)} to ${e(x.windowTo)}</dd><dt>Budget</dt><dd>${rs(x.budgetMinor)}</dd><dt>Committed</dt><dd data-committed>${rs(x.committedMinor)}</dd>`
@@ -369,7 +372,7 @@ export async function institutionalTemplePage(h: H, session: string, name: strin
     const v = await h.content.publications(session), main = publicationsPage(v, name);
     if (b === 'publications') return { main };
     if (b === 'new-publication') return { main, drawer: newPublicationDrawer(v) };
-    if (b === 'publication' && c) { const d = await optional(() => h.content.publication(session, c)); return d ? { main, drawer: publicationDrawer(d) } : null; }
+    if (b === 'publication' && c) { const d = await optional(() => h.content.publication(session, c)); return d ? { main, drawer: publicationDrawer(d), scripts: batch10Scripts } : null; }
   }
   if (cap === 'education') {
     const v = await h.education.overview(session), main = educationPage(v, name);

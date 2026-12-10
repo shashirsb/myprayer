@@ -13,6 +13,7 @@ import type { InstApplication, InstDisbursement, InstScheme } from './institutio
 import { disburseLabels, payeeLabels } from './institutional-policy.ts';
 import { P, ageOn, codePattern, entry, fingerprint, lines, phonePattern, studentKeyOf } from './institutional.ts';
 import type { Ctx } from './institutional.ts';
+import { institutionalConsent } from './institutional-consent.ts';
 import { istDay } from './settlement.ts';
 
 export const docTypes: [string, string][] = [['income-certificate', 'Income certificate'], ['school-letter', 'Letter from the school or college'], ['fee-receipt', 'Fee receipt or demand'], ['marks-card', 'Marks card'], ['identity', 'Identity proof']];
@@ -158,8 +159,10 @@ export function makeScholarships(ctx: Ctx) {
         const a: InstApplication = { id: randomUUID(), institution: x.institution, jurisdiction: x.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print, schemeId: x.id, schemeCode: x.code, schemeNumber: x.number,
           applicant: { name: name!, dob: dob!, ...(guardianName ? { guardianName } : {}), ...(guardianPhone ? { guardianPhone } : {}) }, applicantKey, school: school!, className, incomeMinor: income!, docs: cleanDocs, year, status: 'received',
           recordedBy: op.actor.personId, recordedAt: at, disbursedMinor: 0, disbursements: [], version: 1, history: [entry(op.actor.personId, at, 'received')], policy: policyRef(await ctx.settingsOf(await ctx.templeOf(x.institution))), ...synthetic(op) };
+        const consentKey = await institutionalConsent(ctx.options.notices, tx, { consent: body.smsConsent, phone: guardianPhone, institution: x.institution, jurisdiction: x.jurisdiction, by: op.actor.personId, at, source: 'institutional-application', ...synthetic(op) });
+        if (consentKey) a.consentKey = consentKey;
         if (await tx.insert('instApplications', a) === 'duplicate') throw new Refusal('duplicate_application', 409, schFacts(x));
-        await tx.append(event(op, 'allowed', place, a.id, { ...appFacts(a), className, incomeMinor: income!, documents: cleanDocs.length, age: age!, guardianRecorded: !!guardianName }));
+        await tx.append(event(op, 'allowed', place, a.id, { ...appFacts(a), className, incomeMinor: income!, documents: cleanDocs.length, age: age!, guardianRecorded: !!guardianName, smsConsent: !!a.consentKey }));
         return { application: showApplicant(a, true), replayed: false };
       });
     },

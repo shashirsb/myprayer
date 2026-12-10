@@ -77,6 +77,8 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
     for (const r of await store.find('sanitationRounds', { institution }, 5000)) if (['scheduled', 'reopened'].includes(r.status) && r.assignee?.personId === personId) items.push({ kind: 'rounds', id: r.id, number: r.number, assignmentId: r.assignee.assignmentId });
     for (const c of await store.find('govCases', { institution }, 5000)) if (c.status === 'routed' && c.route?.reviewer === personId) items.push({ kind: 'caseReviews', id: c.id, number: c.number });
     if (options.heritageFunds) for (const d of await options.heritageFunds.find('heritageDiscrepancies', { institution }, 5000)) if (d.open && d.owner === personId) items.push({ kind: 'discrepancies', id: d.id, number: d.number });
+    // Pre-GCP batch 11: devotee grievances assigned to the person (awaiting a response or the resolution), routed under one case-bound assignment.
+    for (const g of await store.find('grievances', { institution }, 5000)) if ((g.status === 'assigned' || g.status === 'responded') && g.assignee?.personId === personId) items.push({ kind: 'grievances', id: g.id, number: g.number, assignmentId: g.assignee.assignmentId });
     return items;
   }
 
@@ -169,7 +171,19 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
       const ours = w.assignmentId ? w.assignmentId === held.id : !others;
       if (!st.reassignKinds.includes(w.kind) || !ours) { manual.push({ kind: w.kind, id: w.id, number: w.number, reason: !st.reassignKinds.includes(w.kind) ? 'kind_not_moved_by_rule' : 'routed_to_another_role' }); continue; }
       let ok = false;
-      if (w.kind === 'discrepancies') {
+      if (w.kind === 'grievances') {
+        // The successor answers the case under the successor assignment (same case binding). An appeal that excludes the successor stays manual.
+        const g = await store.get('grievances', w.id);
+        if (g?.excludedOfficers?.includes(s.incoming.personId)) { manual.push({ kind: w.kind, id: w.id, number: w.number, reason: 'appeal_needs_different_officer' }); continue; }
+        const caseRef = (scope as { caseId?: string }).caseId;
+        if (!caseRef) { manual.push({ kind: w.kind, id: w.id, number: w.number, reason: 'successor_not_case_bound' }); continue; }
+        ok = await store.transact(async tx => {
+          const d = await tx.get('grievances', w.id);
+          if (!d?.assignee || d.assignee.personId !== s.outgoing.personId || (d.status !== 'assigned' && d.status !== 'responded')) return false;
+          return tx.update('grievances', d.id, { version: d.version }, { assignee: { ...d.assignee, personId: s.incoming.personId, assignmentId: successorId, caseRef, assignedBy: 'succession:' + s.number, assignedByRole: 'succession', at },
+            previousAssignees: [...d.previousAssignees, { ...d.assignee, until: at }], version: d.version + 1, history: [...d.history, entry(by, at, 'reassigned', { to: s.incoming.personId, succession: s.number })] });
+        });
+      } else if (w.kind === 'discrepancies') {
         ok = await options.heritageFunds!.transact(async tx => { const d = await tx.get('heritageDiscrepancies', w.id); return !!d && d.owner === s.outgoing.personId && await tx.update('heritageDiscrepancies', d.id, { version: d.version, owner: d.owner }, { owner: s.incoming.personId, version: d.version + 1, history: [...d.history, entry(by, at, 'owner_succeeded', { succession: s.number })] }); });
       } else ok = await store.transact(async tx => {
         if (w.kind === 'workOrders') {

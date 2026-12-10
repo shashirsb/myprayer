@@ -106,3 +106,10 @@ and B), `@dist-2` (neither) or `ministry-finance-reviewer@state`.
 Lease auctions and tenders, lease deed execution and registration, security deposits, rent revision and escalation, GST, interest and late fees,
 notices, eviction and legal proceedings, counter-printed rent receipts with QR, live payment collection, bank reconciliation, export of the
 estate journal to the departmental accounts, lease renewal and closure, and a module activation gate for estate.
+
+## Court holds (Batch 11)
+A court order (GA-4) that stays a lease or a property refuses, with `held_by_court_order` and evidence: a new lease on a held property,
+lease approval, auctions on a held property, renewal and revision (proposal and approval) and closure (request and approval).
+Rejecting a pending decision, rent demands and receipts continue. Lifting the order releases the record. Estate and procurement dated
+commitments now appear in the module catalogue's retirement check (rent due, proposed leases, open auctions, indents, orders, payable invoices,
+contractor bills).

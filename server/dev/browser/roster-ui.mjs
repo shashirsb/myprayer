@@ -32,7 +32,8 @@ try {
     const expected = await page.evaluate(async () => (await (await fetch('/v1/session')).json()).assignments);
     assert.equal(options.length, expected.length); assert.ok(options.length >= 140, 'options ' + options.length);
     assert.equal(new Set(options.map(o => o.text)).size, options.length, 'every option is distinguishable (' + label + ')');
-    assert.deepEqual(options.map(o => o.value), expected.map(a => a.id));
+    // The selector groups assignments by workspace, temple first, keeping server order within each group (assets/staff/sign-in.js).
+    assert.deepEqual(options.map(o => o.value), ['temple', 'ministry'].flatMap(w => expected.filter(a => a.workspace === w)).map(a => a.id));
     const byWorkspace = { ministry: 0, temple: 0 }; const roles = new Set(); let done = 0;
     // Mobile covers the first assignment of each role (all role types); desktop covers every assignment.
     const targets = label === 'desktop' ? expected : expected.filter((a, i) => expected.findIndex(b => b.role === a.role) === i);

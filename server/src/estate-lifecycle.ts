@@ -20,6 +20,7 @@ import type { EstateOptions } from './estate.ts';
 import { Refusal, Retry, hospitalityCore, keyPattern, refPattern, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { EstateRecord, HospitalityStore, HospitalityTx, Lease, LeasePeriod, RentDemand, RentReceipt } from './hospitality-store.ts';
 import { istDay } from './settlement.ts';
+import { estateHold } from './court-holds.ts';
 
 const P = estatePolicy.permissions;
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
@@ -42,6 +43,11 @@ type RecordType = keyof typeof seriesOf;
 export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess, options: EstateOptions) {
   const core = hospitalityCore(store, access, options);
   const { operation, event, refuse, require, guarded, can, placeOf, synthetic, readAs } = core;
+  // M17-02 (GA-4, pre-GCP batch 11): a stayed court order linked to the property or lease holds it (src/court-holds.ts).
+  async function courtHeld(op: Operation, place: Place, record: string, institution: string, refs: { property?: string[]; lease?: string[] }, facts: Record<string, string | number | boolean>) {
+    const hold = await estateHold(store, await options.registry.temple(institution), !!options.production, refs);
+    if (hold) return refuse(op, 'held_by_court_order', 409, place, record, { ...facts, courtOrder: hold.number, heldKind: hold.kind });
+  }
   const settingsOf = async (institution: string) => {
     const t = await options.registry.temple(institution);
     return estateFamily.forTemple(store as never, { stateScope: t?.stateScope ?? '', jurisdiction: t?.jurisdiction ?? '' }, !!options.production);
@@ -123,6 +129,7 @@ export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess,
     const { doc, ref } = await load('properties', body.property);
     await require(op, [P.propose], doc ? placeOf(doc) : null, ref);
     const p = doc!, place = placeOf(p), today = istDay(op.at), month = monthOf(today), T = estatePolicy.term;
+    await courtHeld(op, place, p.id, p.institution, { property: [p.id, p.number] }, { property: p.id });
     const S = (await settingsOf(p.institution)).settings;
     const requestKey = keyOf(body.requestKey);
     const reserveMinor = toPaise(body.reserveRent);
@@ -283,6 +290,7 @@ export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess,
     const { doc, ref } = await load('leases', body.lease);
     await require(op, [P.propose], doc ? placeOf(doc) : null, ref);
     const l = doc!, place = placeOf(l), month = monthOf(istDay(op.at));
+    await courtHeld(op, place, l.id, l.institution, { lease: [l.id, l.number], property: [l.propertyId, l.propertyNumber] }, leaseFacts(l));
     const S = (await settingsOf(l.institution)).settings;
     const requestKey = keyOf(body.requestKey), rentMinor = toPaise(body.rent), reason = text(body.reason, 5, 250);
     const months = type === 'renewal' ? intOf(body.months) : null;
@@ -323,6 +331,7 @@ export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess,
     const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
     const reason = text(body.reason, 5, 250);
     if (!decision || !reason) return refuse(op, !decision ? 'invalid_decision' : 'reason_required', 400, place, r.id, recFacts(r));
+    if (decision === 'approve') await courtHeld(op, place, r.id, r.institution, { lease: [r.leaseId!, r.data.leaseNumber ?? ''], property: [r.propertyId ?? ''] }, recFacts(r));
     return guarded(op, place, r.id, async tx => {
       const l = await activeLease(tx, (await tx.get('leases', r.leaseId!))!);
       const at = op.at.toISOString(), me = op.actor.personId, outcome = decision === 'approve' ? 'approved' : 'rejected';
@@ -350,6 +359,7 @@ export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess,
     const { doc, ref } = await load('leases', body.lease);
     await require(op, [P.propose], doc ? placeOf(doc) : null, ref);
     const l = doc!, place = placeOf(l);
+    await courtHeld(op, place, l.id, l.institution, { lease: [l.id, l.number], property: [l.propertyId, l.propertyNumber] }, leaseFacts(l));
     const requestKey = keyOf(body.requestKey);
     const kind = typeof body.kind === 'string' && closureKinds.some(([k]) => k === body.kind) ? body.kind : null;
     const lastMonth = typeof body.lastMonth === 'string' && monthPattern.test(body.lastMonth) ? body.lastMonth : null;
@@ -380,6 +390,7 @@ export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess,
     const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
     const reason = text(body.reason, 5, 250);
     if (!decision || !reason) return refuse(op, !decision ? 'invalid_decision' : 'reason_required', 400, place, r.id, recFacts(r));
+    if (decision === 'approve') await courtHeld(op, place, r.id, r.institution, { lease: [r.leaseId!, r.data.leaseNumber ?? ''], property: [r.propertyId ?? ''] }, recFacts(r));
     return guarded(op, place, r.id, async tx => {
       const l = await activeLease(tx, (await tx.get('leases', r.leaseId!))!);
       const at = op.at.toISOString(), me = op.actor.personId, today = istDay(op.at);

@@ -91,7 +91,7 @@ try {
     const items = await clerk.$$eval('[data-heritage-item]', els => els.map(e => e.dataset.heritageItem));
     assert.equal(items.length, 4);
     const rules = await clerk.$$eval('[data-heritage-rules-note] li', els => els.map(e => e.textContent));
-    assert.equal(rules.length, 10); assert.ok(rules.every(t => /synthetic/i.test(t)), rules.join('|'));
+    assert.equal(rules.length, 13); assert.ok(rules.every(t => /synthetic/i.test(t)), rules.join('|'));   // JH-1..JH-13 (JH-11..13 from pre-GCP batch 7)
     const r = await reg(clerk);
     Object.assign(state, { kiritam: byText(r, 'kiritam').id, lamp: byText(r, 'deepa lamp').id, kavacha: byText(r, 'kavacha').id, issue: r.issues[0].id, incident: r.incidents[0].id, coverage: r.coverages[0].id });
     await shot(clerk, '01-temple-a-register', true);
@@ -318,7 +318,7 @@ try {
     const operator = await person('demo-registry-operator', 'registry-operator@syn-state');
     await open(operator, '/ministry/heritage/rules?jurisdiction=syn-dist-1');
     await wantDrawer(operator, '[data-heritage-rules]');
-    assert.equal((await operator.$$(`${D} [data-rule-status]`)).length, 10);
+    assert.equal((await operator.$$(`${D} [data-rule-status]`)).length, 13);   // JH-1..JH-13
     await shot(operator, '25-ministry-jh-rules');
   });
   assert.deepEqual(errors, [], 'no page errors');

@@ -235,7 +235,7 @@ try {
     assert.ok((await officerB.$$eval('[data-capability]', els => els.map(e => e.dataset.capability))).includes('goshala:active'));
     await open(operator, '/ministry/institutions/rules?jurisdiction=syn-dist-1');
     await operator.waitForSelector(`${D} [data-institutional-rules]`, { visible: true });
-    assert.equal((await operator.$$(`${D} [data-rule-status]`)).length, 14);
+    assert.equal((await operator.$$(`${D} [data-rule-status]`)).length, 16);   // IN-1..IN-16 (IN-15, IN-16 added in pre-GCP batch 10)
     await shot(operator, '12-ministry-in-rules');
     await open(operator, '/ministry/institutions/rules/IN-6?jurisdiction=syn-dist-1');
     await operator.waitForSelector(`${D} [data-rule-versions]`, { visible: true });

@@ -36,7 +36,9 @@ export function reconcileLot(lot: StoresLot, kitchenLot: StockLot | null, batche
   const checks = {
     acceptedEqualsReceipts: lot.acceptedQty === receiptsAccepted,
     // M07-02: accepted plus count adjustments = on hand + issued + returned to the supplier; on hand = stock at the locations + in transit.
-    acceptedEqualsOnHandPlusIssued: lot.acceptedQty + (lot.countAdjustedQty ?? 0) === lot.onHand + lot.issuedQty + (lot.returnedQty ?? 0),
+    // Batch 8 (M11-03): seva materials issued to rituals count separately (they never reach the kitchen lot).
+    acceptedEqualsOnHandPlusIssued: lot.acceptedQty + (lot.countAdjustedQty ?? 0) === lot.onHand + lot.issuedQty + (lot.ritualIssuedQty ?? 0) + (lot.returnedQty ?? 0),
+    ritualIssuedEqualsRecords: (lot.ritualIssuedQty ?? 0) === sum(lot.ritualIssues ?? [], i => i.quantity),
     onHandEqualsLocations: lot.onHand === sum(Object.values(balancesOf(lot)), x => x) + (lot.inTransitQty ?? 0),
     issuedEqualsIssueRecords: lot.issuedQty === issuesSum,
     issuedEqualsKitchenReceived: lot.issuedQty === kitchenReceived,

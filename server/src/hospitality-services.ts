@@ -48,6 +48,8 @@ import type { PortalSeam } from './tenders.ts';
 import { makeWorks } from './works.ts';
 import { makeHeritage } from './heritage.ts';
 import { makeHeritageOps } from './heritage-ops.ts';
+import { makeBankSettlement } from './bank-settlement.ts';
+import { makeAssistiveHelpers } from './assistive-helpers.ts';
 import { makeGovernanceAutomation, payrollReceiverSimulator } from './governance-automation.ts';
 import { makeIdentityLifecycle } from './identity-lifecycle.ts';
 import type { MartRowLike, PayrollReceiver } from './governance-automation.ts';
@@ -57,6 +59,9 @@ import type { HeritageInsurer } from './heritage-insurer.ts';
 import type { FundStore } from './funds-store.ts';
 import { makeAmenities } from './amenities.ts';
 import { makeDevoteeNotices } from './devotee-notices.ts';
+import { agencyReferralSimulator, makeExtensionContext, makeFestivalExtensions, publicAddressSimulator } from './festival-extensions.ts';
+import type { AgencyChannel, PublicAddress } from './festival-extensions.ts';
+import { makeFestivalPlanning } from './festival-planning.ts';
 import type { DevoteeNotices } from './devotee-notices.ts';
 import { makeAmenityOps } from './amenities-ops.ts';
 import { makeCounterTills } from './counter-tills.ts';
@@ -76,9 +81,14 @@ import { makeContent } from './institutional-content.ts';
 import { makeEducation } from './institutional-education.ts';
 import { makeGoshala } from './institutional-goshala.ts';
 import { makeScholarships } from './institutional-scholarships.ts';
+import { makeInstitutionalNotices } from './institutional-notices.ts';
+import { makeInstitutionalMedia } from './institutional-media.ts';
+import { makeFundNotices } from './fund-notices.ts';
 import { makeSanitationContracts } from './sanitation-contracts.ts';
 import { makeSanitationSensors } from './sanitation-sensors.ts';
 import { makeSanitationStock } from './sanitation-stock.ts';
+import { makeRitualOps } from './ritual-ops.ts';
+import { makeSanitationInsights } from './sanitation-insights.ts';
 import { makePublicTickets } from './public-tickets.ts';
 import { makeOfferingRevisions } from './offering-revisions.ts';
 import { makeTicketClosures } from './ticket-closures.ts';
@@ -142,6 +152,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   tickets?: TicketLink;
   // M03-02: catalogue writes for approved offering revisions (the ticketing store's compare-and-set settings write).
   catalogueWrite?: CatalogueWrite;
+  // Pre-GCP batch 9 (M13-01, M13-03): the public-address and agency referral adapters (development and tests: built-in simulators; none in production).
+  festivalPublicAddress?: PublicAddress; festivalAgency?: AgencyChannel;
 };
 
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
@@ -174,12 +186,28 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const sanitationContracts = makeSanitationContracts(store, access, { ...base, payout: options.sanitationPayout }, sanitation.ctx, procurementCtx);
   const sanitationStock = makeSanitationStock(store, access, base, sanitation.ctx);
   const sanitationSensors = makeSanitationSensors(store, access, base, sanitation.ctx);
+  // Pre-GCP batch 8: ritual operations (M11-02 partial-day blackouts and priest remuneration, M11-03 endowment sevas, materials, promised vs
+  // performed; src/ritual-ops.ts) and sanitation insights (M12-01 location report and repeat failures; src/sanitation-insights.ts).
+  const ritualOps = makeRitualOps(store, access, { ...base, schedule: (s, b) => rituals.schedule(s, b), payout: options.sanitationPayout });
+  const sanitationInsights = makeSanitationInsights(store, access, base);
   // Module 13: Festival Control (plans, shifts, counts, incidents, notices, sanitation requests, shuttles, after-action review).
   const festival = makeFestival(store, access, { ...base, delivery: options.ritualDelivery });
   const festivalOps = makeFestivalOps(festival.ctx);
   const festivalReview = makeFestivalReview(festival.ctx);
+  // Pre-GCP batch 9: devotee notice broadcasts, simulated public address, counter sales, attendance feeds (M13-01); calendar-version impact review (M13-02);
+  // demand forecast and simulated agency referrals (M13-03). Simulators only outside production.
+  const festivalPaSim = options.production ? undefined : publicAddressSimulator(), festivalAgencySim = options.production ? undefined : agencyReferralSimulator();
+  const festivalExtCtx = makeExtensionContext(festival.ctx, { notices: options.ritualDelivery ? notices : undefined, simulator: !options.production,
+    publicAddress: options.production ? undefined : options.festivalPublicAddress ?? festivalPaSim, agency: options.production ? undefined : options.festivalAgency ?? festivalAgencySim });
+  const festivalExtensions = makeFestivalExtensions(festivalExtCtx);
+  const festivalPlanning = makeFestivalPlanning(festivalExtCtx);
   // Module 19: Institutional Extensions (kalyana mantapa, publications and media, religious education, goshala, scholarships, affiliated institutions, public cards).
-  const institutionalContext = makeInstitutionalContext(store, access, { ...base, payout: options.institutionalPayout, linkCheck: options.institutionalLinkCheck });
+  const institutionalContext = makeInstitutionalContext(store, access, { ...base, payout: options.institutionalPayout, linkCheck: options.institutionalLinkCheck,
+    notices: options.ritualDelivery ? notices : undefined });
+  // Pre-GCP batch 10 (M19-02): institutional notices (IN-15) and publication media files (IN-16); (M05-02) fund variance notices (FX-2) through the same outbox.
+  const institutionalNotices = makeInstitutionalNotices(institutionalContext, { notices: options.ritualDelivery ? notices : undefined, delivery: options.ritualDelivery, workforce: options.workforce });
+  const institutionalMedia = makeInstitutionalMedia(institutionalContext, options.images);
+  const fundNotices = options.heritageFunds ? makeFundNotices(store, access, { ...base, funds: options.heritageFunds, delivery: options.ritualDelivery, workforce: options.workforce }) : undefined;
   const institutional = makeInstitutional(institutionalContext);
   const mantapa = makeMantapa(institutionalContext), content = makeContent(institutionalContext), education = makeEducation(institutionalContext);
   const goshala = makeGoshala(institutionalContext), scholarships = makeScholarships(institutionalContext);
@@ -249,6 +277,10 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // M08-01/02/04 (pre-GCP batch 7): valuation, depreciation, disposal, transfers, preventive schedules, spares, QR tags, evidence retention.
     assetLifecycle: makeAssetLifecycle(store, access, base),
     heritageRecords, heritageNoticeSim, governanceAutomation, payrollReceiverSim, identity,
+    // SH-01 (pre-GCP batch 11): shared bank-statement reconciliation across the module journals (src/bank-settlement.ts).
+    bankSettlement: makeBankSettlement(store, access, base),
+    // SH-05 (pre-GCP batch 11): provisional assistive helpers with labelled local fixtures and staff review (src/assistive-helpers.ts).
+    assistive: makeAssistiveHelpers(store, access, base),
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).
     estate: makeEstate(store, access, base),
     // Pre-GCP batch 5 (M09-01 … M09-03): lease lifecycle and revenue office (src/estate-lifecycle.ts, src/estate-revenue.ts).
@@ -262,14 +294,20 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     rituals,
     // Module 12: cleanliness and sanitation rounds, inspections and corrective actions (src/sanitation.ts).
     sanitation, sanitationContracts, sanitationStock, sanitationSensors,
+    // Pre-GCP batch 8.
+    ritualOps, sanitationInsights,
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.
     festival, festivalOps, festivalReview, amenities, amenityOps, notices,
+    // Pre-GCP batch 9: Festival Control extensions and their local simulators.
+    festivalExtensions, festivalPlanning, festivalPaSim, festivalAgencySim,
     // M04-02: ticket-counter cash tills (float, close, handover, variance).
     tills: makeCounterTills(store, access, { ...base, policies: options.tillPolicies, ledger: options.ticketLedger }),
     // Module 19: Institutional Extensions.
     institutional, mantapa, content, education, goshala, scholarships,
+    // Pre-GCP batch 10: institutional notices and media files; fund variance notices (only where fund collection is wired).
+    institutionalNotices, institutionalMedia, fundNotices,
     // Module 18: government oversight.
     oversight, oversightViews, oversightExports, oversightPacks, moduleCatalogue, templeIdentity,
     // Module 16: Tenders, Contracts & Works.
@@ -292,18 +330,21 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
       const guestDocumentsErased = await guestDocuments.purgeDue();
       const grievanceContactsErased = await grievances.purgeDue();
       const supportWork = await support.sweep();   // pre-GCP batch 5: status SMS (queued before the ritual delivery below), escalation, retention
+      // Pre-GCP batch 10: notices are queued before the ritual sweep below delivers the outbox.
+      const batch10 = { fundNotices: fundNotices ? await fundNotices.sweep() : null, institutionalNotices: await institutionalNotices.sweep(), institutionalMedia: await institutionalMedia.sweep() };
       const ritualWork = await rituals.sweep();
+      const batch8Work = { ritualOps: await ritualOps.sweep(), sanitationInsights: await sanitationInsights.sweep() };   // pre-GCP batch 8
       const sanitationWork = await sanitation.sweep();
       const sanitationPayouts = await sanitationContracts.sweep();
       const governanceWork = { ...await governance.sweep(), staffing: await staffing.sweep(), automation: await governanceAutomation.sweep(), succession: await identity.sweep() };
-      const festivalWork = await festivalOps.sweep();
+      const festivalWork = { ...await festivalOps.sweep(), extensions: await festivalExtensions.sweep(), planning: await festivalPlanning.sweep() };
       const institutionalWork = await institutional.sweep();
       const oversightWork = await oversight.sweep();
       const amenityWork = await amenityOps.sweep(at => amenities.sweepDeposits(at));
       const heritageWork = heritageOps ? { ...await heritageOps.sweep(), records: heritageRecords ? await heritageRecords.sweep() : null } : null;
       const devoteeWork = options.tickets ? { tickets: await publicTickets.sweep(), closures: await ticketClosures.sweep(), waitlist: await ticketWaitlist.sweep(), giving: await onlineGiving.sweep() } : null;
       const staysWork = await publicStays.sweep();
-      return { support: supportWork, devotee: devoteeWork, stays: staysWork, guestDocumentsErased, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork };
+      return { support: supportWork, devotee: devoteeWork, stays: staysWork, guestDocumentsErased, heritage: heritageWork, expired, purged, grievanceContactsErased, rituals: ritualWork, batch8: batch8Work, sanitation: sanitationWork, sanitationPayouts, governance: governanceWork, festival: festivalWork, amenities: amenityWork, oversight: oversightWork, institutional: institutionalWork, batch10 };
     },
   };
 }

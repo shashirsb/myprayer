@@ -16,11 +16,15 @@ export type InstPayment = { id: string; number: string; kind: 'advance' | 'balan
 export type InstProgramme = InstBase & { kind: string; hallId: string; hallCode: string; hallName: string; day: string; start: string; end: string; title: string;
   organiser: { name: string; phone: string }; expectedGuests: number; status: 'requested' | 'confirmed' | 'completed' | 'cancelled'; tariffMinor: number; advanceDueMinor: number;
   receivedMinor: number; refundDueMinor: number; refundedMinor: number; payments: InstPayment[]; requestedBy: string; requestedAt: string;
-  cancelled?: { by: string; at: string; reason: string; refundDueMinor: number }; completed?: { by: string; at: string; note: string }; erasedAt?: string };
+  cancelled?: { by: string; at: string; reason: string; refundDueMinor: number }; completed?: { by: string; at: string; note: string }; erasedAt?: string;
+  // IN-15 (pre-GCP batch 10): the organiser's SMS consent, when given at booking (src/devotee-notices.ts key).
+  consentKey?: string };
 
 // ---- Publications and permitted media (IN-3) ----
 export type InstPublication = InstBase & { kind: string; title: string; language: string; author: string; summary: string; isbn?: string;
-  media?: { name: string; mime: string; sizeBytes: number; sha256: string };
+  media?: { name: string; mime: string; sizeBytes: number; sha256: string;
+    // IN-16 (pre-GCP batch 10): the stored file in private object storage, when uploaded (bytes match name/type/size/checksum above).
+    stored?: { key: string; at: string; by: string }; erasedAt?: string };
   rights?: { holder: string; basis: string; grantedOn: string; expiresOn: string; evidenceRef: string; recordedBy: string; recordedAt: string };
   status: 'draft' | 'cleared' | 'withdrawn'; createdBy: string; createdAt: string };
 
@@ -30,7 +34,7 @@ export type InstCourse = InstBase & { code: string; title: string; language: str
 export type InstEnrolment = InstBase & { courseId: string; courseNumber: string; courseCode: string; student: { name: string; dob: string; guardianName?: string; guardianPhone?: string }; studentKey: string;
   status: 'enrolled' | 'withdrawn' | 'completed'; enrolledBy: string; enrolledAt: string; withdrawn?: { by: string; at: string; reason: string };
   certificate?: { number: string; status: 'proposed' | 'issued' | 'rejected'; attendancePercent: number; proposedBy: string; proposedAt: string; decidedBy?: string; decidedAt?: string; note?: string; authorityReference?: string };
-  live?: true; erasedAt?: string };
+  live?: true; erasedAt?: string; consentKey?: string };
 export type InstSession = { key: string; id: string; institution: string; jurisdiction?: string; courseId: string; day: string; marks: Record<string, 'present' | 'absent'>; recordedBy: string; recordedAt: string; version: number;
   corrections: { by: string; at: string; reason: string }[]; synthetic?: boolean };
 
@@ -53,7 +57,7 @@ export type InstApplication = InstBase & { schemeId: string; schemeCode: string;
   status: 'received' | 'verified' | 'rejected' | 'awarded' | 'declined'; recordedBy: string; recordedAt: string;
   verification?: { by: string; at: string; outcome: 'verified' | 'rejected'; note: string };
   award?: { amountMinor: number; payee: string; by: string; at: string; authorityReference?: string; note: string };
-  disbursedMinor: number; disbursements: InstDisbursement[]; erasedAt?: string };
+  disbursedMinor: number; disbursements: InstDisbursement[]; erasedAt?: string; consentKey?: string };
 
 // ---- Affiliated hospitals and charities (IN-10, IN-11) ----
 export type InstAffiliate = InstBase & { code: string; name: string; kind: string; operatedBy: string; registrationRef?: string; linkUrl: string; services: string[]; summary: { kn?: string; en?: string };
