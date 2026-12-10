@@ -16,7 +16,7 @@ const describe = (kind: PolicyVersion['kind'], p: Record<string, unknown>) => ki
   ? `${p.requestCutoffMinutesBeforeStart === null ? 'No request window (until a ticket is admitted)' : Number(p.requestCutoffMinutesBeforeStart) >= 0
     ? `Requests close ${p.requestCutoffMinutesBeforeStart} min before the slot starts` : `Requests close ${-Number(p.requestCutoffMinutesBeforeStart)} min after the slot starts`}; ` +
     `${p.allowDuringSuspension ? 'continue' : 'stop'} while ticketing is suspended`
-  : kind === 'counter_till' ? `Float up to ${rs(p.maxFloatMinor)} per counter; variance over ${rs(p.varianceToleranceMinor)} goes to a finance approver; ${p.blindCount ? 'blind counts' : 'counts see the expected figure'}`
+  : kind === 'counter_till' ? `Float up to ${rs(p.maxFloatMinor)} per counter; variance over ${rs(p.varianceToleranceMinor)} goes to a finance approver; ${p.blindCount ? 'blind counts' : 'counts see the expected figure'}; ${p.requireOpenTillForCash === false ? 'cash bookings do not need an open till' : 'cash bookings need the cashier\'s open till'}`
   : `Undecided requests expire after ${p.expiryMinutes} min; ${p.bookedDayOnly ? 'only on the booked IST day' : 'any day'}`;
 const form = (name: string, action: string, fields: string, label: string) =>
   `<form class="inline-form" data-drawer-form data-form="${name}" action="${action}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
@@ -41,6 +41,7 @@ function proposeForms(view: View) {
     `<label>Highest opening float per counter (paise) <input name="parameters.maxFloatMinor" type="number" required min="0" max="${policyBounds.counter_till.floatMax}" value="500000"></label>` +
     `<label>Variance tolerated without a finance approver (paise) <input name="parameters.varianceToleranceMinor" type="number" required min="0" max="${policyBounds.counter_till.toleranceMax}" value="0"></label>` +
     `<label class="check"><input type="checkbox" name="parameters.blindCount" value="true" checked> Blind counts (float acceptance and cash receipt)</label>` +
+    `<label class="check"><input type="checkbox" name="parameters.requireOpenTillForCash" value="true" checked> Cash bookings need the cashier's open till at the counter</label>` +
     `<button type="submit">Propose till policy</button><p role="alert" data-form-error></p></form></section>`;
 }
 

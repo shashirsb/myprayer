@@ -109,9 +109,12 @@ async function launch() {
     const simulator = process.env.MYPRAYER_PAYMENT_SIMULATOR === 'on';
     if (simulator && mode === 'production') throw new Error('Payment simulator is not allowed in production');
     const bookingStore = process.env.MYPRAYER_QR_SECRET && process.env.MYPRAYER_PAYMENT_SECRET ? await mongoBookings(database, evidence) : undefined;
+    const tillLink: { cashTill?: (institution: string, counter: string, personId: string, at: Date) => Promise<{ required: boolean; till: string | null }> } = {};
     const bookings = bookingStore
       ? makeBookings(bookingStore, slotStore, registryStore, access,
-        { qrSecret: process.env.MYPRAYER_QR_SECRET!, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET!, simulator })
+        { qrSecret: process.env.MYPRAYER_QR_SECRET!, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET!, simulator,
+          // M04-02 (batch 3): cash into the cashier's open till where the counter_till policy requires it (hospitality is built below).
+          tills: { cashTill: (institution, counter, personId, at) => tillLink.cashTill ? tillLink.cashTill(institution, counter, personId, at) : Promise.resolve({ required: false, till: null }) } })
       : undefined;
     // Printing needs a printer adapter. Only the local test printer exists; it is refused in production and off unless asked for.
     if (process.env.MYPRAYER_TEST_PRINTER === 'local' && mode === 'production') throw new Error('The local test printer is not allowed in production');
@@ -194,6 +197,7 @@ async function launch() {
       catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) }, ritualBookings,
       // M04-02: ticket-counter tills (writes refused in production until a counter_till policy version is signed off).
       tillPolicies: policies, ...(refundStore ? { ticketLedger: (institution: string, from: string, to: string) => refundStore.ledger(institution, from, to) } : {}) }) : undefined;
+    if (hospitality) tillLink.cashTill = (institution, counter, personId, at) => hospitality.tills.cashTill(institution, counter, personId, at);
     if (hospitality) setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,

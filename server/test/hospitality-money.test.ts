@@ -191,3 +191,41 @@ test('accounts: export needs an approved account map for the configured destinat
   assert.ok(!pageB.text.includes('SYN-1100'));
   assert.equal((await w.h.request('/v1/hospitality/payments/refund-retry', accountantB, { order: (await w.h.hospitalityStore.find('payments', {}))[0]?.id ?? '00000000-0000-4000-8000-000000000000' })).status, 403);
 });
+
+test('accounts: a batch that failed before export claims existed (pre-batch-2 shape) is claimed on retry; no entry is sent twice (migration rehearsal finding)', async () => {
+  const { w, r, accountant, approver } = await moneyWorld();
+  await w.ok(w.book('a', r.paid.id, { payment: { mode: 'cash' } }));
+  const accounts = { cashOnHand: 'SYN-1100', settlementReceivable: 'SYN-1300', bank: 'SYN-1200', accommodationIncome: 'SYN-4100', prasadaIncome: 'SYN-4200',
+    refundsPayable: 'SYN-2100', gatewayFees: 'SYN-5100', suspense: 'SYN-2900' };
+  const map = (await w.ok(w.h.request('/v1/hospitality/accounts/maps', accountant, { accounts, destination: 'local-sandbox', reason: 'Synthetic chart for sandbox' }))).map;
+  await w.ok(w.h.request('/v1/hospitality/accounts/maps/decide', approver, { map: map.id, decision: 'approve', reason: 'Sandbox chart approved' }), 200);
+  const store = w.h.hospitalityStore;
+  // The earlier release set exportId only after a successful send: make the failed batch's entries unclaimed, as it left them.
+  const legacy = async (requestKey: string) => {
+    w.h.accountsSandbox.fail(1);
+    const failed = (await w.ok(w.h.request('/v1/hospitality/accounts/exports', accountant, { requestKey }))).export;
+    assert.equal(failed.status, 'failed');
+    await store.transact(async tx => { for (const id of failed.entryIds) assert.ok(await tx.update('journal', id, { exportId: failed.id }, {}, ['exportId'])); });
+    return failed;
+  };
+  const old = await legacy('exp-legacy-000001');
+  const retry = await w.ok(w.h.request('/v1/hospitality/accounts/exports', accountant, { requestKey: 'exp-legacy-000001' }));
+  assert.equal(retry.export.status, 'sent');
+  assert.ok((await store.find('journal', { institution: w.temple('a') })).filter(e => old.entryIds.includes(e.id)).every(e => e.exportId === old.id), 'claimed by the retried batch');
+  assert.equal((await w.h.request('/v1/hospitality/accounts/exports', accountant, { requestKey: 'exp-legacy-000002' })).json().error, 'nothing_to_export');
+  assert.equal(w.h.accountsSandbox.received.size, 1);
+  // Another legacy failed batch whose entries a newer export then carried: the old batch's retry is refused rather than sending them again.
+  await w.ok(w.book('a', r.paid.id, { payment: { mode: 'cash' } }));
+  const unexported = (await store.find('journal', { institution: w.temple('a') })).filter(e => !e.exportId);
+  assert.ok(unexported.length > 0, "a second booking gives new entries");
+  {
+    const old2 = await legacy('exp-legacy-000003');
+    const newer = await w.ok(w.h.request('/v1/hospitality/accounts/exports', accountant, { requestKey: 'exp-legacy-000004' }));
+    assert.equal(newer.export.status, 'sent');
+    const refused = await w.h.request('/v1/hospitality/accounts/exports', accountant, { requestKey: 'exp-legacy-000003' });
+    assert.deepEqual([refused.status, refused.json().error], [409, 'export_entry_claimed_elsewhere']);
+    assert.ok(old2.entryIds.every((id: string) => newer.export.entryIds.includes(id)));
+  }
+  const sent = [...w.h.accountsSandbox.received.values()].flatMap(b => b.batch.entries.map(e => e.sourceKey));
+  assert.equal(new Set(sent).size, sent.length, 'no entry reached the sandbox twice');
+});

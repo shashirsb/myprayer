@@ -157,3 +157,41 @@ test('a differing handover count is a dispute; a matching close within tolerance
   await assert.rejects(production.issue(w.sup.a.split('=')[1], { requestKey: 'till-prod-key', counter: 'syn-counter-03', cashier: demoSecondCounter, float: '100' }),
     (e: { message: string }) => e.message === 'policy_not_signed_off');
 });
+
+test('batch 3: the counter_till policy decides whether cash needs an open till; without an applicable version it is not enforced but still linked', async () => {
+  const w = await tillWorld();
+  const { h } = w;
+  // Pilot default: required.
+  assert.equal((await w.cashSale('a')).json().error, 'till_not_open');
+  // A malformed flag is refused at proposal.
+  const bad = await h.request('/v1/policies/propose', w.officer.a, { kind: 'counter_till', key: 'till-policy-bad', reason: 'Synthetic till policy',
+    effectiveFrom: new Date(h.clock().getTime() + 60_000).toISOString(), parameters: { maxFloatMinor: '300000', varianceToleranceMinor: '0', blindCount: 'true', requireOpenTillForCash: 'sometimes' } });
+  assert.equal(bad.status, 400, bad.text);
+  // A temple version (proposed and approved by different people) that does not require a till: cash is taken without one.
+  const proposed = await h.request('/v1/policies/propose', w.officer.a, { kind: 'counter_till', key: 'till-policy-optional', reason: 'Synthetic till policy',
+    effectiveFrom: new Date(h.clock().getTime() + 60_000).toISOString(), parameters: { maxFloatMinor: '300000', varianceToleranceMinor: '0', blindCount: 'true', requireOpenTillForCash: 'false' } });
+  assert.equal(proposed.status, 201, proposed.text);
+  assert.equal(proposed.json().policy.parameters.requireOpenTillForCash, false);
+  assert.equal((await h.request('/v1/policies/decide', w.admin.a, { policy: proposed.json().policy.id, decision: 'approve', note: 'Synthetic approval' })).status, 200);
+  h.advance(120_000);
+  const loose = await w.cashSale('a');
+  assert.equal(loose.status, 201, loose.text);
+  assert.equal(loose.json().order.till, undefined);
+  assert.equal(loose.json().order.tender, 'cash');
+  // The day view flags cash taken without a till.
+  assert.ok((await w.day(w.sup.a)).exceptions!.unattributedCash >= 1);
+  // An open till is still linked when there is one.
+  const t = (await w.issue(w.sup.a, 'syn-counter-01', 'demo-operator', '500')).json().till;
+  await w.post('accept', w.cashier.a, { till: t.id, count: '500' });
+  const linked = await w.cashSale('a');
+  assert.equal(linked.json().order.till, t.id);
+  // Temple B keeps the pilot default: still required there (temple isolation of policy).
+  assert.equal((await w.cashSale('b')).json().error, 'till_not_open');
+  // The policies page shows the flag.
+  assert.match((await h.request('/temple/policies', w.officer.a)).text, /cash bookings do not need an open till/);
+
+  // Production without a signed-off version: not enforced (no till can open there yet), so cash is not blocked; an open till would be linked.
+  const production = makeCounterTills(h.hospitalityStore, h.access, { registry: h.registryStore, production: true, clock: h.clock,
+    policies: { resolve: async () => null }, ledger: async () => [] });
+  assert.deepEqual(await production.cashTill('syn-temple-b', 'syn-counter-01', 'demo-operator', h.clock()), { required: false, till: null, applied: null });
+});

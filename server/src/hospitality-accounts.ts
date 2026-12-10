@@ -360,6 +360,12 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
         if (earlier?.status === 'sending' && Date.parse(at) - Date.parse(earlier.at) < 120_000) throw new Refusal('export_in_progress', 409);
         if (earlier) {
           if (!await tx.update('exports', earlier.id, { status: earlier.status, at: earlier.at }, { status: 'sending', at })) throw new Retry();
+          // A batch failed by the release before claims (pre-GCP batch 2) left its entries unclaimed: claim them now, so the retry and a later
+          // export never both send one (found by the batch 3 migration rehearsal). An entry another batch already carries is refused.
+          for (const id of earlier.entryIds) {
+            if (await tx.update(kind, id, { exportId: null }, { exportId: earlier.id })) continue;
+            if ((await tx.get(kind, id))?.exportId !== earlier.id) throw new Refusal('export_entry_claimed_elsewhere', 409, { entry: id });
+          }
           return { record: { ...earlier, status: 'sending' as const, at } };
         }
         const entries = (await tx.find(kind, { institution: temple.id })).filter(e => !e.exportId).sort((a, b) => a.postedAt.localeCompare(b.postedAt)).slice(0, 500);
