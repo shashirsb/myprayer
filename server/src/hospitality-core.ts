@@ -18,8 +18,11 @@ import { oversightRuleIds } from './oversight-policy.ts';
 import { festivalRuleIds } from './festival-policy.ts';
 import { institutionalRuleIds, isCapability } from './institutional-policy.ts';
 import { tenderRuleIds } from './tenders-policy.ts';
+import { procurementRuleIds } from './procurement-policy.ts';
 import { amenityRuleIds } from './amenities-policy.ts';
 import { heritageRuleIds } from './heritage-policy.ts';
+import { supportRuleIds } from './grievance-rules.ts';
+import { estateRuleIds } from './estate-rules.ts';
 import type { HospitalityModule, HospitalityStore, HospitalityTx, ModuleChange, ModuleSetting, RateRevision, RecordedPayment } from './hospitality-store.ts';
 import { moduleStates } from './registry.ts';
 import type { ModuleState, RegistryScope, TempleRecord } from './registry.ts';
@@ -150,7 +153,18 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
         }
         if (decision === 'approve') {
           // Grievances (module 10) run on GR-1 … GR-8 demo defaults: never activated in production before departmental sign-off.
-          if (options.production && change.to === 'active' && change.module === 'grievances') throw new FundRefusal('grievance_rules_pending', 409);
+          // Pre-GCP batch 5: every GR rule (GR-1 … GR-18) needs a departmental (non-synthetic) approved version for the temple's district.
+          if (options.production && change.to === 'active' && change.module === 'grievances') {
+            const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
+            const missing = supportRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
+            if (missing.length) throw new FundRefusal('grievance_rules_pending', 409, { missing: missing.join(',') });
+          }
+          // Estate (module 9, pre-GCP batch 5): every LR rule needs a departmental (non-synthetic) approved version for the temple's district.
+          if (options.production && change.to === 'active' && change.module === 'estate') {
+            const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
+            const missing = estateRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
+            if (missing.length) throw new FundRefusal('estate_rules_pending', 409, { missing: missing.join(',') });
+          }
           // Rituals (module 11): every CR rule needs a departmental (non-synthetic) approved version for the temple's district.
           if (options.production && change.to === 'active' && change.module === 'rituals') {
             const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
@@ -204,6 +218,12 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
             const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
             const missing = heritageRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
             if (missing.length) throw new FundRefusal('heritage_rules_pending', 409, { missing: missing.join(',') });
+          }
+          // Procurement and maintenance billing (pre-GCP batch 4): every PX rule needs a departmental (non-synthetic) approved version for the district.
+          if (options.production && change.to === 'active' && (change.module === 'procurement' || change.module === 'maintenance')) {
+            const decided = await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' });
+            const missing = procurementRuleIds.filter(id => !decided.some(v => v.rule === id && departmental(v)));
+            if (missing.length) throw new FundRefusal('procurement_rules_pending', 409, { missing: missing.join(',') });
           }
           if (options.production && change.to === 'active' && (change.module === 'accommodation' || change.module === 'prasada')) {
             const pending = (await tx.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction, status: 'approved' })).map(r => r.rule);

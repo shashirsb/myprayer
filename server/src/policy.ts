@@ -41,6 +41,9 @@ export type TillPolicy = {
   varianceToleranceMinor: number;
   // The cashier accepting a float, and the supervisor receiving the cash at close, count without seeing the expected figure.
   blindCount: boolean;
+  // Cash bookings at a ticket counter need the cashier's open till there (refused with till_not_open otherwise). Where no applicable version
+  // exists (production before sign-off) this is not enforced: cash is still taken, carries no till, and the day view flags it.
+  requireOpenTillForCash: boolean;
 };
 export type PolicyParams = { refund: RefundPolicy; gate_exception: ExceptionPolicy; counter_till: TillPolicy };
 export type PolicyVersion<K extends PolicyKind = PolicyKind> = {
@@ -66,9 +69,9 @@ export const pilotDefaults: { [K in PolicyKind]: { parameters: PolicyParams[K]; 
     basis: '30-minute expiry kept for the pilot by the owner on 2026-12-05. Booked-day limit is an open decision: the conservative pilot default allows exceptions only on the booked IST day.',
   },
   counter_till: {
-    parameters: { maxFloatMinor: 500_000, varianceToleranceMinor: 0, blindCount: true },
+    parameters: { maxFloatMinor: 500_000, varianceToleranceMinor: 0, blindCount: true, requireOpenTillForCash: true },
     label: 'Pilot default v0 (demo/pilot only)',
-    basis: 'Engineering proposal (pre-GCP batch 2, M04-02): float up to Rs 5,000 per counter, no tolerated variance, blind counts. Not a departmental decision; the cash-handling rules need the department.',
+    basis: 'Engineering proposal (pre-GCP batch 2, M04-02): float up to Rs 5,000 per counter, no tolerated variance, blind counts, cash only into an open till (pre-GCP batch 3). Not a departmental decision; the cash-handling rules need the department.',
   },
 };
 export const policyBounds = {
@@ -107,10 +110,10 @@ export function validParameters<K extends PolicyKind>(kind: K, raw: Record<strin
   }
   if (kind === 'counter_till') {
     const int = (v: unknown) => typeof v === 'number' ? v : typeof v === 'string' && /^\d{1,8}$/.test(v.trim()) ? Number(v.trim()) : NaN;
-    const float = int(raw.maxFloatMinor), tolerance = int(raw.varianceToleranceMinor), blind = bool(raw.blindCount);
+    const float = int(raw.maxFloatMinor), tolerance = int(raw.varianceToleranceMinor), blind = bool(raw.blindCount), requireTill = bool(raw.requireOpenTillForCash);
     if (!Number.isInteger(float) || float < 0 || float > policyBounds.counter_till.floatMax || !Number.isInteger(tolerance) || tolerance < 0
-      || tolerance > policyBounds.counter_till.toleranceMax || blind === null) return null;
-    return { maxFloatMinor: float, varianceToleranceMinor: tolerance, blindCount: blind } as PolicyParams[K];
+      || tolerance > policyBounds.counter_till.toleranceMax || blind === null || requireTill === null) return null;
+    return { maxFloatMinor: float, varianceToleranceMinor: tolerance, blindCount: blind, requireOpenTillForCash: requireTill } as PolicyParams[K];
   }
   const expiry = typeof raw.expiryMinutes === 'number' ? raw.expiryMinutes : typeof raw.expiryMinutes === 'string' && /^\d{1,4}$/.test(raw.expiryMinutes) ? Number(raw.expiryMinutes) : NaN;
   const day = bool(raw.bookedDayOnly);

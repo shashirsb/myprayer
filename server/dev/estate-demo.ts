@@ -2,6 +2,7 @@
 // created through the real services (registered and proposed by the estate clerk, activated by a different appointed administrator, demands
 // raised by the clerk and receipts recorded by the accountant), so that temple A shows paid, part-paid and overdue months and temple B an
 // unpaid overdue month. Never in tests or production: MYPRAYER_DEMO_ESTATE_SEED=local with the local demo flags.
+import { createHash } from 'node:crypto';
 import type { EstateOptions } from '../src/estate.ts';
 import { addMonths, monthOf } from '../src/estate.ts';
 import type { FundAccess } from '../src/fund-core.ts';
@@ -23,10 +24,19 @@ export async function seedEstate(store: HospitalityStore, options: EstateOptions
     actors['clerk@' + t.id] = { personId: people.clerk, assignment: assignmentFor('asset-custodian', place), synthetic: true };
     actors['approver@' + t.id] = { personId: people.approver, assignment: assignmentFor('appointed-administrator', place), synthetic: true };
     actors['accountant@' + t.id] = { personId: people.accountant, assignment: assignmentFor('accountant', place), synthetic: true };
+    // Pre-GCP batch 5: the estate module is activated per temple by two different Ministry people (the real two-person path).
+    actors['operator@' + t.stateScope] = { personId: 'demo-registry-operator', assignment: assignmentFor('registry-operator', { institution: t.stateScope }), synthetic: true };
+    actors['registry-approver@' + t.jurisdiction] = { personId: 'demo-registry-approver', assignment: { ...assignmentFor('registry-approver', { institution: t.stateScope, jurisdiction: t.jurisdiction }), id: 'registry-approver@' + t.jurisdiction }, synthetic: true };
   }
   const access: FundAccess = { activeActor: async (session: string) => actors[session] as never };
   const month = monthOf(istDay((options.clock ?? (() => new Date()))()));
-  const h = makeHospitalityServices(store, access, options).estate;
+  const services = makeHospitalityServices(store, access, options);
+  const h = services.estate;
+  for (const t of temples.slice(0, 2)) {
+    if ((await store.get('modules', t.id + '|estate'))?.state === 'active') continue;
+    const change = await services.accommodation.core.proposeModule('operator@' + t.stateScope, { temple: t.id, module: 'estate', state: 'active', reason: 'Seeded: estate module for the local pilot' });
+    await services.accommodation.core.decideModule('registry-approver@' + t.jurisdiction, { change: change.id, decision: 'approve', reason: 'Seeded: approved for the local pilot' });
+  }
   let n = 0;
   const k = (p: string) => `demo-seed-${p}-${++n}`;
   type Plan = { reference: string; name: string; kind: string; location: string; area?: number;
@@ -60,6 +70,31 @@ export async function seedEstate(store: HospitalityStore, options: EstateOptions
         for (const amount of m.pay ?? []) await h.recordReceipt('accountant@' + t.id, { demand: demand.id, requestKey: k('rrc'), amount, mode: 'cash' });
       }
     }
+  }
+  // Pre-GCP batch 5 (M09-01 … M09-03): lifecycle examples for temple A through the real services: a deed and a held deposit on the
+  // shop lease, an arrears notice and a SAMPLE late fee on its overdue month, an open auction for the vacant hall with one bid, and an
+  // encroachment reported on the garden. Rates are the provisional LR-9 … LR-18 defaults; nothing here is departmental policy.
+  const A = temples[0];
+  if (A && !(await store.find('estateRecords', { institution: A.id }, 1)).length) {
+    const L = services.estateLifecycle, today = istDay((options.clock ?? (() => new Date()))());
+    const props = await store.find('properties', { institution: A.id });
+    const shop = (await store.find('leases', { institution: A.id })).find(l => l.status === 'active');
+    if (shop) {
+      await L.recordDeed('clerk@' + A.id, { lease: shop.id, requestKey: k('ded'), deedNumber: 'SYN-DEED-0001', executedOn: shop.startMonth + '-01', stampDuty: '500', documentHash: createHash('sha256').update('synthetic deed SYN-DEED-0001').digest('hex') });
+      const { deposit } = await L.demandDeposit('clerk@' + A.id, { lease: shop.id, requestKey: k('dep') });
+      await L.receiveDeposit('accountant@' + A.id, { deposit: deposit.id, requestKey: k('dpr'), mode: 'cash' });
+      await L.issueNotice('clerk@' + A.id, { lease: shop.id, requestKey: k('ntc'), kind: 'arrears', note: 'Seeded arrears notice (synthetic)' });
+      const overdue = (await store.find('rentDemands', { leaseId: shop.id })).find(d => d.status !== 'paid' && d.dueOn < today);
+      if (overdue) await L.assessLateFee('clerk@' + A.id, { demand: overdue.id, requestKey: k('chg') }).catch(() => null);
+    }
+    const hall = props.find(p => p.kind === 'hall' && p.status === 'vacant');
+    if (hall) {
+      const { record } = await L.openAuction('clerk@' + A.id, { property: hall.id, requestKey: k('auc'), reserveRent: '15000', purpose: 'Marriage and function hall', startMonth: addMonths(monthOf(today), 1),
+        termMonths: '11', closesOn: today, dueDay: '5' });
+      await L.recordBid('clerk@' + A.id, { auction: record.id, requestKey: k('bid'), bidderName: 'Synthetic Caterers', amount: '15500' });
+    }
+    const garden = props.find(p => p.kind === 'agricultural-land');
+    if (garden) await L.reportEncroachment('clerk@' + A.id, { property: garden.id, requestKey: k('enc'), location: 'Eastern boundary, near the channel', description: 'Fence moved about two metres inside the boundary (synthetic)', observedOn: today });
   }
   return { temples: temples.slice(0, 2).map(t => t.id) };
 }

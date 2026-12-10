@@ -8,6 +8,15 @@ import { grievancePolicy } from './grievance-policy.ts';
 
 const strings = {
   en: {
+    smsUpdates: 'Send me SMS updates when the status of this complaint changes (mobile number only).',
+    codeHead: 'Check by SMS code', codeIntro: 'No access code with you? Get a one-time code by SMS on the mobile number given with the complaint.',
+    sendCode: 'Send code', codeLabel: 'One-time code from the SMS', verify: 'Check status',
+    recoverHead: 'Lost your access code?', recoverIntro: 'We send the access code again by SMS to the mobile number given with the complaint, after you enter a one-time code.',
+    recover: 'Send my access code',
+    actionsHead: 'Add to your complaint', attach: 'Photo or document (JPEG, PNG or PDF, up to 512 KB)', attachSubmit: 'Attach file', attached: 'File attached.',
+    appealHead: 'Not satisfied with the resolution?', appealReason: 'Why you are appealing', appealSubmit: 'Appeal', appealed: 'Your appeal has been received. A different officer will look at it.',
+    feedbackHead: 'How was your complaint handled?', rating: 'Rating', ratings: ['1 — very poor', '2 — poor', '3 — fair', '4 — good', '5 — very good'], comment: 'Comment (optional)', feedbackSubmit: 'Send feedback', thanks: 'Thank you for your feedback.',
+    codeSent: 'If this complaint has a mobile number, a one-time code has been sent to it.',
     title: 'Devotee help and complaints', switchTo: 'ಕನ್ನಡ', switchLang: 'kn',
     intro: 'Tell the temple about a problem with its services. You will receive a reference and a private access code; with both you can check the status and read the temple\'s answer here.',
     demo: 'Pilot version: the categories and response times are demo defaults awaiting departmental confirmation. The Kannada wording is a draft.',
@@ -23,9 +32,24 @@ const strings = {
     errors: { not_found: 'No complaint matches that reference and access code.', status_check_locked: 'Too many wrong attempts. Try again after 15 minutes.',
       description_required: `Write the complaint in at least ${grievancePolicy.text.minimum} characters.`, invalid_contact: 'Give a valid 10-digit mobile number or e-mail address.',
       contact_consent_required: 'Tick the consent box when you give a name or contact.', invalid_name: 'Check the name.', grievances_module_not_active: 'Online complaints are not open at this temple right now.',
+      code_invalid: 'That code is not correct.', code_expired: 'That code has expired. Ask for a new one.', code_attempts_exhausted: 'Too many wrong codes. Ask for a new one.',
+      too_many_codes: 'Too many codes today for this complaint. Try again tomorrow or visit the help desk.', too_many_complaints: 'Too many complaints from here in the last hour. Please try later or visit the help desk.',
+      duplicate_complaint: 'The same complaint was already received. Check its status with your reference.', source_blocked: 'Complaints from here are not accepted right now. Please visit the help desk.',
+      attachment_type_not_allowed: 'Only JPEG, PNG or PDF files.', attachment_too_large: 'The file is too large.', too_many_attachments: 'No more files can be added.', case_resolved: 'The complaint is resolved; files can no longer be added.',
+      appeal_window_closed: 'The time for an appeal has passed.', appeal_limit_reached: 'This complaint has already been appealed.', reason_required: 'Write the reason in at least 10 characters.',
+      feedback_already_recorded: 'Feedback was already given.', feedback_window_closed: 'The time for feedback has passed.', invalid_rating: 'Choose a rating.',
       generic: 'It could not be sent. Please try again.' },
   },
   kn: {
+    smsUpdates: 'ಈ ದೂರಿನ ಸ್ಥಿತಿ ಬದಲಾದಾಗ ನನಗೆ SMS ಕಳುಹಿಸಿ (ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ ಮಾತ್ರ).',
+    codeHead: 'SMS ಸಂಕೇತದ ಮೂಲಕ ನೋಡಿ', codeIntro: 'ಪ್ರವೇಶ ಸಂಕೇತ ಜೊತೆಗಿಲ್ಲವೇ? ದೂರಿನೊಂದಿಗೆ ನೀಡಿದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ ಒಂದು ಬಾರಿಯ ಸಂಕೇತವನ್ನು SMS ಮೂಲಕ ಪಡೆಯಿರಿ.',
+    sendCode: 'ಸಂಕೇತ ಕಳುಹಿಸಿ', codeLabel: 'SMS ನಲ್ಲಿ ಬಂದ ಒಂದು ಬಾರಿಯ ಸಂಕೇತ', verify: 'ಸ್ಥಿತಿ ನೋಡಿ',
+    recoverHead: 'ಪ್ರವೇಶ ಸಂಕೇತ ಕಳೆದುಹೋಯಿತೇ?', recoverIntro: 'ಒಂದು ಬಾರಿಯ ಸಂಕೇತ ನಮೂದಿಸಿದ ನಂತರ, ದೂರಿನೊಂದಿಗೆ ನೀಡಿದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ ಪ್ರವೇಶ ಸಂಕೇತವನ್ನು ಮತ್ತೆ SMS ಮೂಲಕ ಕಳುಹಿಸುತ್ತೇವೆ.',
+    recover: 'ನನ್ನ ಪ್ರವೇಶ ಸಂಕೇತ ಕಳುಹಿಸಿ',
+    actionsHead: 'ನಿಮ್ಮ ದೂರಿಗೆ ಸೇರಿಸಿ', attach: 'ಫೋಟೋ ಅಥವಾ ದಾಖಲೆ (JPEG, PNG ಅಥವಾ PDF, 512 KB ವರೆಗೆ)', attachSubmit: 'ಕಡತ ಲಗತ್ತಿಸಿ', attached: 'ಕಡತ ಲಗತ್ತಿಸಲಾಗಿದೆ.',
+    appealHead: 'ಪರಿಹಾರದಿಂದ ತೃಪ್ತರಾಗಿಲ್ಲವೇ?', appealReason: 'ಮೇಲ್ಮನವಿಯ ಕಾರಣ', appealSubmit: 'ಮೇಲ್ಮನವಿ ಸಲ್ಲಿಸಿ', appealed: 'ನಿಮ್ಮ ಮೇಲ್ಮನವಿ ಸ್ವೀಕರಿಸಲಾಗಿದೆ. ಬೇರೆ ಅಧಿಕಾರಿ ಪರಿಶೀಲಿಸುತ್ತಾರೆ.',
+    feedbackHead: 'ನಿಮ್ಮ ದೂರನ್ನು ಹೇಗೆ ನಿರ್ವಹಿಸಲಾಯಿತು?', rating: 'ಅಂಕ', ratings: ['1 — ತುಂಬಾ ಕಳಪೆ', '2 — ಕಳಪೆ', '3 — ಸಾಧಾರಣ', '4 — ಉತ್ತಮ', '5 — ತುಂಬಾ ಉತ್ತಮ'], comment: 'ಅಭಿಪ್ರಾಯ (ಐಚ್ಛಿಕ)', feedbackSubmit: 'ಪ್ರತಿಕ್ರಿಯೆ ಕಳುಹಿಸಿ', thanks: 'ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆಗೆ ಧನ್ಯವಾದಗಳು.',
+    codeSent: 'ಈ ದೂರಿಗೆ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಇದ್ದರೆ, ಅದಕ್ಕೆ ಒಂದು ಬಾರಿಯ ಸಂಕೇತ ಕಳುಹಿಸಲಾಗಿದೆ.',
     title: 'ಭಕ್ತರ ಸಹಾಯ ಮತ್ತು ದೂರುಗಳು', switchTo: 'English', switchLang: 'en',
     intro: 'ದೇವಸ್ಥಾನದ ಸೇವೆಗಳ ಬಗ್ಗೆ ನಿಮ್ಮ ದೂರು ಅಥವಾ ಸಮಸ್ಯೆಯನ್ನು ಇಲ್ಲಿ ತಿಳಿಸಿ. ನಿಮಗೆ ಒಂದು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ಮತ್ತು ಖಾಸಗಿ ಪ್ರವೇಶ ಸಂಕೇತ ಸಿಗುತ್ತದೆ; ಇವೆರಡನ್ನೂ ಬಳಸಿ ದೂರಿನ ಸ್ಥಿತಿ ಮತ್ತು ದೇವಸ್ಥಾನದ ಉತ್ತರವನ್ನು ಇಲ್ಲಿ ನೋಡಬಹುದು.',
     demo: 'ಪ್ರಾಯೋಗಿಕ ಆವೃತ್ತಿ: ವಿಷಯಗಳು ಮತ್ತು ಉತ್ತರದ ಗಡುವುಗಳು ಇಲಾಖೆಯ ದೃಢೀಕರಣಕ್ಕೆ ಕಾಯುತ್ತಿರುವ ಡೆಮೊ ಮೌಲ್ಯಗಳು. ಕನ್ನಡ ಪಠ್ಯ ಕರಡು ರೂಪದಲ್ಲಿದೆ.',
@@ -41,6 +65,12 @@ const strings = {
     errors: { not_found: 'ಈ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ಮತ್ತು ಪ್ರವೇಶ ಸಂಕೇತಕ್ಕೆ ಹೊಂದುವ ದೂರು ಕಂಡುಬಂದಿಲ್ಲ.', status_check_locked: 'ಹಲವು ತಪ್ಪು ಪ್ರಯತ್ನಗಳು. 15 ನಿಮಿಷಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
       description_required: `ದೂರನ್ನು ಕನಿಷ್ಠ ${grievancePolicy.text.minimum} ಅಕ್ಷರಗಳಲ್ಲಿ ಬರೆಯಿರಿ.`, invalid_contact: 'ಸರಿಯಾದ 10 ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಅಥವಾ ಇ-ಮೇಲ್ ವಿಳಾಸ ನೀಡಿ.',
       contact_consent_required: 'ಹೆಸರು ಅಥವಾ ಸಂಪರ್ಕ ನೀಡಿದರೆ ಒಪ್ಪಿಗೆಯನ್ನು ಗುರುತು ಮಾಡಿ.', invalid_name: 'ಹೆಸರನ್ನು ಪರಿಶೀಲಿಸಿ.', grievances_module_not_active: 'ಈ ದೇವಸ್ಥಾನದಲ್ಲಿ ಆನ್‌ಲೈನ್ ದೂರು ಸೇವೆ ಸದ್ಯಕ್ಕೆ ಲಭ್ಯವಿಲ್ಲ.',
+      code_invalid: 'ಆ ಸಂಕೇತ ಸರಿಯಿಲ್ಲ.', code_expired: 'ಸಂಕೇತದ ಅವಧಿ ಮುಗಿದಿದೆ. ಹೊಸದನ್ನು ಪಡೆಯಿರಿ.', code_attempts_exhausted: 'ಹಲವು ತಪ್ಪು ಸಂಕೇತಗಳು. ಹೊಸದನ್ನು ಪಡೆಯಿರಿ.',
+      too_many_codes: 'ಇಂದು ಈ ದೂರಿಗೆ ಹಲವು ಸಂಕೇತಗಳನ್ನು ಕಳುಹಿಸಲಾಗಿದೆ. ನಾಳೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಹಾಯ ಕೇಂದ್ರಕ್ಕೆ ಬನ್ನಿ.', too_many_complaints: 'ಕಳೆದ ಒಂದು ಗಂಟೆಯಲ್ಲಿ ಇಲ್ಲಿಂದ ಹಲವು ದೂರುಗಳು ಬಂದಿವೆ. ನಂತರ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಹಾಯ ಕೇಂದ್ರಕ್ಕೆ ಬನ್ನಿ.',
+      duplicate_complaint: 'ಇದೇ ದೂರು ಈಗಾಗಲೇ ಬಂದಿದೆ. ಉಲ್ಲೇಖ ಸಂಖ್ಯೆಯಿಂದ ಸ್ಥಿತಿ ನೋಡಿ.', source_blocked: 'ಇಲ್ಲಿಂದ ದೂರುಗಳನ್ನು ಸದ್ಯ ಸ್ವೀಕರಿಸುತ್ತಿಲ್ಲ. ಸಹಾಯ ಕೇಂದ್ರಕ್ಕೆ ಬನ್ನಿ.',
+      attachment_type_not_allowed: 'JPEG, PNG ಅಥವಾ PDF ಕಡತಗಳು ಮಾತ್ರ.', attachment_too_large: 'ಕಡತ ತುಂಬಾ ದೊಡ್ಡದಿದೆ.', too_many_attachments: 'ಇನ್ನು ಕಡತಗಳನ್ನು ಸೇರಿಸಲಾಗದು.', case_resolved: 'ದೂರು ಪರಿಹಾರವಾಗಿದೆ; ಕಡತ ಸೇರಿಸಲಾಗದು.',
+      appeal_window_closed: 'ಮೇಲ್ಮನವಿಯ ಅವಧಿ ಮುಗಿದಿದೆ.', appeal_limit_reached: 'ಈ ದೂರಿಗೆ ಈಗಾಗಲೇ ಮೇಲ್ಮನವಿ ಸಲ್ಲಿಸಲಾಗಿದೆ.', reason_required: 'ಕಾರಣವನ್ನು ಕನಿಷ್ಠ 10 ಅಕ್ಷರಗಳಲ್ಲಿ ಬರೆಯಿರಿ.',
+      feedback_already_recorded: 'ಪ್ರತಿಕ್ರಿಯೆ ಈಗಾಗಲೇ ನೀಡಲಾಗಿದೆ.', feedback_window_closed: 'ಪ್ರತಿಕ್ರಿಯೆಯ ಅವಧಿ ಮುಗಿದಿದೆ.', invalid_rating: 'ಅಂಕ ಆಯ್ಕೆಮಾಡಿ.',
       generic: 'ಸಲ್ಲಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' },
   },
 };
@@ -63,9 +93,34 @@ export async function grievancePublicPage(g: Grievances, code: string, langParam
       ${label('contactKind', s.contactKind, `<select id="contactKind" name="contactKind"><option value="none">${e(s.none)}</option><option value="phone">${e(s.phone)}</option><option value="email">${e(s.email)}</option></select>`)}
       ${label('contact', s.contact, '<input id="contact" name="contact" maxlength="120" autocomplete="off" spellcheck="false">')}
       <p class="check"><input type="checkbox" id="consent" name="consent" value="yes"> <label for="consent">${e(s.consent)}</label></p>
+      <p class="check"><input type="checkbox" id="smsUpdates" name="smsUpdates" value="yes"> <label for="smsUpdates">${e(s.smsUpdates)}</label></p>
       <p class="hint">${e(s.privacy)}</p>
-      <button type="submit">${e(s.submit)}</button><p role="alert" data-error></p>
-    </form><div data-result hidden aria-live="polite"></div>` : `<p class="note" data-closed>${e(s.closed)}</p>`;
+      <button type="submit">${e(s.submit)}</button><p role="alert" id="grievance-error" data-error></p>
+    </form><div data-result role="status" tabindex="-1"></div>` : `<p class="note" data-closed>${e(s.closed)}</p>`;
+  const codeBase = `/v1/public/temples/${e(encodeURIComponent(view.temple.registryCode))}/grievances`;
+  // M10-03/04 (pre-GCP batch 5): status by a one-time SMS code, access-code recovery, and (after a status check) attachments, appeal and feedback.
+  const support = `<section aria-labelledby="code-head"><h2 id="code-head">${e(s.codeHead)}</h2><p>${e(s.codeIntro)}</p>
+<form id="support-code-form" data-support-code action="${codeBase}/code" data-verify="${codeBase}/code/verify" data-purpose="status" novalidate>
+${label('code-reference', s.reference, `<input id="code-reference" name="reference" required maxlength="60" autocomplete="off" spellcheck="false" placeholder="${e(view.temple.registryCode)}/GRV/000001">`)}
+<button type="submit" data-step="send">${e(s.sendCode)}</button>
+<div data-code-step hidden>${label('code-value', s.codeLabel, '<input id="code-value" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="\\d{4,8}">')}<button type="button" data-step="verify">${e(s.verify)}</button></div>
+<p role="alert" id="code-error" data-error></p></form><div data-support-result role="status" tabindex="-1"></div></section>
+<section aria-labelledby="recover-head"><h2 id="recover-head">${e(s.recoverHead)}</h2><p>${e(s.recoverIntro)}</p>
+<form id="support-recover-form" data-support-code action="${codeBase}/code" data-verify="${codeBase}/code/verify" data-purpose="recovery" novalidate>
+${label('recover-reference', s.reference, `<input id="recover-reference" name="reference" required maxlength="60" autocomplete="off" spellcheck="false" placeholder="${e(view.temple.registryCode)}/GRV/000001">`)}
+<button type="submit" data-step="send">${e(s.sendCode)}</button>
+<div data-code-step hidden>${label('recover-code', s.codeLabel, '<input id="recover-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="\\d{4,8}">')}<button type="button" data-step="verify">${e(s.recover)}</button></div>
+<p role="alert" id="recover-error" data-error></p></form><div data-support-result role="status" tabindex="-1"></div></section>
+<section id="case-actions" aria-labelledby="actions-head" hidden><h2 id="actions-head">${e(s.actionsHead)}</h2>
+<form id="support-attach-form" action="${codeBase}/attachments" novalidate>${label('attach-file', s.attach, '<input id="attach-file" name="file" type="file" accept="image/jpeg,image/png,application/pdf">')}
+<button type="submit">${e(s.attachSubmit)}</button><p role="alert" id="attach-error" data-error></p></form>
+<form id="support-appeal-form" action="${codeBase}/appeal" novalidate hidden><h3>${e(s.appealHead)}</h3>${label('appeal-reason', s.appealReason, '<textarea id="appeal-reason" name="reason" rows="4" required minlength="10" maxlength="1000"></textarea>')}
+<button type="submit">${e(s.appealSubmit)}</button><p role="alert" id="appeal-error" data-error></p></form>
+<form id="support-feedback-form" action="${codeBase}/feedback" novalidate hidden><h3>${e(s.feedbackHead)}</h3><fieldset><legend>${e(s.rating)}</legend>
+${s.ratings.map((r, i) => `<p class="check"><input type="radio" id="rating-${i + 1}" name="rating" value="${i + 1}"> <label for="rating-${i + 1}">${e(r)}</label></p>`).join('')}</fieldset>
+${label('feedback-comment', s.comment, '<textarea id="feedback-comment" name="comment" rows="3" maxlength="500"></textarea>')}
+<button type="submit">${e(s.feedbackSubmit)}</button><p role="alert" id="feedback-error" data-error></p></form>
+<div data-actions-result role="status" tabindex="-1"></div></section>`;
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${e(s.title)} · ${e(view.temple.name)}</title><link rel="stylesheet" href="/public/grievance.css"></head>
 <body><header><p class="temple">${e(view.temple.name)}</p><h1>${e(s.title)}</h1><a class="lang" href="${e(base)}?lang=${s.switchLang}" lang="${s.switchLang}" data-switch-lang="${s.switchLang}">${e(s.switchTo)}</a></header>
@@ -75,7 +130,7 @@ export async function grievancePublicPage(g: Grievances, code: string, langParam
 <form id="status-form" data-public-status action="/v1/public/temples/${e(encodeURIComponent(view.temple.registryCode))}/grievances/status" method="post" novalidate>
 ${label('reference', s.reference, `<input id="reference" name="reference" required maxlength="60" autocomplete="off" spellcheck="false" placeholder="${e(view.temple.registryCode)}/GRV/000001">`)}
 ${label('accessCode', s.accessCode, '<input id="accessCode" name="accessCode" required maxlength="20" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX">')}
-<button type="submit">${e(s.check)}</button><p role="alert" data-error></p></form><div data-status-result hidden aria-live="polite"></div></section></main>
+<button type="submit">${e(s.check)}</button><p role="alert" id="status-error" data-error></p></form><div data-status-result role="status" tabindex="-1"></div></section>${support}</main>
 <script type="application/json" id="grievance-strings">${JSON.stringify({ ...s, lang, categories: Object.fromEntries(view.categories.map(([id, en, kn]) => [id, lang === 'kn' ? kn : en])) }).replaceAll('<', '\\u003c')}</script>
 <script src="/public/grievance.js"></script></body></html>`;
   return html;

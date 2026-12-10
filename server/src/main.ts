@@ -109,9 +109,12 @@ async function launch() {
     const simulator = process.env.MYPRAYER_PAYMENT_SIMULATOR === 'on';
     if (simulator && mode === 'production') throw new Error('Payment simulator is not allowed in production');
     const bookingStore = process.env.MYPRAYER_QR_SECRET && process.env.MYPRAYER_PAYMENT_SECRET ? await mongoBookings(database, evidence) : undefined;
+    const tillLink: { cashTill?: (institution: string, counter: string, personId: string, at: Date) => Promise<{ required: boolean; till: string | null }> } = {};
     const bookings = bookingStore
       ? makeBookings(bookingStore, slotStore, registryStore, access,
-        { qrSecret: process.env.MYPRAYER_QR_SECRET!, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET!, simulator })
+        { qrSecret: process.env.MYPRAYER_QR_SECRET!, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET!, simulator,
+          // M04-02 (batch 3): cash into the cashier's open till where the counter_till policy requires it (hospitality is built below).
+          tills: { cashTill: (institution, counter, personId, at) => tillLink.cashTill ? tillLink.cashTill(institution, counter, personId, at) : Promise.resolve({ required: false, till: null }) } })
       : undefined;
     // Printing needs a printer adapter. Only the local test printer exists; it is refused in production and off unless asked for.
     if (process.env.MYPRAYER_TEST_PRINTER === 'local' && mode === 'production') throw new Error('The local test printer is not allowed in production');
@@ -203,6 +206,7 @@ async function launch() {
         issue: (input: Parameters<typeof funds.donations.issueSystemDonation>[0], evidence: Parameters<typeof funds.donations.issueSystemDonation>[1]) => funds.donations.issueSystemDonation(input, evidence) } } : {}),
       ...(bookings && bookingStore ? { tickets: { slots: slotStore, expireDue: (filter: { slotId?: string }) => slots.expireDue(filter), items: ticketingStore, definition: (id: string) => offeringStore.definition(id), bookings, bookingStore, ...(refunds ? { refunds } : {}) } } : {}) }) : undefined;
     if (hospitality) templateLink.active = (institution, kind) => hospitality.receiptTemplates.active(institution, kind);
+    if (hospitality) tillLink.cashTill = (institution, counter, personId, at) => hospitality.tills.cashTill(institution, counter, personId, at);
     if (hospitality) setInterval(() => { void hospitality.sweep().catch(() => console.error('hospitality_sweep_failed')); }, 30_000).unref();
     const server = accessServer(access, origin.origin, oversight,
       credentialService(credentials, key, mode === 'development'), mode === 'development', evidence,

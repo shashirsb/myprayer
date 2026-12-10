@@ -51,6 +51,10 @@ const people: Record<string, { personId: string; assignment: Assignment }> = {
   accountantB: { personId: 'syn-accountant-b', assignment: assignmentFor('accountant', B) },
   dist1: { personId: 'syn-jurisdiction-reviewer', assignment: ministry('jurisdiction-reviewer', 'syn-dist-1') },
   dist2: { personId: 'syn-jurisdiction-reviewer-2', assignment: ministry('jurisdiction-reviewer', 'syn-dist-2') },
+  // Pre-GCP batch 5: the estate module is activated per temple through the two-person Ministry path before any lease activity.
+  operator: { personId: 'syn-registry-operator', assignment: assignmentFor('registry-operator', { institution: 'syn-state' }) },
+  regApprover1: { personId: 'syn-registry-approver', assignment: { ...assignmentFor('registry-approver', { institution: 'syn-state', jurisdiction: 'syn-dist-1' }), id: 'registry-approver@syn-dist-1' } },
+  regApprover2: { personId: 'syn-registry-approver', assignment: { ...assignmentFor('registry-approver', { institution: 'syn-state', jurisdiction: 'syn-dist-2' }), id: 'registry-approver@syn-dist-2' } },
 };
 const access = { activeActor: async (session: string) => ({ ...people[session], synthetic: true }) as never };
 let armed: { reached: () => void; release: Promise<void> } | null = null;
@@ -65,7 +69,12 @@ const registryStore = await mongoRegistry(db, evidence);
 await db.collection('temple_registry').insertMany(fixtureTemples(new Date().toISOString()).map(t => ({ ...t })));
 const clock = () => new Date();
 const store = await mongoHospitality(db, evidence, clock, { async beforeCommit() { const a = armed; if (a) { armed = null; a.reached(); await a.release; } } });
-const m = makeHospitalityServices(store, access as never, { registry: registryStore, clock, evidenceLog: evidence }).estate;
+const services = makeHospitalityServices(store, access as never, { registry: registryStore, clock, evidenceLog: evidence });
+const m = services.estate;
+for (const t of [A, B]) {
+  const change = await services.accommodation.core.proposeModule('operator', { temple: t.institution, module: 'estate', state: 'active', reason: 'Synthetic module activation for the check' });
+  await services.accommodation.core.decideModule(t.jurisdiction === 'syn-dist-1' ? 'regApprover1' : 'regApprover2', { change: change.id, decision: 'approve', reason: 'Synthetic approval' });
+}
 const C = hospitalityCollections;
 const refused = async (run: Promise<unknown>, reason: string) => { await assert.rejects(run, (e: unknown) => e instanceof AccessError && e.message === reason, reason); };
 const settle = <T>(all: PromiseSettledResult<T>[]) => ({ ok: all.filter((r): r is PromiseFulfilledResult<T> => r.status === 'fulfilled').map(r => r.value),

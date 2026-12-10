@@ -107,7 +107,7 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
   access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, options: { clock?: () => Date; qrSecret: string; paymentSecret: string; simulator?: boolean;
     notices?: { recordConsentNow(c: { institution: string; jurisdiction?: string; phone: string; purposes: 'service-updates'[]; by: string; at: string; source: string; synthetic?: boolean }): Promise<string> };
     // M04-02: the cashier's open till at this counter (cash is taken only into an open till of the cashier at that counter).
-    tills?: { openTill(institution: string, counter: string, personId: string): Promise<string | null> } }) {
+    tills?: { cashTill(institution: string, counter: string, personId: string, at: Date): Promise<{ required: boolean; till: string | null }> } }) {
   const clock = options.clock ?? (() => new Date());
   if (options.qrSecret.length < 32 || options.paymentSecret.length < 32) throw new Error('Booking secrets must be at least 32 characters');
   async function operation(session: string, action: string): Promise<Operation> {
@@ -235,12 +235,14 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
       const phone = body.phone === undefined || body.phone === '' ? undefined : typeof body.phone === 'string' && /^[6-9]\d{9}$/.test(body.phone.trim()) ? body.phone.trim() : null;
       const noticeInvalid = phone === undefined ? null : phone === null ? 'invalid_phone' : body.noticeConsent !== true ? 'notice_consent_required' : !options.notices ? 'notices_not_available' : null;
       if (noticeInvalid) return refuse(op, noticeInvalid, noticeInvalid === 'notices_not_available' ? 409 : 400, place, hold.id, { field: noticeInvalid });
-      // M04-02: tender. Cash needs the cashier's open till at this counter (where tills are configured); UPI and card need none.
+      // M04-02: tender. Cash goes into the cashier's open till at this counter; the counter_till policy decides whether cash without one is
+      // refused (batch 3). UPI and card need none.
       const tender = body.tender === undefined || body.tender === '' ? undefined : body.tender === 'cash' || body.tender === 'upi' || body.tender === 'card' ? body.tender : null;
       if (tender === null) return refuse(op, 'invalid_tender', 400, place, hold.id);
       const counterId = op.actor.assignment?.station ?? 'unassigned';
-      const till = tender === 'cash' && options.tills ? await options.tills.openTill(hold.institution, counterId, op.actor.personId) : undefined;
-      if (tender === 'cash' && options.tills && !till) return refuse(op, 'till_not_open', 409, place, hold.id, { counter: counterId });
+      const cash = tender === 'cash' && options.tills ? await options.tills.cashTill(hold.institution, counterId, op.actor.personId, op.at) : undefined;
+      if (cash?.required && !cash.till) return refuse(op, 'till_not_open', 409, place, hold.id, { counter: counterId });
+      const till = cash?.till ?? undefined;
       const at = op.at.toISOString();
       const consentKey = phone ? await options.notices!.recordConsentNow({ institution: hold.institution, jurisdiction: hold.jurisdiction, phone, purposes: ['service-updates'], by: op.actor.personId, at,
         source: 'seva counter ' + (op.actor.assignment?.station ?? 'unassigned'), ...(op.actor.synthetic ? { synthetic: true } : {}) }) : undefined;
