@@ -15,6 +15,7 @@ import type { HospitalityStore, HospitalityTx, PayoutAttempt, SanitationContract
 import { entry, fingerprint, intIn, upperCode } from './sanitation-ops-util.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
 import type { makeSanitation } from './sanitation.ts';
+import type { ProcurementCtx } from './procurement.ts';
 
 type Ctx = ReturnType<typeof makeSanitation>['ctx'];
 const P = sanitationPolicy.permissions;
@@ -48,7 +49,11 @@ export function reconcileContracts(contracts: SanitationContract[], invoices: Sa
     approvedMinor: byContract.reduce((n, c) => n + c.approvedMinor, 0), paidMinor: byContract.reduce((n, c) => n + c.paidMinor, 0) }, checks, ok: Object.values(checks).every(Boolean) };
 }
 
-export function makeSanitationContracts(store: HospitalityStore, access: FundAccess, options: HospitalityOptions & { payout?: import('./sanitation-simulators.ts').PayoutSeam }, ctx: Ctx) {
+export function makeSanitationContracts(store: HospitalityStore, access: FundAccess, options: HospitalityOptions & { payout?: import('./sanitation-simulators.ts').PayoutSeam }, ctx: Ctx, pctx?: ProcurementCtx) {
+  // Pre-GCP batch 4 (M12-02): when the temple's procurement module is active, an engagement needs the contractor's approved onboarding (PX-13), and
+  // invoice approval and payment post to the procurement journal with the synthetic GST input split (PX-7, PX-8). Otherwise unchanged (Module 12).
+  const procurementLink = async (tx: HospitalityTx, institution: string) => pctx && await pctx.linked(tx, institution) ? (await pctx.settingsOf(await ctx.templeOf(institution))).settings : null;
+  const gstSplit = (gross: number, percent: number) => { const net = Math.round(gross * 100 / (100 + percent)); return { net, tax: gross - net }; };
   const core = ctx.core;
   const { operation, event, refuse, guarded, decide, placeOf, synthetic, activeIn } = core;
 
@@ -114,6 +119,9 @@ export function makeSanitationContracts(store: HospitalityStore, access: FundAcc
     return guarded(op, place!, c.id, async tx => {
       await activeIn(tx, c.institution, 'sanitation', ['suspended']);
       const at = op.at.toISOString();
+      const px = outcome === 'approved' ? await procurementLink(tx, c.institution) : null;
+      if (px?.sanitationOnboardingRequired && !(await tx.find('procOnboarding', { institution: c.institution, vendorRef: c.vendorRef })).some(o => o.status === 'approved'))
+        throw new Refusal('contractor_onboarding_required', 409, { vendorRef: c.vendorRef });
       const decision = { by: op.actor.personId, role: op.actor.assignment!.role, at, outcome, note: note!, authorityReference: authority?.authorityReference ?? '' };
       const status = outcome === 'approved' ? 'active' as const : 'rejected' as const;
       if (!await tx.update('sanitationContracts', c.id, { status: 'pending', version: c.version }, { status, decision, version: c.version + 1, history: [...c.history, entry(op.actor.personId, at, outcome, {})] }, ['open'])) throw new Refusal('contract_already_decided', 409);
@@ -229,6 +237,12 @@ export function makeSanitationContracts(store: HospitalityStore, access: FundAcc
       if (!await tx.update('sanitationInvoices', fresh.id, { version: fresh.version, status: 'matched' }, { status, decision, version: fresh.version + 1, history: [...fresh.history, entry(op.actor.personId, at, outcome, {})] })) throw new Retry();
       // A rejected invoice frees its rounds for a corrected one.
       if (outcome === 'rejected') for (const r of rounds) if (r && r.invoiceId === fresh.id) await tx.update('sanitationRounds', r.id, { version: r.version }, { version: r.version + 1 }, ['invoiceId', 'invoiceNumber']);
+      const px = outcome === 'approved' ? await procurementLink(tx, fresh.institution) : null;
+      if (px?.postToJournal) {
+        const { net, tax } = gstSplit(fresh.amountMinor, px.gstServicesPercent);
+        await pctx!.post(tx, { institution: fresh.institution, jurisdiction: fresh.jurisdiction, id: fresh.id, number: fresh.number, synthetic: fresh.synthetic }, 'san-invoice|' + fresh.id, 'sanitation_invoice',
+          [['sanitationServices', net, 0], ['gstInput', tax, 0], ['payables', 0, fresh.amountMinor]], op.actor.personId, tx.now(), { contract: fresh.contractNumber });
+      }
       await tx.append({ ...event(op, 'allowed', place!, fresh.id, { invoice: fresh.id, invoiceNumber: fresh.number, decision: outcome, recordedBy: fresh.recordedBy, amountMinor: fresh.amountMinor,
         authorityReference: redactText(decision.authorityReference), note: redactText(note!) }), action: 'sanitation.invoice.' + (outcome === 'approved' ? 'approve' : 'reject') });
       return { invoice: { ...fresh, status, decision } };
@@ -303,6 +317,9 @@ export function makeSanitationContracts(store: HospitalityStore, access: FundAcc
         set = { payout: { ...inv.payout, state: 'pending', nextAttemptAt: new Date(Date.parse(at) + backoff(s, n)).toISOString(), lastError: outcome.error, log, leaseUntil: undefined }, version: inv.version + 1 };
       }
       if (!await tx.update('sanitationInvoices', inv.id, { version: inv.version }, set)) throw new Retry();
+      if (outcome.ok && (await procurementLink(tx, inv.institution))?.postToJournal && (await tx.find('procJournal', { institution: inv.institution, sourceKey: 'san-invoice|' + inv.id })).length)
+        await pctx!.post(tx, { institution: inv.institution, jurisdiction: inv.jurisdiction, id: inv.id, number: inv.number, synthetic: inv.synthetic }, 'san-payment|' + inv.id, 'sanitation_payment',
+          [['payables', inv.amountMinor, 0], ['bank', 0, inv.amountMinor]], 'system:sanitation-payout', new Date(at), { contract: inv.contractNumber, reference: outcome.reference });
       await tx.append(ctx.systemEvent('sanitation.payout.' + (outcome.ok ? 'paid' : set.status === 'payout_failed' ? 'failed' : 'retry'), inv.institution, inv.jurisdiction, inv.id,
         new Date(at), { invoice: inv.id, invoiceNumber: inv.number, attempt: n, amountMinor: inv.amountMinor, ...(outcome.ok ? { reference: outcome.reference } : { error: outcome.error, permanent: outcome.permanent }) }));
       if (!outcome.ok && set.status === 'payout_failed') {

@@ -141,7 +141,7 @@ export async function startLocalStack(env: Env = process.env) {
   const secrets = { qrSecret: env.MYPRAYER_QR_SECRET ?? randomBytes(32).toString('hex'), paymentSecret: env.MYPRAYER_PAYMENT_SECRET ?? randomBytes(32).toString('hex') };
   const bookingStore = await mongoBookings(db, evidence);
   const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { ...secrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
-    tills: { openTill: (institution, counter, personId) => hospitality.tills.openTill(institution, counter, personId) } });
+    tills: { cashTill: (institution, counter, personId, at) => hospitality.tills.cashTill(institution, counter, personId, at) } });
   const devices = await mongoDevices(db, evidence);
   const testPrinter = localTestPrinter();
   const printAgents = makePrintAgents(await mongoPrintAgents(db, evidence), devices, access);

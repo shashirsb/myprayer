@@ -13,7 +13,7 @@ import type { InstAffiliate, InstAnimal, InstApplication, InstCard, InstCourse, 
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
 // Module 19 (Institutional Extensions) adds six opt-in capabilities on the same gate: 'mantapa', 'publications', 'education', 'goshala', 'scholarships'
 // and 'affiliates'; production activation needs every IN rule decided by the department.
-export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'estate', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates'] as const;
+export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'estate', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates', 'procurement', 'maintenance'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
 export type AppliedPolicy = { version: string; source: string };
 export type RecordedPayment = { mode: 'cash' | 'upi' | 'card'; reference?: string; source: 'recorded_offline'; amountMinor: number }
@@ -206,6 +206,8 @@ export type PurchaseRequest = {
   // status is 'received' once the received quantity reaches the approved quantity, whatever was rejected.
   receivedQty: number; acceptedQty: number; rejectedQty: number; receiptIds: string[];
   version: number; history: HistoryEntry[]; policy: AppliedPolicy; synthetic?: boolean;
+  // Pre-GCP batch 4 (M07-01): set when the request was opened by an approved purchase order line (src/procurement.ts).
+  order?: { id: string; number: string; line: number; rateMinor: number };
 };
 export type GoodsReceipt = {
   id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; requestId: string; requestNumber: string;
@@ -904,12 +906,19 @@ export type Tender = {
     number?: string; decidedAt?: string; rejection?: TenderSignature };
   cancelled?: { by: string; at: string; reason: string };
   contractId?: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+  // Pre-GCP batch 4 (M16-01, M16-03; src/tenders-market.ts, src/tenders-controls.ts). Absent: a single-envelope tender with no auction or retender.
+  envelopes?: 'two'; financialOpening?: { by: string; at: string; qualified: string[] };
+  auction?: { status: 'live' | 'closed'; startedBy: string; startedAt: string; closesAt: string; extensions: number; stepPercent: number;
+    bids: { bidId: string; vendorId: string; totalMinor: number; at: string; by: string }[]; closedBy?: string; closedAt?: string };
+  retenderOf?: { id: string; number: string }; retenderedAs?: { id: string; number: string };
 };
 // A sealed bid ({registry code}/BID/000001): quotes stay hidden from every read until the tender is opened (TW-3, TW-4). One live bid per vendor.
 export type TenderBid = {
   id: string; institution: string; jurisdiction?: string; tenderId: string; tenderNumber: string; number: string; seq: number; requestKey: string; fingerprint: string;
   vendorId: string; vendorName: string; vendorRef: string; rates: { code: string; rateMinor: number }[]; totalMinor: number; emdReference: string; emdMinor: number;
   receivedAt: string; receivedBy: string; status: 'received' | 'withdrawn'; live?: true; withdrawal?: { by: string; at: string; reason: string };
+  // Pre-GCP batch 4 (M16-01): the technical envelope of a two-envelope tender, a bid the vendor's own staff submitted, and the sealed price before an auction.
+  technical?: { reference: string; summary: string }; submittedByVendor?: true; sealedTotalMinor?: number; sealedRates?: { code: string; rateMinor: number }[];
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 export type WorksItem = { code: string; description: string; unit: string; quantity: number; rateMinor: number; originalQuantity: number; extra?: boolean };
@@ -948,6 +957,8 @@ export type WorksBill = {
   status: 'recorded' | 'approved' | 'rejected' | 'paid' | 'payout_failed'; recordedBy: string; recordedAt: string;
   decision?: { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
   payout?: { releasedBy: string; releasedAt: string; attempts: number; reference?: string; paidAt?: string; lastError?: string };
+  // Pre-GCP batch 4 (M16-02): synthetic GST and TDS on a running bill when the temple's procurement module is active (PX-7, provisional).
+  tax?: { gstPercent: number; gstMinor: number; tdsPercent: number; tdsMinor: number; payableMinor: number; mapVersion: string };
   version: number; history: HistoryEntry[]; synthetic?: boolean;
 };
 
@@ -966,6 +977,95 @@ export type CounterTill = {
   policy: { version: number; source: string; maxFloatMinor: number; varianceToleranceMinor: number; blindCount: boolean };
   version: number; history: HistoryEntry[]; synthetic?: true;
 };
+// ---------------- Procurement extensions (pre-GCP batch 4: src/procurement.ts, src/tenders-market.ts, src/tenders-controls.ts, src/maintenance-bills.ts) ----------------
+export type ProcDecision = { by: string; at: string; outcome: 'approved' | 'rejected'; reason: string; authorityReference: string };
+export type ProcPayout = { releasedBy: string; releasedAt: string; attempts: number; reference?: string; paidAt?: string; lastError?: string };
+// A budget head allotment for one financial year ({registry code}/BGT/000001): committed by approved orders, spent by approved invoices (PX-1, PX-2).
+export type ProcBudget = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; head: string; name: string; fiscalYear: string;
+  allottedMinor: number; committedMinor: number; spentMinor: number; status: 'pending' | 'approved' | 'rejected'; recordedBy: string; recordedAt: string; decision?: ProcDecision;
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// One line of an indent or order: an ingredient (kitchen stores) or a sanitation consumable (M12-02), quantity in the item's unit, rate in paise.
+export type ProcLine = { n: number; kind: 'ingredient' | 'consumable'; itemId: string; name: string; unit: string; quantity: number; rateMinor: number; category: 'goods' | 'services' | 'works'; rcItem?: string };
+export type ProcIndent = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; purpose: string; requiredBy: string;
+  budgetId: string; budgetHead: string; lines: ProcLine[]; estimateMinor: number; status: 'pending' | 'approved' | 'rejected' | 'ordered';
+  raisedBy: string; raisedAt: string; decision?: ProcDecision; orderId?: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type ProcQuote = {
+  id: string; institution: string; jurisdiction?: string; indentId: string; indentNumber: string; number: string; seq: number; requestKey: string;
+  vendorId: string; vendorName: string; vendorNumber: string; quoteRef: string; validUntil: string; rates: { n: number; rateMinor: number }[]; netMinor: number;
+  recordedBy: string; recordedAt: string; synthetic?: boolean;
+};
+export type ProcOrderLine = ProcLine & { taxPercent: number; taxMinor: number; netMinor: number; requestId?: string; receivedQty: number; acceptedQty: number; invoicedQty: number };
+export type ProcOrder = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; indentId: string; indentNumber: string;
+  budgetId: string; budgetHead: string; vendorId: string; vendorName: string; vendorRef: string;
+  source: { kind: 'quotes'; quoteId: string; quotes: number; lowest: boolean; justification?: string } | { kind: 'tender'; tenderId: string; tenderNumber: string; awardNumber: string }
+    | { kind: 'rate_contract'; rateContractId: string; rateContractNumber: string };
+  lines: ProcOrderLine[]; netMinor: number; taxMinor: number; grossMinor: number; status: 'pending' | 'approved' | 'rejected' | 'closed'; live?: true;
+  preparedBy: string; preparedAt: string; decision?: ProcDecision; invoicedMinor: number; paidMinor: number; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type ProcInvoiceLine = { n: number; quantity: number; rateMinor: number; taxMinor: number; netMinor: number; expected: { maxQty: number; rateMinor: number; taxMinor: number }; issues: string[] };
+export type ProcInvoice = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; orderId: string; orderNumber: string;
+  vendorId: string; vendorName: string; vendorInvoiceRef: string; invoiceDay: string; lines: ProcInvoiceLine[]; netMinor: number; taxMinor: number; grossMinor: number; tdsMinor: number; payableMinor: number;
+  exceptions: string[]; status: 'matched' | 'exception' | 'approved' | 'rejected' | 'paid' | 'payout_failed'; recordedBy: string; recordedAt: string; decision?: ProcDecision; payout?: ProcPayout;
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+// Contractor onboarding (M12-02, PX-13): synthetic identity formats and a simulated bank penny-drop, approved by a different person.
+export type ProcOnboarding = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; vendorId: string; vendorName: string; vendorRef: string;
+  panRef: string; gstin: string; labourLicenceRef: string; labourLicenceUntil: string; insuranceRef: string; insuranceUntil: string;
+  bank: { accountLast4: string; ifsc: string; verifiedRef: string; nameMatch: boolean }; status: 'pending' | 'approved' | 'rejected'; open?: true;
+  recordedBy: string; recordedAt: string; decision?: ProcDecision; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type RateContract = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; tenderId: string; tenderNumber: string; tenderCode: string; awardNumber: string;
+  vendorId: string; vendorName: string; vendorRef: string; items: { code: string; description: string; unit: string; rateMinor: number; ceilingQty: number; drawnQty: number }[];
+  validFrom: string; validTo: string; status: 'draft' | 'active'; draftedBy: string; draftedAt: string; execution?: { by: string; at: string; reason: string; authorityReference: string };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type Concession = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; code: string; title: string; space: string; estateRef?: string;
+  reserveFeeMinor: number; years: number; opensAt: string; closesAt: string; extensions: number; status: 'open' | 'awarded' | 'failed';
+  bids: { vendorId: string; vendorName: string; feeMinor: number; at: string; by: string }[]; draftedBy: string; draftedAt: string;
+  award?: { number: string; vendorId: string; vendorName: string; feeMinor: number; by: string; at: string; reason: string; authorityReference: string; licenceFrom: string; licenceTo: string };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type TenderClarification = {
+  id: string; institution: string; jurisdiction?: string; tenderId: string; tenderNumber: string; number: string; seq: number; requestKey: string; question: string;
+  askedBy: string; askedAt: string; vendorId?: string; status: 'open' | 'answered'; answer?: { text: string; by: string; at: string; corrigendum: boolean }; version: number; synthetic?: boolean;
+};
+export type TenderChallenge = {
+  id: string; institution: string; jurisdiction?: string; tenderId: string; tenderNumber: string; number: string; seq: number; requestKey: string; vendorId: string; vendorName: string;
+  grounds: string; filedBy: string; filedAt: string; status: 'open' | 'upheld' | 'dismissed'; open?: true;
+  decision?: { by: string; at: string; reason: string; authorityReference: string; outcome: 'upheld' | 'dismissed' }; version: number; synthetic?: boolean;
+};
+export type TenderSecurity = {
+  id: string; key: string; institution: string; jurisdiction?: string; tenderId: string; tenderNumber: string; kind: 'emd' | 'performance'; bidId?: string; contractId?: string;
+  vendorId: string; vendorName: string; reference: string; amountMinor: number; validUntil?: string; status: 'held' | 'released' | 'forfeited';
+  action?: { by: string; at: string; reason: string; reference?: string; authorityReference?: string }; version: number; synthetic?: boolean;
+};
+export type WorksDefect = {
+  id: string; institution: string; jurisdiction?: string; contractId: string; contractNumber: string; number: string; seq: number; requestKey: string; description: string; location: string;
+  reportedBy: string; reportedAt: string; dueDay: string; status: 'open' | 'rectified' | 'verified'; open?: true; rectification?: { by: string; at: string; note: string };
+  verification?: { by: string; at: string; note: string }; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type MaintBill = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; workOrderId: string; workOrderNumber: string; assetNumber: string;
+  vendor: string; vendorInvoiceRef: string; labourMinor: number; materialsMinor: number; netMinor: number; taxMinor: number; tdsMinor: number; payableMinor: number; reworks: number;
+  status: 'submitted' | 'verified' | 'approved' | 'rejected' | 'paid' | 'payout_failed'; live?: true; held?: { reworkId: string; since: string };
+  submittedBy: string; submittedAt: string; verification?: { by: string; at: string; note: string }; decision?: ProcDecision; payout?: ProcPayout;
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type MaintRework = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; workOrderId: string; workOrderNumber: string; description: string;
+  raisedBy: string; raisedAt: string; status: 'open' | 'rectified' | 'accepted'; open?: true; rectification?: { by: string; at: string; note: string }; acceptance?: { by: string; at: string; note: string };
+  version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+
 export type Kinds = {
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
@@ -998,6 +1098,9 @@ export type Kinds = {
   instAnimals: InstAnimal; instFeed: InstFeed; instProduce: InstProduce; instSponsorships: InstSponsorship; instSchemes: InstScheme; instApplications: InstApplication; instAffiliates: InstAffiliate;
   instCards: InstCard; instJournal: HospitalityJournalEntry;
   counterTills: CounterTill; storeMovements: StoreMovement;
+  procBudgets: ProcBudget; procIndents: ProcIndent; procQuotes: ProcQuote; procOrders: ProcOrder; procInvoices: ProcInvoice; procJournal: HospitalityJournalEntry; procOnboarding: ProcOnboarding;
+  rateContracts: RateContract; concessions: Concession; tenderClarifications: TenderClarification; tenderChallenges: TenderChallenge; tenderSecurities: TenderSecurity; worksDefects: WorksDefect;
+  maintBills: MaintBill; maintReworks: MaintRework;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1024,6 +1127,8 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
   counterTills: 'id', storeMovements: 'id',
+  procBudgets: 'id', procIndents: 'id', procQuotes: 'id', procOrders: 'id', procInvoices: 'id', procJournal: 'id', procOnboarding: 'id', rateContracts: 'id', concessions: 'id',
+  tenderClarifications: 'id', tenderChallenges: 'id', tenderSecurities: 'id', worksDefects: 'id', maintBills: 'id', maintReworks: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1188,6 +1293,24 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   counterTills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'counter', 'open'], ['institution', 'cashierLive']],
   // M07-02: movement numbers and request keys per temple; one pending count per stores lot.
   storeMovements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['storesLotId', 'pending']],
+  // Pre-GCP batch 4: numbers and request keys per temple; one head per year; one quote per vendor per indent; one live order per indent; one invoice
+  // reference per vendor; one journal entry per source; one open onboarding per vendor; one rate contract per tender; one open challenge per vendor and
+  // tender; one security record per tender, bid or contract and kind; one live bill and one open rework per work order.
+  procBudgets: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'fiscalYear', 'head']],
+  procIndents: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  procQuotes: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['indentId', 'vendorId']],
+  procOrders: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['indentId', 'live']],
+  procInvoices: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'vendorId', 'vendorInvoiceRef']],
+  procJournal: [['id'], ['institution', 'sourceKey']],
+  procOnboarding: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'vendorId', 'open']],
+  rateContracts: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['tenderId']],
+  concessions: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'code']],
+  tenderClarifications: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  tenderChallenges: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['tenderId', 'vendorId', 'open']],
+  tenderSecurities: [['id'], ['key']],
+  worksDefects: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  maintBills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['workOrderId', 'live']],
+  maintReworks: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['workOrderId', 'open']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

@@ -429,7 +429,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     published: id => offeringStore.definitionsById.get(id)?.status === 'published', clock });
   // M11-01: the seva counter records SMS consent through the hospitality devotee-notice service (built below; called only at order time).
   const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...bookingSecrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
-    tills: { openTill: (institution, counter, personId) => hospitality.tills.openTill(institution, counter, personId) } });
+    tills: { cashTill: (institution, counter, personId, at) => hospitality.tills.cashTill(institution, counter, personId, at) } });
   const printStore = memoryPrinting(evidence, registryStore.serial, { receipts: bookingStore.receiptsById, clock });
   // Synthetic counters and printers (counter 01 and 02 with a printer each, 03 without) and the local test printer: no device is reached.
   const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers, evidence);

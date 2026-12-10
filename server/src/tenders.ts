@@ -61,7 +61,7 @@ export const current = (a: Assignment, now: Date) => !a.revoked && dateOf(a.vali
   && (!a.contract || (a.contract.rosterActive && dateOf(a.contract.endsOn)! > now && !!a.contract.vendor && !!a.contract.rosterRef));
 export const percentOf = (amount: number, percent: number) => Math.ceil(amount * percent / 100);
 export const debarredOn = (v: Pick<TenderVendor, 'debarment'>, day: string) => !!v.debarment && !v.debarment.liftedAt && v.debarment.from <= day && day <= v.debarment.until;
-const mask = <T extends object>(b: T) => ({ ...b, rates: [] as { code: string; rateMinor: number }[], totalMinor: null as number | null, sealed: true as const });
+export const mask = <T extends object>(b: T) => ({ ...b, rates: [] as { code: string; rateMinor: number }[], totalMinor: null as number | null, sealed: true as const });
 
 // Bid ranking from the recorded evaluations (TW-5): pure, so the report checksum can be recomputed by tests and the Mongo check.
 export function rankBids(t: Pick<Tender, 'evaluations' | 'conflicts' | 'estimateMinor'>, bids: Pick<TenderBid, 'id' | 'number' | 'vendorId' | 'vendorName' | 'totalMinor'>[], s: Pick<TenderSettings, 'abnormalLowPercent'>): TenderRank[] {
@@ -474,7 +474,9 @@ function makeTenderFlow(ctx: TenderCtx) {
       const today = istDay(op.at);
       const invalid = !requestKey ? 'request_key_required' : !vendor || vendor.institution !== t.institution ? 'vendor_not_found'
         : rates.length !== t.items.length || rates.some(r => r.rateMinor === null || r.rateMinor < 1 || r.rateMinor > 10_000_000_000) || t.items.some(i => !rates.some(r => r.code === i.code)) ? 'rates_required_for_every_item'
-        : !emdReference ? 'emd_reference_required' : emdMinor === null || emdMinor < t.emdMinor ? 'emd_below_required' : null;
+        : !emdReference ? 'emd_reference_required' : emdMinor === null || emdMinor < t.emdMinor ? 'emd_below_required'
+        // Pre-GCP batch 4 (M16-01): a two-envelope tender needs the technical envelope (reference and summary) with every bid.
+        : t.envelopes === 'two' && (!refPattern.test(String(body.technicalRef ?? '').trim()) || !text(body.technicalSummary, 10, 400)) ? 'technical_envelope_required' : null;
       if (invalid) return refuse(op, invalid, 400, place, t.id, { field: invalid, ...(invalid === 'emd_below_required' ? { requiredMinor: t.emdMinor } : {}) });
       if (vendor!.status !== 'verified') return refuse(op, 'vendor_not_verified', 409, place, t.id, { vendor: vendor!.id });
       if (debarredOn(vendor!, today)) return refuse(op, 'vendor_debarred', 409, place, t.id, { vendor: vendor!.id, until: vendor!.debarment!.until });
@@ -493,7 +495,8 @@ function makeTenderFlow(ctx: TenderCtx) {
         const { seq, number } = await numberFor(tx, t.institution, 'BID');
         const bid: TenderBid = { id: randomUUID(), institution: t.institution, jurisdiction: t.jurisdiction, tenderId: t.id, tenderNumber: t.number, number, seq, requestKey: requestKey!, fingerprint: print,
           vendorId: vendor!.id, vendorName: vendor!.name, vendorRef: vendor!.registrationRef, rates: ordered, totalMinor: total, emdReference: emdReference!, emdMinor: emdMinor!, receivedAt: at,
-          receivedBy: op.actor.personId, status: 'received', live: true, version: 1, history: [entry(op.actor.personId, at, 'received')], ...synthetic(op) };
+          receivedBy: op.actor.personId, status: 'received', live: true, version: 1, history: [entry(op.actor.personId, at, 'received')],
+          ...(t.envelopes === 'two' ? { technical: { reference: String(body.technicalRef).trim(), summary: text(body.technicalSummary, 10, 400)! } } : {}), ...synthetic(op) };
         if (await tx.insert('tenderBids', bid) === 'duplicate') throw new Refusal('bid_already_received', 409, { vendor: vendor!.id });
         // Sealed: no quote, rate or earnest money amount in the evidence until the opening.
         await tx.append(event(op, 'allowed', place, bid.id, { ...tenderFacts(t), bid: bid.id, bidNumber: number, vendor: vendor!.id, vendorNumber: vendor!.number, sealed: true }));
@@ -533,7 +536,8 @@ function makeTenderFlow(ctx: TenderCtx) {
         const bids = (await tx.find('tenderBids', { tenderId: f.id, status: 'received' }));
         const at = tx.now().toISOString();
         const saved = await saveTender(tx, f, { status: 'opened', opening: { by: op.actor.personId, at, present: present.sort(), bids: bids.length } }, 'opened', op.actor.personId, at, { bids: bids.length });
-        await tx.append(event(op, 'allowed', place, t.id, { ...tenderFacts(f), bids: bids.length, present: present.length, quotesMinor: bids.map(b => b.number + ':' + b.totalMinor).join(',') }));
+        // A two-envelope tender opens its technical envelopes only: no quote is recorded until the financial opening (src/tenders-market.ts).
+        await tx.append(event(op, 'allowed', place, t.id, { ...tenderFacts(f), bids: bids.length, present: present.length, ...(f.envelopes === 'two' ? { envelope: 'technical' } : { quotesMinor: bids.map(b => b.number + ':' + b.totalMinor).join(',') }) }));
         return { tender: saved, bids };
       });
     },
@@ -566,6 +570,7 @@ function makeTenderFlow(ctx: TenderCtx) {
       return guarded(op, place, t.id, async tx => {
         const f = await freshTender(tx, t.id);
         if (f.status !== 'opened') throw new Refusal('tender_not_opened', 409, { status: f.status });
+        if (f.envelopes === 'two' && f.financialOpening) throw new Refusal('technical_evaluation_closed', 409);
         const mine = f.conflicts.find(c => c.personId === op.actor.personId);
         if (s.conflictDeclaration && !mine) throw new Refusal('declaration_required', 409);
         if (mine?.conflicted) throw new Refusal('recused', 409);
@@ -584,6 +589,8 @@ function makeTenderFlow(ctx: TenderCtx) {
       return guarded(op, place, t.id, async tx => {
         const f = await freshTender(tx, t.id, versionOf(body));
         if (f.status !== 'opened') throw new Refusal('tender_not_opened', 409, { status: f.status });
+        if (f.envelopes === 'two' && !f.financialOpening) throw new Refusal('financial_envelope_not_opened', 409);
+        if (f.auction?.status === 'live') throw new Refusal('auction_in_progress', 409, { closesAt: f.auction.closesAt });
         const bids = await tx.find('tenderBids', { tenderId: f.id, status: 'received' });
         const recused = new Set(f.conflicts.filter(c => c.conflicted).map(c => c.personId));
         const short = bids.filter(b => f.evaluations.filter(e => e.bidId === b.id && !recused.has(e.personId)).length < s.minEvaluators);
@@ -659,7 +666,9 @@ function makeTenderFlow(ctx: TenderCtx) {
 function makeTenderReads(ctx: TenderCtx) {
   const { store, core, options, settingsOf, myTemple, reader, caseCode, contractorOf, lineageEvents, people, policyRef } = ctx;
   const { operation, event, refuse, can, readAs, moduleOf, placeOf } = core;
-  const sealed = (t: Tender) => ['draft', 'routed', 'sanctioned', 'published'].includes(t.status);
+  // Pre-GCP batch 4 (M16-01): a two-envelope tender stays sealed after the technical opening until its financial envelopes are opened, and then
+  // shows the quotes of the technically qualified bids only.
+  const sealed = (t: Tender) => ['draft', 'routed', 'sanctioned', 'published'].includes(t.status) || (t.envelopes === 'two' && !t.financialOpening && t.status === 'opened');
   const ministryScope = (op: Operation): RegistryScope | null => {
     const a = op.actor.assignment;
     if (!a || assignmentWorkspace(a.role) !== 'ministry' || !grantedPermissions(a).some(p => (P.ministry as readonly string[]).includes(p))) return null;
@@ -676,7 +685,7 @@ function makeTenderReads(ctx: TenderCtx) {
     };
   };
   // What may be shown of a bid: quotes only after the opening.
-  const showBid = (t: Tender, b: TenderBid) => sealed(t) ? mask(b) : { ...b, sealed: false as const };
+  const showBid = (t: Tender, b: TenderBid) => sealed(t) || (t.envelopes === 'two' && t.financialOpening && !t.financialOpening.qualified.includes(b.id)) ? mask(b) : { ...b, sealed: false as const };
   return {
     async overview(session: string) {
       const op = await operation(session, 'tender.list');
@@ -732,7 +741,10 @@ function makeTenderReads(ctx: TenderCtx) {
       const module = await moduleOf(temple.id, 'tenders');
       if (module.state !== 'active') return null;
       const tenders = (await store.find('tenders', { institution: temple.id }, 2000)).filter(t => t.publication);
+      // Pre-GCP batch 4 (M16-03): published clarification answers, never who asked.
+      const answered = (await store.find('tenderClarifications', { institution: temple.id, status: 'answered' }, 5000)).sort((a, b) => a.seq - b.seq);
       return { temple: { name: temple.name, registryCode: temple.registryCode }, tenders: tenders.sort((a, b) => b.seq - a.seq).map(t => ({
+        clarifications: answered.filter(c => c.tenderId === t.id).map(c => ({ number: c.number, question: c.question, answer: c.answer!.text, answeredAt: c.answer!.at, corrigendum: c.answer!.corrigendum })),
         number: t.number, title: t.title, category: t.category, estimateMinor: t.estimateMinor, emdMinor: t.emdMinor, bidDueAt: t.bidDueAt, status: t.status, publishedAt: t.publication!.at,
         portalReference: t.publication!.portalReference ?? null, corrigenda: t.corrigenda.map(c => ({ n: c.n, at: c.at, newDueAt: c.newDueAt })),
         items: t.items.map(i => ({ code: i.code, description: i.description, unit: i.unit, quantity: i.quantity })), bidsReceived: t.opening?.bids ?? null,
