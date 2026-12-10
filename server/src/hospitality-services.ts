@@ -48,6 +48,7 @@ import type { PortalSeam } from './tenders.ts';
 import { makeWorks } from './works.ts';
 import { makeHeritage } from './heritage.ts';
 import { makeHeritageOps } from './heritage-ops.ts';
+import { makeBankSettlement } from './bank-settlement.ts';
 import { makeGovernanceAutomation, payrollReceiverSimulator } from './governance-automation.ts';
 import { makeIdentityLifecycle } from './identity-lifecycle.ts';
 import type { MartRowLike, PayrollReceiver } from './governance-automation.ts';
@@ -249,6 +250,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // M08-01/02/04 (pre-GCP batch 7): valuation, depreciation, disposal, transfers, preventive schedules, spares, QR tags, evidence retention.
     assetLifecycle: makeAssetLifecycle(store, access, base),
     heritageRecords, heritageNoticeSim, governanceAutomation, payrollReceiverSim, identity,
+    // SH-01 (pre-GCP batch 11): shared bank-statement reconciliation across the module journals (src/bank-settlement.ts).
+    bankSettlement: makeBankSettlement(store, access, base),
     // Module 9: temple property, leases, rent demands, receipts and reconciliation (src/estate.ts).
     estate: makeEstate(store, access, base),
     // Pre-GCP batch 5 (M09-01 … M09-03): lease lifecycle and revenue office (src/estate-lifecycle.ts, src/estate-revenue.ts).

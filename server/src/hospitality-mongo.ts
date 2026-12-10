@@ -40,6 +40,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   successions: 'identity_successions', accessReviews: 'identity_access_reviews', offboardings: 'identity_offboardings',
   ovPacks: 'oversight_packs', ovDisclosures: 'oversight_disclosures', ovAccessReviews: 'oversight_access_reviews',
   moduleRequests: 'registry_module_requests', moduleImpacts: 'registry_module_impacts', templeProfiles: 'registry_temple_profiles',
+  bankStatements: 'bank_statements', bankLines: 'bank_statement_lines',
   sanitationAreas: 'sanitation_areas', sanitationChecklists: 'sanitation_checklists', sanitationRounds: 'sanitation_rounds', sanitationSeries: 'sanitation_series',
   sanitationActions: 'sanitation_corrective_actions', sanitationEvidence: 'sanitation_evidence',
   sanitationContracts: 'sanitation_contracts', sanitationInvoices: 'sanitation_invoices', sanitationItems: 'sanitation_items', sanitationMoves: 'sanitation_stock_moves',

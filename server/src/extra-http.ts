@@ -12,6 +12,7 @@ import { identityLifecyclePage, identityUrl } from './identity-lifecycle-pages.t
 import { disclosureUrl, packUrl, packsUrl, publicDisclosurePage } from './oversight-packs-pages.ts';
 import { ministryModulesPage, publicIdentityPage, templeModulesPage, ministryModulesUrl, templeModulesUrl } from './module-catalogue-pages.ts';
 import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUrl, recordsUrl } from './heritage-records-pages.ts';
+import { batch11Json, batch11Routes, batch11TemplePage } from './batch11-http.ts';
 
 type Body = Record<string, unknown>;
 type Reply = { status: number; body: Record<string, unknown> };
@@ -80,6 +81,8 @@ export const extraRoutes: Record<string, Handler> = {
   '/v1/temple-identity/submit': async (h, s, b) => ok(200, { ...await h.templeIdentity.submit(s, b), drawerUrl: templeModulesUrl }),
   '/v1/temple-identity/decide': async (h, s, b) => { const r = await h.templeIdentity.decide(s, b); return ok(200, { ...r, drawerUrl: ministryModulesUrl + '?temple=' + encodeURIComponent(r.profile.institution) }); },
   '/v1/temple-identity/rollback': async (h, s, b) => { const r = await h.templeIdentity.rollback(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: templeModulesUrl }); },
+  // Pre-GCP batch 11 (src/batch11-http.ts).
+  ...batch11Routes,
 };
 // The identity form sends its content as one JSON text field.
 function withContent(b: Body): Body {
@@ -106,7 +109,7 @@ export async function extraJson(h: HospitalityServices, session: string, path: s
   if (path === '/v1/modules/queue') return await h.moduleCatalogue.ministryQueue(session);
   if (path === '/v1/temple-identity') return await h.templeIdentity.versions(session, q.get('temple') ?? undefined);
   if (path === '/v1/heritage/archives/verify') return await records(h).verifyArchive(session, q.get('id'));
-  return undefined;
+  return batch11Json(h, session, path, q);
 }
 // Temple pages under /temple/<a>/<b>/<c>/<d>. Undefined: not one of these pages; null: not found.
 export async function extraTemplePage(h: HospitalityServices, session: string, name: string, [a, b, c, d]: (string | undefined)[]): Promise<Routed | undefined> {
@@ -118,7 +121,7 @@ export async function extraTemplePage(h: HospitalityServices, session: string, n
     if (c === 'tags' && d && d.endsWith('.svg')) return undefined;
     return assetLifecyclePage(h.assetLifecycle, session, name, [c, d]);
   }
-  return undefined;
+  return batch11TemplePage(h, session, [a, b, c, d]);
 }
 // Printable QR label (SVG) of one tag, for the custodian.
 export async function extraTempleFile(h: HospitalityServices, session: string, path: string): Promise<{ type: string; body: string | Buffer } | undefined> {

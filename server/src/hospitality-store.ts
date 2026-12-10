@@ -1192,6 +1192,23 @@ export type ModuleImpact = {
   acknowledged?: { by: string; at: string; note: string }; version: number; synthetic?: boolean;
 };
 type Names = Record<string, string>;
+// ---------------- Shared bank reconciliation (src/bank-settlement.ts, SH-01, pre-GCP batch 11) ----------------
+// One imported bank statement ({registry code}/BST/000001) of a temple; its lines are separate records so each can be matched, reviewed and
+// claimed on its own. A line's `txnKey` (the bank's transaction id, else a hash of date, direction, amount and reference) is unique per temple,
+// so a line delivered twice is recorded once and the repeat is a duplicate; `claim` (temple|journal|entry) is unique, so one book movement is
+// matched to at most one line however many statements arrive concurrently.
+export type BankStatement = {
+  id: string; institution: string; jurisdiction?: string; number: string; seq: number; requestKey: string; fingerprint: string; statementRef: string; from: string; to: string;
+  lines: number; creditsMinor: number; debitsMinor: number; by: string; role?: string; at: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
+export type BankMovementRef = { journal: string; entryId: string; sourceKey: string; kind: string; memo: string; businessDay: string; amountMinor: number; module: string };
+export type BankLine = {
+  id: string; institution: string; jurisdiction?: string; statementId: string; statementNumber: string; n: number; date: string; direction: 'credit' | 'debit'; amountMinor: number;
+  reference: string; bankTxnId?: string; txnKey?: string; duplicateOf?: string; narration: string;
+  status: 'matched' | 'suggested' | 'unmatched' | 'amount_mismatch' | 'duplicate' | 'excluded'; claim?: string;
+  match?: BankMovementRef & { how: 'reference' | 'amount_date' | 'manual'; by: string; at: string }; candidate?: BankMovementRef;
+  review?: { by: string; at: string; action: string; reason: string }; importedBy: string; version: number; history: HistoryEntry[]; synthetic?: boolean;
+};
 export type TempleProfile = {
   id: string; institution: string; jurisdiction?: string; stateScope: string; version: number; requestKey: string; openKey?: string;
   status: 'draft' | 'submitted' | 'published' | 'rejected' | 'superseded'; languages: string[];
@@ -1263,6 +1280,7 @@ export type Kinds = {
   successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
   ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
   moduleRequests: ModuleRequest; moduleImpacts: ModuleImpact; templeProfiles: TempleProfile;
+  bankStatements: BankStatement; bankLines: BankLine;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1298,6 +1316,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   successions: 'id', accessReviews: 'id', offboardings: 'id',
   ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
   moduleRequests: 'id', moduleImpacts: 'id', templeProfiles: 'id',
+  bankStatements: 'id', bankLines: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1527,6 +1546,9 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   moduleRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
   moduleImpacts: [['id'], ['changeId', 'kind']],
   templeProfiles: [['id'], ['institution', 'version'], ['institution', 'requestKey'], ['openKey']],
+  // SH-01 (pre-GCP batch 11): one statement per bank reference; a bank transaction once per temple; a book movement matched once.
+  bankStatements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'statementRef']],
+  bankLines: [['id'], ['institution', 'txnKey'], ['claim']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;
