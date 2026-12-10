@@ -52,7 +52,9 @@ export const moduleMeta: Record<HospitalityModule, Meta> = {
 const isModule = (v: unknown): v is HospitalityModule => typeof v === 'string' && (hospitalityModules as readonly string[]).includes(v);
 const transitions: Record<string, string[]> = { not_requested: ['active'], active: ['suspended', 'retired'], suspended: ['active', 'retired'], retired: ['active'] };
 
-// Dated commitments a module holds at a temple from a day (inclusive) up to an optional day (inclusive). Only modules that take bookings have them.
+// Dated commitments a module holds at a temple from a day (inclusive) up to an optional day (inclusive): bookings, scheduled rituals and
+// programmes, and (pre-GCP batch 11) lease rent due, proposed leases and open lease auctions, approved indents and orders awaiting supply,
+// invoices and contractor bills awaiting payment.
 export async function commitments(r: Pick<Reader, 'find'>, institution: string, module: string, from: string, to?: string) {
   const out: ModuleImpact['commitments'] = [];
   const within = (day: string) => day >= from && (!to || day <= to);
@@ -63,6 +65,23 @@ export async function commitments(r: Pick<Reader, 'find'>, institution: string, 
     for (const a of await r.find('amenityServiceBookings', { institution })) if (a.status === 'booked' && within((a as unknown as { day: string }).day)) out.push({ kind: 'vehicle_service_booking', id: a.id, number: a.number, day: (a as unknown as { day: string }).day });
   }
   if (module === 'mantapa') for (const p of await r.find('instProgrammes', { institution })) if ((p.status === 'requested' || p.status === 'confirmed') && within(p.day)) out.push({ kind: 'hall_programme', id: p.id, number: p.number, day: p.day });
+  // Pre-GCP batch 11: estate and procurement (and maintenance contractor bills) hold dated commitments too.
+  if (module === 'estate') {
+    for (const l of await r.find('leases', { institution })) {
+      if (l.status === 'active') { const due = l.schedule.find(p => within(p.dueOn)); if (due) out.push({ kind: 'lease_rent_due', id: l.id, number: l.number, day: due.dueOn }); }
+      if (l.status === 'proposed') { const first = l.schedule[0]?.dueOn ?? l.startMonth + '-01'; const day = first < from ? from : first; if (within(day)) out.push({ kind: 'lease_proposed', id: l.id, number: l.number, day }); }
+    }
+    for (const a of await r.find('estateRecords', { institution, type: 'auction' })) if (a.status === 'open' && within(a.data.closesOn < from ? from : a.data.closesOn)) out.push({ kind: 'lease_auction', id: a.id, number: a.number ?? a.id, day: a.data.closesOn < from ? from : a.data.closesOn });
+  }
+  if (module === 'procurement') {
+    const indents = await r.find('procIndents', { institution });
+    const required = new Map(indents.map(i => [i.id, i.requiredBy]));
+    const clamp = (day: string) => day < from ? from : day;
+    for (const i of indents) if (i.status === 'approved' && within(clamp(i.requiredBy))) out.push({ kind: 'indent_to_order', id: i.id, number: i.number, day: clamp(i.requiredBy) });
+    for (const o of await r.find('procOrders', { institution })) { const day = clamp(required.get(o.indentId) ?? from); if (o.status === 'approved' && within(day)) out.push({ kind: 'purchase_order', id: o.id, number: o.number, day }); }
+    for (const v of await r.find('procInvoices', { institution })) { const day = clamp(v.invoiceDay); if ((v.status === 'approved' || v.status === 'payout_failed') && within(day)) out.push({ kind: 'invoice_payable', id: v.id, number: v.number, day }); }
+  }
+  if (module === 'maintenance') for (const b of await r.find('maintBills', { institution })) { const day = b.submittedAt.slice(0, 10) < from ? from : b.submittedAt.slice(0, 10); if (['submitted', 'verified', 'approved', 'payout_failed'].includes(b.status) && within(day)) out.push({ kind: 'contractor_bill', id: b.id, number: b.number, day }); }
   if (module === 'festivals') for (const f of await r.find('festivals', { institution })) if (['pending', 'approved', 'live'].includes(f.status) && f.endDay >= from && (!to || f.startDay <= to)) out.push({ kind: 'festival', id: f.id, number: f.number, day: f.startDay < from ? from : f.startDay });
   return out.sort((a, b) => a.day.localeCompare(b.day) || a.number.localeCompare(b.number));
 }

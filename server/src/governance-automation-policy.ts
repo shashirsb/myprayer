@@ -9,7 +9,7 @@ import type { FamilyRule } from './rule-family.ts';
 export const journalSourceLabels: [string, string][] = [['journal', 'Hospitality and seva journal'], ['amenityJournal', 'Pilgrim amenities journal'], ['estateJournal', 'Estate and lease journal'],
   ['instJournal', 'Institutional extensions journal'], ['heritageJournal', 'Heritage write-off and claims journal']];
 export const holdKindLabels: [string, string][] = [['asset', 'Registered assets (valuation, disposal and transfer)'], ['committee', 'Committees (proposals and signing)'],
-  ['property', 'Estate properties (reported; enforced by the estate module)'], ['lease', 'Leases (reported; enforced by the estate module)']];
+  ['property', 'Estate properties (new leases and auctions)'], ['lease', 'Leases (decision, renewal, revision and closure)']];
 export type GovernanceAutomationSettings = {
   autoActuals: boolean; actualJournals: string[];                                                            // GA-1
   martToleranceEvents: number; martCheckDays: number;                                                         // GA-2

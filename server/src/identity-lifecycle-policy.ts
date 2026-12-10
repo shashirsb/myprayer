@@ -7,7 +7,7 @@ import type { FamilyRule } from './rule-family.ts';
 
 export const pendingWorkLabels: [string, string][] = [['workOrders', 'Maintenance work orders assigned to the person'], ['tasks', 'Housekeeping tasks assigned to the person'],
   ['rounds', 'Sanitation rounds assigned to the person'], ['caseReviews', 'Governance cases routed to the person for review'], ['discrepancies', 'Heritage discrepancies owned by the person'],
-  ['findings', 'Inspection findings owned by the person']];
+  ['findings', 'Inspection findings owned by the person'], ['grievances', 'Devotee grievances assigned to the person']];
 export const conflictLabels: [string, string][] = [['cash-and-approval', 'Collects cash and approves adjustments at the same temple'], ['custody-and-valuation', 'Holds custody and values the same register'],
   ['propose-and-approve-rules', 'Proposes and approves registry or rule changes'], ['payroll-propose-and-approve', 'Proposes and approves payroll or budgets'],
   ['instrument-without-role', 'Holds an authority instrument for a permission the role does not grant'], ['instrument-expired', 'Authority instrument expired while the assignment is current'],
