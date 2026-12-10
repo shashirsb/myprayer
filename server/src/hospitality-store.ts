@@ -13,6 +13,7 @@ import type { InstAffiliate, InstAnimal, InstApplication, InstCard, InstCourse, 
 // 'governance' (module 17) uses the same gate; production activation needs every GV rule decided.
 // Module 19 (Institutional Extensions) adds six opt-in capabilities on the same gate: 'mantapa', 'publications', 'education', 'goshala', 'scholarships'
 // and 'affiliates'; production activation needs every IN rule decided by the department.
+import type { RitualEndowmentLink, RitualMaterialIssue, RitualMaterialProfile, RitualPayClaim, RitualRate, RitualStatement, RitualWindow } from './ritual-ops-store.ts';
 import type { DonationPrint, Endowment, PublicStay, GuestDocument, RoomDeposit, MealDispatch, PublicAmenityBooking, GivingIntent, GivingPledge, Sponsorship, OfferingReReview, OfferingRevision, QueueToken, ReceiptTemplate, TicketBooking, TicketClosure, TicketQuota, TicketWaitlist } from './devotee-store.ts';
 export const hospitalityModules = ['accommodation', 'prasada', 'grievances', 'rituals', 'sanitation', 'festivals', 'governance', 'amenities', 'heritage', 'tenders', 'oversight', 'estate', 'mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates', 'procurement', 'maintenance'] as const;
 export type HospitalityModule = typeof hospitalityModules[number];
@@ -227,6 +228,8 @@ export type StoresLot = {
   // `locations` is absent until stock moves out of the main store: then everything on hand is at 'main'.
   qc?: { status: 'held' | 'passed' | 'failed'; by: string; at: string; note: string; certificateRef?: string; number: string };
   returnedQty?: number; countAdjustedQty?: number; inTransitQty?: number; locations?: Record<string, number>;
+  // Pre-GCP batch 8 (M11-03, RX-4): seva materials issued to rituals from this lot (src/ritual-ops.ts); absent means none.
+  ritualIssuedQty?: number; ritualIssues?: { issueId: string; number: string; occurrenceNumber: string; quantity: number; at: string }[];
 };
 // M07-02: stores movements other than receipts and issues: QC results, returns to the supplier, transfers between store locations, and stock
 // counts with their adjustments. One record per movement, numbered per temple and series, idempotent by request key.
@@ -414,6 +417,8 @@ export type RitualSeries = {
 export type RitualDay = {
   key: string; institution: string; jurisdiction?: string; day: string; version: number;
   blackout?: { category: string; reason: string; by: string; role: string; at: string; requestKey: string };
+  // Pre-GCP batch 8 (M11-02, RX-1): partial-day blackout windows (src/ritual-ops.ts); a lifted window stays with `lifted`.
+  windows?: RitualWindow[];
   history: HistoryEntry[]; synthetic?: boolean;
 };
 // One priest's IST day across ALL temples (`key` = person:day): the time ranges they hold. Every assignment, reassignment, reschedule or
@@ -1263,6 +1268,9 @@ export type Kinds = {
   successions: Succession; accessReviews: AccessReview; offboardings: Offboarding;
   ovPacks: OvPack; ovDisclosures: OvDisclosure; ovAccessReviews: OvAccessReview;
   moduleRequests: ModuleRequest; moduleImpacts: ModuleImpact; templeProfiles: TempleProfile;
+  // Pre-GCP batch 8 (src/ritual-ops-store.ts).
+  ritualRates: RitualRate; ritualStatements: RitualStatement; ritualPayClaims: RitualPayClaim; ritualEndowmentLinks: RitualEndowmentLink;
+  ritualMaterialProfiles: RitualMaterialProfile; ritualMaterialIssues: RitualMaterialIssue; ritualJournal: HospitalityJournalEntry;
 };
 export type Kind = keyof Kinds;
 export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
@@ -1298,6 +1306,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   successions: 'id', accessReviews: 'id', offboardings: 'id',
   ovPacks: 'id', ovDisclosures: 'id', ovAccessReviews: 'id',
   moduleRequests: 'id', moduleImpacts: 'id', templeProfiles: 'id',
+  ritualRates: 'id', ritualStatements: 'id', ritualPayClaims: 'key', ritualEndowmentLinks: 'id', ritualMaterialProfiles: 'key', ritualMaterialIssues: 'id', ritualJournal: 'id',
 };
 // Unique field sets (partial index semantics: a set applies only to records that have every field).
 export const uniqueSets: { [K in Kind]: string[][] } = {
@@ -1527,6 +1536,14 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   moduleRequests: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
   moduleImpacts: [['id'], ['changeId', 'kind']],
   templeProfiles: [['id'], ['institution', 'version'], ['institution', 'requestKey'], ['openKey']],
+  // Pre-GCP batch 8: one open rate proposal per seva, one live statement per priest and month, one live endowment link per endowment.
+  ritualRates: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
+  ritualStatements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['openKey']],
+  ritualPayClaims: [['key']],
+  ritualEndowmentLinks: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['liveKey']],
+  ritualMaterialProfiles: [['key']],
+  ritualMaterialIssues: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  ritualJournal: [['id'], ['institution', 'sourceKey']],
 };
 export type Expect = Record<string, unknown>;
 export type Filter = Record<string, unknown>;

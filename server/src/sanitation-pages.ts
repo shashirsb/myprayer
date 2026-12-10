@@ -141,6 +141,8 @@ function templePage(v: Overview, templeName: string) {
     (v.can.configure ? `<a class="button btn-secondary" data-opens-drawer href="${newAreaUrl}" data-new-area>New area</a> ` : '') +
     (full || v.can.approve ? `<a class="button btn-secondary" data-opens-drawer href="${checklistsUrl}" data-sanitation-checklists>Checklists${v.checklists.some(c => c.status === 'pending') ? ' (' + v.checklists.filter(c => c.status === 'pending').length + ' awaiting approval)' : ''}</a> ` : '') +
     (full ? `<a class="button btn-secondary" data-opens-drawer href="${sanitationReportUrl}" data-sanitation-report>Report</a> ` : '') +
+    // Pre-GCP batch 8 (M12-01): the location report and repeat failures (src/sanitation-insights-pages.ts).
+    (full ? `<a class="button btn-secondary" href="/temple/sanitation-locations" data-sanitation-locations>Locations and repeat failures</a> ` : '') +
     (v.ops.contracts ? `<a class="button btn-secondary" data-opens-drawer href="${contractsUrl}" data-sanitation-contracts>Contractors and payments</a> ` : '') +
     (v.ops.stock ? `<a class="button btn-secondary" data-opens-drawer href="${stockUrl}" data-sanitation-stock>Consumables</a> ` : '') +
     (v.ops.sensors ? `<a class="button btn-secondary" data-opens-drawer href="${sensorsUrl}" data-sanitation-sensors>Sensors</a> ` : '') +

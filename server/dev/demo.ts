@@ -67,6 +67,7 @@ import { demoEstateSeedAllowed, seedEstate } from './estate-demo.ts';
 import { demoGrievancesSeedAllowed, seedGrievances } from './grievances-demo.ts';
 import { demoRitualsSeedAllowed, seedRituals } from './rituals-demo.ts';
 import { demoSanitationSeedAllowed, seedSanitation } from './sanitation-demo.ts';
+import { demoBatch8SeedAllowed, seedBatch8 } from './batch8-demo.ts';
 import { demoGovernanceSeedAllowed, seedGovernance } from './governance-demo.ts';
 import { demoOversightSeedAllowed, seedOversight } from './oversight-demo.ts';
 import { demoFestivalSeedAllowed, seedFestival } from './festival-demo.ts';
@@ -577,6 +578,16 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson,
         checklistApprover: demoApprover, supervisor: demoSanitationSupervisor, inspector: demoSanitationInspector, cleaner: demoCleaner, secondCleaner: demoSecondCleaner,
         clerk: demoAssetCustodian, maintenance: demoMaintenanceSupervisor, crew: demoCrewOne, crewCode: crewEngagementCode, crewVendor: crewVendorRef, accountant: demoSanitationAccountant, financeApprover: demoFinanceApprover });
+  }
+  // Opt-in pre-GCP batch 8 seed (never in tests; needs the ritual seed): RX and SX synthetic fixtures, a partial-day window, a priest rate,
+  // a seva material profile and a linked endowment at A.
+  if (demoBatch8SeedAllowed(env)) {
+    const pair = ['syn-temple-a', 'syn-temple-b'].map(id => registryStore.temples.get(id)).filter(t => !!t);
+    const b8 = await seedBatch8(hospitalityStore, { clock, registry: registryStore, evidenceLog: evidence,
+      workforce: async institution => [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)),
+      catalogue: { item: id => ticketingStore.item(id), list: scope => ticketingStore.list(scope), definition: id => offeringStore.definition(id) } },
+      pair as { id: string; stateScope: string; jurisdiction: string }[], { operator: demoRegistryOperator, approver: demoRegistryApprover, decider: demoPerson, officer: demoPerson, lead: demoPerson, financeApprover: demoFinanceApprover });
+    console.log('Batch 8 seed (synthetic): ' + JSON.stringify(b8) + '. Pages: /temple/ritual-operations, /temple/sanitation-locations, /ministry/ritual-operations, /ministry/sanitation-locations.');
   }
   // Opt-in Staff & Governance seed (never in tests): committee by government order, resolution, court order, findings, staffing and budgets at A and B.
   if (demoGovernanceSeedAllowed(env)) {
