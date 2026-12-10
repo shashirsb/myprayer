@@ -142,9 +142,11 @@ export function makeGrievances(store: HospitalityStore, access: FundAccess, opti
     const contact = !raw ? undefined : kind === 'phone' && phonePattern.test(phone) ? { kind: 'phone' as const, value: phone }
       : kind === 'email' && emailPattern.test(raw) ? { kind: 'email' as const, value: raw.toLowerCase() } : null;
     const consent = body.consent === true || body.consent === 'yes' || body.consent === 'on';
+    // M10-03: SMS status updates only on an explicit opt-in, with a mobile number and the consent box ticked.
+    const smsUpdates = (body.smsUpdates === true || body.smsUpdates === 'yes' || body.smsUpdates === 'on') && kind === 'phone' && !!contact && consent;
     const invalid = !requestKey ? 'request_key_required' : !language ? 'invalid_language' : !category ? 'invalid_category' : !description ? 'description_required'
       : name === null ? 'invalid_name' : kind === 'invalid' || contact === null || (kind && !raw) ? 'invalid_contact' : (name || contact) && !consent ? 'contact_consent_required' : null;
-    return { invalid, requestKey: requestKey!, language: language!, category: category!, description: description!, ...(name ? { name } : {}), ...(contact ? { contact } : {}) };
+    return { invalid, requestKey: requestKey!, language: language!, category: category!, description: description!, ...(name ? { name } : {}), ...(contact ? { contact } : {}), ...(smsUpdates ? { smsUpdates } : {}) };
   }
 
   // Creates the case, or replays the same request. The access code is derived from the case ID, so a replay returns the same code.
@@ -164,7 +166,7 @@ export function makeGrievances(store: HospitalityStore, access: FundAccess, opti
     const iso = at.toISOString();
     const c: GrievanceCase = { id: randomUUID(), institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, templeName: temple.name,
       number: `${temple.registryCode}/GRV/${String(seq).padStart(6, '0')}`, seq, requestKey: f.requestKey, fingerprint: print, channel: by.channel, language: f.language,
-      category: f.category, description: f.description, devotee: { ...(f.name ? { name: f.name } : {}), ...(f.contact ? { contact: f.contact } : {}) },
+      category: f.category, description: f.description, devotee: { ...(f.name ? { name: f.name } : {}), ...(f.contact ? { contact: f.contact } : {}), ...(f.smsUpdates ? { smsUpdates: true } : {}) },
       status: 'new', priority, receivedAt: iso, receivedBy: by.personId, ...(by.role ? { receivedRole: by.role } : {}),
       responseDueAt: new Date(at.getTime() + hours(G.responseHours[priority])).toISOString(), previousAssignees: [], notes: [], version: 1,
       history: [entry(by.personId, iso, 'received', { channel: by.channel, language: f.language, category: f.category })], policy: policyRef, ...(by.synthetic ? { synthetic: true } : {}) };
@@ -198,7 +200,7 @@ export function makeGrievances(store: HospitalityStore, access: FundAccess, opti
     assignedByRole: c.assignee?.assignedByRole ?? null, respondedAt: c.response?.at ?? null, resolvedAt: c.resolution?.at ?? null, outcome: c.resolution?.outcome ?? null,
     ...deadlineState(c, now) });
 
-  return {
+  const api1 = {
     policy: G, pending: grievancePending, accessCode,
 
     // ================= Public (devotee) side =================
@@ -229,7 +231,17 @@ export function makeGrievances(store: HospitalityStore, access: FundAccess, opti
     // 2. Private status: reference AND access code. Unknown references and wrong codes get the same answer; repeated wrong codes lock the
     // reference for a while (GR-7). Only the public status, dates, the response and the resolution summary are returned.
     async statusCheck(code: string | undefined, body: Record<string, unknown>) {
-      const at = clock(), correlation = randomUUID(), action = 'grievance.case.status';
+      const { c } = await authenticate(code, body, 'grievance.case.status');
+      return publicView(c);
+    },
+    // M10 (pre-GCP batch 5): the same reference-and-code check, with the same lockout, for attachments, appeals and feedback from the public page.
+    authenticate: (code: string | undefined, body: Record<string, unknown>, action: string) => authenticate(code, body, action),
+    publicView: (c: GrievanceCase) => publicView(c),
+    publicEvent, codeMatches,
+  };
+
+  async function authenticate(code: string | undefined, body: Record<string, unknown>, action: string) {
+      const at = clock(), correlation = randomUUID();
       const reference = typeof body.reference === 'string' ? body.reference.trim().toUpperCase().replace(/\s+/g, '') : '';
       const given = typeof body.accessCode === 'string' ? body.accessCode : '';
       const m = referencePattern.exec(reference);
@@ -255,13 +267,18 @@ export function makeGrievances(store: HospitalityStore, access: FundAccess, opti
         }).catch(error => { if (!(error instanceof Retry)) throw error; });
         throw new AccessError(404, 'not_found');
       }
-      await store.record(publicEvent(temple, action, 'allowed', at, correlation, c.id, { ...facts(c), status: c.status }));
+      if (action === 'grievance.case.status') await store.record(publicEvent(temple, action, 'allowed', at, correlation, c.id, { ...facts(c), status: c.status }));
       if (check?.failures) await store.transact(async tx => { await tx.update('grievanceChecks', c.id, { version: check.version }, { failures: 0, version: check.version + 1 }, ['lockedUntil']); });
+      return { c, temple, at, correlation };
+  }
+  function publicView(c: GrievanceCase) {
       return { reference: c.number, temple: c.templeName, category: c.category, categoryLabel: { en: categoryLabel(c.category, 'en'), kn: categoryLabel(c.category, 'kn') }, language: c.language,
         status: publicStatus(c.status), receivedAt: c.receivedAt, responseDueAt: c.responseDueAt,
         response: c.response ? { text: c.response.text, at: c.response.at } : null,
-        resolution: c.resolution ? { outcome: c.resolution.outcome, outcomeLabel: outcomes.get(c.resolution.outcome) ?? c.resolution.outcome, summary: c.resolution.summary, at: c.resolution.at } : null };
-    },
+        resolution: c.resolution ? { outcome: c.resolution.outcome, outcomeLabel: outcomes.get(c.resolution.outcome) ?? c.resolution.outcome, summary: c.resolution.summary, at: c.resolution.at } : null,
+        reopened: !!c.reopenedAt, appeals: c.appeals ?? 0 };
+  }
+  const api2 = {
 
     // ================= Temple staff side =================
     // 1b. The help desk records a complaint on a devotee's behalf (in person, by telephone or from a letter).
@@ -333,6 +350,7 @@ export function makeGrievances(store: HospitalityStore, access: FundAccess, opti
       const temple = (await options.registry.temple(c.institution))!;
       const chosen = (await officers(temple, op.at)).find(x => x.personId === personId && x.assignmentId === assignmentId);
       if (!chosen) return refuse(op, 'assignee_not_eligible', 409, place, c.id, { ...facts(c), to: personId.slice(0, 80) });
+      if (c.excludedOfficers?.includes(personId)) return refuse(op, 'appeal_needs_different_officer', 409, place, c.id, { ...facts(c), to: personId.slice(0, 80) });
       return guarded(op, place, c.id, async tx => {
         const fresh = (await tx.get('grievances', c.id))!;
         if (fresh.status === 'assigned' && fresh.assignee?.personId === personId && fresh.assignee.assignmentId === assignmentId && fresh.category === category && fresh.priority === priority) {
@@ -343,7 +361,8 @@ export function makeGrievances(store: HospitalityStore, access: FundAccess, opti
         if (fresh.version !== version) throw new Refusal('case_changed', 409, { ...facts(fresh), status: fresh.status, seenVersion: version!, currentVersion: fresh.version });
         const at = op.at.toISOString();
         const assignee: GrievanceAssignee = { ...chosen, assignedBy: me, assignedByRole: op.actor.assignment!.role, at };
-        const responseDueAt = new Date(Date.parse(fresh.receivedAt) + hours(G.responseHours[priority!])).toISOString();
+        if (fresh.excludedOfficers?.includes(personId)) throw new Refusal('appeal_needs_different_officer', 409, facts(fresh));
+        const responseDueAt = new Date(Date.parse(fresh.reopenedAt ?? fresh.receivedAt) + hours(G.responseHours[priority!])).toISOString();
         const set = { status: 'assigned' as const, category: category!, priority: priority!, responseDueAt, assignee,
           triage: { by: me, role: op.actor.assignment!.role, at, category: category!, priority: priority! },
           previousAssignees: fresh.assignee ? [...fresh.previousAssignees, { ...fresh.assignee, until: at }] : fresh.previousAssignees, version: fresh.version + 1,
@@ -443,6 +462,7 @@ export function makeGrievances(store: HospitalityStore, access: FundAccess, opti
       return purged;
     },
   };
+  return { ...api1, ...api2 };
 
   // Response and resolution share the checks: the assigned officer, the right status, a request key (replays return the same result) and the
   // version the officer saw (a case reassigned or changed meanwhile is refused with case_changed).

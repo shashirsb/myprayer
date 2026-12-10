@@ -24,6 +24,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   assets: 'asset_register', assetVerifications: 'asset_verifications', assetEvidence: 'asset_evidence', workOrders: 'asset_work_orders',
   properties: 'estate_properties', leases: 'estate_leases', rentDemands: 'estate_rent_demands', rentReceipts: 'estate_rent_receipts', estateJournal: 'estate_journal',
   grievances: 'grievance_cases', grievanceChecks: 'grievance_status_checks',
+  estateRecords: 'estate_lifecycle_records', supportRecords: 'grievance_support_records',
   ritualOccurrences: 'ritual_occurrences', ritualSeries: 'ritual_series', ritualDays: 'ritual_calendar_days', ritualPriestDays: 'ritual_priest_days',
   ritualSources: 'ritual_calendar_sources', ritualAdoptions: 'ritual_calendar_adoptions', ritualQualifications: 'ritual_qualifications', ritualSevaProfiles: 'ritual_seva_profiles',
   ritualNotifications: 'ritual_notifications',

@@ -6,6 +6,10 @@ import { AccessError } from './access.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import type { Estate, Reconciliation } from './estate.ts';
+import type { EstateLifecycle } from './estate-lifecycle.ts';
+import { bankDrawer, leaseLifecycleSection, propertyLifecycleSection, receiptDrawer, recordDrawer, statementDrawer } from './estate-lifecycle-pages.ts';
+import type { EstateRevenue } from './estate-revenue.ts';
+import type { EstateRecord } from './hospitality-store.ts';
 import { estatePolicy } from './estate-policy.ts';
 import { rupees } from './fund-policy.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
@@ -27,6 +31,11 @@ export const newPropertyUrl = estateUrl + '/new';
 export const propertyUrl = (id: string) => estateUrl + '/properties/' + encodeURIComponent(id);
 export const leaseUrl = (id: string) => estateUrl + '/leases/' + encodeURIComponent(id);
 export const demandUrl = (id: string) => estateUrl + '/demands/' + encodeURIComponent(id);
+export const estateRecordUrl = (id: string) => estateUrl + '/records/' + encodeURIComponent(id);
+export const receiptUrl = (id: string) => estateUrl + '/receipts/' + encodeURIComponent(id);
+export const estateBankUrl = estateUrl + '/bank';
+export const statementUrl = (id: string) => estateBankUrl + '/' + encodeURIComponent(id);
+export const estateExportsUrl = estateBankUrl;
 export const ministryEstateUrl = '/ministry/estate';
 export const ministryEstateTempleUrl = (id: string) => ministryEstateUrl + '/temples/' + encodeURIComponent(id);
 
@@ -38,7 +47,7 @@ const demandChip = (d: Pick<RentDemand, 'status'> & { overdue?: boolean; daysPas
   + (d.overdue ? ' ' + chip(`Overdue ${d.daysPastDue} day${d.daysPastDue === 1 ? '' : 's'}`, 'danger') : '');
 const pendingNote = (pending: { id: string; rule: string }[]) => `<details class="note" data-estate-pending><summary>Demo defaults awaiting departmental confirmation (${pending.map(p => p.id).join(', ')})</summary><ul>${
   pending.map(p => `<li><strong>${e(p.id)}</strong> ${e(p.rule)}</li>`).join('')}</ul></details>`;
-const outOfScope = '<p class="note" data-estate-out-of-scope>Not part of this slice: lease auctions or tenders, executing lease deeds, deposits, rent revision, interest on arrears, eviction and live payment collection. Receipts are recorded manually (synthetic in this demo).</p>';
+const outOfScope = '<p class="note" data-estate-out-of-scope>Not built: live payment collection, a live bank feed, registration of deeds with the sub-registrar and court filing. Auctions, deeds, deposits, revisions, SAMPLE late fees and taxes, notices, encroachments and mock bank reconciliation are recorded here with synthetic data; rates are provisional (LR-9 to LR-18).</p>';
 function trail(events: Events) {
   if (!events) return '';
   return section('Audit trail (allowed and refused)', table({ caption: 'Evidence events', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-estate-events',
@@ -66,7 +75,7 @@ function templePage(v: Overview, templeName: string) {
     rows: v.demands.map(d => [`<a data-opens-drawer href="${e(demandUrl(d.id))}" data-demand="${e(d.number)}">${e(d.number)}</a>`, e(d.leaseNumber), e(d.period), e(d.dueOn), r(d.amountMinor), r(d.receivedMinor),
       r(d.outstandingMinor), `<span data-demand-status="${e(d.number)}:${d.status}${d.overdue ? ':overdue' : ''}">${demandChip(d)}</span>`]), empty: 'No demands raised yet.' });
   return drawer({ id: 'page-title', title: 'Temple property and leases', subtitle: `${templeName} · ${v.today} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
-    actions: v.can.register ? `<a class="button" data-opens-drawer href="${newPropertyUrl}" data-new-property>Register a property</a>` : '',
+    actions: (v.can.register ? `<a class="button" data-opens-drawer href="${newPropertyUrl}" data-new-property>Register a property</a>` : '') + (v.can.receipt ? ` <a class="button secondary" data-opens-drawer href="${estateBankUrl}" data-estate-bank>Bank and exports</a>` : ''),
     body: `<p class="note">Temple-owned property keeps a permanent number. The estate clerk proposes a lease and a different authorised approver activates it. Each month's rent is demanded once; receipts are recorded against the demand, part payments included, and never exceed what is outstanding. Every step and every refusal is recorded.</p>` +
       pendingNote(v.pending) + outOfScope + section('Rent reconciliation', reconciliationPanel(v.reconciliation, 'data-estate-reconciliation')) +
       section('Property register', properties) + section('Leases', leases) + section('Rent demands', demands) });
@@ -79,7 +88,7 @@ function newPropertyDrawer(v: Overview) {
     : '<p>Property is registered by the estate clerk.</p>';
   return drawer({ id: 'property-new-title', title: 'Register a property', subtitle: 'Temple-owned property', close: estateUrl, body });
 }
-function propertyDrawer(d: PropertyDetail) {
+function propertyDrawer(d: PropertyDetail, records: EstateRecord[] = []) {
   const p = d.property;
   const month = d.today.slice(0, 7);
   const proposeForm = d.can.propose ? form('/v1/estate/leases', 'lease-propose', hidden('property', p.id) + hidden('requestKey', key('lse')) +
@@ -94,9 +103,9 @@ function propertyDrawer(d: PropertyDetail) {
   return drawer({ id: 'property-title', title: p.number, subtitle: `${p.name} · ${kindLabel(p.kind)}`, close: estateUrl,
     body: `<dl data-property-detail="${e(p.number)}:${p.status}"><dt>Property number</dt><dd>${e(p.number)} (permanent)</dd><dt>Temple reference</dt><dd>${e(p.reference)}</dd><dt>Location</dt><dd>${e(p.location)}</dd>` +
       (p.areaSqm ? `<dt>Area</dt><dd>${p.areaSqm} m²</dd>` : '') + `<dt>Status</dt><dd>${p.status === 'leased' ? chip('Leased', 'ok') : chip('Vacant', 'neutral')}</dd><dt>Registered</dt><dd>${e(p.registeredBy)} · ${e(ist(p.registeredAt))}</dd></dl>` +
-      section('Leases', leases + (proposeForm ? `<h3>Propose a lease</h3>${proposeForm}` : '')) + trail(d.events) + `<h3>History</h3>${historyList(p.history)}` });
+      section('Leases', leases + (proposeForm ? `<h3>Propose a lease</h3>${proposeForm}` : '')) + propertyLifecycleSection(p, records, d.can) + trail(d.events) + `<h3>History</h3>${historyList(p.history)}` });
 }
-function leaseDrawer(d: LeaseDetail) {
+function leaseDrawer(d: LeaseDetail, records: EstateRecord[] = []) {
   const l = d.lease;
   const schedule = table({ caption: 'Due schedule', head: ['Period', 'Due on', 'Demand', 'Outstanding'], numeric: [3], attrs: 'data-lease-schedule',
     rows: d.schedule.map(s => [e(s.period), e(s.dueOn), s.demand ? `<a data-opens-drawer href="${e(demandUrl(s.demand.id))}" data-schedule-demand="${e(s.period)}">${e(s.demand.number)}</a> ${demandChip(s.demand)}` : s.raisable ? chip('Not yet raised', 'warn') : '—',
@@ -112,13 +121,13 @@ function leaseDrawer(d: LeaseDetail) {
       form('/v1/estate/leases/decide', 'lease-reject', hidden('lease', l.id) + hidden('decision', 'reject') + input('reason', 'Reason for rejecting', 'required minlength="5" maxlength="250"'), 'Reject', true))
     : d.can.decideHeld ? section('Decision', '<p data-decide-blocked>You proposed this lease; a different authorised approver must decide it.</p>') : '') : '';
   const receipts = table({ caption: 'Receipts on this lease', head: ['Receipt', 'Demand', 'Amount', 'Mode', 'Received on'], numeric: [2], attrs: 'data-lease-receipts',
-    rows: d.receipts.map(x => [e(x.number), e(x.demandNumber), r(x.amountMinor), e(modeLabel(x.mode)), e(x.receivedOn)]), empty: 'No receipts yet.' });
+    rows: d.receipts.map(x => [`<a data-opens-drawer href="${e(receiptUrl(x.id))}" data-receipt="${e(x.number)}">${e(x.number)}</a>`, e(x.demandNumber), r(x.amountMinor), e(modeLabel(x.mode)), e(x.receivedOn)]), empty: 'No receipts yet.' });
   return drawer({ id: 'lease-title', title: 'Lease ' + l.number, subtitle: `${l.propertyNumber} · ${l.propertyName}`, close: estateUrl,
     body: `<dl data-lease-detail="${e(l.number)}:${l.status}"><dt>Status</dt><dd>${leaseChip(l.status)}</dd><dt>Property</dt><dd><a data-opens-drawer href="${e(propertyUrl(l.propertyId))}">${e(l.propertyNumber)}</a> · ${e(l.propertyReference)}</dd>` +
       `<dt>Lessee</dt><dd>${e(l.lessee.name)} (${e(l.lessee.kind)})${l.lessee.phone ? ' · ' + e(l.lessee.phone) : ''}</dd><dt>Use</dt><dd>${e(l.purpose)}</dd><dt>Monthly rent</dt><dd>${r(l.rentMinor)}</dd>` +
       `<dt>Term</dt><dd>${e(l.startMonth)} to ${e(l.endMonth)} (${l.termMonths} months) · due on day ${l.dueDay}</dd><dt>Proposed</dt><dd>${e(l.proposedBy)} (${e(l.proposedRole)}) · ${e(ist(l.proposedAt))}</dd>` +
       (l.decision ? `<dt>Decision</dt><dd data-lease-decision="${e(l.decision.by)}:${l.decision.outcome}">${e(l.decision.outcome)} by ${e(l.decision.by)} (${e(l.decision.role)}) · ${e(ist(l.decision.at))} · ${e(l.decision.reason)}${l.decision.authorityReference ? ` · authority ${e(l.decision.authorityReference)}` : ''}</dd>` : '') + `</dl>` +
-      decision + (l.status === 'active' ? section('Rent', reconciliationPanel(d.reconciliation, 'data-lease-reconciliation') + schedule + (demandForm ? `<h3>Raise a demand</h3>${demandForm}` : '') + receipts) : '') +
+      decision + (l.status === 'active' ? section('Rent', reconciliationPanel(d.reconciliation, 'data-lease-reconciliation') + schedule + (demandForm ? `<h3>Raise a demand</h3>${demandForm}` : '') + receipts) : '') + (l.status === 'active' || l.status === 'closed' ? leaseLifecycleSection(l, records, d.can) : '') +
       trail(d.events) + `<h3>History</h3>${historyList(l.history)}` });
 }
 function demandDrawer(d: DemandDetail) {
@@ -142,13 +151,19 @@ function demandDrawer(d: DemandDetail) {
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
-export async function estateTemplePage(estate: Estate, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
+type EstateServices = { estate: Estate; estateLifecycle: EstateLifecycle; estateRevenue: EstateRevenue };
+export async function estateTemplePage(h: EstateServices, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
+  const estate = h.estate;
   const v = await estate.overview(session);
   const main = templePage(v, name);
   if (!b) return { main };
   if (b === 'new' && !c) return { main, drawer: newPropertyDrawer(v) };
-  if (b === 'properties' && c) { const d = await optional(() => estate.property(session, c)); return d ? { main, drawer: propertyDrawer(d) } : null; }
-  if (b === 'leases' && c) { const d = await optional(() => estate.lease(session, c)); return d ? { main, drawer: leaseDrawer(d) } : null; }
+  if (b === 'properties' && c) { const d = await optional(() => estate.property(session, c)); return d ? { main, drawer: propertyDrawer(d, await h.estateLifecycle.forProperty(d.property.institution, d.property.id)) } : null; }
+  if (b === 'leases' && c) { const d = await optional(() => estate.lease(session, c)); return d ? { main, drawer: leaseDrawer(d, await h.estateLifecycle.forLease(d.lease.institution, d.lease.id)) } : null; }
+  if (b === 'records' && c) { const d = await optional(() => h.estateLifecycle.record(session, c)); return d ? { main, drawer: recordDrawer(d, estateUrl) } : null; }
+  if (b === 'receipts' && c) { const d = await optional(() => h.estateRevenue.receipt(session, c)); return d ? { main, drawer: receiptDrawer(d) } : null; }
+  if (b === 'bank' && !c) { const d = await optional(() => h.estateRevenue.statements(session)); return d ? { main, drawer: bankDrawer(d) } : null; }
+  if (b === 'bank' && c) { const d = await optional(() => h.estateRevenue.statement(session, c)); return d ? { main, drawer: statementDrawer(d) } : null; }
   if (b === 'demands' && c) { const d = await optional(() => estate.demand(session, c)); return d ? { main, drawer: demandDrawer(d) } : null; }
   return null;
 }
