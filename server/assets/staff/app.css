@@ -66,13 +66,13 @@ dialog.drawer :is(h2,h3,h4,p){margin:0}dialog.drawer h3{font-size:var(--t-h3)}di
 .card-text{font-size:var(--t-sm);color:var(--ink-2);margin:0 4px}
 /* Focal points per image (crops keep their subject) */
 [data-art='module-4']{object-position:50% 40%}
-[data-art='print-counter']{object-position:62% 50%}
-[data-art='ministry-performance']{object-position:55% 50%}
-[data-art='ministry-finance']{object-position:45% 50%}
+[data-art='print-counter']{object-position:62% 55.899%;background-size:400% 506.857%}
+[data-art='ministry-performance']{object-position:55% 55.899%;background-size:400% 506.857%}
+[data-art='ministry-finance']{object-position:45% 55.899%;background-size:400% 506.857%}
 [data-art='ministry-audit']{object-position:65% 45%}
-[data-art='ministry-registry'],[data-art='ministry-inspections'],[data-art='ministry-governance']{object-position:50% 50%}
+[data-art='ministry-registry'],[data-art='ministry-inspections'],[data-art='ministry-governance']{object-position:50% 55.899%;background-size:400% 506.857%}
 .hero-art[data-art='temple-hero']{object-position:60% 40%}
-.hero-art[data-art='ministry-hero']{object-position:50% 50%}
+.hero-art[data-art='ministry-hero']{object-position:50% 55.899%;background-size:400% 506.857%}
 
 /* ---- Page head, sections, content ---- */
 .page-head{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
@@ -250,3 +250,38 @@ fieldset.yes-no .note { flex-basis: 100%; margin: 4px 0 0; }
 /* Pilgrim amenities: the claim slip shown once to the issuing attendant (token and check code). */
 .claim-slip{border:2px dashed var(--line,#999);border-radius:8px;padding:12px 16px;max-width:22rem;text-align:center}
 .claim-slip p{margin:4px 0}.claim-token{font-size:1.6rem;font-weight:700;letter-spacing:.06em}.claim-code{font-size:2.2rem;font-weight:700;letter-spacing:.3em;font-variant-numeric:tabular-nums}
+
+/* Illustrated directory on the temple landing page. */
+.temple-overview .hero{min-height:144px;margin-bottom:12px;padding-block:16px}
+.temple-overview .hero h1{font-size:clamp(24px,3vw,36px)}
+.temple-overview .overview-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;border-block:1px solid #ccc;padding:8px 0;font-size:14px}
+.overview-actions details div{display:grid;gap:8px;padding:8px}
+.temple-overview form{display:flex;align-items:center;gap:4px}
+.temple-overview input{width:min(40vw,180px)}
+.temple-overview h3{font-size:18px;margin:20px 0 8px}
+.overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}
+@media(min-width:1100px){.overview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.overview-module{display:grid;grid-template-columns:52% 1fr;align-items:center;min-width:0;overflow:hidden;border:1px solid #c7c7c7;border-radius:6px;color:#181818;text-decoration:none;background:#fff}
+.overview-module:hover,.overview-module:focus-visible{border-color:#161616;background:#f5f5f5}
+.overview-module strong{padding:8px;font-size:clamp(14px,1.2vw,18px);line-height:1.2}
+.overview-module .card-art,.overview-scene{display:block;width:100%;height:auto;aspect-ratio:1.65;object-fit:cover;filter:grayscale(1)}
+.overview-scene{background-image:url('/staff/art/overview-scenes');background-size:400% 500%}
+.overview-module[data-card="funds"] .overview-scene{background-position:33.333% 0.146%;background-size:400% 434.804%}
+.overview-module[data-card="accommodation"] .overview-scene{background-position:66.667% 0.146%;background-size:400% 434.804%}
+.overview-module[data-card="amenities"] .overview-scene{background-position:100.000% 0.146%;background-size:400% 434.804%}
+.overview-module[data-card="prasada"] .overview-scene{background-position:0.000% 29.815%;background-size:400% 476.882%}
+.overview-module[data-card="grievances"] .overview-scene{background-position:33.333% 29.815%;background-size:400% 476.882%}
+.overview-module[data-card="institutions"] .overview-scene{background-position:66.667% 29.815%;background-size:400% 476.882%}
+.overview-module[data-card="rituals"] .overview-scene{background-position:100.000% 29.815%;background-size:400% 476.882%}
+.overview-module[data-card="festivals"] .overview-scene{background-position:0.000% 55.899%;background-size:400% 506.857%}
+.overview-module[data-card="kitchen"] .overview-scene{background-position:33.333% 55.899%;background-size:400% 506.857%}
+.overview-module[data-card="stores"] .overview-scene{background-position:66.667% 55.899%;background-size:400% 506.857%}
+.overview-module[data-card="sanitation"] .overview-scene{background-position:100.000% 55.899%;background-size:400% 506.857%}
+.overview-module[data-card="assets"] .overview-scene{background-position:0.000% 78.933%;background-size:400% 568.590%}
+.overview-module[data-card="heritage"] .overview-scene{background-position:33.333% 78.933%;background-size:400% 568.590%}
+.overview-module[data-card="staffing"] .overview-scene{background-position:66.667% 78.933%;background-size:400% 568.590%}
+.overview-module[data-card="estate"] .overview-scene{background-position:100.000% 78.933%;background-size:400% 568.590%}
+.overview-module[data-card="tenders"] .overview-scene{background-position:0.000% 99.730%;background-size:400% 603.401%}
+.overview-module[data-card="governance"] .overview-scene{background-position:33.333% 99.730%;background-size:400% 603.401%}
+.overview-module[data-card="oversight"] .overview-scene{background-position:66.667% 99.730%;background-size:400% 603.401%}
+.overview-module[data-card="housekeeping"] .overview-scene{background-position:100.000% 99.730%;background-size:400% 603.401%}
