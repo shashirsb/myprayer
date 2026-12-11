@@ -141,7 +141,7 @@ const overviewGroups = [
 ];
 
 function overviewCard(card: Card) {
-  const image = card.art ?? ({ devices: art.counter, 'hospitality-accounts': art.finance } as Record<string, string>)[card.id!];
+  const image = card.art ?? ({ funds: 'module-5', accommodation: 'module-6', devices: art.counter, 'hospitality-accounts': art.finance } as Record<string, string>)[card.id!];
   const artwork = image
     ? `<img class="card-art" data-art="${image}" src="/staff/art/${image}" alt="">`
     : '<span class="overview-scene" aria-hidden="true"></span>';
