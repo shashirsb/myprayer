@@ -46,6 +46,7 @@ done
 "${compose[@]}" up -d --no-build
 # Development tooling is deliberately not in the production image; copy it into the disposable test container only.
 "${compose[@]}" cp server/dev staff:/app/dev
+"${compose[@]}" exec -T -e NODE_ENV=test -e MYPRAYER_ENVIRONMENT=development staff node dev/mongo-ticketing-check.ts
 for i in {1..30}; do
   if curl -fsS http://127.0.0.1:8080/healthz >/dev/null; then break; fi
   sleep 1

@@ -4,6 +4,7 @@
 // printing continues during ticketing suspension while new bookings stay blocked. Two-temple isolation throughout. Synthetic data only.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { admissionTicketNumber } from '../src/bookings.ts';
 import { demoLogin, demoSecondCounter, demoTicketingSupervisor } from '../dev/demo.ts';
 import { bookingWorld } from './booking-world.ts';
 import type { T } from './booking-world.ts';
@@ -51,9 +52,9 @@ test('originals: 5 paid print as 3 then 2 on the counter printer, each with its 
   const first = await w.print('a', receipt.id, 3);
   assert.equal(first.status, 201, first.text);
   assert.deepEqual([first.json().job.status, first.json().job.printerId, first.json().job.counterId], ['printed', 'syn-printer-01', 'syn-counter-01']);
-  assert.deepEqual(first.json().batch.numbers, [1, 2, 3].map(i => `${receipt.number}-${i}`));
+  assert.deepEqual(first.json().batch.numbers, [1, 2, 3].map(i => `${receipt.registryCode}/${receipt.ticketRange!.code}/${String(i).padStart(11, '0')}`));
   const second = await w.print('a', receipt.id, '2');
-  assert.deepEqual(second.json().batch.numbers, [4, 5].map(i => `${receipt.number}-${i}`));
+  assert.deepEqual(second.json().batch.numbers, [4, 5].map(i => `${receipt.registryCode}/${receipt.ticketRange!.code}/${String(i).padStart(11, '0')}`));
   const issued = w.tickets(receipt.id);
   assert.equal(new Set(issued.map(t => t.qr)).size, 5);
   for (const t of issued) assert.deepEqual([(await w.check(t.qr, 'a')).valid, (await w.check(t.qr, 'a')).ticket.ticket], [true, t.index]);
@@ -270,7 +271,7 @@ test('two temples: numbering per temple; no printing, reprint or approval across
   assert.equal((await w.print('b', ra.id, 1)).status, 403);
   await w.print('a', ra.id, 2); await w.print('b', rb.id, 2);
   const [ta] = w.tickets(ra.id), [tb] = w.tickets(rb.id);
-  assert.ok(ta.number.endsWith('/000001-1') && tb.number.endsWith('/000001-1') && ta.number !== tb.number);
+  assert.ok(ta.number.endsWith('/00000000001') && tb.number.endsWith('/00000000001') && ta.number !== tb.number);
   assert.equal((await w.reprint('b', ta.id)).status, 403);
   const request = (await w.reprint('a', ta.id)).json().request;
   assert.equal((await w.decide(w.supervisor.b, request.id)).status, 403);
@@ -279,4 +280,33 @@ test('two temples: numbering per temple; no printing, reprint or approval across
   assert.ok(denials.length >= 3 && denials.every(e => !JSON.stringify(e).includes(ta.number)));
   assert.ok(!(await w.h.request('/temple?area=ticket&view=reprints', w.supervisor.b)).text.includes(ta.number));
   assert.ok((await w.h.request('/temple?area=ticket&view=reprints', w.supervisor.a)).text.includes(ta.number));
+});
+
+test('counter sales and payment retries reserve distinct lifetime ranges per offering', async () => {
+  const w = await printWorld();
+  const secondHold = await w.h.request('/v1/ticketing/holds', w.counter2, { slot: w.slot.a, quantity: 3, requestKey: 'counter-two-ticket-range' });
+  assert.equal(secondHold.status, 201, secondHold.text);
+  const secondOrder = await w.h.request('/v1/ticketing/orders', w.counter2, { hold: secondHold.json().hold.id });
+  assert.equal(secondOrder.status, 201, secondOrder.text);
+  const firstOrder = await w.order('a', (await w.hold('a', 2)).id);
+  const otherOrder = secondOrder.json().order;
+  const captures = await Promise.all([w.capture('a', firstOrder), w.capture('a', otherOrder)]);
+  assert.ok(captures.every(response => response.json().outcome === 'booked'));
+  await w.capture('a', firstOrder);
+  const sales = w.receipts('a');
+  assert.equal(sales.length, 2);
+  assert.equal(sales[0].ticketRange!.code, sales[1].ticketRange!.code);
+  const numbers = sales.flatMap(r => Array.from({length: r.quantity}, (_, i) => admissionTicketNumber(r, i + 1)));
+  assert.deepEqual(numbers.map(n => n.split('/').at(-1)).sort(), ['00000000001','00000000002','00000000003','00000000004','00000000005']);
+  const otherOffering = await w.h.bookingStore.transact(tx => tx.reserveTickets('syn-temple-a', 'family-darshan', 'FD', 2));
+  assert.equal(otherOffering.first, '1');
+});
+
+test('serials cross ten billion, expand beyond eleven digits and keep legacy receipts printable', () => {
+  const receipt = { registryCode: 'KAR-TM000020', number: 'old-receipt', ticketRange: { code: 'SD', offeringId: 'special', first: '9999999999' } };
+  assert.equal(admissionTicketNumber(receipt, 1), 'KAR-TM000020/SD/09999999999');
+  assert.equal(admissionTicketNumber(receipt, 2), 'KAR-TM000020/SD/10000000000');
+  receipt.ticketRange.first = '99999999999';
+  assert.equal(admissionTicketNumber(receipt, 2), 'KAR-TM000020/SD/100000000000');
+  assert.equal(admissionTicketNumber({ ...receipt, ticketRange: undefined }, 2), 'old-receipt-2');
 });

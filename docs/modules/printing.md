@@ -61,7 +61,7 @@ Originals, approved duplicates and retries all pass the same gate. Each refusal 
 - The cap is claimed with one conditional increment on the receipt: `originalsPrinted + count <= quantity`.
   - A run that would exceed it returns 409 `print_cap_reached`. It is evidenced with what was already printed and what remains.
   - Concurrent runs can't exceed the cap: the database decides, and a run that loses re-reads on the fresh state.
-- Numbers are `<receipt number>-<n>`, where `n` is 1…quantity.
+- Payment capture reserves one lifetime serial per paid admission in the temple and offering. Ticket numbers use `<registry code>/<permanent offering code>/<serial>`, with at least eleven digits. The offering code is assigned on its first sale (D or S, first receipt year and sequence). Receipt accounting retains its annual series. Receipts issued before this change print as `<receipt number>-<n>`.
   - Unique indexes: `ticket_number` (temple + number) and `one_original_per_position` (receipt + n).
 - `requestKey` makes a run idempotent: the same key and count return the same batch. The same key with a different count returns 409 `request_key_reused`.
 

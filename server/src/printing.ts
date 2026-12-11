@@ -2,7 +2,7 @@
 // workflow (docs/modules/printing.md). Authority rules are illustrative.
 //
 // Originals: a print run takes a count. Across all runs a receipt can have at most `quantity` originals (claimed with one conditional
-// increment on the receipt). Each original gets its own number (<receipt number>-<n>) and its own signed QR.
+// increment on the receipt). Each original gets its own number from the range reserved at payment and its own signed QR.
 // Reprints: a replacement for an issued ticket is requested with a reason, then approved by a different authorized person. Approval
 // issues the next copy and, in the same transaction, makes every earlier copy's QR invalid: a ticket QR verifies only while its copy is
 // the ticket's current copy. Every reprint copy carries the DUPLICATE background watermark.
@@ -13,6 +13,7 @@
 // No gate redemption or refunds here.
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AccessError } from './access.ts';
+import { admissionTicketNumber } from './bookings.ts';
 import type { makeAccess } from './access.ts';
 import type { EvidenceInput } from './evidence.ts';
 import type { Receipt, ReceiptImage } from './bookings.ts';
@@ -29,6 +30,7 @@ import { a4ReceiptPage } from './receipt-a4-view.ts';
 
 export type TicketCopy = { copy: number; copyId: string; source: 'original' | 'reprint'; issuedAt: string; issuedBy: string; reprintId?: string };
 export type Ticket = {
+  offeringId?: string; serial?: string;
   id: string; institution: string; jurisdiction?: string; receiptId: string; bookingId: string; orderId: string; receiptNumber: string;
   index: number; of: number; number: string; registryCode: string; templeName: string; offeringName: string; kind: string;
   slot: Receipt['slot']; unitAmountMinor: number; batchId: string;
@@ -270,8 +272,9 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         const tickets: Ticket[] = [];
         for (let index = printed - count + 1; index <= printed; index++) {
           const id = randomUUID(), copyId = randomUUID();
-          const base = { id, registryCode: receipt.registryCode, number: `${receipt.number}-${index}` };
-          tickets.push({ ...base, institution: receipt.institution, jurisdiction: receipt.jurisdiction, receiptId: receipt.id, bookingId: receipt.bookingId,
+          const base = { id, registryCode: receipt.registryCode, number: admissionTicketNumber(receipt, index) };
+          tickets.push({ ...base, ...(receipt.ticketRange ? { offeringId: receipt.ticketRange.offeringId, serial: base.number.slice(base.number.lastIndexOf('/') + 1) } : {}),
+            institution: receipt.institution, jurisdiction: receipt.jurisdiction, receiptId: receipt.id, bookingId: receipt.bookingId,
             orderId: receipt.orderId, receiptNumber: receipt.number, index, of: receipt.quantity, templeName: receipt.templeName, offeringName: receipt.offeringName,
             kind: receipt.kind, slot: receipt.slot, unitAmountMinor: receipt.unitAmountMinor, batchId, copy: 1, copyId, qr: qrFor(base, 1, copyId),
             copies: [{ copy: 1, copyId, source: 'original', issuedAt: at, issuedBy: op.actor.personId }], issuedAt: at });

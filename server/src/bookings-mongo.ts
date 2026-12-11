@@ -1,4 +1,4 @@
-import { MongoServerError } from 'mongodb';
+import { Long, MongoServerError } from 'mongodb';
 import type { ClientSession, Db, UpdateFilter } from 'mongodb';
 import type { Booking, BookingStore, BookingTx, Order, PaymentEvent, Receipt } from './bookings.ts';
 import type { mongoEvidence } from './evidence-mongo.ts';
@@ -15,6 +15,7 @@ export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof 
   const bookings = db.collection<Booking>('ticketing_bookings');
   const receipts = db.collection<Receipt>('ticketing_receipts');
   const counters = db.collection<{ _id: string; seq: number }>('ticketing_receipt_counters');
+  const ticketCounters = db.collection<{ _id: { institution: string; offeringId: string }; code: string; last: Long }>('ticketing_offering_counters');
   const holds = db.collection<Hold>('ticketing_holds');
   const slots = db.collection<Slot>('ticketing_slots');
   const registry = db.collection('temple_registry');
@@ -68,6 +69,13 @@ export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof 
     async nextNumber(institution, series) {
       const next = await counters.findOneAndUpdate({ _id: institution + '|' + series }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after', session });
       return next!.seq;
+    },
+    async reserveTickets(institution, offeringId, initialCode, quantity) {
+      const counter = await ticketCounters.findOneAndUpdate({ _id: { institution, offeringId } },
+        { $inc: { last: Long.fromNumber(quantity) }, $setOnInsert: { code: initialCode } },
+        { upsert: true, returnDocument: 'after', promoteLongs: false, session });
+      if (!counter || counter.last.isNegative()) throw new Error('ticket_serial_exhausted');
+      return { offeringId, code: counter.code, first: (counter.last.toBigInt() - BigInt(quantity) + 1n).toString() };
     },
     async insertBooking(booking) { await bookings.insertOne({ ...booking }, { session, forceServerObjectId: true }); },
     async insertReceipt(receipt) { await receipts.insertOne({ ...receipt }, { session, forceServerObjectId: true }); },
