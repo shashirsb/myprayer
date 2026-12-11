@@ -820,8 +820,9 @@ await check('printing on MongoDB (forced interleaving): a print paused before it
   assert.deepEqual((await ticketsOf(receipt.id)).map(t => t.index), [1, 2, 3]);
   // Unique indexes: no second ticket at a position or with an existing number.
   const [t1] = await ticketsOf(receipt.id);
-  await assert.rejects(db.collection('ticketing_tickets').insertOne({ ...t1, _id: undefined, id: randomUUID(), number: 'X-unique-probe' } as never), /one_original_per_position/);
-  await assert.rejects(db.collection('ticketing_tickets').insertOne({ ...t1, _id: undefined, id: randomUUID(), index: 99 } as never), /ticket_number/);
+  await assert.rejects(db.collection('ticketing_tickets').insertOne({ ...t1, _id: undefined, id: randomUUID(), number: 'X-unique-probe', serial: '99999999999' } as never), /one_original_per_position/);
+  await assert.rejects(db.collection('ticketing_tickets').insertOne({ ...t1, _id: undefined, id: randomUUID(), index: 99, serial: '99999999999' } as never), /ticket_number/);
+  await assert.rejects(db.collection('ticketing_tickets').insertOne({ ...t1, _id: undefined, id: randomUUID(), index: 99, number: 'X-unique-probe' } as never), /ticket_serial_per_offering/);
 });
 
 await check('reprints on MongoDB: reason required; one pending request per ticket under concurrency; self-approval and another temple refused; concurrent approvals give one copy', async () => {
