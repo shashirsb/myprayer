@@ -51,14 +51,10 @@ function stage(section, message) {
   status.textContent = message;
 }
 
-// Show or hide the password while typing it.
-document.querySelectorAll('[data-reveal]').forEach(button => button.addEventListener('click', () => {
-  const input = button.previousElementSibling;
-  const show = input.type === 'password';
-  input.type = show ? 'text' : 'password';
-  button.textContent = show ? 'Hide' : 'Show';
-  button.setAttribute('aria-pressed', String(show));
-  input.focus();
+// Show or hide the password while typing it (a checkbox, so the form's only button is still the one that submits).
+document.querySelectorAll('[data-reveal]').forEach(box => box.addEventListener('change', () => {
+  const input = box.closest('form').querySelector('input[name=password]');
+  input.type = box.checked ? 'text' : 'password';
 }));
 
 // ---- Role cards: one card per assignment, grouped by workspace, each with an approved pencil sketch of the work. A sketch is used at

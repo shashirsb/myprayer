@@ -13,7 +13,8 @@
 <section id="first-factor">
   <form id="password-form">
     <label>Staff ID or email<input name="login" autocomplete="username" maxlength="160" required></label>
-    <label>Password<span class="password-field"><input name="password" type="password" autocomplete="current-password" maxlength="256" required><button type="button" class="btn-secondary reveal" data-reveal aria-pressed="false">Show</button></span></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+    <label class="reveal-toggle"><input type="checkbox" data-reveal> Show password</label>
     <button type="submit">Continue with password <kbd>Enter</kbd></button>
   </form>
   <p class="signin-notice">Next you will be asked to look at the camera and turn your head once.</p>
