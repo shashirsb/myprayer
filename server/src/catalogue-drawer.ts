@@ -54,7 +54,7 @@ export function ministryCatalogueDrawer(options: {
       body: `<dl><dt>Temple</dt><dd>${escapeHtml(temple.name)} (${escapeHtml(temple.registryCode)})</dd><dt>Jurisdiction</dt><dd>${escapeHtml(temple.jurisdiction)}</dd>` +
         `<dt>Service type</dt><dd>${escapeHtml(item.kind)}</dd></dl>` + reviewHistory(item) +
         '<p class="note">This decision applies to this temple only. Its local prices are approved separately by the temple.</p>' +
-        decide('approve', 'Approve offering') + decide('reject', 'Reject offering') });
+        (reviewOf(item).status === 'submitted' ? decide('approve', 'Approve offering') + decide('reject', 'Reject offering') : '') });
   }
   if (definition) {
     const d = definition.definition;

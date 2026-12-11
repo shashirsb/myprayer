@@ -26,7 +26,7 @@ const rules = (v: Overview) => `<details class="note" data-records-rules="${v.pr
 function mainPage(v: Overview) {
   const items = table({ caption: 'Register items', head: ['Item', 'Value in force', 'Appraisals'], numeric: [1], attrs: 'data-records-items',
     rows: v.valuables.slice(0, 200).map(x => [`<a data-opens-drawer href="${e(recordsItemUrl(x.id))}" data-records-item="${e(x.registerNumber)}">${e(x.registerNumber)}</a><br><small>${e(x.description)}</small>`, rupees(x.valueMinor),
-      String(v.appraisals.filter(a => a.valuableId === x.id && a.status === 'attached').length)]), empty: 'No heritage items yet.' });
+      String(v.appraisals.filter(a => a.valuableId === x.id && a.status === 'attached').length)]), empty: 'No heritage intake items are available for appraisal. Hundi finds are listed in the Jewellery and heritage register.' });
   const imports = table({ caption: 'Inventory imports', head: ['Batch', 'Rows', 'Status'], attrs: 'data-imports',
     rows: v.imports.map(b => [`<a data-opens-drawer href="${e(recordsImportUrl(b.id))}" data-import="${e(b.number)}">${e(b.number)}</a><br><small>${e(b.reference)} · ${e(b.stagedBy)}</small>`, `${b.validRows} valid · ${b.invalidRows} with errors`,
       `<span data-import-status="${e(b.number)}:${b.status}">${state(b.status)}</span>`]), empty: 'No imports.' });
@@ -41,7 +41,9 @@ function mainPage(v: Overview) {
       n.status === 'failed' ? form('/v1/heritage/notices/retry', 'notice-retry', hidden('notice', n.id), 'Retry', true) : '']), empty: 'No notices.' });
   const archives = table({ caption: 'Archives', head: ['Bundle', 'Records', 'Sealed', 'Keep until'], attrs: 'data-heritage-archives',
     rows: v.archives.map(a => [`<a data-opens-drawer href="${e(recordsArchiveUrl(a.id))}" data-archive="${e(a.number)}">${e(a.number)}</a>`, String(a.records), `${e(a.sealedBy)} · ${e(ist(a.sealedAt))}`, e(a.retainUntil)]), empty: 'No archives.' });
-  const seal = v.can.seal ? form('/v1/heritage/archives', 'archive-seal', hidden('requestKey', key('arc')) + `<p class="consequence" data-archivable="${v.archivable}">${v.archivable} closed record(s) finished on or before ${e(v.cutoffDay)} will be sealed with a SHA-256 hash each and a chained root. The live records stay; the bundle proves and restores them.</p>`, 'Seal archive bundle', true) : '';
+  const seal = !v.can.seal ? '' : v.archivable === 0
+    ? `<p data-archivable="0">No records are eligible to seal. Only closed records finished on or before ${e(v.cutoffDay)} qualify.</p>`
+    : form('/v1/heritage/archives', 'archive-seal', hidden('requestKey', key('arc')) + `<p class="consequence" data-archivable="${v.archivable}">${v.archivable} closed record(s) finished on or before ${e(v.cutoffDay)} will be sealed with a SHA-256 hash each and a chained root. The live records stay; the bundle proves and restores them.</p>`, 'Seal archive bundle', true);
   return drawer({ id: 'page-title', title: 'Heritage records', subtitle: `${v.temple.name} · ${v.today} (IST) · notice channel: ${v.channel === 'simulator' ? 'local simulator' : 'none configured'}`, close: '/temple/heritage', back: '/temple/heritage', backLabel: 'Jewellery and heritage',
     body: '<p class="note">Appraisal documents, staged inventory imports, write-off and claim postings, notices to the police, insurer and Ministry, and sealed archives. Every action and refusal is recorded.</p>' +
       rules(v) + section('Items and appraisals', items) + section('Inventory import', imports + stage) + section('Journal', journal) + section('Notices', notices) + section('Archives', archives + seal) });

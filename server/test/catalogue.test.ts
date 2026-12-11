@@ -268,6 +268,13 @@ test('ministry queue respects scope: a reviewer sees and decides only temples in
   const decided = await w.decide(w.reviewer.d2, a, 'reject');
   assert.equal(decided.status, 403);
   assert.equal(h.ticketingStore.items.get(a)!.review!.status, 'submitted');
+  assert.equal((await w.decide(w.reviewer.d1, a, 'approve')).status, 200);
+  const detail = '/ministry/catalogue/offerings/' + a;
+  const receipt = await h.request(detail, w.reviewer.d1);
+  assert.equal(receipt.status, 200);
+  assert.match(receipt.text, /Approved by Ministry/);
+  assert.doesNotMatch(receipt.text, /Approve offering<\/button>/);
+  assert.equal((await h.request(detail, w.reviewer.d2)).status, 404);
 });
 
 export type { H };

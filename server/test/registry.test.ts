@@ -44,6 +44,15 @@ test('registry onboarding: immutable internal ID, separate public registry code,
   const record = h.registryStore.temples.get('syn-temple-d')!;
   assert.deepEqual([record.id, record.ticketing.state, record.version, record.origin], ['syn-temple-d', 'not_requested', 1, 'onboarding']);
   assert.match(record.registryCode, /^TR-SYN-STATE-\d{6}$/);
+  const detail = await h.request('/ministry/registry/temples/' + record.id, superApprover);
+  assert.equal(detail.status, 200);
+  assert.match(detail.text, /Download officer handoff/);
+  const href = detail.text.match(/href="([^"]+\?download=officer-handoff)"/)![1];
+  const download = await h.request(href, superApprover);
+  assert.equal(download.status, 200);
+  const note = download.text;
+  assert.ok(note.includes('Registry code: ' + record.registryCode));
+  assert.ok(note.includes('Internal temple ID: ' + record.id));
   assert.notEqual(record.registryCode, record.id);
   assert.equal(new Set([...h.registryStore.temples.values()].map(t => t.registryCode)).size, h.registryStore.temples.size, 'registry codes unique');
   assert.deepEqual(record.externalIds, [{ scheme: 'government', value: 'GOV-D-0001' }]);
@@ -241,4 +250,42 @@ test('compatibility: pre-registry temples backfilled insert-only with a registry
   const event = backfillEvent(withCatalogue, new Date(at));
   assert.deepEqual([event.actor, event.detail?.afterState, event.detail?.registryCode, event.detail?.rule],
     ['system:registry-backfill', 'configuring', 'TR-S-000001', 'existing_catalogue_keeps_configuring']);
+});
+
+test('first officer can select the new temple and request ticketing only after independent approval', async () => {
+  const h = await harness();
+  const operator = await h.signIn(demoLogin, 'registry-operator@state');
+  const temple = 'lotus';
+  const proposal = await h.request('/v1/registry/temples', operator, { id: temple, name: 'Lotus', jurisdiction: 'syn-dist-1', reason: 'Pilot' });
+  assert.equal((await h.decide(proposal.json().change)).status, 200);
+  const nominate = (nominee: string) => h.request('/v1/registry/officer', operator, { temple, nominee, reason: 'Pilot officer appointment' });
+  assert.equal((await nominate('missing-staff')).status, 409);
+  const request = await nominate(demoApprover);
+  assert.equal(request.status, 201);
+  const change = request.json().change;
+  const own = await h.signIn(demoLogin, 'registry-approver@state');
+  assert.equal((await h.request('/v1/registry/changes/approve', own, { change, reason: 'Self' })).status, 403);
+  assert.equal((await h.decide(change, 'approve', 'registry-approver@syn-state@syn-dist-2')).status, 403);
+  assert.equal((await h.decide(change)).status, 200);
+  assert.equal((await nominate(demoApprover)).status, 409);
+  const officer = await h.signIn(demoApprover, change);
+  const submitted = await h.request('/v1/registry/module/request', officer, { darshan: 'on', reason: 'Start darshan ticketing' });
+  assert.equal(submitted.status, 200);
+  assert.equal(h.registryStore.temples.get(temple)?.ticketing.state, 'requested');
+  const nomination = await h.request('/v1/registry/administrator', operator, {
+    temple, nominee: demoRegistryOperator, until: '2027-12-31', reason: 'Pilot tariff authority',
+  });
+  assert.equal(nomination.status, 201);
+  const nominationId = nomination.json().change;
+  assert.equal((await h.decide(nominationId)).status, 200);
+  const admin = await h.signIn(demoRegistryOperator, nominationId);
+  assert.equal((await h.request('/v1/registry/module/setup', officer, { darshan: 'on', seva: 'on', reason: 'Configure pilot catalogue' })).status, 200);
+  for (const [kind, amount, expected] of [['darshan', '50', 200], ['seva', '500', 200], ['seva', '500.01', 403]] as const) {
+    const item = await h.request('/v1/ticketing/items', officer, { kind, name: 'Lotus ' + kind + ' ' + amount });
+    assert.equal(item.status, 201);
+    const tariff = await h.request('/v1/ticketing/tariffs', officer, { item: item.json().item.id, amount, effectiveOn: '2027-12-30', reason: 'Offering-specific rate' });
+    assert.equal(tariff.status, 201);
+
+    assert.equal((await h.request('/v1/ticketing/tariffs/approve', admin, { tariff: tariff.json().tariff.id, reason: 'Review proposed price' })).status, expected);
+  }
 });

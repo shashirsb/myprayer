@@ -203,6 +203,7 @@ test('kitchen: serving draws from batches first-expiring first; a passed best-be
   await w.ok(w.h.request('/v1/kitchen/wastage', w.kitchen, { batch: b2.id, quantity: 3, reason: 'Best-before passed' }), 200);
   const closed = (await w.ok(w.h.request('/v1/kitchen/plans/close', w.kitchen, { plan: plan.id }), 200)).plan;
   assert.deepEqual([closed.closed.produced, closed.closed.served, closed.closed.wasted, closed.closed.couponsServed, closed.closed.variance], [7, 4, 3, 4, 0]);
+  assert.equal((await w.issue(k.freeSlot.id, 1)).json().error, 'slot_closed');
   // Free (unplanned) slots keep the pilot behaviour: no batches needed.
   const unplanned = (await w.ok(w.issue(k.paidSlot.id, 1, { payment: { mode: 'cash' } }, w.cashier))).coupon;
   assert.equal((await w.ok(w.fulfil(unplanned.id, 1), 200)).coupon.fulfilments[0].batches, undefined);

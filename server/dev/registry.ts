@@ -1,4 +1,6 @@
 // In-memory registry store for the isolated staff demo and journey tests. Mirrors the MongoDB store's outcomes.
+import type { Account } from '../src/access.ts';
+import { officerAssignment } from '../src/registry.ts';
 import type { EvidenceLog } from '../src/evidence.ts';
 import { registryCodeFor, serviceKinds } from '../src/registry.ts';
 import type { ApplyResult, ModuleState, RegistryChange, RegistryStore, TempleRecord } from '../src/registry.ts';
@@ -8,7 +10,7 @@ const inScope = (scope: { stateScope: string; jurisdiction?: string }, item: { s
   item.stateScope === scope.stateScope && (!scope.jurisdiction || item.jurisdiction === scope.jurisdiction);
 
 // `serial` is the store's write queue; the in-memory ticketing store shares it so catalogue writes and registry transitions are linearized.
-export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] = []): RegistryStore & { temples: Map<string, TempleRecord>; serial: <T>(run: () => Promise<T>) => Promise<T> } {
+export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] = [], accounts: Map<string, Account> = new Map()): RegistryStore & { temples: Map<string, TempleRecord>; serial: <T>(run: () => Promise<T>) => Promise<T> } {
   const temples = new Map<string, TempleRecord>(fixtures.map(t => [t.id, structuredClone(t)]));
   const changes = new Map<string, RegistryChange>();
   const counters = new Map<string, number>();
@@ -17,7 +19,13 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
   const write = <T>(run: () => Promise<T>) => { const result = tail.then(run); tail = result.catch(() => undefined); return result; };
   const copy = <T>(value: T) => structuredClone(value);
   const hasPending = (templeId: string) => [...changes.values()].some(c => c.templeId === templeId && c.status === 'pending');
+  const candidate = (person: string, institution: string, role = 'executive-officer') => {
+    const roster = [...accounts.values()].filter(a => a.enabled);
+    if (roster.some(a => a.assignments.some(s => s.institution === institution && s.role === role && !s.revoked))) return;
+    return roster.find(a => a.personId === person);
+  };
   return {
+    eligibleOfficer: async (person, institution, role) => !!candidate(person, institution, role),
     temples,
     serial: write,
     async temple(id) { const t = temples.get(id); return t ? copy(t) : null; },
@@ -45,7 +53,12 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
         const ext = change.proposed.externalIds ?? [];
         if ([...temples.values()].some(t => t.externalIds.some(e => ext.some(x => x.scheme === e.scheme && x.value === e.value)))) return 'taken';
       } else if (temple?.version !== change.baseVersion || (change.kind === 'activation' && temple.ticketing.state !== 'awaiting_approval')) return 'stale';
+      const appointment = change.kind === 'officer' || change.kind === 'administrator';
+      const field = change.kind === 'administrator' ? 'tariffAdministrator' : 'firstOfficer';
+      const officer = appointment && candidate(change.proposed.nominee!, change.templeId, change.kind === 'administrator' ? 'appointed-administrator' : 'executive-officer');
+      if (appointment && (!officer || temple?.[field])) return 'stale';
       await evidence.append(event);
+      if (officer) officer.assignments.push(officerAssignment(change, at));
       changes.set(change.id, { ...current, status: 'approved', decision });
       if (change.kind === 'onboard') {
         const seq = (counters.get(change.stateScope) ?? 0) + 1;
@@ -54,7 +67,7 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
           name: change.proposed.name!, jurisdiction: change.jurisdiction, stateScope: change.stateScope, status: 'active',
           ticketing: copy(change.proposed.ticketing), version: 1, createdAt: at, updatedAt: at, origin: 'onboarding', lastChangeId: change.id });
       } else {
-        temples.set(change.templeId, { ...temple!, ticketing: copy(change.proposed.ticketing), version: temple!.version + 1, updatedAt: at, lastChangeId: change.id });
+        temples.set(change.templeId, { ...temple!, ...(officer ? { [field]: officer.personId } : {}), ticketing: copy(change.proposed.ticketing), version: temple!.version + 1, updatedAt: at, lastChangeId: change.id });
       }
       return 'saved';
     }),

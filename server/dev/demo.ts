@@ -409,7 +409,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const access = makeAccess(store, providers, true, clock, evidence, {
     fullAuth: true, devShortcut: true, ...(env.MYPRAYER_IDLE_SECONDS ? { idleSeconds: Number(env.MYPRAYER_IDLE_SECONDS), touchSeconds: 1 } : {}),
   });
-  const registryStore = memoryRegistry(evidence, fixtureTemples(clock().toISOString()));
+  const registryStore = memoryRegistry(evidence, fixtureTemples(clock().toISOString()), accounts);
   const registry = makeRegistry(registryStore, access, clock);
   const moduleOpen = (institution: string, kind: string) => !ticketingRefusal(registryStore.temples.get(institution) ?? null, kind);
   const ticketingStore = memoryTicketing(evidence, moduleOpen, registryStore.serial);

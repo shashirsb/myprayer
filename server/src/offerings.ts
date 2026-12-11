@@ -255,12 +255,19 @@ export function makeOfferings(store: OfferingStore, items: Pick<TicketingStore, 
     },
 
     // Ministry review queue: submitted local offerings for temples in the caller's scope. Names and kinds only; no tariffs.
-    async queue(session: string) {
+    async queue(session: string, detailId?: string) {
       const op = await operation(session, 'ticketing.offering.queue');
       const { assignment } = op.actor;
       if (!assignment || !grantedPermissions(assignment).includes('catalogue.offering.review')) return refuse(op, 'permission_denied', 403);
       const scope = ministryScope(assignment) ?? { stateScope: assignment.institution, ...(assignment.jurisdiction ? { jurisdiction: assignment.jurisdiction } : {}) };
       const temples = await registry.list(scope);
+      if (detailId) {
+        const item = await items.item(detailId);
+        const temple = item && temples.find(t => t.id === item.institution);
+        if (!item || !temple || !['submitted', 'approved', 'rejected'].includes(reviewOf(item).status)) return [];
+        await store.record(event(op, 'allowed', undefined, item.id, { count: 1 }));
+        return [{ item, temple }];
+      }
       const submitted = await store.submitted(temples.map(t => t.id));
       await store.record(event(op, 'allowed', undefined, undefined, { count: submitted.length }));
       return submitted.map(item => ({ item, temple: temples.find(t => t.id === item.institution)! }));

@@ -199,6 +199,13 @@ action(restart, 'click', async () => {
 request('/v1/staff-config').then(config => {
   document.querySelector('#demo-options').hidden = !config.demoOtp;
   document.querySelector('#otp-options').hidden = !config.otp || config.demoOtp;
+  if (config.lotusUsernameLogin) {
+    const password = devForm.elements.namedItem('password');
+    password.required = false;
+    password.disabled = true;
+    password.closest('label').hidden = true;
+    devForm.insertAdjacentText('afterbegin', 'Lotus laptop test mode. Enter a synthetic test username.');
+  }
   document.querySelector('#dev-options').hidden = !config.devShortcut;
 }).catch(() => {});
 // Sign out from any workspace (sidebar and top bar link to ?signout).

@@ -371,12 +371,19 @@ export function makeTenderMarket(tctx: TenderCtx, pctx: ProcurementCtx) {
     async view(session: string) {
       const op = await operation(session, 'tender.market.read');
       const { temple, place } = await tctx.myTemple(op);
-      const [tenders, rateContracts, concessions] = await Promise.all([store.find('tenders', { institution: temple.id }, 2000), store.find('rateContracts', { institution: temple.id }, 500), store.find('concessions', { institution: temple.id }, 500)]);
+      const [policy, tenders, rateContracts, concessions] = await Promise.all([pctx.settingsOf(temple), store.find('tenders', { institution: temple.id }, 2000), store.find('rateContracts', { institution: temple.id }, 500), store.find('concessions', { institution: temple.id }, 500)]);
       await store.record(event(op, 'allowed', place, temple.id, { rateContracts: rateContracts.length, concessions: concessions.length }));
       const auctions = tenders.filter(t => t.auction).map(t => ({ tender: { id: t.id, number: t.number, code: t.code, title: t.title }, status: t.auction!.status, closesAt: t.auction!.closesAt, extensions: t.auction!.extensions,
         bids: t.auction!.bids.length, lowestMinor: t.auction!.bids.length ? Math.min(...t.auction!.bids.map(b => b.totalMinor)) : null }));
-      return { temple, today: istDay(op.at), personId: op.actor.personId, auctions, twoEnvelope: tenders.filter(t => t.envelopes === 'two').map(t => ({ id: t.id, number: t.number, status: t.status, financialOpened: !!t.financialOpening })),
-        rateContracts: rateContracts.sort((a, b) => b.seq - a.seq), concessions: concessions.sort((a, b) => b.seq - a.seq),
+      const contractor = contractorOf(op);
+      const [linkedVendor] = contractor ? await store.find('tenderVendors', { institution: temple.id, registrationRef: contractor.vendorRef }) : [];
+      const eligibleBidder = linkedVendor?.status === 'verified' && !debarred(linkedVendor, istDay(op.at));
+      return { temple, rateContractMaxDays: policy.settings.rateContractMaxDays, concessionMinIncrementPercent: policy.settings.concessionMinIncrementPercent, concessionMaxYears: policy.settings.concessionMaxYears, today: istDay(op.at), personId: op.actor.personId, auctions, twoEnvelope: tenders.filter(t => t.envelopes === 'two').map(t => ({ id: t.id, number: t.number, status: t.status, financialOpened: !!t.financialOpening })),
+        rateContracts: rateContracts.sort((a, b) => b.seq - a.seq), concessions: concessions.sort((a, b) => b.seq - a.seq).map(c => ({
+          ...c,
+          canBid: eligibleBidder && contractor?.workRef === c.code && Date.parse(c.closesAt) > op.at.getTime() && can(op, TP.contractor, place, { workOrderId: c.code }),
+          canAward: can(op, TP.award, place, { caseId: c.code, initiatorPersonId: c.draftedBy, amountMinor: c.bids.reduce((highest, bid) => Math.max(highest, bid.feeMinor), 0) })
+        })),
         awardedTenders: tenders.filter(t => t.status === 'awarded' && !t.contractId).map(t => ({ id: t.id, number: t.number, code: t.code, title: t.title })),
         can: { draft: can(op, TP.draft, place), route: can(op, TP.route, place) } };
     },

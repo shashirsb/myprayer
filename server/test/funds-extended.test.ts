@@ -320,7 +320,10 @@ test('sample tax certificate: only for reconciled named receipts, issued by an i
   assert.equal((await w.h.request('/v1/funds/certificates/revoke', w.reviewer.a, { certificate: cert.id, reason: 'short' })).json().error, 'correction_reason_required');
   const revoked = await w.h.request('/v1/funds/certificates/revoke', w.reviewer.a, { certificate: cert.id, reason: 'Donor name to be corrected first' });
   assert.equal(revoked.json().certificate.status, 'revoked', revoked.text);
-  assert.equal((await w.h.raw('/temple/donations/certificates/' + cert.id + '/print', w.accountant.a)).status, 409);
+  const withdrawnPrint = await w.h.raw('/temple/donations/certificates/' + cert.id + '/print', w.accountant.a);
+  assert.equal(withdrawnPrint.status, 409);
+  assert.match(withdrawnPrint.text, /Back to certificates/);
+  assert.doesNotMatch(withdrawnPrint.text, /Certificate Donor Synthetic/);
   const fix = await correction(w, w.accountant.a, { receipt: r.id, action: 'reissue', reason: 'Fix donor name spelling', fund: 'general', amount: '2500', mode: 'upi', reference: 'UPI-SYN-CERT-1', donorKind: 'named', donor: { name: 'Certificate Donor Corrected' } });
   assert.equal(fix.status, 201, fix.text);
   const page = await w.h.request('/temple/donations/certificates', w.accountant.a);

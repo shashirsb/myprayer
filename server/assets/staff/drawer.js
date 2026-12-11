@@ -177,6 +177,15 @@ if (initial) {
 }
 
 const formErrors = {
+  governance_module_not_active: 'The Governance module must be active for this temple. Check its status in the Ministry module catalogue.',
+  period_already_exported: 'This period overlaps an existing payroll proposal or export. Review the payroll register before choosing another period.',
+  attendance_incomplete: 'Record attendance for every assigned worker on published shifts in this period before proposing payroll.',
+  period_too_long: 'Choose a shorter payroll period. The end date must be within 92 days of the start date.',
+  statement_already_imported: 'This statement reference has already been imported. Open the existing statement in the Statements table to review it.',
+  estate_module_not_active: 'Property and leases must be active for this temple. Check its status in the module catalogue before continuing.',
+  concession_still_open: 'Bidding is still open. You can award this concession after bidding closes.',
+  bid_below_reserve: 'Enter a yearly fee at or above the concession reserve fee.',
+  bid_not_above_highest_by_step: 'Increase the yearly fee by at least the minimum bid increase over the current highest bid.',
   // Festival Control extensions (pre-GCP batch 9, FV-1 … FV-7).
   broadcaster_not_independent: 'You drafted this notice. Another person of the control room sends it to devotees.',
   notice_already_broadcast: 'This notice revision was already sent to devotees.',
@@ -319,7 +328,6 @@ const formErrors = {
   invalid_declaration: 'Choose whether you have a conflict and add a note (5 to 250 characters).',
   invalid_evaluation: 'Choose qualified or not and give a reason.',
   invalid_extension: 'The new end date must be after the current end date.',
-  invalid_items: 'Enter the bill of quantities, one item per line: code; description; unit; quantity; rate.',
   invalid_milestone: 'That milestone is not on this contract.',
   invalid_milestones: 'Enter milestones one per line (name; due date; weight), each due within the contract period.',
   invalid_progress: 'Enter a progress between 0 and 100 and a note.',
@@ -466,6 +474,8 @@ const formErrors = {
   more_barbers_than_chairs: 'More barbers than chairs.',
   barber_has_work: 'A barber with someone in the chair cannot be taken off the roster.',
   no_barbers_on_duty: 'No barber is on duty that day.',
+  no_produced_stock: 'There are too few prepared portions to serve this quantity. Check available batches with the kitchen.',
+  batch_expired: 'The remaining batch has passed its best-before time. Ask the kitchen for a fresh batch.',
   slot_full: 'This slot is full.',
   slot_in_the_past: 'That slot has already passed.',
   no_slot_now: 'The hall has no slot open right now.',
@@ -815,11 +825,15 @@ const formErrors = {
   service_window_passed: 'This service window has ended.',
   quantity_limit_exceeded: 'That is more than one coupon may hold for this offering.',
   already_fulfilled: 'This coupon has already been fully served.',
+  refund_reference_unknown: 'No booking or coupon matches that number at this temple. Check the type and printed number.',
+  refund_already_paid: 'The refund for this booking or coupon has already been recorded.',
+  no_offline_refund_due: 'There is no counter refund due for this booking or coupon.',
   coupon_cancelled: 'This coupon is cancelled.',
   outside_service_date: 'Coupons are served only on their service date (IST).',
   quantity_exceeds_remaining: 'That is more than is left on this coupon.',
   request_key_reused: 'This request was already used with different details. Reload the form.',
   // Fund collection (donations, reconciliation, hundi).
+  heritage_module_not_active: 'The Ministry must activate Jewellery and heritage for this temple before you can save this change.',
   funds_module_not_active: 'Fund collection is not active for this temple. The Ministry must activate it first.',
   counter_assignment_required: 'Your assignment has no counter at this temple, so it cannot issue donation receipts.',
   invalid_amount: 'Enter the amount in rupees, with at most two decimals (for example 1001 or 1001.50).',
@@ -857,7 +871,10 @@ const formErrors = {
   new_seal_required: 'Enter the number of the new seal applied to the box (it must differ from the old one).',
   exception_already_decided: 'This exception has already been decided.',
   register_reference_required: 'Enter the valuables register reference.',
-  self_custody_refused: 'You recorded this find; a different custodian must take it into custody.',
+  return_exceeds_issued: 'The return quantity exceeds the quantity still issued to this work order. Check its issue and return entries.',
+  insufficient_spares: 'The issue quantity exceeds the stock on hand. Check the spare balance.',
+  tag_not_found: 'No active asset tag matches this code at this temple. Check the code on the current label.',
+  self_custody_refused: 'Choose a custodian who was independent of the original transaction.',
   valuable_already_in_custody: 'This find is already in custody.',
   // Corrections, certificates, valuables register and alerts.
   receipt_voided: 'This receipt is voided. Open its replacement instead.',
@@ -1029,6 +1046,16 @@ function formBody(form) {
   return body;
 }
 
+document.addEventListener('input', event => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || input.type !== 'date') return;
+  const form = input.form;
+  if (!form || form.getAttribute('action') !== '/temple/sanitation/report') return;
+  const from = form.elements.namedItem('from');
+  const to = form.elements.namedItem('to');
+  if (from instanceof HTMLInputElement && to instanceof HTMLInputElement) to.min = from.value;
+});
+
 document.addEventListener('submit', async event => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.matches('[data-drawer-form]')) return;
@@ -1045,13 +1072,35 @@ document.addEventListener('submit', async event => {
       body: JSON.stringify(formBody(form)) });
     const result = await response.json();
     if (!response.ok) {
-      error.textContent = formErrors[result.error] ?? 'The change could not be saved. Try again.';
+      if (form.dataset.form === 'staffing-payroll-new' && result.error === 'invalid_period') {
+        error.textContent = 'Use YYYY-MM-DD for both dates. The end date must be on or after the start date and before today.';
+        return;
+      }
+      const tenderItems = result.error === 'invalid_items' && ['tender-create', 'tender-revise'].includes(form.dataset.form);
+      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : formErrors[result.error] ?? 'The change could not be saved. Try again.';
       return;
     }
     if (!inDrawer) {
       // Full page: the same page is refreshed in place (scroll kept, "Saved" announced); another page is navigated to.
       const target = new URL(result.drawerUrl ?? location.href, location.href);
-      if (target.pathname + target.search === location.pathname + location.search) await refreshMain(target.href, 'Saved');
+      if (form.dataset.form === 'schedules-generate' && target.pathname + target.search === location.pathname + location.search) {
+        const reasons = {
+          work_order_open: 'Close the existing work order before generating another.',
+          already_generated: 'An order already exists for this due date.',
+          not_due: 'The schedule is no longer due.',
+          asset_not_in_register: 'The asset is no longer in service.'
+        };
+        const details = result.waiting.map(item => item.schedule + ' — ' + (reasons[item.reason] ?? 'Skipped.'));
+        const message = ['Work orders created: ' + result.created.length + '.', ...details].join(' ');
+        await refreshMain(target.href);
+        const panel = find('[data-form="schedules-generate"]');
+        if (panel) {
+          const status = document.createElement('p');
+          status.setAttribute('role', 'status');
+          panel.append(status);
+          status.textContent = message;
+        }
+      } else if (target.pathname + target.search === location.pathname + location.search) await refreshMain(target.href, 'Saved');
       else location.assign(target.href);
       return;
     }

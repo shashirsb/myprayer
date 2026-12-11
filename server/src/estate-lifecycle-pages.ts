@@ -168,9 +168,10 @@ export function bankDrawer(v: BankView) {
     input('statementRef', 'Statement reference', 'required maxlength="40" spellcheck="false"') +
     '<label>Lines, one per row: date, amount, reference, narration <textarea name="lines" rows="5" required maxlength="40000" spellcheck="false" placeholder="2027-01-05,4500.00,UPI-123456,Rent"></textarea></label>' +
     '<p class="consequence">Lines match receipts by reference and amount; cash is matched by its deposit date (CASH-YYYY-MM-DD). Anything left over must be cleared by a different person.</p>', 'Import statement') : '';
-  const exportForm = v.can.export ? (v.destination ? `<h3>Export the estate journal</h3>` + form('/v1/estate/exports', 'estate-export', hidden('requestKey', key('exp')) +
-    `<p class="consequence">${v.unexported} unexported entr${v.unexported === 1 ? 'y' : 'ies'} go to ${e(v.destination)} (demo codes, FX-1). Each entry is sent once; a failed send can be retried.</p>`, 'Export journal')
-    : '<p data-export-unavailable>No accounts destination is configured.</p>') : '';
+  const exportForm = v.can.export ? (!v.destination ? '<p data-export-unavailable>No accounts destination is configured.</p>'
+    : v.unexported === 0 ? '<p>No journal entries are waiting to be exported.</p>'
+    : `<h3>Export the estate journal</h3>` + form('/v1/estate/exports', 'estate-export', hidden('requestKey', key('exp')) +
+    `<p class="consequence">${v.unexported} unexported entr${v.unexported === 1 ? 'y' : 'ies'} go to ${e(v.destination)} (demo codes, FX-1). Each entry is sent once; a failed send can be retried.</p>`, 'Export journal')) : '';
   return drawer({ id: 'estate-bank-title', title: 'Bank reconciliation and journal export', subtitle: `${v.today} (IST) · mock bank, local sandbox`, close: '/temple/estate',
     body: `<p class="note">Mock statements only. Nothing here talks to a bank or an accounting system.</p><dl data-bank-summary="${v.statements.length}|${v.exports.length}|${v.unexported}"><dt>Unexported journal entries</dt><dd>${v.unexported}</dd></dl>` +
       section('Statements', statements + importForm) + section('Exports', exports + exportForm) });

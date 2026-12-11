@@ -114,7 +114,10 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       const [offerings, slots, coupons, rates, module] = await Promise.all([store.find('offerings', { institution: temple.id }, 500), store.find('slots', { institution: temple.id, date }, 500),
         store.find('coupons', { institution: temple.id, date }, 5000), core.ratesFor(temple.id, 'prasada'), core.moduleOf(temple.id, 'prasada')]);
       const prices = await Promise.all(offerings.filter(o => o.charge === 'paid').map(async o => ({ offering: o.id, rate: await core.rateOn(store, o.id, date) })));
-      return { temple, date, today, module, offerings, slots: slots.sort((a, b) => a.start.localeCompare(b.start)), coupons: coupons.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)), rates, prices,
+      const closedPlans = await store.find('plans', { institution: temple.id, date, status: 'closed' });
+      const closedSlots = new Set(closedPlans.map(plan => plan.slotId));
+      const visibleSlots = slots.map(slot => closedSlots.has(slot.id) ? { ...slot, status: 'closed' as const } : slot);
+      return { temple, date, today, module, offerings, slots: visibleSlots.sort((a, b) => a.start.localeCompare(b.start)), coupons: coupons.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)), rates, prices,
         personId: op.actor.personId, station: op.actor.assignment?.station,
         can: { configure: can(op, P.configure, place), stock: can(op, P.stock, place), issue: P.coupon.issue.some(p => can(op, p, place)), fulfil: can(op, P.coupon.fulfil, place),
           proposeRate: can(op, P.rates.propose, place), decideRate: can(op, P.rates.approve, place, readAs(op)) } };
@@ -154,6 +157,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
         const offering = (await tx.get('offerings', fresh.offeringId))!;
         const limit = Math.min(offering.perReservationLimit, policy.prasada.maxPerCoupon);
         if (fresh.status !== 'open' || offering.status !== 'active') throw new Refusal('slot_closed', 409);
+        if ((await tx.find('plans', { slotId: fresh.id, status: 'closed' })).length) throw new Refusal('slot_closed', 409);
         if (fresh.date < today || ended(fresh, now)) throw new Refusal('service_window_passed', 409, { date: fresh.date, end: fresh.end });
         if (daysBetween(today, fresh.date) > policy.prasada.advanceDays) throw new Refusal('beyond_booking_window', 409);
         if (quantity > limit) throw new Refusal('quantity_limit_exceeded', 409, { limit, requested: quantity });
