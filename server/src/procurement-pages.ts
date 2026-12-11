@@ -105,7 +105,7 @@ function orderDrawer(v: Board, o: Awaited<ReturnType<H['procurement']['order']>>
 function invoicesDrawer(v: Board) {
   const open = v.orders.filter(o => o.status === 'approved');
   const record = v.can.invoice && open.length ? section('Record a supplier invoice (three-way match)', form('/v1/procurement/invoices', 'invoice-record', hidden('requestKey', key('inv')) + select('order', 'Order', open.map(o => [o.id, `${o.number} · ${o.vendorName}`])) +
-    input('vendorInvoiceRef', 'Supplier invoice number', 'required maxlength="40"') + input('invoiceDay', 'Invoice date', 'required type="date"') + textarea('lines', 'Lines, one per line: n; quantity; rate (₹); tax (₹)', 'required rows="3"'), 'Record invoice')) : '';
+    input('vendorInvoiceRef', 'Supplier invoice number', 'required maxlength="40"') + input('invoiceDay', 'Invoice date', 'required type="date"') + textarea('lines', 'Invoice lines (one per line). Enter line number=quantity@unit rate+line tax, for example 1=100@1+5. Amounts in ₹.', 'required rows="3"'), 'Record invoice')) : '';
   const matched = v.invoices.filter(i => i.status === 'matched');
   const decide = v.can.pay && matched.length ? section('Approve a matched invoice', form('/v1/procurement/invoices/decide', 'invoice-decide', select('invoice', 'Invoice', matched.map(i => [i.id, `${i.number} · ${money(i.payableMinor)}`])) + decision + reason, 'Record decision')) : '';
   const payable = v.invoices.filter(i => i.status === 'approved' || i.status === 'payout_failed');

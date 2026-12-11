@@ -173,6 +173,7 @@ test('budget: proposal, independent approval, revisions needing a committee reso
   assert.equal((await propose({}, g.accountant.a)).status, 403, 'only the executive officer proposes');
   assert.equal((await propose({ lines: 'SAL|Salaries|-5' })).status, 400);
   const b = (await w.ok(propose())).budget;
+  assert.equal((await h.request('/v1/staffing/budget?id=' + b.id, g.admin.a)).status, 200, 'independent reviewer can inspect the proposal');
   assert.equal(b.totalMinor, 26_000_000);
   assert.equal(b.needsCommittee, false);
   assert.equal((await propose({ requestKey: w.next('k') })).status, 409, 'one open proposal per period');

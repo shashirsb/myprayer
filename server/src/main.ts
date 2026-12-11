@@ -50,6 +50,7 @@ import { makeFundAlerts } from './fund-alerts.ts';
 import { makeFundBooks, migrateFunds } from './fund-books.ts';
 import { makeHundi } from './hundi.ts';
 import { mongoHospitality, mongoWorkforce } from './hospitality-mongo.ts';
+import { localPayoutProvider } from './sanitation-simulators.ts';
 import { localInsurerSimulator } from './heritage-insurer.ts';
 import { makeHospitalityServices } from './hospitality-services.ts';
 import { localAccountsSandbox } from './hospitality-accounts.ts';
@@ -188,6 +189,7 @@ async function launch() {
     const ritualBookings = refunds && refundStore && bookingStore ? makeRitualBookingLink({ slots: slotStore, bookings: bookingStore, refunds, refundStore }) : undefined;
     const hospitality = hospitalityStore ? makeHospitalityServices(hospitalityStore, access, { registry: registryStore, production: mode === 'production', grievanceKey,
       onlinePayments: simulator && !!process.env.MYPRAYER_PAYMENT_SECRET, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET, refunds: simulator ? localRefundProvider() : undefined, simulator,
+      sanitationPayout: mode === 'development' ? localPayoutProvider() : undefined,
       destination: mode === 'development' ? localAccountsSandbox() : undefined, guestIdKey, syntheticIdPolicy: mode === 'development', devices,
       adapter: printAgents ? routingAdapter({ ...(testPrinter ? { 'local-test': testPrinter } : {}), 'escpos-agent': printAgents.adapter }) : testPrinter,
       printVerification: (session, station) => access.requirePrintVerification(session, station), evidenceLog: evidence,
