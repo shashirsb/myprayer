@@ -370,7 +370,9 @@ await check('catalogue: statewide definition adopted and priced by the temple; l
     await reviewer.waitForSelector(dialog + ' [data-review-status="approved"]');
     assert.equal(await reviewer.$(dialog + ' form[data-form="approve"]'), null);
     await reviewer.goto(base + '/ministry/catalogue', { waitUntil: 'load' });
-    const pendingQueue = await reviewer.$eval('[data-review-queue]', el => el.textContent);
+    await reviewer.waitForSelector(dialog + ' section h2');
+    const pendingQueue = await reviewer.$eval(dialog, el => el.textContent);
+    assert.match(pendingQueue, /Local offerings awaiting review/);
     assert.ok(!pendingQueue.includes('Browser local seva ' + stamp));
     const listed = await (await fetch(base + '/v1/public/temples/' + code + '/offerings')).json();
     assert.ok(listed.offerings.some(o => o.name === 'Browser local seva ' + stamp && o.amountMinor === 2500), JSON.stringify(listed));
