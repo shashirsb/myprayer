@@ -289,3 +289,25 @@ test('first officer can select the new temple and request ticketing only after i
     assert.equal((await h.request('/v1/ticketing/tariffs/approve', admin, { tariff: tariff.json().tariff.id, reason: 'Review proposed price' })).status, expected);
   }
 });
+
+test('ITMS onboarding stores canonical IDs, bilingual names, addresses and optional hours on the approved temple', async () => {
+  const h = await harness();
+  const operator = await h.signIn(demoRegistryOperator, 'registry-operator@syn-state');
+  const body = {
+    state: 'KAR', itms: 'TM900020', temple_id: 'KAR-TM900020',
+    source_system: { provider: 'Karnataka_HRCE_ITMS', itms_code: 'TM900020', internal_tid: 900020, muzrai_grade: 'A',
+      source_url: 'https://itms.kar.nic.in/hrcehome/index_temple.php?tid=900020' },
+    names: { official_en: 'Synthetic temple', official_kn: 'ಪರೀಕ್ಷಾ ದೇವಾಲಯ', main_swamy_en: 'Synthetic Swamy', main_deity_normalized: 'Shiva', aliases: ['Test alias'] },
+    location: { state: 'Karnataka', district: 'Test district', taluk: 'Test taluk', revenue_village: 'Test village', address_verified: '15th Cross', address_raw_itms: '5th Cross', pincode: '560003' },
+    contact: { landline: null }, timings: [{ session: 'Evening Darshan', open: '18:00', close: '21:00' }],
+    jurisdiction: 'syn-dist-1', reason: 'Synthetic profile validation'
+  };
+  assert.equal((await h.request('/v1/registry/temples', operator, { ...body, itms: 'TM900021' })).status, 400);
+  const proposal = await h.request('/v1/registry/temples', operator, body);
+  assert.equal(proposal.status, 201, proposal.text);
+  assert.equal((await h.decide(proposal.json().change)).status, 200);
+  const temple = h.registryStore.temples.get('kar-tm900020')!;
+  const { jurisdiction, reason, ...expected } = body;
+  for (const field of Object.keys(expected) as (keyof typeof expected)[]) assert.deepEqual(temple[field], expected[field]);
+  assert.equal((await h.request('/v1/registry/temples', operator, { ...body, id: 'another-internal-id' })).status, 409);
+});

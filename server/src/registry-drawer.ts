@@ -28,6 +28,17 @@ const kindBoxes = (current: readonly string[]) => serviceKinds.map(kind =>
 const outcomeLabel = { pending: 'Awaiting decision', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' } as const;
 const kindLabel = { administrator: 'Pilot tariff administrator appointment', officer: 'First executive officer appointment', onboard: 'Onboarding', ticketing: 'Ministry module change', activation: 'Temple activation request' } as const;
 
+function profileFacts(profile: TempleRecord | NonNullable<RegistryChange['proposed']['profile']>) {
+  if (!profile.temple_id) return '';
+  const fields = { 'Temple ID': profile.temple_id, 'State code': profile.state, 'ITMS code': profile.itms,
+    'Source provider': profile.source_system?.provider, 'Source TID': String(profile.source_system?.internal_tid), 'Muzrai grade': profile.source_system?.muzrai_grade,
+    'Source URL': profile.source_system?.source_url, 'Official English name': profile.names?.official_en, 'Official Kannada name': profile.names?.official_kn,
+    'Main swamy': profile.names?.main_swamy_en, 'Deity': profile.names?.main_deity_normalized, 'Aliases': profile.names?.aliases.join(', '),
+    'State': profile.location?.state, 'District': profile.location?.district, 'Taluk': profile.location?.taluk, 'Revenue village': profile.location?.revenue_village,
+    'Verified address': profile.location?.address_verified, 'ITMS address': profile.location?.address_raw_itms, 'PIN code': profile.location?.pincode,
+    'Darshan hours (IST)': profile.timings?.map(t => t.session + ' ' + t.open + '–' + t.close).join(', '), 'Landline': profile.contact?.landline };
+  return '<dl>' + Object.entries(fields).map(([k,v]) => '<dt>' + k + '</dt><dd>' + escapeHtml(v || '—') + '</dd>').join('') + '</dl>';
+}
 function changeSection(change: RegistryChange, options: { decide?: boolean; withdraw?: boolean }) {
   const before = change.before ? describeSettings(change.before.ticketing) : 'No registry record';
   const after = change.kind === 'administrator' ? 'Tariff administrator: ' + change.proposed.nominee + ' · approval authority up to ₹' + (change.proposed.approvalLimitMinor! / 100).toFixed(2) + ' · until ' + change.proposed.authorityEnds : change.kind === 'officer' ? 'Executive officer: ' + change.proposed.nominee : change.kind === 'onboard' ? `New temple "${change.proposed.name}" · ${describeSettings(change.proposed.ticketing)}` : describeSettings(change.proposed.ticketing);
@@ -40,7 +51,7 @@ function changeSection(change: RegistryChange, options: { decide?: boolean; with
   return `<section class="registry-change" data-change-status="${change.status}"><h3>${kindLabel[change.kind]} · ${outcomeLabel[change.status]}</h3><dl>` +
     `<dt>Before</dt><dd>${escapeHtml(before)}</dd><dt>After</dt><dd>${escapeHtml(after)}</dd>` +
     `<dt>Proposed by</dt><dd>${escapeHtml(change.proposedBy)}</dd><dt>Proposed at</dt><dd>${escapeHtml(change.proposedAt)}</dd>` +
-    `<dt>Proposal reason</dt><dd>${escapeHtml(change.reason)}</dd>${decision}</dl>${controls}</section>`;
+    `<dt>Proposal reason</dt><dd>${escapeHtml(change.reason)}</dd>${decision}</dl>${change.proposed.profile ? profileFacts(change.proposed.profile) : ''}${controls}</section>`;
 }
 function facts(temple: TempleRecord) {
   const external = temple.externalIds.length ? temple.externalIds.map(e => `${e.scheme}: ${e.value}`).join(', ') : 'None';
@@ -108,13 +119,16 @@ export function ministryRegistryDrawer(options: {
     }
     const history = temple.changes.length ? temple.changes.map(item => changeSection(item, { decide, withdraw: propose && item.kind !== 'activation' })).join('') : '<p>No registry changes yet.</p>';
     return drawer({ id: 'registry-title', title: temple.temple.name, subtitle: `${temple.temple.registryCode} · ${temple.temple.jurisdiction}`, close, back: registryUrl, backLabel: 'Temple registry',
-      body: facts(temple.temple) + appointment + officerHandoff(temple.temple) + proposal + '<h3>Change history</h3>' + history });
+      body: facts(temple.temple) + profileFacts(temple.temple) + appointment + officerHandoff(temple.temple) + proposal + '<h3>Change history</h3>' + history });
   }
   if (view === 'onboard') {
     if (!propose) return null;
     const choices = jurisdictions.map(j => `<option value="${escapeHtml(j)}">${escapeHtml(j)}</option>`).join('');
-    const body = form('temples', '<label>Internal temple ID (permanent; lower-case letters, digits and hyphens) <input name="id" maxlength="64" pattern="[a-z0-9][a-z0-9-]{1,62}[a-z0-9]" required></label>' +
-      '<label>Temple name <input name="name" maxlength="120" required></label>' +
+    const body = form('temples', '<label>Internal temple ID (optional; defaults to the state and ITMS code) <input name="id" maxlength="64" pattern="[a-z0-9][a-z0-9-]{1,62}[a-z0-9]"></label>' +
+      '<label>Official English name <input name="name" maxlength="120" required></label>' +
+      '<label>State code <input name="state" value="KAR" readonly></label><label>ITMS code <input name="itms" placeholder="TM000020" pattern="TM[0-9]{6}" required></label>' +
+      [['internal_tid','ITMS internal TID'],['muzrai_grade','Muzrai grade'],['source_url','ITMS source URL'],['official_kn','Official Kannada name'],['main_swamy_en','Main swamy name in English'],['main_deity_normalized','Normalized deity name'],['district','District'],['taluk','Taluk'],['revenue_village','Revenue village'],['address_verified','Verified postal address'],['address_raw_itms','Address as recorded in ITMS'],['pincode','PIN code']].map(([key,label]) => `<label>${label} <input name="${key}" required></label>`).join('') +
+      '<label>Darshan hours (IST, optional; one session | opening HH:MM | closing HH:MM per line)<textarea name="timings"></textarea></label><label>Aliases (comma-separated, optional) <input name="aliases"></label><label>Landline (optional) <input name="landline" type="tel"></label>' +
       '<label>Existing government code (optional) <input name="governmentCode" maxlength="40"></label>' +
       `<label>Jurisdiction <select name="jurisdiction">${choices}</select></label>` + reasonField, 'Submit onboarding', 'onboard');
     return drawer({ id: 'registry-title', title: 'Onboard a temple', subtitle: scopeLabel, close, back: registryUrl, backLabel: 'Temple registry',

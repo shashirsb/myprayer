@@ -205,6 +205,11 @@ await check('registry: operator onboards and proposes activation on the registry
     await operator.waitForSelector(dialog + ' form[data-form="onboard"] [name=id]');
     await operator.type(dialog + ' form[data-form="onboard"] [name=id]', 'kabbalamma-demo');
     await operator.type(dialog + ' form[data-form="onboard"] [name=name]', 'Duplicate probe');
+    for (const [field, value] of Object.entries({ itms: 'TM900001', internal_tid: '900001', muzrai_grade: 'A', source_url: 'https://itms.kar.nic.in/hrcehome/index_temple.php?tid=900001',
+      official_kn: 'ಪರೀಕ್ಷಾ ದೇವಾಲಯ', main_swamy_en: 'Synthetic Swamy', main_deity_normalized: 'Shiva', district: 'Synthetic district',
+      taluk: 'Synthetic taluk', revenue_village: 'Synthetic village', address_verified: 'Synthetic verified address', address_raw_itms: 'Synthetic source address', pincode: '560003' })) {
+      await operator.type(dialog + ' form[data-form="onboard"] [name=' + field + ']', value);
+    }
     await operator.type(dialog + ' form[data-form="onboard"] [name=reason]', 'Synthetic duplicate');
     await operator.click(dialog + ' form[data-form="onboard"] button[type=submit]');
     await operator.waitForFunction(s => document.querySelector(s + ' [data-form-error]')?.textContent.includes('already registered'), {}, dialog);
