@@ -382,8 +382,8 @@ test('the Temple workspace uses the shared shell: role-aware sidebar, approved a
   const caps = { catalogue: false, addItem: false, statewide: false, registry: false, counter: true, reprints: false, gate: false, exceptions: false, refunds: false, finance: false, devices: true, audit: false };
   const overview = templeOverview(active, caps, 'Kabbalamma Temple');
   assert.match(overview, /data-art="temple-hero"/);
-  // Built modules only, as cards; approved art first, then the work tile where no approved art exists (Devices).
-  assert.match(overview, /data-card="counter"><img class="card-art" data-art="print-counter"[\s\S]+data-card="devices"><span class="card-tile"/);
+  // Both reachable modules retain their own link and a title-only illustrated card.
+  assert.match(overview, /data-card="counter"><img class="card-art" data-art="print-counter"[\s\S]+data-card="devices"><img class="card-art"/);
   assert.doesNotMatch(overview, /assigned permission|staff\/art\/support/);
   const page = templeShell(active, caps, 'Kabbalamma Temple', '/temple/counter', 'Counter', '<h1>Counter</h1>');
   assert.match(page, /href="\/temple\/counter" aria-current="page"/);

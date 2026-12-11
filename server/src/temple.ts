@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
-import { art, cardRow, hero, section, shell, table } from './layout.ts';
+import { art, hero, section, shell, table } from './layout.ts';
 import type { Card, NavGroup, ShellContext } from './layout.ts';
 import { permissionConditions } from './roles.ts';
 import type { makeAccess } from './access.ts';
@@ -11,7 +11,7 @@ type Active = NonNullable<Profile['active']>;
 
 // Approved art served from /staff/art/<name> (public, decorative). Ministry illustrations are reused on temple surfaces where the subject
 // fits (docs/design/LAYOUT.md §2.1); they are stored base64 under assets/ministry.
-const staffArt = new Set(['temple-login', 'temple-hero', 'drawer-rangoli', 'print-counter', 'module-1', 'module-2', 'module-3', 'module-4', 'module-5', 'module-6']);
+const staffArt = new Set(['temple-login', 'temple-hero', 'drawer-rangoli', 'print-counter', 'module-1', 'module-2', 'module-3', 'module-4', 'module-5', 'module-6', 'overview-scenes']);
 const ministryArt = new Set(['hero', 'registry', 'inspections', 'governance', 'performance', 'finance', 'audit']);
 export async function staffImage(name: string): Promise<{ body: Buffer; type: string } | null> {
   if (name.startsWith('ministry-') && ministryArt.has(name.slice('ministry-'.length))) {
@@ -134,7 +134,21 @@ function scopeLine(active: Active) {
 }
 
 // Overview: hero, next steps for this role (links, no permission counts), and illustrated cards for the built modules it can reach.
-export function templeOverview(active: Active, caps: TempleCaps, displayName: string) {
+const overviewGroups = [
+  { title: 'Welcome and serve devotees', ids: ['eticketing', 'funds', 'accommodation', 'amenities', 'prasada', 'grievances', 'institutions', 'counter', 'gate'] },
+  { title: 'Run the temple', ids: ['rituals', 'festivals', 'kitchen', 'stores', 'sanitation', 'assets', 'heritage', 'housekeeping', 'devices'] },
+  { title: 'Manage people, property and oversight', ids: ['staffing', 'estate', 'tenders', 'governance', 'oversight', 'refunds', 'hospitality-accounts', 'audit'] },
+];
+
+function overviewCard(card: Card) {
+  const image = card.art ?? ({ devices: art.counter, 'hospitality-accounts': art.finance } as Record<string, string>)[card.id!];
+  const artwork = image
+    ? `<img class="card-art" data-art="${image}" src="/staff/art/${image}" alt="">`
+    : '<span class="overview-scene" aria-hidden="true"></span>';
+  return `<a class="overview-module" href="${escapeHtml(card.href)}" data-card="${card.id}">${artwork}<strong>${escapeHtml(card.title)}</strong></a>`;
+}
+
+export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '') {
   const cards: Card[] = [];
   const steps: [string, string, string][] = [];
   if (caps.catalogue) {
@@ -158,13 +172,13 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   }
   if (caps.donations || caps.reconcile || caps.hundi) {
     cards.push({ id: 'funds', href: caps.donations ? '/temple/donations' : caps.reconcile ? '/temple/donations/reconcile' : '/temple/hundi', title: 'Donations and hundi',
-      description: 'Donation receipts, reconciliation against deposits, and witnessed hundi counts.', art: 'module-5', icon: 'finance' });
+      description: 'Donation receipts, reconciliation against deposits, and witnessed hundi counts.', icon: 'finance' });
     if (caps.donations) steps.push(['/temple/donations', 'Record donations', 'Issue numbered donation receipts at your counter (no admission).']);
     if (caps.reconcile) steps.push(['/temple/donations/reconcile', 'Reconcile donations', 'Link receipts to bank deposits and settlements; review variances.']);
     if (caps.hundi) steps.push(['/temple/hundi', 'Hundi counts', 'Open sealed boxes, count by denomination, witness and remit.']);
   }
   if (caps.accommodation) {
-    cards.push({ id: 'accommodation', href: '/temple/accommodation', title: 'Accommodation', description: 'Rooms by night, bookings, check-in, check-out and cancellations.', art: 'module-6', icon: 'bed' });
+    cards.push({ id: 'accommodation', href: '/temple/accommodation', title: 'Accommodation', description: 'Rooms by night, bookings, check-in, check-out and cancellations.', icon: 'bed' });
     steps.push(['/temple/accommodation', 'Open the front desk', 'Today\'s arrivals, guests in house and departures; book rooms by date.']);
   }
   if (caps.housekeeping && !caps.accommodation) {
@@ -248,11 +262,21 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   }
   steps.push(['/temple/access', 'Your access', 'Every permission of this assignment and its conditions.']);
   const scope = scopeLine(active);
-  return `<div class="overview">${hero({ eyebrow: displayName, title: 'Temple workspace', image: art.templeHero, id: 'page-title',
-      lines: [`<strong>${escapeHtml(title(active.role))}</strong>`, ...(scope ? [scope] : [])] })}` +
-    section('Next steps', `<ul class="next-steps">${steps.map(([href, label, text]) => `<li><a href="${escapeHtml(href)}">${escapeHtml(label)}</a><p>${escapeHtml(text)}</p></li>`).join('')}</ul>`) +
-    (cards.length ? section('Modules', cardRow(cards)) : section('Modules', '<p class="empty">No operational modules are built for this assignment yet. Your permissions are listed under Your access.</p>')) +
-    '</div>';
+  const needle = search.trim().toLowerCase();
+  const visible = cards.filter(card => card.title.toLowerCase().includes(needle));
+  const groups = overviewGroups.map(group => {
+    const members = group.ids.flatMap(id => visible.filter(card => card.id === id));
+    return members.length ? `<section><h3>${group.title}</h3><div class="overview-grid">${members.map(overviewCard).join('')}</div></section>` : '';
+  }).join('');
+  const preferred = ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
+  const ordered = [...steps.filter(([url]) => preferred.includes(url)), ...steps.filter(([url]) => !preferred.includes(url))];
+  const links = ordered.map(([url, label]) => `<a href="${escapeHtml(url)}">${escapeHtml(label)}</a>`);
+  const searchForm = `<form action="/temple" role="search"><input type="search" name="q" aria-label="Search modules" placeholder="Search modules" value="${escapeHtml(search)}"><button type="submit">Search</button></form>`;
+  return `<div class="overview temple-overview">${hero({ eyebrow: displayName, title: 'Temple workspace', image: art.templeHero, id: 'page-title',
+    lines: [escapeHtml(title(active.role)), ...(scope ? [scope] : [])] })}` +
+    `<nav class="overview-actions" aria-label="Next steps"><strong>Next steps</strong>${links.slice(0, 3).join('')}` +
+    (links.length > 3 ? `<details><summary>More actions</summary><div>${links.slice(3).join('')}</div></details>` : '') + '</nav>' +
+    section(`Modules (${visible.length})`, groups || (cards.length ? '<p>No modules match this search. <a href="/temple">Clear search</a></p>' : '<p>No operational modules are available for this assignment. <a href="/temple/access">Your access</a></p>'), {actions: searchForm}) + '</div>';
 }
 
 // Identity & Access → Your access: every permission area of this assignment (built modules and areas without screens yet).

@@ -536,7 +536,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const notFound = () => respond(res, 404, { error: 'not_found' });
         const page = (panel: Panel, drawerPanel?: Panel, scripts?: string[]) =>
           html(res, templeShell(active, caps, name, current, panel.options.title, panel.page(), { drawer: drawerPanel?.drawer(), scripts }));
-        if (!a) return html(res, templeShell(active, caps, name, current, 'Overview', templeOverview(active, caps, name)));
+        if (!a) return html(res, templeShell(active, caps, name, current, 'Overview', templeOverview(active, caps, name, query.get('q') ?? '')));
         // E-ticketing pages: the services authorize first (403 without the permission), then the page needs the tariff area (404), as before.
         if (a === 'catalogue' && !e) {
           if (!ticketing) return notFound();
