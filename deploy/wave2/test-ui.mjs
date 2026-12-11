@@ -367,7 +367,11 @@ await check('catalogue: statewide definition adopted and priced by the temple; l
     const reviewText = await reviewer.$eval(dialog, d => d.textContent);
     assert.ok(!/₹|Synthetic local rate/.test(reviewText), 'the reviewer does not see the temple\'s prices');
     await submitForm(reviewer, 'data-form="approve"', { reason: 'Synthetic offering decision' });
-    await reviewer.waitForFunction((s, name) => !document.querySelector(s)?.textContent.includes(name), {}, dialog, 'Browser local seva ' + stamp);
+    await reviewer.waitForSelector(dialog + ' [data-review-status="approved"]');
+    assert.equal(await reviewer.$(dialog + ' form[data-form="approve"]'), null);
+    await reviewer.goto(base + '/ministry/catalogue', { waitUntil: 'load' });
+    const pendingQueue = await reviewer.$eval('[data-review-queue]', el => el.textContent);
+    assert.ok(!pendingQueue.includes('Browser local seva ' + stamp));
     const listed = await (await fetch(base + '/v1/public/temples/' + code + '/offerings')).json();
     assert.ok(listed.offerings.some(o => o.name === 'Browser local seva ' + stamp && o.amountMinor === 2500), JSON.stringify(listed));
     await officer.goto(localUrl, { waitUntil: 'load' });
