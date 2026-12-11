@@ -326,19 +326,18 @@ function closeAll() {
   deepLinked = false;
 }
 async function open(url, from) {
+  // As before the modernisation: the drawer opens, and the URL moves, once its content has arrived (an opened drawer always has
+  // its content). While it loads, the link that opened it is marked busy.
   const first = !stack.length;
-  if (first) { opener = from ?? document.activeElement; baseUrl = location.href; }
   const ticket = ++loading;
-  // Show the content-shaped skeleton at once (no layout shift: the drawer keeps its width when the content arrives).
-  // The URL moves with the drawer as it opens (as before the skeleton existed), so Back and deep links behave the same.
-  const placeholder = { url, html: null, size: '' };
-  stack.push(placeholder);
-  history.pushState({ drawer: stack.length }, '', url);
-  render();
-  const entry = await loadEntry(url);
-  if (ticket !== loading || stack.at(-1) !== placeholder) return;
+  const trigger = from instanceof Element ? from : null;
+  trigger?.setAttribute('aria-busy', 'true');
+  const entry = await loadEntry(url).finally(() => trigger?.removeAttribute('aria-busy'));
+  if (ticket !== loading) return;
   if (!entry) { location.assign(url); return; }
-  Object.assign(placeholder, entry);
+  if (first && !stack.length) { opener = from ?? document.activeElement; baseUrl = location.href; }
+  stack.push({ url, ...entry });
+  history.pushState({ drawer: stack.length }, '', url);
   render();
 }
 // J/K: replace the drawer with the next or previous row's record (same depth; the URL follows).

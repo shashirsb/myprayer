@@ -569,3 +569,4 @@ dialog.palette::backdrop{background:#15151540}
 :is(form[data-drawer-form],.filters) label:has(> input:is([type=checkbox],[type=radio])){display:flex!important;gap:8px;align-items:center;grid-template-columns:none}
 :is(form[data-drawer-form],.filters) label > input:is([type=checkbox],[type=radio]){width:18px;height:18px;accent-color:var(--ink);flex:none}
 tr.just-added,li.just-added{background:var(--gold-soft);transition:background var(--med)}
+main#main a[aria-busy=true]{cursor:progress;opacity:.7}
