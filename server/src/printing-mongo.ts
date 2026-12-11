@@ -24,6 +24,8 @@ export async function mongoPrinting(db: Db, evidence: Awaited<ReturnType<typeof 
     receipts.createIndex({ 'image.key': 1 }, { sparse: true, name: 'receipt_image_key' }),
     tickets.createIndex({ id: 1 }, { unique: true }),
     tickets.createIndex({ institution: 1, number: 1 }, { unique: true, name: 'ticket_number' }),
+    tickets.createIndex({ institution: 1, offeringId: 1, serial: 1 }, { unique: true, name: 'ticket_serial_per_offering',
+      partialFilterExpression: { serial: { $exists: true } } }),
     tickets.createIndex({ receiptId: 1, index: 1 }, { unique: true, name: 'one_original_per_position' }),
     batches.createIndex({ id: 1 }, { unique: true }),
     batches.createIndex({ institution: 1, requestKey: 1 }, { unique: true, name: 'idempotent_print_batch' }),

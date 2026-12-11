@@ -40,7 +40,16 @@ export type Booking = {
   id: string; institution: string; jurisdiction?: string; orderId: string; holdId: string; slotId: string; itemId: string; quantity: number;
   unit: PriceSnapshot; totalMinor: number; slot: Hold['slot']; offering: Hold['offering']; status: 'confirmed'; confirmedAt: string;
 };
+// Decimal strings keep BSON int64 serials exact in JSON receipts.
+export type TicketRange = { offeringId: string; code: string; first: string };
+export function admissionTicketNumber(receipt: Pick<Receipt, 'ticketRange' | 'registryCode' | 'number'>, position: number) {
+  const range = receipt.ticketRange;
+  if (!range) return receipt.number + '-' + position;
+  const serial = BigInt(range.first) + BigInt(position - 1);
+  return `${receipt.registryCode}/${range.code}/${serial.toString().padStart(11, '0')}`;
+}
 export type Receipt = {
+  ticketRange?: TicketRange;
   id: string; institution: string; jurisdiction?: string; bookingId: string; orderId: string; registryCode: string; templeName: string;
   series: string; seq: number; number: string; qr: string; issuedAt: string;
   quantity: number; unitAmountMinor: number; totalMinor: number; offeringName: string; kind: string; slot: Hold['slot'];
@@ -70,6 +79,7 @@ export interface BookingTx {
   moveCapacity(slotId: string, quantity: number): Promise<boolean>;   // held >= quantity -> held -= q, booked += q
   setOrder(id: string, from: OrderStatus[], patch: Partial<Order>): Promise<boolean>;
   nextNumber(institution: string, series: string): Promise<number>;
+  reserveTickets(institution: string, offeringId: string, initialCode: string, quantity: number): Promise<TicketRange>;
   insertBooking(booking: Booking): Promise<void>;
   insertReceipt(receipt: Receipt): Promise<void>;
   insertPaymentEvent(event: PaymentEvent): Promise<void>;
@@ -198,10 +208,13 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
           const seq = await tx.nextNumber(order.institution, series);
           const registryCode = temple!.registryCode;
           const number = `${registryCode}/${series}/${String(seq).padStart(6, '0')}`;
+          // The first receipt is unique within the temple. Its year and sequence give the offering a short permanent code.
+          const initialCode = (hold.offering.kind === 'darshan' ? 'D' : 'S') + series.slice(4) + '-' + seq;
+          const ticketRange = await tx.reserveTickets(order.institution, hold.itemId, initialCode, hold.quantity);
           await tx.insertBooking({ id: bookingId, institution: hold.institution, jurisdiction: hold.jurisdiction, orderId: order.id, holdId: hold.id, slotId: hold.slotId,
             itemId: hold.itemId, quantity: hold.quantity, unit: hold.unit, totalMinor: hold.totalMinor, slot: hold.slot, offering: hold.offering, status: 'confirmed', confirmedAt: at });
           await tx.insertReceipt({ id: receiptId, institution: hold.institution, jurisdiction: hold.jurisdiction, bookingId, orderId: order.id, registryCode, templeName: temple!.name,
-            series, seq, number, qr: qrFor(registryCode, number, receiptId), issuedAt: at, quantity: hold.quantity, unitAmountMinor: hold.unit.amountMinor,
+            series, seq, number, ticketRange, qr: qrFor(registryCode, number, receiptId), issuedAt: at, quantity: hold.quantity, unitAmountMinor: hold.unit.amountMinor,
             totalMinor: hold.totalMinor, offeringName: hold.offering.name, kind: hold.offering.kind, slot: hold.slot, ...(hold.offering.imageRequired ? { imageRequired: true } : {}),
             ...(hold.free?.length ? { free: hold.free } : {}), ...(order.channel ? { channel: order.channel } : {}) });
           if (!await tx.setOrder(order.id, ['pending', 'failed'], { status: 'paid', updatedAt: at, bookingId, receiptId, reason: undefined })) throw new Retry();

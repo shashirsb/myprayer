@@ -21,7 +21,7 @@ import { makeOfferings } from '../src/offerings.ts';
 import { mongoOfferings } from '../src/offerings-mongo.ts';
 import { localDay } from '../src/ticketing.ts';
 import { makeSlots, startInstant } from '../src/slots.ts';
-import { makeBookings, signCallback } from '../src/bookings.ts';
+import { admissionTicketNumber, makeBookings, signCallback, type Receipt } from '../src/bookings.ts';
 import { mongoBookings } from '../src/bookings-mongo.ts';
 import { makePrinting } from '../src/printing.ts';
 import { mongoPrinting } from '../src/printing-mongo.ts';
@@ -673,6 +673,10 @@ await check('booking contention on MongoDB: concurrent captures of one order iss
   assert.ok(many.every(r => r.result.body.outcome === 'booked'));
   const seqs = (await db.collection('ticketing_receipts').find({ institution: templeA.institution }).toArray()).map(r => r.seq).sort((a, b) => a - b);
   assert.deepEqual(seqs, [1, 2, 3, 4, 5, 6, 7]);
+  const concurrentReceipts = await db.collection('ticketing_receipts').find({ orderId: { $in: orders.map(o => o.id) } }).toArray();
+  assert.equal(new Set(concurrentReceipts.map(r => r.ticketRange.code)).size, 1);
+  const starts = concurrentReceipts.map(r => Number(r.ticketRange.first)).sort((a, b) => a - b);
+  assert.deepEqual(starts, Array.from({length: orders.length}, (_, i) => starts[0] + i));
   const slot = await db.collection('ticketing_slots').findOne({ id: bookingSlot });
   assert.deepEqual([slot?.held, slot?.booked], [0, 8]);
   // Duplicate number blocked by the unique index.
@@ -755,7 +759,7 @@ let printSlot = '';
 const paidReceipt = async (cashier: string, slot: string, quantity: number) => {
   const order = await s.bookings.createOrder(cashier, { hold: (await newHold(cashier, slot, quantity)).id });
   assert.equal((await pay(order)).result.body.outcome, 'booked');
-  return (await db.collection('ticketing_receipts').findOne({ orderId: order.id }))!;
+  return (await db.collection<Receipt>('ticketing_receipts').findOne({ orderId: order.id }))!;
 };
 const printKey = () => 'pk-' + randomUUID().replaceAll('-', '').slice(0, 20);
 const ticketsOf = (receiptId: string) => db.collection('ticketing_tickets').find({ receiptId }).sort({ index: 1 }).toArray();
@@ -774,7 +778,7 @@ await check('printing on MongoDB: 5 paid print as 3 then 2; a sixth original is 
   const receipt = await paidReceipt('cashierA', printSlot, 5);
   const first = await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 3, requestKey: printKey() });
   const second = await s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 2, requestKey: printKey() });
-  assert.deepEqual([...first.batch.numbers, ...second.batch.numbers], [1, 2, 3, 4, 5].map(i => receipt.number + '-' + i));
+  assert.deepEqual([...first.batch.numbers, ...second.batch.numbers], [1, 2, 3, 4, 5].map(i => admissionTicketNumber(receipt, i)));
   assert.equal(await status(() => s.printing.printOriginals('cashierA', { printer: 'syn-printer-01', receipt: receipt.id, count: 1, requestKey: printKey() })), 409);
   assert.equal((await db.collection('ticketing_receipts').findOne({ id: receipt.id }))?.originalsPrinted, 5);
   assert.equal(new Set((await ticketsOf(receipt.id)).map(t => t.qr)).size, 5);
@@ -816,8 +820,9 @@ await check('printing on MongoDB (forced interleaving): a print paused before it
   assert.deepEqual((await ticketsOf(receipt.id)).map(t => t.index), [1, 2, 3]);
   // Unique indexes: no second ticket at a position or with an existing number.
   const [t1] = await ticketsOf(receipt.id);
-  await assert.rejects(db.collection('ticketing_tickets').insertOne({ ...t1, _id: undefined, id: randomUUID(), number: 'X-unique-probe' } as never), /one_original_per_position/);
-  await assert.rejects(db.collection('ticketing_tickets').insertOne({ ...t1, _id: undefined, id: randomUUID(), index: 99 } as never), /ticket_number/);
+  await assert.rejects(db.collection('ticketing_tickets').insertOne({ ...t1, _id: undefined, id: randomUUID(), number: 'X-unique-probe', serial: '99999999999' } as never), /one_original_per_position/);
+  await assert.rejects(db.collection('ticketing_tickets').insertOne({ ...t1, _id: undefined, id: randomUUID(), index: 99, serial: '99999999999' } as never), /ticket_number/);
+  await assert.rejects(db.collection('ticketing_tickets').insertOne({ ...t1, _id: undefined, id: randomUUID(), index: 99, number: 'X-unique-probe' } as never), /ticket_serial_per_offering/);
 });
 
 await check('reprints on MongoDB: reason required; one pending request per ticket under concurrency; self-approval and another temple refused; concurrent approvals give one copy', async () => {

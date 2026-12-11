@@ -14,9 +14,10 @@ export function memoryBookings(evidence: EvidenceLog, serial: <T>(run: () => Pro
   const bookings = new Map<string, Booking>();
   const receipts = new Map<string, Receipt>();
   const counters = new Map<string, number>();
+  const ticketCounters = new Map<string, { code: string; last: bigint }>();
   const ledger = new Map<string, LedgerEntry>();
   const copy = <T>(value: T) => structuredClone(value);
-  const maps = { orders, events, bookings, receipts, counters, ledger, holds: shared.holds, slots: shared.slots } as Record<string, Map<string, unknown>>;
+  const maps = { orders, events, bookings, receipts, counters, ticketCounters, ledger, holds: shared.holds, slots: shared.slots } as Record<string, Map<string, unknown>>;
   // The same uniqueness rules as the MongoDB indexes.
   const assertReceiptUnique = (receipt: Receipt) => {
     for (const r of receipts.values()) {
@@ -59,6 +60,12 @@ export function memoryBookings(evidence: EvidenceLog, serial: <T>(run: () => Pro
           return true;
         },
         async nextNumber(institution, series) { const key = institution + '|' + series; const n = (counters.get(key) ?? 0) + 1; counters.set(key, n); return n; },
+        async reserveTickets(institution, offeringId, initialCode, quantity) {
+          const key = JSON.stringify([institution, offeringId]);
+          const { code, last } = ticketCounters.get(key) ?? { code: initialCode, last: 0n };
+          ticketCounters.set(key, { code, last: last + BigInt(quantity) });
+          return { offeringId, code, first: (last + 1n).toString() };
+        },
         async insertBooking(b) { if ([...bookings.values()].some(x => x.holdId === b.holdId || x.orderId === b.orderId)) throw new Error('duplicate booking'); bookings.set(b.id, copy(b)); },
         async insertReceipt(r) { assertReceiptUnique(r); receipts.set(r.id, copy(r)); },
         async insertPaymentEvent(e) { if (events.has(e.eventId)) throw new Error('duplicate payment event'); events.set(e.eventId, copy(e)); },
