@@ -261,10 +261,10 @@ fieldset.yes-no .note { flex-basis: 100%; margin: 4px 0 0; }
 .temple-overview h3{font-size:18px;margin:20px 0 8px}
 .overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}
 @media(min-width:1100px){.overview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.overview-module{display:grid;grid-template-columns:52% 1fr;align-items:center;min-width:0;overflow:hidden;border:1px solid #c7c7c7;border-radius:6px;color:#181818;text-decoration:none;background:#fff}
+.overview-module{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;align-items:start;padding:6px;min-width:0;overflow:hidden;border:1px solid #c7c7c7;border-radius:6px;color:#181818;text-decoration:none;background:#fff}
 .overview-module:hover,.overview-module:focus-visible{border-color:#161616;background:#f5f5f5}
-.overview-module strong{padding:8px;font-size:clamp(14px,1.2vw,18px);line-height:1.2}
-.overview-module .card-art,.overview-scene{display:block;width:100%;height:auto;aspect-ratio:1.65;object-fit:cover;filter:grayscale(1)}
+.overview-module strong{text-align:start;padding:8px 3px 4px;font-size:clamp(14px,1.2vw,18px);line-height:1.2}
+.overview-module .card-art,.overview-scene{display:block;width:100%;height:auto;aspect-ratio:5/2;border-radius:4px;object-fit:cover;filter:grayscale(1)}
 .overview-scene{background-image:url('/staff/art/overview-scenes');background-size:400% 500%}
 .overview-module[data-card="funds"] .overview-scene{background-position:33.333% 0.146%;background-size:400% 434.804%}
 .overview-module[data-card="accommodation"] .overview-scene{background-position:66.667% 0.146%;background-size:400% 434.804%}
