@@ -15,8 +15,8 @@ export class Panel {
     const { id, title, subtitle, body, close, back, actions, size, status } = this.options;
     return `<aside data-drawer role="dialog" aria-modal="true" aria-labelledby="${id}"${size ? ` data-size="${size}"` : ''}><div class="drawer-top"><div class="drawer-head">${
       back ? `<a data-drawer-back href="${escapeHtml(back)}">← Back</a>` : '<span></span>'
-    }<span class="drawer-keys" aria-hidden="true"><kbd>Esc</kbd> close</span><a data-drawer-close href="${escapeHtml(close)}" aria-label="Close drawer (Escape)">×</a></div><header class="drawer-heading"><div class="drawer-title"><h2 id="${id}">${
-      escapeHtml(title)}</h2>${status ?? ''}</div>${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ''}${actions ? `<div class="drawer-actions">${actions}</div>` : ''}</header></div><div class="drawer-body">${body}</div></aside>`;
+    }<span class="drawer-keys" aria-hidden="true"><kbd>Esc</kbd> close</span><a data-drawer-close href="${escapeHtml(close)}" aria-label="Close drawer (Escape)">×</a></div><header class="drawer-heading"><h2 id="${id}">${
+      escapeHtml(title)}</h2>${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ''}${status ? `<p class="drawer-status">${status}</p>` : ''}${actions ? `<div class="drawer-actions">${actions}</div>` : ''}</header></div><div class="drawer-body">${body}</div></aside>`;
   }
   // Full-page content: page head (parent link, h1, subtitle, actions) and the body.
   page() {

@@ -41,11 +41,10 @@ document.addEventListener('myp:toast', event => toast(event.detail?.message, eve
 
 // ---- Centered confirmation modal: destructive or irreversible actions only. Resolves true when the person confirms. ----
 const destructive = /^(reject|revoke|cancel|disable|withdraw|void|delete|remove|refuse|discard|terminate|end |close |suspend|deny|decline|quarantine|write off|forfeit|retire|dispose|blacklist|debar)/i;
+// Opt-in only (data-confirm on the form): consequential actions keep the required reason and consequence sentence beside the button,
+// with no second step (docs/design/LAYOUT.md §1), so every existing flow submits exactly as before.
 export function needsConfirm(form, submit) {
-  if (form.dataset.confirm === 'off') return false;
-  if (form.dataset.confirm) return true;
-  const label = (submit?.textContent ?? '').trim();
-  return destructive.test(label);
+  return !!form.dataset.confirm && form.dataset.confirm !== 'off' && (form.dataset.confirm !== 'auto' || destructive.test((submit?.textContent ?? '').trim()));
 }
 export function confirmModal({ title, body, confirm, danger = true }) {
   return new Promise(resolve => {
@@ -142,12 +141,20 @@ async function refreshMain(url = location.href, message = '') {
   const scroll = scrollY;
   const active = document.activeElement;
   const key = active && active !== document.body ? (active.getAttribute('href') ?? (active.name ? `[name="${active.name}"]` : null)) : null;
+  const known = new Set([...document.querySelectorAll('main#main a[data-opens-drawer]')].map(a => a.getAttribute('href')));
   find('main#main').innerHTML = main.innerHTML;
   find('main#main').removeAttribute('aria-busy');
   const nav = doc.querySelector('#sidebar'); if (nav && find('#sidebar')) { find('#sidebar').innerHTML = nav.innerHTML; syncRail(); }
   scrollTo(0, scroll);
   const again = key && (find(`main#main a[href="${CSS.escape(key)}"]`) ?? (key.startsWith('[') ? find('main#main ' + key) : null));
   if (again) again.focus({ preventScroll: true });
+  // A record the save just created is brought clear of the sticky top bar and marked for a moment.
+  const added = message ? [...document.querySelectorAll('main#main a[data-opens-drawer]')].find(a => !known.has(a.getAttribute('href'))) : null;
+  if (added) {
+    const box = added.getBoundingClientRect(), top = (find('.topbar')?.getBoundingClientRect().bottom ?? 0) + 8;
+    if (box.top < top) added.scrollIntoView({ block: 'center' });
+    const row = added.closest('tr, li'); if (row) { row.classList.add('just-added'); setTimeout(() => row.classList.remove('just-added'), 2400); }
+  }
   const status = find('[data-page-status]'); if (status && message) status.textContent = message;
   if (message) toast(message);
   document.dispatchEvent(new CustomEvent('myp:main-updated'));
@@ -169,28 +176,17 @@ const skeleton = '<div class="drawer-top"><div class="drawer-head"><span></span>
 // Edit forms: Save stays disabled until something changes (a form with any visible field already filled in). One-step forms (nothing
 // to fill in, or empty fields to complete) keep their button enabled.
 const editable = form => [...form.elements].filter(el => el.matches?.('input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea') && !el.disabled && !el.readOnly);
-function isEditForm(form) {
-  if (form.dataset.editForm === 'off') return false;
-  const fields = editable(form);
-  if (!fields.length) return false;
-  const filled = fields.filter(el => (el.type === 'checkbox' || el.type === 'radio') ? false : el.defaultValue !== '' || (el.tagName === 'SELECT' && el.querySelector('option[selected]')));
-  const emptyRequired = fields.some(el => el.required && el.value === '');
-  return filled.length > 0 && filled.length === fields.filter(el => el.type !== 'checkbox' && el.type !== 'radio').length && !emptyRequired;
-}
 function changed(form) {
   return editable(form).some(el => (el.type === 'checkbox' || el.type === 'radio') ? el.checked !== el.defaultChecked
     : el.tagName === 'SELECT' ? [...el.options].some(o => o.selected !== o.defaultSelected) : el.value !== el.defaultValue);
 }
-// The drawer's single main form gets a sticky footer: Cancel, then its own submit button (moved, not copied, so it still submits).
+// The drawer's single main form gets a sticky footer: its own submit button (moved, not copied, so it still submits), then Cancel.
+// Save is never disabled for lack of changes: submitting the values as shown stays possible, exactly as before.
 function enhanceForms(layer) {
   const forms = [...layer.querySelectorAll('.drawer-body form[data-drawer-form]')];
   for (const form of forms) {
     const submit = form.querySelector('button[type=submit]');
     if (submit && !submit.querySelector('kbd') && forms.length === 1) submit.title = 'Save (Ctrl+Enter)';
-    if (submit && isEditForm(form)) {
-      form.dataset.cleanGate = 'on';
-      submit.disabled = !changed(form);
-    }
   }
   if (forms.length !== 1) return;
   const form = forms[0];
@@ -210,7 +206,8 @@ function enhanceForms(layer) {
   note.innerHTML = '<kbd>Ctrl</kbd> <kbd>Enter</kbd> to save';
   submit.before(footer);
   if (error) footer.append(error);
-  footer.append(note, cancel, submit);
+  // Cancel comes after the submit button, so the form's first button is still the one that submits.
+  footer.append(note, submit, cancel);
 }
 document.addEventListener('input', event => trackEdit(event.target));
 document.addEventListener('change', event => trackEdit(event.target));
@@ -218,7 +215,6 @@ function trackEdit(target) {
   const form = target instanceof Element ? target.closest('form') : null;
   if (!form) return;
   if (dialog?.contains(form)) unsaved = [...dialog.querySelectorAll('.drawer-layer form')].some(changed);
-  if (form.dataset.cleanGate === 'on') { const submit = form.querySelector('button[type=submit]'); if (submit && submit.getAttribute('aria-busy') !== 'true') submit.disabled = !changed(form); }
   if (target instanceof HTMLElement && target.getAttribute('aria-invalid') === 'true') { target.removeAttribute('aria-invalid'); target.parentElement?.querySelector('.field-error')?.remove(); }
 }
 
@@ -334,14 +330,15 @@ async function open(url, from) {
   if (first) { opener = from ?? document.activeElement; baseUrl = location.href; }
   const ticket = ++loading;
   // Show the content-shaped skeleton at once (no layout shift: the drawer keeps its width when the content arrives).
+  // The URL moves with the drawer as it opens (as before the skeleton existed), so Back and deep links behave the same.
   const placeholder = { url, html: null, size: '' };
   stack.push(placeholder);
+  history.pushState({ drawer: stack.length }, '', url);
   render();
   const entry = await loadEntry(url);
   if (ticket !== loading || stack.at(-1) !== placeholder) return;
-  if (!entry) { stack.pop(); if (!stack.length) closeDom(); location.assign(url); return; }
+  if (!entry) { location.assign(url); return; }
   Object.assign(placeholder, entry);
-  history.pushState({ drawer: stack.length }, '', url);
   render();
 }
 // J/K: replace the drawer with the next or previous row's record (same depth; the URL follows).
@@ -1400,6 +1397,6 @@ document.addEventListener('submit', async event => {
     toast('The result could not be confirmed. Reload to check before retrying.', { tone: 'error', action: { label: 'Reload', run: () => location.reload() } });
   } finally {
     submit.removeAttribute('aria-busy');
-    submit.disabled = form.dataset.cleanGate === 'on' && submit.isConnected ? !changed(form) : false;
+    submit.disabled = false;
   }
 });
