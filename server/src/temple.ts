@@ -11,7 +11,7 @@ type Active = NonNullable<Profile['active']>;
 
 // Approved art served from /staff/art/<name> (public, decorative). Ministry illustrations are reused on temple surfaces where the subject
 // fits (docs/design/LAYOUT.md §2.1); they are stored base64 under assets/ministry.
-const staffArt = new Set(['temple-login', 'temple-hero', 'drawer-rangoli', 'print-counter', 'module-1', 'module-2', 'module-3', 'module-4', 'module-5', 'module-6', 'overview-scenes']);
+const staffArt = new Set(['temple-login', 'temple-hero', 'drawer-rangoli', 'print-counter', 'module-1', 'module-2', 'module-3', 'module-4', 'module-5', 'module-6', 'accommodation', 'overview-scenes']);
 const ministryArt = new Set(['hero', 'registry', 'inspections', 'governance', 'performance', 'finance', 'audit']);
 export async function staffImage(name: string): Promise<{ body: Buffer; type: string } | null> {
   if (name.startsWith('ministry-') && ministryArt.has(name.slice('ministry-'.length))) {
@@ -141,7 +141,7 @@ const overviewGroups = [
 ];
 
 function overviewCard(card: Card) {
-  const image = card.art ?? ({ funds: 'module-5', accommodation: 'module-6', devices: art.counter, 'hospitality-accounts': art.finance } as Record<string, string>)[card.id!];
+  const image = card.art ?? ({ funds: 'module-5', accommodation: 'accommodation', devices: art.counter, 'hospitality-accounts': art.finance } as Record<string, string>)[card.id!];
   const artwork = image
     ? `<img class="card-art" data-art="${image}" src="/staff/art/${image}" alt="">`
     : '<span class="overview-scene" aria-hidden="true"></span>';
