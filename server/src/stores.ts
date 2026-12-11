@@ -45,7 +45,7 @@ export function reconcileLot(lot: StoresLot, kitchenLot: StockLot | null, batche
     kitchenBalances: kitchenReceived === kitchenRemaining + usedInKitchen + discarded,
     kitchenUsageEqualsBatchConsumption: usedInKitchen === batchConsumption,
   };
-  return { supplierLot: lot.supplierLot, unit: lot.unit, accepted: lot.acceptedQty, onHand: lot.onHand, issued: lot.issuedQty, kitchenReceived, kitchenRemaining,
+  return { supplierLot: lot.supplierLot, unit: lot.unit, accepted: lot.acceptedQty, countAdjustment: lot.countAdjustedQty ?? 0, ritualIssued: lot.ritualIssuedQty ?? 0, returned: lot.returnedQty ?? 0, onHand: lot.onHand, issued: lot.issuedQty, kitchenReceived, kitchenRemaining,
     usedInKitchen, discarded, batchConsumption, checks, ok: Object.values(checks).every(Boolean) };
 }
 

@@ -763,7 +763,7 @@ export function makeStaffing(ctx: GovernanceContext) {
     async budgetView(session: string, id: string) {
       const op = await operation(session, 'staffing.budget.read');
       const { temple, place } = await templeOp(op);
-      if (!(core.can(op, SP.payroll, place) || core.can(op, SP.payrollApprove, place) || core.can(op, SP.budgetPropose, place))) return refuse(op, reasonFor(op, [SP.budgetPropose], place), 403, place, temple.id);
+      if (!(core.can(op, SP.payroll, place) || core.can(op, SP.payrollApprove, place, core.readAs(op)) || core.can(op, SP.budgetPropose, place))) return refuse(op, reasonFor(op, [SP.budgetPropose], place), 403, place, temple.id);
       const b = typeof id === 'string' && uuidPattern.test(id) ? await store.get('staffBudgets', id) : null;
       if (!b || b.institution !== temple.id) return refuse(op, 'budget_not_found', 404, place);
       const spent = new Map<string, number>();
