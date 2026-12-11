@@ -1,0 +1,33 @@
+{
+  "temple_id": "KAR-TM000020",
+  "state": "KAR",
+  "itms": "TM000020",
+  "source_system": {
+    "provider": "Karnataka_HRCE_ITMS",
+    "itms_code": "TM000020",
+    "internal_tid": 20,
+    "muzrai_grade": "A",
+    "source_url": "https://itms.kar.nic.in/hrcehome/index_temple.php?tid=20"
+  },
+  "names": {
+    "official_en": "Sri Kadu Malleshwara Swamy Temple",
+    "official_kn": "ಶ್ರೀ ಕಾಡು ಮಲ್ಲೇಶ್ವರ ಸ್ವಾಮಿ ದೇವಾಲಯ",
+    "main_swamy_en": "Sri Kadumalleshwara Swamy",
+    "main_deity_normalized": "Shiva",
+    "aliases": ["SriKanta", "Vishakanta", "Neelakanta"]
+  },
+  "location": {
+    "state": "Karnataka",
+    "district": "Bengaluru Urban",
+    "taluk": "Bengaluru North",
+    "revenue_village": "Malleshwarama",
+    "address_verified": "15th Cross, Sampige Road, Malleshwaram, Bengaluru 560003",
+    "address_raw_itms": "5th Cross Sampige Road, Malleshwaram, 560003",
+    "pincode": "560003"
+  },
+  "timings": [
+    { "session": "Morning Darshan", "open": "07:30", "close": "12:00" },
+    { "session": "Evening Darshan", "open": "18:00", "close": "21:00" }
+  ],
+  "contact": { "landline": null }
+}

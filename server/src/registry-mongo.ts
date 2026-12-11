@@ -91,7 +91,7 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
           if (change.kind === 'onboard') {
             const record: TempleRecord = {
               id: change.templeId, registryCode: await allocate(change.stateScope, session), externalIds: change.proposed.externalIds ?? [],
-              name: change.proposed.name!, jurisdiction: change.jurisdiction, stateScope: change.stateScope, status: 'active',
+              ...change.proposed.profile, name: change.proposed.name!, jurisdiction: change.jurisdiction, stateScope: change.stateScope, status: 'active',
               ticketing: change.proposed.ticketing, version: 1, createdAt: at, updatedAt: at, origin: 'onboarding', lastChangeId: change.id,
             };
             await temples.insertOne(record, { session, forceServerObjectId: true });

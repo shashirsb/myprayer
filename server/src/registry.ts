@@ -1,3 +1,4 @@
+import { readTempleProfile, type TempleProfile } from './temple-profile.ts';
 // Temple registry, onboarding and per-temple ticketing module lifecycle.
 // Identifiers: `id` is the immutable internal temple ID (the institution value used by assignments, records and evidence; never updated).
 // `registryCode` is the separate, unique public registry code, allocated once when the temple is registered. Codes issued elsewhere
@@ -20,7 +21,7 @@ export type ServiceKind = typeof serviceKinds[number];
 export type TicketingSettings = { state: ModuleState; kinds: ServiceKind[] };
 export type ExternalId = { scheme: string; value: string };
 
-export type TempleRecord = {
+export type TempleRecord = Partial<TempleProfile> & {
   id: string; registryCode: string; externalIds: ExternalId[]; name: string; jurisdiction: string; stateScope: string; status: 'active';
   ticketing: TicketingSettings; version: number; createdAt: string; updatedAt: string;
   origin: 'onboarding' | 'backfill' | 'fixture'; lastChangeId?: string;
@@ -34,7 +35,7 @@ export type ChangeKind = 'onboard' | 'ticketing' | 'activation' | 'officer' | 'a
 export type ChangeStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 export type RegistryChange = {
   id: string; templeId: string; stateScope: string; jurisdiction: string; kind: ChangeKind;
-  proposed: { approvalLimitMinor?: number; authorityEnds?: string; nominee?: string; name?: string; externalIds?: ExternalId[]; ticketing: TicketingSettings };
+  proposed: { profile?: TempleProfile; approvalLimitMinor?: number; authorityEnds?: string; nominee?: string; name?: string; externalIds?: ExternalId[]; ticketing: TicketingSettings };
   before: { ticketing: TicketingSettings; version: number } | null; baseVersion: number;
   proposedBy: string; proposedAt: string; reason: string; proposalEventId: string;
   status: ChangeStatus;
@@ -270,9 +271,11 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
     async proposeOnboarding(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'registry.temple.onboard.propose');
       const assignment = op.actor.assignment;
-      const rawId = clean(body.id, 64).toLowerCase();
+      const hasProfile = ['state', 'itms', 'source_system', 'temple_id'].some(key => key in body);
+      const profile = hasProfile ? readTempleProfile(body) : null;
+      const rawId = clean(body.id === undefined || body.id === '' ? profile?.temple_id : body.id, 64).toLowerCase();
       const id = templeIdPattern.test(rawId) ? rawId : undefined;
-      const name = clean(body.name, 120);
+      const name = profile?.names.official_en ?? clean(body.name, 120);
       const rawJurisdiction = clean(body.jurisdiction, 63);
       const jurisdiction = jurisdictionPattern.test(rawJurisdiction) ? rawJurisdiction : '';
       const governmentCode = clean(body.governmentCode, 40);
@@ -282,15 +285,16 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
       await permit(op, 'registry.propose', place, id);
       const known = assignment!.jurisdiction ? [assignment!.jurisdiction] : await store.jurisdictions(stateScope);
       const externalIds = governmentCode ? [{ scheme: 'government', value: governmentCode }] : [];
-      if (!id || !name || !reason || !known.includes(jurisdiction) || (governmentCode && !externalValuePattern.test(governmentCode))) {
+      if (profile) externalIds.push({ scheme: profile.source_system.provider, value: profile.itms });
+      if ((hasProfile && !profile) || !id || !name || !reason || !known.includes(jurisdiction) || (governmentCode && !externalValuePattern.test(governmentCode))) {
         return refuse(op, 'invalid_onboarding', 400, place, id, { knownJurisdiction: known.includes(jurisdiction), validGovernmentCode: !governmentCode || externalValuePattern.test(governmentCode) });
       }
       const onboardPlace = { ...place, id };
       if (await store.temple(id)) return refuse(op, 'temple_id_taken', 409, onboardPlace, id);
-      if (externalIds.length && await store.externalIdTaken(externalIds[0])) return refuse(op, 'external_id_taken', 409, onboardPlace, id);
+      if ((await Promise.all(externalIds.map(external => store.externalIdTaken(external)))).some(Boolean)) return refuse(op, 'external_id_taken', 409, onboardPlace, id);
       const change: NewChange = {
         id: randomUUID(), templeId: id, stateScope, jurisdiction, kind: 'onboard',
-        proposed: { name, externalIds, ticketing: notRequested() }, before: null, baseVersion: 0,
+        proposed: { name, externalIds, ...(profile ? { profile } : {}), ticketing: notRequested() }, before: null, baseVersion: 0,
         proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), reason, status: 'pending',
       };
       const audit = event(op, 'allowed', onboardPlace, change.id, { templeName: redactText(name), externalIds: externalIds.map(e => e.scheme + ':' + e.value),

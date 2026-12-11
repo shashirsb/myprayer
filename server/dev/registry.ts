@@ -64,7 +64,7 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
         const seq = (counters.get(change.stateScope) ?? 0) + 1;
         counters.set(change.stateScope, seq);
         temples.set(change.templeId, { id: change.templeId, registryCode: registryCodeFor(change.stateScope, seq), externalIds: copy(change.proposed.externalIds ?? []),
-          name: change.proposed.name!, jurisdiction: change.jurisdiction, stateScope: change.stateScope, status: 'active',
+          ...change.proposed.profile, name: change.proposed.name!, jurisdiction: change.jurisdiction, stateScope: change.stateScope, status: 'active',
           ticketing: copy(change.proposed.ticketing), version: 1, createdAt: at, updatedAt: at, origin: 'onboarding', lastChangeId: change.id });
       } else {
         temples.set(change.templeId, { ...temple!, ...(officer ? { [field]: officer.personId } : {}), ticketing: copy(change.proposed.ticketing), version: temple!.version + 1, updatedAt: at, lastChangeId: change.id });
