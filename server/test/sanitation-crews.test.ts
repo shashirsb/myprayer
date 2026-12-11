@@ -14,7 +14,8 @@ test('engagements: drafted by the officer, decided by a different approver; crew
     areas: [a1.id], ratePerRoundMinor: 25000, validFrom: '2027-01-09', validTo: '2027-03-01', reason: 'Synthetic engagement' }), 201)).contract;
   assert.equal(draft.status, 'pending');
   // Not assignable while pending.
-  assert.equal((await x.schedule(a1.id, { assignee: await x.crewPick() })).json().error, 'engagement_not_active');
+  assert.ok(!(await x.choices(x.supervisor.a)).crew.some(c => c.personId === demoCrewOne));
+  assert.equal((await x.schedule(a1.id, { assignee: demoCrewOne + '|works-contractor@temple-a' })).json().error, 'engagement_not_active');
   // The drafter cannot decide; a clerk cannot decide; the approver can; deciding twice is refused.
   assert.equal((await h.request('/v1/sanitation/contracts/decide', x.selfApprover, { contract: draft.id, decision: 'approve', note: 'Own engagement (synthetic)' })).json().error, 'self_review_refused');
   assert.equal((await h.request('/v1/sanitation/contracts/decide', x.cleaner.a, { contract: draft.id, decision: 'approve', note: 'Not allowed (synthetic)' })).status, 403);
