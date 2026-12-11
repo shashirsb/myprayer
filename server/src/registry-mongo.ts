@@ -1,3 +1,5 @@
+import type { Account } from './access.ts';
+import { officerAssignment } from './registry.ts';
 import { MongoServerError } from 'mongodb';
 import type { ClientSession, Db } from 'mongodb';
 import { EvidenceContention, retryContended, transactionGate } from './evidence-mongo.ts';
@@ -19,6 +21,8 @@ class Abort<T> extends Error { result: T; constructor(result: T) { super('abort'
 export async function mongoRegistry(db: Db, evidence: Evidence): Promise<RegistryStore & { backfill(at?: Date): Promise<string[]>; migrate(at?: Date): Promise<string[]> }> {
   const temples = db.collection<TempleRecord>('temple_registry');
   const changes = db.collection<RegistryChange>('temple_registry_changes');
+  const accounts = db.collection<Account>('staff_accounts');
+  const incumbent = (institution: string, role = 'executive-officer') => ({ enabled: true, assignments: { $elemMatch: { institution, role, revoked: { $ne: true } } } });
   const counters = db.collection<{ _id: string; seq: number }>('temple_registry_counters');
   await Promise.all([
     temples.createIndex({ id: 1 }, { unique: true, name: 'stable_temple_id' }),
@@ -54,6 +58,8 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
   };
 
   return {
+    eligibleOfficer: async (personId, institution, role) => !!await accounts.countDocuments({ personId, enabled: true }, { limit: 1 }) &&
+      !await accounts.countDocuments(incumbent(institution, role), { limit: 1 }),
     temple: id => temples.findOne({ id }, hidden),
     byCode: code => temples.findOne({ registryCode: code }, hidden),
     list: scope => temples.find(scoped(scope), hidden).sort({ name: 1, id: 1 }).limit(500).toArray(),
@@ -89,6 +95,16 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
               ticketing: change.proposed.ticketing, version: 1, createdAt: at, updatedAt: at, origin: 'onboarding', lastChangeId: change.id,
             };
             await temples.insertOne(record, { session, forceServerObjectId: true });
+          } else if (change.kind === 'officer' || change.kind === 'administrator') {
+            const administrator = change.kind === 'administrator';
+            const field = administrator ? 'tariffAdministrator' : 'firstOfficer';
+            const personId = change.proposed.nominee;
+            if (!personId || await accounts.countDocuments(incumbent(change.templeId, administrator ? 'appointed-administrator' : 'executive-officer'), { session, limit: 1 })) throw new Abort('stale' as const);
+            const updated = await temples.updateOne({ id: change.templeId, version: change.baseVersion, [field]: { $exists: false } },
+              { $set: { [field]: personId, updatedAt: at, lastChangeId: change.id }, $inc: { version: 1 } }, { session });
+            if (!updated.modifiedCount) throw new Abort('stale' as const);
+            const granted = await accounts.updateOne({ personId, enabled: true }, { $push: { assignments: officerAssignment(change, at) } }, { session });
+            if (!granted.modifiedCount) throw new Abort('stale' as const);
           } else {
             const filter = { id: change.templeId, version: change.baseVersion, ...(change.kind === 'activation' ? { 'ticketing.state': 'awaiting_approval' as const } : {}) };
             const applied = await temples.updateOne(filter,

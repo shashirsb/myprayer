@@ -117,7 +117,22 @@ document.addEventListener('click', async event => {
         if (!response.ok) throw Object.assign(new Error(result.error ?? 'upload_failed'), { code: result.error });
         p.progress.textContent = result.replayed ? 'This photo is already attached.' : 'Photo attached.';
         reset(box);
-        location.reload();
+        const sectionSelector = box.dataset.uploadUrl.startsWith('/v1/sanitation/evidence?') ? 'section.receipt-image' : '[data-repair-photos]';
+        const photoSection = box.closest(sectionSelector);
+        if (!photoSection) { location.reload(); return; }
+        // Keep the worker's draft and condition selection while refreshing the saved thumbnails.
+        try {
+          const page = await fetch(location.href, { credentials: 'same-origin', cache: 'no-store' });
+          if (!page.ok) throw new Error('refresh_failed');
+          const documentCopy = new DOMParser().parseFromString(await page.text(), 'text/html');
+          const updated = Array.from(documentCopy.querySelectorAll(sectionSelector)).find(section =>
+            section.querySelector('[data-upload-url]')?.dataset.uploadUrl === box.dataset.uploadUrl);
+          if (!updated) throw new Error('order_changed');
+          photoSection.replaceWith(updated);
+          updated.querySelector('[data-image-camera]')?.focus();
+        } catch {
+          p.progress.textContent = 'Photo saved. The preview could not be refreshed. You can continue recording this step.';
+        }
       } catch (error) {
         // The paid order and the preview stay as they are: the cashier can retry, retake or choose another image.
         p.progress.textContent = '';

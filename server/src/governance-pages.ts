@@ -198,11 +198,15 @@ function shiftDrawer(s: StaffView['shifts'][number], v: StaffView, name: string)
   const assigned = table({ caption: 'Assigned workers', head: ['Worker', 'Attendance'], attrs: 'data-shift-assigned', rows: s.assigned.map(a => {
     const w = workerOf(a.workerId), rec = v.attendance.find(t => t.shiftId === s.id && t.workerId === a.workerId);
     const act = rec ? `${status(rec.status)} ${rec.minutes} min${rec.corrections.length ? ` (${rec.corrections.length} correction${rec.corrections.length > 1 ? 's' : ''})` : ''}` +
-      (v.can.roster && !rec.exportId ? form('/v1/staffing/attendance/correct', 'staffing-attendance-correct', hidden('attendance', rec.id) + select('status', 'Corrected status', [['present', 'Present'], ['late', 'Late'], ['absent', 'Absent'], ['excused', 'Excused']]) + input('minutes', 'Minutes', 'inputmode="numeric"').replace(' required', '') + input('reason', 'Reason for the correction', 'required minlength="10"'), 'Correct', true) : '')
+      (v.can.roster && !rec.exportId ? form('/v1/staffing/attendance/correct', 'staffing-attendance-correct', hidden('attendance', rec.id) + select('status', 'Corrected status', [['present', 'Present'], ['late', 'Late'], ['absent', 'Absent'], ['excused', 'Excused']], rec.status) + input('minutes', 'Minutes (late only)', `inputmode="numeric" value="${rec.status === 'late' ? rec.minutes : ''}"`) + input('reason', 'Reason for the correction', 'required minlength="10"'), 'Correct', true) : '')
       : s.status === 'published' && v.can.roster ? form('/v1/staffing/attendance', 'staffing-attendance', k('att') + hidden('shift', s.id) + hidden('worker', a.workerId) + select('status', 'Status', [['present', 'Present'], ['late', 'Late'], ['absent', 'Absent'], ['excused', 'Excused']]) + input('minutes', 'Minutes (late only)', 'inputmode="numeric"').replace(' required', ''), 'Record') : '—';
     return [e(w ? `${w.code} ${w.name}` : a.workerId), act];
   }), empty: 'Nobody assigned yet.' });
-  const assign = v.can.roster && s.status !== 'cancelled' ? section('Assign a worker', form('/v1/staffing/shifts/assign', 'staffing-assign', hidden('shift', s.id) + select('worker', 'Worker', v.workers.filter(w => w.status === 'active' && !s.assigned.some(a => a.workerId === w.id)).map(w => [w.id, `${w.code} ${w.name} (${w.category})`] as [string, string])), 'Assign')) : '';
+  const availableWorkers = v.workers.filter(w => w.status === 'active' && !s.assigned.some(a => a.workerId === w.id));
+  const assign = v.can.roster && s.status !== 'cancelled' && s.assigned.length < s.capacity && availableWorkers.length > 0
+    ? section('Assign a worker', form('/v1/staffing/shifts/assign', 'staffing-assign', hidden('shift', s.id) +
+      select('worker', 'Worker', availableWorkers.map(w => [w.id, `${w.code} ${w.name} (${w.category})`] as [string, string])), 'Assign'))
+    : '';
   const publish = v.can.roster && s.status === 'draft' ? form('/v1/staffing/shifts/publish', 'staffing-publish', hidden('shift', s.id), 'Publish the shift', true) : '';
   return panel('drawer-title', s.number, name, staffingUrl, `${kvs([['When', `${e(s.date)} ${e(s.start)}–${e(s.end)} (${s.hours} h)`], ['Post', e(s.post)], ['Status', status(s.status)], ['Induction', s.needsInduction ? 'Volunteers need a valid induction' : 'Not required']])}${assigned}${assign}${publish}`);
 }

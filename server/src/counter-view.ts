@@ -40,12 +40,12 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
     caption: 'Active holds of this temple', attrs: 'data-counter-holds',
     head: ['Hold', 'Offering and slot', 'Places', 'Total', 'Expires (IST)', 'Release'], numeric: [2, 3],
     rows: board.holds.map(h => [
-      `<a href="/temple/counter/holds/${encodeURIComponent(h.id)}" data-hold="${escapeHtml(h.id)}">${escapeHtml(h.id.slice(0, 8))}</a>`,
+      `<a href="/temple/counter/holds/${encodeURIComponent(h.id)}" data-hold="${escapeHtml(h.id)}">${escapeHtml(h.id)}</a>`,
       `${escapeHtml(h.name)}${photoChip(h.imageRequired)}<br><span class="muted">${escapeHtml(h.slot.date)} ${escapeHtml(h.slot.start)}–${escapeHtml(h.slot.end)}</span>`,
       String(h.quantity), money(h.totalMinor),
       h.expired ? chip('Expired, places return at the next sweep', 'warn') : escapeHtml(istTime(h.expiresAt)),
       canRelease && !h.expired ? `<form class="inline-form" data-drawer-form data-form="hold-release" action="/v1/ticketing/holds/release" method="post">` +
-        `<input type="hidden" name="hold" value="${escapeHtml(h.id)}"><label><span class="sr-only">Reason for releasing hold ${escapeHtml(h.id.slice(0, 8))}</span>` +
+        `<input type="hidden" name="hold" value="${escapeHtml(h.id)}"><label><span class="sr-only">Reason for releasing hold ${escapeHtml(h.id)}</span>` +
         `<input name="reason" required maxlength="250" placeholder="Reason" autocomplete="off"></label><button type="submit">Release</button><p role="alert" data-form-error></p></form>` : '',
     ]),
     empty: 'No active holds.',

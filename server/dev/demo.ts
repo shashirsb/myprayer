@@ -16,7 +16,7 @@ import type { OversightStore, TempleSummary } from '../src/oversight.ts';
 import { developmentAssignments } from '../src/roles.ts';
 import type { Assignment } from '../src/roles.ts';
 import { demoRefusals } from './guard.ts';
-import { assignmentFor, buildRoster, temples } from './roster.ts';
+import { assignmentFor as rosterAssignment, buildRoster, temples } from './roster.ts';
 import { makeTicketing } from '../src/ticketing.ts';
 import { memoryTicketing } from './ticketing.ts';
 import { makeRegistry, ticketingRefusal } from '../src/registry.ts';
@@ -194,9 +194,9 @@ export const outsiderEngagementCode = 'SYN-CREW-9';
 export const outsiderVendorRef = 'SYN-VND-OTHER';
 export { demoAssignments, demoTemples };
 
-function demoAssignments(): Assignment[] {
+function demoAssignments(now = Date.now()): Assignment[] {
   const template = Object.fromEntries(developmentAssignments('x', 'y').map(item => [item.role, item.permissions]));
-  const validFrom = new Date(Date.now() - 60000);
+  const validFrom = new Date(now - 60000);
   const make = (id: string, role: string, scope: Partial<Assignment>, permissions = template[role]): Assignment =>
     ({ id, role, institution: 'kabbalamma-demo', validFrom, permissions, ...scope });
   return [
@@ -228,7 +228,9 @@ function requireLocal(env: Record<string, string | undefined>) {
 }
 // The demo's synthetic people and fixtures, shared by the in-memory demo and the local Docker stack (dev/local-stack.ts).
 export function demoPersonas(env: Record<string, string | undefined>, clock: () => Date = () => new Date()) {
-  const account: Account = { id: 'demo-account', personId: demoPerson, enabled: true, developmentTester: true, enrollment: 'demo-enrollment', assignments: syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments() };
+  const now = clock().getTime();
+  const assignmentFor = (role: string, place: Parameters<typeof rosterAssignment>[1]) => rosterAssignment(role, place, now);
+  const account: Account = { id: 'demo-account', personId: demoPerson, enabled: true, developmentTester: true, enrollment: 'demo-enrollment', assignments: syntheticRoster(env) ? buildRoster(now).superUser.assignments : demoAssignments(now) };
   const approvalPlaces = syntheticRoster(env) ? temples.slice(0, 2) : demoTemples.slice(0, 2);
   const approver: Account = {
     id: demoApprover, personId: demoApprover, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
@@ -268,10 +270,10 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
   // Counter personas for printing refusals: the same temple's cashier role at counter 02 (has a printer), 03 (no printer) and 99 (no such
   // counter). The synthetic roster's cashier works at counter 01; the demo roster's at counter-demo-01.
   const cashierAt = (base: Assignment | undefined, station: string, suffix: string): Assignment[] => base ? [{ ...base, id: base.id + '@' + suffix, station }] : [];
-  const firstCashier = (syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments()).find(a => a.role === 'cashier');
+  const firstCashier = (syntheticRoster(env) ? buildRoster(now).superUser.assignments : demoAssignments(now)).find(a => a.role === 'cashier');
   const prefix = syntheticRoster(env) ? 'syn-counter-' : 'counter-demo-';
-  const firstGate = (syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments()).find(a => a.role === 'gate-verifier');
-  const firstSupervisor = (syntheticRoster(env) ? buildRoster().superUser.assignments : demoAssignments()).find(a => a.role === 'ticketing-supervisor') ?? (syntheticRoster(env) ? undefined : assignmentFor('ticketing-supervisor', approvalPlaces[0]));
+  const firstGate = (syntheticRoster(env) ? buildRoster(now).superUser.assignments : demoAssignments(now)).find(a => a.role === 'gate-verifier');
+  const firstSupervisor = (syntheticRoster(env) ? buildRoster(now).superUser.assignments : demoAssignments(now)).find(a => a.role === 'ticketing-supervisor') ?? (syntheticRoster(env) ? undefined : assignmentFor('ticketing-supervisor', approvalPlaces[0]));
   const secondCounter: Account = {
     id: demoSecondCounter, personId: demoSecondCounter, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: [...cashierAt(firstCashier, prefix + '02', 'counter-02'), ...cashierAt(firstCashier, prefix + '03', 'counter-03'), ...cashierAt(firstCashier, prefix + '99', 'counter-99'),
@@ -299,7 +301,7 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
   // Contracted workers: linked to a vendor, an active roster entry and the sponsoring temple; each assignment is bound to its contract's work.
   const contractor = (id: string, vendor: string, work: string): Account => ({ id, personId: id, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: approvalPlaces.map(place => ({ ...assignmentFor('works-contractor', place), workOrderId: work + '@' + place.institution.replace('syn-', ''),
-      contract: { vendor, rosterRef: 'SYN-ROSTER-' + work.toUpperCase(), sponsorInstitution: place.institution, endsOn: new Date(Date.now() + 365 * 86_400_000), rosterActive: true, duties: ['repair and maintenance of temple assets'] } })) });
+      contract: { vendor, rosterRef: 'SYN-ROSTER-' + work.toUpperCase(), sponsorInstitution: place.institution, endsOn: new Date(now + 365 * 86_400_000), rosterActive: true, duties: ['repair and maintenance of temple assets'] } })) });
   const helpdesk = persona(demoHelpdesk, 'helpdesk-operator');
   const secondHelpdesk = persona(demoSecondHelpdesk, 'helpdesk-operator');
   const grievanceOfficer = persona(demoGrievanceOfficer, 'grievance-officer');
@@ -326,7 +328,7 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
   // Contract crew (SN-13): a works-contractor assignment bound to its engagement code (the work order), linked to its vendor and an active roster entry.
   const crewMember = (id: string, vendor: string, code: string): Account => ({ id, personId: id, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: approvalPlaces.map(place => ({ ...assignmentFor('works-contractor', place), workOrderId: code,
-      contract: { vendor, rosterRef: 'SYN-ROSTER-' + code, sponsorInstitution: place.institution, endsOn: new Date(Date.now() + 365 * 86_400_000), rosterActive: true, duties: ['cleaning rounds under the engagement'] } })) });
+      contract: { vendor, rosterRef: 'SYN-ROSTER-' + code, sponsorInstitution: place.institution, endsOn: new Date(now + 365 * 86_400_000), rosterActive: true, duties: ['cleaning rounds under the engagement'] } })) });
   const crewOne = crewMember(demoCrewOne, crewVendorRef, crewEngagementCode);
   const crewTwo = crewMember(demoCrewTwo, crewVendorRef, crewEngagementCode);
   const crewOutsider = crewMember(demoCrewOutsider, outsiderVendorRef, outsiderEngagementCode);
@@ -350,14 +352,14 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
     ...demoTenderSanctioners.map((id, i) => tenderAccount(id, perCode('procurement-sanctioner', (a, code) => ({ ...a, caseId: code,
       authority: (a.authority ?? []).map(x => ({ ...x, maximumAmountMinor: i < 2 ? 100_000_000_000 : 1_000_000 })) })))),
     ...demoTenderVendorStaff.map((id, i) => tenderAccount(id, perCode('works-contractor', (a, code) => ({ ...a, workOrderId: code,
-      contract: { vendor: tenderVendorRefs[i]!, rosterRef: 'SYN-ROSTER-' + tenderVendorRefs[i], sponsorInstitution: a.institution, endsOn: new Date(Date.now() + 365 * 86_400_000), rosterActive: true, duties: ['works under the contract'] } }))))];
+      contract: { vendor: tenderVendorRefs[i]!, rosterRef: 'SYN-ROSTER-' + tenderVendorRefs[i], sponsorInstitution: a.institution, endsOn: new Date(now + 365 * 86_400_000), rosterActive: true, duties: ['works under the contract'] } }))))];
   const visitingPriest: Account = { id: demoVisitingPriest, personId: demoVisitingPriest, enabled: true, synthetic: true, enrollment: 'demo-enrollment',
     assignments: [{ ...assignmentFor('ritual-worker', approvalPlaces[0]), validUntil: new Date(clock().getTime() + 3 * 86_400_000) }] };
   const accounts = new Map([[institutionSupervisor.id, institutionSupervisor], [accessAdmin.id, accessAdmin], [templeSponsor.id, templeSponsor], [grantApprover.id, grantApprover], [assetCustodian.id, assetCustodian], [assetValuer.id, assetValuer], [secondCustodian.id, secondCustodian], [accommodationSupervisor.id, accommodationSupervisor], [maintenanceSupervisor.id, maintenanceSupervisor], [worksCertifier.id, worksCertifier], [firstContractor.id, firstContractor], [secondContractor.id, secondContractor], [helpdesk.id, helpdesk], [secondHelpdesk.id, secondHelpdesk], [grievanceOfficer.id, grievanceOfficer], [secondGrievanceOfficer.id, secondGrievanceOfficer], [priest.id, priest], [secondPriest.id, secondPriest], [visitingPriest.id, visitingPriest], [sanitationSupervisor.id, sanitationSupervisor], [sanitationInspector.id, sanitationInspector], [cleaner.id, cleaner], [secondCleaner.id, secondCleaner], [festivalControl.id, festivalControl], [marshal.id, marshal], [secondMarshal.id, secondMarshal], [volunteer.id, volunteer], [secondVolunteer.id, secondVolunteer], [crewOne.id, crewOne], [crewTwo.id, crewTwo], [crewOutsider.id, crewOutsider], [sanitationAccountant.id, sanitationAccountant], [account.id, account], [approver.id, approver], [ticketingSupervisor.id, ticketingSupervisor], [secondCounter.id, secondCounter], [financeApprover.id, financeApprover], [registryOperator.id, registryOperator], [registryApprover.id, registryApprover],
     [cataloguePublisher.id, cataloguePublisher], [catalogueReviewer.id, catalogueReviewer], ...governanceAccounts.map(a => [a.id, a] as [string, Account]), ...amenityAccounts.map(a => [a.id, a] as [string, Account]), ...tenderAccounts.map(a => [a.id, a] as [string, Account])]);
-  const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster().temples.map(t => t.institution).concat(temples.map(t => t.institution)))
+  const deviceFixture = syntheticRoster(env) ? syntheticDevices(buildRoster(now).temples.map(t => t.institution).concat(temples.map(t => t.institution)))
     : syntheticDevices(demoTemples.map(t => t.institution), 'counter-demo-', 'printer-demo-');
-  const oversightTemples: TempleSummary[] = syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples;
+  const oversightTemples: TempleSummary[] = syntheticRoster(env) ? buildRoster(now).temples as TempleSummary[] : demoTemples;
   const extraLogins = [demoInstitutionSupervisor, demoApprover, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoSecondHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoFestivalControl, demoMarshal, demoSecondMarshal, demoVolunteer, demoSecondVolunteer, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins, ...amenityLogins, ...tenderLogins];
   return { account, accounts, extraLogins, deviceFixture, oversightTemples };
 }
@@ -409,7 +411,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const access = makeAccess(store, providers, true, clock, evidence, {
     fullAuth: true, devShortcut: true, ...(env.MYPRAYER_IDLE_SECONDS ? { idleSeconds: Number(env.MYPRAYER_IDLE_SECONDS), touchSeconds: 1 } : {}),
   });
-  const registryStore = memoryRegistry(evidence, fixtureTemples(clock().toISOString()));
+  const registryStore = memoryRegistry(evidence, fixtureTemples(clock().toISOString()), accounts);
   const registry = makeRegistry(registryStore, access, clock);
   const moduleOpen = (institution: string, kind: string) => !ticketingRefusal(registryStore.temples.get(institution) ?? null, kind);
   const ticketingStore = memoryTicketing(evidence, moduleOpen, registryStore.serial);

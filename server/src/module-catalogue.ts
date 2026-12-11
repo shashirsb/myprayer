@@ -159,7 +159,7 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
     if (!['registry.propose', 'registry.approve', 'oversight.state.read', 'oversight.jurisdiction.read'].some(p => core.decide(op, p, ministry(t), readAs(op)))) return refuse(op, 'permission_denied', 403, own(t), t.id);
     return { temple: t, as: 'ministry' as const };
   }
-  async function entryFor(t: TempleRecord, module: HospitalityModule, s: RegistrySettings, today: string) {
+  async function entryFor(t: TempleRecord, module: HospitalityModule, s: RegistrySettings, today: string, reviewer?: Operation) {
     const meta = moduleMeta[module], state = await stateOf(store, t, module);
     const edges = recommendedDependencies.map(e => [...e.split('>'), s.dependencies.includes(e)] as [string, string, boolean]);
     const deps = [];
@@ -174,7 +174,7 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
     const held = await commitments(store, t.id, module, today);
     const next = transitions[state] ?? [];
     return { module, label: meta.label, does: meta.does, state, next, dependencies: deps, dependents, setup, rules: { family: meta.family ?? null, total: rules.length, decided: rules.filter(r => r.approved && !r.approved.synthetic).length, ready: rulesReady },
-      pendingChange: pending ? { id: pending.id, from: pending.from, to: pending.to, proposedAt: pending.proposedAt } : null, commitments: held.length,
+      pendingChange: pending ? { id: pending.id, from: pending.from, to: pending.to, proposedAt: pending.proposedAt, canDecide: !!reviewer && pending.proposedBy !== reviewer.actor.personId && !!core.decide(reviewer, 'registry.approve', ministry(t), { initiatorPersonId: pending.proposedBy, amountMinor: 0 }) } : null, commitments: held.length,
       preview: { activate: next.includes('active') ? { blockedBy: deps.filter(d => d.enforced && d.state !== 'active').map(d => d.module), recommended: deps.filter(d => !d.enforced && d.state !== 'active').map(d => d.module), productionBlockedByRules: !rulesReady && !!meta.family } : null,
         suspend: next.includes('suspended') ? { blockedBy: dependents.filter(d => d.enforced && d.state === 'active').map(d => d.module), commitments: held.length } : null,
         retire: next.includes('retired') ? { blockedBy: dependents.filter(d => d.enforced && d.state === 'active').map(d => d.module), commitments: held.length, refusedForCommitments: !s.retireWithFutureCommitments && held.length > 0 } : null } };
@@ -187,7 +187,7 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
       const v = await viewerTemple(op, templeId);
       const t = v.temple, rg = await settingsOf(t), s = rg.settings as RegistrySettings, today = istDay(op.at);
       const modules = [];
-      for (const m of hospitalityModules) modules.push(await entryFor(t, m, s, today));
+      for (const m of hospitalityModules) modules.push(await entryFor(t, m, s, today, v.as === 'ministry' ? op : undefined));
       const requests = (await store.find('moduleRequests', { institution: t.id }, 500)).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).map(reqView);
       const impacts = (await store.find('moduleImpacts', { institution: t.id }, 500)).sort((a, b) => b.at.localeCompare(a.at));
       await store.record(event(op, 'allowed', own(t), t.id, { viewer: v.as, modules: modules.length, requests: requests.filter(r => r.status === 'requested').length }));

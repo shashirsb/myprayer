@@ -13,8 +13,6 @@ export const temples = [
   { institution: 'syn-temple-b', jurisdiction: 'syn-dist-1', name: 'Synthetic Temple B' },
   { institution: 'syn-temple-c', jurisdiction: 'syn-dist-2', name: 'Synthetic Temple C' },
 ] as const;
-const validFrom = () => new Date(Date.now() - 24 * 3600 * 1000);
-const farFuture = () => new Date(Date.now() + 5 * 365 * 24 * 3600 * 1000);
 
 // Roles that start the action another role approves; used to give each approver a distinct requester persona.
 const requesterRole: Record<string, string> = {
@@ -36,17 +34,17 @@ export function placesFor(role: string): Place[] {
   return temples.map(({ institution, jurisdiction }) => ({ institution, jurisdiction }));
 }
 
-export function assignmentFor(role: string, place: Place): Assignment {
+export function assignmentFor(role: string, place: Place, now = Date.now()): Assignment {
   const permissions = [...roleTemplate(role)];
   const suffix = place.institution.replace('syn-', '') + (place.jurisdiction && place.institution === state ? '@' + place.jurisdiction.replace('syn-', '') : '');
   return {
-    id: role + '@' + suffix, role, ...place, permissions, validFrom: validFrom(),
+    id: role + '@' + suffix, role, ...place, permissions, validFrom: new Date(now - 86_400_000),
     ...(permissions.some(needsStation) ? { station: 'syn-counter-01' } : {}),
     ...(needsWorkOrder(role) ? { workOrderId: 'syn-wo-1' } : {}),
     ...(permissions.some(needsCase) ? { caseId: 'syn-case-1' } : {}),
     // Synthetic authority instruments for approval permissions (fictitious references, bounded amounts).
     ...(permissions.some(isAuthorityPermission) ? { authority: permissions.filter(isAuthorityPermission).map(permission => ({
-      reference: 'SYN-AUTH-' + role + '-' + permission, permission, validFrom: validFrom(), validUntil: farFuture(), maximumAmountMinor: 5_000_000,
+      reference: 'SYN-AUTH-' + role + '-' + permission, permission, validFrom: new Date(now - 86_400_000), validUntil: new Date(now + 5 * 365 * 86_400_000), maximumAmountMinor: 5_000_000,
     })) } : {}),
   };
 }
@@ -56,21 +54,21 @@ const account = (id: string, assignments: Assignment[]): Persona['account'] => (
   id, personId: id, enabled: true, enrollment: null, synthetic: true, fixtureId, assignments,
 });
 
-export function buildRoster(): { personas: Persona[]; superUser: Account & { synthetic: true; developmentTester: true; fixtureId: string }; temples: (TempleSummary & { synthetic: true; fixtureId: string })[] } {
+export function buildRoster(now = Date.now()): { personas: Persona[]; superUser: Account & { synthetic: true; developmentTester: true; fixtureId: string }; temples: (TempleSummary & { synthetic: true; fixtureId: string })[] } {
   const personas: Persona[] = [];
   for (const role of allRoles()) {
     const place = placesFor(role)[0];
     const id = 'syn-' + role;
-    personas.push({ account: account(id, [assignmentFor(role, place)]), login: id, kind: 'role', role });
+    personas.push({ account: account(id, [assignmentFor(role, place, now)]), login: id, kind: 'role', role });
     if (role in requesterRole && roleTemplate(role).some(isAuthorityPermission)) {
       // Distinct person who starts the action the approver decides; holds the initiating role at the same place.
       const rid = 'syn-' + role + '-requester';
-      personas.push({ account: account(rid, [assignmentFor(requesterRole[role], place)]), login: rid, kind: 'requester', role: requesterRole[role], forRole: role });
+      personas.push({ account: account(rid, [assignmentFor(requesterRole[role], place, now)]), login: rid, kind: 'requester', role: requesterRole[role], forRole: role });
     }
   }
   const superUser = {
     id: superAccountId, personId: superAccountId, enabled: true, enrollment: null, developmentTester: true as const, synthetic: true as const, fixtureId,
-    assignments: allRoles().flatMap(role => placesFor(role).map(place => assignmentFor(role, place))),
+    assignments: allRoles().flatMap(role => placesFor(role).map(place => assignmentFor(role, place, now))),
   };
   return {
     personas, superUser,

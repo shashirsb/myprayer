@@ -117,8 +117,20 @@ function spareDrawer(v: Overview, id: string) {
   if (!s) return null;
   const moves = table({ caption: 'Movements', head: ['Movement', 'Kind', 'Quantity', 'Work order'], numeric: [2], attrs: 'data-spare-moves',
     rows: v.spareMoves.filter(m => m.spareId === s.id).map(m => [`${e(m.number)}<br><small>${e(m.by)} · ${e(ist(m.at))}</small>`, e(m.type), String(m.quantity), e(m.workOrderNumber ?? '—')]), empty: 'No movements.' });
+  const orders = new Map<string, string>();
+  for (const asset of v.assets) {
+    if (asset.openWorkOrderId) orders.set(asset.openWorkOrderId, asset.number + ' · ' + asset.name);
+  }
+  for (const movement of v.spareMoves) {
+    if (movement.spareId === s.id && movement.workOrderId && movement.workOrderNumber) {
+      orders.set(movement.workOrderId, movement.workOrderNumber);
+    }
+  }
+  const orderField = input('workOrder', 'Work order (issue and return)', 'list="spare-work-orders" maxlength="40" spellcheck="false"') +
+    '<datalist id="spare-work-orders">' + [...orders].map(([id, label]) => `<option value="${e(id)}">${e(label)}</option>`).join('') + '</datalist>' +
+    '<p>Choose an open order by asset, or enter the order ID. For receipts, leave this blank.</p>';
   const move = v.can.custody ? form('/v1/assets/spares/move', 'spare-move', hidden('spare', s.id) + hidden('requestKey', key('spm')) + select('type', 'Movement', [['receipt', 'Receipt into stock'], ['issue', 'Issue to a work order'], ['return', 'Return from a work order']]) +
-    input('quantity', 'Quantity', 'required inputmode="numeric"') + input('workOrder', 'Work order ID (issue and return)', 'maxlength="40" spellcheck="false"') + input('supplierRef', 'Supplier reference (receipt, optional)', 'maxlength="64"') +
+    input('quantity', 'Quantity', 'required inputmode="numeric"') + orderField + input('supplierRef', 'Supplier reference (receipt, optional)', 'maxlength="64"') +
     '<p class="consequence">Spares go only to an assigned open work order, and never by the person it is assigned to.</p>', 'Record movement') : '';
   return drawer({ id: 'spare-title', title: s.code, subtitle: `${s.name} · ${s.onHand} ${s.unit} on hand`, close: lifecycleUrl, body: moves + move });
 }

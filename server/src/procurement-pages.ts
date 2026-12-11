@@ -228,16 +228,18 @@ function rateContractsDrawer(v: Market) {
     input('validFrom', 'Valid from', 'required type="date"') + input('validTo', 'Valid to', 'required type="date"') + textarea('ceilings', 'Quantity ceilings, one per line as CODE=quantity', 'rows="3"'), 'Draft rate contract')) : '';
   const drafts = v.rateContracts.filter(r => r.status === 'draft');
   const execute = drafts.length ? section('Execute a rate contract (a sanctioner bound to the tender)', form('/v1/tenders/rate-contracts/execute', 'rate-contract-execute', select('rateContract', 'Rate contract', drafts.map(r => [r.id, `${r.number} · ${r.vendorName}`])) + reason, 'Execute')) : '';
-  return drawer({ id: 'rate-contracts-title', title: 'Rate contracts', subtitle: 'Validity at most PX-10 days (provisional)', close: tenderMarketBoardUrl, body: (create + execute) || '<p>Nothing to do for you here.</p>' });
+  return drawer({ id: 'rate-contracts-title', title: 'Rate contracts', subtitle: `Maximum validity: ${v.rateContractMaxDays} days (PX-10)`, close: tenderMarketBoardUrl, body: (create + execute) || (v.can.draft ? '<p>Award a tender before drafting a rate contract.</p>' : '<p>No rate contracts are awaiting action here.</p>') });
 }
 function concessionsDrawer(v: Market) {
   const create = v.can.draft ? section('Let a concession by forward auction', form('/v1/tenders/concessions', 'concession-create', hidden('requestKey', key('con')) + input('code', 'Code', 'required maxlength="24"') + input('title', 'Title', 'required maxlength="120"') +
     input('space', 'Space', 'required maxlength="120"') + input('estateRef', 'Property reference (optional)', 'maxlength="40"') + input('reserveFee', 'Reserve fee per year (₹)', 'required inputmode="decimal"') + input('years', 'Years', 'required inputmode="numeric"') +
     input('closesDay', 'Bids close on', 'required type="date"') + input('closesTime', 'Bids close at (IST)', 'required type="time" value="18:00"'), 'Open concession')) : '';
   const open = v.concessions.filter(c => c.status === 'open');
-  const bid = open.length ? section('Bid (bidder\'s own staff)', form('/v1/tenders/concessions/bid', 'concession-bid', select('concession', 'Concession', open.map(c => [c.id, `${c.number} · ${c.title}`])) + input('fee', 'Yearly fee (₹)', 'required inputmode="decimal"'), 'Bid')) : '';
-  const award = open.length ? section('Award (a sanctioner bound to the concession)', form('/v1/tenders/concessions/award', 'concession-award', select('concession', 'Concession', open.map(c => [c.id, `${c.number} · ${c.bids.length} bid(s)`])) + reason, 'Award')) : '';
-  return drawer({ id: 'concessions-title', title: 'Concessions', subtitle: 'Minimum increment and term are PX-10 (provisional)', close: tenderMarketBoardUrl, body: (create + bid + award) || '<p>Nothing to do for you here.</p>' });
+  const eligibleBids = open.filter(c => c.canBid);
+  const eligibleAwards = open.filter(c => c.canAward);
+  const bid = eligibleBids.length ? section('Bid (bidder\'s own staff)', form('/v1/tenders/concessions/bid', 'concession-bid', select('concession', 'Concession', eligibleBids.map(c => [c.id, `${c.number} · ${c.title}`])) + input('fee', 'Yearly fee (₹)', 'required inputmode="decimal"'), 'Bid')) : '';
+  const award = eligibleAwards.length ? section('Award (a sanctioner bound to the concession)', form('/v1/tenders/concessions/award', 'concession-award', select('concession', 'Concession', eligibleAwards.map(c => [c.id, `${c.number} · ${c.bids.length} bid(s)`])) + reason, 'Award')) : '';
+  return drawer({ id: 'concessions-title', title: 'Concessions', subtitle: `Minimum bid increase: ${v.concessionMinIncrementPercent}%. Maximum concession term: ${v.concessionMaxYears} year(s) (PX-10).`, close: tenderMarketBoardUrl, body: (create + bid + award) || '<p>Nothing to do for you here.</p>' });
 }
 export async function tenderMarketTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
   const v = await h.tenderMarket.view(session);

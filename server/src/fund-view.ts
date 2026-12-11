@@ -194,7 +194,7 @@ export function openingDrawer(view: OpeningView, stepUp?: { fresh: boolean; veri
       `<label>Description <input name="finds.${i}.description" maxlength="160"></label><label>Quantity <input name="finds.${i}.quantity" inputmode="numeric" maxlength="4"></label>` +
       `<label>Weight (g, optional) <input name="finds.${i}.weightGrams" inputmode="decimal" maxlength="10"></label><label>Evidence reference <input name="finds.${i}.evidenceRef" maxlength="64"></label>`).join('')}</fieldset>`, 'Submit count for witnessing') : '';
   const lines = o.count ? Object.entries(o.count.lines).map(([k, n]) => { const d = denominations.find(x => x.key === k)!; return [e(d.label), String(n), rupees(n * d.paise)]; }) : [];
-  const countSummary = o.count ? `<h3>Count</h3>` + table({ caption: 'Count', head: ['Denomination', 'Pieces', 'Value'], rows: lines, numeric: [1, 2], empty: 'Empty box.' }) +
+  const countSummary = o.count ? `<h3>Count</h3>` + table({ caption: 'Count', head: ['Denomination', 'Pieces', 'Value'], rows: lines, numeric: [1, 2], empty: 'No cash denominations recorded.' }) +
     `<p data-count-total="${o.count.totalMinor}">Total cash: <strong>${rupees(o.count.totalMinor)}</strong> · counted ${e(ist(o.count.countedAt))}</p>` +
     (o.count.finds.length ? `<ul data-finds>${o.count.finds.map(f => `<li>${e(f.category.replaceAll('_', ' '))} · ${e(f.description)} · qty ${f.quantity}</li>`).join('')}</ul>` : '') : '';
   const purpose = 'hundi-witness:' + o.id;

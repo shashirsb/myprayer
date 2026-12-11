@@ -191,8 +191,8 @@ function checklistsDrawer(v: Overview) {
     textarea('items', `Items, one per line (up to ${v.settings.maxChecklistItems}); add "; critical" and/or "; photo"`, 'required rows="8"', 'Floor swept and mopped; photo\nNo standing water; critical\nWaste bins emptied') +
     input('reason', 'Reason', 'required minlength="5" maxlength="250"') +
     `<p class="consequence">${v.settings.checklistApproval ? 'A different person with policy approval power approves the version before rounds use it.' : 'Under SN-2 no independent approval is required: the version is in use at once.'} Items and checksum cannot change afterwards.</p>`, 'Submit version')) : '';
-  return drawer({ id: 'sanitation-checklists-title', title: 'Checklists', subtitle: `Versions · ${ruleChip(v.sources['SN-2'])}`, close: sanitationUrl,
-    body: table({ caption: 'Checklist versions', head: ['Version', 'Title', 'Items', 'Status', 'Drafted / decided'], attrs: 'data-checklist-list', rows, empty: 'No checklist yet.' }) + draft });
+  return drawer({ id: 'sanitation-checklists-title', title: 'Checklists', subtitle: 'Versions', close: sanitationUrl,
+    body: `<p>Checklist approval rule · ${ruleChip(v.sources['SN-2'])}</p>` + table({ caption: 'Checklist versions', head: ['Version', 'Title', 'Items', 'Status', 'Drafted / decided'], attrs: 'data-checklist-list', rows, empty: 'No checklist yet.' }) + draft });
 }
 function checklistDrawer(d: ChecklistDetail) {
   const c = d.checklist;
@@ -217,7 +217,7 @@ function scheduleDrawer(v: Overview, c: Choices, areaId: string | null) {
       input('date', 'First date', `required type="date" min="${e(v.today)}" max="${e(addDays(v.today, s.horizonDays))}" value="${e(v.today)}"`) +
       input('until', 'Until (inclusive; daily and weekly)', `type="date" min="${e(v.today)}" max="${e(addDays(v.today, s.horizonDays))}"`) +
       checks('weekdays', 'Weekdays (weekly only)', weekdayLabels) +
-      input('times', 'Start times (IST, comma separated, e.g. 06:00, 13:00)', `required pattern="\\s*\\d{2}:\\d{2}(\\s*,\\s*\\d{2}:\\d{2})*\\s*" value="06:00"`) +
+      input('times', `Start times (IST, every ${s.minuteStep} minutes from midnight, comma separated)`, `required pattern="\\s*\\d{2}:\\d{2}(\\s*,\\s*\\d{2}:\\d{2})*\\s*" value="06:00"`) +
       input('dueMinutes', `Due within minutes of the start (${s.minDueMinutes} to ${s.maxDueMinutes})`, `required inputmode="numeric" pattern="\\d{1,4}" value="${Math.max(s.minDueMinutes, 60)}"`) +
       optionalSelect('assignee', 'Cleaner', assignable(c), '', 'Assign later') +
       `<p class="consequence">Each round freezes the area's approved checklist version. At most ${s.maxRoundsPerSeries} rounds within ${s.horizonDays} days; one live round per area and start time. The cleaner is notified.</p>`, 'Schedule');
@@ -345,7 +345,12 @@ export async function sanitationTemplePage(sanitation: Sanitation, session: stri
     const panel = await sanitationOpsDrawer(ops, session, [b, c]);
     return panel ? { main: board, drawer: panel } : null;
   }
-  const v = await sanitation.overview(session, { from: query.get('from') ?? undefined });
+  const v = await sanitation.overview(session, { from: query.get('from') ?? undefined }).catch(error => {
+    if (error instanceof AccessError && error.status === 403 && error.message === 'crew_not_engaged') return null;
+    throw error;
+  });
+  if (!v) return { main: drawer({ id: 'page-title', title: 'Cleanliness and sanitation', subtitle: name, close: '/temple',
+    body: '<p>This assignment has no active sanitation contract. Choose an assignment with an active cleaning contract to view rounds.</p><p><a href="/staff/sign-in?manage">My assignment</a> · <a href="/temple">Temple workspace</a></p>' }) };
   const main = templePage(v, name);
   if (!b) return { main };
   const choices = () => sanitation.choices(session);

@@ -253,7 +253,13 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
     async payRefund(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'hospitality.accounts.refund.pay');
       const kind = body.kind === 'coupon' ? 'coupons' as const : 'bookings' as const;
-      const target = typeof body.target === 'string' && uuidPattern.test(body.target) ? await store.get(kind, body.target) : null;
+      const reference = typeof body.target === 'string' ? body.target.trim() : '';
+      let target = uuidPattern.test(reference) ? await store.get(kind, reference) : null;
+      if (!target && reference.includes('/') && reference.length <= 64) {
+        const { temple, place } = await ownTemple(op, [P.record]);
+        target = (await store.find(kind, { institution: temple.id, number: reference }, 1))[0] ?? null;
+        if (!target) return refuse(op, 'refund_reference_unknown', 404, place);
+      }
       const place = target ? core.placeOf(target) : null;
       await require(op, [P.record], place, typeof body.target === 'string' ? body.target.slice(0, 64) : undefined);
       const via = body.via === 'bank' ? 'bank' as const : 'cash' as const;

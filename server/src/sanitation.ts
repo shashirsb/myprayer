@@ -498,7 +498,12 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
       if (!chooser) return { cleaners: [], crew: [] as { personId: string; role: string; assignmentId: string; workOrderId: string; vendor: string }[], owners: [], rooms: [], assets: [] };
       const found = await people(temple, op.at);
       const [rooms, assets] = await Promise.all([store.find('rooms', { institution: temple.id }, 5000), store.find('assets', { institution: temple.id }, 20000)]);
-      return { cleaners: found.cleaners, crew: (await settingsOf(temple)).settings.crewsEnabled ? found.crew : [], owners: found.owners, rooms: rooms.map(r => ({ id: r.id, label: r.label, roomTypeName: r.roomTypeName, status: r.status, hold: !!r.sanitationHold })),
+      const contracts = found.crew.length && (await settingsOf(temple)).settings.crewsEnabled
+        ? await store.find('sanitationContracts', { institution: temple.id, status: 'active' }, 5000) : [];
+      const today = istDay(op.at);
+      const crew = found.crew.filter(member => contracts.some(contract => contract.code === member.workOrderId
+        && contract.vendorRef === member.vendor && contract.validTo >= today));
+      return { cleaners: found.cleaners, crew, owners: found.owners, rooms: rooms.map(r => ({ id: r.id, label: r.label, roomTypeName: r.roomTypeName, status: r.status, hold: !!r.sanitationHold })),
         assets: assets.map(a => ({ id: a.id, number: a.number, name: a.name, location: a.location, openWorkOrderId: a.openWorkOrderId ?? null })) };
     },
 

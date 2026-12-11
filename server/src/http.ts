@@ -12,7 +12,7 @@ import { staffPage } from './staff-view.ts';
 import type { makePolicies } from './policy.ts';
 import type { makePrintAgents } from './print-agent.ts';
 import { policiesPage, policiesUrl } from './policy-view.ts';
-import { changeUrl, entryUrl, ministryRegistryDrawer, templeSettingsDrawer, templeSettingsUrl } from './registry-drawer.ts';
+import { changeUrl, entryUrl, officerHandoffText, ministryRegistryDrawer, templeSettingsDrawer, templeSettingsUrl } from './registry-drawer.ts';
 import type { makeRegistry } from './registry.ts';
 import type { makeOfferings } from './offerings.ts';
 import type { makeSlots } from './slots.ts';
@@ -91,7 +91,7 @@ import { accommodationPage, accommodationSetupDrawer, accommodationUrl, bookingD
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, newBookingDrawer, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
 import { ticketingRefusal } from './registry.ts';
-import { definitionUrl, ministryCatalogueDrawer, ministryCatalogueUrl } from './catalogue-drawer.ts';
+import { definitionUrl, ministryCatalogueDrawer, ministryCatalogueUrl, offeringUrl } from './catalogue-drawer.ts';
 import type { makeTicketing } from './ticketing.ts';
 import { auditPack, auditPage, auditRead } from './audit.ts';
 import type { EvidenceLog } from './evidence.ts';
@@ -325,6 +325,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     main.options.subtitle = main.options.subtitle?.replace(t.active.institution, t.name);
     return templeShell(t.active, t.caps, t.name, current, main.options.title, main.page(), { drawer: side?.drawer() });
   }
+  // The laptop installer supplies this private file only for synthetic Lotus walkthroughs.
+  async function lotusFixturePassword() {
+    if (!access.devShortcut() || portalOrigin !== 'https://localhost:9443') return '';
+    return readFile('/tmp/myprayer-lotus-username-login', 'utf8').then(value => value.trimEnd(), () => '');
+  }
   const server = createServer(async (req, res) => {
     try {
       const path = req.url?.split('?')[0];
@@ -332,7 +337,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       const attempt = readCookie(req, attemptCookie);
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
-      if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
+      if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
       if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
@@ -522,10 +527,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return res.end(document);
       }
       if (req.method === 'GET' && funds?.certificates && /^\/temple\/donations\/certificates\/[^/]+\/print$/.test(path ?? '')) {
-        const printable = await funds.certificates.printable(session, decodeURIComponent(path!.split('/')[4]));
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
-          'content-security-policy': "default-src 'none'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
-        return res.end(certificatePrintPage(printable));
+        try {
+          const printable = await funds.certificates.printable(session, decodeURIComponent(path!.split('/')[4]));
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff',
+            'content-security-policy': "default-src 'none'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
+          return res.end(certificatePrintPage(printable));
+        } catch (error) {
+          if (!(error instanceof AccessError) || error.message !== 'certificate_not_issued') throw error;
+          return html(res, '<!doctype html><html lang="en"><meta charset="utf-8"><title>Certificate unavailable</title><main><h1>Certificate unavailable for printing</h1><p>Only an issued certificate can be printed. Open the certificate list to check its current status.</p><a href="/temple/donations/certificates">Back to certificates</a></main></html>', 409);
+        }
       }
       if (req.method === 'GET' && (path === '/temple' || path?.startsWith('/temple/'))) {
         const t = await templeFor(session);
@@ -913,10 +923,18 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const overview = await registry.overview(session);
           const view = b === 'onboard' && !c ? 'onboard' : null;
           if (b && b !== 'onboard' && !((b === 'temples' || b === 'changes') && c)) return notFound();
+          const temple = b === 'temples' ? await registry.temple(session, decodeURIComponent(c)) : undefined;
+          if (temple && query.get('download') === 'officer-handoff') {
+            const note = officerHandoffText(temple.temple);
+            if (!note) return notFound();
+            res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store',
+              'Content-Disposition': `attachment; filename="${encodeURIComponent(temple.temple.id)}-officer-handoff.txt"` });
+            return res.end(note);
+          }
           const rendered = ministryRegistryDrawer({
             permissions: active.permissions, view, temples: overview.temples, pending: overview.pending, jurisdictions: overview.jurisdictions,
             scopeLabel: overview.scope.stateScope + (overview.scope.jurisdiction ? ' · ' + overview.scope.jurisdiction : ''),
-            temple: b === 'temples' ? await registry.temple(session, decodeURIComponent(c)) : undefined,
+            temple,
             change: b === 'changes' ? await registry.pendingOnboarding(session, decodeURIComponent(c)) : undefined,
           });
           return rendered ? page(rendered) : notFound();
@@ -936,7 +954,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const chosen = definitionId ? definitions.find(x => x.id === definitionId) : undefined;
           if (definitionId && !chosen) return notFound();
           const rendered = ministryCatalogueDrawer({
-            permissions: active.permissions, view: b === 'publish' ? 'publish' : null, definitions, queue: reviewer ? await offerings.queue(session) : [],
+            permissions: active.permissions, view: b === 'publish' ? 'publish' : null, definitions, queue: reviewer ? await offerings.queue(session, b === 'offerings' ? decodeURIComponent(c) : undefined) : [],
             scopeLabel: active.institution + (active.jurisdiction ? ' · ' + active.jurisdiction : ''), offering: b === 'offerings' ? decodeURIComponent(c) : null,
             definition: chosen ? { definition: chosen, versions: await offerings.versions(chosen.id) } : undefined,
           });
@@ -1505,7 +1523,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/dev/sign-in': {
           if (!credentials || !access.devShortcut()) throw new AccessError(404, 'not_found');
           const body = await json(req);
-          const outcome = await access.devSession(() => credentials.password(field(body.login, 160), field(body.password, 256)));
+          const login = field(body.login, 160);
+          const fixture = login === 'tester' || /^syn-[a-z0-9-]+$/.test(login);
+          const supplied = typeof body.password === 'string' && body.password.length > 0;
+          const password = !supplied && fixture ? await lotusFixturePassword() : field(body.password, 256);
+          if (!password) throw new AccessError(401, 'password_required');
+          const outcome = await access.devSession(() => credentials.password(login, password));
           await access.logout(session, attempt);
           return respond(res, 200, { needsAssignment: outcome.needsAssignment }, [cookie(attemptCookie), cookie(staffCookie, outcome.session, sessionSeconds)]);
         }
@@ -1615,6 +1638,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const tariff = await (approval ? ticketing.approve(session, body) : ticketing.propose(session, body));
           return respond(res, approval ? 200 : 201, { tariff, drawerUrl: itemUrl(tariff.itemId) });
         }
+        case '/v1/registry/administrator':
+        case '/v1/registry/officer':
         case '/v1/registry/temples':
         case '/v1/registry/changes':
         case '/v1/registry/changes/approve':
@@ -1625,6 +1650,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/registry/module/submit': {
           if (!registry) throw new AccessError(404, 'not_found');
           const body = await json(req);
+          if (path === '/v1/registry/officer' || path === '/v1/registry/administrator') {
+            const result = await registry.nominateOfficer(session, body, path.endsWith('/administrator'));
+            return respond(res, 201, { ...result, drawerUrl: entryUrl(result.templeId) });
+          }
           if (path === '/v1/registry/temples') {
             const result = await registry.proposeOnboarding(session, body);
             return respond(res, 201, { ...result, drawerUrl: changeUrl(result.change) });
@@ -1739,7 +1768,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const acc = hospitality.accommodation, pr = hospitality.prasada;
           switch (path) {
             case '/v1/hospitality/module/propose': { const change = await acc.core.proposeModule(session, body); return respond(res, 201, { change, drawerUrl: isCapability(change.module) ? ministryInstitutionsUrl : change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : change.module === 'amenities' ? '/ministry/amenities' : change.module === 'heritage' ? '/ministry/heritage' : change.module === 'tenders' ? '/ministry/tenders' : change.module === 'oversight' ? '/ministry/oversight' : ministryHospitalityUrl }); }
-            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: isCapability(change.module) ? ministryInstitutionsUrl : change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : change.module === 'amenities' ? '/ministry/amenities' : change.module === 'heritage' ? '/ministry/heritage' : change.module === 'tenders' ? '/ministry/tenders' : change.module === 'oversight' ? '/ministry/oversight' : ministryHospitalityUrl }); }
+            case '/v1/hospitality/module/decide': { const change = await acc.core.decideModule(session, body); return respond(res, 200, { change, drawerUrl: body.returnTo === 'module-catalogue' ? '/ministry/modules?temple=' + encodeURIComponent(change.templeId) : isCapability(change.module) ? ministryInstitutionsUrl : change.module === 'grievances' ? ministryGrievancesUrl : change.module === 'sanitation' ? '/ministry/sanitation' : change.module === 'governance' ? '/ministry/governance' : change.module === 'festivals' ? ministryFestivalsUrl : change.module === 'amenities' ? '/ministry/amenities' : change.module === 'heritage' ? '/ministry/heritage' : change.module === 'tenders' ? '/ministry/tenders' : change.module === 'oversight' ? '/ministry/oversight' : ministryHospitalityUrl }); }
             case '/v1/hospitality/rates': { const rate = await acc.core.proposeRate(session, body); return respond(res, 201, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/hospitality/rates/decide': { const rate = await acc.core.decideRate(session, body); return respond(res, 200, { rate, drawerUrl: rate.module === 'accommodation' ? accommodationUrl : prasadaUrl }); }
             case '/v1/accommodation/facilities': return respond(res, 201, { facility: await acc.createFacility(session, body), drawerUrl: accommodationUrl + '/setup' });
@@ -2027,7 +2056,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             return respond(res, 200, { ...result, drawerUrl: itemUrl(result.item) });
           }
           const result = await offerings.decide(session, body);
-          return respond(res, 200, { ...result, drawerUrl: ministryCatalogueUrl });
+          return respond(res, 200, { ...result, drawerUrl: offeringUrl(result.item) });
         }
         case '/v1/access/check': {
           const body = await json(req);

@@ -8,7 +8,7 @@ import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
 import { redactText } from './evidence.ts';
 import type { EvidenceInput } from './evidence.ts';
-import { assignmentWorkspace, grantedPermissions, policyVersion, roleDecision } from './roles.ts';
+import { assignmentWorkspace, grantedPermissions, policyVersion, roleTemplate, roleDecision } from './roles.ts';
 import type { Assignment, Resource } from './roles.ts';
 
 // Blueprint lifecycle. `not_requested` is the state before any request (the earlier slice called it `disabled`).
@@ -25,20 +25,32 @@ export type TempleRecord = {
   ticketing: TicketingSettings; version: number; createdAt: string; updatedAt: string;
   origin: 'onboarding' | 'backfill' | 'fixture'; lastChangeId?: string;
   // Incremented inside every catalogue/tariff write transaction: makes those writes conflict with any concurrent registry change.
+  tariffAdministrator?: string;
+  firstOfficer?: string;
   writeFence?: number;
   synthetic?: boolean; fixtureId?: string;
 };
-export type ChangeKind = 'onboard' | 'ticketing' | 'activation';
+export type ChangeKind = 'onboard' | 'ticketing' | 'activation' | 'officer' | 'administrator';
 export type ChangeStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 export type RegistryChange = {
   id: string; templeId: string; stateScope: string; jurisdiction: string; kind: ChangeKind;
-  proposed: { name?: string; externalIds?: ExternalId[]; ticketing: TicketingSettings };
+  proposed: { approvalLimitMinor?: number; authorityEnds?: string; nominee?: string; name?: string; externalIds?: ExternalId[]; ticketing: TicketingSettings };
   before: { ticketing: TicketingSettings; version: number } | null; baseVersion: number;
   proposedBy: string; proposedAt: string; reason: string; proposalEventId: string;
   status: ChangeStatus;
   decision?: { by: string; at: string; reason: string; authorityReference?: string; outcome: Exclude<ChangeStatus, 'pending'> };
 };
 type NewChange = Omit<RegistryChange, 'proposalEventId'>;
+export function officerAssignment(change: RegistryChange, at: string): Assignment {
+  if (change.kind === 'administrator') {
+    const validFrom = new Date(at), validUntil = new Date(change.proposed.authorityEnds!);
+    return { id: change.id, role: 'appointed-administrator', institution: change.templeId, jurisdiction: change.jurisdiction,
+      permissions: ['tariff.read', 'tariff.approve'], validFrom, validUntil,
+      authority: [{ reference: change.id, permission: 'tariff.approve', maximumAmountMinor: change.proposed.approvalLimitMinor!, validFrom, validUntil }] };
+  }
+  return { id: change.id, role: 'executive-officer', institution: change.templeId, jurisdiction: change.jurisdiction,
+    permissions: [...roleTemplate('executive-officer')], validFrom: new Date(at) };
+}
 export type Decision = NonNullable<RegistryChange['decision']>;
 export type RegistryScope = { stateScope: string; jurisdiction?: string };
 // A direct temple-side lifecycle step applied by the temple's own Executive Officer (no Ministry decision involved).
@@ -46,6 +58,7 @@ export type TempleStep = { templeId: string; baseVersion: number; ticketing: Tic
 
 export type ApplyResult = 'saved' | 'conflict' | 'taken' | 'stale';
 export interface RegistryStore {
+  eligibleOfficer(person: string, institution: string, role?: string): Promise<boolean>;
   temple(id: string): Promise<TempleRecord | null>;
   list(scope: RegistryScope): Promise<TempleRecord[]>;
   byCode(code: string): Promise<TempleRecord | null>;
@@ -286,6 +299,26 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
       return { change: change.id, templeId: id };
     },
 
+    async nominateOfficer(session: string, body: Record<string, unknown>, administrator = false) {
+      const op = await operation(session, administrator ? 'registry.administrator.propose' : 'registry.officer.propose');
+      const temple = typeof body.temple === 'string' ? await store.temple(body.temple) : null;
+      if (!temple) return refuse(op, 'temple_not_found', 404);
+      await permit(op, 'registry.propose', temple, temple.id);
+      const nominee = clean(body.nominee, 120), reason = clean(body.reason, 250);
+      const authorityEnds = administrator && typeof body.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.until)
+        ? new Date(body.until + 'T23:59:59.999+05:30') : null;
+      if (administrator && (temple.id !== 'lotus' || !temple.firstOfficer || nominee === temple.firstOfficer ||
+          !authorityEnds || !(authorityEnds.getTime() > op.at.getTime()))) return refuse(op, 'invalid_pilot_appointment', 400, temple, temple.id);
+      if (!nominee || !reason || nominee === op.actor.personId || temple.origin !== 'onboarding' || (administrator ? temple.tariffAdministrator : temple.firstOfficer) ||
+          !await store.eligibleOfficer(nominee, temple.id, administrator ? 'appointed-administrator' : 'executive-officer')) return refuse(op, 'officer_nomination_unavailable', 409, temple, temple.id);
+      const change: NewChange = { id: randomUUID(), templeId: temple.id, jurisdiction: temple.jurisdiction, stateScope: temple.stateScope,
+        kind: administrator ? 'administrator' : 'officer', proposed: { ...(authorityEnds ? { authorityEnds: authorityEnds.toISOString(), approvalLimitMinor: 50_000 } : {}), nominee, ticketing: temple.ticketing }, before: { ticketing: temple.ticketing, version: temple.version },
+        baseVersion: temple.version, status: 'pending', proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), reason };
+      const audit = event(op, 'allowed', temple, change.id, { nominee, proposalReason: redactText(reason) });
+      if (await persist(audit, () => store.propose(change, audit)) === 'conflict') return refuse(op, 'change_already_pending', 409, temple, change.id);
+      return { change: change.id, templeId: temple.id };
+    },
+
     async proposeTicketing(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'registry.ticketing.propose');
       const templeId = typeof body.temple === 'string' && templeIdPattern.test(body.temple) ? body.temple : undefined;
@@ -329,11 +362,13 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
     async decide(session: string, body: Record<string, unknown>, outcome: 'approved' | 'rejected') {
       const verb = outcome === 'approved' ? 'approve' : 'reject';
       const probe = typeof body.change === 'string' && changeIdPattern.test(body.change) ? await store.change(body.change) : null;
-      const prefix = probe?.kind === 'onboard' ? 'registry.temple.onboard.' : probe?.kind === 'activation' ? 'registry.module.activation.' : 'registry.ticketing.';
+      const prefix = probe?.kind === 'administrator' ? 'registry.administrator.' : probe?.kind === 'officer' ? 'registry.officer.' : probe?.kind === 'onboard' ? 'registry.temple.onboard.' : probe?.kind === 'activation' ? 'registry.module.activation.' : 'registry.ticketing.';
       const op = await operation(session, prefix + verb);
       const change = await loadChange(op, body);
       const place = changePlace(change);
       const approvals = [change.proposalEventId];
+      if (outcome === 'approved' && change.kind === 'administrator' && !(Date.parse(change.proposed.authorityEnds ?? '') > op.at.getTime())) return refuse(op, 'appointment_expired', 409, place, change.id);
+      if (outcome === 'approved' && change.proposed.nominee === op.actor.personId) return refuse(op, 'self_approval', 403, place, change.id);
       const authority = await permit(op, 'registry.approve', place, change.id, change.proposedBy, approvals);
       const reason = clean(body.reason, 250);
       const detail = changeDetail(change);

@@ -221,7 +221,9 @@ export function makeKitchen(store: HospitalityStore, access: FundAccess, options
         const produced = batches.reduce((s, b) => s + b.producedQty, 0), served = batches.reduce((s, b) => s + b.servedQty, 0), wasted = batches.reduce((s, b) => s + b.wastedQty, 0);
         const onHand = produced - served - wasted;
         if (onHand) throw new Refusal('stock_on_hand', 409, { onHand });
-        const couponsServed = (await tx.get('slots', fresh.slotId))!.fulfilled;
+        const slot = (await tx.get('slots', fresh.slotId))!;
+        if (!await tx.update('slots', slot.id, { version: slot.version }, { status: 'closed', version: slot.version + 1 })) throw new Retry();
+        const couponsServed = slot.fulfilled;
         const variance = served - couponsServed;
         const at = tx.now().toISOString();
         const closed = { at, by: op.actor.personId, produced, served, wasted, couponsServed, variance };
