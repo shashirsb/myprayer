@@ -303,7 +303,7 @@ function filterTable(table, tools, text) {
       empty = document.createElement('div');
       empty.className = 'empty-state';
       empty.dataset.filterEmpty = '';
-      empty.innerHTML = '<span class="empty-art" aria-hidden="true"></span><p class="empty-title"></p><p class="empty">The filter hides every row. Clear it to see them all.</p><div class="empty-actions"><button type="button" class="btn-secondary">Clear filter</button></div>';
+      empty.innerHTML = '<p class="empty-title"></p><p class="empty">The filter hides every row. Clear it to see them all.</p><div class="empty-actions"><button type="button" class="btn-secondary">Clear filter</button></div>';
       empty.querySelector('button').addEventListener('click', () => { const input = tools.querySelector('input'); input.value = ''; input.dispatchEvent(new Event('input')); input.focus(); });
       table.closest('.table-wrap').after(empty);
     }

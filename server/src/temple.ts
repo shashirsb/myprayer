@@ -12,18 +12,15 @@ type Active = NonNullable<Profile['active']>;
 // Approved art served from /staff/art/<name> (public, decorative). Ministry illustrations are reused on temple surfaces where the subject
 // fits (docs/design/LAYOUT.md §2.1); they are stored base64 under assets/ministry.
 const staffArt = new Set(['temple-login', 'temple-hero', 'drawer-rangoli', 'print-counter', 'module-1', 'module-2', 'module-3', 'module-4', 'module-5', 'module-6', 'accommodation', 'overview-scenes',
-  ...['eticketing', 'funds', 'accommodation', 'amenities', 'prasada', 'grievances', 'institutions', 'rituals', 'festivals', 'kitchen', 'stores', 'sanitation',
+  // The approved pencil sketches of the public site (site/assets), reused so that each sub-page can carry its own picture.
+  'temple-feature', 'overview-hero', ...[1, 2, 3, 4, 5, 6].flatMap(n => ['ticket-' + n, 'ticketing-' + n, 'stay-' + n]),
+  ...['funds', 'accommodation', 'amenities', 'prasada', 'grievances', 'institutions', 'rituals', 'festivals', 'kitchen', 'stores', 'sanitation',
     'assets', 'heritage', 'staffing', 'estate', 'tenders', 'governance', 'oversight', 'housekeeping'].map(id => 'scene-' + id)]);
 const ministryArt = new Set(['hero', 'registry', 'inspections', 'governance', 'performance', 'finance', 'audit']);
-export const pageArt = new Set(['hundi', 'tills', 'reprints', 'gate-exceptions', 'reconcile', 'corrections', 'certificates', 'ledger', 'valuables', 'accommodation-setup',
-  'prasada-setup', 'devices', 'policies', 'hospitality-accounts', 'lineage', 'catalogue-new', 'statewide', 'settings', 'onboard', 'publish', 'districts', 'access',
-  'refunds-queue', 'tenders-file', 'estate-plot', 'governance-scales']);
 export async function staffImage(name: string): Promise<{ body: Buffer; type: string } | null> {
   if (name.startsWith('ministry-') && ministryArt.has(name.slice('ministry-'.length))) {
     return { body: Buffer.from(await readFile(new URL('../assets/ministry/' + name.slice('ministry-'.length) + '.jpg.b64', import.meta.url), 'utf8'), 'base64'), type: 'image/jpeg' };
   }
-  // Original page illustrations (dev/art/scenes.py): SVG, served with the art CSP.
-  if (/^page-[a-z-]+$/.test(name) && pageArt.has(name.slice('page-'.length))) return { body: await readFile(new URL('../assets/staff/art/' + name + '.svg', import.meta.url)), type: 'image/svg+xml' };
   return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }
 export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
@@ -148,7 +145,7 @@ const overviewGroups = [
 ];
 
 function overviewCard(card: Card) {
-  const image = card.art ?? ({ funds: 'module-5', accommodation: 'accommodation', devices: art.counter, 'hospitality-accounts': art.finance } as Record<string, string>)[card.id!];
+  const image = card.art ?? ({ accommodation: 'accommodation', devices: 'ticket-2', 'hospitality-accounts': 'stay-4' } as Record<string, string>)[card.id!];
   const artwork = image
     ? `<img class="card-art" data-art="${image}" src="/staff/art/${image}" alt="">`
     : '<span class="overview-scene" aria-hidden="true"></span>';

@@ -53,7 +53,7 @@ export function confirmModal({ title, body, confirm, danger = true }) {
     modal.className = 'modal';
     modal.setAttribute('aria-labelledby', 'modal-title');
     modal.setAttribute('aria-describedby', 'modal-text');
-    modal.innerHTML = '<div class="modal-art" aria-hidden="true"></div><div class="modal-body"><h2 id="modal-title"></h2><p id="modal-text"></p></div>' +
+    modal.innerHTML = '<div class="modal-body"><h2 id="modal-title"></h2><p id="modal-text"></p></div>' +
       '<div class="modal-actions"><button type="button" class="btn-secondary" data-modal-cancel>Go back</button><button type="button" data-modal-confirm></button></div>';
     modal.querySelector('h2').textContent = title;
     modal.querySelector('#modal-text').textContent = body;

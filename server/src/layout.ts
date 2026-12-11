@@ -82,31 +82,37 @@ export function identityGroup(workspace: 'temple' | 'ministry', staff = false): 
   ] };
 }
 
-// ---- Illustration (the main design pillar): every page and sub-page carries the pencil scene of its module. The scenes are crops of
-// the approved overview sheet (assets/staff/art/overview-scenes.jpg → scene-<module>.jpg) and the approved Ministry art; nothing new is
-// invented. Longest prefix wins; a workspace root keeps its own hero and gets no banner.
-const sceneIds = ['eticketing', 'funds', 'accommodation', 'amenities', 'prasada', 'grievances', 'institutions', 'rituals', 'festivals', 'kitchen',
+// ---- Illustration (the main design pillar): every page and sub-page carries one approved pencil sketch in its head. The sketches are the
+// crops of the approved overview sheet (assets/staff/art/overview-scenes.jpg → scene-<module>.jpg), the approved Ministry art and the
+// approved pencil sketches of the public site (ticket-*, ticketing-*, stay-*); nothing is drawn by code. A sub-page gets a sketch of its
+// own where one fits its subject, otherwise its module's scene. Drawers, modals and empty states carry no sketch, so no sketch repeats on
+// a page. Longest prefix wins; a workspace root keeps its own hero and gets no banner.
+const sceneIds = ['funds', 'accommodation', 'amenities', 'prasada', 'grievances', 'institutions', 'rituals', 'festivals', 'kitchen',
   'stores', 'sanitation', 'assets', 'heritage', 'staffing', 'estate', 'tenders', 'governance', 'oversight', 'housekeeping'] as const;
 // A prefix ending in '/*' matches only pages below it (the module page itself keeps its own scene).
 const scenePrefixes: [string, string][] = [
-  // Approved art, in its existing places.
-  ['/temple/accommodation/housekeeping', 'scene-housekeeping'], ['/temple/catalogue', 'scene-eticketing'], ['/temple/slots', 'scene-eticketing'],
-  ['/temple/counter', 'print-counter'], ['/temple/gate', 'ministry-performance'], ['/temple/refunds', 'ministry-finance'], ['/temple/finance', 'ministry-finance'],
-  ['/temple/donations', 'scene-funds'], ['/temple/staff', 'scene-staffing'], ['/temple/devotee', 'scene-grievances'],
-  ['/ministry/registry', 'ministry-registry'], ['/ministry/catalogue', 'module-4'], ['/ministry/hospitality', 'scene-accommodation'],
-  ['/ministry/modules/inspections', 'ministry-inspections'], ['/ministry/modules/finance', 'ministry-finance'], ['/ministry/modules/governance', 'ministry-governance'],
-  ['/ministry/modules/performance', 'ministry-performance'], ['/ministry/devotee', 'scene-grievances'], ['/audit', 'ministry-audit'],
-  // Original page illustrations (dev/art/scenes.py) for sub-pages that had no art of their own.
-  ['/temple/catalogue/new', 'page-catalogue-new'], ['/temple/catalogue/statewide', 'page-statewide'], ['/temple/settings', 'page-settings'],
-  ['/temple/counter/tills', 'page-tills'], ['/temple/reprints', 'page-reprints'], ['/temple/gate/exceptions', 'page-gate-exceptions'], ['/temple/refunds/*', 'page-refunds-queue'],
-  ['/temple/donations/reconcile', 'page-reconcile'], ['/temple/donations/remittances', 'page-reconcile'], ['/temple/donations/corrections', 'page-corrections'],
-  ['/temple/donations/certificates', 'page-certificates'], ['/temple/donations/ledger', 'page-ledger'], ['/temple/hundi', 'page-hundi'], ['/temple/hundi/valuables', 'page-valuables'],
-  ['/temple/accommodation/setup', 'page-accommodation-setup'], ['/temple/prasada/setup', 'page-prasada-setup'], ['/temple/devices', 'page-devices'],
-  ['/temple/policies', 'page-policies'], ['/temple/hospitality-accounts', 'page-hospitality-accounts'], ['/temple/access', 'page-access'], ['/ministry/access', 'page-access'],
-  ['/temple/tenders/*', 'page-tenders-file'], ['/temple/estate/*', 'page-estate-plot'], ['/temple/governance/*', 'page-governance-scales'],
-  ['/ministry/tenders/*', 'page-tenders-file'], ['/ministry/estate/*', 'page-estate-plot'], ['/ministry/governance/*', 'page-governance-scales'],
-  ['/ministry/districts', 'page-districts'], ['/ministry/registry/onboard', 'page-onboard'], ['/ministry/catalogue/publish', 'page-publish'],
-  ['/audit/lineage', 'page-lineage'], ['/audit/funds', 'page-lineage'], ['/audit/hospitality', 'page-lineage'],
+  // E-ticketing, counter, gate and refunds.
+  ['/temple/catalogue', 'module-4'], ['/temple/catalogue/new', 'ticket-1'], ['/temple/catalogue/statewide', 'ministry-hero'], ['/temple/slots', 'ticketing-1'],
+  ['/temple/settings', 'temple-feature'], ['/temple/counter', 'print-counter'], ['/temple/counter/tills', 'ticket-6'], ['/temple/reprints', 'ticketing-3'],
+  ['/temple/devices', 'ticket-2'], ['/temple/gate', 'ministry-performance'], ['/temple/gate/exceptions', 'ticket-4'],
+  ['/temple/refunds', 'ministry-finance'], ['/temple/refunds/*', 'ticketing-5'], ['/temple/finance', 'ministry-finance'],
+  // Funds and hundi.
+  ['/temple/donations', 'scene-funds'], ['/temple/donations/ledger', 'ticketing-6'], ['/temple/donations/certificates', 'ministry-registry'],
+  ['/temple/donations/reconcile', 'ministry-audit'], ['/temple/hundi', 'module-2'], ['/temple/hundi/valuables', 'scene-heritage'],
+  // Stays, prasada and kitchen.
+  ['/temple/accommodation/setup', 'stay-1'], ['/temple/accommodation/bookings', 'stay-2'], ['/temple/accommodation/lookup', 'stay-3'],
+  ['/temple/accommodation/housekeeping', 'scene-housekeeping'], ['/temple/hospitality-accounts', 'stay-4'], ['/temple/prasada/setup', 'module-5'],
+  ['/temple/prasada/coupons', 'ticketing-2'], ['/temple/kitchen/stock', 'scene-stores'],
+  // People, policy and access.
+  ['/temple/staff', 'scene-staffing'], ['/temple/devotee', 'scene-grievances'], ['/temple/policies', 'ministry-governance'],
+  ['/temple/access', 'temple-login'], ['/ministry/access', 'temple-login'],
+  // Ministry and audit.
+  ['/ministry/registry', 'ministry-registry'], ['/ministry/registry/onboard', 'temple-feature'], ['/ministry/districts', 'ministry-inspections'],
+  ['/ministry/catalogue', 'module-4'], ['/ministry/catalogue/publish', 'ticket-1'], ['/ministry/hospitality', 'scene-accommodation'],
+  ['/ministry/hospitality/rules', 'stay-1'], ['/ministry/devotee', 'scene-grievances'], ['/ministry/oversight/visits', 'ministry-inspections'],
+  ['/ministry/oversight/exports', 'ministry-audit'], ['/ministry/modules/inspections', 'ministry-inspections'], ['/ministry/modules/finance', 'ministry-finance'],
+  ['/ministry/modules/governance', 'ministry-governance'], ['/ministry/modules/performance', 'ministry-performance'],
+  ['/audit', 'ministry-audit'], ['/audit/funds', 'scene-funds'], ['/audit/hospitality', 'scene-accommodation'], ['/audit/lineage', 'ticket-5'],
 ];
 export function sceneFor(path: string): string | null {
   const clean = path.split('?')[0];
@@ -188,7 +194,7 @@ ${drawer ?? ''}</body></html>`;
 
 // Illustrated empty state (actionable): why it is empty, and the one thing that resolves it.
 export function emptyState(options: { title: string; why: string; action?: { label: string; href: string } }) {
-  return `<div class="empty-state"><span class="empty-art" aria-hidden="true"></span><p class="empty-title">${escapeHtml(options.title)}</p>` +
+  return `<div class="empty-state"><p class="empty-title">${escapeHtml(options.title)}</p>` +
     `<p class="empty">${escapeHtml(options.why)}</p>${options.action ? `<a class="btn" href="${escapeHtml(options.action.href)}">${escapeHtml(options.action.label)}</a>` : ''}</div>`;
 }
 

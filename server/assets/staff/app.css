@@ -177,6 +177,74 @@ dialog.drawer::backdrop{background:#0006}
 video{width:100%;max-height:340px;transform:scaleX(-1);border-radius:var(--radius-s);background:var(--stone)}
 [hidden]{display:none!important}
 
+/* ---- Sign-in (2026-12 modernisation, approved mockup): sketch beside the form with a caption, a three-step progress line, password
+   reveal; the role step opens out to full width with the temple sketch as a banner and one card per assignment, each with its own
+   sketch (never repeated on the page). ---- */
+.signin-caption{position:absolute;left:0;right:0;bottom:0;padding:120px 40px 36px;background:linear-gradient(180deg,#15151500,#151515b8);color:#fff}
+.signin-caption p{margin:0;color:#fff;font-size:var(--t-sm);letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.signin-caption p+p{margin-top:6px;font-size:30px;line-height:1.2;letter-spacing:0;text-transform:none;opacity:1;max-width:22ch}
+.signin-panel{padding:48px var(--gutter) 40px}
+.signin-head{display:grid;gap:8px;margin-bottom:8px}
+.signin-head-art{display:none}
+.signin-head .eyebrow{display:none}
+.signin-steps{list-style:none;margin:0 0 12px;padding:0;display:flex;gap:8px;font-size:var(--t-xs);color:var(--ink-2)}
+.signin-steps li{flex:1;padding-top:8px;border-top:3px solid var(--line)}
+.signin-steps li.done{border-top-color:var(--ink);color:var(--ink)}
+.signin-steps li.done::after{content:' ✓'}
+.signin-steps li[aria-current=step]{border-top-color:var(--gold);color:var(--ink);font-weight:700}
+.signin-panel h1{font-size:36px}
+.password-field{display:flex;gap:8px}
+.signin-panel .password-field input{flex:1;width:auto;min-width:0}
+.signin-panel .password-field .reveal{width:72px;flex:none;padding:8px}
+.signin-panel button kbd{margin-left:8px;border-color:#ffffff80;background:none;color:#fff;font-size:11px}
+.signin-notice{display:flex;gap:10px;padding:12px 14px;border:1px solid #e2c36b;border-radius:10px;background:#fff4d6;color:var(--ink)!important;font-size:var(--t-sm)}
+.signin-notice::before{content:'!';flex:none;display:grid;place-items:center;width:20px;height:20px;margin-top:1px;border-radius:50%;border:1.5px solid var(--gold-ink);color:var(--gold-ink);font:700 12px/1 var(--font)}
+/* Role step */
+.signin.choosing .signin-frame{grid-template-columns:minmax(0,1fr)}
+.signin.choosing .signin-art{display:none}
+.signin.choosing .signin-panel{padding:0 0 32px;display:block}
+.signin.choosing .signin-panel>div{max-width:none}
+.signin.choosing .signin-head{position:relative;isolation:isolate;overflow:hidden;min-height:190px;align-content:end;gap:6px;margin:0;padding:28px var(--gutter) 22px;background:var(--panel);border-bottom:1px solid var(--line)}
+.signin.choosing .signin-head-art{display:block;position:absolute;right:0;top:0;height:100%;width:56%;object-fit:cover;object-position:60% 40%;z-index:-1;filter:grayscale(1);-webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%)}
+.signin.choosing .signin-steps{max-width:460px}
+.signin.choosing h1{font-size:40px;line-height:1.1}
+.signin.choosing #status{max-width:56ch}
+.signin.choosing #assignment-step,.signin.choosing #restart,.signin.choosing #logout{margin-left:var(--gutter);margin-right:var(--gutter)}
+.signin.choosing #restart,.signin.choosing #logout{width:auto}
+#assignment-step{display:grid;gap:22px;padding-top:24px}
+.signin.choosing #assignment-step{border-top:0;margin-top:0}
+.role-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.signin-panel .role-filter{flex:0 1 360px;display:block}
+.signin-panel .role-filter input{width:100%;height:40px;border-radius:999px;background:var(--stone);border-color:var(--line);padding-left:16px}
+.role-group h3{display:flex;align-items:center;gap:12px;margin:0 0 12px;font-size:22px}
+.role-group h3::after{content:'';flex:1;height:1px;background:var(--line)}
+.role-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.signin-panel .role-card{position:relative;display:flex;flex-direction:column;gap:2px;padding:8px 8px 14px;border:1px solid var(--line-strong);border-radius:10px;background:var(--panel);box-shadow:var(--shadow-1);cursor:pointer;transition:box-shadow var(--fast),transform var(--fast),border-color var(--fast)}
+.role-card:hover{box-shadow:var(--shadow-2);transform:translateY(-1px)}
+.role-card.selected{border:2px solid var(--ink);padding:7px 7px 13px;box-shadow:0 8px 24px #15151524}
+.role-card.selected::after{content:'✓';position:absolute;top:12px;right:12px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--ink);color:#fff;font:700 15px/1 var(--font)}
+.role-card:has(input:focus-visible){outline:3px solid var(--gold-ink);outline-offset:2px}
+.role-art{width:100%;aspect-ratio:5/2;object-fit:cover;border-radius:6px;filter:grayscale(1);margin-bottom:6px}
+.role-card.no-art{padding-top:14px}
+.role-name{font-size:19px;font-weight:700;margin:0 4px;color:var(--ink)}
+.role-place{font-size:var(--t-sm);color:var(--ink-2);margin:0 4px}
+.role-scope{font-size:var(--t-xs);color:var(--ink-2);margin:0 4px}
+.role-scope:empty{display:none}
+.role-native{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.signin-panel #assignment-form{position:sticky;bottom:12px;margin:0}
+.role-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 -4px 16px #1515150f}
+.role-selected{margin-right:auto;color:var(--ink-2);font-size:var(--t-sm)}
+.role-selected strong{color:var(--ink)}
+.signin-panel .role-bar button{width:auto;min-height:46px;padding:0 20px}
+@media (max-width:959px){.signin-caption{padding:40px 20px 16px}.signin-caption p+p{font-size:20px}}
+@media (max-width:699px){
+  .signin.choosing .signin-head{padding-top:132px}
+  .signin.choosing .signin-head-art{width:100%;height:124px;-webkit-mask-image:linear-gradient(180deg,#000 55%,transparent);mask-image:linear-gradient(180deg,#000 55%,transparent)}
+  .signin.choosing h1{font-size:30px}
+  .role-grid{grid-template-columns:minmax(0,1fr)}
+  .signin-panel .role-bar button{width:100%}
+}
+
 /* ---- Responsive (§5) ---- */
 @media (max-width:1199px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:959px){
@@ -290,67 +358,8 @@ fieldset.yes-no .note { flex-basis: 100%; margin: 4px 0 0; }
 /* =====================================================================================================================================
    Modern shell (2026-12 modernisation; docs/design/LAYOUT.md §10): rail sidebar, breadcrumbs, command palette, slide-over tiers,
    confirm modal, toasts, skeletons, data tables, illustrated empty states. Illustration is the main pillar: every page carries its
-   module scene (body[data-scene] → --scene).
+   own pencil sketch in its head, and no sketch repeats on a page.
    ===================================================================================================================================== */
-body.app{--scene:url(/staff/art/temple-hero)}
-body.app[data-workspace=ministry]{--scene:url(/staff/art/ministry-hero)}
-body[data-scene="scene-eticketing"]{--scene:url(/staff/art/scene-eticketing)}
-body[data-scene="scene-funds"]{--scene:url(/staff/art/scene-funds)}
-body[data-scene="scene-accommodation"]{--scene:url(/staff/art/scene-accommodation)}
-body[data-scene="scene-amenities"]{--scene:url(/staff/art/scene-amenities)}
-body[data-scene="scene-prasada"]{--scene:url(/staff/art/scene-prasada)}
-body[data-scene="scene-grievances"]{--scene:url(/staff/art/scene-grievances)}
-body[data-scene="scene-institutions"]{--scene:url(/staff/art/scene-institutions)}
-body[data-scene="scene-rituals"]{--scene:url(/staff/art/scene-rituals)}
-body[data-scene="scene-festivals"]{--scene:url(/staff/art/scene-festivals)}
-body[data-scene="scene-kitchen"]{--scene:url(/staff/art/scene-kitchen)}
-body[data-scene="scene-stores"]{--scene:url(/staff/art/scene-stores)}
-body[data-scene="scene-sanitation"]{--scene:url(/staff/art/scene-sanitation)}
-body[data-scene="scene-assets"]{--scene:url(/staff/art/scene-assets)}
-body[data-scene="scene-heritage"]{--scene:url(/staff/art/scene-heritage)}
-body[data-scene="scene-staffing"]{--scene:url(/staff/art/scene-staffing)}
-body[data-scene="scene-estate"]{--scene:url(/staff/art/scene-estate)}
-body[data-scene="scene-tenders"]{--scene:url(/staff/art/scene-tenders)}
-body[data-scene="scene-governance"]{--scene:url(/staff/art/scene-governance)}
-body[data-scene="scene-oversight"]{--scene:url(/staff/art/scene-oversight)}
-body[data-scene="scene-housekeeping"]{--scene:url(/staff/art/scene-housekeeping)}
-body[data-scene="print-counter"]{--scene:url(/staff/art/print-counter)}
-body[data-scene="ministry-performance"]{--scene:url(/staff/art/ministry-performance)}
-body[data-scene="ministry-finance"]{--scene:url(/staff/art/ministry-finance)}
-body[data-scene="ministry-audit"]{--scene:url(/staff/art/ministry-audit)}
-body[data-scene="ministry-registry"]{--scene:url(/staff/art/ministry-registry)}
-body[data-scene="ministry-inspections"]{--scene:url(/staff/art/ministry-inspections)}
-body[data-scene="ministry-governance"]{--scene:url(/staff/art/ministry-governance)}
-body[data-scene="ministry-hero"]{--scene:url(/staff/art/ministry-hero)}
-body[data-scene="temple-hero"]{--scene:url(/staff/art/temple-hero)}
-body[data-scene="module-4"]{--scene:url(/staff/art/module-4)}
-body[data-scene="page-hundi"]{--scene:url(/staff/art/page-hundi)}
-body[data-scene="page-tills"]{--scene:url(/staff/art/page-tills)}
-body[data-scene="page-reprints"]{--scene:url(/staff/art/page-reprints)}
-body[data-scene="page-gate-exceptions"]{--scene:url(/staff/art/page-gate-exceptions)}
-body[data-scene="page-reconcile"]{--scene:url(/staff/art/page-reconcile)}
-body[data-scene="page-corrections"]{--scene:url(/staff/art/page-corrections)}
-body[data-scene="page-certificates"]{--scene:url(/staff/art/page-certificates)}
-body[data-scene="page-ledger"]{--scene:url(/staff/art/page-ledger)}
-body[data-scene="page-valuables"]{--scene:url(/staff/art/page-valuables)}
-body[data-scene="page-accommodation-setup"]{--scene:url(/staff/art/page-accommodation-setup)}
-body[data-scene="page-prasada-setup"]{--scene:url(/staff/art/page-prasada-setup)}
-body[data-scene="page-devices"]{--scene:url(/staff/art/page-devices)}
-body[data-scene="page-policies"]{--scene:url(/staff/art/page-policies)}
-body[data-scene="page-hospitality-accounts"]{--scene:url(/staff/art/page-hospitality-accounts)}
-body[data-scene="page-lineage"]{--scene:url(/staff/art/page-lineage)}
-body[data-scene="page-catalogue-new"]{--scene:url(/staff/art/page-catalogue-new)}
-body[data-scene="page-statewide"]{--scene:url(/staff/art/page-statewide)}
-body[data-scene="page-settings"]{--scene:url(/staff/art/page-settings)}
-body[data-scene="page-onboard"]{--scene:url(/staff/art/page-onboard)}
-body[data-scene="page-publish"]{--scene:url(/staff/art/page-publish)}
-body[data-scene="page-districts"]{--scene:url(/staff/art/page-districts)}
-body[data-scene="page-access"]{--scene:url(/staff/art/page-access)}
-body[data-scene="page-refunds-queue"]{--scene:url(/staff/art/page-refunds-queue)}
-body[data-scene="page-tenders-file"]{--scene:url(/staff/art/page-tenders-file)}
-body[data-scene="page-estate-plot"]{--scene:url(/staff/art/page-estate-plot)}
-body[data-scene="page-governance-scales"]{--scene:url(/staff/art/page-governance-scales)}
-.page-art[src$='.svg'],.page-art[data-art^='page-']{filter:none}
 
 /* ---- Top bar: menu · brand · workspace · breadcrumbs · search · context · account ---- */
 .topbar{gap:12px;box-shadow:var(--shadow-1);border-bottom-color:var(--line)}
@@ -450,10 +459,10 @@ a[data-kbd]::after{content:attr(data-kbd);margin-left:10px;padding:0 5px;border:
 .table-filter kbd{position:absolute;right:10px}
 .table-count{font-size:var(--t-xs);color:var(--ink-2)}
 
-/* ---- Empty states: the module scene, why it is empty, one action ---- */
+/* ---- Empty states: why it is empty, one action. No picture: the page head already carries the page's sketch, and a sketch never
+   repeats on a page. ---- */
 p.empty,.empty-state{display:grid;justify-items:start;gap:6px;padding:16px;border:1px dashed var(--line-strong);border-radius:var(--radius);background:var(--panel);color:var(--ink-2);max-width:var(--measure)}
-p.empty::before,.empty-state .empty-art{content:'';display:block;width:160px;aspect-ratio:5/2;border-radius:var(--radius-s);background:var(--scene) center/cover no-repeat;filter:grayscale(1);opacity:.6}
-.empty-state p.empty{border:0;padding:0;background:none}.empty-state p.empty::before{display:none}
+.empty-state p.empty{border:0;padding:0;background:none}
 .empty-title{color:var(--ink);font-weight:700}
 .empty-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .empty-actions .btn,.empty-actions button{min-height:36px}
@@ -474,7 +483,10 @@ dialog.drawer .drawer-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavi
 .drawer-keys kbd+kbd{margin-left:2px}
 .drawer-heading{position:relative;isolation:isolate;border-bottom:0;background:none;padding:6px 24px 14px;min-height:72px}
 .drawer-top{isolation:isolate}
-.drawer-top::after{content:'';position:absolute;right:0;top:0;bottom:0;width:min(48%,320px);z-index:-1;background:var(--scene) 50% 35%/cover no-repeat;filter:grayscale(1);opacity:.42;-webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%);pointer-events:none}
+/* The drawer opens over an illustrated page, so it carries the approved rangoli ornament, not the page's sketch again; only the top
+   drawer of a stack shows it. */
+.drawer-top{background:url(/staff/art/drawer-rangoli) no-repeat right 120px top/auto 100%}
+.drawer-ghost .drawer-top{background:none}
 .drawer-head a[data-drawer-close],.drawer-head a[data-drawer-back],.drawer-keys{background:#ffffffe6;border-radius:var(--radius-s)}
 .drawer-keys{padding:2px 6px}
 .drawer-title{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-right:min(30%,160px)}
@@ -504,8 +516,7 @@ dialog.modal{width:min(460px,calc(100vw - 32px));padding:0;border:0;border-radiu
 dialog.modal[open]{animation:modal-in var(--med) var(--ease)}
 dialog.modal::backdrop{background:#15151573;backdrop-filter:blur(2px)}
 @keyframes modal-in{from{transform:translateY(8px) scale(.98);opacity:0}to{transform:none;opacity:1}}
-.modal-art{height:96px;background:var(--scene) 50% 35%/cover no-repeat;filter:grayscale(1);border-radius:14px 14px 0 0;-webkit-mask-image:linear-gradient(180deg,#000 40%,transparent);mask-image:linear-gradient(180deg,#000 40%,transparent)}
-.modal-body{padding:4px 24px 8px}
+.modal-body{padding:22px 24px 8px}
 .modal-body h2{font-size:var(--t-h3);margin:0 0 6px}
 .modal-body p{color:var(--ink-2);margin:0 0 8px}
 .modal-actions{display:flex;justify-content:flex-end;gap:8px;padding:12px 24px 20px}
