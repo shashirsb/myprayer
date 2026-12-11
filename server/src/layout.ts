@@ -32,6 +32,23 @@ const paths: Record<string, string> = {
   meal: 'M4 13h16a8 8 0 0 1-16 0zM12 5v3M8 6v2M16 6v2M3 21h18',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h2M14 14h2M8 17h2',
   clean: 'M14 3l-4 9M7 12h8l2 9H5zM9 16v5M13 16v5',
+  clipboard: 'M8 4h8v3H8zM6 5H5v16h14V5h-1M8 11h8M8 15h5',
+  box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+  gem: 'M6 4h12l3 5-9 11L3 9zM3 9h18M9 4l3 5 3-5M12 9v11',
+  people: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 5 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6',
+  gavel: 'M13 4l7 7M10 7l7 7M12 5l-5 5 3 3 5-5M8 12l-5 5 3 3 5-5M4 21h9',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  lamp: 'M12 3c1.5 2 2 3 2 4a2 2 0 0 1-4 0c0-1 .5-2 2-4zM7 11h10l-2 4H9zM12 15v4M8 21h8',
+  building: 'M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6M3 10h18',
+  land: 'M3 18l5-6 4 4 3-3 6 5zM3 21h18M16 6a2 2 0 1 0 0-.01',
+  chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
+  hands: 'M12 21c-4-2-7-5-7-9V6l3 1v5M12 21c4-2 7-5 7-9V6l-3 1v5M12 4v10',
+  water: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11zM9 15a3 3 0 0 0 3 3',
+  wrench: 'M15 4a5 5 0 0 0-5 6l-6 6 4 4 6-6a5 5 0 0 0 6-5l-3 3-3-1-1-3z',
+  search: 'M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5',
+  keyboard: 'M3 7h18v10H3zM7 11h.01M11 11h.01M15 11h.01M7 14h10',
+  chevron: 'M9 6l6 6-6 6',
+  scene: 'M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6',
 };
 export const icon = (name: string, size = 20) => `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${paths[name] ?? paths.modules}"/></svg>`;
 
@@ -49,7 +66,7 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup) {
       return `<li class="nav-single"><a href="${escapeHtml(g.href!)}"${here ? ' aria-current="page"' : ''}>${icon(g.icon)}<span>${escapeHtml(g.label)}</span></a></li>`;
     }
     const open = g.links.some(linkHere) || matches(current, g.match ?? []);
-    return `<li><details class="nav-group" data-nav-group="${g.id}"${open ? ' open' : ''}><summary>${icon(g.icon)}<span>${escapeHtml(g.label)}</span></summary><ul>${g.links.map(linkHtml).join('')}</ul></details></li>`;
+    return `<li><details class="nav-group" data-nav-group="${g.id}"${open ? ' open' : ''}><summary>${icon(g.icon)}<span>${escapeHtml(g.label)}</span></summary><ul data-label="${escapeHtml(g.label)}">${g.links.map(linkHtml).join('')}</ul></details></li>`;
   };
   return `<nav class="sidebar" id="sidebar" aria-label="Workspace"><ul class="nav-list">${groups.map(group).join('')}</ul>` +
     `<ul class="nav-list nav-footer">${group(footer)}</ul></nav>`;
@@ -65,22 +82,114 @@ export function identityGroup(workspace: 'temple' | 'ministry', staff = false): 
   ] };
 }
 
+// ---- Illustration (the main design pillar): every page and sub-page carries the pencil scene of its module. The scenes are crops of
+// the approved overview sheet (assets/staff/art/overview-scenes.jpg → scene-<module>.jpg) and the approved Ministry art; nothing new is
+// invented. Longest prefix wins; a workspace root keeps its own hero and gets no banner.
+const sceneIds = ['eticketing', 'funds', 'accommodation', 'amenities', 'prasada', 'grievances', 'institutions', 'rituals', 'festivals', 'kitchen',
+  'stores', 'sanitation', 'assets', 'heritage', 'staffing', 'estate', 'tenders', 'governance', 'oversight', 'housekeeping'] as const;
+// A prefix ending in '/*' matches only pages below it (the module page itself keeps its own scene).
+const scenePrefixes: [string, string][] = [
+  // Approved art, in its existing places.
+  ['/temple/accommodation/housekeeping', 'scene-housekeeping'], ['/temple/catalogue', 'scene-eticketing'], ['/temple/slots', 'scene-eticketing'],
+  ['/temple/counter', 'print-counter'], ['/temple/gate', 'ministry-performance'], ['/temple/refunds', 'ministry-finance'], ['/temple/finance', 'ministry-finance'],
+  ['/temple/donations', 'scene-funds'], ['/temple/staff', 'scene-staffing'], ['/temple/devotee', 'scene-grievances'],
+  ['/ministry/registry', 'ministry-registry'], ['/ministry/catalogue', 'module-4'], ['/ministry/hospitality', 'scene-accommodation'],
+  ['/ministry/modules/inspections', 'ministry-inspections'], ['/ministry/modules/finance', 'ministry-finance'], ['/ministry/modules/governance', 'ministry-governance'],
+  ['/ministry/modules/performance', 'ministry-performance'], ['/ministry/devotee', 'scene-grievances'], ['/audit', 'ministry-audit'],
+  // Original page illustrations (dev/art/scenes.py) for sub-pages that had no art of their own.
+  ['/temple/catalogue/new', 'page-catalogue-new'], ['/temple/catalogue/statewide', 'page-statewide'], ['/temple/settings', 'page-settings'],
+  ['/temple/counter/tills', 'page-tills'], ['/temple/reprints', 'page-reprints'], ['/temple/gate/exceptions', 'page-gate-exceptions'], ['/temple/refunds/*', 'page-refunds-queue'],
+  ['/temple/donations/reconcile', 'page-reconcile'], ['/temple/donations/remittances', 'page-reconcile'], ['/temple/donations/corrections', 'page-corrections'],
+  ['/temple/donations/certificates', 'page-certificates'], ['/temple/donations/ledger', 'page-ledger'], ['/temple/hundi', 'page-hundi'], ['/temple/hundi/valuables', 'page-valuables'],
+  ['/temple/accommodation/setup', 'page-accommodation-setup'], ['/temple/prasada/setup', 'page-prasada-setup'], ['/temple/devices', 'page-devices'],
+  ['/temple/policies', 'page-policies'], ['/temple/hospitality-accounts', 'page-hospitality-accounts'], ['/temple/access', 'page-access'], ['/ministry/access', 'page-access'],
+  ['/temple/tenders/*', 'page-tenders-file'], ['/temple/estate/*', 'page-estate-plot'], ['/temple/governance/*', 'page-governance-scales'],
+  ['/ministry/tenders/*', 'page-tenders-file'], ['/ministry/estate/*', 'page-estate-plot'], ['/ministry/governance/*', 'page-governance-scales'],
+  ['/ministry/districts', 'page-districts'], ['/ministry/registry/onboard', 'page-onboard'], ['/ministry/catalogue/publish', 'page-publish'],
+  ['/audit/lineage', 'page-lineage'], ['/audit/funds', 'page-lineage'], ['/audit/hospitality', 'page-lineage'],
+];
+export function sceneFor(path: string): string | null {
+  const clean = path.split('?')[0];
+  const hit = scenePrefixes.filter(([p]) => p.endsWith('/*') ? clean.startsWith(p.slice(0, -1)) : clean === p || clean.startsWith(p + '/'))
+    .sort((a, b) => b[0].replace('/*', '/').length - a[0].replace('/*', '/').length)[0];
+  if (hit) return hit[1];
+  const seg = clean.split('/')[2];
+  return seg && (sceneIds as readonly string[]).includes(seg) ? 'scene-' + seg : null;
+}
+// The page head of every full page (Panel.page) gains the module scene on its right, fading into the title.
+function illustrate(main: string, scene: string | null) {
+  if (!scene || !main.includes('<header class="page-head">')) return main;
+  return main.replace('<header class="page-head">', `<header class="page-head has-art"><img class="page-art" data-art="${scene}" src="/staff/art/${scene}" alt="" loading="eager" decoding="async">`);
+}
+
+// ---- Breadcrumbs from the navigation tree: workspace › module › page › record (the page title when it is deeper than the nav link).
+type Crumb = { label: string; href?: string };
+function crumbsFor(nav: NavGroup[], current: string, context: ShellContext, title: string): Crumb[] {
+  const home = '/' + context.workspace;
+  const trail: Crumb[] = [{ label: context.workspaceLabel, href: home }];
+  const path = current.split('?')[0];
+  const here = (href: string, match?: string[]) => path === href.split('?')[0] || matches(current, match ?? [href.split('?')[0]]);
+  const scored: { group: NavGroup; link?: NavLink; len: number }[] = [];
+  for (const g of nav) {
+    if (g.id === 'overview') continue;
+    for (const l of g.links ?? []) if (here(l.href, l.match)) scored.push({ group: g, link: l, len: l.href.split('?')[0].length + 1 });
+    if (!g.links && g.href && here(g.href, g.match)) scored.push({ group: g, len: g.href.length });
+    else if (g.links && matches(current, g.match ?? [])) scored.push({ group: g, len: 0 });
+  }
+  const best = scored.sort((a, b) => b.len - a.len)[0];
+  if (best) {
+    const groupHref = best.group.href ?? best.group.links?.[0]?.href;
+    trail.push({ label: best.group.label, href: groupHref });
+    if (best.link && best.link.label !== best.group.label && best.link.href !== groupHref) trail.push({ label: best.link.label, href: best.link.href });
+  }
+  const last = trail.at(-1)!;
+  if (title && title !== last.label && path !== home) trail.push({ label: title });
+  else if (path === (last.href ?? '').split('?')[0]) delete last.href;
+  return trail;
+}
+const crumbHtml = (trail: Crumb[]) => `<nav class="crumbs" aria-label="Breadcrumb"><ol>${trail.map((c, i) => {
+  const lastOne = i === trail.length - 1;
+  return `<li>${c.href && !lastOne ? `<a href="${escapeHtml(c.href)}">${escapeHtml(c.label)}</a>` : `<span${lastOne ? ' aria-current="page"' : ''}>${escapeHtml(c.label)}</span>`}</li>`;
+}).join('')}</ol></nav>`;
+
+// ---- Command palette data: every destination this assignment can open (the same permission-gated nav), as inert JSON.
+function commands(nav: NavGroup[], footer: NavGroup, context: ShellContext) {
+  const list: { label: string; href: string; group: string; icon: string }[] = [];
+  for (const g of [...nav, footer]) {
+    if (g.links) for (const l of g.links) list.push({ label: l.label, href: l.href, group: g.label, icon: g.icon });
+    else if (g.href) list.push({ label: g.id === 'overview' ? context.workspaceLabel + ' overview' : g.label, href: g.href, group: 'Go to', icon: g.icon });
+  }
+  return JSON.stringify(list).replaceAll('<', '\\u003c');
+}
+
 // The page frame. `main` is already-rendered content; `drawer` an optional aside rendered after it (deep link).
 export function shell(options: { title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean }) {
   const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false } = options;
   const home = '/' + context.workspace;
+  const footer = identityGroup(context.workspace, staff);
+  const scene = sceneFor(current);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
-<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
-<body class="app" data-workspace="${context.workspace}"><a class="skip" href="#main">Skip to content</a>
-<header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false">${icon('menu')}<span class="sr-only">Menu</span></button>
+<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
+<body class="app" data-workspace="${context.workspace}"${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
+<header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
 <a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a><span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
+${crumbHtml(crumbsFor(nav, current, context, title))}
+<button type="button" class="search-trigger" data-palette-open aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search or jump to…</span><kbd data-mod-key>Ctrl K</kbd></button>
 <p class="topbar-context"><span class="topbar-place">${escapeHtml(context.place)}</span><span class="topbar-role">${escapeHtml(context.role)}</span></p>
 <nav class="topbar-account" aria-label="Account"><a href="/staff/sign-in?manage">My assignment</a><a href="/staff/sign-in?signout">Sign out</a></nav></header>
-<div class="frame">${sidebar(nav, current, identityGroup(context.workspace, staff))}<div class="scrim" data-scrim hidden></div>
-<main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${main}</main></div>
-<footer class="footer"><p>MyPrayer · Karnataka HRI&amp;CE · local synthetic build</p></footer>
+<div class="frame">${sidebar(nav, current, footer)}<div class="scrim" data-scrim hidden></div>
+<main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${illustrate(main, scene)}</main></div>
+<footer class="footer"><p>MyPrayer · Karnataka HRI&amp;CE · local synthetic build</p><p class="footer-keys"><kbd data-mod-key>Ctrl K</kbd> search · <kbd>?</kbd> shortcuts</p></footer>
+<div class="toasts" data-toasts role="status" aria-live="polite"></div>
+<script type="application/json" id="app-commands">${commands(nav, footer, context)}</script>
 ${drawer ?? ''}</body></html>`;
+}
+
+// Illustrated empty state (actionable): why it is empty, and the one thing that resolves it.
+export function emptyState(options: { title: string; why: string; action?: { label: string; href: string } }) {
+  return `<div class="empty-state"><span class="empty-art" aria-hidden="true"></span><p class="empty-title">${escapeHtml(options.title)}</p>` +
+    `<p class="empty">${escapeHtml(options.why)}</p>${options.action ? `<a class="btn" href="${escapeHtml(options.action.href)}">${escapeHtml(options.action.label)}</a>` : ''}</div>`;
 }
 
 // Editorial hero (landing surfaces only, §2.2).

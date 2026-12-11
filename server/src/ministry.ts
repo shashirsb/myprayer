@@ -42,23 +42,23 @@ export function ministryNav(a: MinistryAssignment, caps: { institutions?: boolea
   if (caps.funds) nav.push({ id: 'funds', label: 'Fund collection', icon: 'finance', href: '/ministry/funds', match: ['/ministry/funds'] });
   if (caps.hospitality) nav.push({ id: 'hospitality', label: 'Accommodation and prasada', icon: 'bed', match: ['/ministry/hospitality'], links: [
     { label: 'Oversight', href: '/ministry/hospitality', match: [] }, { label: 'Pilot rules HX-1 to HX-8', href: '/ministry/hospitality/rules' } ] });
-  if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'meal', href: '/ministry/stores', match: ['/ministry/stores'] });
+  if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'box', href: '/ministry/stores', match: ['/ministry/stores'] });
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Temple ritual calendars', icon: 'calendar', href: '/ministry/rituals', match: ['/ministry/rituals'] });
-  if (caps.governance) nav.push({ id: 'governance', label: 'Governance and cases', icon: 'overview', href: '/ministry/governance', match: ['/ministry/governance'] });
-  if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'overview', href: '/ministry/institutions', match: ['/ministry/institutions'] });
-  if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'audit', match: ['/ministry/oversight'], links: [
+  if (caps.governance) nav.push({ id: 'governance', label: 'Governance and cases', icon: 'gavel', href: '/ministry/governance', match: ['/ministry/governance'] });
+  if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', href: '/ministry/institutions', match: ['/ministry/institutions'] });
+  if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', match: ['/ministry/oversight'], links: [
     { label: 'Dashboard', href: '/ministry/oversight', match: [] }, { label: 'Red flags', href: '/ministry/oversight/flags' }, { label: 'Follow-up visits', href: '/ministry/oversight/visits' },
     { label: 'Evidence exports', href: '/ministry/oversight/exports' }, { label: 'Rules OV-1 to OV-10', href: '/ministry/oversight/rules' } ] });
   if (caps.tenders) nav.push({ id: 'tenders', label: 'Temple tenders', icon: 'clipboard', href: '/ministry/tenders', match: ['/ministry/tenders'] });
-  if (caps.heritage) nav.push({ id: 'heritage', label: 'Temple jewellery and heritage', icon: 'finance', href: '/ministry/heritage', match: ['/ministry/heritage'] });
-  if (caps.festivals) nav.push({ id: 'festivals', label: 'Temple festivals', icon: 'calendar', href: '/ministry/festivals', match: ['/ministry/festivals'] });
-  if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'bed', href: '/ministry/amenities', match: ['/ministry/amenities'] });
+  if (caps.heritage) nav.push({ id: 'heritage', label: 'Temple jewellery and heritage', icon: 'gem', href: '/ministry/heritage', match: ['/ministry/heritage'] });
+  if (caps.festivals) nav.push({ id: 'festivals', label: 'Temple festivals', icon: 'lamp', href: '/ministry/festivals', match: ['/ministry/festivals'] });
+  if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'water', href: '/ministry/amenities', match: ['/ministry/amenities'] });
   if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Temple sanitation', icon: 'clean', href: '/ministry/sanitation', match: ['/ministry/sanitation'] });
-  if (caps.estate) nav.push({ id: 'estate', label: 'Temple property and leases', icon: 'finance', href: '/ministry/estate', match: ['/ministry/estate'] });
-  if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'identity', href: '/ministry/grievances', match: ['/ministry/grievances'] });
-  if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'identity', match: ['/ministry/devotee'], links: [
+  if (caps.estate) nav.push({ id: 'estate', label: 'Temple property and leases', icon: 'land', href: '/ministry/estate', match: ['/ministry/estate'] });
+  if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'chat', href: '/ministry/grievances', match: ['/ministry/grievances'] });
+  if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'hands', match: ['/ministry/devotee'], links: [
     ...(caps.review ? [{ label: 'Offering revisions', href: '/ministry/devotee/revisions' }] : []), { label: 'Rules DS-1 to DS-12', href: '/ministry/devotee/rules' } ] });
-  if (caps.assets) nav.push({ id: 'assets', label: 'Temple assets and maintenance', icon: 'devices', href: '/ministry/assets', match: ['/ministry/assets'] });
+  if (caps.assets) nav.push({ id: 'assets', label: 'Temple assets and maintenance', icon: 'wrench', href: '/ministry/assets', match: ['/ministry/assets'] });
   const others = allowed.filter(m => ['inspections', 'finance', 'governance', 'performance'].includes(m.id));
   if (others.length) nav.push({ id: 'modules', label: 'Oversight modules', icon: 'modules', links: others.map(m => ({ label: m.title, href: m.href })) });
   if (allowed.some(m => m.id === 'audit')) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', href: '/audit', match: ['/audit'] });

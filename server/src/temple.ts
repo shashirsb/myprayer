@@ -11,12 +11,19 @@ type Active = NonNullable<Profile['active']>;
 
 // Approved art served from /staff/art/<name> (public, decorative). Ministry illustrations are reused on temple surfaces where the subject
 // fits (docs/design/LAYOUT.md §2.1); they are stored base64 under assets/ministry.
-const staffArt = new Set(['temple-login', 'temple-hero', 'drawer-rangoli', 'print-counter', 'module-1', 'module-2', 'module-3', 'module-4', 'module-5', 'module-6', 'accommodation', 'overview-scenes']);
+const staffArt = new Set(['temple-login', 'temple-hero', 'drawer-rangoli', 'print-counter', 'module-1', 'module-2', 'module-3', 'module-4', 'module-5', 'module-6', 'accommodation', 'overview-scenes',
+  ...['eticketing', 'funds', 'accommodation', 'amenities', 'prasada', 'grievances', 'institutions', 'rituals', 'festivals', 'kitchen', 'stores', 'sanitation',
+    'assets', 'heritage', 'staffing', 'estate', 'tenders', 'governance', 'oversight', 'housekeeping'].map(id => 'scene-' + id)]);
 const ministryArt = new Set(['hero', 'registry', 'inspections', 'governance', 'performance', 'finance', 'audit']);
+export const pageArt = new Set(['hundi', 'tills', 'reprints', 'gate-exceptions', 'reconcile', 'corrections', 'certificates', 'ledger', 'valuables', 'accommodation-setup',
+  'prasada-setup', 'devices', 'policies', 'hospitality-accounts', 'lineage', 'catalogue-new', 'statewide', 'settings', 'onboard', 'publish', 'districts', 'access',
+  'refunds-queue', 'tenders-file', 'estate-plot', 'governance-scales']);
 export async function staffImage(name: string): Promise<{ body: Buffer; type: string } | null> {
   if (name.startsWith('ministry-') && ministryArt.has(name.slice('ministry-'.length))) {
     return { body: Buffer.from(await readFile(new URL('../assets/ministry/' + name.slice('ministry-'.length) + '.jpg.b64', import.meta.url), 'utf8'), 'base64'), type: 'image/jpeg' };
   }
+  // Original page illustrations (dev/art/scenes.py): SVG, served with the art CSP.
+  if (/^page-[a-z-]+$/.test(name) && pageArt.has(name.slice('page-'.length))) return { body: await readFile(new URL('../assets/staff/art/' + name + '.svg', import.meta.url)), type: 'image/svg+xml' };
   return staffArt.has(name) ? { body: await readFile(new URL('../assets/staff/art/' + name + '.jpg', import.meta.url)), type: 'image/jpeg' } : null;
 }
 export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
@@ -98,21 +105,21 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
       { label: 'Setup and stock', href: '/temple/prasada/setup' }] : []),
     ...(caps.kitchen ? [{ label: 'Kitchen production', href: '/temple/kitchen' }] : []),
   ] });
-  if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'meal', href: '/temple/stores', match: ['/temple/stores'] });
-  if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'devices', href: '/temple/assets', match: ['/temple/assets'] });
+  if (caps.stores) nav.push({ id: 'stores', label: 'Procurement and stores', icon: 'box', href: '/temple/stores', match: ['/temple/stores'] });
+  if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', href: '/temple/assets', match: ['/temple/assets'] });
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Ritual calendar', icon: 'calendar', href: '/temple/rituals', match: ['/temple/rituals'] });
-  if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'overview', href: '/temple/governance', match: ['/temple/governance'] });
-  if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'overview', href: '/temple/staffing', match: ['/temple/staffing'] });
-  if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'overview', href: '/temple/institutions', match: ['/temple/institutions'] });
-  if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'audit', href: '/temple/oversight', match: ['/temple/oversight'] });
+  if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'gavel', href: '/temple/governance', match: ['/temple/governance'] });
+  if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'people', href: '/temple/staffing', match: ['/temple/staffing'] });
+  if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', href: '/temple/institutions', match: ['/temple/institutions'] });
+  if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', href: '/temple/oversight', match: ['/temple/oversight'] });
   if (caps.tenders) nav.push({ id: 'tenders', label: 'Tenders and works', icon: 'clipboard', href: '/temple/tenders', match: ['/temple/tenders'] });
-  if (caps.heritage) nav.push({ id: 'heritage', label: 'Jewellery and heritage', icon: 'finance', href: '/temple/heritage', match: ['/temple/heritage'] });
-  if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'calendar', href: '/temple/festivals', match: ['/temple/festivals'] });
-  if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'bed', href: '/temple/amenities', match: ['/temple/amenities'] });
+  if (caps.heritage) nav.push({ id: 'heritage', label: 'Jewellery and heritage', icon: 'gem', href: '/temple/heritage', match: ['/temple/heritage'] });
+  if (caps.festivals) nav.push({ id: 'festivals', label: 'Festival control', icon: 'lamp', href: '/temple/festivals', match: ['/temple/festivals'] });
+  if (caps.amenities) nav.push({ id: 'amenities', label: 'Pilgrim amenities', icon: 'water', href: '/temple/amenities', match: ['/temple/amenities'] });
   if (caps.sanitation) nav.push({ id: 'sanitation', label: 'Cleanliness and sanitation', icon: 'clean', href: '/temple/sanitation', match: ['/temple/sanitation'] });
-  if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'finance', href: '/temple/estate', match: ['/temple/estate'] });
-  if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'identity', href: '/temple/grievances', match: ['/temple/grievances'] });
-  if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'identity', href: '/temple/devotee', match: ['/temple/devotee'] });
+  if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'land', href: '/temple/estate', match: ['/temple/estate'] });
+  if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'chat', href: '/temple/grievances', match: ['/temple/grievances'] });
+  if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'hands', href: '/temple/devotee', match: ['/temple/devotee'] });
   if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
   if (caps.devices) nav.push({ id: 'devices', label: 'Devices', icon: 'devices', href: '/temple/devices' });
   if (caps.policies) nav.push({ id: 'policies', label: 'Policies', icon: 'policy', href: '/temple/policies' });
