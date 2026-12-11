@@ -33,13 +33,131 @@ async function request(path, data) {
   return response.json();
 }
 
+// The three steps (identity, photo check, role) are shown as a progress line. Choosing the role opens out to the full width with the
+// temple sketch as a banner; identity and photo keep the sign-in sketch beside the form. Presentation only: the requests are unchanged.
+const steps = ['identity', 'photo', 'role'];
+const signinTitle = document.querySelector('#signin-title');
 function stage(section, message) {
   for (const candidate of [firstFactor, photo, assignment]) candidate.hidden = candidate !== section;
   restart.hidden = section === firstFactor;
-  // Choosing a role and place gets its own illustration (original line art); other steps keep the temple photograph.
-  // One art panel for every step (docs/design/LAYOUT.md §2.1): the picture does not change mid-flow.
+  const current = section === firstFactor ? 0 : section === photo ? 1 : 2;
+  document.querySelectorAll('.signin-steps li').forEach(li => {
+    const index = steps.indexOf(li.dataset.step);
+    li.classList.toggle('done', index < current);
+    if (index === current) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+  });
+  document.body.classList.toggle('choosing', section === assignment);
+  signinTitle.textContent = section === assignment ? 'Choose the role you are working in' : section === photo ? 'Photo check' : 'Staff sign-in';
   status.textContent = message;
 }
+
+// Show or hide the password while typing it (a checkbox, so the form's only button is still the one that submits).
+document.querySelectorAll('[data-reveal]').forEach(box => box.addEventListener('change', () => {
+  const input = box.closest('form').querySelector('input[name=password]');
+  input.type = box.checked ? 'text' : 'password';
+}));
+
+// ---- Role cards: one card per assignment, grouped by workspace, each with an approved pencil sketch of the work. A sketch is used at
+// most once on the page; when the pool runs out the card has no picture. The cards drive the (visually hidden) select, which is what
+// the form submits, so the request is exactly the one the select made before.
+const sketchFor = [
+  [/ritual|priest|archaka/, ['scene-rituals', 'module-4']], [/ticket|catalogue/, ['ticketing-1', 'ticket-1', 'module-1']],
+  [/cashier|print|counter-?operator/, ['print-counter', 'ticketing-3', 'ticket-3']], [/gate|crowd|queue/, ['ticketing-4', 'ticket-4', 'ministry-performance']],
+  [/donation|hundi/, ['scene-funds', 'module-2']], [/account|finance|grant|treasur/, ['ministry-finance', 'ticket-6', 'ticketing-6']],
+  [/audit/, ['ministry-audit', 'ticketing-6']], [/housekeep/, ['scene-housekeeping', 'stay-5']],
+  [/accommodation|room|stay/, ['scene-accommodation', 'stay-3', 'stay-2', 'stay-4', 'module-3']], [/kitchen|meal|prasada|cook/, ['scene-kitchen', 'scene-prasada', 'module-5']],
+  [/maintenance|asset-custodian|technician/, ['scene-assets', 'module-6', 'stay-6']], [/valuer|heritage|jewel/, ['scene-heritage']],
+  [/works|tender|procure|evaluation|sanction|contract/, ['scene-tenders', 'scene-stores']], [/store/, ['scene-stores']],
+  [/helpdesk|grievance|devotee/, ['scene-grievances']], [/sanitation|clean/, ['scene-sanitation']], [/festival/, ['scene-festivals']],
+  [/estate|lease/, ['scene-estate']], [/access|photo|roster|staff|hr\b/, ['scene-staffing']], [/inspect|jurisdiction/, ['ministry-inspections']],
+  [/registry/, ['ministry-registry', 'temple-feature']], [/commissioner|secretariat|oversight|parishat/, ['scene-oversight', 'ministry-governance']],
+  [/executive|administrator|committee|chair|trustee|sponsor|supervisor/, ['scene-governance', 'ministry-governance', 'scene-institutions']],
+];
+const sketchPool = ['scene-institutions', 'scene-amenities', 'module-1', 'module-2', 'module-3', 'module-4', 'module-5', 'module-6', 'ticket-2', 'ticket-5',
+  'ticketing-2', 'ticketing-5', 'stay-1', 'temple-feature', 'overview-hero', 'ministry-registry', 'ministry-governance', 'scene-governance', 'scene-oversight',
+  'scene-staffing', 'scene-grievances', 'scene-sanitation', 'scene-festivals', 'scene-estate', 'scene-stores', 'scene-tenders', 'scene-heritage'];
+const roleGroups = document.querySelector('[data-role-groups]');
+const roleSelected = document.querySelector('[data-role-selected]');
+const roleFilter = document.querySelector('[data-role-filter]');
+function renderRoleCards(select, roleName) {
+  const used = new Set(['temple-hero']);
+  roleGroups.replaceChildren();
+  const groups = select.querySelectorAll('optgroup').length ? [...select.querySelectorAll('optgroup')] : [select];
+  const loose = [...select.children].filter(child => child.tagName === 'OPTION');
+  const sets = groups.map(group => [group.label ?? '', [...group.querySelectorAll('option')]]);
+  if (groups[0] !== select && loose.length) sets.push(['Other assignments', loose]);
+  for (const [label, options] of sets) {
+    const block = document.createElement('section');
+    block.className = 'role-group';
+    block.setAttribute('aria-label', label || 'Assignments');
+    if (label) { const h = document.createElement('h3'); h.textContent = label; block.append(h); }
+    const grid = document.createElement('div');
+    grid.className = 'role-grid';
+    grid.setAttribute('role', 'radiogroup');
+    grid.setAttribute('aria-label', label || 'Assignments');
+    for (const option of options) {
+      const [roleLabel, ...rest] = option.textContent.split(' · ');
+      const card = document.createElement('label');
+      card.className = 'role-card';
+      card.dataset.filter = option.textContent.toLowerCase();
+      const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'assignment-card', value: option.value, className: 'sr-only' });
+      radio.addEventListener('change', () => { select.value = option.value; select.dispatchEvent(new Event('change')); });
+      card.dataset.role = option.value.split('@')[0] + ' ' + roleLabel.toLowerCase();
+      card.append(radio);
+      const name = Object.assign(document.createElement('span'), { className: 'role-name', textContent: roleLabel });
+      const place = Object.assign(document.createElement('span'), { className: 'role-place', textContent: rest[0] ?? '' });
+      const scope = Object.assign(document.createElement('span'), { className: 'role-scope', textContent: rest.slice(1).join(' · ') });
+      card.append(name, place, scope);
+      grid.append(card);
+    }
+    block.append(grid);
+    roleGroups.append(block);
+  }
+  // Sketches: first every card gets the first free sketch of its own subject, then the rest take free ones from the pool.
+  const cards = [...roleGroups.querySelectorAll('.role-card')];
+  const chosen = new Map();
+  for (const card of cards) {
+    const wanted = sketchFor.filter(([pattern]) => pattern.test(card.dataset.role)).flatMap(([, names]) => names);
+    const name = wanted.find(candidate => !used.has(candidate));
+    if (name) { used.add(name); chosen.set(card, name); }
+  }
+  for (const card of cards) {
+    const name = chosen.get(card) ?? sketchPool.find(candidate => !used.has(candidate));
+    if (name) used.add(name);
+    if (name) card.querySelector('input').after(Object.assign(document.createElement('img'), { className: 'role-art', src: '/staff/art/' + name, alt: '', loading: 'lazy', decoding: 'async' }));
+    else card.classList.add('no-art');
+  }
+  document.querySelector('[data-role-tools]').hidden = select.options.length < 7;
+  roleFilter.value = '';
+  syncRoleCards(select);
+}
+function syncRoleCards(select) {
+  const option = select.selectedOptions[0];
+  roleGroups.querySelectorAll('.role-card').forEach(card => {
+    const radio = card.querySelector('input');
+    radio.checked = !!option && radio.value === option.value;
+    card.classList.toggle('selected', radio.checked);
+  });
+  const group = option?.parentElement?.tagName === 'OPTGROUP' ? option.parentElement.label : '';
+  const [roleLabel, place] = (option?.textContent ?? '').split(' · ');
+  roleSelected.innerHTML = '';
+  if (option) roleSelected.append('Selected: ', Object.assign(document.createElement('strong'), { textContent: [roleLabel, place].filter(Boolean).join(' · ') }));
+  const button = document.querySelector('#assignment-form button');
+  button.textContent = option ? `Open the ${group === 'Ministry oversight' ? 'Ministry' : group === 'Temple workspace' ? 'Temple' : ''} workspace as ${roleLabel}`.replace('the  workspace', 'the workspace') : 'Open workspace';
+}
+document.querySelector('#assignment-form select').addEventListener('change', event => syncRoleCards(event.target));
+roleFilter.addEventListener('input', () => {
+  const words = roleFilter.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  roleGroups.querySelectorAll('.role-group').forEach(group => {
+    let shown = 0;
+    group.querySelectorAll('.role-card').forEach(card => { const hit = words.every(word => card.dataset.filter.includes(word)); card.hidden = !hit; shown += hit ? 1 : 0; });
+    group.hidden = shown === 0;
+  });
+});
+// Enter on a card continues, like the select did.
+roleGroups.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && event.target.matches('input[type=radio]')) { event.preventDefault(); document.querySelector('#assignment-form').requestSubmit(); }
+});
 
 function action(target, event, run, errorMessage) {
   target.addEventListener(event, async e => {
@@ -100,7 +218,13 @@ function openWorkspace(profile, choose = false) {
     select.append(group);
   }
   for (const item of profile.assignments.filter(item => !['temple', 'ministry'].includes(item.workspace))) select.add(new Option([roleName(item.role), item.institution].join(' · '), item.id));
-  stage(assignment, 'Select the assignment you want to use.');
+  const native = select.closest('label');
+  native.setAttribute('aria-hidden', 'true');
+  select.tabIndex = -1;
+  renderRoleCards(select, roleName);
+  const count = select.options.length;
+  stage(assignment, count === 1 ? 'You hold one assignment. Check it and continue; you can switch any time from My assignment.'
+    : `You hold ${count} assignments. Pick the one you are working in; you can switch any time from My assignment.`);
 }
 
 const password = document.querySelector('#password-form');

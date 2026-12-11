@@ -3,17 +3,21 @@
 <title>Staff sign-in · Identity &amp; Access · MyPrayer</title><link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/sign-in.js"></script>
 </head><body class="signin"><a class="skip" href="#main">Skip to content</a><header class="topbar"><a class="brand" href="/staff/sign-in">pray<span class="brand-mark" aria-hidden="true"></span></a><span class="topbar-workspace">Identity &amp; Access</span></header>
 <div class="signin-frame">
-<div class="signin-art"><img class="login-art" src="/staff/art/temple-login" alt=""></div>
+<div class="signin-art"><img class="login-art" src="/staff/art/temple-login" alt=""><div class="signin-caption"><p>Karnataka · HRI&amp;CE</p><p>One workspace for every temple, its people and its devotees.</p></div></div>
 <main id="main" class="signin-panel" tabindex="-1"><div>
+<div class="signin-head"><img class="signin-head-art" src="/staff/art/temple-hero" alt="">
+<ol class="signin-steps" aria-label="Sign-in steps"><li data-step="identity" aria-current="step">1 · Identity</li><li data-step="photo">2 · Photo check</li><li data-step="role">3 · Your role</li></ol>
 <p class="eyebrow">Karnataka · HRI&amp;CE</p>
-<h1>Staff sign-in</h1>
-<p id="status" role="status">Sign in to verify your identity and open your workspace.</p>
+<h1 id="signin-title">Staff sign-in</h1>
+<p id="status" role="status">Verify who you are, pass the photo check, then choose the role you are working in today.</p></div>
 <section id="first-factor">
   <form id="password-form">
     <label>Staff ID or email<input name="login" autocomplete="username" maxlength="160" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
-    <button>Continue with password</button>
+    <label class="reveal-toggle"><input type="checkbox" data-reveal> Show password</label>
+    <button type="submit">Continue with password <kbd>Enter</kbd></button>
   </form>
+  <p class="signin-notice">Next you will be asked to look at the camera and turn your head once.</p>
   <section id="otp-options" hidden>
     <h2>Sign in with a one-time code</h2>
     <form id="otp-send"><p>Use either your staff ID or your registered phone number. The code is sent to the phone registered for your account.</p>
@@ -45,8 +49,11 @@
   </div>
 </section>
 <section id="assignment-step" hidden>
-  <h2>Choose an assignment</h2>
-  <form id="assignment-form"><label>Role and scope<select name="assignment" required></select></label><button>Open workspace</button></form>
+  <h2 class="sr-only">Choose an assignment</h2>
+  <div class="role-tools" data-role-tools hidden><label class="role-filter"><span class="sr-only">Filter roles</span><input type="search" data-role-filter placeholder="Filter by role or temple…" autocomplete="off"></label><span class="hint">Arrow keys move · Enter continues</span></div>
+  <div class="role-groups" data-role-groups></div>
+  <form id="assignment-form"><label class="role-native">Role and scope<select name="assignment" required></select></label>
+    <div class="role-bar"><span class="role-selected" data-role-selected aria-live="polite"></span><button>Open workspace</button></div></form>
 </section>
 <button id="restart" type="button" hidden>Start over</button>
 <button id="logout" type="button" hidden>Sign out</button>

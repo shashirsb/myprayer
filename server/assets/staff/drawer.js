@@ -1,6 +1,8 @@
-// Shell behaviour (docs/design/LAYOUT.md): the sidebar menu, in-page forms, and the contextual right drawer. The drawer is a modal dialog
-// with a nested stack, Back, Escape to close everything, focus returned to the opener, and browser Back stepping through drawer levels
-// without reloading the page; the page underneath keeps its filters, scroll position and focus, and is refreshed in place after an edit.
+// Shell behaviour (docs/design/LAYOUT.md): the sidebar (240px, or the 64px icon rail), in-page forms, toasts, the centered confirm
+// modal and the slide-over drawer. The drawer is a modal dialog with three width tiers, a sticky header and footer, a nested stack shown
+// with depth, Back, Escape to close everything (guarded when there are unsaved edits), J/K to step through the rows of the list behind it,
+// focus trapped inside and returned to the opener, and browser Back stepping through drawer levels without reloading the page; the page
+// underneath keeps its filters, scroll position and focus, and is refreshed in place after an edit.
 const find = selector => document.querySelector(selector);
 let stack = [];
 let dialog = null;
@@ -11,20 +13,93 @@ let ignorePop = 0;
 let pendingBase = '';
 let dirty = false;
 let baseUrl = location.href;
+let unsaved = false;
+let loading = 0;
 
-// ---- Sidebar: collapsible on desktop (remembered), off-canvas below 960px ----
+// ---- Toasts (bottom-right, polite). Other modules raise them with the `myp:toast` event. ----
+export function toast(message, { tone = 'ok', action, timeout = 4200 } = {}) {
+  const region = find('[data-toasts]');
+  if (!region || !message) return;
+  const item = document.createElement('div');
+  item.className = 'toast';
+  item.dataset.tone = tone;
+  item.innerHTML = '<span class="toast-dot" aria-hidden="true"></span><p></p>';
+  item.querySelector('p').textContent = message;
+  const dismiss = () => { item.classList.add('leaving'); setTimeout(() => item.remove(), 200); };
+  if (action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = action.label;
+    button.addEventListener('click', () => { dismiss(); action.run(); });
+    item.append(button);
+  }
+  region.append(item);
+  while (region.children.length > 3) region.firstElementChild.remove();
+  setTimeout(dismiss, action ? timeout * 2 : timeout);
+}
+document.addEventListener('myp:toast', event => toast(event.detail?.message, event.detail ?? {}));
+
+// ---- Centered confirmation modal: destructive or irreversible actions only. Resolves true when the person confirms. ----
+const destructive = /^(reject|revoke|cancel|disable|withdraw|void|delete|remove|refuse|discard|terminate|end |close |suspend|deny|decline|quarantine|write off|forfeit|retire|dispose|blacklist|debar)/i;
+// Opt-in only (data-confirm on the form): consequential actions keep the required reason and consequence sentence beside the button,
+// with no second step (docs/design/LAYOUT.md §1), so every existing flow submits exactly as before.
+export function needsConfirm(form, submit) {
+  return !!form.dataset.confirm && form.dataset.confirm !== 'off' && (form.dataset.confirm !== 'auto' || destructive.test((submit?.textContent ?? '').trim()));
+}
+export function confirmModal({ title, body, confirm, danger = true }) {
+  return new Promise(resolve => {
+    const modal = document.createElement('dialog');
+    modal.className = 'modal';
+    modal.setAttribute('aria-labelledby', 'modal-title');
+    modal.setAttribute('aria-describedby', 'modal-text');
+    modal.innerHTML = '<div class="modal-body"><h2 id="modal-title"></h2><p id="modal-text"></p></div>' +
+      '<div class="modal-actions"><button type="button" class="btn-secondary" data-modal-cancel>Go back</button><button type="button" data-modal-confirm></button></div>';
+    modal.querySelector('h2').textContent = title;
+    modal.querySelector('#modal-text').textContent = body;
+    const ok = modal.querySelector('[data-modal-confirm]');
+    ok.textContent = confirm;
+    if (danger) ok.classList.add('btn-danger');
+    const returnTo = document.activeElement;
+    let settled = false;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      modal.close();
+      modal.remove();
+      if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+      resolve(value);
+    };
+    modal.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
+    modal.addEventListener('click', event => { if (event.target === modal) finish(false); });
+    modal.querySelector('[data-modal-cancel]').addEventListener('click', () => finish(false));
+    ok.addEventListener('click', () => finish(true));
+    (dialog ?? document.body).append(modal);
+    modal.showModal();
+    ok.focus();
+  });
+}
+
+// ---- Sidebar: 240px, or the 64px icon rail on desktop (remembered); off-canvas below 960px ----
 const app = document.body;
 const menuButton = find('[data-menu-button]');
 const narrow = () => matchMedia('(max-width: 959px)').matches;
 const remember = value => { try { localStorage.setItem('myp-nav', value); } catch { /* storage unavailable */ } };
 try { if (!narrow() && localStorage.getItem('myp-nav') === 'collapsed') app.classList.add('nav-collapsed'); } catch { /* storage unavailable */ }
-function syncMenu() { menuButton?.setAttribute('aria-expanded', String(narrow() ? app.classList.contains('nav-open') : !app.classList.contains('nav-collapsed'))); }
+// In the rail every group is a flyout: the groups are kept open (their links show on hover or focus) and restored when it expands.
+function syncRail() {
+  const rail = !narrow() && app.classList.contains('nav-collapsed');
+  for (const group of document.querySelectorAll('#sidebar details.nav-group')) {
+    if (rail && !group.dataset.rail) { group.dataset.rail = group.open ? 'open' : 'closed'; group.open = true; }
+    else if (!rail && group.dataset.rail) { group.open = group.dataset.rail === 'open'; delete group.dataset.rail; }
+  }
+}
+function syncMenu() { menuButton?.setAttribute('aria-expanded', String(narrow() ? app.classList.contains('nav-open') : !app.classList.contains('nav-collapsed'))); syncRail(); }
 function closeNav(focusButton = true) {
   if (!app.classList.contains('nav-open')) return;
   app.classList.remove('nav-open'); find('[data-scrim]')?.setAttribute('hidden', ''); syncMenu();
   if (focusButton) menuButton?.focus();
 }
-menuButton?.addEventListener('click', () => {
+function toggleNav() {
   if (narrow()) {
     const open = app.classList.toggle('nav-open');
     if (open) { find('[data-scrim]')?.removeAttribute('hidden'); (find('#sidebar [aria-current=page]') ?? find('#sidebar a, #sidebar summary'))?.focus(); }
@@ -33,6 +108,12 @@ menuButton?.addEventListener('click', () => {
     remember(app.classList.toggle('nav-collapsed') ? 'collapsed' : 'open');
   }
   syncMenu();
+}
+menuButton?.addEventListener('click', toggleNav);
+document.addEventListener('myp:toggle-nav', toggleNav);
+document.addEventListener('click', event => {
+  const summary = event.target instanceof Element ? event.target.closest('#sidebar summary') : null;
+  if (summary && app.classList.contains('nav-collapsed') && !narrow()) event.preventDefault();
 });
 find('[data-scrim]')?.addEventListener('click', () => closeNav());
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && app.classList.contains('nav-open') && !dialog) closeNav(); });
@@ -46,46 +127,181 @@ async function fetchDoc(url) {
     return new DOMParser().parseFromString(await response.text(), 'text/html');
   } catch { return null; }
 }
-async function load(url) { return (await fetchDoc(url))?.querySelector('aside[data-drawer]')?.innerHTML ?? null; }
+async function loadEntry(url) {
+  const aside = (await fetchDoc(url))?.querySelector('aside[data-drawer]');
+  return aside ? { html: aside.innerHTML, size: aside.dataset.size ?? '' } : null;
+}
+async function load(url) { return (await loadEntry(url))?.html ?? null; }
 // Re-render the page in place (same URL): main and sidebar are replaced, scroll position and the focused control are kept.
 async function refreshMain(url = location.href, message = '') {
+  find('main#main')?.setAttribute('aria-busy', 'true');
   const doc = await fetchDoc(url);
   const main = doc?.querySelector('main#main');
   if (!main) { location.assign(url); return; }
   const scroll = scrollY;
   const active = document.activeElement;
   const key = active && active !== document.body ? (active.getAttribute('href') ?? (active.name ? `[name="${active.name}"]` : null)) : null;
+  const known = new Set([...document.querySelectorAll('main#main a[data-opens-drawer]')].map(a => a.getAttribute('href')));
   find('main#main').innerHTML = main.innerHTML;
-  const nav = doc.querySelector('#sidebar'); if (nav && find('#sidebar')) find('#sidebar').innerHTML = nav.innerHTML;
+  find('main#main').removeAttribute('aria-busy');
+  const nav = doc.querySelector('#sidebar'); if (nav && find('#sidebar')) { find('#sidebar').innerHTML = nav.innerHTML; syncRail(); }
   scrollTo(0, scroll);
   const again = key && (find(`main#main a[href="${CSS.escape(key)}"]`) ?? (key.startsWith('[') ? find('main#main ' + key) : null));
   if (again) again.focus({ preventScroll: true });
+  // A record the save just created is brought clear of the sticky top bar and marked for a moment.
+  const added = message ? [...document.querySelectorAll('main#main a[data-opens-drawer]')].find(a => !known.has(a.getAttribute('href'))) : null;
+  if (added) {
+    const box = added.getBoundingClientRect(), top = (find('.topbar')?.getBoundingClientRect().bottom ?? 0) + 8;
+    if (box.top < top) added.scrollIntoView({ block: 'center' });
+    const row = added.closest('tr, li'); if (row) { row.classList.add('just-added'); setTimeout(() => row.classList.remove('just-added'), 2400); }
+  }
   const status = find('[data-page-status]'); if (status && message) status.textContent = message;
+  if (message) toast(message);
+  document.dispatchEvent(new CustomEvent('myp:main-updated'));
+}
+
+// ---- Drawer width: the server's tier, or one chosen from the content density. ----
+function sizeFor(entry, layer) {
+  if (['compact', 'standard', 'wide'].includes(entry.size)) return entry.size;
+  const body = layer.querySelector('.drawer-body');
+  const wideTable = [...body.querySelectorAll('table')].some(t => t.querySelectorAll('thead th').length > 5);
+  if (wideTable || body.querySelectorAll('form').length > 3) return 'wide';
+  if (body.querySelector('table, .split, .grid-2') || body.querySelectorAll('form').length > 1 || body.textContent.length > 2400) return 'standard';
+  return 'compact';
+}
+const skeleton = '<div class="drawer-top"><div class="drawer-head"><span></span><a data-drawer-close href="#" aria-label="Close drawer (Escape)">×</a></div>' +
+  '<div class="skeleton" aria-hidden="true"><i class="h"></i><i class="s"></i></div></div><div class="skeleton" aria-hidden="true"><i class="m"></i><i></i><i class="s"></i><i class="b"></i><i class="m"></i><i></i></div>' +
+  '<p class="sr-only" role="status">Loading…</p>';
+
+// Edit forms: Save stays disabled until something changes (a form with any visible field already filled in). One-step forms (nothing
+// to fill in, or empty fields to complete) keep their button enabled.
+const editable = form => [...form.elements].filter(el => el.matches?.('input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea') && !el.disabled && !el.readOnly);
+function changed(form) {
+  return editable(form).some(el => (el.type === 'checkbox' || el.type === 'radio') ? el.checked !== el.defaultChecked
+    : el.tagName === 'SELECT' ? [...el.options].some(o => o.selected !== o.defaultSelected) : el.value !== el.defaultValue);
+}
+// The drawer's single main form gets a sticky footer: its own submit button (moved, not copied, so it still submits), then Cancel.
+// Save is never disabled for lack of changes: submitting the values as shown stays possible, exactly as before.
+function enhanceForms(layer) {
+  const forms = [...layer.querySelectorAll('.drawer-body form[data-drawer-form]')];
+  for (const form of forms) {
+    const submit = form.querySelector('button[type=submit]');
+    if (submit && !submit.querySelector('kbd') && forms.length === 1) submit.title = 'Save (Ctrl+Enter)';
+  }
+  if (forms.length !== 1) return;
+  const form = forms[0];
+  const submit = form.querySelector(':scope > button[type=submit]');
+  if (!submit) return;
+  form.classList.add('drawer-primary-form');
+  const footer = document.createElement('div');
+  footer.className = 'form-footer';
+  const error = form.querySelector(':scope > [data-form-error]');
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'btn-secondary';
+  cancel.dataset.drawerCancel = '';
+  cancel.textContent = 'Cancel';
+  const note = document.createElement('span');
+  note.className = 'footer-note';
+  note.innerHTML = '<kbd>Ctrl</kbd> <kbd>Enter</kbd> to save';
+  submit.before(footer);
+  if (error) footer.append(error);
+  // Cancel comes after the submit button, so the form's first button is still the one that submits.
+  footer.append(note, submit, cancel);
+}
+document.addEventListener('input', event => trackEdit(event.target));
+document.addEventListener('change', event => trackEdit(event.target));
+function trackEdit(target) {
+  const form = target instanceof Element ? target.closest('form') : null;
+  if (!form) return;
+  if (dialog?.contains(form)) unsaved = [...dialog.querySelectorAll('.drawer-layer form')].some(changed);
+  if (target instanceof HTMLElement && target.getAttribute('aria-invalid') === 'true') { target.removeAttribute('aria-invalid'); target.parentElement?.querySelector('.field-error')?.remove(); }
+}
+
+// The rows of the list behind the drawer (J/K or the arrow keys step through them).
+// Only links in the same table or list as the record that is open count (not the page's other drawer links).
+function siblings() {
+  const url = stack[0] ? new URL(stack[0].url, location.href).href : '';
+  const current = [...document.querySelectorAll('main#main a[data-opens-drawer]')].find(a => a.href === url) ?? (opener instanceof Element && opener.matches('a[data-opens-drawer]') ? opener : null);
+  const list = current?.closest('tbody, ul, ol');
+  if (!list) return current ? [current] : [];
+  const seen = new Set();
+  return [...list.querySelectorAll('a[data-opens-drawer]')].filter(a => !a.closest('tr[hidden]') && !seen.has(a.href) && seen.add(a.href));
+}
+function markRow(url) {
+  for (const row of document.querySelectorAll('main#main tr[data-row-current]')) row.removeAttribute('data-row-current');
+  const link = siblings().find(a => a.href === new URL(url, location.href).href);
+  link?.closest('tr')?.setAttribute('data-row-current', '');
 }
 function render() {
   const top = stack.at(-1);
   if (!dialog) {
     dialog = document.createElement('dialog');
     dialog.className = 'drawer';
-    dialog.addEventListener('cancel', event => { event.preventDefault(); closeAll(); });
+    dialog.addEventListener('cancel', event => { event.preventDefault(); if (!dialog.querySelector('dialog.modal[open]')) requestClose(); });
     dialog.addEventListener('click', event => {
       if (event.target !== dialog) return;
       const box = dialog.getBoundingClientRect();
-      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeAll();
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) requestClose();
     });
     document.body.append(dialog);
   }
-  dialog.innerHTML = top.html;
-  const heading = dialog.querySelector('h2');
-  if (heading) { dialog.setAttribute('aria-labelledby', heading.id); heading.tabIndex = -1; }
+  const ghosts = stack.slice(0, -1).slice(-2).map(entry => {
+    const title = new DOMParser().parseFromString(entry.html ?? '', 'text/html').querySelector('h2')?.textContent ?? '';
+    const ghost = document.createElement('div');
+    ghost.className = 'drawer-ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.innerHTML = '<h2></h2>';
+    ghost.querySelector('h2').textContent = title;
+    return ghost;
+  });
+  const layer = document.createElement('div');
+  layer.className = 'drawer-layer';
+  const scroller = document.createElement('div');
+  scroller.className = 'drawer-scroll';
+  scroller.innerHTML = top.html ?? skeleton;
+  layer.append(scroller);
+  dialog.replaceChildren(...ghosts, layer);
+  dialog.classList.toggle('stacked', stack.length > 1);
+  unsaved = false;
+  if (top.html) {
+    dialog.dataset.size = sizeFor(top, layer);
+    enhanceForms(layer);
+    const list = siblings();
+    if (stack.length === 1 && list.length > 1 && list.some(a => a.href === new URL(top.url, location.href).href)) {
+      const keys = layer.querySelector('.drawer-keys');
+      if (keys) keys.innerHTML = '<kbd>J</kbd><kbd>K</kbd> next · previous &nbsp;<kbd>Esc</kbd> close';
+    }
+    markRow(top.url);
+  } else dialog.dataset.size ||= 'compact';
+  const heading = layer.querySelector('h2');
+  if (heading?.id) { dialog.setAttribute('aria-labelledby', heading.id); heading.tabIndex = -1; }
   if (!dialog.open) dialog.showModal();
-  heading?.focus();
+  (heading ?? layer.querySelector('[data-drawer-close]'))?.focus();
 }
+// Closing with unsaved edits asks first, inside the drawer (no browser prompt).
+function guard(then) {
+  if (!unsaved || !dialog) { then(); return; }
+  const layer = dialog.querySelector('.drawer-layer');
+  if (layer.querySelector('.discard-bar')) { layer.querySelector('.discard-bar [data-keep]')?.focus(); return; }
+  const bar = document.createElement('div');
+  bar.className = 'discard-bar';
+  bar.setAttribute('role', 'alertdialog');
+  bar.setAttribute('aria-label', 'Unsaved changes');
+  bar.innerHTML = '<p>Discard your unsaved changes?</p><button type="button" class="btn-secondary" data-keep>Keep editing</button><button type="button" data-discard>Discard</button>';
+  layer.prepend(bar);
+  bar.querySelector('[data-keep]').addEventListener('click', () => { bar.remove(); dialog?.querySelector('h2')?.focus(); });
+  bar.querySelector('[data-discard]').addEventListener('click', () => { unsaved = false; bar.remove(); then(); });
+  bar.querySelector('[data-keep]').focus();
+}
+function requestClose() { guard(closeAll); }
 function closeDom() {
   stack = [];
+  unsaved = false;
   dialog?.close();
   dialog?.remove();
   dialog = null;
+  for (const row of document.querySelectorAll('main#main tr[data-row-current]')) row.removeAttribute('data-row-current');
   const href = opener?.getAttribute?.('href');
   if (opener?.isConnected) opener.focus();
   else { const title = find('main h1'); if (title) { title.tabIndex = -1; title.focus(); } }
@@ -110,18 +326,45 @@ function closeAll() {
   deepLinked = false;
 }
 async function open(url, from) {
-  const html = await load(url);
-  if (!html) { location.assign(url); return; }
-  if (!stack.length) { opener = from ?? document.activeElement; baseUrl = location.href; }
-  stack.push({ url, html });
+  // As before the modernisation: the drawer opens, and the URL moves, once its content has arrived (an opened drawer always has
+  // its content). While it loads, the link that opened it is marked busy.
+  const first = !stack.length;
+  const ticket = ++loading;
+  const trigger = from instanceof Element ? from : null;
+  trigger?.setAttribute('aria-busy', 'true');
+  const entry = await loadEntry(url).finally(() => trigger?.removeAttribute('aria-busy'));
+  if (ticket !== loading) return;
+  if (!entry) { location.assign(url); return; }
+  if (first && !stack.length) { opener = from ?? document.activeElement; baseUrl = location.href; }
+  stack.push({ url, ...entry });
   history.pushState({ drawer: stack.length }, '', url);
   render();
 }
+// J/K: replace the drawer with the next or previous row's record (same depth; the URL follows).
+async function step(delta) {
+  if (stack.length !== 1 || !dialog) return;
+  const list = siblings();
+  const index = list.findIndex(a => a.href === new URL(stack[0].url, location.href).href);
+  const next = index < 0 ? null : list[index + delta];
+  if (!next) return;
+  guard(async () => {
+    const ticket = ++loading;
+    const entry = await loadEntry(next.href);
+    if (ticket !== loading || !entry || !dialog) return;
+    stack[0] = { url: next.href, ...entry };
+    history.replaceState({ drawer: 1 }, '', next.href);
+    opener = next;
+    render();
+  });
+}
 async function back() {
-  if (stack.length > 1) { history.back(); return; }
+  if (stack.length > 1) { guard(() => history.back()); return; }
   const link = dialog?.querySelector('a[data-drawer-back]');
-  const html = link && await load(link.href);
-  if (html) { stack[0] = { url: link.href, html }; history.replaceState({ drawer: 1 }, '', link.href); render(); }
+  if (!link) return;
+  guard(async () => {
+    const entry = await loadEntry(link.href);
+    if (entry) { stack[0] = { url: link.href, ...entry }; history.replaceState({ drawer: 1 }, '', link.href); render(); }
+  });
 }
 addEventListener('popstate', async event => {
   if (ignorePop) {
@@ -136,31 +379,47 @@ addEventListener('popstate', async event => {
     else {
       const entry = stack.at(-1);
       if (entry.refresh) {
-        const html = await load(entry.url);
+        const fresh = await loadEntry(entry.url);
         if (stack.at(-1) !== entry) return;
-        if (!html) { location.assign(entry.url); return; }
-        entry.html = html;
+        if (!fresh) { location.assign(entry.url); return; }
+        Object.assign(entry, fresh);
         entry.refresh = false;
       }
       render();
     }
   } else if (depth > stack.length) {
-    const html = await load(location.href);
-    if (html) { stack.push({ url: location.href, html }); render(); }
+    const entry = await loadEntry(location.href);
+    if (entry) { stack.push({ url: location.href, ...entry }); render(); }
   }
 });
 document.addEventListener('click', event => {
   if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  const link = event.target instanceof Element ? event.target.closest('a') : null;
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest('button[data-drawer-cancel]') && dialog?.contains(target)) { requestClose(); return; }
+  const link = target?.closest('a');
   if (!link) return;
-  if (link.matches('a[data-opens-drawer]')) { event.preventDefault(); open(link.href, link); }
+  if (link.matches('a[data-opens-drawer]')) { event.preventDefault(); guard(() => open(link.href, link)); }
   else if (dialog?.contains(link)) {
     event.preventDefault();
-    if (link.matches('[data-drawer-link]')) open(link.href);
+    if (link.matches('[data-drawer-link]')) guard(() => open(link.href));
     else if (link.matches('[data-drawer-back]')) back();
-    else if (link.matches('[data-drawer-close]')) closeAll();
-    else location.assign(link.href);
+    else if (link.matches('[data-drawer-close]')) requestClose();
+    else guard(() => location.assign(link.href));
   }
+});
+document.addEventListener('keydown', event => {
+  if (!dialog || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || dialog.querySelector('dialog.modal[open]')) return;
+  const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable=true]');
+  if (typing) return;
+  if (event.key === 'j' || event.key === 'ArrowDown' && event.target === dialog.querySelector('h2')) { event.preventDefault(); step(1); }
+  else if (event.key === 'k' || event.key === 'ArrowUp' && event.target === dialog.querySelector('h2')) { event.preventDefault(); step(-1); }
+});
+// Ctrl/Cmd+Enter submits the form being edited.
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+  const form = event.target instanceof Element ? event.target.closest('form') : null;
+  const submit = form?.querySelector('button[type=submit]');
+  if (form && submit && !submit.disabled) { event.preventDefault(); form.requestSubmit(submit); }
 });
 // A deep link arrives with the drawer already rendered; upgrade it in place.
 const initial = find('aside[data-drawer]');
@@ -169,7 +428,7 @@ if (initial) {
   closeTo = initial.querySelector('a[data-drawer-close]')?.href ?? location.pathname;
   opener = find(`main#main a[data-opens-drawer][href="${CSS.escape(location.pathname + location.search)}"]`);
   baseUrl = closeTo;
-  stack = [{ url: location.href, html: initial.innerHTML }];
+  stack = [{ url: location.href, html: initial.innerHTML, size: initial.dataset.size ?? '' }];
   initial.remove();
   for (const part of document.querySelectorAll('header[inert], main[inert]')) part.removeAttribute('inert');
   history.replaceState({ drawer: 1 }, '', location.href);
@@ -1060,13 +1319,22 @@ document.addEventListener('submit', async event => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.matches('[data-drawer-form]')) return;
   event.preventDefault();
-  const submit = form.querySelector('button[type=submit]');
+  const submit = event.submitter instanceof HTMLButtonElement ? event.submitter : form.querySelector('button[type=submit]');
   const error = form.querySelector('[data-form-error]');
   const inDrawer = !!dialog?.contains(form);
   const current = stack.at(-1);
-  if ((inDrawer && !current) || submit.disabled) return;
+  if ((inDrawer && !current) || submit.disabled || submit.getAttribute('aria-busy') === 'true') return;
+  // Destructive or irreversible actions are confirmed in a centered modal that repeats the consequence written beside the button.
+  if (needsConfirm(form, submit)) {
+    const label = submit.textContent.trim();
+    const consequence = form.querySelector('.consequence')?.textContent.trim() || form.dataset.confirm || 'This cannot be undone from here.';
+    if (!await confirmModal({ title: label + '?', body: consequence, confirm: label })) return;
+  }
   error.textContent = '';
+  for (const field of form.querySelectorAll('[aria-invalid=true]')) field.removeAttribute('aria-invalid');
+  for (const note of form.querySelectorAll('.field-error')) note.remove();
   submit.disabled = true;
+  submit.setAttribute('aria-busy', 'true');
   try {
     const response = await fetch(form.getAttribute('action'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(formBody(form)) });
@@ -1078,6 +1346,16 @@ document.addEventListener('submit', async event => {
       }
       const tenderItems = result.error === 'invalid_items' && ['tender-create', 'tender-revise'].includes(form.dataset.form);
       error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : formErrors[result.error] ?? 'The change could not be saved. Try again.';
+      // Field-level: when the server names the field, mark it and say it beside the field as well.
+      const field = typeof result.field === 'string' ? form.querySelector(`[name="${CSS.escape(result.field)}"]`) : null;
+      if (field instanceof HTMLElement) {
+        field.setAttribute('aria-invalid', 'true');
+        const note = document.createElement('p');
+        note.className = 'field-error';
+        note.textContent = error.textContent;
+        field.insertAdjacentElement('afterend', note);
+        field.focus();
+      }
       return;
     }
     if (!inDrawer) {
@@ -1109,12 +1387,15 @@ document.addEventListener('submit', async event => {
     const html = await load(result.drawerUrl);
     if (stack.at(-1) !== current) return;
     if (!html) { location.assign(result.drawerUrl); return; }
-    stack[stack.length - 1] = { url: result.drawerUrl, html };
+    stack[stack.length - 1] = { url: result.drawerUrl, html, size: current.size };
     history.replaceState({ drawer: stack.length }, '', result.drawerUrl);
     render();
+    toast('Saved');
   } catch {
     error.textContent = 'The result could not be confirmed. Reload the page to check before retrying.';
+    toast('The result could not be confirmed. Reload to check before retrying.', { tone: 'error', action: { label: 'Reload', run: () => location.reload() } });
   } finally {
+    submit.removeAttribute('aria-busy');
     submit.disabled = false;
   }
 });

@@ -16,7 +16,7 @@ This document consolidates design review rounds 1–10.
 | Interim reuse | Where the subject genuinely fits (§2.1). Each reuse is listed in §2.5 for replacement |
 | Overview content | "Next steps" (data-driven, no counts of permissions) and illustrated cards for built modules only. Permission-only areas are listed under Identity & Access → Your access |
 | Display names | Temple names from the registry wherever an institution ID was shown (workspace header, overview, sign-in assignment list). Jurisdictions have no registry names yet, so their IDs stay, labelled as codes |
-| Consequential actions | The existing required reason, plus a consequence sentence beside the button and a button label that states the effect. No second modal, so the keyboard flow is unchanged and nothing can be submitted twice (§6) |
+| Consequential actions | The existing required reason, plus a consequence sentence beside the button and a button label that states the effect. No second modal, so the keyboard flow is unchanged and nothing can be submitted twice (§6). 2026-12: a centred confirm modal exists for forms that opt in with `data-confirm`; no existing form opts in, so these flows are unchanged |
 | Drawers kept | Permission conditions; slot detail (capacity, open/close, holds) over the slots page; audit event detail over the filtered audit table; district temple quick view (and its inspection/exception detail) |
 | Public site | In scope: the shipped visitor pages `#visit`, `#search`, `#service/0–3` share the tokens and get a responsive public header. The Wave 1 staff prototype pages stay hidden behind the staff service, as nginx does today |
 | Printer output | Separate and unchanged (`print.css`, printing phase) |
@@ -250,7 +250,8 @@ Each step shows a status chip and links to where it is done; the first incomplet
 ## 7. Identity and public pages
 - **Sign-in:**
   - **Reading and tab order:** heading → status → staff ID and password → OTP options → development login (development only) → demo code → photo step → assignment.
-  - **Assignment list:** grouped by workspace (Temple and Ministry `optgroup`s), with each temple's registry display name next to its code.
+  - **Steps:** a progress line (1 Identity, 2 Photo check, 3 Your role, `aria-current="step"`) above the title; the sign-in sketch with a caption beside the form; a Show/Hide toggle on the password.
+  - **Assignment list (2026-12 owner decision):** one card per assignment, grouped by workspace (Temple and Ministry), with each temple's registry display name next to its code and a filter when there are seven or more. Each card carries an approved pencil sketch of its work, never repeated on the page (no picture once the pool runs out). The cards are a radio group driving the visually hidden `select`, which the form submits unchanged; Enter continues. The step opens to full width with the temple sketch as a banner.
   - **Role separation:** unchanged. An explicit choice is still required, and so is the face check for printing.
 - **Public pages:** the shared header and footer; the hero, featured temple, directory card grid (auto-fill, at least 280px) and service pages use the tokens. Below 900px the nav becomes a menu button with the existing dropdown groups. The Staff login link goes to `/staff/sign-in` when the staff service is present.
 
@@ -258,7 +259,7 @@ Each step shows a status chip and links to where it is done; the first incomplet
 - **Structure:** a skip link to `#main`; landmarks (`header`, `nav[aria-label]`, `main`, `footer`); one `h1`; drawers as `dialog` with `aria-labelledby`; sidebar groups as `details/summary`, with the current item marked by `aria-current`.
 - **Focus:** a 3px `--gold-ink` outline offset 2px on every interactive element. The drawer returns focus to its opener. After an in-page form succeeds, the page is refreshed in place: scroll is kept, and a polite live region announces "Saved".
 - **Data:** tables have captions and `th scope`; empty states are written as sentences ("No open refunds."); errors use `role=alert`; numbers use tabular figures.
-- **Art:** decorative `alt=""`, never behind body text except the hero title, which has a contrast gradient; work pages have no art.
+- **Art:** decorative `alt=""`, never behind body text except the hero title and the page-head sketch, which fade behind the title. Superseded 2026-12 (owner decision): every page and sub-page carries one approved pencil sketch in its head (`sceneFor` in `src/layout.ts`), and **no sketch appears twice on a page**: drawers carry the rangoli ornament, modals and empty states carry none. Never ship code-drawn (vector) illustration; only approved pencil-quality art.
 - **Cross-check:** the Temple and Ministry overviews must match in hero height, eyebrow, title scale, card ratio and gutters, measured in tests (§9).
 
 ## 9. Acceptance and evidence
