@@ -787,6 +787,13 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('keydown', event => {
   if (!dialog || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || dialog.querySelector('dialog.modal[open]')) return;
+  // Repeated native dialog cancel events may be non-cancelable after a prevented close.
+  // Route Escape on an edited drawer through the same guard as its close link.
+  if (unsaved && event.key === 'Escape' && !event.isComposing && !document.querySelector('dialog[open]:not(.drawer)')) {
+    event.preventDefault();
+    if (!event.repeat) requestClose();
+    return;
+  }
   const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable=true]');
   if (typing) return;
   if (event.key === 'j' || event.key === 'ArrowDown' && event.target === dialog.querySelector('h2')) { event.preventDefault(); step(1); }

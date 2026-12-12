@@ -458,11 +458,13 @@ await check('slots: the EO adds an IST slot on the slots page and edits it in th
     // The refused edit is still a draft. Exercise both choices before leaving the slot.
     await officer.keyboard.press('Escape');
     await officer.waitForSelector('dialog[open] [data-keep]', { visible: true });
-    await officer.click('dialog[open] [data-keep]');
+    await officer.keyboard.press('Enter'); // Keep editing receives focus by default.
+    await officer.waitForSelector('dialog[open] [data-keep]', { hidden: true });
     assert.equal(await officer.$eval('dialog[open] form[data-form="slot-capacity"] [name=reason]', el => el.value), 'Too low');
     await officer.keyboard.press('Escape');
     await officer.waitForSelector('dialog[open] [data-discard]', { visible: true });
-    await officer.click('dialog[open] [data-discard]');
+    await officer.focus('dialog[open] [data-discard]');
+    await officer.keyboard.press('Enter');
     await officer.waitForSelector('dialog[open]', { hidden: true });
 
     // Release returns the places; public availability follows.
