@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { bookingWorld } from './booking-world.ts';
+import { homeAction, recommend } from '../src/home-action.ts';
+import { ticketingReadiness } from '../src/module-milestones.ts';
+import type { Step } from '../src/role-view.ts';
+
+const primary = (html: string) => html.match(/data-home-action>([^]*?)<\/div>/)?.[1] ?? '';
+
+test('both home views follow the live cashier hold, respect temple scope and drop expired work', async () => {
+  const w = await bookingWorld({ capacity: 1 });
+  const page = async (session: string) => primary((await w.h.request('/temple', session)).text);
+  assert.match(await page(w.cashier.a), /Sell tickets/);
+  const held = await w.hold('a', 1);
+  for (const session of [w.cashier.a, w.cashier.a + '; __Host-myp_view=cashier']) {
+    const block = await page(session);
+    assert.ok(block.includes('/temple/counter/holds/' + held.id));
+    assert.match(block, /Resume sale/);
+    assert.equal(block.match(/<a /g)?.length, 1);
+  }
+  assert.doesNotMatch(await page(w.cashier.b), /Resume sale/);
+  assert.equal(primary((await w.h.request('/temple?q=print', w.cashier.a)).text), '');
+  w.h.freeze(Date.parse(held.expiresAt));
+  assert.doesNotMatch(await page(w.cashier.a), /Resume sale/);
+});
+
+test('issued cash, unavailable modules and independent decisions get different actions', () => {
+  const nav = [{ id: 'counter', icon: 'counter', label: 'Counter', links: [
+    { href: '/temple/counter', label: 'Counter' }, { href: '/temple/counter/tills', label: 'Tills' }] }];
+  const q = new Map<string, Step[]>([['counter', [
+    { state: 'waiting', title: 'Count cash', href: '/temple/counter/tills' },
+    { state: 'next', title: 'Sell', href: '/temple/counter' },
+  ]]]);
+  const r = { ...ticketingReadiness('configuring', null), contact: 'Supervisor <A>' };
+  const action = () => recommend(nav, q, new Map([['ticketing', r]]), 'cashier', ['ticket.issue'], { counter: ['ticketing'] });
+  assert.match(homeAction(action()), /Supervisor &lt;A&gt;/);
+  assert.doesNotMatch(homeAction(action()), /Sell tickets|Count cash/);
+  r.open = true;
+  assert.equal(action()?.action, 'Check my till');
+  const reviews = new Map<string, Step[]>([['refunds', [{ state: 'next', title: 'Your request', href: '/temple/refunds' }]]]);
+  const reviewer = [{ id: 'refunds', icon: 'finance', label: 'Refunds', href: '/temple/refunds' }];
+  const evaluate = () => recommend(reviewer, reviews, new Map(), 'finance-approver', [], {});
+  assert.equal(evaluate(), undefined);
+  reviews.get('refunds')!.push({ state: 'waiting', title: 'Decide refund', href: '/temple/refunds' });
+  assert.equal(evaluate()?.detail, 'Decide refund');
+  assert.equal(recommend([], reviews, new Map(), 'cashier', [], {}), undefined);
+});
+
+test('setup passes from the officer to the Ministry and district reviews stay in the supplied navigation', () => {
+  const nav = [{ id: 'eticketing', icon: 'ticketing', label: 'Catalogue', href: '/temple/catalogue' }];
+  const setup = (state: string) => recommend(nav, new Map(), new Map([['ticketing', ticketingReadiness(state, null)]]),
+    'executive-officer', [], { eticketing: ['ticketing'] });
+  assert.equal(setup('configuring')?.action, 'Continue setup');
+  assert.match(setup('awaiting_approval')!.detail, /Ministry registry/);
+  const district = [{ id: 'districts', icon: 'districts', label: 'Districts', href: '/ministry/districts' }];
+  const queue = new Map<string, Step[]>([['districts', [{ state: 'waiting', title: 'Temple A', href: '/ministry/districts/a' }]]]);
+  assert.equal(recommend(district, queue, new Map(), 'deputy-commissioner', [], {})?.action, 'Review temple');
+  assert.equal(recommend([], queue, new Map(), 'deputy-commissioner', [], {}), undefined);
+});

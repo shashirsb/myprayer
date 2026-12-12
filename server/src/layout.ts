@@ -208,9 +208,9 @@ export function emptyState(options: { title: string; why: string; action?: { lab
 }
 
 // Editorial hero (landing surfaces only, §2.2).
-export function hero(options: { eyebrow: string; title: string; lines?: string[]; image: string; id?: string }) {
+export function hero(options: { eyebrow: string; title: string; lines?: string[]; image: string; id?: string; afterLines?: string }) {
   return `<section class="hero"><div class="hero-copy"><p class="eyebrow">${escapeHtml(options.eyebrow)}</p><h1${options.id ? ` id="${options.id}"` : ''} tabindex="-1">${escapeHtml(options.title)}</h1>` +
-    `${(options.lines ?? []).map(l => `<p class="hero-line">${l}</p>`).join('')}</div><img class="hero-art" data-art="${options.image}" src="/staff/art/${options.image}" alt=""></section>`;
+    `${(options.lines ?? []).map(l => `<p class="hero-line">${l}</p>`).join('')}${options.afterLines ?? ''}</div><img class="hero-art" data-art="${options.image}" src="/staff/art/${options.image}" alt=""></section>`;
 }
 // Overview card: approved art, or the work tile when no approved art exists (§2.4). A row is all art or all tiles (cardRow decides).
 export type Card = { href: string; title: string; description: string; art?: string; icon: string; id?: string };

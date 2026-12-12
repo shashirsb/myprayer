@@ -1,3 +1,5 @@
+import { homeAction } from './home-action.ts';
+import type { HomeAction } from './home-action.ts';
 import { taskWords } from './workflow.ts';
 import type { TempleSummary } from './oversight.ts';
 import { readFile } from 'node:fs/promises';
@@ -70,7 +72,7 @@ export function ministryShell(a: MinistryAssignment, nav: NavGroup[], current: s
     nav, current, main, ...options });
 }
 
-export function ministryOverview(a: MinistryAssignment, districts: boolean, nav: NavGroup[] = [], search = '') {
+export function ministryOverview(a: MinistryAssignment, districts: boolean, nav: NavGroup[] = [], search = '', focus?: HomeAction) {
   const terms = search.trim().toLowerCase().split(/\s+/);
   const matches = (text: string) => terms.every(term => text.toLowerCase().includes(term));
   const links = nav.filter(group => group.id !== 'overview').flatMap(group =>
@@ -87,14 +89,17 @@ export function ministryOverview(a: MinistryAssignment, districts: boolean, nav:
     const title = l.group.links ? l.group.label + ' · ' + l.label : l.label;
     return `<a href="${escapeHtml(l.href)}">${icon(l.group.icon, 18)}<span>${escapeHtml(title)}</span></a>`;
   }).join('');
-  const quick = links.filter(l => ['districts','registry','catalogue','oversight'].includes(l.group.id))
+  const first = links[0];
+  const primary = search.trim() ? undefined : focus ?? (first ? { label: 'Start here', action: 'Open ' + first.label,
+    detail: 'Review ' + first.group.label.toLowerCase() + ' for ' + scopeOf(a) + '.', href: first.href } : undefined);
+  const quick = links.filter(l => l.href !== primary?.href).filter(l => ['districts','registry','catalogue','oversight'].includes(l.group.id))
     .filter(l => !l.group.links || l.href === l.group.links[0]?.href)
     .map(l => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.group.label)}</a>`).join('');
   const filter = `<form action="/ministry" role="search"><input type="search" name="q" aria-label="Search assigned pages" placeholder="Search assigned pages" value="${escapeHtml(search)}"><button type="submit">Search</button></form>`;
   const results = (cards.length ? cardRow(cards) : '') +
     (directoryHtml ? `<nav class="ministry-directory" aria-label="Assigned pages">${directoryHtml}</nav>` : '');
   return `<div class="overview ministry-overview">${hero({ eyebrow: 'Karnataka · HRI&CE', title: 'Ministry oversight', image: art.ministryHero, id: 'page-title',
-    lines: [`<strong>${escapeHtml(roleTitle(a.role))}</strong> · ${escapeHtml(scopeOf(a))}`] })}` +
+    afterLines: homeAction(primary), lines: [`<strong>${escapeHtml(roleTitle(a.role))}</strong> · ${escapeHtml(scopeOf(a))}`] })}` +
     (quick ? `<nav class="overview-actions" aria-label="Assigned work"><strong>Assigned work</strong>${quick}</nav>` : '') +
     (districts && !nav.length ? '<p><a href="/ministry/districts">Temples in your scope</a></p>' : '') +
     section('Oversight modules', (search.trim() ? '<p class="search-reset"><a href="/ministry">Clear search</a></p>' : '') +

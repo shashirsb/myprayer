@@ -1,3 +1,4 @@
+import { recommend } from './home-action.ts';
 import { orientation } from './task-guidance.ts';
 import { readFile } from 'node:fs/promises';
 import type { credentialService } from './credentials.ts';
@@ -334,8 +335,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   async function activity(personId: string, institution: string | null, auditHref?: string) {
     return evidence ? activityByModule(await evidence.all(), personId, institution, new Date(), 14, auditHref) : new Map<string, Step[]>();
   }
-  async function templeRoleHome(session: string, t: Awaited<ReturnType<typeof templeFor>>) {
-    const { active, caps, name } = t;
+  async function templeQueues(session: string, t: Awaited<ReturnType<typeof templeFor>>) {
+    const { active, caps } = t;
     const me = await access.activeActor(session);
     const personId = me.personId;
     const has = (p: string) => active.permissions.includes(p);
@@ -364,13 +365,24 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     // Cashiers: today's open slots on the counter board (places left), so the counter thread starts with the sale.
     const cashier = !!slots && caps.counter && has('ticket.issue');
     if (cashier) {
-      const board = await quietly(() => slots!.counterBoard(session, { days: 1 }));
+      const [board, day] = await Promise.all([
+        quietly(() => slots!.counterBoard(session, { days: 1 })),
+        hospitality && caps.tills && active.station ? quietly(() => hospitality.tills.day(session, {})) : null,
+      ]);
+      const till = day?.tills.find(t => t.cashier.personId === day.personId && t.counter === active.station && t.open);
+      if (till?.status === 'issued') add('counter', [{ state: 'waiting', title: 'Count and accept your opening cash before taking cash payments.', href: '/temple/counter/tills' }]);
+      if (day && !till) add('counter', [{ state: 'next', title: 'For cash payments, ask the ticketing supervisor to issue opening cash for ' + active.station + '.', href: '/temple/counter/tills' }]);
       // Holds this cashier opened and has not yet taken payment for come first (they expire), then the slots open for sale.
       add('counter', (board?.holds ?? []).filter(h => h.createdBy === personId && !h.expired).slice(0, 8).map(h => ({ state: 'waiting' as const,
-        title: `Take payment: ${h.name} × ${h.quantity}`, href: holdUrl(h.id), at: h.createdAt, detail: `${money(h.totalMinor)} · hold expires at ${h.expiresAt.slice(11, 16)} UTC`, badges: ['Hold open'] })));
-      add('counter', (board?.slots ?? []).slice(0, 8).map(r => ({ state: 'next' as const, title: `Sell ${r.name} · ${r.start}–${r.end}`, href: '/temple/counter',
+        title: `Take payment: ${h.name} × ${h.quantity}`, href: holdUrl(h.id), at: h.createdAt, detail: `${money(h.totalMinor)} · hold expires at ${new Date(h.expiresAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST`, badges: ['Hold open'] })));
+      add('counter', (board?.slots ?? []).filter(r => r.remaining > 0).slice(0, 8).map(r => ({ state: 'next' as const, title: `Sell ${r.name} · ${r.start}–${r.end}`, href: '/temple/counter',
         detail: `${r.date} · ${r.remaining} of ${r.capacity} places left · ${money(r.unitAmountMinor)} each`, badges: r.remaining === 0 ? ['Full'] : r.remaining <= 5 ? ['Few left'] : [] })));
     }
+    return { waiting, personId, cashier };
+  }
+  async function templeRoleHome(session: string, t: Awaited<ReturnType<typeof templeFor>>) {
+    const { active, caps, name } = t;
+    const { waiting, personId, cashier } = await templeQueues(session, t);
     const nav = templeNav(caps);
     const readiness = await readinessFor(session, active.institution, [...new Set(nav.map(g => threadModule[g.id]).filter((m): m is string => !!m))]);
     const threads = withReadiness(threadsFromNav(nav, await activity(personId, active.institution, caps.audit ? '/audit' : undefined), waiting), readiness, active.role);
@@ -378,12 +390,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const pinned = cashier ? ['counter', 'refunds', 'funds'] : eo ? ['oversight', 'refunds', 'counter', 'governance', 'festivals', 'funds'] : [];
     const scope = [['Station', active.station], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
       .filter(([, v]) => v).map(([k, v]) => `${k} <strong>${escapeHtml(v!)}</strong>`).join(' · ');
-    return roleHome({ heading: cashier ? 'My counter today' : eo ? 'My temple today' : 'My work today', eyebrow: name, roleLabel: roleTitle(active.role), place: name, scope,
+    return roleHome({ focus: recommend(nav, waiting, readiness, active.role, active.permissions, cardModules), heading: cashier ? 'My counter today' : eo ? 'My temple today' : 'My work today', eyebrow: name, roleLabel: roleTitle(active.role), place: name, scope,
       hero: cashier ? 'ticket-1' : 'temple-hero', threads: orderThreads(threads, pinned), switcher: await roleSwitcher(session), canSeeAudit: caps.audit, now: new Date() });
   }
-  async function ministryRoleHome(session: string, m: Awaited<ReturnType<typeof ministryFor>>) {
-    const { active, nav, caps } = m;
-    const me = await access.activeActor(session);
+  async function ministryQueues(m: Awaited<ReturnType<typeof ministryFor>>) {
+    const { active, caps } = m;
     const waiting = new Map<string, Step[]>();
     if (oversight && caps.districts) {
       const temples = await quietly(() => oversight.list(active)) ?? [];
@@ -391,9 +402,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         href: '/ministry/districts/' + encodeURIComponent(t.id), detail: [t.exceptions ? `${t.exceptions} open exception${t.exceptions === 1 ? '' : 's'}` : '', t.inspection === 'Due' ? 'Inspection due' : ''].filter(Boolean).join(' · ') + ' · ' + t.jurisdiction,
       })));
     }
+    return waiting;
+  }
+  async function ministryRoleHome(session: string, m: Awaited<ReturnType<typeof ministryFor>>) {
+    const { active, nav } = m;
+    const me = await access.activeActor(session);
+    const waiting = await ministryQueues(m);
     // Ministry evidence carries the temple it concerns; the person's own actions are shown whatever the temple.
     const threads = threadsFromNav(nav, await activity(me.personId, null, nav.some(g => g.id === 'audit') ? '/audit' : undefined), waiting);
-    return roleHome({ heading: 'My jurisdiction today', eyebrow: 'Karnataka · HRI&CE', roleLabel: roleTitle(active.role), place: scopeOf(active), scope: '',
+    return roleHome({ focus: recommend(nav, waiting, new Map(), active.role, [], {}), heading: 'My jurisdiction today', eyebrow: 'Karnataka · HRI&CE', roleLabel: roleTitle(active.role), place: scopeOf(active), scope: '',
       hero: 'ministry-hero', threads: orderThreads(threads, ['districts', 'oversight', 'governance', 'registry', 'catalogue']), switcher: await roleSwitcher(session),
       canSeeAudit: nav.some(g => g.id === 'audit'), now: new Date() });
   }
@@ -674,12 +691,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         };
         if (!a && roleView) return html(res, templeShell(active, caps, name, current, 'My work', await templeRoleHome(session, t), view));
         if (!a) {
-          const ready = await readinessFor(session, active.institution, [...new Set(Object.values(cardModules).flat())], false);
+          const search = query.get('q') ?? '';
+          const [ready, live] = await Promise.all([
+            readinessFor(session, active.institution, [...new Set(Object.values(cardModules).flat())], !search.trim()),
+            search.trim() || !(caps.counter || caps.exceptions || caps.refunds || caps.reprints) ? null : quietly(() => templeQueues(session, t)),
+          ]);
+          const focus = search.trim() ? undefined : recommend(templeNav(caps), live?.waiting ?? new Map(), ready, active.role, active.permissions, cardModules);
           const status = Object.fromEntries(Object.entries(cardModules).map(([card, modules]) => {
             const known = modules.map(m => ready.get(m)).filter(r => !!r);
             return [card, { open: known.filter(r => r.open).length, total: known.length }];
           }));
-          return html(res, templeShell(active, caps, name, current, 'Overview', templeOverview(active, caps, name, query.get('q') ?? '', status, ready), view));
+          return html(res, templeShell(active, caps, name, current, 'Overview', templeOverview(active, caps, name, search, status, ready, focus), view));
         }
         // E-ticketing pages: the services authorize first (403 without the permission), then the page needs the tariff area (404), as before.
         if (a === 'catalogue' && !e) {
@@ -1048,7 +1070,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             : 'No reporting contact is listed here. Ask your Ministry supervisor to check the assignment and jurisdiction for this task.';
         const page = (panel: Panel, drawerPanel?: Panel) => html(res, ministryShell(active, nav, current, panel.options.title, panel.page(help, orientation(current, active)), { workScope: view.workScope, drawer: drawerPanel?.drawer(help) }));
         if (!a && roleView) return html(res, ministryShell(active, nav, current, 'My work', await ministryRoleHome(session, m), view));
-        if (!a) return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts, nav, query.get('q') ?? ''), view));
+        if (!a) {
+          const search = query.get('q') ?? '';
+          const focus = search.trim() ? undefined : recommend(nav, await ministryQueues(m), new Map(), active.role, [], {});
+          return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts, nav, search, focus), view));
+        }
         // Pre-GCP batch 7 Ministry pages (src/extra-http.ts; each service authorizes).
         if (hospitality) { const routed = await extraMinistryPage(hospitality, session, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query); if (routed !== undefined) return routed ? page(routed.main, routed.drawer) : notFound(); }
         if (a === 'districts' && !c) {

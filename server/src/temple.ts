@@ -1,5 +1,7 @@
+import { homeAction } from './home-action.ts';
+import type { HomeAction } from './home-action.ts';
 import { matchesTask, taskWords } from './workflow.ts';
-import { nextMilestone } from './module-milestones.ts';
+import { moduleForPath, nextMilestone } from './module-milestones.ts';
 import type { Readiness } from './module-milestones.ts';
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
@@ -168,7 +170,7 @@ function overviewCard(card: Card, status?: CardStatus) {
   return `<a class="overview-module" href="${escapeHtml(card.href)}" data-card="${card.id}">${artwork}${cardStatus(status)}<strong>${escapeHtml(card.title)}</strong><span class="module-description">${escapeHtml(card.description)}</span></a>`;
 }
 
-export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}, readiness = new Map<string, Readiness>()) {
+export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}, readiness = new Map<string, Readiness>(), focus?: HomeAction) {
   const cards: Card[] = [];
   const steps: [string, string, string][] = [];
   if (caps.catalogue) {
@@ -309,13 +311,19 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   const todo = [...due.values()];
   const preferred = issue ? ['/temple/counter', '/temple/counter/tills'] : ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
   const ordered = [...steps.filter(([url]) => preferred.includes(url)), ...steps.filter(([url]) => !preferred.includes(url))];
-  const links = (needle ? matches : ordered).map(([url, label, detail]) =>
+  const available = ordered.filter(([url]) => {
+    const key = url === '/temple/catalogue' ? 'ticketing' : moduleForPath(url);
+    return !key || readiness.get(key)?.open !== false;
+  });
+  const [href, action, detail] = available[0];
+  const primary = needle ? undefined : focus ?? { label: 'Start here', href, action, detail };
+  const links = (needle ? matches : available.filter(([url]) => url !== primary?.href)).map(([url, label, detail]) =>
     `<a href="${escapeHtml(url)}">${escapeHtml(label)}${needle ? '<small>' + escapeHtml(detail) + '</small>' : ''}</a>`);
   const searchForm = `<form action="/temple" role="search"><input type="search" name="q" aria-label="Find a task or module" placeholder="Find a task or module" value="${escapeHtml(search)}"><button type="submit">Search</button></form>`;
   return `<div class="overview temple-overview">${hero({ eyebrow: displayName, title: 'Temple workspace', image: art.templeHero, id: 'page-title',
-    lines: [escapeHtml(title(active.role)), ...(scope ? [scope] : [])] })}` +
-    (!needle && todo.length ? '<nav class="overview-actions" aria-label="Your setup tasks"><strong>Your setup tasks</strong>' +
-      todo.slice(0, 2).join('') + (todo.length > 2 ? `<details><summary>${todo.length - 2} more</summary><div>${todo.slice(2).join('')}</div></details>` : '') + '</nav>' : '') +
+    afterLines: homeAction(primary), lines: [escapeHtml(title(active.role)), ...(scope ? [scope] : [])] })}` +
+    (!needle && todo.length ? '<nav class="overview-actions" aria-label="Your setup tasks"><details><summary>Your setup tasks (' +
+      todo.length + ')</summary><div>' + todo.join('') + '</div></details></nav>' : '') +
     (links.length ? `<nav class="overview-actions" aria-label="Next steps"><strong>${needle ? 'Matching tasks' : 'Quick actions'}</strong>${links.slice(0, 3).join('')}` +
     (links.length > 3 ? `<details><summary>More actions</summary><div>${links.slice(3).join('')}</div></details>` : '') + '</nav>' : '') +
     section(`Modules (${visible.length})`, groups || (cards.length ? `<p>${links.length ? 'Use a matching task above.' : 'Try a shorter task or check your assignment.'} <a href="/temple">Clear search</a></p>` : '<p>No operational modules are available for this assignment. <a href="/temple/access">Your access</a></p>'), {actions: searchForm}) + '</div>';

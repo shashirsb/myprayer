@@ -129,6 +129,10 @@ export function handoff(r: Readiness, role: string) {
   const step = nextMilestone(r);
   if (!step) return '';
   if (step.roles.includes(role)) return step.title + '. ' + step.status;
+  if (step.id === 'setup' && r.module === 'ticketing' && step.roles.includes('executive-officer')) {
+    return (r.contact ? 'Contact ' + r.contact + ' first. ' : '') +
+      'The Executive Officer needs to finish setting up darshan, seva, prices and time slots before sales can start.';
+  }
   const contact = r.contact ? 'Contact ' + r.contact + ' first.' :
     'Reporting contact unavailable. ' + (role === 'executive-officer' || step.roles.includes('executive-officer')
       ? 'Follow up with the responsible role.' : 'Ask the Executive Officer to follow up.');

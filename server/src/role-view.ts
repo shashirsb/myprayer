@@ -1,3 +1,5 @@
+import { homeAction } from './home-action.ts';
+import type { HomeAction } from './home-action.ts';
 // Role view (optional, per role): the same modules, permissions and server checks as the classic view, arranged as the person's work.
 // The home page shows one thread per module this assignment can reach. A thread's lineage is built from records only:
 //   - "waiting on you": live queues the person can decide (refunds, reprints, gate exceptions), the counter board for cashiers, and,
@@ -176,10 +178,13 @@ function threadHtml(t: Thread, used: Set<string>, open: boolean) {
 }
 
 export type RoleHome = {
-  heading: string; eyebrow: string; roleLabel: string; place: string; scope: string; hero: string;
+  focus?: HomeAction; heading: string; eyebrow: string; roleLabel: string; place: string; scope: string; hero: string;
   threads: Thread[]; switcher: { id: string; label: string; current: boolean; samePlace: boolean }[]; canSeeAudit: boolean; now: Date;
 };
 export function roleHome(h: RoleHome) {
+  const first = h.threads.find(t => !t.milestones && t.href !== '#');
+  const focus = h.focus ?? (first ? { label: 'Start here', action: 'Open ' + first.title, href: first.href,
+    detail: duty[first.id] ?? 'Check the work available to your current role.' } : undefined);
   const used = new Set<string>([h.hero]);
   const groups = { waiting: [] as Thread[], moving: [] as Thread[], quiet: [] as Thread[] };
   for (const t of h.threads) groups[statusOf(t)].push(t);
@@ -199,7 +204,7 @@ export function roleHome(h: RoleHome) {
     (groups[key].length ? groups[key].map(t => threadHtml(t, used, key !== 'quiet')).join('') : `<p class="empty">${empty}</p>`) + '</section>';
   return `<div class="role-home" data-role-home>` +
     `<section class="role-hero"><div class="hero-copy"><p class="eyebrow">${escapeHtml(h.eyebrow)}</p><h1 id="page-title" tabindex="-1">${escapeHtml(h.heading)}</h1>` +
-    `<p class="hero-line">Your work as ${escapeHtml(h.roleLabel)}, arranged as threads: what waits on you, what is moving, and your part in each module.</p></div>` +
+    `<p class="hero-line">Your work as ${escapeHtml(h.roleLabel)}, at ${escapeHtml(h.place)}.</p>${homeAction(focus)}</div>` +
     `<img class="role-hero-art" data-art="${h.hero}" src="/staff/art/${h.hero}" alt=""></section>` + strip + switcher +
     section('waiting', 'Waiting on you', 'Nothing is waiting on you right now.') +
     section('moving', 'Moving', 'No recent steps by you in the last 14 days.') +

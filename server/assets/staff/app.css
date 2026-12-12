@@ -1325,3 +1325,11 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
 .app .journey details button{margin:6px 6px 0 0;white-space:normal;overflow-wrap:anywhere}
 .app [data-resume-work] span{font-size:13px;color:var(--ink-2)}
 @media print{.journey,.journey-focus,[data-resume-work]{display:none!important}}
+
+/* One next action within the existing illustrated heading. */
+.app .home-action{margin-top:16px;max-width:38rem;overflow-wrap:anywhere}
+.app .home-action strong{display:block;font-size:16px;line-height:1.35}
+.app .home-action p{margin:4px 0 12px;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.app .home-action a.button{max-width:100%;white-space:normal;text-align:center;min-height:42px}
+.app .role-hero:has(.home-action) .hero-copy{max-width:100%}
+@media(max-width:760px){.app :is(.hero,.role-hero):has(.home-action) .hero-copy{max-width:100%}.app .home-action a.button{width:100%;justify-content:center}}
