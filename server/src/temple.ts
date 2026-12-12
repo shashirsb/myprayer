@@ -144,15 +144,28 @@ const overviewGroups = [
   { title: 'Manage people, property and oversight', ids: ['staffing', 'estate', 'tenders', 'governance', 'oversight', 'refunds', 'hospitality-accounts', 'audit'] },
 ];
 
-function overviewCard(card: Card) {
+// Module readiness on each overview card (src/module-milestones.ts): open with a tick, or not open yet (the institutions card counts its six).
+export type CardStatus = { open: number; total: number };
+export const cardModules: Record<string, string[]> = {
+  eticketing: ['ticketing'], counter: ['ticketing'], gate: ['ticketing'], funds: ['funds'], accommodation: ['accommodation'], housekeeping: ['accommodation'],
+  prasada: ['prasada'], kitchen: ['prasada'], amenities: ['amenities'], grievances: ['grievances'], rituals: ['rituals'], festivals: ['festivals'],
+  sanitation: ['sanitation'], heritage: ['heritage'], staffing: ['governance'], governance: ['governance'], estate: ['estate'], tenders: ['tenders'], oversight: ['oversight'],
+  institutions: ['mantapa', 'publications', 'education', 'goshala', 'scholarships', 'affiliates'],
+};
+function cardStatus(s?: CardStatus) {
+  if (!s || !s.total) return '';
+  if (s.open === s.total) return `<span class="card-state" data-card-state="open"><span class="module-tick" aria-hidden="true">✓</span>Open</span>`;
+  return `<span class="card-state" data-card-state="not_open">${s.total > 1 ? `${s.open} of ${s.total} open` : 'Not open yet'}</span>`;
+}
+function overviewCard(card: Card, status?: CardStatus) {
   const image = card.art ?? ({ accommodation: 'accommodation', devices: 'ticket-2', 'hospitality-accounts': 'stay-4' } as Record<string, string>)[card.id!];
   const artwork = image
     ? `<img class="card-art" data-art="${image}" src="/staff/art/${image}" alt="">`
     : '<span class="overview-scene" aria-hidden="true"></span>';
-  return `<a class="overview-module" href="${escapeHtml(card.href)}" data-card="${card.id}">${artwork}<strong>${escapeHtml(card.title)}</strong><span class="module-description">${escapeHtml(card.description)}</span></a>`;
+  return `<a class="overview-module" href="${escapeHtml(card.href)}" data-card="${card.id}">${artwork}${cardStatus(status)}<strong>${escapeHtml(card.title)}</strong><span class="module-description">${escapeHtml(card.description)}</span></a>`;
 }
 
-export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '') {
+export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}) {
   const cards: Card[] = [];
   const steps: [string, string, string][] = [];
   if (caps.catalogue) {
@@ -270,7 +283,7 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   const visible = cards.filter(card => card.title.toLowerCase().includes(needle));
   const groups = overviewGroups.map(group => {
     const members = group.ids.flatMap(id => visible.filter(card => card.id === id));
-    return members.length ? `<section><h3>${group.title}</h3><div class="overview-grid">${members.map(overviewCard).join('')}</div></section>` : '';
+    return members.length ? `<section><h3>${group.title}</h3><div class="overview-grid">${members.map(card => overviewCard(card, status[card.id!])).join('')}</div></section>` : '';
   }).join('');
   const preferred = ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
   const ordered = [...steps.filter(([url]) => preferred.includes(url)), ...steps.filter(([url]) => !preferred.includes(url))];

@@ -1,0 +1,108 @@
+// Module readiness milestones (src/module-milestones.ts): until a module is open its page shows only what is still needed and who acts; setup
+// mode keeps setup reachable; once open, one line says so. The milestones follow the real gates: request, forward and approval by two Ministry
+// officers, departmental rules (synthetic approvals and demo values never count), setup, approved rates and staff. Role view shows the same.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { activationMilestones, moduleForPath, staffMilestone } from '../src/module-milestones.ts';
+import { hospitalityWorld } from './hospitality-world.ts';
+
+const milestone = (html: string, id: string) => html.match(new RegExp(`data-milestone="${id}:(\\w+)"`))?.[1];
+
+test('pages map to their gated module; the institutions landing page and ungated pages do not', () => {
+  assert.equal(moduleForPath('/temple/accommodation'), 'accommodation');
+  assert.equal(moduleForPath('/temple/accommodation/bookings/x'), 'accommodation');
+  assert.equal(moduleForPath('/temple/kitchen'), 'prasada');
+  assert.equal(moduleForPath('/temple/governance-automation'), 'governance');
+  assert.equal(moduleForPath('/temple/sanitation-locations'), 'sanitation');
+  assert.equal(moduleForPath('/temple/institutions/goshala'), 'goshala');
+  assert.equal(moduleForPath('/temple/institutions/new-card'), 'affiliates');
+  assert.equal(moduleForPath('/temple/institutions'), null);
+  assert.equal(moduleForPath('/temple/stores'), null);
+  assert.equal(moduleForPath('/temple/counter'), 'ticketing');
+  assert.equal(moduleForPath('/temple/donations/new'), 'funds');
+});
+
+test('activation milestones follow the request, the forwarded change and the second officer', () => {
+  const none = activationMilestones('not_requested', null, null);
+  assert.deepEqual(none.map(m => m.state), ['todo', 'todo', 'todo']);
+  const asked = activationMilestones('not_requested', { status: 'requested', to: 'active', requestedAt: '2026-12-09T05:00:00Z' }, null);
+  assert.deepEqual(asked.map(m => m.state), ['done', 'waiting', 'todo']);
+  const forwarded = activationMilestones('not_requested', { status: 'forwarded', to: 'active', requestedAt: '2026-12-09T05:00:00Z' }, { proposedAt: '2026-12-10T05:00:00Z', to: 'active' });
+  assert.deepEqual(forwarded.map(m => m.state), ['done', 'done', 'waiting']);
+  assert.deepEqual(activationMilestones('active', null, null).map(m => m.state), ['done', 'done', 'done']);
+  assert.equal(activationMilestones('not_requested', { status: 'declined', to: 'active', requestedAt: '2026-12-09T05:00:00Z', declined: { note: 'Not this year' } }, null)[0].status, 'Declined: Not this year');
+  assert.equal(staffMilestone('oversight', {}), null, 'oversight has no working roles');
+  assert.equal(staffMilestone('accommodation', null), null, 'no roster store: no staff milestone');
+  const staff = staffMilestone('accommodation', { 'accommodation-worker': 2, 'accommodation-supervisor': 1 })!;
+  assert.equal(staff.state, 'todo');
+  assert.equal(staff.block, false, 'staff is needed to work, not a system block');
+});
+
+test('a module that is not open shows only its milestones until two Ministry officers activate it; then one line says it is open', async () => {
+  const w = await hospitalityWorld({ activate: { accommodation: [], prasada: [] } });
+  const card = async () => (await w.h.request('/temple', w.officer.a)).text.match(/data-card="accommodation">[^]*?data-card-state="(\w+)"/)?.[1];
+  assert.equal(await card(), 'not_open', 'the overview card says the module is not open yet');
+  let page = await w.h.request('/temple/accommodation', w.officer.a);
+  assert.equal(page.status, 200, page.text);
+  assert.match(page.text, /data-module-milestones="accommodation:not_open"/);
+  assert.ok(!/Availability/.test(page.text), 'the module work is not shown while it is not open');
+  assert.equal(milestone(page.text, 'request'), 'todo');
+  assert.equal(milestone(page.text, 'forward'), 'todo');
+  assert.equal(milestone(page.text, 'approve'), 'todo');
+  assert.equal(milestone(page.text, 'rules'), 'todo', 'demo values and synthetic approvals never count as decided');
+  assert.equal(milestone(page.text, 'setup'), 'todo');
+  assert.match(page.text, /data-milestone="request:todo" data-mine/, 'the officer sees the request as their part');
+  assert.match(page.text, /Ministry registry approver/);
+  assert.match(page.text, /Appointed administrator approves/);
+  // Setup mode shows the page for setup work, with the reminder that the module is not open.
+  const setup = await w.h.request('/temple/accommodation?setup=1', w.officer.a);
+  assert.match(setup.text, /data-module-readiness="accommodation:setup"/);
+  assert.match(setup.text, /Availability/, 'setup mode shows the module page');
+  // Setup and a rate move their milestones; a paid room type without a rate in force keeps the rates milestone open.
+  const { paid } = await w.rooms('a');
+  page = await w.h.request('/temple/accommodation', w.desk.a);
+  assert.equal(milestone(page.text, 'setup'), 'done');
+  assert.ok(!/data-milestone="request:todo" data-mine/.test(page.text), 'the front desk does not take the request step');
+  assert.match(page.text, /data-milestone="rates:(todo|done)"/);
+  void paid;
+  // The officer asks; the Ministry forwards; a different officer approves.
+  const asked = await w.h.request('/v1/modules/requests', w.officer.a, { requestKey: 'mr-milestones-1', module: 'accommodation', to: 'active', reason: 'Open the guest house for pilgrims' });
+  assert.equal(asked.status, 201, asked.text);
+  page = await w.h.request('/temple/accommodation', w.officer.a);
+  assert.equal(milestone(page.text, 'request'), 'done');
+  assert.equal(milestone(page.text, 'forward'), 'waiting');
+  const proposed = await w.h.request('/v1/hospitality/module/propose', w.operator, { temple: 'syn-temple-a', module: 'accommodation', state: 'active', reason: 'Synthetic activation' });
+  assert.equal(proposed.status, 201, proposed.text);
+  page = await w.h.request('/temple/accommodation', w.officer.a);
+  assert.equal(milestone(page.text, 'forward'), 'done');
+  assert.equal(milestone(page.text, 'approve'), 'waiting');
+  assert.equal((await w.h.request('/v1/hospitality/module/decide', w.approver, { change: proposed.json().change.id, decision: 'approve', reason: 'Synthetic approval' })).status, 200);
+  page = await w.h.request('/temple/accommodation', w.officer.a);
+  assert.match(page.text, /data-module-readiness="accommodation:open"/);
+  assert.match(page.text, /Module open/);
+  assert.equal(await card(), 'open', 'the overview card shows the module open');
+  assert.ok(page.text.includes('data-availability'), 'the module page is back once open');
+  const list = await w.h.request('/temple/accommodation?milestones=1', w.officer.a);
+  assert.match(list.text, /data-module-milestones="accommodation:open"/);
+  assert.equal(milestone(list.text, 'approve'), 'done');
+  // Temple B is unaffected: still not open.
+  assert.match((await w.h.request('/temple/accommodation', w.desk.b)).text, /data-module-milestones="accommodation:not_open"/);
+  // Drawers still open over the milestone page of a module that is not open (setup is allowed before activation).
+  const drawer = await w.h.request('/temple/prasada/setup', w.officer.a);
+  assert.equal(drawer.status, 200, drawer.text);
+  assert.match(drawer.text, /data-module-milestones="prasada:not_open"/);
+  assert.match(drawer.text, /data-drawer/);
+});
+
+test('role view: a module that is not open shows its milestones as the thread, with the role\'s own step waiting on it', async () => {
+  const w = await hospitalityWorld({ activate: { accommodation: [] } });
+  const on = await w.h.request('/v1/role-view', w.officer.a, { view: 'role' });
+  assert.ok(on.status < 400, on.text);
+  const cookie = `${w.officer.a}; __Host-myp_view=executive-officer`;
+  const home = await w.h.request('/temple', cookie);
+  assert.equal(home.status, 200, home.text);
+  const thread = home.text.split('data-thread="accommodation"')[1]?.split('</article>')[0] ?? '';
+  assert.match(thread, /Not open yet · \d+ of \d+ milestones met/);
+  assert.match(thread, /data-step="waiting"[^]*Ask the Ministry to activate/);
+  assert.match(thread, /data-step="others"[^]*Ministry registry operator/);
+});

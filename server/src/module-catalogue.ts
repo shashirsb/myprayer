@@ -22,6 +22,8 @@ import type { TempleRecord } from './registry.ts';
 import { recommendedDependencies, registryFamily } from './registry-policy.ts';
 import type { RegistrySettings } from './registry-policy.ts';
 import { istDay } from './settlement.ts';
+import { activationMilestones, list as roleList, roleLabel, setupPermission, sinceLabel, staffMilestone, templeRolesWith } from './module-milestones.ts';
+import type { Milestone, Readiness } from './module-milestones.ts';
 
 type Reader = { find: HospitalityTx['find']; get: HospitalityTx['get'] };
 type Meta = { label: string; does: string; family?: RuleFamily; setup: [string, string][] };
@@ -277,6 +279,67 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
         await tx.append(event(op, 'allowed', own(t), change.id, { module: change.module, to: change.to, commitments: list.length, ...Object.fromEntries(Object.entries(x.byKind)), noteChars: note!.length, reassessed: !!old }));
         return { impact: x };
       });
+    },
+    // Readiness milestones of modules at the viewer's own temple (module pages and the role view home). Any assignment at the temple may read
+    // them: they say what is still needed and who acts, from the same records the catalogue shows. Not evidenced: it is the page's frame, as
+    // the navigation is; the module's own reads below it are evidenced as before. Staff counts come from the caller (access.roleCounts).
+    async readiness(session: string, modules: string[], staff: Record<string, number> | null): Promise<Readiness[]> {
+      const op = await operation(session, 'registry.modules.readiness');
+      const a = op.actor.assignment;
+      const t = a ? await options.registry.temple(a.institution) : null;
+      if (!t) return [];
+      const s = (await settingsOf(t)).settings as RegistrySettings, today = istDay(op.at);
+      const out: Readiness[] = [];
+      for (const module of modules.filter(isModule)) {
+        const meta = moduleMeta[module], state = await stateOf(store, t, module), key = moduleKey(t.id, module);
+        const changes = await store.find('changes', { moduleKey: key });
+        const pending = changes.find(c => c.status === 'pending' && c.to === 'active') ?? null;
+        const approved = changes.filter(c => c.status === 'approved' && c.to === 'active').sort((x, y) => (y.decidedAt ?? '').localeCompare(x.decidedAt ?? ''))[0];
+        const request = (await store.find('moduleRequests', { institution: t.id, module }, 500)).sort((x, y) => y.requestedAt.localeCompare(x.requestedAt))[0] ?? null;
+        const milestones: Milestone[] = activationMilestones(state, request, pending, approved?.decidedAt);
+        const needs = edgesOf(s).filter(([m]) => m === module).map(([, n]) => n);
+        if (needs.length) {
+          const missing = [];
+          for (const n of needs) if (await stateOf(store, t, n) !== 'active') missing.push(n);
+          const label = (n: string) => n === 'ticketing' ? 'E-ticketing' : moduleMeta[n as HospitalityModule]?.label ?? n;
+          milestones.push({ id: 'dependencies', title: 'Open the modules it needs first', who: 'Executive Officer asks, the Ministry approves', roles: ['executive-officer'], block: true,
+            state: missing.length ? 'todo' : 'done', status: missing.length ? 'Not open yet: ' + missing.map(label).join(', ') : needs.map(label).join(', ') + ' open',
+            note: 'Required by the department', href: '/temple/modules', action: 'Modules' });
+        }
+        if (meta.family) {
+          const rules = await ruleStatus(store, t.stateScope, t.jurisdiction, meta.family);
+          const decided = rules.filter(r => r.approved && !r.approved.synthetic).length;
+          const ids = rules.map(r => r.id);
+          milestones.push({ id: 'rules', title: `Decide departmental rules ${ids[0]} to ${ids.at(-1)}`, who: 'Ministry registry operator proposes, Ministry registry approver decides',
+            roles: ['registry-operator', 'registry-approver'], block: true, state: decided === rules.length ? 'done' : rules.some(r => r.open) ? 'waiting' : 'todo',
+            status: `${decided} of ${rules.length} decided${decided < rules.length && !production ? ' · development uses demo values' : ''}`,
+            note: production ? 'From a departmental order' : 'Production refuses without them; demo values never count' });
+        }
+        if (meta.setup.length) {
+          const counts: [string, number][] = [];
+          for (const [kind, label] of meta.setup) counts.push([label, (await store.find(kind as never, { institution: t.id } as never, 5000)).length]);
+          const perms = [...new Set(meta.setup.map(([kind]) => setupPermission[kind]).filter((p): p is string => !!p))];
+          const roles = [...new Set(perms.flatMap(templeRolesWith))];
+          const committees = meta.setup.some(([kind]) => setupPermission[kind] === null);
+          milestones.push({ id: 'setup', title: 'Record the setup', who: [roles.length ? roleList(roles) : '', committees ? 'committees from a decided governance case' : ''].filter(Boolean).join('; '),
+            roles, block: false, state: counts.every(([, n]) => n > 0) ? 'done' : 'todo', status: counts.map(([l, n]) => `${l} ${n}`).join(' · '),
+            note: 'Needed before the first transaction', href: '', action: 'Set up' });
+        }
+        if (module === 'accommodation' || module === 'prasada') {
+          const targets = module === 'accommodation' ? (await store.find('roomTypes', { institution: t.id }, 2000)).filter(x => x.status === 'active' && x.charge === 'paid')
+            : (await store.find('offerings', { institution: t.id }, 2000)).filter(x => x.status === 'active' && x.charge === 'paid');
+          let rated = 0;
+          for (const x of targets) if (await core.rateOn(store, x.id, today)) rated++;
+          milestones.push({ id: 'rates', title: module === 'accommodation' ? 'Approve nightly rates for paid room types' : 'Approve rates for paid offerings',
+            who: 'Executive Officer proposes, Appointed administrator approves', roles: ['executive-officer', 'appointed-administrator'], block: false,
+            state: rated === targets.length ? 'done' : 'todo', status: targets.length ? `${rated} of ${targets.length} paid ${module === 'accommodation' ? 'room types' : 'offerings'} have a rate in force` : 'No paid items yet',
+            note: 'A paid item without an approved rate cannot be sold', href: '', action: 'Propose or approve' });
+        }
+        const people = staffMilestone(module, staff);
+        if (people) milestones.push(people);
+        out.push({ module, label: meta.label, state, open: state === 'active', since: state === 'active' ? sinceLabel(approved?.decidedAt) || undefined : undefined, milestones });
+      }
+      return out;
     },
     // Ministry list of pending changes and open requests in scope (for the registry officer's page).
     async ministryQueue(session: string) {

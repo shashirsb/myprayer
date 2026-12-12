@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import type { credentialService } from './credentials.ts';
 import type { OversightStore } from './oversight.ts';
-import { accessPanel, areaPanel, groupsOf, permissionPanel, staffImage, templeNav, templeOverview, templeShell, title as roleTitle } from './temple.ts';
-import { activityByModule, orderThreads, roleHome, threadsFromNav, viewCookieHeader, viewRoles, viewToggle } from './role-view.ts';
+import { accessPanel, areaPanel, cardModules, groupsOf, permissionPanel, staffImage, templeNav, templeOverview, templeShell, title as roleTitle } from './temple.ts';
+import { activityByModule, orderThreads, roleHome, threadModule, threadsFromNav, viewCookieHeader, viewRoles, viewToggle, withReadiness } from './role-view.ts';
 import type { Step } from './role-view.ts';
+import { fundsReadiness, milestonesPanel, moduleForPath, moduleHome, readinessLine, ticketingReadiness } from './module-milestones.ts';
+import type { Readiness } from './module-milestones.ts';
 import type { TempleCaps } from './temple.ts';
 import type { Panel } from './drawer.ts';
 import { drawer as panel, escapeHtml } from './drawer.ts';
@@ -92,7 +94,7 @@ import { hospitalityPolicy } from './hospitality-policy.ts';
 import { accommodationPage, accommodationSetupDrawer, accommodationUrl, bookingDrawer, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
   lookupPage, ministryHospitalityPage, ministryHospitalityUrl, newBookingDrawer, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
-import { ticketingRefusal } from './registry.ts';
+import { legacyStates, ticketingRefusal } from './registry.ts';
 import { definitionUrl, ministryCatalogueDrawer, ministryCatalogueUrl, offeringUrl } from './catalogue-drawer.ts';
 import type { makeTicketing } from './ticketing.ts';
 import { auditPack, auditPage, auditRead } from './audit.ts';
@@ -364,7 +366,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       add('counter', (board?.slots ?? []).slice(0, 8).map(r => ({ state: 'next' as const, title: `Sell ${r.name} · ${r.start}–${r.end}`, href: '/temple/counter',
         detail: `${r.date} · ${r.remaining} of ${r.capacity} places left · ${money(r.unitAmountMinor)} each`, badges: r.remaining === 0 ? ['Full'] : r.remaining <= 5 ? ['Few left'] : [] })));
     }
-    const threads = threadsFromNav(templeNav(caps), await activity(personId, active.institution, caps.audit ? '/audit' : undefined), waiting);
+    const nav = templeNav(caps);
+    const readiness = await readinessFor(session, active.institution, [...new Set(nav.map(g => threadModule[g.id]).filter((m): m is string => !!m))]);
+    const threads = withReadiness(threadsFromNav(nav, await activity(personId, active.institution, caps.audit ? '/audit' : undefined), waiting), readiness, active.role);
     const eo = active.role === 'executive-officer';
     const pinned = cashier ? ['counter', 'refunds', 'funds'] : eo ? ['oversight', 'refunds', 'counter', 'governance', 'festivals', 'funds'] : [];
     const scope = [['Station', active.station], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
@@ -387,6 +391,24 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     return roleHome({ heading: 'My jurisdiction today', eyebrow: 'Karnataka · HRI&CE', roleLabel: roleTitle(active.role), place: scopeOf(active), scope: '',
       hero: 'ministry-hero', threads: orderThreads(threads, ['districts', 'oversight', 'governance', 'registry', 'catalogue']), switcher: await roleSwitcher(session),
       canSeeAudit: nav.some(g => g.id === 'audit'), now: new Date() });
+  }
+  // Module readiness milestones for the active temple assignment (src/module-milestones.ts). A failure here never breaks a page: the page then
+  // shows as before, and every service still refuses transactions while its module is not active.
+  async function readinessFor(session: string, institution: string, modules: string[]) {
+    const out = new Map<string, Readiness>();
+    if (!modules.length) return out;
+    try {
+      const staff = await access.roleCounts(session).catch(() => null);
+      const registryModules = modules.filter(m => m !== 'funds' && m !== 'ticketing');
+      if (hospitality && registryModules.length) for (const r of await hospitality.moduleCatalogue.readiness(session, registryModules, staff)) out.set(r.module, r);
+      if (funds && modules.includes('funds')) {
+        const [m, pending] = await Promise.all([funds.donations.module(institution), funds.donations.pendingModuleChange(institution)]);
+        out.set('funds', fundsReadiness(m.state, pending, staff));
+      }
+      const temple = registry && modules.includes('ticketing') ? await registry.settings(institution).catch(() => null) : null;
+      if (temple) out.set('ticketing', ticketingReadiness(legacyStates[temple.ticketing.state] ?? temple.ticketing.state, staff));
+    } catch { /* the page renders without its milestone frame */ }
+    return out;
   }
   // Audit pages render inside the shell of the auditor's own workspace.
   async function auditShell(session: string, current: string, main: Panel, side?: Panel) {
@@ -622,10 +644,30 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const roleView = viewRoles(req.headers.cookie).has(active.role);
         // The Classic / Role view switch is on the home page only; module pages are the same in both views.
         const view = { viewToggle: viewToggle(roleView), roleView };
-        const page = (panel: Panel, drawerPanel?: Panel, scripts?: string[]) =>
-          html(res, templeShell(active, caps, name, current, panel.options.title, panel.page(), { drawer: drawerPanel?.drawer(), scripts }));
+        // Module readiness: until a module is open its pages show only its milestones (setup mode, ?setup=1, shows the page for setup work);
+        // once open, one line at the top says so (?milestones=1 shows the full list).
+        const gated = a ? moduleForPath(path) : null;
+        const readiness = gated ? (await readinessFor(session, active.institution, [gated])).get(gated) : undefined;
+        const page = (panel: Panel, drawerPanel?: Panel, scripts?: string[]) => {
+          let main = panel.page(), heading = panel.options.title;
+          if (readiness) {
+            const home = moduleHome[readiness.module] ?? path;
+            if ((!readiness.open && query.get('setup') !== '1') || query.get('milestones') === '1') {
+              const milestones = milestonesPanel(readiness, name, active.role, home + '?setup=1');
+              main = milestones.page(); heading = milestones.options.title;
+            } else main = readinessLine(readiness, readiness.open ? home + '?milestones=1' : home) + main;
+          }
+          return html(res, templeShell(active, caps, name, current, heading, main, { drawer: drawerPanel?.drawer(), scripts }));
+        };
         if (!a && roleView) return html(res, templeShell(active, caps, name, current, 'My work', await templeRoleHome(session, t), view));
-        if (!a) return html(res, templeShell(active, caps, name, current, 'Overview', templeOverview(active, caps, name, query.get('q') ?? ''), view));
+        if (!a) {
+          const ready = await readinessFor(session, active.institution, [...new Set(Object.values(cardModules).flat())]);
+          const status = Object.fromEntries(Object.entries(cardModules).map(([card, modules]) => {
+            const known = modules.map(m => ready.get(m)).filter(r => !!r);
+            return [card, { open: known.filter(r => r.open).length, total: known.length }];
+          }));
+          return html(res, templeShell(active, caps, name, current, 'Overview', templeOverview(active, caps, name, query.get('q') ?? '', status), view));
+        }
         // E-ticketing pages: the services authorize first (403 without the permission), then the page needs the tariff area (404), as before.
         if (a === 'catalogue' && !e) {
           if (!ticketing) return notFound();

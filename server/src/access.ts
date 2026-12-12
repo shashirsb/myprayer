@@ -443,6 +443,17 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     return { institution: assignment.institution, caps, requests, staff, delegable: own, maxDelegationDays: options.maxDelegationDays,
       self: { accountId: account.id, person: account.personId, assignmentId: assignment.id, delegated: !!assignment.delegation, validUntil: assignment.validUntil } };
   }
+  // Number of current assignments per role at the active assignment's temple (module readiness: is anyone in the working roles yet).
+  // Counts only, no people; null where the roster store is not available.
+  async function roleCounts(raw: string): Promise<Record<string, number> | null> {
+    const { assignment } = await context(raw);
+    if (!assignment || !store.staffAt) return null;
+    const now = clock(), out: Record<string, number> = {};
+    for (const a of (await store.staffAt(assignment.institution)).filter(x => x.enabled)) {
+      for (const x of a.assignments) if (x.institution === assignment.institution && !x.revoked && x.validFrom <= now && (!x.validUntil || x.validUntil > now)) out[x.role] = (out[x.role] ?? 0) + 1;
+    }
+    return out;
+  }
   const maxDelegationDays = options.maxDelegationDays;
   const endReasons = ['counter_handover', 'staff_transfer', 'offboarding', 'suspension'] as const;
   const lifecycle = {
@@ -681,6 +692,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     sweepExpired,
     roster,
     rosterView,
+    roleCounts,
     // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
     policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),
     async logout(raw: string, pending = '') {
