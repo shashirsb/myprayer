@@ -28,16 +28,16 @@ function proposeForms(view: View) {
   const common = (kind: string) => hidden('key', key()) + hidden('kind', kind) +
     `<label>Effective from (IST) <input type="datetime-local" name="effectiveFrom" required value="${start}"></label>` +
     `<label>Reason <input name="reason" required minlength="5" maxlength="300" autocomplete="off"></label>`;
-  return `<section data-policy-propose="refund"><h4>Propose a refund policy version</h4><form data-drawer-form data-form="policy-propose-refund" action="/v1/policies/propose" method="post">${common('refund')}` +
+  return `<section data-policy-propose="refund" id="propose-refund"><h4>Propose a refund policy version</h4><form data-drawer-form data-form="policy-propose-refund" action="/v1/policies/propose" method="post">${common('refund')}` +
     `<label>Request cut-off, minutes before the slot starts (blank = no window; negative = after the start) <input name="parameters.requestCutoffMinutesBeforeStart" type="number" ` +
     `min="${policyBounds.refund.cutoffMin}" max="${policyBounds.refund.cutoffMax}" step="1"></label>` +
     `<label class="check"><input type="checkbox" name="parameters.allowDuringSuspension" value="true" checked> Refunds continue while ticketing is suspended</label>` +
     `<button type="submit">Propose refund policy</button><p role="alert" data-form-error></p></form></section>` +
-    `<section data-policy-propose="gate_exception"><h4>Propose a gate-exception policy version</h4><form data-drawer-form data-form="policy-propose-exception" action="/v1/policies/propose" method="post">${common('gate_exception')}` +
+    `<section data-policy-propose="gate_exception" id="propose-gate_exception"><h4>Propose a gate-exception policy version</h4><form data-drawer-form data-form="policy-propose-exception" action="/v1/policies/propose" method="post">${common('gate_exception')}` +
     `<label>Expiry of an undecided request (minutes) <input name="parameters.expiryMinutes" type="number" required min="${policyBounds.gate_exception.expiryMin}" max="${policyBounds.gate_exception.expiryMax}" value="30"></label>` +
     `<label class="check"><input type="checkbox" name="parameters.bookedDayOnly" value="true" checked> Only on the ticket's booked IST day</label>` +
     `<button type="submit">Propose gate-exception policy</button><p role="alert" data-form-error></p></form></section>` +
-    `<section data-policy-propose="counter_till"><h4>Propose a counter cash till policy version</h4><form data-drawer-form data-form="policy-propose-till" action="/v1/policies/propose" method="post">${common('counter_till')}` +
+    `<section data-policy-propose="counter_till" id="propose-counter_till"><h4>Propose a counter cash till policy version</h4><form data-drawer-form data-form="policy-propose-till" action="/v1/policies/propose" method="post">${common('counter_till')}` +
     `<label>Highest opening float per counter (paise) <input name="parameters.maxFloatMinor" type="number" required min="0" max="${policyBounds.counter_till.floatMax}" value="500000"></label>` +
     `<label>Variance tolerated without a finance approver (paise) <input name="parameters.varianceToleranceMinor" type="number" required min="0" max="${policyBounds.counter_till.toleranceMax}" value="0"></label>` +
     `<label class="check"><input type="checkbox" name="parameters.blindCount" value="true" checked> Blind counts (float acceptance and cash receipt)</label>` +
@@ -51,7 +51,7 @@ export function policiesPage(templeName: string, view: View): Panel {
     return `<section class="policy-current" data-policy-current="${kind}"><h3>${kindLabel[kind]}</h3>` + (c
       ? `<p><strong data-policy-version="${c.applied.version}">${escapeHtml(c.applied.label)}</strong> ${c.applied.source === 'pilot_default' ? chip('Demo/pilot only · not production signed off', 'warn') : chip('Approved for this temple', 'ok')}</p>` +
         `<p>${escapeHtml(describe(kind, c.parameters as Record<string, unknown>))}</p>` + (c.applied.source === 'pilot_default' ? `<p class="note">${escapeHtml(pilotDefaults[kind].basis)}</p>` : '')
-      : `<p>${chip('No production-signed-off version: requests are refused', 'danger')}</p>`) + '</section>';
+      : `<p>${chip('No production-signed-off version: requests are refused', 'danger')}</p>`) + (view.canPropose ? `<a href="#propose-${kind}">Propose a new version →</a>` : '') + '</section>';
   }).join('');
   const versions = table({
     caption: 'Policy versions of this temple', attrs: 'data-policy-versions',
@@ -65,9 +65,9 @@ export function policiesPage(templeName: string, view: View): Panel {
         ? form('policy-approve', '/v1/policies/decide', hidden('policy', v.id) + hidden('decision', 'approve') + '<label><span class="sr-only">Note</span><input name="note" maxlength="300" placeholder="Note (optional)"></label>', 'Approve') +
           form('policy-reject', '/v1/policies/decide', hidden('policy', v.id) + hidden('decision', 'reject') + '<label><span class="sr-only">Reason for rejecting</span><input name="note" required minlength="5" maxlength="300" placeholder="Reason"></label>', 'Reject')
         : '']),
-    empty: 'No temple versions yet: the pilot defaults apply.',
+    empty: 'No temple versions yet. See the current policy for each service above.',
   });
-  return panel({ id: 'page-title', title: 'Refund, gate-exception and counter till policies', subtitle: templeName, close: '/temple',
+  return panel({ id: 'page-title', title: 'Refund, gate-exception and counter till policies', subtitle: templeName, close: '/temple', back: '/temple', backLabel: 'Overview',
     body: `<p class="note">A version is proposed by the executive officer and approved by an independent appointed administrator with a current authority instrument. ` +
       `It takes effect at its start or at approval, whichever is later, and never retroactively. Requests keep the version they were made under. ` +
       `No version here is production signed off: that sign-off is a separate authorized decision.</p>` +

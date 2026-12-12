@@ -21,6 +21,16 @@ test('public booking: online share of the shared slot, paid and free places, pay
   assert.deepEqual(avail.rules.freeCategories, ['child', 'disabled', 'escort']);
   const html = (await h.request(`/temples/${code}/tickets?date=${date}`)).text;
   assert.match(html, /data-online-remaining="3"/);
+  assert.ok(!('scheduled' in avail), 'the public JSON contract stays unchanged');
+  assert.ok(html.includes(`<time datetime="${date}"`));
+  assert.match(html, /aria-current="date"><time[^>]*>.*?<small data-scheduled>Slots/);
+  const today = (await h.request(`/temples/${code}/tickets`)).text;
+  assert.ok(today.includes(`<a href="?date=${date}">View slots on`));
+  assert.doesNotMatch(today, /data-form="book"/);
+  assert.match(html, /data-price-minor="3000" required/);
+  assert.match(html, /data-estimate aria-live="polite"/);
+  assert.doesNotMatch(html, /<form[^>]* data-result=/);
+  assert.equal(html.match(/<div data-result hidden>/g)?.length, 1);
   assert.match(html, /data-policy-note/);
   // 2 paid + 1 free child place.
   const body = { slot: w.slot.a, paid: 2, free: { child: 1 }, phone: '9876500001', requestKey: rk() };

@@ -12,7 +12,7 @@ import type { Panel } from './drawer.ts';
 import { addDays } from './hospitality-core.ts';
 import type { ChecklistItem, SanitationRound } from './hospitality-store.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
-import { chip, section, table } from './layout.ts';
+import { chip, section, table, scheduleNav } from './layout.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import type { RuleSource } from './rituals-policy.ts';
 import type { Sanitation } from './sanitation.ts';
@@ -124,7 +124,7 @@ const actionRows = (list: ShownAction[]) => list.map(a => [`<a data-opens-drawer
 function templePage(v: Overview, templeName: string) {
   const full = v.mode === 'temple';
   const prev = addDays(v.from, -v.days), next = addDays(v.from, v.days);
-  const nav = `<p class="calendar-nav"><a href="${sanitationUrl}?from=${e(prev)}" data-sanitation-prev>Earlier</a> · <a href="${sanitationUrl}" data-sanitation-today>From today</a> · <a href="${sanitationUrl}?from=${e(next)}" data-sanitation-next>Later</a></p>`;
+  const nav = scheduleNav(sanitationUrl, 'sanitation', v.from, v.to, prev, next);
   const inWindow = v.rounds.filter(r => r.day >= v.from);
   const attention = v.rounds.filter(r => r.overdue || (r.day < v.from && r.status !== 'closed' && r.status !== 'cancelled'));
   const rounds = table({ caption: `Rounds ${v.from} to ${v.to}`, head: ['When (IST)', 'Area', ...(full ? ['Cleaner'] : []), 'Status'], attrs: 'data-sanitation-rounds',

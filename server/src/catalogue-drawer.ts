@@ -27,10 +27,13 @@ export function eligibilityBlock(result: Eligibility | undefined) {
   return `<section class="eligibility" data-eligible="${result.eligible}"><h3>${result.eligible ? 'Publicly listed' : 'Not publicly listed'}</h3>` +
     (result.reasons.length ? `<ul>${result.reasons.map(r => `<li data-reason="${r}">${escapeHtml(eligibilityLabel[r] ?? r)}</li>`).join('')}</ul>` : '') + '</section>';
 }
-export function reviewHistory(item: CatalogueItem) {
+export function reviewHistory(item: CatalogueItem, compact = false) {
   const review = reviewOf(item);
   const rows = review.history.map(entry => `<li>${escapeHtml(entry.action)} · ${escapeHtml(entry.by)} · ${escapeHtml(entry.at)} · ${escapeHtml(entry.reason)}</li>`).join('');
-  return `<dl><dt>Offering</dt><dd data-review-status="${review.status}">${escapeHtml(reviewLabel[review.status])}</dd></dl>` + (rows ? `<ul class="review-history">${rows}</ul>` : '');
+  const history = rows ? `<ul class="review-history">${rows}</ul>` : '';
+  const label = compact && review.status === 'approved' ? chip(reviewLabel[review.status], 'ok') : escapeHtml(reviewLabel[review.status]);
+  return `<dl><dt>Offering</dt><dd data-review-status="${review.status}">${label}</dd></dl>` +
+    (compact && history ? `<details class="review-log"><summary>Review history (${review.history.length})</summary>${history}</details>` : history);
 }
 
 // Ministry: statewide definitions (publisher) and the review queue for local offerings (reviewer). No temple tariffs are shown.

@@ -10,8 +10,8 @@ This document consolidates design review rounds 1–10.
 ## 1. Decisions (round 10 resolution of open tradeoffs)
 | Topic | Decision |
 |---|---|
-| Baseline | Ministry tokens: 16px Georgia, near-white surfaces, muted Karnataka gold and red accents (§3) |
-| Large art | Landing surfaces only: sign-in, Temple overview, Ministry overview, public landing. Work pages carry no illustration (§2) |
+| Baseline | Shared system sans-serif, pale grey workspaces, white panels, gold navigation and green approval states (§3) |
+| Large art | Landing pages use a hero. Work pages use a compact fading illustration where a module scene is available. |
 | Missing art | No substitute illustration and no diagram art. Overview cards without approved art use the **work tile**: same 5:2 frame, stone fill, functional icon and module name. In a card row, art cards come first and work tiles follow them, all in the same 5:2 frame (§2.4). Briefs are in §2.5 |
 | Interim reuse | Where the subject genuinely fits (§2.1). Each reuse is listed in §2.5 for replacement |
 | Overview content | "Next steps" (data-driven, no counts of permissions) and illustrated cards for built modules only. Permission-only areas are listed under Identity & Access → Your access |
@@ -76,25 +76,19 @@ Same 5:2 frame, `--stone` fill, a hairline border, the 40px module icon in `--in
   - the public site's duplicated base rules, which now come from the tokens
 - `print.css` stays separate (printer output).
 
-### 3.1 Tokens (starting values)
-```
---font: Georgia, 'Times New Roman', serif        --size: 16px; line-height 1.5
---t-xs 13px  --t-sm 14px  --t-md 16px  --t-lg 18px  --t-h3 20px  --t-h2 24px  --t-h1 32px  --t-hero clamp(32px,4vw,56px)
---ink #151515   --ink-2 #4f4b44 (≈8.6:1 on --surface)   --line #d8d5cc   --line-strong #b9b5aa
---surface #fdfdfd (page)   --panel #ffffff (cards, sidebar)   --stone #f3f1eb (fills, table heads, tiles)
---gold #e8c300 (bars, active indicator)  --gold-soft #fbf3c8  --gold-ink #7a5c00 (focus ring, links on hover; 6.4:1)
---red #b3262e (brand mark, danger text; 6.3:1)   --ok #1f6b2a  --ok-bg #e6f3e3  --warn-bg #fff4d6  --danger-bg #fbe6e3
---space 4 8 12 16 24 32 48     --gutter clamp(16px, 2.5vw, 40px)     --radius 10px (cards)  --radius-s 6px (inputs, buttons, images)
---header 56px   --sidebar 256px   --drawer min(480px, 100vw)   --measure 72ch   --form 40rem   --touch 44px
-```
+### 3.1 Shared visual system
+
+Use `server/assets/staff/tokens.css` for all screen views. The signed-in shell has a 46px header, a 193px sidebar and a 13px base font. Controls remain at least 44px high on touch screens. Public service forms use 16px text for readability in Kannada and English. Print styles are independent.
+
+Use white cards for related actions, a light grey workspace, gold for the selected navigation item and green for approved states. Include a text label with every status. On catalogue detail pages, show current, pending and future rates alongside receipt and offering decisions. Stack the columns on narrow screens. History includes earlier approved rates. Export uses only the displayed history.
 
 ### 3.2 Components (`src/layout.ts`, server-rendered, work without script)
-- **Top bar** (56px, sticky, white, bottom border):
+- **Top bar** (46px, sticky, white, bottom border):
   - menu button (below 960px, or collapses the sidebar on desktop)
-  - the brand "pray" with the gold-over-red mark
+  - the brand "pray" with the tricolour mark
   - the workspace name
   - right side: the temple display name or ministry scope, the role, **My assignment**, **Sign out**. Below 600px these two move into the sidebar footer.
-- **Sidebar** (256px, white, right border):
+- **Sidebar** (193px, white, right border):
   - module groups as `<details>` with a `<summary>` (icon and label) and sub-links
   - the active group open, the active link `aria-current="page"` with a 3px gold bar
   - footer: Identity & Access (Your access, My assignment, Sign out)
@@ -209,7 +203,7 @@ Each step shows a status chip and links to where it is done; the first incomplet
 ## 5. Responsive behaviour
 | Width | Sidebar | Top bar | Content |
 |---|---|---|---|
-| 1920 (wide) | fixed 256px | full | main uses the full width; cards fill 3 columns at most; tables use the full width; text capped by measure |
+| 1920 (wide) | fixed 193px | full | main uses the full width; cards fill 3 columns at most; tables use the full width; text capped by measure |
 | 1440 | fixed | full | as above |
 | 1024 | fixed, collapsible to hidden with the menu button (remembered per browser) | full | 2-column card grid at 700–1199px of content width |
 | 768 | off-canvas overlay (focus moves in; Escape and the scrim close it) | menu button; names truncate with ellipsis | 1–2 columns |

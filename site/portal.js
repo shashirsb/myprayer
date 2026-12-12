@@ -23,7 +23,7 @@ function togglePassword(button) {
 }
 
 function visitorPage() {
-  return `<section class="feature-hero"><img class="hero-art" src="${asset('temple-hero.jpg')}" alt="Monochrome temple gateway"><div class="hero-copy"><p class="eyebrow">Karnataka temple portal</p><h1>Plan your temple visit</h1><p>Find darshan timings, sevas and visitor facilities.</p><form class="search-row" onsubmit="event.preventDefault();searchTerm=document.getElementById('temple-search').value;go('search')"><label class="search-field">${icon('search')}<input id="temple-search" name="temple" aria-label="Temple or location" placeholder="Temple or location"></label><button class="primary">Search</button></form></div></section><section class="featured"><img src="${asset('temple-feature.jpg')}" alt="Temple exterior"><div><strong class="red">Featured</strong><h2>Kabbalamma Temple</h2><div class="featured-links"><button onclick="openDrawer('Darshan timings','service',0)">${icon('calendar')}<span>Darshan timings ›</span></button><button onclick="openDrawer('Sevas and meals','service',1)">${icon('meal')}<span>Sevas and meals ›</span></button><button onclick="openDrawer('Access and directions','service',2)">${icon('pin')}<span>Access and directions ›</span></button></div></div></section>`;
+  return `<section class="feature-hero"><img class="hero-art" src="${asset('temple-hero.jpg')}" alt="Monochrome temple gateway"><div class="hero-copy"><p class="eyebrow">Karnataka temple portal</p><h1>Plan your temple visit</h1><p>Find darshan timings, sevas and visitor facilities.</p>${directorySearch()}</div></section><section class="featured"><img src="${asset('temple-feature.jpg')}" alt="Temple exterior"><div><strong class="red">Featured</strong><h2>Kabbalamma Temple</h2><div class="featured-links"><button onclick="openDrawer('Darshan timings','service',0)">${icon('calendar')}<span>Darshan timings ›</span></button><button onclick="openDrawer('Sevas and meals','service',1)">${icon('meal')}<span>Sevas and meals ›</span></button><button onclick="openDrawer('Access and directions','service',2)">${icon('pin')}<span>Access and directions ›</span></button></div></div></section>`;
 }
 
 function loginPage() {
@@ -268,11 +268,19 @@ function cameraIcon() {
   return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M8 5h8l1.5 3H21a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h3.5Z"/><circle cx="12" cy="14" r="4"/></svg>';
 }
 
+function directorySearch() {
+  return `<form class="search-row" role="search" id="visitor-search"><label class="search-field">${icon('search')}<input type="search" id="temple-search" name="temple" maxlength="120" value="${esc(searchTerm)}" aria-label="Temple or location" placeholder="Temple or location"></label><button type="submit" class="primary">Search</button></form>`;
+}
 function searchPage() {
+  const terms = searchTerm.toLowerCase().split(/\s+/).filter(Boolean);
+  const match = terms.every(term => (temple + ' Karnataka').toLowerCase().includes(term));
+  const result = match ? illustratedCard(temple, 'Darshan timings · Sevas · Visitor information',
+    'temple-feature.jpg', 'data-action="visitor-result"') : '<p>Try a shorter name or check the spelling.</p>';
   return `<div class="mock-workspace"><h1>Temple directory</h1>
-    <p class="module-lead">${searchTerm ? 'Search for ' + esc(searchTerm) : 'Explore temples'}</p>
-    <div class="directory-result">${illustratedCard(temple, 'Darshan timings · Sevas · Visitor information',
-      'temple-feature.jpg', 'data-action="visitor-result"')}</div></div>`;
+    ${directorySearch()}
+    <div class="directory-summary"><p role="status">${match ? '1 temple' : 'No temples found'}${terms.length ? ' for “' + esc(searchTerm) + '”' : ''}</p>
+    ${terms.length ? '<button type="button" data-action="clear-directory">Clear search</button>' : ''}</div>
+    <div class="directory-result">${result}</div></div>`;
 }
 
 function servicePage(index) {
@@ -385,6 +393,11 @@ const actions = {
   },
   'print-demo': () => openDrawer('Print e-ticket', 'generic', `Demo print scheduled for ${selectedTicket}. Copies: ${copies}.`),
   'gate-admission': () => openDrawer('Gate admission', 'detail', {summary: ticketTools[3][2], path: 'module/0'}),
+  'clear-directory': () => {
+    searchTerm = '';
+    render();
+    document.getElementById('temple-search').focus();
+  },
   'visitor-result': () => openDrawer(temple, 'service', 0),
   'visitor-service': i => openDrawer(visitorServices[i], 'service', i),
   'new-booking': () => openDrawer('New booking', 'new-booking'),
@@ -412,9 +425,20 @@ const actions = {
 };
 
 document.addEventListener('click', event => {
+  if (event.target.closest('a.skip')) {
+    event.preventDefault();
+    page.focus();
+    return;
+  }
+  if (publicNavOpen && !nav.contains(event.target)) {
+    publicNavOpen = false;
+    activeMenu = '';
+    renderNav();
+  }
   const button = event.target.closest('button');
   if (button?.matches('[data-public-menu]')) {
     publicNavOpen = !publicNavOpen;
+    activeMenu = '';
     renderNav();
     nav.querySelector('[data-public-menu]')?.focus();
     return;
@@ -426,7 +450,9 @@ document.addEventListener('click', event => {
     return;
   }
   const headerLink = event.target.closest('#nav a');
-  if (headerLink && headerLink.hash === location.hash) {
+  if (headerLink && headerLink.hash && headerLink.hash === location.hash) {
+    publicNavOpen = false;
+    page.focus();
     activeMenu = '';
     renderNav();
     return;
@@ -445,7 +471,12 @@ document.addEventListener('click', event => {
 
 document.addEventListener('submit', event => {
   const form = event.target;
-  if (form.id === 'ticket-search') {
+  if (form.id === 'visitor-search') {
+    event.preventDefault();
+    searchTerm = String(new FormData(form).get('temple')).trim();
+    go('search');
+    if (route === 'search') document.getElementById('temple-search').focus();
+  } else if (form.id === 'ticket-search') {
     event.preventDefault();
     ticketQuery = String(new FormData(form).get('ticket')).trim().toUpperCase();
     selectedTicket = sampleTickets.has(ticketQuery) ? ticketQuery : '';
@@ -470,10 +501,15 @@ window.addEventListener('hashchange', () => {
   activeMenu = '';
   closeDrawer(false);
   render();
+  page.focus({preventScroll:true});
   scrollTo(0, 0);
 });
 window.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && activeMenu) {
+  if (event.key === 'Escape' && publicNavOpen && !activeMenu) {
+    publicNavOpen = false;
+    renderNav();
+    nav.querySelector('[data-public-menu]')?.focus();
+  } else if (event.key === 'Escape' && activeMenu) {
     const menuId = activeMenu;
     activeMenu = '';
     renderNav();

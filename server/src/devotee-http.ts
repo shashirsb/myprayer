@@ -32,24 +32,25 @@ export async function devoteePublicGet(h: HospitalityServices, path: string, que
   const now = h.publicTickets.ctx.clock();
   if (m[2] === 'tickets') {
     const date = query.get('date') ?? localDay(now);
-    const a = await h.publicTickets.availability(code, date);
+    const days = page ? nextDays(now, 7) : undefined;
+    const a = await h.publicTickets.availability(code, date, days);
     if (!a) return { status: 404, json: { error: 'not_found' } };
-    return page ? { status: 200, html: ticketsPage(a, nextDays(now, 7), h.publicTickets.simulator()) } : { status: 200, json: a };
+    return days ? { status: 200, html: ticketsPage(a, days, h.publicTickets.simulator()) } : { status: 200, json: a };
   }
   if (m[2] === 'giving') {
     const g = await h.onlineGiving.publicInfo(code);
     if (!g) return { status: 404, json: { error: 'not_found' } };
-    return page ? { status: 200, html: givingPage(g) } : { status: 200, json: g };
+    return page ? { status: 200, html: givingPage(g, localDay(now)) } : { status: 200, json: g };
   }
   if (m[2] === 'stays') {
     const st = await h.publicStays.info(code, query.get('from'));
     if (!st) return { status: 404, json: { error: 'not_found' } };
-    return page ? { status: 200, html: staysPage(st) } : { status: 200, json: st };
+    return page ? { status: 200, html: staysPage(st, localDay(now)) } : { status: 200, json: st };
   }
   if (m[2] === 'amenity-booking') {
     const a = await h.amenityPrebooking.info(code, query.get('day'));
     if (!a) return { status: 404, json: { error: 'not_found' } };
-    return page ? { status: 200, html: amenityBookingPage(a) } : { status: 200, json: a };
+    return page ? { status: 200, html: amenityBookingPage(a, localDay(now)) } : { status: 200, json: a };
   }
   if (m[2] === 'queue') {
     const d = await h.queueTokens.display(code, query.get('area') ?? 'tickets');

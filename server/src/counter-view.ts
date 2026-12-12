@@ -4,7 +4,7 @@
 // hold instead of holding places twice; a reload mints new keys.
 import { randomBytes } from 'node:crypto';
 import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
-import { chip, table } from './layout.ts';
+import { chip, countLinks, table } from './layout.ts';
 
 type Board = {
   slots: { slot: string; name: string; kind: string; date: string; start: string; end: string; capacity: number; remaining: number; unitAmountMinor: number; imageRequired?: boolean }[];
@@ -25,19 +25,20 @@ function holdForm(slot: Board['slots'][number]) {
   return `<form class="inline-form" data-drawer-form data-form="hold-create" data-slot="${escapeHtml(slot.slot)}" action="/v1/ticketing/holds" method="post">` +
     `<input type="hidden" name="slot" value="${escapeHtml(slot.slot)}"><input type="hidden" name="requestKey" value="${key()}">` +
     `<label><span class="sr-only">Places for ${escapeHtml(slot.name)} ${escapeHtml(slot.date)} ${escapeHtml(slot.start)}</span><select name="quantity">${options}</select></label>` +
+    `<output data-unit-minor="${slot.unitAmountMinor}" aria-label="Total for selected quantity">${money(slot.unitAmountMinor)}</output>` +
     `<button type="submit">Hold</button><p role="alert" data-form-error></p></form>`;
 }
 
 export function counterPage(templeName: string, board: Board, canRelease: boolean): Panel {
   const slots = table({
-    caption: 'Open slots with remaining places', attrs: 'data-counter-slots',
+    caption: 'Open slots with remaining places', attrs: 'data-counter-slots', stackActions: true,
     head: ['Date', 'Time (IST)', 'Offering', 'Price', 'Remaining', 'Hold places'], numeric: [3, 4],
     rows: board.slots.map(s => [escapeHtml(s.date), `${escapeHtml(s.start)}–${escapeHtml(s.end)}`, `${escapeHtml(s.name)} <span class="muted">${escapeHtml(s.kind)}</span>${photoChip(s.imageRequired)}`,
       money(s.unitAmountMinor), `<span data-remaining>${s.remaining}</span> of ${s.capacity}`, holdForm(s)]),
     empty: 'No open slots in the next 7 days. Slots are added by the executive officer on the catalogue pages.',
   });
   const holds = table({
-    caption: 'Active holds of this temple', attrs: 'data-counter-holds',
+    caption: 'Active holds of this temple', attrs: 'data-counter-holds', stackActions: true,
     head: ['Hold', 'Offering and slot', 'Places', 'Total', 'Expires (IST)', 'Release'], numeric: [2, 3],
     rows: board.holds.map(h => [
       `<a href="/temple/counter/holds/${encodeURIComponent(h.id)}" data-hold="${escapeHtml(h.id)}">${escapeHtml(h.id)}</a>`,
@@ -50,10 +51,17 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
     ]),
     empty: 'No active holds.',
   });
-  return panel({ id: 'page-title', title: 'Counter', subtitle: templeName, close: '/temple',
-    body: `<p class="note">Hold places for a devotee, then open the hold to take payment, issue the receipt and print. A hold lasts ${Math.round(board.holdSeconds / 60)} minutes ` +
-      'and never past the slot start; unpaid places return to sale when it expires.</p>' +
-      `<h3>Open slots</h3>${slots}<h3>Active holds</h3>${holds}` +
-      '<form class="filters" method="get" action="/temple/counter" data-hold-lookup role="search" aria-label="Open a hold by reference"><label>Hold reference <input name="hold" required maxlength="64" spellcheck="false" autocomplete="off"></label>' +
-      '<button type="submit">Open hold</button></form>' });
+  const minutes = Math.round(board.holdSeconds / 60);
+  const summary = countLinks('Counter availability', [
+    [board.slots.filter(s => s.remaining > 0).length, 'Slots with places', 'open-slots'],
+    [board.slots.reduce((sum, s) => sum + s.remaining, 0), 'Places remaining', 'open-slots'],
+    [board.holds.filter(h => !h.expired).length, 'Active holds', 'active-holds'],
+  ]);
+  return panel({ id: 'page-title', title: 'Counter', subtitle: templeName, close: '/temple', back: '/temple', backLabel: 'Overview',
+    body: '<div class="day-tools counter-tools"><form class="filters filters-inline" method="get" action="/temple/counter" data-hold-lookup role="search" aria-label="Open a hold by reference">' +
+      '<label>Hold reference <input name="hold" required maxlength="64" spellcheck="false" autocomplete="off" placeholder="Enter the hold reference"></label>' +
+      '<button type="submit">Open hold</button></form>' +
+      `<p>Holds last up to <strong>${minutes} ${minutes === 1 ? 'minute' : 'minutes'}</strong> and expire by the slot start. Unpaid places then return to sale.</p></div>` +
+      summary + `<h3 id="open-slots">Open slots</h3>${slots}<h3 id="active-holds">Active holds</h3>` +
+      '<p class="counter-help">Open a hold to take payment, issue the receipt and print tickets.</p>' + holds });
 }

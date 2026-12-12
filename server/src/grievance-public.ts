@@ -2,6 +2,7 @@
 // private status check (reference AND access code). It carries no case data: the script posts to the public endpoints and shows only what
 // they return. The Kannada wording is an engineering draft awaiting departmental language review (GR-8).
 import { escapeHtml as e } from './drawer.ts';
+import { serviceNav } from './devotee-public.ts';
 import type { Grievances } from './grievances.ts';
 import type { Lang } from './grievance-policy.ts';
 import { grievancePolicy } from './grievance-policy.ts';
@@ -99,13 +100,13 @@ export async function grievancePublicPage(g: Grievances, code: string, langParam
     </form><div data-result role="status" tabindex="-1"></div>` : `<p class="note" data-closed>${e(s.closed)}</p>`;
   const codeBase = `/v1/public/temples/${e(encodeURIComponent(view.temple.registryCode))}/grievances`;
   // M10-03/04 (pre-GCP batch 5): status by a one-time SMS code, access-code recovery, and (after a status check) attachments, appeal and feedback.
-  const support = `<section aria-labelledby="code-head"><h2 id="code-head">${e(s.codeHead)}</h2><p>${e(s.codeIntro)}</p>
+  const support = `<section aria-labelledby="code-head"><h2 id="code-head" tabindex="-1">${e(s.codeHead)}</h2><p>${e(s.codeIntro)}</p>
 <form id="support-code-form" data-support-code action="${codeBase}/code" data-verify="${codeBase}/code/verify" data-purpose="status" novalidate>
 ${label('code-reference', s.reference, `<input id="code-reference" name="reference" required maxlength="60" autocomplete="off" spellcheck="false" placeholder="${e(view.temple.registryCode)}/GRV/000001">`)}
 <button type="submit" data-step="send">${e(s.sendCode)}</button>
 <div data-code-step hidden>${label('code-value', s.codeLabel, '<input id="code-value" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="\\d{4,8}">')}<button type="button" data-step="verify">${e(s.verify)}</button></div>
 <p role="alert" id="code-error" data-error></p></form><div data-support-result role="status" tabindex="-1"></div></section>
-<section aria-labelledby="recover-head"><h2 id="recover-head">${e(s.recoverHead)}</h2><p>${e(s.recoverIntro)}</p>
+<section aria-labelledby="recover-head"><h2 id="recover-head" tabindex="-1">${e(s.recoverHead)}</h2><p>${e(s.recoverIntro)}</p>
 <form id="support-recover-form" data-support-code action="${codeBase}/code" data-verify="${codeBase}/code/verify" data-purpose="recovery" novalidate>
 ${label('recover-reference', s.reference, `<input id="recover-reference" name="reference" required maxlength="60" autocomplete="off" spellcheck="false" placeholder="${e(view.temple.registryCode)}/GRV/000001">`)}
 <button type="submit" data-step="send">${e(s.sendCode)}</button>
@@ -123,10 +124,13 @@ ${label('feedback-comment', s.comment, '<textarea id="feedback-comment" name="co
 <div data-actions-result role="status" tabindex="-1"></div></section>`;
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${e(s.title)} · ${e(view.temple.name)}</title><link rel="stylesheet" href="/public/grievance.css"></head>
-<body><header><p class="temple">${e(view.temple.name)}</p><h1>${e(s.title)}</h1><a class="lang" href="${e(base)}?lang=${s.switchLang}" lang="${s.switchLang}" data-switch-lang="${s.switchLang}">${e(s.switchTo)}</a></header>
-<main><p>${e(s.intro)}</p><p class="note" data-demo-note>${e(s.demo)}</p>
-<section aria-labelledby="submit-head"><h2 id="submit-head">${e(s.submitHead)}</h2>${submit}</section>
-<section aria-labelledby="status-head"><h2 id="status-head">${e(s.statusHead)}</h2>
+<body class="public-help"><a class="public-skip" href="#service-content">${lang === 'kn' ? 'ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ' : 'Skip to content'}</a><header><p class="temple">${e(view.temple.name)}</p><h1>${e(s.title)}</h1><a class="lang" href="${e(base)}?lang=${s.switchLang}" lang="${s.switchLang}" data-switch-lang="${s.switchLang}">${e(s.switchTo)}</a>${serviceNav(view.temple.registryCode, 'grievances', lang)}</header>
+<main id="service-content" tabindex="-1"><nav class="public-jumps" aria-label="${e(s.title)}">
+${view.open ? `<a href="#submit-head">${e(s.submitHead)}</a>` : ''}<a href="#status-head">${e(s.statusHead)}</a>
+<a href="#code-head">${e(s.codeHead)}</a><a href="#recover-head">${e(s.recoverHead)}</a></nav>
+<p>${e(s.intro)}</p><p class="note" data-demo-note>${e(s.demo)}</p>
+<section aria-labelledby="submit-head"><h2 id="submit-head" tabindex="-1">${e(s.submitHead)}</h2>${submit}</section>
+<section aria-labelledby="status-head"><h2 id="status-head" tabindex="-1">${e(s.statusHead)}</h2>
 <form id="status-form" data-public-status action="/v1/public/temples/${e(encodeURIComponent(view.temple.registryCode))}/grievances/status" method="post" novalidate>
 ${label('reference', s.reference, `<input id="reference" name="reference" required maxlength="60" autocomplete="off" spellcheck="false" placeholder="${e(view.temple.registryCode)}/GRV/000001">`)}
 ${label('accessCode', s.accessCode, '<input id="accessCode" name="accessCode" required maxlength="20" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX">')}

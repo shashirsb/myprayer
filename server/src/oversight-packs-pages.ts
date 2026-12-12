@@ -70,7 +70,7 @@ export async function oversightPacksPage(svc: OversightPacks, session: string, [
 
 // Public page of one disclosure (no session): aggregates only.
 export function publicDisclosurePage(d: Awaited<ReturnType<OversightPacks['publicDisclosure']>>) {
-  const head = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Temple oversight figures</title><link rel="stylesheet" href="/staff/staff.css"></head><body><main class="public">`;
+  const head = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Temple oversight figures</title><link rel="stylesheet" href="/public/grievance.css"></head><body><main class="public">`;
   if (!d) return null;
   if (d.status === 'withdrawn') return head + `<h1>Temple oversight figures ${e(d.number)}</h1><p data-public-disclosure="withdrawn">This disclosure for ${e(d.district)}, ${e(d.month)} was withdrawn on ${e(d.withdrawnOn)}.</p></main></body></html>`;
   return head + `<h1>Temple oversight figures · ${e(d.district)} · ${e(d.month)}</h1><p data-public-disclosure="published">Published ${e(d.publishedOn)} · reference ${e(d.number)}. Counts above zero and below the suppression threshold are shown as "&lt;N".</p>` +

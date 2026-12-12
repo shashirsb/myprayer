@@ -954,9 +954,12 @@ export function makeAmenityOps(ctx: AmenityCtx) {
     async options(temple: TempleRecord, day: string) {
       const eff = await settingsOf(temple), s = eff.settings;
       const points = (await store.find('amenityPoints', { institution: temple.id }, 500)).filter(p => p.status === 'open');
+      const now = core.clock();
+      const elapsed = day === istDay(now) ? minutesOf(new Date(now.getTime() + 19_800_000).toISOString().slice(11, 16)) : 0;
       const halls = await Promise.all(points.filter(p => p.kind === 'tonsure').map(async p => {
         const cap = slotCapacity(p, day, s);
-        const slots = await Promise.all(slotStarts(p, s).map(async start => { const doc = await store.get('amenitySlots', p.id + '|' + day + '|' + start);
+        const starts = slotStarts(p, s).filter(start => minutesOf(start) + s.slotMinutes > elapsed);
+        const slots = await Promise.all(starts.map(async start => { const doc = await store.get('amenitySlots', p.id + '|' + day + '|' + start);
           return { start, free: Math.max(0, Math.min(cap.appointments - (doc?.booked ?? 0), cap.total - (doc?.booked ?? 0) - (doc?.walkIns ?? 0))) }; }));
         return { id: p.id, name: p.name, location: p.location, slots };
       }));

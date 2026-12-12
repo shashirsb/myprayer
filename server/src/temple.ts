@@ -71,7 +71,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
     ...(caps.registry ? [{ label: 'Registry and modules', href: '/temple/settings' }] : []),
   ] });
   if (caps.counter || caps.reprints || caps.tills) nav.push({ id: 'counter', label: 'Counter', icon: 'counter', links: [
-    ...(caps.counter ? [{ label: 'Counter', href: '/temple/counter' }] : []),
+    ...(caps.counter ? [{ label: 'Counter', href: '/temple/counter', match: [] }] : []),
     ...(caps.tills ? [{ label: 'Cash tills', href: '/temple/counter/tills' }] : []),
     ...(caps.reprints ? [{ label: 'Reprint approvals', href: '/temple/reprints' }] : []),
   ] });
@@ -149,7 +149,7 @@ function overviewCard(card: Card) {
   const artwork = image
     ? `<img class="card-art" data-art="${image}" src="/staff/art/${image}" alt="">`
     : '<span class="overview-scene" aria-hidden="true"></span>';
-  return `<a class="overview-module" href="${escapeHtml(card.href)}" data-card="${card.id}">${artwork}<strong>${escapeHtml(card.title)}</strong></a>`;
+  return `<a class="overview-module" href="${escapeHtml(card.href)}" data-card="${card.id}">${artwork}<strong>${escapeHtml(card.title)}</strong><span class="module-description">${escapeHtml(card.description)}</span></a>`;
 }
 
 export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '') {

@@ -11,7 +11,7 @@ import { donorPurposes } from './funds.ts';
 import type { DonationReceipt, DonorDetail, HundiOpening, Remittance } from './funds-store.ts';
 import { effectiveTotal } from './funds-store.ts';
 import type { makeHundi } from './hundi.ts';
-import { chip, section, table } from './layout.ts';
+import { chip, countLinks, section, table } from './layout.ts';
 
 export const donationsUrl = '/temple/donations';
 export const newDonationUrl = '/temple/donations/new';
@@ -47,10 +47,10 @@ export function donationsPage(view: CounterView, templeName: string, guidance?: 
     rupees(r.amountMinor), e(modeLabel[r.mode]), e(r.donorDisplay), e(r.counter), receiptState(r)]);
   const totals = (title: string, list: [string, number][]) => table({ caption: title, head: [title, 'Amount'], rows: list.map(([k, v]) => [e(modeLabel[k] ?? k), rupees(v)]), numeric: [1], empty: 'None.' });
   return drawer({ id: 'page-title', title: 'Donations', subtitle: `${templeName} · ${view.businessDay} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: (guidance ?? moduleBanner(view.module.state)) + filter +
-      `<p class="note">Donation receipts are numbered per temple and year, carry no QR and confer no darshan or seva admission. Donor details are masked here; they are shown only for a stated purpose, and every view is audited.</p>` +
-      `<dl class="settlement-totals" data-donation-total="${view.total}"><dt>Receipts</dt><dd>${view.counted}${view.receipts.length !== view.counted ? ` (+${view.receipts.length - view.counted} voided)` : ''}</dd><dt>Total</dt><dd><strong>${rupees(view.total)}</strong></dd></dl>` +
-      section('By fund', totals('Fund', view.byFund)) + section('By payment mode', totals('Mode', view.byMode)) +
+    body: (guidance ?? moduleBanner(view.module.state)) + `<div class="day-tools">${filter}` +
+      `<dl class="settlement-totals" data-donation-total="${view.total}"><dt>Receipts</dt><dd>${view.counted}${view.receipts.length !== view.counted ? ` (+${view.receipts.length - view.counted} voided)` : ''}</dd><dt>Total</dt><dd><strong>${rupees(view.total)}</strong></dd></dl></div>` +
+      `<p class="note">Receipts are numbered by temple and year. They have no QR code and do not grant admission. Donor details are masked. Viewing them requires a reason and is audited.</p>` +
+      '<div class="paired-sections">' + section('By fund', totals('Fund', view.byFund)) + section('By payment mode', totals('Mode', view.byMode)) + '</div>' +
       section('Receipts', table({ caption: 'Donation receipts', head: ['Receipt', 'Issued', 'Fund', 'Amount', 'Mode', 'Donor', 'Counter', 'Status'], rows, numeric: [3], empty: 'No donation receipts on this day.', attrs: 'data-donation-list' })) });
 }
 export function newDonationDrawer(view: CounterView) {
@@ -144,19 +144,24 @@ const openingStatus: Record<HundiOpening['status'], string> = { counting: 'Count
 export function hundiPage(view: HundiOverview, templeName: string, extra = '', guidance?: string) {
   const actions = view.canRecord && view.moduleState === 'active' ? `<a class="button" data-opens-drawer href="${newBoxUrl}">Register box</a>` : '';
   const boxes = view.boxes.map(b => [e(b.code), e(b.location), e(b.fund.name), `<span data-seal="${e(b.seal.number)}">${e(b.seal.number)}</span>`,
-    (b.status === 'retired' ? 'Retired' : b.openOpeningId ? `<a href="${e(openingUrl(b.openOpeningId))}" data-opens-drawer>Open count</a>` : view.canRecord && view.moduleState === 'active' ? `<a data-opens-drawer href="${e(openBoxUrl(b.id))}" data-open-box="${e(b.code)}">Open box</a>` : 'Sealed')
+    (b.status === 'retired' ? 'Retired' : b.openOpeningId ? `<a href="${e(openingUrl(b.openOpeningId))}" data-opens-drawer>Open count</a>` : view.canRecord && view.moduleState === 'active' ? `<a data-opens-drawer href="${e(openBoxUrl(b.id))}" data-open-box="${e(b.code)}">Open box</a>` : chip('Sealed', 'ok'))
       + (view.canRecord && view.moduleState === 'active' && b.status !== 'retired' ? ` · <a data-opens-drawer href="/temple/hundi/boxes/${encodeURIComponent(b.id)}/edit" data-edit-box="${e(b.code)}">Modify</a>` : '')]);
   const openings = view.openings.map(o => [`<a data-opens-drawer href="${e(openingUrl(o.id))}" data-opening="${e(o.number)}">${e(o.number)}</a>`, e(o.boxCode), e(ist(o.openedAt)),
-    `<span data-opening-status="${o.status}">${e(openingStatus[o.status])}</span>`, o.count ? rupees(effectiveTotal(o)) : '—', `${o.witnesses.length}/${view.policy.hundi.witnessesRequired}`,
+    `<span data-opening-status="${o.status}">${chip(openingStatus[o.status], o.status === 'remitted' ? 'ok' : o.status === 'awaiting_witness' ? 'warn' : 'neutral')}</span>`, o.count ? rupees(effectiveTotal(o)) : '—', `${o.witnesses.length}/${view.policy.hundi.witnessesRequired}`,
     String(o.exceptions.filter(x => x.status === 'open').length), o.remittance ? rupees(o.remittance.varianceMinor) : '—']);
   const awaiting = view.valuables.filter(v => v.status === 'awaiting_custody');
   const custody = awaiting.map(v => `<li data-valuable="${e(v.id)}">${e(v.category.replace('_', ' '))} · ${e(v.description)} · qty ${v.quantity}${v.weightMilligrams !== undefined ? ' · ' + (v.weightMilligrams / 1000).toFixed(3) + ' g' : ''} · from ${e(v.openingNumber)}` +
     (view.canCustody ? form('/v1/hundi/valuables/custody', 'valuable-custody', hidden('valuable', v.id) + '<label>Valuables register reference <input name="registerRef" required maxlength="64"></label>', 'Take into custody') : '') + '</li>').join('');
   return drawer({ id: 'page-title', title: 'Hundi', subtitle: templeName + ' · anonymous offering boxes', close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: (guidance ?? moduleBanner(view.moduleState)) + extra + `<p class="note">Hundi money is anonymous: no donor receipt is issued for it and its totals are kept apart from donation receipts. Every count needs ${view.policy.hundi.witnessesRequired} independent witness${view.policy.hundi.witnessesRequired > 1 ? 'es' : ''} (never the counter) before it is finalized. Policy ${e(view.policy.version)} (${e(view.policy.source)}).</p>` +
-      section('Boxes', table({ caption: 'Hundi boxes', head: ['Box', 'Location', 'Fund', 'Seal on record', ''], rows: boxes, empty: 'No boxes registered.', attrs: 'data-hundi-boxes' })) +
-      section('Openings and counts', table({ caption: 'Hundi openings', head: ['Opening', 'Box', 'Opened', 'Status', 'Counted', 'Witnesses', 'Open exceptions', 'Remittance variance'], rows: openings, numeric: [4, 7], empty: 'No openings yet.', attrs: 'data-hundi-openings' })) +
-      section('Non-cash finds awaiting custody', (awaiting.length ? `<ul data-valuables>${custody}</ul>` : '<p class="empty">None.</p>') + `<p><a href="/temple/hundi/valuables" data-valuables-link>Open the valuables register</a> (custody history, transfers, valuation, verification, disposal).</p>`) });
+    body: (guidance ?? moduleBanner(view.moduleState)) + extra +
+      countLinks('Hundi activity', [[view.boxes.filter(b => b.status !== 'retired').length, 'Active boxes', 'boxes'],
+        [view.openings.filter(o => o.status === 'awaiting_witness').length, 'Awaiting witness', 'openings'],
+        [view.openings.filter(o => o.status === 'finalized').length, 'Awaiting remittance', 'openings'],
+        [awaiting.length, 'Awaiting custody', 'custody']]) +
+      `<p class="note">Hundi money is anonymous: no donor receipt is issued for it and its totals are kept apart from donation receipts. Every count needs ${view.policy.hundi.witnessesRequired} independent witness${view.policy.hundi.witnessesRequired > 1 ? 'es' : ''} (never the counter) before it is finalized. Policy ${e(view.policy.version)} (${e(view.policy.source)}).</p>` +
+      section('Boxes', table({ caption: 'Hundi boxes', head: ['Box', 'Location', 'Fund', 'Seal on record', ''], rows: boxes, empty: 'No boxes registered.', attrs: 'data-hundi-boxes' }), { id: 'boxes' }) +
+      section('Openings and counts', table({ caption: 'Hundi openings', head: ['Opening', 'Box', 'Opened', 'Status', 'Counted', 'Witnesses', 'Open exceptions', 'Remittance variance'], rows: openings, numeric: [4, 7], empty: 'No openings yet.', attrs: 'data-hundi-openings' }), { id: 'openings' }) +
+      section('Non-cash finds awaiting custody', (awaiting.length ? `<ul data-valuables>${custody}</ul>` : '<p class="empty">None.</p>') + `<p><a href="/temple/hundi/valuables" data-valuables-link>Open the valuables register</a> (custody history, transfers, valuation, verification, disposal).</p>`, { id: 'custody' }) });
 }
 export function newBoxDrawer(policy: FundPolicy) {
   return drawer({ id: 'box-new-title', title: 'Register hundi box', subtitle: 'Records the box and the seal applied to it', close: hundiUrl,
