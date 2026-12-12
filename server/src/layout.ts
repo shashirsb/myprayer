@@ -177,12 +177,13 @@ function commands(nav: NavGroup[], footer: NavGroup, context: ShellContext) {
 }
 
 // The page frame. `main` is already-rendered content; `drawer` an optional aside rendered after it (deep link).
-export function shell(options: { title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; viewToggle?: string; roleView?: boolean }) {
+export function shell(options: { title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; viewToggle?: string; workScope?: string; roleView?: boolean }) {
   const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false, viewToggle = '', roleView = false } = options;
   const home = '/' + context.workspace;
   const footer = identityGroup(context.workspace, staff);
   const scene = sceneFor(current);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
 <title>${escapeHtml(title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
 <link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
 <body class="app" data-workspace="${context.workspace}"${roleView ? ' data-view="role"' : ''}${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>

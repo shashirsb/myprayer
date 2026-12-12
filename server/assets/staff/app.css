@@ -1314,3 +1314,14 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
 .app .task-tip button{font-size:13px;min-height:32px;padding:4px 10px;margin-inline-start:6px}
 .app .overview-actions details[open]>div{display:grid;gap:8px;padding-block:8px}
 @media print{.work-help,.task-tip,.task-intro{display:none!important}}
+
+/* A path indicates the current form, never speculative completion. */
+.app .journey,.app .journey-focus{margin:0 0 12px;max-width:100%;font-size:14px}
+.app .journey-focus{margin:8px 0}
+.app .journey-path{list-style:none;display:flex;flex-wrap:wrap;gap:6px 10px;padding:0;margin:0 0 8px;font-size:13px;line-height:1.6;color:var(--ink-2)}
+.app .journey-path li:not(:last-child)::after{content:'›';margin-inline-start:10px;color:var(--ink-2);font-weight:400}
+.app .journey-path li[aria-current]{font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.app .journey summary{cursor:pointer;font-weight:600;width:fit-content}
+.app .journey details button{margin:6px 6px 0 0;white-space:normal;overflow-wrap:anywhere}
+.app [data-resume-work] span{font-size:13px;color:var(--ink-2)}
+@media print{.journey,.journey-focus,[data-resume-work]{display:none!important}}

@@ -35,7 +35,7 @@ import type { MartRow } from './evidence.ts';
 import { refundSection, refundsDrawer, refundsUrl, settlementDrawer } from './refund-view.ts';
 import { gateDrawer } from './admission-view.ts';
 import { printingSection, reprintsDrawer, reprintsUrl } from './print-view.ts';
-import { randomUUID as printKey } from 'node:crypto';
+import { createHash, randomUUID as printKey } from 'node:crypto';
 import type { makeFunds } from './funds.ts';
 import { traceFund } from './funds.ts';
 import type { makeHundi } from './hundi.ts';
@@ -112,6 +112,10 @@ const staffCookie = '__Host-myp_session';
 function cookie(name: string, value = '', age = 0) {
   return `${name}=${value}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`;
 }
+
+// Browser shortcuts are scoped to one staff session and one selected assignment.
+const workScope = (session: string, assignment: string) =>
+  createHash('sha256').update('work-resume-v1|' + session + '|' + assignment).digest('hex');
 
 function readCookie(req: IncomingMessage, name: string) {
   const entries = (req.headers.cookie ?? '').split(';').map(value => value.trim())
@@ -420,12 +424,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const { active } = await access.profile(session);
     if (active?.workspace === 'ministry') {
       const m = await ministryFor(session);
-      return ministryShell(m.active, m.nav, current, main.options.title, main.page(undefined, orientation(current, m.active)), { drawer: side?.drawer() });
+      return ministryShell(m.active, m.nav, current, main.options.title, main.page(undefined, orientation(current, m.active)), { workScope: workScope(session, m.active.id), drawer: side?.drawer() });
     }
     const t = await templeFor(session);
     // Audit and lineage pages name the temple by its registry display name.
     main.options.subtitle = main.options.subtitle?.replace(t.active.institution, t.name);
-    return templeShell(t.active, t.caps, t.name, current, main.options.title, main.page(undefined, orientation(current, t.active)), { drawer: side?.drawer() });
+    return templeShell(t.active, t.caps, t.name, current, main.options.title, main.page(undefined, orientation(current, t.active)), { workScope: workScope(session, t.active.id), drawer: side?.drawer() });
   }
   // The laptop installer supplies this private file only for synthetic Lotus walkthroughs.
   async function lotusFixturePassword() {
@@ -440,7 +444,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/palette.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/journeys.js' || path === '/staff/palette.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -648,7 +652,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const notFound = () => respond(res, 404, { error: 'not_found' });
         const roleView = viewRoles(req.headers.cookie).has(active.role);
         // The Classic / Role view switch is on the home page only; module pages are the same in both views.
-        const view = { viewToggle: viewToggle(roleView), roleView };
+        const view = { viewToggle: viewToggle(roleView), roleView, workScope: workScope(session, active.id) };
         // Module readiness: until a module is open its pages show only its milestones (setup mode, ?setup=1, shows the page for setup work);
         // once open, one line at the top says so (?milestones=1 shows the full list).
         const gated = a ? moduleForPath(path) : null;
@@ -666,7 +670,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               main = milestones.page(); heading = milestones.options.title;
             } else main = readinessLine(readiness, readiness.open ? home + '?milestones=1' : home) + main;
           }
-          return html(res, templeShell(active, caps, name, current, heading, main, { drawer: drawerPanel?.drawer(help), scripts }));
+          return html(res, templeShell(active, caps, name, current, heading, main, { workScope: view.workScope, drawer: drawerPanel?.drawer(help), scripts }));
         };
         if (!a && roleView) return html(res, templeShell(active, caps, name, current, 'My work', await templeRoleHome(session, t), view));
         if (!a) {
@@ -1036,13 +1040,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const notFound = () => respond(res, 404, { error: 'not_found' });
         const roleView = viewRoles(req.headers.cookie).has(active.role);
         // The Classic / Role view switch is on the home page only; module pages are the same in both views.
-        const view = { viewToggle: viewToggle(roleView), roleView };
+        const view = { viewToggle: viewToggle(roleView), roleView, workScope: workScope(session, active.id) };
         const help = (a === 'registry' || a === 'modules') && active.role === 'registry-operator'
           ? 'A different Ministry registry approver must review your proposal. Share its reference with the approver for your jurisdiction.'
           : (a === 'registry' || a === 'modules') && active.role === 'registry-approver'
             ? 'If the proposal is missing, ask the Ministry registry operator for its reference and check your jurisdiction.'
             : 'No reporting contact is listed here. Ask your Ministry supervisor to check the assignment and jurisdiction for this task.';
-        const page = (panel: Panel, drawerPanel?: Panel) => html(res, ministryShell(active, nav, current, panel.options.title, panel.page(help, orientation(current, active)), { drawer: drawerPanel?.drawer(help) }));
+        const page = (panel: Panel, drawerPanel?: Panel) => html(res, ministryShell(active, nav, current, panel.options.title, panel.page(help, orientation(current, active)), { workScope: view.workScope, drawer: drawerPanel?.drawer(help) }));
         if (!a && roleView) return html(res, ministryShell(active, nav, current, 'My work', await ministryRoleHome(session, m), view));
         if (!a) return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts, nav, query.get('q') ?? ''), view));
         // Pre-GCP batch 7 Ministry pages (src/extra-http.ts; each service authorizes).

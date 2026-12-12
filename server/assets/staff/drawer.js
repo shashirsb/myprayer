@@ -3,6 +3,8 @@
 // with depth, Back, Escape to close everything (guarded when there are unsaved edits), J/K to step through the rows of the list behind it,
 // focus trapped inside and returned to the opener, and browser Back stepping through drawer levels without reloading the page; the page
 // underneath keeps its filters, scroll position and focus, and is refreshed in place after an edit.
+import { guideWork, outcome, recovery, resumeWork, rememberOutcome, takeOutcome } from './journeys.js';
+
 const find = selector => document.querySelector(selector);
 let stack = [];
 let dialog = null;
@@ -717,6 +719,10 @@ function render() {
   const heading = layer.querySelector('h2');
   if (heading?.id) { dialog.setAttribute('aria-labelledby', heading.id); heading.tabIndex = -1; }
   if (!dialog.open) dialog.showModal();
+  if (top.html) {
+    guideWork(layer);
+    document.dispatchEvent(new CustomEvent('myp:record-open', { detail: top.url }));
+  }
   (heading ?? layer.querySelector('[data-drawer-close]'))?.focus();
 }
 // Closing with unsaved edits asks first, inside the drawer (no browser prompt).
@@ -754,6 +760,7 @@ function closeDom() {
   ++loading;
   stack = [];
   dialog?.close();
+  document.dispatchEvent(new CustomEvent('myp:record-closed'));
   dialog?.remove();
   dialog = null;
   syncDrafts();
@@ -915,6 +922,11 @@ document.addEventListener('keydown', event => {
   const submit = form?.querySelector('button[type=submit]');
   if (form && submit && !submit.disabled) { event.preventDefault(); form.requestSubmit(submit); }
 });
+resumeWork();
+guideWork(find('main#main'));
+document.addEventListener('myp:main-updated', () => guideWork(find('main#main')));
+const notice = takeOutcome();
+if (notice) toast(notice, { timeout: 7000 });
 // A deep link arrives with the drawer already rendered; upgrade it in place.
 const initial = find('aside[data-drawer]');
 if (initial) {
@@ -1850,13 +1862,18 @@ document.addEventListener('submit', async event => {
         return;
       }
       const tenderItems = result.error === 'invalid_items' && ['tender-create', 'tender-revise'].includes(form.dataset.form);
-      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : formErrors[result.error] ?? 'The change could not be saved. Try again.';
+      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : formErrors[result.error] ?? recovery(response.status, result.error);
+      if (response.status === 403 || /self_|independent|same_person|own_request/.test(result.error ?? '')) {
+        const help = form.closest('.drawer-body,[data-page-body]')?.querySelector('.work-help p');
+        if (help) error.textContent += ' ' + help.textContent;
+      }
       // Field-level: when the server names the field, mark it and say it beside the field as well.
       const field = typeof result.field === 'string' ? form.querySelector(`[name="${CSS.escape(result.field)}"]`) : null;
       revealFormError(error, field);
       return;
     }
     finishSave();
+    const message = outcome(form.dataset.form, form.getAttribute('action'), result);
     if (!inDrawer) {
       if (deferRefresh(find('main#main'))) return;
       // Full page: the same page is refreshed in place (scroll kept, "Saved" announced); another page is navigated to.
@@ -1878,19 +1895,20 @@ document.addEventListener('submit', async event => {
           panel.append(status);
           status.textContent = message;
         }
-      } else if (target.pathname + target.search === location.pathname + location.search) await refreshMain(target.href, 'Saved');
-      else location.assign(target.href);
+      } else if (target.pathname + target.search === location.pathname + location.search) await refreshMain(target.href, message);
+      else { rememberOutcome(target, message); location.assign(target.href); }
       return;
     }
     dirty = true;
     for (const entry of stack) entry.refresh = true;
-    const html = await load(result.drawerUrl);
+    const nextUrl = new URL(result.drawerUrl ?? current.url, location.href);
+    const html = await load(nextUrl.href);
     if (stack.at(-1) !== current || deferRefresh(dialog)) return;
-    if (!html) { location.assign(result.drawerUrl); return; }
-    stack[stack.length - 1] = { url: result.drawerUrl, html, size: current.size };
-    history.replaceState({ drawer: stack.length }, '', result.drawerUrl);
+    if (!html) { rememberOutcome(nextUrl, message); location.assign(nextUrl.href); return; }
+    stack[stack.length - 1] = { url: nextUrl.href, html, size: current.size };
+    history.replaceState({ drawer: stack.length }, '', nextUrl.href);
     render();
-    toast('Saved');
+    toast(message, { timeout: 7000 });
   } catch {
     error.textContent = 'The result could not be confirmed. Reload the page to check before retrying.';
     revealFormError(error);

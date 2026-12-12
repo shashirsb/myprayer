@@ -65,7 +65,7 @@ export function ministryNav(a: MinistryAssignment, caps: { institutions?: boolea
   if (allowed.some(m => m.id === 'audit')) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', href: '/audit', match: ['/audit'] });
   return nav;
 }
-export function ministryShell(a: MinistryAssignment, nav: NavGroup[], current: string, pageTitle: string, main: string, options: { drawer?: string; viewToggle?: string; roleView?: boolean } = {}) {
+export function ministryShell(a: MinistryAssignment, nav: NavGroup[], current: string, pageTitle: string, main: string, options: { drawer?: string; viewToggle?: string; workScope?: string; roleView?: boolean } = {}) {
   return shell({ title: pageTitle, context: { workspace: 'ministry', workspaceLabel: 'Ministry oversight', place: 'Karnataka · HRI&CE', role: roleTitle(a.role) + ' · ' + scopeOf(a) },
     nav, current, main, ...options });
 }
