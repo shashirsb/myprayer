@@ -176,20 +176,20 @@ function commands(nav: NavGroup[], footer: NavGroup, context: ShellContext) {
 }
 
 // The page frame. `main` is already-rendered content; `drawer` an optional aside rendered after it (deep link).
-export function shell(options: { title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean }) {
-  const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false } = options;
+export function shell(options: { title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; viewToggle?: string; roleView?: boolean }) {
+  const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false, viewToggle = '', roleView = false } = options;
   const home = '/' + context.workspace;
   const footer = identityGroup(context.workspace, staff);
   const scene = sceneFor(current);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
 <link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
-<body class="app" data-workspace="${context.workspace}"${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
+<body class="app" data-workspace="${context.workspace}"${roleView ? ' data-view="role"' : ''}${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
 <a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a><span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
 ${crumbHtml(crumbsFor(nav, current, context, title))}
 <button type="button" class="search-trigger" data-palette-open aria-label="Search or jump to…" aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search or jump to…</span><kbd data-mod-key>Ctrl K</kbd></button>
-<p class="topbar-context"><span class="topbar-place">${escapeHtml(context.place)}</span><span class="topbar-role">${escapeHtml(context.role)}</span></p>
+<p class="topbar-context"><span class="topbar-place">${escapeHtml(context.place)}</span><span class="topbar-role">${escapeHtml(context.role)}</span></p>${viewToggle}
 <nav class="topbar-account" aria-label="Account">${main.includes('id="pending-tariff"') ? `<a class="pending-link" href="#pending-tariff" aria-label="Jump to pending tariff" title="Pending tariff">${icon('bell', 15)}</a>` : ''}<a href="/staff/sign-in?manage">${icon('identity', 16)}My assignment</a><a href="/staff/sign-in?signout">Sign out</a></nav></header>
 <div class="frame">${sidebar(nav, current, footer)}<div class="scrim" data-scrim hidden></div>
 <main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${illustrate(main, scene)}</main></div>

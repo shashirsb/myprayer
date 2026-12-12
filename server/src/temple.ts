@@ -128,7 +128,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   return nav;
 }
 export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', place: displayName, role: title(active.role) });
-export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { drawer?: string; scripts?: string[] } = {}) {
+export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { drawer?: string; scripts?: string[]; viewToggle?: string; roleView?: boolean } = {}) {
   return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav(caps), current, main, staff: !!caps.staff, ...options });
 }
 

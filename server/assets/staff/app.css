@@ -1174,3 +1174,84 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
   .app .form-footer [data-edit-status]{flex-basis:100%;order:-1}
   .app :is(.modal-actions,.page-actions,.form-footer) :is(button,a.btn){white-space:normal;overflow-wrap:anywhere;max-width:100%}
 }
+/* ---- Role view (optional, per role; src/role-view.ts). Classic view is unchanged. ---- */
+.view-toggle{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:999px;background:var(--stone);padding:2px;margin-left:8px}
+.view-toggle form{margin:0;display:contents}
+.view-toggle .view-option{min-height:30px!important;padding:2px 12px!important;border:0!important;border-radius:999px!important;background:transparent!important;color:var(--ink-2)!important;font-size:var(--t-xs)!important;font-weight:400!important;white-space:nowrap;box-shadow:none!important}
+.view-toggle .view-option[aria-pressed=true]{background:var(--panel)!important;color:var(--ink)!important;font-weight:700!important;box-shadow:var(--shadow-1)!important}
+.view-toggle .view-option:hover{color:var(--ink)!important}
+@media (max-width:900px){.view-toggle{display:none}}
+.role-home{max-width:1040px}
+.role-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,340px);gap:var(--s5);align-items:center;margin-bottom:var(--s4)}
+.role-hero .role-hero-art{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--radius);mix-blend-mode:multiply}
+.role-hero h1{font-size:var(--t-h1);margin:4px 0 8px}
+@media (max-width:720px){.role-hero{grid-template-columns:1fr}.role-hero .role-hero-art{display:none}}
+.role-strip{display:flex;flex-wrap:wrap;gap:0;margin:0 0 var(--s4);border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+.role-strip div{padding:10px 16px;border-right:1px solid var(--line);min-width:0}
+.role-strip div:last-child{border-right:0}
+.role-strip dt{font-size:var(--t-xs);color:var(--ink-2)}
+.role-strip dd{margin:2px 0 0;font-weight:700}
+.role-strip [data-count=waiting]{color:var(--gold-ink)}
+.role-switch{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 var(--s5);font-size:var(--t-sm)}
+.role-switch ul{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.role-switch form{margin:0}
+.role-chip{display:inline-block;min-height:32px!important;padding:4px 12px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:var(--panel)!important;color:var(--ink)!important;font-size:var(--t-sm)!important;font-weight:400!important}
+.role-chip[aria-current]{background:var(--gold-soft)!important;border-color:var(--gold)!important;font-weight:700!important}
+.thread-group{margin:0 0 var(--s6)}
+.thread-group>h2{font-size:var(--t-h2);margin:0 0 var(--s3);display:flex;gap:8px;align-items:baseline}
+.thread-count{font-size:var(--t-sm);color:var(--ink-2);font-weight:400}
+.thread{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px 10px;margin:0 0 var(--s3);box-shadow:var(--shadow-1)}
+.thread[data-status=waiting]{border-left:4px solid var(--gold)}
+.thread-head{display:flex;gap:16px;align-items:flex-start}
+.thread-head h3{margin:2px 0 2px;font-size:var(--t-lg)}
+.thread-head h3 a{color:var(--ink);text-decoration:none}.thread-head h3 a:hover{text-decoration:underline}
+.thread-meta{margin:0;color:var(--ink-2);font-size:var(--t-sm)}
+.thread-status{font-weight:700;color:var(--ink)}
+.thread[data-status=waiting] .thread-status{color:var(--gold-ink)}
+.thread-avatar{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover;border:1px solid var(--line);background:var(--stone);position:relative;z-index:1}
+.thread-avatar-icon{display:grid;place-items:center;color:var(--ink-2)}
+/* Lineage connectors: a vertical line from the avatar, and a curve into each step. */
+.thread-steps{position:relative;margin:0}
+.thread-steps>summary{margin:6px 0 4px 64px;font-size:var(--t-sm);color:var(--ink-2);cursor:pointer;width:max-content}
+.thread-steps[open]>summary{position:absolute;right:0;top:-34px;margin:0}
+.thread-steps ol{list-style:none;margin:0;padding:0}
+.thread-step{position:relative;padding:8px 0 8px 64px}
+.thread-step::before{content:'';position:absolute;left:23px;top:0;bottom:0;border-left:2px solid var(--line-strong)}
+.thread-step::after{content:'';position:absolute;left:23px;top:0;width:36px;height:24px;border-left:2px solid var(--line-strong);border-bottom:2px solid var(--line-strong);border-bottom-left-radius:16px}
+.thread-steps>ol>.thread-step:first-child{margin-top:-6px}
+.thread-steps>ol>.thread-step:last-child::before{display:none}
+.thread-earlier .thread-step:last-child::before{display:none}
+.thread-dot{position:absolute;left:58px;top:18px;width:10px;height:10px;border-radius:50%;background:var(--line-strong);transform:translate(-50%,-50%);z-index:1}
+.thread-body{padding-left:12px}
+.thread-line{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.thread-line strong a{color:var(--ink)}
+.thread-line time{font-size:var(--t-xs);color:var(--ink-2)}
+.thread-state{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2)}
+.thread-detail{margin:2px 0 0;font-size:var(--t-sm);color:var(--ink-2);display:flex;flex-wrap:wrap;gap:4px 12px}
+.thread-ref{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--t-xs);color:var(--ink-2)}
+.thread-badge{font-size:var(--t-xs);padding:1px 8px;border-radius:999px;background:var(--stone);border:1px solid var(--line)}
+.thread-step[data-step=waiting]::after,.thread-step[data-step=waiting]::before{border-color:var(--gold)}
+.thread-step[data-step=waiting] .thread-dot{background:var(--gold);box-shadow:0 0 0 4px var(--gold-soft)}
+.thread-step[data-step=waiting] .thread-body{background:#fffbea;border:1px solid var(--gold-soft);border-radius:var(--radius-s);padding:6px 12px}
+.thread-step[data-step=waiting] .thread-state{color:var(--gold-ink);font-weight:700}
+.thread-step[data-step=done] .thread-dot{background:var(--ok)}
+.thread-step[data-step=refused] .thread-dot{background:var(--red)}
+.thread-step[data-step=refused] .thread-state{color:var(--red)}
+.thread-step[data-step=next] .thread-dot{background:var(--panel);border:2px solid var(--ink-2)}
+.thread-step[data-step=later]{opacity:.7}
+.thread-step[data-step=later]::after,.thread-step[data-step=later]::before{border-style:dashed}
+.thread-step[data-step=later] .thread-dot{background:var(--panel);border:2px dashed var(--ink-2)}
+.thread-earlier{margin:0}
+.thread-earlier>summary{position:relative;padding:6px 0 6px 76px;font-size:var(--t-sm);color:var(--ink-2);cursor:pointer}
+.thread-earlier>summary::after{content:'';position:absolute;left:23px;top:0;width:36px;height:18px;border-left:2px solid var(--line-strong);border-bottom:2px solid var(--line-strong);border-bottom-left-radius:16px}
+.role-note{border-top:1px solid var(--line);padding-top:var(--s4);color:var(--ink-2);font-size:var(--t-sm);max-width:var(--measure)}
+.role-note h2{font-size:var(--t-lg);color:var(--ink)}
+@media (prefers-reduced-motion:no-preference){.thread{transition:box-shadow var(--fast)}.thread:hover{box-shadow:var(--shadow-2)}}
+.thread-group[data-group=quiet]{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--s3)}
+.thread-group[data-group=quiet]>h2,.thread-group[data-group=quiet]>.empty{grid-column:1/-1}
+.thread-group[data-group=quiet] .thread{margin:0}
+.thread-group .empty{max-width:none}
+/* The home page top bar carries the view switch as one more column. */
+@media(min-width:1300px){.app .topbar:has(.crumbs):has(.view-toggle){grid-template-columns:auto auto auto minmax(0,1fr) min(22.6vw,360px) minmax(0,1fr) auto auto}}
+.app .topbar .view-toggle{margin-left:0;border-radius:6px;border-color:var(--line-strong)}
+.app .topbar .view-toggle .view-option{border-radius:4px!important;min-height:28px!important;font-size:12px!important}
