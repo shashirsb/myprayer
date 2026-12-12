@@ -82,7 +82,7 @@ export function publicIdentityPage(p: NonNullable<Awaited<ReturnType<TempleIdent
   const l = lang && p.languages.includes(lang) ? lang : p.languages[0];
   const name = (n: Record<string, string>) => e(n[l] ?? '');
   const switcher = p.languages.map(x => x === l ? `<strong>${e(x)}</strong>` : `<a href="?lang=${e(x)}">${e(x)}</a>`).join(' · ');
-  return `<!doctype html><html lang="${e(l)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${name(p.content.names)}</title><link rel="stylesheet" href="/staff/staff.css"></head><body><main class="public">` +
+  return `<!doctype html><html lang="${e(l)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${name(p.content.names)}</title><link rel="stylesheet" href="/public/grievance.css"></head><body><main class="public">` +
     `<p data-lang-switch>${switcher}</p><h1 data-public-identity="${p.version}">${name(p.content.names)}</h1><p>${name(p.content.deity)}</p>${p.content.description[l] ? `<p>${name(p.content.description)}</p>` : ''}` +
     p.content.campuses.map(c => `<section><h2>${name(c.names)}</h2><ul>${p.content.shrines.filter(s => s.campus === c.code).map(s => `<li>${name(s.names)} · ${name(s.deity)}</li>`).join('')}</ul></section>`).join('') +
     `<p><small>${e(p.registryCode)} · version ${p.version} · published ${e(p.publishedOn)}</small></p></main></body></html>`;

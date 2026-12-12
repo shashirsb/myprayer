@@ -1,7 +1,7 @@
 import type { TempleSummary } from './oversight.ts';
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
-import { art, cardRow, hero, section, shell, table } from './layout.ts';
+import { art, cardRow, chip, hero, icon, section, shell, table } from './layout.ts';
 import type { Card, NavGroup } from './layout.ts';
 
 // Oversight modules (the approved reference surface). Each card has its own approved illustration; the catalogue card uses the seva
@@ -69,13 +69,36 @@ export function ministryShell(a: MinistryAssignment, nav: NavGroup[], current: s
     nav, current, main, ...options });
 }
 
-export function ministryOverview(a: MinistryAssignment, districts: boolean) {
-  const cards: Card[] = allowedModules(a).map(m => ({ id: m.id, href: m.href, title: m.title, description: m.description, art: m.art, icon: m.icon }));
-  return `<div class="overview">${hero({ eyebrow: 'Karnataka · HRI&CE', title: 'Ministry oversight', image: art.ministryHero, id: 'page-title',
-      lines: [`<strong>${escapeHtml(roleTitle(a.role))}</strong> · Assigned scope: <strong>${escapeHtml(scopeOf(a))}</strong>`] })}` +
-    `<div class="grid-2">${section('Needs attention', '<p class="empty">No review feed is connected.</p>')}${section('Upcoming reviews', '<p class="empty">No review schedule is connected.</p>')}</div>` +
-    (districts ? section('Districts', '<p><a href="/ministry/districts">Temples in your scope</a>: inspection status and open exceptions.</p>') : '') +
-    section('Oversight modules', cards.length ? cardRow(cards) : '<p class="empty">No oversight modules are assigned.</p>', { id: 'modules' }) + '</div>';
+export function ministryOverview(a: MinistryAssignment, districts: boolean, nav: NavGroup[] = [], search = '') {
+  const terms = search.trim().toLowerCase().split(/\s+/);
+  const matches = (text: string) => terms.every(term => text.toLowerCase().includes(term));
+  const links = nav.filter(group => group.id !== 'overview').flatMap(group =>
+    (group.links ?? (group.href ? [{ label: group.label, href: group.href }] : [])).map(link => ({ ...link, group })));
+  // When a navigation model is supplied, use the same capability checks for the overview.
+  const destinations = new Map(links.map(link => [link.href, link]));
+  const cards: Card[] = allowedModules(a).filter(m => {
+    const target = destinations.get(m.href);
+    return (!nav.length || target) && matches([m.title, m.description, target?.group.label, target?.label].join(' '));
+  });
+  const featured = new Set(cards.map(card => card.href));
+  const directory = links.filter(l => !featured.has(l.href) && matches(l.group.label + ' ' + l.label));
+  const directoryHtml = directory.map(l => {
+    const title = l.group.links ? l.group.label + ' · ' + l.label : l.label;
+    return `<a href="${escapeHtml(l.href)}">${icon(l.group.icon, 18)}<span>${escapeHtml(title)}</span></a>`;
+  }).join('');
+  const quick = links.filter(l => ['districts','registry','catalogue','oversight'].includes(l.group.id))
+    .filter(l => !l.group.links || l.href === l.group.links[0]?.href)
+    .map(l => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.group.label)}</a>`).join('');
+  const filter = `<form action="/ministry" role="search"><input type="search" name="q" aria-label="Search assigned pages" placeholder="Search assigned pages" value="${escapeHtml(search)}"><button type="submit">Search</button></form>`;
+  const results = (cards.length ? cardRow(cards) : '') +
+    (directoryHtml ? `<nav class="ministry-directory" aria-label="Assigned pages">${directoryHtml}</nav>` : '');
+  return `<div class="overview ministry-overview">${hero({ eyebrow: 'Karnataka · HRI&CE', title: 'Ministry oversight', image: art.ministryHero, id: 'page-title',
+    lines: [`<strong>${escapeHtml(roleTitle(a.role))}</strong> · ${escapeHtml(scopeOf(a))}`] })}` +
+    (quick ? `<nav class="overview-actions" aria-label="Assigned work"><strong>Assigned work</strong>${quick}</nav>` : '') +
+    (districts && !nav.length ? '<p><a href="/ministry/districts">Temples in your scope</a></p>' : '') +
+    section('Oversight modules', (search.trim() ? '<p class="search-reset"><a href="/ministry">Clear search</a></p>' : '') +
+      (results || `<p class="empty">${search.trim() ? 'No assigned pages match your search.' : 'No oversight modules are assigned.'}</p>`),
+      { id: 'modules', actions: filter }) + '</div>';
 }
 
 // Placeholder oversight modules (no records connected yet).
@@ -86,10 +109,22 @@ export function modulePanel(a: MinistryAssignment, id: string) {
     body: `<p class="note">${escapeHtml(m.description)} Records will appear here when connected.</p>` });
 }
 
-export function districtsPanel(a: MinistryAssignment, temples: TempleSummary[]) {
-  const rows = temples.map(t => [`<a data-opens-drawer href="/ministry/districts/${encodeURIComponent(t.id)}">${escapeHtml(t.name)}</a>`, escapeHtml(t.jurisdiction), escapeHtml(t.inspection), escapeHtml(String(t.exceptions))]);
+export function districtsPanel(a: MinistryAssignment, temples: TempleSummary[], filter = '') {
+  const due = temples.filter(t => t.inspection === 'Due');
+  const exceptions = temples.filter(t => t.exceptions > 0);
+  const choices = [
+    { key: '', label: 'All temples', records: temples },
+    { key: 'due', label: 'Inspection due', records: due },
+    { key: 'exceptions', label: 'Temples with exceptions', records: exceptions },
+  ];
+  const selected = choices.find(choice => choice.key === filter) ?? choices[0];
+  const filters = choices.map(choice => `<a href="/ministry/districts${choice.key ? '?status=' + choice.key : ''}"${choice === selected ? ' aria-current="page"' : ''}><strong>${choice.records.length}</strong> ${choice.label}</a>`).join('');
+  const rows = selected.records.map(t => [`<a data-opens-drawer href="/ministry/districts/${encodeURIComponent(t.id)}">${escapeHtml(t.name)}</a>`, escapeHtml(t.jurisdiction),
+    chip(t.inspection, t.inspection === 'Due' ? 'warn' : 'ok'), String(t.exceptions)]);
   return drawer({ id: 'page-title', title: 'District oversight', subtitle: 'Temples in scope · ' + scopeOf(a), close: '/ministry', back: '/ministry', backLabel: 'Overview',
-    body: table({ caption: 'Temples in scope', head: ['Temple', 'Jurisdiction', 'Inspection', 'Exceptions'], rows, numeric: [3], empty: 'No temples are available in this assignment.' }) });
+    body: `<nav class="count-links" aria-label="Filter temples">${filters}</nav>` +
+      table({ caption: selected.label, head: ['Temple', 'Jurisdiction', 'Inspection', 'Exceptions'], rows, numeric: [3],
+        empty: temples.length ? 'No temples match this filter.' : 'No temples are available in this assignment.' }) });
 }
 // Quick read-only view of one temple (drawer over the districts table).
 export function templeDrawer(temple: TempleSummary, detail: string | null) {

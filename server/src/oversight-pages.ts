@@ -7,7 +7,7 @@ import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { form, hidden, input, ist, key, select } from './hospitality-view.ts';
-import { chip, section, table } from './layout.ts';
+import { chip, countLinks, section, table } from './layout.ts';
 import { exportKindLabels, flagKindLabels, flagStatusLabels, levelLabels, oversightDefaults, oversightRules } from './oversight-policy.ts';
 import type { OversightSettings } from './oversight-policy.ts';
 import type { PilotRules } from './pilot-rules.ts';
@@ -52,8 +52,10 @@ const flagTable = (rows: Row[], base: (id: string) => string, withTemple: boolea
 export async function oversightTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
   const v = await h.oversightViews.board(session);
   const alert = v.module === 'active' ? '' : `<p class="note" data-oversight-module="${e(v.module)}">Government oversight is <strong>${e(v.module.replace('_', ' '))}</strong> for this temple; flags are not raised until the Ministry activates it.</p>`;
-  const body = alert + `<p data-oversight-counts>Live flags <strong>${v.counts.live}</strong> · awaiting your response <strong>${v.counts.open}</strong> · overdue responses <strong>${v.counts.overdueResponse}</strong> · closed <strong>${v.counts.closed}</strong></p>` +
-    section('Red flags', flagTable(v.flags, flagUrl, false)) +
+  const body = alert + '<div data-oversight-counts>' + countLinks('Flag status', [
+    [v.counts.live, 'Live flags', 'red-flags'], [v.counts.open, 'Awaiting your response', 'red-flags'],
+    [v.counts.overdueResponse, 'Overdue responses', 'red-flags'], [v.counts.closed, 'Closed flags', 'red-flags']]) + '</div>' +
+    section('Red flags', flagTable(v.flags, flagUrl, false), { id: 'red-flags' }) +
     section('Remediation steps', `<p data-remediation-counts>Open <strong>${v.remediation.open}</strong> · reported, awaiting verification <strong>${v.remediation.reported}</strong> · overdue <strong>${v.remediation.overdue}</strong> · verified <strong>${v.remediation.verified}</strong></p>`) +
     section('Follow-up visits scheduled', table({ caption: 'Visits', attrs: 'data-oversight-visits', head: ['Visit', 'Flag', 'On'], rows: v.visits.map(x => [e(x.number), e(x.flagNumber), e(x.scheduledOn)]), empty: 'No follow-up visit is scheduled.' }));
   const main = drawer({ id: 'page-title', title: 'Government oversight', subtitle: name, close: '/temple', actions: button(oversightInboxUrl, 'Notifications', 'data-oversight-inbox'), body });

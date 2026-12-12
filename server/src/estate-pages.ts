@@ -76,8 +76,9 @@ function templePage(v: Overview, templeName: string) {
       r(d.outstandingMinor), `<span data-demand-status="${e(d.number)}:${d.status}${d.overdue ? ':overdue' : ''}">${demandChip(d)}</span>`]), empty: 'No demands raised yet.' });
   return drawer({ id: 'page-title', title: 'Temple property and leases', subtitle: `${templeName} · ${v.today} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
     actions: (v.can.register ? `<a class="button" data-opens-drawer href="${newPropertyUrl}" data-new-property>Register a property</a>` : '') + (v.can.receipt ? ` <a class="button secondary" data-opens-drawer href="${estateBankUrl}" data-estate-bank>Bank and exports</a>` : ''),
-    body: `<p class="note">Temple-owned property keeps a permanent number. The estate clerk proposes a lease and a different authorised approver activates it. Each month's rent is demanded once; receipts are recorded against the demand, part payments included, and never exceed what is outstanding. Every step and every refusal is recorded.</p>` +
-      pendingNote(v.pending) + outOfScope + section('Rent reconciliation', reconciliationPanel(v.reconciliation, 'data-estate-reconciliation')) +
+    body: section('Rent reconciliation', reconciliationPanel(v.reconciliation, 'data-estate-reconciliation')) +
+      `<details class="note"><summary>Lease approvals and rent receipts</summary><p>Temple-owned property keeps a permanent number. The estate clerk proposes a lease and a different authorised approver activates it. Each month's rent is demanded once; receipts are recorded against the demand, part payments included, and never exceed what is outstanding. Every step and every refusal is recorded.</p></details>` +
+      pendingNote(v.pending) + outOfScope +
       section('Property register', properties) + section('Leases', leases) + section('Rent demands', demands) });
 }
 function newPropertyDrawer(v: Overview) {
@@ -132,6 +133,9 @@ function leaseDrawer(d: LeaseDetail, records: EstateRecord[] = []) {
 }
 function demandDrawer(d: DemandDetail) {
   const x = d.demand;
+  const lease = d.lease
+    ? `<a data-opens-drawer href="${e(leaseUrl(x.leaseId))}">${e(x.leaseNumber)}</a> · ${e(d.lease.lessee.name)}`
+    : `${e(x.leaseNumber)} <span class="note">Lease details unavailable. Check the lease register before recording a receipt.</span>`;
   const receiptForm = d.can.receipt ? form('/v1/estate/receipts', 'receipt-record', hidden('demand', x.id) + hidden('requestKey', key('rrc')) +
       input('amount', `Amount received (₹, up to ${r(x.outstandingMinor)})`, `required inputmode="decimal" pattern="\\d{1,10}(\\.\\d{1,2})?" value="${(x.outstandingMinor / 100).toFixed(2)}"`) +
       select('mode', 'Mode', estatePolicy.receiptModes) + input('reference', 'UPI, bank or cheque reference (not for cash)', 'maxlength="64" spellcheck="false"') +
@@ -143,7 +147,7 @@ function demandDrawer(d: DemandDetail) {
     empty: 'Nothing received yet.' });
   return drawer({ id: 'demand-title', title: 'Demand ' + x.number, subtitle: `${x.leaseNumber} · ${x.period}`, close: estateUrl,
     body: `<dl data-demand-detail="${e(x.number)}:${x.status}:${x.receivedMinor}:${x.outstandingMinor}${x.overdue ? ':overdue' : ''}"><dt>Status</dt><dd>${demandChip(x)}</dd>` +
-      `<dt>Lease</dt><dd><a data-opens-drawer href="${e(leaseUrl(x.leaseId))}">${e(x.leaseNumber)}</a> · ${e(d.lease.lessee.name)}</dd><dt>Period</dt><dd>${e(x.period)}, due ${e(x.dueOn)}</dd>` +
+      `<dt>Lease</dt><dd>${lease}</dd><dt>Period</dt><dd>${e(x.period)}, due ${e(x.dueOn)}</dd>` +
       `<dt>Demanded</dt><dd>${r(x.amountMinor)}</dd><dt>Received</dt><dd>${r(x.receivedMinor)}</dd><dt>Outstanding</dt><dd>${r(x.outstandingMinor)}</dd><dt>Raised</dt><dd>${e(x.raisedBy)} · ${e(ist(x.raisedAt))}</dd></dl>` +
       section('Receipts', receipts + (receiptForm ? `<h3>Record a receipt</h3>${receiptForm}` : '')) + trail(d.events) });
 }

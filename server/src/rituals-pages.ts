@@ -11,7 +11,7 @@ import type { Panel } from './drawer.ts';
 import { addDays } from './hospitality-core.ts';
 import type { RitualOccurrence, RitualSource } from './hospitality-store.ts';
 import { form, hidden, historyList, input, ist, key, money, select } from './hospitality-view.ts';
-import { chip, section, table } from './layout.ts';
+import { chip, section, table, scheduleNav } from './layout.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import type { Rituals } from './rituals.ts';
 import type { RitualConfig } from './rituals-calendar.ts';
@@ -79,7 +79,7 @@ const textarea = (name: string, text: string, attrs = '', value = '') => `<label
 
 function templePage(v: Overview, templeName: string) {
   const prev = addDays(v.from, -v.days), next = addDays(v.from, v.days);
-  const nav = `<p class="calendar-nav"><a href="${ritualsUrl}?from=${e(prev)}" data-calendar-prev>Earlier</a> · <a href="${ritualsUrl}" data-calendar-today>From today</a> · <a href="${ritualsUrl}?from=${e(next)}" data-calendar-next>Later</a></p>`;
+  const nav = scheduleNav(ritualsUrl, 'calendar', v.from, v.to, prev, next);
   const calendar = table({ caption: `Rituals ${v.from} to ${v.to}`, head: ['Day', 'Time (IST)', 'Seva', 'Priest', 'Status'], attrs: 'data-ritual-calendar',
     rows: occurrenceRows(v.occurrences), empty: v.full ? 'Nothing scheduled in these days.' : 'No rituals are assigned to you in these days.' });
   const overdue = v.overdue.length ? section('Overdue: past their end with no outcome', table({ caption: 'Overdue rituals', head: ['Day', 'Time (IST)', 'Seva', 'Priest', 'Status'], attrs: 'data-ritual-overdue',
@@ -104,8 +104,9 @@ function templePage(v: Overview, templeName: string) {
     ` <a class="button btn-secondary" href="/temple/ritual-operations" data-ritual-operations>${v.full ? 'Ritual operations' : 'My remuneration'}</a>`;
   const module = v.moduleState === 'active' ? '' : `<p class="note" data-ritual-module="${e(v.moduleState)}">The ritual calendar is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: nothing new can be scheduled until the Ministry activates it.</p>`;
   return drawer({ id: 'page-title', title: 'Ritual calendar', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: `<p class="note">${v.full ? 'The ritual lead schedules the temple\'s approved sevas (once, as a bounded recurrence, or on festival and tithi days from an approved calendar source) and assigns a qualified priest who has no overlapping ritual here or at another temple. The assigned priest records the ritual as performed; the ritual lead can reschedule or cancel it, and a cancellation closes the matching devotee booking slots and opens refunds for review. No ritual can fall on a temple blackout day. Every step and every refusal is recorded.'
-      : 'You see the rituals assigned to you. Record each one as performed after it starts.'}</p>` + module + rulesNote(v.rules, v.productionReady) + overdue + nav + section('Calendar', calendar) +
+    body: (v.full ? '<details class="note"><summary>Scheduling, cancellations and refunds</summary>' +
+      '<p>The ritual lead schedules approved sevas and assigns qualified priests. Priests cannot have overlapping rituals at any temple. Blackout dates are excluded. The assigned priest records completion. The ritual lead can reschedule or cancel. Cancellation closes matching booking slots and opens refunds for review. Every action and refusal is recorded.</p></details>'
+      : '<p class="note">You see the rituals assigned to you. Record each one as performed after it starts.</p>') + module + rulesNote(v.rules, v.productionReady) + overdue + nav + section('Calendar', calendar) +
       festivals + section('Blackout days', blackouts) + sevas });
 }
 function newRitualDrawer(v: Overview, q: URLSearchParams) {

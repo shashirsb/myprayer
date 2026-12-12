@@ -9,7 +9,7 @@ import type { Panel } from './drawer.ts';
 import { rupees } from './fund-policy.ts';
 import type { Tender, TenderVendor, WorksBill, WorksContract } from './hospitality-store.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
-import { chip, section, table } from './layout.ts';
+import { chip, countLinks, section, table } from './layout.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import type { RuleSource } from './rituals-policy.ts';
@@ -78,12 +78,14 @@ function boardPage(v: Overview, templeName: string) {
     // Pre-GCP batch 4: market and e-procurement controls, and the procurement board (src/procurement-pages.ts).
     + `<a class="button btn-secondary" href="/temple/tender-market" data-open-market>Market and controls</a> ` + (full ? `<a class="button btn-secondary" href="/temple/procurement" data-open-procurement>Procurement</a> ` : '');
   return drawer({ id: 'page-title', title: 'Tenders, contracts and works', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
-    body: `<p class="note">${full ? 'The procurement officer drafts and publishes tenders; a different person sanctions the estimate; vendors bid under seal; the panel opens, evaluates and ranks; sanctioners sign the award; then the contract, amendments, milestones, measurement book, bills and completion are tracked here.'
+    body: (full ? countLinks('Procurement records', [[tenders.length, 'Tenders', 'tenders'],
+      [contracts.length, 'Works contracts', 'contracts'], [vendors.length, 'Registered vendors', 'vendors']]) : '') +
+      `<p class="note">${full ? 'The procurement officer drafts and publishes tenders; a different person sanctions the estimate; vendors bid under seal; the panel opens, evaluates and ranks; sanctioners sign the award; then the contract, amendments, milestones, measurement book, bills and completion are tracked here.'
       : v.mode === 'case' ? 'You see the tenders you are assigned to (evaluation panel or sanctioner).' : 'You see the contract awarded to your company: acknowledge measurements and claim milestones.'}</p>` +
       module + rulesNote(v.sources, v.productionReady) +
-      section('Tenders', table({ caption: 'Tenders', head: ['Tender', 'Category', 'Estimate', 'Bid due', 'Status', 'Bids'], attrs: 'data-tender-list', numeric: [2, 5], rows: tenders, empty: 'No tenders yet.' })) +
-      section('Works contracts', table({ caption: 'Contracts', head: ['Contract', 'Value', 'Period', 'Status', 'Milestones'], attrs: 'data-contract-list', numeric: [1], rows: contracts, empty: 'No contracts yet.' })) +
-      (full ? section('Vendor register', table({ caption: 'Vendors', head: ['Vendor', 'Categories', 'Status'], attrs: 'data-vendor-list', rows: vendors, empty: 'No vendors registered.' })) : '') });
+      section('Tenders', table({ caption: 'Tenders', head: ['Tender', 'Category', 'Estimate', 'Bid due', 'Status', 'Bids'], attrs: 'data-tender-list', numeric: [2, 5], rows: tenders, empty: 'No tenders yet.' }), { id: 'tenders' }) +
+      section('Works contracts', table({ caption: 'Contracts', head: ['Contract', 'Value', 'Period', 'Status', 'Milestones'], attrs: 'data-contract-list', numeric: [1], rows: contracts, empty: 'No contracts yet.' }), { id: 'contracts' }) +
+      (full ? section('Vendor register', table({ caption: 'Vendors', head: ['Vendor', 'Categories', 'Status'], attrs: 'data-vendor-list', rows: vendors, empty: 'No vendors registered.' }), { id: 'vendors' }) : '') });
 }
 function newTenderDrawer(v: Overview) {
   const s = v.settings;

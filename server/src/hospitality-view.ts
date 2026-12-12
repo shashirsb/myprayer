@@ -8,7 +8,7 @@ import type { EvidenceEvent } from './evidence.ts';
 import { rupees } from './fund-policy.ts';
 import type { HospitalityCore } from './hospitality-core.ts';
 import type { Coupon, RateRevision, RoomBlock, RoomBooking } from './hospitality-store.ts';
-import { chip, section, table } from './layout.ts';
+import { chip, countLinks, section, table } from './layout.ts';
 import type { Prasada, traceHospitality } from './prasada.ts';
 
 export const accommodationUrl = '/temple/accommodation';
@@ -74,18 +74,20 @@ export function accommodationPage(v: AccommodationView, templeName: string) {
       v.can.book && active ? `<a data-opens-drawer href="${e(newBookingUrl(g.roomType.id))}">Book</a>` : '']), empty: 'No room types yet. Use Setup to add a facility and its room types.' });
   const list = (title: string, items: RoomBooking[], attr: string) => section(title, table({ caption: title, head: ['Booking', 'Guest', 'Room type', 'Stay', 'Rooms', 'Amount', 'Status'], attrs: attr,
     rows: items.map(b => [`<a data-opens-drawer href="${e(bookingUrl(b.id))}" data-booking="${e(b.number)}">${e(b.number)}</a>`, e(b.guestDisplay), e(b.roomTypeName), `${e(b.checkIn)} → ${e(b.checkOut)}`, String(b.rooms), money(b.amountMinor), bookingState(b)]),
-    numeric: [4, 5], empty: 'None.' }));
+    numeric: [4, 5], empty: 'None.' }), { id: attr.slice(5) });
   const blocks = v.blocks.filter(b => b.status === 'pending' || b.status === 'active');
   const blockRows = blocks.map((b: RoomBlock) => [e(b.roomTypeName), `${e(b.from)} → ${e(b.to)}`, String(b.units), e(b.reason), b.status === 'pending' ? chip('Awaiting approval', 'warn') : chip('Active', 'ok'),
     b.status === 'pending' && v.can.approveBlock ? (b.requestedBy === v.personId ? 'You requested this; another approver decides.' :
       form('/v1/accommodation/blocks/decide', 'block-approve', hidden('block', b.id) + hidden('decision', 'approve') + reason(), 'Approve block') + form('/v1/accommodation/blocks/decide', 'block-reject', hidden('block', b.id) + hidden('decision', 'reject') + reason(), 'Reject', true))
       : b.status === 'active' && (v.can.configure || v.can.approveBlock) ? form('/v1/accommodation/blocks/release', 'block-release', hidden('block', b.id), 'Release', true) : '']);
   return drawer({ id: 'page-title', title: 'Accommodation', subtitle: `${templeName} · front desk`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: moduleBanner('Accommodation', v.module.state) + filter +
-      `<p class="note">Rooms are counted per night (IST). A booking holds its rooms on every night from arrival to the night before departure; cancellations and early departures release them at once. Guest details are masked in lists.</p>` +
+    body: moduleBanner('Accommodation', v.module.state) + `<div class="day-tools">${filter}</div>` +
+      countLinks('Front desk bookings', [[v.arrivals.length, 'Arrivals', 'arrivals'], [v.inHouse.length, 'In house now', 'in-house'],
+        [v.departures.length, 'Departures', 'departures'], [blocks.length, 'Pending or active blocks', 'room-blocks']]) +
+      `<p class="note">Rooms are held nightly until checkout. Cancellations and early departures release rooms immediately. Guest details are masked.</p>` +
       section('Availability (available / rooms)', grid) + list('Arrivals', v.arrivals, 'data-arrivals') + list('In house', v.inHouse, 'data-in-house') + list('Departures', v.departures, 'data-departures') +
       list('Recent bookings', v.recent, 'data-recent-bookings') +
-      section('Room blocks', table({ caption: 'Room blocks', head: ['Room type', 'Nights', 'Rooms', 'Reason', 'Status', 'Action'], rows: blockRows, numeric: [2], empty: 'No pending or active blocks.', attrs: 'data-blocks' })) +
+      section('Room blocks', table({ caption: 'Room blocks', head: ['Room type', 'Nights', 'Rooms', 'Reason', 'Status', 'Action'], rows: blockRows, numeric: [2], empty: 'No pending or active blocks.', attrs: 'data-blocks' }), { id: 'room-blocks' }) +
       ratesSection(v.rates, v.can.decideRate, v.personId) });
 }
 export function accommodationSetupDrawer(v: AccommodationView) {
@@ -167,7 +169,11 @@ export function prasadaPage(v: PrasadaView, templeName: string) {
     rows: v.coupons.map(c => [`<a data-opens-drawer href="${e(couponUrl(c.id))}" data-coupon="${e(c.number)}">${e(c.number)}</a>`, e(c.offeringName), e(c.window), String(c.quantity), String(c.fulfilledQuantity), money(c.amountMinor), couponState(c)]),
     empty: 'No coupons for this date.' });
   return drawer({ id: 'page-title', title: 'Prasada and meals', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: moduleBanner('Food and prasada service', v.module.state) + filter + serve + section('Service slots', slots) + section('Coupons', coupons) + ratesSection(v.rates, v.can.decideRate, v.personId) });
+    body: moduleBanner('Food and prasada service', v.module.state) + filter +
+      countLinks('Service for the selected date', [[v.slots.length, 'Service slots', 'service-slots'],
+        [v.slots.filter(s => s.status === 'open' && s.capacity > s.allocated).length, 'Open slots with capacity', 'service-slots'],
+        [v.coupons.length, 'Coupons', 'coupons']]) +
+      serve + section('Service slots', slots, { id: 'service-slots' }) + section('Coupons', coupons, { id: 'coupons' }) + ratesSection(v.rates, v.can.decideRate, v.personId) });
 }
 export function prasadaSetupDrawer(v: PrasadaView) {
   const offerings = v.offerings.filter(o => o.status === 'active');

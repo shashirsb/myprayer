@@ -9,7 +9,7 @@ import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import type { AssetVerification, WorkOrder } from './hospitality-store.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
-import { chip, section, table } from './layout.ts';
+import { chip, countLinks, section, table } from './layout.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
@@ -83,8 +83,12 @@ function templePage(v: Overview, templeName: string) {
     empty: 'No assets registered yet.' });
   return drawer({ id: 'page-title', title: 'Assets and maintenance', subtitle: `${templeName} · ${v.today} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
     actions: (v.can.register ? `<a class="button" data-opens-drawer href="${newAssetUrl}" data-new-asset>Register an asset</a>` : '') + ` <a class="button btn-secondary" href="${assetsUrl}/lifecycle" data-asset-lifecycle>Asset lifecycle</a>`,
-    body: `<p class="note">Fixed temple assets keep a permanent number. A named custodian looks after each asset and a different person verifies it. Faults become work orders that are assigned to temple maintenance staff or a contractor; the repair is recorded with photos and a different authorised person signs it off before the order closes. Every step and every refusal is recorded.</p>` +
-      pendingNote(v.pending) + section('Asset register', assets) + section('Work orders', orders) });
+    body: countLinks('Asset checks', [[v.assets.length, 'Registered assets', 'assets'],
+      [v.assets.filter(a => a.verificationState.state === 'due').length, 'Verification due', 'assets'],
+      [v.workOrders.filter(w => w.status === 'repaired').length, 'Awaiting sign-off', 'orders'],
+      [v.workOrders.filter(w => w.overdue).length, 'Overdue work orders', 'orders']]) +
+      `<details class="note"><summary>Custody, verification and repair sign-off</summary><p>Fixed temple assets keep a permanent number. A named custodian looks after each asset and a different person verifies it. Faults become work orders that are assigned to temple maintenance staff or a contractor; the repair is recorded with photos and a different authorised person signs it off before the order closes. Every step and every refusal is recorded.</p></details>` +
+      pendingNote(v.pending) + section('Asset register', assets, { id: 'assets' }) + section('Work orders', orders, { id: 'orders' }) });
 }
 function newAssetDrawer(v: Overview) {
   const body = v.can.register ? form('/v1/assets/register', 'asset-register', hidden('requestKey', key('ast')) + input('name', 'Name', 'required minlength="3" maxlength="80"') +

@@ -46,6 +46,10 @@ const paths: Record<string, string> = {
   water: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11zM9 15a3 3 0 0 0 3 3',
   wrench: 'M15 4a5 5 0 0 0-5 6l-6 6 4 4 6-6a5 5 0 0 0 6-5l-3 3-3-1-1-3z',
   search: 'M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5',
+  bell: 'M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20a2 2 0 0 0 4 0',
+  history: 'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  refresh: 'M20 10a8 8 0 1 0 0 5M20 4v6h-6',
   keyboard: 'M3 7h18v10H3zM7 11h.01M11 11h.01M15 11h.01M7 14h10',
   chevron: 'M9 6l6 6-6 6',
   scene: 'M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6',
@@ -68,7 +72,10 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup) {
     const open = g.links.some(linkHere) || matches(current, g.match ?? []);
     return `<li><details class="nav-group" data-nav-group="${g.id}"${open ? ' open' : ''}><summary>${icon(g.icon)}<span>${escapeHtml(g.label)}</span></summary><ul data-label="${escapeHtml(g.label)}">${g.links.map(linkHtml).join('')}</ul></details></li>`;
   };
-  return `<nav class="sidebar" id="sidebar" aria-label="Workspace"><ul class="nav-list">${groups.map(group).join('')}</ul>` +
+  return `<nav class="sidebar" id="sidebar" aria-label="Workspace">
+    <div class="mobile-menu-head"><div><strong>Workspace</strong><button type="button" data-nav-close aria-label="Close menu">${icon('close')}</button></div>
+    <label>${icon('search', 16)}<input type="search" autocomplete="off" data-nav-filter aria-label="Find a destination" placeholder="Find a destination" enterkeyhint="go"></label>
+    <span role="status" data-nav-status></span></div><ul class="nav-list">${groups.map(group).join('')}</ul>` +
     `<ul class="nav-list nav-footer">${group(footer)}</ul></nav>`;
 }
 
@@ -181,9 +188,9 @@ export function shell(options: { title: string; context: ShellContext; nav: NavG
 <header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
 <a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a><span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
 ${crumbHtml(crumbsFor(nav, current, context, title))}
-<button type="button" class="search-trigger" data-palette-open aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search or jump to…</span><kbd data-mod-key>Ctrl K</kbd></button>
+<button type="button" class="search-trigger" data-palette-open aria-label="Search or jump to…" aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search or jump to…</span><kbd data-mod-key>Ctrl K</kbd></button>
 <p class="topbar-context"><span class="topbar-place">${escapeHtml(context.place)}</span><span class="topbar-role">${escapeHtml(context.role)}</span></p>
-<nav class="topbar-account" aria-label="Account"><a href="/staff/sign-in?manage">My assignment</a><a href="/staff/sign-in?signout">Sign out</a></nav></header>
+<nav class="topbar-account" aria-label="Account">${main.includes('id="pending-tariff"') ? `<a class="pending-link" href="#pending-tariff" aria-label="Jump to pending tariff" title="Pending tariff">${icon('bell', 15)}</a>` : ''}<a href="/staff/sign-in?manage">${icon('identity', 16)}My assignment</a><a href="/staff/sign-in?signout">Sign out</a></nav></header>
 <div class="frame">${sidebar(nav, current, footer)}<div class="scrim" data-scrim hidden></div>
 <main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${illustrate(main, scene)}</main></div>
 <footer class="footer"><p>MyPrayer · Karnataka HRI&amp;CE · local synthetic build</p><p class="footer-keys"><kbd data-mod-key>Ctrl K</kbd> search · <kbd>?</kbd> shortcuts</p></footer>
@@ -213,12 +220,34 @@ export function cardRow(cards: Card[]) {
   const ordered = [...cards.filter(c => c.art), ...cards.filter(c => !c.art)];
   return `<div class="cards">${ordered.map(c => cardHtml(c, !c.art)).join('')}</div>`;
 }
+// Both schedules use inclusive date windows and keep their own navigation hooks.
+export function scheduleNav(path: string, kind: 'calendar' | 'sanitation', from: string, to: string, prev: string, next: string) {
+  const url = escapeHtml(path);
+  const day = (value: string) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
+    .format(new Date(value + 'T00:00:00+05:30'));
+  return `<div class="schedule-tools"><nav aria-label="Schedule dates"><a href="${url}?from=${escapeHtml(prev)}" data-${kind}-prev>← Earlier</a>` +
+    `<a href="${url}" data-${kind}-today>From today</a><a href="${url}?from=${escapeHtml(next)}" data-${kind}-next>Later →</a></nav>` +
+    `<strong>${day(from)} – ${day(to)}</strong><form method="get" action="${url}">` +
+    `<label><span class="sr-only">Start date (IST)</span><input type="date" name="from" required value="${escapeHtml(from)}"></label>` +
+    '<button type="submit" class="btn-secondary">Go to date</button></form></div>';
+}
+
+// Use only counts already visible to the assigned role and link directly to the matching list.
+export function countLinks(name: string, items: [number, string, string][]) {
+  return `<nav class="count-links" aria-label="${escapeHtml(name)}">${items.map(([value, label, id]) =>
+    `<a href="#${escapeHtml(id)}"><strong>${value}</strong> ${escapeHtml(label)}</a>`).join('')}</nav>`;
+}
 export const section = (title: string, body: string, options: { id?: string; actions?: string } = {}) =>
   `<section class="section"${options.id ? ` id="${options.id}"` : ''}><div class="section-head"><h2>${escapeHtml(title)}</h2>${options.actions ?? ''}</div>${body}</section>`;
 export const chip = (text: string, tone: 'ok' | 'warn' | 'danger' | 'neutral' = 'neutral') => `<span class="chip chip-${tone}">${escapeHtml(text)}</span>`;
-export function table(options: { caption: string; head: string[]; rows: string[][]; numeric?: number[]; empty: string; attrs?: string }) {
+export function table(options: { caption: string; head: string[]; rows: string[][]; numeric?: number[]; empty: string; attrs?: string; stackActions?: boolean }) {
   if (!options.rows.length) return `<p class="empty">${escapeHtml(options.empty)}</p>`;
   const num = new Set(options.numeric ?? []);
-  return `<div class="table-wrap"><table${options.attrs ? ' ' + options.attrs : ''}><caption class="sr-only">${escapeHtml(options.caption)}</caption><thead><tr>${options.head.map((h, i) => `<th scope="col"${num.has(i) ? ' class="num"' : ''}>${escapeHtml(h)}</th>`).join('')}</tr></thead>` +
-    `<tbody>${options.rows.map(r => `<tr>${r.map((cell, i) => `<td${num.has(i) ? ' class="num"' : ''}>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  // Only opt in to stacking forms when the page supplies a full-width action row.
+  const stack = options.head.length >= 4 && options.rows.every(row =>
+    row.length === options.head.length && (options.stackActions || !row.some(cell => /<(?:form|input|select|textarea|table)\b/i.test(cell))));
+  const toggle = stack ? `<button type="button" hidden class="record-toggle btn-secondary" aria-pressed="false">Table view<span class="sr-only"> for ${escapeHtml(options.caption)}</span></button>` : '';
+  const field = (i: number) => stack ? ` data-field="${escapeHtml(options.head[i] || 'Actions')}"` : '';
+  return `<div class="table-wrap">${toggle}<table${options.attrs ? ' ' + options.attrs : ''}><caption class="sr-only">${escapeHtml(options.caption)}</caption><thead><tr>${options.head.map((h, i) => `<th scope="col"${num.has(i) ? ' class="num"' : ''}>${escapeHtml(h)}</th>`).join('')}</tr></thead>` +
+    `<tbody>${options.rows.map(r => `<tr>${r.map((cell, i) => `<td${num.has(i) ? ' class="num"' : ''}${field(i)}>${stack && cell ? `<div class="field-value">${cell}</div>` : cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }

@@ -60,8 +60,8 @@ function templePage(v: Overview, templeName: string) {
   const open = v.cases.filter(c => c.status !== 'resolved');
   const resolved = v.cases.filter(c => c.status === 'resolved').slice(0, 50);
   const overdue = v.overdue.length ? section(label(L, 'Overdue cases'), `<p class="note">Unanswered past the response deadline. Supervisors follow these up; ${G.escalateAfterHours} hours past the deadline a case is shown as escalated to the executive officer (GR-4, demo default).</p>` +
-      table({ caption: 'Overdue cases', head: [...head, 'Your follow-up'], rows: v.overdue.map(r => [...caseRow(r as Row), r.assignedByMe ? chip('You assigned this', 'warn') : '']), attrs: 'data-grievance-overdue', empty: '' }))
-    : (v.can.route || v.can.oversee ? section('Overdue cases', '<p class="empty" data-grievance-overdue-none>No case is past its response deadline.</p>') : '');
+      table({ caption: 'Overdue cases', head: [...head, 'Your follow-up'], rows: v.overdue.map(r => [...caseRow(r as Row), r.assignedByMe ? chip('You assigned this', 'warn') : '']), attrs: 'data-grievance-overdue', empty: '' }), { id: 'overdue-cases' })
+    : (v.can.route || v.can.oversee ? section(label(L, 'Overdue cases'), '<p class="empty" data-grievance-overdue-none>No case is past its response deadline.</p>', { id: 'overdue-cases' }) : '');
   const c = v.counts;
   const moduleNote = v.module === 'active' ? '' : `<p class="note" data-grievance-module="${e(v.module)}">Devotee grievances are <strong>${e(v.module.replace('_', ' '))}</strong> for this temple: new complaints are not accepted until the Ministry activates the module. Existing cases can still be handled.</p>`;
   return drawer({ id: 'page-title', title: label(L, 'Devotee support and grievances'), subtitle: `${templeName} · ${ist(v.now)}`, close: '/temple', back: '/temple', backLabel: 'Overview',
@@ -69,11 +69,17 @@ function templePage(v: Overview, templeName: string) {
       (v.can.route || v.can.oversee ? ` <a class="button btn-secondary" data-opens-drawer href="${supportUrl}" data-support>${e(label(L, 'Lost property, persons and helpline'))}</a>` : '') +
       ` <a class="button btn-secondary" href="${grievancesUrl}${L === 'kn' ? '' : '?lang=kn'}" data-staff-lang="${L === 'kn' ? 'en' : 'kn'}" lang="${L === 'kn' ? 'en' : 'kn'}">${L === 'kn' ? 'English' : 'ಕನ್ನಡ'}</a>` +
       ` <a class="button btn-secondary" href="${e(publicGrievanceUrl(v.temple.registryCode))}" data-public-page>Public complaint page</a>`,
-    body: knNote(L) + moduleNote + `<p class="note">Devotees complain from the temple's public page in Kannada or English, or the help desk records it for them. Each case gets a reference and a private access code for the devotee. The help desk triages and assigns it to a grievance officer with a response deadline; the officer records the response the devotee sees and the resolution. Internal notes are never shown to the devotee.</p>` +
-      pendingNote(v.pending) + outOfScope +
-      `<p data-grievance-counts="${c.total}|${c.open}|${c.overdue}|${c.escalated}|${c.resolved}">${c.open} open (${c.new} not triaged) · ${c.overdue} overdue (${c.escalated} escalated) · ${c.responded} answered, ${c.respondedInTime} in time · ${c.resolved} resolved</p>` +
-      overdue + section(label(L, 'Open cases'), table({ caption: 'Open cases', head, rows: open.map(caseRow), attrs: 'data-grievance-open', empty: 'No open cases.' })) +
-      section(label(L, 'Recently resolved'), table({ caption: 'Resolved cases', head, rows: resolved.map(caseRow), attrs: 'data-grievance-resolved', empty: 'Nothing resolved yet.' })) });
+    body: knNote(L) + moduleNote +
+      `<div class="count-links case-counts" data-grievance-counts="${c.total}|${c.open}|${c.overdue}|${c.escalated}|${c.resolved}">` +
+      `<a href="#open-cases"><strong>${c.open}</strong>${e(label(L, 'Open cases'))}<small>${c.new} ${L === 'kn' ? 'ವರ್ಗೀಕರಿಸಿಲ್ಲ' : 'not triaged'}</small></a>` +
+      `<a href="#${overdue ? 'overdue-cases' : 'open-cases'}"><strong>${c.overdue}</strong>${e(label(L, 'Overdue cases'))}<small>${c.escalated} ${L === 'kn' ? 'ಮೇಲಧಿಕಾರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ' : 'escalated'}</small></a>` +
+      `<div><strong>${c.responded}</strong>${L === 'kn' ? 'ಉತ್ತರಿಸಲಾಗಿದೆ' : 'Answered'}<small>${c.respondedInTime} ${L === 'kn' ? 'ಸಮಯಕ್ಕೆ' : 'in time'}</small></div>` +
+      `<a href="#resolved-cases"><strong>${c.resolved}</strong>${L === 'kn' ? 'ಪರಿಹರಿಸಿದವು' : 'Resolved'}<small>${e(label(L, 'Recently resolved'))} →</small></a></div>` +
+      pendingNote(v.pending) +
+      '<details class="note"><summary>Complaint handling, privacy and unavailable channels</summary><p>Devotees can submit complaints in Kannada or English online or through the help desk. Each case has a reference and a private access code. The help desk assigns an officer and a response deadline. Devotees see the response and resolution. Internal notes stay private.</p>' +
+      outOfScope + '</details>' +
+      overdue + section(label(L, 'Open cases'), table({ caption: 'Open cases', head, rows: open.map(caseRow), attrs: 'data-grievance-open', empty: 'No open cases.' }), { id: 'open-cases' }) +
+      section(label(L, 'Recently resolved'), table({ caption: 'Resolved cases', head, rows: resolved.map(caseRow), attrs: 'data-grievance-resolved', empty: 'Nothing resolved yet.' }), { id: 'resolved-cases' }) });
 }
 
 function newCaseDrawer(v: Overview) {

@@ -1,14 +1,18 @@
 /* MyPrayer shared tokens (docs/design/LAYOUT.md §3.1). Used by staff pages, sign-in and the public site: one system. */
 :root{
-  --font:Georgia,'Times New Roman',serif;--size:16px;
-  --t-xs:13px;--t-sm:14px;--t-md:16px;--t-lg:18px;--t-h3:20px;--t-h2:24px;--t-h1:32px;--t-hero:clamp(32px,4vw,56px);
-  --ink:#151515;--ink-2:#4f4b44;--line:#d8d5cc;--line-strong:#b9b5aa;--surface:#fdfdfd;--panel:#fff;--stone:#f3f1eb;
-  --gold:#e8c300;--gold-soft:#fbf3c8;--gold-ink:#7a5c00;--red:#b3262e;--ok:#1f6b2a;--ok-bg:#e6f3e3;--warn-bg:#fff4d6;--danger-bg:#fbe6e3;
-  --gutter:clamp(16px,2.5vw,40px);--radius:10px;--radius-s:6px;--header:56px;--sidebar:240px;--rail:64px;--drawer:min(480px,100vw);--measure:72ch;--form:40rem;--touch:44px;
+  --font:"Plus Jakarta Sans","Avenir Next","Noto Sans Kannada",system-ui,-apple-system,"Segoe UI",sans-serif;--size:15px;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,monospace;
+  --t-xs:12px;--t-sm:13px;--t-md:15px;--t-lg:16px;--t-h3:18px;--t-h2:23px;--t-h1:30px;
+  --ink:#081827;--ink-2:#526579;--line:#dfe4e6;--line-strong:#cbd5df;--stone:#f3f5f4;
+  --surface:#fcfcfb;--hover:#f3f6f5;--gold-soft:#fff7e1;--gold-ink:#804900;
+  --ok:#116444;--ok-bg:#e0f3ea;--warn-bg:#fff1cd;--radius:11px;
+  --header:60px;--sidebar:240px;--gutter:clamp(16px,2.4vw,42px);
+  --t-hero:clamp(30px,3.5vw,48px);--panel:#fff;--gold:#e8ac32;--red:#b3262e;--danger-bg:#fbe6e3;
+  --radius-s:6px;--rail:64px;--drawer:min(480px,100vw);--measure:72ch;--form:44rem;--touch:44px;
   --drawer-compact:min(480px,100vw);--drawer-standard:min(680px,100vw);--drawer-wide:min(85vw,1400px);
   --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
-  --shadow-1:0 1px 2px #1515150f,0 1px 3px #1515150d;--shadow-2:0 8px 24px #15151524,0 2px 6px #15151514;--shadow-3:0 24px 64px #15151533;
-  --ease:cubic-bezier(.2,.7,.2,1);--fast:120ms;--med:180ms;--hover:#f7f5ef;
+  --shadow-1:0 1px 3px #1023400a;--shadow-2:0 8px 24px #15151524,0 2px 6px #15151514;--shadow-3:0 24px 64px #15151533;
+  --ease:cubic-bezier(.2,.7,.2,1);--fast:120ms;--med:180ms;
   -webkit-text-size-adjust:100%;text-size-adjust:100%
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -23,3 +27,10 @@ kbd{display:inline-block;min-width:1.6em;padding:0 5px;border:1px solid var(--li
 .btn-secondary{background:var(--panel);color:var(--ink)}
 @media (pointer:coarse){.btn{min-height:var(--touch)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+@media(forced-colors:active){
+  :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid Highlight!important;outline-offset:2px}
+  :where([aria-current],[aria-selected=true],[aria-pressed=true]){outline:2px solid Highlight;outline-offset:-2px}
+  :where(.chip,.badge,.btn,button){border:1px solid ButtonText}
+  [aria-invalid=true]{outline:2px dashed CanvasText}
+}

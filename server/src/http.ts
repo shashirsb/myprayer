@@ -566,7 +566,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             eligibility: new Map((await offerings.eligibility(active.institution, entries)).map(x => [x.item.id, x])),
             definitions: view === 'statewide' ? await offerings.definitionsFor(session) : [],
           } : undefined;
-          const rendered = ticketingDrawer(name, active.permissions, entries, view, itemId, settings?.ticketing ?? null, !!registry, extras);
+          const rendered = ticketingDrawer(name, active.permissions, entries, view, itemId, settings?.ticketing ?? null, !!registry, extras, ticketing.today());
           return rendered && t.groups.has('tariff') ? page(rendered) : notFound();
         }
         if (a === 'slots' && b && !c) {
@@ -644,8 +644,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const f = funds.donations;
           const guidanceFor = (state: string) => moduleGuidance(state, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint);
           const has = (...p: string[]) => p.some(x => active.permissions.includes(x));
-          const links = `<p class="filters" data-fund-links>${[caps.reconcile ? '<a href="/temple/donations/reconcile">Reconciliation</a>' : '', caps.corrections ? '<a href="/temple/donations/corrections">Corrections</a>' : '',
-            caps.certificates ? '<a href="/temple/donations/certificates">Certificates (sample)</a>' : '', caps.ledger ? '<a href="/temple/donations/ledger">Journal</a>' : ''].filter(Boolean).join(' · ')}</p>`;
+          const links = `<nav aria-label="Donation tools" data-fund-links>${[caps.reconcile ? '<a href="/temple/donations/reconcile">Reconciliation</a>' : '', caps.corrections ? '<a href="/temple/donations/corrections">Corrections</a>' : '',
+            caps.certificates ? '<a href="/temple/donations/certificates">Certificates (sample)</a>' : '', caps.ledger ? '<a href="/temple/donations/ledger">Journal</a>' : ''].filter(Boolean).join('')}</nav>`;
           if ((!b || b === 'new' || b === 'receipts') && caps.donations) {
             if (!b || (b === 'new' && !c)) {
               const view = await f.counterView(session, query.get('day'));
@@ -905,13 +905,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const [, , a, b, c, d] = path.split('/');
         const notFound = () => respond(res, 404, { error: 'not_found' });
         const page = (panel: Panel, drawerPanel?: Panel) => html(res, ministryShell(active, nav, current, panel.options.title, panel.page(), { drawer: drawerPanel?.drawer() }));
-        if (!a) return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts)));
+        if (!a) return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts, nav, query.get('q') ?? '')));
         // Pre-GCP batch 7 Ministry pages (src/extra-http.ts; each service authorizes).
         if (hospitality) { const routed = await extraMinistryPage(hospitality, session, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query); if (routed !== undefined) return routed ? page(routed.main, routed.drawer) : notFound(); }
         if (a === 'districts' && !c) {
           if (!oversight) return notFound();
           const temples = await oversight.list(active);
-          const list = districtsPanel(active, temples);
+          const list = districtsPanel(active, temples, query.get('status') ?? '');
           if (!b) return page(list);
           const temple = temples.find(item => item.id === decodeURIComponent(b));
           const detail = query.get('detail');

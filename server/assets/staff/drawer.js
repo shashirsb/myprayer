@@ -46,7 +46,7 @@ const destructive = /^(reject|revoke|cancel|disable|withdraw|void|delete|remove|
 export function needsConfirm(form, submit) {
   return !!form.dataset.confirm && form.dataset.confirm !== 'off' && (form.dataset.confirm !== 'auto' || destructive.test((submit?.textContent ?? '').trim()));
 }
-export function confirmModal({ title, body, confirm, danger = true }) {
+export function confirmModal({ title, body, confirm, danger = true, focusCancel = false }) {
   return new Promise(resolve => {
     const modal = document.createElement('dialog');
     modal.className = 'modal';
@@ -75,7 +75,7 @@ export function confirmModal({ title, body, confirm, danger = true }) {
     ok.addEventListener('click', () => finish(true));
     (dialog ?? document.body).append(modal);
     modal.showModal();
-    ok.focus();
+    (focusCancel ? modal.querySelector('[data-modal-cancel]') : ok).focus();
   });
 }
 
@@ -93,7 +93,157 @@ function syncRail() {
     else if (!rail && group.dataset.rail) { group.open = group.dataset.rail === 'open'; delete group.dataset.rail; }
   }
 }
-function syncMenu() { menuButton?.setAttribute('aria-expanded', String(narrow() ? app.classList.contains('nav-open') : !app.classList.contains('nav-collapsed'))); syncRail(); }
+// A fixed flyout escapes the scrolling icon column. Align to the icon until the menu reaches the bottom edge.
+function railPosition(row, pane, height) {
+  if (row.bottom <= pane.top || row.top >= pane.bottom) return null;
+  return { left: row.right - 1, top: Math.max(pane.top + 4, Math.min(row.top, pane.bottom - height - 4)) };
+}
+function installRail() {
+  const selector = '.app.nav-collapsed #sidebar :is(.nav-group,.nav-single)';
+  let active;
+  function hide() {
+    active?.removeAttribute('data-flyout');
+    active = null;
+  }
+  function position() {
+    if (!active) return;
+    if (!active.isConnected || !active.matches(selector) || innerWidth < 960) return hide();
+    const box = active.querySelector(':scope > ul, :scope > a > span');
+    const row = active.firstElementChild.getBoundingClientRect();
+    const pane = active.closest('#sidebar').getBoundingClientRect();
+    const point = railPosition(row, pane, box.offsetHeight);
+    if (!point) return hide();
+    active.style.setProperty('--flyout-left', point.left + 'px');
+    active.style.setProperty('--flyout-top', point.top + 'px');
+  }
+  function show(event) {
+    const item = event.target.closest(selector);
+    if (!item || innerWidth < 960 || item === active) return;
+    if (event.type === 'pointerover' && active?.querySelector('ul :focus')) return;
+    hide();
+    active = item;
+    if (event.type === 'focusin') item.firstElementChild.scrollIntoView({ block: 'nearest' });
+    item.setAttribute('data-flyout', '');
+    position();
+  }
+  document.addEventListener('pointerover', show);
+  document.addEventListener('focusin', show);
+  document.addEventListener('click', event => {
+    if (event.target.closest(selector)) show(event);
+    else hide();
+  });
+  document.addEventListener('pointerout', event => {
+    if (active?.contains(event.target) && !active.contains(event.relatedTarget) && !active.matches(':focus-within')) hide();
+  });
+  document.addEventListener('focusout', event => {
+    if (active?.contains(event.target) && !active.contains(event.relatedTarget)) hide();
+  });
+  document.addEventListener('keydown', event => {
+    if (!active || event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (active.contains(event.target)) active.firstElementChild.focus({preventScroll:true});
+    hide();
+  });
+  document.addEventListener('scroll', event => { if (event.target.id === 'sidebar') position(); }, true);
+  window.addEventListener('resize', position);
+  document.addEventListener('myp:toggle-nav', hide);
+}
+installRail();
+// Keep the original role-scoped links and remember each group's state before filtering.
+function filterMenu(pane, value) {
+  const words = value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  let count = 0;
+  for (const list of pane.querySelectorAll('.nav-list')) {
+    let matches = 0;
+    for (const row of list.children) {
+      const group = row.querySelector('details');
+      const label = group?.querySelector('summary').textContent ?? '';
+      let found = 0;
+      for (const link of row.querySelectorAll('a')) {
+        const text = (label + ' ' + link.textContent).toLowerCase();
+        const visible = words.every(word => text.includes(word));
+        link.parentElement.hidden = !visible;
+        if (visible) found++;
+      }
+      row.hidden = !found;
+      if (group && words.length) {
+        group.dataset.beforeFilter ??= String(group.open);
+        group.open = !!found;
+      } else if (group && group.dataset.beforeFilter !== undefined) {
+        group.open = group.dataset.beforeFilter === 'true';
+        delete group.dataset.beforeFilter;
+      }
+      matches += found;
+    }
+    list.hidden = !matches;
+    count += matches;
+  }
+  pane.querySelector('[data-nav-status]').textContent = !words.length ? '' :
+    count ? count + (count === 1 ? ' destination' : ' destinations') : 'No matches. Try another name.';
+  pane.scrollTop = 0;
+}
+function mobileMenu(pane, open, close) {
+  const input = pane.querySelector('[data-nav-filter]');
+  if (!input) return;
+  if (!input.dataset.ready) {
+    input.dataset.ready = 'true';
+    input.addEventListener('input', () => filterMenu(pane, input.value));
+    pane.querySelector('[data-nav-close]').addEventListener('click', () => close());
+    pane.addEventListener('keydown', event => {
+      if (!document.body.classList.contains('nav-open') || event.isComposing) return;
+      const shortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
+      if (shortcut || (event.key === '/' && event.target !== input)) {
+        event.preventDefault();
+        input.focus();
+        input.select();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        if (input.value) { input.value = ''; filterMenu(pane, ''); input.focus(); }
+        else close();
+      } else if (event.target === input && ['Enter', 'ArrowDown'].includes(event.key)) {
+        event.preventDefault();
+        const first = [...pane.querySelectorAll('a,summary')].find(el =>
+          (el.matches('a') || !input.value.trim()) && el.getClientRects().length);
+        if (event.key === 'Enter' && input.value.trim()) first?.click();
+        else first?.focus();
+      } else if (event.key === 'Tab') {
+        const controls = [...pane.querySelectorAll('input,button,summary,a')].filter(el => el.getClientRects().length);
+        const first = controls[0], last = controls.at(-1);
+        if (event.shiftKey ? event.target === first : event.target === last) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+    });
+  }
+  if (!open && input.value) { input.value = ''; filterMenu(pane, ''); }
+  for (const el of document.querySelectorAll('.skip,.topbar,main#main,.footer,#previewBack')) {
+    if (open && !el.inert) { el.dataset.navInert = ''; el.inert = true; }
+    if (!open && el.hasAttribute('data-nav-inert')) { delete el.dataset.navInert; el.inert = false; }
+  }
+  if (open && !pane.contains(document.activeElement)) {
+    pane.querySelector('[data-nav-close]').focus({preventScroll:true});
+    pane.scrollTop = 0;
+  }
+}
+function syncMenu() {
+  const expanded = narrow() ? app.classList.contains('nav-open') : !app.classList.contains('nav-collapsed');
+  menuButton?.setAttribute('aria-expanded', String(expanded));
+  const sidebar = find('#sidebar');
+  if (sidebar) {
+    sidebar.inert = narrow() && !expanded;
+    mobileMenu(sidebar, narrow() && expanded, closeNav);
+  }
+  syncRail();
+}
+// Scroll only the navigation pane, keeping the page and its focused control in place.
+function revealCurrentLink() {
+  const sidebar = find('#sidebar');
+  const link = find('#sidebar [aria-current=page]');
+  if (!sidebar || !link || narrow()) return;
+  const target = app.classList.contains('nav-collapsed') ? link.closest('.nav-group')?.querySelector('summary') ?? link : link;
+  const pane = sidebar.getBoundingClientRect(), row = target.getBoundingClientRect();
+  if (row.bottom > pane.bottom || row.top < pane.top) sidebar.scrollTop += row.top - pane.top - pane.height / 2;
+}
 function closeNav(focusButton = true) {
   if (!app.classList.contains('nav-open')) return;
   app.classList.remove('nav-open'); find('[data-scrim]')?.setAttribute('hidden', ''); syncMenu();
@@ -101,13 +251,14 @@ function closeNav(focusButton = true) {
 }
 function toggleNav() {
   if (narrow()) {
-    const open = app.classList.toggle('nav-open');
-    if (open) { find('[data-scrim]')?.removeAttribute('hidden'); (find('#sidebar [aria-current=page]') ?? find('#sidebar a, #sidebar summary'))?.focus(); }
-    else find('[data-scrim]')?.setAttribute('hidden', '');
+    if (app.classList.contains('nav-open')) return closeNav();
+    app.classList.add('nav-open');
+    find('[data-scrim]')?.removeAttribute('hidden');
   } else {
     remember(app.classList.toggle('nav-collapsed') ? 'collapsed' : 'open');
   }
   syncMenu();
+  revealCurrentLink();
 }
 menuButton?.addEventListener('click', toggleNav);
 document.addEventListener('myp:toggle-nav', toggleNav);
@@ -116,9 +267,10 @@ document.addEventListener('click', event => {
   if (summary && app.classList.contains('nav-collapsed') && !narrow()) event.preventDefault();
 });
 find('[data-scrim]')?.addEventListener('click', () => closeNav());
-document.addEventListener('keydown', event => { if (event.key === 'Escape' && app.classList.contains('nav-open') && !dialog) closeNav(); });
+document.addEventListener('keydown', event => { if (!event.defaultPrevented && event.key === 'Escape' && app.classList.contains('nav-open') && !dialog) closeNav(); });
 addEventListener('resize', () => { if (!narrow()) closeNav(false); syncMenu(); });
 syncMenu();
+revealCurrentLink();
 
 async function fetchDoc(url) {
   try {
@@ -136,6 +288,7 @@ async function load(url) { return (await loadEntry(url))?.html ?? null; }
 async function refreshMain(url = location.href, message = '') {
   find('main#main')?.setAttribute('aria-busy', 'true');
   const doc = await fetchDoc(url);
+  if (deferRefresh(find('main#main'))) return;
   const main = doc?.querySelector('main#main');
   if (!main) { location.assign(url); return; }
   const scroll = scrollY;
@@ -144,7 +297,7 @@ async function refreshMain(url = location.href, message = '') {
   const known = new Set([...document.querySelectorAll('main#main a[data-opens-drawer]')].map(a => a.getAttribute('href')));
   find('main#main').innerHTML = main.innerHTML;
   find('main#main').removeAttribute('aria-busy');
-  const nav = doc.querySelector('#sidebar'); if (nav && find('#sidebar')) { find('#sidebar').innerHTML = nav.innerHTML; syncRail(); }
+  const nav = doc.querySelector('#sidebar'); if (nav && find('#sidebar')) { find('#sidebar').innerHTML = nav.innerHTML; syncMenu(); }
   scrollTo(0, scroll);
   const again = key && (find(`main#main a[href="${CSS.escape(key)}"]`) ?? (key.startsWith('[') ? find('main#main ' + key) : null));
   if (again) again.focus({ preventScroll: true });
@@ -173,13 +326,84 @@ const skeleton = '<div class="drawer-top"><div class="drawer-head"><span></span>
   '<div class="skeleton" aria-hidden="true"><i class="h"></i><i class="s"></i></div></div><div class="skeleton" aria-hidden="true"><i class="m"></i><i></i><i class="s"></i><i class="b"></i><i class="m"></i><i></i></div>' +
   '<p class="sr-only" role="status">Loading…</p>';
 
-// Edit forms: Save stays disabled until something changes (a form with any visible field already filled in). One-step forms (nothing
-// to fill in, or empty fields to complete) keep their button enabled.
-const editable = form => [...form.elements].filter(el => el.matches?.('input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea') && !el.disabled && !el.readOnly);
+// Compare with the browser's reset state. A single select often has no explicit selected attribute.
 function changed(form) {
-  return editable(form).some(el => (el.type === 'checkbox' || el.type === 'radio') ? el.checked !== el.defaultChecked
-    : el.tagName === 'SELECT' ? [...el.options].some(o => o.selected !== o.defaultSelected) : el.value !== el.defaultValue);
+  return [...form.elements].some(el => {
+    if (!el.matches?.('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]),select,textarea') ||
+        el.matches(':disabled') || el.readOnly) return false;
+    if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+    if (el.tagName !== 'SELECT') return el.value !== el.defaultValue;
+    const options = [...el.options];
+    if (el.multiple) return options.some(option => option.selected !== option.defaultSelected);
+    let initial = options.findLastIndex(option => option.defaultSelected);
+    if (initial < 0 && el.size <= 1) initial = options.findIndex(option => !option.matches(':disabled'));
+    return el.selectedIndex !== initial;
+  });
 }
+function markDraft(form, edited) {
+  const badge = form.querySelector('[data-edit-status]');
+  if (!edited) {
+    form.removeAttribute('data-edited');
+    badge?.remove();
+    return;
+  }
+  form.setAttribute('data-edited', '');
+  if (badge) return;
+  const submit = form.querySelector('button[type=submit]');
+  if (!submit) return;
+  const status = document.createElement('span');
+  status.dataset.editStatus = '';
+  status.textContent = 'Unsaved changes';
+  submit.after(status);
+}
+function watchForms(update) {
+  function track(event) {
+    const form = event.target.closest?.('form[data-drawer-form]');
+    if (!form) return;
+    markDraft(form, changed(form));
+    update(form);
+  }
+  document.addEventListener('input', track);
+  document.addEventListener('change', track);
+  document.addEventListener('reset', event => {
+    queueMicrotask(() => { if (!event.defaultPrevented) track(event); });
+  });
+}
+// Track edit revisions only. No field values are copied to storage.
+const revisions = new WeakMap();
+function savedForms(forms) {
+  const sent = forms.map(form => [form, revisions.get(form)]);
+  return () => {
+    for (const [form, version] of sent) {
+      if (version === revisions.get(form)) markDraft(form, false);
+    }
+    syncDrafts();
+  };
+}
+function deferRefresh(root) {
+  if (!root?.querySelector('form[data-edited]')) return false;
+  root.removeAttribute('aria-busy');
+  toast('Saved. Newer edits are still on this screen. Reload after finishing them.');
+  return true;
+}
+function warnBeforeLeave(event) {
+  if (!document.querySelector('form[data-edited]')) return;
+  event.preventDefault();
+  event.returnValue = true;
+}
+function syncDrafts() {
+  unsaved = !!dialog?.querySelector('form[data-edited]');
+  if (document.querySelector('form[data-edited]')) addEventListener('beforeunload', warnBeforeLeave);
+  else removeEventListener('beforeunload', warnBeforeLeave);
+}
+watchForms(form => {
+  revisions.set(form, (revisions.get(form) ?? 0) + 1);
+  if (dialog?.contains(form)) {
+    const pending = dialog.querySelector('.record-nav[aria-busy]');
+    if (pending) { ++loading; pending.removeAttribute('aria-busy'); }
+  }
+  syncDrafts();
+});
 // The drawer's single main form gets a sticky footer: its own submit button (moved, not copied, so it still submits), then Cancel.
 // Save is never disabled for lack of changes: submitting the values as shown stays possible, exactly as before.
 function enhanceForms(layer) {
@@ -209,24 +433,135 @@ function enhanceForms(layer) {
   // Cancel comes after the submit button, so the form's first button is still the one that submits.
   footer.append(note, submit, cancel);
 }
-document.addEventListener('input', event => trackEdit(event.target));
-document.addEventListener('change', event => trackEdit(event.target));
-function trackEdit(target) {
-  const form = target instanceof Element ? target.closest('form') : null;
-  if (!form) return;
-  if (dialog?.contains(form)) unsaved = [...dialog.querySelectorAll('.drawer-layer form')].some(changed);
-  if (target instanceof HTMLElement && target.getAttribute('aria-invalid') === 'true') { target.removeAttribute('aria-invalid'); target.parentElement?.querySelector('.field-error')?.remove(); }
+// Add durable guidance alongside native browser validation. Keep existing hint IDs intact.
+let fieldNoteId = 0;
+function clearFieldNote(field) {
+  const id = field.dataset.fieldNote;
+  if (!id) return;
+  document.getElementById(id)?.remove();
+  const ids = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(value => value && value !== id);
+  if (ids.length) field.setAttribute('aria-describedby', ids.join(' '));
+  else field.removeAttribute('aria-describedby');
+  field.removeAttribute('aria-invalid');
+  delete field.dataset.fieldNote;
+}
+function showFieldNote(field, message, source) {
+  let note = field.dataset.fieldNote && document.getElementById(field.dataset.fieldNote);
+  if (!note) {
+    note = document.createElement('span');
+    note.className = 'field-error';
+    note.id = 'staff-field-note-' + ++fieldNoteId;
+    const anchor = field.matches('[type=radio],[type=checkbox]') ? field.closest('label') : field.closest('.money-field');
+    (anchor ?? field).insertAdjacentElement('afterend', note);
+    field.dataset.fieldNote = note.id;
+    field.setAttribute('aria-describedby', [field.getAttribute('aria-describedby'), note.id].filter(Boolean).join(' '));
+    field.setAttribute('aria-invalid', 'true');
+  }
+  note.dataset.source = source;
+  note.textContent = message;
+}
+function clearFormNotes(form) {
+  for (const field of form.querySelectorAll('[data-field-note]')) clearFieldNote(field);
+  const error = form.querySelector('[data-form-error]');
+  if (error) error.textContent = '';
+}
+function noteTarget(field) {
+  if (field.type !== 'radio' || !field.name) return field;
+  return [...field.form.elements].find(other => other.type === 'radio' && other.name === field.name && other.willValidate) ?? field;
+}
+function validationText(field) {
+  if (field.validity.patternMismatch && field.name === 'amount' && field.closest('.money-field')) {
+    return 'Enter up to 9 digits and 2 decimal places, for example 500.00.';
+  }
+  return field.validationMessage;
+}
+document.addEventListener('invalid', event => {
+  const field = event.target;
+  if (!field.form?.matches('[data-drawer-form]') || !field.validationMessage) return;
+  for (let parent = field.parentElement; parent; parent = parent.parentElement) {
+    if (parent.matches('details')) parent.open = true;
+  }
+  showFieldNote(noteTarget(field), validationText(field), 'browser');
+}, true);
+function refreshFieldNote(event) {
+  const control = event.target;
+  if (!control.form?.matches('[data-drawer-form]')) return;
+  const field = noteTarget(control);
+  if (!field.dataset.fieldNote) return;
+  const note = document.getElementById(field.dataset.fieldNote);
+  if (note?.dataset.source === 'server') {
+    const error = field.form.querySelector('[data-form-error]');
+    if (error && error.textContent === note.textContent) error.textContent = '';
+  }
+  if (field.validationMessage) showFieldNote(field, validationText(field), 'browser');
+  else clearFieldNote(field);
+}
+document.addEventListener('input', refreshFieldNote);
+document.addEventListener('change', refreshFieldNote);
+document.addEventListener('reset', event => {
+  if (event.target.matches('[data-drawer-form]')) queueMicrotask(() => {
+    if (!event.defaultPrevented) clearFormNotes(event.target);
+  });
+});
+function revealFormError(error, field) {
+  if (!error.isConnected) return;
+  let target = error;
+  if (field?.matches('input:not([type=hidden]):enabled,select:enabled,textarea:enabled')) {
+    for (let parent = field.parentElement; parent; parent = parent.parentElement) {
+      if (parent.matches('details')) parent.open = true;
+    }
+    if (field.getClientRects().length) {
+      showFieldNote(field, error.textContent, 'server');
+      target = field;
+    }
+  }
+  if (target === error) error.tabIndex = -1;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'center', inline:'nearest'});
 }
 
 // The rows of the list behind the drawer (J/K or the arrow keys step through them).
 // Only links in the same table or list as the record that is open count (not the page's other drawer links).
-function siblings() {
-  const url = stack[0] ? new URL(stack[0].url, location.href).href : '';
-  const current = [...document.querySelectorAll('main#main a[data-opens-drawer]')].find(a => a.href === url) ?? (opener instanceof Element && opener.matches('a[data-opens-drawer]') ? opener : null);
+function recordLinks(current) {
   const list = current?.closest('tbody, ul, ol');
   if (!list) return current ? [current] : [];
   const seen = new Set();
-  return [...list.querySelectorAll('a[data-opens-drawer]')].filter(a => !a.closest('tr[hidden]') && !seen.has(a.href) && seen.add(a.href));
+  return [...list.querySelectorAll('a[data-opens-drawer]')].filter(link => {
+    if (link.closest('tbody, ul, ol') !== list || link.closest('[hidden]') || seen.has(link.href)) return false;
+    seen.add(link.href);
+    return true;
+  });
+}
+function recordControls(layer, list, url, move) {
+  const keys = layer.querySelector('.drawer-keys');
+  const index = list.findIndex(link => link.href === url);
+  if (!keys || list.length < 2 || index < 0) return;
+  const nav = document.createElement('nav');
+  nav.className = 'record-nav';
+  nav.setAttribute('aria-label', 'Browse records');
+  const button = (delta, name, shortcut) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.disabled = !list[index + delta];
+    el.title = name + ' record (' + shortcut + ')';
+    el.setAttribute('aria-label', name + ' record');
+    el.setAttribute('aria-keyshortcuts', shortcut);
+    el.innerHTML = '<span aria-hidden="true">' + (delta < 0 ? '‹' : '›') + '</span>';
+    el.addEventListener('click', () => move(delta));
+    return el;
+  };
+  const position = document.createElement('span');
+  position.textContent = (index + 1) + ' of ' + list.length;
+  position.setAttribute('role', 'status');
+  nav.append(button(-1, 'Previous', 'K'), position, button(1, 'Next', 'J'));
+  keys.replaceWith(nav);
+}
+function siblings() {
+  // A record can appear in multiple tables. Prefer the list the user actually opened.
+  if (opener?.isConnected && opener.matches('a[data-opens-drawer]')) return recordLinks(opener);
+  const url = stack[0] ? new URL(stack[0].url, location.href).href : '';
+  const current = [...document.querySelectorAll('main#main a[data-opens-drawer]')].find(a => a.href === url && !a.closest('[hidden]'));
+  return recordLinks(current);
 }
 function markRow(url) {
   for (const row of document.querySelectorAll('main#main tr[data-row-current]')) row.removeAttribute('data-row-current');
@@ -263,16 +598,12 @@ function render() {
   layer.append(scroller);
   dialog.replaceChildren(...ghosts, layer);
   dialog.classList.toggle('stacked', stack.length > 1);
-  unsaved = false;
+  syncDrafts();
   if (top.html) {
     dialog.dataset.size = sizeFor(top, layer);
     enhanceForms(layer);
-    const list = siblings();
-    if (stack.length === 1 && list.length > 1 && list.some(a => a.href === new URL(top.url, location.href).href)) {
-      const keys = layer.querySelector('.drawer-keys');
-      if (keys) keys.innerHTML = '<kbd>J</kbd><kbd>K</kbd> next · previous &nbsp;<kbd>Esc</kbd> close';
-    }
-    markRow(top.url);
+    if (stack.length === 1) recordControls(layer, siblings(), new URL(top.url, location.href).href, step);
+    markRow(stack[0].url);
   } else dialog.dataset.size ||= 'compact';
   const heading = layer.querySelector('h2');
   if (heading?.id) { dialog.setAttribute('aria-labelledby', heading.id); heading.tabIndex = -1; }
@@ -291,26 +622,43 @@ function guard(then) {
   bar.innerHTML = '<p>Discard your unsaved changes?</p><button type="button" class="btn-secondary" data-keep>Keep editing</button><button type="button" data-discard>Discard</button>';
   layer.prepend(bar);
   bar.querySelector('[data-keep]').addEventListener('click', () => { bar.remove(); dialog?.querySelector('h2')?.focus(); });
-  bar.querySelector('[data-discard]').addEventListener('click', () => { unsaved = false; bar.remove(); then(); });
+  bar.querySelector('[data-discard]').addEventListener('click', () => {
+    for (const form of layer.querySelectorAll('form[data-edited]')) markDraft(form, false);
+    syncDrafts();
+    bar.remove();
+    then();
+  });
   bar.querySelector('[data-keep]').focus();
 }
 function requestClose() { guard(closeAll); }
+function focusRecord(link) {
+  if (!link?.isConnected || !link.getClientRects().length) return false;
+  link.focus({ preventScroll: true });
+  const rect = link.getBoundingClientRect();
+  const top = (find('.topbar')?.getBoundingClientRect().bottom ?? 0) + 8;
+  if (rect.top < top || rect.bottom > innerHeight - 8 || rect.left < 0 || rect.right > innerWidth) {
+    link.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+  return true;
+}
 function closeDom() {
+  ++loading;
   stack = [];
-  unsaved = false;
   dialog?.close();
   dialog?.remove();
   dialog = null;
+  syncDrafts();
   for (const row of document.querySelectorAll('main#main tr[data-row-current]')) row.removeAttribute('data-row-current');
   const href = opener?.getAttribute?.('href');
-  if (opener?.isConnected) opener.focus();
-  else { const title = find('main h1'); if (title) { title.tabIndex = -1; title.focus(); } }
+  if (!focusRecord(opener)) { const title = find('main h1'); if (title) { title.tabIndex = -1; title.focus(); } }
   opener = null;
   // An edit in the drawer may change the page underneath: refresh it in place once the URL has settled, keeping scroll and focus.
   if (dirty) {
     dirty = false;
     setTimeout(() => refreshMain(baseUrl, 'Updated').then(() => {
-      const again = href && find(`main#main a[href="${CSS.escape(href)}"]`); if (again) again.focus({ preventScroll: true });
+      if (dialog) return;
+      const again = href && [...document.querySelectorAll('main#main a[href]')].find(a => a.getAttribute('href') === href && a.getClientRects().length);
+      if (!focusRecord(again)) focusRecord(find('main#main'));
     }), 50);
   }
 }
@@ -342,15 +690,30 @@ async function open(url, from) {
 }
 // J/K: replace the drawer with the next or previous row's record (same depth; the URL follows).
 async function step(delta) {
-  if (stack.length !== 1 || !dialog) return;
+  if (stack.length !== 1 || !dialog || dialog.querySelector('button[aria-busy=true]')) return;
   const list = siblings();
   const index = list.findIndex(a => a.href === new URL(stack[0].url, location.href).href);
   const next = index < 0 ? null : list[index + delta];
   if (!next) return;
   guard(async () => {
     const ticket = ++loading;
+    const current = stack[0];
+    const nav = dialog.querySelector('.record-nav');
+    nav?.setAttribute('aria-busy', 'true');
     const entry = await loadEntry(next.href);
-    if (ticket !== loading || !entry || !dialog) return;
+    if (ticket !== loading || !dialog || stack[0] !== current) return;
+    nav?.removeAttribute('aria-busy');
+    if (!entry) {
+      for (const form of dialog.querySelectorAll('form[data-drawer-form]')) markDraft(form, changed(form));
+      syncDrafts();
+      const error = document.createElement('p');
+      error.className = 'record-nav-error';
+      error.setAttribute('role', 'alert');
+      error.textContent = 'Could not load the record. Try again.';
+      dialog.querySelector('.record-nav-error')?.remove();
+      nav?.closest('.drawer-head')?.after(error);
+      return;
+    }
     stack[0] = { url: next.href, ...entry };
     history.replaceState({ drawer: 1 }, '', next.href);
     opener = next;
@@ -366,13 +729,28 @@ async function back() {
     if (entry) { stack[0] = { url: link.href, ...entry }; history.replaceState({ drawer: 1 }, '', link.href); render(); }
   });
 }
+// Browser Back/Forward already moved the URL. Return to the edited entry before asking,
+// then replay the traversal only after discard so Keep editing also preserves Forward.
+let restoreTraversal = 0;
 addEventListener('popstate', async event => {
+  if (restoreTraversal) {
+    const delta = restoreTraversal;
+    restoreTraversal = 0;
+    guard(() => history.go(delta));
+    return;
+  }
   if (ignorePop) {
     ignorePop--;
     if (pendingBase) { history.replaceState(null, '', pendingBase); pendingBase = ''; }
     return;
   }
+  ++loading;
   const depth = event.state?.drawer ?? 0;
+  if (unsaved && depth !== stack.length) {
+    restoreTraversal = depth - stack.length;
+    history.go(-restoreTraversal);
+    return;
+  }
   if (depth < stack.length) {
     stack.length = depth;
     if (depth === 0) closeDom();
@@ -409,6 +787,13 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('keydown', event => {
   if (!dialog || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || dialog.querySelector('dialog.modal[open]')) return;
+  // Repeated native dialog cancel events may be non-cancelable after a prevented close.
+  // Route Escape on an edited drawer through the same guard as its close link.
+  if (unsaved && event.key === 'Escape' && !event.isComposing && !document.querySelector('dialog[open]:not(.drawer)')) {
+    event.preventDefault();
+    if (!event.repeat) requestClose();
+    return;
+  }
   const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable=true]');
   if (typing) return;
   if (event.key === 'j' || event.key === 'ArrowDown' && event.target === dialog.querySelector('h2')) { event.preventDefault(); step(1); }
@@ -1324,15 +1709,25 @@ document.addEventListener('submit', async event => {
   const inDrawer = !!dialog?.contains(form);
   const current = stack.at(-1);
   if ((inDrawer && !current) || submit.disabled || submit.getAttribute('aria-busy') === 'true') return;
+  if (inDrawer) {
+    const pending = dialog.querySelector('.record-nav[aria-busy]');
+    if (pending) { ++loading; pending.removeAttribute('aria-busy'); }
+  }
+  // Saving refreshes the surrounding workspace. Explain what happens to other drafts before posting.
+  const otherDrafts = [...document.querySelectorAll('form[data-edited]')].filter(other => other !== form);
+  if (otherDrafts.length && !await confirmModal({
+    title: 'Save only this form?',
+    body: 'Other forms have unsaved changes. Saving this form will discard those edits when the workspace refreshes.',
+    confirm: 'Save this form only', focusCancel: true,
+  })) return;
   // Destructive or irreversible actions are confirmed in a centered modal that repeats the consequence written beside the button.
   if (needsConfirm(form, submit)) {
     const label = submit.textContent.trim();
     const consequence = form.querySelector('.consequence')?.textContent.trim() || form.dataset.confirm || 'This cannot be undone from here.';
     if (!await confirmModal({ title: label + '?', body: consequence, confirm: label })) return;
   }
-  error.textContent = '';
-  for (const field of form.querySelectorAll('[aria-invalid=true]')) field.removeAttribute('aria-invalid');
-  for (const note of form.querySelectorAll('.field-error')) note.remove();
+  const finishSave = savedForms([form, ...otherDrafts]);
+  clearFormNotes(form);
   submit.disabled = true;
   submit.setAttribute('aria-busy', 'true');
   try {
@@ -1342,23 +1737,19 @@ document.addEventListener('submit', async event => {
     if (!response.ok) {
       if (form.dataset.form === 'staffing-payroll-new' && result.error === 'invalid_period') {
         error.textContent = 'Use YYYY-MM-DD for both dates. The end date must be on or after the start date and before today.';
+        revealFormError(error);
         return;
       }
       const tenderItems = result.error === 'invalid_items' && ['tender-create', 'tender-revise'].includes(form.dataset.form);
       error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : formErrors[result.error] ?? 'The change could not be saved. Try again.';
       // Field-level: when the server names the field, mark it and say it beside the field as well.
       const field = typeof result.field === 'string' ? form.querySelector(`[name="${CSS.escape(result.field)}"]`) : null;
-      if (field instanceof HTMLElement) {
-        field.setAttribute('aria-invalid', 'true');
-        const note = document.createElement('p');
-        note.className = 'field-error';
-        note.textContent = error.textContent;
-        field.insertAdjacentElement('afterend', note);
-        field.focus();
-      }
+      revealFormError(error, field);
       return;
     }
+    finishSave();
     if (!inDrawer) {
+      if (deferRefresh(find('main#main'))) return;
       // Full page: the same page is refreshed in place (scroll kept, "Saved" announced); another page is navigated to.
       const target = new URL(result.drawerUrl ?? location.href, location.href);
       if (form.dataset.form === 'schedules-generate' && target.pathname + target.search === location.pathname + location.search) {
@@ -1385,7 +1776,7 @@ document.addEventListener('submit', async event => {
     dirty = true;
     for (const entry of stack) entry.refresh = true;
     const html = await load(result.drawerUrl);
-    if (stack.at(-1) !== current) return;
+    if (stack.at(-1) !== current || deferRefresh(dialog)) return;
     if (!html) { location.assign(result.drawerUrl); return; }
     stack[stack.length - 1] = { url: result.drawerUrl, html, size: current.size };
     history.replaceState({ drawer: stack.length }, '', result.drawerUrl);
@@ -1393,9 +1784,39 @@ document.addEventListener('submit', async event => {
     toast('Saved');
   } catch {
     error.textContent = 'The result could not be confirmed. Reload the page to check before retrying.';
+    revealFormError(error);
     toast('The result could not be confirmed. Reload to check before retrying.', { tone: 'error', action: { label: 'Reload', run: () => location.reload() } });
   } finally {
     submit.removeAttribute('aria-busy');
     submit.disabled = false;
   }
+});
+
+// Export only the rows rendered for this offering and assignment.
+const exportTariffs = document.querySelector('[data-export-tariffs]');
+if (exportTariffs) {
+  exportTariffs.hidden = false;
+  exportTariffs.addEventListener('click', () => {
+    const quote = cell => {
+      const value = cell.textContent;
+      const safe = /^\s*[=+@-]/.test(value) ? "'" + value : value;
+      return '"' + safe.replaceAll('"', '""') + '"';
+    };
+    const rows = document.querySelectorAll('.tariff-history tr');
+    const csv = Array.from(rows, row => Array.from(row.cells, quote).join(',')).join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    link.download = 'tariffs.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  });
+}
+
+// Quantity is constrained by the server's remaining capacity. The hold endpoint recalculates the actual total.
+document.addEventListener('change', event => {
+  const select = event.target;
+  if (!select.matches('form[data-form="hold-create"] select[name="quantity"]')) return;
+  const total = select.form.querySelector('[data-unit-minor]');
+  if (total) total.value = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
+    .format(Number(total.dataset.unitMinor) * Number(select.value) / 100);
 });

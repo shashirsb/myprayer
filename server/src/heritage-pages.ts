@@ -12,7 +12,7 @@ import { conditionLabels, heritageDefaults, heritageKindLabels, heritageRules, i
 import type { HeritageSettings } from './heritage-policy.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
-import { chip, section, table } from './layout.ts';
+import { chip, countLinks, section, table } from './layout.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import type { RuleSource } from './rituals-policy.ts';
 
@@ -90,11 +90,15 @@ function registerPage(v: Overview, templeName: string) {
     `<span data-coverage-status="${e(c.number)}:${c.status}">${statusChip(c.status)}</span>`]);
   const inc = v.incidents.map(i => [`<a data-opens-drawer href="${e(heritageIncidentUrl(i.id))}" data-heritage-incident="${e(i.number)}">${e(i.number)}</a><br><small>${e(i.registerNumber)}</small>`, e(i.kind) + (i.lateReport ? ' ' + chip('Late report', 'warn') : ''), e(ist(i.reportedAt)), `<span data-incident-status="${e(i.number)}:${i.status}">${statusChip(i.status)}</span>`]);
   return drawer({ id: 'page-title', title: 'Jewellery and heritage', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
-    body: '<p class="note">The temple\'s register of jewellery, ornaments and heritage items: intake and custody (the same register as hundi finds), valuation history, authorised ritual issue and return, periodic inspections, insurance cover and loss or damage incidents. Every change names who did it, and the person who approves is never the person who asked.</p>' + module + rulesNote(v.sources, v.productionReady) +
-      section('Register', table({ caption: 'Register', head: ['Item', 'Kind', 'Status', 'Condition', 'Value', 'Custodian', 'Cover and checks'], attrs: 'data-heritage-items', rows: items, empty: 'No items in the register.' })) +
-      section('Ritual issues', table({ caption: 'Ritual issues', head: ['Issue', 'Occasion', 'Recipient', 'Due back', 'Status'], attrs: 'data-heritage-issues', rows: issues, empty: 'No issues.' })) +
+    body: module + countLinks('Heritage register', [[v.items.length, 'Registered items', 'register'],
+      [v.items.filter(x => x.inspectionDue).length, 'Inspection due', 'register'],
+      [v.issues.filter(i => i.overdueAt).length, 'Issues marked overdue', 'issues'],
+      [v.discrepancies.length, 'Discrepancies recorded', 'discrepancies']]) +
+      '<details class="note"><summary>Custody, valuation and approvals</summary><p>The temple\'s register of jewellery, ornaments and heritage items: intake and custody (the same register as hundi finds), valuation history, authorised ritual issue and return, periodic inspections, insurance cover and loss or damage incidents. Every change names who did it, and the person who approves is never the person who asked.</p></details>' + rulesNote(v.sources, v.productionReady) +
+      section('Register', table({ caption: 'Register', head: ['Item', 'Kind', 'Status', 'Condition', 'Value', 'Custodian', 'Cover and checks'], attrs: 'data-heritage-items', rows: items, empty: 'No items in the register.' }), { id: 'register' }) +
+      section('Ritual issues', table({ caption: 'Ritual issues', head: ['Issue', 'Occasion', 'Recipient', 'Due back', 'Status'], attrs: 'data-heritage-issues', rows: issues, empty: 'No issues.' }), { id: 'issues' }) +
       section('Inspections', table({ caption: 'Inventory and condition inspections', head: ['Inspection', 'Inspector', 'Lines', 'Status'], attrs: 'data-heritage-inspections', rows: insp, empty: 'No inspections yet.' })) +
-      section('Discrepancies', table({ caption: 'Discrepancies', head: ['Discrepancy', 'Kind', 'Owner', 'Response due', 'Status'], attrs: 'data-heritage-discrepancies', rows: disc, empty: 'No discrepancies.' })) +
+      section('Discrepancies', table({ caption: 'Discrepancies', head: ['Discrepancy', 'Kind', 'Owner', 'Response due', 'Status'], attrs: 'data-heritage-discrepancies', rows: disc, empty: 'No discrepancies.' }), { id: 'discrepancies' }) +
       section('Insurance cover', table({ caption: 'Insurance cover (simulated insurer)', head: ['Cover', 'Insurer', 'Period', 'Sum insured', 'Status'], attrs: 'data-heritage-coverages', rows: cov, empty: 'No cover recorded.' })) +
       section('Loss and damage', table({ caption: 'Loss, theft and damage incidents', head: ['Incident', 'Kind', 'Reported', 'Status'], attrs: 'data-heritage-incidents', rows: inc, empty: 'No incidents.' })) });
 }

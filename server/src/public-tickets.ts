@@ -284,37 +284,47 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
     simulator: () => !!options.tickets?.bookings.simulatorEnabled && !options.production,
     // ---- Public (no session) ----
     // Open, eligible slots of one IST day with remaining places, the online places left (DS-1 share) and the free categories offered.
-    async availability(code: string, date: unknown) {
+    async availability(code: string, date: unknown, calendar?: string[]) {
       const temple = await dc.byCode(code);
       if (!temple || !options.tickets || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
       const s = await dc.templeSettings(temple.id);
       const now = dc.clock(), at = now.toISOString();
       const out = [];
+      const scheduled = new Set<string>();
       // M03-03 effective publication: each offering eligible on the day with its approved tariff in effect that day and the approved changes
       // that take effect within the next 30 days. Offerings not eligible on the day (not approved, out of scope, no approved tariff) are not listed.
       const prices = [];
       for (const item of await link().items.list({ institution: temple.id, jurisdiction: temple.jurisdiction })) {
         if (date < localDay(now)) break;
-        const pe = await eligibility(item, temple, date);
+        // The HTML calendar uses the same catalogue snapshot as today's prices.
+        // Only the selected day needs inventory and waitlist counts.
+        const t = link();
+        const [tariffs, definition] = await Promise.all([t.items.revisions(item), item.definitionId ? t.definition(item.definitionId) : Promise.resolve(null)]);
+        const onDay = (on: string) => offeringEligibility({ tenant: item.institution, temple, item, tariffs, definition, now, on });
+        const pe = onDay(date);
         if (pe.eligible && pe.tariff) {
-          const upcoming = (await link().items.revisions(item)).filter(t => t.approval && t.effectiveOn > date && t.effectiveOn <= addDays(date, 30) && t.id !== pe.tariff!.id)
+          const upcoming = tariffs.filter(t => t.approval && t.effectiveOn > date && t.effectiveOn <= addDays(date, 30) && t.id !== pe.tariff!.id)
             .sort((x, y) => x.effectiveOn.localeCompare(y.effectiveOn)).map(t => ({ effectiveOn: t.effectiveOn, amountMinor: t.amountMinor }));
           prices.push({ name: item.name, kind: item.kind, ...(item.description ? { description: item.description } : {}), ...(item.durationMinutes ? { durationMinutes: item.durationMinutes } : {}),
             amountMinor: pe.tariff.amountMinor, effectiveOn: pe.tariff.effectiveOn, upcoming });
         }
-        const slots = (await link().slots.slots(temple.id, item.id)).filter(x => x.date === date && x.status === 'open' && slotStart(x) > at);
-        if (!slots.length) continue;
-        const e = await eligibility(item, temple, date);
-        if (!e.eligible) continue;
-        for (const slot of slots) {
+        for (const slot of await t.slots.slots(temple.id, item.id)) {
+          if (slot.status !== 'open' || (slot.date !== date && !calendar?.includes(slot.date)) || slotStart(slot) <= at) continue;
+          if (slot.date !== date) {
+            if (!scheduled.has(slot.date) && onDay(slot.date).eligible) scheduled.add(slot.date);
+            continue;
+          }
+          if (!pe.eligible || !pe.tariff) continue;
+          scheduled.add(date);
           const remaining = await remainingOf(slot, at);
           const online = Math.max(0, Math.min(remaining, onlineLimit(slot, s.settings) - await onlineUsed(store, slot.id, at) - await offeredHeld(store, slot.id, at)));
-          out.push({ slot: slot.id, name: item.name, kind: item.kind, date: slot.date, start: slot.start, end: slot.end, remaining, onlineRemaining: online, amountMinor: e.tariff!.amountMinor });
+          out.push({ slot: slot.id, name: item.name, kind: item.kind, date: slot.date, start: slot.start, end: slot.end, remaining, onlineRemaining: online, amountMinor: pe.tariff.amountMinor });
         }
       }
       return { temple: { registryCode: temple.registryCode, name: temple.name }, date, open: s.settings.publicBooking && (!options.production || s.productionReady),
         rules: { maxPerBooking: s.settings.maxPerBooking, groupMax: s.settings.groupMax, freeCategories: s.settings.freeCategories, maxFreePerBooking: s.settings.maxFreePerBooking,
           holdMinutes: s.settings.publicHoldMinutes, childAgeLimit: s.settings.childAgeLimit, proofAtGate: s.settings.proofAtGate, policy: s.policy.source },
+        ...(calendar ? { scheduled: calendar.filter(day => scheduled.has(day)) } : {}),
         slots: out.sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name)), prices: prices.sort((a, b) => a.name.localeCompare(b.name)),
         closures: options.closureNotices ? await options.closureNotices(temple.id, date) : [] };
     },

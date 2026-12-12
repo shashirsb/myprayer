@@ -50,7 +50,14 @@
 </section>
 <section id="assignment-step" hidden>
   <h2 class="sr-only">Choose an assignment</h2>
-  <div class="role-tools" data-role-tools hidden><label class="role-temple" data-role-temple-wrap hidden><span class="sr-only">Temple</span><select data-role-temple aria-label="Filter by temple"><option value="">All temples</option></select></label><label class="role-filter"><span class="sr-only">Filter roles</span><input type="search" data-role-filter placeholder="Filter by role or temple…" autocomplete="off"></label><span class="hint">Arrow keys move · Enter continues</span></div>
+  <div class="role-tools" data-role-tools hidden>
+    <label class="role-filter"><span class="sr-only">Filter roles</span><input type="search" data-role-filter placeholder="Filter by role or temple…" autocomplete="off"></label>
+    <label data-role-workspace-wrap hidden><span class="sr-only">Workspace</span><select data-role-workspace aria-label="Filter by workspace"></select></label>
+    <label class="role-temple" data-role-temple-wrap hidden><span class="sr-only">Temple</span><select data-role-temple aria-label="Filter by temple"><option value="">All temples</option></select></label>
+    <button type="button" class="btn-secondary" data-role-reset hidden>Clear filters</button>
+    <span class="hint" data-role-count role="status"></span>
+  </div>
+  <p class="role-empty" data-role-empty hidden>No matching assignments. Try another role or clear the filters.</p>
   <div class="role-groups" data-role-groups></div>
   <form id="assignment-form"><label class="role-native">Role and scope<select name="assignment" required></select></label>
     <div class="role-bar"><span class="role-selected" data-role-selected aria-live="polite"></span><button>Open workspace</button></div></form>

@@ -9,7 +9,7 @@ import { AccessError } from './access.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
-import { chip, section, table } from './layout.ts';
+import { chip, countLinks, section, table } from './layout.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { PilotRules } from './pilot-rules.ts';
 import type { RuleSource } from './rituals-policy.ts';
@@ -93,10 +93,13 @@ function boardPage(v: Overview, templeName: string) {
     : v.mode === 'counter' ? 'Your counters. Take custody before the first deposit; return items only on the token and check code; hand custody over with a count before you leave.'
     : 'Your work today: people checked in to you at the tonsure hall and vehicle services booked for today.';
   return drawer({ id: 'page-title', title: 'Pilgrim amenities', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
-    body: `<p class="note">${e(intro)}</p>` + moduleNote(v.moduleState) + rulesNote(v.sources, v.productionReady) +
-      (v.points.length || v.mode !== 'performer' ? section('Amenity points', table({ caption: 'Points', head: ['Point', 'Kind', 'Status and hours', 'Now', 'Custody'], attrs: 'data-amenity-points', rows, empty: 'No amenity points registered yet.' })) : '') +
+    body: moduleNote(v.moduleState) + (full ? countLinks('Amenity services', [
+      [rows.length, 'Amenity points', 'points'], [v.points.filter(p => p.openNow).length, 'Open now', 'points'],
+      [v.routes.filter(r => r.current && r.status === 'published').length, 'Current published routes', 'routes']]) +
+      `<details class="note"><summary>Responsibilities and approvals</summary><p>${e(intro)}</p></details>` : `<p class="note">${e(intro)}</p>`) + rulesNote(v.sources, v.productionReady) +
+      (v.points.length || v.mode !== 'performer' ? section('Amenity points', table({ caption: 'Points', head: ['Point', 'Kind', 'Status and hours', 'Now', 'Custody'], attrs: 'data-amenity-points', rows, empty: 'No amenity points registered yet.' }), { id: 'points' }) : '') +
       (full ? section('Routes and shuttles', table({ caption: 'Routes', head: ['Route', 'Kind', 'Status'], attrs: 'data-amenity-route-list', rows: v.routes.map(r => [`${e(r.code)} r${r.revision}<br><small>${e(r.name)}</small>`, e(label(routeKindLabels, r.kind)), routeChip(r)]), empty: 'No routes yet.' })
-        + festivalTransport(v.festivalTransport)) : '') });
+        + festivalTransport(v.festivalTransport), { id: 'routes' }) : '') });
 }
 const routeChip = (r: Pick<AmenityRoute, 'code' | 'revision' | 'status' | 'current'>) => `<span data-route="${e(r.code)}:${r.revision}:${r.status}${r.current ? ':current' : ''}">${r.status === 'published' ? chip('Published', 'ok') : r.status === 'draft' ? chip('Draft', 'warn') : chip(r.status, 'neutral')}</span>`;
 function festivalTransport(list: Overview['festivalTransport']) {

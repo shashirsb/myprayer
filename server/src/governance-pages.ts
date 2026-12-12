@@ -32,7 +32,7 @@ const history = (rows: { at: string; by: string; action: string }[]) => table({ 
 export async function governanceTemplePage(h: HospitalityServices, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
   const g = h.governance;
   const { place: _place, ...v } = await g.overview(session);
-  const main = drawer({ id: 'page-title', title: 'Governance', subtitle: name, close: '/temple', body: boardBody(v) });
+  const main = drawer({ id: 'page-title', title: 'Governance', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', ...boardBody(v) });
   if (!b) return { main };
   if (b === 'resolutions' && c === 'new') return { main, drawer: panel('drawer-title', 'Propose a resolution', name, governanceUrl, form('/v1/governance/resolutions', 'governance-resolution-new', k('res') +
     select('kind', 'Kind', resolutionKindLabels) + input('title', 'Title', 'required minlength="5" maxlength="160"') + area('text', 'Resolution text', 'What the committee resolves') + input('meetingOn', 'Meeting date (YYYY-MM-DD, optional)', 'pattern="\\d{4}-\\d{2}-\\d{2}"'), 'Propose')) };
@@ -67,7 +67,7 @@ function boardBody(v: Board) {
   const buttons = (v.can.propose ? button(`${governanceUrl}/resolutions/new`, 'Propose a resolution', 'data-new-resolution', false) + button(`${governanceUrl}/meetings/new`, 'Schedule a meeting', 'data-new-meeting') : '') + (v.can.auditRecord ? button(`${governanceUrl}/findings/new`, 'Record an audit objection', 'data-new-finding') : '') +
     button(staffingUrl, 'Staff and budgets', 'data-staffing-link').replace(' data-opens-drawer', '') + button('/temple/governance-automation', 'Actuals, payroll receiver and holds', 'data-automation-link').replace(' data-opens-drawer', '');
   const pending = v.pending.length && v.policy.source !== 'approved' ? `<p class="note" data-governance-policy>Rules GV-1 to GV-16: ${e(v.policy.source)}. Departmental decisions are pending; synthetic fixtures are for local use only.</p>` : '';
-  return `${pending}<p>${buttons}</p>${section('Governing body', body)}${section('Committee meetings', meetings)}${section('Resolutions', resolutions)}${section('Directions and compliance', directions)}${section('Court orders', orders)}${section('Government cases', cases)}${section('Audit objections and inspection findings', findings)}`;
+  return { actions: buttons, body: `${pending}${section('Governing body', body)}${section('Committee meetings', meetings)}${section('Resolutions', resolutions)}${section('Directions and compliance', directions)}${section('Court orders', orders)}${section('Government cases', cases)}${section('Audit objections and inspection findings', findings)}` };
 }
 const resolutionDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']['resolution']>>, name: string) => {
   const r = d.resolution;
@@ -136,7 +136,7 @@ export function courtOrderDrawer(d: OrderDetail, name: string, close: string) {
 // ======================== Temple: staffing ========================
 export async function staffingTemplePage(h: HospitalityServices, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
   const { place: _place, ...v } = await h.staffing.overview(session);
-  const main = drawer({ id: 'page-title', title: 'Staff and budgets', subtitle: name, close: '/temple', body: staffBody(v) });
+  const main = drawer({ id: 'page-title', title: 'Staff and budgets', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', ...staffBody(v) });
   if (!b) return { main };
   const close = staffingUrl;
   if (b === 'org' && c === 'new') return { main, drawer: panel('drawer-title', 'Add a unit or position', name, close,
@@ -191,7 +191,7 @@ function staffBody(v: StaffView) {
   const budgets = v.budgets.length || v.can.budgetPropose ? section('Budgets', table({ caption: 'Budgets', head: ['Number', 'Period', 'Revision', 'Total', 'Status'], attrs: 'data-staffing-budgets', rows: v.budgets.map(x => [link(`${staffingUrl}/budgets/${x.id}`, x.number, `data-budget="${e(x.number)}"`), e(x.period), String(x.revision), rupees(x.totalMinor), status(x.status)]), empty: 'No budgets.' })) : '';
   const buttons = (v.can.org ? button(`${staffingUrl}/org/new`, 'Add unit or position', 'data-new-org') + button(`${staffingUrl}/delegations/new`, 'Propose a delegation', 'data-new-delegation') + button(`${staffingUrl}/workers/new`, 'Register a worker', 'data-new-worker') : '') +
     (v.can.roster ? button(`${staffingUrl}/shifts/new`, 'Create a shift', 'data-new-shift') : '') + (v.can.payrollPropose ? button(`${staffingUrl}/payroll/new`, 'Propose payroll export', 'data-new-payroll') : '') + (v.can.budgetPropose ? button(`${staffingUrl}/budgets/new`, 'Propose a budget', 'data-new-budget') : '');
-  return `<p>${buttons}</p>${section('Organization', org)}${section('Delegations (acting arrangements)', dels)}${section('Workforce', workers)}${section('Shifts and attendance', shifts)}${payroll}${budgets}`;
+  return { actions: buttons, body: `${section('Organization', org)}${section('Delegations (acting arrangements)', dels)}${section('Workforce', workers)}${section('Shifts and attendance', shifts)}${payroll}${budgets}` };
 }
 function shiftDrawer(s: StaffView['shifts'][number], v: StaffView, name: string) {
   const workerOf = (id: string) => v.workers.find(w => w.id === id);

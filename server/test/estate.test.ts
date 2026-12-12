@@ -241,3 +241,23 @@ test('retries and concurrency: one property per key, one open lease per property
   assert.equal(rec.reconciled, true, JSON.stringify(rec.exceptions)); assert.equal(rec.outstandingMinor, 0);
   assert.equal((await h.hospitalityStore.find('estateJournal', { institution: w.temple('a') })).length, 4, 'one demand entry and three receipt entries');
 });
+
+test('rent demand with a missing or unrelated lease remains readable without a receipt form', async () => {
+  const x = await estateWorld();
+  const { h, w } = x;
+  const { l } = await x.activeLease();
+  const d = (await w.ok(x.demand(l.id, '2026-11'))).demand;
+  const { l: other } = await x.activeLease({ lesseeName: 'Unrelated tenant' }, x.clerk.b, x.approver.b);
+  for (const leaseId of ['unlinked-import', other.id]) {
+    await h.hospitalityStore.transact(async tx => {
+      assert.ok(await tx.update('rentDemands', d.id, {}, { leaseId }));
+    });
+    const detail = await w.ok(h.request('/v1/estate/demand?id=' + d.id, x.accountant.a), 200);
+    assert.equal(detail.lease, null);
+    assert.equal(detail.can.receipt, false);
+    const page = await h.request('/temple/estate/demands/' + d.id, x.accountant.a);
+    assert.equal(page.status, 200);
+    assert.match(page.text, /Lease details unavailable/);
+    assert.doesNotMatch(page.text, /Unrelated tenant|data-form="receipt-record"/);
+  }
+});

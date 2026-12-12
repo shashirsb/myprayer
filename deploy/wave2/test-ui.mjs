@@ -62,9 +62,23 @@ async function signIn(page, assignment, username = login) {
   await page.waitForSelector('#dev-form', { visible: true });
   await page.type('#dev-form [name=login]', username); await page.type('#dev-form [name=password]', password);
   await Promise.all([page.click('#dev-form button'), page.waitForSelector('#assignment-form select:not([hidden]) option', { })]);
-  await page.select('#assignment-form select', assignment);
-  await Promise.all([page.waitForNavigation({ waitUntil: 'load' }).catch(() => {}), page.click('#assignment-form button')]);
+  // Use the role card a staff member sees. Never continue a journey on the sign-in screen.
+  const radio = `[data-role-groups] .role-card:not([hidden]) input[value="${assignment}"]:enabled`;
+  await page.waitForSelector(radio);
+  await page.focus(radio);
+  await page.keyboard.press('Space');
+  assert.equal(await page.$eval('#assignment-form select', select => select.value), assignment);
+  await page.waitForSelector('#assignment-form button:enabled', {visible:true});
+  await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.keyboard.press('Enter')]);
+  assert.match(new URL(page.url()).pathname, /^\/(temple|ministry|audit)(\/|$)/, 'chosen assignment opened');
   await wait(500);
+}
+// Amount, state and effective date must belong to the same rendered tariff card.
+async function expectRate(page, amount, status, date) {
+  await page.waitForFunction((amount, status, date) => [...document.querySelectorAll('#main .rate-summary')].some(card =>
+    card.querySelector('.chip')?.innerText.trim() === status &&
+    [...card.querySelectorAll('.rate')].some(rate => rate.querySelector('strong')?.innerText.trim() === '₹' + amount &&
+      rate.querySelector('time')?.dateTime === date)), {}, amount, status, date);
 }
 for (const [label, viewport] of [['desktop', { width: 1280, height: 800 }], ['mobile', { width: 390, height: 780, isMobile: true }]]) {
   const page = await (await browser.createBrowserContext()).newPage(); await page.setViewport(viewport);
@@ -162,7 +176,7 @@ await check('ticketing: temple officer proposes on the item page and an independ
     await proposer.$eval(dialog + ' form[action$="/v1/ticketing/tariffs"] [name=effectiveOn]', (input, date) => { input.value = date; }, effectiveOn);
     await proposer.type(dialog + ' form[action$="/v1/ticketing/tariffs"] [name=reason]', 'Synthetic browser proposal');
     await proposer.click(dialog + ' form[action$="/v1/ticketing/tariffs"] button[type=submit]');
-    await proposer.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Awaiting approval'), {}, dialog);
+    await expectRate(proposer, '125.50', 'Awaiting approval', effectiveOn);
     assert.equal(await proposer.$eval('[data-page-status]', el => el.textContent), 'Saved', 'the in-place update is announced');
     const url = proposer.url();
     assert.match(url, /\/temple\/catalogue\/items\/[0-9a-f-]+$/, 'stable item URL');
@@ -177,7 +191,9 @@ await check('ticketing: temple officer proposes on the item page and an independ
     await approver.waitForSelector(dialog + ' form[action$="tariffs/approve"] [name=reason]');
     await approver.type(dialog + ' form[action$="tariffs/approve"] [name=reason]', 'Synthetic browser decision');
     await approver.click(dialog + ' form[action$="tariffs/approve"] button[type=submit]');
-    await approver.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('125.50 · Approved'), {}, dialog);
+    await expectRate(approver, '125.50', 'Scheduled', effectiveOn);
+    await approver.waitForSelector('#main .rate-decision .eyebrow');
+    assert.ok((await approver.$eval('#main .rate-decision', el => el.innerText)).includes('Approved for ' + effectiveOn));
     const approved = await approver.$eval(dialog, panel => panel.textContent);
     assert.match(approved, /Synthetic browser decision/);
     assert.ok(approved.includes(effectiveOn));
@@ -330,7 +346,7 @@ await check('catalogue: statewide definition adopted and priced by the temple; l
     await officer.waitForFunction(s => document.querySelector(s + ' [data-review-status="not_required"]'), {}, dialog);
     assert.ok(await officer.$(dialog + ' [data-reason="no_effective_tariff"]'));
     await submitForm(officer, 'action$="/v1/ticketing/tariffs"', { amount: '45', effectiveOn: today, reason: 'Synthetic temple rate' });
-    await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('45.00 · Awaiting approval'), {}, dialog);
+    await expectRate(officer, '45.00', 'Awaiting approval', today);
     const adoptedUrl = officer.url();
     await patient(admin, 'appointed-administrator@kabbalamma-demo', process.env.DEMO_TARIFF_APPROVER ?? 'demo-tariff-approver');
     await admin.goto(adoptedUrl, { waitUntil: 'load' });
@@ -347,7 +363,7 @@ await check('catalogue: statewide definition adopted and priced by the temple; l
     await officer.click(dialog + ' form[action$="/v1/ticketing/items"] button[type=submit]');
     await officer.waitForSelector(dialog + ' form[data-form="submit"]');
     await submitForm(officer, 'action$="/v1/ticketing/tariffs"', { amount: '25', effectiveOn: today, reason: 'Synthetic local rate' });
-    await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('25.00 · Awaiting approval'), {}, dialog);
+    await expectRate(officer, '25.00', 'Awaiting approval', today);
     const localUrl = officer.url();
     await submitForm(officer, 'data-form="submit"', { reason: 'Synthetic local offering' });
     await officer.waitForFunction(s => document.querySelector(s + ' [data-review-status="submitted"]'), {}, dialog);
@@ -438,6 +454,18 @@ await check('slots: the EO adds an IST slot on the slots page and edits it in th
     await officer.type('dialog[open] form[data-form="slot-capacity"] [name=reason]', 'Too low');
     await officer.click('dialog[open] form[data-form="slot-capacity"] button[type=submit]');
     await officer.waitForFunction(s => document.querySelector(s + ' form[data-form="slot-capacity"] [data-form-error]')?.textContent.includes('cannot be lower'), {}, 'dialog[open]');
+
+    // The refused edit is still a draft. Exercise both choices before leaving the slot.
+    await officer.keyboard.press('Escape');
+    await officer.waitForSelector('dialog[open] [data-keep]', { visible: true });
+    await officer.keyboard.press('Enter'); // Keep editing receives focus by default.
+    await officer.waitForSelector('dialog[open] [data-keep]', { hidden: true });
+    assert.equal(await officer.$eval('dialog[open] form[data-form="slot-capacity"] [name=reason]', el => el.value), 'Too low');
+    await officer.keyboard.press('Escape');
+    await officer.waitForSelector('dialog[open] [data-discard]', { visible: true });
+    await officer.focus('dialog[open] [data-discard]');
+    await officer.keyboard.press('Enter');
+    await officer.waitForSelector('dialog[open]', { hidden: true });
 
     // Release returns the places; public availability follows.
     const released = await counter.evaluate(async id => (await fetch('/v1/ticketing/holds/release', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hold: id, reason: 'Devotee left' }) })).status, first.body.hold.id);

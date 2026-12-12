@@ -141,6 +141,7 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
   }
 
   return {
+    today: () => localDay(clock()),
     async catalogue(session: string, itemId?: string): Promise<CatalogueEntry[]> {
       const op = await operation(session, 'ticketing.catalogue.read');
       const scope = op.actor.assignment;

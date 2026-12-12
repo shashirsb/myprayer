@@ -256,11 +256,13 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
       await require(op, P.read, doc ? placeOf(doc) : null, ref, readAs(op));
       const d = doc!, place = placeOf(d), today = istDay(op.at);
       const receipts = (await store.find('rentReceipts', { demandId: d.id }, 1000)).sort((a, b) => a.seq - b.seq);
-      const lease = (await store.get('leases', d.leaseId))!;
+      // Oversight imports can include a demand without its lease.
+      const linked = await store.get('leases', d.leaseId);
+      const lease = linked?.institution === d.institution && linked.propertyId === d.propertyId ? masked(linked) : null;
       await store.record(event(op, 'allowed', place, d.id, demandFacts(d)));
-      return { demand: { ...d, ...demandState(d, today) }, lease: masked(lease), receipts, today, personId: op.actor.personId,
+      return { demand: { ...d, ...demandState(d, today) }, lease, receipts, today, personId: op.actor.personId,
         events: await lineageEvents(d.institution, new Set([d.id, ...receipts.map(x => x.id)])),
-        can: { receipt: d.status !== 'paid' && can(op, P.receipt, place) } };
+        can: { receipt: !!lease && d.status !== 'paid' && can(op, P.receipt, place) } };
     },
 
     // ---- 1. Register a temple-owned property (estate clerk), idempotent by request key. ----

@@ -14,15 +14,27 @@ const icons = {
 const svg = name => `<svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${icons[name] ?? icons.go}"/></svg>`;
 const esc = value => String(value).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-// ---- Recent pages (per browser, this workspace only) ----
+// Remember only menu destinations in this tab. Labels and permissions always come from this page.
 const workspace = document.body.dataset.workspace ?? '';
-const recentKey = 'myp-recent-' + workspace;
-const pageTitle = () => (find('main h1')?.textContent ?? document.title.split(' · ')[0]).trim();
-function recents() { try { return JSON.parse(localStorage.getItem(recentKey) ?? '[]'); } catch { return []; } }
+const recentKey = 'myp-menu-' + workspace;
+function assignedRoutes() {
+  try { return JSON.parse(find('#app-commands')?.textContent ?? '[]'); } catch { return []; }
+}
+function recentRoutes(routes) {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(recentKey) ?? '[]');
+    return Array.isArray(stored) ? routes.filter(r => stored.includes(r.href) && r.href !== '/staff/sign-in?signout')
+      .sort((a, b) => stored.indexOf(a.href) - stored.indexOf(b.href)) : [];
+  } catch { return []; }
+}
+const onRoute = r => r.href === location.pathname + location.search || r.href === location.pathname;
 try {
   if (workspace && find('main#main')) {
-    const here = { label: pageTitle(), href: location.pathname + location.search };
-    localStorage.setItem(recentKey, JSON.stringify([here, ...recents().filter(r => r.href !== here.href)].slice(0, 8)));
+    const routes = assignedRoutes();
+    const here = routes.find(r => r.href === location.pathname + location.search) ?? routes.find(onRoute);
+    const history = recentRoutes(routes).filter(r => !onRoute(r));
+    if (here) history.unshift(here);
+    sessionStorage.setItem(recentKey, JSON.stringify(history.slice(0, 6).map(r => r.href)));
   }
 } catch { /* storage unavailable */ }
 
@@ -47,55 +59,100 @@ function score(text, query) {
 const highlight = (text, marks) => [...text].map((c, i) => marks.includes(i) ? `<mark>${esc(c)}</mark>` : esc(c)).join('');
 
 // ---- What the palette can reach ----
-function items() {
-  let routes = [];
-  try { routes = JSON.parse(find('#app-commands')?.textContent ?? '[]'); } catch { routes = []; }
-  const list = routes.map(r => ({ kind: 'go', label: r.label, meta: r.group, href: r.href, group: 'Go to' }));
-  const seen = new Set(list.map(i => i.href));
+function items(routes = assignedRoutes(), recent = recentRoutes(routes)) {
+  const list = routes.filter(r => r.href !== '/staff/sign-in?signout').map(r => ({ kind: 'go', label: r.label, meta: r.group, href: r.href, group: 'Go to' }));
+  const seen = new Set();
   // Actions on this page: the page's own primary links and buttons, and the forms it offers.
   for (const el of document.querySelectorAll('main#main .page-actions a, main#main a.btn, main#main .section-head a')) {
-    const label = el.textContent.trim();
+    if (!el.getClientRects().length) continue;
+    const label = el.textContent.replace(/\s+/g, ' ').trim();
     if (!label || seen.has(el.href + label)) continue;
     seen.add(el.href + label);
     list.push({ kind: 'action', label, meta: 'This page', el, group: 'Actions' });
   }
   for (const form of document.querySelectorAll('main#main form[data-drawer-form]')) {
     const heading = form.closest('section, .section, div')?.querySelector('h2, h3')?.textContent.trim();
-    const button = form.querySelector('button[type=submit]')?.textContent.trim();
-    const field = form.querySelector('input:not([type=hidden]), select, textarea');
+    const button = form.querySelector('button[type=submit]:enabled')?.textContent.trim();
+    const field = [...form.querySelectorAll('input:not([type=hidden]), select, textarea')]
+      .find(el => !el.disabled && el.getClientRects().length);
     if (!button || !field || form.closest('tr')) continue;
     list.push({ kind: 'action', label: button + (heading && heading !== button ? ' — ' + heading : ''), meta: 'Form', focus: field, group: 'Actions' });
   }
+  // Jump within the current workspace without changing filters or navigating away.
+  for (const heading of document.querySelectorAll('main#main h2')) {
+    if (!heading.getClientRects().length) continue;
+    list.push({ kind: 'go', label: heading.textContent.trim(), meta: 'Section', group: 'On this page', run: () => {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start' });
+    } });
+  }
   // Records listed on this page (the first link of each table row).
-  for (const row of [...document.querySelectorAll('main#main .table-wrap tbody tr')].slice(0, 400)) {
+  for (const row of document.querySelectorAll('main#main .table-wrap tbody tr')) {
     const link = row.querySelector('a[href]');
-    if (!link) continue;
+    if (!link || !link.getClientRects().length) continue;
     const cells = [...row.cells].map(c => c.textContent.trim()).filter(Boolean);
     list.push({ kind: 'record', label: cells.slice(0, 3).join(' · ') || link.textContent.trim(), meta: link.matches('[data-opens-drawer]') ? 'Opens beside the list' : 'Record', el: link, group: 'On this page' });
   }
-  const routeHrefs = new Set(routes.map(r => r.href));
-  for (const r of recents()) if (r.href !== location.pathname + location.search && !routeHrefs.has(r.href)) list.push({ kind: 'recent', label: r.label, meta: r.href.split('?')[0], href: r.href, group: 'Recent' });
+  for (const r of recent.filter(r => !onRoute(r)).slice(0, 4)) {
+    list.push({ kind: 'recent', label: r.label, meta: r.group, href: r.href, group: 'Recent pages' });
+  }
   list.push({ kind: 'key', label: 'Keyboard shortcuts', meta: '?', run: () => sheet(), group: 'Help' });
   list.push({ kind: 'key', label: 'Toggle sidebar', meta: '[', run: () => document.dispatchEvent(new CustomEvent('myp:toggle-nav')), group: 'Help' });
   return list;
 }
 
+// Match a phrase first, then words in any order across the label and its module.
+function searchHit(item, query) {
+  const text = item.label + (item.kind === 'go' && item.meta !== 'Go to' ? ' ' + item.meta : '');
+  const words = query.toLowerCase().trim().split(/\s+/);
+  const phrase = words.join(' ');
+  const hay = text.toLowerCase();
+  if (!phrase || hay.includes(phrase)) {
+    const hit = score(text, phrase);
+    if (phrase && item.label.toLowerCase() === phrase) hit.score += 500;
+    return hit;
+  }
+  if (words.length > 1) {
+    const indexes = words.map(word => hay.indexOf(word));
+    if (indexes.some(index => index < 0)) return null;
+    return { score: 800 - Math.min(...indexes), marks: words.flatMap((word, i) => Array.from(word, (_, j) => indexes[i] + j)) };
+  }
+  const hit = score(text, phrase);
+  if (hit) hit.score = Math.min(600, hit.score);
+  return hit;
+}
+function searchResults(all, query, scope) {
+  const order = ['Recent pages', 'Actions', 'Go to', 'On this page', 'Help'];
+  const recent = new Set(all.filter(item => item.kind === 'recent').map(item => item.href));
+  return all.filter(item => {
+    if (item.kind === 'recent') return !query && scope === 'All';
+    if (scope === 'Pages') return !!item.href;
+    if (scope === 'Actions') return item.kind === 'action' || item.kind === 'key';
+    if (scope === 'On this page') return item.group === scope;
+    return !!query || (item.kind !== 'record' && !recent.has(item.href));
+  }).map(item => ({ item, hit: searchHit(item, query) })).filter(x => x.hit)
+    .sort((a, b) => query ? b.hit.score - a.hit.score : order.indexOf(a.item.group) - order.indexOf(b.item.group));
+}
+
 // ---- The palette dialog (a combobox with a listbox, focus trapped by the modal dialog) ----
 let palette = null;
-function openPalette(initial = '') {
+function openPalette(initial = '', all = items(), navigate = href => location.assign(href)) {
   if (palette) return;
   const returnTo = document.activeElement;
   palette = document.createElement('dialog');
-  palette.className = 'palette';
+  palette.className = 'palette staff-search';
   palette.setAttribute('aria-label', 'Search or jump to');
-  palette.innerHTML = `<div class="palette-field">${svg('search')}<input type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search pages, actions and records…" aria-label="Search pages, actions and records"><kbd>Esc</kbd></div>` +
+  const scopes = ['All', 'Pages', 'Actions', 'On this page'];
+  palette.innerHTML = `<div class="palette-field">${svg('search')}<input type="search" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search pages, actions and records…" aria-label="Search pages, actions and records"><button type="button" data-close-search aria-label="Close search">×</button></div>` +
+    `<div class="palette-tools" role="group" aria-label="Search in">${scopes.map((s,i) => `<button type="button" aria-pressed="${!i}" data-scope="${s}">${s}</button>`).join('')}<span role="status"></span></div>` +
     '<ul class="palette-list" id="palette-list" role="listbox" aria-label="Results"></ul>' +
-    '<div class="palette-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span><span><kbd>?</kbd> all shortcuts</span></div>';
+    '<div class="palette-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>';
   document.body.append(palette);
   const input = palette.querySelector('input');
   const listbox = palette.querySelector('ul');
-  const all = items();
-  let shown = [], active = 0;
+  let shown = [], active = 0, scope = 'All';
+  const count = palette.querySelector('[role=status]');
   const close = (restore = true) => {
     if (!palette) return;
     palette.close(); palette.remove(); palette = null;
@@ -107,19 +164,16 @@ function openPalette(initial = '') {
     if (item.run) item.run();
     else if (item.focus) { item.focus.scrollIntoView({ block: 'center' }); item.focus.focus(); }
     else if (item.el) item.el.click();
-    else if (item.href) location.assign(item.href);
+    else if (item.href) navigate(item.href);
   };
   const paint = () => {
     const query = input.value.trim();
-    const order = ['Actions', 'Go to', 'On this page', 'Recent', 'Help'];
-    shown = all.map(item => ({ item, hit: score(item.label + ' ' + (item.kind === 'go' ? item.meta : ''), query) }))
-      .filter(x => x.hit && (query || x.item.kind !== 'record'))
-      .sort((a, b) => query ? b.hit.score - a.hit.score : order.indexOf(a.item.group) - order.indexOf(b.item.group))
-      .slice(0, query ? 40 : 60);
-    if (!query) shown.sort((a, b) => order.indexOf(a.item.group) - order.indexOf(b.item.group));
-    active = Math.min(active, Math.max(shown.length - 1, 0));
+    shown = searchResults(all, query, scope);
+    count.textContent = shown.length + (shown.length === 1 ? ' result' : ' results');
+    active = 0;
+    listbox.scrollTop = 0;
     if (!shown.length) {
-      listbox.innerHTML = `<li class="palette-empty" role="presentation"><strong>Nothing matches “${esc(query)}”.</strong><span>Try fewer letters, or a module name such as “hundi” or “refunds”.</span></li>`;
+      listbox.innerHTML = `<li class="palette-empty" role="presentation"><strong>${query ? `No matches for “${esc(query)}”` : `No results in ${scope}`}</strong><span>${scope === 'All' ? 'Try fewer words or a module name.' : 'Choose All to search across the workspace.'}</span></li>`;
       input.removeAttribute('aria-activedescendant');
       return;
     }
@@ -132,21 +186,41 @@ function openPalette(initial = '') {
     input.setAttribute('aria-activedescendant', 'palette-' + active);
     listbox.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
   };
-  const move = delta => { if (!shown.length) return; active = (active + delta + shown.length) % shown.length; paint(); };
+  const activate = (index, scroll) => {
+    if (!shown.length || index === active) return;
+    listbox.querySelector('#palette-' + active).setAttribute('aria-selected', 'false');
+    active = index;
+    const option = listbox.querySelector('#palette-' + active);
+    option.setAttribute('aria-selected', 'true');
+    input.setAttribute('aria-activedescendant', option.id);
+    if (scroll) option.scrollIntoView({ block: 'nearest' });
+  };
+  const move = delta => { if (shown.length) activate((active + delta + shown.length) % shown.length, true); };
+  palette.querySelector('[data-close-search]').addEventListener('click', () => close());
+  const buttons = palette.querySelectorAll('[data-scope]');
+  for (const button of buttons) button.addEventListener('click', () => {
+    scope = button.dataset.scope;
+    for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+    paint();
+    input.focus();
+  });
   input.addEventListener('input', () => { active = 0; paint(); });
   input.addEventListener('keydown', event => {
+    if (event.isComposing) return;
     if (event.key === 'ArrowDown' || (event.ctrlKey && event.key === 'n')) { event.preventDefault(); move(1); }
     else if (event.key === 'ArrowUp' || (event.ctrlKey && event.key === 'p')) { event.preventDefault(); move(-1); }
     else if (event.key === 'Enter') { event.preventDefault(); choose(shown[active]?.item); }
-    else if (event.key === 'Tab') event.preventDefault();
   });
   listbox.addEventListener('mousemove', event => {
     const option = event.target instanceof Element ? event.target.closest('[role=option]') : null;
-    if (option && Number(option.dataset.index) !== active) { active = Number(option.dataset.index); paint(); }
+    if (option && (event.movementX || event.movementY)) activate(Number(option.dataset.index), false);
   });
   listbox.addEventListener('click', event => {
     const option = event.target instanceof Element ? event.target.closest('[role=option]') : null;
     if (option) choose(shown[Number(option.dataset.index)]?.item);
+  });
+  palette.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); close(); }
   });
   palette.addEventListener('cancel', event => { event.preventDefault(); close(); });
   palette.addEventListener('click', event => { if (event.target === palette) close(); });
@@ -182,8 +256,9 @@ function sheet() {
 // ---- Global keys ----
 let chord = 0;
 document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || (document.body.classList.contains('nav-open') && event.key !== '[')) return;
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-    if (palette) return;
+    if (palette) { event.preventDefault(); palette.querySelector('input').focus(); return; }
     if (document.querySelector('dialog.modal[open]')) return;
     event.preventDefault();
     openPalette();
@@ -193,7 +268,11 @@ document.addEventListener('keydown', event => {
   const key = event.key;
   if (key === '?') { event.preventDefault(); sheet(); }
   else if (key === '/') {
-    const filter = find('main#main .table-filter input') ?? find('main#main input[type=search]');
+    const filters = [...document.querySelectorAll('main#main .table-filter input')].filter(el => el.getClientRects().length);
+    const filter = filters.find(el => {
+      const box = el.getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= innerHeight;
+    }) ?? filters[0] ?? find('main#main input[type=search]');
     if (filter) { event.preventDefault(); filter.focus(); filter.select(); }
   } else if (key === '[') { event.preventDefault(); document.dispatchEvent(new CustomEvent('myp:toggle-nav')); }
   else if (key === 'g') { chord = Date.now(); }
@@ -221,9 +300,20 @@ function hintCreate() {
 
 // ---- Tables: sort and quick filter (state in the URL: ?sort=<table>.<column>.<asc|desc>&find=<table>.<text>), clickable rows ----
 const params = () => new URL(location.href).searchParams;
-function setParam(name, value) {
+function tableParam(state, name, index) {
+  const prefix = index + '.';
+  return state.getAll(name).find(value => value.startsWith(prefix))?.slice(prefix.length) ?? '';
+}
+function updateTableParam(state, name, index, value) {
+  const prefix = index + '.';
+  const others = state.getAll(name).filter(entry => !entry.startsWith(prefix));
+  state.delete(name);
+  for (const entry of others) state.append(name, entry);
+  if (value) state.append(name, prefix + value);
+}
+function saveTableParam(name, index, value) {
   const url = new URL(location.href);
-  if (value) url.searchParams.set(name, value); else url.searchParams.delete(name);
+  updateTableParam(url.searchParams, name, index, value);
   history.replaceState(history.state, '', url);
 }
 const cellValue = cell => {
@@ -233,7 +323,13 @@ const cellValue = cell => {
   const date = /^\d{4}-\d{2}-\d{2}/.test(text) ? Date.parse(text.slice(0, 19)) : NaN;
   return Number.isNaN(date) ? { n: null, t: text.toLowerCase() } : { n: date, t: text };
 };
-function enhanceTables() {
+// A single table keeps links, filters and row order intact when switching phone layouts.
+document.addEventListener('click', event => {
+  const toggle = event.target.closest?.('.record-toggle');
+  if (toggle) toggle.setAttribute('aria-pressed', String(toggle.getAttribute('aria-pressed') !== 'true'));
+});
+function enhanceTables(state = params(), save = saveTableParam) {
+  for (const toggle of document.querySelectorAll('main#main .record-toggle')) toggle.hidden = false;
   const tables = [...document.querySelectorAll('main#main .table-wrap > table')];
   tables.forEach((table, t) => {
     if (table.dataset.enhanced) return;
@@ -242,36 +338,69 @@ function enhanceTables() {
     const head = table.tHead?.rows[0];
     if (!body || !head || body.rows.length < 2 || [...body.rows].some(r => [...r.cells].some(c => c.rowSpan > 1 || c.colSpan > 1))) { clickableRows(table); return; }
     const original = [...body.rows];
-    // Sorting: header buttons (aria-sort on the header cell).
+    const wrap = table.closest('.table-wrap');
+    const caption = table.caption?.textContent.trim() || 'rows';
+    const tools = document.createElement('div');
+    tools.className = 'table-tools';
+    const picker = document.createElement('select');
+    picker.className = 'table-order';
+    picker.setAttribute('aria-label', 'Sort ' + caption);
+    picker.add(new Option('Original order', ''));
+    function applyOrder(value) {
+      const [column, dir] = value.split('.');
+      sortTable(table, original, Number(column), dir);
+      picker.value = value;
+    }
+    function changeOrder(value) {
+      applyOrder(value);
+      save('sort', t, value);
+    }
+    // Headers and the mobile picker operate on the same rows and ordering.
     [...head.cells].forEach((th, c) => {
-      if (!th.textContent.trim() || th.querySelector('button, a, input')) return;
+      const label = th.textContent.trim();
+      if (!label || th.querySelector('button, a, input')) return;
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'sort';
-      button.title = 'Sort by ' + th.textContent.trim();
+      button.title = 'Sort by ' + label;
       button.append(...th.childNodes);
       th.append(button);
+      picker.add(new Option(label + ' · Ascending', c + '.asc'));
+      picker.add(new Option(label + ' · Descending', c + '.desc'));
       button.addEventListener('click', () => {
         const dir = th.getAttribute('aria-sort') === 'ascending' ? 'desc' : th.getAttribute('aria-sort') === 'descending' ? '' : 'asc';
-        setParam('sort', dir ? `${t}.${c}.${dir}` : '');
-        sortTable(table, original, c, dir);
+        changeOrder(dir ? c + '.' + dir : '');
       });
     });
-    // Quick filter for longer tables.
     if (original.length >= 6) {
-      const tools = document.createElement('div');
-      tools.className = 'table-tools';
-      const caption = table.caption?.textContent.trim() || 'rows';
-      tools.innerHTML = `<label class="table-filter"><span class="sr-only">Filter ${esc(caption)}</span><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons.search}"/></svg><input type="search" placeholder="Filter ${esc(caption.toLowerCase())}…" autocomplete="off"><kbd aria-hidden="true">/</kbd></label><span class="table-count" aria-live="polite"></span>`;
-      table.closest('.table-wrap').before(tools);
+      tools.innerHTML = `<label class="table-filter"><span class="sr-only">Filter ${esc(caption)}</span>${svg('search')}<input type="search" placeholder="Filter ${esc(caption.toLowerCase())}…" autocomplete="off"><kbd aria-hidden="true">/</kbd></label><span class="table-count" role="status"></span><button type="button" class="clear-table-filter" hidden>Clear filter</button>`;
+      wrap.before(tools);
       const input = tools.querySelector('input');
-      input.addEventListener('input', () => { setParam('find', input.value ? `${t}.${input.value}` : ''); filterTable(table, tools, input.value); });
-      input.addEventListener('keydown', event => { if (event.key === 'Escape' && input.value) { event.preventDefault(); event.stopPropagation(); input.value = ''; input.dispatchEvent(new Event('input')); } });
-      const found = params().get('find');
-      if (found?.startsWith(t + '.')) { input.value = found.slice(String(t).length + 1); filterTable(table, tools, input.value); }
+      const clear = tools.querySelector('.clear-table-filter');
+      const reset = () => {
+        input.value = '';
+        input.dispatchEvent(new Event('input'));
+        input.focus();
+      };
+      clear.addEventListener('click', reset);
+      input.addEventListener('input', () => {
+        filterTable(table, tools, input.value);
+        save('find', t, input.value.trim() ? input.value : '');
+      });
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && input.value) { event.preventDefault(); event.stopPropagation(); reset(); }
+        if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
+      });
+      input.value = tableParam(state, 'find', t);
+      filterTable(table, tools, input.value);
     }
-    const sort = params().get('sort')?.split('.');
-    if (sort && Number(sort[0]) === t) sortTable(table, original, Number(sort[1]), sort[2]);
+    if (wrap.querySelector('.record-toggle') && picker.options.length > 1) {
+      picker.addEventListener('change', () => changeOrder(picker.value));
+      tools.append(picker);
+      if (!tools.isConnected) { tools.classList.add('order-only'); wrap.before(tools); }
+    }
+    const order = tableParam(state, 'sort', t);
+    if (order && [...picker.options].some(option => option.value === order)) applyOrder(order);
     clickableRows(table);
   });
 }
@@ -287,24 +416,29 @@ function sortTable(table, original, column, dir) {
   });
   body.append(...rows);
 }
+// Search words across separate columns; allow amounts with or without digit grouping.
+const tableText = text => text.toLowerCase().replace(/(\d),(?=\d)/g, '$1');
 function filterTable(table, tools, text) {
-  const needle = text.trim().toLowerCase();
+  const terms = tableText(text).trim().split(/\s+/).filter(Boolean);
+  const rows = table.tBodies[0].rows;
   let visible = 0;
-  for (const row of table.tBodies[0].rows) {
-    const hit = !needle || row.textContent.toLowerCase().includes(needle);
+  for (const row of rows) {
+    const content = tableText([...row.cells].map(cell => cell.textContent.trim()).join(' '));
+    const hit = terms.every(term => content.includes(term));
     row.hidden = !hit;
     if (hit) visible++;
   }
-  tools.querySelector('.table-count').textContent = needle ? `${visible} of ${table.tBodies[0].rows.length}` : '';
+  tools.querySelector('.table-count').textContent = terms.length ? `${visible} of ${rows.length} rows` : `${rows.length} rows`;
+  tools.querySelector('.clear-table-filter').hidden = !terms.length;
+  tools.querySelector('kbd').hidden = !!text;
   let empty = tools.nextElementSibling?.nextElementSibling;
   if (!empty?.matches('.empty-state[data-filter-empty]')) empty = null;
-  if (needle && !visible) {
+  if (terms.length && !visible) {
     if (!empty) {
       empty = document.createElement('div');
       empty.className = 'empty-state';
       empty.dataset.filterEmpty = '';
-      empty.innerHTML = '<p class="empty-title"></p><p class="empty">The filter hides every row. Clear it to see them all.</p><div class="empty-actions"><button type="button" class="btn-secondary">Clear filter</button></div>';
-      empty.querySelector('button').addEventListener('click', () => { const input = tools.querySelector('input'); input.value = ''; input.dispatchEvent(new Event('input')); input.focus(); });
+      empty.innerHTML = '<p class="empty-title"></p><p class="empty">Try fewer words or clear the filter to see all rows.</p>';
       table.closest('.table-wrap').after(empty);
     }
     empty.querySelector('.empty-title').textContent = `No rows match “${text.trim()}”.`;
@@ -330,7 +464,10 @@ function clickableRows(table) {
 function enhanceEmpty() {
   const create = createAction();
   const filtered = [...params().keys()].some(k => !['sort', 'find'].includes(k)) && find('main#main form.filters, main#main form[method=get]');
-  for (const empty of document.querySelectorAll('main#main p.empty')) {
+  // A page-level action may be unrelated to an individual empty table.
+  const states = document.querySelectorAll('main#main p.empty');
+  if (document.querySelectorAll('main#main .section').length > 1 || states.length > 1) return;
+  for (const empty of states) {
     if (empty.dataset.enhanced) continue;
     empty.dataset.enhanced = '1';
     if (filtered) {

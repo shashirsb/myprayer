@@ -47,7 +47,7 @@ function stage(section, message) {
     if (index === current) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
   });
   document.body.classList.toggle('choosing', section === assignment);
-  signinTitle.textContent = section === assignment ? 'Choose the role you are working in' : section === photo ? 'Photo check' : 'Staff sign-in';
+  signinTitle.textContent = section === assignment ? 'Choose your assignment' : section === photo ? 'Photo check' : 'Staff sign-in';
   status.textContent = message;
 }
 
@@ -83,13 +83,18 @@ const roleFilter = document.querySelector('[data-role-filter]');
 // choice is kept in the address (?temple=<code>) so a reload or a shared link keeps it. Presentation only: the request is unchanged.
 const templeFilter = document.querySelector('[data-role-temple]');
 const templeWrap = document.querySelector('[data-role-temple-wrap]');
-function renderRoleCards(select, roleName) {
+const workspaceFilter = document.querySelector('[data-role-workspace]');
+const clearFilters = document.querySelector('[data-role-reset]');
+const roleSelect = document.querySelector('#assignment-form select');
+function renderRoleCards(select, activeId) {
   const used = new Set(['temple-hero']);
   roleGroups.replaceChildren();
   const groups = select.querySelectorAll('optgroup').length ? [...select.querySelectorAll('optgroup')] : [select];
   const loose = [...select.children].filter(child => child.tagName === 'OPTION');
   const sets = groups.map(group => [group.label ?? '', [...group.querySelectorAll('option')]]);
   if (groups[0] !== select && loose.length) sets.push(['Other assignments', loose]);
+  workspaceFilter.replaceChildren(new Option('All workspaces', ''), ...sets.map(([label]) => new Option(label, label)));
+  workspaceFilter.closest('label').hidden = sets.length < 2;
   for (const [label, options] of sets) {
     const block = document.createElement('section');
     block.className = 'role-group';
@@ -103,7 +108,9 @@ function renderRoleCards(select, roleName) {
       const [roleLabel, ...rest] = option.textContent.split(' · ');
       const card = document.createElement('label');
       card.className = 'role-card';
-      card.dataset.filter = option.textContent.toLowerCase();
+      card.dataset.initials = roleLabel.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+      card.dataset.filter = (label + ' ' + option.textContent).toLowerCase();
+      if (option.value === activeId) card.dataset.current = 'true';
       card.dataset.temple = option.dataset.temple ?? '';
       const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'assignment-card', value: option.value, className: 'sr-only' });
       radio.addEventListener('change', () => { select.value = option.value; select.dispatchEvent(new Event('change')); });
@@ -113,6 +120,7 @@ function renderRoleCards(select, roleName) {
       const place = Object.assign(document.createElement('span'), { className: 'role-place', textContent: rest[0] ?? '' });
       const scope = Object.assign(document.createElement('span'), { className: 'role-scope', textContent: rest.slice(1).join(' · ') });
       card.append(name, place, scope);
+      if (option.value === activeId) card.append(Object.assign(document.createElement('span'), { className: 'current-role', textContent: 'Current assignment' }));
       grid.append(card);
     }
     block.append(grid);
@@ -136,26 +144,40 @@ function renderRoleCards(select, roleName) {
   const temples = new Map();
   for (const option of select.options) if (option.dataset.temple && !temples.has(option.dataset.temple)) temples.set(option.dataset.temple, option.dataset.templeName);
   templeFilter.replaceChildren(new Option('All temples', ''), ...[...temples].map(([code, name]) => new Option(name, code)));
-  templeWrap.hidden = temples.size < 2;
+  select.value = activeId || '';
+  roleGroups.classList.toggle('many-roles', cards.length > 12);
   const wanted = new URLSearchParams(location.search).get('temple') ?? '';
   templeFilter.value = temples.size > 1 && temples.has(wanted) ? wanted : '';
   roleFilter.closest('label').hidden = select.options.length < 7;
-  document.querySelector('[data-role-tools]').hidden = select.options.length < 7 && temples.size < 2;
+  document.querySelector('[data-role-tools]').hidden = select.options.length < 7 && temples.size < 2 && sets.length < 2;
   roleFilter.value = '';
   applyRoleFilters();
-  syncRoleCards(select);
 }
 function applyRoleFilters() {
   const words = roleFilter.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const temple = templeFilter.value;
+  const workspace = workspaceFilter.value;
+  templeWrap.hidden = templeFilter.options.length < 3 || (!!workspace && workspace !== 'Temple workspace');
+  const visible = [];
   roleGroups.querySelectorAll('.role-group').forEach(group => {
+    const inWorkspace = !workspace || group.getAttribute('aria-label') === workspace;
     let shown = 0;
     group.querySelectorAll('.role-card').forEach(card => {
-      const hit = (!temple || card.dataset.temple === temple) && words.every(word => card.dataset.filter.includes(word));
-      card.hidden = !hit; shown += hit ? 1 : 0;
+      const hit = inWorkspace && (!temple || card.dataset.temple === temple) && words.every(word => card.dataset.filter.includes(word));
+      const radio = card.querySelector('input');
+      card.hidden = !hit;
+      radio.disabled = !hit;
+      if (hit) { visible.push(radio.value); shown++; }
     });
     group.hidden = shown === 0;
   });
+  const total = roleSelect.options.length;
+  document.querySelector('[data-role-count]').textContent = visible.length + ' of ' + total + ' assignments';
+  document.querySelector('[data-role-empty]').hidden = visible.length > 0;
+  clearFilters.hidden = !(temple || workspace || words.length);
+  // The form posts the native select. Never leave an invisible role selected.
+  if (!visible.includes(roleSelect.value)) roleSelect.value = visible.length === 1 ? visible[0] : '';
+  syncRoleCards(roleSelect);
 }
 function syncRoleCards(select) {
   const option = select.selectedOptions[0];
@@ -164,24 +186,39 @@ function syncRoleCards(select) {
     radio.checked = !!option && radio.value === option.value;
     card.classList.toggle('selected', radio.checked);
   });
-  const group = option?.parentElement?.tagName === 'OPTGROUP' ? option.parentElement.label : '';
-  const [roleLabel, place] = (option?.textContent ?? '').split(' · ');
-  roleSelected.innerHTML = '';
-  if (option) roleSelected.append('Selected: ', Object.assign(document.createElement('strong'), { textContent: [roleLabel, place].filter(Boolean).join(' · ') }));
+  roleSelected.replaceChildren();
+  if (option) roleSelected.append(Object.assign(document.createElement('strong'), { textContent: option.textContent }));
+  else roleSelected.textContent = 'Select a visible assignment to continue.';
   const button = document.querySelector('#assignment-form button');
-  button.textContent = option ? `Open the ${group === 'Ministry oversight' ? 'Ministry' : group === 'Temple workspace' ? 'Temple' : ''} workspace as ${roleLabel}`.replace('the  workspace', 'the workspace') : 'Open workspace';
+  button.disabled = !option;
+  button.textContent = 'Open workspace';
 }
-document.querySelector('#assignment-form select').addEventListener('change', event => syncRoleCards(event.target));
+roleSelect.addEventListener('change', () => syncRoleCards(roleSelect));
 roleFilter.addEventListener('input', applyRoleFilters);
-templeFilter.addEventListener('change', () => {
+workspaceFilter.addEventListener('change', () => {
+  if (workspaceFilter.value && workspaceFilter.value !== 'Temple workspace') templeFilter.value = '';
+  updateFilters();
+});
+clearFilters.addEventListener('click', () => {
+  roleFilter.value = workspaceFilter.value = templeFilter.value = '';
+  updateFilters();
+  if (!roleFilter.closest('label').hidden) roleFilter.focus();
+  else if (!workspaceFilter.closest('label').hidden) workspaceFilter.focus();
+  else templeFilter.focus();
+});
+templeFilter.addEventListener('change', updateFilters);
+function updateFilters() {
   const url = new URL(location.href);
   if (templeFilter.value) url.searchParams.set('temple', templeFilter.value); else url.searchParams.delete('temple');
   history.replaceState(history.state, '', url.pathname + url.search.replace(/=(?=&|$)/g, '') + url.hash);
   applyRoleFilters();
-});
+}
 // Enter on a card continues, like the select did.
 roleGroups.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && event.target.matches('input[type=radio]')) { event.preventDefault(); document.querySelector('#assignment-form').requestSubmit(); }
+  if (event.key === 'Enter' && event.target.matches('input[type=radio]')) { event.preventDefault();
+    roleSelect.value = event.target.value;
+    syncRoleCards(roleSelect);
+    assignmentForm.requestSubmit(); }
 });
 
 function action(target, event, run, errorMessage) {
@@ -199,7 +236,7 @@ function action(target, event, run, errorMessage) {
     }
     finally {
       busy = false;
-      for (const button of controls) button.disabled = false;
+      for (const button of controls) button.disabled = target === assignmentForm && !roleSelect.value;
     }
   });
 }
@@ -237,7 +274,7 @@ function openWorkspace(profile, choose = false) {
     group.label = workspace === 'temple' ? 'Temple workspace' : 'Ministry oversight';
     for (const item of items) {
       const place = item.displayName && item.displayName !== item.institution ? `${item.displayName} (${item.institution})` : item.institution;
-      const label = [roleName(item.role), place, item.jurisdiction, item.station, item.shift].filter(Boolean).join(' · ');
+      const label = [roleName(item.role), place, item.jurisdiction, item.station, item.shift, item.caseId, item.workOrderId].filter(Boolean).join(' · ');
       const option = new Option(label, item.id);
       if (workspace === 'temple') Object.assign(option.dataset, { temple: item.institution, templeName: place });
       group.append(option);
@@ -248,10 +285,9 @@ function openWorkspace(profile, choose = false) {
   const native = select.closest('label');
   native.setAttribute('aria-hidden', 'true');
   select.tabIndex = -1;
-  renderRoleCards(select, roleName);
-  const count = select.options.length;
-  stage(assignment, count === 1 ? 'You hold one assignment. Check it and continue; you can switch any time from My assignment.'
-    : `You hold ${count} assignments. Pick the one you are working in; you can switch any time from My assignment.`);
+  renderRoleCards(select, profile.active?.id);
+  stage(assignment, select.options.length === 1 ? 'Check your role and location before continuing.'
+    : 'Select the role and location for this session. You can switch from My assignment.');
 }
 
 const password = document.querySelector('#password-form');
@@ -337,6 +373,8 @@ action(frame, 'click', async () => {
 }, 'Camera verification did not finish. Check camera access and start over.');
 
 action(assignmentForm, 'submit', async () => {
+  const selected = roleGroups.querySelector('.role-card:not([hidden]) input:checked:not(:disabled)');
+  if (!selected || selected.value !== roleSelect.value) { applyRoleFilters(); return; }
   openWorkspace(await request('/v1/assignment', Object.fromEntries(new FormData(assignmentForm))));
 }, 'This assignment could not be opened.');
 

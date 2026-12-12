@@ -154,6 +154,6 @@ export async function assetLifecyclePage(life: AssetLifecycle, session: string, 
   return found ? { main, drawer: found } : null;
 }
 // Public page for a scanned tag: shows nothing about the asset or the temple (no lookup is made), only how staff open it.
-export const publicTagPage = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MyPrayer asset tag</title><link rel="stylesheet" href="/staff/staff.css"></head>` +
+export const publicTagPage = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MyPrayer asset tag</title><link rel="stylesheet" href="/public/grievance.css"></head>` +
   `<body><main class="public"><h1>MyPrayer temple asset tag</h1><p data-public-tag>This tag identifies temple property. Temple staff: sign in and open Assets › Asset lifecycle › Scan a tag.</p></main></body></html>`;
 export { optional };

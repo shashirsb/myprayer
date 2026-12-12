@@ -8,7 +8,7 @@ import { ministryStoresLineageUrl, ministryStoresUrl, storesLineageUrl, storesLo
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { PurchaseRequest } from './hospitality-store.ts';
 import { form, hidden, historyList, input, ist, key, reason, select } from './hospitality-view.ts';
-import { chip, section, table } from './layout.ts';
+import { chip, countLinks, section, table } from './layout.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { balancesOf } from './stores.ts';
 
@@ -51,14 +51,20 @@ function storesPage(v: StoresView, templeName: string) {
       m.type === 'qc' ? `${e(m.qcResult ?? '')}: ${e(m.reason ?? '')}` : m.type === 'return' ? `${m.quantity} ${e(m.unit)} from ${e(m.location)}: ${e(m.reason ?? '')}`
         : m.type === 'transfer' ? `${m.quantity} ${e(m.unit)} ${e(m.location)} → ${e(m.toLocation ?? '')}` : `${e(m.location)}: book ${m.bookQty}, counted ${m.countedQty} (${(m.deltaQty ?? 0) > 0 ? '+' : ''}${m.deltaQty})${m.reason ? ' · ' + e(m.reason) : ''}`,
       `<span data-movement-status="${e(m.number)}:${m.status}">${e(m.status.replace(/_/g, ' '))}</span>`, movementAction(m)]), empty: 'None yet.' });
-  const exceptions = `<p data-stores-exceptions>${v.exceptions.unacknowledged} issues awaiting the kitchen · ${v.exceptions.short} received short · ${v.exceptions.countsPending} counts awaiting approval · ` +
-    `${v.exceptions.inTransit} transfers in transit · ${v.exceptions.qcBlocked} lots on QC hold or failed</p>`;
+  const x = v.exceptions;
+  const exceptions = '<div data-stores-exceptions>' + countLinks('Stores exceptions', [
+    [x.unacknowledged, 'issues awaiting the kitchen', 'issues'], [x.short, 'received short', 'issues'],
+    [x.countsPending, 'counts awaiting approval', 'movements'], [x.inTransit, 'transfers in transit', 'movements'],
+    [x.qcBlocked, 'lots on QC hold or failed', 'lots'],
+  ]) + '</div>';
   const lookup = `<form class="filters filters-inline" method="get" action="${storesUrl}/lineage" data-lineage-lookup><label>Trace a request, receipt, issue, supplier lot or kitchen batch <input name="ref" required maxlength="80" spellcheck="false"></label><button type="submit" class="btn-secondary">Trace</button></form>`;
   const banner = v.moduleState === 'active' ? '' : `<p class="note" data-stores-module="${e(v.moduleState)}">The prasada module is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple; stores actions that feed the kitchen are refused until the Ministry activates it.</p>`;
   return drawer({ id: 'page-title', title: 'Procurement and stores', subtitle: `${templeName} · ${v.today} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
     actions: v.can.raise ? `<a class="button" data-opens-drawer href="${newRequestUrl}" data-new-request>New purchase request</a>` : '',
-    body: banner + `<p class="note">A purchase request for one ingredient is approved or rejected by a different authorized person. The storekeeper records each delivery against an approved request with the supplier's lot; accepted quantity enters stores and is issued to the kitchen under the same lot code, where production batches consume it. Every step and every refusal is recorded.</p>` +
-      pendingNote(v.pending) + exceptions + lookup + section('Purchase requests', requests) + section('Stores lots', lots) + section('Issues to the kitchen', issues) + section('Stores movements', movements) });
+    body: banner + exceptions + lookup +
+      `<details class="note"><summary>How purchase approval and lot tracking work</summary><p>Another authorised person reviews each purchase request. The storekeeper records deliveries against approved requests. The supplier’s lot code follows accepted stock through kitchen issues and production batches. Every step and refusal is recorded.</p></details>` +
+      pendingNote(v.pending) + section('Purchase requests', requests) + section('Stores lots', lots, { id: 'lots' }) +
+      section('Issues to the kitchen', issues, { id: 'issues' }) + section('Stores movements', movements, { id: 'movements' }) });
 }
 function newRequestDrawer(v: StoresView) {
   const body = v.can.raise && v.ingredients.length ? form('/v1/stores/requests', 'request-create', hidden('requestKey', key('pr')) + select('ingredient', 'Ingredient', v.ingredients.map(i => [i.id, `${i.name} (${i.unit})`])) +
