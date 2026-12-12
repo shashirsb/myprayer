@@ -1180,7 +1180,13 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
 .view-toggle .view-option{min-height:30px!important;padding:2px 12px!important;border:0!important;border-radius:999px!important;background:transparent!important;color:var(--ink-2)!important;font-size:var(--t-xs)!important;font-weight:400!important;white-space:nowrap;box-shadow:none!important}
 .view-toggle .view-option[aria-pressed=true]{background:var(--panel)!important;color:var(--ink)!important;font-weight:700!important;box-shadow:var(--shadow-1)!important}
 .view-toggle .view-option:hover{color:var(--ink)!important}
-@media (max-width:900px){.view-toggle{display:none}}
+/* Keep both workspace choices within reach. On the narrowest phones show the destination only. */
+@media(max-width:1099px){
+  .topbar:has(.view-toggle) .topbar-workspace{display:none}
+  .topbar:has(.view-toggle) .topbar-context{flex-shrink:1}
+  .app .topbar .view-toggle .view-option[aria-pressed]{min-height:40px!important;padding-inline:8px!important}
+}
+@media(max-width:389px){.view-toggle .view-option[aria-pressed=true]{display:none}}
 .role-home{max-width:1040px}
 .role-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,340px);gap:var(--s5);align-items:center;margin-bottom:var(--s4)}
 .role-hero .role-hero-art{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--radius);mix-blend-mode:multiply}
