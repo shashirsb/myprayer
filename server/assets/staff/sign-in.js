@@ -79,6 +79,10 @@ const sketchPool = ['scene-institutions', 'scene-amenities', 'module-1', 'module
 const roleGroups = document.querySelector('[data-role-groups]');
 const roleSelected = document.querySelector('[data-role-selected]');
 const roleFilter = document.querySelector('[data-role-filter]');
+// Temple filter: narrows the cards to one temple's assignments (Ministry cards have no temple and are hidden while one is chosen). The
+// choice is kept in the address (?temple=<code>) so a reload or a shared link keeps it. Presentation only: the request is unchanged.
+const templeFilter = document.querySelector('[data-role-temple]');
+const templeWrap = document.querySelector('[data-role-temple-wrap]');
 function renderRoleCards(select, roleName) {
   const used = new Set(['temple-hero']);
   roleGroups.replaceChildren();
@@ -100,6 +104,7 @@ function renderRoleCards(select, roleName) {
       const card = document.createElement('label');
       card.className = 'role-card';
       card.dataset.filter = option.textContent.toLowerCase();
+      card.dataset.temple = option.dataset.temple ?? '';
       const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'assignment-card', value: option.value, className: 'sr-only' });
       radio.addEventListener('change', () => { select.value = option.value; select.dispatchEvent(new Event('change')); });
       card.dataset.role = option.value.split('@')[0] + ' ' + roleLabel.toLowerCase();
@@ -127,9 +132,30 @@ function renderRoleCards(select, roleName) {
     if (name) card.querySelector('input').after(Object.assign(document.createElement('img'), { className: 'role-art', src: '/staff/art/' + name, alt: '', loading: 'lazy', decoding: 'async' }));
     else card.classList.add('no-art');
   }
-  document.querySelector('[data-role-tools]').hidden = select.options.length < 7;
+  // One temple option per distinct temple, in the order the cards show them; the filter appears only when there is a choice to make.
+  const temples = new Map();
+  for (const option of select.options) if (option.dataset.temple && !temples.has(option.dataset.temple)) temples.set(option.dataset.temple, option.dataset.templeName);
+  templeFilter.replaceChildren(new Option('All temples', ''), ...[...temples].map(([code, name]) => new Option(name, code)));
+  templeWrap.hidden = temples.size < 2;
+  const wanted = new URLSearchParams(location.search).get('temple') ?? '';
+  templeFilter.value = temples.size > 1 && temples.has(wanted) ? wanted : '';
+  roleFilter.closest('label').hidden = select.options.length < 7;
+  document.querySelector('[data-role-tools]').hidden = select.options.length < 7 && temples.size < 2;
   roleFilter.value = '';
+  applyRoleFilters();
   syncRoleCards(select);
+}
+function applyRoleFilters() {
+  const words = roleFilter.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const temple = templeFilter.value;
+  roleGroups.querySelectorAll('.role-group').forEach(group => {
+    let shown = 0;
+    group.querySelectorAll('.role-card').forEach(card => {
+      const hit = (!temple || card.dataset.temple === temple) && words.every(word => card.dataset.filter.includes(word));
+      card.hidden = !hit; shown += hit ? 1 : 0;
+    });
+    group.hidden = shown === 0;
+  });
 }
 function syncRoleCards(select) {
   const option = select.selectedOptions[0];
@@ -146,13 +172,12 @@ function syncRoleCards(select) {
   button.textContent = option ? `Open the ${group === 'Ministry oversight' ? 'Ministry' : group === 'Temple workspace' ? 'Temple' : ''} workspace as ${roleLabel}`.replace('the  workspace', 'the workspace') : 'Open workspace';
 }
 document.querySelector('#assignment-form select').addEventListener('change', event => syncRoleCards(event.target));
-roleFilter.addEventListener('input', () => {
-  const words = roleFilter.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  roleGroups.querySelectorAll('.role-group').forEach(group => {
-    let shown = 0;
-    group.querySelectorAll('.role-card').forEach(card => { const hit = words.every(word => card.dataset.filter.includes(word)); card.hidden = !hit; shown += hit ? 1 : 0; });
-    group.hidden = shown === 0;
-  });
+roleFilter.addEventListener('input', applyRoleFilters);
+templeFilter.addEventListener('change', () => {
+  const url = new URL(location.href);
+  if (templeFilter.value) url.searchParams.set('temple', templeFilter.value); else url.searchParams.delete('temple');
+  history.replaceState(history.state, '', url.pathname + url.search.replace(/=(?=&|$)/g, '') + url.hash);
+  applyRoleFilters();
 });
 // Enter on a card continues, like the select did.
 roleGroups.addEventListener('keydown', event => {
@@ -213,7 +238,9 @@ function openWorkspace(profile, choose = false) {
     for (const item of items) {
       const place = item.displayName && item.displayName !== item.institution ? `${item.displayName} (${item.institution})` : item.institution;
       const label = [roleName(item.role), place, item.jurisdiction, item.station, item.shift].filter(Boolean).join(' · ');
-      group.append(new Option(label, item.id));
+      const option = new Option(label, item.id);
+      if (workspace === 'temple') Object.assign(option.dataset, { temple: item.institution, templeName: place });
+      group.append(option);
     }
     select.append(group);
   }
@@ -338,7 +365,7 @@ if (location.search === '?signout') {
 } else {
   request('/v1/session').then(profile => {
     document.querySelector('#logout').hidden = false;
-    openWorkspace(profile, location.search === '?manage');
+    openWorkspace(profile, new URLSearchParams(location.search).has('manage'));
   }).catch(() => {});
 }
 
