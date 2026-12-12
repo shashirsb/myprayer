@@ -1,3 +1,4 @@
+import { guide } from './workflow.ts';
 // Fund collection screens: donation counter page, record-donation and receipt drawers, the printable donation receipt (A4, browser print,
 // no physical printer dependency), the reconciliation page with remittance review drawers, the hundi page with box, opening and count
 // drawers, the Ministry fund oversight page and the auditor's funds lineage. Forms submit through drawer.js (JSON, server-authorized).
@@ -47,7 +48,8 @@ export function donationsPage(view: CounterView, templeName: string, guidance?: 
     rupees(r.amountMinor), e(modeLabel[r.mode]), e(r.donorDisplay), e(r.counter), receiptState(r)]);
   const totals = (title: string, list: [string, number][]) => table({ caption: title, head: [title, 'Amount'], rows: list.map(([k, v]) => [e(modeLabel[k] ?? k), rupees(v)]), numeric: [1], empty: 'None.' });
   return drawer({ id: 'page-title', title: 'Donations', subtitle: `${templeName} · ${view.businessDay} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: (guidance ?? moduleBanner(view.module.state)) + `<div class="day-tools">${filter}` +
+    body: (guidance ?? moduleBanner(view.module.state)) +
+      (actions ? guide('Record a donation', 'After receiving the payment, select Record donation. Choose the fund and enter the amount to issue a receipt.') : '') + `<div class="day-tools">${filter}` +
       `<dl class="settlement-totals" data-donation-total="${view.total}"><dt>Receipts</dt><dd>${view.counted}${view.receipts.length !== view.counted ? ` (+${view.receipts.length - view.counted} voided)` : ''}</dd><dt>Total</dt><dd><strong>${rupees(view.total)}</strong></dd></dl></div>` +
       `<p class="note">Receipts are numbered by temple and year. They have no QR code and do not grant admission. Donor details are masked. Viewing them requires a reason and is audited.</p>` +
       '<div class="paired-sections">' + section('By fund', totals('Fund', view.byFund)) + section('By payment mode', totals('Mode', view.byMode)) + '</div>' +
@@ -154,6 +156,9 @@ export function hundiPage(view: HundiOverview, templeName: string, extra = '', g
     (view.canCustody ? form('/v1/hundi/valuables/custody', 'valuable-custody', hidden('valuable', v.id) + '<label>Valuables register reference <input name="registerRef" required maxlength="64"></label>', 'Take into custody') : '') + '</li>').join('');
   return drawer({ id: 'page-title', title: 'Hundi', subtitle: templeName + ' · anonymous offering boxes', close: '/temple', back: '/temple', backLabel: 'Overview', actions,
     body: (guidance ?? moduleBanner(view.moduleState)) + extra +
+      (actions ? view.boxes.some(b => b.status !== 'retired') ?
+        guide('Count a hundi', 'Find the box by its code and check the seal. Choose Open box to begin or Open count to continue.') :
+        guide('Register your first box', 'Choose Register box and enter the location, fund and seal number.') : '') +
       countLinks('Hundi activity', [[view.boxes.filter(b => b.status !== 'retired').length, 'Active boxes', 'boxes'],
         [view.openings.filter(o => o.status === 'awaiting_witness').length, 'Awaiting witness', 'openings'],
         [view.openings.filter(o => o.status === 'finalized').length, 'Awaiting remittance', 'openings'],

@@ -1,3 +1,4 @@
+import { guide } from './workflow.ts';
 // Pre-GCP batch 4 screens. Temple procurement board (/temple/procurement): budgets, multi-line indents, quotations, priced purchase orders,
 // three-way matched invoices, simulated payment, contractor onboarding, consumables receipt and the procurement journal (M07-01, M07-03, M12-02,
 // M16-02). Tender market (/temple/tender-market): two envelopes, vendor-side bids, financial opening, reverse auctions, rate contracts,
@@ -53,7 +54,10 @@ function boardPage(v: Board, name: string) {
     link(procurementBoardUrl + '/invoices', 'Invoices and payment', 'data-open-invoices') + link(procurementBoardUrl + '/onboarding', 'Contractor onboarding', 'data-open-onboarding') +
     `<a class="button btn-secondary" href="${procurementBoardUrl}/maintenance" data-open-maintenance>Maintenance bills</a> `;
   return drawer({ id: 'page-title', title: 'Procurement', subtitle: `${name} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: `<p class="note">Indents are raised against an approved budget head; quotations or an awarded tender or rate contract price the order; an approver within their authority approves it; receipts, the supplier invoice and the order are matched line by line before finance approves and the accountant releases a simulated payment. Synthetic data only.</p>` +
+    body: (v.moduleState === 'active' && v.can.raise ? v.budgets.some(b => b.status === 'approved') ?
+      guide('Request a purchase', 'Open Indents and quotations to request items against an approved budget.', [], 0, [procurementBoardUrl + '/indents', 'Start a request']) :
+      guide('An approved budget is needed', v.can.budget ? 'Open Budgets to record a budget head for approval.' : 'Ask the budget officer to confirm the approved budget head.') : '') +
+      `<p class="note">Indents are raised against an approved budget head; quotations or an awarded tender or rate contract price the order; an approver within their authority approves it; receipts, the supplier invoice and the order are matched line by line before finance approves and the accountant releases a simulated payment. Synthetic data only.</p>` +
       module + rulesNote(v.sources) +
       `<p data-procurement-exceptions="${v.exceptions.invoiceExceptions}:${v.exceptions.payoutFailed}:${v.exceptions.ordersAwaiting}">Invoice exceptions ${v.exceptions.invoiceExceptions} · failed payouts ${v.exceptions.payoutFailed} · orders awaiting approval ${v.exceptions.ordersAwaiting}</p>` +
       section('Budget heads', table({ caption: 'Budgets', head: ['Head', 'Allotted', 'Committed', 'Spent', 'Status'], numeric: [1, 2, 3], attrs: 'data-budget-list', rows: budgets, empty: 'No budget heads yet.' })) +

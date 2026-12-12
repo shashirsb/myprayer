@@ -224,3 +224,21 @@ test('positive paths: a priest with a verified qualification joins the workforce
   const view = await w.ok(h.request('/v1/staffing/budget?id=' + b.id, g.officer.a), 200);
   assert.equal(view.budget.actuals.length, 1);
 });
+
+test('a blocked housekeeper sees the reporting contact only for the selected temple and current holder', async () => {
+  const g = await world(), { w, h } = g;
+  const unit = (await w.ok(g.post('org/units', g.officer.a, { code: 'ROOM', name: 'Rooms' }))).org;
+  const boss = (await w.ok(g.post('org/positions', g.officer.a, { parent: unit.id, code: 'LEAD', name: 'Housekeeping lead' }))).org;
+  const desk = (await w.ok(g.post('org/positions', g.officer.a, { parent: unit.id, code: 'ROOMS', name: 'Attendant', reportsTo: boss.id }))).org;
+  await w.ok(g.post('org/hold', g.officer.a, { position: boss.id, person: demoSanitationSupervisor }), 200);
+  await w.ok(g.post('org/hold', g.officer.a, { position: desk.id, person: demoCleaner }), 200);
+  await g.worker('LEAD01', 'staff', { person: demoSanitationSupervisor, position: boss.id });
+  const url = '/temple/accommodation/housekeeping';
+  const session = await h.signIn(demoCleaner, 'housekeeper@temple-a');
+  const page = await h.request(url, session);
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Contact Synthetic LEAD01 \(Housekeeping lead\) first[^]*Executive Officer/);
+  assert.doesNotMatch((await h.request(url, await h.signIn(demoCleaner, 'housekeeper@temple-b'))).text, /Synthetic LEAD01/);
+  await w.ok(g.post('org/hold', g.officer.a, { position: boss.id, person: '' }), 200);
+  assert.doesNotMatch((await h.request(url, session)).text, /Synthetic LEAD01/);
+});

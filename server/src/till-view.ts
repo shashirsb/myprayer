@@ -1,3 +1,4 @@
+import { guide } from './workflow.ts';
 // Counter cash tills page (M04-02): the tills of an IST day with float, close, receipt and variance, and the forms each person may use.
 // Every rule (who, which counter, blind counts, independence, tolerance, authority) is enforced by src/counter-tills.ts; this only renders.
 import { randomBytes } from 'node:crypto';
@@ -16,7 +17,13 @@ const statusTone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { open:
 const notes = ['500', '200', '100', '50', '20', '10', '5', '2', '1'];
 const countField = (label: string) => `<label>${label} (₹) <input name="count" inputmode="decimal" required pattern="\\d{1,7}(\\.\\d{1,2})?" autocomplete="off"></label>`;
 
-export function tillsPage(templeName: string, view: View): Panel {
+export function tillsPage(templeName: string, view: View, station?: string, contact?: string): Panel {
+  const ownTill = view.tills.find(t => t.cashier.personId === view.personId && t.counter === station && t.open);
+  const start = !station || view.day !== view.today ? '' :
+    ownTill?.status === 'open' ? guide('Your cash till is open', 'You can record cash payments at this counter.', [], 0, ['/temple/counter', 'Back to sales']) :
+    ownTill?.status === 'issued' ? guide('Count your opening cash', 'Enter what you counted below and select Accept float. The till opens when the amounts match.') :
+    guide(ownTill ? 'Check the till status' : 'Opening cash needed', (contact ? 'Contact ' + contact + ' first. ' : '') +
+      (ownTill ? 'Ask the ticketing supervisor to review the till below.' : 'Ask the ticketing supervisor to issue your opening cash for ' + station + '.'));
   const rows = view.tills.map(t => {
     const own = t.cashier.personId === view.personId;
     const actions = [
@@ -52,7 +59,7 @@ export function tillsPage(templeName: string, view: View): Panel {
   const exceptions = view.exceptions ? `<p data-till-exceptions>${view.exceptions.inReview} awaiting a finance approver · ${view.exceptions.stale} left open from earlier days · ` +
     `${view.exceptions.lateCash} with cash captured after the close · ${view.exceptions.unattributedCash} cash collections without a till</p>` : '';
   return panel({ id: 'page-title', title: 'Counter cash tills', subtitle: templeName, close: '/temple',
-    body: '<p class="note">A supervisor issues the float; the cashier counts it and the till opens only when the count matches. Cash orders need the cashier\'s open till. ' +
+    body: start + '<p class="note">A supervisor issues the float; the cashier counts it and the till opens only when the count matches. Cash orders need the cashier\'s open till. ' +
       'At the end of the shift the cashier counts and closes; another supervisor receives the cash and counts it again. A variance over the tolerance, or a count that differs, ' +
       'waits for a finance approver. Policy values are proposals until the temple approves a counter till policy (Policies page).</p>' +
       `<form class="filters" method="get" action="${tillsUrl}"><label>Day <input type="date" name="day" value="${escapeHtml(view.day)}"></label><button type="submit">Show</button></form>` +

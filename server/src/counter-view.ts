@@ -1,3 +1,4 @@
+import { guide } from './workflow.ts';
 // Counter page: open slots of the cashier's own temple with remaining places, a hold form per slot, and the temple's active holds.
 // Every rule (scope, ticket.issue, capacity, slot start, eligibility, expiry, idempotency) is enforced by slots.ts; this only renders.
 // Each hold form carries a request key minted for this page load, so a retried submission (double click, network error) returns the same
@@ -8,7 +9,7 @@ import { chip, countLinks, table } from './layout.ts';
 
 type Board = {
   slots: { slot: string; name: string; kind: string; date: string; start: string; end: string; capacity: number; remaining: number; unitAmountMinor: number; imageRequired?: boolean }[];
-  holds: { id: string; name: string; quantity: number; totalMinor: number; expiresAt: string; expired: boolean; createdBy: string; slot: { date: string; start: string; end: string }; imageRequired?: boolean }[];
+  holds: { id: string; mine?: boolean; name: string; quantity: number; totalMinor: number; expiresAt: string; expired: boolean; createdBy: string; slot: { date: string; start: string; end: string }; imageRequired?: boolean }[];
   holdSeconds: number;
 };
 const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
@@ -26,10 +27,10 @@ function holdForm(slot: Board['slots'][number]) {
     `<input type="hidden" name="slot" value="${escapeHtml(slot.slot)}"><input type="hidden" name="requestKey" value="${key()}">` +
     `<label><span class="sr-only">Places for ${escapeHtml(slot.name)} ${escapeHtml(slot.date)} ${escapeHtml(slot.start)}</span><select name="quantity">${options}</select></label>` +
     `<output data-unit-minor="${slot.unitAmountMinor}" aria-label="Total for selected quantity">${money(slot.unitAmountMinor)}</output>` +
-    `<button type="submit">Hold</button><p role="alert" data-form-error></p></form>`;
+    `<button type="submit">Reserve places</button><p role="alert" data-form-error></p></form>`;
 }
 
-export function counterPage(templeName: string, board: Board, canRelease: boolean): Panel {
+export function counterPage(templeName: string, board: Board, canRelease: boolean, tills = false, contact?: string): Panel {
   const slots = table({
     caption: 'Open slots with remaining places', attrs: 'data-counter-slots', stackActions: true,
     head: ['Date', 'Time (IST)', 'Offering', 'Price', 'Remaining', 'Hold places'], numeric: [3, 4],
@@ -52,16 +53,25 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
     empty: 'No active holds.',
   });
   const minutes = Math.round(board.holdSeconds / 60);
+  const mine = board.holds.filter(h => h.mine && !h.expired);
+  const available = board.slots.some(s => s.remaining > 0);
+  const start = available ? guide('Sell tickets', 'Choose a time and quantity, then select Reserve places. This holds the places without taking payment.',
+    ['Places', 'Payment', 'Tickets'], 0, tills ? ['/temple/counter/tills', 'Check cash till'] : undefined)
+    : guide('No places available', (contact ? 'Contact ' + contact + ' first. ' : '') + (board.slots.length ? 'All listed slots are full. Check again later or ask the executive officer about another slot.' :
+      'Ask the executive officer to add a time slot in the catalogue.'));
+  const resume = mine.length ? '<nav class="resume-sale" aria-label="Your unfinished sales"><strong>Resume a sale</strong>' +
+    mine.slice(0, 3).map(h => `<a href="/temple/counter/holds/${encodeURIComponent(h.id)}">${escapeHtml(h.name)} × ${h.quantity} · ${money(h.totalMinor)} · expires ${istTime(h.expiresAt)} IST</a>`).join('') +
+    (mine.length > 3 ? '<a href="#active-holds">See all holds</a>' : '') + '</nav>' : '';
   const summary = countLinks('Counter availability', [
     [board.slots.filter(s => s.remaining > 0).length, 'Slots with places', 'open-slots'],
     [board.slots.reduce((sum, s) => sum + s.remaining, 0), 'Places remaining', 'open-slots'],
     [board.holds.filter(h => !h.expired).length, 'Active holds', 'active-holds'],
   ]);
   return panel({ id: 'page-title', title: 'Counter', subtitle: templeName, close: '/temple', back: '/temple', backLabel: 'Overview',
-    body: '<div class="day-tools counter-tools"><form class="filters filters-inline" method="get" action="/temple/counter" data-hold-lookup role="search" aria-label="Open a hold by reference">' +
-      '<label>Hold reference <input name="hold" required maxlength="64" spellcheck="false" autocomplete="off" placeholder="Enter the hold reference"></label>' +
-      '<button type="submit">Open hold</button></form>' +
+    body: start + resume + '<div class="day-tools counter-tools"><form class="filters filters-inline" method="get" action="/temple/counter" data-hold-lookup role="search" aria-label="Open a hold by reference">' +
+      '<label>Resume by reference <input name="hold" required maxlength="64" spellcheck="false" autocomplete="off" placeholder="Enter the hold reference"></label>' +
+      '<button type="submit">Find sale</button></form>' +
       `<p>Holds last up to <strong>${minutes} ${minutes === 1 ? 'minute' : 'minutes'}</strong> and expire by the slot start. Unpaid places then return to sale.</p></div>` +
-      summary + `<h3 id="open-slots">Open slots</h3>${slots}<h3 id="active-holds">Active holds</h3>` +
+      summary + `<h3 id="open-slots">Choose a time</h3>${slots}<h3 id="active-holds">Active holds</h3>` +
       '<p class="counter-help">Open a hold to take payment, issue the receipt and print tickets.</p>' + holds });
 }

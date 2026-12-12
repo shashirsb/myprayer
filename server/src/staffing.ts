@@ -6,6 +6,7 @@
 //     shift:      draft ──► assigned to eligible workers (induction, rest, hours) ──► published ──► attendance ──► corrections within the window.
 //     payroll:    proposed by a finance officer for a past period ──► approved by another officer ──► issued (the period's attendance locks).
 //     budget:     proposed by the executive officer ──► (committee resolution above the threshold) ──► approved by another officer ──► revised.
+import { reportingContact } from './reporting-contact.ts';
 import { randomUUID } from 'node:crypto';
 import type { Operation, Place } from './fund-core.ts';
 import { entry, fingerprint, intOf, linesOf, personPattern } from './governance.ts';
@@ -134,6 +135,16 @@ export function makeStaffing(ctx: GovernanceContext) {
   }
 
   return {
+    // Only the signed-in assignment can ask for its own contact. No roster is returned.
+    async myReportingContact(session: string) {
+      const op = await operation(session, 'staffing.myReportingContact');
+      const a = op.actor.assignment;
+      if (!a || assignmentWorkspace(a.role) !== 'temple') return;
+      const org = await orgOf(a.institution);
+      if (!org.length) return;
+      const [workers, staff] = await Promise.all([store.find('staffWorkers', { institution: a.institution }, 5000), staffOf(a.institution)]);
+      return reportingContact(op.actor.personId, a, op.at, org, workers, staff);
+    },
     // ---- Organization ----
     createUnit: (session: string, body: Record<string, unknown>) => createOrg(session, body, 'unit'),
     createPosition: (session: string, body: Record<string, unknown>) => createOrg(session, body, 'position'),

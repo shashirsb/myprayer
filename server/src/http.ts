@@ -1,3 +1,4 @@
+import { orientation } from './task-guidance.ts';
 import { readFile } from 'node:fs/promises';
 import type { credentialService } from './credentials.ts';
 import type { OversightStore } from './oversight.ts';
@@ -394,7 +395,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   }
   // Module readiness milestones for the active temple assignment (src/module-milestones.ts). A failure here never breaks a page: the page then
   // shows as before, and every service still refuses transactions while its module is not active.
-  async function readinessFor(session: string, institution: string, modules: string[]) {
+  async function readinessFor(session: string, institution: string, modules: string[], includeContact = true) {
     const out = new Map<string, Readiness>();
     if (!modules.length) return out;
     try {
@@ -408,6 +409,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       const temple = registry && modules.includes('ticketing') ? await registry.settings(institution).catch(() => null) : null;
       if (temple) out.set('ticketing', ticketingReadiness(legacyStates[temple.ticketing.state] ?? temple.ticketing.state, staff));
     } catch { /* the page renders without its milestone frame */ }
+    if (includeContact && hospitality && [...out.values()].some(r => r.milestones.some(m => m.state !== 'done'))) {
+      const contact = await hospitality.staffing.myReportingContact(session).catch(() => undefined);
+      if (contact) for (const r of out.values()) r.contact = contact;
+    }
     return out;
   }
   // Audit pages render inside the shell of the auditor's own workspace.
@@ -415,12 +420,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const { active } = await access.profile(session);
     if (active?.workspace === 'ministry') {
       const m = await ministryFor(session);
-      return ministryShell(m.active, m.nav, current, main.options.title, main.page(), { drawer: side?.drawer() });
+      return ministryShell(m.active, m.nav, current, main.options.title, main.page(undefined, orientation(current, m.active)), { drawer: side?.drawer() });
     }
     const t = await templeFor(session);
     // Audit and lineage pages name the temple by its registry display name.
     main.options.subtitle = main.options.subtitle?.replace(t.active.institution, t.name);
-    return templeShell(t.active, t.caps, t.name, current, main.options.title, main.page(), { drawer: side?.drawer() });
+    return templeShell(t.active, t.caps, t.name, current, main.options.title, main.page(undefined, orientation(current, t.active)), { drawer: side?.drawer() });
   }
   // The laptop installer supplies this private file only for synthetic Lotus walkthroughs.
   async function lotusFixturePassword() {
@@ -647,9 +652,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         // Module readiness: until a module is open its pages show only its milestones (setup mode, ?setup=1, shows the page for setup work);
         // once open, one line at the top says so (?milestones=1 shows the full list).
         const gated = a ? moduleForPath(path) : null;
-        const readiness = gated ? (await readinessFor(session, active.institution, [gated])).get(gated) : undefined;
+        const readiness = gated ? (await readinessFor(session, active.institution, [gated], false)).get(gated) : undefined;
+        const contact = a && hospitality ? await hospitality.staffing.myReportingContact(session).catch(() => undefined) : undefined;
+        if (readiness) readiness.contact = contact;
         const page = (panel: Panel, drawerPanel?: Panel, scripts?: string[]) => {
-          let main = panel.page(), heading = panel.options.title;
+          const help = contact ? 'Contact ' + contact + ' first. Share the task and the message you see.' :
+            'No reporting contact is available for this assignment. Ask the temple access administrator to check your reporting line.';
+          let main = panel.page(help, orientation(current, active)), heading = panel.options.title;
           if (readiness) {
             const home = moduleHome[readiness.module] ?? path;
             if ((!readiness.open && query.get('setup') !== '1') || query.get('milestones') === '1') {
@@ -657,16 +666,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               main = milestones.page(); heading = milestones.options.title;
             } else main = readinessLine(readiness, readiness.open ? home + '?milestones=1' : home) + main;
           }
-          return html(res, templeShell(active, caps, name, current, heading, main, { drawer: drawerPanel?.drawer(), scripts }));
+          return html(res, templeShell(active, caps, name, current, heading, main, { drawer: drawerPanel?.drawer(help), scripts }));
         };
         if (!a && roleView) return html(res, templeShell(active, caps, name, current, 'My work', await templeRoleHome(session, t), view));
         if (!a) {
-          const ready = await readinessFor(session, active.institution, [...new Set(Object.values(cardModules).flat())]);
+          const ready = await readinessFor(session, active.institution, [...new Set(Object.values(cardModules).flat())], false);
           const status = Object.fromEntries(Object.entries(cardModules).map(([card, modules]) => {
             const known = modules.map(m => ready.get(m)).filter(r => !!r);
             return [card, { open: known.filter(r => r.open).length, total: known.length }];
           }));
-          return html(res, templeShell(active, caps, name, current, 'Overview', templeOverview(active, caps, name, query.get('q') ?? '', status), view));
+          return html(res, templeShell(active, caps, name, current, 'Overview', templeOverview(active, caps, name, query.get('q') ?? '', status, ready), view));
         }
         // E-ticketing pages: the services authorize first (403 without the permission), then the page needs the tariff area (404), as before.
         if (a === 'catalogue' && !e) {
@@ -710,7 +719,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const hold = query.get('hold');
           if (hold) { res.writeHead(302, { location: holdUrl(hold.trim()), 'cache-control': 'no-store' }); return res.end(); }
           // Cashiers (ticket.issue) get the counter board; other counter roles keep the hold lookup.
-          if (slots && active.permissions.includes('ticket.issue')) return page(counterPage(name, await slots.counterBoard(session), true));
+          if (slots && active.permissions.includes('ticket.issue')) return page(counterPage(name, await slots.counterBoard(session), true, caps.tills, contact));
           return page(counterPanel(name));
         }
         // Pre-GCP batch 6: devotee services pages (the services authorize and evidence each read).
@@ -722,17 +731,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         // M04-02: counter cash tills of an IST day (JSON at /v1/ticketing/tills?day=).
         if (a === 'counter' && b === 'tills' && !c) {
           if (!hospitality || !caps.tills) return notFound();
-          return page(tillsPage(name, await hospitality.tills.day(session, { day: query.get('day') })));
+          return page(tillsPage(name, await hospitality.tills.day(session, { day: query.get('day') }), active.permissions.includes('ticket.issue') ? active.station : undefined, contact));
         }
         if (a === 'counter' && b === 'holds' && c && !d) {
           if (!bookings) return notFound();
-          const { hold, order, receipt, events } = await bookings.holdView(session, decodeURIComponent(c));
+          const { hold, order, receipt, events, expired } = await bookings.holdView(session, decodeURIComponent(c));
           if (!t.groups.has('ticket')) return notFound();
           const printed = receipt && printing ? await printing.receiptPrinting(session, receipt) : null;
           const refundInfo = order && refunds ? await refunds.forOrder(session, order) : null;
           return page(holdDrawer(hold, order, receipt, events, active.permissions, bookings.simulatorEnabled,
             receipt && printed ? printingSection(receipt, printed, 'print-' + printKey().replaceAll('-', '').slice(0, 24)) : '',
-            order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : ''), undefined, ['/staff/step-up.js', '/staff/receipt-image.js']);
+            order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : '', expired, caps.tills, contact), undefined, ['/staff/step-up.js', '/staff/receipt-image.js']);
         }
         if (a === 'reprints' && !b) {
           if (!printing || !t.groups.has('ticket')) return notFound();
@@ -1028,7 +1037,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const roleView = viewRoles(req.headers.cookie).has(active.role);
         // The Classic / Role view switch is on the home page only; module pages are the same in both views.
         const view = { viewToggle: viewToggle(roleView), roleView };
-        const page = (panel: Panel, drawerPanel?: Panel) => html(res, ministryShell(active, nav, current, panel.options.title, panel.page(), { drawer: drawerPanel?.drawer() }));
+        const help = (a === 'registry' || a === 'modules') && active.role === 'registry-operator'
+          ? 'A different Ministry registry approver must review your proposal. Share its reference with the approver for your jurisdiction.'
+          : (a === 'registry' || a === 'modules') && active.role === 'registry-approver'
+            ? 'If the proposal is missing, ask the Ministry registry operator for its reference and check your jurisdiction.'
+            : 'No reporting contact is listed here. Ask your Ministry supervisor to check the assignment and jurisdiction for this task.';
+        const page = (panel: Panel, drawerPanel?: Panel) => html(res, ministryShell(active, nav, current, panel.options.title, panel.page(help, orientation(current, active)), { drawer: drawerPanel?.drawer(help) }));
         if (!a && roleView) return html(res, ministryShell(active, nav, current, 'My work', await ministryRoleHome(session, m), view));
         if (!a) return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts, nav, query.get('q') ?? ''), view));
         // Pre-GCP batch 7 Ministry pages (src/extra-http.ts; each service authorizes).

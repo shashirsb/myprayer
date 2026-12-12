@@ -60,7 +60,7 @@ const highlight = (text, marks) => [...text].map((c, i) => marks.includes(i) ? `
 
 // ---- What the palette can reach ----
 function items(routes = assignedRoutes(), recent = recentRoutes(routes)) {
-  const list = routes.filter(r => r.href !== '/staff/sign-in?signout').map(r => ({ kind: 'go', label: r.label, meta: r.group, href: r.href, group: 'Go to' }));
+  const list = routes.filter(r => r.href !== '/staff/sign-in?signout').map(r => ({ kind: 'go', keywords: r.keywords, label: r.label, meta: r.group, href: r.href, group: 'Go to' }));
   const seen = new Set();
   // Actions on this page: the page's own primary links and buttons, and the forms it offers.
   for (const el of document.querySelectorAll('main#main .page-actions a, main#main a.btn, main#main .section-head a')) {
@@ -112,6 +112,9 @@ function searchHit(item, query) {
     const hit = score(text, phrase);
     if (phrase && item.label.toLowerCase() === phrase) hit.score += 500;
     return hit;
+  }
+  if (item.keywords && words.every(word => (hay + ' ' + item.keywords).includes(word))) {
+    return { score: 850, marks: [] };
   }
   if (words.length > 1) {
     const indexes = words.map(word => hay.indexOf(word));

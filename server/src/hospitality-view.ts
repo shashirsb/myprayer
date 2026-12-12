@@ -1,3 +1,4 @@
+import { guide } from './workflow.ts';
 // Accommodation and food/prasada screens: the accommodation front-desk page (availability, arrivals, in-house, departures, rates and blocks)
 // with setup, new-booking and booking drawers; the prasada counter page (slots, coupons, counter fulfilment) with setup, issue and coupon
 // drawers; the Ministry oversight page and the auditor's lineage page. Forms submit through drawer.js (JSON, server-authorized).
@@ -81,7 +82,9 @@ export function accommodationPage(v: AccommodationView, templeName: string) {
       form('/v1/accommodation/blocks/decide', 'block-approve', hidden('block', b.id) + hidden('decision', 'approve') + reason(), 'Approve block') + form('/v1/accommodation/blocks/decide', 'block-reject', hidden('block', b.id) + hidden('decision', 'reject') + reason(), 'Reject', true))
       : b.status === 'active' && (v.can.configure || v.can.approveBlock) ? form('/v1/accommodation/blocks/release', 'block-release', hidden('block', b.id), 'Release', true) : '']);
   return drawer({ id: 'page-title', title: 'Accommodation', subtitle: `${templeName} · front desk`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: moduleBanner('Accommodation', v.module.state) + `<div class="day-tools">${filter}</div>` +
+    body: moduleBanner('Accommodation', v.module.state) +
+      (active && v.can.book ? v.grid.length ? guide('Book a room', 'Check availability for each night, then choose Book beside a room type. For an existing stay, open its booking number.') :
+        guide('No room types yet', v.can.configure ? 'Open Setup to add a facility and room type.' : 'Ask the Executive Officer to set up rooms before booking.') : '') + `<div class="day-tools">${filter}</div>` +
       countLinks('Front desk bookings', [[v.arrivals.length, 'Arrivals', 'arrivals'], [v.inHouse.length, 'In house now', 'in-house'],
         [v.departures.length, 'Departures', 'departures'], [blocks.length, 'Pending or active blocks', 'room-blocks']]) +
       `<p class="note">Rooms are held nightly until checkout. Cancellations and early departures release rooms immediately. Guest details are masked.</p>` +

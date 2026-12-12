@@ -1,3 +1,4 @@
+import { taskWords } from './workflow.ts';
 import type { TempleSummary } from './oversight.ts';
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
@@ -78,10 +79,10 @@ export function ministryOverview(a: MinistryAssignment, districts: boolean, nav:
   const destinations = new Map(links.map(link => [link.href, link]));
   const cards: Card[] = allowedModules(a).filter(m => {
     const target = destinations.get(m.href);
-    return (!nav.length || target) && matches([m.title, m.description, target?.group.label, target?.label].join(' '));
+    return (!nav.length || target) && matches([m.title, m.description, taskWords(m.href), target?.group.label, target?.label].join(' '));
   });
   const featured = new Set(cards.map(card => card.href));
-  const directory = links.filter(l => !featured.has(l.href) && matches(l.group.label + ' ' + l.label));
+  const directory = links.filter(l => !featured.has(l.href) && matches(l.group.label + ' ' + l.label + ' ' + taskWords(l.href)));
   const directoryHtml = directory.map(l => {
     const title = l.group.links ? l.group.label + ' · ' + l.label : l.label;
     return `<a href="${escapeHtml(l.href)}">${icon(l.group.icon, 18)}<span>${escapeHtml(title)}</span></a>`;

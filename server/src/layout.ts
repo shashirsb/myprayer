@@ -1,3 +1,4 @@
+import { taskWords } from './workflow.ts';
 // Shared page shell for every signed-in page (docs/design/LAYOUT.md §3): top bar, role-aware sidebar with expandable groups, page frame,
 // footer, editorial hero, illustrated cards / work tiles, and the art registry. One stylesheet family (/staff/tokens.css, /staff/app.css).
 import { escapeHtml } from './drawer.ts';
@@ -79,7 +80,7 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup) {
     `<ul class="nav-list nav-footer">${group(footer)}</ul></nav>`;
 }
 
-export type ShellContext = { workspace: 'temple' | 'ministry'; workspaceLabel: string; place: string; role: string };
+export type ShellContext = { issueTickets?: boolean; workspace: 'temple' | 'ministry'; workspaceLabel: string; place: string; role: string };
 export function identityGroup(workspace: 'temple' | 'ministry', staff = false): NavGroup {
   return { id: 'identity', label: 'Identity & Access', icon: 'identity', links: [
     { label: 'Your access', href: '/' + workspace + '/access' },
@@ -172,7 +173,7 @@ function commands(nav: NavGroup[], footer: NavGroup, context: ShellContext) {
     if (g.links) for (const l of g.links) list.push({ label: l.label, href: l.href, group: g.label, icon: g.icon });
     else if (g.href) list.push({ label: g.id === 'overview' ? context.workspaceLabel + ' overview' : g.label, href: g.href, group: 'Go to', icon: g.icon });
   }
-  return JSON.stringify(list).replaceAll('<', '\\u003c');
+  return JSON.stringify(list.map(r => ({ ...r, keywords: taskWords(r.href, context.issueTickets) }))).replaceAll('<', '\\u003c');
 }
 
 // The page frame. `main` is already-rendered content; `drawer` an optional aside rendered after it (deep link).

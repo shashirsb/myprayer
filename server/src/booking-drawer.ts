@@ -1,3 +1,4 @@
+import { guide } from './workflow.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import { qrSvg } from './qr-image.ts';
 import type { Order, PaymentEvent, Receipt } from './bookings.ts';
@@ -20,7 +21,7 @@ export function receiptSection(receipt: Receipt) {
 }
 
 // Counter view of one hold of the caller's own temple: payment order, local simulator (development only) and the issued receipt.
-export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean, printing = '', refund = '') {
+export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean, printing = '', refund = '', expired = false, tills = false, contact?: string) {
   const issue = permissions.includes('ticket.issue');
   const facts = `<dl><dt>Offering</dt><dd>${escapeHtml(hold.offering.name)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(hold.slot.date)} ${escapeHtml(hold.slot.start)}–${escapeHtml(hold.slot.end)}</dd>` +
     (hold.offering.imageRequired ? `<dt>Receipt photo</dt><dd data-photo-required-hold>Required: attach one photo after payment, before tickets are printed</dd>` : '') +
@@ -28,10 +29,23 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
     `<dt>Hold</dt><dd data-hold-status="${hold.status}">${hold.status} · expires ${escapeHtml(hold.expiresAt)}</dd>` +
     (order ? `<dt>Payment order</dt><dd data-order-status="${order.status}">${order.status}${order.reason ? ' · ' + escapeHtml(order.reason) : ''}</dd>` : '') +
     (order?.tender ? `<dt>Payment</dt><dd data-order-tender="${order.tender}">${order.tender === 'cash' ? 'Cash' : order.tender.toUpperCase()}${order.till ? ' · till ' + escapeHtml(order.till.slice(0, 8)) : ''}</dd>` : '') + '</dl>';
-  const create = !order && issue && hold.status === 'active' ? form('/v1/ticketing/orders', 'order-create', hidden('hold', hold.id) +
+  const active = hold.status === 'active' && !expired;
+  const stages = ['Places', 'Payment', 'Tickets'];
+  const help = contact ? 'Contact ' + contact + ' first. ' : '';
+  const guidance = order?.status === 'captured_unfulfilled' ? guide('Payment received without a booking', help + 'Ask finance to review this payment before starting another sale.')
+    : order?.status === 'refunding' || order?.status === 'refunded' ? guide(order.status === 'refunded' ? 'Payment refunded' : 'Refund in progress', 'Review the payment history below.')
+    : receipt ? guide('Payment received', printing ? 'Check the receipt and ticket status below.' : 'Keep the receipt number for this booking.', stages, 2,
+        printing ? ['#ticket-output', 'View tickets'] : undefined)
+    : order?.status === 'paid' ? guide('Payment received', 'Check the receipt status before taking any further payment.')
+    : !active ? guide(expired ? 'Reservation expired' : 'Reservation closed', 'Check any outstanding payment before reserving places again.', [], 0, ['/temple/counter', 'Back to counter'])
+    : !issue ? guide('Awaiting payment', 'A cashier can continue this sale using the hold reference.', stages, 1)
+    : order ? guide(order.status === 'failed' ? 'Payment failed' : 'Waiting for payment', simulator ? 'Use the simulator below to test a payment result.' : 'Check the payment result before collecting money again.', stages, 1)
+    : guide('Choose how to pay', 'Confirm the quantity and amount, then create the payment order. Cash may require an open till.', stages, 1,
+        tills ? ['/temple/counter/tills', 'Check cash till'] : undefined);
+  const create = !order && issue && active ? form('/v1/ticketing/orders', 'order-create', hidden('hold', hold.id) +
     // M04-02: how the devotee pays; cash goes into the cashier's open till (Counter cash tills).
     '<label>Payment <select name="tender"><option value="">Not recorded</option><option value="cash">Cash (into my open till)</option><option value="upi">UPI</option><option value="card">Card</option></select></label>', 'Create payment order') : '';
-  const pay = order && simulator && issue && (order.status === 'pending' || order.status === 'failed')
+  const pay = active && order && simulator && issue && (order.status === 'pending' || order.status === 'failed')
     ? '<h3>Local payment simulator (synthetic, development only)</h3>' +
       form('/v1/dev/payment-simulator', 'simulate-captured', hidden('order', order.id) + hidden('outcome', 'captured'), 'Simulate successful payment') +
       form('/v1/dev/payment-simulator', 'simulate-failed', hidden('order', order.id) + hidden('outcome', 'failed'), 'Simulate failed payment') : '';
@@ -39,5 +53,5 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
     events.map(e => `<li data-callback-outcome="${e.outcome}">${escapeHtml(e.receivedAt)} · ${escapeHtml(e.status ?? '')} · ${e.outcome}${e.reason ? ' · ' + escapeHtml(e.reason) : ''}</li>`).join('') + '</ul>' : '';
   return drawer({ id: 'booking-title', title: 'Hold ' + hold.id, subtitle: hold.offering.name, close: '/temple/counter', back: '/temple/counter', backLabel: 'Counter',
     // Two columns on a wide page: the order and its payment on the left, the receipt and printing on the right.
-    body: `<div class="split"><div>${facts + create + pay + log + refund}</div>${receipt ? `<div>${receiptSection(receipt) + printing}</div>` : ''}</div>` });
+    body: guidance + `<div class="split"><div>${facts + create + pay + log + refund}</div>${receipt ? `<div id="ticket-output">${receiptSection(receipt) + printing}</div>` : ''}</div>` });
 }

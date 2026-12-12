@@ -1,3 +1,4 @@
+import { guide } from './workflow.ts';
 // Module readiness milestones: what must happen before a module of a temple is open for work, and who acts at each step.
 //
 // Every milestone is a check the code already makes; nothing here decides or approves anything:
@@ -20,7 +21,7 @@ export type Milestone = {
   // block: the module gate (or a production gate) refuses until this is met; false: needed to work, nothing refuses on it.
   block: boolean; note?: string; href?: string; action?: string;
 };
-export type Readiness = { module: string; label: string; state: string; open: boolean; since?: string; milestones: Milestone[] };
+export type Readiness = { contact?: string; module: string; label: string; state: string; open: boolean; since?: string; milestones: Milestone[] };
 
 const e = escapeHtml;
 export const roleLabel = (role: string) => ({
@@ -118,11 +119,26 @@ export const metCount = (r: Readiness) => r.milestones.filter(m => m.state === '
 const mark = { done: '✓', waiting: '◷', todo: '○' } as const;
 const markLabel = { done: 'Done', waiting: 'In progress', todo: 'Not started' } as const;
 
+export function nextMilestone(r: Readiness) {
+  const unfinished = r.milestones.filter(m => m.state !== 'done');
+  if (r.module === 'ticketing' && r.state === 'awaiting_approval') return unfinished.find(m => m.id === 'approve');
+  if (r.module === 'ticketing' && r.state === 'configuring') return unfinished.find(m => m.id === 'setup');
+  return unfinished.find(m => m.id === 'dependencies') ?? unfinished[0];
+}
+export function handoff(r: Readiness, role: string) {
+  const step = nextMilestone(r);
+  if (!step) return '';
+  if (step.roles.includes(role)) return step.title + '. ' + step.status;
+  const contact = r.contact ? 'Contact ' + r.contact + ' first.' :
+    'Reporting contact unavailable. ' + (role === 'executive-officer' || step.roles.includes('executive-officer')
+      ? 'Follow up with the responsible role.' : 'Ask the Executive Officer to follow up.');
+  return contact + ' ' + step.title + '. Responsible role — ' + step.who + '.';
+}
 function rows(r: Readiness, viewerRole: string, setupHref: string) {
   return r.milestones.map((m, i) => {
     const mine = m.state !== 'done' && m.roles.includes(viewerRole);
     const href = m.href === '' ? (r.open ? setupHref.replace(/\?setup=1$/, '') : setupHref) : m.href;
-    const action = href && m.action && m.state !== 'done' ? `<a class="${mine ? 'button' : ''}" href="${e(href)}">${e(m.action)}</a>` : m.state === 'waiting' && !mine ? '<span class="muted">Their turn</span>' : '';
+    const action = mine && href && m.action ? `<a class="button" href="${e(href)}">${e(m.action)}</a>` : m.state === 'waiting' && !mine ? '<span class="muted">Their turn</span>' : '';
     return `<tr data-milestone="${e(m.id)}:${m.state}"${mine ? ' data-mine' : ''}><td><span class="milestone-mark" data-mark="${m.state}" aria-label="${markLabel[m.state]}">${mark[m.state]}</span>` +
       `<strong>${i + 1}. ${e(m.title)}</strong><br><small>${m.block ? 'System block' : 'Needed to work'}${m.note ? ' · ' + e(m.note) : ''}</small></td>` +
       `<td>${e(m.who)}${mine ? ' <span class="chip chip-warn">Your part</span>' : ''}</td><td data-milestone-status>${e(m.status)}</td><td class="milestone-next">${action}</td></tr>`;
@@ -132,10 +148,15 @@ function rows(r: Readiness, viewerRole: string, setupHref: string) {
 // The page a module shows until it is open (and, read only, from the "Milestones" link once it is open).
 export function milestonesPanel(r: Readiness, templeName: string, viewerRole: string, setupHref: string): Panel {
   const met = metCount(r), total = r.milestones.length;
-  const body = `<section class="milestones" data-module-milestones="${e(r.module)}:${r.open ? 'open' : 'not_open'}" aria-labelledby="milestones-title">` +
+  const next = nextMilestone(r);
+  const href = next?.href === '' ? (r.open ? setupHref.replace(/\?setup=1$/, '') : setupHref) : next?.href;
+  const mine = next?.roles.includes(viewerRole);
+  const intro = next ? guide(mine ? 'Your turn' : 'Who can help', handoff(r, viewerRole), [], 0,
+    mine && href && next.action ? [href, next.action] : undefined) : '';
+  const body = intro + `<section class="milestones" data-module-milestones="${e(r.module)}:${r.open ? 'open' : 'not_open'}" aria-labelledby="milestones-title">` +
     `<div class="milestones-head"><h3 id="milestones-title">${r.open ? 'Milestones met' : `Before ${e(r.label)} can start`}</h3><span><strong>${met} of ${total}</strong> milestones met</span></div>` +
     `<div class="milestones-bar" aria-hidden="true">${segments(r)}</div>` +
-    `<p class="note">${r.open ? 'The module is open. Setup or staff steps still open are listed below.' : 'Until the module is open, this is the only page it shows.'} Each step is a check the system already makes; development or demo values never count as a department decision.</p>` +
+    `<p class="note">${r.open ? 'The module is open. Setup or staff steps still open are listed below.' : 'You can start work once the required steps are complete.'} Each step is a check the system already makes; development or demo values never count as a department decision.</p>` +
     `<div class="milestones-wrap"><table class="milestones-table"><caption class="sr-only">Milestones</caption><thead><tr><th scope="col">Milestone</th><th scope="col">Who acts</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Next</span></th></tr></thead>` +
     `<tbody>${rows(r, viewerRole, setupHref)}</tbody></table></div></section>`;
   const status = r.open ? '<span class="chip chip-ok">Module open</span>' : `<span class="chip chip-warn">Not open yet</span>`;

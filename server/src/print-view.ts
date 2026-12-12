@@ -97,7 +97,10 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
       `<td>${t.copy === 1 ? 'Original' : `Duplicate · copy ${t.copy}`}</td><td>${action}</td></tr>`;
   }).join('');
   const photo = printing.image ? receiptImageSection(receipt, printing.image, printing.can.print, printing.originalsPrinted) : '';
-  return photo + `<section class="printing" data-printing><h3>Ticket printing</h3>${status}${place}${stepUp}${print}${duplicates}` +
+  const originals = printing.jobs.filter(j => j.kind === 'original');
+  const completed = remaining === 0 && originals.length > 0 && originals.every(j => j.status === 'printed');
+  const result = completed ? '<p class="note" data-sale-complete><strong>All original tickets printed.</strong> <a href="/temple/counter">Start another sale</a></p>' : '';
+  return result + photo + `<section class="printing" data-printing><h3>Ticket printing</h3>${status}${place}${stepUp}${print}${duplicates}` +
     (jobs ? `<h4>Print jobs</h4><ul class="print-jobs">${jobs}</ul>` : '') +
     (rows ? `<h4>Issued tickets</h4><div class="table-wrap"><table class="tickets"><caption class="sr-only">Issued tickets</caption><thead><tr><th scope="col">Ticket number</th><th scope="col">Position</th><th scope="col">Copy</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : '') + '</section>';
 }

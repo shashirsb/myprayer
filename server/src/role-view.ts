@@ -10,7 +10,7 @@ import { escapeHtml } from './drawer.ts';
 import type { EvidenceEvent } from './evidence.ts';
 import { icon } from './layout.ts';
 import type { NavGroup } from './layout.ts';
-import { moduleHome, readinessLine } from './module-milestones.ts';
+import { handoff, nextMilestone, moduleHome, readinessLine } from './module-milestones.ts';
 import type { Readiness } from './module-milestones.ts';
 
 export const viewCookie = '__Host-myp_view';
@@ -213,7 +213,7 @@ export function roleHome(h: RoleHome) {
 // Module readiness in the role view (src/module-milestones.ts). A module that is not open shows its milestones as the thread's steps: steps
 // this role takes are "waiting on you", steps of other roles are named by role. An open module keeps its thread and gets the one-line status.
 export const threadModule: Record<string, string> = {
-  accommodation: 'accommodation', prasada: 'prasada', rituals: 'rituals', governance: 'governance', staffing: 'governance', oversight: 'oversight', tenders: 'tenders',
+  counter: 'ticketing', gate: 'ticketing', accommodation: 'accommodation', prasada: 'prasada', rituals: 'rituals', governance: 'governance', staffing: 'governance', oversight: 'oversight', tenders: 'tenders',
   heritage: 'heritage', festivals: 'festivals', amenities: 'amenities', sanitation: 'sanitation', estate: 'estate', grievances: 'grievances', funds: 'funds', eticketing: 'ticketing',
 };
 export function withReadiness(threads: Thread[], readiness: Map<string, Readiness>, role: string) {
@@ -221,8 +221,9 @@ export function withReadiness(threads: Thread[], readiness: Map<string, Readines
     const r = readiness.get(threadModule[t.id] ?? '');
     if (!r) return t;
     if (r.open) return { ...t, line: readinessLine(r, (moduleHome[r.module] ?? t.href) + '?milestones=1') };
-    const steps: Step[] = r.milestones.map(m => ({ state: m.state === 'done' ? 'done' : m.roles.includes(role) ? 'waiting' : 'others',
-      title: m.title, detail: `${m.roles.includes(role) && m.state !== 'done' ? 'Your part' : m.who} · ${m.status}`, href: m.href || undefined,
+    const next = nextMilestone(r);
+    const steps: Step[] = r.milestones.map(m => ({ state: m.state === 'done' ? 'done' : m === next && m.roles.includes(role) ? 'waiting' : 'others',
+      title: m.title, detail: m === next ? handoff(r, role) : `${m.roles.includes(role) && m.state !== 'done' ? 'Your part' : m.who} · ${m.status}`, href: m.roles.includes(role) ? m.href || undefined : undefined,
       badges: m.block ? [] : ['Needed to work'] }));
     return { ...t, steps, milestones: true, summary: '' };
   });

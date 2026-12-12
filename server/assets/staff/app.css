@@ -621,6 +621,18 @@ main#main a[aria-busy=true]{cursor:progress;opacity:.7}
 .app .hero{background:white}
 .app .overview-module,.app .card{border-color:var(--line);border-radius:var(--radius)}
 .app .overview-module strong,.app .card-title{font-size:16px;font-weight:600}
+/* Keep the next action in the normal reading and keyboard order. */
+.app .work-help{margin:0 0 12px;font-size:14px;color:var(--ink-2)}
+.app .work-help summary{cursor:pointer;width:fit-content;font-weight:600}
+.app .work-help p{max-width:72ch;margin:5px 0}
+.app .work-guide,.app .resume-sale{display:flex;align-items:center;flex-wrap:wrap;gap:10px 22px;padding:16px 18px;margin:0 0 16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);overflow-wrap:anywhere}
+.app .work-guide>div{flex:1 1 25rem}
+.app .work-guide strong{font-size:17px}
+.app .work-guide p,.app .overview-actions small{display:block;margin:4px 0 0;color:var(--ink-2);font-size:14px;line-height:1.5;font-weight:400}
+.app .work-guide ol{display:flex;gap:8px 16px;flex-wrap:wrap;padding:0;margin:0 0 10px;list-style:none;font-size:13px;color:var(--ink-2)}
+.app .work-guide [aria-current]{font-weight:700;color:var(--ink);border-bottom:2px solid}
+.app :is(.work-guide,.resume-sale) a{font-weight:600;font-size:14px;text-underline-offset:3px}
+.app #ticket-output{scroll-margin-top:calc(var(--header) + 16px)}
 .app .overview-actions{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px}
 .app .page-body>:is(form:not(.inline-form),section,dl,.links,.filters),
 .app .split>div,.signin:not(.choosing) .signin-panel>div{
@@ -1295,3 +1307,10 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
 .card-state .module-tick{width:14px;height:14px;font-size:9px}
 .milestones-wrap{overflow-x:auto}
 .milestones-table{min-width:720px}
+
+/* Task hints sit next to the work. The module's own progress display takes priority. */
+.app .task-intro,.app .task-tip{font-size:14px;line-height:1.5;color:var(--ink-2);margin:0 0 10px;max-width:76ch;overflow-wrap:anywhere}
+.app .task-tip{border-inline-start:2px solid var(--line-strong);padding-inline-start:12px}
+.app .task-tip button{font-size:13px;min-height:32px;padding:4px 10px;margin-inline-start:6px}
+.app .overview-actions details[open]>div{display:grid;gap:8px;padding-block:8px}
+@media print{.work-help,.task-tip,.task-intro{display:none!important}}
