@@ -229,7 +229,9 @@ function requireLocal(env: Record<string, string | undefined>) {
 // The demo's synthetic people and fixtures, shared by the in-memory demo and the local Docker stack (dev/local-stack.ts).
 export function demoPersonas(env: Record<string, string | undefined>, clock: () => Date = () => new Date()) {
   const now = clock().getTime();
-  const assignmentFor = (role: string, place: Parameters<typeof rosterAssignment>[1]) => rosterAssignment(role, place, now);
+  // A temple summary carries its own id. Pass only scope fields so a spread cannot overwrite the role assignment id.
+  const assignmentFor = (role: string, { institution, jurisdiction }: Parameters<typeof rosterAssignment>[1]) =>
+    rosterAssignment(role, { institution, ...(jurisdiction ? { jurisdiction } : {}) }, now);
   const account: Account = { id: 'demo-account', personId: demoPerson, enabled: true, developmentTester: true, enrollment: 'demo-enrollment', assignments: syntheticRoster(env) ? buildRoster(now).superUser.assignments : demoAssignments(now) };
   const approvalPlaces = syntheticRoster(env) ? temples.slice(0, 2) : demoTemples.slice(0, 2);
   const approver: Account = {
