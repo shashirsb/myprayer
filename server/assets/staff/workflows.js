@@ -1,0 +1,290 @@
+// A stage can have alternative actions. Their availability always comes from
+// the rendered record. The note explains what to check before acting.
+export function registerWorkflows(path) {
+  path('Service point', 'Check the location, opening hours and capacity before changing availability.',
+    ['Register','amenity-point-create'], ['Update details','amenity-point-update'], ['Set availability','amenity-point-status']);
+  path('Pilgrim visit', 'Match the pass to the visitor. If the pass is missing, check the replacement decision before exit.',
+    ['Entry','amenity-visit-enter'], ['Lost pass if needed','amenity-lost-pass'], ['Review claim','amenity-lost-pass-decide'], ['Exit','amenity-visit-exit']);
+  path('Lost claim token', 'Match the custody record and proof of ownership. A claim alone does not authorise release.',
+    ['Record claim','amenity-lost-claim'], ['Verify claim','amenity-lost-decide'], ['Check release status']);
+  path('Custody handover', 'Compare the recorded inventory with the items present. Report a mismatch before accepting custody.',
+    ['Take custody','amenity-take-custody'], ['Offer handover','amenity-handover amenity-handover-cancel'], ['Accept or take over','amenity-handover-accept amenity-takeover'], ['Resolve disputes','amenity-handover-resolve']);
+  path('Unclaimed item', 'Check the retention period and claim history before requesting disposal.',
+    ['Propose disposal','amenity-disposal-propose'], ['Review disposal','amenity-disposal-decide']);
+  path('Tonsure', 'Check the assigned barbers and available time. Match the token before recording completion.',
+    ['Roster','amenity-barbers'], ['Booking or walk-in','amenity-tonsure-book amenity-tonsure-walkin amenity-tonsure-cancel'], ['Check in','amenity-tonsure-checkin'], ['Complete','amenity-tonsure-complete']);
+  path('Service fees', 'Check the service point, price and effective date. Only approved fees can be used.',
+    ['Propose','amenity-fee-propose'], ['Review','amenity-fee-decide']);
+  path('Pilgrim service setup', 'Check the service and station. Withdraw a pending proposal if its details are wrong.',
+    ['Proposal','amenity-service-propose amenity-service-withdraw'], ['Decision','amenity-service-decide']);
+  path('Transport route', 'Check stops, timings and capacity before publishing a route.',
+    ['Draft','amenity-route-draft'], ['Publish','amenity-route-publish'], ['Withdraw if needed','amenity-route-withdraw']);
+  path('Asset maintenance', 'Check the due date and existing work orders before generating maintenance work.',
+    ['Set schedule','schedule-create'], ['Generate orders','schedules-generate']);
+  path('Spare parts', 'Match the part code, stock location and quantity to the maintenance record.',
+    ['Register part','spare-register'], ['Record movement','spare-move']);
+  path('Asset value', 'Check the valuation date and supporting document. Use the completed financial year for depreciation.',
+    ['Record valuation','valuation-record'], ['Review value','valuation-decide'], ['Record depreciation','depreciation-run']);
+  path('Asset evidence', 'Check retention requirements. Keep evidence on hold while a review is open.',
+    ['Protect evidence','evidence-hold'], ['Review retention','evidence-sweep']);
+  path('Asset tag', 'Match the tag to the asset register before changing or retiring it.',
+    ['Issue','tag-issue'], ['Verify by scan','tag-scan'], ['Retire','tag-retire']);
+  path('Asset disposal', 'Check ownership, value and disposal authority before recording a decision.',
+    ['Propose','disposal-propose'], ['Review','disposal-decide']);
+  path('Asset transfer', 'Confirm the destination and check the physical asset before acknowledging receipt.',
+    ['Propose','transfer-propose'], ['Review','transfer-decide'], ['Receive','/v1/assets/transfers/receive']);
+  path('Assisted review', 'Compare the suggestion with the original record. Choose the outcome yourself.',
+    ['Check case or duplicates','assist-triage assist-duplicates'], ['Review suggestion','assist-accept assist-override assist-dismiss']);
+  path('Ticket sale', 'Check the slot and quantity. Confirm the payment result before printing. Never collect twice.',
+    ['Reserve','hold-create'], ['Payment','order-create simulate-captured simulate-failed'], ['Print paid tickets','ticket-print print-retry']);
+  path('Gate enrolment', 'Check the gate and device identity. Cancelling a code and revoking an enrolled device have different effects.',
+    ['Unused code','gate-code-cancel'], ['Enrolled device','gate-device-revoke']);
+  path('Device availability', 'Confirm the counter and affected printer before changing status.',
+    ['Disable if needed','counter-disable printer-disable'], ['Restore service','counter-enable printer-enable']);
+  path('Offering revision', 'Compare the change with the published offering and affected bookings.',
+    ['Request review','rereview-request'], ['Submit revision','/v1/catalogue/revisions/propose'], ['Decide','revision-decide']);
+  path('Property auction', 'Confirm the property, reserve and bidding period. Check the award decision before preparing a lease.',
+    ['Open','auction-open'], ['Record bids','/v1/estate/auctions/bids'], ['Award or cancel','auction-approve auction-reject /v1/estate/auctions/close']);
+  path('Encroachment', 'Match the survey reference and evidence to the property. Record the outcome of the notice.',
+    ['Report','encroachment-report'], ['Issue notice','encroachment-notice'], ['Resolve','encroachment-resolve']);
+  path('Lease deposit', 'Check the signed deed, amount due and previous receipts before recording or refunding a deposit.',
+    ['Record deed','deed-record'], ['Demand','deposit-demand'], ['Collect','deposit-receive'], ['Refund if due','deposit-refund']);
+  path('Lease renewal', 'Compare the proposed dates with the current lease and check for outstanding dues.',
+    ['Propose','renewal-propose'], ['Review','renewal-approve renewal-reject']);
+  path('Rent revision', 'Check the effective date and compare the new rent with the current amount.',
+    ['Propose','revision-propose'], ['Review','revision-approve revision-reject']);
+  path('Lease closure', 'Check outstanding rent and deposit obligations before closing the lease.',
+    ['Request','closure-request'], ['Review','closure-approve closure-reject']);
+  path('Property notice', 'Check the recipient and property reference. Record actual delivery or return against the notice.',
+    ['Issue','notice-issue'], ['Dispatch','notice-dispatch'], ['Delivery outcome','notice-ack notice-returned'], ['Link case if needed','case-link']);
+  path('Property accounts', 'Match the charge and payment reference. Check the bank statement before exporting the journal.',
+    ['Pay charge','charge-pay'], ['Print receipt','receipt-print'], ['Import statement','statement-import'], ['Clear entry','/v1/estate/bank/clear'], ['Export','estate-export']);
+  path('Festival announcements', 'Check consent, audience and the approved wording before broadcasting.',
+    ['Consent','festival-consent'], ['Announcement','festival-pa'], ['Review','festival-pa-decide'], ['Broadcast','festival-broadcast']);
+  path('Festival counter', 'Check approved prices and the original sale. A void needs its own decision.',
+    ['Prices','festival-prices'], ['Review','festival-prices-decide'], ['Sale','festival-sale'], ['Void if needed','festival-void'], ['Void decision','festival-void-decide'], ['Accept close','festival-close-accept']);
+  path('Festival calendar', 'Check overlapping events and dates before confirming the calendar.',
+    ['Scan','festival-calendar-scan'], ['Resolve conflicts','festival-calendar-resolve'], ['Confirm','festival-calendar-confirm']);
+  path('Festival planning', 'Check forecast inputs and the source of each feed before relying on crowd estimates.',
+    ['Manage feed','festival-feed-revoke /v1/festival/feeds'], ['Forecast','festival-forecast']);
+  path('Festival referral', 'Check the incident reference and delivery status before retrying a referral.',
+    ['Refer','festival-referral'], ['Delivery','festival-referral-retry festival-referral-sim'], ['Acknowledge','festival-referral-ack'], ['Outcome','festival-referral-outcome']);
+  path('Festival changes', 'Check affected staff and services before changing a plan or cancelling it.',
+    ['Amend plan','/v1/festival/plans/amend festival-remove'], ['Cancel if needed','festival-cancel']);
+  path('Festival staffing', 'Check the zone, shift and roster before marking a worker present.',
+    ['Create shift','festival-shift-create festival-shift-cancel'], ['Assign staff','festival-assign festival-unassign'], ['Attendance','festival-attend']);
+  path('Crowd control', 'Check the current zone count and queue conditions. Escalate incidents that need additional help.',
+    ['Count','festival-count'], ['Queue action','festival-queue-action'], ['Escalate if needed','festival-incident-escalate']);
+  path('Festival notice', 'Check the audience and dates before publishing the final text.',
+    ['Draft','festival-notice-draft'], ['Publish','festival-notice-publish']);
+  path('Festival sanitation', 'Identify the location and deadline. Link the cleaning round to the original request.',
+    ['Request','festival-sanitation-request festival-sanitation-cancel'], ['Link round','festival-sanitation-link']);
+  path('Festival operations', 'Check the festival, location and operating time against the approved plan.',
+    ['Temporary counters','festival-counter'], ['Transport departures','festival-departure']);
+  path('Procession', 'Confirm the route and actual start or finish time before updating the procession.',
+    ['Start or cancel','festival-procession-start festival-procession-cancel'], ['Complete','festival-procession-complete']);
+  path('Festival review', 'Compare the plan with what happened. Attach findings and track each follow-up to completion.',
+    ['Draft','festival-review-save'], ['Submit','festival-review-submit'], ['Review','festival-review-decide'], ['Close finding','festival-finding-done']);
+  path('Hundi register', 'Confirm the box code, seal and location before changing the register.',
+    ['Register box','box-register'], ['Update box','box-update']);
+  path('Count discrepancy', 'Compare the original count, witness record and reason before accepting a variance or requesting a recount.',
+    ['Review or recount','exception-accept exception-recount'], ['Record authorised adjustment','hundi-adjustment']);
+  path('Donation certificate', 'Match the original receipt and donor details. Check whether a certificate already exists.',
+    ['Request','certificate-request'], ['Issue or decline','certificate-issue certificate-decline'], ['Revoke if needed','certificate-revoke']);
+  path('Valuable transfer', 'Check the item number, new custodian and physical condition before accepting a transfer.',
+    ['Offer transfer','valuable-transfer'], ['Accept or decline','valuable-accept valuable-decline']);
+  path('Valuable disposal', 'Check custody, valuation and disposal authority before deciding.',
+    ['Propose','valuable-disposal'], ['Review','valuable-disposal-approve valuable-disposal-reject']);
+  path('Fund alerts', 'Read the exception and identify the affected collection. Acknowledgement records receipt only.',
+    ['Review alert','alert-acknowledge'], ['Investigate collection']);
+  path('Budget reconciliation', 'Check the account mapping and period. Compare recorded actuals with the reporting total.',
+    ['Map accounts','actual-map'], ['Collect actuals','actual-collect'], ['Reconcile','mart-reconcile']);
+  path('Payroll exception', 'Check the receiver response and original payroll reference before resolving a mismatch.',
+    ['Resolve exception','payroll-resolve'], ['Check delivery']);
+  path('Committee meeting', 'Check the meeting date and attendees. Compare the minutes with the decisions before signing.',
+    ['Schedule','governance-meeting-new'], ['Record meeting','governance-meeting-hold'], ['Minutes','governance-meeting-minutes'], ['Sign','governance-meeting-sign']);
+  path('Governance follow-up', 'Check the owner and due date. Record what was completed and keep the supporting reference.',
+    ['Assign','governance-followup-new'], ['Complete','governance-followup-done']);
+  path('Inspection findings', 'Check the inspection reference, supporting evidence and response deadline.',
+    ['Inspection','governance-inspection-new'], ['Finding','governance-finding-new'], ['Respond','governance-finding-respond'], ['Review closure','governance-finding-close']);
+  path('Direction compliance', 'Match the evidence to the direction and its deadline before verifying compliance.',
+    ['Report','governance-direction-report'], ['Verify','governance-direction-verify']);
+  path('Court order', 'Match the court reference and latest order. Check the next hearing date after changes.',
+    ['Record order','governance-order-new'], ['Update order','governance-order-change'], ['Hearing','governance-order-hearing']);
+  path('Organisation structure', 'Check the parent unit, reporting position and current holder before assigning a post.',
+    ['Create unit','staffing-unit-new'], ['Create position','staffing-position-new'], ['Assign holder','staffing-hold']);
+  path('Delegation', 'Check the person, scope and dates. Authority starts only once the delegation is active.',
+    ['Propose','staffing-delegation-new'], ['Review','staffing-delegation-decide'], ['Activate','staffing-delegation-activate'], ['Revoke if needed','staffing-delegation-revoke']);
+  path('Worker induction', 'Check the worker and assignment. Record induction before scheduling restricted duties.',
+    ['Register','staffing-worker-new'], ['Induct','staffing-induct'], ['Update status','staffing-worker-status']);
+  path('Lost property', 'Compare descriptions and identifying details before releasing an item. Keep the claimant reference.',
+    ['Report','found-record lost-record'], ['Match','lost-match'], ['Review claim','found-claim'], ['Release or dispose','found-release found-dispose']);
+  path('Support restriction', 'Check the case evidence, proposed duration and previous decisions before restricting access.',
+    ['Request','case-block'], ['Review','/v1/grievances/support/blocks/decide'], ['Lift restriction','block-lift']);
+  path('Service recovery', 'Review the complaint history and confirm the promised remedy with the caller.',
+    ['Appeal','case-appeal'], ['Record remedy','case-recovery'], ['Verify remedy','case-recovery-verify'], ['Close callback','callback-close']);
+  path('Heritage inspection', 'Match each item to its register entry. Record discrepancies before submitting for a second signature.',
+    ['Start','heritage-inspection-start'], ['Check items','heritage-inspection-line'], ['Submit','heritage-inspection-submit'], ['Countersign','heritage-inspection-countersign']);
+  path('Heritage discrepancy', 'Compare the inspection record with the custodian response and supporting evidence.',
+    ['Respond','heritage-discrepancy-respond'], ['Decision','heritage-discrepancy-decide']);
+  path('Heritage insurance', 'Check the latest valuation, coverage limit and expiry. Confirm binding before relying on cover.',
+    ['Propose','heritage-coverage-propose'], ['Decision','heritage-coverage-decide'], ['Bind policy','heritage-coverage-bind'], ['Renew','heritage-coverage-renew']);
+  path('Heritage incident', 'Match the affected item and incident reference. Check outstanding claims before closure.',
+    ['Report','heritage-incident-report'], ['Document','heritage-incident-note'], ['Claim if needed','heritage-incident-claim'], ['Claim decision','heritage-claim-decide'], ['Recovery or repair','heritage-incident-recover heritage-incident-repair'], ['Close','heritage-incident-close']);
+  path('Heritage archive', 'Confirm the archive period, evidence reference and reason before restoring records.',
+    ['Seal','archive-seal'], ['Restore if needed','archive-restore']);
+  path('Heritage import', 'Review rejected entries and duplicates before applying the register changes.',
+    ['Upload','/v1/heritage/imports'], ['Review','import-review'], ['Apply','import-apply']);
+  path('Room maintenance', 'Identify the room and fault. Check repair and inspection status before offering the room again.',
+    ['Report fault','room-fault'], ['Take out of service','room-oos'], ['Return after repair','room-return']);
+  path('Kitchen stock', 'Check the ingredient, unit, batch and expiry. Record discarded stock against its original lot.',
+    ['Ingredient','ingredient-create'], ['Receive lot','lot-receive'], ['Discard if needed','lot-discard']);
+  path('Hospitality accounts', 'Check payment references and the accounting period. Resolve differences before exporting.',
+    ['Deposit','deposit-record'], ['Settlement','settlement-record'], ['Resolve exceptions','exception-resolve'], ['Export','accounts-export']);
+  path('Account mapping', 'Compare the proposed account codes with the approved chart of accounts.',
+    ['Propose','map-propose'], ['Review','map-approve map-reject']);
+  path('Test payment', 'Use the simulator only for test orders. Check the order status after selecting a result.',
+    ['Simulate outcome','payment-simulate-success payment-simulate-fail'], ['Check payment status']);
+  path('Printed slip', 'Check the booking or coupon and the previous print result before retrying.',
+    ['Print','slip-print'], ['Retry if failed','slip-retry']);
+  path('Guest identity', 'Check the booking and guest. Only reveal protected details when required for the stay.',
+    ['Capture','guest-id-capture'], ['Authorised lookup','guest-id-reveal /v1/accommodation/guest-documents/view']);
+  path('Room block', 'Check the room type, dates and existing reservations. Verify the updated availability after release.',
+    ['Request','block-request'], ['Decision','/v1/accommodation/blocks/decide'], ['Release','block-release']);
+  path('Meal availability', 'Check the offering, rate, service time and portions before issuing coupons.',
+    ['Offering','offering-create'], ['Service slot','/v1/prasada/slots'], ['Stock','slot-stock']);
+  path('Officer succession', 'Check the outgoing and incoming officers and outstanding responsibilities before transfer.',
+    ['Propose','succession-propose'], ['Review','succession-decide'], ['Apply','succession-apply']);
+  path('Hall setup', 'Check the hall, capacity and approved tariff before accepting programme bookings.',
+    ['Propose hall','hall-propose'], ['Review','hall-approve hall-reject'], ['Tariff','hall-tariff']);
+  path('Programme changes', 'Check the original dates, cancellation terms and payment record before issuing a refund.',
+    ['Reschedule or cancel','programme-reschedule programme-cancel'], ['Refund if due','programme-refund']);
+  path('Course certificate', 'Confirm enrolment and attendance before approving a certificate.',
+    ['Propose','certificate-propose'], ['Decision','certificate-approve certificate-reject']);
+  path('Animal register', 'Match the animal tag and event date. Check the recorded event before confirming it.',
+    ['Register','animal-register'], ['Record event','animal-event'], ['Verify','animal-confirm animal-reject']);
+  path('Goshala records', 'Check the animal or shed, reporting date and quantity against the daily register.',
+    ['Sponsorship','sponsorship-record'], ['Feed','feed-log'], ['Produce','produce-log']);
+  path('Scholarship scheme', 'Check eligibility, budget and application dates before opening or closing a scheme.',
+    ['Propose','scheme-propose'], ['Decision','scheme-approve scheme-reject'], ['Close','scheme-close']);
+  path('Affiliate listing', 'Check the organisation and destination link before retaining a public listing.',
+    ['Register or update','affiliate-create affiliate-update'], ['Check link','affiliate-check'], ['Review','affiliate-review'], ['Withdraw','affiliate-withdraw']);
+  path('Public card', 'Verify the public title and linked service. Check what visitors will see before publishing.',
+    ['Draft','card-draft'], ['Publish','card-publish'], ['Withdraw','card-withdraw']);
+  path('Evidence pack', 'Check the period and authorised scope. Use the current approved version for disclosure.',
+    ['Prepare','pack-prepare'], ['Review','pack-decide'], ['Replace if needed','pack-supersede']);
+  path('Evidence disclosure', 'Verify the recipient, approved evidence and limits on disclosure.',
+    ['Prepare','disclosure-prepare'], ['Review','disclosure-decide'], ['Withdraw','disclosure-withdraw']);
+  path('Oversight escalation', 'Check the current owner and deadline. Escalate only after checking the latest response.',
+    ['Check deadlines','oversight-scan'], ['Escalate','oversight-escalate']);
+  path('Vendor onboarding', 'Match the supplier and supporting documents to the vendor register before review.',
+    ['Record','onboarding-record'], ['Decision','onboarding-decide']);
+  path('Maintenance bill', 'Compare the completed work with the bill. Review any rework before releasing payment.',
+    ['Submit','maint-bill-submit'], ['Verify','maint-bill-verify'], ['Decision','maint-bill-decide'], ['Release if approved','maint-bill-release']);
+  path('Maintenance rework', 'Describe the defect and check the rectification evidence before acceptance.',
+    ['Raise','maint-rework-raise'], ['Rectify','/v1/maintenance/reworks/rectify'], ['Accept','/v1/maintenance/reworks/accept']);
+  path('Sealed bids', 'Check the tender number, bidder and submission deadline. Only open the authorised envelope.',
+    ['Envelopes','tender-envelopes'], ['Bid','vendor-bid /v1/tenders/bids /v1/tenders/bids/withdraw'], ['Financial opening','tender-open-financial']);
+  path('Tender clarification', 'Match the question to the tender and check the publication deadline.',
+    ['Ask','clarification-ask'], ['Answer','/v1/tenders/clarifications/answer']);
+  path('Reverse auction', 'Confirm the tender, eligible bidders and bidding window before recording results.',
+    ['Open','auction-start'], ['Bid','auction-bid'], ['Close','auction-close']);
+  path('Tender challenge', 'Check the disputed decision and supporting evidence before deciding the challenge.',
+    ['File','challenge-file'], ['Decision','/v1/tenders/challenges/decide']);
+  path('Tender security', 'Verify the deposit, bidder and applicable terms before releasing or forfeiting security.',
+    ['Bid deposit','emd-release emd-forfeit'], ['Performance security','performance-security'], ['Release','performance-release']);
+  path('Rate contract', 'Check approved rates, validity and quantities before placing an order.',
+    ['Create','rate-contract-create'], ['Execute','rate-contract-execute']);
+  path('Concession', 'Check the concession period, eligible bids and award terms.',
+    ['Create','concession-create'], ['Bid','concession-bid'], ['Award','concession-award']);
+  path('Ritual statement', 'Compare services and amounts with the period covered. Release only after review.',
+    ['Prepare','statement-prepare'], ['Decision','statement-decide'], ['Release','statement-release']);
+  path('Ritual restrictions', 'Check affected services and bookings before applying or lifting a restriction.',
+    ['Declare','window-declare blackout-declare'], ['Lift','window-lift /v1/rituals/blackouts/lift']);
+  path('Endowed service', 'Match the endowment to the promised service and dates before generating occurrences.',
+    ['Record','endowment-record'], ['Link','endowment-link'], ['Generate','endowment-generate'], ['End','endowment-end']);
+  path('Ritual supplies', 'Check the material list and required quantities against the scheduled service.',
+    ['Set requirements','material-set'], ['Issue materials','material-issue']);
+  path('Calendar source', 'Confirm the calendar year and source. Use the approved version when scheduling.',
+    ['Propose','utsava-propose panchanga-propose'], ['Decide','source-decide'], ['Adopt','/v1/rituals/sources/adopt']);
+  path('Priest qualification', 'Match the qualification and its validity to the priest and required service.',
+    ['Record','qualification-record'], ['Verify','/v1/rituals/qualifications/verify'], ['Revoke if needed','/v1/rituals/qualifications/revoke']);
+  path('Cleaning contract', 'Check the contractor, service area, dates and rates before reviewing the contract.',
+    ['Draft','sanitation-contract-draft'], ['Review','/v1/sanitation/contracts/decide'], ['Update status','/v1/sanitation/contracts/status']);
+  path('Cleaning invoice', 'Compare billed rounds against verified work. Check the payout status before retrying.',
+    ['Record','/v1/sanitation/invoices'], ['Decision','/v1/sanitation/invoices/decide'], ['Payout','/v1/sanitation/payouts']);
+  path('Cleaning supplies', 'Check the item, unit and location. Reconcile quantities used and returned after each round.',
+    ['Item','sanitation-stock-item'], ['Receive','sanitation-stock-receive consumables-receive'], ['Issue','sanitation-stock-issue sanitation-stock-issue-round'], ['Use or return','sanitation-stock-consume sanitation-stock-return'], ['Adjust if needed','sanitation-stock-adjust']);
+  path('Cleaning sensor', 'Match the sensor to the correct location before changing its status.',
+    ['Register','sanitation-sensor-register'], ['Update status','sanitation-sensor-status']);
+  path('Cleaning setup', 'Check the area and checklist version. Use an approved checklist when scheduling a round.',
+    ['Area','sanitation-area-create sanitation-area-update'], ['Draft checklist','sanitation-checklist-draft'], ['Review','sanitation-checklist-decide']);
+  path('Cleaning follow-up', 'Check the failed inspection, owner and due date before recording corrective work.',
+    ['Assign','sanitation-action-reassign'], ['Complete','sanitation-action-complete']);
+  path('Stock transfer', 'Check the lot and destination. Confirm quantities actually received at the new location.',
+    ['Dispatch','transfer-dispatch'], ['Receive','/v1/stores/transfers/receive']);
+  path('Stock count', 'Compare the physical count with the lot balance. Review differences before approving a correction.',
+    ['Count','count-record'], ['Review','count-approve count-reject']);
+  path('Stock quality', 'Check batch, expiry and inspection result before issuing stock or returning it to the supplier.',
+    ['Quality check','qc-record'], ['Return if needed','return-record']);
+  path('Vendor register', 'Check vendor identity, verification and restrictions before accepting a bid.',
+    ['Register','vendor-register'], ['Verify','vendor-verify'], ['Restrict or reinstate','vendor-debar vendor-lift']);
+  path('Tender changes', 'Check the published deadlines and affected bids before amending or cancelling the tender.',
+    ['Amend notice','tender-corrigendum'], ['Cancel','tender-cancel'], ['Retender if needed','tender-retender']);
+  path('Bid evaluation', 'Declare conflicts before evaluating bids. Check scores and reasons before finalising.',
+    ['Declaration','tender-declare'], ['Evaluate','/v1/tenders/evaluations'], ['Finalise','tender-finalise']);
+  path('Works amendment', 'Compare the proposed change with the signed contract, cost and deadlines.',
+    ['Propose','amendment-propose'], ['Review','/v1/works/amendments/decide']);
+  path('Works milestone', 'Check the agreed milestone and evidence of completion before certification.',
+    ['Progress','/v1/works/milestones/progress'], ['Claim','/v1/works/milestones/claim'], ['Certify','/v1/works/milestones/certify']);
+  path('Works measurement', 'Check measured quantities and units against the contract and joint measurement record.',
+    ['Record','measurement-record'], ['Acknowledge','/v1/works/measurements/acknowledge'], ['Check','/v1/works/measurements/check']);
+  path('Defect repair', 'Check the works reference and defect details. Verify the repair against the original report.',
+    ['Report','defect-report'], ['Rectify','/v1/works/defects/rectify'], ['Verify','/v1/works/defects/verify']);
+  path('Works bill', 'Check certified quantities, deductions and previous payments before release.',
+    ['Record','bill-record'], ['Decision','/v1/works/bills/decide'], ['Release if approved','/v1/works/bills/release']);
+  path('Staff departure', 'Check the affected assignment, active sessions and outstanding delegation before ending access.',
+    ['Approve departure','offboarding-approve'], ['End sessions','end-sessions'], ['Revoke access','revoke-assignment roster-withdraw']);
+  path('Temporary access', 'Check the delegate, permitted responsibilities and end date.',
+    ['Delegate','delegate'], ['Revoke','revoke-delegation']);
+  path('New temple', 'Check the temple identifier and jurisdiction for duplicates before nominating officers.',
+    ['Register','/v1/registry/temples'], ['Nominate officer','/v1/registry/officer'], ['Administrator','/v1/registry/administrator']);
+  path('Ticketing activation', 'Check the temple and service types. Submit the completed setup for Ministry review.',
+    ['Request','/v1/registry/module/request'], ['Configure','/v1/registry/module/setup'], ['Submit','/v1/registry/module/submit']);
+  path('Offering settings', 'Compare the proposed change with the active offering before reviewing it.',
+    ['Propose','/v1/ticketing/items/setting'], ['Decision','/v1/ticketing/items/setting/decide']);
+  path('Statewide catalogue', 'Check the definition version, temple offering and review status before use.',
+    ['Publish','/v1/catalogue/definitions /v1/catalogue/definitions/withdraw'], ['Adopt','/v1/catalogue/offerings/adopt'], ['Submit','/v1/catalogue/offerings/submit'], ['Review','/v1/catalogue/offerings/review']);
+  path('Ticket slot', 'Check booked places and active holds before changing capacity or closing a slot.',
+    ['Capacity','slot-capacity'], ['Availability','slot-status']);
+  path('Assisted booking', 'Check availability and whether the devotee already has a booking or waitlist entry.',
+    ['Waitlist if full','waitlist-assisted'], ['Book available places','assisted-book']);
+  path('Queue token', 'Check the service area and token number. Record whether the visitor was served or absent.',
+    ['Issue','token-issue'], ['Call','token-call'], ['Outcome','token-served token-noshow']);
+  path('Receipt template', 'Check the preview and effective version before approving the receipt layout.',
+    ['Draft','template-draft template-withdraw'], ['Decision','template-decide']);
+  path('Endowment', 'Check the donor instructions, approved amount and promised service before recording fulfilment.',
+    ['Propose','endowment-propose'], ['Decide','endowment-decide'], ['Payment','endowment-pay'], ['Perform service','endowment-perform']);
+  path('Room deposit', 'Check the deposit receipt, linen returned and proposed deductions before settlement.',
+    ['Collect','deposit-collect'], ['Check out','deposit-checkout'], ['Review deductions','deposit-decide']);
+  path('Meal dispatch', 'Match the distribution point, batch and actual portions received.',
+    ['Send','dispatch-send'], ['Acknowledge','dispatch-ack']);
+  path('Notifications', 'Read the notice and check the linked work. Marking it read does not resolve the underlying task.',
+    ['Read','festival-notification-read heritage-notification-read oversight-notification-read /v1/notices/funds/read /v1/notices/institutional/read /v1/rituals/notifications/read /v1/sanitation/notifications/read'], ['Retry failed delivery','notice-retry']);
+  path('Booking cancellation', 'Check the arrival date, cancellation terms and payment status. Check the refund result separately.',
+    ['Cancel or mark no-show','booking-cancel no-show'], ['Check availability and refund']);
+  path('Coupon cancellation', 'Check the service date, portions already served and refund rules before cancelling.',
+    ['Cancel coupon','coupon-cancel'], ['Check stock and refund']);
+  path('Release reservation', 'Check the hold reference and payment status before releasing reserved places.',
+    ['Release','hold-release'], ['Check slot availability']);
+  path('Publication media', 'Match the file to the publication and check the permission to display it.',
+    ['Attach media','/v1/institutional/publications/media'], ['Review rights']);
+  path('Appraisal evidence', 'Check the item number and appraiser credentials before attaching the report.',
+    ['Appraiser details','data-appraisal-details'], ['Attach report']);
+  path('Gate access', 'Match the enrolment code to this device and gate. Wait for the scan result before admitting anyone.',
+    ['Issue code','data-gate-code-form'], ['Enrol device','data-gate-enroll'], ['Scan ticket','data-gate-scan']);
+  path('Printer enrolment', 'Check the printer and counter. Enter the new code only on the intended print agent.',
+    ['Issue code','data-agent-code-form'], ['Pair printer']);
+  path('Workspace', 'Check the active role and location before opening the workspace.',
+    ['Select assignment','/v1/assignment'], ['Choose view','/v1/role-view']);
+}

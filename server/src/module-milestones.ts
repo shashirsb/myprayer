@@ -133,6 +133,11 @@ export function handoff(r: Readiness, role: string) {
     return (r.contact ? 'Contact ' + r.contact + ' first. ' : '') +
       'The Executive Officer needs to finish setting up darshan, seva, prices and time slots before sales can start.';
   }
+  if (step.id === 'request' && step.roles.includes('executive-officer')) {
+    return (r.contact ? 'Contact ' + r.contact + ' first. ' : '') +
+      'The Executive Officer needs to request ' + (r.state === 'not_requested' ? 'activation' : 'reactivation') +
+      ' of ' + r.label + ' from the Ministry.';
+  }
   const contact = r.contact ? 'Contact ' + r.contact + ' first.' :
     'Reporting contact unavailable. ' + (role === 'executive-officer' || step.roles.includes('executive-officer')
       ? 'Follow up with the responsible role.' : 'Ask the Executive Officer to follow up.');

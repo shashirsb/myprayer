@@ -83,7 +83,7 @@ export function accommodationPage(v: AccommodationView, templeName: string) {
       : b.status === 'active' && (v.can.configure || v.can.approveBlock) ? form('/v1/accommodation/blocks/release', 'block-release', hidden('block', b.id), 'Release', true) : '']);
   return drawer({ id: 'page-title', title: 'Accommodation', subtitle: `${templeName} · front desk`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
     body: moduleBanner('Accommodation', v.module.state) +
-      (active && v.can.book ? v.grid.length ? guide('Book a room', 'Check availability for each night, then choose Book beside a room type. For an existing stay, open its booking number.') :
+      (active && v.can.book ? v.grid.length ? guide('Book a room', 'Check availability for each night, then choose Book beside a room type. For check-in, open the booking number under Arrivals. For check-out, use Departures.') :
         guide('No room types yet', v.can.configure ? 'Open Setup to add a facility and room type.' : 'Ask the Executive Officer to set up rooms before booking.') : '') + `<div class="day-tools">${filter}</div>` +
       countLinks('Front desk bookings', [[v.arrivals.length, 'Arrivals', 'arrivals'], [v.inHouse.length, 'In house now', 'in-house'],
         [v.departures.length, 'Departures', 'departures'], [blocks.length, 'Pending or active blocks', 'room-blocks']]) +

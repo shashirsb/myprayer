@@ -1333,3 +1333,9 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
 .app .home-action a.button{max-width:100%;white-space:normal;text-align:center;min-height:42px}
 .app .role-hero:has(.home-action) .hero-copy{max-width:100%}
 @media(max-width:760px){.app :is(.hero,.role-hero):has(.home-action) .hero-copy{max-width:100%}.app .home-action a.button{width:100%;justify-content:center}}
+.app .journey-help{margin:6px 0 10px;max-width:72ch;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.app .journey-help>summary{color:var(--ok);font-weight:550;cursor:pointer;padding:6px 0;width:fit-content}
+.app .journey-help[open]{border-inline-start:2px solid var(--line-strong);padding-inline-start:12px}
+.app .journey-help p{color:var(--ink-2);margin:0 0 10px}
+.app .journey-help strong{display:block;margin:4px 0}
+@media print{.app .journey-help{display:none}}

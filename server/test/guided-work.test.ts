@@ -100,6 +100,7 @@ test('every temple and Ministry sidebar destination has an orientation, with dif
       for (const route of group.links ?? [group]) {
         if (!route.href) continue;
         paths.add(route.href);
+        assert.ok(taskWords(route.href), 'Missing task search vocabulary for ' + route.href);
         assert.ok(orientation(route.href, active), route.href);
       }
     }

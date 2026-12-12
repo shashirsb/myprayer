@@ -441,12 +441,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const { active } = await access.profile(session);
     if (active?.workspace === 'ministry') {
       const m = await ministryFor(session);
-      return ministryShell(m.active, m.nav, current, main.options.title, main.page(undefined, orientation(current, m.active)), { workScope: workScope(session, m.active.id), drawer: side?.drawer() });
+      const help = 'Ask your Ministry supervisor to check the audit scope and jurisdiction for this assignment.';
+      return ministryShell(m.active, m.nav, current, main.options.title, main.page(help, orientation(current, m.active)), { workScope: workScope(session, m.active.id), drawer: side?.drawer(help) });
     }
     const t = await templeFor(session);
     // Audit and lineage pages name the temple by its registry display name.
     main.options.subtitle = main.options.subtitle?.replace(t.active.institution, t.name);
-    return templeShell(t.active, t.caps, t.name, current, main.options.title, main.page(undefined, orientation(current, t.active)), { workScope: workScope(session, t.active.id), drawer: side?.drawer() });
+    const contact = await hospitality?.staffing.myReportingContact(session).catch(() => undefined);
+    const help = contact ? 'Contact ' + contact + ' first.' : 'Ask the temple access administrator to check your audit assignment.';
+    return templeShell(t.active, t.caps, t.name, current, main.options.title, main.page(help, orientation(current, t.active)), { workScope: workScope(session, t.active.id), drawer: side?.drawer(help) });
   }
   // The laptop installer supplies this private file only for synthetic Lotus walkthroughs.
   async function lotusFixturePassword() {
@@ -461,7 +464,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/journeys.js' || path === '/staff/palette.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/journeys.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));

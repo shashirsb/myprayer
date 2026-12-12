@@ -3,7 +3,7 @@
 // with depth, Back, Escape to close everything (guarded when there are unsaved edits), J/K to step through the rows of the list behind it,
 // focus trapped inside and returned to the opener, and browser Back stepping through drawer levels without reloading the page; the page
 // underneath keeps its filters, scroll position and focus, and is refreshed in place after an edit.
-import { guideWork, outcome, recovery, resumeWork, rememberOutcome, takeOutcome } from './journeys.js';
+import { guideWork, nextOnRecord, outcome, recovery, resumeWork, rememberOutcome, takeOutcome } from './journeys.js';
 
 const find = selector => document.querySelector(selector);
 let stack = [];
@@ -480,6 +480,7 @@ function explainTasks(root) {
     if (form.dataset.taskHelp || form.closest('tr, [hidden]') || !form.querySelector('button[type="submit"]:not(:disabled)')) continue;
     const hint = taskHints.get(form.dataset.form) ?? taskHints.get(form.getAttribute('action'));
     const fields = [...form.querySelectorAll('input:not([type=hidden]),select,textarea')].filter(f => !f.disabled && !f.readOnly);
+    if (hint) form.dataset.specificHint = '1';
     if (!hint && fields.length < 3) continue;
     form.dataset.taskHelp = 'true';
     const tip = document.createElement('div');
@@ -1908,6 +1909,7 @@ document.addEventListener('submit', async event => {
     stack[stack.length - 1] = { url: nextUrl.href, html, size: current.size };
     history.replaceState({ drawer: stack.length }, '', nextUrl.href);
     render();
+    nextOnRecord(dialog, form.dataset.form, form.getAttribute('action'), result);
     toast(message, { timeout: 7000 });
   } catch {
     error.textContent = 'The result could not be confirmed. Reload the page to check before retrying.';

@@ -71,4 +71,5 @@ test('the signed-in workspace serves the guide and separates temple assignments'
   assert.ok(b);
   assert.notEqual(a, b);
   assert.match((await h.request('/staff/journeys.js', cashier.a)).text, /export function guideWork/);
+  assert.match((await h.request('/staff/workflows.js', cashier.a)).text, /export function registerWorkflows/);
 });
