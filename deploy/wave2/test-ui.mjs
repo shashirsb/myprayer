@@ -455,6 +455,16 @@ await check('slots: the EO adds an IST slot on the slots page and edits it in th
     await officer.click('dialog[open] form[data-form="slot-capacity"] button[type=submit]');
     await officer.waitForFunction(s => document.querySelector(s + ' form[data-form="slot-capacity"] [data-form-error]')?.textContent.includes('cannot be lower'), {}, 'dialog[open]');
 
+    // The refused edit is still a draft. Exercise both choices before leaving the slot.
+    await officer.keyboard.press('Escape');
+    await officer.waitForSelector('dialog[open] [data-keep]', { visible: true });
+    await officer.click('dialog[open] [data-keep]');
+    assert.equal(await officer.$eval('dialog[open] form[data-form="slot-capacity"] [name=reason]', el => el.value), 'Too low');
+    await officer.keyboard.press('Escape');
+    await officer.waitForSelector('dialog[open] [data-discard]', { visible: true });
+    await officer.click('dialog[open] [data-discard]');
+    await officer.waitForSelector('dialog[open]', { hidden: true });
+
     // Release returns the places; public availability follows.
     const released = await counter.evaluate(async id => (await fetch('/v1/ticketing/holds/release', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hold: id, reason: 'Devotee left' }) })).status, first.body.hold.id);
     assert.equal(released, 200);
