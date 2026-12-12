@@ -14,7 +14,7 @@ test('temple screens: board, tender panels, vendor, contract panels; every form 
   const page = async (path: string, session: string, status = 200) => {
     const r = await req(path, session);
     assert.equal(r.status, status, path + ' ' + r.text.slice(0, 300));
-    for (const a of actionsOf(r.text)) { seen.add(a); assert.ok(Object.hasOwn(hospitalityRoutes, a) || a.startsWith('/v1/hospitality/module/') || a.startsWith('/v1/hospitality/rules/'), 'unknown form action ' + a + ' on ' + path); }
+    for (const a of actionsOf(r.text)) { seen.add(a); assert.ok(Object.hasOwn(hospitalityRoutes, a) || a.startsWith('/v1/hospitality/module/') || a.startsWith('/v1/hospitality/rules/') || a === '/v1/role-view', 'unknown form action ' + a + ' on ' + path); }
     return r.text;
   };
   const draft = await x.create({ code: 'TND-7', title: 'Synthetic draft tender' });

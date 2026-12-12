@@ -13,7 +13,7 @@ test('temple screens: board, point pages and every drawer render per role; every
   const page = async (path: string, who: string, status = 200) => {
     const r = await req(path, who);
     assert.equal(r.status, status, path + ' ' + r.text.slice(0, 300));
-    for (const a of actionsOf(r.text)) assert.ok(Object.hasOwn(hospitalityRoutes, a) || a.startsWith('/v1/hospitality/module/'), 'unknown form action ' + a + ' on ' + path);
+    for (const a of actionsOf(r.text)) assert.ok(Object.hasOwn(hospitalityRoutes, a) || a.startsWith('/v1/hospitality/module/') || a === '/v1/role-view', 'unknown form action ' + a + ' on ' + path);
     return r.text;
   };
   const fw = await x.point({ code: 'FW1', capacity: 5 });
@@ -108,7 +108,7 @@ test('Ministry screens: oversight table, temple drawer, module enablement and th
   const page = async (path: string, who: string, status = 200) => {
     const r = await req(path, who);
     assert.equal(r.status, status, path + ' ' + r.text.slice(0, 300));
-    for (const a of actionsOf(r.text)) assert.ok(Object.hasOwn(hospitalityRoutes, a) || a.startsWith('/v1/hospitality/module/'), 'unknown form action ' + a + ' on ' + path);
+    for (const a of actionsOf(r.text)) assert.ok(Object.hasOwn(hospitalityRoutes, a) || a.startsWith('/v1/hospitality/module/') || a === '/v1/role-view', 'unknown form action ' + a + ' on ' + path);
     return r.text;
   };
   const m = await page('/ministry/amenities', p.ministry1);

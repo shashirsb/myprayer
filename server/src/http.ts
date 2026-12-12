@@ -1,10 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import type { credentialService } from './credentials.ts';
 import type { OversightStore } from './oversight.ts';
-import { accessPanel, areaPanel, groupsOf, permissionPanel, staffImage, templeOverview, templeShell } from './temple.ts';
+import { accessPanel, areaPanel, groupsOf, permissionPanel, staffImage, templeNav, templeOverview, templeShell, title as roleTitle } from './temple.ts';
+import { activityByModule, orderThreads, roleHome, threadsFromNav, viewCookieHeader, viewRoles, viewToggle } from './role-view.ts';
+import type { Step } from './role-view.ts';
 import type { TempleCaps } from './temple.ts';
 import type { Panel } from './drawer.ts';
-import { drawer as panel } from './drawer.ts';
+import { drawer as panel, escapeHtml } from './drawer.ts';
 import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { counterPage, counterUrl } from './counter-view.ts';
 import { tillsPage } from './till-view.ts';
@@ -313,6 +315,79 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     };
     return { active, caps, nav: ministryNav(active, caps) };
   }
+  // Role view home (src/role-view.ts): the same reachable modules as the classic overview, as threads of the person's work.
+  // Live queues are read through the services, which apply their own permission and scope checks; a refusal leaves the thread without them.
+  const quietly = async <T>(read: () => Promise<T>) => { try { return await read(); } catch { return null; } };
+  async function roleSwitcher(session: string) {
+    const { active, assignments } = await access.profile(session);
+    const place = (a: { workspace: string; institution: string; jurisdiction?: string }) => a.workspace === 'ministry' ? 'ministry:' + (a.jurisdiction ?? a.institution) : a.institution;
+    return assignments.map(a => ({ id: a.id, current: a.id === active?.id, samePlace: !!active && place(a) === place(active),
+      label: roleTitle(a.role) + ' · ' + (a.workspace === 'ministry' ? (a.jurisdiction ?? a.institution) : a.institution) }));
+  }
+  async function activity(personId: string, institution: string | null, auditHref?: string) {
+    return evidence ? activityByModule(await evidence.all(), personId, institution, new Date(), 14, auditHref) : new Map<string, Step[]>();
+  }
+  async function templeRoleHome(session: string, t: Awaited<ReturnType<typeof templeFor>>) {
+    const { active, caps, name } = t;
+    const me = await access.activeActor(session);
+    const personId = me.personId;
+    const has = (p: string) => active.permissions.includes(p);
+    const waiting = new Map<string, Step[]>();
+    const add = (id: string, steps: Step[]) => { if (steps.length) waiting.set(id, [...(waiting.get(id) ?? []), ...steps]); };
+    const money = (minor: number) => 'INR ' + (minor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+    if (refunds && caps.refunds && has('refund.approve')) {
+      const q = await quietly(() => refunds.queue(session));
+      add('refunds', (q?.refunds ?? []).filter(r => r.status === 'pending').slice(0, 8).map(r => r.requestedBy === personId
+        ? { state: 'next', title: 'Refund ' + money(r.amountMinor) + ' (your request)', detail: 'Another approver decides it.', href: '/temple/refunds', at: r.requestedAt, badges: ['Needs another person'] }
+        : { state: 'waiting', title: 'Decide refund ' + money(r.amountMinor), detail: r.reason, href: '/temple/refunds', at: r.requestedAt, badges: ['Independent decision'] }));
+    }
+    if (printing && caps.reprints) {
+      const q = await quietly(() => printing.reprintQueue(session));
+      add('counter', (q?.pending ?? []).slice(0, 8).map(r => r.requestedBy === personId
+        ? { state: 'next', title: 'Reprint of ticket ' + r.ticketNumber + ' (your request)', detail: 'Another approver decides it.', href: '/temple/reprints', at: r.requestedAt, badges: ['Needs another person'] }
+        : { state: 'waiting', title: 'Decide reprint of ticket ' + r.ticketNumber, detail: r.reason, href: '/temple/reprints', at: r.requestedAt, badges: ['Independent decision'] }));
+    }
+    if (admission && caps.exceptions && has('admission.exception.approve')) {
+      const q = await quietly(() => admission.exceptionQueue(session));
+      const now = new Date().toISOString();
+      add('gate', (q?.exceptions ?? []).filter(e => e.status === 'pending' && e.expiresAt > now).slice(0, 8).map(e => e.requestedBy === personId
+        ? { state: 'next', title: 'Gate exception for ticket ' + e.ticketNumber + ' (your request)', detail: 'Another approver decides it.', href: '/temple/gate/exceptions', at: e.requestedAt, badges: ['Needs another person'] }
+        : { state: 'waiting', title: 'Decide gate exception for ticket ' + e.ticketNumber, detail: (e.windowState === 'too_early' ? 'Too early' : 'Too late') + ' · ' + e.reason, href: '/temple/gate/exceptions', at: e.requestedAt, badges: ['Expires ' + e.expiresAt.slice(11, 16) + ' UTC'] }));
+    }
+    // Cashiers: today's open slots on the counter board (places left), so the counter thread starts with the sale.
+    const cashier = !!slots && caps.counter && has('ticket.issue');
+    if (cashier) {
+      const board = await quietly(() => slots!.counterBoard(session, { days: 1 }));
+      // Holds this cashier opened and has not yet taken payment for come first (they expire), then the slots open for sale.
+      add('counter', (board?.holds ?? []).filter(h => h.createdBy === personId && !h.expired).slice(0, 8).map(h => ({ state: 'waiting' as const,
+        title: `Take payment: ${h.name} × ${h.quantity}`, href: holdUrl(h.id), at: h.createdAt, detail: `${money(h.totalMinor)} · hold expires at ${h.expiresAt.slice(11, 16)} UTC`, badges: ['Hold open'] })));
+      add('counter', (board?.slots ?? []).slice(0, 8).map(r => ({ state: 'next' as const, title: `Sell ${r.name} · ${r.start}–${r.end}`, href: '/temple/counter',
+        detail: `${r.date} · ${r.remaining} of ${r.capacity} places left · ${money(r.unitAmountMinor)} each`, badges: r.remaining === 0 ? ['Full'] : r.remaining <= 5 ? ['Few left'] : [] })));
+    }
+    const threads = threadsFromNav(templeNav(caps), await activity(personId, active.institution, caps.audit ? '/audit' : undefined), waiting);
+    const eo = active.role === 'executive-officer';
+    const pinned = cashier ? ['counter', 'refunds', 'funds'] : eo ? ['oversight', 'refunds', 'counter', 'governance', 'festivals', 'funds'] : [];
+    const scope = [['Station', active.station], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
+      .filter(([, v]) => v).map(([k, v]) => `${k} <strong>${escapeHtml(v!)}</strong>`).join(' · ');
+    return roleHome({ heading: cashier ? 'My counter today' : eo ? 'My temple today' : 'My work today', eyebrow: name, roleLabel: roleTitle(active.role), place: name, scope,
+      hero: cashier ? 'ticket-1' : 'temple-hero', threads: orderThreads(threads, pinned), switcher: await roleSwitcher(session), canSeeAudit: caps.audit, now: new Date() });
+  }
+  async function ministryRoleHome(session: string, m: Awaited<ReturnType<typeof ministryFor>>) {
+    const { active, nav, caps } = m;
+    const me = await access.activeActor(session);
+    const waiting = new Map<string, Step[]>();
+    if (oversight && caps.districts) {
+      const temples = await quietly(() => oversight.list(active)) ?? [];
+      waiting.set('districts', temples.filter(t => t.exceptions > 0 || t.inspection === 'Due').slice(0, 10).map(t => ({ state: 'waiting' as const, title: t.name,
+        href: '/ministry/districts/' + encodeURIComponent(t.id), detail: [t.exceptions ? `${t.exceptions} open exception${t.exceptions === 1 ? '' : 's'}` : '', t.inspection === 'Due' ? 'Inspection due' : ''].filter(Boolean).join(' · ') + ' · ' + t.jurisdiction,
+      })));
+    }
+    // Ministry evidence carries the temple it concerns; the person's own actions are shown whatever the temple.
+    const threads = threadsFromNav(nav, await activity(me.personId, null, nav.some(g => g.id === 'audit') ? '/audit' : undefined), waiting);
+    return roleHome({ heading: 'My jurisdiction today', eyebrow: 'Karnataka · HRI&CE', roleLabel: roleTitle(active.role), place: scopeOf(active), scope: '',
+      hero: 'ministry-hero', threads: orderThreads(threads, ['districts', 'oversight', 'governance', 'registry', 'catalogue']), switcher: await roleSwitcher(session),
+      canSeeAudit: nav.some(g => g.id === 'audit'), now: new Date() });
+  }
   // Audit pages render inside the shell of the auditor's own workspace.
   async function auditShell(session: string, current: string, main: Panel, side?: Panel) {
     const { active } = await access.profile(session);
@@ -544,9 +619,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const current = req.url ?? path;
         const [, , a, b, c, d, e] = path.split('/');
         const notFound = () => respond(res, 404, { error: 'not_found' });
+        const roleView = viewRoles(req.headers.cookie).has(active.role);
+        // The Classic / Role view switch is on the home page only; module pages are the same in both views.
+        const view = { viewToggle: viewToggle(roleView), roleView };
         const page = (panel: Panel, drawerPanel?: Panel, scripts?: string[]) =>
           html(res, templeShell(active, caps, name, current, panel.options.title, panel.page(), { drawer: drawerPanel?.drawer(), scripts }));
-        if (!a) return html(res, templeShell(active, caps, name, current, 'Overview', templeOverview(active, caps, name, query.get('q') ?? '')));
+        if (!a && roleView) return html(res, templeShell(active, caps, name, current, 'My work', await templeRoleHome(session, t), view));
+        if (!a) return html(res, templeShell(active, caps, name, current, 'Overview', templeOverview(active, caps, name, query.get('q') ?? ''), view));
         // E-ticketing pages: the services authorize first (403 without the permission), then the page needs the tariff area (404), as before.
         if (a === 'catalogue' && !e) {
           if (!ticketing) return notFound();
@@ -904,8 +983,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const current = req.url ?? path;
         const [, , a, b, c, d] = path.split('/');
         const notFound = () => respond(res, 404, { error: 'not_found' });
+        const roleView = viewRoles(req.headers.cookie).has(active.role);
+        // The Classic / Role view switch is on the home page only; module pages are the same in both views.
+        const view = { viewToggle: viewToggle(roleView), roleView };
         const page = (panel: Panel, drawerPanel?: Panel) => html(res, ministryShell(active, nav, current, panel.options.title, panel.page(), { drawer: drawerPanel?.drawer() }));
-        if (!a) return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts, nav, query.get('q') ?? '')));
+        if (!a && roleView) return html(res, ministryShell(active, nav, current, 'My work', await ministryRoleHome(session, m), view));
+        if (!a) return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts, nav, query.get('q') ?? ''), view));
         // Pre-GCP batch 7 Ministry pages (src/extra-http.ts; each service authorizes).
         if (hospitality) { const routed = await extraMinistryPage(hospitality, session, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query); if (routed !== undefined) return routed ? page(routed.main, routed.drawer) : notFound(); }
         if (a === 'districts' && !c) {
@@ -1571,7 +1654,20 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         case '/v1/assignment': {
           const body = await json(req);
           const next = await access.select(session, field(body.assignment, 120));
-          return respond(res, 200, await access.profile(next), [cookie(staffCookie, next, sessionSeconds)]);
+          const profile = await access.profile(next);
+          // drawerUrl: where the role switcher of the role view goes next (the sign-in page ignores it).
+          return respond(res, 200, { ...profile, drawerUrl: '/' + (profile.active?.workspace ?? 'temple') + '?switched=1' }, [cookie(staffCookie, next, sessionSeconds)]);
+        }
+        // Role view on or off for the active role (a display preference; remembered per role on this browser).
+        case '/v1/role-view': {
+          const body = await json(req);
+          const view = field(body.view, 10);
+          if (view !== 'role' && view !== 'classic') throw new AccessError(400, 'invalid_field');
+          const { active } = await access.profile(session);
+          if (!active) throw new AccessError(403, 'assignment_required');
+          const roles = viewRoles(req.headers.cookie);
+          if (view === 'role') roles.add(active.role); else roles.delete(active.role);
+          return respond(res, 200, { view, drawerUrl: '/' + active.workspace + '?view=' + view }, [viewCookieHeader(roles)]);
         }
         // Identity & Access lifecycle (server-side scope and approval rules apply; each action is evidenced).
         case '/v1/lifecycle/end-sessions': {
