@@ -18,6 +18,7 @@ type View = {
 export const staffUrl = '/temple/staff';
 // Counter and gate roles offered in the propose form (the roster this page manages). Vendors may only propose non-privileged roles.
 const baseRoles = ['cashier', 'print-operator', 'gate-verifier', 'ticketing-supervisor', 'accountant'];
+const roleName = (r: string) => r === 'workflow-verifier' ? 'Workflow Verifier' : r[0].toUpperCase() + r.slice(1).replaceAll('-', ' ');
 const day = (d?: Date) => d ? new Date(d).toISOString().slice(0, 10) : '—';
 const key = () => 'ros-' + randomBytes(12).toString('base64url');
 const stateTone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { approved: 'ok', confirmed: 'neutral', proposed: 'neutral', exception: 'warn', rejected: 'danger' };
@@ -33,11 +34,11 @@ function proposeForm(view: View) {
   const permissions = [...new Set(counterRoles.flatMap(r => [...roleTemplate(r,view.self.eoFinal)]))].sort();
   const cashier = new Set(roleTemplate('cashier'));
   const nextYear = new Date(Date.now() + 180 * 86400_000).toISOString().slice(0, 10);
-  return (view.self.eoFinal && !view.caps.vendor ? '<p class="note">To share verification, select Workflow Verifier and choose the workflows this person can check. Leave the station blank. Repeat for each verifier. Assigning verification to the maker routes their own requests directly to an independent approver.</p>' : '') +
-    `<form data-drawer-form data-form="roster-propose" action="/v1/roster/propose" method="post">${hidden('key', key())}` +
+  return `<form data-drawer-form data-form="roster-propose" action="/v1/roster/propose" method="post">${hidden('key', key())}` +
     `<label>Staff account <input name="account" required maxlength="160" list="staff-accounts" autocomplete="off" spellcheck="false"></label>` +
     `<datalist id="staff-accounts">${accounts.map(([id, person]) => `<option value="${escapeHtml(id)}">${escapeHtml(person)}</option>`).join('')}</datalist>` +
-    `<label>Role <select name="role">${counterRoles.map(r => `<option value="${r}"${r === 'cashier' ? ' selected' : ''}>${r==='workflow-verifier'?'Workflow Verifier':r}</option>`).join('')}</select></label>` +
+    `<label>Role <select name="role">${counterRoles.map(r => `<option value="${r}"${r === 'cashier' ? ' selected' : ''}>${roleName(r)}</option>`).join('')}</select></label>` +
+    (counterRoles.includes('workflow-verifier') ? '<p class="note" data-role-note="workflow-verifier" hidden>Choose the workflows this person can check and leave the station blank. Repeat for each verifier. If the maker of a request also holds this duty, their own requests skip verification and go straight to an independent approver.</p>' : '') +
     `<fieldset><legend>Permissions (only ones the role can hold)</legend>${permissions.map(p =>
       `<label class="check"><input type="checkbox" name="permissions[]" data-roles="${counterRoles.filter(r => roleTemplate(r,view.self.eoFinal).includes(p)).join(' ')}" value="${p}"${cashier.has(p) ? ' checked' : ''}> ${escapeHtml(p==='verify.tariffs'?'Seva and darshan prices':counterChecks.find(rule=>rule.permission===p)?.workflow ?? byKind.get(p.slice(7))?.workflow ?? p.replaceAll('.', ' ').replaceAll('_', ' '))}</label>`).join('')}</fieldset>` +
     `<label>Counter or gate (station) <input name="station" maxlength="120" placeholder="counter-demo-02" autocomplete="off" spellcheck="false"></label>` +
@@ -95,8 +96,9 @@ export function staffPage(templeName: string, institution: string, view: View | 
       `${escapeHtml(r.role)}${r.station ? ` <span class="muted">${escapeHtml(r.station)}</span>` : ''}${r.contract ? `<br><span class="muted">contract ${escapeHtml(r.contract.rosterRef)}</span>` : ''}`,
       escapeHtml(day(r.validUntil)),
       `<span data-request-state="${escapeHtml(r.state)}" data-request="${escapeHtml(r.id)}">${chip(r.state, stateTone[r.state] ?? 'neutral')}</span><br><span class="muted">by ${escapeHtml(r.proposedBy)}` +
-        `${r.verificationSkipped ? ', verification skipped because the maker also holds the verifier role' : ''}${r.confirmedBy ? ', confirmed ' + escapeHtml(r.confirmedBy) : ''}${r.approvedBy ? ', approved ' + escapeHtml(r.approvedBy) : ''}${r.rejectedBy ? ', rejected ' + escapeHtml(r.rejectedBy) : ''}` +
-        `${r.exceptionOwner ? ', exception owner ' + escapeHtml(r.exceptionOwner) : ''}</span>`,
+        `${r.confirmedBy ? ', confirmed ' + escapeHtml(r.confirmedBy) : ''}${r.approvedBy ? ', approved ' + escapeHtml(r.approvedBy) : ''}${r.rejectedBy ? ', rejected ' + escapeHtml(r.rejectedBy) : ''}` +
+        `${r.exceptionOwner ? ', exception owner ' + escapeHtml(r.exceptionOwner) : ''}</span>` +
+        (r.verificationSkipped ? '<br><span class="chip chip-neutral" data-verification-skipped title="The maker also holds the verifier duty, so the request went straight to the approver.">Combined duties · verification skipped</span>' : ''),
       requestActions(view, r)]),
     empty: 'No roster requests.',
   });

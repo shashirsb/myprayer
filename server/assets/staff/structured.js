@@ -158,6 +158,7 @@ export function enhanceInputs(root) {
         c.disabled = c.closest('label').hidden = !allowed;
         if (!allowed) c.checked = false;
       }
+      for (const note of role.form.querySelectorAll('[data-role-note]')) note.hidden = note.dataset.roleNote !== role.value;
     }
     role.onchange = update;
     role.form.addEventListener('reset', () => queueMicrotask(update));

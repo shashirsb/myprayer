@@ -695,12 +695,15 @@ if(typeof document!=='undefined') document.addEventListener('click',event=>{
 function mountPageGuide() {
   const head = document.querySelector('main .page-head');
   if (!head) return;
-  // A cached page can still contain the previous inline action group.
-  const inline = head.querySelector('.page-title > .page-actions');
-  if (inline) head.after(inline);
-  const row = head.nextElementSibling;
-  const actions = row?.matches('.page-actions') ? row : node('div',null,'page-actions');
-  if (actions.querySelector('[data-open-guide]')) return;
+  // Page actions live inside the header, under the title, so the page opens with one compact block.
+  const titleBlock = head.querySelector('.page-title > div:first-child');
+  const row = head.nextElementSibling?.matches('.page-actions') ? head.nextElementSibling : head.querySelector('.page-title > .page-actions');
+  // The module's one-line status (open, or setup only) sits under the title instead of hiding behind the header.
+  const status = document.querySelector('main > .module-line');
+  if (status && titleBlock) (titleBlock.querySelector('.subtitle') ?? titleBlock.querySelector('h1'))?.after(status);
+  if (row && titleBlock) { row.classList.add('head-actions'); titleBlock.append(row); }
+  const dock = helpDock();
+  if (document.querySelector('main [data-open-guide].desk-guide')) return;
   const active = document.querySelector('#sidebar [data-nav-group] a[aria-current="page"]');
   const group = active?.closest('[data-nav-group]');
   const id = group?.dataset.navGroup;
@@ -710,10 +713,66 @@ function mountPageGuide() {
   button.dataset.openGuide = id;
   button.setAttribute('aria-haspopup','dialog');
   button.setAttribute('aria-label','How it works · '+group.querySelector('summary').textContent.trim());
+  // The guide always opens the help row, so it is in the same place on every page.
+  if (dock) { dock.prepend(button); dock.hidden = false; return; }
+  const actions = row ?? node('div',null,'page-actions');
   actions.append(button);
   if (!actions.isConnected) head.after(actions);
 }
+
+// Gather the page's help (who approves, who can help, find an action, rules) into one compact row under the title.
+// The disclosures stay inside the page body, so lookups that read them keep working; open panels float below their button.
+const docked = ':scope > :is(.approval-help,.work-help,.journey,details.note)';
+function helpDock() {
+  const body = document.querySelector('main [data-page-body]');
+  if (!body) return null;
+  let dock = body.querySelector(':scope > .page-help');
+  if (!dock) {
+    dock = node('div',null,'page-help');
+    dock.setAttribute('role','group');
+    dock.setAttribute('aria-label','Help for this page');
+    dock.hidden = true;
+    body.prepend(dock);
+  }
+  const gather = () => {
+    for (const item of body.querySelectorAll(docked)) {
+      // A step-by-step route guide is page content, not a help link.
+      if (item.matches('.journey') && item.querySelector(':scope > :not(details)')) continue;
+      for (const panel of [item,...item.querySelectorAll('details')]) if (panel.matches('details')) {
+        panel.setAttribute('name','page-help');
+        const summary = panel.querySelector(':scope > summary');
+        if (summary && !summary.title) {
+          summary.title = summary.textContent.trim();
+          const label = node('span',null,'pill-text');
+          label.append(...[...summary.childNodes].filter(n=>n.nodeType===3 || !n.matches?.('svg')));
+          summary.append(label);
+        }
+      }
+      dock.append(item);
+    }
+    for (const status of dock.querySelectorAll(':scope > .approval-next')) dock.after(status);
+    if (body.firstElementChild !== dock) body.prepend(dock);
+    dock.hidden = !dock.childElementCount;
+  };
+  gather();
+  if (!body.dataset.helpDock) {
+    body.dataset.helpDock = '1';
+    new MutationObserver(gather).observe(body,{childList:true});
+  }
+  return dock;
+}
+if (typeof document !== 'undefined') document.addEventListener('toggle',event=>{
+  const panel=event.target;
+  if (!panel.matches?.('main .page-help details') || !panel.open) return;
+  const box=panel.getBoundingClientRect(), main=document.querySelector('main')?.getBoundingClientRect();
+  panel.classList.toggle('align-end', !!main && box.left + Math.min(560, innerWidth - 48) > main.right - 8);
+},true);
+if (typeof document !== 'undefined') document.addEventListener('click',event=>{
+  for (const open of document.querySelectorAll('main .page-help details[open]'))
+    if (!open.contains(event.target)) open.open = false;
+});
 if (typeof document !== 'undefined') {
+  helpDock();
   mountPageGuide();
   mountProgress();
   document.addEventListener('myp:record-open',mountProgress);
@@ -721,5 +780,5 @@ if (typeof document !== 'undefined') {
   document.addEventListener('toggle',event=>{
     if(event.target.matches('details') && event.target.querySelector('form[data-drawer-form]')) mountProgress();
   },true);
-  document.addEventListener('myp:main-updated',mountPageGuide);
+  document.addEventListener('myp:main-updated',()=>{ helpDock(); mountPageGuide(); });
 }
