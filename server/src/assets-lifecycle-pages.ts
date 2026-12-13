@@ -78,8 +78,12 @@ function assetDrawer(v: Overview, id: string) {
       select('method', 'Method', v.settings.disposalMethods.map(m => [m, m] as [string, string])) + textarea('reason', 'Reason', 'required minlength="10" maxlength="300"') + input('proceeds', 'Proceeds (₹, sales only)', 'inputmode="decimal"') +
       input('proceedsReference', 'Proceeds receipt reference (sales)', 'maxlength="64"') + '<p class="consequence">A finance approver whose instrument covers the book value decides. An asset with an open work order cannot be disposed.</p>', 'Propose disposal', true)));
     parts.push(section('Move or transfer', form('/v1/assets/transfers', 'transfer-propose', hidden('asset', a.id) + hidden('requestKey', key('trf')) +
-      select('type', 'Kind', [['location', 'Move to another location of this temple'], ['temple', 'Transfer to another temple']]) + input('toLocation', 'To location', 'required minlength="3" maxlength="120"') +
-      input('toTemple', 'Receiving temple ID (transfers only)', 'maxlength="64" spellcheck="false"') + input('reason', 'Reason', 'required minlength="5" maxlength="200"') +
+      (v.destinations.length ? select('type', 'Kind', [['location', 'Move within this temple'], ['temple', 'Transfer to another temple']]) +
+        select('toTemple', 'Receiving temple', [['','Choose a temple'], ...v.destinations.map((t): [string,string] => [t.id, t.label])])
+        : hidden('type', 'location') + '<p>' + (v.settings.interTempleTransfers
+          ? 'No other registered temple is available. You can move this asset within this temple.'
+          : 'Temple policy allows moves within this temple only.') + '</p>') +
+      input('toLocation', 'New location', 'required minlength="3" maxlength="120"') + input('reason', 'Reason', 'required minlength="5" maxlength="200"') +
       '<p class="consequence">A move is received by another custodian. A transfer is approved by a finance approver here and accepted by a custodian of the receiving temple.</p>', 'Start move or transfer', true)));
     parts.push(section('QR tag', form('/v1/assets/tags', 'tag-issue', hidden('asset', a.id) + (a.tag ? hidden('reissue', 'true') + input('reason', 'Reason for reissue', 'required minlength="5" maxlength="200"') : ''),
       a.tag ? 'Reissue tag (retires the current one)' : 'Issue QR tag', true)));
@@ -146,7 +150,7 @@ async function optional<T>(run: () => Promise<T>) {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 403 || error.status === 404)) return null; throw error; }
 }
 export async function assetLifecyclePage(life: AssetLifecycle, session: string, name: string, [c, d]: (string | undefined)[]): Promise<{ main: Panel; drawer?: Panel } | null> {
-  const v = await life.overview(session);
+  const v = await life.overview(session, c === 'assets' && !!d);
   const main = mainPage(v, name);
   if (!c) return { main };
   const found = c === 'assets' && d ? assetDrawer(v, d) : c === 'valuations' && d ? decisionDrawer('valuation', v, d) : c === 'disposals' && d ? decisionDrawer('disposal', v, d)

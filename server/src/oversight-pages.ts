@@ -139,7 +139,7 @@ export async function oversightMinistryPage(h: H, session: string, [b, c]: (stri
   if (b === 'flags' && c) { const d = await optional(() => h.oversightViews.detail(session, c)); return d ? { main, drawer: flagDrawer(d, d.temple.name, ministryOversightUrl) } : null; }
   if (b === 'visits') return visitsRoute(h, session, main, c, query);
   if (b === 'packs' || b === 'disclosures') return oversightPacksPage(h.oversightPacks, session, [b, c]);
-  if (b === 'exports') return exportsRoute(h, session, main, c);
+  if (b === 'exports') return exportsRoute(h, session, main, c, v);
   if (b === 'rules') {
     const rv = await h.rules.overview(session, { jurisdiction: query.get('jurisdiction'), family: 'OV' });
     return !c ? { main, drawer: rulesDrawer(rv) } : rv.rules.some(r => r.id === c) ? { main, drawer: ruleDrawer(rv, c) } : null;
@@ -184,11 +184,19 @@ async function visitsRoute(h: H, session: string, main: Panel, c: string | undef
     rows: l.visits.map(x => [link(ministryVisitUrl(x.id), x.number, `data-visit="${e(x.number)}"`), e(x.flagNumber), e(x.templeName), e(x.scheduledOn), stat(x.status) + (x.due ? ' ' + chip('Due', 'warn') : '')]), empty: 'No visits are assigned to you.' })
     : '<p class="note">Your assignment has no follow-up visits.</p>' }) };
 }
-async function exportsRoute(h: H, session: string, main: Panel, c: string | undefined): Promise<Routed> {
+async function exportsRoute(h: H, session: string, main: Panel, c: string | undefined, view: Awaited<ReturnType<H['oversightViews']['dashboard']>> | null): Promise<Routed> {
+  const districts = view?.scope.jurisdiction ? [view.scope.jurisdiction] : view?.byDistrict.map(d => d.jurisdiction) ?? [];
+  const districtField = districts.length ? select('jurisdiction', 'District', [
+    ...(districts.length > 1 ? [['','Choose a district'] as [string,string]] : []),
+    ...districts.map((d): [string,string] => [d,d]),
+  ]) : input('jurisdiction', 'District (required for state-level officers)', 'pattern="[a-z0-9-]{3,64}"');
+  const templeField = view ? '<label>Temple (optional)<select name="filters.temple"><option value="">All temples in this district</option>' +
+    view.byTemple.map(t => `<option data-district="${e(t.jurisdiction)}" value="${e(t.id)}">${e(t.name)} · ${e(t.registryCode)}</option>`).join('') +
+    '</select></label>' : input('filters.temple', 'Temple reference (optional)', 'pattern="[a-z0-9-]{3,64}"');
   if (c === 'new') return { main, drawer: drawer({ id: 'drawer-title', title: 'Request an evidence export', subtitle: 'Needs approval by a different officer', close: ministryExportsUrl, body:
     '<p class="note">An export names one district and carries record numbers, dates and role titles only. It is generated when you first download it and expires.</p>' + form('/v1/oversight/exports', 'oversight-export-new', k('ovx') +
-      select('kind', 'What to export', exportKindLabels) + input('jurisdiction', 'District (required for state-level officers)', 'pattern="[a-z0-9-]{3,64}"') + input('filters.from', 'Detected from (optional, YYYY-MM-DD)', 'pattern="\\d{4}-\\d{2}-\\d{2}"').replace(' required', '') +
-      input('filters.to', 'Detected to (optional)', 'pattern="\\d{4}-\\d{2}-\\d{2}"') + input('filters.temple', 'One temple id (optional)', 'pattern="[a-z0-9-]{3,64}"') + area('purpose', 'Purpose of the export', 'Why this evidence is needed and who will receive it'), 'Request export') }) };
+      select('kind', 'What to export', exportKindLabels) + districtField + input('filters.from', 'Detected from (optional, YYYY-MM-DD)', 'pattern="\\d{4}-\\d{2}-\\d{2}"').replace(' required', '') +
+      input('filters.to', 'Detected to (optional)', 'pattern="\\d{4}-\\d{2}-\\d{2}"') + templeField + area('purpose', 'Purpose of the export', 'Why this evidence is needed and who will receive it'), 'Request export') }) };
   if (c) {
     const d = await optional(() => h.oversightExports.detail(session, c));
     if (!d) return null;

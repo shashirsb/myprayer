@@ -683,7 +683,10 @@ export function makeHeritageOps(ctx: HeritageContext) {
       const coverages = kind === 'incident' ? await store.find('heritageCoverages', { institution: d.institution }, 5000) : [];
       const events = priest ? null : await lineageEvents(d.institution, new Set([d.id]));
       await store.record(event(op, 'allowed', place, d.id, { kind }, 'heritage.' + kind + '.read'));
-      return { kind, doc: d as never, item, temple, personId: me, settings: eff.settings, events, today: istDay(op.at), coverages: coverages.filter(c => ['bound', 'renewed'].includes(c.status) && item && c.items.includes(item.id)),
+      const reports = kind === 'discrepancy' && d.valuableId && can(op, P.custody, place)
+        ? (await store.find('heritageIncidents', { institution: d.institution, valuableId: d.valuableId }, 500))
+          .map(i => ({ id: i.id, number: i.number, kind: i.kind, status: i.status })) : [];
+      return { reports, kind, doc: d as never, item, temple, personId: me, settings: eff.settings, events, today: istDay(op.at), coverages: coverages.filter(c => ['bound', 'renewed'].includes(c.status) && item && c.items.includes(item.id)),
         can: {
           custody: can(op, P.custody, place), authorise: can(op, P.authorise, place, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }), approve: can(op, P.approve, place, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }),
           insure: can(op, P.insure, place), recipient: can(op, P.recipient, place), inspect: P.inspect.some(p => can(op, p, place)),

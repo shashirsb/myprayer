@@ -389,10 +389,19 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
     if (![PROPOSE, APPROVE, OFFBOARD, 'staff.roster.read', 'audit.read'].some(p => can(op, p, place, readExtra(op)))) return refuse(op, 'permission_denied', 403, place, temple.id);
     const eff = await settingsOf(temple.id);
     const successions = (await store.find('successions', { institution: temple.id }, 500)).sort((x, y) => y.proposedAt.localeCompare(x.proposedAt));
+    const staff = can(op, PROPOSE, place) ? (await staffOf(temple.id))
+      .filter(a => a.enabled && personPattern.test(a.personId) && a.assignments.some(x => x.institution === temple.id))
+      .map(a => {
+        const local = a.assignments.filter(x => x.institution === temple.id && current(x, op.at));
+        const available = local.filter(x => !x.delegation && a.personId !== op.actor.personId && !successions.some(s =>
+          s.outgoing.personId === a.personId && s.outgoing.assignmentId === x.id && ['approved','proposed'].includes(s.status)));
+        return { person: a.personId, roles: local.map(x => x.role),
+          available: available.map(x => ({ id: x.id, role: x.role, station: x.station })) };
+      }) : [];
     const pending = await Promise.all(successions.filter(s => s.status === 'proposed' || s.status === 'approved').map(async s => ({ id: s.id, work: await pendingWork(temple.id, s.outgoing.personId) })));
     await store.record(event(op, 'allowed', place, temple.id, { successions: successions.length }));
     return { temple: { id: temple.id, name: temple.name }, today: istDay(op.at), me: op.actor.personId, settings: eff.settings as IdentityLifecycleSettings, sources: eff.sources, missing: eff.missing, productionReady: eff.productionReady,
-      successions, pending, reviews: (await store.find('accessReviews', { institution: temple.id }, 200)).sort((x, y) => y.startedAt.localeCompare(x.startedAt)),
+      staff, successions, pending, reviews: (await store.find('accessReviews', { institution: temple.id }, 200)).sort((x, y) => y.startedAt.localeCompare(x.startedAt)),
       offboardings: (await store.find('offboardings', { institution: temple.id }, 500)).sort((x, y) => y.requestedAt.localeCompare(x.requestedAt)),
       can: { propose: can(op, PROPOSE, place), approve: can(op, APPROVE, place, readAs(op)), offboard: can(op, OFFBOARD, place), review: REVIEW.some(p => can(op, p, place, readExtra(op))) } };
   }

@@ -313,6 +313,19 @@ function makePlan(ctx: FestivalCtx) {
         rounds: rounds.filter(r => r.status === 'scheduled').slice(0, 300).map(r => ({ id: r.id, number: r.number, areaCode: r.areaCode ?? r.areaName, areaId: r.areaId, day: r.day, start: r.start })) };
     },
 
+    async calendarChoices(session: string) {
+      const op = await operation(session, 'festival.people.read');
+      const { temple, place } = await myTemple(op);
+      if (!can(op, P.configure, place)) return [];
+      const [local, statewide] = await Promise.all([
+        store.find('ritualSources', { institution: temple.id, status: 'approved' }, 500),
+        store.find('ritualSources', { scope: 'state', stateScope: temple.stateScope, status: 'approved' }, 500),
+      ]);
+      return [...new Map([...local,...statewide].map(s => [s.id,s])).values()].flatMap(s => s.entries.map(x => ({
+        source: s.id, ref: x.ref, day: x.day, label: [x.day, x.festival, x.tithi, s.edition, s.number].filter(Boolean).join(' · '),
+      }))).sort((a,b) => a.day.localeCompare(b.day));
+    },
+
     // ---- 1. Create a plan (FE-1): code, name, dates, an optional approved utsava or panchanga entry from the calendar (provenance kept). ----
     async create(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'festival.create');

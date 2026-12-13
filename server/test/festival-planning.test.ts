@@ -27,6 +27,10 @@ test('calendar-version review: a revised utsava calendar opens a review, blocks 
   const { ok, req, p, h } = f;
   const v1 = await utsava(f, 5);
   const entry = v1.entries.find(e => e.festival === 'Brahmotsava (synthetic)')!;
+  const createPage = await req('/temple/festivals/new', p.officer.a);
+  assert.ok(createPage.text.includes('select data-calendar-entry'));
+  assert.ok(createPage.text.includes('data-source="' + v1.id + '" data-ref="' + entry.ref + '"'));
+  assert.ok(!(await req('/temple/festivals/new', p.officer.b)).text.includes(v1.id));
   // A complete plan dated from the calendar, approved.
   const plan = await f.approved({ code: 'FES-BRAHMA-27', startDay: f.day(5), endDay: f.day(7), utsavaSource: v1.id, utsavaEntry: entry.ref });
   assert.equal(plan.status, 'approved');

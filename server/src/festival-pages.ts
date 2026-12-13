@@ -75,12 +75,15 @@ function boardPage(v: Overview, templeName: string) {
       : 'You see festivals you are rostered on and live festivals. Check in to your shift, record counts at your zone and report incidents.'}</p>${full ? '</details>' : ''}` + module + rulesNote(v.sources, v.productionReady) +
       section('Festivals', table({ caption: 'Festival plans', head: ['Festival', 'Dates', 'Status', 'Plan', 'After-action review'], attrs: 'data-festival-list', rows, empty: 'No festival plans yet.' }), { id: 'plans' }) });
 }
-function newFestivalDrawer(v: Overview) {
+function newFestivalDrawer(v: Overview, entries: { source: string; ref: string; day: string; label: string }[]) {
   const s = v.settings;
   const body = !v.can.configure ? '<p>Festival plans are drafted by the executive officer.</p>' : form('/v1/festival/plans', 'festival-create', hidden('requestKey', key('fes')) +
     input('code', 'Festival code (letters, digits, dashes)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="100"') +
     input('startDay', 'First day', 'required type="date"') + input('endDay', `Last day (up to ${s.maxFestivalDays} days)`, 'required type="date"') +
-    input('utsavaSource', 'Approved calendar source id (optional)', 'pattern="[0-9a-f-]{36}"') + input('utsavaEntry', 'Calendar entry reference (optional)', 'maxlength="40"') +
+    (entries.length ? hidden('utsavaSource', '') + hidden('utsavaEntry', '') +
+      '<label>Approved calendar entry (optional)<select data-calendar-entry><option value="">No calendar link</option>' +
+      entries.map((x,i) => `<option value="${i}" data-source="${e(x.source)}" data-ref="${e(x.ref)}" data-day="${e(x.day)}">${e(x.label)}</option>`).join('') +
+      '</select></label><p data-choice-help role="status"></p>' : '<p>No approved calendar entries are available. You can create the plan without a calendar link.</p>') +
     input('reason', 'Reason', 'required minlength="5" maxlength="250"') +
     `<p class="consequence">The plan starts as a draft. Add its sections, then submit it${s.planApproval ? '; a different person with policy approval power approves it' : ' (FE-1: no independent approval required)'}. ${e('Submit at least ' + s.minLeadDays + ' day(s) before the first day.')}</p>`, 'Create plan');
   return drawer({ id: 'festival-new-title', title: 'New festival plan', subtitle: 'Temple-unique code', close: festivalsUrl, body });
@@ -302,7 +305,7 @@ export async function festivalTemplePage(h: H, session: string, name: string, [b
   const v = await h.festival.overview(session);
   const main = boardPage(v, name);
   if (!b) return { main };
-  if (b === 'new' && !c) return { main, drawer: newFestivalDrawer(v) };
+  if (b === 'new' && !c) return { main, drawer: newFestivalDrawer(v, await h.festival.calendarChoices(session)) };
   if (b === 'notifications' && !c) return { main, drawer: inboxDrawer(await h.festivalOps.notifications(session)) };
   const d = await optional(() => h.festivalOps.detail(session, b));
   if (!d) return null;

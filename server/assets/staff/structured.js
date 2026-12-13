@@ -145,6 +145,7 @@ function rowEditor(source) {
 
 export function enhanceInputs(root) {
   if (!root) return;
+  for (const form of root.querySelectorAll("form[data-form]")) dependentChoices(form);
   for (const form of root.querySelectorAll('form:has([data-pricing-lines])')) pricingForm(form);
   for (const c of root.querySelectorAll('[data-rows]')) if (!c.closest('[hidden]')) rowEditor(c);
   for (const c of root.querySelectorAll('input[pattern]:not([type])')) {
@@ -236,4 +237,69 @@ export function pricingValues(form) {
   if (!rows.length) return {};
   const field = form.dataset.form === 'quote-record' ? 'rates' : 'items';
   return { [field]: rows.map(row => row.dataset.line + '=' + row.value.trim()).join('\n') };
+}
+
+// Dependent choices keep using the same named request fields and server-side checks.
+function dependentChoices(form) {
+  if (form.dataset.dependent) return;
+  const get = name => form.elements.namedItem(name);
+  const help = form.querySelector('[data-choice-help]');
+  function visible(field, show) {
+    field.disabled = !show;
+    field.closest('label').hidden = !show;
+  }
+  function filter(select, allowed) {
+    let available = 0;
+    for (const option of select.options) {
+      if (!option.value) continue;
+      option.disabled = option.hidden = !allowed(option);
+      if (!option.disabled) available++;
+    }
+    if (select.selectedOptions[0]?.disabled) select.value = '';
+    return available;
+  }
+  const calendar = form.querySelector('[data-calendar-entry]');
+  const temple = get('filters.temple');
+  let sync;
+  if (calendar) {
+    sync = () => {
+      const first = get('startDay').value, last = get('endDay').value;
+      const ready = first && last && first <= last;
+      const count = filter(calendar, o => ready && o.dataset.day >= first && o.dataset.day <= last);
+      calendar.disabled = !count;
+      const selected = calendar.selectedOptions[0]?.dataset;
+      get('utsavaSource').value = selected?.source || '';
+      get('utsavaEntry').value = selected?.ref || '';
+      help.textContent = !ready ? 'Choose the first and last day to see matching calendar entries.'
+        : !count ? 'No approved entry matches these dates. You can continue without a calendar link.' : '';
+      help.hidden = !help.textContent;
+    };
+  } else if (form.dataset.form === 'succession-propose') {
+    sync = () => {
+      const assignment = get('assignment').selectedOptions[0]?.dataset;
+      get('outgoing').value = assignment?.person || '';
+      const count = filter(get('incoming'), o => assignment?.person && o.value !== assignment.person &&
+        !JSON.parse(o.dataset.held).includes(assignment.role));
+      get('incoming').disabled = !count;
+      form.querySelector('button[type=submit]').disabled = !count;
+      help.textContent = !assignment?.person ? 'Choose the person and role first.'
+        : !count ? 'No eligible successor. Ask the staff administrator to check that another person is enrolled here and does not already hold this role.' : '';
+      help.hidden = !help.textContent;
+    };
+  } else if (form.dataset.form === 'oversight-export-new' && temple?.tagName === 'SELECT') {
+    sync = () => {
+      const district = get('jurisdiction').value;
+      filter(temple, o => o.dataset.district === district);
+      temple.disabled = !district;
+    };
+  } else if (form.dataset.form === 'transfer-propose' && get('toTemple')) {
+    sync = () => visible(get('toTemple'), get('type').value === 'temple');
+  } else if (form.dataset.form === 'heritage-discrepancy-respond' && get('incident')) {
+    sync = () => visible(get('incident'), get('action').value === 'incident');
+  }
+  if (!sync) return;
+  form.dataset.dependent = 'true';
+  form.addEventListener('change', sync);
+  form.addEventListener('reset', () => queueMicrotask(sync));
+  sync();
 }

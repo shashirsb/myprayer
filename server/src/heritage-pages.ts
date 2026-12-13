@@ -190,8 +190,13 @@ function inspectionDrawer(d: DetailView) {
 }
 function discrepancyDrawer(d: DetailView) {
   const x = d.doc as unknown as HeritageDiscrepancy, me = d.personId;
-  const respond = x.status === 'open' && x.owner === me && d.can.custody ? section('Respond', form('/v1/heritage/discrepancies/respond', 'heritage-discrepancy-respond', hidden('discrepancy', x.id) + select('action', 'Action', [['explained', 'Explained'], ['corrected', 'Record corrected'], ['incident', 'Reported as an incident']]) +
-    textarea('explanation', 'Explanation', 'required minlength="10" maxlength="400"') + input('incident', 'Incident id (for a loss or theft report)', 'pattern="[0-9a-f-]{36}"'), 'Record response') + (x.kind === 'missing' ? '<p class="consequence">A missing item needs a loss or theft report; it closes only when that incident is closed.</p>' : '')) : '';
+  const actions: [string,string][] = x.kind === 'missing' ? [] : [['explained', 'Explained'], ['corrected', 'Record corrected']];
+  if (d.reports.length) actions.push(['incident', 'Reported as an incident']);
+  const respond = x.status === 'open' && x.owner === me && d.can.custody ? section('Respond', !actions.length
+    ? `<p>Report the loss or theft before responding. <a data-opens-drawer href="${e(heritageItemUrl(x.valuableId))}">Open ${e(x.registerNumber)}</a> and choose Report loss, theft or damage. Then return here to select the report.</p>`
+    : form('/v1/heritage/discrepancies/respond', 'heritage-discrepancy-respond', hidden('discrepancy', x.id) + select('action', 'Action', actions) +
+    textarea('explanation', 'Explanation', 'required minlength="10" maxlength="400"') + (d.reports.length
+      ? select('incident', 'Incident for this item', [['', 'Choose a report'], ...d.reports.map((i): [string,string] => [i.id, i.number + ' · ' + words(i.kind) + ' · ' + words(i.status)])]) : ''), 'Record response') + (x.kind === 'missing' ? '<p class="consequence">A missing item needs a loss or theft report; it closes only when that incident is closed.</p>' : '')) : '';
   const decide = x.status === 'responded' ? section('Decision', d.can.approve && ![x.owner, x.response?.by].includes(me) ? form('/v1/heritage/discrepancies/decide', 'heritage-discrepancy-decide', hidden('discrepancy', x.id) + select('decision', 'Decision', [['close', 'Close'], ['send_back', 'Send back']]) + input('reason', 'Reason', 'required minlength="5" maxlength="300"'), 'Record decision')
     : '<p class="note" data-discrepancy-awaiting>A person with adjustment approval power who is neither the owner nor the responder decides.</p>') : '';
   return drawer({ id: 'heritage-discrepancy-title', title: x.number, subtitle: `${x.registerNumber} · ${words(x.kind)}`, close: heritageUrl, body: kv([['Item', `<a data-opens-drawer href="${e(heritageItemUrl(x.valuableId))}">${e(x.registerNumber)}</a>`], ['Status', `<span data-discrepancy-state="${x.status}">${statusChip(x.status)}</span>`], ['Source', e(x.source.number)],
