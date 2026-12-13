@@ -135,9 +135,7 @@ export const stories = {
     ['Verify the administrator assignment for this temple before setup continues.', 'Lotus Temple · Administrator assigned']],
   'Statewide catalogue': [
     ['The Ministry publishes a definition with its scope and version.', 'Morning Darshan · Version 2'],
-    ['Temple staff find that version and adopt it for their temple.', 'Lotus Temple · Version 2 selected'],
-    ['Check local details and send the offering for review.', 'Morning Darshan · Submitted'],
-    ['An authorised reviewer checks the version and records a decision. Check approval before sale.', 'Version 2 · Approved']],
+    ['Adopt the published version for this temple. No separate Ministry submission is needed. Check the local tariff and slots.', 'Statewide definition · Check local price']],
   'Access review': [
     ['Match the person and active assignment with the review period.', 'Asha · Counter 01 · Cashier'],
     ['Check which permissions are still required. Record and verify the review outcome.', 'Cashier access · Reviewed']],
@@ -187,10 +185,12 @@ export const stories = {
     ['An authorised reviewer decides the order. Verify approval before issuing it.', 'PO-19 · Approved']],
 
   Offering: [
-    ['Name the offering and check its type.', 'Morning Darshan · Darshan'],
-    ['Enter the proposed price and the date it should start.', '₹50 per person · 1 January'],
-    ['A separate reviewer checks the proposal. Wait for approval before using the price.', 'Rate approved · ₹50'],
-    ['Set start and end times. Check capacity before opening sales.', '08:00–09:00 · 50 places']],
+    ['Select Add item. Enter the name, choose Darshan or Seva and save.', 'Tade Seva · Draft (not submitted)'],
+    ['Open the item. Enter the amount, effective date and reason, then select Submit proposal.', '₹10 · Awaiting approval'],
+    ['Compare the amount and date, enter a decision reason and select Approve tariff. Only the price is approved.', '₹10 active · Offering still in draft'],
+    ['Open the same item as Executive Officer. Enter a reason and select Submit for Ministry review.', 'Tade Seva · Submitted for Ministry review'],
+    ['Select the temple’s jurisdiction. Open the submission, check the temple and enter a reason. Select Approve offering or Reject offering.', 'Tade Seva · Approved by Ministry'],
+    ['Open Slots and capacity. Check existing slots before adding a date, start, end and capacity. Select Add slot.', '08:00–09:00 · 50 places']],
   Donation: [
     ['Select the fund, enter the amount and payment method, then keep the receipt number.', 'General fund · ₹500 cash · D-104'],
     ['Match the receipt to the collection. Record the deposit reference from the bank.', 'D-104 · Deposit B-20 · ₹500'],

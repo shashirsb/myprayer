@@ -71,3 +71,14 @@ test('court order help explains Ministry entry and temple compliance without a c
   assert.deepEqual(record.trail,['Ministry','Global administration','Choose a temple','Open temple','Record a court order']);
   assert.equal(report.trail.at(-1),'Directions and compliance');
 });
+
+test('local offering guide separates tariff, temple submission and Ministry decision',()=>{
+  const links=[{label:'Setup and catalogue',href:'/temple/catalogue'}];
+  const steps=walkthrough('eticketing','Offering',links);
+  assert.deepEqual(steps.map((s:{actor:string})=>s.actor),['Executive Officer','Executive Officer','Appointed Administrator','Executive Officer','Catalogue Reviewer','Executive Officer']);
+  assert.match(steps[2].done,/does not submit/);
+  assert.equal(steps[3].trail.at(-1),'Submit for Ministry review');
+  assert.equal(steps[4].trail[0],'Ministry');
+  assert.equal(steps[4].link,undefined);
+  assert.equal(choices('catalogue',true,[{label:'Review queue'}])[0],'Offering');
+});

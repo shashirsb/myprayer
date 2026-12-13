@@ -24,7 +24,7 @@ path('Registry change', 'Check the temple and proposed values. The proposer cann
 path('Department rules', 'Match the rule, effective date and authority reference to the issued order.', ['Proposal','rule-propose fv-rule-propose'], ['Review','rule-review fv-rule-review'], ['Decision','rule-decide fv-rule-decide']);
 path('Temple policy', 'Compare the current policy with the proposed version and its effective date.', ['Propose','policy-propose-refund policy-propose-exception policy-propose-till'], ['Decision','policy-approve policy-reject']);
 path('Counter setup', 'Check the station and printer identifiers. Test the assigned printer before issuing tickets.', ['Register counter','counter-register'], ['Register printer','printer-register'], ['Assign printer','printer-assign']);
-path('Offering', 'Check the offering, effective price and approvals before opening slots.', ['Item','/v1/ticketing/items'], ['Price','/v1/ticketing/tariffs'], ['Rate review','/v1/ticketing/tariffs/approve'], ['Time slots','/v1/ticketing/slots']);
+path('Offering', 'Check the offering, effective price and approvals before opening slots.', ['Item','/v1/ticketing/items'], ['Price','/v1/ticketing/tariffs'], ['Rate review','/v1/ticketing/tariffs/approve'], ['Submit offering','/v1/catalogue/offerings/submit'], ['Ministry decision','/v1/catalogue/offerings/review'], ['Time slots','/v1/ticketing/slots']);
 path('Cash handover', 'Count the cash at your assigned counter. Record any difference before the handover is accepted.', ['Issue or cancel float','till-issue till-cancel'], ['Count','till-accept'], ['Close shift','till-close'], ['Receive','till-receive'], ['Variance review if needed','till-decide']);
 path('Reprint', 'Find the paid receipt and check the last print result. A reprint replaces the original ticket code.', ['Request','reprint-request slip-reprint-request'], ['Decision','reprint-approve reprint-reject slip-reprint-approve slip-reprint-reject'], ['Print if approved','reprint-print slip-reprint-print']);
 path('Refund', 'Match the payment and refund amount. Check the last provider response before retrying.', ['Request','refund-request'], ['Decision','refund-approve refund-reject'], ['Payment if approved','refund-retry refund-pay amenity-refund-pay']);
@@ -285,6 +285,8 @@ const results = {
   'oversight-step-report': 'Progress recorded. The reviewing officer verifies the evidence.',
   'reprint-request': 'Request saved. Wait for approval before printing a replacement.',
   'refund-request': 'Request recorded. Check the decision before taking further action.',
+  '/v1/ticketing/tariffs/approve': 'Tariff approved. This decision covers the price only. Check the offering status for the next step.',
+  '/v1/catalogue/offerings/submit': 'Offering sent to the Ministry. The Catalogue Reviewer can now decide it in the review queue.',
   '/v1/ticketing/tariffs': 'Price proposed. An independent Appointed Administrator reviews it. See Next step for the contact.',
 };
 export function outcome(name, action, result) {
@@ -642,7 +644,7 @@ async function approvalHelp(body) {
     panel.append(list);
     body.prepend(panel);
     const recent = recentReview(stages);
-    if (recent && !body.querySelector('[data-tariff-review]')) {
+    if (recent && !body.querySelector('[data-tariff-review],[data-offering-step]')) {
       const follow = element('div','','approval-next');
       follow.setAttribute('role','status');
       follow.append(element('b',recent.workflow+' · '+recent.label),reviewPeople(recent,true),

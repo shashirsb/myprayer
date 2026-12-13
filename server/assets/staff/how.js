@@ -53,6 +53,7 @@ export function choices(id, ministry, links) {
     names.sort((a,b) => Number(priority.includes(b)) - Number(priority.includes(a)));
   }
   if (id === 'users') return ['Find a user or role'];
+  if (id==='catalogue' && links.some(l=>l.label==='Review queue')) names.unshift(...names.splice(names.indexOf('Offering'),1));
   if (id === 'counter' || id === 'gate') {
     if (links.some(l=>['Counter','Cash tills','Gate scanner'].includes(l.label))) names.unshift(mainGuide);
     else names.push(mainGuide);
@@ -108,7 +109,29 @@ function courtOrderSteps(links, contact) {
     },
   ].map(step=>({...step,who,faq:[]}));
 }
+function offeringSteps(links) {
+  const temple = ['E-ticketing','Setup and catalogue'];
+  const rows = [
+    ['Create item','Executive Officer',['Add item'],'The item appears as a draft.','Open the item and propose its price.'],
+    ['Propose tariff','Executive Officer',['Select item','Propose New Tariff'],'The amount appears under Pending Proposal.','Give the item name to the Appointed Administrator.'],
+    ['Approve tariff','Appointed Administrator',['Select item','Tariffs','Approve tariff'],'The price is active or scheduled. This does not submit the offering.','If the offering is a draft, ask the Executive Officer to submit it. Do not propose the price again.'],
+    ['Submit offering','Executive Officer',['Select item','Submit for Ministry review'],'The status changes from Draft to Submitted for Ministry review.','Ask the Catalogue Reviewer for this jurisdiction to check the Ministry queue.'],
+    ['Review offering','Catalogue Reviewer',['Ministry','Catalogue','Review queue','Local offerings awaiting review'],'The decision appears in the temple’s offering history.','If rejected, the Executive Officer checks the reason, corrects the item and resubmits. If approved, check listing and slots.'],
+    ['Check slots','Executive Officer',['Select item','Slots and capacity'],'Check the date, open status and places remaining. The counter shows only today’s available slots.','If the item is not listed, check Ministry approval, the active tariff and module status.']
+  ];
+  return rows.map(([title,actor,path,done,fix],i)=>{
+    const trail=i===4 ? path : [...temple,...path];
+    const link=links.find(l=>i===4 ? l.href==='/ministry/catalogue' : l.label===(i===0?'Add item':'Setup and catalogue'));
+    const [action,sample]=stories.Offering[i];
+    return {title,actor,trail,link,heading:title,art:['ticket-1','ticket-2','ticket-3','ticket-4','ministry-registry','ticket-6'][i],
+      items:[['Choose the assignment',actor+' · '+(i===4?'Select the correct jurisdiction.':'Check the temple in the header.')],[title,action],['What happens next',fix]],
+      samples:[actor,sample,rows[i+1]?.[1] || 'Counter · Check availability'],done,fix,faq:[],
+      problem:'Price approved but still a draft?',why:'The temple approves the price. The Ministry approves the local offering separately. Statewide definitions skip the local submission and decision.',
+      who:rows[i+1]?.[1] || 'Ticketing Supervisor'};
+  });
+}
 export function walkthrough(id, name, links, contact) {
+  if (name==='Offering') return offeringSteps(links);
   if (id === 'governance' && name === 'Court order') return courtOrderSteps(links,contact);
   if (id === 'users') return [
     ['Find a person','Check the temple in the header. Type part of a name or username and select Find users.','Name · Deepa','Only matching people remain.'],
@@ -224,7 +247,7 @@ function roleGuide(panel, data) {
   panel.replaceChildren(title,grid,access,byStep,info);
 }
 
-function loadRoles(panel, group, workflow, signal) {
+function loadRoles(panel, group, workflow, signal, onRoles) {
   panel.replaceChildren(node('p','Checking roles…'));
   const scope=document.querySelector('meta[name="work-scope"]')?.content;
   fetch('/v1/guide-roles?'+new URLSearchParams({group,workflow}),{
@@ -235,6 +258,7 @@ function loadRoles(panel, group, workflow, signal) {
     const reviews = await reviewDirectory(group,signal).catch(()=>[]);
     if (signal.aborted) return;
     roleGuide(panel,data);
+    onRoles(data,reviews);
     const stages = reviews.filter(s=>s.workflow===workflow);
     if (stages.length) {
       const grid=node('div',null,'approval-grid');
@@ -247,7 +271,7 @@ function loadRoles(panel, group, workflow, signal) {
     }
   }).catch(error=>{
     if (signal.aborted) return;
-    const retry=control('Retry',()=>loadRoles(panel,group,workflow,signal));
+    const retry=control('Retry',()=>loadRoles(panel,group,workflow,signal,onRoles));
     panel.replaceChildren(node('p',error.message==='409'?'Your assignment changed. Refresh this page to check roles.':'Roles could not be loaded. Check your connection and try again.'));
     if(error.message!=='409') panel.append(retry);
   });
@@ -292,15 +316,32 @@ function openGuide(trigger, opener = trigger) {
   const cards=node('div',null,'how-cards');
   const details=node('div',null,'how-grid');
   const footer=node('div',null,'how-footer');
-  body.append(head,permissions,node('p','Select a picture to see the steps. Examples are for practice only. Your assignment determines which actions you can take.'),trail,cards,details,footer);
+  const authority=node('details',null,'guide-authority');
+  authority.append(node('summary','Who can do what? · Roles, permissions and review contacts'),permissions);
+  body.append(head,authority,node('p','Select a picture to see the steps. Examples are for practice only. Your assignment determines which actions you can take.'),trail,cards,details,footer);
   dialog.append(top,body);
   document.body.append(dialog);
   dialog.addEventListener('close',()=>{dialog.remove();opener.focus({preventScroll:true});},{once:true});
   function render() {
     request?.abort();
     request=new AbortController();
-    loadRoles(permissions,id,select.value,request.signal);
+    loadRoles(permissions,id,select.value,request.signal,(data,reviews)=>{
+      const stages=reviews.filter(stage=>stage.workflow===select.value);
+      [...cards.children].forEach((card,i)=>{
+        const step=data.steps[i];
+        if (!step || step.allRoles || (!offering && step.label!==steps[i]?.title)) return;
+        const contact=stages.find(s=>s.index===i);
+        const role=step.roles.length===1 && step.roles[0];
+        const names=role==='executive-officer' && data.officer ? data.officer : contact?.reviewers.find(r=>r.role===role)?.contacts;
+        if (!offering && role) card.querySelector('small').textContent=roleName(role);
+        if (names?.length===1) card.append(node('small',[names[0].name,names[0].login].filter(Boolean).join(' · '),'step-person'));
+        else if (role && !names && data.names?.[role]) card.append(node('small',data.names[role],'step-person'));
+      });
+    });
     const court=select.value==='Court order';
+    const offering=select.value==='Offering';
+    authority.open=!offering;
+    const progress=offering && (document.querySelector('dialog[open] .drawer-layer [data-offering-step]') || document.querySelector('main [data-offering-step]'));
     const steps=walkthrough(id,select.value,links,document.querySelector('main [data-order-contact]')?.textContent);
     // A Ministry view can describe temple work without pointing to a different
     // Ministry action as if it were the same form.
@@ -309,9 +350,9 @@ function openGuide(trigger, opener = trigger) {
     cards.replaceChildren();
     function show(i,move=false) {
       const s=steps[i];
-      const crumbs=court || select.value===mainGuide ? [...s.trail] : templeProcess ? ['Temple workflow',select.value] : [...new Set([label,...s.trail])];
+      const crumbs=court || offering || select.value===mainGuide ? [...s.trail] : templeProcess ? ['Temple workflow',select.value] : [...new Set([label,...s.trail])];
       trail.replaceChildren(node('strong','Where to find it'));
-      if (!court && !templeProcess && crumbs[0] !== 'Services') crumbs.unshift('Services');
+      if (!court && !offering && !templeProcess && crumbs[0] !== 'Services') crumbs.unshift('Services');
       crumbs.forEach((part,j)=>{
         if(j)trail.append(node('span','›'));
         trail.append(node('b',part));
@@ -353,7 +394,7 @@ function openGuide(trigger, opener = trigger) {
         right.append(entry);
       }
       if(s.who)right.append(node('strong','Who can help'),node('p',s.who));
-      if(!court && helper && group.querySelector('[aria-current=page]'))right.append(node('p',helper));
+      if(!court && !offering && helper && group.querySelector('[aria-current=page]'))right.append(node('p',helper));
       details.replaceChildren(left,right);
       const prev=control('← Previous',()=>show(i-1,true));
       prev.disabled=i===0;
@@ -370,9 +411,10 @@ function openGuide(trigger, opener = trigger) {
       img.src='/staff/art/'+s.art;
       img.alt='';
       button.append(img,node('span',String(i+1)),node('b',s.title),node('small',s.actor));
+      if (offering && progress && Number(progress.dataset.offeringStep)===i) button.append(node('small','Next for this item','guide-current'));
       cards.append(button);
     });
-    show(gateStart ? 4 : 0);
+    show(offering ? (progress ? Number(progress.dataset.offeringStep) : ministry ? 4 : 0) : gateStart ? 4 : 0);
   }
   select.onchange=render;
   dialog.addEventListener('keydown',event=>event.stopPropagation());

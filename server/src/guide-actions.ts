@@ -43,6 +43,8 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Item', kind: 'Create', anyOf: ['tariff.propose'] },
     { label: 'Price', kind: 'Create', anyOf: ['tariff.propose'] },
     { label: 'Rate review', kind: 'Review', anyOf: ['tariff.approve'] },
+    { label: 'Submit offering', kind: 'Modify', anyOf: ['catalogue.offering.submit'] },
+    { label: 'Ministry decision', kind: 'Review', anyOf: ['catalogue.offering.review'] },
     { label: 'Time slots', kind: 'Modify', anyOf: ['slot.configure'] },
   ],
   'Cash handover': [
@@ -917,8 +919,6 @@ export const guideActions: Record<string, GuideAction[]> = {
   'Statewide catalogue': [
     { label: 'Publish', kind: 'Create', anyOf: ['catalogue.definition.publish'] },
     { label: 'Adopt', kind: 'Modify', anyOf: ['catalogue.offering.submit'] },
-    { label: 'Submit', kind: 'Modify', anyOf: ['catalogue.offering.submit'] },
-    { label: 'Review', kind: 'Review', anyOf: ['catalogue.offering.review'] },
   ],
   'Ticket slot': [
     { label: 'Capacity', kind: 'Modify', anyOf: ['slot.configure'] },
@@ -1015,7 +1015,6 @@ export const guideActions: Record<string, GuideAction[]> = {
 // permissions or have a different effect on a record.
 export const relatedActions: Record<string, GuideAction[]> = {
   'Printed slip': [{label:'Approve a reprint',kind:'Review',anyOf:['room.block.approve','ticket.reprint.approve']}],
-  'Offering': [{label:'Public listing review',kind:'Review',anyOf:['catalogue.offering.review']}],
   'Ticket slot': [{label:'Create a slot',kind:'Create',anyOf:['slot.configure']}],
   'Cash handover': [{label:'Cancel an unaccepted float',kind:'Modify',anyOf:['staff.session.end']}],
   'Counter sale and shift': [

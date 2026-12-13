@@ -1732,3 +1732,16 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .app form .approval-next{grid-column:1/-1;flex-basis:100%}
 .app .approval-inline{margin:4px 0;white-space:normal}
 .app .approval-inline summary{cursor:pointer;color:#155a47;font-size:12px;text-decoration:underline}
+
+.app .offering-progress{border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0 20px;background:white}
+.app .offering-progress ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:8px;list-style:none;margin:12px 0;padding:0}
+.app .offering-progress li{display:grid;gap:6px;align-content:start;justify-items:start;background:#f5f7f6;padding:10px;border-radius:8px;font-size:13px}
+.app .offering-progress .chip{white-space:normal}
+.app .offering-next{padding:12px 14px;border-left:3px solid #167660;background:#f3faf6;line-height:1.5;margin:0 0 10px}
+.app .offering-next p{margin:4px 0}
+.app .offering-next form{display:flex;flex-wrap:wrap;align-items:end;gap:8px 16px}
+.app .offering-next form label{flex:1 1 260px}
+.app .offering-next textarea{width:100%;min-height:50px}
+.app .how .guide-authority>summary{cursor:pointer;color:#155a47;font-weight:650}
+.app .how .how-cards .guide-current{font-weight:700;color:#075d47}
+.app .how .how-cards .step-person{color:#465f56;font-size:12px;overflow-wrap:anywhere;padding:3px 6px}

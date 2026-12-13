@@ -596,6 +596,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const data = describeRoles(group, query.get('workflow') ?? '', menus, active);
         if (!data) return respond(res,404,{error:'guide_not_found'});
         const names = data.moduleRoles.includes(active.role) ? await access.roleNames(session, active.id, data.moduleRoles) : {};
+        if (query.get('workflow')==='Offering' && group==='eticketing' && data.moduleRoles.includes(active.role)) {
+          const temple = await templeFor(session);
+          if (temple.visible.catalogue) {
+            const owners = await access.reviewContacts(session,active.id,[
+              {roles:['executive-officer'],permissions:['catalogue.offering.submit']},
+            ],temple.templeScope);
+            return respond(res,200,{...data,names,officer:owners[0][0].contacts});
+          }
+        }
         return respond(res,200,{ ...data, names });
       }
       if (req.method === 'GET' && path === '/v1/assignment-tasks') {
@@ -981,7 +990,20 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           const entries = await ticketing.catalogue(session, itemId ?? undefined);
           const settings = registry ? await registry.settings(active.institution) : null;
+          const item = itemId ? entries[0] : undefined;
+          let team;
+          if (item && offerings) {
+            const [officer, ministry] = await access.reviewContacts(session,active.id,[
+              {roles:['executive-officer'],permissions:['catalogue.offering.submit']},
+              {roles:['catalogue-reviewer'],permissions:['catalogue.offering.review'],
+                initiator:item.review?.status==='submitted' ? item.review.history.findLast(entry=>entry.action==='submit')?.by : undefined},
+            ],t.templeScope);
+            const list = slots && registry && active.permissions.includes('tariff.read') ?
+              await quietly(()=>slots.slotsFor(session,item.id)) : null;
+            team = {officer:officer[0].contacts,ministry:ministry[0].contacts,openSlots:list?.slots.filter(s=>s.status==='open').length};
+          }
           const extras = offerings ? {
+            team,
             eligibility: new Map((await offerings.eligibility(active.institution, entries)).map(x => [x.item.id, x])),
             definitions: view === 'statewide' ? await offerings.definitionsFor(session) : [],
           } : undefined;

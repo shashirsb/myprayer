@@ -720,7 +720,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     },
     // Only server-selected stages of a visible service can request contacts.
     // A role contact may still need a case assignment or sufficient financial authority.
-    async reviewContacts(raw: string, id: string, stages: {roles:string[]; permissions:string[]}[],
+    async reviewContacts(raw: string, id: string, stages: {roles:string[]; permissions:string[]; initiator?:string}[],
       temple?: {id:string; stateScope:string; jurisdiction:string} | null) {
       const { account, assignment: a } = await context(raw);
       if (!a || a.id !== id) throw new AccessError(409, 'assignment_changed');
@@ -735,7 +735,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         const ministry = assignmentWorkspace(role) === 'ministry';
         const institution = ministry ? local?.stateScope ?? a.institution : a.institution;
         const jurisdiction = local?.jurisdiction ?? a.jurisdiction;
-        const contacts = people.filter(({seats}) => seats.some(x =>
+        const contacts = people.filter(({p,seats}) => p.personId !== stage.initiator && seats.some(x =>
           x.role === role && !x.contract && x.institution === institution &&
           (ministry || assignmentWorkspace(a.role) === 'temple') &&
           (!x.jurisdiction || x.jurisdiction === jurisdiction) &&

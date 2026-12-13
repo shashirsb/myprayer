@@ -95,11 +95,18 @@ test('local path: EO drafts and submits; an independent in-district reviewer app
   const a = await w.local('a', 'Common Seva'), b = await w.local('b', 'Common Seva');
   await w.priced('a', a, '10');
   await w.priced('b', b, '99');
+  const itemPage = async (id:string,actor:string) => (await h.request('/temple/catalogue/items/'+id,actor)).text;
+  const adminPage = await itemPage(a,w.admin.a);
+  assert.match(adminPage,/data-offering-step="3"[^]*Tariff approved[^]*Executive Officer[^]*Submit for Ministry review/);
+  assert.doesNotMatch(adminPage,/action="\/v1\/catalogue\/offerings\/submit"/);
+  const officerPage = await itemPage(a,w.officer.a);
+  assert.equal(officerPage.match(/action="\/v1\/catalogue\/offerings\/submit"/g)?.length,1);
   assert.deepEqual([await w.publicList('a'), await w.publicList('b')], [[], []], 'draft offerings never list, even with a price');
   assert.match((await h.request('/temple?area=tariff&view=catalogue&item=' + a, w.officer.a)).text, /data-reason="offering_not_approved"/);
   assert.equal((await w.decide(w.reviewer.d1, a, 'approve', '00000000-0000-4000-8000-000000000000')).json().error, 'offering_not_submitted', 'nothing to decide before submission');
   assert.equal((await w.submit('a', a)).status, 200);
   assert.equal((await w.submit('b', b)).status, 200);
+  assert.match(await itemPage(a,w.officer.a),/data-offering-step="4"[^]*Review queue[^]*Catalogue Reviewer/);
   assert.equal((await w.submit('a', a)).json().error, 'invalid_offering_submission', 'already submitted');
   assert.deepEqual([await w.publicList('a'), await w.publicList('b')], [[], []], 'pending offerings never list');
 
@@ -122,10 +129,12 @@ test('local path: EO drafts and submits; an independent in-district reviewer app
   assert.equal((await w.decide(w.reviewer.d1, b, 'reject')).status, 200);
   assert.deepEqual((await w.publicList('a')).map(o => [o.name, o.amountMinor]), approvedFirst ? [['Common Seva', 1000]] : []);
   assert.deepEqual(await w.publicList('b'), [], 'a rejected offering never lists; temple A\'s approval does not apply to B');
+  assert.match(await itemPage(b,w.officer.b),/Check the rejection reason and resubmit/);
   // Rejected: the EO resubmits; history is kept.
   assert.equal((await w.submit('b', b)).status, 200);
   assert.equal((await w.decide(w.reviewer.d1, b, 'approve')).status, 200);
   assert.deepEqual((await w.publicList('b')).map(o => [o.name, o.amountMinor]), [['Common Seva', 9900]]);
+  assert.match(await itemPage(b,w.officer.b),/data-offering-step="5"[^]*Publicly listed/);
   const itemB = h.ticketingStore.items.get(b)!;
   assert.deepEqual(itemB.review!.history.map(e => e.action), ['submit', 'reject', 'submit', 'approve']);
   const all = await h.events();

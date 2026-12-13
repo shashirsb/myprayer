@@ -254,7 +254,7 @@ export function registerWorkflows(path) {
   path('Offering settings', 'Compare the proposed change with the active offering before reviewing it.',
     ['Propose','/v1/ticketing/items/setting'], ['Decision','/v1/ticketing/items/setting/decide']);
   path('Statewide catalogue', 'Check the definition version, temple offering and review status before use.',
-    ['Publish','/v1/catalogue/definitions /v1/catalogue/definitions/withdraw'], ['Adopt','/v1/catalogue/offerings/adopt'], ['Submit','/v1/catalogue/offerings/submit'], ['Review','/v1/catalogue/offerings/review']);
+    ['Publish','/v1/catalogue/definitions /v1/catalogue/definitions/withdraw'], ['Adopt','/v1/catalogue/offerings/adopt']);
   path('Ticket slot', 'Check booked places and active holds before changing capacity or closing a slot.',
     ['Capacity','slot-capacity'], ['Availability','slot-status']);
   path('Assisted booking', 'Check availability and whether the devotee already has a booking or waitlist entry.',
