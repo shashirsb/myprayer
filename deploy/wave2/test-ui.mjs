@@ -574,10 +574,14 @@ await check('printing: face check at the counter, a printer jam before paper rec
   const faceCheck = async page => {
     await clickControl(page, section + ' [data-step-up-start]');
     await page.waitForSelector(section + ' [data-step-up-panel]:not([hidden])');
-    for (const label of ['Capture front view', 'Verify my face']) {
-      await clickControl(page, section + ' [data-step-up-capture]');
-      await page.waitForFunction((s, l) => document.querySelector(s)?.textContent === l, {}, section + ' [data-step-up-capture]', label);
-    }
+    // Printing starts the camera immediately. Wait for the stream before the first frame.
+    const capture = section + ' [data-step-up-capture]';
+    await page.waitForFunction(s => {
+      const button = document.querySelector(s);
+      return button && !button.disabled && button.textContent === 'Capture front view';
+    }, {}, capture);
+    await clickControl(page, capture);
+    await page.waitForFunction(s => document.querySelector(s)?.textContent === 'Verify my face', {}, capture);
     await go(page, section + ' [data-step-up-capture]');
     await page.waitForSelector(section + ' [data-step-up-state="fresh"]');
   };
@@ -597,20 +601,23 @@ await check('printing: face check at the counter, a printer jam before paper rec
     await clickControl(counter, dialog + ' form[data-form="order-create"] button[type=submit]');
     await counter.waitForSelector(dialog + ' form[data-form="simulate-captured"] button[type=submit]');
     await clickControl(counter, dialog + ' form[data-form="simulate-captured"] button[type=submit]');
-    await counter.waitForSelector(section + ' form[data-form="ticket-print"]');
-    assert.ok(await counter.$(section + ' [data-step-up-state="required"]'));
-    assert.equal(await counter.$eval(section + ' [data-printer]', el => el.getAttribute('data-printer')), 'printer-demo-01');
-    // Without a face check the print is refused (and audited); nothing is issued.
-    await counter.$eval(section + ' form[data-form="ticket-print"] [name=count]', el => { el.value = '3'; });
-    await clickControl(counter, section + ' form[data-form="ticket-print"] button[type=submit]');
-    await counter.waitForFunction(s => document.querySelector(s)?.textContent.length > 0, {}, section + ' form[data-form="ticket-print"] [data-form-error]');
-    assert.match(await counter.$eval(section + ' form[data-form="ticket-print"] [data-form-error]', el => el.textContent), /face/i);
+    await counter.waitForSelector(section + ' [data-step-up-state="required"]');
+    assert.equal(await counter.$(section + ' form[data-form="ticket-print"]'), null, 'print controls require verification');
+    assert.match(await counter.$eval(section + ' [data-step-up-start]', el => el.textContent), /verify face/i);
+    // Even a direct request must be refused before face verification.
+    const paidReceipt = await counter.$eval(dialog + ' [data-receipt]', el => el.dataset.receipt);
+    const unverified = await post(counter, '/v1/ticketing/prints', {
+      receipt: paidReceipt, count: 3, printer: 'printer-demo-01', requestKey: 'browser-before-verification-01'
+    });
+    assert.deepEqual([unverified.status, unverified.body.error], [403, 'fresh_verification_required']);
     assert.ok(await counter.$(section + ' [data-originals-printed="0"]'));
     await focus(counter, section);
     await shot(counter, 'q1-print-refused-without-face-check', 'Step 1: paid receipt for 5; printing is refused until a fresh face check at this counter');
 
     // Face check with the (synthetic) camera, then a printer jam before any paper is produced.
     await faceCheck(counter);
+    await counter.waitForSelector(section + ' form[data-form="ticket-print"]');
+    assert.equal(await counter.$eval(section + ' [data-printer]', el => el.getAttribute('data-printer')), 'printer-demo-01');
     await focus(counter, section);
     await shot(counter, 'q2-face-verified', 'Step 2: face and liveness verified at Counter 1 (synthetic camera); valid for 2 minutes');
     assert.equal((await post(counter, '/v1/dev/test-printer/next', { printer: 'printer-demo-01', outcome: 'jam_before_paper' })).status, 200);
@@ -676,12 +683,12 @@ await check('printing: face check at the counter, a printer jam before paper rec
     // The approved duplicate prints on the counter printer after a fresh face check, with the DUPLICATE watermark.
     await counter.bringToFront();
     await counter.reload({ waitUntil: 'load' });
-    await counter.waitForSelector(section + ' form[data-form="reprint-print"]');
     if (await counter.$(section + ' [data-step-up-state="required"]')) {
       await focus(counter, section);
       await shot(counter, 'q7-face-check-expired', 'Step 7: the earlier face check has expired; a fresh one is required before the duplicate prints');
       await faceCheck(counter);
     }
+    await counter.waitForSelector(section + ' form[data-form="reprint-print"]');
     await clickControl(counter, section + ' form[data-form="reprint-print"] button[type=submit]');
     await counter.waitForSelector(section + ' [data-print-job-kind="reprint"][data-print-job-status="printed"]');
     assert.ok(await counter.$(`${row}[data-ticket-copy="2"]`));
