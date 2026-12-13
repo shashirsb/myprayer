@@ -23,7 +23,7 @@ path('Access review', 'Compare the current assignment with the duties the worker
 path('Registry change', 'Check the temple and proposed values. The proposer cannot make the independent decision.', ['Propose','/v1/registry/changes /v1/registry/changes/withdraw'], ['Decision','/v1/registry/changes/approve /v1/registry/changes/reject']);
 path('Department rules', 'Match the rule, effective date and authority reference to the issued order.', ['Proposal','rule-propose fv-rule-propose'], ['Review','rule-review fv-rule-review'], ['Decision','rule-decide fv-rule-decide']);
 path('Temple policy', 'Compare the current policy with the proposed version and its effective date.', ['Propose','policy-propose-refund policy-propose-exception policy-propose-till'], ['Decision','policy-approve policy-reject']);
-path('Counter setup', 'Check the station and printer identifiers. Test the assigned printer before issuing tickets.', ['Register counter','counter-register'], ['Register printer','printer-register'], ['Assign printer','printer-assign']);
+path('Counter setup', 'Check the station and printer identifiers. Test the assigned printer before issuing tickets.', ['Register counter','counter-register'], ['Register printer','printer-register'], ['Assign printer','printer-assign'], ['Assign tickets','counter-offerings']);
 path('Offering', 'Check the offering, effective price and approvals before opening slots.', ['Item','/v1/ticketing/items'], ['Price','/v1/ticketing/tariffs'], ['Rate review','/v1/ticketing/tariffs/approve'], ['Submit offering','/v1/catalogue/offerings/submit'], ['Ministry decision','/v1/catalogue/offerings/review'], ['Time slots','/v1/ticketing/slots']);
 path('Cash handover', 'Count the cash at your assigned counter. Record any difference before the handover is accepted.', ['Issue or cancel float','till-issue till-cancel'], ['Count','till-accept'], ['Close shift','till-close'], ['Receive','till-receive'], ['Variance review if needed','till-decide']);
 path('Reprint', 'Find the paid receipt and check the last print result. A reprint replaces the original ticket code.', ['Request','reprint-request slip-reprint-request'], ['Decision','reprint-approve reprint-reject slip-reprint-approve slip-reprint-reject'], ['Print if approved','reprint-print slip-reprint-print']);
@@ -736,7 +736,7 @@ const states = {
   Shift: { draft:[1,null] },
   'Government case': { draft:[1,1], routed:[2,2], reviewed:[3,null], decided:[4,null] },
   'Ticket sale': { paid:[2,2], printed:[3,null], check_jobs:[2,null] },
-  'Counter setup': { registered:[1,1], unassigned:[2,2], assigned:[3,null], disabled:[1,null] },
+  'Counter setup': { registered:[1,1], unassigned:[2,2], assigned:[4,null], disabled:[1,null] },
   'Meal service': { reserved:[1,1], partially_fulfilled:[1,1], fulfilled:[2,null] },
   Hundi: { counting:[1,1], awaiting_witness:[2,2], ready:[3,3], finalized:[4,4], remitted:[5,null] },
   'Heritage custody': { requested:[1,1], authorised:[2,2], handed_over:[3,3], issued:[4,4], return_offered:[5,5], returned:[6,null] },

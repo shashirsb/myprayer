@@ -46,7 +46,7 @@ const explicit = new Set(['device_exists', 'stale_version', 'counter_disabled', 
 export const versionOf = (d: { version?: number }) => d.version ?? 0;
 
 export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>,
-  options: { clock?: () => Date; staffAt?: (institution: string) => Promise<StaffAtStation[]> } = {}) {
+  options: { catalogue?: Pick<import('./ticketing.ts').TicketingStore, 'list'>; clock?: () => Date; staffAt?: (institution: string) => Promise<StaffAtStation[]> } = {}) {
   const clock = options.clock ?? (() => new Date());
   const operation = async (session: string, action: string): Promise<Operation> => ({ actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() });
   const event = (op: Operation, outcome: EvidenceInput['outcome'], record?: string, detail?: EvidenceInput['detail']): EvidenceInput =>
@@ -72,7 +72,37 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
     return v;
   };
 
+  async function catalogue(op: Operation, institution: string) {
+    const items = await options.catalogue?.list({ institution, jurisdiction: op.actor.assignment?.jurisdiction });
+    return items?.map(({ id, name, kind }) => ({ id, name, kind }));
+  }
   return {
+    async assignOfferings(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'ticketing.device.counter.offerings');
+      const institution = await place(op, 'device.manage');
+      const id = String(body.counter ?? '');
+      if (!idPattern.test(id)) return refuse(op, 'invalid_id', 400);
+      const reason = text(body.reason, 5, 300);
+      if (!reason) return refuse(op, 'reason_required', 400, id);
+      const available = await catalogue(op, institution);
+      const ids = body.mode === 'all' ? null : body.offerings;
+      const valid = new Set(available?.map(i => i.id));
+      if (!available || (body.mode !== 'all' && (body.mode !== 'selected' || !Array.isArray(ids) ||
+          ids.length > valid.size || ids.some(i => typeof i !== 'string' || !valid.has(i)) || new Set(ids).size !== ids.length))) {
+        return refuse(op, 'invalid_ticket_selection', 400, id);
+      }
+      const offeringIds: string[] | null = Array.isArray(ids) ? ids : null;
+      return run(op, id, {}, async tx => {
+        const current = await tx.counter(institution, id);
+        if (!current) throw new Refusal('not_found', 404);
+        if (body.version == null || body.version === '') throw new Refusal('stale_version', 409);
+        const version = expected(body, current);
+        const patch = { offeringIds, updatedAt: op.at.toISOString() };
+        if (!await tx.updateCounter(institution, id, version, patch)) throw new Refusal('stale_version', 409);
+        await tx.append(event(op, 'allowed', id, { reason, from: current.offeringIds ?? 'all', to: offeringIds ?? 'all' }));
+        return { ...current, ...patch, version: version + 1 };
+      });
+    },
     // Counters with their printers and the staff stationed at each, plus printers not yet assigned. Either permission may read.
     async overview(session: string) {
       const op = await operation(session, 'ticketing.device.read');
@@ -83,7 +113,7 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
       const institution = assignment!.institution;
       const [counters, printers, staff] = await Promise.all([store.listCounters(institution), store.listPrinters(institution), options.staffAt?.(institution) ?? Promise.resolve([])]);
       return {
-        institution, canRegister: can('device.register'), canManage: can('device.manage'),
+        institution, catalogue: can('device.manage') ? await catalogue(op, institution) : undefined, canRegister: can('device.register'), canManage: can('device.manage'),
         counters: counters.sort((a, b) => a.id.localeCompare(b.id)).map(c => ({ ...c, version: versionOf(c),
           printers: printers.filter(p => p.counterId === c.id).map(p => ({ ...p, version: versionOf(p) })),
           staff: staff.filter(s => s.station === c.id) })),

@@ -1,3 +1,5 @@
+import { cashSteps } from './till-view.ts';
+import type { CashCheck } from './counter-tills.ts';
 import { guide } from './workflow.ts';
 // Counter page: open slots of the cashier's own temple with remaining places, a hold form per slot, and the temple's active holds.
 // Every rule (scope, ticket.issue, capacity, slot end, eligibility, expiry, idempotency) is enforced by slots.ts; this only renders.
@@ -8,6 +10,7 @@ import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
 import { chip, countLinks, table } from './layout.ts';
 
 type Board = {
+  station?: string; cashier?: string; printer?: boolean; restricted?: boolean;
   today: string;
   slots: { ongoing?: boolean; endsAt?: string; slot: string; name: string; kind: string; date: string; start: string; end: string; capacity: number; remaining: number; unitAmountMinor: number; imageRequired?: boolean }[];
   holds: { id: string; mine?: boolean; name: string; quantity: number; totalMinor: number; expiresAt: string; expired: boolean; createdBy: string; slot: { date: string; start: string; end: string }; imageRequired?: boolean }[];
@@ -25,14 +28,14 @@ function holdForm(slot: Board['slots'][number]) {
   const max = Math.min(10, slot.remaining);
   if (max < 1) return chip('Sold out', 'warn');
   const options = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
-  return `<form class="inline-form" data-drawer-form data-form="hold-create" data-slot="${escapeHtml(slot.slot)}" data-sale-end="${escapeHtml(slot.endsAt ?? '')}" action="/v1/ticketing/holds" method="post">` +
+  return `<form class="inline-form" data-drawer-form data-form="hold-create" data-slot="${escapeHtml(slot.slot)}" data-name="${escapeHtml(slot.name)}" data-kind="${escapeHtml(slot.kind)}" data-time="${escapeHtml(slot.start + ' – ' + slot.end)}" data-remaining="${slot.remaining}" data-photo="${!!slot.imageRequired}" data-sale-end="${escapeHtml(slot.endsAt ?? '')}" action="/v1/ticketing/holds" method="post">` +
     `<input type="hidden" name="slot" value="${escapeHtml(slot.slot)}"><input type="hidden" name="requestKey" value="${key()}">` +
     `<label><span class="sr-only">Places for ${escapeHtml(slot.name)} ${escapeHtml(slot.date)} ${escapeHtml(slot.start)}</span><select name="quantity">${options}</select></label>` +
     `<output data-unit-minor="${slot.unitAmountMinor}" aria-label="Total for selected quantity">${money(slot.unitAmountMinor)}</output>` +
     `<button type="submit">Reserve places</button><p role="alert" data-form-error></p></form>`;
 }
 
-export function counterPage(templeName: string, board: Board, canRelease: boolean, tills = false, contact?: string): Panel {
+export function counterPage(templeName: string, board: Board, canRelease: boolean, tills = false, contact?: string, cash?: CashCheck | null, quick = false): Panel {
   const slots = table({
     caption: 'Open slots with remaining places', attrs: 'data-counter-slots', stackActions: true,
     head: ['Date', 'Time (IST)', 'Offering', 'Price', 'Remaining', 'Hold places'], numeric: [3, 4],
@@ -57,6 +60,12 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
   const minutes = Math.round(board.holdSeconds / 60);
   const mine = board.holds.filter(h => h.mine && !h.expired);
   const available = board.slots.some(s => s.remaining > 0);
+  const launcher = quick ? `<div class="qp-launch"><button type="button" data-quick-open data-place="${escapeHtml(templeName + ' · ' + (board.station ?? 'Counter') + (board.cashier ? ' · ' + board.cashier : ''))}" data-printer="${!!board.printer}" data-cash="${cash === null ? 'Check till' : cash?.blocker ? 'Cash paused' : cash?.till ? 'Till open' : 'Cash available'}">Quick Print</button>` +
+    '<span>Choose a ticket, take payment and print here.' + (board.restricted ? ' Only assigned tickets appear. Ask the Ticketing Supervisor to change Devices → Counters → Assign tickets.' : '') + '</span>' +
+    '<template data-quick-info>' + (!available ? '<p>' + escapeHtml(board.reason ?? 'No available places.') + '</p>' : '') +
+    (!board.printer ? '<p>Ask the Ticketing Supervisor to assign an active printer under Devices → Counters before taking payment.</p>' : '') +
+    (contact && (!board.printer || !available) ? '<p>Contact ' + escapeHtml(contact) + '</p>' : '') +
+    '</template><template data-quick-cash>' + (cash?.blocker ? cashSteps({ ...cash.blocker, counter: board.station ?? cash.blocker.counter }, contact) : cash === null ? '<p>Till status unavailable. Check Cash tills before accepting cash.</p>' : '') + '</template></div>' : '';
   const start = available ? guide('Sell tickets', 'Choose a time and quantity, then select Reserve places. This holds the places without taking payment.',
     ['Places', 'Payment', 'Tickets'], 0, tills ? ['/temple/counter/tills', 'Check cash till'] : undefined)
     : guide('No places available', (contact ? 'Contact ' + contact + ' first. ' : '') + (board.reason ?? 'Ask the Executive Officer to check availability.'));
@@ -69,7 +78,7 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
     [board.holds.filter(h => !h.expired).length, 'Active holds', 'active-holds'],
   ]);
   return panel({ id: 'page-title', title: 'Counter', subtitle: templeName, close: '/temple', back: '/temple', backLabel: 'Overview',
-    body: start + resume + '<div class="day-tools counter-tools"><form class="filters filters-inline" method="get" action="/temple/counter" data-hold-lookup role="search" aria-label="Open a hold by reference">' +
+    body: launcher + start + resume + '<div class="day-tools counter-tools"><form class="filters filters-inline" method="get" action="/temple/counter" data-hold-lookup role="search" aria-label="Open a hold by reference">' +
       '<label>Resume by reference <input name="hold" required maxlength="64" spellcheck="false" autocomplete="off" placeholder="Enter the hold reference"></label>' +
       '<button type="submit">Find sale</button></form>' +
       `<p>Holds last up to <strong>${minutes} ${minutes === 1 ? 'minute' : 'minutes'}</strong> and expire by the slot end. Unpaid places then return to sale.</p></div>` +

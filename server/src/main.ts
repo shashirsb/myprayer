@@ -105,7 +105,8 @@ async function launch() {
     const holdSeconds = process.env.MYPRAYER_HOLD_SECONDS ? Number(process.env.MYPRAYER_HOLD_SECONDS) : undefined;
     if (holdSeconds !== undefined && (!Number.isInteger(holdSeconds) || holdSeconds < 60 || holdSeconds > 3600)) throw new Error('Invalid hold duration');
     const slotStore = await mongoSlots(database, evidence);
-    const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { holdSeconds });
+    const devices = await mongoDevices(database, evidence);
+    const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { devices, holdSeconds });
     // Bookings need both keys. The local payment simulator is development/staging only and is refused in production.
     const simulator = process.env.MYPRAYER_PAYMENT_SIMULATOR === 'on';
     if (simulator && mode === 'production') throw new Error('Payment simulator is not allowed in production');
@@ -113,7 +114,7 @@ async function launch() {
     const tillLink: { cashTill?: (institution: string, counter: string, personId: string, at: Date) => Promise<import('./counter-tills.ts').CashCheck> } = {};
     const bookings = bookingStore
       ? makeBookings(bookingStore, slotStore, registryStore, access,
-        { qrSecret: process.env.MYPRAYER_QR_SECRET!, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET!, simulator,
+        { devices, qrSecret: process.env.MYPRAYER_QR_SECRET!, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET!, simulator,
           // M04-02 (batch 3): cash into the cashier's open till where the counter_till policy requires it (hospitality is built below).
           tills: { cashTill: (institution, counter, personId, at) => tillLink.cashTill ? tillLink.cashTill(institution, counter, personId, at) : Promise.resolve({ required: false, till: null }) } })
       : undefined;
@@ -126,7 +127,6 @@ async function launch() {
     setInterval(closeEnded, 30_000).unref();
     setInterval(() => { slots.expireDue().catch(() => console.error('hold_expiry_failed')); }, 30_000).unref();
     // Counters and printers: one store for printing and for their administration (changes are evidenced in the same transaction).
-    const devices = await mongoDevices(database, evidence);
     const staffAt = async (institution: string) => {
       const now = new Date();
       const holders = await database.collection<{ personId: string; enabled: boolean; assignments: { institution: string; station?: string; role: string; revoked?: boolean; validUntil?: Date }[] }>('staff_accounts')
@@ -225,7 +225,7 @@ async function launch() {
       // Auditor lineage and reporting reconciliation read the shared mart deduplicated (FINAL) when it is configured.
       process.env.CLICKHOUSE_URL ? { rows: () => readMart(process.env.CLICKHOUSE_URL!, required('CLICKHOUSE_USER'), process.env.CLICKHOUSE_PASSWORD ?? '',
         mode === 'development' && process.env.CLICKHOUSE_ALLOW_INSECURE_HTTP === 'development-only') } : undefined,
-      bookings ? makeDeviceAdmin(devices, access, { staffAt }) : undefined, gateDevices,
+      bookings ? makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt }) : undefined, gateDevices,
       process.env.MYPRAYER_OUTBOX_STATUS === 'loopback' ? () => forwarder.status() : undefined, policies, printAgents, funds, hospitality);
     // Scheduled forwarding to the shared mart (src/outbox-forwarder.ts): one forwarder at a time across processes (lease), backoff
     // across restarts on mart outages, monitoring of pending count and oldest pending age. Without CLICKHOUSE_URL events stay queued

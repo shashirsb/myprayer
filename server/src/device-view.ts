@@ -36,9 +36,22 @@ export function devicesDrawer(o: Overview, g: GateOverview | null = null, agents
     `<strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.id)})${agentOf(p as { id: string; adapter?: string; dots?: number })} · ${state(p.status, p.disabledReason)}${assign(p)}${toggle('printer', p)}</li>`;
   const responsible = (i:number) => '<strong>'+['Device Support','Ticketing Supervisor'][i]+'</strong> <small>'+escapeHtml(contacts[i] ?? '')+'</small>';
   const unassigned = o.unassigned.some(p=>p.status==='active');
+  const assignments = (c: Overview['counters'][number]) => {
+    const summary = c.offeringIds == null ? 'All tickets' : c.offeringIds.length ? c.offeringIds.length + ' selected' : 'No tickets · sales paused';
+    if (!o.canManage || !o.catalogue) return '<p>Tickets · ' + summary + '</p>';
+    return '<details data-ticket-assign><summary>Assign tickets · ' + summary + '</summary>' +
+      form('/v1/devices/counters/offerings', 'counter-offerings', hidden('counter', c.id) + hidden('version', c.version) +
+        '<label>Tickets available here <select name="mode"><option value="all">All current and future tickets</option>' +
+        '<option value="selected"' + (c.offeringIds != null ? ' selected' : '') + '>Selected tickets only</option></select></label>' +
+        '<fieldset' + (c.offeringIds == null ? ' hidden' : '') + '><legend>Select tickets for this counter</legend>' +
+        '<p>Clearing every ticket pauses new sales here. Paid tickets can still be printed.</p>' +
+        o.catalogue.map(i => '<label><input type="checkbox" name="offerings[]" value="' + escapeHtml(i.id) + '"' +
+          (c.offeringIds == null || c.offeringIds.includes(i.id) ? ' checked' : '') + '> ' + escapeHtml(i.name) + ' · ' + i.kind + '</label>').join('') +
+        '</fieldset>' + reasonField('Reason for assignment'), 'Save ticket assignments') + '</details>';
+  };
   const counters = o.counters.map(c => `<section class="device-counter" data-counter="${escapeHtml(c.id)}" data-counter-status="${c.status}">` +
     `<h3>${escapeHtml(c.name)} <small>(${escapeHtml(c.id)})</small></h3><p>${state(c.status, c.disabledReason)}</p>` +
-    `<h4>Printers</h4>${c.printers.length ? `<ul>${c.printers.map(printer).join('')}</ul>` : '<p data-no-printer>No printer assigned: cashiers here cannot print.</p>'}` +
+    assignments(c) + `<h4>Printers</h4>${c.printers.length ? `<ul>${c.printers.map(printer).join('')}</ul>` : '<p data-no-printer>No printer assigned: cashiers here cannot print.</p>'}` +
     (!c.printers.some(p=>p.status==='active') && c.status==='active' ?
       '<div class="approval-next" data-print-setup><b>Printing is blocked</b>' +
       (!unassigned && !c.printers.length ? '<p>'+responsible(0)+' · Services › Devices › Register › Register printer. For a simulation, select Local test printer (no device).</p>' : '') +

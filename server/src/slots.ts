@@ -4,6 +4,7 @@
 // Price rule (documented): a hold's unit price is the latest tariff that is approved at the moment the hold is created and whose
 // effective date is on or before the slot's own date (IST). It is copied into the hold with the tariff ID, effective date and
 // approver, and is never recomputed: tariffs approved later, even for earlier dates, do not reprice existing holds.
+import { sellsAt, type DeviceStore } from './devices.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
@@ -86,7 +87,7 @@ type Place = { id?: string; jurisdiction?: string };
 
 export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' | 'list' | 'revisions'>, registry: Pick<RegistryStore, 'temple' | 'byCode'>,
   definitions: Pick<OfferingStore, 'definition'>, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>,
-  options: { clock?: () => Date; holdSeconds?: number } = {}) {
+  options: { devices?: DeviceStore; clock?: () => Date; holdSeconds?: number } = {}) {
   const clock = options.clock ?? (() => new Date());
   const holdSeconds = options.holdSeconds ?? 600;
   async function operation(session: string, action: string): Promise<Operation> {
@@ -189,10 +190,13 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       const now = op.at.toISOString();
       const today = localDay(op.at);
       const scheduled = (await store.slots(assignment.institution)).filter(s => s.date === today);
+      const counter = assignment.station && options.devices ? await options.devices.counter(assignment.institution, assignment.station) : null;
+      const printers = assignment.station && options.devices ? await options.devices.printersFor(assignment.institution, assignment.station) : [];
       let unavailable = false;
       const eligible = new Map<string, Promise<{ eligible: boolean; tariff?: { amountMinor: number } | null }>>();
       const rows = [];
       for (const slot of scheduled.filter(s => s.status === 'open' && slotEnd(s) > now)) {
+        if (!sellsAt(counter, slot.itemId)) continue;
         const key = slot.itemId + '|' + slot.date;
         if (!eligible.has(key)) eligible.set(key, items.item(slot.itemId).then(async item => item ? eligibilityOn(item, slot.date) : { eligible: false }));
         const e = await eligible.get(key)!;
@@ -211,10 +215,12 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
         .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
       await store.record(event(op, 'allowed', { id: assignment.institution, jurisdiction: assignment.jurisdiction }, undefined, { slots: rows.length, activeHolds: holds.length }));
       const reason = rows.length ? 'All slots for today are full. Ask the Executive Officer to check capacity.'
+        : counter?.status === 'disabled' ? 'Ask the Ticketing Supervisor to enable this counter in Devices → Counters.'
+        : counter?.offeringIds && (!counter.offeringIds.length || scheduled.some(s => s.status === 'open' && slotEnd(s) > now && !sellsAt(counter, s.itemId))) ? 'Ask the Ticketing Supervisor to check Devices → Counters → Assign tickets for this counter.'
         : unavailable ? 'Ask the Executive Officer to check offering approval and today’s tariff.'
         : scheduled.length && scheduled.every(s => slotEnd(s) <= now) ? 'Sales have ended for today. Ask the Executive Officer if another slot is needed today.'
         : 'No slots are open for today. Ask the Executive Officer to check today’s schedule in E-ticketing.';
-      return { slots: rows, holds, holdSeconds, today, reason: rows.some(s => s.remaining > 0) ? undefined : reason };
+      return { station: counter?.name ?? assignment.station, printer: counter?.status === 'active' && printers.some(p => p.status === 'active'), restricted: counter?.offeringIds != null, slots: rows, holds, holdSeconds, today, reason: rows.some(s => s.remaining > 0) ? undefined : reason };
     },
 
     // Counter hold. Idempotent by request key: the same key and payload returns the same hold; a different payload is refused.
@@ -223,6 +229,9 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       const slotId = typeof body.slot === 'string' && idPattern.test(body.slot) ? body.slot : undefined;
       const slot = await own(op, 'ticket.issue', slotId ? await store.slot(slotId) : null, slotId);
       const place = { id: slot.institution, jurisdiction: slot.jurisdiction };
+      const station = op.actor.assignment?.station;
+      if (station && options.devices && !sellsAt(await options.devices.counter(slot.institution, station), slot.itemId))
+        return refuse(op, 'counter_ticket_unavailable', 409, place, slot.id, { station });
       const quantity = intIn(body.quantity, 1, 10);
       const requestKey = typeof body.requestKey === 'string' && keyPattern.test(body.requestKey) ? body.requestKey : undefined;
       if (quantity === null || !requestKey) return refuse(op, 'invalid_hold', 400, place, slot.id);

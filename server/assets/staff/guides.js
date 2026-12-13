@@ -12,6 +12,8 @@ export const counterGuide = [
 ['I cannot find my row','Check the day, your counter and My assignment. Ask the supervisor whether opening cash was issued to you at this counter.'],
 ['My count does not match','Count again with the supervisor. If the float is disputed, the supervisor must cancel it and issue a new one. Never change your count just to make it match.']]],
 ['ticket-1','Reserve places','You','Choose a time and quantity',[
+['Quick Print · Services → Counter → Quick Print','Choose a ticket, quantity and payment method. Select Reserve & pay once. Check payment, attach a photo or verify your face if required, and choose a printer if asked. Wait for All tickets printed before selecting Next visitor.'],
+['Missing a ticket?','Ask the Ticketing Supervisor to open Services → Devices → Counters → Assign tickets. Also check today’s slot and remaining places.'],
 ['Ask what the visitor wants','Confirm the darshan or seva, date, time and number of people.'],
 ['Open the sales page','Open Services, find Counter and select the Counter link. Find Open slots with remaining places. Only today’s slots are shown, using Indian Standard Time (IST).'],
 ['Find the right row','Read Date, Time (IST), Offering and Price back to the visitor. Check Remaining is enough for everyone.'],
@@ -299,7 +301,8 @@ export const stories = {
   'Counter setup': [
     ['Check Counters first. If the cashier’s station is missing, Device Support registers the exact station ID from the cashier assignment. Opening the cash till is separate.', 'Counter 01'],
     ['Device Support enters a unique printer ID and name. Choose Local test printer (no device) to simulate. Choose ESC/POS only for a connected printer with a print agent.', 'syn-printer-01 · Local test printer'],
-    ['The Ticketing Supervisor selects the cashier’s counter, enters the reason and selects Assign printer. The cashier refreshes the paid receipt, prints once and opens Test printer output for a simulation.', 'Counter 01 → P-01']],
+    ['The Ticketing Supervisor selects the cashier’s counter, enters the reason and selects Assign printer. The cashier refreshes the paid receipt, prints once and opens Test printer output for a simulation.', 'Counter 01 → P-01'],
+    ['The Ticketing Supervisor opens Devices → Counters → Assign tickets. Choose All current and future tickets or Selected tickets only, tick each allowed ticket, enter a reason and save. An empty selection pauses sales here.', 'Counter 01 → Selected tickets only → Darshan']],
   'Temple policy': [
     ['Check the current version and propose the required change with an effective date.', 'Cash till policy · Proposed version 2'],
     ['A different authorised reviewer compares the change and records a decision. Check the effective date.', 'Version 2 · Approved']],
@@ -318,7 +321,7 @@ export const stories = {
 
 export const examples = [
   ['My assignment · Cashier', 'Counter → Cash tills', 'Counter 01 · Asha · Issued', 'Issued → Count opening cash', '₹100 + ₹100 + ₹50', 'Float counted (₹) · 250', 'Accept float → Open'],
-  ['Morning Darshan · 2 visitors', 'Counter → Open slots with remaining places', '08:00–09:00 · 8 remaining', 'Hold places · 2', 'Reserve places → Hold H-42', 'H-42 · 2 × ₹30 = ₹60'],
+  ['Counter → Quick Print → Reserve & pay', 'Devices → Counters → Assign tickets', 'Morning Darshan · 2 visitors', 'Counter → Open slots with remaining places', '08:00–09:00 · 8 remaining', 'Hold places · 2', 'Reserve places → Hold H-42', 'H-42 · 2 × ₹30 = ₹60'],
   ['Resume by reference · H-42', 'H-42 · Active · Unpaid', '2 × ₹30 = ₹60', 'Payment · Cash', 'Counter 01 · Open', 'Create payment order → Pending', 'Payment received · R-42'],
   ['H-42 · Paid', 'View tickets · R-42', 'Devices · Counter 1 → Printer P-01', 'Receipt photo · Attached', 'Number of tickets to print · 2', 'Printer · P-01', 'Print tickets → Print jobs', '2 tickets · 2 QR codes'],
   ['Entry time · 08:00–09:00', 'Gate → Gate scanner', 'Ticket 01 · Scan QR', 'Check ticket → Wait for result', 'Admission confirmed · 1 visitor', 'Ticket 02 · Scan separately'],

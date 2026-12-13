@@ -89,13 +89,15 @@ document.addEventListener('click', async event => {
     }
     const frames = state.frames;
     state.stream.getTracks().forEach(track=>track.stop());
+    state.stream = null;
     preview.srcObject=null;
     button.disabled = true;
     instruction.textContent = 'Checking…';
     await post('/v1/step-up/complete', { purpose: box.dataset.purpose, frames });
     if(attempt!==state) return;
     stop();
-    location.reload();
+    if (box.closest('[data-quick]')) box.dispatchEvent(new CustomEvent('qp-result', { bubbles: true }));
+    else location.reload();
   } catch (failure) {
     if(attempt!==state) return;
     reset(box);

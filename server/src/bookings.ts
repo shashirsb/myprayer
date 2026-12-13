@@ -5,6 +5,7 @@
 // local simulator) posts an authenticated callback. A captured callback for a pending order converts the hold in one transaction:
 // module and definition fences, hold active and unexpired at a fresh clock, places moved from held to booked exactly once, booking,
 // tenant-scoped receipt number, signed QR, order marked paid, payment event and evidence. Anything else is recorded, never applied.
+import { sellsAt, type DeviceStore } from './devices.ts';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
@@ -114,7 +115,7 @@ type Actor = Awaited<ReturnType<ReturnType<typeof makeAccess>['activeActor']>>;
 type Operation = { actor: Actor; at: Date; action: string; correlation: string };
 
 export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' | 'slot'>, registry: Pick<RegistryStore, 'temple' | 'byCode'>,
-  access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, options: { clock?: () => Date; qrSecret: string; paymentSecret: string; simulator?: boolean;
+  access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, options: { devices?: DeviceStore; clock?: () => Date; qrSecret: string; paymentSecret: string; simulator?: boolean;
     notices?: { recordConsentNow(c: { institution: string; jurisdiction?: string; phone: string; purposes: 'service-updates'[]; by: string; at: string; source: string; synthetic?: boolean }): Promise<string> };
     // M04-02: the cashier's open till at this counter (cash is taken only into an open till of the cashier at that counter).
     tills?: { cashTill(institution: string, counter: string, personId: string, at: Date): Promise<import('./counter-tills.ts').CashCheck> } }) {
@@ -231,6 +232,11 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
   }
 
   return {
+    async counterCash(session: string) {
+      const { assignment, personId } = await access.activeActor(session);
+      if (assignment?.station && grantedPermissions(assignment).includes('ticket.issue') && options.tills)
+        return options.tills.cashTill(assignment.institution, assignment.station, personId, clock()).catch(() => null);
+    },
     simulatorEnabled: !!options.simulator,
 
     async createOrder(session: string, body: Record<string, unknown>) {
@@ -253,6 +259,8 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
       const tender = body.tender === undefined || body.tender === '' ? undefined : body.tender === 'cash' || body.tender === 'upi' || body.tender === 'card' ? body.tender : null;
       if (tender === null) return refuse(op, 'invalid_tender', 400, place, hold.id);
       const counterId = op.actor.assignment?.station ?? 'unassigned';
+      if (options.devices && !sellsAt(await options.devices.counter(hold.institution, counterId), hold.itemId))
+        return refuse(op, 'counter_ticket_unavailable', 409, place, hold.id, { counter: counterId });
       const cash = tender === 'cash' && options.tills ? await options.tills.cashTill(hold.institution, counterId, op.actor.personId, op.at) : undefined;
       if (cash?.required && !cash.till) return refuse(op, 'till_not_open', 409, place, hold.id, { counter: counterId });
       const till = cash?.till ?? undefined;

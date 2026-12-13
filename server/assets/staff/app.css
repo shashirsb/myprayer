@@ -1760,3 +1760,87 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .sample-ticket>div strong{display:block;letter-spacing:.06em;border-bottom:1px dashed var(--line-strong);padding-bottom:10px}
 [data-print-blocked="enrollment"] code{overflow-wrap:anywhere;white-space:normal}
 @media print{.sample-ticket{display:none}}
+
+/* E-ticketing · cashiers keep the counter open while completing a sale. */
+.qp-launch{display:flex;align-items:center;gap:15px;margin:12px 0;font-size:14px}
+.app .qp-launch button,.qp button[type=submit]{background:#086352;color:#fff;border:0;border-radius:10px;padding:13px 20px;font-weight:650;white-space:nowrap}
+.app dialog.qp{margin:auto;inset:0;max-width:none;width:min(94vw,1330px);max-height:94dvh;overflow:auto;padding:0;border:none;border-radius:20px;background:#fff;color:#182c2b;box-shadow:0 24px 90px #061d2244;font-size:15px}
+.qp::backdrop{background:#1226279c;backdrop-filter:blur(3px)}
+.qp :is(h2,h3,p){margin:0}
+.qp :is(button,input,select){font:inherit;border:1px solid #dce2df;padding:10px 13px;border-radius:9px;background:#fff;color:#183531;min-width:0}
+.qp button{cursor:pointer;font-weight:600}
+.qp button:hover,.qp button[aria-pressed=true]{background:#eff8f5;border-color:#0d7863;color:#086352}
+.qp button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #0d7863}
+.qp button:disabled{opacity:.55;cursor:default}
+.qp-header,.qp-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.qp-header{position:sticky;top:0;background:white;z-index:2;padding:18px 26px;border-bottom:1px solid #dee5e2}
+.qp-header h2{font-size:24px;letter-spacing:-.7px}
+.qp-header div,.qp-row>b,.qp-row input{flex:1}
+.qp-header span{font-size:13px;color:#126552;background:#eaf6f0;padding:8px 12px;border-radius:20px}
+.qp small,.qp p{font-size:14px;color:#536a65;line-height:1.5}
+.qp-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,33%);min-height:0;grid-template-rows:minmax(0,1fr)}
+.qp-body>:not(.qp-left,.qp-right){grid-column:1/-1;padding:14px 24px}
+.qp-left,.qp-right{padding:20px 24px;min-width:0;overflow:auto;overscroll-behavior:contain}
+.qp-row input[type=search]{min-width:140px}
+.qp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+.qp .qp-card{position:relative;padding:0;text-align:left;overflow:hidden;border-radius:14px;display:flex;flex-direction:column;align-items:stretch;white-space:normal;overflow-wrap:anywhere}
+.qp .qp-card[aria-pressed=true]:after{content:'✓';position:absolute;top:9px;right:9px;width:24px;line-height:24px;border-radius:50%;background:#086352;color:white;text-align:center}
+.qp-art{display:block;width:100%;height:clamp(68px,12vh,132px);flex:none}
+.qp-card b{font-size:16px;padding:14px 13px 4px}
+.qp-card>small{padding:0 13px;font-weight:400}
+.qp-card .qp-row{justify-content:space-between;padding:12px 13px;margin-top:auto;font-size:19px}
+.qp-card .qp-row small{color:#176756;font-size:12px}
+.qp-right{display:flex;flex-direction:column;gap:12px;border-left:1px solid #dee5e2;background:#f8faf9}
+.qp-right h3{font-size:20px;padding-bottom:15px;border-bottom:1px solid #dee5e2}
+.qp-right>strong{font-size:18px;overflow-wrap:anywhere}
+.qp-total{margin-top:auto;border-top:1px solid #dee5e2;padding-top:18px}
+.qp-total strong{font-size:28px}
+.qp .qp-checkout{display:block;margin:0;padding:0}
+.qp .qp-checkout button{width:100%;font-size:16px;padding:16px}
+.qp-stage{overflow-wrap:anywhere}
+.qp-stage form{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:14px 0}
+.qp-stage dl{display:grid;grid-template-columns:minmax(90px,22%) 1fr;gap:10px}
+.qp-stage dd{margin:0}
+.qp-stage [data-cash-block]{flex-basis:100%}
+.qp-stage :is(video,img){max-width:100%}
+.qp [role=alert]{color:#a32b20}
+.qp [hidden],[data-ticket-assign] fieldset[hidden]{display:none!important}
+[data-ticket-assign] fieldset{max-height:320px;overflow:auto}
+[data-ticket-assign] fieldset label{display:flex;align-items:center;gap:8px;padding:5px}
+.app dialog.qp[open]{display:grid;grid-template-rows:auto minmax(0,1fr);height:min(90dvh,790px);overflow:hidden;line-height:1.4}
+.app dialog.qp button.qp-card{background:#fff;color:#192d2b;border:1px solid #dce2df;box-shadow:none}
+.app dialog.qp button.qp-card:is(:hover,[aria-pressed=true]){background:#f5fbf9;color:#113a31;border-color:#08735c;box-shadow:inset 0 0 0 1px #08735c}
+.app dialog.qp .qp-primary{background:#086352;color:white;padding:13px;width:100%;border:0}
+.app dialog.qp .qp-header button{font-size:23px;padding:3px 10px;border:0}
+.app dialog.qp .qp-header{padding:14px 24px}
+.qp-info summary{font-size:13px;color:#145849;cursor:pointer;line-height:1.5}
+.qp-info{overflow-wrap:anywhere;font-size:14px}
+.qp-info[open]{padding:8px;background:white;border:1px solid #dde5e2;border-radius:10px}
+.qp-left{display:flex;flex-direction:column}
+.qp-left>.qp-row{flex:none}
+.qp-grid{overflow:auto;align-content:start;grid-auto-rows:max-content}
+.qp-right>*{flex:none}
+.qp-right>.qp-row:has(button[aria-pressed]) button{flex:1}
+.qp-right>strong+small{margin-top:-9px}
+.qp-stage{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.qp-stage form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0}
+.qp-stage form :is(input:not([type=hidden]),select){max-width:100%}
+.qp-stage form button{width:100%;white-space:normal}
+.qp-right :is(code,pre){white-space:pre-wrap;overflow-wrap:anywhere}
+.qp-right .qp-stage .print-jobs{padding-left:18px}
+.qp-right .qp-stage strong{color:#086352}
+.qp-right .qp-info .resolution{margin-top:8px}
+.qp-right .qp-info :is(img,svg){max-width:100%}
+.qp-right .qp-stage video{max-height:200px}
+.qp-info .table-wrap{overflow:auto}
+.qp-left[inert] .qp-card:not([aria-pressed=true]){opacity:.58}
+@media(max-width:1050px){.qp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.qp-left,.qp-right{padding:15px}.qp .qp-row{gap:7px}}
+@media(max-height:760px){.qp-right{gap:10px;padding:16px 20px}.qp-left{padding:16px 20px}.qp-grid{gap:12px;margin-top:14px}.qp-card b{padding-top:10px}.qp-card .qp-row{padding:8px 13px}.qp-header h2{font-size:22px}}
+@media(max-width:740px){.app dialog.qp[open]{height:96dvh;max-height:96dvh;width:97vw}.qp-body{display:flex;flex-direction:column;overflow:auto}.qp-left,.qp-right{flex:none;overflow:visible}.qp-grid{max-height:32dvh}.app dialog.qp .qp-header{padding:10px}.qp-header span{order:3}.qp-art{height:68px}.qp-card b{font-size:14px}.qp .qp-row{gap:6px}.qp-launch{align-items:start;flex-direction:column}.qp-left[inert]{display:none}}
+.app dialog.qp .qp-body>.qp-camera{grid-column:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;min-width:0;overflow:auto;padding:16px}
+.qp-camera [data-step-up-preview]{display:block;margin:auto;border-radius:16px;background:#183531;width:min(100%,480px);max-height:40dvh;aspect-ratio:4/3;object-fit:contain;transform:scaleX(-1)}
+.qp-camera [data-step-up-instruction]{margin:12px 0}
+.qp-camera [data-step-up-error]{max-width:440px}
+.qp-camera [data-step-up] button{background:#086352;color:white}
+.qp-camera .step-up{max-width:100%}
+@media(max-width:740px){.qp-camera{flex:none}.qp-camera [data-step-up-preview]{max-height:29dvh}}

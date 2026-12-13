@@ -38,6 +38,7 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Register counter', kind: 'Create', anyOf: ['device.register'] },
     { label: 'Register printer', kind: 'Create', anyOf: ['device.register'] },
     { label: 'Assign printer', kind: 'Modify', anyOf: ['device.manage'] },
+    { label: 'Assign tickets', kind: 'Modify', anyOf: ['device.manage'] },
   ],
   'Offering': [
     { label: 'Item', kind: 'Create', anyOf: ['tariff.propose'] },

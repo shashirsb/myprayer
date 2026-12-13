@@ -171,7 +171,7 @@ export function walkthrough(id, name, links, contact) {
         'Check the saved result. Continue to “'+next+'” only if it applies and your role can perform it. Otherwise pass the reference to the responsible person.' :
         'Reopen the record and check the final status. Keep the reference. If the result is unclear, check before repeating the action.'],
     ];
-    const section=name==='Counter setup' ? ['Register › Register counter','Register › Register printer','Printers not assigned to a counter › Assign printer'][i] : '';
+    const section=name==='Counter setup' ? ['Register › Register counter','Register › Register printer','Printers not assigned to a counter › Assign printer','Counters › Assign tickets'][i] : '';
     const art = i===0 ? artwork[id] || 'scene-'+id : stageArt[(i-1)%stageArt.length];
     return { art,title,actor:part,heading,items,problem:'Unable to continue?',why:hint,fix,link,faq:[],
       samples:[prior || name, example?.[1] || name+' → '+title, next ? 'Next, if applicable · '+next : 'Review · '+title],

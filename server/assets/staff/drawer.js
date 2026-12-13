@@ -474,6 +474,7 @@ const taskHints = new Map(Object.entries({
   'grievance-resolve': 'Record how the complaint was addressed and check the response before closing.',
   'closure-propose': 'Check which bookings and services would be affected during the closure.',
   'waitlist-assisted': 'Check the service date and party size. A waiting list entry does not guarantee a booking.',
+  'counter-offerings': 'Only checked tickets can be sold at this counter in selected mode. Clear every ticket to pause sales.',
   'printer-assign': 'Match the printer to the correct counter before saving the assignment.',
   'policy-approve': 'Check the proposed values and the date they take effect before approving.',
 }));
@@ -1365,6 +1366,8 @@ const formErrors = {
   response_required_first: 'Record the response to the devotee before resolving the case.',
   not_case_assignee: 'Only the assigned grievance officer can respond to or resolve this case.',
   assignee_not_eligible: 'That officer cannot take cases at this temple now. Choose another grievance officer.',
+  invalid_ticket_selection: 'Refresh Devices and choose tickets from this temple.',
+  counter_ticket_unavailable: 'This ticket is unavailable here. Ask the Ticketing Supervisor to check Devices → Counters → Assign tickets.',
   request_key_reused: 'This form was already used for a different entry. Reopen the case and try again.',
   note_required: 'Write a note of at least 3 characters.',
   // Cleanliness and sanitation (module 12).
@@ -1859,6 +1862,9 @@ document.addEventListener('input', event => {
   if (from instanceof HTMLInputElement && to instanceof HTMLInputElement) to.min = from.value;
 });
 
+document.addEventListener('change', event => {
+  if (event.target.matches('[data-ticket-assign] select[name=mode]')) event.target.form.querySelector('fieldset').hidden = event.target.value === 'all';
+});
 document.addEventListener('submit', async event => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.matches('[data-drawer-form]')) return;
@@ -1908,6 +1914,10 @@ document.addEventListener('submit', async event => {
       return;
     }
     finishSave();
+    if (form.closest('[data-quick]')) {
+      form.dispatchEvent(new CustomEvent('qp-result', { bubbles: true, detail: result }));
+      return;
+    }
     rememberReview(form,result);
     const message = outcome(form.dataset.form, form.getAttribute('action'), result);
     if (!inDrawer) {
@@ -1991,6 +2001,17 @@ document.addEventListener('change', event => {
 
 // Keep an idle counter from offering an expired reservation. The server rechecks
 // its own clock in the capacity transaction, including after a suspended tab resumes.
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-quick-open]');
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  try {
+    const { openQuickPrint } = await import('./quick-print.js');
+    openQuickPrint(() => refreshMain());
+  } catch {
+    toast('Quick Print failed to load. Reload the counter or use Reserve places.', { tone: 'error' });
+  } finally { button.disabled = false; }
+});
 let counterEndTimer;
 let counterRefreshing = false;
 

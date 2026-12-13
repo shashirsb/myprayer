@@ -464,17 +464,17 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const slotStore = memorySlots(evidence, registryStore.serial, { writable: moduleOpen, active: moduleActive,
     published: id => offeringStore.definitionsById.get(id)?.status === 'published' });
   const holdSeconds = env.MYPRAYER_HOLD_SECONDS ? Number(env.MYPRAYER_HOLD_SECONDS) : undefined;
-  const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { clock, holdSeconds });
+  const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers, evidence);
+  const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { devices, clock, holdSeconds });
   // Synthetic payment only: a local simulator with per-process secrets. No real payment provider is reachable from the demo.
   const bookingSecrets = { qrSecret: randomBytes(32).toString('hex'), paymentSecret: randomBytes(32).toString('hex') };
   const bookingStore = memoryBookings(evidence, registryStore.serial, { holds: slotStore.holdsById, slots: slotStore.slotsById, temples: registryStore.temples,
     published: id => offeringStore.definitionsById.get(id)?.status === 'published', clock });
   // M11-01: the seva counter records SMS consent through the hospitality devotee-notice service (built below; called only at order time).
-  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...bookingSecrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
+  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { devices, clock, ...bookingSecrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
     tills: { cashTill: (institution, counter, personId, at) => hospitality.tills.cashTill(institution, counter, personId, at) } });
   const printStore = memoryPrinting(evidence, registryStore.serial, { receipts: bookingStore.receiptsById, clock });
   // Synthetic counters and printers (counter 01 and 02 with a printer each, 03 without) and the local test printer: no device is reached.
-  const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers, evidence);
   const testPrinter = localTestPrinter({ spool: env.MYPRAYER_TEST_PRINTER_SPOOL });
   // ESC/POS printers are reached through enrolled print agents (the reference agent and the thermal printer simulator, locally).
   const printAgentStore = memoryPrintAgents(evidence);
@@ -521,7 +521,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const staffAt = async (institution: string) => [...accounts.values()].flatMap(a => a.assignments
     .filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > clock()))
     .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
-  const deviceAdmin = makeDeviceAdmin(devices, access, { clock, staffAt });
+  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, clock, staffAt });
   // Outbox forwarder over the local mart (same contract as ClickHouse). Not started automatically: the demo drives delivery explicitly
   // (lineage walkthrough); set MYPRAYER_DEMO_FORWARDER=on to run it on a schedule. Its status is served to loopback callers.
   const forwarderState = memoryForwarderState();

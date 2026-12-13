@@ -12,11 +12,11 @@ function camera(failure='') {
     if(!controls.has(selector)) controls.set(selector,{hidden:false,disabled:false,textContent:'',dataset:{},play:async()=>{}});
     return controls.get(selector)!;
   }
-  let calls=0,stopped=0;
-  const box={querySelector:get,dataset:{purpose:'print:syn-counter-01'},isConnected:true};
+  let calls=0,stopped=0,completed=0;
+  const box={closest:(selector:string)=>selector==='[data-quick]',dispatchEvent:(e:{type:string})=>{if(e.type==='qp-result')completed++;},querySelector:get,dataset:{purpose:'print:syn-counter-01'},isConnected:true};
   runInNewContext(source,{
-    URL, window:{addEventListener(){}}, MutationObserver:class{observe(){}},
-    document:{addEventListener:(name:string,fn:Listener)=>{events[name]=fn;}},
+    URL, CustomEvent:class{type:string;constructor(type:string){this.type=type;}}, window:{addEventListener(){}}, MutationObserver:class{observe(){}},
+    document:{createElement:()=>({getContext:()=>({drawImage(){}}),toDataURL:()=>'data:image/jpeg;base64,c2FtcGxl'}),addEventListener:(name:string,fn:Listener)=>{events[name]=fn;}},
     fetch:async()=>({ok:failure!=='enroll',json:async()=>failure==='enroll'?{error:'photo_enrollment_required'}:{captureUrl:'https://localhost/#camera-left'}}),
     navigator:{mediaDevices:{getUserMedia:async()=>{
       calls++;
@@ -25,7 +25,8 @@ function camera(failure='') {
     }}},
   });
   const start=()=>events.click({target:{closest:(selector:string)=>selector==='[data-step-up]'?box:selector==='[data-step-up-start]'?get(selector):null}});
-  return {start,get,calls:()=>calls,stopped:()=>stopped,close:()=>events.close({target:{contains:()=>true}})};
+  const capture=()=>events.click({target:{closest:(selector:string)=>selector==='[data-step-up]'?box:selector==='[data-step-up-capture]'?get(selector):null}});
+  return {start,get,capture,completed:()=>completed,calls:()=>calls,stopped:()=>stopped,close:()=>events.close({target:{contains:()=>true}})};
 }
 test('print verification opens the camera after the challenge and stops it on drawer close',async()=>{
   const c=camera();
@@ -43,4 +44,17 @@ test('missing enrollment and browser camera denial give separate guidance',async
     assert.match(c.get('[data-step-up-error]').textContent,text);
     assert.equal(c.get('[data-step-up-start]').disabled,false);
   }
+});
+
+test('Quick Print returns the verified cashier to the paid sale without reloading', async()=>{
+  const c=camera();
+  await c.start();
+  Object.assign(c.get('[data-step-up-preview]'),{videoWidth:640,videoHeight:480});
+  await c.capture();
+  assert.match(c.get('[data-step-up-instruction]').textContent,/left/);
+  assert.equal(c.completed(),0);
+  await c.capture();
+  assert.equal(c.completed(),1);
+  assert.equal(c.stopped(),1);
+  assert.equal(c.get('[data-step-up-error]').textContent,'');
 });
