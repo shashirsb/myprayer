@@ -64,7 +64,7 @@ function recruitsTable(view: View) {
       r.enrolled ? chip('Enrolled', 'ok') : chip('Needed before sign-in', 'warn') + enrol(r),
       r.roles.length ? escapeHtml(r.roles.map(roleLabel).join(', ')) : '<span class="muted">No role yet</span>',
       view.requests.some(q => q.subject === r.person && ['proposed', 'confirmed', 'exception'].includes(q.state)) ? 'Waiting for approval (see roster requests)'
-        : `<a href="#propose-assignment" data-propose-for="${escapeHtml(r.person)}">Propose a role</a>`]),
+        : `<a href="#propose-assignment" data-propose-for="${escapeHtml(r.person)}">${r.roles.length ? 'Propose another role' : 'Propose a role'}</a>`]),
     empty: 'Nobody added yet. Use Add a staff member above.' });
 }
 

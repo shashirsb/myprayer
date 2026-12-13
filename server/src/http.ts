@@ -2297,7 +2297,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const contract = body.contract && typeof body.contract === 'object' && !Array.isArray(body.contract) ? body.contract as Record<string, unknown> : undefined;
           if (!Array.isArray(body.permissions) || body.permissions.length > (body.role==='workflow-verifier'?100:40) || (contract && (!Array.isArray(contract.duties) || contract.duties.length > 10))) throw new AccessError(400, 'invalid_request');
           return respond(res, 200, await access.roster.propose(session, { key: field(body.key, 80), subjectAccountId: field(body.account, 160), role: field(body.role, 80), permissions: body.permissions.map(item => field(item, 120)),
-            validUntil: new Date(field(body.validUntil, 40)), ...(body.station === undefined ? {} : { station: field(body.station, 120) }), ...(body.renews === undefined ? {} : { renews: field(body.renews, 160) }),
+            validUntil: new Date(field(body.validUntil, 40)), ...(body.station === undefined || body.station === '' ? {} : { station: field(body.station, 120) }), ...(body.renews === undefined ? {} : { renews: field(body.renews, 160) }),
             ...(contract ? { contract: { rosterRef: field(contract.rosterRef, 80), duties: (contract.duties as unknown[]).map(d => field(d, 80)), endsOn: new Date(field(contract.endsOn, 40)) } } : {}) }));
         }
         case '/v1/staff/accounts': {

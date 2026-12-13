@@ -443,7 +443,8 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       if (field === 'login' && added.has(value)) return added.get(value)!;
       if (directory) {
         const a = accounts.get(value);
-        return field === 'login' && a?.synthetic && a.staffLogin === value ? { accountId:a.id,login:value,passwordHash } : null;
+        // People added through "Add a staff member" sign in with their own temporary password (the added map above), never the shared one.
+        return field === 'login' && a?.synthetic && !a.homeInstitution && a.staffLogin === value ? { accountId:a.id,login:value,passwordHash } : null;
       }
       if (field === 'login' && value === demoApprover) return approverCredential;
       if (field === 'login' && [demoInstitutionSupervisor, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoSecondHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoFestivalControl, demoMarshal, demoSecondMarshal, demoVolunteer, demoSecondVolunteer, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins, ...amenityLogins, ...tenderLogins].includes(value)) return { accountId: value, login: value, passwordHash };
