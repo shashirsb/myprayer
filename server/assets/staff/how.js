@@ -254,8 +254,14 @@ if(typeof document!=='undefined') document.addEventListener('click',event=>{
 
 // Keep the guide for the active service one click away, even on a collapsed rail.
 function mountPageGuide() {
-  const head = document.querySelector('main .page-head .page-title');
-  if (!head || head.querySelector('[data-open-guide]')) return;
+  const head = document.querySelector('main .page-head');
+  if (!head) return;
+  // A cached page can still contain the previous inline action group.
+  const inline = head.querySelector('.page-title > .page-actions');
+  if (inline) head.after(inline);
+  const row = head.nextElementSibling;
+  const actions = row?.matches('.page-actions') ? row : node('div',null,'page-actions');
+  if (actions.querySelector('[data-open-guide]')) return;
   const active = document.querySelector('#sidebar [data-nav-group] a[aria-current="page"]');
   const group = active?.closest('[data-nav-group]');
   const id = group?.dataset.navGroup;
@@ -265,9 +271,8 @@ function mountPageGuide() {
   button.dataset.openGuide = id;
   button.setAttribute('aria-haspopup','dialog');
   button.setAttribute('aria-label','How it works · '+group.querySelector('summary').textContent.trim());
-  const actions = head.querySelector('.page-actions') ?? node('div',null,'page-actions');
   actions.append(button);
-  if (!actions.isConnected) head.append(actions);
+  if (!actions.isConnected) head.after(actions);
 }
 if (typeof document !== 'undefined') {
   mountPageGuide();

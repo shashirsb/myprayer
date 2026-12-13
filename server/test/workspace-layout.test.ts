@@ -11,10 +11,11 @@ test('shared work pages use the assigned navigation and module artwork in both w
   for (const workspace of ['temple', 'ministry'] as const) {
     const current = workspace === 'temple' ? '/temple/donations' : '/ministry/registry';
     const label = workspace === 'temple' ? 'Donations' : 'Registry';
-    const main = drawer({ id: 'title', title: label, body: '<h3>Records</h3>', close: current }).page();
+    const main = drawer({ id: 'title', title: label, actions: '<button>New record</button>', body: '<h3>Records</h3>', close: current }).page();
     const html = shell({ current, main, title: label, context: { workspace, workspaceLabel: workspace, role: 'Reader', place: 'Demo' },
       nav: [{ id: 'assigned', label, icon: 'overview', href: current }] });
     assert.match(html, /class="page-head has-art"/);
+    assert.ok(html.includes('</header><div class="page-actions"><button>New record</button></div><div class="page-body"'));
     assert.match(html, /data-palette-open aria-label="Search or jump to…"/);
     assert.ok(html.includes(`href="${current}" aria-current="page"`));
     assert.ok(!html.includes(workspace === 'temple' ? '/ministry/registry' : '/temple/donations'));

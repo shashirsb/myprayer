@@ -409,7 +409,9 @@ fieldset.yes-no .note { flex-basis: 100%; margin: 4px 0 0; }
 .page-head.has-art{min-height:148px;display:flex;flex-direction:column;justify-content:flex-end;margin:-24px calc(-1 * var(--gutter)) 24px;padding:20px var(--gutter) 16px;background:linear-gradient(180deg,var(--panel),var(--surface));border-bottom:1px solid var(--line);overflow:hidden}
 .page-art{position:absolute;right:0;top:0;height:100%;width:min(46%,560px);object-fit:cover;object-position:50% 35%;z-index:-1;filter:grayscale(1) contrast(1.02);-webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%);opacity:.95;animation:art-in .5s var(--ease) both}
 .page-head.has-art .page-title>div:first-child{max-width:min(60%,52rem)}
-.page-head.has-art .page-actions{position:relative;z-index:1}
+.app .page-head:has(+ .page-actions){margin-bottom:12px}
+.app .page-head + .page-actions{justify-content:flex-end;align-items:center;margin-bottom:16px}
+@media(max-width:699px){.app .page-head + .page-actions{justify-content:flex-start}}
 .page-head .crumb a{display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 4px;border-radius:var(--radius-s);text-decoration:none;background:#ffffffd9}
 .page-head .crumb a:hover{background:var(--stone)}
 .page-status{margin-top:6px}
@@ -652,10 +654,6 @@ main#main a[aria-busy=true]{cursor:progress;opacity:.7}
 .app .page-body>section>:first-child{margin-top:0}
 .app .page-body>.note,.app .drawer-body>.note{background:#edf5ff;color:#28405a;border-radius:6px;padding:10px 12px;margin-block:10px;font-size:var(--t-sm)}
 .app .page-body>dl{max-width:100%}
-.app .page-head .page-actions{max-width:100%}
-.app .page-head.has-art .page-actions:has(>:nth-child(3)){flex-basis:100%}
-.app .page-head.has-art:has(.page-actions>:nth-child(3)) .page-art{height:96px}
-.app .page-head .page-actions:has(>:nth-child(3)){gap:8px;margin-top:3px}
 .app .page-actions:has(>:nth-child(3)) a.button.btn-secondary{padding-inline:10px;font-size:13px}
 .app .page-body>p:has(>a.button+a.button){display:flex;flex-wrap:wrap;gap:8px;max-width:none}
 .app .page-body>p:has(>a.button+a.button) a.button{max-width:100%;white-space:normal}
