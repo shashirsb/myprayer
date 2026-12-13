@@ -70,6 +70,29 @@ try {
       const response = await fetch(origin+root+'/workload', {headers:{cookie,'x-work-scope':scope}});
       assert.equal(response.status,200,a.id+' workload');
       const work = await response.json();
+      assert.equal(work.role,a.role);
+      assert.equal(work.names[a.role],user.displayName);
+      const local = users.filter(u=>u.assignments.some(x=>x.institution===a.institution));
+      const checkNames = names => {
+        for (const [role,name] of Object.entries(names)) {
+          assert.ok(local.some(u=>u.displayName===name && u.assignments.some(x=>x.institution===a.institution && x.role===role)),a.id+' '+role);
+        }
+      };
+      checkNames(work.names);
+      if (a.role==='cashier') {
+        if (work.setup.some(x=>x.label==='Counter')) {
+          assert.equal(work.opening,undefined);
+          assert.ok(!work.reviews.some(x=>x.key==='counter'));
+        } else {
+          assert.equal(work.opening.role,'ticketing-supervisor');
+          assert.ok(work.names[work.opening.role]);
+          extras.add(work.opening.href);
+        }
+      }
+      if (a.role==='executive-officer' && work.reviews.some(x=>x.key==='rituals')) {
+        assert.ok(work.names['ritual-lead']);
+        assert.ok(work.reviews.some(x=>x.key==='staffing' && !x.secondary));
+      }
       for (const item of [...work.rows,...work.setup,...work.reviews,...work.closing]) {
         if (item.href && !routes.includes(item.href)) extras.add(item.href);
       }
@@ -100,6 +123,8 @@ try {
               if (result.code !== 200 || guide.current !== a.role || !guide.moduleRoles.includes(a.role) || !guide.steps.every(step=>step.roles.length)) {
                 failures.push([a.id,id,workflow,'incomplete role guide',result.code]);
               }
+              checkNames(guide.names);
+              assert.equal(guide.names[a.role],user.displayName);
               guides.set(key,guide.moduleRoles ?? []);
             }
             if (!topics[id] || !html.includes('data-open-guide="'+id+'"')) failures.push([a.id,id,'guide missing']);

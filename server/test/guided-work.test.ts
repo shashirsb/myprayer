@@ -7,7 +7,8 @@ import { matchesTask, taskWords } from '../src/workflow.ts';
 import { demoTicketingSupervisor } from '../dev/demo.ts';
 
 test('cashier can find a sale by task, resume it and see completion only after all originals print', async () => {
-  const w = await bookingWorld(), { h } = w;
+  // The counter only offers slots on the current IST day.
+  const w = await bookingWorld({ gate: true }), { h } = w;
   const get = async (url: string) => (await h.request(url, w.cashier.a)).text;
   const home = await get('/temple?q=print%20tickets');
   const url = home.match(/href="([^"]+)">Sell tickets/)?.[1];

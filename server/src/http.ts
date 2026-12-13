@@ -1,3 +1,4 @@
+import { counterOpening } from './day-plan.ts';
 import { taskWords, matchesTask } from './workflow.ts';
 import { administration, templeTasks, templeNavigation, adminUrl } from './ministry-admin.ts';
 import type { AdminTemple } from './ministry-admin.ts';
@@ -432,8 +433,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       add(v.visible.length, 'Visible audit events', 'info', 'View evidence');
     });
     const result = await board.collect();
+    const names = await access.roleNames(session, assignment, [result.role, ...result.reviews.map(r => r.owner), ...result.setup.flatMap(s => s.owners),
+      ...(result.opening ? [result.opening.role] : [])]);
     if ((await access.profile(session)).active?.id !== assignment) return respond(res, 409, { error: 'assignment_changed' });
-    return respond(res, 200, result);
+    return respond(res, 200, { ...result, names });
   }
   async function templeQueues(session: string, t: Awaited<ReturnType<typeof templeFor>>) {
     const { active, caps } = t;
@@ -470,11 +473,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         hospitality && caps.tills && active.station ? quietly(() => hospitality.tills.day(session, {})) : null,
       ]);
       const till = day?.tills.find(t => t.cashier.personId === day.personId && t.counter === active.station && t.open);
-      if (till?.stale) add('counter', [{ state: 'waiting', title: 'Your till is from ' + till.businessDay + '. Settle it with the ticketing supervisor before taking cash.', href: '/temple/counter/tills' }]);
-      else if (till?.status === 'issued') add('counter', [{ state: 'waiting', title: 'Count and accept your opening cash before taking cash payments.', href: '/temple/counter/tills' }]);
-      else if (till?.status === 'float_disputed') add('counter', [{ state: 'waiting', title: 'Opening cash did not match. Ask the ticketing supervisor to cancel and reissue it. Do not take cash yet.', href: '/temple/counter/tills' }]);
-      else if (till?.status === 'closing') add('counter', [{ state: 'waiting', title: 'Hand over the closing cash. The supervisor must count it independently before the shift is settled.', href: '/temple/counter/tills' }]);
-      if (day && !till) add('counter', [{ state: 'next', title: 'For cash payments, ask ' + (t.identity?.contact ?? 'the ticketing supervisor') + ' to issue opening cash for ' + active.station?.replace(/^syn-counter-0*/, 'Counter ') + '. Count it before accepting cash.', href: '/temple/counter/tills' }]);
+      if (day && active.station && hospitality) {
+        const check = await quietly(() => hospitality.tills.cashTill(active.institution, active.station!, day.personId, new Date()));
+        if (check && (check.blocker || till?.stale)) {
+          const next = counterOpening(check, !!till?.stale, active.station, t.identity?.contact);
+          const missing = check.blocker?.status === 'missing' && !till?.stale;
+          add('counter', [{ state: missing ? 'next' : 'waiting', title: missing ? next.detail : next.title + '. ' + next.detail, href: next.href }]);
+        }
+      }
       if (board?.reason) add('counter', [{ state: 'later', title: board.reason, href: '/temple/counter#open-slots' }]);
       // Holds this cashier opened and has not yet taken payment for come first (they expire), then the slots open for sale.
       add('counter', (board?.holds ?? []).filter(h => h.createdBy === personId && !h.expired).slice(0, 8).map(h => ({ state: 'waiting' as const,
@@ -572,7 +578,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (!active || req.headers['x-work-scope'] !== workScope(session,active.id)) throw new AccessError(409,'assignment_changed');
         const query = new URLSearchParams(req.url?.split('?')[1]);
         const data = describeRoles(query.get('group') ?? '', query.get('workflow') ?? '', await (guideMenus ??= menuRoles()), active);
-        return data ? respond(res,200,data) : respond(res,404,{error:'guide_not_found'});
+        if (!data) return respond(res,404,{error:'guide_not_found'});
+        const names = data.moduleRoles.includes(active.role) ? await access.roleNames(session, active.id, data.moduleRoles) : {};
+        return respond(res,200,{ ...data, names });
       }
       if (req.method === 'GET' && path === '/v1/assignment-tasks') {
         const query = new URLSearchParams(req.url?.split('?')[1]).get('q') ?? '';
@@ -817,6 +825,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           });
           if (hospitality) read('/temple/counter/tills', async add => {
             const v = await hospitality.tills.day(session, {});
+            if (active.role === 'cashier' && active.station && has('ticket.issue')) {
+              const check = await hospitality.tills.cashTill(active.institution, active.station, v.personId, new Date());
+              const stale = v.tills.some(t => t.cashier.personId === v.personId && t.open && t.stale);
+              board.setOpening(counterOpening(check, stale, active.station));
+            }
             add(v.tills.filter(t => t.open && !t.stale && t.cashier.personId === v.personId && t.counter === active.station && t.status === 'issued').length, 'Opening cash to accept', 'due', 'Check till');
             const mine = v.tills.filter(t => !t.stale && t.cashier.personId === v.personId && t.counter === active.station);
             add(mine.filter(t => t.status === 'open').length, 'Count your cash and submit the closing amount', 'closing', 'Close my till');

@@ -7,6 +7,13 @@ function element(tag, text, className) {
   return el;
 }
 
+function duty(data, role) {
+  const holder = element('div', '', 'duty-holder');
+  holder.append(element('b', role.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')));
+  if (data.names?.[role]) holder.append(element('small', data.names[role]));
+  return holder;
+}
+
 function mount() {
   current?.abort();
   const hero = document.querySelector('main#main :is(.temple-overview,.ministry-overview) > .hero, main#main .role-home > .role-hero');
@@ -78,7 +85,7 @@ function mount() {
     const reviews = data.reviews ?? [];
     const work = ending ? [...data.rows.filter(r => r.priority !== 'info'), ...(data.closing ?? [])] : data.rows;
     const selected = filter.value;
-    const modules = [...new Set([...work.map(r => r.module), ...reviews.map(r => r.label)])].sort();
+    const modules = [...new Set([...work.map(r => r.module), ...reviews.map(r => r.label), ...data.setup.map(r => r.label)])].sort();
     filter.replaceChildren(new Option('All modules', ''), ...modules.map(m => new Option(m, m)));
     filter.hidden = ending || modules.length < 2;
     if (!ending && modules.includes(selected)) filter.value = selected;
@@ -86,14 +93,41 @@ function mount() {
       const rows = work.filter(r => !filter.value || r.module === filter.value);
       body.replaceChildren();
       const steps = reviews.filter(r => !filter.value || r.label === filter.value);
+      const setup = data.setup.filter(entry => !filter.value || entry.label === filter.value);
       const pending = rows.some(r => r.priority !== 'info');
-      body.append(element('h2', ending ? '1 · Finish or hand over open work' : '1 · Check what needs attention'));
+      const opening = !ending && data.opening;
+      const primary = steps.filter(step => !step.secondary);
+      if (data.role === 'executive-officer') {
+        const order = ['activation','staffing','rituals','sanitation','eticketing','counter'];
+        primary.sort((a,b) => order.indexOf(a.key) - order.indexOf(b.key));
+      }
+      const openingSteps = filter.value ? steps : primary.length || setup.length ? primary : steps;
+      if (!ending) {
+        const intro = element('div', '', 'day-intro');
+        intro.append(duty(data, data.role), element('h2', data.role === 'executive-officer'
+          ? 'Before temple activities begin today' : 'Before you start work today'));
+        body.append(intro);
+        const checks = element('div', '', 'day-reviews');
+        for (const step of openingSteps) {
+          const next = step.key === 'counter' && opening;
+          const card = element('a');
+          card.href = next ? next.href : step.href;
+          card.append(element('strong', next ? next.title + ' →' : step.label + ' →'),
+            element('span', next ? next.detail : step.start));
+          const owner = next ? next.role : step.owner;
+          if (owner !== data.role) card.append(duty(data, owner));
+          checks.append(card);
+        }
+        if (checks.childElementCount) body.append(checks);
+        else if (setup.length) body.append(element('p','Check setup below to see which services need activation and who can help.'));
+      }
+      body.append(element('h2', ending ? '1 · Finish or hand over open work' : 'What needs attention'));
       if (ending) body.append(element('p', 'Review urgent items first. If something must wait, tell the next person what is open, who owns it and when it is due.'));
       if (!pending && data.checked.length && !data.unavailable.length && !data.limited.length &&
-          !data.setup.length && (!filter.value || data.checked.includes(filter.value))) {
+          !setup.length && (!filter.value || data.checked.includes(filter.value))) {
         body.append(element('p', 'No pending items reported by the queues checked.'));
       }
-      if (!rows.length && !steps.length && !data.checked.length && !data.limited.length && !data.unavailable.length && !data.setup.length) {
+      if (!rows.length && !steps.length && !data.checked.length && !data.limited.length && !data.unavailable.length && !setup.length) {
         const access = element('a', 'Check your assignment');
         access.href = '/staff/sign-in?manage';
         body.append(element('p', 'No queues assigned to this role.'), access);
@@ -127,33 +161,37 @@ function mount() {
         checked.append(element('summary', 'Modules checked (' + data.checked.length + ')'), element('p', data.checked.join(', ')));
         body.append(checked);
       }
-      if (data.setup.length) {
+      if (setup.length) {
         const group = element('details', '', 'work-links');
         group.open = true;
-        group.append(element('summary', 'Check setup (' + data.setup.length + ')'));
+        group.append(element('summary', 'Check setup (' + setup.length + ')'));
         const list = element('ul');
-        for (const entry of data.setup) {
+        for (const entry of setup) {
           const link = element('a', entry.label);
           link.href = entry.href;
           const item = element('li');
           item.append(link, document.createTextNode(entry.next));
+          for (const owner of entry.owners ?? []) {
+            if (owner !== data.role && data.names?.[owner]) item.append(duty(data, owner));
+          }
           list.append(item);
         }
         group.append(list);
         body.append(group);
       }
-      if (steps.length) {
-        body.append(element('h2', ending ? '2 · Check before you leave' : '2 · Prepare for your shift'));
+      const remaining = ending ? steps : steps.filter(step => !openingSteps.includes(step));
+      if (remaining.length) {
+        if (ending) body.append(element('h2', '2 · Check before you leave'));
         const list = element('div', '', 'day-reviews');
         const other = element('div', '', 'day-reviews');
-        const hasFocus = steps.some(s => !s.secondary);
-        for (const step of steps) {
+        const hasFocus = !ending || primary.length > 0;
+        for (const step of remaining) {
           const link = element('a');
           link.href = step.href;
           link.append(element('strong', step.label + ' →'), element('span', ending ? step.end : step.start));
           (step.secondary && hasFocus ? other : list).append(link);
         }
-        body.append(element('p', 'Manual checks for your current assignment. Open a service to verify the details.'), list);
+        if (ending) body.append(element('p', 'Manual checks for your current assignment. Open a service to verify the details.'), list);
         if (other.childElementCount) {
           const details = element('details');
           details.append(element('summary', 'Other services you can check (' + other.childElementCount + ')'), other);

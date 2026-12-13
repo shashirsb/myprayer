@@ -1,11 +1,11 @@
-import { dayChecks } from './day-plan.ts';
+import { dayChecks, type Opening } from './day-plan.ts';
 // Assignment-scoped counts and the same setup handoff as the destination.
 // No record details or roster lists reach the Overview.
 import { sanitationPolicy } from './sanitation-policy.ts';
 import { AccessError } from './access.ts';
 import type { NavGroup } from './layout.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
-import { handoff, moduleForPath } from './module-milestones.ts';
+import { handoff, moduleForPath, nextMilestone } from './module-milestones.ts';
 import type { Readiness } from './module-milestones.ts';
 import { newBookingUrl } from './hospitality-view.ts';
 
@@ -20,12 +20,13 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
     if (group.href) destinations.set(group.href, group.label);
     for (const link of group.links ?? []) destinations.set(link.href, group.id === 'modules' ? link.label : group.label);
   }
+  let opening: Opening | undefined;
   const jobs: (() => Promise<void>)[] = [];
   const rows: WorkRow[] = [];
   const closing: WorkRow[] = [];
   const checked = new Set<string>();
   const registered = new Set<string>();
-  const setup = new Map<string, { href: string; next: string }>();
+  const setup = new Map<string, { href: string; next: string; owners: string[] }>();
   const limited = new Set<string>();
   const guidance = new Set<string>();
   const unavailable = new Set<string>();
@@ -36,7 +37,7 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
     const state = key && ready.get(key);
     registered.add(module);
     if (state && !state.open) {
-      if (!setup.has(module)) setup.set(module, { href, next: handoff(state, role) });
+      if (!setup.has(module)) setup.set(module, { href, next: handoff(state, role), owners: nextMilestone(state)?.roles ?? [] });
       return;
     }
     jobs.push(async () => {
@@ -83,13 +84,22 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
         guidance.add('Use Devotee grievances to see the cases assigned to your help desk.');
       } else unavailable.add(g.label);
     }
+    const blocked = new Set([...setup.keys(), ...limited]);
+    // Catalogue setup remains reachable while selling is disabled.
+    const ticketing = ready.get('ticketing');
+    const catalogue = nav.find(group => group.id === 'eticketing');
+    if (ticketing && !ticketing.open && catalogue) {
+      blocked.add(catalogue.label);
+      const href = catalogue.links?.[0]?.href;
+      if (href) setup.set(catalogue.label, { href, next: handoff(ticketing, role), owners: nextMilestone(ticketing)?.roles ?? [] });
+    }
     return {
-      closing, reviews: dayChecks(nav, new Set([...setup.keys(), ...limited]), role),
+      role, opening, closing, reviews: dayChecks(nav, blocked, role),
       rows, guidance: [...guidance].sort(), checked: [...checked].sort(), limited: [...limited].sort(),
       setup: Array.from(setup, ([label, detail]) => ({ label, ...detail })), unavailable: [...unavailable].sort(),
     };
   }
-  return { read, collect };
+  return { read, collect, setOpening(value: Opening) { opening = value; } };
 }
 export type WorkSummary = Awaited<ReturnType<ReturnType<typeof workload>['collect']>>;
 type Read = ReturnType<typeof workload>['read'];

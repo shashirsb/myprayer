@@ -1,3 +1,4 @@
+import type { CashCheck } from './counter-tills.ts';
 import type { NavGroup } from './layout.ts';
 
 // Reminders are manual checks, never evidence of completion or authority to act.
@@ -46,6 +47,7 @@ const prompts: Record<string, [string, string]> = {
 
 // Rank reminders only. Live work and access always come from the assignment.
 const focus: Record<string, string[]> = {
+  'executive-officer': ['staffing','rituals','sanitation','counter','eticketing','activation'],
   cashier: ['counter'], 'ticketing-supervisor': ['counter','eticketing'], 'print-operator': ['counter'],
   'gate-verifier': ['gate'], 'donation-counter-worker': ['funds'], 'hundi-counter': ['funds'],
   'accommodation-worker': ['accommodation'], 'accommodation-supervisor': ['accommodation','housekeeping'],
@@ -62,13 +64,17 @@ export function dayChecks(nav: NavGroup[], blocked: Set<string>, role: string) {
   return nav.flatMap(group => {
     if (group.id === 'overview') return [];
     const links = group.href ? [{ href: group.href, label: group.label }] : group.links ?? [];
-    const choices = group.id === 'modules' ? links : links.slice(0, 1);
+    const preferred = role === 'housekeeper' ? '/temple/accommodation/housekeeping' :
+      role === 'kitchen-lead' ? '/temple/kitchen' : role === 'hundi-counter' ? '/temple/hundi' : undefined;
+    const choices = group.id === 'modules' ? links : [links.find(l => l.href === preferred) ?? links[0]].filter(Boolean);
     return choices.flatMap(link => {
       const label = group.id === 'modules' ? link.label : group.label;
       if (blocked.has(label)) return [];
       let key = group.id === 'modules' ? link.href.split('/').at(-1)! : group.id;
       if (key === 'catalogue-changes') key = 'activation';
       if (link.href.startsWith('/temple/hundi')) key = 'hundi';
+      if (link.href.endsWith('/housekeeping')) key = 'housekeeping';
+      if (link.href.endsWith('/kitchen')) key = 'kitchen';
       let [start, end] = prompts[key] ?? ['Review assigned work and deadlines.', 'Check outstanding requests and confirm the next owner.'];
       if (link.href.startsWith('/ministry/') && group.id !== 'modules' && !['districts','registry','catalogue','oversight'].includes(key)) {
         start = 'Review ' + label.toLowerCase() + ' across your jurisdiction. Confirm the temple before acting.';
@@ -83,14 +89,60 @@ export function dayChecks(nav: NavGroup[], blocked: Set<string>, role: string) {
         end = 'Review tills still awaiting a count or handover.';
       }
       if (role === 'cashier' && key === 'counter' && links.some(l => l.href === '/temple/counter/tills')) {
-        start = 'Check unfinished sales. For cash, count and accept the starting cash from your ticketing supervisor first.';
+        start = 'Check unfinished sales and confirm your till status before accepting cash.';
         end = 'Check unfinished payments before counting cash. If your till is open, submit your count and hand it to the supervisor.';
       }
       if (role === 'print-operator' && key === 'counter') {
         start = 'Check the print queue and confirm which tickets need printing.';
         end = 'Review failed or pending prints with the ticketing supervisor.';
       }
-      return [{ label, start, end, href: link.href, secondary: focus[role] ? !focus[role].includes(group.id) && !focus[role].includes(key) : false }];
+      let owner = role;
+      let href = link.href;
+      const tills = links.find(l => l.href === '/temple/counter/tills');
+      if (role === 'executive-officer') {
+        if (key === 'staffing') start = 'Confirm who is on duty today. Arrange cover for any missing shifts before opening.';
+        if (key === 'rituals') {
+          start = 'Confirm the first ritual time and who will perform it. Ask the Ritual Lead to resolve any gaps.';
+          owner = 'ritual-lead';
+        }
+        if (key === 'sanitation') {
+          start = 'Check that entrances and public areas have cleaning rounds assigned. Follow up on missed rounds.';
+          owner = 'module-supervisor';
+        }
+        if (key === 'eticketing') {
+          start = 'Check today’s darshan and seva slots and prices. Ask the Ticketing Supervisor to confirm opening cash for each cash counter.';
+          owner = 'ticketing-supervisor';
+          href = links.find(l => l.href === '/temple/slots')?.href ?? href;
+        }
+      }
+      if (tills && ['ticketing-supervisor','executive-officer'].includes(role)) {
+        href = tills.href;
+        owner = 'ticketing-supervisor';
+        start = role === owner ? 'Check for earlier handovers. Issue opening cash to each cashier taking cash today. Ask them to count and accept it.'
+          : 'Confirm the supervisor has issued opening cash and each cashier has accepted it before cash sales.';
+      }
+      return [{ label, start, end, href, owner, key, secondary: focus[role] ? !focus[role].includes(group.id) && !focus[role].includes(key) : false }];
     });
   });
+}
+
+
+
+export type Opening = { role: string; title: string; detail: string; href: string };
+export function counterOpening(check: CashCheck, stale: boolean, station: string, contact?: string): Opening {
+  const supervisor = 'ticketing-supervisor';
+  const cash = (role: string, title: string, detail: string) =>
+    ({ role, title, detail, href: '/temple/counter/tills' });
+  if (stale) return cash(supervisor, 'Settle your earlier till', 'Settle it with the ticketing supervisor before starting a new cash shift.');
+  const status = check.blocker?.status;
+  if (check.till) return cash('cashier', 'Your till is open', 'You can take cash for available tickets. Check the printer before your first sale.');
+  if (!check.required) return {role:'cashier',title:'Check today’s ticket availability',detail:'This counter allows cash without an open till. Check the printer before selling.',href:'/temple/counter'};
+  if (status === 'issued') return cash('cashier','Count and accept your opening cash','Count the notes and coins you received. Enter the actual amount. The till opens when the amounts match.');
+  if (status === 'float_disputed') return cash(supervisor,'Opening cash did not match','Ask the supervisor to cancel and reissue the opening cash. Count it again before accepting.');
+  if (status === 'closing') return cash(supervisor,'Finish the handover','Give the supervisor the cash for an independent count. Wait for confirmation before starting another cash shift.');
+  if (status === 'occupied') return cash(supervisor,'This counter already has a till','Ask the supervisor to confirm your counter before taking cash.');
+  if (status === 'other_counter') return cash(supervisor,'Your till is at another counter','Check your assignment with the supervisor before starting here.');
+  if (status !== 'missing') return cash(supervisor,'Check the unresolved till','Ask the supervisor to review its status before taking cash.');
+  return cash(supervisor,'Opening cash needed', 'Ask ' + (contact || 'the Ticketing Supervisor') + ' to issue opening cash for ' +
+    station.replace(/^syn-counter-0*/, 'Counter ') + '. Count the money and accept the amount in Cash tills. UPI or card sales can continue when slots are available.');
 }

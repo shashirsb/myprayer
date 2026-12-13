@@ -1711,3 +1711,10 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .how .guide-roles p{font-size:13px;margin:3px 0}
 @media(max-width:990px){.how .guide-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.how .guide-actions,.how .guide-role-step{grid-template-columns:1fr}.how .guide-role-step p{grid-column:1}.how .guide-roles{padding:10px}}
+
+.app .day-intro{display:flex;align-items:center;flex-wrap:wrap;gap:10px 24px;margin:18px 0 12px}
+.app .workload .day-intro h2{margin:0}
+.app .duty-holder{display:grid;justify-items:start;line-height:1.35;gap:2px;overflow-wrap:anywhere}
+.app .duty-holder small{display:block;font-size:12px;color:#52665d;font-weight:400}
+.how .guide-names .duty-holder{margin:5px 0 8px;font-weight:550}
+.app .day-reviews .duty-holder{margin-top:6px;border-top:1px solid var(--line);padding-top:9px}

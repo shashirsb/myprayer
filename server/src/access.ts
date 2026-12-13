@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
-import { assignmentWorkspace, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, policyVersion, roleDecision } from './roles.ts';
+import { assignmentWorkspace, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, policyVersion, roleDecision } from './roles.ts';
 import { redactText } from './evidence.ts';
 import type { EvidenceLog } from './evidence.ts';
 import type { Assignment, Resource } from './roles.ts';
@@ -717,6 +717,27 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         throw error;
       }
       return { session, needsAssignment: !assignmentId };
+    },
+    // A role label can have a name only within the current local scope.
+    // Multiple holders, restricted grants and outside teams stay role-only.
+    async roleNames(raw: string, id: string, roles: string[]) {
+      const { account, assignment: a } = await context(raw);
+      if (!a || a.id !== id) throw new AccessError(409, 'assignment_changed');
+      const names: Record<string,string> = {};
+      if (roles.includes(a.role) && account.displayName) names[a.role] = account.displayName;
+      if (!store.staffAt || a.contract || roles.every(role => role === a.role)) return names;
+      const now = clock();
+      // Role instructions and live work must survive an unavailable directory.
+      const people = await store.staffAt(a.institution).catch(() => []);
+      for (const role of new Set(roles)) {
+        if (role === a.role || assignmentWorkspace(role) !== assignmentWorkspace(a.role)) continue;
+        const holders = people.filter(p => p.enabled && openAssignments(p, now).some(x =>
+          x.role === role && x.institution === a.institution && x.jurisdiction === a.jurisdiction &&
+          !x.contract && !x.caseId && !x.workOrderId && (!x.station || x.station === a.station) &&
+          (!x.shift || x.shift === a.shift) && roleTemplate(role).every(grant => x.permissions.includes(grant))));
+        if (holders.length === 1 && holders[0].displayName) names[role] = holders[0].displayName;
+      }
+      return names;
     },
     // A duty contact is not a reporting relationship. Return only the display name of
     // one unambiguous, current, local duty holder, never a directory or login details.

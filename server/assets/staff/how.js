@@ -181,11 +181,13 @@ function roleGuide(panel, data) {
       const group=roles.filter(r=>(ministry.includes(r)?'Ministry':'Temple')===side);
       if (!group.length) continue;
       const row=node('div');
-      row.append(node('b',side+' · '));
-      group.forEach((role,i)=>{
-        if (i) row.append(', ');
+      row.append(node('b',side));
+      group.forEach(role=>{
         const mine=highlight && role===current;
-        row.append(node(mine?'mark':'span',roleName(role)+(mine?' (you)':'')));
+        const holder=node('div',null,'duty-holder');
+        holder.append(node(mine?'mark':'span',roleName(role)+(mine?' (you)':'')));
+        if (data.names?.[role]) holder.append(node('small',data.names[role]));
+        row.append(holder);
       });
       list.append(row);
     }

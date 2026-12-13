@@ -345,7 +345,7 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
 
 function shiftPlan(action?: HomeAction) {
   const steps = [
-    ['Cash till', 'Ask the ticketing supervisor for starting cash. Count it before taking cash payments.', '/temple/counter/tills'],
+    ['Cash till', 'Check your till status. If opening cash is issued, count it and accept the amount before taking cash.', '/temple/counter/tills'],
     ['Sell tickets', 'Choose a slot, hold the places and check payment before printing. Resume an existing sale first.', '/temple/counter'],
     ['Finish your shift', 'Count all the cash, close the till and hand it to the supervisor for a separate count.', '/temple/counter/tills'],
   ];
