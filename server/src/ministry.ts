@@ -1,3 +1,7 @@
+import { homeAction } from './home-action.ts';
+import type { HomeAction } from './home-action.ts';
+import { taskWords } from './workflow.ts';
+import type { WorkSummary } from './workload.ts';
 import type { TempleSummary } from './oversight.ts';
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
@@ -64,12 +68,12 @@ export function ministryNav(a: MinistryAssignment, caps: { institutions?: boolea
   if (allowed.some(m => m.id === 'audit')) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', href: '/audit', match: ['/audit'] });
   return nav;
 }
-export function ministryShell(a: MinistryAssignment, nav: NavGroup[], current: string, pageTitle: string, main: string, options: { drawer?: string; viewToggle?: string; roleView?: boolean } = {}) {
+export function ministryShell(a: MinistryAssignment, nav: NavGroup[], current: string, pageTitle: string, main: string, options: { drawer?: string; viewToggle?: string; workScope?: string; roleView?: boolean } = {}) {
   return shell({ title: pageTitle, context: { workspace: 'ministry', workspaceLabel: 'Ministry oversight', place: 'Karnataka · HRI&CE', role: roleTitle(a.role) + ' · ' + scopeOf(a) },
     nav, current, main, ...options });
 }
 
-export function ministryOverview(a: MinistryAssignment, districts: boolean, nav: NavGroup[] = [], search = '') {
+export function ministryOverview(a: MinistryAssignment, districts: boolean, nav: NavGroup[] = [], search = '', focus?: HomeAction) {
   const terms = search.trim().toLowerCase().split(/\s+/);
   const matches = (text: string) => terms.every(term => text.toLowerCase().includes(term));
   const links = nav.filter(group => group.id !== 'overview').flatMap(group =>
@@ -78,22 +82,25 @@ export function ministryOverview(a: MinistryAssignment, districts: boolean, nav:
   const destinations = new Map(links.map(link => [link.href, link]));
   const cards: Card[] = allowedModules(a).filter(m => {
     const target = destinations.get(m.href);
-    return (!nav.length || target) && matches([m.title, m.description, target?.group.label, target?.label].join(' '));
+    return (!nav.length || target) && matches([m.title, m.description, taskWords(m.href), target?.group.label, target?.label].join(' '));
   });
   const featured = new Set(cards.map(card => card.href));
-  const directory = links.filter(l => !featured.has(l.href) && matches(l.group.label + ' ' + l.label));
+  const directory = links.filter(l => !featured.has(l.href) && matches(l.group.label + ' ' + l.label + ' ' + taskWords(l.href)));
   const directoryHtml = directory.map(l => {
     const title = l.group.links ? l.group.label + ' · ' + l.label : l.label;
     return `<a href="${escapeHtml(l.href)}">${icon(l.group.icon, 18)}<span>${escapeHtml(title)}</span></a>`;
   }).join('');
-  const quick = links.filter(l => ['districts','registry','catalogue','oversight'].includes(l.group.id))
+  const first = links[0];
+  const primary = search.trim() ? undefined : focus ?? (first ? { label: 'Start here', action: 'Open ' + first.label,
+    detail: 'Review ' + first.group.label.toLowerCase() + ' for ' + scopeOf(a) + '.', href: first.href } : undefined);
+  const quick = links.filter(l => l.href !== primary?.href).filter(l => ['districts','registry','catalogue','oversight'].includes(l.group.id))
     .filter(l => !l.group.links || l.href === l.group.links[0]?.href)
     .map(l => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.group.label)}</a>`).join('');
   const filter = `<form action="/ministry" role="search"><input type="search" name="q" aria-label="Search assigned pages" placeholder="Search assigned pages" value="${escapeHtml(search)}"><button type="submit">Search</button></form>`;
   const results = (cards.length ? cardRow(cards) : '') +
     (directoryHtml ? `<nav class="ministry-directory" aria-label="Assigned pages">${directoryHtml}</nav>` : '');
   return `<div class="overview ministry-overview">${hero({ eyebrow: 'Karnataka · HRI&CE', title: 'Ministry oversight', image: art.ministryHero, id: 'page-title',
-    lines: [`<strong>${escapeHtml(roleTitle(a.role))}</strong> · ${escapeHtml(scopeOf(a))}`] })}` +
+    afterLines: homeAction(primary), lines: [`<strong>${escapeHtml(roleTitle(a.role))}</strong> · ${escapeHtml(scopeOf(a))}`] })}` +
     (quick ? `<nav class="overview-actions" aria-label="Assigned work"><strong>Assigned work</strong>${quick}</nav>` : '') +
     (districts && !nav.length ? '<p><a href="/ministry/districts">Temples in your scope</a></p>' : '') +
     section('Oversight modules', (search.trim() ? '<p class="search-reset"><a href="/ministry">Clear search</a></p>' : '') +
@@ -101,12 +108,23 @@ export function ministryOverview(a: MinistryAssignment, districts: boolean, nav:
       { id: 'modules', actions: filter }) + '</div>';
 }
 
-// Placeholder oversight modules (no records connected yet).
-export function modulePanel(a: MinistryAssignment, id: string) {
+// Use the same scoped rows as the Overview. Decisions remain on the source pages.
+export function modulePanel(a: MinistryAssignment, id: string, data?: WorkSummary) {
   const m = allowedModules(a).find(x => x.id === id && ['inspections', 'finance', 'governance', 'performance'].includes(x.id));
   if (!m) return null;
+  const has = (p: string) => a.permissions.includes(p);
+  const [action, href] = id === 'governance' ? ['Open my case work', '/ministry/governance/cases']
+    : id === 'finance' ? ['Review temple totals', '/ministry/funds']
+    : id === 'inspections' ? (has('inspection.record') ? ['Record an inspection', '/ministry/governance/inspections/new'] : ['View inspection schedule', '/ministry/governance#inspection-schedule'])
+    : has('oversight.state.read') || has('oversight.jurisdiction.read') ? ['View service indicators', '/ministry/oversight'] : ['Track evidence requests', '/ministry/oversight/exports'];
+  const rows = data?.rows ?? [];
+  const warning = !data || data.unavailable.length ? 'Some counts could not load. Open the source below or refresh this page.'
+    : data.limited.length ? 'Some counts require a different assignment. Ask your Ministry supervisor to verify your jurisdiction.'
+    : !rows.some(r => r.priority !== 'info') ? 'No pending items for this assignment.' : '';
+  const links = rows.map(r => `<li><a href="${escapeHtml(r.href)}"><strong>${r.count} · ${escapeHtml(r.label)}</strong> — ${escapeHtml(r.action)}</a></li>`).join('');
   return drawer({ id: 'page-title', title: m.title, subtitle: scopeOf(a), close: '/ministry', back: '/ministry', backLabel: 'Overview',
-    body: `<p class="note">${escapeHtml(m.description)} Records will appear here when connected.</p>` });
+    body: `<div data-module-work="${id}">${warning ? '<p class="note">' + warning + '</p>' : ''}${links ? '<ul class="links">' + links + '</ul>' : ''}` +
+      `<a class="button btn-secondary" href="${href}">${action}</a></div>` });
 }
 
 export function districtsPanel(a: MinistryAssignment, temples: TempleSummary[], filter = '') {

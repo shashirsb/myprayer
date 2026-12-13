@@ -421,7 +421,10 @@ test('variance alerts: raised for the temple, escalated to Ministry finance over
   assert.match(ministry.text, /DEP-ALERT-BIG/);
   const ack = (who: string, alert: string, note = 'Checked with the bank branch') => w.h.request('/v1/funds/alerts/acknowledge', who, { alert, note });
   assert.equal((await ack(w.ministryFinance, bigAlert.id, 'x')).json().error, 'acknowledgement_note_required');
+  assert.equal(await w.h.workCount(w.ministryFinance, 'Finance alerts to acknowledge'), 1);
+  assert.match((await w.h.request('/ministry/modules/finance', w.ministryFinance)).text, /funds#fund-alerts/);
   assert.equal((await ack(w.ministryFinance, bigAlert.id)).json().alert.status, 'acknowledged');
+  assert.equal(await w.h.workCount(w.ministryFinance, 'Finance alerts to acknowledge'), 0);
   assert.equal((await ack(w.gate, bigAlert.id)).status, 403);
   // Time passes: the small one escalates after 48 hours.
   w.h.advance(49 * 3_600_000);

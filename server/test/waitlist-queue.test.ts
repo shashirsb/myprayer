@@ -38,8 +38,15 @@ test('waitlist: join when the online share is full, assisted first, offered plac
   assert.equal((await h.request(`/v1/public/temples/${w.code('b')}/waitlist/join`, '', { slot: w.slot.b, quantity: 1, phone: '9876500023', requestKey: rk() })).json().error, 'places_available');
   // The first booking's payment window passes: 3 online places return. The assisted entry (2) is offered; the public entry (2) does not fit.
   h.advance(11 * 60_000);
+  // Opening the Overview after seats free up must not advance the queue.
+  const waiting = () => h.workCount(w.cashier.a, 'Waitlist entries waiting for places', '/temple');
+  assert.equal(await waiting(), 2);
+  assert.equal(await waiting(), 2);
+  assert.equal(await h.workCount(w.cashier.b, 'Waitlist entries waiting for places', '/temple'), 0);
   const s2 = (await pub('waitlist/status', { entry: e1.entry, phone: '9876500021' })).json();
   assert.deepEqual([s2.status, s2.position], ['waiting', 1]);
+  assert.equal(await waiting(), 1);
+  assert.equal(await h.workCount(w.cashier.a, 'Waitlist offers awaiting acceptance', '/temple'), 1);
   const board = (await h.request('/temple/devotee/waitlist', w.cashier.a)).text;
   assert.match(board, new RegExp(`data-waitlist-status="${e2.number.replace(/\//g, '\\/')}:offered"`));
   // Offered places stay out of the online share: 1 online place left for a new devotee, not 2.

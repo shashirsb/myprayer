@@ -67,7 +67,7 @@ function boardBody(v: Board) {
   const buttons = (v.can.propose ? button(`${governanceUrl}/resolutions/new`, 'Propose a resolution', 'data-new-resolution', false) + button(`${governanceUrl}/meetings/new`, 'Schedule a meeting', 'data-new-meeting') : '') + (v.can.auditRecord ? button(`${governanceUrl}/findings/new`, 'Record an audit objection', 'data-new-finding') : '') +
     button(staffingUrl, 'Staff and budgets', 'data-staffing-link').replace(' data-opens-drawer', '') + button('/temple/governance-automation', 'Actuals, payroll receiver and holds', 'data-automation-link').replace(' data-opens-drawer', '');
   const pending = v.pending.length && v.policy.source !== 'approved' ? `<p class="note" data-governance-policy>Rules GV-1 to GV-16: ${e(v.policy.source)}. Departmental decisions are pending; synthetic fixtures are for local use only.</p>` : '';
-  return { actions: buttons, body: `${pending}${section('Governing body', body)}${section('Committee meetings', meetings)}${section('Resolutions', resolutions)}${section('Directions and compliance', directions)}${section('Court orders', orders)}${section('Government cases', cases)}${section('Audit objections and inspection findings', findings)}` };
+  return { actions: buttons, body: `${pending}${section('Governing body', body)}${section('Committee meetings', meetings)}${section('Resolutions', resolutions)}${section('Directions and compliance', directions)}${section('Court orders', orders)}${section('Government cases', cases, { id: 'cases' })}${section('Audit objections and inspection findings', findings, { id: 'findings' })}` };
 }
 const resolutionDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']['resolution']>>, name: string) => {
   const r = d.resolution;
@@ -216,11 +216,12 @@ export async function governanceMinistryPage(h: HospitalityServices, session: st
   const g = h.governance;
   const v = await g.ministryView(session);
   const rows = v.rows.map(r => [link(`${ministryGovernanceUrl}/temples/${r.temple.id}`, r.temple.name, `data-ministry-governance="${e(r.temple.id)}"`), e(r.temple.jurisdiction), r.module === 'active' ? chip('Active', 'ok') : chip(r.module.replace('_', ' '), 'neutral'),
+    r.module !== 'active' ? 'Inactive' : r.inspections.due ? 'Due' : 'Up to date',
     `${r.cases.open} open · ${r.cases.overdueReview + r.cases.overdueDecision} overdue`, `${r.orders.inForce} in force · ${r.orders.stayed} stayed`, `${r.directions.open} open · ${r.directions.overdue} overdue`, `${r.findings.open} open · ${r.findings.overdue} overdue`,
     r.body.committee ? e(r.body.committee.number) + (r.body.committee.ending ? ' ' + chip('term ending', 'warn') : '') : r.body.appointment ? e(r.body.appointment.number) : r.body.administratorRequired ? chip('Administrator required', 'danger') : '—']);
   const main = drawer({ id: 'page-title', title: 'Governance oversight', subtitle: v.scope.stateScope + (v.scope.jurisdiction ? ' / ' + v.scope.jurisdiction : ''), close: '/ministry', body:
     `<p>${v.officer ? button(`${ministryGovernanceUrl}/cases`, 'My case work', 'data-case-work', false) : ''}${v.can.draft ? button(`${ministryGovernanceUrl}/cases/new`, 'Draft a case', 'data-new-case') + button(`${ministryGovernanceUrl}/orders/new`, 'Record a court order', 'data-new-court-order') : ''}${v.can.inspect ? button(`${ministryGovernanceUrl}/inspections/new`, 'Record an inspection', 'data-new-inspection') : ''}</p>` +
-    section('Temples in scope', table({ caption: 'Temples in scope', head: ['Temple', 'District', 'Module', 'Cases', 'Court orders', 'Directions', 'Findings', 'Governing body'], attrs: 'data-ministry-governance-temples', rows, empty: 'No temples in scope.' })) +
+    section('Temples in scope', table({ caption: 'Temples in scope', head: ['Temple', 'District', 'Module', 'Inspection', 'Cases', 'Court orders', 'Directions', 'Findings', 'Governing body'], attrs: 'data-ministry-governance-temples', rows, empty: 'No temples in scope.' }), { id: 'inspection-schedule' }) +
     (v.pending.length ? `<p class="note">Rules GV-1 to GV-16 are decided through the pilot rules page; production use is refused until each has a departmental decision.</p>` : '') });
   if (!b) return { main };
   const choicesFor = (temple?: string) => g.choices(session, { temple });
@@ -241,9 +242,9 @@ export async function governanceMinistryPage(h: HospitalityServices, session: st
 }
 type CaseWork = Awaited<ReturnType<HospitalityServices['governance']['caseWork']>>;
 function caseWorkDrawer(w: CaseWork) {
-  const list = (title: string, rows: CaseWork['toRoute']) => section(title, table({ caption: title, head: ['Case', 'Temple', 'Subject', 'Due'], attrs: `data-casework="${e(title)}"`, rows: rows.map(x => [link(`${ministryGovernanceUrl}/cases/${x.id}`, x.number, `data-case="${e(x.number)}"`), e(x.templeName), e(x.subject), e(x.dueOn ?? '—')]), empty: 'None.' }));
-  return panel('drawer-title', 'My case work', `Docket ${w.docket ?? 'none'}`, ministryGovernanceUrl, list('To route', w.toRoute) + list('To review', w.toReview) + list('To advise', w.toAdvise) + list('To decide', w.toDecide) + list('In progress', w.inProgress) +
-    section('Directions to verify', table({ caption: 'Directions to verify', head: ['Direction', 'Text'], rows: w.toVerify.map(d => [link(`${ministryGovernanceUrl}/directions/${d.id}`, d.number, `data-direction="${e(d.number)}"`), e(d.text)]), empty: 'None.' })) +
+  const list = (id: string, title: string, rows: CaseWork['toRoute']) => section(title, table({ caption: title, head: ['Case', 'Temple', 'Subject', 'Due'], attrs: `data-casework="${e(title)}"`, rows: rows.map(x => [link(`${ministryGovernanceUrl}/cases/${x.id}`, x.number, `data-case="${e(x.number)}"`), e(x.templeName), e(x.subject), e(x.dueOn ?? '—')]), empty: 'None.' }), { id });
+  return panel('drawer-title', 'My case work', `Docket ${w.docket ?? 'none'}`, ministryGovernanceUrl, list('route', 'To route', w.toRoute) + list('review', 'To review', w.toReview) + list('advise', 'To advise', w.toAdvise) + list('decide', 'To decide', w.toDecide) + list('progress', 'In progress', w.inProgress) +
+    section('Directions to verify', table({ caption: 'Directions to verify', head: ['Direction', 'Text'], rows: w.toVerify.map(d => [link(`${ministryGovernanceUrl}/directions/${d.id}`, d.number, `data-direction="${e(d.number)}"`), e(d.text)]), empty: 'None.' }), { id: 'verify' }) +
     section('Court orders', table({ caption: 'Court orders', head: ['Order', 'Court', 'Case', 'Status'], rows: w.courtOrders.map(o => [link(`${ministryGovernanceUrl}/orders/${o.id}`, o.number, `data-court-order="${e(o.number)}"`), e(o.court), e(o.courtCaseNumber), status(o.status)]), empty: 'None.' })));
 }
 function ministryTempleDrawer(t: Awaited<ReturnType<HospitalityServices['governance']['ministryTemple']>>) {

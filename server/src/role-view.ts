@@ -1,3 +1,5 @@
+import { homeAction } from './home-action.ts';
+import type { HomeAction } from './home-action.ts';
 // Role view (optional, per role): the same modules, permissions and server checks as the classic view, arranged as the person's work.
 // The home page shows one thread per module this assignment can reach. A thread's lineage is built from records only:
 //   - "waiting on you": live queues the person can decide (refunds, reprints, gate exceptions), the counter board for cashiers, and,
@@ -10,7 +12,7 @@ import { escapeHtml } from './drawer.ts';
 import type { EvidenceEvent } from './evidence.ts';
 import { icon } from './layout.ts';
 import type { NavGroup } from './layout.ts';
-import { moduleHome, readinessLine } from './module-milestones.ts';
+import { handoff, nextMilestone, moduleHome, readinessLine } from './module-milestones.ts';
 import type { Readiness } from './module-milestones.ts';
 
 export const viewCookie = '__Host-myp_view';
@@ -167,7 +169,7 @@ function threadHtml(t: Thread, used: Set<string>, open: boolean) {
   const visible = t.milestones ? t.steps : [...t.steps.filter(s => s.state === 'waiting'), ...recent.slice(0, 3), ...t.steps.filter(s => s.state === 'next' || s.state === 'later')];
   const earlierOf = t.milestones ? [] : recent.slice(3);
   const earlier = earlierOf;
-  const label = t.milestones ? `Not open yet · ${t.steps.filter(s => s.state === 'done').length} of ${t.steps.length} milestones met${waiting ? ` · ${waiting} waiting on you` : ''}` : status === 'waiting' ? `${waiting} waiting on you` : status === 'moving' ? `${recent.length} recent step${recent.length === 1 ? '' : 's'}` : 'Nothing waiting';
+  const label = t.milestones ? `Not open yet · ${t.steps.filter(s => s.state === 'done').length} of ${t.steps.length} milestones met${waiting ? ` · ${waiting} waiting on you` : ''}` : status === 'waiting' ? `${waiting} waiting on you` : status === 'moving' ? `${recent.length} recent step${recent.length === 1 ? '' : 's'}` : 'No individual steps';
   return `<article class="thread" data-thread="${escapeHtml(t.id)}" data-status="${status}"><header class="thread-head">${avatar}<div>` +
     `<h3><a href="${escapeHtml(t.href)}">${escapeHtml(t.title)}</a></h3>${t.line ?? ''}<p class="thread-meta"><span class="thread-status">${label}</span>${t.summary ? ' · ' + escapeHtml(t.summary) : ''}</p></div></header>` +
     `<details class="thread-steps"${open ? ' open' : ''}><summary>${open ? 'Steps' : 'Show steps'}</summary><ol>${visible.map(stepHtml).join('')}</ol>` +
@@ -176,10 +178,13 @@ function threadHtml(t: Thread, used: Set<string>, open: boolean) {
 }
 
 export type RoleHome = {
-  heading: string; eyebrow: string; roleLabel: string; place: string; scope: string; hero: string;
+  focus?: HomeAction; heading: string; eyebrow: string; roleLabel: string; place: string; scope: string; hero: string;
   threads: Thread[]; switcher: { id: string; label: string; current: boolean; samePlace: boolean }[]; canSeeAudit: boolean; now: Date;
 };
 export function roleHome(h: RoleHome) {
+  const first = h.threads.find(t => !t.milestones && t.href !== '#');
+  const focus = h.focus ?? (first ? { label: 'Start here', action: 'Open ' + first.title, href: first.href,
+    detail: duty[first.id] ?? 'Check the work available to your current role.' } : undefined);
   const used = new Set<string>([h.hero]);
   const groups = { waiting: [] as Thread[], moving: [] as Thread[], quiet: [] as Thread[] };
   for (const t of h.threads) groups[statusOf(t)].push(t);
@@ -187,7 +192,7 @@ export function roleHome(h: RoleHome) {
   const today = h.now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' });
   const strip = `<dl class="role-strip"><div><dt>Role</dt><dd>${escapeHtml(h.roleLabel)}</dd></div><div><dt>Place</dt><dd>${escapeHtml(h.place)}</dd></div>` +
     (h.scope ? `<div><dt>Scope</dt><dd>${h.scope}</dd></div>` : '') + `<div><dt>Today</dt><dd>${escapeHtml(today)}</dd></div>` +
-    `<div><dt>Waiting on you</dt><dd data-count="waiting">${groups.waiting.reduce((n, t) => n + t.steps.filter(s => s.state === 'waiting').length, 0)}</dd></div>` +
+    `<div><dt>Your assigned steps</dt><dd data-count="waiting">${groups.waiting.reduce((n, t) => n + t.steps.filter(s => s.state === 'waiting').length, 0)}</dd></div>` +
     `<div><dt>Moving</dt><dd data-count="moving">${groups.moving.length}</dd></div></dl>`;
   // Roles at the same place first (at most six chips); every role stays one step away on the assignment page.
   const chips = [...h.switcher.filter(r => r.current), ...h.switcher.filter(r => !r.current && r.samePlace)].slice(0, 6);
@@ -199,9 +204,9 @@ export function roleHome(h: RoleHome) {
     (groups[key].length ? groups[key].map(t => threadHtml(t, used, key !== 'quiet')).join('') : `<p class="empty">${empty}</p>`) + '</section>';
   return `<div class="role-home" data-role-home>` +
     `<section class="role-hero"><div class="hero-copy"><p class="eyebrow">${escapeHtml(h.eyebrow)}</p><h1 id="page-title" tabindex="-1">${escapeHtml(h.heading)}</h1>` +
-    `<p class="hero-line">Your work as ${escapeHtml(h.roleLabel)}, arranged as threads: what waits on you, what is moving, and your part in each module.</p></div>` +
+    `<p class="hero-line">Your work as ${escapeHtml(h.roleLabel)}, at ${escapeHtml(h.place)}.</p>${homeAction(focus)}</div>` +
     `<img class="role-hero-art" data-art="${h.hero}" src="/staff/art/${h.hero}" alt=""></section>` + strip + switcher +
-    section('waiting', 'Waiting on you', 'Nothing is waiting on you right now.') +
+    section('waiting', 'Your assigned steps', 'No individual steps listed. Check the module queues above for team work.') +
     section('moving', 'Moving', 'No recent steps by you in the last 14 days.') +
     section('quiet', 'Your other modules', 'Every module you can reach has recent work above.') +
     `<aside class="role-note" aria-label="What this view can do"><h2>What this view can do</h2><p>It arranges the same work as the classic view. ` +
@@ -213,7 +218,7 @@ export function roleHome(h: RoleHome) {
 // Module readiness in the role view (src/module-milestones.ts). A module that is not open shows its milestones as the thread's steps: steps
 // this role takes are "waiting on you", steps of other roles are named by role. An open module keeps its thread and gets the one-line status.
 export const threadModule: Record<string, string> = {
-  accommodation: 'accommodation', prasada: 'prasada', rituals: 'rituals', governance: 'governance', staffing: 'governance', oversight: 'oversight', tenders: 'tenders',
+  counter: 'ticketing', gate: 'ticketing', accommodation: 'accommodation', prasada: 'prasada', rituals: 'rituals', governance: 'governance', staffing: 'governance', oversight: 'oversight', tenders: 'tenders',
   heritage: 'heritage', festivals: 'festivals', amenities: 'amenities', sanitation: 'sanitation', estate: 'estate', grievances: 'grievances', funds: 'funds', eticketing: 'ticketing',
 };
 export function withReadiness(threads: Thread[], readiness: Map<string, Readiness>, role: string) {
@@ -221,8 +226,9 @@ export function withReadiness(threads: Thread[], readiness: Map<string, Readines
     const r = readiness.get(threadModule[t.id] ?? '');
     if (!r) return t;
     if (r.open) return { ...t, line: readinessLine(r, (moduleHome[r.module] ?? t.href) + '?milestones=1') };
-    const steps: Step[] = r.milestones.map(m => ({ state: m.state === 'done' ? 'done' : m.roles.includes(role) ? 'waiting' : 'others',
-      title: m.title, detail: `${m.roles.includes(role) && m.state !== 'done' ? 'Your part' : m.who} · ${m.status}`, href: m.href || undefined,
+    const next = nextMilestone(r);
+    const steps: Step[] = r.milestones.map(m => ({ state: m.state === 'done' ? 'done' : m === next && m.roles.includes(role) ? 'waiting' : 'others',
+      title: m.title, detail: m === next ? handoff(r, role) : `${m.roles.includes(role) && m.state !== 'done' ? 'Your part' : m.who} · ${m.status}`, href: m.roles.includes(role) ? m.href || undefined : undefined,
       badges: m.block ? [] : ['Needed to work'] }));
     return { ...t, steps, milestones: true, summary: '' };
   });

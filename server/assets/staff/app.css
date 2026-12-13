@@ -621,6 +621,18 @@ main#main a[aria-busy=true]{cursor:progress;opacity:.7}
 .app .hero{background:white}
 .app .overview-module,.app .card{border-color:var(--line);border-radius:var(--radius)}
 .app .overview-module strong,.app .card-title{font-size:16px;font-weight:600}
+/* Keep the next action in the normal reading and keyboard order. */
+.app .work-help{margin:0 0 12px;font-size:14px;color:var(--ink-2)}
+.app .work-help summary{cursor:pointer;width:fit-content;font-weight:600}
+.app .work-help p{max-width:72ch;margin:5px 0}
+.app .work-guide,.app .resume-sale{display:flex;align-items:center;flex-wrap:wrap;gap:10px 22px;padding:16px 18px;margin:0 0 16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);overflow-wrap:anywhere}
+.app .work-guide>div{flex:1 1 25rem}
+.app .work-guide strong{font-size:17px}
+.app .work-guide p,.app .overview-actions small{display:block;margin:4px 0 0;color:var(--ink-2);font-size:14px;line-height:1.5;font-weight:400}
+.app .work-guide ol{display:flex;gap:8px 16px;flex-wrap:wrap;padding:0;margin:0 0 10px;list-style:none;font-size:13px;color:var(--ink-2)}
+.app .work-guide [aria-current]{font-weight:700;color:var(--ink);border-bottom:2px solid}
+.app :is(.work-guide,.resume-sale) a{font-weight:600;font-size:14px;text-underline-offset:3px}
+.app #ticket-output{scroll-margin-top:calc(var(--header) + 16px)}
 .app .overview-actions{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px}
 .app .page-body>:is(form:not(.inline-form),section,dl,.links,.filters),
 .app .split>div,.signin:not(.choosing) .signin-panel>div{
@@ -1295,3 +1307,58 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
 .card-state .module-tick{width:14px;height:14px;font-size:9px}
 .milestones-wrap{overflow-x:auto}
 .milestones-table{min-width:720px}
+
+/* Task hints sit next to the work. The module's own progress display takes priority. */
+.app .task-intro,.app .task-tip{font-size:14px;line-height:1.5;color:var(--ink-2);margin:0 0 10px;max-width:76ch;overflow-wrap:anywhere}
+.app .task-tip{border-inline-start:2px solid var(--line-strong);padding-inline-start:12px}
+.app .task-tip button{font-size:13px;min-height:32px;padding:4px 10px;margin-inline-start:6px}
+.app .overview-actions details[open]>div{display:grid;gap:8px;padding-block:8px}
+@media print{.work-help,.task-tip,.task-intro{display:none!important}}
+
+/* A path indicates the current form, never speculative completion. */
+.app .journey,.app .journey-focus{margin:0 0 12px;max-width:100%;font-size:14px}
+.app .journey-focus{margin:8px 0}
+.app .journey-path{list-style:none;display:flex;flex-wrap:wrap;gap:6px 10px;padding:0;margin:0 0 8px;font-size:13px;line-height:1.6;color:var(--ink-2)}
+.app .journey-path li:not(:last-child)::after{content:'›';margin-inline-start:10px;color:var(--ink-2);font-weight:400}
+.app .journey-path li[aria-current]{font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.app .journey summary{cursor:pointer;font-weight:600;width:fit-content}
+.app .journey details button{margin:6px 6px 0 0;white-space:normal;overflow-wrap:anywhere}
+.app [data-resume-work] span{font-size:13px;color:var(--ink-2)}
+@media print{.journey,.journey-focus,[data-resume-work]{display:none!important}}
+
+/* One next action within the existing illustrated heading. */
+.app .home-action{margin-top:16px;max-width:38rem;overflow-wrap:anywhere}
+.app .home-action strong{display:block;font-size:16px;line-height:1.35}
+.app .home-action p{margin:4px 0 12px;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.app .home-action a.button{max-width:100%;white-space:normal;text-align:center;min-height:42px}
+.app .role-hero:has(.home-action) .hero-copy{max-width:100%}
+@media(max-width:760px){.app :is(.hero,.role-hero):has(.home-action) .hero-copy{max-width:100%}.app .home-action a.button{width:100%;justify-content:center}}
+.app .journey-help{margin:6px 0 10px;max-width:72ch;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.app .journey-help>summary{color:var(--ok);font-weight:550;cursor:pointer;padding:6px 0;width:fit-content}
+.app .journey-help[open]{border-inline-start:2px solid var(--line-strong);padding-inline-start:12px}
+.app .journey-help p{color:var(--ink-2);margin:0 0 10px}
+.app .journey-help strong{display:block;margin:4px 0}
+@media print{.app .journey-help{display:none}}
+
+/* Scoped workload on both overview styles */
+.workload{margin:12px 0 20px;border-block:1px solid #ccc;font-size:14px}
+.work-head,.work-item{display:flex;gap:12px;align-items:center;padding:9px 2px}
+.work-head{flex-wrap:wrap;gap:8px}
+.work-head h2{font-size:18px;margin:0 auto 0 0}
+.work-head select,.work-head button{width:auto;max-width:100%;min-height:34px;padding:5px 9px;font-size:14px}
+.work-head [role=status],.work-item small{font-size:13px;color:#555}
+.work-item{border-top:1px solid #ddd;text-decoration:none;color:inherit}
+.work-item:hover,.work-item:focus-visible{background:#f4f4f4}
+.work-item strong,.work-item small{display:block}
+.work-item span:nth-child(2){flex:1}
+.work-item span:last-child{text-decoration:underline;text-underline-offset:3px}
+.work-number{min-width:36px;text-align:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.work-item[data-priority=urgent] > small{color:white;background:#222;padding:3px 7px;border-radius:4px}
+.workload summary{cursor:pointer;padding:9px 0;font-weight:600}
+.work-links a{display:inline-block;margin:0 16px 10px 0}
+@media(max-width:580px){
+  .work-head h2{width:100%}
+  .work-head select{max-width:60%}
+  .work-item{display:grid;grid-template-columns:36px 1fr auto;gap:4px 8px}
+  .work-item span:last-child{grid-column:2/-1}
+}

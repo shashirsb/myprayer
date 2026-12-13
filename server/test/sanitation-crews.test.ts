@@ -87,7 +87,10 @@ test('crew work to payment: verified rounds only, matching invoice, a different 
   // A matched invoice\'s rounds cannot be double-billed; the approver is a different person with an authority instrument and amount limit.
   assert.equal((await x.decideInvoice(recorded.invoice.id, 'approve', x.accountant.a)).status, 403);
   assert.equal((await x.release(recorded.invoice.id)).json().error, 'invoice_not_approved');
+  assert.equal(await h.workCount(x.financeApprover.a, 'Cleaning invoices for review', '/temple'), 1);
   const approved = await ok(x.decideInvoice(recorded.invoice.id), 200);
+  assert.equal(await h.workCount(x.financeApprover.a, 'Cleaning invoices for review', '/temple'), 0);
+  assert.equal(await h.workCount(x.accountant.a, 'Cleaning payments ready for release', '/temple'), 1);
   assert.deepEqual([approved.invoice.status, approved.invoice.decision.by, approved.invoice.decision.authorityReference.startsWith('SYN-AUTH-')], ['approved', 'demo-finance-approver', true]);
   assert.equal((await x.decideInvoice(recorded.invoice.id)).json().error, 'invoice_already_decided');
   // A round on an approved invoice cannot be reopened.
@@ -95,6 +98,7 @@ test('crew work to payment: verified rounds only, matching invoice, a different 
   // Payout: transient failure then success after the backoff; the provider is called idempotently and the ledger equals the paid invoices.
   x.payout.script('transient');
   const released = await ok(x.release(recorded.invoice.id), 200);
+  assert.equal(await h.workCount(x.accountant.a, 'Cleaning payments ready for release', '/temple'), 0);
   assert.deepEqual([released.invoice.status, released.invoice.payout.state, released.invoice.payout.attempts, released.invoice.payout.lastError], ['approved', 'pending', 1, 'payout_provider_unavailable']);
   assert.equal(x.payout.payments.size, 0);
   assert.deepEqual(await x.demo.hospitality.sanitationContracts.sweep(), { attempted: 0, paid: 0 }, 'not before the backoff');

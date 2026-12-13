@@ -1,3 +1,4 @@
+import { guide } from './workflow.ts';
 // Module 7 screens: the temple stores page (purchase requests, stores lots, issues) with right-drawer create, review, receive, issue and
 // lineage drill-downs, and the Ministry stores oversight page (counts per temple in scope, lineage drawer). Forms submit through drawer.js;
 // every action and read is authorized by src/stores.ts.
@@ -61,7 +62,9 @@ function storesPage(v: StoresView, templeName: string) {
   const banner = v.moduleState === 'active' ? '' : `<p class="note" data-stores-module="${e(v.moduleState)}">The prasada module is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple; stores actions that feed the kitchen are refused until the Ministry activates it.</p>`;
   return drawer({ id: 'page-title', title: 'Procurement and stores', subtitle: `${templeName} · ${v.today} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
     actions: v.can.raise ? `<a class="button" data-opens-drawer href="${newRequestUrl}" data-new-request>New purchase request</a>` : '',
-    body: banner + exceptions + lookup +
+    body: banner + (v.moduleState === 'active' && v.can.raise ? v.ingredients.length ?
+      guide('Buy ingredients', 'Choose New purchase request. Enter the ingredient, quantity and date needed. A different person reviews your request.') :
+      guide('No ingredients yet', 'Ask the kitchen lead to add ingredients in Kitchen production before you request a purchase.') : '') + exceptions + lookup +
       `<details class="note"><summary>How purchase approval and lot tracking work</summary><p>Another authorised person reviews each purchase request. The storekeeper records deliveries against approved requests. The supplier’s lot code follows accepted stock through kitchen issues and production batches. Every step and refusal is recorded.</p></details>` +
       pendingNote(v.pending) + section('Purchase requests', requests) + section('Stores lots', lots, { id: 'lots' }) +
       section('Issues to the kitchen', issues, { id: 'issues' }) + section('Stores movements', movements, { id: 'movements' }) });

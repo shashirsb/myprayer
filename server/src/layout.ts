@@ -1,3 +1,4 @@
+import { taskWords } from './workflow.ts';
 // Shared page shell for every signed-in page (docs/design/LAYOUT.md §3): top bar, role-aware sidebar with expandable groups, page frame,
 // footer, editorial hero, illustrated cards / work tiles, and the art registry. One stylesheet family (/staff/tokens.css, /staff/app.css).
 import { escapeHtml } from './drawer.ts';
@@ -79,7 +80,7 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup) {
     `<ul class="nav-list nav-footer">${group(footer)}</ul></nav>`;
 }
 
-export type ShellContext = { workspace: 'temple' | 'ministry'; workspaceLabel: string; place: string; role: string };
+export type ShellContext = { issueTickets?: boolean; workspace: 'temple' | 'ministry'; workspaceLabel: string; place: string; role: string };
 export function identityGroup(workspace: 'temple' | 'ministry', staff = false): NavGroup {
   return { id: 'identity', label: 'Identity & Access', icon: 'identity', links: [
     { label: 'Your access', href: '/' + workspace + '/access' },
@@ -172,18 +173,19 @@ function commands(nav: NavGroup[], footer: NavGroup, context: ShellContext) {
     if (g.links) for (const l of g.links) list.push({ label: l.label, href: l.href, group: g.label, icon: g.icon });
     else if (g.href) list.push({ label: g.id === 'overview' ? context.workspaceLabel + ' overview' : g.label, href: g.href, group: 'Go to', icon: g.icon });
   }
-  return JSON.stringify(list).replaceAll('<', '\\u003c');
+  return JSON.stringify(list.map(r => ({ ...r, keywords: taskWords(r.href, context.issueTickets) }))).replaceAll('<', '\\u003c');
 }
 
 // The page frame. `main` is already-rendered content; `drawer` an optional aside rendered after it (deep link).
-export function shell(options: { title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; viewToggle?: string; roleView?: boolean }) {
+export function shell(options: { title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; viewToggle?: string; workScope?: string; roleView?: boolean }) {
   const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false, viewToggle = '', roleView = false } = options;
   const home = '/' + context.workspace;
   const footer = identityGroup(context.workspace, staff);
   const scene = sceneFor(current);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
 <title>${escapeHtml(title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
-<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
+<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/workload.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
 <body class="app" data-workspace="${context.workspace}"${roleView ? ' data-view="role"' : ''}${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
 <a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a><span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
@@ -206,9 +208,9 @@ export function emptyState(options: { title: string; why: string; action?: { lab
 }
 
 // Editorial hero (landing surfaces only, §2.2).
-export function hero(options: { eyebrow: string; title: string; lines?: string[]; image: string; id?: string }) {
+export function hero(options: { eyebrow: string; title: string; lines?: string[]; image: string; id?: string; afterLines?: string }) {
   return `<section class="hero"><div class="hero-copy"><p class="eyebrow">${escapeHtml(options.eyebrow)}</p><h1${options.id ? ` id="${options.id}"` : ''} tabindex="-1">${escapeHtml(options.title)}</h1>` +
-    `${(options.lines ?? []).map(l => `<p class="hero-line">${l}</p>`).join('')}</div><img class="hero-art" data-art="${options.image}" src="/staff/art/${options.image}" alt=""></section>`;
+    `${(options.lines ?? []).map(l => `<p class="hero-line">${l}</p>`).join('')}${options.afterLines ?? ''}</div><img class="hero-art" data-art="${options.image}" src="/staff/art/${options.image}" alt=""></section>`;
 }
 // Overview card: approved art, or the work tile when no approved art exists (§2.4). A row is all art or all tiles (cardRow decides).
 export type Card = { href: string; title: string; description: string; art?: string; icon: string; id?: string };

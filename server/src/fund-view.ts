@@ -1,3 +1,4 @@
+import { guide } from './workflow.ts';
 // Fund collection screens: donation counter page, record-donation and receipt drawers, the printable donation receipt (A4, browser print,
 // no physical printer dependency), the reconciliation page with remittance review drawers, the hundi page with box, opening and count
 // drawers, the Ministry fund oversight page and the auditor's funds lineage. Forms submit through drawer.js (JSON, server-authorized).
@@ -47,7 +48,8 @@ export function donationsPage(view: CounterView, templeName: string, guidance?: 
     rupees(r.amountMinor), e(modeLabel[r.mode]), e(r.donorDisplay), e(r.counter), receiptState(r)]);
   const totals = (title: string, list: [string, number][]) => table({ caption: title, head: [title, 'Amount'], rows: list.map(([k, v]) => [e(modeLabel[k] ?? k), rupees(v)]), numeric: [1], empty: 'None.' });
   return drawer({ id: 'page-title', title: 'Donations', subtitle: `${templeName} · ${view.businessDay} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: (guidance ?? moduleBanner(view.module.state)) + `<div class="day-tools">${filter}` +
+    body: (guidance ?? moduleBanner(view.module.state)) +
+      (actions ? guide('Record a donation', 'After receiving the payment, select Record donation. Choose the fund and enter the amount to issue a receipt.') : '') + `<div class="day-tools">${filter}` +
       `<dl class="settlement-totals" data-donation-total="${view.total}"><dt>Receipts</dt><dd>${view.counted}${view.receipts.length !== view.counted ? ` (+${view.receipts.length - view.counted} voided)` : ''}</dd><dt>Total</dt><dd><strong>${rupees(view.total)}</strong></dd></dl></div>` +
       `<p class="note">Receipts are numbered by temple and year. They have no QR code and do not grant admission. Donor details are masked. Viewing them requires a reason and is audited.</p>` +
       '<div class="paired-sections">' + section('By fund', totals('Fund', view.byFund)) + section('By payment mode', totals('Mode', view.byMode)) + '</div>' +
@@ -154,6 +156,9 @@ export function hundiPage(view: HundiOverview, templeName: string, extra = '', g
     (view.canCustody ? form('/v1/hundi/valuables/custody', 'valuable-custody', hidden('valuable', v.id) + '<label>Valuables register reference <input name="registerRef" required maxlength="64"></label>', 'Take into custody') : '') + '</li>').join('');
   return drawer({ id: 'page-title', title: 'Hundi', subtitle: templeName + ' · anonymous offering boxes', close: '/temple', back: '/temple', backLabel: 'Overview', actions,
     body: (guidance ?? moduleBanner(view.moduleState)) + extra +
+      (actions ? view.boxes.some(b => b.status !== 'retired') ?
+        guide('Count a hundi', 'Find the box by its code and check the seal. Choose Open box to begin or Open count to continue.') :
+        guide('Register your first box', 'Choose Register box and enter the location, fund and seal number.') : '') +
       countLinks('Hundi activity', [[view.boxes.filter(b => b.status !== 'retired').length, 'Active boxes', 'boxes'],
         [view.openings.filter(o => o.status === 'awaiting_witness').length, 'Awaiting witness', 'openings'],
         [view.openings.filter(o => o.status === 'finalized').length, 'Awaiting remittance', 'openings'],
@@ -246,9 +251,9 @@ export function ministryFundsPage(view: MinistryView, escalated: { temple: strin
   return drawer({ id: 'page-title', title: 'Fund collection oversight', subtitle: view.scope.stateScope + (view.scope.jurisdiction ? ' · ' + view.scope.jurisdiction : ''), close: '/ministry', back: '/ministry', backLabel: 'Overview',
     body: `<p class="note">Per-temple aggregates only: no donor details and no receipt rows. Module changes need a proposer and a different approver with jurisdiction.</p>` +
       section('Temples in scope', table({ caption: 'Fund collection by temple', head: ['Temple', 'Fund module', 'Donations', 'Reconciled', 'Not remitted', 'Variances in review', 'Hundi counted', 'Hundi remitted', 'Awaiting witness / open exceptions / variances'],
-        rows, numeric: [2, 3, 4, 5, 6, 7], empty: 'No temples in scope.', attrs: 'data-funds-oversight' })) +
+        rows, numeric: [2, 3, 4, 5, 6, 7], empty: 'No temples in scope.', attrs: 'data-funds-oversight' }), { id: 'fund-totals' }) +
       section('Escalated alerts', '<p><a href="/ministry/notices/funds" data-ministry-fund-notices-link>Your alert notices</a></p>' + (escalated.some(t => t.alerts.length) ? `<ul class="links" data-ministry-alerts>${escalated.flatMap(t => t.alerts.map(a => `<li data-alert="${e(a.id)}">${e(t.temple)} · ${e(a.source.kind.replaceAll('_', ' '))} · ${e(a.source.ref)}${a.amountMinor !== undefined ? ' · ' + rupees(a.amountMinor) : ''} · escalated ${e(ist(a.escalatedAt ?? a.raisedAt))} · ${e(a.status)}` +
-        (canAcknowledge && a.status === 'open' ? form('/v1/funds/alerts/acknowledge', 'alert-acknowledge', hidden('alert', a.id) + '<label>Note <input name="note" minlength="5" maxlength="300" required></label>', 'Acknowledge', true) : '') + '</li>')).join('')}</ul>` : '<p class="empty" data-ministry-alerts-empty>No escalated alerts.</p>')) +
+        (canAcknowledge && a.status === 'open' ? form('/v1/funds/alerts/acknowledge', 'alert-acknowledge', hidden('alert', a.id) + '<label>Note <input name="note" minlength="5" maxlength="300" required></label>', 'Acknowledge', true) : '') + '</li>')).join('')}</ul>` : '<p class="empty" data-ministry-alerts-empty>No escalated alerts.</p>'), { id: 'fund-alerts' }) +
       section('Rules pending departmental confirmation', `<ul data-pending-confirmation>${view.pendingConfirmation.map(x => `<li><strong>${e(x.id)}</strong> ${e(x.rule)}</li>`).join('')}</ul>`) +
       section('Other pending external decisions', `<ul data-pending-external>${view.pendingExternal.map(x => `<li><strong>${e(x.id)}</strong> ${e(x.rule)}</li>`).join('')}</ul>`) });
 }

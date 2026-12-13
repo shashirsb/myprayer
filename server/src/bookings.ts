@@ -366,7 +366,7 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
       const hold = await own(op, 'ticket.lookup', idPattern.test(holdId) ? await slots.hold(holdId) : null, holdId);
       const order = await store.orderForHold(hold.id);
       const receipt = order?.bookingId ? await store.receiptForBooking(order.bookingId) : null;
-      return { hold, order, receipt, events: order ? await store.paymentEvents(order.id) : [] };
+      return { hold, order, receipt, expired: hold.status === 'expired' || (hold.status === 'active' && hold.expiresAt <= op.at.toISOString()), events: order ? await store.paymentEvents(order.id) : [] };
     },
     async receiptView(session: string, receiptId: string) {
       const op = await operation(session, 'ticketing.receipt.read');

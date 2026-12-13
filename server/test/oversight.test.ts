@@ -156,7 +156,10 @@ test('a district officer escalates by hand; an officer of another district and a
   assert.equal((await h.request('/v1/oversight/flags/escalate', g.who.eoA, body)).status, 403);
   assert.equal((await h.request('/v1/oversight/flags/escalate', g.who.deputy2, body)).status, 403, 'a district-2 officer cannot touch a district-1 flag');
   assert.equal((await h.request('/v1/oversight/flags/escalate', g.who.deputy, { flag: flag.id })).status, 400, 'a note is required');
+  assert.equal(await h.workCount(g.who.deputy, 'Escalated service flags'), 0);
   await w.ok(h.request('/v1/oversight/flags/escalate', g.who.deputy, body), 200);
+  assert.equal(await h.workCount(g.who.deputy, 'Escalated service flags'), 1);
+  assert.equal(await h.workCount(g.who.deputy2, 'Escalated service flags'), 0);
   assert.equal((await g.flags(g.who.deputy)).flags[0].level, 1);
 });
 

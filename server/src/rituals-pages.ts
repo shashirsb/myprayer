@@ -83,7 +83,7 @@ function templePage(v: Overview, templeName: string) {
   const calendar = table({ caption: `Rituals ${v.from} to ${v.to}`, head: ['Day', 'Time (IST)', 'Seva', 'Priest', 'Status'], attrs: 'data-ritual-calendar',
     rows: occurrenceRows(v.occurrences), empty: v.full ? 'Nothing scheduled in these days.' : 'No rituals are assigned to you in these days.' });
   const overdue = v.overdue.length ? section('Overdue: past their end with no outcome', table({ caption: 'Overdue rituals', head: ['Day', 'Time (IST)', 'Seva', 'Priest', 'Status'], attrs: 'data-ritual-overdue',
-    rows: occurrenceRows(v.overdue), empty: '' })) : '';
+    rows: occurrenceRows(v.overdue), empty: '' }), { id: 'overdue' }) : '';
   const blackouts = table({ caption: 'Temple blackout days', head: ['Day', 'Category'], attrs: 'data-blackout-days',
     rows: v.blackouts.map(d => [`<span data-blackout-day="${e(d.day)}:${e(d.blackout!.category)}">${e(d.day)} <small>${e(weekdayName(d.day))}</small></span>`, e(label(blackoutCategoryLabels, d.blackout!.category))]),
     empty: 'No blackout days ahead.' });

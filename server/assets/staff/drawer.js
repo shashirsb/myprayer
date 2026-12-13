@@ -3,6 +3,8 @@
 // with depth, Back, Escape to close everything (guarded when there are unsaved edits), J/K to step through the rows of the list behind it,
 // focus trapped inside and returned to the opener, and browser Back stepping through drawer levels without reloading the page; the page
 // underneath keeps its filters, scroll position and focus, and is refreshed in place after an edit.
+import { guideWork, nextOnRecord, outcome, recovery, resumeWork, rememberOutcome, takeOutcome } from './journeys.js';
+
 const find = selector => document.querySelector(selector);
 let stack = [];
 let dialog = null;
@@ -404,9 +406,119 @@ watchForms(form => {
   }
   syncDrafts();
 });
+// Explain the form actually offered to this assignment. Never infer permission from a role name,
+// create a submit control, copy a field value, or select a decision on the user's behalf.
+const taskHints = new Map(Object.entries({
+  '/v1/ticketing/items': 'Name the darshan or seva and choose its type. You can propose the price after saving.',
+  '/v1/ticketing/tariffs': 'Enter the proposed price and the first day it should apply. Another authorised person must approve it.',
+  '/v1/ticketing/tariffs/approve': 'Check the amount and effective date against the approved terms before recording your decision.',
+  '/v1/ticketing/slots': 'Choose the date, start and end time, then enter how many places can be sold.',
+  'module-request': 'Check the module name and requested change. Explain why the temple needs it. The Ministry reviews the request.',
+  'module-request-handle': 'Check the dependencies. Forwarding creates a proposal for a different officer to review.',
+  'module-decision': 'Check the proposed change and its impact on existing commitments before deciding.',
+  'till-accept': 'Count the opening cash and enter the amount you actually received.',
+  'till-issue': 'Confirm the counter and cashier before handing over the opening cash.',
+  'till-close': 'Count the notes and coins by denomination. A different person will check the handover.',
+  'refund-request': 'Check the payment and amount. Explain the reason for the refund so another person can review it.',
+  'reprint-request': 'Check the ticket number. Explain why the original needs to be replaced.',
+  'booking-create': 'Confirm the nights, room type and number of guests before reserving rooms.',
+  'booking-checkin': 'Match the guest to the booking and confirm the assigned room numbers.',
+  'booking-checkout': 'Check the stay and any outstanding charges before ending the booking.',
+  'task-complete': 'Confirm what was cleaned. The room still needs inspection before release.',
+  'donation-issue': 'Check the fund and amount already received. This creates a receipt and does not collect payment.',
+  'box-open': 'Compare the physical seal with the seal on record before beginning the count.',
+  'hundi-count': 'Count each denomination separately. A witness must verify the count.',
+  'remittance-record': 'Match the deposit amount and bank reference to the collection.',
+  'request-create': 'Choose the ingredient, quantity and date needed. A different officer reviews your request.',
+  'indent-raise': 'An indent is a purchase request. List the items and estimated costs against an approved budget.',
+  'quote-record': 'Match this supplier quotation to the approved purchase request.',
+  'order-prepare': 'Check the supplier, quantities and prices before sending the order for approval.',
+  'invoice-record': 'Compare the invoice with the order and the quantities actually received.',
+  'plan-create': 'Choose the service date and meal. Check the expected portions before planning ingredients.',
+  'batch-produce': 'Record what was made and which ingredient lots were used.',
+  'coupon-serve': 'Check the service and remaining quantity before recording portions served.',
+  'asset-register': 'Check for an existing tag first. Record where the asset is kept.',
+  'fault-report': 'Identify the asset and describe the fault so the maintenance team can assign the repair.',
+  'order-repair': 'Record the work completed and supporting evidence for sign-off.',
+  'ritual-schedule': 'Check the service date and time against the calendar before scheduling.',
+  'ritual-assign': 'Check the priest’s qualifications and availability for this service.',
+  'ritual-fulfil': 'Confirm the service took place before marking it complete.',
+  'governance-resolution-new': 'State the decision needed and include the supporting information for members.',
+  'governance-vote': 'Read the resolution and supporting material before recording your vote.',
+  'staffing-assign': 'Check the worker and shift times before assigning the duty.',
+  'staffing-attendance': 'Record the actual attendance for this worker and shift.',
+  'staffing-payroll-new': 'Choose a completed period and check attendance corrections before proposing payroll.',
+  'sanitation-schedule': 'Choose the area, checklist and time for the cleaning round.',
+  'sanitation-inspect': 'Compare each checklist item with the work completed and record any follow-up.',
+  'hall-propose': 'Check the hall details and proposed charges before requesting approval.',
+  'application-create': 'Check the application period and eligibility before entering applicant details.',
+  'oversight-respond': 'Address the issue raised and explain what has been done and what remains.',
+  'oversight-step-report': 'Describe the corrective work and provide evidence for the reviewing officer.',
+  'oversight-visit-new': 'Check the temple and date, then explain what needs to be verified on site.',
+  'tender-create': 'Describe the work and check the value and submission deadline before routing the draft.',
+  'vendor-register': 'Check whether the supplier is already registered before adding its details.',
+  'heritage-intake': 'Check the item description and custody details against the item received.',
+  'heritage-value': 'Record the valuation date and basis for the amount.',
+  'festival-create': 'Confirm the festival dates and location before planning staff and services.',
+  'festival-submit': 'Check the draft plan and assigned responsibilities before requesting approval.',
+  'amenity-point-create': 'Identify the service and location so staff can find the right point.',
+  'amenity-return': 'Match the claim token and item before recording the return.',
+  'property-register': 'Check the property reference and location against the register.',
+  'lease-propose': 'Confirm the property, lease period and rent before requesting approval.',
+  'grievance-record': 'Describe the issue and check for an existing complaint before creating a new reference.',
+  'grievance-assign': 'Choose the person responsible for following up on this complaint.',
+  'grievance-resolve': 'Record how the complaint was addressed and check the response before closing.',
+  'closure-propose': 'Check which bookings and services would be affected during the closure.',
+  'waitlist-assisted': 'Check the service date and party size. A waiting list entry does not guarantee a booking.',
+  'printer-assign': 'Match the printer to the correct counter before saving the assignment.',
+  'policy-approve': 'Check the proposed values and the date they take effect before approving.',
+}));
+
+function explainTasks(root) {
+  if (!root || root.querySelector('[data-module-milestones]')) return;
+  for (const form of root.querySelectorAll('form[data-drawer-form]')) {
+    if (form.dataset.taskHelp || form.closest('tr, [hidden]') || !form.querySelector('button[type="submit"]:not(:disabled)')) continue;
+    const hint = taskHints.get(form.dataset.form) ?? taskHints.get(form.getAttribute('action'));
+    const fields = [...form.querySelectorAll('input:not([type=hidden]),select,textarea')].filter(f => !f.disabled && !f.readOnly);
+    if (hint) form.dataset.specificHint = '1';
+    if (!hint && fields.length < 3) continue;
+    form.dataset.taskHelp = 'true';
+    const tip = document.createElement('div');
+    tip.className = 'task-tip';
+    tip.textContent = hint ?? '';
+    if (fields.length >= 3) {
+      const jump = document.createElement('button');
+      jump.type = 'button';
+      jump.className = 'btn-secondary';
+      const incomplete = () => fields.filter(f => f.isConnected && f.willValidate && !f.validity.valid && f.getClientRects().length);
+      const update = () => {
+        const first = incomplete()[0];
+        jump.hidden = !first;
+        jump.textContent = first?.validity.valueMissing ? 'Go to next required field' : 'Check field';
+        tip.hidden = !hint && !first;
+      };
+      jump.addEventListener('click', () => {
+        const field = incomplete()[0];
+        if (field) { field.focus({ preventScroll: true }); field.scrollIntoView({ block: 'center' }); }
+        update();
+      });
+      form.addEventListener('input', update);
+      form.addEventListener('change', update);
+      form.addEventListener('reset', () => queueMicrotask(update));
+      form.closest('details')?.addEventListener('toggle', update);
+      tip.append(jump);
+      requestAnimationFrame(update);
+    }
+    form.before(tip);
+  }
+}
+explainTasks(find('main#main'));
+document.addEventListener('myp:main-updated', () => explainTasks(find('main#main')));
+
 // The drawer's single main form gets a sticky footer: its own submit button (moved, not copied, so it still submits), then Cancel.
 // Save is never disabled for lack of changes: submitting the values as shown stays possible, exactly as before.
 function enhanceForms(layer) {
+  explainTasks(layer);
   const forms = [...layer.querySelectorAll('.drawer-body form[data-drawer-form]')];
   for (const form of forms) {
     const submit = form.querySelector('button[type=submit]');
@@ -608,6 +720,10 @@ function render() {
   const heading = layer.querySelector('h2');
   if (heading?.id) { dialog.setAttribute('aria-labelledby', heading.id); heading.tabIndex = -1; }
   if (!dialog.open) dialog.showModal();
+  if (top.html) {
+    guideWork(layer);
+    document.dispatchEvent(new CustomEvent('myp:record-open', { detail: top.url }));
+  }
   (heading ?? layer.querySelector('[data-drawer-close]'))?.focus();
 }
 // Closing with unsaved edits asks first, inside the drawer (no browser prompt).
@@ -645,6 +761,7 @@ function closeDom() {
   ++loading;
   stack = [];
   dialog?.close();
+  document.dispatchEvent(new CustomEvent('myp:record-closed'));
   dialog?.remove();
   dialog = null;
   syncDrafts();
@@ -806,6 +923,11 @@ document.addEventListener('keydown', event => {
   const submit = form?.querySelector('button[type=submit]');
   if (form && submit && !submit.disabled) { event.preventDefault(); form.requestSubmit(submit); }
 });
+resumeWork();
+guideWork(find('main#main'));
+document.addEventListener('myp:main-updated', () => guideWork(find('main#main')));
+const notice = takeOutcome();
+if (notice) toast(notice, { timeout: 7000 });
 // A deep link arrives with the drawer already rendered; upgrade it in place.
 const initial = find('aside[data-drawer]');
 if (initial) {
@@ -1741,13 +1863,18 @@ document.addEventListener('submit', async event => {
         return;
       }
       const tenderItems = result.error === 'invalid_items' && ['tender-create', 'tender-revise'].includes(form.dataset.form);
-      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : formErrors[result.error] ?? 'The change could not be saved. Try again.';
+      error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : formErrors[result.error] ?? recovery(response.status, result.error);
+      if (response.status === 403 || /self_|independent|same_person|own_request/.test(result.error ?? '')) {
+        const help = form.closest('.drawer-body,[data-page-body]')?.querySelector('.work-help p');
+        if (help) error.textContent += ' ' + help.textContent;
+      }
       // Field-level: when the server names the field, mark it and say it beside the field as well.
       const field = typeof result.field === 'string' ? form.querySelector(`[name="${CSS.escape(result.field)}"]`) : null;
       revealFormError(error, field);
       return;
     }
     finishSave();
+    const message = outcome(form.dataset.form, form.getAttribute('action'), result);
     if (!inDrawer) {
       if (deferRefresh(find('main#main'))) return;
       // Full page: the same page is refreshed in place (scroll kept, "Saved" announced); another page is navigated to.
@@ -1769,19 +1896,21 @@ document.addEventListener('submit', async event => {
           panel.append(status);
           status.textContent = message;
         }
-      } else if (target.pathname + target.search === location.pathname + location.search) await refreshMain(target.href, 'Saved');
-      else location.assign(target.href);
+      } else if (target.pathname + target.search === location.pathname + location.search) await refreshMain(target.href, message);
+      else { rememberOutcome(target, message); location.assign(target.href); }
       return;
     }
     dirty = true;
     for (const entry of stack) entry.refresh = true;
-    const html = await load(result.drawerUrl);
+    const nextUrl = new URL(result.drawerUrl ?? current.url, location.href);
+    const html = await load(nextUrl.href);
     if (stack.at(-1) !== current || deferRefresh(dialog)) return;
-    if (!html) { location.assign(result.drawerUrl); return; }
-    stack[stack.length - 1] = { url: result.drawerUrl, html, size: current.size };
-    history.replaceState({ drawer: stack.length }, '', result.drawerUrl);
+    if (!html) { rememberOutcome(nextUrl, message); location.assign(nextUrl.href); return; }
+    stack[stack.length - 1] = { url: nextUrl.href, html, size: current.size };
+    history.replaceState({ drawer: stack.length }, '', nextUrl.href);
     render();
-    toast('Saved');
+    nextOnRecord(dialog, form.dataset.form, form.getAttribute('action'), result);
+    toast(message, { timeout: 7000 });
   } catch {
     error.textContent = 'The result could not be confirmed. Reload the page to check before retrying.';
     revealFormError(error);

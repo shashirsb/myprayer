@@ -201,7 +201,7 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       }
       rows.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
       const holds = (await store.holds(assignment.institution)).filter(h => h.status === 'active')
-        .map(h => ({ ...holdView(h), name: h.offering.name, slot: h.slot, createdBy: h.createdBy, createdAt: h.createdAt, expired: h.expiresAt <= now, imageRequired: !!h.offering.imageRequired }))
+        .map(h => ({ ...holdView(h), mine: h.createdBy === personId, name: h.offering.name, slot: h.slot, createdBy: h.createdBy, createdAt: h.createdAt, expired: h.expiresAt <= now, imageRequired: !!h.offering.imageRequired }))
         .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
       await store.record(event(op, 'allowed', { id: assignment.institution, jurisdiction: assignment.jurisdiction }, undefined, { slots: rows.length, activeHolds: holds.length }));
       return { slots: rows, holds, holdSeconds };

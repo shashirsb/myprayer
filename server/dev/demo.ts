@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer as createProbe } from 'node:net';
 import type { Server } from 'node:http';
 import { makeAccess } from '../src/access.ts';
-import type { Account, Attempt, Audit, Session, Store } from '../src/access.ts';
+import type { Account, Attempt, Audit, RosterRequest, Session, Store } from '../src/access.ts';
 import { credentialService, hashStaffPassword } from '../src/credentials.ts';
 import type { CredentialStore } from '../src/credentials.ts';
 import { accessServer } from '../src/http.ts';
@@ -371,7 +371,32 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const password = env.DEMO_PASSWORD ?? demoDefaultPassword;
   const { account, accounts, deviceFixture } = demoPersonas(env, clock);
   const attempts = new Map<string, Attempt>(); const used = new Set<string>(); const sessions = new Map<string, Session>(); const audit: Audit[] = [];
+  const rosterRequests = new Map<string, RosterRequest>();
   const store: Store = {
+    async putRequest(r) {
+      const existing = [...rosterRequests.values()].find(x => x.key === r.key);
+      if (existing) return structuredClone(existing);
+      rosterRequests.set(r.id, structuredClone(r));
+      return r;
+    },
+    async request(id) { return structuredClone(rosterRequests.get(id) ?? null); },
+    async moveRequest(id, from, patch) {
+      const r = rosterRequests.get(id);
+      if (!r || !from.includes(r.state)) return null;
+      const next = { ...r, ...patch };
+      rosterRequests.set(id, next);
+      return structuredClone(next);
+    },
+    async holders(permission) {
+      return [...accounts.values()].filter(a => a.enabled && a.assignments.some(x => x.permissions.includes(permission))).slice(0, 500);
+    },
+    async requestsAt(institution) {
+      return [...rosterRequests.values()].filter(r => r.institution === institution)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 200);
+    },
+    async staffAt(institution) {
+      return [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)).slice(0, 500);
+    },
     account: async id => accounts.get(id) ?? null,
     async newAttempt(attempt) { if ([...attempts.values()].some(item => item.primaryReceipt === attempt.primaryReceipt)) return false; attempts.set(attempt.key, attempt); return true; },
     async consumeAttempt(key, now) { const value = attempts.get(key); if (!value || value.expiresAt <= now || used.has(key)) return null; used.add(key); return value; },

@@ -22,9 +22,9 @@ export async function harness(options: { startAt?: number; agentTimings?: object
     if (!body && reply.status === 302 && reply.location && hops < 3) return request(reply.location, cookie, undefined, hops + 1);
     return reply;
   };
-  const once = async (url: string, cookie = '', body?: object) => {
+  const once = async (url: string, cookie = '', body?: object, headers: Record<string, string> = {}) => {
     const req = Object.assign(Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []), {
-      url, method: body ? 'POST' : 'GET', headers: { cookie, origin, 'content-type': 'application/json' },
+      url, method: body ? 'POST' : 'GET', headers: { cookie, origin, 'content-type': 'application/json', ...headers },
     }) as IncomingMessage;
     return new Promise<Reply>(resolve => {
       let status = 0, nextCookie = '', attemptCookie = '', location: string | undefined;
@@ -52,6 +52,16 @@ export async function harness(options: { startAt?: number; agentTimings?: object
     assert.equal(selected.status, 200, 'select ' + assignment);
     sessions.set(login + ' ' + assignment, selected.cookie);
     return selected.cookie;
+  };
+  const workCount = async (cookie: string, label: string, path = '/ministry') => {
+    const page = await request(path, cookie);
+    const scope = page.text.match(/name="work-scope" content="([^"]+)"/)?.[1];
+    assert.ok(scope);
+    const result = await once(path + '/workload', cookie, undefined, { 'x-work-scope': scope });
+    assert.equal(result.status, 200);
+    const data = result.json();
+    assert.deepEqual(data.unavailable, []);
+    return data.rows.find((row: { label: string }) => row.label === label)?.count ?? 0;
   };
   const events = () => demo.evidence.all();
   const decide = async (change: string, verb = 'approve', assignment = 'registry-approver@syn-state@syn-dist-1') => {
@@ -97,6 +107,6 @@ export async function harness(options: { startAt?: number; agentTimings?: object
   };
   // Forget cached sessions (after a large clock jump, sessions expire like real ones; sign in again).
   const resetSessions = () => sessions.clear();
-  return { ...demo, request, post, raw, signIn, events, enable, decide, advance, freeze, clock, stepUp, resetSessions };
+  return { ...demo, request, once, workCount, post, raw, signIn, events, enable, decide, advance, freeze, clock, stepUp, resetSessions };
 }
 

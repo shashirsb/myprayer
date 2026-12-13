@@ -42,6 +42,8 @@ test('a module that is not open shows only its milestones until two Ministry off
   const w = await hospitalityWorld({ activate: { accommodation: [], prasada: [] } });
   const card = async () => (await w.h.request('/temple', w.officer.a)).text.match(/data-card="accommodation">[^]*?data-card-state="(\w+)"/)?.[1];
   assert.equal(await card(), 'not_open', 'the overview card says the module is not open yet');
+  const tasks = async () => (await w.h.request('/temple', w.officer.a)).text.match(/aria-label="Your setup tasks">([^]*?)<\/nav>/)?.[1] ?? '';
+  assert.match(await tasks(), /href="\/temple\/accommodation">[^<]*Ask the Ministry/);
   let page = await w.h.request('/temple/accommodation', w.officer.a);
   assert.equal(page.status, 200, page.text);
   assert.match(page.text, /data-module-milestones="accommodation:not_open"/);
@@ -68,6 +70,7 @@ test('a module that is not open shows only its milestones until two Ministry off
   // The officer asks; the Ministry forwards; a different officer approves.
   const asked = await w.h.request('/v1/modules/requests', w.officer.a, { requestKey: 'mr-milestones-1', module: 'accommodation', to: 'active', reason: 'Open the guest house for pilgrims' });
   assert.equal(asked.status, 201, asked.text);
+  assert.doesNotMatch(await tasks(), /href="\/temple\/accommodation"/);
   page = await w.h.request('/temple/accommodation', w.officer.a);
   assert.equal(milestone(page.text, 'request'), 'done');
   assert.equal(milestone(page.text, 'forward'), 'waiting');

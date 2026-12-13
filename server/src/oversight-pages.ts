@@ -56,7 +56,7 @@ export async function oversightTemplePage(h: H, session: string, name: string, [
     [v.counts.live, 'Live flags', 'red-flags'], [v.counts.open, 'Awaiting your response', 'red-flags'],
     [v.counts.overdueResponse, 'Overdue responses', 'red-flags'], [v.counts.closed, 'Closed flags', 'red-flags']]) + '</div>' +
     section('Red flags', flagTable(v.flags, flagUrl, false), { id: 'red-flags' }) +
-    section('Remediation steps', `<p data-remediation-counts>Open <strong>${v.remediation.open}</strong> · reported, awaiting verification <strong>${v.remediation.reported}</strong> · overdue <strong>${v.remediation.overdue}</strong> · verified <strong>${v.remediation.verified}</strong></p>`) +
+    section('Remediation steps', `<p data-remediation-counts>Open <strong>${v.remediation.open}</strong> · reported, awaiting verification <strong>${v.remediation.reported}</strong> · overdue <strong>${v.remediation.overdue}</strong> · verified <strong>${v.remediation.verified}</strong></p>`, { id: 'remediation' }) +
     section('Follow-up visits scheduled', table({ caption: 'Visits', attrs: 'data-oversight-visits', head: ['Visit', 'Flag', 'On'], rows: v.visits.map(x => [e(x.number), e(x.flagNumber), e(x.scheduledOn)]), empty: 'No follow-up visit is scheduled.' }));
   const main = drawer({ id: 'page-title', title: 'Government oversight', subtitle: name, close: '/temple', actions: button(oversightInboxUrl, 'Notifications', 'data-oversight-inbox'), body });
   if (!b) return { main };

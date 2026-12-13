@@ -1,3 +1,8 @@
+import { homeAction } from './home-action.ts';
+import type { HomeAction } from './home-action.ts';
+import { matchesTask, taskWords } from './workflow.ts';
+import { moduleForPath, nextMilestone } from './module-milestones.ts';
+import type { Readiness } from './module-milestones.ts';
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
@@ -127,8 +132,8 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   ] });
   return nav;
 }
-export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', place: displayName, role: title(active.role) });
-export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { drawer?: string; scripts?: string[]; viewToggle?: string; roleView?: boolean } = {}) {
+export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role) });
+export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { drawer?: string; scripts?: string[]; viewToggle?: string; workScope?: string; roleView?: boolean } = {}) {
   return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav(caps), current, main, staff: !!caps.staff, ...options });
 }
 
@@ -165,17 +170,20 @@ function overviewCard(card: Card, status?: CardStatus) {
   return `<a class="overview-module" href="${escapeHtml(card.href)}" data-card="${card.id}">${artwork}${cardStatus(status)}<strong>${escapeHtml(card.title)}</strong><span class="module-description">${escapeHtml(card.description)}</span></a>`;
 }
 
-export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}) {
+export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}, readiness = new Map<string, Readiness>(), focus?: HomeAction) {
   const cards: Card[] = [];
   const steps: [string, string, string][] = [];
   if (caps.catalogue) {
     cards.push({ id: 'eticketing', href: '/temple/catalogue', title: 'E-ticketing', description: 'Darshan and seva catalogue, tariffs, slots and module setup.', art: art.eticketing, icon: 'ticketing' });
     steps.push(['/temple/catalogue', 'Continue e-ticketing setup', 'See which step is next: module approval, tariffs, Ministry review or slots.']);
   }
-  if (caps.counter || caps.reprints) {
-    cards.push({ id: 'counter', href: caps.counter ? '/temple/counter' : '/temple/reprints', title: 'Counter', description: 'Payment orders, receipts, printing and reprints.', art: art.counter, icon: 'counter' });
+  const issue = active.permissions.includes('ticket.issue');
+  if (caps.counter || caps.reprints || caps.tills) {
+    cards.push({ id: 'counter', href: caps.counter ? '/temple/counter' : caps.reprints ? '/temple/reprints' : '/temple/counter/tills', title: 'Counter', description: 'Payment orders, receipts, printing and reprints.', art: art.counter, icon: 'counter' });
     if (caps.reprints) steps.push(['/temple/reprints', 'Review reprint requests', 'Approve or reject duplicates requested at the counters.']);
-    if (caps.counter) steps.push(['/temple/counter', 'Open a counter hold', 'Take payment, issue the receipt and print the tickets.']);
+    if (caps.counter) steps.push(issue ? ['/temple/counter', 'Sell tickets', 'Choose a slot or resume a hold to take payment.'] :
+      ['/temple/counter', 'Find a booking', 'Open a hold using its reference.']);
+    if (caps.tills) steps.push(['/temple/counter/tills', 'Cash tills', 'Check the opening float and till status.']);
   }
   if (caps.gate || caps.exceptions) {
     cards.push({ id: 'gate', href: caps.gate ? '/temple/gate' : '/temple/gate/exceptions', title: 'Gate and admission', description: 'Scan tickets, confirm offline scans and decide exceptions.', art: art.gate, icon: 'gate' });
@@ -280,20 +288,45 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   steps.push(['/temple/access', 'Your access', 'Every permission of this assignment and its conditions.']);
   const scope = scopeLine(active);
   const needle = search.trim().toLowerCase();
-  const visible = cards.filter(card => card.title.toLowerCase().includes(needle));
+  const matches = steps.filter(([url, label, detail]) => matchesTask(needle, label, detail, taskWords(url, issue)));
+  const visible = cards.filter(card => matchesTask(needle, card.title, taskWords(card.href, issue)) ||
+    matches.some(([url]) => url === card.href));
   const groups = overviewGroups.map(group => {
     const members = group.ids.flatMap(id => visible.filter(card => card.id === id));
     return members.length ? `<section><h3>${group.title}</h3><div class="overview-grid">${members.map(card => overviewCard(card, status[card.id!])).join('')}</div></section>` : '';
   }).join('');
-  const preferred = ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
+  // Use only cards in this assignment. A pending request belongs to the Ministry
+  // after submission, so it must disappear from the officer's own list.
+  const due = new Map<string, string>();
+  for (const card of visible) {
+    for (const key of cardModules[card.id!] ?? []) {
+      const r = readiness.get(key);
+      if (!r || r.open || due.has(key)) continue;
+      const step = nextMilestone(r);
+      if (!step?.roles.includes(active.role) || !step.action || !step.href) continue;
+      if (step.id === 'request' && !active.permissions.includes('registry.module.request')) continue;
+      due.set(key, `<a href="${escapeHtml(card.href)}">${escapeHtml(r.label)} · ${escapeHtml(step.title)}</a>`);
+    }
+  }
+  const todo = [...due.values()];
+  const preferred = issue ? ['/temple/counter', '/temple/counter/tills'] : ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
   const ordered = [...steps.filter(([url]) => preferred.includes(url)), ...steps.filter(([url]) => !preferred.includes(url))];
-  const links = ordered.map(([url, label]) => `<a href="${escapeHtml(url)}">${escapeHtml(label)}</a>`);
-  const searchForm = `<form action="/temple" role="search"><input type="search" name="q" aria-label="Search modules" placeholder="Search modules" value="${escapeHtml(search)}"><button type="submit">Search</button></form>`;
+  const available = ordered.filter(([url]) => {
+    const key = url === '/temple/catalogue' ? 'ticketing' : moduleForPath(url);
+    return !key || readiness.get(key)?.open !== false;
+  });
+  const [href, action, detail] = available[0];
+  const primary = needle ? undefined : focus ?? { label: 'Start here', href, action, detail };
+  const links = (needle ? matches : available.filter(([url]) => url !== primary?.href)).map(([url, label, detail]) =>
+    `<a href="${escapeHtml(url)}">${escapeHtml(label)}${needle ? '<small>' + escapeHtml(detail) + '</small>' : ''}</a>`);
+  const searchForm = `<form action="/temple" role="search"><input type="search" name="q" aria-label="Find a task or module" placeholder="Find a task or module" value="${escapeHtml(search)}"><button type="submit">Search</button></form>`;
   return `<div class="overview temple-overview">${hero({ eyebrow: displayName, title: 'Temple workspace', image: art.templeHero, id: 'page-title',
-    lines: [escapeHtml(title(active.role)), ...(scope ? [scope] : [])] })}` +
-    `<nav class="overview-actions" aria-label="Next steps"><strong>Next steps</strong>${links.slice(0, 3).join('')}` +
-    (links.length > 3 ? `<details><summary>More actions</summary><div>${links.slice(3).join('')}</div></details>` : '') + '</nav>' +
-    section(`Modules (${visible.length})`, groups || (cards.length ? '<p>No modules match this search. <a href="/temple">Clear search</a></p>' : '<p>No operational modules are available for this assignment. <a href="/temple/access">Your access</a></p>'), {actions: searchForm}) + '</div>';
+    afterLines: homeAction(primary), lines: [escapeHtml(title(active.role)), ...(scope ? [scope] : [])] })}` +
+    (!needle && todo.length ? '<nav class="overview-actions" aria-label="Your setup tasks"><details><summary>Your setup tasks (' +
+      todo.length + ')</summary><div>' + todo.join('') + '</div></details></nav>' : '') +
+    (links.length ? `<nav class="overview-actions" aria-label="Next steps"><strong>${needle ? 'Matching tasks' : 'Quick actions'}</strong>${links.slice(0, 3).join('')}` +
+    (links.length > 3 ? `<details><summary>More actions</summary><div>${links.slice(3).join('')}</div></details>` : '') + '</nav>' : '') +
+    section(`Modules (${visible.length})`, groups || (cards.length ? `<p>${links.length ? 'Use a matching task above.' : 'Try a shorter task or check your assignment.'} <a href="/temple">Clear search</a></p>` : '<p>No operational modules are available for this assignment. <a href="/temple/access">Your access</a></p>'), {actions: searchForm}) + '</div>';
 }
 
 // Identity & Access → Your access: every permission area of this assignment (built modules and areas without screens yet).

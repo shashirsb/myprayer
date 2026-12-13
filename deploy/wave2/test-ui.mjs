@@ -127,8 +127,9 @@ for (const [label, viewport] of [['desktop', { width: 1280, height: 800 }], ['mo
   });
   await check(label + ': deep link renders the contextual drawer over its page without script state and no uncaught errors', async () => {
     await page.goto(base + '/temple/access/tariff', { waitUntil: 'load' });
-    const href = await page.$eval('main a[data-opens-drawer]', a => a.getAttribute('href'));
-    await page.goto(base + href, { waitUntil: 'load' }); await wait(400);
+    const href = await page.$eval('main a[data-opens-drawer]', a => a.href);
+    assert.equal(new URL(href).origin, new URL(base).origin, 'drawer stays on the demo origin');
+    await page.goto(href, { waitUntil: 'load' }); await wait(400);
     assert.equal(await page.evaluate(() => !!document.querySelector('dialog[open]') && !!document.querySelector('main h1')), true);
     assert.deepEqual(errors, []);
   });
@@ -177,7 +178,7 @@ await check('ticketing: temple officer proposes on the item page and an independ
     await proposer.type(dialog + ' form[action$="/v1/ticketing/tariffs"] [name=reason]', 'Synthetic browser proposal');
     await proposer.click(dialog + ' form[action$="/v1/ticketing/tariffs"] button[type=submit]');
     await expectRate(proposer, '125.50', 'Awaiting approval', effectiveOn);
-    assert.equal(await proposer.$eval('[data-page-status]', el => el.textContent), 'Saved', 'the in-place update is announced');
+    assert.equal(await proposer.$eval('[data-page-status]', el => el.textContent), 'Price proposed. A different authorised person reviews it.', 'the proposal and independent review handoff are announced');
     const url = proposer.url();
     assert.match(url, /\/temple\/catalogue\/items\/[0-9a-f-]+$/, 'stable item URL');
     await go(proposer, dialog + ' .crumb a');
