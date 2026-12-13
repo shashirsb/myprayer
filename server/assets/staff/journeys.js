@@ -569,10 +569,30 @@ export function rememberReview(form, result) {
   if (result.replayed || result.error || result.ok === false || result.success === false || result.status === 'failed') return;
   const route = routeOf(form);
   const action = (form.dataset.form || '') + ' ' + form.getAttribute('action');
-  if (!workflowIndex.has(route.name) || /withdraw|reject|cancel|discard|decline|revoke|remove|void|delete/.test(action)) return;
+  if (!workflowIndex.has(route.name)) return;
+  const stop=/withdraw|reject|cancel|discard|decline|revoke|remove|void|delete|fail/.test(action);
   try {
     const key = noticeKey();
-    if (key) sessionStorage.setItem(key+'-review',JSON.stringify({name:route.name,index:route.index,at:Date.now()}));
+    if (!key) return;
+    const saved=JSON.stringify({name:route.name,index:route.index,at:Date.now(),stop});
+    sessionStorage.setItem(key+'-saved-stage',saved);
+    if (!stop) sessionStorage.setItem(key+'-review',saved);
+    else sessionStorage.removeItem(key+'-review');
+  } catch { /* optional */ }
+}
+// A one-time confirmation for the action just submitted. Never bind this to a
+// different row, infer an approval, or mark following stages complete.
+export function takeSavedStage(names) {
+  try {
+    const key=noticeKey();
+    if (!key) return;
+    const raw=sessionStorage.getItem(key+'-saved-stage');
+    if (!raw) return;
+    sessionStorage.removeItem(key+'-saved-stage');
+    const saved=JSON.parse(raw);
+    if (!names.includes(saved.name) || Date.now()-saved.at>15000 || Date.now()<saved.at) return;
+    const stage=workflowIndex.get(saved.name)?.stages[saved.index];
+    if (stage) return {name:saved.name,stage,index:saved.index,stop:saved.stop};
   } catch { /* optional */ }
 }
 function recentReview(stages) {
@@ -703,4 +723,122 @@ async function approvalHelp(body) {
       'Contacts unavailable. Open How it works to check the review roles.'));
     body.prepend(panel);
   }
+}
+// Ordered stages are a guide, not an audit log. Only persisted facts for this
+// record may mark a stage complete. A visible action is an option, never proof.
+const states = {
+  'Cash handover': { issued:[1,1], open:[2,2], closing:[3,3], closed:[4,null], variance_review:[4,4], variance_accepted:[5,null], float_disputed:[0,0], handover_disputed:[3,null] },
+  Stay: { confirmed:[1,1], checked_in:[2,2], checked_out:[3,null] },
+  Housekeeping: { open:[0,0], assigned:[1,1], in_progress:[2,2], cleaned:[3,3], passed:[4,null] },
+  Supplies: { pending:[1,1], approved:[2,2], partially_received:[2,2], received:[3,3] },
+  Payroll: { proposed:[1,1], issued:[2,2], rejected:[2,null] },
+  Shift: { draft:[1,null] },
+  'Government case': { draft:[1,1], routed:[2,2], reviewed:[3,null], decided:[4,null] },
+  'Ticket sale': { paid:[2,2], printed:[3,null], check_jobs:[2,null] },
+  'Counter setup': { registered:[1,1], unassigned:[2,2], assigned:[3,null], disabled:[1,null] },
+  'Meal service': { reserved:[1,1], partially_fulfilled:[1,1], fulfilled:[2,null] },
+  Hundi: { counting:[1,1], awaiting_witness:[2,2], ready:[3,3], finalized:[4,4], remitted:[5,null] },
+  'Heritage custody': { requested:[1,1], authorised:[2,2], handed_over:[3,3], issued:[4,4], return_offered:[5,5], returned:[6,null] },
+  'Receipt correction': { pending:[1,1], approved:[2,null], rejected:[2,null] },
+  'Temple policy': { pending:[1,1], approved:[2,null], rejected:[2,null] },
+  Reprint: { pending:[1,1], approved:[2,2], rejected:[2,null] },
+  Refund: { pending:[1,1], processing:[2,null], refunded:[3,null], rejected:[2,null] },
+  Repair: { reported:[1,1], assigned:[2,2], repaired:[3,3], closed:[4,null] },
+  Complaint: { new:[1,1], assigned:[2,2], responded:[3,3], resolved:[4,null] },
+  Tender: { draft:[1,1], routed:[2,2], sanctioned:[3,3], published:[4,4], opened:[5,null], evaluated:[5,5], awarded:[6,null] },
+};
+export function liveStages(name,status,available=[]) {
+  const stages=workflowIndex.get(name)?.stages ?? [];
+  const fact=Object.hasOwn(states,name) && Object.hasOwn(states[name],status) ? states[name][status] : null;
+  const stopped=/^(rejected|declined|cancelled|withdrawn|voided|expired|refunded|failed)$/.test(status);
+  return stages.map((label,index)=>({
+    label,index,done:!!fact && index<fact[0],next:!!fact && index===fact[1],
+    available:available.includes(index), stopped,
+    optional:/\b(if |optional|as needed|when needed)/i.test(label),
+  }));
+}
+
+// Each attribute is already rendered on the authorised row or detail view.
+// Match by module and attribute together (e.g. orders also exist in ticketing).
+const statusFields = {
+  'Court order':'court-order-status', 'Government case':'case-status', Payroll:'payroll-status', Shift:'shift-status',
+  'Cash handover':'till-status', Stay:'booking-status', Housekeeping:'task-status', Supplies:'request-detail request-status',
+  'Ticket sale':'printing', 'Counter setup':'counter-status', 'Meal service':'coupon-status', Kitchen:'plan-status',
+  'Temple policy':'policy-status', 'Receipt correction':'correction-status', 'Donation certificate':'certificate-status',
+  Donation:'remittance-status', Hundi:'opening-status', Valuables:'valuable-status', 'Fund alerts':'alert-status',
+  'Heritage custody':'issue-status', 'Heritage register':'heritage-status', 'Heritage inspection':'inspection-status',
+  'Heritage discrepancy':'discrepancy-status', 'Admission exception':'exception-status quarantine-status', Reprint:'reprint-status',
+  Refund:'refund-status', Complaint:'grievance-status grievance-detail ministry-grievance-detail', 'Lost property':'found-status',
+  'Missing person':'missing-status', 'Cleaning round':'round-status round-detail', 'Cleaning invoice':'invoice-status invoice-detail',
+  'Cleaning sensor':'sensor-detail', 'Cleaning setup':'area-detail', Repair:'order-status order-detail', Asset:'asset-detail',
+  'Asset transfer':'transfer-status','Asset disposal':'disposal-status','Asset value':'valuation-status',
+  'Service point':'point-status', Property:'property-status property-detail', 'Property accounts':'statement-status statement-detail',
+  Ritual:'occurrence-status occurrence-detail', 'Service closure':'closure-status', Festival:'festival-status ministry-festival-status',
+  Incident:'incident-detail', 'Hall setup':'hall-status', Programme:'programme-status', Publication:'publication-status',
+  Course:'course-status', 'Animal register':'animal-status','Scholarship scheme':'scheme-status', Scholarship:'application-status',
+  'Affiliate listing':'affiliate-status', 'Public card':'card-status', 'Queue token':'token-status', 'Receipt template':'template-status',
+  'Offering revision':'revision-status', Endowment:'endowment-status', 'Vendor onboarding':'vendor-status vendor-detail',
+  Tender:'tender-status', Contract:'contract-status', 'Evidence export':'export-status', 'Bank settlement':'statement-status statement-detail',
+};
+export function recordProgress(body,names) {
+  const list=[];
+  const rows=new Map();
+  for(const name of names) for(const key of statusFields[name]?.split(' ') ?? []) {
+    for(const el of body.querySelectorAll('[data-'+key+']')) {
+      const row=el.closest('tr');
+      const parts=el.getAttribute('data-'+key).split(':');
+      let status=parts[1] || parts[0];
+      let reference=row?.querySelector('[data-till]')?.textContent || el.dataset.bookingNumber || (parts.length>1 ? parts[0] : '');
+      if(key==='printing') {
+        const count=el.querySelector('[data-originals-printed]')?.dataset;
+        status=body.querySelector('[data-sale-complete]') ? 'printed' :
+          count?.originalsPrinted===count?.originalsQuantity || el.querySelector('[data-print-job-kind="original"]:is([data-print-job-status="uncertain"],[data-print-job-status="sent"],[data-print-job-status="failed_no_paper"])') ? 'check_jobs' : 'paid';
+      }
+      if(key==='counter-status') {
+        reference=el.dataset.counter;
+        if(status==='active') status=el.querySelector('[data-printer-status="active"]') ? 'assigned' :
+          body.querySelector('[data-unassigned] [data-printer-status="active"]') ? 'unassigned' :
+          el.querySelector('[data-printer-status]') ? 'disabled' : 'registered';
+      }
+      if(!/^[a-z_-]{1,50}$/.test(status)) continue;
+      const record={name,status,reference,row,actions:[],el};
+      list.push(record);
+      if(row) rows.set(row,record);
+    }
+  }
+  const details=new Map();
+  for(const r of list) if(!r.row && r.el.matches('dl,[data-printing]'))
+    details.set(r.name,details.has(r.name) ? null : r);
+  for(const table of body.querySelectorAll('table')) {
+    const title=table.caption?.textContent.trim().toLowerCase();
+    const alias={'resolutions':'Decision','payroll exports':'Payroll','directions':'Direction compliance','findings':'Inspection findings','follow-up actions':'Governance follow-up','ritual issues':'Heritage custody'};
+    const name=names.find(n=>title===n.toLowerCase() || title===n.toLowerCase()+'s' || alias[title]===n);
+    if(!name || !workflowIndex.has(name) || !table.tBodies[0]) continue;
+    for(const row of table.tBodies[0].rows) {
+      if(rows.has(row) || row.cells.length<2) continue;
+      const record={name,row,reference:row.cells[0].textContent.trim().slice(0,72),status:'',actions:[]};
+      list.push(record);
+      rows.set(row,record);
+    }
+  }
+  for (const form of body.querySelectorAll(selector)) {
+    const route=routeOf(form);
+    if (!names.includes(route.name) || !workflowIndex.has(route.name) || form.closest('[inert]')) continue;
+    const row=form.closest('tr');
+    let record=row ? rows.get(row) : details.get(route.name);
+    if(record?.name!==route.name) record=null;
+    if (!record) {
+      record={name:route.name,row,form,actions:[],status:'',reference:row?.cells[0]?.textContent.trim().slice(0,72)};
+      list.push(record);
+      if(row) rows.set(row,record);
+    }
+    if (form.querySelector('button[type=submit]:not(:disabled):not([hidden])') && !form.closest('[hidden]'))
+      record.actions.push({index:route.index,form,label:labelOf(form)});
+  }
+  return list;
+}
+export function focusRecordAction(form) {
+  if (!form?.isConnected || form.closest('[hidden],[inert]')) return;
+  for(let el=form.parentElement;el;el=el.parentElement) if(el.matches('details')) el.open=true;
+  goTo(form);
 }

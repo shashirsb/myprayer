@@ -102,3 +102,26 @@ test('cash guidance blocks only cash and preserves an in-flight submission', asy
   syncCash(form);
   assert.equal(submit.disabled, true);
 });
+
+test('all workflows expose available steps without assuming the earlier steps happened',async()=>{
+  const {workflowIndex,liveStages}=await import(new URL('../assets/staff/journeys.js',import.meta.url).href);
+  for(const [name,workflow] of workflowIndex){
+    for(const [i,label] of workflow.stages.entries()){
+      const plan=liveStages(name,'',[i]);
+      assert.deepEqual(plan.filter((s:{available:boolean})=>s.available).map((s:{label:string})=>s.label),[label],name);
+      assert.ok(plan.every((s:{done:boolean;next:boolean})=>!s.done && !s.next),name);
+    }
+  }
+  for(const [name,state,count,next] of [
+    ['Counter setup','registered',1,'Register printer'],['Counter setup','unassigned',2,'Assign printer'],
+    ['Ticket sale','paid',2,'Print paid tickets'],['Ticket sale','check_jobs',2,undefined],
+    ['Cash handover','closed',4,undefined],['Stay','checked_in',2,'Check out'],
+    ['Hundi','awaiting_witness',2,'Witness'],['Repair','repaired',3,'Sign off'],
+    ['Tender','awarded',6,undefined],['Supplies','approved',2,'Delivery'],
+    ['Heritage custody','issued',4,'Return'],['Refund','rejected',2,undefined],
+  ]) {
+    const plan=liveStages(name,state);
+    assert.equal(plan.filter((s:{done:boolean})=>s.done).length,count,String(name));
+    assert.equal(plan.find((s:{next:boolean})=>s.next)?.label,next,String(name));
+  }
+});

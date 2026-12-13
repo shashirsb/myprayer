@@ -1745,3 +1745,11 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .app .how .guide-authority>summary{cursor:pointer;color:#155a47;font-weight:650}
 .app .how .how-cards .guide-current{font-weight:700;color:#075d47}
 .app .how .how-cards .step-person{color:#465f56;font-size:12px;overflow-wrap:anywhere;padding:3px 6px}
+
+.app button.live-link{display:block;background:transparent;color:var(--ok);font-size:13px;line-height:1.4;min-height:28px;padding:4px 0;border:0;text-align:left;white-space:normal}
+.app button.live-link:hover{text-decoration:underline}
+.live-summary:not([hidden]){margin:12px 0;padding:14px 16px;border:1px solid var(--line);border-inline-start:3px solid var(--ok);border-radius:8px;overflow-wrap:anywhere}
+.live-summary p,.live-summary details{margin:6px 0}
+.live-summary small,.how .live-done{display:block;color:var(--ok);margin-top:6px}
+.live-summary button{margin:6px 8px 6px 0}
+@media print{.app button.live-link{display:none}}

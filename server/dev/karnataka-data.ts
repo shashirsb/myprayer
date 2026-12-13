@@ -8,6 +8,7 @@ import { uniqueSets as constraints } from '../src/hospitality-store.ts';
 import { hospitalityModules } from '../src/hospitality-store.ts';
 import { hashEvent, genesis, toMartRow, verifyChain } from '../src/evidence.ts';
 import { generateKarnataka } from './karnataka.ts';
+import { syntheticDevices } from './devices.ts';
 import { demoPersonas } from './demo.ts';
 
 export async function karnatakaData(now: Date, secrets?: { paymentSecret: string; qrSecret: string }, preview?: {origin:string;password:string}) {
@@ -117,6 +118,9 @@ export async function karnatakaData(now: Date, secrets?: { paymentSecret: string
   if(!verifyChain(events).ok) throw Error('Invalid synthetic evidence');
   put('staff_evidence',events.map(e=>({...e,outbox:{status:'pending',attempts:0,row:toMartRow(e)}})));
   for(const [name,rows] of data) if(other(rows)) throw Error('Secondary temple data in '+name);
+  const devices = syntheticDevices([live.id]);
+  put('ticketing_counters',[devices.counters[0]]);
+  put('ticketing_printers',[devices.printers[0]]);
   put('staff_accounts',users);
   put('temple_registry',temples);
   put('temple_registry_counters',[{_id:live.stateScope,seq:Math.max(...temples.map(t=>Number(t.registryCode.slice(-6))))}]);

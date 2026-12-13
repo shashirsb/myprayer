@@ -55,12 +55,19 @@ const printerChoice = (printers: Printer[], selected?: string) => printers.lengt
 
 // Counter: print originals on the counter's own printer after a fresh face check, follow each print job, retry a job that failed before
 // any paper was produced, print approved duplicates, and request a reprint for an issued ticket.
-export function printingSection(receipt: Receipt, printing: Printing, requestKey: string) {
+export function printingSection(receipt: Receipt, printing: Printing, requestKey: string, station?: string, contacts: string[] = []) {
   const remaining = receipt.quantity - printing.originalsPrinted;
   const status = `<p data-originals-printed="${printing.originalsPrinted}" data-originals-quantity="${receipt.quantity}">Originals printed: ${printing.originalsPrinted} of ${receipt.quantity}` +
     (remaining > 0 ? ` · ${remaining} left to print` : ' · all originals issued; a replacement needs an approved reprint') + '</p>';
   const ready = printing.can.print && !!printing.counter && printing.printers.length > 0;
-  const place = !printing.counter ? '<p data-print-blocked="counter">This assignment has no counter at this temple, so it cannot print.</p>'
+  const role = (name:string,i:number) => '<strong>'+name+'</strong>'+(contacts[i] ? ' <small>'+escapeHtml(contacts[i])+'</small>' : '');
+  const help = !remaining || !printing.can.print || printing.printers.length || !station ? '' :
+    '<div class="approval-next"><b>Payment received. Keep this receipt and do not charge again.</b>' +
+    '<p>An open till lets you take cash. Printing also needs a registered counter and an active printer.</p>' +
+    (!printing.counter || printing.counter.status==='active' ? '<p>'+role('Device Support',0)+' · Services › Devices › Register. Check counter <b>'+escapeHtml(station)+'</b> and its printer. Register only missing devices.</p>' : '') +
+    '<p>'+role('Ticketing Supervisor',1)+' · Services › Devices. Check that the counter and printer are enabled and select Assign printer if needed.</p>' +
+    '<p>Cashier · Refresh this receipt, complete any required checks and select Print tickets once.</p></div>';
+  const place = !printing.counter ? '<p data-print-blocked="counter">'+(station ? 'Counter '+escapeHtml(station)+' is missing from the temple device register.' : 'No counter on this assignment. Check My assignment or ask the access administrator to assign a station.')+'</p>'
     : printing.counter.status !== 'active' ? `<p data-print-blocked="counter-disabled">${escapeHtml(printing.counter.name)} is disabled. Printing is not possible until a ticketing supervisor re-enables it.</p>`
     : !printing.printers.length ? `<p data-print-blocked="printer">No active printer is assigned to ${escapeHtml(printing.counter.name)}.</p>`
     : `<p data-counter="${escapeHtml(printing.counter.id)}">Counter: <strong>${escapeHtml(printing.counter.name)}</strong></p>`;
@@ -100,7 +107,7 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
   const originals = printing.jobs.filter(j => j.kind === 'original');
   const completed = remaining === 0 && originals.length > 0 && originals.every(j => j.status === 'printed');
   const result = completed ? '<p class="note" data-sale-complete><strong>All original tickets printed.</strong> <a href="/temple/counter">Start another sale</a></p>' : '';
-  return result + photo + `<section class="printing" data-printing><h3>Ticket printing</h3>${status}${place}${stepUp}${print}${duplicates}` +
+  return result + photo + `<section class="printing" data-printing><h3>Ticket printing</h3>${status}${place}${help}${stepUp}${print}${duplicates}` +
     (jobs ? `<h4>Print jobs</h4><ul class="print-jobs">${jobs}</ul>` : '') +
     (rows ? `<h4>Issued tickets</h4><div class="table-wrap"><table class="tickets"><caption class="sr-only">Issued tickets</caption><thead><tr><th scope="col">Ticket number</th><th scope="col">Position</th><th scope="col">Copy</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : '') + '</section>';
 }

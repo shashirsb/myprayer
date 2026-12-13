@@ -164,6 +164,7 @@ test('drawer: device support and the supervisor see the counters drawer; a cashi
   assert.match(page, /data-counter="syn-counter-01" data-counter-status="active"/);
   assert.match(page, /data-form="printer-assign"/);
   assert.match(page, /data-no-printer/, 'counter 3 has no printer');
+  assert.match(page, /data-print-setup.*Printing is blocked.*Device Support.*Ticketing Supervisor/);
   const reg = (await h.request('/temple?area=device', support.a)).text;
   assert.match(reg, /data-can-register="true" data-can-manage="false"/);
   assert.match(reg, /data-form="counter-register"/);

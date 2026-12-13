@@ -22,6 +22,10 @@ test('Users & Roles is scoped to roster readers and the active temple officer', 
 test('Karnataka development fixtures keep one temple clean and populate every module of the other',async()=>{
   const now=new Date();
   const {users,temples,data,photos}=await karnatakaData(now);
+  const station=users.flatMap(user=>user.assignments).find(a=>a.role==='cashier' && a.institution===temples[0].id)?.station;
+  assert.ok(station);
+  assert.deepEqual(data.get('ticketing_counters')?.map(c=>[c.institution,c.id,c.status]),[[temples[0].id,station,'active']]);
+  assert.deepEqual(data.get('ticketing_printers')?.map(p=>[p.institution,p.counterId,p.adapter]),[[temples[0].id,station,'local-test']]);
   assert.deepEqual(temples.map(t=>t.name),['Nanjungudu Temple','Kabballamma Temple']);
   assert.equal(new Set(users.map(u=>u.staffLogin)).size,users.length);
   for(const t of temples){

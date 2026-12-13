@@ -42,3 +42,8 @@ test('compact tables use the status column and ignore similar text in names', ()
   });
   assert.deepEqual(counts({...board([]), querySelectorAll: () => [compact('Approved'), compact('Awaiting approval')]}), {green: 1, red: 1});
 });
+
+test('a counter without a working printer needs attention even if it is active',()=>{
+  const devices=[true,false].map(blocked=>({dataset:{counterStatus:'active'},closest:()=>null,querySelector:(s:string)=>blocked && s==='[data-print-setup]'}));
+  assert.deepEqual(counts({matches:()=>false,querySelector:()=>null,querySelectorAll:(s:string)=>s.includes('counter-status')?devices:[]}),{green:1,red:1});
+});

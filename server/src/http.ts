@@ -83,6 +83,7 @@ import { sanitationPolicy } from './sanitation-policy.ts';
 import { governancePolicy } from './governance-policy.ts';
 import { assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder } from './roles.ts';
 import { topics } from '../assets/staff/guides.js';
+import { guideActions, relatedActions } from './guide-actions.ts';
 import { describeRoles, reviewStages, type MenuRoles } from './guide-roles.ts';
 import { staffingPermissions } from './staffing.ts';
 import { governanceMinistryPage, governanceTemplePage, staffingTemplePage } from './governance-pages.ts';
@@ -596,13 +597,21 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const data = describeRoles(group, query.get('workflow') ?? '', menus, active);
         if (!data) return respond(res,404,{error:'guide_not_found'});
         const names = data.moduleRoles.includes(active.role) ? await access.roleNames(session, active.id, data.moduleRoles) : {};
-        if (query.get('workflow')==='Offering' && group==='eticketing' && data.moduleRoles.includes(active.role)) {
-          const temple = await templeFor(session);
-          if (temple.visible.catalogue) {
-            const owners = await access.reviewContacts(session,active.id,[
-              {roles:['executive-officer'],permissions:['catalogue.offering.submit']},
-            ],temple.templeScope);
-            return respond(res,200,{...data,names,officer:owners[0][0].contacts});
+        const workflow = query.get('workflow') ?? '';
+        // Names are scoped like review contacts. A guide is never a grant of access.
+        if (Object.hasOwn(topics,group) && (topics[group].includes(workflow) ||
+            (['counter','gate'].includes(group) && workflow==='Counter sale and shift')) &&
+            data.moduleRoles.includes(active.role)) {
+          const temple = active.workspace==='temple' ? await templeFor(session) : null;
+          const nav = temple ? templeNav(temple.visible) : ministryMenu(active).nav;
+          if (nav.some(g=>g.id===group)) {
+            const actions = [...guideActions[workflow],...(relatedActions[workflow] ?? [])];
+            const owners = await access.reviewContacts(session,active.id,data.steps.map((step,i)=>({
+              roles:step.allRoles ? [] : step.roles, permissions:actions[i].anyOf,
+            })),temple?.templeScope);
+            if ((await access.profile(session)).active?.id!==active.id) throw new AccessError(409,'assignment_changed');
+            const officer = workflow==='Offering' ? owners[3]?.find(r=>r.role==='executive-officer')?.contacts : undefined;
+            return respond(res,200,{...data,names,owners,officer});
           }
         }
         return respond(res,200,{ ...data, names });
@@ -1054,9 +1063,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const { hold, order, receipt, events, expired, cash } = await bookings.holdView(session, decodeURIComponent(c));
           if (!t.groups.has('ticket')) return notFound();
           const printed = receipt && printing ? await printing.receiptPrinting(session, receipt) : null;
+          const support = printed?.can.print && !printed.printers.length ? await access.reviewContacts(session,active.id,[
+            {roles:['device-support'],permissions:['device.register']},
+            {roles:['ticketing-supervisor'],permissions:['device.manage']},
+          ],t.templeScope) : [];
+          const contacts = support.map(stage => stage[0].contacts.map(p=>[p.name,p.login].filter(Boolean).join(' · ')).join(', '));
           const refundInfo = order && refunds ? await refunds.forOrder(session, order) : null;
           return page(holdDrawer(hold, order, receipt, events, active.permissions, bookings.simulatorEnabled,
-            receipt && printed ? printingSection(receipt, printed, 'print-' + printKey().replaceAll('-', '').slice(0, 24)) : '',
+            receipt && printed ? printingSection(receipt, printed, 'print-' + printKey().replaceAll('-', '').slice(0, 24),active.station,contacts) : '',
             order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : '', expired, caps.tills, contact, cash), undefined, ['/staff/step-up.js', '/staff/receipt-image.js']);
         }
         if (a === 'reprints' && !b) {
@@ -1313,8 +1327,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'devices' && !b) {
           if (!deviceAdmin || !caps.devices) return notFound();
+          const support = await access.reviewContacts(session,active.id,[
+            {roles:['device-support'],permissions:['device.register']},
+            {roles:['ticketing-supervisor'],permissions:['device.manage']},
+          ],t.templeScope);
           return page(devicesDrawer(await deviceAdmin.overview(session), gateDevices ? await gateDevices.overview(session) : null,
-            printAgents ? await printAgents.status(active.institution) : null), undefined, ['/staff/gate.js']);
+            printAgents ? await printAgents.status(active.institution) : null,
+            support.map(stage=>stage[0].contacts.map(p=>[p.name,p.login].filter(Boolean).join(' · ')).join(', '))), undefined, ['/staff/gate.js']);
         }
         if (a === 'policies' && !b) {
           if (!policies || !caps.policies) return notFound();

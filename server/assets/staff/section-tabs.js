@@ -31,7 +31,7 @@ export function counts(panel) {
   if (!rows.length && !panel.querySelector('table, p.empty')) {
     const devices = [...panel.querySelectorAll('[data-counter-status], [data-gate-device-status], [data-unassigned] [data-printer-status]')];
     if (!devices.length) return null;
-    const red = devices.filter(d => d.closest('[data-unassigned]') ||
+    const red = devices.filter(d => d.closest('[data-unassigned]') || d.querySelector('[data-print-setup]') ||
       (d.dataset.counterStatus ?? d.dataset.gateDeviceStatus) !== 'active').length;
     return {green: devices.length - red, red};
   }

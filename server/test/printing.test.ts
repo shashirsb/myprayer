@@ -92,6 +92,12 @@ test('counter and printer: wrong temple, a station that is not a counter, a coun
   assert.equal(w.printed(receipt.id), 0, 'nothing claimed by a refused print');
   assert.equal(w.tickets(receipt.id).length, 0);
   assert.ok((await w.denials('counter_not_assigned')).length >= 1 && (await w.denials('printer_not_assigned')).length >= 4);
+  const holdId = w.h.bookingStore.orders.get(receipt.orderId)!.holdId;
+  const blocked = await w.h.request('/temple/counter/holds/'+holdId,w.counter99);
+  assert.match(blocked.text,/Counter syn-counter-99 is missing/);
+  assert.match(blocked.text,/do not charge again/);
+  assert.match(blocked.text,/Device Support.*Services › Devices › Register.*Ticketing Supervisor.*Assign printer/);
+  assert.doesNotMatch(blocked.text,/data-form="ticket-print"/);
   // The cashier of counter 02 prints on counter 02's own printer.
   await w.h.stepUp(w.counter2, 'print:syn-counter-02');
   const ok = await w.print('a', receipt.id, 1, { who: w.counter2, printer: 'syn-printer-02' });

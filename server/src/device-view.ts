@@ -14,7 +14,7 @@ const reasonField = (label = 'Reason') => `<label>${label} <input type="text" na
 const state = (s: string, why?: string) => s === 'active' ? 'Active' : 'Disabled' + (why ? ' · ' + escapeHtml(why) : '');
 
 type AgentStatus = { printerId: string; enrolledAt: string; enrolledBy: string; lastSeenAt?: string }[];
-export function devicesDrawer(o: Overview, g: GateOverview | null = null, agents: AgentStatus | null = null) {
+export function devicesDrawer(o: Overview, g: GateOverview | null = null, agents: AgentStatus | null = null, contacts:string[] = []) {
   // ESC/POS printers: their agent (enrolled or not, last seen) and, for device support, a one-time agent enrollment code.
   const agentOf = (p: { id: string; adapter?: string; dots?: number }) => {
     if (p.adapter !== 'escpos-agent') return ' · local test adapter';
@@ -34,16 +34,24 @@ export function devicesDrawer(o: Overview, g: GateOverview | null = null, agents
         .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.id)})</option>`).join('')}</select></label>` + reasonField(), p.counterId ? 'Move printer' : 'Assign printer');
   const printer = (p: Overview['unassigned'][number]) => `<li data-printer="${escapeHtml(p.id)}" data-printer-status="${p.status}" data-printer-counter="${escapeHtml(p.counterId ?? '')}">` +
     `<strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.id)})${agentOf(p as { id: string; adapter?: string; dots?: number })} · ${state(p.status, p.disabledReason)}${assign(p)}${toggle('printer', p)}</li>`;
+  const responsible = (i:number) => '<strong>'+['Device Support','Ticketing Supervisor'][i]+'</strong> <small>'+escapeHtml(contacts[i] ?? '')+'</small>';
+  const unassigned = o.unassigned.some(p=>p.status==='active');
   const counters = o.counters.map(c => `<section class="device-counter" data-counter="${escapeHtml(c.id)}" data-counter-status="${c.status}">` +
     `<h3>${escapeHtml(c.name)} <small>(${escapeHtml(c.id)})</small></h3><p>${state(c.status, c.disabledReason)}</p>` +
     `<h4>Printers</h4>${c.printers.length ? `<ul>${c.printers.map(printer).join('')}</ul>` : '<p data-no-printer>No printer assigned: cashiers here cannot print.</p>'}` +
+    (!c.printers.some(p=>p.status==='active') && c.status==='active' ?
+      '<div class="approval-next" data-print-setup><b>Printing is blocked</b>' +
+      (!unassigned && !c.printers.length ? '<p>'+responsible(0)+' · Services › Devices › Register › Register printer. For a simulation, select Local test printer (no device).</p>' : '') +
+      '<p>'+responsible(1)+' · Services › Devices › '+(unassigned || !c.printers.length ?
+        'Printers not assigned to a counter. Select '+escapeHtml(c.id)+', enter the reason and choose Assign printer.' :
+        'Counters. Check the assigned printer and enable it when ready.')+'</p></div>' : '') +
     `<h4>Staff stationed here</h4>${c.staff.length ? `<ul data-staff>${c.staff.map(s => `<li>${escapeHtml(s.personId)} · ${escapeHtml(s.role)}</li>`).join('')}</ul>` : '<p data-no-staff>None. Staff reach a counter through their staff assignment.</p>'}` +
     `${toggle('counter', c)}</section>`).join('');
   const register = !o.canRegister ? '' : `<section data-device-register><h3>Register</h3>` +
     form('/v1/devices/counters', 'counter-register', '<label>Counter ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required></label><label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label>', 'Register counter') +
     form('/v1/devices/printers', 'printer-register', '<label>Printer ID <input type="text" name="id" pattern="[a-z0-9][a-z0-9-]{2,39}" required></label><label>Name <input type="text" name="name" minlength="3" maxlength="60" required></label>' + (agents ? '<label>Adapter <select name="adapter"><option value="local-test">Local test printer (no device)</option><option value="escpos-agent">80 mm ESC/POS thermal printer via print agent</option></select></label>' +
       '<label>Head width (ESC/POS only) <select name="dots"><option value="576">576 dots (72 mm printable)</option><option value="512">512 dots (64 mm printable)</option></select></label>'
-      : '<p>Adapter: local test printer.</p>'), 'Register printer') + '</section>';
+      : '<p>Local test printer · No physical printer needed. Open Test printer output after printing.</p>'), 'Register printer') + '</section>';
   // Gate devices: browsers enrolled at one gate with their own key; they sign the offline scan batches they upload.
   const gates = g ? `<section data-gate-devices><h3>Gate devices</h3>` +
     (g.devices.length ? `<ul>${g.devices.map(d => `<li data-gate-device="${escapeHtml(d.id)}" data-gate-device-status="${d.status}"><strong>${escapeHtml(d.name)}</strong> · gate ${escapeHtml(d.gate)} · ` +

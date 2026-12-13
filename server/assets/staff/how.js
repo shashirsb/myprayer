@@ -1,6 +1,6 @@
 // A read-only guide, separate from the record drawer. Only the existing sidebar
 // supplies destinations. Examples cannot post, edit or mark a real task complete.
-import { workflowIndex, reviewDirectory, reviewPeople } from './journeys.js';
+import { takeSavedStage, recordProgress, liveStages, focusRecordAction, workflowIndex, reviewDirectory, reviewPeople } from './journeys.js';
 import { handoffFor } from './workflows.js';
 import { topics, stories, counterGuide, artwork, shiftExample, examples } from './guides.js';
 
@@ -171,10 +171,11 @@ export function walkthrough(id, name, links, contact) {
         'Check the saved result. Continue to “'+next+'” only if it applies and your role can perform it. Otherwise pass the reference to the responsible person.' :
         'Reopen the record and check the final status. Keep the reference. If the result is unclear, check before repeating the action.'],
     ];
+    const section=name==='Counter setup' ? ['Register › Register counter','Register › Register printer','Printers not assigned to a counter › Assign printer'][i] : '';
     const art = i===0 ? artwork[id] || 'scene-'+id : stageArt[(i-1)%stageArt.length];
     return { art,title,actor:part,heading,items,problem:'Unable to continue?',why:hint,fix,link,faq:[],
       samples:[prior || name, example?.[1] || name+' → '+title, next ? 'Next, if applicable · '+next : 'Review · '+title],
-      trail:link ? [link.label] : [],done:next ? 'You can see the result of “'+title+'” and know who handles “'+next+'”.' : 'Check the recorded outcome for “'+title+'” against the original request.' };
+      trail:link ? [link.label,...(section ? section.split(' › ') : [])] : [],done:next ? 'You can see the result of “'+title+'” and know who handles “'+next+'”.' : 'Check the recorded outcome for “'+title+'” against the original request.' };
   });
 }
 
@@ -277,6 +278,124 @@ function loadRoles(panel, group, workflow, signal, onRoles) {
   });
 }
 
+// Rebuild from the currently rendered, authorised record on each open. Never
+// join separate rows or carry a previous temple's progress into this guide.
+const sources=new WeakMap();
+function currentBody(){
+  return document.querySelector('dialog[open] .drawer-layer .drawer-body') || document.querySelector('main [data-page-body]');
+}
+function recordsFor(body,id) {
+  if (!body) return [];
+  const records=recordProgress(body,topics[id]);
+  for (const r of records) {
+    const scope=r.row || body;
+    if (!r.status) {
+      const columns=r.row?.closest('table')?.tHead?.rows[0]?.cells;
+      const index=columns ? [...columns].findIndex(c=>/^(status|state|stage)$/i.test(c.textContent.trim())) : -1;
+      const cell=index>=0 ? r.row.cells[index] : null;
+      const labels=[...scope.querySelectorAll('dl > dt')].filter(t=>/^status$/i.test(t.textContent.trim()));
+      const source=cell || (!r.row && labels.length===1 && labels[0].nextElementSibling);
+      // Only use status text. Contact controls sometimes sit inside the same cell.
+      const text=source && (source.querySelector('.chip') || source).firstChild?.textContent?.trim();
+      if(text && /^[a-zA-Z_ -]{2,46}$/.test(text)) r.display=text.replaceAll('_',' ');
+    }
+    r.history=[];
+    if (!r.row) {
+      const logs=scope.querySelectorAll('[data-history],[data-box-history]');
+      const tables=[...scope.querySelectorAll('table')].filter(t=>/^(history|lineage|audit history|evidence events)$/i.test(t.caption?.textContent || ''));
+      if (!logs.length && tables.length===1) r.history=[...tables[0].tBodies[0]?.rows ?? []].slice(-3).map(row=>[...row.cells].map(c=>c.textContent.trim()).join(' · '));
+      if (logs.length===1) r.history=[...logs[0].children].slice(-3).map(li=>li.textContent.trim());
+    }
+    r.plan=liveStages(r.name,r.status,r.actions.map(a=>a.index));
+    if(r.name==='Court order' && r.status) {
+      // The illustrated guide combines later orders and hearings under follow-up.
+      r.plan=[{},{done:true},{index:2,available:true,label:'Check directions'}];
+    }
+    r.start=r.plan.find(s=>s.next)?.index ?? r.plan.find(s=>s.available)?.index ??
+      r.plan.filter(s=>s.done).at(-1)?.index;
+  }
+  return records;
+}
+function mountProgress() {
+  const body=currentBody();
+  const nav=document.querySelector('#sidebar [data-nav-group] a[aria-current=page]')?.closest('[data-nav-group]');
+  const id=nav?.dataset.navGroup;
+  if (!body || !topics[id]) return;
+  body.querySelectorAll('[data-live-progress]').forEach(el=>el.remove());
+  const saved=takeSavedStage(topics[id]);
+  if(saved && !body.querySelector('[data-offering-step]')) {
+    const notice=node('div',null,'approval-next');
+    notice.setAttribute('role','status');
+    notice.append(node('b','Last action · '+saved.name+' › '+saved.stage+' recorded'));
+    const review=node('button','Check the result and remaining steps');
+    review.type='button';
+    review.dataset.openGuide=id;
+    sources.set(review,{saved});
+    notice.append(review);
+    body.prepend(notice);
+  }
+  const rows=new Map();
+  for (const r of recordsFor(body,id)) {
+    if (r.name==='Offering' && body.querySelector('[data-offering-step]')) continue;
+    const host=r.row || r.el || r.form;
+    if (!host || !r.plan.length) continue;
+    if(rows.has(host) && rows.get(host).has(r.name)) continue;
+    if(!rows.has(host)) rows.set(host,new Set());
+    rows.get(host).add(r.name);
+    const stage=r.plan[r.start];
+    const text=stage?.next && stage.label ? 'Next · '+stage.label : stage?.available && stage.label ? 'Available · '+stage.label : 'View progress';
+    const button=node('button',r.row ? 'Progress' : r.name+' · '+text+' ›','live-link');
+    button.type='button';
+    button.dataset.liveProgress='';
+    button.dataset.openGuide=id;
+    button.setAttribute('aria-haspopup','dialog');
+    button.setAttribute('aria-label',[r.name,r.reference,text,'View progress'].filter(Boolean).join(' · '));
+    sources.set(button,r);
+    if (r.row) {
+      const cell=r.row.cells[r.row.cells.length-1];
+      if(cell) cell.append(button);
+    }
+    else if (r.el?.matches('[data-printing]')) r.el.querySelector('h2,h3')?.after(button);
+    else if(r.el?.matches('[data-counter-status]')) r.el.querySelector('h2,h3')?.after(button);
+    else if(host.matches('dd,dt')) host.append(button);
+    else host.before(button);
+  }
+}
+function liveSummary(panel,record,dialog) {
+  panel.replaceChildren();
+  panel.hidden=!record;
+  if (!record) return;
+  const status=record.status.replaceAll('_',' ') || record.display;
+  panel.append(node('b',[record.name,record.reference,status && 'Status · '+status].filter(Boolean).join(' / ')));
+  if(record.history.length) {
+    const log=node('details');
+    log.append(node('summary','Recent activity · '+record.history.at(-1).slice(0,120)));
+    for(const event of record.history) log.append(node('p',event));
+    panel.append(log);
+  }
+  const next=record.plan.find(s=>s.next);
+  if(next) panel.append(node('p','Next step · '+next.label));
+  if(record.el?.matches('[data-printing]')) {
+    const blocker=record.el.querySelector('[data-print-blocked]');
+    if(record.status==='check_jobs') panel.append(node('p','Check Print jobs before trying again. An original may already have been sent.'));
+    if(blocker) panel.append(node('p',blocker.textContent));
+    const help=record.el.querySelector('.approval-next');
+    if (help) panel.append(help.cloneNode(true));
+  }
+  if(record.el?.matches('[data-counter-status]')) {
+    const setup=record.el.querySelector('[data-print-setup]');
+    if(setup) panel.append(setup.cloneNode(true));
+  }
+  if(record.plan.some(s=>s.stopped)) panel.append(node('p','Check the recorded outcome and reason before starting again.'));
+  if (!next && !record.actions.length && !record.plan.some(s=>s.done))
+    panel.append(node('p','No action confirmed for this assignment. Check the record status and the responsible role below.'));
+  for(const {form,label} of record.actions) {
+    const link=control('Find “'+label+'”',()=>{dialog.close();focusRecordAction(form);});
+    panel.append(link);
+  }
+  panel.append(node('small','Only verified steps show a check mark. Available actions are choices. Other steps may not apply.'));
+}
+
 function openGuide(trigger, opener = trigger) {
   const group=trigger.closest('[data-nav-group]');
   const id=trigger.dataset.how;
@@ -304,7 +423,15 @@ function openGuide(trigger, opener = trigger) {
     names.splice(names.indexOf(task),1);
     names.unshift(task);
   }
+  const records=current ? recordsFor(currentBody(),id) : [];
+  const source=sources.get(opener);
+  const selected=source ? records.find(r=>r.name===source.name && r.row===source.row && r.el===source.el && r.form===source.form) :
+    records.find(r=>r.el?.matches('[data-printing]')) || (records.length===1 ? records[0] : null);
   for(const name of names) select.add(new Option(name,name));
+  if(selected && names.includes(selected.name)) select.value=selected.name;
+  if(source?.saved && names.includes(source.saved.name)) select.value=source.saved.name;
+  const live=node('section',null,'live-summary');
+  live.setAttribute('aria-label','Record progress');
   picker.append(select);
   const head=node('div',null,'how-head');
   head.append(title,picker);
@@ -318,7 +445,7 @@ function openGuide(trigger, opener = trigger) {
   const footer=node('div',null,'how-footer');
   const authority=node('details',null,'guide-authority');
   authority.append(node('summary','Who can do what? · Roles, permissions and review contacts'),permissions);
-  body.append(head,authority,node('p','Select a picture to see the steps. Examples are for practice only. Your assignment determines which actions you can take.'),trail,cards,details,footer);
+  body.append(head,live,authority,node('p','Select a picture to see the steps. Examples are for practice only. Your assignment determines which actions you can take.'),trail,cards,details,footer);
   dialog.append(top,body);
   document.body.append(dialog);
   dialog.addEventListener('close',()=>{dialog.remove();opener.focus({preventScroll:true});},{once:true});
@@ -330,22 +457,36 @@ function openGuide(trigger, opener = trigger) {
       [...cards.children].forEach((card,i)=>{
         const step=data.steps[i];
         if (!step || step.allRoles || (!offering && step.label!==steps[i]?.title)) return;
-        const contact=stages.find(s=>s.index===i);
-        const role=step.roles.length===1 && step.roles[0];
-        const names=role==='executive-officer' && data.officer ? data.officer : contact?.reviewers.find(r=>r.role===role)?.contacts;
-        if (!offering && role) card.querySelector('small').textContent=roleName(role);
-        if (names?.length===1) card.append(node('small',[names[0].name,names[0].login].filter(Boolean).join(' · '),'step-person'));
-        else if (role && !names && data.names?.[role]) card.append(node('small',data.names[role],'step-person'));
+        const owners=data.owners?.[i] ?? stages.find(s=>s.index===i)?.reviewers ?? [];
+        if (!offering && step.roles.length) card.querySelector('small').textContent=step.roles.map(roleName).join(' or ');
+        for (const role of step.roles) {
+          const people=owners.find(r=>r.role===role)?.contacts;
+          const names=people?.map(p=>[p.name,p.login].filter(Boolean).join(' · ')) ?? [];
+          if (!names.length && !people && data.names?.[role]) names.push(data.names[role]);
+          if (names.length) card.append(node('small',(step.roles.length>1 ? roleName(role)+' · ' : '')+names.join(', '),'step-person'));
+        }
       });
     });
     const court=select.value==='Court order';
     const offering=select.value==='Offering';
-    authority.open=!offering;
+    const matching=records.filter(r=>r.name===select.value);
+    const saved=source?.saved?.name===select.value ? source.saved : null;
+    const record=saved ? null : selected?.name===select.value ? selected : matching.length===1 ? matching[0] : null;
+    authority.open=!offering && !record;
     const progress=offering && (document.querySelector('dialog[open] .drawer-layer [data-offering-step]') || document.querySelector('main [data-offering-step]'));
     const steps=walkthrough(id,select.value,links,document.querySelector('main [data-order-contact]')?.textContent);
     // A Ministry view can describe temple work without pointing to a different
     // Ministry action as if it were the same form.
     const templeProcess=!court && ministry && !ministryOperations.has(id) && select.value!==oversight;
+    liveSummary(live,record,dialog);
+    if(saved) {
+      live.hidden=false;
+      live.append(node('b','Last action · '+saved.stage+' recorded'),node('p','Check the outcome on the original record. Only continue if the next step applies.'));
+      authority.open=false;
+    } else if(!record && matching.length>1) {
+      live.hidden=false;
+      live.append(node('b','Select Progress beside the specific record or action to see its details.'));
+    }
     const gateStart=select.value===mainGuide && id==='gate';
     cards.replaceChildren();
     function show(i,move=false) {
@@ -412,9 +553,16 @@ function openGuide(trigger, opener = trigger) {
       img.alt='';
       button.append(img,node('span',String(i+1)),node('b',s.title),node('small',s.actor));
       if (offering && progress && Number(progress.dataset.offeringStep)===i) button.append(node('small','Next for this item','guide-current'));
+      if(saved?.index===i) button.append(node('small','Last recorded action','guide-current'));
+      const state=record?.plan[i];
+      if (state && !offering) {
+        const badge=state.done ? '✓ Completed' : state.next ? 'Next step' : state.available ? 'Available here' : state.optional ? 'If needed' : '';
+        if(badge) button.append(node('small',badge,state.done?'live-done':'guide-current'));
+      }
       cards.append(button);
     });
-    show(offering ? (progress ? Number(progress.dataset.offeringStep) : ministry ? 4 : 0) : gateStart ? 4 : 0);
+    const follow=saved?.index;
+    show(saved && steps[follow] ? follow : offering ? (progress ? Number(progress.dataset.offeringStep) : ministry ? 4 : 0) : gateStart ? 4 : (record?.start < steps.length ? record.start : 0));
   }
   select.onchange=render;
   dialog.addEventListener('keydown',event=>event.stopPropagation());
@@ -454,5 +602,11 @@ function mountPageGuide() {
 }
 if (typeof document !== 'undefined') {
   mountPageGuide();
+  mountProgress();
+  document.addEventListener('myp:record-open',mountProgress);
+  document.addEventListener('myp:main-updated',mountProgress);
+  document.addEventListener('toggle',event=>{
+    if(event.target.matches('details') && event.target.querySelector('form[data-drawer-form]')) mountProgress();
+  },true);
   document.addEventListener('myp:main-updated',mountPageGuide);
 }

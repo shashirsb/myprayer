@@ -31,6 +31,7 @@ export const counterGuide = [
 ['ticketing-3','Print tickets','You','Print and hand over the tickets',[
 ['Open the paid sale','Use the same Hold page. If you left it, go to Counter, enter the reference and select Find sale.'],
 ['Find the receipt','Check Payment received. Select View tickets if shown. Look for the printing section beside or below the receipt.'],
+['If the till is open but printing is blocked','Do not take payment again. Device Support checks the counter ID and printer under Services › Devices › Register. The Ticketing Supervisor enables the devices and assigns the printer to your counter under Services › Devices. Refresh the same receipt.'],
 ['Complete any required checks','If prompted, attach the required receipt photo or complete the identity check before printing.'],
 ['Check Number of tickets to print','For two paid places with no tickets printed yet, enter 2. If some are already printed, check how many remain.'],
 ['Check the printer','Read the printer name. If there is a Printer list, choose the printer at your counter.'],
@@ -296,9 +297,9 @@ export const stories = {
     ['Investigate missing or mismatched entries and record their resolution.', 'D-24 · Difference ₹0'],
     ['Confirm the period and review the totals before exporting.', 'December · ₹800 reconciled']],
   'Counter setup': [
-    ['Check the temple and add the counter with a unique identifier.', 'Counter 01'],
-    ['Verify the intended printer name and device identifier.', 'Thermal printer P-01'],
-    ['Match the printer to the counter. Test the assignment before selling.', 'Counter 01 → P-01']],
+    ['Check Counters first. If the cashier’s station is missing, Device Support registers the exact station ID from the cashier assignment. Opening the cash till is separate.', 'Counter 01'],
+    ['Device Support enters a unique printer ID and name. Choose Local test printer (no device) to simulate. Choose ESC/POS only for a connected printer with a print agent.', 'syn-printer-01 · Local test printer'],
+    ['The Ticketing Supervisor selects the cashier’s counter, enters the reason and selects Assign printer. The cashier refreshes the paid receipt, prints once and opens Test printer output for a simulation.', 'Counter 01 → P-01']],
   'Temple policy': [
     ['Check the current version and propose the required change with an effective date.', 'Cash till policy · Proposed version 2'],
     ['A different authorised reviewer compares the change and records a decision. Check the effective date.', 'Version 2 · Approved']],
@@ -319,7 +320,7 @@ export const examples = [
   ['My assignment · Cashier', 'Counter → Cash tills', 'Counter 01 · Asha · Issued', 'Issued → Count opening cash', '₹100 + ₹100 + ₹50', 'Float counted (₹) · 250', 'Accept float → Open'],
   ['Morning Darshan · 2 visitors', 'Counter → Open slots with remaining places', '08:00–09:00 · 8 remaining', 'Hold places · 2', 'Reserve places → Hold H-42', 'H-42 · 2 × ₹30 = ₹60'],
   ['Resume by reference · H-42', 'H-42 · Active · Unpaid', '2 × ₹30 = ₹60', 'Payment · Cash', 'Counter 01 · Open', 'Create payment order → Pending', 'Payment received · R-42'],
-  ['H-42 · Paid', 'View tickets · R-42', 'Receipt photo · Attached', 'Number of tickets to print · 2', 'Printer · P-01', 'Print tickets → Print jobs', '2 tickets · 2 QR codes'],
+  ['H-42 · Paid', 'View tickets · R-42', 'Devices · Counter 1 → Printer P-01', 'Receipt photo · Attached', 'Number of tickets to print · 2', 'Printer · P-01', 'Print tickets → Print jobs', '2 tickets · 2 QR codes'],
   ['Entry time · 08:00–09:00', 'Gate → Gate scanner', 'Ticket 01 · Scan QR', 'Check ticket → Wait for result', 'Admission confirmed · 1 visitor', 'Ticket 02 · Scan separately'],
 ];
 

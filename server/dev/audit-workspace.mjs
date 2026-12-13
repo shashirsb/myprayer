@@ -140,6 +140,7 @@ try {
               if (result.code !== 200 || guide.current !== a.role || !guide.moduleRoles.includes(a.role) || !guide.steps.every(step=>step.roles.length)) {
                 failures.push([a.id,id,workflow,'incomplete role guide',result.code]);
               }
+              if (guide.owners) assert.deepEqual(guide.owners.map(row=>row.map(person=>person.role)),guide.steps.map(step=>step.allRoles ? [] : step.roles));
               if (id==='eticketing' && workflow==='Offering') {
                 const officer=local.find(u=>u.assignments.some(x=>x.role==='executive-officer'));
                 assert.equal(guide.officer[0].login,officer.staffLogin);
