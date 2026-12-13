@@ -39,3 +39,24 @@ Module numbering from the owner's roadmap (confirmed 2026-12-08; the master blue
 Jewellery & Heritage, Module 15 (agreed scope built on branch `jewellery-heritage`): extends the existing valuables register (hundi finds and intake share one register and register numbers) with item-level valuation and revaluation history (a large change waits for an independent approver), authorised ritual issue and return with weight and condition checks, periodic inventory and condition inspections countersigned by a different person with discrepancy follow-up and Ministry escalation, insurance cover with renewal notices against a simulated insurer, and loss, theft and damage incidents through recovery, repair, claim or write-off. Lineage runs back to intake or the hundi opening; custody transitions need distinct signers; temple scoped, Ministry read-only counts and statuses (`docs/modules/jewellery-heritage.md`). JH-1 … JH-10 are configurable policy with proposed values; departmental decisions are required for all ten, and production writes and activation are refused until recorded. Not built: a live insurer integration (simulator only), SMS, payment of claims, journal posting of write-offs, appraisal document storage.
 
 18:00. Government Oversight, Module 18 (agreed scope built on branch `government-oversight`, local only): 18.1 jurisdiction-scoped dashboards; 18.2 evidence drill-down from every count to records and their evidence chain; 18.3 configurable red-flag rules over existing governance, grievance, sanitation, maintenance and rent records; 18.4 deduplication with cooldown and recurrence links; 18.5 escalation beyond the executive officer to district then state officers; 18.6 response, return and independent closure; 18.7 remediation steps and follow-up inspection visits; 18.8 controlled audit evidence exports (one district, independent approval, requester-only, expiring, checksummed); 18.9 notifications; 18.10 temple and Ministry pages (`docs/modules/government-oversight.md`). OV-1 … OV-10 are configurable policy with proposed values; departmental decisions are required for all ten, and production writes and activation are refused until recorded. Not built: live SMS, state-wide exports, a level above the state officers.
+
+## UI improvement queue
+
+### Compact record numbers across all modules — queued 13 December 2026
+
+When a screen already identifies a single temple, display `WO/000003` in place of
+`TR-SYN-STATE-000006/WO/000003`. Apply the same rule to lists, selectors,
+breadcrumbs, drawers, headings and confirmations across modules.
+
+- Remove only the exact current temple prefix and the following slash. Preserve the record type, leading zeros and any further segments.
+- Keep full references when the temple is unknown, when multiple temples appear together or when a record belongs to another temple.
+- Keep full numbers in storage, APIs, audit entries, exports and printed documents. Allow staff to copy the full reference and search by either version within the temple.
+- Verify two temples with the same short number, older records, and references that have no temple prefix.
+
+### Temple identity and ITMS naming — queued 13 December 2026
+
+Review every place that labels a registry code as a temple ID. Prefer the verified
+state and ITMS temple identifier, for example `KAR-TM000020`, when the full
+temple identity is needed. Keep the internal registry code separate. Where no
+verified ITMS mapping exists, label the registry code accurately. Never derive
+an ITMS code from a synthetic sequence or rewrite historical record numbers.
