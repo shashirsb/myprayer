@@ -20,12 +20,15 @@ let assignments = 0, links = 0, actions = 0, shortcuts = 0;
 const hrefs = html => [...new Set([...html.matchAll(/href="(\/[^"]+)"/g)]
   .map(m => m[1].replaceAll('&amp;', '&')).filter(s => !s.includes('signout')))];
 try {
+  let offers = 0, switches = 0;
   for (const user of users) {
+    const menus = new Map();
+    const changes = [];
     let cookie = '';
-    async function request(path, body) {
+    async function request(path, body, headers = {}) {
       assert.equal(new URL(path,origin).origin,origin);
       const res = await fetch(origin+path, {method:body?'POST':'GET',redirect:'manual',
-        headers:{origin,cookie,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
+        headers:{origin,cookie,...headers,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
       const session = res.headers.getSetCookie().find(c => c.startsWith('__Host-myp_session='));
       if (session) cookie = session.split(';')[0];
       const text = await res.text();
@@ -53,6 +56,15 @@ try {
       const extras = new Set(hrefs(mainHome).filter(url => !routes.includes(url) && !url.includes('manage=')));
       const scope = home.match(/name="work-scope" content="([^"]+)"/)?.[1];
       assert.ok(scope, a.id);
+      menus.set(a.id, routes);
+      const choices = await fetch(origin+'/v1/assignment-tasks',{headers:{cookie,'x-work-scope':scope}});
+      assert.equal(choices.status,200);
+      const { tasks } = await choices.json();
+      for (const choice of tasks) {
+        assert.ok(user.assignments.some(b=>b.id===choice.assignment && b.id!==a.id && b.institution===a.institution && b.jurisdiction===a.jurisdiction));
+        changes.push(choice);
+        offers++;
+      }
       const response = await fetch(origin+root+'/workload', {headers:{cookie,'x-work-scope':scope}});
       assert.equal(response.status,200,a.id+' workload');
       const work = await response.json();
@@ -89,10 +101,21 @@ try {
           }
         }
       }
+      // Exercise a real rotation after the remaining checks on the current session.
+      if (tasks.length) {
+        const { assignment, href, task } = tasks[0];
+        const switched = await request('/v1/assignment-task', { assignment, href, task }, { 'x-work-scope': scope });
+        assert.equal(JSON.parse(switched.text).destination, href);
+        await get(href);
+        switches++;
+      }
+    }
+    for (const task of changes) {
+      if (!menus.get(task.assignment)?.includes(task.href)) failures.push([task.assignment,task.href,'outside destination menu']);
     }
     await request('/v1/sign-out',{});
   }
-  console.log({accounts:users.length,assignments,roles:roles.size,groups:groups.size,links,actions,shortcuts,failures:failures.length});
+  console.log({accounts:users.length,assignments,roles:roles.size,groups:groups.size,links,actions,shortcuts,offers,switches,failures:failures.length});
   assert.deepEqual(failures,[]);
 } finally {
   server.close();

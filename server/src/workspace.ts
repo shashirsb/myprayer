@@ -40,5 +40,5 @@ export function directory(current: string, context: ShellContext, groups: NavGro
     (route.selected ? '<input type="hidden" name="manage" value="'+e(route.selected)+'">' : '')+
     '<input type="search" name="q" value="'+e(route.query)+'" aria-label="Search '+title+'" placeholder="Find a task or service"><button>Search</button>'+
     (route.query ? '<a href="'+e(route.pages.find(p=>p.active)!.href)+'">Clear search</a>' : '')+
-    '</form><div class="desk-grid">'+(tiles || '<p>No matching services. Try a shorter phrase or <a href="/staff/sign-in?manage">check your assignment</a>.</p>')+'</div></section>';
+    '</form><div class="desk-grid">'+(tiles || '<p>No matching services. Try a shorter phrase or <a href="/staff/sign-in?manage">check your assignment</a>.</p>')+ '</div>' + (!guide && !route.selected ? '<section data-other-tasks hidden></section>' : '') + '</section>';
 }

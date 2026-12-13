@@ -737,6 +737,17 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         ? eligible[0].displayName + ' (' + duty[0].replaceAll('-', ' ') + ')' : undefined;
       return { ...info, contact };
     },
+    // Internal menu projection only. Never serialize other assignments' grants into a profile.
+    async taskSeats(raw: string) {
+      const { assignment, assignments } = await context(raw);
+      if (!assignment) throw new AccessError(409, 'assignment_changed');
+      const workspace = assignmentWorkspace(assignment.role);
+      return assignments.filter(a => a.institution === assignment.institution &&
+        assignmentWorkspace(a.role) === workspace && a.jurisdiction === assignment.jurisdiction)
+        .map(a => ({ id: a.id, role: a.role, institution: a.institution, jurisdiction: a.jurisdiction,
+          station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId, workspace,
+          contracted: !!a.contract, current: a.id === assignment.id, permissions: grantedPermissions(a) }));
+    },
     async profile(raw: string) {
       const { assignment, assignments } = await context(raw);
       const summary = ({ id, role, institution, jurisdiction, station, shift, caseId, workOrderId }: Assignment) => ({

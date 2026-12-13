@@ -1656,3 +1656,14 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
   .app .day-modes a{flex:1;text-align:center;padding:9px 4px}
   .app .work-head [role=status]{margin-right:auto}
 }
+
+.app [data-other-tasks]{border-top:1px solid var(--line);margin-top:22px;padding:18px 0}
+.app [data-other-tasks] details{padding:12px 0;border-bottom:1px solid var(--line)}
+.app [data-other-tasks] summary{font-weight:600;cursor:pointer}
+.app [data-other-tasks] details>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.app [data-other-tasks] button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.app dialog.task-switch{inset:0 0 0 auto;margin:0;width:min(100%,480px);height:100dvh;max-width:100%;max-height:100dvh;border:0;border-radius:0;padding:clamp(18px,3vw,36px);line-height:1.55;color:inherit;background:white;overflow-wrap:anywhere}
+.app dialog.task-switch::backdrop{background:#15151566}
+.app .task-switch [data-cancel]{display:block;margin:0 0 36px auto}
+.app .task-switch .switch-path{display:grid;gap:6px;background:var(--desk-soft);padding:18px;border-radius:12px;margin:18px 0}
+.app .task-switch [data-continue]{width:100%;margin-top:16px}
