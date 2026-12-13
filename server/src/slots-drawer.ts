@@ -25,7 +25,7 @@ export function slotsDrawer(item: CatalogueItem, slots: Slot[], permissions: str
   // Each row opens the slot in the drawer (a compact edit that keeps this table in place).
   const rows = slots.map(s => [`<a data-opens-drawer data-slot="${escapeHtml(s.id)}" href="${escapeHtml(slotUrl(s.id))}">${escapeHtml(s.date)} ${escapeHtml(s.start)}–${escapeHtml(s.end)}</a>`,
     String(s.capacity), String(s.held), String(s.booked ?? 0), String(Math.max(0, s.capacity - s.held - (s.booked ?? 0))), chip(salesStatus(s, now, through), s.status === 'open' && s.date <= through ? 'ok' : 'neutral')]);
-  const create = permissions.includes('slot.configure') && writable ? '<h3>Add a slot (IST)</h3>' + form('slots', 'slot-create', hidden('item', item.id) +
+  const create = (permissions.includes('slot.configure') || permissions.includes('ticket.slot.configure')) && writable ? '<h3>Add a slot (IST)</h3>' + form('slots', 'slot-create', hidden('item', item.id) +
     '<label>Date <input name="date" type="date" required></label><label>Start <input name="start" type="time" required></label>' +
     '<label>End <input name="end" type="time" required></label><label>Capacity <input name="capacity" inputmode="numeric" pattern="[0-9]{1,5}" required></label>', 'Add slot') : '';
   return drawer({ id: 'slots-title', title: 'Slots: ' + item.name, subtitle: item.kind + ' · times in IST', close: '/temple', back: itemUrl(item.id), backLabel: item.name,
@@ -33,7 +33,7 @@ export function slotsDrawer(item: CatalogueItem, slots: Slot[], permissions: str
 }
 
 export function slotDrawer(slot: Slot, holds: Hold[], permissions: string[], writable: boolean, now: string, through: string) {
-  const configure = permissions.includes('slot.configure') && writable && slotEnd(slot) > now;
+  const configure = (permissions.includes('slot.configure') || permissions.includes('ticket.slot.configure')) && writable && slotEnd(slot) > now;
   const capacity = configure ? '<h3>Change capacity</h3>' + form('slots/update', 'slot-capacity', hidden('slot', slot.id) +
     `<label>Capacity <input name="capacity" inputmode="numeric" pattern="[0-9]{1,5}" value="${slot.capacity}" required></label><label>Reason <textarea name="reason" maxlength="250" required></textarea></label>`, 'Save capacity') : '';
   const toggle = configure ? form('slots/update', 'slot-status', hidden('slot', slot.id) + hidden('status', slot.status === 'open' ? 'closed' : 'open') +

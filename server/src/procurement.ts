@@ -37,7 +37,7 @@ export type ProcurementOptions = HospitalityOptions & { payout?: PayoutSeam; evi
 export const procurementPermissions = {
   raise: 'purchase.request.raise', approve: 'purchase.request.approve', buyer: 'tender.draft', receive: 'stores.receipt.record',
   invoiceRecord: 'contract.invoice.record', invoiceApprove: 'contract.payment.approve', release: 'contract.payment.release',
-  read: ['purchase.request.raise', 'purchase.request.approve', 'tender.draft', 'tender.route', 'stores.receipt.record', 'contract.invoice.record', 'contract.payment.approve',
+  read: ['finance.review', 'procurement.review', 'purchase.request.raise', 'purchase.request.approve', 'tender.draft', 'tender.route', 'stores.receipt.record', 'contract.invoice.record', 'contract.payment.approve',
     'contract.payment.release', 'temple.operations.read', 'audit.read'],
 } as const;
 const P = procurementPermissions;

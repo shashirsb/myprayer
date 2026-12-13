@@ -294,6 +294,7 @@ export function outcome(name, action, result) {
   if (result.replayed) return 'This action was already recorded. Check the existing record.';
   if (result.error || result.ok === false || result.success === false || result.status === 'failed')
     return 'Check the result on the record before trying again.';
+  if (action === '/v1/ticketing/tariffs' && result.approverRole === 'executive-officer') return 'Price proposed. The Executive Officer reviews it. See Next step for the contact.';
   if (Object.hasOwn(results, action)) return results[action];
   if (Object.hasOwn(results, name)) return results[name];
   const step = routeFor(name, action);

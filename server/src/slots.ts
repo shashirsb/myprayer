@@ -137,7 +137,7 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
     async createSlot(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'ticketing.slot.create');
       const itemId = typeof body.item === 'string' && idPattern.test(body.item) ? body.item : undefined;
-      const item = await own(op, 'slot.configure', itemId ? await items.item(itemId) : null, itemId);
+      const item = await own(op, op.actor.assignment?.eoFinal ? 'ticket.slot.configure' : 'slot.configure', itemId ? await items.item(itemId) : null, itemId);
       const place = { id: item.institution, jurisdiction: item.jurisdiction };
       const today = localDay(op.at);
       const capacity = intIn(body.capacity, 1, 10000);
@@ -161,7 +161,7 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
     async updateSlot(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'ticketing.slot.update');
       const slotId = typeof body.slot === 'string' && idPattern.test(body.slot) ? body.slot : undefined;
-      const slot = await own(op, 'slot.configure', slotId ? await store.slot(slotId) : null, slotId);
+      const slot = await own(op, op.actor.assignment?.eoFinal ? 'ticket.slot.configure' : 'slot.configure', slotId ? await store.slot(slotId) : null, slotId);
       const place = { id: slot.institution, jurisdiction: slot.jurisdiction };
       const capacity = body.capacity === undefined || body.capacity === '' ? undefined : intIn(body.capacity, 1, 10000);
       const status: Slot['status'] | undefined = body.status === 'open' || body.status === 'closed' ? body.status : undefined;

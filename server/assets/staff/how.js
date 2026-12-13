@@ -115,7 +115,7 @@ function offeringSteps(links) {
   const temple = ['E-ticketing','Setup and catalogue'];
   const rows = [
     ['Create item','Executive Officer',['Add item'],'The item appears as a draft.','Open the item and propose its price.'],
-    ['Propose tariff','Executive Officer',['Select item','Propose New Tariff'],'The amount appears under Pending Proposal.','Give the item name to the Appointed Administrator.'],
+    ['Propose tariff','Executive Officer',['Select item','Propose New Tariff'],'The amount appears under Pending Proposal.','Give the item name to the approver shown under Next step.'],
     ['Approve tariff','Appointed Administrator',['Select item','Tariffs','Approve tariff'],'The price is active or scheduled. This does not submit the offering.','If the offering is a draft, ask the Executive Officer to submit it. Do not propose the price again.'],
     ['Submit offering','Executive Officer',['Select item','Submit for Ministry review'],'The status changes from Draft to Submitted for Ministry review.','Ask the Catalogue Reviewer for this jurisdiction to check the Ministry queue.'],
     ['Review offering','Catalogue Reviewer',['Ministry','Catalogue','Review queue','Local offerings awaiting review'],'The decision appears in the temple’s offering history.','If rejected, the Executive Officer checks the reason, corrects the item and resubmits. If approved, check listing and slots.'],
@@ -244,7 +244,7 @@ function roleGuide(panel,data) {
       const text=contacts(data,index,role);
       if (text) assigned.add(text);
       const action=node('div');
-      action.append(node('b',step.kind+' · '),node('span',step.label));
+      action.append(node('b',[step.responsibility,step.kind].filter(Boolean).join(' · ')+' · '),node('span',step.label));
       if (step.conditions.length) action.append(node('small',step.conditions.join('. ')));
       actions.append(action);
     });
@@ -540,8 +540,8 @@ function openGuide(trigger, opener = trigger) {
       const step=loaded?.steps[actionIndex(activeIndex)];
       if (!step) return;
       const actors=step.allRoles?'All roles':step.roles.map(roleName).join(' or ');
-      duty.append(node('b',step.kind+' · '+actors));
-      if (!step.allRoles && step.roles.length>1) {
+      duty.append(node('b',(step.responsibility || step.kind)+' · '+actors));
+      if (!step.allRoles) {
         for (const role of step.roles) {
           const contact=contacts(loaded,actionIndex(activeIndex),role);
           if (contact) duty.append(node('p',roleName(role)+' · '+contact));
@@ -653,9 +653,18 @@ function openGuide(trigger, opener = trigger) {
         const primary=listed.find(p=>p.role===data.current && step.current) || listed.find(p=>p.role==='ticketing-supervisor') || listed[0];
         caption.textContent=primary ? roleName(primary.role)+(people.length>1?' + '+(people.length-1)+' more':'') :
           people.length>3 ? people.length+' eligible roles' : step.roles.map(roleName).join(' or ');
-        if (primary) card.append(node('small',primary.person,'step-person'));
+        if (primary) {
+          const count=data.owners?.[index]?.find(r=>r.role===primary.role)?.contacts.length;
+          card.append(node('small',count>1 ? count+' people · see step' : primary.person,'step-person'));
+        }
+        if (offering && step.roles.length===1) {
+          const actor=roleName(step.roles[0]);
+          steps[i].items[0][1]=actor+' · '+(i===4?'Select the correct jurisdiction.':'Check the temple in the header.');
+          steps[i].samples[0]=actor;
+          if (i) steps[i-1].samples[2]=actor;
+        }
       });
-      updateDuty();
+      if (offering) show(activeIndex,false); else updateDuty();
     });
     const follow=court && saved ? 1 : saved?.index;
     show(saved && steps[follow] ? follow : offering ? (progress ? Number(progress.dataset.offeringStep) : ministry ? 4 : 0) : gateStart ? 4 : (record?.start < steps.length ? record.start : 0));

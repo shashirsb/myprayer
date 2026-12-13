@@ -206,6 +206,9 @@ export function makeOfferings(store: OfferingStore, items: Pick<TicketingStore, 
     async submit(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'ticketing.offering.submit');
       const item = await ownItem(op, 'catalogue.offering.submit', body.item);
+      if (op.actor.assignment?.eoFinal && (item.createdBy === op.actor.personId || !(await items.revisions(item)).some(t => t.approval))) {
+        return refuse(op, 'independent_approved_rate_required', 409, {id:item.institution,jurisdiction:item.jurisdiction}, item.id);
+      }
       const place: Place = { id: item.institution, jurisdiction: item.jurisdiction };
       const reason = clean(body.reason, 250);
       const status = reviewOf(item).status;

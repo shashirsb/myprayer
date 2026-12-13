@@ -29,7 +29,7 @@ export const roleLabel = (role: string) => ({
   'appointed-administrator': 'Appointed administrator', 'access-administrator': 'Access administrator', 'grant-approver': 'Grant approver',
 } as Record<string, string>)[role] ?? (role[0].toUpperCase() + role.slice(1)).replace(/-/g, ' ');
 // Temple roles whose permission template holds a permission (the people who can act on a step at the temple).
-export const templeRolesWith = (permission: string) => allRoles().filter(r => !isMinistryRole(r) && roleTemplate(r).includes(permission));
+export const templeRolesWith = (permission: string, eoFinal=false) => allRoles().filter(r => !isMinistryRole(r) && roleTemplate(r,eoFinal).includes(permission));
 export const list = (roles: string[]) => roles.map(roleLabel).join(' or ');
 
 // Which module a temple page belongs to. Only modules with an activation gate are listed; the institutions landing page lists six modules
@@ -88,12 +88,12 @@ const day = (iso?: string) => iso ? new Date(iso).toLocaleDateString('en-IN', { 
 export const sinceLabel = day;
 
 // The staff milestone from the number of current assignments per role at the temple (null: the roster store is not available).
-export function staffMilestone(module: string, counts: Record<string, number> | null): Milestone | null {
+export function staffMilestone(module: string, counts: Record<string, number> | null, eoFinal=false): Milestone | null {
   const roles = workingRoles[module];
   if (!roles?.length || !counts) return null;
   const missing = roles.filter(r => !counts[r]);
-  return { id: 'staff', title: 'Assign staff to the working roles', who: 'Access administrator or Executive Officer proposes, Grant approver approves',
-    roles: ['access-administrator', 'executive-officer', 'grant-approver'], state: missing.length ? 'todo' : 'done', block: false,
+  return { id: 'staff', title: 'Assign staff to the working roles', who: eoFinal ? 'Access Administrator proposes, Executive Officer approves' : 'Access administrator or Executive Officer proposes, Grant approver approves',
+    roles: eoFinal ? ['access-administrator','temple-sponsor','executive-officer'] : ['access-administrator', 'executive-officer', 'grant-approver'], state: missing.length ? 'todo' : 'done', block: false,
     status: roles.map(r => `${roleLabel(r)} ${counts[r] ?? 0}`).join(' · '), note: 'Needed to work; the system does not block on it', href: '/temple/staff', action: 'Staff roster' };
 }
 
@@ -187,7 +187,7 @@ export function readinessLine(r: Readiness, milestonesHref: string) {
 }
 
 // Fund collection: the Ministry proposes and a different Ministry officer approves the fund module (src/funds.ts proposeModule/decideModule).
-export function fundsReadiness(state: string, pending: { proposedAt: string } | null, staff: Record<string, number> | null): Readiness {
+export function fundsReadiness(state: string, pending: { proposedAt: string } | null, staff: Record<string, number> | null, eoFinal=false): Readiness {
   const open = state === 'active';
   const milestones: Milestone[] = [
     { id: 'forward', title: 'Propose the fund module for this temple', who: 'Ministry registry operator', roles: ['registry-operator'], block: true,
@@ -195,25 +195,25 @@ export function fundsReadiness(state: string, pending: { proposedAt: string } | 
     { id: 'approve', title: 'Approve the fund module', who: 'Ministry registry approver', roles: ['registry-approver'], block: true, note: 'A different officer from the one who proposed it',
       state: open ? 'done' : pending ? 'waiting' : 'todo', status: open ? 'Active' : pending ? `Waiting since ${day(pending.proposedAt)}` : 'After it is proposed' },
   ];
-  const people = staffMilestone('funds', staff);
+  const people = staffMilestone('funds', staff,eoFinal);
   if (people) milestones.push(people);
   return { module: 'funds', label: 'Donations and hundi', state, open, milestones };
 }
 
 // E-ticketing: the Ministry opens setup (configuring), the temple sets up its catalogue, tariffs and slots, and the Ministry switches it on
 // (src/registry.ts proposeTicketing and decide; the temple's sales are refused until the state is active).
-export function ticketingReadiness(state: string, staff: Record<string, number> | null): Readiness {
+export function ticketingReadiness(state: string, staff: Record<string, number> | null, eoFinal=false): Readiness {
   const open = state === 'active', past = (states: string[]) => open || states.includes(state);
   const milestones: Milestone[] = [
     { id: 'forward', title: 'Open e-ticketing setup for this temple', who: 'Ministry registry operator proposes, Ministry registry approver approves', roles: ['registry-operator', 'registry-approver'],
       block: true, state: past(['configuring', 'awaiting_approval']) ? 'done' : 'todo', status: past(['configuring', 'awaiting_approval']) ? 'Done' : state === 'not_requested' || state === 'requested' ? 'Not opened yet' : `Module ${state}` },
-    { id: 'setup', title: 'Set up darshan and seva, tariffs and slots', who: 'Executive Officer', roles: ['executive-officer'], block: false,
+    { id: 'setup', title: 'Set up darshan and seva, tariffs and slots', who: eoFinal ? 'Ticketing Supervisor' : 'Executive Officer', roles: [eoFinal ? 'ticketing-supervisor' : 'executive-officer'], block: false,
       state: open ? 'done' : state === 'configuring' || state === 'awaiting_approval' ? 'waiting' : 'todo', status: open ? 'Done' : state === 'configuring' ? 'In progress' : state === 'awaiting_approval' ? 'Submitted' : 'After setup is opened',
       href: '/temple/catalogue', action: 'Continue setup' },
     { id: 'approve', title: 'Switch e-ticketing on', who: 'Ministry registry operator proposes, Ministry registry approver approves', roles: ['registry-operator', 'registry-approver'], block: true,
       state: open ? 'done' : state === 'configuring' || state === 'awaiting_approval' ? 'waiting' : 'todo', status: open ? 'Active' : state === 'suspended' || state === 'retired' ? `Module ${state}` : 'After setup' },
   ];
-  const people = staffMilestone('ticketing', staff);
+  const people = staffMilestone('ticketing', staff,eoFinal);
   if (people) milestones.push(people);
   return { module: 'ticketing', label: 'E-ticketing counter and gate', state, open, milestones };
 }

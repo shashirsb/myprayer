@@ -296,3 +296,68 @@ test('roster workflow with jurisdiction-bound assignments and amount-limited ins
   assert.equal((await w.access.roster.approve(await w.signIn('approver-j', 'ga@a'), requestId)).state, 'approved');
   assert.deepEqual(await w.access.endSessions(a, 'worker-j', { reason: 'counter_handover', institution: 'temple-a', station: 'counter-1' }), { ended: true });
 });
+
+test('combined internal duties go straight to a separate EO and retain evidence on retry', async () => {
+  const c = cast();
+  const eo = asg('eo','executive-officer','temple-a',['staff.assignment.approve'],{eoFinal:true,authority:[instrument('staff.assignment.approve')]});
+  c.head.assignments = [eo];
+  c.admin.assignments[0].eoFinal = true;
+  c.admin.assignments.push(...c.sponsor.assignments, {...eo,id:'also-eo'});
+  const w = world([c.admin,c.worker,c.head]);
+  const maker = await w.signIn('admin','aa@a');
+  const input = proposal({contract:undefined});
+  const r = await w.access.roster.propose(maker,input);
+  assert.equal(r.state,'confirmed');
+  assert.equal(w.requests.get(r.requestId)?.verificationSkipped,'ts@a');
+  assert.equal(w.requests.get(r.requestId)?.confirmedBy,undefined);
+  assert.deepEqual(await w.access.roster.propose(maker,input),r);
+  assert.equal(c.worker.assignments.length,0);
+  await assert.rejects(w.access.roster.approve(await w.signIn('admin','also-eo'),r.requestId),{status:403});
+  assert.equal((await w.access.roster.approve(await w.signIn('eo','eo'),r.requestId)).state,'approved');
+  assert.equal(c.worker.assignments.length,1);
+});
+
+test('many verifiers share one request and only one confirmation is committed',async()=>{
+  const c = cast();
+  const peers = Array.from({length:25},(_,i)=>person('peer'+i,{...c.sponsor.assignments[0],id:'seat'+i}));
+  c.admin.assignments.push(...[{revoked:true},{institution:'temple-b'},{validUntil:t0},{jurisdiction:'elsewhere'},{permissions:[]}].map((x,i)=>({...c.sponsor.assignments[0],id:'invalid'+i,...x})));
+  const w = world([c.admin,c.worker,c.approver,...peers]);
+  const r = await w.access.roster.propose(await w.signIn('admin','aa@a'),proposal({contract:undefined}));
+  assert.equal(r.state,'proposed');
+  const sessions = await Promise.all(peers.map((p,i)=>w.signIn(p.id,'seat'+i)));
+  await Promise.all(sessions.map(s=>w.access.roster.confirm(s,r.requestId)));
+  assert.equal(w.requests.get(r.requestId)?.state,'confirmed');
+  assert.equal((await events(w,'roster_confirmed')).length,1);
+});
+
+test('a combined maker without an independent decision maker waits for intervention',async()=>{
+  const c=cast();
+  c.admin.assignments.push(...c.sponsor.assignments);
+  const w=world([c.admin,c.worker,c.head]);
+  const r=await w.access.roster.propose(await w.signIn('admin','aa@a'),proposal({contract:undefined}));
+  assert.equal(r.state,'exception');
+  assert.equal(w.requests.get(r.requestId)?.exceptionOwner,'eo');
+  assert.equal(c.worker.assignments.length,0);
+  assert.equal((await events(w,'roster_proposed'))[0].reason,'verification_skipped_combined_roles');
+});
+
+test('a vendor sponsor cannot bypass local confirmation even with a second seat',async()=>{
+  const c=cast();
+  c.vendor.assignments.push(...c.sponsor.assignments);
+  const w=world([c.vendor,c.worker,c.approver]);
+  const r=await w.access.roster.propose(await w.signIn(c.vendor.id,'vs@a'),proposal());
+  assert.equal(r.state,'proposed');
+  await assert.rejects(w.access.roster.confirm(await w.signIn(c.vendor.id,'ts@a'),r.requestId),{status:403});
+});
+
+test('a scholarship verifier assignment is scoped to the maker and never adds operating permissions',async()=>{
+  const c=cast();
+  const verifier=asg('module','module-supervisor','temple-a',['module.tasks.assign']);
+  c.admin.assignments.push(verifier);
+  const w=world([c.admin,c.worker]);
+  const session=await w.signIn('admin','aa@a');
+  assert.equal((await w.access.activeActor(session)).scholarshipVerifier,'module');
+  await assert.rejects(w.access.authorize(session,'module.tasks.assign',{institution:'temple-a'}),{status:403});
+  verifier.revoked=true;
+  assert.equal((await w.access.activeActor(session)).scholarshipVerifier,undefined);
+});

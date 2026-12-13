@@ -1,0 +1,147 @@
+# Temple approvals and Ministry submissions
+
+The table below is a baseline from PR #47. It covers 109 review stages with temple roles in the workflow guide. The roles in the inventory reflect the previous permission templates. Each record can impose further restrictions. This document does not grant access.
+
+## Staffing and rollout
+
+The EO-final template applies to the Karnataka fixtures and assignments marked `eoFinal`. Existing grants remain unchanged until explicitly migrated. A template alone cannot grant decision authority. Each approval also requires a valid instrument, appropriate scope and an independent person.
+
+The guide labels each action as Maker, Verifier, Approver, Executor or Reconciler. One person can hold several assignments. A person working at another temple cannot use those duties to skip local checks.
+
+- For internal staff invitations, a maker with an active local temple sponsor assignment skips confirmation. The request records the skipped step without inventing a verifier. Vendor requests still need local confirmation.
+- For scholarships, a combined assignment skips verification only if the applicable policy permits it. Required documents, award limits and the budget check still apply.
+- Multiple temple sponsors see the same request. Only one confirmation can move it forward. The EO decides independently. A missing eligible approver puts the request into an exception state.
+- The approval template covers tariff, policy, purchase, lease, refund, adjustment, contract payment, room block, reprint, admission exception, staff assignment and tender award permissions. A workflow with its own votes, evidence checks or Ministry reviews retains those checks.
+
+### Existing local Karnataka data
+
+Run `node dev/migrate-karnataka-responsibilities.ts` inside the dedicated development staff container with the updated source available. The default run checks the existing synthetic accounts without writing. Add `--apply` to update the expected fixture assignments in a transaction and expire their sessions. Custom temple grants stop the migration for review. Credentials and transaction history stay unchanged. Production onboarding and legacy authority instruments require a separate cutover.
+
+## Decision rules
+
+1. The responsible team prepares the request. Keep the initiator’s identity across role switches.
+2. Keep independent counts, inspection results, signatures, votes and certifications with the people who performed them. These checks do not transfer final approval authority.
+3. The Executive Officer (EO) approves, returns or rejects a temple request. Return corrections to the preparer. Never send an approved request to another temple role for a second approval.
+4. Only the EO sends temple proposals, formal responses and evidence to the Ministry. Preserve Ministry decisions, jurisdiction checks and authority limits. Ministry-originated orders remain Ministry records.
+5. If the EO prepared a request that needs independent approval, prevent self-approval. Route to the authorised Ministry decision-maker where provided. Otherwise hold for an authorised resolution. Never fall back to a subordinate.
+6. Return approved work to staff for execution, payment, printing or closeout. Do not treat execution as another approval.
+
+## New local seva or darshan
+
+The Ticketing Supervisor prepares the item and price. The EO reviews both and submits the approved version for Ministry catalogue review. The Ministry decision returns to the EO. Once approved, staff set slots and assign counters. A rate approval alone does not make the offering available for sale.
+
+## Current review inventory and proposed routing
+
+The last column is a design proposal. Validate mixed-purpose steps against their individual actions before changing permissions, especially where one role can witness a count or decide a discrepancy.
+
+| Guide group | Workflow | Step | Current temple roles | Proposed handling |
+| --- | --- | --- | --- | --- |
+| accommodation | Housekeeping | Inspect | accommodation supervisor | Keep independent check. EO owns any final temple approval. |
+| accommodation | Room block | Decision | accommodation supervisor | EO decides. Retain required specialist checks. |
+| accommodation | Room deposit | Review deductions | accommodation supervisor | EO decides. Retain required specialist checks. |
+| accommodation, prasada | Printed slip | Approve a reprint | ticketing supervisor, accommodation supervisor | EO decides. Retain required specialist checks. |
+| accommodation, prasada, hospitality | Rate | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| amenities | Custody handover | Resolve disputes | module supervisor | EO decides. Retain required specialist checks. |
+| amenities | Lost claim token | Verify claim | module supervisor | Keep independent check. EO owns any final temple approval. |
+| amenities | Pilgrim service setup | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| amenities | Pilgrim visit | Review claim | module supervisor | EO decides. Retain required specialist checks. |
+| amenities | Service fees | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| amenities | Unclaimed item | Review disposal | appointed administrator | EO decides. Retain required specialist checks. |
+| assets | Asset disposal | Review | finance approver | EO decides. Retain required specialist checks. |
+| assets | Asset evidence | Review retention | appointed administrator | Keep independent check. EO owns any final temple approval. |
+| assets | Asset transfer | Review | finance approver | EO decides. Retain required specialist checks. |
+| assets | Asset value | Review value | finance approver | EO decides. Retain required specialist checks. |
+| assets | Asset | Verify | asset custodian, asset valuer | Keep independent check. EO owns any final temple approval. |
+| assets | Repair | Sign off | works certifier | EO decides. Retain required specialist checks. |
+| counter | Cash handover | Variance review if needed | finance approver | EO decides. Retain required specialist checks. |
+| counter | Reprint | Decision | ticketing supervisor | EO decides. Retain required specialist checks. |
+| devotee | Receipt template | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| estate | Encroachment | Resolve | appointed administrator | EO decides. Retain required specialist checks. |
+| estate | Lease closure | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| estate | Lease renewal | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| estate | Property auction | Award or cancel | appointed administrator | EO decides. Retain required specialist checks. |
+| estate | Property | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| estate | Rent revision | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| eticketing | Offering settings | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| eticketing, catalogue | Offering | Rate review | appointed administrator | EO decides. Retain required specialist checks. |
+| festivals | Festival announcements | Review | executive officer, module supervisor | EO decides. Retain required specialist checks. |
+| festivals | Festival calendar | Confirm | appointed administrator | EO decides. Retain required specialist checks. |
+| festivals | Festival counter | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| festivals | Festival counter | Void decision | module supervisor | EO decides. Retain required specialist checks. |
+| festivals | Festival review | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| festivals | Festival | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| funds | Count discrepancy | Review or recount | appointed administrator, executive officer, accountant, finance approver | EO decides. Retain required specialist checks. |
+| funds | Donation certificate | Issue or decline | finance approver | EO decides. Retain required specialist checks. |
+| funds | Donation | Review | finance approver | EO decides. Retain required specialist checks. |
+| funds | Endowment | Decide | appointed administrator | EO decides. Retain required specialist checks. |
+| funds | Hundi | Witness | appointed administrator, executive officer, accountant, finance approver | Keep independent check. EO owns any final temple approval. |
+| funds | Receipt correction | Decision | finance approver | EO decides. Retain required specialist checks. |
+| funds | Valuable disposal | Review | finance approver | EO decides. Retain required specialist checks. |
+| funds | Valuables | Verification | auditor, asset custodian, asset valuer | Keep independent check. EO owns any final temple approval. |
+| gate | Admission exception | Resolve held scan if needed | ticketing supervisor | EO decides. Retain required specialist checks. |
+| gate | Admission exception | Review scan | ticketing supervisor | Keep independent check. EO owns any final temple approval. |
+| governance | Committee meeting | Sign | committee chair, appointed administrator, trustee | Keep independent check. EO owns any final temple approval. |
+| governance | Decision | Sign | committee chair, appointed administrator, trustee | Keep independent check. EO owns any final temple approval. |
+| governance | Decision | Vote | committee member, committee chair, trustee | Keep independent check. EO owns any final temple approval. |
+| governance | Inspection findings | Review closure | auditor | Keep independent check. EO owns any final temple approval. |
+| grievances | Lost property | Review claim | helpdesk operator | EO decides. Retain required specialist checks. |
+| grievances | Service recovery | Verify remedy | helpdesk operator | Keep independent check. EO owns any final temple approval. |
+| grievances | Support restriction | Review | helpdesk operator | EO decides. Retain required specialist checks. |
+| heritage | Heritage custody | Authorise | appointed administrator | EO decides. Retain required specialist checks. |
+| heritage | Heritage discrepancy | Decision | finance approver | EO decides. Retain required specialist checks. |
+| heritage | Heritage import | Review | asset custodian, asset valuer | EO decides. Retain required specialist checks. |
+| heritage | Heritage incident | Close | finance approver | EO decides. Retain required specialist checks. |
+| heritage | Heritage inspection | Countersign | appointed administrator | Keep independent check. EO owns any final temple approval. |
+| heritage | Heritage insurance | Decision | finance approver | EO decides. Retain required specialist checks. |
+| hospitality-accounts | Account mapping | Review | finance approver | EO decides. Retain required specialist checks. |
+| hospitality-accounts, hospitality | Hospitality accounts | Resolve exceptions | finance approver | EO decides. Retain required specialist checks. |
+| identity | Access review | Review | auditor, grant approver | EO decides. Retain required specialist checks. |
+| identity | Delegation | Review | grant approver | EO decides. Retain required specialist checks. |
+| identity | Officer succession | Review | grant approver | EO decides. Retain required specialist checks. |
+| institutions | Affiliate listing | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| institutions | Animal register | Verify | appointed administrator | Keep independent check. EO owns any final temple approval. |
+| institutions | Course certificate | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| institutions | Hall setup | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| institutions | Public card | Publish | appointed administrator, executive officer | EO decides. Retain required specialist checks. |
+| institutions | Publication media | Review rights | appointed administrator | Keep independent check. EO owns any final temple approval. |
+| institutions | Publication | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| institutions | Scholarship scheme | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| institutions | Scholarship | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| policies | Temple policy | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| refunds | Bank settlement | Confirm | accountant, finance approver | EO decides. Retain required specialist checks. |
+| refunds | Refund | Decision | finance approver | EO decides. Retain required specialist checks. |
+| rituals | Priest qualification | Verify | grant approver | Keep independent check. EO owns any final temple approval. |
+| rituals | Ritual statement | Decision | finance approver | EO decides. Retain required specialist checks. |
+| rituals | Service closure | Confirm | appointed administrator | EO decides. Retain required specialist checks. |
+| sanitation | Cleaning contract | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| sanitation | Cleaning invoice | Decision | finance approver | EO decides. Retain required specialist checks. |
+| sanitation | Cleaning round | Inspect | module supervisor, accommodation supervisor | Keep independent check. EO owns any final temple approval. |
+| sanitation | Cleaning setup | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| staffing | Budget | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| staffing | Payroll exception | Resolve exception | appointed administrator | EO decides. Retain required specialist checks. |
+| staffing | Payroll | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| stores | Invoice | Review | finance approver | EO decides. Retain required specialist checks. |
+| stores | Purchase | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| stores | Purchase | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| stores | Stock count | Review | appointed administrator | EO decides. Retain required specialist checks. |
+| stores | Stock quality | Quality check | kitchen lead | Keep independent check. EO owns any final temple approval. |
+| stores | Supplies | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| stores | Vendor register | Verify | appointed administrator | Keep independent check. EO owns any final temple approval. |
+| tenders | Bid evaluation | Finalise | evaluation panel member | Keep independent check. EO owns any final temple approval. |
+| tenders | Concession | Award | procurement sanctioner | EO decides. Retain required specialist checks. |
+| tenders | Contract | Close | works certifier | EO decides. Retain required specialist checks. |
+| tenders | Contract | Execute | procurement sanctioner | EO decides. Retain required specialist checks. |
+| tenders | Defect repair | Verify | works certifier | Keep independent check. EO owns any final temple approval. |
+| tenders | Maintenance bill | Decision | finance approver | EO decides. Retain required specialist checks. |
+| tenders | Maintenance bill | Verify | works certifier | Keep independent check. EO owns any final temple approval. |
+| tenders | Maintenance rework | Accept | works certifier | EO decides. Retain required specialist checks. |
+| tenders | Rate contract | Execute | procurement sanctioner | EO decides. Retain required specialist checks. |
+| tenders | Tender challenge | Decision | procurement sanctioner | EO decides. Retain required specialist checks. |
+| tenders | Tender | Award | procurement sanctioner | EO decides. Retain required specialist checks. |
+| tenders | Tender | Sanction | appointed administrator | EO decides. Retain required specialist checks. |
+| tenders | Vendor onboarding | Decision | appointed administrator | EO decides. Retain required specialist checks. |
+| tenders | Works amendment | Review | procurement sanctioner | EO decides. Retain required specialist checks. |
+| tenders | Works bill | Decision | finance approver | EO decides. Retain required specialist checks. |
+| tenders | Works measurement | Check | works certifier | Keep independent check. EO owns any final temple approval. |
+| tenders | Works milestone | Certify | works certifier | Keep independent check. EO owns any final temple approval. |
+| users, identity | Staff access | Decision | grant approver | EO decides. Retain required specialist checks. |

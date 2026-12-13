@@ -83,7 +83,7 @@ import { sanitationPolicy } from './sanitation-policy.ts';
 import { governancePolicy } from './governance-policy.ts';
 import { assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder } from './roles.ts';
 import { topics, guideExtras } from '../assets/staff/guides.js';
-import { guideActions, relatedActions } from './guide-actions.ts';
+
 import { describeRoles, reviewStages, type MenuRoles } from './guide-roles.ts';
 import { staffingPermissions } from './staffing.ts';
 import { governanceMinistryPage, governanceTemplePage, staffingTemplePage } from './governance-pages.ts';
@@ -361,12 +361,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   }
   // The same sidebar rules as the real workspace, evaluated once per server
   // for full role templates. No accounts, sessions or temple data are cached.
-  let guideMenus: Promise<MenuRoles> | undefined;
-  async function menuRoles() {
+  const guideMenus: Partial<Record<string,Promise<MenuRoles>>> = {};
+  async function menuRoles(eoFinal = false) {
     const menus: MenuRoles = new Map();
     for (const role of allRoles()) {
       const workspace = assignmentWorkspace(role);
-      const seat = { role, workspace, permissions: [...roleTemplate(role)], id: '', institution: '',
+      const seat = { role, workspace, permissions: [...roleTemplate(role,eoFinal)], id: '', institution: '',
         jurisdiction: undefined, station: undefined, shift: undefined, caseId: undefined,
         workOrderId: needsWorkOrder(role) ? 'assigned' : undefined };
       const nav = workspace === 'ministry' ? ministryMenu(seat).nav
@@ -532,15 +532,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const out = new Map<string, Readiness>();
     if (!modules.length) return out;
     try {
+      const eoFinal = (await access.profile(session)).active?.eoFinal;
       const staff = await access.roleCounts(session).catch(() => null);
       const registryModules = modules.filter(m => m !== 'funds' && m !== 'ticketing');
       if (hospitality && registryModules.length) for (const r of await hospitality.moduleCatalogue.readiness(session, registryModules, staff)) out.set(r.module, r);
       if (funds && modules.includes('funds')) {
         const [m, pending] = await Promise.all([funds.donations.module(institution), funds.donations.pendingModuleChange(institution)]);
-        out.set('funds', fundsReadiness(m.state, pending, staff));
+        out.set('funds', fundsReadiness(m.state, pending, staff,eoFinal));
       }
       const temple = registry && modules.includes('ticketing') ? await registry.settings(institution).catch(() => null) : null;
-      if (temple) out.set('ticketing', ticketingReadiness(legacyStates[temple.ticketing.state] ?? temple.ticketing.state, staff));
+      if (temple) out.set('ticketing', ticketingReadiness(legacyStates[temple.ticketing.state] ?? temple.ticketing.state, staff,eoFinal));
     } catch { /* the page renders without its milestone frame */ }
     if (includeContact && hospitality && [...out.values()].some(r => r.milestones.some(m => m.state !== 'done'))) {
       const contact = await hospitality.staffing.myReportingContact(session).catch(() => undefined) ??
@@ -580,7 +581,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (!active || req.headers['x-work-scope'] !== workScope(session,active.id)) throw new AccessError(409,'assignment_changed');
         const query = new URLSearchParams(req.url?.split('?')[1]);
         const group = query.get('group') ?? '';
-        const menus = await (guideMenus ??= menuRoles());
+        const menus = await (guideMenus[active.eoFinal ? 'eo' : 'legacy'] ??= menuRoles(active.eoFinal));
         if (query.has('reviews')) {
           if (!Object.hasOwn(topics, group)) return respond(res,404,{error:'guide_not_found'});
           const temple = active.workspace === 'temple' ? await templeFor(session) : null;
@@ -605,9 +606,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const temple = active.workspace==='temple' ? await templeFor(session) : null;
           const nav = temple ? templeNav(temple.visible) : ministryMenu(active).nav;
           if (nav.some(g=>g.id===group)) {
-            const actions = [...guideActions[workflow],...(relatedActions[workflow] ?? [])];
-            const owners = await access.reviewContacts(session,active.id,data.steps.map((step,i)=>({
-              roles:step.allRoles ? [] : step.roles, permissions:actions[i].anyOf,
+            const owners = await access.reviewContacts(session,active.id,data.steps.map(step=>({
+              roles:step.allRoles ? [] : step.roles, permissions:step.permissions,
             })),temple?.templeScope);
             if ((await access.profile(session)).active?.id!==active.id) throw new AccessError(409,'assignment_changed');
             const officer = workflow==='Offering' ? owners[3]?.find(r=>r.role==='executive-officer')?.contacts : undefined;
@@ -1002,14 +1002,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const item = itemId ? entries[0] : undefined;
           let team;
           if (item && offerings) {
-            const [officer, ministry] = await access.reviewContacts(session,active.id,[
+            const [officer, ministry, supervisor] = await access.reviewContacts(session,active.id,[
               {roles:['executive-officer'],permissions:['catalogue.offering.submit']},
               {roles:['catalogue-reviewer'],permissions:['catalogue.offering.review'],
                 initiator:item.review?.status==='submitted' ? item.review.history.findLast(entry=>entry.action==='submit')?.by : undefined},
+              {roles:['ticketing-supervisor'],permissions:['ticket.slot.configure']},
             ],t.templeScope);
             const list = slots && registry && active.permissions.includes('tariff.read') ?
               await quietly(()=>slots.slotsFor(session,item.id)) : null;
-            team = {officer:officer[0].contacts,ministry:ministry[0].contacts,openSlots:list?.slots.filter(s=>s.status==='open').length};
+            team = {eoFinal:active.eoFinal,supervisor:supervisor[0].contacts,officer:officer[0].contacts,ministry:ministry[0].contacts,openSlots:list?.slots.filter(s=>s.status==='open').length};
           }
           const extras = offerings ? {
             team,

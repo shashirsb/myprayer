@@ -177,7 +177,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
         arrivals: live.filter(b => b.checkIn === date), inHouse: bookings.filter(b => b.status === 'checked_in'), departures: live.filter(b => b.checkOut === date && b.status !== 'checked_out'),
         recent: bookings.sort((a, b) => b.bookedAt.localeCompare(a.bookedAt)).slice(0, 25), personId: op.actor.personId,
         can: { configure: can(op, P.configure, place), book: can(op, P.booking.write, place), checkIn: can(op, P.booking.checkIn, place), checkOut: can(op, P.booking.checkOut, place),
-          proposeRate: can(op, P.rates.propose, place), decideRate: can(op, P.rates.approve, place, readAs(op)), approveBlock: can(op, P.booking.blockApprove, place, readAs(op)),
+          proposeRate: can(op, op.actor.assignment?.eoFinal ? 'hospitality.rate.propose' : P.rates.propose, place), decideRate: can(op, P.rates.approve, place, readAs(op)), approveBlock: can(op, P.booking.blockApprove, place, readAs(op)),
           guestDetails: P.booking.read.some(p => can(op, p, place)) } };
     },
     // Price of a stay before booking (nightly approved rates; a paid night without an approved rate cannot be sold).

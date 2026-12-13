@@ -16,7 +16,7 @@ export const storesPolicy = {
   permissions: {
     raise: 'purchase.request.raise', approve: 'purchase.request.approve', receive: 'stores.receipt.record', issue: 'stores.issue.record',
     // Temple-side readers of the stores page and lineage (approval powers are checked as "could decide someone else's request").
-    read: ['purchase.request.raise', 'purchase.request.approve', 'stores.receipt.record', 'stores.issue.record', 'meal.stock.record', 'temple.operations.read', 'audit.read'],
+    read: ['finance.review', 'procurement.review', 'purchase.request.raise', 'purchase.request.approve', 'stores.receipt.record', 'stores.issue.record', 'meal.stock.record', 'temple.operations.read', 'audit.read'],
     // Ministry readers: aggregates and lineage only for temples inside the assignment's state and (when set) jurisdiction.
     ministry: ['oversight.state.read', 'oversight.jurisdiction.read', 'finance.oversight.read'],
   },

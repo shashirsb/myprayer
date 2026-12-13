@@ -54,7 +54,7 @@ export type InstScheme = InstBase & { code: string; name: string; description: s
 export type InstDisbursement = { id: string; number: string; amountMinor: number; mode: string; payee: string; reference: string; by: string; at: string; simulated: true };
 export type InstApplication = InstBase & { schemeId: string; schemeCode: string; schemeNumber: string; applicant: { name: string; dob: string; guardianName?: string; guardianPhone?: string }; applicantKey: string;
   school: string; className: string; incomeMinor: number; docs: { type: string; ref: string }[]; year: string;
-  status: 'received' | 'verified' | 'rejected' | 'awarded' | 'declined'; recordedBy: string; recordedAt: string;
+  verificationSkipped?: string; status: 'received' | 'awaiting_approval' | 'verified' | 'rejected' | 'awarded' | 'declined'; recordedBy: string; recordedAt: string;
   verification?: { by: string; at: string; outcome: 'verified' | 'rejected'; note: string };
   award?: { amountMinor: number; payee: string; by: string; at: string; authorityReference?: string; note: string };
   disbursedMinor: number; disbursements: InstDisbursement[]; erasedAt?: string; consentKey?: string };

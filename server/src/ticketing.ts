@@ -260,7 +260,7 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       const written = await persist(audit, () => store.propose(tariff, audit, item.kind));
       if (written === 'closed') return closed(op, item, item.kind, itemId);
       if (written === 'conflict') return refuse(op, 'effective_date_already_proposed', 409, tariff, itemId);
-      return { id: tariff.id, itemId: tariff.itemId };
+      return { id: tariff.id, itemId: tariff.itemId, ...(op.actor.assignment?.eoFinal ? {approverRole:'executive-officer'} : {}) };
     },
 
     async approve(session: string, body: Record<string, unknown>) {

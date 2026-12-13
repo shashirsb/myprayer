@@ -125,8 +125,8 @@ try {
                   (!x.jurisdiction || x.jurisdiction===a.jurisdiction)),a.id+' '+contact.login);
               }
               if (id==='eticketing' && a.role==='executive-officer' && stage.label==='Rate review') {
-                assert.equal(stage.reviewers[0].role,'appointed-administrator');
-                assert.equal(stage.reviewers[0].contacts[0]?.login,local.find(u=>u.assignments.some(x=>x.role==='appointed-administrator')).staffLogin);
+                assert.equal(stage.reviewers[0].role,'executive-officer');
+                assert.equal(stage.reviewers[0].contacts[0]?.login,local.find(u=>u.assignments.some(x=>x.role==='executive-officer')).staffLogin);
               }
             }
             for (const workflow of guideChoices(id,root==='/ministry',[])) {

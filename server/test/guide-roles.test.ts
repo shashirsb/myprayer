@@ -10,7 +10,7 @@ const { choices } = await load('how');
 const { topics } = await load('guides');
 
 test('every guide choice and every named stage has a role mapping backed by the catalogue', () => {
-  const permissions = new Set(allRoles().flatMap(roleTemplate));
+  const permissions = new Set(allRoles().flatMap(role=>roleTemplate(role)));
   for (const group of Object.keys(topics)) for (const ministry of [false,true]) {
     for (const name of choices(group,ministry,[])) assert.ok(guideActions[name]?.length,name);
   }
@@ -69,4 +69,29 @@ test('approval shortcuts ignore policy explanations, empty queues and pending pa
   const {waitingForReview}=await load('journeys');
   for (const text of ['No pending approvals','0 awaiting approval','Payment pending','Demo defaults awaiting departmental confirmation','Approved']) assert.equal(waitingForReview(text),false,text);
   for (const text of ['Awaiting a decision','Pending','Awaiting Ministry approval','Submitted for review']) assert.equal(waitingForReview(text),true,text);
+});
+
+test('EO-final guides resolve every workflow, separate the five duties and preserve Ministry decisions',()=>{
+  const menus=new Map([['group',allRoles()]]);
+  const active={eoFinal:true,role:'executive-officer',permissions:[...roleTemplate('executive-officer',true)]};
+  const duties=new Set<string>();
+  for (const name of Object.keys(guideActions)) {
+    const guide=describeRoles('group',name,menus,active)!;
+    for (const step of guide.steps) {
+      duties.add(step.responsibility);
+      assert.ok(step.roles.length || step.allRoles,name+' '+step.label);
+    }
+  }
+  assert.deepEqual([...duties].sort(),['Approver','Executor','Maker','Reconciler','Verifier']);
+  const offering=describeRoles('group','Offering',menus,active)!;
+  assert.deepEqual(offering.steps.map(s=>s.roles), [
+    ['ticketing-supervisor'],['ticketing-supervisor'],['executive-officer'],
+    ['executive-officer'],['catalogue-reviewer'],['ticketing-supervisor'],
+  ]);
+  assert.deepEqual(describeRoles('group','Rate',menus,active)!.steps.map(s=>s.roles),[['module-supervisor'],['executive-officer']]);
+  for (const permission of ['tariff.approve','policy.approve','purchase.request.approve','estate.lease.approve',
+    'refund.approve','adjustment.approve','contract.payment.approve','room.block.approve','ticket.reprint.approve',
+    'admission.exception.approve','staff.assignment.approve','tender.award']) {
+    assert.deepEqual(allRoles().filter(role=>roleTemplate(role,true).includes(permission)),['executive-officer'],permission);
+  }
 });

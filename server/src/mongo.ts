@@ -63,10 +63,22 @@ export async function mongoStore(db: Db): Promise<Store> {
       catch (error) { if (error instanceof MongoServerError && error.code === 11000) { const existing = await requests.findOne({ key: request.key }); if (existing) return existing; } throw error; }
     },
     request: id => requests.findOne({ id }),
+    async approveAndGrant(request, granted, actor) {
+      // A competing rejection must never leave a usable assignment behind.
+      return db.client.withSession(session => session.withTransaction(async () => {
+        const moved = await requests.findOneAndUpdate({id:request.id,state:{$in:['confirmed','exception']}},
+          {$set:{state:'approved',approvedBy:actor,assignmentId:granted.id}}, {session,returnDocument:'after'});
+        if (!moved) return null;
+        const result = await accounts.updateOne({id:request.subjectAccountId,personId:request.subjectPersonId,enabled:true,
+          'assignments.id':{$ne:granted.id}}, {$push:{assignments:granted}}, {session});
+        if (!result.modifiedCount) throw Error('Roster target changed');
+        return moved;
+      }));
+    },
     async moveRequest(id, from, patch) { return requests.findOneAndUpdate({ id, state: { $in: from } }, { $set: patch }, { returnDocument: 'after' }); },
-    holders: (permission, _now) => accounts.find({ enabled: true, 'assignments.permissions': permission }).limit(500).toArray(),
+    holders: (permission, _now) => accounts.find({ enabled: true, 'assignments.permissions': permission }).toArray(),
     requestsAt: institution => requests.find({ institution }).sort({ createdAt: -1 }).limit(200).toArray(),
-    staffAt: institution => accounts.find({ 'assignments.institution': institution }).limit(500).toArray(),
+    staffAt: institution => accounts.find({ 'assignments.institution': institution }).toArray(),
     async revokeAssignment(accountId, assignmentId) {
       return (await accounts.updateOne({ id: accountId }, { $set: { 'assignments.$[a].revoked': true } }, { arrayFilters: [{ 'a.id': assignmentId }] })).modifiedCount === 1;
     },
