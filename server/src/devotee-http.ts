@@ -152,7 +152,7 @@ export async function devoteeTemplePage(h: HospitalityServices, session: string,
   if (b === 'guest-documents' && c) { const v = await h.guestDocuments.board(session, c); return v.documents.length ? guestDocPage(name, v.documents[0], v.can.view, query.get('grant')) : null; }
   if (b === 'stay-desk' && !c) return stayDeskPage(name, await h.stayOperations.deskBoard(session));
   if (b === 'meal-demand' && !c) return mealDemandPage(name, await h.stayOperations.mealBoard(session, { day: query.get('day') }));
-  if (b === 'waitlist' && !c) return waitlistPage(name, await h.ticketWaitlist.board(session), await h.publicTickets.staffSlots(session));
+  if (b === 'waitlist' && !c) return waitlistPage(name, await h.ticketWaitlist.board(session), await h.publicTickets.staffSlots(session, true));
   if (b === 'queue' && !c) return queuePage(name, await h.queueTokens.board(session, { area: query.get('area') }));
   if (b === 'templates' && !c) return templatesPage(name, await h.receiptTemplates.templeView(session));
   if (b === 'templates' && c && /^[0-9a-f-]{36}$/.test(c)) return templatePage(name, await h.receiptTemplates.preview(session, c), await h.receiptTemplates.templeView(session));

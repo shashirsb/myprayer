@@ -1529,11 +1529,19 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .app form:not(.inline-form) label :is(input:not([type=radio],[type=checkbox],[type=hidden]),select,textarea) {
   inline-size: 100%;
 }
-.app form.filters > label, .app form.inline-form:has(> label ~ label) > label {
+.app form.filters > label, .app td form.inline-form:has(> label ~ label) > label {
   flex: 1 1 12rem;
   min-inline-size: 0;
 }
-.app form.inline-form:has(> label ~ label) { align-items: flex-end; }
+.app form.inline-form:has(> label ~ label) { align-items: flex-end; gap: 1rem; }
+.app form.inline-form:has(> label ~ label) > label {
+  flex: 1 1 max(15rem,29%);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.app form.inline-form:has(> label ~ label) > label:has(textarea,input[type=file],select[name=slot]) { flex-basis: 100%; }
+.app form.filters:has(> label:only-of-type) { display:flex; flex-wrap:wrap; align-items:flex-end; }
+.app form.filters:has(> label:only-of-type) > label { flex:0 1 15rem; }
 .app form > .form-footer { flex: 1 0 100%; }
 .app form .staff-rows { flex: 1 0 100%; box-sizing: border-box; max-inline-size: 100%; }
 .app form .staff-row label:has(input[type=checkbox]) { display: flex; align-items: center; min-height: 44px; }

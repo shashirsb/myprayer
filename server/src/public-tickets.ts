@@ -381,10 +381,15 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
       return book(temple, body, op);
     },
     // The temple's online and assisted bookings (masked contact), with each slot's online share in use. Ticketing staff and the EO.
-    async staffSlots(session: string) {
+    async staffSlots(session: string, waitlist = false) {
+      const unavailable = (message: string, next?: 'counter' | 'tickets' | 'waitlist') => ({ message, next, slots: [] });
       const op = await dc.operation(session, 'ticketing.online.read');
-      const { temple } = await dc.ownTemple(op, ['ticket.lookup', 'slot.configure', 'tariff.read']);
-      if (!options.tickets) return [];
+      const { temple, place } = await dc.ownTemple(op, ['ticket.lookup', 'slot.configure', 'tariff.read']);
+      if (!dc.can(op, 'ticket.issue', place)) return unavailable('Ask a cashier assigned to this temple to help the visitor. Your current role can view records only.');
+      if (!options.tickets) return unavailable('Ask the temple administrator to enable ticketing.');
+      const s = await dc.templeSettings(temple.id);
+      if (options.production && !s.productionReady) return unavailable('Ask the temple administrator to check approval of the visitor booking rules.');
+      if (waitlist && !s.settings.waitlistEnabled) return unavailable('This temple does not offer a waitlist.', 'tickets');
       const now = op.at, t = link();
       const result = [];
       for (const item of await t.items.list({ institution: temple.id, jurisdiction: temple.jurisdiction })) {
@@ -392,11 +397,20 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
         if (!slots.length) continue;
         const [tariffs, definition] = await Promise.all([t.items.revisions(item), item.definitionId ? t.definition(item.definitionId) : Promise.resolve(null)]);
         for (const slot of slots) {
-          if (offeringEligibility({ tenant: item.institution, temple, item, tariffs, definition, now, on: slot.date }).eligible)
-            result.push({ id: slot.id, label: slot.date + ' · ' + slot.start + '–' + slot.end + ' IST · ' + item.name });
+          if (!offeringEligibility({ tenant: item.institution, temple, item, tariffs, definition, now, on: slot.date }).eligible) continue;
+          // Assisted sales draw from the whole slot. Waitlisting follows the online allocation.
+          const free = waitlist ? await onlineFree(slot, now.toISOString()) : await remainingOf(slot, now.toISOString());
+          result.push({ id: slot.id, free, label: slot.date + ' · ' + slot.start + '–' + slot.end + ' IST · ' + item.name + ' · ' + free + (waitlist ? ' available online' : ' available') });
         }
       }
-      return result.sort((a,b) => a.label.localeCompare(b.label));
+      if (!result.length) return unavailable('No upcoming visits are open. Ask the ticketing supervisor to check the service and open a future slot. For a visit already in progress, check the counter.', 'counter');
+      const slots = result.filter(slot => waitlist ? slot.free < s.settings.maxPerBooking : slot.free > 0);
+      if (!slots.length) {
+        if (waitlist) return unavailable('Places are available for all upcoming visits.', 'tickets');
+        if (s.settings.waitlistEnabled) return unavailable('All upcoming visits are full. You can add the visitor to the waitlist.', 'waitlist');
+        return unavailable('All upcoming visits are full. Ask the ticketing supervisor about another slot.');
+      }
+      return { slots: slots.sort((a,b) => a.label.localeCompare(b.label)), message: '', next: undefined };
     },
     async board(session: string, query: { day?: string | null } = {}) {
       const op = await dc.operation(session, 'ticketing.online.read');

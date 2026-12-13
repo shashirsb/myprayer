@@ -52,13 +52,21 @@ export function devoteeHubPage(templeName: string, code: string | null = null) {
 
 type Board = Awaited<ReturnType<PublicTickets['board']>>;
 type SlotChoice = { id: string; label: string };
+type VisitOptions = Awaited<ReturnType<PublicTickets['staffSlots']>>;
+function visitNotice({ message, next }: VisitOptions) {
+  const links = {
+    counter: '<a href="/temple/counter">Go to Counter</a>',
+    tickets: '<a href="/temple/devotee/tickets">Open assisted bookings</a>',
+    waitlist: '<a href="/temple/devotee/waitlist">Open waitlist</a>',
+  };
+  return '<p class="notice" role="status">' + e(message) + (next ? ' ' + links[next] : '') + '</p>';
+}
 function chooseSlot(slots: SlotChoice[]) {
   return '<label>Visit date, time and service <select name="slot" required><option value="">Choose a visit</option>' +
-    slots.map(s => `<option value="${e(s.id)}">${e(s.label)}</option>`).join('') + '</select></label>' +
-    (slots.length ? '' : '<p>No upcoming visits available. Ask the ticketing supervisor to check published services and open slots.</p>');
+    slots.map(s => `<option value="${e(s.id)}">${e(s.label)}</option>`).join('') + '</select></label>';
 }
 
-export function onlineBookingsPage(templeName: string, v: Board, slots: SlotChoice[] = []) {
+export function onlineBookingsPage(templeName: string, v: Board, visits: VisitOptions) {
   const rows = v.bookings.map(b => [`<span data-booking="${e(b.id)}">${e(b.number)}</span><br><span class="muted">${e(b.channel)}</span>`, `${e(b.offering)}<br><span class="muted">${e(b.date)} ${e(b.start)}</span>`,
     `${b.quantity}${b.free.length ? '<br><span class="muted">free: ' + e(b.free.map(f => f.category + '×' + f.count).join(', ')) + '</span>' : ''}${b.group ? '<br>' + chip('group of ' + b.group.size) : ''}`,
     money(b.amountMinor), `<span data-status="${e(b.status)}">${chip(b.status.replace(/_/g, ' '), tone[b.status] ?? 'neutral')}</span>${b.receiptNumber ? '<br>' + e(b.receiptNumber) : ''}`,
@@ -67,12 +75,12 @@ export function onlineBookingsPage(templeName: string, v: Board, slots: SlotChoi
     rows: v.shares.map(s => [e(s.date + ' ' + s.start), String(s.capacity), `<span data-online="${s.online}">${s.online}</span>`, String(s.limit)]), empty: 'No online bookings yet.' });
   const list = table({ caption: 'Online and assisted bookings', attrs: 'data-online-bookings', head: ['Booking', 'Offering and slot', 'Places', 'Amount', 'Status', 'Mobile', 'Assistance', 'By'],
     numeric: [2, 3], rows, empty: 'No online or assisted bookings.' });
-  const assisted = '<h3>Assisted booking</h3><p class="hint">Book on behalf of a devotee who needs help. Paid places are paid at this counter; free entitlement places are issued at once.</p>' +
-    staffForm('assisted-book', '/v1/ticketing/assisted/book', key('assist') + chooseSlot(slots) +
+  const assisted = '<h3>Assisted booking</h3>' + (visits.message ? visitNotice(visits) : '<p class="hint">Book on behalf of a devotee who needs help. Paid places are paid at this counter; free entitlement places are issued at once.</p>' +
+    staffForm('assisted-book', '/v1/ticketing/assisted/book', key('assist') + chooseSlot(visits.slots) +
       input('Paid places', 'paid', 'type="number" min="0" max="30" value="1"') +
       v.settings.freeCategories.map(c => input('Free: ' + (entitlementLabels.find(([k]) => k === c)?.[1] ?? c), 'free.' + c, 'type="number" min="0" max="10" value="0"')).join('') +
       input('Devotee mobile', 'phone', 'required inputmode="numeric" pattern="[6-9][0-9]{9}"') +
-      `<fieldset><legend>Assistance needed</legend>${assistanceLabels.filter(([k]) => v.settings.assistedNeeds.includes(k)).map(([k, l]) => `<label><input type="checkbox" name="assistance[]" value="${e(k)}"> ${e(l)}</label>`).join('')}</fieldset>`, 'Book for devotee');
+      `<fieldset><legend>Assistance needed</legend>${assistanceLabels.filter(([k]) => v.settings.assistedNeeds.includes(k)).map(([k, l]) => `<label><input type="checkbox" name="assistance[]" value="${e(k)}"> ${e(l)}</label>`).join('')}</fieldset>`, 'Book for devotee'));
   return panel({ id: 'page-title', title: 'Online and assisted bookings', subtitle: templeName, close: '/temple/devotee',
     body: ruleNote(v.sources, ['DS-1', 'DS-2', 'DS-5']) + `<form class="filters" method="get"><label>Day <input type="date" name="day"></label><button type="submit">Show</button></form>` + shares + list + assisted });
 }
@@ -126,15 +134,16 @@ export function closuresPage(templeName: string, v: ClosureView) {
 }
 
 type WaitBoard = Awaited<ReturnType<TicketWaitlistService['board']>>;
-export function waitlistPage(templeName: string, v: WaitBoard, slots: SlotChoice[] = []) {
+export function waitlistPage(templeName: string, v: WaitBoard, visits: VisitOptions) {
   const list = table({ caption: 'Waitlist entries', attrs: 'data-waitlist', head: ['Entry', 'Offering and slot', 'Places', 'Status', 'Mobile', 'By'], numeric: [2],
     rows: v.entries.map(w => [e(w.number) + (w.assisted ? '<br>' + chip('assisted', 'neutral') : ''), `${e(w.offering)}<br><span class="muted">${e(w.date)} ${e(w.start)}</span>`, String(w.quantity),
       `<span data-waitlist-status="${e(w.number)}:${e(w.status)}">${chip(w.status, w.status === 'offered' ? 'warn' : w.status === 'booked' ? 'ok' : 'neutral')}</span>${w.offerExpiresAt ? '<br><span class="muted">offer ends ' + e(w.offerExpiresAt.slice(11, 16)) + ' UTC</span>' : ''}`,
       e(w.contact), e(w.createdBy)]), empty: 'Nobody is waiting.' });
-  const add = '<h3>Add a devotee who needs assistance</h3><p class="hint">Assisted entries are offered places first while rule DS-5 says so.</p>' +
-    staffForm('waitlist-assisted', '/v1/ticketing/waitlist/assisted', key('wla') + chooseSlot(slots) +
+  const add = '<h3>Add a devotee who needs assistance</h3>' + (visits.message ? visitNotice(visits)
+    : '<p class="hint">Use the waitlist when the visitor needs more places than are available. If the group fits, book directly in Online and assisted bookings.</p>' +
+    staffForm('waitlist-assisted', '/v1/ticketing/waitlist/assisted', key('wla') + chooseSlot(visits.slots) +
       input('Places', 'quantity', 'type="number" min="1" max="30" value="1" required') + input('Devotee mobile', 'phone', 'required inputmode="numeric" pattern="[6-9][0-9]{9}"') +
-      `<fieldset><legend>Assistance needed</legend>${assistanceLabels.map(([k, l]) => `<label><input type="checkbox" name="assistance[]" value="${e(k)}"> ${e(l)}</label>`).join('')}</fieldset>`, 'Add to waitlist');
+      `<fieldset><legend>Assistance needed</legend>${assistanceLabels.map(([k, l]) => `<label><input type="checkbox" name="assistance[]" value="${e(k)}"> ${e(l)}</label>`).join('')}</fieldset>`, 'Add to waitlist'));
   return panel({ id: 'page-title', title: 'Waitlist', subtitle: templeName, close: '/temple/devotee', body: list + add });
 }
 
