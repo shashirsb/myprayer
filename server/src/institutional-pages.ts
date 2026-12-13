@@ -253,8 +253,8 @@ function scholarshipsPage(v: SV, name: string) {
   const apps = v.applications.map(a => [`${link(instUrl('application', a.id), a.number, `data-application="${e(a.number)}"`)}<br><small>${e(a.applicant.name)} · ${e(a.className)}</small>`, e(a.schemeCode), `<span data-application-status="${e(a.number)}:${a.status}">${statusChip(a.status)}</span>`,
     a.award ? rs(a.award.amountMinor) : '—', rs(a.disbursedMinor)]);
   return drawer({ id: 'page-title', title: 'Scholarships', subtitle: name, close: institutionsUrl, back: institutionsUrl, backLabel: 'Institutions', actions: v.can.propose ? button(instUrl('new-scheme'), 'Propose a scheme', 'data-new-scheme') : '',
-    body: banner('scholarships', v.moduleState) + '<p class="note">A scheme is approved by an administrator whose authority covers its budget. Applications are verified by someone other than the recorder and awarded by a third person; disbursements are simulated (no live payment rail).</p>'
-      + section('Schemes', table({ caption: 'Schemes', head: ['Scheme', 'Window', 'Budget', 'Committed', 'Disbursed', 'Received · verified · awarded', 'Status'], numeric: [2, 3, 4], attrs: 'data-schemes', rows: schemes, empty: 'No schemes yet.' }))
+    body: banner('scholarships', v.moduleState) + '<p class="note">A scheme is approved by an administrator whose authority covers its budget. Applications need separate verification unless the policy allows the maker to hold both duties. An independent approver decides the award and disbursements are simulated (no live payment rail).</p>'
+      + section('Schemes', table({ caption: 'Schemes', head: ['Scheme', 'Window', 'Budget', 'Committed', 'Disbursed', 'Received · awaiting decision · awarded', 'Status'], numeric: [2, 3, 4], attrs: 'data-schemes', rows: schemes, empty: 'No schemes yet.' }))
       + section('Applications', table({ caption: 'Applications', head: ['Application', 'Scheme', 'Status', 'Awarded', 'Disbursed'], numeric: [3, 4], attrs: 'data-applications', rows: apps, empty: 'No applications yet.' })) });
 }
 function newSchemeDrawer(v: SV) {
@@ -283,7 +283,7 @@ function applicationDrawer(v: AppV) {
   const a = v.application, c = v.can, x = v.scheme;
   const verify = c.verify ? form('/v1/institutional/applications/verify', 'application-verify', hidden('application', a.id) + select('outcome', 'Documents', [['verified', 'Verified'], ['rejected', 'Rejected']]) + input('note', 'Note', 'minlength="5" maxlength="250" required'), 'Record verification')
     : a.status === 'received' ? '<p data-verify-awaiting>A different person verifies the documents.</p>' : '';
-  const award = a.status === 'verified' ? (c.award ? form('/v1/institutional/applications/award', 'application-award', hidden('application', a.id) + input('amount', `Award (₹, up to ${rs(Math.min(x.maxAwardMinor, v.remainingMinor))})`, 'required inputmode="decimal"')
+  const award = a.status === 'verified' || a.status === 'awaiting_approval' ? (c.award ? form('/v1/institutional/applications/award', 'application-award', hidden('application', a.id) + input('amount', `Award (₹, up to ${rs(Math.min(x.maxAwardMinor, v.remainingMinor))})`, 'required inputmode="decimal"')
     + select('payee', 'Pay to', pairs(payeeLabels)) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Award')
     + form('/v1/institutional/applications/award', 'application-decline', hidden('application', a.id) + hidden('decision', 'decline') + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Decline', true)
     : `<p data-award-awaiting>${c.awardHeld ? 'You recorded or verified this, or your authority does not cover the amount; another administrator awards it.' : 'Awaiting an administrator.'}</p>`) : '';
@@ -292,7 +292,7 @@ function applicationDrawer(v: AppV) {
   return sideDrawer('application-title', a.number, `${a.schemeNumber} · ${a.className}`, instUrl('scheme', a.schemeId), `<dl><dt>Status</dt><dd data-application-state="${a.status}">${statusChip(a.status)}</dd><dt>Applicant</dt><dd>${e(a.applicant.name)}</dd>`
     + (a.applicant.guardianName ? `<dt>Guardian</dt><dd>${e(a.applicant.guardianName)}</dd>` : '') + `<dt>School</dt><dd>${e(a.school)}</dd><dt>Income</dt><dd>${rs(a.incomeMinor)}</dd><dt>Documents</dt><dd>${a.docs.map(d => e(label(pairs(docTypes), d.type)) + ' · ' + e(d.ref)).join('<br>')}</dd>`
     + (a.award ? `<dt>Awarded</dt><dd data-awarded>${rs(a.award.amountMinor)} to ${e(label(pairs(payeeLabels), a.award.payee))} (by ${e(a.award.by)})</dd><dt>Disbursed</dt><dd data-disbursed>${rs(a.disbursedMinor)}</dd>` : '') + '</dl>'
-    + verify + award + disburse + section('Disbursements', table({ caption: 'Disbursements', head: ['Number', 'Amount', 'Mode', 'Reference'], numeric: [1], attrs: 'data-disbursements', rows: a.disbursements.map(d => [e(d.number), rs(d.amountMinor), e(d.mode), e(d.reference) + ' <small>(simulated)</small>']), empty: 'None.' }))
+    + (a.verificationSkipped ? '<p>Verification skipped because the maker also holds the verifier role. An independent approver must decide.</p>' : '') + verify + award + disburse + section('Disbursements', table({ caption: 'Disbursements', head: ['Number', 'Amount', 'Mode', 'Reference'], numeric: [1], attrs: 'data-disbursements', rows: a.disbursements.map(d => [e(d.number), rs(d.amountMinor), e(d.mode), e(d.reference) + ' <small>(simulated)</small>']), empty: 'None.' }))
     + historyList(a.history) + trail(v.events, 'data-application-events'));
 }
 

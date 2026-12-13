@@ -12,6 +12,11 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Submit', kind: 'Modify', anyOf: ['temple.publish'] },
     { label: 'Publication review', kind: 'Review', anyOf: ['registry.approve'] },
   ],
+  'Workflow verification': [
+    { label:'Find the request',kind:'View',anyOf:['*'] },
+    { label:'Check details',kind:'Review',anyOf:['*'] },
+    { label:'Decide',kind:'Review',anyOf:['policy.approve'] },
+  ],
   'Staff access': [
     { label: 'Propose', kind: 'Create', anyOf: ['roster.propose', 'staff.invite'] },
     { label: 'Confirm', kind: 'Modify', anyOf: ['roster.confirm'] },

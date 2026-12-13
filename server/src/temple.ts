@@ -31,7 +31,7 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
 export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
 
 // What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
-export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
+export type TempleCaps = { verification?:boolean; catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
   exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean; users?: boolean; staff?: boolean; policies?: boolean;
   // Fund collection (donations counter, reconciliation, hundi).
   donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean;
@@ -111,6 +111,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', href: '/temple/assets', match: ['/temple/assets'] });
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Ritual calendar', icon: 'calendar', href: '/temple/rituals', match: ['/temple/rituals'] });
   if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'gavel', href: '/temple/governance', match: ['/temple/governance'] });
+  if (caps.verification) nav.push({id:'verification',label:'Verification queue',icon:'people',href:'/temple/verification'});
   if (caps.users) nav.push({ id: 'users', label: 'Users & Roles', icon: 'people', href: '/temple/users' });
   if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'people', href: '/temple/staffing', match: ['/temple/staffing'] });
   if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', href: '/temple/institutions', match: ['/temple/institutions'] });

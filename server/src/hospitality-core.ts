@@ -253,7 +253,7 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
       const module = body.module === 'accommodation' || body.module === 'prasada' ? body.module as HospitalityModule : null;
       const target = module && typeof body.target === 'string' && uuidPattern.test(body.target) ? await rateTarget(module, body.target) : null;
       const place = target ? placeOf(target) : null;
-      await core.require(op, [policy.permissions.rates.propose], place, typeof body.target === 'string' ? body.target : undefined);
+      await core.require(op, [op.actor.assignment?.eoFinal ? 'hospitality.rate.propose' : policy.permissions.rates.propose], place, typeof body.target === 'string' ? body.target : undefined);
       const amountMinor = toPaise(body.amount);
       const effectiveFrom = validDay(body.effectiveFrom) ? body.effectiveFrom : null;
       const reason = text(body.reason, 5, 250);

@@ -120,6 +120,14 @@ export async function mongoPrinting(db: Db, evidence: Awaited<ReturnType<typeof 
     reprints: filter => reprints.find(Object.fromEntries(Object.entries(filter).filter(([, v]) => v !== undefined)), hidden).sort({ requestedAt: 1 }).limit(500).toArray(),
     job: id => jobs.findOne({ id }, hidden),
     jobs: receiptId => jobs.find({ receiptId }, hidden).sort({ createdAt: 1 }).toArray(),
+    pendingChecks: (institution,status)=>reprints.find({institution,status:status as ReprintRequest['status'],'workflowCheck.state':'waiting'}).toArray(),
+    markChecked: (r,check,event)=>transaction(async session=>{
+      const result=await reprints.updateOne({institution:r.institution,id:r.id,status:r.status as ReprintRequest['status'],
+        'workflowCheck.id':check.id,'workflowCheck.state':'waiting'},{$set:{workflowCheck:check}},{session});
+      if (!result.modifiedCount) return false;
+      await evidence.append(event,session);
+      return true;
+    }),
     async record(event) { await evidence.append(event); },
   };
 }

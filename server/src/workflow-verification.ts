@@ -1,0 +1,215 @@
+import { randomUUID } from 'node:crypto';
+import { AccessError } from './access.ts';
+import type { Assignment } from './roles.ts';
+import { policyVersion, roleDecision } from './roles.ts';
+import type { Workforce } from './assets.ts';
+import type { FundAccess } from './fund-core.ts';
+import type { HospitalityStore, HospitalityTx, Kind, Kinds } from './hospitality-store.ts';
+import { byKind, checks, fundKinds, type Check } from './verification-rules.ts';
+import { drawer, escapeHtml as e } from './drawer.ts';
+
+export type Stamp = { id:string; state:'waiting'|'combined'|'verified'; maker:string; by?:string; at:string };
+type Row = Record<string,unknown> & {id:string; institution:string; jurisdiction?:string; status:string; workflowCheck?:Stamp};
+const row = (r:object) => r as Row;
+export function eligible(a:Assignment,rule:Check,r:Row,person:string,now:Date) {
+  return !!a.eoFinal && !a.contract && !a.delegation && !a.revoked && a.validFrom<=now && (!a.validUntil || a.validUntil>now)
+    && !a.caseId && !a.workOrderId && !a.station && !a.shift &&
+    !!roleDecision(a,rule.permission,{institution:r.institution,jurisdiction:r.jurisdiction},person,now);
+}
+
+// Routing is fixed at submission. Losing an assignment later cannot waive an outstanding check.
+export async function routeCheck(rule:Check,r:Row,staff:Workforce,at:Date):Promise<Stamp|undefined> {
+  const maker=r[rule.maker];
+  if (typeof maker !== 'string' || !maker || r.status!==rule.status) return;
+  const people=await staff(r.institution);
+  const holders=people.filter(p=>p.enabled && !('developmentTester' in p && p.developmentTester) &&
+    p.assignments.some(a=>eligible(a,rule,r,p.personId,at)));
+  if (!holders.length) return;
+  const state=holders.some(p=>p.personId===maker)?'combined':'waiting';
+  return {id:randomUUID(),state,maker,at:at.toISOString()};
+}
+
+export function evidence(rule:Check,r:Row,check:Stamp) {
+  return {institution:r.institution,jurisdiction:r.jurisdiction,actor:check.by ?? check.maker,
+    action:'workflow.verification.'+check.state,record:r.id,correlation:check.id,at:new Date(check.at),
+    outcome:'allowed' as const,policyVersion,detail:{workflow:rule.kind,reason:check.state==='combined'?'maker_is_verifier':check.state}};
+}
+
+// Keep the check on the same document as the request. The original conditional writes,
+// authority limits, evidence and transaction rollback remain authoritative.
+export function routedStore(source:HospitalityStore,staff:Workforce):HospitalityStore {
+  return {...source,transact:run=>source.transact(async tx=>{
+    const barred=new Set<string>(), actors=new Set<string>();
+    const routed:HospitalityTx={...tx,
+      async append(event) {
+        if (event.outcome==='allowed') actors.add(event.actor);
+        await tx.append(event);
+      },
+      async insert(kind,doc) {
+        const rule=byKind.get(kind), r=row(doc);
+        if (!rule || r.status!==rule.status) return tx.insert(kind,doc);
+        const check=await routeCheck(rule,r,staff,tx.now());
+        const result=await tx.insert(kind,check?{...doc,workflowCheck:check}:doc);
+        if (check && result==='saved') await tx.append(evidence(rule,r,check));
+        return result;
+      },
+      async update(kind,key,expect,set,unset) {
+        const rule=byKind.get(kind);
+        if (rule && [...Object.keys(set),...unset??[]].some(k=>k.split('.')[0]==='workflowCheck'))
+          throw new AccessError(403,'permission_denied');
+        if (!rule) return tx.update(kind,key,expect,set,unset);
+        const found=await tx.get(kind,key);
+        if (!found) return false;
+        const old=row(found), next={...old,...set} as Row;
+        const check=old.workflowCheck;
+        if (old.status===rule.status && check && next.status!==old.status &&
+          !['cancelled','withdrawn','lapsed','superseded'].includes(next.status)) {
+          if (check.state==='waiting') throw new AccessError(409,'workflow_verification_required');
+          barred.add(check.maker);
+          if (check.by) barred.add(check.by);
+        }
+        // A correction after verification needs a fresh check, even when the same approver is still assigned.
+        if (next.status===rule.status && (old.status!==next.status || check)) {
+          const updated=old.status===next.status && check
+            ? {...check,id:randomUUID(),at:tx.now().toISOString(),state:check.state==='combined'?'combined' as const:'waiting' as const,by:undefined}
+            : await routeCheck(rule,next,staff,tx.now());
+          if (updated) {
+            const ok=await tx.update(kind,key,expect,{...set,workflowCheck:updated},unset);
+            if(ok) await tx.append(evidence(rule,next,updated));
+            return ok;
+          }
+        }
+        return tx.update(kind,key,expect,set,unset);
+      },
+      async updateMany(kind,keys,expect,set,unset) {
+        if (!byKind.has(kind)) return tx.updateMany(kind,keys,expect,set,unset);
+        let n=0;
+        for(const key of keys) if(await routed.update(kind,key,expect,set,unset)) n++;
+        return n;
+      }
+    };
+    const result=await run(routed);
+    if (barred.size && (!actors.size || [...actors].some(id=>barred.has(id)))) throw new AccessError(403,'independent_approver_required');
+    return result;
+  })};
+}
+
+const summary=(r:Row)=>['number','code','ticketNumber','receiptNumber','kind','requestedEffectiveFrom','targetName','ingredientName','quantity','unit','effectiveFrom','period','amountMinor','estimateMinor','allottedMinor','grossMinor','payableMinor','totalMinor','bookValueMinor'].flatMap(k=>{
+  const value=r[k];
+  if(typeof value!=='string' && typeof value!=='number') return [];
+  const label=k.replace(/Minor$/,'').replace(/[A-Z]/g,c=>' '+c.toLowerCase());
+  return [label+' '+(k.endsWith('Minor') && typeof value==='number'?'₹'+(value/100).toFixed(2):String(value))];
+}).join(' · ');
+
+// Both stores implement identical transaction operations. Keep fund-only keys inside the fund adapter.
+import type { FundStore } from './funds-store.ts';
+const originalFunds=new WeakMap<FundStore,FundStore>();
+export function routedFunds<T extends FundStore>(store:T,staff:Workforce):T {
+  const routed=routedStore(store as unknown as HospitalityStore,staff) as unknown as T;
+  originalFunds.set(routed,store);
+  return routed;
+}
+export function verificationDesk(base:HospitalityStore,access:FundAccess,clock:()=>Date,funds?:FundStore) {
+  if(funds) funds=originalFunds.get(funds) ?? funds;
+  const storeFor=(kind:string)=>fundKinds.has(kind)?funds as unknown as HospitalityStore|undefined:base;
+  return {
+    async list(session:string) {
+      const {assignment:a,personId}=await access.activeActor(session);
+      if(!a?.eoFinal || a.contract || a.delegation) throw new AccessError(403,'permission_denied');
+      const rows:{kind:string;workflow:string;id:string;check:string;at:string;details:string;canVerify:boolean}[]=[];
+      for(const rule of checks.filter(x=>a.permissions.includes(x.permission)||a.role==='executive-officer' && a.permissions.includes(x.decision))) {
+        const source=storeFor(rule.kind);
+        if(!source) continue;
+        const pending=await source.find(rule.kind as Kind,{institution:a.institution,status:rule.status,'workflowCheck.state':'waiting'});
+        for(const record of pending) {
+          const r=row(record), check=r.workflowCheck!;
+          if (a.jurisdiction && r.jurisdiction!==a.jurisdiction) continue;
+          const canVerify=eligible(a,rule,r,personId,clock()) && personId!==check.maker;
+          if (!canVerify && a.role!=='executive-officer') continue;
+          rows.push({kind:rule.kind,workflow:rule.workflow,id:r.id,check:check.id,at:check.at,details:summary(r),canVerify});
+        }
+      }
+      return rows.sort((a,b)=>a.at.localeCompare(b.at));
+    },
+    async verify(session:string,body:Record<string,unknown>) {
+      const {assignment:a,personId}=await access.activeActor(session);
+      const rule=byKind.get(String(body.kind));
+      if (!a || !rule || typeof body.id!=='string' || typeof body.check!=='string') throw new AccessError(400,'invalid_request');
+      const id=body.id;
+      const source=storeFor(rule.kind);
+      if(!source) throw new AccessError(404,'not_found');
+      return source.transact(async tx=>{
+        const found=await tx.get(rule.kind as Kind,id), at=tx.now();
+        if (!found || !eligible(a,rule,row(found),personId,at)) throw new AccessError(403,'permission_denied');
+        const r=row(found), prior=r.workflowCheck;
+        if (!prior || prior.id!==body.check || prior.state!=='waiting' || r.status!==rule.status) throw new AccessError(409,'workflow_review_changed');
+        if (prior.maker===personId) throw new AccessError(403,'self_review_refused');
+        const check:Stamp={...prior,state:'verified',by:personId,at:at.toISOString()};
+        const ok=await tx.update(rule.kind as Kind,id,{institution:a.institution,status:rule.status,'workflowCheck.id':prior.id,'workflowCheck.state':'waiting'},
+          {workflowCheck:check} as Partial<Kinds[Kind]>);
+        if(!ok) throw new AccessError(409,'workflow_review_changed');
+        await tx.append({...evidence(rule,r,check),role:a.role,assignmentId:a.id});
+        return {verified:true};
+      });
+    }
+  };
+}
+export function verificationPage(name:string,rows:Awaited<ReturnType<ReturnType<typeof verificationDesk>['list']>>,contacts:Map<string,string[]>=new Map()) {
+  return drawer({id:'page-title',title:'Verification queue',subtitle:name,close:'/temple',body:
+    '<p class="note">One person checks each request. Compare the reference and details with the original record. If anything is wrong, ask the maker to correct it. The Executive Officer decides after verification.</p>'+
+    (rows.length ? rows.map(r=>'<section><h3>'+e(r.workflow)+'</h3><p>'+e(r.details)+'</p><small>'+e(r.id)+' · '+e(r.at.slice(0,10))+'</small>'+
+      (r.canVerify?'<form data-drawer-form data-form="workflow-verify" method="post" action="/v1/workflow/verify">'+
+      ['kind','id','check'].map(k=>'<input type="hidden" name="'+k+'" value="'+e(r[k as 'id'|'kind'|'check'])+'">').join('')+
+      '<button type="submit">I checked this request</button><p role="alert" data-form-error></p></form>':'<p>Waiting for a workflow verifier.</p><small>'+e(contacts.get(r.kind)?.join(' · ') || 'Ask the access administrator to assign a verifier for this workflow.')+'</small>')+'</section>').join(''):'<p>No requests waiting for verification.</p>')});
+}
+
+// Ticket and policy services use dedicated stores. Their proposals are immutable until decision.
+import type { EvidenceInput } from './evidence.ts';
+import { counterChecks } from './verification-rules.ts';
+type Proposal={id:string;institution:string;jurisdiction?:string;status:string;workflowCheck?:Stamp;expiresAt?:string};
+export interface ReviewStore {
+  pendingChecks?(institution:string,status:string):Promise<Proposal[]>;
+  markChecked?(r:Proposal,check:Stamp,event:EvidenceInput):Promise<boolean>;
+}
+export function counterReview(kind:string,store:ReviewStore,access:FundAccess & {verificationStaff?:Workforce},clock:()=>Date) {
+  const rule=counterChecks.find(x=>x.kind===kind)!;
+  return {
+    kind,
+    async prepare(r:Proposal) {
+      if (!access.verificationStaff || !store.markChecked || !store.pendingChecks) return;
+      const check=await routeCheck(rule,row(r),access.verificationStaff,clock());
+      if(check) r.workflowCheck=check;
+    },
+    guard(r:Proposal,person:string) {
+      const check=r.workflowCheck;
+      if (check?.state==='waiting') throw new AccessError(409,'workflow_verification_required');
+      if (check && (check.by===person || check.maker===person)) throw new AccessError(403,'independent_approver_required');
+    },
+    async list(session:string) {
+      const {assignment:a,personId}=await access.activeActor(session);
+      if(!a?.eoFinal || !store.pendingChecks || a.contract || a.delegation ||
+        !(a.permissions.includes(rule.permission) || a.role==='executive-officer' && a.permissions.includes(rule.decision))) return [];
+      const records=await store.pendingChecks(a.institution,rule.status);
+      return records.flatMap(r=>{
+        if(r.institution!==a.institution || a.jurisdiction && r.jurisdiction!==a.jurisdiction ||
+          r.workflowCheck?.state!=='waiting' || r.expiresAt && r.expiresAt<=clock().toISOString()) return [];
+        const canVerify=eligible(a,rule,row(r),personId,clock()) && personId!==r.workflowCheck.maker;
+        if (!canVerify && a.role!=='executive-officer') return [];
+        return [{kind,workflow:rule.workflow,id:r.id,check:r.workflowCheck.id,at:r.workflowCheck.at,details:summary(row(r)),canVerify}];
+      });
+    },
+    async verify(session:string,body:Record<string,unknown>) {
+      const {assignment:a,personId}=await access.activeActor(session);
+      const at=clock();
+      if(!a || !a.permissions.includes(rule.permission) || !store.pendingChecks || !store.markChecked) throw new AccessError(403,'permission_denied');
+      const r=(await store.pendingChecks(a.institution,rule.status)).find(r=>r.id===body.id);
+      if(!r || r.workflowCheck?.state!=='waiting' || r.workflowCheck.id!==body.check ||
+         r.expiresAt && r.expiresAt<=at.toISOString()) throw new AccessError(409,'workflow_review_changed');
+      if(!eligible(a,rule,row(r),personId,at) || personId===r.workflowCheck.maker) throw new AccessError(403,'permission_denied');
+      const check:Stamp={...r.workflowCheck,state:'verified',by:personId,at:at.toISOString()};
+      if(!await store.markChecked(r,check,{...evidence(rule,row(r),check),role:a.role,assignmentId:a.id}))
+        throw new AccessError(409,'workflow_review_changed');
+      return {verified:true};
+    }
+  };
+}

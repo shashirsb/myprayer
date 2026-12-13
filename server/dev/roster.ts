@@ -34,11 +34,11 @@ export function placesFor(role: string): Place[] {
   return temples.map(({ institution, jurisdiction }) => ({ institution, jurisdiction }));
 }
 
-export function assignmentFor(role: string, place: Place, now = Date.now()): Assignment {
-  const permissions = [...roleTemplate(role)];
+export function assignmentFor(role: string, place: Place, now = Date.now(), eoFinal = false): Assignment {
+  const permissions = [...roleTemplate(role,eoFinal)];
   const suffix = place.institution.replace('syn-', '') + (place.jurisdiction && place.institution === state ? '@' + place.jurisdiction.replace('syn-', '') : '');
   return {
-    id: role + '@' + suffix, role, ...place, permissions, validFrom: new Date(now - 86_400_000),
+    id: role + '@' + suffix, role, ...place, ...(eoFinal ? {eoFinal} : {}), permissions, validFrom: new Date(now - 86_400_000),
     ...(permissions.some(needsStation) ? { station: 'syn-counter-01' } : {}),
     ...(needsWorkOrder(role) ? { workOrderId: 'syn-wo-1' } : {}),
     ...(permissions.some(needsCase) ? { caseId: 'syn-case-1' } : {}),

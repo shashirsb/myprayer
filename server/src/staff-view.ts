@@ -4,19 +4,20 @@
 import { randomBytes } from 'node:crypto';
 import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
 import { chip, table } from './layout.ts';
+import { byKind, counterChecks } from './verification-rules.ts';
 import { roleTemplate } from './roles.ts';
 
 type View = {
   caps: { read: boolean; propose: boolean; vendor: boolean; confirm: boolean; approve: boolean; endSessions: boolean; offboard: boolean };
   requests: { id: string; state: string; subjectAccountId: string; subject: string; role: string; permissions: string[]; station?: string; validUntil: Date;
-    proposedBy: string; confirmedBy?: string; approvedBy?: string; rejectedBy?: string; exceptionOwner?: string; createdAt: Date; contract?: { rosterRef: string; duties: string[]; endsOn: Date } }[];
+    proposedBy: string; verificationSkipped?: string; confirmedBy?: string; approvedBy?: string; rejectedBy?: string; exceptionOwner?: string; createdAt: Date; contract?: { rosterRef: string; duties: string[]; endsOn: Date } }[];
   staff: { accountId: string; person: string; assignmentId: string; role: string; station?: string; validUntil?: Date; self: boolean; delegatedBy?: string; contract?: { vendor: string; rosterRef: string; endsOn: Date } }[];
   delegable: string[]; maxDelegationDays?: number;
-  self: { accountId: string; person: string; assignmentId: string; delegated: boolean; validUntil?: Date };
+  self: { eoFinal?:boolean; accountId: string; person: string; assignmentId: string; delegated: boolean; validUntil?: Date };
 };
 export const staffUrl = '/temple/staff';
 // Counter and gate roles offered in the propose form (the roster this page manages). Vendors may only propose non-privileged roles.
-const counterRoles = ['cashier', 'print-operator', 'gate-verifier', 'ticketing-supervisor', 'accountant'];
+const baseRoles = ['cashier', 'print-operator', 'gate-verifier', 'ticketing-supervisor', 'accountant'];
 const day = (d?: Date) => d ? new Date(d).toISOString().slice(0, 10) : '—';
 const key = () => 'ros-' + randomBytes(12).toString('base64url');
 const stateTone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { approved: 'ok', confirmed: 'neutral', proposed: 'neutral', exception: 'warn', rejected: 'danger' };
@@ -27,16 +28,18 @@ const reasonSelect = (label: string, options: string[]) => `<label><span class="
   options.map(o => `<option value="${o}">${o.replaceAll('_', ' ')}</option>`).join('') + '</select></label>';
 
 function proposeForm(view: View) {
+  const counterRoles=view.self.eoFinal && !view.caps.vendor ? [...baseRoles,'workflow-verifier'] : baseRoles;
   const accounts = [...new Map(view.staff.filter(s => !s.self).map(s => [s.accountId, s.person])).entries()];
-  const permissions = [...new Set(counterRoles.flatMap(r => [...roleTemplate(r)]))].sort();
+  const permissions = [...new Set(counterRoles.flatMap(r => [...roleTemplate(r,view.self.eoFinal)]))].sort();
   const cashier = new Set(roleTemplate('cashier'));
   const nextYear = new Date(Date.now() + 180 * 86400_000).toISOString().slice(0, 10);
-  return `<form data-drawer-form data-form="roster-propose" action="/v1/roster/propose" method="post">${hidden('key', key())}` +
+  return (view.self.eoFinal && !view.caps.vendor ? '<p class="note">To share verification, select Workflow Verifier and choose the workflows this person can check. Leave the station blank. Repeat for each verifier. Assigning verification to the maker routes their own requests directly to an independent approver.</p>' : '') +
+    `<form data-drawer-form data-form="roster-propose" action="/v1/roster/propose" method="post">${hidden('key', key())}` +
     `<label>Staff account <input name="account" required maxlength="160" list="staff-accounts" autocomplete="off" spellcheck="false"></label>` +
     `<datalist id="staff-accounts">${accounts.map(([id, person]) => `<option value="${escapeHtml(id)}">${escapeHtml(person)}</option>`).join('')}</datalist>` +
-    `<label>Role <select name="role">${counterRoles.map(r => `<option value="${r}"${r === 'cashier' ? ' selected' : ''}>${r}</option>`).join('')}</select></label>` +
+    `<label>Role <select name="role">${counterRoles.map(r => `<option value="${r}"${r === 'cashier' ? ' selected' : ''}>${r==='workflow-verifier'?'Workflow Verifier':r}</option>`).join('')}</select></label>` +
     `<fieldset><legend>Permissions (only ones the role can hold)</legend>${permissions.map(p =>
-      `<label class="check"><input type="checkbox" name="permissions[]" data-roles="${counterRoles.filter(r => roleTemplate(r).includes(p)).join(' ')}" value="${p}"${cashier.has(p) ? ' checked' : ''}> ${escapeHtml(p.replaceAll('.', ' ').replaceAll('_', ' '))}</label>`).join('')}</fieldset>` +
+      `<label class="check"><input type="checkbox" name="permissions[]" data-roles="${counterRoles.filter(r => roleTemplate(r,view.self.eoFinal).includes(p)).join(' ')}" value="${p}"${cashier.has(p) ? ' checked' : ''}> ${escapeHtml(p==='verify.tariffs'?'Seva and darshan prices':counterChecks.find(rule=>rule.permission===p)?.workflow ?? byKind.get(p.slice(7))?.workflow ?? p.replaceAll('.', ' ').replaceAll('_', ' '))}</label>`).join('')}</fieldset>` +
     `<label>Counter or gate (station) <input name="station" maxlength="120" placeholder="counter-demo-02" autocomplete="off" spellcheck="false"></label>` +
     `<label>Assignment ends <input type="date" name="validUntil" required value="${nextYear}"></label>` +
     (view.caps.vendor ? `<fieldset><legend>Contract</legend><label>Roster reference <input name="contract.rosterRef" required maxlength="80"></label>` +
@@ -47,6 +50,7 @@ function proposeForm(view: View) {
 
 function requestActions(view: View, r: View['requests'][number]) {
   const out: string[] = [];
+  if ([r.subject,r.proposedBy,r.confirmedBy].includes(view.self.person)) return '';
   if (view.caps.confirm && r.state === 'proposed' && r.proposedBy !== view.self.person) out.push(form('roster-confirm', '/v1/roster/confirm', hidden('request', r.id), 'Confirm'));
   if (view.caps.approve && (r.state === 'confirmed' || r.state === 'exception') && r.confirmedBy !== view.self.person && r.proposedBy !== view.self.person)
     out.push(form('roster-approve', '/v1/roster/approve', hidden('request', r.id), 'Approve'));
@@ -91,7 +95,7 @@ export function staffPage(templeName: string, institution: string, view: View | 
       `${escapeHtml(r.role)}${r.station ? ` <span class="muted">${escapeHtml(r.station)}</span>` : ''}${r.contract ? `<br><span class="muted">contract ${escapeHtml(r.contract.rosterRef)}</span>` : ''}`,
       escapeHtml(day(r.validUntil)),
       `<span data-request-state="${escapeHtml(r.state)}" data-request="${escapeHtml(r.id)}">${chip(r.state, stateTone[r.state] ?? 'neutral')}</span><br><span class="muted">by ${escapeHtml(r.proposedBy)}` +
-        `${r.confirmedBy ? ', confirmed ' + escapeHtml(r.confirmedBy) : ''}${r.approvedBy ? ', approved ' + escapeHtml(r.approvedBy) : ''}${r.rejectedBy ? ', rejected ' + escapeHtml(r.rejectedBy) : ''}` +
+        `${r.verificationSkipped ? ', verification skipped because the maker also holds the verifier role' : ''}${r.confirmedBy ? ', confirmed ' + escapeHtml(r.confirmedBy) : ''}${r.approvedBy ? ', approved ' + escapeHtml(r.approvedBy) : ''}${r.rejectedBy ? ', rejected ' + escapeHtml(r.rejectedBy) : ''}` +
         `${r.exceptionOwner ? ', exception owner ' + escapeHtml(r.exceptionOwner) : ''}</span>`,
       requestActions(view, r)]),
     empty: 'No roster requests.',
@@ -105,7 +109,7 @@ export function staffPage(templeName: string, institution: string, view: View | 
     empty: 'No staff in your view.',
   });
   return panel({ id: 'page-title', title: 'Staff and roster', subtitle: templeName, close: '/temple',
-    body: `<p class="note">${escapeHtml(scope)} Proposals need a different person to confirm and an independent grant approver; ending sessions or an assignment signs the person out everywhere. Every action is evidenced.</p>` +
+    body: `<p class="note">${escapeHtml(scope)} One eligible verifier confirms each request. If an internal maker also holds the verifier assignment, it goes straight to ${view.self.eoFinal ? 'the Executive Officer' : 'the grant approver'}. The approver must be independent. Ending access signs the person out everywhere. Every action is evidenced.</p>` +
       (view.caps.propose ? `<h3>Propose an assignment</h3>${proposeForm(view)}` : '') +
       `<h3 id="roster-requests">Roster requests</h3>${requests}<h3 id="staff-list">Staff</h3>${staff}` +
       `<h3>Delegate your assignment</h3>${delegateForm(view)}` });

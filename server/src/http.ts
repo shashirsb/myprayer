@@ -17,6 +17,7 @@ import { fundsReadiness, milestonesPanel, moduleForPath, moduleHome, readinessLi
 import type { Readiness } from './module-milestones.ts';
 import type { TempleCaps } from './temple.ts';
 import type { Panel } from './drawer.ts';
+import { verificationPage } from './workflow-verification.ts';
 import { drawer as panel, escapeHtml } from './drawer.ts';
 import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { counterPage, counterUrl } from './counter-view.ts';
@@ -83,7 +84,7 @@ import { sanitationPolicy } from './sanitation-policy.ts';
 import { governancePolicy } from './governance-policy.ts';
 import { assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder } from './roles.ts';
 import { topics, guideExtras } from '../assets/staff/guides.js';
-import { guideActions, relatedActions } from './guide-actions.ts';
+
 import { describeRoles, reviewStages, type MenuRoles } from './guide-roles.ts';
 import { staffingPermissions } from './staffing.ts';
 import { governanceMinistryPage, governanceTemplePage, staffingTemplePage } from './governance-pages.ts';
@@ -251,6 +252,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const groups = groupsOf(active);
     const has = (...permissions: string[]) => permissions.some(p => active.permissions.includes(p));
     const caps: TempleCaps = {
+      verification: !!hospitality && !!active.eoFinal && (active.role==='executive-officer'||active.permissions.some(p=>p.startsWith('verify.'))),
       catalogue: !!ticketing && groups.has('tariff'), addItem: has('tariff.propose'), statewide: !!offerings && !!ticketing && groups.has('tariff'),
       // Pre-GCP batch 6: devotee services hub (ticketing, accommodation, prasada, amenities and fund roles; each page's service decides).
       devotee: !!hospitality && has('ticket.issue', 'ticket.lookup', 'slot.configure', 'tariff.read', 'tariff.approve', 'policy.approve', 'room.booking.read', 'meal.shift.read', 'donation.receipt.issue', 'finance.reconcile', 'catalogue.offering.submit', 'temple.operations.read', 'support.request.read'),
@@ -361,12 +363,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   }
   // The same sidebar rules as the real workspace, evaluated once per server
   // for full role templates. No accounts, sessions or temple data are cached.
-  let guideMenus: Promise<MenuRoles> | undefined;
-  async function menuRoles() {
+  const checksByService=[printing?.workflowReview,refunds?.workflowReview,admission?.workflowReview,policies?.workflowReview];
+  async function verificationRows(session:string) {
+    const lists=await Promise.all([hospitality?.verification.list(session),ticketing?.verificationQueue(session),...checksByService.map(s=>s?.list(session))]);
+    return lists.flatMap(list=>list??[]).sort((a,b)=>a.at.localeCompare(b.at));
+  }
+  const guideMenus: Partial<Record<string,Promise<MenuRoles>>> = {};
+  async function menuRoles(eoFinal = false) {
     const menus: MenuRoles = new Map();
-    for (const role of allRoles()) {
+    for (const role of [...allRoles(),...(eoFinal?['workflow-verifier']:[])]) {
       const workspace = assignmentWorkspace(role);
-      const seat = { role, workspace, permissions: [...roleTemplate(role)], id: '', institution: '',
+      const seat = { role, workspace, eoFinal, permissions: [...roleTemplate(role,eoFinal)], id: '', institution: '',
         jurisdiction: undefined, station: undefined, shift: undefined, caseId: undefined,
         workOrderId: needsWorkOrder(role) ? 'assigned' : undefined };
       const nav = workspace === 'ministry' ? ministryMenu(seat).nav
@@ -532,15 +539,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const out = new Map<string, Readiness>();
     if (!modules.length) return out;
     try {
+      const eoFinal = (await access.profile(session)).active?.eoFinal;
       const staff = await access.roleCounts(session).catch(() => null);
       const registryModules = modules.filter(m => m !== 'funds' && m !== 'ticketing');
       if (hospitality && registryModules.length) for (const r of await hospitality.moduleCatalogue.readiness(session, registryModules, staff)) out.set(r.module, r);
       if (funds && modules.includes('funds')) {
         const [m, pending] = await Promise.all([funds.donations.module(institution), funds.donations.pendingModuleChange(institution)]);
-        out.set('funds', fundsReadiness(m.state, pending, staff));
+        out.set('funds', fundsReadiness(m.state, pending, staff,eoFinal));
       }
       const temple = registry && modules.includes('ticketing') ? await registry.settings(institution).catch(() => null) : null;
-      if (temple) out.set('ticketing', ticketingReadiness(legacyStates[temple.ticketing.state] ?? temple.ticketing.state, staff));
+      if (temple) out.set('ticketing', ticketingReadiness(legacyStates[temple.ticketing.state] ?? temple.ticketing.state, staff,eoFinal));
     } catch { /* the page renders without its milestone frame */ }
     if (includeContact && hospitality && [...out.values()].some(r => r.milestones.some(m => m.state !== 'done'))) {
       const contact = await hospitality.staffing.myReportingContact(session).catch(() => undefined) ??
@@ -580,7 +588,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (!active || req.headers['x-work-scope'] !== workScope(session,active.id)) throw new AccessError(409,'assignment_changed');
         const query = new URLSearchParams(req.url?.split('?')[1]);
         const group = query.get('group') ?? '';
-        const menus = await (guideMenus ??= menuRoles());
+        const menus = await (guideMenus[active.eoFinal ? 'eo' : 'legacy'] ??= menuRoles(active.eoFinal));
         if (query.has('reviews')) {
           if (!Object.hasOwn(topics, group)) return respond(res,404,{error:'guide_not_found'});
           const temple = active.workspace === 'temple' ? await templeFor(session) : null;
@@ -605,13 +613,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const temple = active.workspace==='temple' ? await templeFor(session) : null;
           const nav = temple ? templeNav(temple.visible) : ministryMenu(active).nav;
           if (nav.some(g=>g.id===group)) {
-            const actions = [...guideActions[workflow],...(relatedActions[workflow] ?? [])];
-            const owners = await access.reviewContacts(session,active.id,data.steps.map((step,i)=>({
-              roles:step.allRoles ? [] : step.roles, permissions:actions[i].anyOf,
+            const owners = await access.reviewContacts(session,active.id,data.steps.map(step=>({
+              roles:step.allRoles ? [] : step.roles, permissions:step.permissions,
             })),temple?.templeScope);
+            const checks=data.steps.flatMap((s,i)=>s.verifierPermission ? [{i,roles:['workflow-verifier'],permissions:[s.verifierPermission]}] : []);
+            const verifiers=checks.length ? await access.reviewContacts(session,active.id,checks,temple?.templeScope) : [];
+            const verification=Object.fromEntries(checks.map(({i},j)=>[i,verifiers[j][0].contacts]));
             if ((await access.profile(session)).active?.id!==active.id) throw new AccessError(409,'assignment_changed');
             const officer = workflow==='Offering' ? owners[3]?.find(r=>r.role==='executive-officer')?.contacts : undefined;
-            return respond(res,200,{...data,names,owners,officer});
+            return respond(res,200,{...data,names,owners,officer,verification});
           }
         }
         return respond(res,200,{ ...data, names });
@@ -933,6 +943,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const users = await access.usersAndRoles(session);
             add(users.filter(u=>u.roles.some(r=>r.status==='Active')).length, 'Active users at this temple', 'info', 'View users', '/temple/users');
           });
+          if (hospitality && caps.verification) read('/temple/verification',async add=>{
+            const rows=await verificationRows(session);
+            add(rows.filter(r=>r.canVerify).length,'Shared requests to verify','due','Verify requests');
+            add(rows.filter(r=>!r.canVerify).length,'Awaiting verification','info','Track requests');
+          });
           read('/temple/staff', async add => {
             const v = await access.rosterView(session);
             const others = v.requests.filter(r => r.proposedBy !== v.self.person);
@@ -968,6 +983,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           return html(res, templeShell(active, t.visible, name, current, heading, main, { registryCode: t.registryCode, workScope: view.workScope, drawer: drawerPanel?.drawer(help), scripts }));
         };
+        if (a==='verification' && !b && caps.verification && hospitality) {
+          const rows=await verificationRows(session);
+          const kinds=[...new Set(rows.filter(r=>!r.canVerify).map(r=>r.kind))];
+          const groups=await access.reviewContacts(session,active.id,kinds.map(kind=>({
+            roles:['workflow-verifier'],permissions:['verify.'+kind]
+          })),t.templeScope);
+          const contacts=new Map(kinds.map((kind,i)=>[kind,groups[i][0].contacts.map(c=>[c.name,c.login].filter(Boolean).join(' · '))]));
+          if ((await access.profile(session)).active?.id!==active.id) throw new AccessError(409,'assignment_changed');
+          return page(verificationPage(name,rows,contacts));
+        }
         if (!a && ['guides','services'].includes(query.get('desk') ?? ''))
           return html(res, templeShell(active, t.visible, name, current, 'Services', '', view));
         if (!a && (roleView || query.get('desk') === 'tasks')) return html(res, templeShell(active, t.visible, name, current, 'My work', await templeRoleHome(session, t), view));
@@ -1002,14 +1027,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const item = itemId ? entries[0] : undefined;
           let team;
           if (item && offerings) {
-            const [officer, ministry] = await access.reviewContacts(session,active.id,[
+            const [officer, ministry, supervisor] = await access.reviewContacts(session,active.id,[
               {roles:['executive-officer'],permissions:['catalogue.offering.submit']},
               {roles:['catalogue-reviewer'],permissions:['catalogue.offering.review'],
                 initiator:item.review?.status==='submitted' ? item.review.history.findLast(entry=>entry.action==='submit')?.by : undefined},
+              {roles:['ticketing-supervisor'],permissions:['ticket.slot.configure']},
             ],t.templeScope);
             const list = slots && registry && active.permissions.includes('tariff.read') ?
               await quietly(()=>slots.slotsFor(session,item.id)) : null;
-            team = {officer:officer[0].contacts,ministry:ministry[0].contacts,openSlots:list?.slots.filter(s=>s.status==='open').length};
+            team = {eoFinal:active.eoFinal,supervisor:supervisor[0].contacts,officer:officer[0].contacts,ministry:ministry[0].contacts,openSlots:list?.slots.filter(s=>s.status==='open').length};
           }
           const extras = offerings ? {
             team,
@@ -2245,10 +2271,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           return respond(res, 200, { policy: await policies.decide(session, body), drawerUrl: policiesUrl });
         }
+        case '/v1/workflow/verify': {
+          if (!hospitality) throw new AccessError(404,'not_found');
+          const body=await json(req);
+          const service=checksByService.find(s=>s && s.kind===body.kind);
+          if (service) return respond(res,200,await service.verify(session,body));
+          return respond(res,200,body.kind==='tariffs' && ticketing ? await ticketing.verifyTariff(session,body) : await hospitality.verification.verify(session,body));
+        }
         case '/v1/roster/propose': {
           const body = await json(req);
           const contract = body.contract && typeof body.contract === 'object' && !Array.isArray(body.contract) ? body.contract as Record<string, unknown> : undefined;
-          if (!Array.isArray(body.permissions) || body.permissions.length > 40 || (contract && (!Array.isArray(contract.duties) || contract.duties.length > 10))) throw new AccessError(400, 'invalid_request');
+          if (!Array.isArray(body.permissions) || body.permissions.length > (body.role==='workflow-verifier'?100:40) || (contract && (!Array.isArray(contract.duties) || contract.duties.length > 10))) throw new AccessError(400, 'invalid_request');
           return respond(res, 200, await access.roster.propose(session, { key: field(body.key, 80), subjectAccountId: field(body.account, 160), role: field(body.role, 80), permissions: body.permissions.map(item => field(item, 120)),
             validUntil: new Date(field(body.validUntil, 40)), ...(body.station === undefined ? {} : { station: field(body.station, 120) }), ...(body.renews === undefined ? {} : { renews: field(body.renews, 160) }),
             ...(contract ? { contract: { rosterRef: field(contract.rosterRef, 80), duties: (contract.duties as unknown[]).map(d => field(d, 80)), endsOn: new Date(field(contract.endsOn, 40)) } } : {}) }));

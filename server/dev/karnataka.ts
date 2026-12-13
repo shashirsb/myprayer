@@ -50,7 +50,7 @@ export function karnatakaRoster(now: Date) {
   function person(name: string, prefix: string, roles: string[], institution: string, jurisdiction?: string) {
     const staffLogin = 'syn-' + prefix + '-' + name.toLowerCase().replace(' ', '-');
     const start = institution === fresh ? Date.parse(today + 'T00:00:00+05:30') : first;
-    const assignments = roles.map(role => ({ ...assignmentFor(role, { institution, ...(jurisdiction ? { jurisdiction } : {}) }, start + 86400000), validFrom: new Date(start) }));
+    const assignments = roles.map(role => ({ ...assignmentFor(role, { institution, ...(jurisdiction ? { jurisdiction } : {}) }, start + 86400000,true), validFrom: new Date(start) }));
     users.push({ id: staffLogin, personId: staffLogin, staffLogin, displayName: name, enabled: true, synthetic: true, enrollment: null, assignments });
   }
   for (const [i,t] of temples.entries()) teams[i].forEach((n,j) => person(n, i ? 'kab' : 'nan', bundles[j], t.id, t.jurisdiction));
@@ -95,12 +95,12 @@ export async function generateKarnataka(now: Date, secrets?: { paymentSecret: st
   const bookings = makeBookings(d.bookingStore, d.slotStore, registry, access, { clock, ...secrets ?? d.bookingSecrets, simulator:true });
   const h = makeHospitalityServices(store, access, { clock, registry, images:d.imageObjects, workforce:async institution=> users.filter(a=>a.assignments.some(x=>x.institution===institution)) });
   const funds = makeFunds(fundStore, access, { clock, registry, policies: fundPolicyFixtures });
-  const eo = 'executive-officer', cashier = 'cashier', desk = 'accommodation-worker', meal = 'meal-worker';
+  const supervisor = 'ticketing-supervisor', setup = 'module-supervisor', eo = 'executive-officer', cashier = 'cashier', desk = 'accommodation-worker', meal = 'meal-worker';
   const reason = 'Synthetic historical opening for Nanjungudu Temple';
   at = new Date(first + 3600000);
-  const item = await tickets.create(eo,{name:'Morning Darshan',kind:'darshan'});
-  const price = await tickets.propose(eo,{item:item.id,amount:'50',effectiveOn:istDay(at),reason});
-  await tickets.approve('appointed-administrator',{tariff:price.id,reason});
+  const item = await tickets.create(supervisor,{name:'Morning Darshan',kind:'darshan'});
+  const price = await tickets.propose(supervisor,{item:item.id,amount:'50',effectiveOn:istDay(at),reason});
+  await tickets.approve(eo,{tariff:price.id,reason});
   await offers.submit(eo,{item:item.id,reason});
   await offers.decide('catalogue-reviewer',{item:item.id,submission:currentSubmission(ticketingStore.items.get(item.id)!),decision:'approve',reason});
   const core = h.accommodation.core;
@@ -108,10 +108,10 @@ export async function generateKarnataka(now: Date, secrets?: { paymentSecret: st
     const change = await core.proposeModule("registry-operator",{temple:established,module,state:"active",reason});
     await core.decideModule("registry-approver",{change:change.id,decision:"approve",reason});
   }
-  const offering = await h.prasada.createOffering(eo,{code:'ANNA',name:'Anna dana lunch',kind:'meal',unit:'plate',charge:'free',perReservationLimit:5});
-  const facility = await h.accommodation.createFacility(eo,{code:'GUEST',name:'Pilgrim rest house',location:'East gate'});
-  const room = await h.accommodation.createRoomType(eo,{facility:facility.id,code:'FAMILY',name:'Family room',units:4,maxGuests:4,charge:'free'});
-  const cook = 'kitchen-lead', buyer = 'procurement-officer', approver = 'appointed-administrator';
+  const offering = await h.prasada.createOffering(setup,{code:'ANNA',name:'Anna dana lunch',kind:'meal',unit:'plate',charge:'free',perReservationLimit:5});
+  const facility = await h.accommodation.createFacility(setup,{code:'GUEST',name:'Pilgrim rest house',location:'East gate'});
+  const room = await h.accommodation.createRoomType(setup,{facility:facility.id,code:'FAMILY',name:'Family room',units:4,maxGuests:4,charge:'free'});
+  const cook = 'kitchen-lead', buyer = 'procurement-officer', approver = eo;
   const rice = await h.kitchen.createIngredient(cook,{code:'RICE',name:'Sona masuri rice',unit:'g'});
   const guests = ['Srinivas Rao','Shilpa Shetty','Mahesh Hegde','Gayathri Bhat','Ravi Gowda','Uma Kulkarni'];
   let n = 0;
@@ -119,7 +119,7 @@ export async function generateKarnataka(now: Date, secrets?: { paymentSecret: st
     at = new Date(day+'T05:00:00+05:30');
     if (at > now) break;
     const qty = 1 + n++ % 4;
-    const slot = await slots.createSlot(eo,{ item:item.id, date:day, start:'06:00',end:'08:00',capacity:'100' });
+    const slot = await slots.createSlot(supervisor,{ item:item.id, date:day, start:'06:00',end:'08:00',capacity:'100' });
     const { hold } = await slots.createHold(cashier,{slot:slot.id,quantity:qty,requestKey:randomUUID()});
     const order = await bookings.createOrder(cashier,{hold:hold.id});
     const raw = JSON.stringify({eventId:'evt_'+randomUUID().replaceAll('-',''),currency:'INR',status:'captured',occurredAt:at.toISOString(),orderId:order.id,temple:temple.registryCode,amountMinor:order.amountMinor});
@@ -127,7 +127,7 @@ export async function generateKarnataka(now: Date, secrets?: { paymentSecret: st
     await funds.issueDonation('donation-counter-worker',{ requestKey:randomUUID(), fund:n%2?'general':'annadana',amount:String(100*qty+1),mode:'cash',donorKind:'named',donor:{name:guests[n%6]} });
     const { booking } = await h.accommodation.book(desk,{requestKey:randomUUID(),roomType:room.id,checkIn:day,checkOut:addDays(day,1),rooms:1,guests:qty,guest:{name:guests[n%6],phone:'9000012345'}});
     await h.accommodation.checkIn(desk,{booking:booking.id,roomLabels:'201'});
-    const lunch = await h.prasada.createSlot(eo,{offering:offering.id,date:day,start:'06:00',end:'22:00',capacity:100});
+    const lunch = await h.prasada.createSlot(setup,{offering:offering.id,date:day,start:'06:00',end:'22:00',capacity:100});
     await h.kitchen.receiveLot(cook,{ingredient:rice.id,lotCode:'RICE-'+n,supplier:'Mysuru Rice Cooperative',quantity:1000,expiresOn:addDays(day,5)});
     const plan = await h.kitchen.createPlan(cook,{slot:lunch.id,shift:'midday',plannedQty:qty,menu:[{ingredient:rice.id,perUnit:100}]});
     at = new Date(day+'T12:00:00+05:30');
@@ -159,7 +159,7 @@ export async function generateKarnataka(now: Date, secrets?: { paymentSecret: st
   await h.assets.recordRepair('works-contractor',{workOrder:wo.id,summary:'Serviced faulty components and tested operation',conditionAfter:'good'});
   await h.assets.signOff('works-certifier',{workOrder:wo.id,decision:'approve',note:'Verified after service at the temple'});
   await h.maintenanceBills.submit('works-contractor',{workOrder:wo.id,requestKey:randomUUID(),vendorInvoiceRef:'INV-SYN-3159',labour:4000,materials:1000});
-  for (let i=1;i<=7;i++) await slots.createSlot(eo,{item:item.id,date:addDays(today,i),start:'06:00',end:'08:00',capacity:'100'});
+  for (let i=1;i<=7;i++) await slots.createSlot(supervisor,{item:item.id,date:addDays(today,i),start:'06:00',end:'08:00',capacity:'100'});
   running=!!preview;
   return { d, users, temples, item, price, n };
 }

@@ -91,6 +91,17 @@ export function memoryRefunds(evidence: EvidenceLog, serial: <T>(run: () => Prom
     async unfulfilledOrders(institution) {
       return [...shared.orders.values()].filter(o => o.institution === institution && (o.status === 'captured_unfulfilled' || ((o.status === 'refunding' || o.status === 'refunded') && !o.bookingId))).map(copy);
     },
+    async pendingChecks(institution,status) {
+      return [...refunds.values()].filter(r=>r.institution===institution && r.status===status && r.workflowCheck?.state==='waiting').map(copy);
+    },
+    markChecked: (r,check,event)=>serial(async()=>{
+      const current=refunds.get(r.id);
+      if (!current || current.institution!==r.institution || current.status!==r.status ||
+        current.workflowCheck?.id!==check.id || current.workflowCheck.state!=='waiting') return false;
+      await evidence?.append(event);
+      current.workflowCheck=check;
+      return true;
+    }),
     async record(event) { await evidence.append(event); },
   };
 }

@@ -117,6 +117,17 @@ export function memoryPrinting(evidence: EvidenceLog, serial: <T>(run: () => Pro
     },
     async job(id) { const j = jobs.get(id); return j ? copy(j) : null; },
     async jobs(receiptId) { return [...jobs.values()].filter(j => j.receiptId === receiptId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(copy); },
+    async pendingChecks(institution,status) {
+      return [...reprints.values()].filter(r=>r.institution===institution && r.status===status && r.workflowCheck?.state==='waiting').map(copy);
+    },
+    markChecked: (r,check,event)=>serial(async()=>{
+      const current=reprints.get(r.id);
+      if (!current || current.institution!==r.institution || current.status!==r.status ||
+        current.workflowCheck?.id!==check.id || current.workflowCheck.state!=='waiting') return false;
+      await evidence?.append(event);
+      current.workflowCheck=check;
+      return true;
+    }),
     async record(event) { await evidence.append(event); },
   };
 }

@@ -1,3 +1,4 @@
+import { routedFunds } from '../src/workflow-verification.ts';
 // Local-only demo launcher. Not part of the production image (see .dockerignore and Dockerfile).
 // One shared development operator signs in with the normal password or demo OTP, passes the photo step
 // (a fixture verifier, local only) and must pick one synthetic assignment explicitly.
@@ -530,7 +531,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const gateDeviceStore = memoryGateDevices(evidence);
   const gateDevices = makeGateDevices(gateDeviceStore, access, admission, { clock, registry: registryStore });
   // Fund collection (donations, reconciliation, hundi) over the same evidence log and write queue; policy fixtures per synthetic temple.
-  const fundStore = memoryFunds(evidence, registryStore.serial, clock);
+  const fundStore = routedFunds(memoryFunds(evidence, registryStore.serial, clock),async institution=>[...accounts.values()].filter(a=>a.assignments.some(x=>x.institution===institution)));
   const fundOptions = { clock, registry: registryStore, policies: fundPolicyFixtures };
   // Alerts are delivered locally: kept here (tests read them) and printed as JSON lines when MYPRAYER_DEMO_ALERT_LOG=stdout.
   const fundAlertLog: Record<string, unknown>[] = [];

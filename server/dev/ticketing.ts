@@ -50,6 +50,13 @@ export function memoryTicketing(evidence: EvidenceLog, open: (institution: strin
       items.set(item.id, next);
       return 'saved';
     }),
+    verifyTariff: (tariff,check,event) => write(async()=>{
+      const current=tariffs.get(tariff.id);
+      if(!current || current.approval || current.workflowCheck?.id!==check.id || current.workflowCheck.state!=='waiting') return 'conflict' as const;
+      await evidence.append(event);
+      tariffs.set(tariff.id,{...current,workflowCheck:check});
+      return 'saved' as const;
+    }),
     approve: (tariff, approval, event, kind) => write(async () => {
       if (!open(tariff.institution, kind)) return 'closed';
       if (tariffs.get(tariff.id)?.approval) return 'conflict';

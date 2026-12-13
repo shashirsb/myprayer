@@ -54,7 +54,7 @@ function ratesSection(rates: RateRevision[], canDecide: boolean, personId: strin
     r.status === 'pending' && canDecide ? (r.proposedBy === personId ? '<span data-own-rate>You proposed this; a different approver decides.</span>'
       : form('/v1/hospitality/rates/decide', 'rate-approve', hidden('rate', r.id) + hidden('decision', 'approve') + reason('Approval reason'), 'Approve rate')
         + form('/v1/hospitality/rates/decide', 'rate-reject', hidden('rate', r.id) + hidden('decision', 'reject') + reason(), 'Reject', true)) : '']);
-  return section('Rates (tariff approval)', `<p class="note">Paid rooms and offerings are priced only by an approved rate: proposed by the executive officer, approved by a different authorized person, effective from one IST date.</p>` +
+  return section('Rates (tariff approval)', `<p class="note">Paid rooms and offerings are priced only by an approved rate: proposed by the assigned maker, approved by a different authorized person, effective from one IST date.</p>` +
     table({ caption: 'Rate revisions', head: ['Item', 'Rate', 'From (IST)', 'Status', 'Proposed → decided', 'Decision'], rows, numeric: [1], empty: 'No rate revisions yet.', attrs: 'data-rates' }));
 }
 
@@ -97,7 +97,7 @@ export function accommodationSetupDrawer(v: AccommodationView) {
   const facilities = v.facilities.filter(f => f.status === 'active').map(f => [f.id, f.name] as [string, string]);
   const types = v.roomTypes.filter(t => t.status === 'active');
   const paid = types.filter(t => t.charge === 'paid').map(t => [t.id, t.name] as [string, string]);
-  const body = !v.can.configure && !v.can.proposeRate ? '<p>Setup needs the executive officer role of this temple.</p>' :
+  const body = !v.can.configure && !v.can.proposeRate ? '<p>Open How it works and check who can set up rooms at this temple.</p>' :
     (v.can.configure ? section('Add a facility', form('/v1/accommodation/facilities', 'facility-create', input('code', 'Code (e.g. GH-A)', 'required maxlength="24" pattern="[A-Za-z0-9-]{2,24}"') +
       input('name', 'Name', 'required minlength="3" maxlength="80"') + input('location', 'Location', 'required minlength="3" maxlength="120"'), 'Add facility')) +
       (facilities.length ? section('Add a room type', form('/v1/accommodation/room-types', 'roomtype-create', select('facility', 'Facility', facilities) + input('code', 'Code (e.g. DBL-NAC)', 'required maxlength="24"') +
@@ -191,7 +191,7 @@ export function prasadaSetupDrawer(v: PrasadaView) {
       input('capacity', 'Capacity (never below issued)', 'type="number" min="0"') + select('status', 'Slot', [['open', 'Open'], ['closed', 'Closed (no new coupons)']]) + reason(), 'Record stock')) : '') +
     (v.can.proposeRate && paid.length ? section('Propose a price', form('/v1/hospitality/rates', 'rate-propose', hidden('module', 'prasada') + select('target', 'Offering', paid) +
       input('amount', 'Price per unit (₹)', 'inputmode="decimal" required') + input('effectiveFrom', 'Effective from (IST)', 'type="date" required') + reason(), 'Propose price')) : '');
-  return drawer({ id: 'prasada-setup-title', title: 'Prasada setup and stock', subtitle: v.date, close: prasadaUrl, body: body || '<p>Setup needs the executive officer or kitchen lead role of this temple.</p>' });
+  return drawer({ id: 'prasada-setup-title', title: 'Prasada setup and stock', subtitle: v.date, close: prasadaUrl, body: body || '<p>Open How it works and check who can set up meals at this temple.</p>' });
 }
 export function issueCouponDrawer(v: PrasadaView, slotId: string, modes: string[]) {
   const slot = v.slots.find(s => s.id === slotId);

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { tariffCheck } from './verification-rules.ts';
+import { routeCheck, eligible, evidence as verificationEvent, type Stamp } from './workflow-verification.ts';
 import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
 import { redactText } from './evidence.ts';
@@ -28,6 +30,7 @@ export type CatalogueItem = TempleScope & {
   pendingSetting?: { imageAttachmentRequired: boolean; proposedBy: string; proposedAt: string; reason: string; eventId?: string };
 };
 export type Tariff = TempleScope & {
+  workflowCheck?:Stamp;
   id: string; itemId: string; amountMinor: number; effectiveOn: string; proposedBy: string; proposedAt: string;
   proposalReason: string; proposalEventId: string;
   approval?: { by: string; at: string; reason: string; authorityReference: string };
@@ -47,6 +50,7 @@ export interface TicketingStore {
   // so it is linearized with any registry transition: a write cannot commit under settings that a committed transition has closed.
   create(item: CatalogueItem, event: EvidenceInput): Promise<'saved' | 'closed'>;
   propose(tariff: NewTariff, event: EvidenceInput, kind: string): Promise<WriteResult>;
+  verifyTariff?(tariff:Tariff,check:Stamp,event:EvidenceInput):Promise<WriteResult>;
   approve(tariff: Tariff, approval: NonNullable<Tariff['approval']>, event: EvidenceInput, kind: string): Promise<WriteResult>;
   // Compare-and-set on settingsVersion (absent = 0): applies the patch and bumps the version, or 'conflict'.
   settings(item: CatalogueItem, patch: Partial<CatalogueItem>, event: EvidenceInput, kind: string): Promise<WriteResult>;
@@ -79,7 +83,7 @@ type Operation = { actor: Actor; at: Date; action: string; correlation: string }
 // Module settings come from the temple registry. Writes need ticketing in setup or live and the item's kind enabled; reads are never gated.
 export type ModuleSettings = { settings(institution: string): Promise<Pick<TempleRecord, 'ticketing'> | null> };
 
-export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, modules: ModuleSettings, clock = () => new Date()) {
+export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'> & {verificationStaff?:import('./assets.ts').Workforce}, modules: ModuleSettings, clock = () => new Date()) {
   async function operation(session: string, action: string): Promise<Operation> {
     return { actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() };
   }
@@ -143,6 +147,34 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
 
   return {
     today: () => localDay(clock()),
+    async verificationQueue(session:string) {
+      const {assignment:a,personId}=await access.activeActor(session);
+      if (!a?.eoFinal || a.contract || a.delegation || !(a.permissions.includes(tariffCheck.permission) || a.role==='executive-officer' && a.permissions.includes('tariff.approve'))) return [];
+      const rows=[];
+      for(const t of await store.pendingTariffs(templeScope(a),localDay(clock()))) {
+        if(t.workflowCheck?.state!=='waiting') continue;
+        const canVerify=eligible(a,tariffCheck,{...t,status:'pending'},personId,clock()) && personId!==t.proposedBy;
+        if(!canVerify && a.role!=='executive-officer') continue;
+        const item=await store.item(t.itemId);
+        if(!item || item.institution!==a.institution) continue;
+        rows.push({kind:'tariffs',workflow:'Offering price',id:t.id,check:t.workflowCheck.id,at:t.proposedAt,
+          details:item.name+' · ₹'+(t.amountMinor/100).toFixed(2)+' · effective '+t.effectiveOn,canVerify});
+      }
+      return rows;
+    },
+    async verifyTariff(session:string,body:Record<string,unknown>) {
+      const op=await operation(session,'ticketing.tariff.verify');
+      const {assignment:a,personId}=op.actor;
+      const t=typeof body.id==='string'?await store.tariff(body.id):null;
+      if (!a || !t || !eligible(a,tariffCheck,{...t,status:'pending'},personId,op.at) || t.proposedBy===personId)
+        return refuse(op,'permission_denied',403);
+      if(!store.verifyTariff || t.workflowCheck?.state!=='waiting' || t.workflowCheck.id!==body.check || t.approval || t.effectiveOn<localDay(op.at))
+        return refuse(op,'workflow_review_changed',409,t,t.id);
+      const check:Stamp={...t.workflowCheck,state:'verified',by:personId,at:op.at.toISOString()};
+      const result=await store.verifyTariff(t,check,{...verificationEvent(tariffCheck,{...t,status:'pending'},check),role:a.role,assignmentId:a.id});
+      if(result!=='saved') return refuse(op,'workflow_review_changed',409,t,t.id);
+      return {verified:true};
+    },
     // Catalogue list reads deliberately omit revision history. Read pending
     // tariffs once for the whole scope, using the same decision as approve().
     async catalogueWork(session: string) {
@@ -151,7 +183,7 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       const permission = assignment && grantedPermissions(assignment).includes('tariff.propose') ? 'tariff.propose' : 'tariff.read';
       const { resource } = await permit(op, permission, assignment && templeScope(assignment));
       const [items, pending] = await Promise.all([store.list(resource), store.pendingTariffs(resource, localDay(op.at))]);
-      const review = pending.filter(t => assignment && roleDecision(assignment, 'tariff.approve', { ...t, initiatorPersonId: t.proposedBy }, personId, op.at)).length;
+      const review = pending.filter(t => t.workflowCheck?.state!=='waiting' && t.workflowCheck?.by!==personId && assignment && roleDecision(assignment, 'tariff.approve', { ...t, initiatorPersonId: t.proposedBy }, personId, op.at)).length;
       await store.record(event(op, 'allowed', resource, undefined, { count: items.length, pending: pending.length }));
       return { items: items.length, review, other: pending.length - review };
     },
@@ -256,11 +288,15 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
         id: randomUUID(), itemId: item.id, ...templeScope(item), amountMinor,
         effectiveOn: body.effectiveOn, proposedBy: op.actor.personId, proposedAt: op.at.toISOString(), proposalReason,
       };
-      const audit = event(op, 'allowed', tariff, tariff.id, { itemId, amountMinor, effectiveOn: tariff.effectiveOn, proposalReason: redactText(proposalReason) });
+      if (op.actor.assignment?.eoFinal && access.verificationStaff) {
+        const check=await routeCheck(tariffCheck,{...tariff,status:'pending'},access.verificationStaff,op.at);
+        if(check) tariff.workflowCheck=check;
+      }
+      const audit = event(op, 'allowed', tariff, tariff.id, { itemId, amountMinor, ...(tariff.workflowCheck?{verification:tariff.workflowCheck.state}:{}), effectiveOn: tariff.effectiveOn, proposalReason: redactText(proposalReason) });
       const written = await persist(audit, () => store.propose(tariff, audit, item.kind));
       if (written === 'closed') return closed(op, item, item.kind, itemId);
       if (written === 'conflict') return refuse(op, 'effective_date_already_proposed', 409, tariff, itemId);
-      return { id: tariff.id, itemId: tariff.itemId };
+      return { id: tariff.id, itemId: tariff.itemId, ...(op.actor.assignment?.eoFinal ? {approverRole:'executive-officer'} : {}) };
     },
 
     async approve(session: string, body: Record<string, unknown>) {
@@ -271,6 +307,8 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
         pending && { ...pending, initiatorPersonId: pending.proposedBy }, tariffId, pending?.proposalEventId);
       const reason = clean(body.reason, 250);
       if (!reason) return refuse(op, 'invalid_approval_reason', 400, tariff, tariffId, tariff.proposalEventId);
+      if (tariff.workflowCheck?.state==='waiting') return refuse(op,'workflow_verification_required',409,tariff,tariffId);
+      if (tariff.workflowCheck?.by===op.actor.personId) return refuse(op,'independent_approver_required',403,tariff,tariffId);
       if (tariff.approval) return refuse(op, 'tariff_already_approved', 409, tariff, tariffId, tariff.proposalEventId);
       if (tariff.effectiveOn < localDay(op.at)) return refuse(op, 'effective_date_passed', 409, tariff, tariffId, tariff.proposalEventId);
       const item = await store.item(tariff.itemId);

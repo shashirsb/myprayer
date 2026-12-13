@@ -64,6 +64,14 @@ export async function mongoAdmission(db: Db, evidence: Awaited<ReturnType<typeof
   return {
     transact: run => transaction(session => run(tx(session))),
     recent: (institution, limit) => scans.find({ institution }, hidden).sort({ receivedAt: -1 }).limit(limit).toArray(),
+    pendingChecks: (institution,status)=>exceptions.find({institution,status:status as GateException['status'],'workflowCheck.state':'waiting'}).toArray(),
+    markChecked: (r,check,event)=>transaction(async session=>{
+      const result=await exceptions.updateOne({institution:r.institution,id:r.id,status:r.status as GateException['status'],
+        'workflowCheck.id':check.id,'workflowCheck.state':'waiting'},{$set:{workflowCheck:check}},{session});
+      if (!result.modifiedCount) return false;
+      await evidence.append(event,session);
+      return true;
+    }),
     async record(event) { await evidence.append(event); },
     exceptions: (institution, limit) => exceptions.find({ institution }, hidden).sort({ requestedAt: -1 }).limit(limit).toArray(),
   };

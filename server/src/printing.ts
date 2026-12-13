@@ -1,3 +1,4 @@
+import { counterReview, type Stamp, type ReviewStore } from './workflow-verification.ts';
 // Ticket printing: original prints capped at the paid quantity, one ticket number and QR per printed ticket, and an approved reprint
 // workflow (docs/modules/printing.md). Authority rules are illustrative.
 //
@@ -49,6 +50,7 @@ export type PrintJob = {
 };
 export type ReprintStatus = 'pending' | 'approved' | 'rejected';
 export type ReprintRequest = {
+  workflowCheck?:Stamp;
   id: string; institution: string; jurisdiction?: string; ticketId: string; ticketNumber: string; receiptId: string; orderId: string; fromCopy: number; amountMinor: number;
   reason: string; requestedBy: string; requestedAt: string; status: ReprintStatus; decidedBy?: string; decidedAt?: string; note?: string;
   toCopy?: number; dispatched: boolean; dispatchedAt?: string; jobId?: string;
@@ -81,7 +83,7 @@ export interface PrintTx {
 // only while no receipt references its key, so a referenced image is never deleted and a receipt never points at a deleted object.
 export type ImageObjectState = 'pending' | 'referenced' | 'retired' | 'deleting';
 export type ImageObject = { key: string; institution: string; receiptId: string; state: ImageObjectState; createdAt: string; updatedAt: string };
-export interface PrintStore {
+export interface PrintStore extends ReviewStore {
   trackImageObject(object: ImageObject): Promise<void>;
   claimImageObject(key: string, from: ImageObjectState[], at: string, createdBefore?: string): Promise<boolean>;
   forgetImageObject(key: string): Promise<void>;
@@ -125,6 +127,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
     // M04-01 (pre-GCP batch 6): the temple's current approved ticket template (late-bound: set once the hospitality services exist).
     templates?: { active?(institution: string, kind: 'ticket'): Promise<{ header: string[]; footer: string[]; label: string } | null> } }) {
   const clock = options.clock ?? (() => new Date());
+  const workflowReview=counterReview('reprintRequests',store,access,clock);
   if (options.qrSecret.length < 32) throw new Error('QR secret must be at least 32 characters');
   async function operation(session: string, action: string): Promise<Operation> {
     return { actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() };
@@ -237,6 +240,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
   });
 
   return {
+    workflowReview,
     // ---- Originals: print `count` tickets of a paid receipt now; the rest can be printed later, never more than the paid quantity. ----
     async printOriginals(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'ticketing.ticket.print');
@@ -359,6 +363,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         if ((current as { status?: string }).status === 'refunded') throw new Refusal('ticket_refunded', 409, { ticketNumber: ticket.number });
         const request: ReprintRequest = { id: randomUUID(), institution: ticket.institution, jurisdiction: ticket.jurisdiction, ticketId: ticket.id, ticketNumber: ticket.number,
           receiptId: ticket.receiptId, orderId: ticket.orderId, fromCopy: current.copy, amountMinor: ticket.unitAmountMinor, reason, requestedBy: op.actor.personId, requestedAt: at, status: 'pending', dispatched: false };
+        await workflowReview.prepare(request);
         if (await tx.insertReprint(request) === 'pending_exists') throw new Refusal('reprint_pending', 409, { ticketNumber: ticket.number });
         await tx.append(event(op, 'allowed', place, request.id, { ticketId: ticket.id, ticketNumber: ticket.number, fromCopy: current.copy, reason }));
         return request;
@@ -382,6 +387,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         return refuse(op, reason, 403, found ? { id: found.institution, jurisdiction: found.jurisdiction } : undefined, found ? found.id : undefined);
       }
       const request = found;
+      workflowReview.guard(request,personId);
       const place = { id: request.institution, jurisdiction: request.jurisdiction };
       const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
       if (!decision) return refuse(op, 'invalid_decision', 400, place, request.id);

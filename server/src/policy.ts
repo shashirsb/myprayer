@@ -1,3 +1,4 @@
+import { counterReview, type Stamp, type ReviewStore } from './workflow-verification.ts';
 // Versioned, effective-dated temple policies for refunds and supervised gate exceptions (docs/modules/policies.md).
 //
 // A policy version holds a small, validated parameter set. It is proposed by the temple's executive officer (`policy.propose`) and
@@ -47,6 +48,7 @@ export type TillPolicy = {
 };
 export type PolicyParams = { refund: RefundPolicy; gate_exception: ExceptionPolicy; counter_till: TillPolicy };
 export type PolicyVersion<K extends PolicyKind = PolicyKind> = {
+  workflowCheck?:Stamp;
   id: string; key: string; institution: string; jurisdiction?: string; kind: K; version: number; parameters: PolicyParams[K];
   requestedEffectiveFrom: string; effectiveFrom?: string; reason: string;
   status: 'proposed' | 'approved' | 'rejected';
@@ -80,7 +82,7 @@ export const policyBounds = {
   counter_till: { floatMax: 5_000_000, toleranceMax: 100_000 },   // float up to Rs 50,000; tolerance up to Rs 1,000
 };
 
-export interface PolicyStore {
+export interface PolicyStore extends ReviewStore {
   versions(institution: string, kind?: PolicyKind): Promise<PolicyVersion[]>;
   // Inserts with the next version number for (institution, kind); idempotent by key (returns the existing version for the same key).
   insert(version: Omit<PolicyVersion, 'version'>): Promise<{ version: PolicyVersion; created: boolean }>;
@@ -127,6 +129,7 @@ type Operation = { actor: Actor; at: Date; action: string; correlation: string }
 export function makePolicies(store: PolicyStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>,
   options: { clock?: () => Date; production?: boolean; registry?: { temple(id: string): Promise<{ jurisdiction?: string } | null> } } = {}) {
   const clock = options.clock ?? (() => new Date());
+  const workflowReview=counterReview('policies',store,access,clock);
   const production = options.production === true;
   const operation = async (session: string, action: string): Promise<Operation> => ({ actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() });
   const own = (op: Operation) => op.actor.assignment ? { id: op.actor.assignment.institution, jurisdiction: op.actor.assignment.jurisdiction } : undefined;
@@ -160,6 +163,7 @@ export function makePolicies(store: PolicyStore, access: Pick<ReturnType<typeof 
   }
 
   return {
+    workflowReview,
     resolve, recorded, production,
     async view(session: string) {
       const op = await operation(session, 'policy.read');
@@ -187,9 +191,11 @@ export function makePolicies(store: PolicyStore, access: Pick<ReturnType<typeof 
       if (!reason) return refuse(op, 'reason_required', 400, undefined, { kind });
       // Not retroactive: the requested start may not be in the past (a minute of tolerance for form latency).
       if (!from || from.getTime() < op.at.getTime() - 60_000) return refuse(op, 'invalid_effective_from', 400, undefined, { kind });
-      const { version: saved, created } = await store.insert({ id: randomUUID(), key: op.actor.personId + ':' + key, institution: assignment.institution,
+      const proposal:Parameters<PolicyStore['insert']>[0]={ id: randomUUID(), key: op.actor.personId + ':' + key, institution: assignment.institution,
         jurisdiction: (await options.registry?.temple(assignment.institution))?.jurisdiction ?? assignment.jurisdiction, kind, parameters,
-        requestedEffectiveFrom: from.toISOString(), reason, status: 'proposed', proposedBy: op.actor.personId, proposedAt: op.at.toISOString() });
+        requestedEffectiveFrom: from.toISOString(), reason, status: 'proposed', proposedBy: op.actor.personId, proposedAt: op.at.toISOString() };
+      await workflowReview.prepare(proposal);
+      const { version: saved, created } = await store.insert(proposal);
       if (!created) {
         // A retry with the same key: the same proposal is returned once more; a different payload under that key is refused.
         if (saved.kind !== kind || JSON.stringify(saved.parameters) !== JSON.stringify(parameters) || saved.requestedEffectiveFrom !== from.toISOString()) {
@@ -213,6 +219,7 @@ export function makePolicies(store: PolicyStore, access: Pick<ReturnType<typeof 
       if (!v) return refuse(op, 'not_found', 404, undefined, { requested: id });     // another temple's version answers like a missing one
       const authority = roleDecision(assignment, 'policy.approve', { institution: v.institution, jurisdiction: v.jurisdiction, initiatorPersonId: v.proposedBy, amountMinor: 0 }, personId, op.at);
       if (!authority) return refuse(op, v.proposedBy === personId ? 'self_approval_refused' : 'permission_denied', 403, v.id, { kind: v.kind, version: v.version });
+      workflowReview.guard(v,personId);
       if (v.status !== 'proposed') return refuse(op, 'policy_already_decided', 409, v.id, { status: v.status });
       const at = op.at.toISOString();
       const effectiveFrom = decision === 'approve' ? (v.requestedEffectiveFrom > at ? v.requestedEffectiveFrom : at) : undefined;

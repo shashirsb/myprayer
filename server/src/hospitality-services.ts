@@ -156,7 +156,10 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   festivalPublicAddress?: PublicAddress; festivalAgency?: AgencyChannel;
 };
 
+import { routedStore, verificationDesk } from './workflow-verification.ts';
 export function makeHospitalityServices(store: HospitalityStore, access: FundAccess, options: HospitalityServicesOptions) {
+  const verification = verificationDesk(store,access,options.clock ?? (()=>new Date()),options.heritageFunds);
+  if (options.workforce) store=routedStore(store,options.workforce);
   const online = !!(options.onlinePayments && options.paymentSecret && options.refunds);
   // M02-01/M02-03 (pre-GCP batch 7): module dependency and commitment checks inside every approving module decision.
   const base: HospitalityServicesOptions = { ...options, onlinePayments: online, moduleGuard: makeModuleGuard(options) };
@@ -260,7 +263,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const amenityPrebooking = makeAmenityPrebooking(store, access, { ...devoteeBase, amenityOps, notices: options.ritualDelivery ? notices : undefined });
   const offeringRevisions = makeOfferingRevisions(store, access, { ...devoteeBase, catalogue: options.catalogueWrite });
   return {
-    accommodation, prasada, payments, guestIds,
+    verification, accommodation, prasada, payments, guestIds,
     housekeeping: makeHousekeeping(store, access, base),
     kitchen: makeKitchen(store, access, base),
     accounts: makeHospitalityAccounts(store, access, base),

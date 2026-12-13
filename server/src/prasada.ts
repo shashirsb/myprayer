@@ -120,7 +120,7 @@ export function makePrasada(store: HospitalityStore, access: FundAccess, options
       return { temple, date, today, module, offerings, slots: visibleSlots.sort((a, b) => a.start.localeCompare(b.start)), coupons: coupons.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)), rates, prices,
         personId: op.actor.personId, station: op.actor.assignment?.station,
         can: { configure: can(op, P.configure, place), stock: can(op, P.stock, place), issue: P.coupon.issue.some(p => can(op, p, place)), fulfil: can(op, P.coupon.fulfil, place),
-          proposeRate: can(op, P.rates.propose, place), decideRate: can(op, P.rates.approve, place, readAs(op)) } };
+          proposeRate: can(op, op.actor.assignment?.eoFinal ? 'hospitality.rate.propose' : P.rates.propose, place), decideRate: can(op, P.rates.approve, place, readAs(op)) } };
     },
 
     // ---- Coupon issue (reservation or allocation), idempotent by request key. ----

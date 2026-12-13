@@ -37,7 +37,7 @@ const yesNoLabel = (v?: boolean) => v ? 'Yes' : 'No';
 
 // settings: the temple's registry module settings; registryOn: whether a registry is wired (always, outside isolated unit wiring).
 type Contact = {name?:string; login?:string};
-type OfferingTeam = { officer: Contact[]; ministry: Contact[]; openSlots?:number };
+type OfferingTeam = { eoFinal?:boolean; supervisor?:Contact[]; officer: Contact[]; ministry: Contact[]; openSlots?:number };
 function offeringProgress(item: CatalogueEntry, team: OfferingTeam, eligibility: Eligibility | undefined, current: Tariff | undefined,
   pending: Tariff | undefined, submit: string, open: boolean) {
   const review = reviewOf(item);
@@ -61,20 +61,21 @@ function offeringProgress(item: CatalogueEntry, team: OfferingTeam, eligibility:
   const contacts = (role:string, people:Contact[]) => '<div class="approval-contact"><strong>'+role+'</strong>'+
     (people.length ? people.map(p=>'<small>'+[p.name,p.login].filter(Boolean).map(x=>escapeHtml(x!)).join(' · ')+'</small>').join('') :
       '<small>Ask the access administrator to confirm the current contact.</small>')+'</div>';
+  const maker = team.eoFinal ? contacts('Ticketing Supervisor',team.supervisor ?? []) : contacts('Executive Officer',team.officer);
   const officer = contacts('Executive Officer',team.officer);
   const ministry = contacts('Catalogue Reviewer · Ministry',team.ministry);
   let action = '';
   if (!open) action = '<strong>Check E-ticketing setup before continuing.</strong>';
   else if (initial) action = pending ? '<strong>Review the proposed price below.</strong> Approving a tariff does not submit the offering.' :
-    '<strong>Propose a tariff.</strong> Enter a price and effective date below. The Appointed Administrator reviews the price.'+officer;
+    '<strong>Propose a tariff.</strong> Enter a price and effective date below. The '+(team.eoFinal?'Executive Officer':'Appointed Administrator')+' reviews the price.'+maker;
   else if (draft) action = '<strong>'+(refused ? 'Check the rejection reason and resubmit.' : 'Tariff approved. The offering has not been submitted.')+'</strong>'+
     (refused ? '<p>'+escapeHtml(review.history.at(-1)?.reason ?? '')+'</p>' : '')+
     '<p>'+(submit ? 'Enter a reason below and select Submit for Ministry review.' :
       'Ask the Executive Officer to open E-ticketing → Setup and catalogue → '+escapeHtml(item.name)+' → Submit for Ministry review.')+'</p>'+officer;
   else if (sent) action = '<strong>Waiting for the Ministry to review the offering.</strong><p>Ministry → Catalogue → Review queue → '+escapeHtml(item.name)+' → Approve offering or Reject offering.</p>'+ministry;
   else if (!eligibility?.eligible) action = '<strong>Check the public listing requirements below.</strong> '+(scheduled ? 'The approved price is not in effect yet.' : 'Check the service and tariff status.');
-  else action = '<strong>Publicly listed.</strong> '+(team.openSlots===0 ? 'No open slots. Ask the Executive Officer to add one.' : 'Check the slot date and remaining places before selling.')+
-    (team.openSlots===0 ? officer : '')+' '+link(itemUrl(item.id)+'/slots','Slots and capacity');
+  else action = '<strong>Publicly listed.</strong> '+(team.openSlots===0 ? 'No open slots. Ask the '+(team.eoFinal?'Ticketing Supervisor':'Executive Officer')+' to add one.' : 'Check the slot date and remaining places before selling.')+
+    (team.openSlots===0 ? maker : '')+' '+link(itemUrl(item.id)+'/slots','Slots and capacity');
   const marker = local && open ? ' data-offering-step="'+step+'"' : '';
   return '<div class="offering-progress"'+marker+'><strong>Offering progress</strong><ol>'+
     states.map(([title,value,done])=>'<li><b>'+title+'</b>'+chip(String(value),done?'ok':'warn')+'</li>').join('')+
@@ -167,9 +168,10 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     (t.approval ? `<dt>Approved by</dt><dd>${escapeHtml(t.approval.by)}</dd><dt>Decision reason</dt><dd>${escapeHtml(t.approval.reason)}</dd>` : '') + '</dl>';
   const revision = (t: Tariff) => {
     const review = reviewers?.get(t.id);
-    const canApprove = !t.approval && open && (review?.canApprove ?? permissions.includes('tariff.approve'));
-    const contact = !open || t.approval || canApprove ? '' :
-      '<div class="approval-contact" data-tariff-review><strong>Appointed Administrator</strong>' +
+    const waiting=t.workflowCheck?.state==='waiting';
+    const canApprove = !waiting && !t.approval && open && (review?.canApprove ?? permissions.includes('tariff.approve'));
+    const contact = waiting ? '<p class="note">A Workflow Verifier must check this price first. Open Services → Verification queue. The Executive Officer decides next.</p>' : !open || t.approval || canApprove ? '' :
+      '<div class="approval-contact" data-tariff-review><strong>'+(extras?.team?.eoFinal?'Executive Officer':'Appointed Administrator')+'</strong>' +
       (review?.contacts.length ? review.contacts.map(p =>
         '<small>' + [p.name,p.login].filter(Boolean).map(v => escapeHtml(v!)).join(' · ') + '</small>').join('') +
         '<p>Ask them to open E-ticketing → Setup and catalogue → ' + escapeHtml(item.name) + ' → Approve tariff.</p>'
@@ -225,10 +227,10 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     decision === 'approve' ? 'Approve setting change' : 'Reject setting change')).join('') : '';
   const settingSection = `<section class="receipt-setting" data-receipt-setting><div class="tariff-heading"><h3>Receipt Photo Policy</h3><span data-image-required="${!!item.imageAttachmentRequired}">${chip(item.imageAttachmentRequired ? 'Required' : 'Not required', item.imageAttachmentRequired ? 'warn' : 'neutral')}</span></div><dl>` +
     (pending ? `<dt>Pending change</dt><dd data-image-pending="${pending.imageAttachmentRequired}">${yesNoLabel(pending.imageAttachmentRequired)} · proposed by ${escapeHtml(pending.proposedBy)} · ${escapeHtml(pending.reason)}</dd>` : '') + '</dl>' +
-    `<p class="note">${direct ? 'This offering has not been approved for sale, so a change applies at once.' : 'A change needs approval by an appointed administrator other than the proposer.'} Existing orders and receipts keep the setting they were made under.</p>` +
+    `<p class="note">${direct ? 'This offering has not been approved for sale, so a change applies at once.' : extras?.team?.eoFinal ? 'A different person acting as Executive Officer must approve the change.' : 'A change needs approval by an appointed administrator other than the proposer.'} Existing orders and receipts keep the setting they were made under.</p>` +
     settingEdit + settingDecide + '</section>';
   const status = reviewOf(item).status;
-  const submit = permissions.includes('catalogue.offering.submit') && open && item.source !== 'statewide' && ['draft', 'rejected', 'unreviewed'].includes(status)
+  const submit = permissions.includes('catalogue.offering.submit') && (!extras?.team?.eoFinal || item.tariffs.some(t=>t.approval)) && open && item.source !== 'statewide' && ['draft', 'rejected', 'unreviewed'].includes(status)
     ? catalogueForm('offerings/submit', `<input type="hidden" name="item" value="${escapeHtml(item.id)}">` + reasonField, 'Submit for Ministry review', 'submit') : '';
   const progress = extras?.team ? offeringProgress(item,extras.team,extras.eligibility.get(item.id),current,firstPending,submit,open) : '';
   const offering = extras ? `<section class="offering"><h3>Offering &amp; Audit Status</h3><dl><dt>Category</dt><dd>${kindLabel(item.kind)}</dd></dl>${item.source === 'statewide' ? `<p>Adopted statewide definition (v${item.definitionVersion})</p>` : ''}` +

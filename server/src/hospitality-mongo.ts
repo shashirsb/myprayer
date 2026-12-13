@@ -174,4 +174,4 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
 
 // Temple workforce for module 8 custodian and assignee choices: enabled staff accounts holding an assignment at the institution (bounded).
 export const mongoWorkforce = (db: Db): Workforce => async institution => (await db.collection('staff_accounts')
-  .find({ enabled: true, 'assignments.institution': institution }, { projection: { _id: 0, personId: 1, enabled: 1, assignments: 1 } }).limit(1000).toArray()) as never;
+  .find({ enabled: true, 'assignments.institution': institution }, { projection: { _id: 0, personId: 1, enabled: 1, assignments: 1, developmentTester: 1 } }).toArray()) as never;

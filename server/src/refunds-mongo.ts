@@ -65,6 +65,14 @@ export async function mongoRefunds(db: Db, evidence: Awaited<ReturnType<typeof m
     ledger: (institution, fromDay, toDay) => ledger.find({ institution, businessDay: { $gte: fromDay, $lte: toDay } }, hidden).sort({ at: 1 }).toArray(),
     capturedEvents: institution => events.find({ institution, status: 'captured', outcome: { $in: ['booked', 'late_unfulfilled'] } }, hidden).toArray(),
     unfulfilledOrders: institution => orders.find({ institution, $or: [{ status: 'captured_unfulfilled' }, { status: { $in: ['refunding', 'refunded'] }, bookingId: { $exists: false } }] }, hidden).toArray(),
+    pendingChecks: (institution,status)=>refunds.find({institution,status:status as Refund['status'],'workflowCheck.state':'waiting'}).toArray(),
+    markChecked: (r,check,event)=>transaction(async session=>{
+      const result=await refunds.updateOne({institution:r.institution,id:r.id,status:r.status as Refund['status'],
+        'workflowCheck.id':check.id,'workflowCheck.state':'waiting'},{$set:{workflowCheck:check}},{session});
+      if (!result.modifiedCount) return false;
+      await evidence.append(event,session);
+      return true;
+    }),
     async record(event) { await evidence.append(event); },
   };
 }

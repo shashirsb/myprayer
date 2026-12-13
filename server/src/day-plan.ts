@@ -37,6 +37,7 @@ const prompts: Record<string, [string, string]> = {
   inspections: ['Check upcoming visits and overdue actions.', 'Verify visit notes and the next follow-up date.'],
   finance: ['Review collections and pending finance decisions.', 'Flag discrepancies for the responsible finance officer.'],
   performance: ['Check for service delays by temple.', 'Identify the service owner for outstanding exceptions.'],
+  verification: ['Check the shared verification queue.', 'Finish outstanding checks or tell the maker what needs correcting.'],
   users: ['Check assignments and reporting contacts.', 'Flag missing role coverage to the access administrator.'],
   staff: ['Review staff access requests.', 'Check unresolved access requests and their approvers.'],
   audit: ['Confirm the scope of your review.', 'Record outstanding evidence requests through the approved process.'],

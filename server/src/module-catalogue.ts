@@ -320,7 +320,7 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
           const counts: [string, number][] = [];
           for (const [kind, label] of meta.setup) counts.push([label, (await store.find(kind as never, { institution: t.id } as never, 5000)).length]);
           const perms = [...new Set(meta.setup.map(([kind]) => setupPermission[kind]).filter((p): p is string => !!p))];
-          const roles = [...new Set(perms.flatMap(templeRolesWith))];
+          const roles = [...new Set(perms.flatMap(p=>templeRolesWith(p,a?.eoFinal)))];
           const committees = meta.setup.some(([kind]) => setupPermission[kind] === null);
           milestones.push({ id: 'setup', title: 'Record the setup', who: [roles.length ? roleList(roles) : '', committees ? 'committees from a decided governance case' : ''].filter(Boolean).join('; '),
             roles, block: false, state: counts.every(([, n]) => n > 0) ? 'done' : 'todo', status: counts.map(([l, n]) => `${l} ${n}`).join(' · '),
@@ -332,11 +332,11 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
           let rated = 0;
           for (const x of targets) if (await core.rateOn(store, x.id, today)) rated++;
           milestones.push({ id: 'rates', title: module === 'accommodation' ? 'Approve nightly rates for paid room types' : 'Approve rates for paid offerings',
-            who: 'Executive Officer proposes, Appointed administrator approves', roles: ['executive-officer', 'appointed-administrator'], block: false,
+            who: a?.eoFinal ? 'Module Supervisor proposes, Executive Officer approves' : 'Executive Officer proposes, Appointed administrator approves', roles: ['executive-officer', a?.eoFinal ? 'module-supervisor' : 'appointed-administrator'], block: false,
             state: rated === targets.length ? 'done' : 'todo', status: targets.length ? `${rated} of ${targets.length} paid ${module === 'accommodation' ? 'room types' : 'offerings'} have a rate in force` : 'No paid items yet',
             note: 'A paid item without an approved rate cannot be sold', href: '', action: 'Propose or approve' });
         }
-        const people = staffMilestone(module, staff);
+        const people = staffMilestone(module, staff,a?.eoFinal);
         if (people) milestones.push(people);
         out.push({ module, label: meta.label, state, open: state === 'active', since: state === 'active' ? sinceLabel(approved?.decidedAt) || undefined : undefined, milestones });
       }

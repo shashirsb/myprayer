@@ -1,3 +1,4 @@
+import { checks, tariffCheck, counterChecks } from './verification-rules.ts';
 export const policyVersion = 'roles-blueprint-v2';
 
 export type Scope = {
@@ -20,6 +21,7 @@ export type Authority = {
   delegable?: boolean;
 };
 export type Assignment = Scope & {
+  eoFinal?: boolean;
   id: string;
   role: string;
   permissions: string[];
@@ -136,14 +138,34 @@ const stationActions = new Set([
 ]);
 const assignedWorkRoles = new Set(['maintenance-worker', 'works-contractor']);
 
-function template(role: string): readonly string[] {
+// Explicit cutover. Existing grants and authority instruments must never expand by inference.
+const templeDecisions = new Set([
+  'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve',
+  'refund.approve', 'adjustment.approve', 'contract.payment.approve', 'room.block.approve',
+  'ticket.reprint.approve', 'admission.exception.approve', 'staff.assignment.approve', 'tender.award',
+]);
+const preparation: Record<string,string[]> = {
+  'ticketing-supervisor': ['tariff.read','tariff.propose','ticket.slot.configure'],
+  'module-supervisor': ['slot.configure','hospitality.rate.propose'],
+  'appointed-administrator': ['policy.propose'],
+  'procurement-officer': ['purchase.request.raise'],
+  'finance-approver': ['finance.review'],
+  'procurement-sanctioner': ['procurement.review'],
+};
+function template(role: string, eoFinal = false): readonly string[] {
+  if (eoFinal && role==='workflow-verifier') return [...checks,tariffCheck,...counterChecks].map(rule=>rule.permission);
+  if (eoFinal && Object.hasOwn(roles,role) && !isMinistryRole(role)) {
+    if (role === 'executive-officer') return ['temple.operations.read','staff.roster.read','oversight.flag.respond',
+      'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions];
+    return [...roles[role].filter(p => !templeDecisions.has(p)), ...(preparation[role] ?? [])];
+  }
   return Object.hasOwn(roles, role) ? roles[role] : [];
 }
 
 // Powers a vendor-side proposer may never request for a worker: decisions, staff administration and roster powers.
-export const isPrivilegedPermission = (permission: string) => authorityActions.has(permission) || permission.startsWith('staff.') || permission.startsWith('roster.');
+export const isPrivilegedPermission = (permission: string) => authorityActions.has(permission) || permission.startsWith('verify.') || permission.startsWith('staff.') || permission.startsWith('roster.');
 export function grantedPermissions(assignment: Assignment): string[] {
-  return template(assignment.role).filter(permission => assignment.permissions.includes(permission));
+  return template(assignment.role,assignment.eoFinal).filter(permission => assignment.permissions.includes(permission));
 }
 
 // A remote approver (e.g. a small temple with no on-site independent approver) is covered only by an explicit instrument naming the
@@ -153,7 +175,7 @@ function remoteCover(assignment: Assignment, permission: string, resource: Resou
 }
 
 export function roleDecision(assignment: Assignment, permission: string, resource: Resource, personId: string, now: Date) {
-  if (!template(assignment.role).includes(permission) || !assignment.permissions.includes(permission)) return null;
+  if (!template(assignment.role,assignment.eoFinal).includes(permission) || !assignment.permissions.includes(permission)) return null;
 
   // Jurisdiction-wide grants cover only the explicitly assigned jurisdiction. Case decisions and
   // operating permissions remain institution-scoped even for an officer with multiple assignments.
@@ -205,7 +227,7 @@ export function permissionConditions(permission: string): string[] {
 
 // Read-only views used by the synthetic roster, cutover checks and tests. They do not change any grant.
 export const allRoles = (): string[] => Object.keys(roles).filter(role => roles[role].length > 0);
-export const roleTemplate = (role: string): readonly string[] => template(role);
+export const roleTemplate = (role: string, eoFinal = false): readonly string[] => template(role,eoFinal);
 export const isAuthorityPermission = (permission: string) => authorityActions.has(permission);
 export const needsStation = (permission: string) => stationActions.has(permission);
 export const needsCase = (permission: string) => caseActions.has(permission);

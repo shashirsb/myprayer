@@ -199,7 +199,7 @@ export const tendersPolicy = {
     // Accountant and finance approver: running and final bills, approval and simulated payment release.
     billRecord: 'contract.invoice.record', billApprove: 'contract.payment.approve', billRelease: 'contract.payment.release',
     // Readers of the temple's tender and works board (approval powers read as "could decide someone else's record").
-    read: ['tender.draft', 'tender.route', 'purchase.request.approve', 'temple.operations.read', 'work.order.assign', 'work.order.certify', 'contract.invoice.record', 'contract.payment.approve', 'contract.payment.release'],
+    read: ['procurement.review', 'tender.draft', 'tender.route', 'purchase.request.approve', 'temple.operations.read', 'work.order.assign', 'work.order.certify', 'contract.invoice.record', 'contract.payment.approve', 'contract.payment.release'],
     ministry: ['oversight.state.read', 'oversight.jurisdiction.read'],
   },
 } as const;

@@ -18,6 +18,7 @@ function path(name, hint, ...parts) {
 }
 path('Module activation', 'Check the temple, requested service and dependencies. A different Ministry officer reviews the change.', ['Request or withdraw','module-request module-request-withdraw'], ['Ministry review','module-request-handle module-impact'], ['Decision','module-decision module-decide']);
 path('Temple profile', 'Check the official names, temple identifier and location before publishing or restoring a profile.', ['Draft','identity-draft'], ['Submit','identity-submit'], ['Publication review','identity-decide identity-rollback']);
+path('Workflow verification','If you hold both duties, submission goes directly to the Executive Officer. Mandatory checks still apply.', ['Find the request',''],['Check details','workflow-verify'],['Decide','']);
 path('Staff access', 'Check the worker, role, location and dates. Each reviewer must use their own assignment.', ['Propose','roster-propose'], ['Confirm','roster-confirm roster-reroute'], ['Decision','roster-approve roster-reject']);
 path('Access review', 'Compare the current assignment with the duties the worker still needs.', ['Start','access-review-start review-start'], ['Review','access-review-decide review-decide']);
 path('Registry change', 'Check the temple and proposed values. The proposer cannot make the independent decision.', ['Propose','/v1/registry/changes /v1/registry/changes/withdraw'], ['Decision','/v1/registry/changes/approve /v1/registry/changes/reject']);
@@ -294,6 +295,7 @@ export function outcome(name, action, result) {
   if (result.replayed) return 'This action was already recorded. Check the existing record.';
   if (result.error || result.ok === false || result.success === false || result.status === 'failed')
     return 'Check the result on the record before trying again.';
+  if (action === '/v1/ticketing/tariffs' && result.approverRole === 'executive-officer') return 'Price proposed. The Executive Officer reviews it. See Next step for the contact.';
   if (Object.hasOwn(results, action)) return results[action];
   if (Object.hasOwn(results, name)) return results[name];
   const step = routeFor(name, action);
@@ -468,6 +470,8 @@ export function resolutionSteps(route, status, code = '', contact = '') {
   const resume = 'Reopen the record and confirm the change before continuing.';
   if (status === 401) return ['Sign in again and select the same role and location.', 'Find the record and check whether the action was saved before repeating it.'];
   if (status >= 500 || status === 0) return ['Do not submit again yet. Check the latest record or receipt for this attempt.', 'If the result is unclear, ask for confirmation using the reference and time.', help];
+  if (code === 'workflow_verification_required') return ['This request needs verification before the Executive Officer can decide.', 'Ask a Workflow Verifier to open Verification queue and check the request. Then refresh this record.', help];
+  if (code === 'workflow_review_changed') return ['Someone already checked this request or the details changed.', 'Refresh the verification queue before continuing.', help];
   if (code === 'attachment') return ['Check whether the image is already attached before uploading again.', 'Choose a supported image within the size limit and check the preview before saving.', help];
   if (code === 'face_check') return ['Allow camera access and make sure your face is clearly visible.', 'If the check still fails, ask your supervisor to verify your enrolment before continuing.', help];
   if (code === 'till_not_open' || code === 'till_already_live') return [

@@ -36,7 +36,7 @@ export function makeScholarships(ctx: Ctx) {
       await store.record(event(op, 'allowed', place, temple.id, { schemes: schemes.length, applications: applications.length }));
       const full = ctx.full(op, place), today = istDay(op.at);
       return { temple, place, today, personId: op.actor.personId, moduleState: (await core.moduleOf(temple.id, 'scholarships')).state, settings: s, docTypes, payees: payeeLabels.filter(([k]) => s.payeeModes.includes(k)), modes: disburseLabels.filter(([k]) => s.disburseModes.includes(k)),
-        schemes: schemes.sort((a, b) => b.seq - a.seq).map(x => ({ ...x, remainingMinor: remaining(x), received: applications.filter(a => a.schemeId === x.id && a.status === 'received').length, verified: applications.filter(a => a.schemeId === x.id && a.status === 'verified').length,
+        schemes: schemes.sort((a, b) => b.seq - a.seq).map(x => ({ ...x, remainingMinor: remaining(x), received: applications.filter(a => a.schemeId === x.id && a.status === 'received').length, verified: applications.filter(a => a.schemeId === x.id && (a.status === 'verified' || a.status === 'awaiting_approval')).length,
           awarded: applications.filter(a => a.schemeId === x.id && a.status === 'awarded').length })),
         applications: applications.sort((a, b) => b.seq - a.seq).slice(0, 200).map(a => showApplicant(a, full)),
         can: { propose: can(op, P.configure, place), decide: can(op, P.approve, place, readAs(op)), apply: can(op, P.configure, place) || can(op, P.operate, place) || can(op, P.intake, place), verify: can(op, P.operate, place), award: can(op, P.approve, place, readAs(op)), disburse: can(op, P.account, place) } };
@@ -59,8 +59,8 @@ export function makeScholarships(ctx: Ctx) {
       await store.record(event(op, 'allowed', place, a.id, appFacts(a)));
       const extra = (p: string) => ({ initiatorPersonId: a.verification?.by ?? a.recordedBy, amountMinor: Math.min(x.maxAwardMinor, remaining(x)) || 0, p });
       return { application: showApplicant(a, full), scheme: x, today: istDay(op.at), personId: me, settings: s, remainingMinor: remaining(x), events: await lineage(a.institution, new Set([a.id])),
-        can: { verify: a.status === 'received' && can(op, P.operate, place) && (!s.verifierIndependent || a.recordedBy !== me), award: a.status === 'verified' && a.recordedBy !== me && a.verification?.by !== me && can(op, P.approve, place, extra('award')),
-          awardHeld: a.status === 'verified' && can(op, P.approve, place, readAs(op)), disburse: a.status === 'awarded' && a.disbursedMinor < (a.award?.amountMinor ?? 0) && can(op, P.account, place) } };
+        can: { verify: a.status === 'received' && can(op, P.operate, place) && (!s.verifierIndependent || a.recordedBy !== me), award: (a.status === 'verified' || a.status === 'awaiting_approval') && a.recordedBy !== me && a.verification?.by !== me && can(op, P.approve, place, extra('award')),
+          awardHeld: (a.status === 'verified' || a.status === 'awaiting_approval') && can(op, P.approve, place, readAs(op)), disburse: a.status === 'awarded' && a.disbursedMinor < (a.award?.amountMinor ?? 0) && can(op, P.account, place) } };
     },
     async proposeScheme(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'institutional.scheme.propose');
@@ -156,13 +156,14 @@ export function makeScholarships(ctx: Ctx) {
         const x = await tx.get('instSchemes', x0.id);
         if (!x || x.status !== 'approved') throw new Refusal('scheme_not_open', 409, schFacts(x0));
         const at = op.at.toISOString(), { seq, number } = await numberFor(tx, x.institution, 'APP');
+        const combined = !s.verifierIndependent && op.actor.scholarshipVerifier;
         const a: InstApplication = { id: randomUUID(), institution: x.institution, jurisdiction: x.jurisdiction, number, seq, requestKey: requestKey!, fingerprint: print, schemeId: x.id, schemeCode: x.code, schemeNumber: x.number,
-          applicant: { name: name!, dob: dob!, ...(guardianName ? { guardianName } : {}), ...(guardianPhone ? { guardianPhone } : {}) }, applicantKey, school: school!, className, incomeMinor: income!, docs: cleanDocs, year, status: 'received',
-          recordedBy: op.actor.personId, recordedAt: at, disbursedMinor: 0, disbursements: [], version: 1, history: [entry(op.actor.personId, at, 'received')], policy: policyRef(await ctx.settingsOf(await ctx.templeOf(x.institution))), ...synthetic(op) };
+          applicant: { name: name!, dob: dob!, ...(guardianName ? { guardianName } : {}), ...(guardianPhone ? { guardianPhone } : {}) }, applicantKey, school: school!, className, incomeMinor: income!, docs: cleanDocs, year, status: combined ? 'awaiting_approval' : 'received', ...(combined ? {verificationSkipped:combined} : {}),
+          recordedBy: op.actor.personId, recordedAt: at, disbursedMinor: 0, disbursements: [], version: 1, history: [entry(op.actor.personId, at, 'received'), ...(combined ? [entry(op.actor.personId,at,'verification_skipped_combined_roles')] : [])], policy: policyRef(await ctx.settingsOf(await ctx.templeOf(x.institution))), ...synthetic(op) };
         const consentKey = await institutionalConsent(ctx.options.notices, tx, { consent: body.smsConsent, phone: guardianPhone, institution: x.institution, jurisdiction: x.jurisdiction, by: op.actor.personId, at, source: 'institutional-application', ...synthetic(op) });
         if (consentKey) a.consentKey = consentKey;
         if (await tx.insert('instApplications', a) === 'duplicate') throw new Refusal('duplicate_application', 409, schFacts(x));
-        await tx.append(event(op, 'allowed', place, a.id, { ...appFacts(a), className, incomeMinor: income!, documents: cleanDocs.length, age: age!, guardianRecorded: !!guardianName, smsConsent: !!a.consentKey }));
+        await tx.append(event(op, 'allowed', place, a.id, { ...appFacts(a), ...(combined ? {verificationSkipped:'combined_roles'} : {}), className, incomeMinor: income!, documents: cleanDocs.length, age: age!, guardianRecorded: !!guardianName, smsConsent: !!a.consentKey }));
         return { application: showApplicant(a, true), replayed: false };
       });
     },
@@ -189,15 +190,15 @@ export function makeScholarships(ctx: Ctx) {
       const amount = toPaise(body.amount), payee = typeof body.payee === 'string' && s.payeeModes.includes(body.payee) ? body.payee : null, note = text(body.reason ?? body.note, 5, 250);
       const decision = body.decision === 'decline' ? 'decline' : 'award';
       const me = op.actor.personId;
-      if (s.awardIndependent && (a0.recordedBy === me || a0.verification?.by === me)) return refuse(op, 'approver_not_independent', 403, place, a0.id, appFacts(a0));
+      if ((s.awardIndependent || a0.verificationSkipped || op.actor.assignment?.eoFinal) && (a0.recordedBy === me || a0.verification?.by === me)) return refuse(op, 'approver_not_independent', 403, place, a0.id, appFacts(a0));
       if (decision === 'award' && (amount === null || amount <= 0)) return refuse(op, 'invalid_amount', 400, place, a0.id, appFacts(a0));
       const authority = await approver(op, place, { initiator: a0.verification?.by ?? a0.recordedBy, amountMinor: decision === 'award' ? amount! : 0, ref: a0.id });
-      const invalid = !note ? 'reason_required' : a0.status !== 'verified' ? 'application_not_verified' : decision === 'award' && !payee ? 'payee_required' : null;
+      const invalid = !note ? 'reason_required' : !['verified','awaiting_approval'].includes(a0.status) ? 'application_not_verified' : decision === 'award' && !payee ? 'payee_required' : null;
       if (invalid) return refuse(op, invalid, invalid === 'application_not_verified' ? 409 : 400, place, a0.id, { ...appFacts(a0), field: invalid });
       return guarded(op, place, a0.id, async tx => {
         await activeIn(tx, a0.institution, 'scholarships');
         const a = await tx.get('instApplications', a0.id), x = a ? await tx.get('instSchemes', a.schemeId) : null;
-        if (!a || !x || a.status !== 'verified') throw new Refusal('application_not_verified', 409, appFacts(a0));
+        if (!a || !x || !['verified','awaiting_approval'].includes(a.status)) throw new Refusal('application_not_verified', 409, appFacts(a0));
         const at = op.at.toISOString();
         if (decision === 'decline') {
           if (!await tx.update('instApplications', a.id, { version: a.version }, { status: 'declined', version: a.version + 1, history: [...a.history, entry(me, at, 'declined')] })) throw new Retry();
