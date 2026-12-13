@@ -82,7 +82,7 @@ import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
 import { governancePolicy } from './governance-policy.ts';
 import { assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder } from './roles.ts';
-import { topics } from '../assets/staff/guides.js';
+import { topics, guideExtras } from '../assets/staff/guides.js';
 import { guideActions, relatedActions } from './guide-actions.ts';
 import { describeRoles, reviewStages, type MenuRoles } from './guide-roles.ts';
 import { staffingPermissions } from './staffing.ts';
@@ -600,7 +600,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const workflow = query.get('workflow') ?? '';
         // Names are scoped like review contacts. A guide is never a grant of access.
         if (Object.hasOwn(topics,group) && (topics[group].includes(workflow) ||
-            (['counter','gate'].includes(group) && workflow==='Counter sale and shift')) &&
+            guideExtras[group]?.includes(workflow)) &&
             data.moduleRoles.includes(active.role)) {
           const temple = active.workspace==='temple' ? await templeFor(session) : null;
           const nav = temple ? templeNav(temple.visible) : ministryMenu(active).nav;

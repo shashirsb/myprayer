@@ -82,3 +82,55 @@ test('local offering guide separates tariff, temple submission and Ministry deci
   assert.equal(steps[4].link,undefined);
   assert.equal(choices('catalogue',true,[{label:'Review queue'}])[0],'Offering');
 });
+
+test('all registered tasks, including final and optional stages, stay reachable from their own guide',async t=>{
+  const { guideActions,relatedActions }=await import('../src/guide-actions.ts');
+  const { taskCards,stageButtons,stageNotes,ticketTasks }=await load('guides');
+  let stages=0;
+  for(const [group,names] of Object.entries(topics) as [string,string[]][]) {
+    for(const ministry of [true,false]) {
+      const tasks=choices(group,ministry,[]);
+      assert.equal(tasks.length,new Set(tasks).size);
+      for(const name of names) assert.ok(tasks.includes(name),group+' / '+name);
+      for(const name of tasks) {
+        const cards=walkthrough(group,name,[]);
+        const actions=[...guideActions[name],...(relatedActions[name]??[])];
+        if(name!=='Review and follow up') assert.ok(actions.length>=cards.length,name);
+        if(workflowIndex.has(name)) assert.ok(cards.length>=workflowIndex.get(name).stages.length,name);
+        for(const card of cards) assert.ok(card.items.length && card.done && card.fix && card.art,name);
+      }
+    }
+  }
+  for(const [name,route] of workflowIndex) {
+    stages+=route.stages.length;
+    route.stages.forEach((label:string,index:number)=>{
+      assert.ok(stories[name]?.[index] || taskCards[name]?.[index] || stageButtons[name]?.[label]?.length ||
+        stageNotes[name]?.[label],name+' needs an example, screen action or check for '+label);
+    });
+    for(const label of Object.keys(stageButtons[name]??{}))assert.ok(route.stages.includes(label),name+' / '+label);
+  }
+  for(const group of ['eticketing','counter']) {
+    for(const name of ticketTasks) assert.ok(choices(group,false,[]).includes(name),name);
+  }
+  for(const [name,cards] of Object.entries(taskCards) as [string,unknown[]][])
+    assert.ok(cards.length<=guideActions[name].length+(relatedActions[name]?.length??0),name);
+  t.diagnostic(stages+' registered stages');
+});
+
+test('close till preserves all seven examples, independent receipt and conditional finance review',async()=>{
+  const {describeRoles}=await import('../src/guide-roles.ts');
+  const links=[{label:'Counter',href:'/temple/counter'},{label:'Cash tills',href:'/temple/counter/tills'}];
+  const steps=walkthrough('counter','Close till',links);
+  assert.deepEqual(steps.flatMap((step:{items:unknown[];screenStart:number})=>step.items.map((_,i)=>step.screenStart+i)),shiftScreens.map((_:unknown,i:number)=>i));
+  assert.ok(steps.every((s:{link:unknown})=>s.link===links[1]));
+  assert.equal(walkthrough('counter','Close till',links.slice(0,1))[0].link,undefined);
+  assert.match(steps[1].done,/Closing/);
+  assert.match(steps[2].done,/Finance/);
+  const data=describeRoles('counter','Close till',new Map([['counter',['cashier']]]),{role:'cashier',permissions:['ticket.issue']})!;
+  assert.deepEqual(data.steps.map(s=>s.current),[true,true,false,false]);
+  assert.ok(data.steps[2].roles.includes('ticketing-supervisor'));
+  assert.deepEqual(data.steps[3].roles,['finance-approver']);
+  assert.ok(choices('accommodation',false,[]).includes('Housekeeping'));
+  assert.deepEqual(walkthrough('accommodation','Housekeeping',[]).at(-1).buttons,['Release as ready']);
+  assert.equal(walkthrough('counter','Ticketing activation',links).at(-1).trail[0],'Ministry');
+});

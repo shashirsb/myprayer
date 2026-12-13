@@ -1026,3 +1026,16 @@ export const relatedActions: Record<string, GuideAction[]> = {
   'Admission exception': [{label:'Record an exception',kind:'Create',anyOf:['admission.exception.record']}],
   'Festival changes': [{label:'Remove a plan item',kind:'Delete',anyOf:['slot.configure','module.tasks.assign']}],
 };
+
+// Focused walkthroughs reuse the same permission gates as their record journeys.
+const cash = guideActions['Cash handover'];
+const assignment = guideActions['Counter setup'][3];
+const cashierView = (label:string): GuideAction => ({label,kind:'View',anyOf:cash[1].anyOf});
+guideActions['Open a cash till'] = [cash[0],cash[1],cashierView('Check till status')];
+guideActions['Close till'] = [cashierView('Find your till'),cash[2],cash[3]];
+guideActions['Assign tickets'] = [
+  { ...assignment,kind:'View',label:'Choose a counter' }, assignment, cashierView('Check Quick Print'),
+];
+relatedActions['Open a cash till'] = relatedActions['Cash handover'];
+relatedActions['Close till'] = [cash[4]];
+relatedActions['Ticketing activation'] = [guideActions['Registry change'][1]];

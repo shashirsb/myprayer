@@ -1,8 +1,8 @@
 // A read-only guide, separate from the record drawer. Only the existing sidebar
 // supplies destinations. Examples cannot post, edit or mark a real task complete.
-import { takeSavedStage, recordProgress, liveStages, focusRecordAction, workflowIndex, reviewDirectory, reviewPeople } from './journeys.js';
+import { takeSavedStage, recordProgress, liveStages, focusRecordAction, workflowIndex } from './journeys.js';
 import { handoffFor } from './workflows.js';
-import { topics, stories, counterGuide, artwork, shiftExample, examples } from './guides.js';
+import { stageNotes, stageButtons, guideExtras, taskCards, taskLabels, ticketTasks, topics, stories, counterGuide, artwork, shiftExample, examples } from './guides.js';
 
 const submenus = {
   funds: { Donations:'Donation|Endowment', Hundi:'Hundi|Hundi register|Count discrepancy', 'Valuables register':'Valuables|Valuable transfer|Valuable disposal|Appraisal evidence', Corrections:'Receipt correction', 'Certificates (sample)':'Donation certificate' },
@@ -52,7 +52,7 @@ export function choices(id, ministry, links) {
     const priority = preferred[1].split('|');
     names.sort((a,b) => Number(priority.includes(b)) - Number(priority.includes(a)));
   }
-  if (id === 'users') return ['Find a user or role'];
+  if (id === 'users') names.unshift('Find a user or role');
   if (id==='catalogue' && links.some(l=>l.label==='Review queue')) names.unshift(...names.splice(names.indexOf('Offering'),1));
   if (id === 'counter' || id === 'gate') {
     if (links.some(l=>['Counter','Cash tills','Gate scanner'].includes(l.label))) names.unshift(mainGuide);
@@ -60,7 +60,7 @@ export function choices(id, ministry, links) {
   }
   if (ministry && !ministryOperations.has(id)) names.unshift(oversight);
   if (id === 'governance') names.unshift(...names.splice(names.indexOf('Court order'),1));
-  return names;
+  return [...new Set([...names,...(guideExtras[id] || [])])];
 }
 
 function destination(id, name, links) {
@@ -92,7 +92,9 @@ function courtOrderSteps(links, contact) {
         ['Check the assignment','In My assignment, choose Department secretariat. In Global administration choose the temple, select Open temple, then Record a court order. Check the temple name.'],
         ['Copy the order details','Enter the court, case number, kind, order date, parties and summary. Copy any directions using one line per direction, with the days allowed and the responsible side.'],
         ['Select Record order','Check the saved court and case number. Send the new reference to the Executive Officer.'],
-      ], samples:['Global administration › Open temple › Record a court order','Submit compliance report | 14 | temple','Compare the saved order date with the signed copy.'],
+        ['Later order, if received','Open the same order and choose Record a later order. Enter the effect, reference, date and note. Select Record and verify Later orders.'],
+        ['Hearing, if scheduled','Open Hearing. Enter the date and purpose. Add the outcome after the hearing. Select Record hearing and check Hearings.'],
+      ], samples:['Global administration › Open temple › Record a court order','Submit compliance report | 14 | temple','Compare the saved order date with the signed copy.','Later orders · Check the effect and date','Hearings · Check the next hearing date'],
       problem:'Cannot find Record a court order?', why:'A Ministry login alone is insufficient. The assignment needs case drafting access and a case docket.',
       fix:'Check My assignment and the selected temple. Ask the Ministry access administrator to verify the docket if the action is missing.',
       done:'The order has a number and appears in the temple register.',
@@ -120,7 +122,7 @@ function offeringSteps(links) {
     ['Check slots','Executive Officer',['Select item','Slots and capacity'],'Check the date, open status and places remaining. The counter shows only today’s available slots.','If the item is not listed, check Ministry approval, the active tariff and module status.']
   ];
   return rows.map(([title,actor,path,done,fix],i)=>{
-    const trail=i===4 ? path : [...temple,...path];
+    const trail=i===4 ? path : i===0 ? ['E-ticketing',...path] : [...temple,...path];
     const link=links.find(l=>i===4 ? l.href==='/ministry/catalogue' : l.label===(i===0?'Add item':'Setup and catalogue'));
     const [action,sample]=stories.Offering[i];
     return {title,actor,trail,link,heading:title,art:['ticket-1','ticket-2','ticket-3','ticket-4','ministry-registry','ticket-6'][i],
@@ -131,9 +133,24 @@ function offeringSteps(links) {
   });
 }
 export function walkthrough(id, name, links, contact) {
+  if (taskCards[name]) return taskCards[name].map(([title,art,path,first,second,done],i)=>{
+    const trail=path.split(' / ');
+    const target=trail[1]==='E-ticketing' || trail[2]==='Cash tills' ? trail[2] : trail[1];
+    const link=links.find(l=>l.label===target && l.href.startsWith(trail[0]==='Ministry'?'/ministry/':'/temple/'));
+    const shift=name==='Close till';
+    const items=shift ? counterGuide[5][4].slice(first,second) : [['Start here',first],['Then',second]];
+    const help=shift ? counterGuide[5] : name==='Open a cash till' ? counterGuide[0] :
+      name==='Ticket sale' ? counterGuide[i+1] : null;
+    return {title,heading:title,art,trail,link,items,done,actor:'Step '+(i+1),direct:true,
+      samples:items.map(()=>''),screenStart:shift?first:undefined,
+      problem:help?.[5] || 'Cannot continue?',why:help?.[6] || (name==='Assign tickets'?
+        'Only a Ticketing Supervisor can change which offerings the counter sells.':'Activation needs a request and a separate Ministry decision.'),
+      fix:help?.[7] || (name==='Assign tickets'?stories['Counter setup'][3][0]:workflowIndex.get(name).hint),
+      faq:help?.[10] || []};
+  });
   if (name==='Offering') return offeringSteps(links);
   if (id === 'governance' && name === 'Court order') return courtOrderSteps(links,contact);
-  if (id === 'users') return [
+  if (name === 'Find a user or role') return [
     ['Find a person','Check the temple in the header. Type part of a name or username and select Find users.','Name · Deepa','Only matching people remain.'],
     ['Find everyone in a role','Choose a role and select Find users. Each matching person appears once, even if they have other duties.','Role · Cashier','The role is listed beside each matching person.'],
     ['Check their access','Open View assignments. Check the role status, station and dates. Expand Assigned permissions to see what the role allows.','Cashier · Active · Counter 01','You know who can perform the task and where.'],
@@ -151,13 +168,16 @@ export function walkthrough(id, name, links, contact) {
       trail:['E-ticket', i === 4 ? 'Gate' : 'Counter', ...['Cash tills','Open slots with remaining places','Hold → Payment','Hold → View tickets','Gate scanner','Cash tills → Close shift'][i].split(' → ')],
       samples:examples[i],closing:i===5 };
   });
-  const link = name === oversight ? links[0] : destination(id,name,links);
+  const link = name === oversight ? links[0] : name==='Counter setup' ? links.find(l=>l.label==='Devices') :
+    id==='users' ? undefined : destination(id,name,links);
+  const submenu=Object.entries(submenus[id] || {}).find(([,set])=>set.split('|').includes(name))?.[0];
   const route = workflowIndex.get(name);
   const stages = route?.stages || review.map(r=>r[0]);
   const hint = route?.hint || 'Check the temple, date range and record reference against the original evidence.';
   const fix = handoffFor(name) || 'Ask the officer responsible for this temple to verify the evidence and respond with the record reference.';
   return stages.map((title,i) => {
     const example = name === oversight ? review[i].slice(1) : stories[name]?.[i];
+    const buttons=stageButtons[name]?.[title] || [];
     const part = i===0 ? 'Start' : i===stages.length-1 ? 'Finish' : 'Continue';
     const next = stages[i+1];
     const prior = stages[i-1];
@@ -166,16 +186,19 @@ export function walkthrough(id, name, links, contact) {
       'Check your active assignment. Find the right location and date, then check for an existing record before starting another.';
     const items = [
       [prior ? 'Find the previous step' : 'Find the right record',first],
-      [title,example?.[0] || stageCheck(title)],
+      [title,example?.[0] || stageNotes[name]?.[title] || stageCheck(title)],
       [next ? 'Check before moving on' : 'Check the outcome',next ?
         'Check the saved result. Continue to “'+next+'” only if it applies and your role can perform it. Otherwise pass the reference to the responsible person.' :
         'Reopen the record and check the final status. Keep the reference. If the result is unclear, check before repeating the action.'],
     ];
     const section=name==='Counter setup' ? ['Register › Register counter','Register › Register printer','Printers not assigned to a counter › Assign printer','Counters › Assign tickets'][i] : '';
-    const art = i===0 ? artwork[id] || 'scene-'+id : stageArt[(i-1)%stageArt.length];
+    const art = name==='Counter setup' ? ['print-counter','ticket-4','ticketing-4','ticket-2'][i] : i===0 ? artwork[id] || 'scene-'+id : stageArt[(i-1)%stageArt.length];
     return { art,title,actor:part,heading,items,problem:'Unable to continue?',why:hint,fix,link,faq:[],
-      samples:[prior || name, example?.[1] || name+' → '+title, next ? 'Next, if applicable · '+next : 'Review · '+title],
-      trail:link ? [link.label,...(section ? section.split(' › ') : [])] : [],done:next ? 'You can see the result of “'+title+'” and know who handles “'+next+'”.' : 'Check the recorded outcome for “'+title+'” against the original request.' };
+      samples:[null,example?.[1],null],buttons,
+      trail:section ? ['Services','Devices',...section.split(' › ')] :
+        id==='users' ? ['Services','Staff and roster'] : [link?.label || submenu].filter(Boolean),
+      done:next ? 'Check that the record shows the result of “'+title+'” before handing it over.' :
+        'Check the recorded outcome for “'+title+'” against the original request.' };
   });
 }
 
@@ -197,58 +220,49 @@ function roleName(role) {
   return role.split('-').map(word=>word==='hrice' ? 'HRICE' : word[0].toUpperCase()+word.slice(1)).join(' ');
 }
 
-function roleGuide(panel, data) {
-  const {steps, current, moduleRoles, ministry} = data;
-  function names(roles, highlight) {
-    const list=node('div',null,'guide-names');
-    for (const side of ['Temple','Ministry']) {
-      const group=roles.filter(r=>(ministry.includes(r)?'Ministry':'Temple')===side);
-      if (!group.length) continue;
-      const row=node('div');
-      row.append(node('b',side));
-      group.forEach(role=>{
-        const mine=highlight && role===current;
-        const holder=node('div',null,'duty-holder');
-        holder.append(node(mine?'mark':'span',roleName(role)+(mine?' (you)':'')));
-        if (data.names?.[role]) holder.append(node('small',data.names[role]));
-        row.append(holder);
-      });
-      list.append(row);
-    }
-    return list;
-  }
-  const title=node('div',null,'guide-role-title');
-  title.append(node('strong','Who can do what?'),node('span','Your role · '+roleName(current)));
-  const grid=node('div',null,'guide-actions');
-  for (const kind of ['Create','Modify','Review','Delete']) {
-    const actions=steps.filter(s=>s.kind===kind);
-    const box=node('div');
-    box.append(node('strong',kind==='Review'?'Review or approve':kind));
-    const roles=[...new Set(actions.flatMap(s=>s.roles))];
-    if (!actions.length) box.append(node('span',kind==='Delete'?'No delete action':'No separate action'));
-    else {
-      box.append(actions.some(s=>s.allRoles) ? node('span','All roles, subject to the conditions below') : names(roles,actions.some(s=>s.current)));
-      if (actions.some(s=>s.allRoles) || steps.some(s=>s.allRoles) && kind==='Modify')
-        box.append(node('p',actions[0].conditions.join('. ')+'.'));
-      if(kind==='Delete') box.append(node('p',actions[0].label+' only. '+actions[0].conditions.join('. ')+'.'));
-    }
-    grid.append(box);
-  }
-  const access=node('details'), byStep=node('details');
-  access.append(node('summary','Module access · '+moduleRoles.length+' roles'),names(moduleRoles,true),
-    node('p','These roles have a menu entry. Each role sees only its permitted screens.'));
-  byStep.append(node('summary','Roles for each step'));
-  for (const step of steps) {
-    const row=node('div',null,'guide-role-step');
-    row.append(node('strong',step.label),step.allRoles ? node('span','All roles') : names(step.roles,step.current));
-    if (step.conditions.length) row.append(node('p',step.conditions.join('. ')+'.'));
-    byStep.append(row);
-  }
-  const info=node('p','Roles cover different steps. Your assignment, location, record status and approval limits still apply. Cancelling or closing keeps the record.');
-  panel.replaceChildren(title,grid,access,byStep,info);
+// Menu access and workflow authority are distinct. Keep contacts attached to
+// the exact action that supplied them, including cross-workspace handoffs.
+function contacts(data,index,role) {
+  const people=data.owners?.[index]?.find(r=>r.role===role)?.contacts;
+  if (!people) return data.names?.[role] || '';
+  return people.map(p=>[p.name,p.login].filter(Boolean).join(' · ')+(p.you?' (you)':'')).join(', ');
 }
 
-function loadRoles(panel, group, workflow, signal, onRoles) {
+function roleGuide(panel,data) {
+  const roles=new Set([...data.moduleRoles,...data.steps.flatMap(s=>s.allRoles?[]:s.roles)]);
+  const rows=node('div',null,'guide-directory');
+  for (const role of roles) {
+    const row=node('div',null,'guide-person');
+    const who=node('div');
+    who.append(node('b',roleName(role)+(role===data.current?' (you)':'')),
+      node('small',(data.ministry.includes(role)?'Ministry':'Temple')+
+        (data.moduleRoles.includes(role)?' · Module access':' · Related action')));
+    const actions=node('div');
+    const assigned=new Set();
+    data.steps.forEach((step,index)=>{
+      if (!step.allRoles && !step.roles.includes(role)) return;
+      const text=contacts(data,index,role);
+      if (text) assigned.add(text);
+      const action=node('div');
+      action.append(node('b',step.kind+' · '),node('span',step.label));
+      if (step.conditions.length) action.append(node('small',step.conditions.join('. ')));
+      actions.append(action);
+    });
+    if (!actions.childElementCount) {
+      actions.append(node('span','Menu access only for this workflow'));
+      if (data.names?.[role]) assigned.add(data.names[role]);
+    }
+    if (assigned.size) who.append(node('small',[...assigned].join(' · ')));
+    row.append(who,actions);
+    rows.append(row);
+  }
+  const note='Your assignment, location, record status and approval limits still apply.'+
+    (data.steps.some(s=>s.kind==='Delete')?'':' No delete action in this workflow. Closing or cancelling keeps the record.');
+  panel.replaceChildren(rows,node('p',note));
+  return roles.size;
+}
+
+function loadRoles(panel,group,workflow,signal,onRoles) {
   panel.replaceChildren(node('p','Checking roles…'));
   const scope=document.querySelector('meta[name="work-scope"]')?.content;
   fetch('/v1/guide-roles?'+new URLSearchParams({group,workflow}),{
@@ -256,20 +270,7 @@ function loadRoles(panel, group, workflow, signal, onRoles) {
   }).then(async response=>{
     if (!response.ok) throw Error(String(response.status));
     const data=await response.json();
-    const reviews = await reviewDirectory(group,signal).catch(()=>[]);
-    if (signal.aborted) return;
-    roleGuide(panel,data);
-    onRoles(data,reviews);
-    const stages = reviews.filter(s=>s.workflow===workflow);
-    if (stages.length) {
-      const grid=node('div',null,'approval-grid');
-      for (const stage of stages) {
-        const card=node('div');
-        card.append(node('b',stage.label),reviewPeople(stage));
-        grid.append(card);
-      }
-      panel.append(node('strong','Who to contact for review'),grid);
-    }
+    if (!signal.aborted) onRoles(data);
   }).catch(error=>{
     if (signal.aborted) return;
     const retry=control('Retry',()=>loadRoles(panel,group,workflow,signal,onRoles));
@@ -388,7 +389,7 @@ function liveSummary(panel,record,dialog) {
   }
   if(record.plan.some(s=>s.stopped)) panel.append(node('p','Check the recorded outcome and reason before starting again.'));
   if (!next && !record.actions.length && !record.plan.some(s=>s.done))
-    panel.append(node('p','No action confirmed for this assignment. Check the record status and the responsible role below.'));
+    panel.append(node('p','No action confirmed for this assignment. Check the record status and the responsible role on the selected step.'));
   for(const {form,label} of record.actions) {
     const link=control('Find “'+label+'”',()=>{dialog.close();focusRecordAction(form);});
     panel.append(link);
@@ -409,16 +410,16 @@ function openGuide(trigger, opener = trigger) {
   dialog.setAttribute('aria-labelledby','how-title');
   const top=node('div',null,'how-top');
   const close=control('Close ×',()=>dialog.close());
-  top.append(node('b',label+'  /  How it works'),node('span',role),close);
-  const body=node('div',null,'how-body');
-  const title=node('h2',id==='counter' ? 'How E-ticketing works' : label+' · How it works');
+  const title=node('b',label+'  /  How it works');
   title.id='how-title';
+  top.append(title,node('span',role),close);
+  const body=node('div',null,'how-body');
   const select=node('select');
-  const picker=node('label','Walkthrough ');
+  const picker=node('label',null,'guide-picker');
   const names=choices(id,ministry,links);
   // Prefer the current submenu when a worker opens help midway through a task.
   const current=group.querySelector('a[aria-current=page]')?.textContent.trim();
-  const task=submenus[id]?.[current]?.split('|')[0];
+  const task=id==='eticketing' && current==='Registry and modules' ? 'Ticketing activation' : submenus[id]?.[current]?.split('|')[0];
   if(task && names.includes(task) && ![mainGuide,oversight].includes(names[0])) {
     names.splice(names.indexOf(task),1);
     names.unshift(task);
@@ -427,14 +428,29 @@ function openGuide(trigger, opener = trigger) {
   const source=sources.get(opener);
   const selected=source ? records.find(r=>r.name===source.name && r.row===source.row && r.el===source.el && r.form===source.form) :
     records.find(r=>r.el?.matches('[data-printing]')) || (records.length===1 ? records[0] : null);
-  for(const name of names) select.add(new Option(name,name));
+  const ticketDesk=['counter','eticketing'].includes(id);
+  const order=ticketDesk ? [...new Set([...ticketTasks,...names])] : names;
+  for(const name of order) select.add(new Option(taskLabels[name] || name,name));
+  select.value=ticketDesk && !ministry ? (current==='Cash tills'?'Open a cash till':
+    current==='Reprint approvals'?'Reprint':id==='counter'?'Ticket sale':task || 'Offering') : names[0];
   if(selected && names.includes(selected.name)) select.value=selected.name;
   if(source?.saved && names.includes(source.saved.name)) select.value=source.saved.name;
   const live=node('section',null,'live-summary');
   live.setAttribute('aria-label','Record progress');
-  picker.append(select);
+  picker.append(node('span','All workflows ('+order.length+') ▾'),select);
   const head=node('div',null,'how-head');
-  head.append(title,picker);
+  const tabs=node('nav',null,'guide-tasks');
+  tabs.setAttribute('aria-label','Choose a walkthrough');
+  for (const name of order) {
+    const tab=control(taskLabels[name] || name,()=>{select.value=name;render();});
+    tab.dataset.task=name;
+    tabs.append(tab);
+  }
+  head.append(tabs);
+  if (order.length>7) {
+    select.setAttribute('aria-label','All workflows');
+    tabs.append(picker);
+  }
   const permissions=node('section',null,'guide-roles');
   permissions.setAttribute('aria-label','Workflow permissions');
   let request;
@@ -443,57 +459,106 @@ function openGuide(trigger, opener = trigger) {
   const cards=node('div',null,'how-cards');
   const details=node('div',null,'how-grid');
   const footer=node('div',null,'how-footer');
-  const authority=node('details',null,'guide-authority');
-  authority.append(node('summary','Who can do what? · Roles, permissions and review contacts'),permissions);
-  body.append(head,live,authority,node('p','Select a picture to see the steps. Examples are for practice only. Your assignment determines which actions you can take.'),trail,cards,details,footer);
+  const bar=node('div',null,'guide-switch');
+  const stepTab=control('This step',()=>toggle(false));
+  const allTab=control('All roles',()=>toggle(true));
+  const status=node('div',null,'guide-status');
+  const duty=node('div',null,'guide-duty');
+  const handoff=node('div',null,'guide-handoff');
+  status.setAttribute('role','status');
+  bar.append(node('strong','Who can do what?'),stepTab,allTab);
+  function toggle(all) {
+    permissions.hidden=!all;
+    details.hidden=footer.hidden=all;
+    stepTab.setAttribute('aria-pressed',String(!all));
+    allTab.setAttribute('aria-pressed',String(all));
+  }
+  body.append(head,trail,cards,live,bar,status,permissions,details,footer);
   dialog.append(top,body);
   document.body.append(dialog);
   dialog.addEventListener('close',()=>{dialog.remove();opener.focus({preventScroll:true});},{once:true});
   function render() {
     request?.abort();
     request=new AbortController();
-    loadRoles(permissions,id,select.value,request.signal,(data,reviews)=>{
-      const stages=reviews.filter(stage=>stage.workflow===select.value);
-      [...cards.children].forEach((card,i)=>{
-        const step=data.steps[i];
-        if (!step || step.allRoles || (!offering && step.label!==steps[i]?.title)) return;
-        const owners=data.owners?.[i] ?? stages.find(s=>s.index===i)?.reviewers ?? [];
-        if (!offering && step.roles.length) card.querySelector('small').textContent=step.roles.map(roleName).join(' or ');
-        for (const role of step.roles) {
-          const people=owners.find(r=>r.role===role)?.contacts;
-          const names=people?.map(p=>[p.name,p.login].filter(Boolean).join(' · ')) ?? [];
-          if (!names.length && !people && data.names?.[role]) names.push(data.names[role]);
-          if (names.length) card.append(node('small',(step.roles.length>1 ? roleName(role)+' · ' : '')+names.join(', '),'step-person'));
-        }
-      });
-    });
+    const workflow=select.value;
+    let loaded, activeIndex=0;
+    allTab.textContent='All roles';
+    permissions.replaceChildren();
+    for(const [index,tab] of [...tabs.querySelectorAll('button')].entries()) {
+      const active=tab.dataset.task===workflow;
+      tab.setAttribute('aria-pressed',String(active));
+      tab.hidden=index>=7 && !active;
+    }
     const court=select.value==='Court order';
     const offering=select.value==='Offering';
     const matching=records.filter(r=>r.name===select.value);
     const saved=source?.saved?.name===select.value ? source.saved : null;
     const record=saved ? null : selected?.name===select.value ? selected : matching.length===1 ? matching[0] : null;
-    authority.open=!offering && !record;
+
     const progress=offering && (document.querySelector('dialog[open] .drawer-layer [data-offering-step]') || document.querySelector('main [data-offering-step]'));
-    const steps=walkthrough(id,select.value,links,document.querySelector('main [data-order-contact]')?.textContent);
+    const crossModule=(ticketDesk && ticketTasks.includes(workflow)) || taskCards[workflow];
+    const destinations=crossModule ? [...document.querySelectorAll('#sidebar [data-nav-group] a:not([data-how])')]
+      .map(a=>({label:a.textContent.trim(),href:a.getAttribute('href')})) : links;
+    const steps=walkthrough(id,workflow,destinations,document.querySelector('main [data-order-contact]')?.textContent);
     // A Ministry view can describe temple work without pointing to a different
     // Ministry action as if it were the same form.
-    const templeProcess=!court && ministry && !ministryOperations.has(id) && select.value!==oversight;
+    const templeProcess=!court && !taskCards[workflow] && ministry && !ministryOperations.has(id) && select.value!==oversight;
     liveSummary(live,record,dialog);
     if(saved) {
       live.hidden=false;
       live.append(node('b','Last action · '+saved.stage+' recorded'),node('p','Check the outcome on the original record. Only continue if the next step applies.'));
-      authority.open=false;
+
     } else if(!record && matching.length>1) {
       live.hidden=false;
       live.append(node('b','Select Progress beside the specific record or action to see its details.'));
     }
     const gateStart=select.value===mainGuide && id==='gate';
     cards.replaceChildren();
+    cards.classList.toggle('four-stages',steps.length===4);
+    // The court explainer has introductory and handoff cards around the
+    // actual record action. Do not label those as secretariat edits.
+    function actionIndex(i) {
+      if (court) return i===1 ? 0 : -1;
+      return workflow===oversight ? 0 : i;
+    }
+    function updateDuty() {
+      duty.replaceChildren();
+      handoff.replaceChildren();
+      const next=steps[activeIndex+1];
+      const index=actionIndex(activeIndex+1);
+      const follow=loaded?.steps[index];
+      if (next && loaded) {
+        handoff.append(node('strong','Next, if needed · '+next.title));
+        if (!follow || follow.allRoles) handoff.append(node('p',follow?'All roles':next.actor));
+        else for(const role of follow.roles) {
+          const person=contacts(loaded,index,role);
+          const row=node('p',roleName(role));
+          if (person) row.append(node('small',person));
+          handoff.append(row);
+        }
+      }
+      const step=loaded?.steps[actionIndex(activeIndex)];
+      if (!step) return;
+      const actors=step.allRoles?'All roles':step.roles.map(roleName).join(' or ');
+      duty.append(node('b',step.kind+' · '+actors));
+      if (!step.allRoles && step.roles.length>1) {
+        for (const role of step.roles) {
+          const contact=contacts(loaded,actionIndex(activeIndex),role);
+          if (contact) duty.append(node('p',roleName(role)+' · '+contact));
+        }
+      }
+      if (step.conditions.length) duty.append(node('p',step.conditions.join('. ')));
+      if (step.kind==='Review' && !step.allRoles && !step.roles.some(r=>contacts(loaded,actionIndex(activeIndex),r)))
+        duty.append(node('p','No reviewer listed here. Ask your access administrator to check the assignment and approval limits.'));
+    }
     function show(i,move=false) {
+      activeIndex=i;
+      toggle(false);
+      updateDuty();
       const s=steps[i];
-      const crumbs=court || offering || select.value===mainGuide ? [...s.trail] : templeProcess ? ['Temple workflow',select.value] : [...new Set([label,...s.trail])];
+      const crumbs=court || offering || s.direct || s.trail[0]==='Services' || workflow===mainGuide ? [...s.trail] : templeProcess ? ['Temple workflow',select.value] : [...new Set([label,...s.trail])];
       trail.replaceChildren(node('strong','Where to find it'));
-      if (!court && !offering && !templeProcess && crumbs[0] !== 'Services') crumbs.unshift('Services');
+      if (!court && !offering && !templeProcess && !['Services','Ministry'].includes(crumbs[0])) crumbs.unshift('Services');
       crumbs.forEach((part,j)=>{
         if(j)trail.append(node('span','›'));
         trail.append(node('b',part));
@@ -507,13 +572,21 @@ function openGuide(trigger, opener = trigger) {
       const left=node('div');
       const h=node('h3',s.heading);
       h.tabIndex=-1;
-      left.append(node('small','Step '+(i+1)+' of '+steps.length+' · '+s.actor),h);
+      left.append(node('small','Step '+(i+1)+' of '+steps.length),h,duty);
+      const available=court ? [] : record?.actions.filter(a=>a.index===i).map(a=>a.label) || [];
+      const buttons=available.length ? [...new Set(available)] : s.buttons;
+      if (buttons?.length) {
+        const options=node('div',null,'guide-controls');
+        options.append(node('small',available.length?'On this record':'Look for'));
+        for (const text of buttons) options.append(node('span',text));
+        left.append(options);
+      }
       const list=node('ol');
       s.items.forEach(([heading,description],j)=>{
         const li=node('li'),box=node('div');
         box.append(node('strong',heading),node('p',description));
-        if(s.closing) box.append(shiftExample(j));
-        else {
+        if(s.closing || s.screenStart!==undefined) box.append(shiftExample((s.screenStart ?? 0)+j));
+        else if(s.samples[j]) {
           const fig=node('figure',null,'how-example');
           fig.append(node('small','Example'),node('b',s.samples[j]));
           box.append(fig);
@@ -524,8 +597,8 @@ function openGuide(trigger, opener = trigger) {
       left.append(list);
       const right=node('aside');
       const finish=node('section',null,'how-finish');
-      finish.append(node('strong','✓ How you know it worked'),node('p',s.done));
-      right.append(finish);
+      finish.append(node('strong',s.direct?'What happens next':'How you know it worked'),node('p',s.done));
+      right.append(finish,handoff);
       if(templeProcess) right.append(node('p','This describes temple staff work. Choose Review and follow up for the Ministry view.'));
       else if(!court && !s.link) right.append(node('p','This destination is outside your current menu. Follow the handoff below.'));
       right.append(node('strong',s.problem),node('p',s.why),node('strong','What needs to happen'),node('p',s.fix));
@@ -535,7 +608,7 @@ function openGuide(trigger, opener = trigger) {
         right.append(entry);
       }
       if(s.who)right.append(node('strong','Who can help'),node('p',s.who));
-      if(!court && !offering && helper && group.querySelector('[aria-current=page]'))right.append(node('p',helper));
+      if(record && helper) right.append(node('p',helper));
       details.replaceChildren(left,right);
       const prev=control('← Previous',()=>show(i-1,true));
       prev.disabled=i===0;
@@ -553,7 +626,7 @@ function openGuide(trigger, opener = trigger) {
       img.alt='';
       button.append(img,node('span',String(i+1)),node('b',s.title),node('small',s.actor));
       if (offering && progress && Number(progress.dataset.offeringStep)===i) button.append(node('small','Next for this item','guide-current'));
-      if(saved?.index===i) button.append(node('small','Last recorded action','guide-current'));
+      if(saved && (court ? 1 : saved.index)===i) button.append(node('small','Last recorded action','guide-current'));
       const state=record?.plan[i];
       if (state && !offering) {
         const badge=state.done ? '✓ Completed' : state.next ? 'Next step' : state.available ? 'Available here' : state.optional ? 'If needed' : '';
@@ -561,7 +634,30 @@ function openGuide(trigger, opener = trigger) {
       }
       cards.append(button);
     });
-    const follow=saved?.index;
+    loadRoles(status,id,workflow,request.signal,data=>{
+      loaded=data;
+      status.replaceChildren();
+      allTab.textContent='All roles · '+roleGuide(permissions,data);
+      [...cards.children].forEach((card,i)=>{
+        const index=actionIndex(i);
+        const step=data.steps[index];
+        if (!step) {
+          if (court && data.names?.['executive-officer'])
+            card.append(node('small',data.names['executive-officer'],'step-person'));
+          return;
+        }
+        const caption=card.querySelector('small');
+        if (step.allRoles) { caption.textContent='All roles'; return; }
+        const people=step.roles.map(r=>({role:r,person:contacts(data,index,r)}));
+        const listed=people.filter(p=>p.person);
+        const primary=listed.find(p=>p.role===data.current && step.current) || listed.find(p=>p.role==='ticketing-supervisor') || listed[0];
+        caption.textContent=primary ? roleName(primary.role)+(people.length>1?' + '+(people.length-1)+' more':'') :
+          people.length>3 ? people.length+' eligible roles' : step.roles.map(roleName).join(' or ');
+        if (primary) card.append(node('small',primary.person,'step-person'));
+      });
+      updateDuty();
+    });
+    const follow=court && saved ? 1 : saved?.index;
     show(saved && steps[follow] ? follow : offering ? (progress ? Number(progress.dataset.offeringStep) : ministry ? 4 : 0) : gateStart ? 4 : (record?.start < steps.length ? record.start : 0));
   }
   select.onchange=render;
