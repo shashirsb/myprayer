@@ -50,9 +50,25 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
     ownTill?.status === 'closing' ? guide('Cash sales paused', 'Your shift count is submitted. Do not collect cash until the handover is complete and your new till is open.') :
     guide(ownTill ? 'Check the till status' : 'Opening cash needed', (contact ? 'Contact ' + contact + ' first. ' : '') +
       (ownTill ? 'Ask the ticketing supervisor to review the till below.' : 'Ask the ticketing supervisor to issue your opening cash for ' + station + '.'));
+  // A person can switch assignments, but only a different person can receive cash.
+  const waiting = view.tills.filter(t => t.status === 'closing');
+  const ownHandover = waiting.find(t => t.cashier.personId === view.personId);
+  const handoverHelp = ownHandover && view.canIssue ? resolution(
+    'Till ' + ownHandover.number + ' at ' + ownHandover.counter + ' is still closing.',
+    ['You recorded the cashier count for this till. Switching roles on the same account cannot unlock Receive cash.',
+      'Hand the cash to a different Ticketing Supervisor. They must sign in with their own account and open Counter → Cash tills.',
+      'Ask them to find this till dated ' + ownHandover.businessDay + ', count the cash independently, enter Cash received (₹) and select Receive cash.',
+      'Select Show to refresh. Once receipt is recorded, this counter can get a new float. Finance reviews any discrepancy separately.'], contact)
+    : waiting.some(t => t.canReceive) ? resolution('Cash handover pending', [
+      'Check the till number, date, counter and cashier before receiving the money.',
+      'Count the money yourself. The cashier’s count stays hidden during a blind handover.',
+      'Enter the actual amount under Cash received (₹) and select Receive cash. Check for “received by” on the till.'], contact) : '';
   const rows = view.tills.map(t => {
     const own = t.cashier.personId === view.personId;
     const actions = [
+      t.status === 'closing' && !t.canReceive ? '<span class="till-handoff-note" data-awaiting-receiver>' +
+        (own ? 'You cannot receive your own handover. Ask another Ticketing Supervisor to receive the cash.' :
+          'Waiting for a Ticketing Supervisor other than the cashier to receive the cash.') + '</span>' : '',
       t.status === 'issued' && own ? form('till-accept', '/v1/ticketing/tills/accept', hidden('till', t.id) + countField('Float counted'), 'Accept float') : '',
       (t.status === 'issued' || t.status === 'float_disputed') && view.canIssue ? form('till-cancel', '/v1/ticketing/tills/cancel', hidden('till', t.id) +
         '<label><span class="sr-only">Reason</span><input name="reason" required minlength="5" maxlength="250" placeholder="Reason"></label>', 'Cancel float') : '',
@@ -85,7 +101,7 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
   const exceptions = view.exceptions ? `<p data-till-exceptions>${view.exceptions.inReview} awaiting a finance approver · ${view.exceptions.stale} left open from earlier days · ` +
     `${view.exceptions.lateCash} with cash captured after the close · ${view.exceptions.unattributedCash} cash collections without a till</p>` : '';
   return panel({ id: 'page-title', title: 'Counter cash tills', subtitle: templeName, close: '/temple',
-    body: start + (station && view.day === view.today && ownTill?.status !== 'open'
+    body: start + handoverHelp + (station && !(ownHandover && view.canIssue) && view.day === view.today && ownTill?.status !== 'open'
       ? cashSteps({ status: ownTill?.status ?? (view.tills.some(t => t.open && t.cashier.personId === view.personId) ? 'other_counter' : 'missing'), counter: station, day: ownTill?.businessDay }, contact, true) : '') +
       '<p class="note">A supervisor issues the float; the cashier counts it and the till opens only when the count matches. Cash orders need the cashier\'s open till. ' +
       'At the end of the shift the cashier counts and closes; another supervisor receives the cash and counts it again. A variance over the tolerance, or a count that differs, ' +

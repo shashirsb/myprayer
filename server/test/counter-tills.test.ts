@@ -90,7 +90,16 @@ test('float, cash sales into the till, blind close and receipt; a variance goes 
   const supView = (await w.day(w.sup.a)).tills.find(t => t.id === again.id)!;
   assert.deepEqual([supView.close && 'countedMinor' in supView.close, supView.canReceive], [false, true]);
   assert.equal((await w.post('receive', w.selfSup, { till: again.id, count: '2110' })).json().error, 'till_receiver_not_independent');
+  const tillPage = async (who: string) => (await w.h.request('/temple/counter/tills', who)).text;
+  const samePerson = await tillPage(w.selfSup);
+  assert.match(samePerson, /still closing[^]*Switching roles[^]*Counter → Cash tills/);
+  assert.match(samePerson, /data-awaiting-receiver[^]*cannot receive your own handover/);
+  assert.doesNotMatch(samePerson, /data-form="till-receive"/);
+  const otherPerson = await tillPage(w.sup.a);
+  assert.match(otherPerson, /Cash handover pending[^]*data-form="till-receive"/);
+  assert.doesNotMatch(otherPerson, /₹2,110/);
   const received = await w.post('receive', w.sup.a, { till: again.id, count: '2110' });
+  assert.doesNotMatch(await tillPage(w.selfSup), /data-awaiting-receiver|still closing/);
   assert.deepEqual([received.json().till.status, received.json().till.receipt.matchesCashier], ['variance_review', true]);
   // The counter is free again: a new float can be issued there.
   assert.equal((await w.issue(w.sup.a, 'syn-counter-01', demoSecondCounter, '500')).status, 201);
