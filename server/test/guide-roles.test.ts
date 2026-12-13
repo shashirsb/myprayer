@@ -48,3 +48,25 @@ test('removing plan items differs from cancelling a booking',()=>{
   assert.equal(guide('Booking cancellation','accommodation-worker').steps.some(s=>s.kind==='Delete'),false);
   assert.equal(guide('Festival changes','module-supervisor').steps.find(s=>s.kind==='Delete')?.label,'Remove a plan item');
 });
+
+test('a pending request points to the right review and keeps ambiguous choices available',async()=>{
+  const {reviewOptions}=await load('journeys');
+  const stages=['Purchase','Supplies','Invoice','Stock count'].map(workflow=>({workflow}));
+  assert.deepEqual(reviewOptions(stages,'Purchase requests',[]),[stages[1]]);
+  assert.deepEqual(reviewOptions(stages,'Purchase orders',[]),[stages[0]]);
+  assert.deepEqual(reviewOptions(stages,'Invoices',[]),[stages[2]]);
+  assert.deepEqual(reviewOptions(stages,'Pending',[]),stages);
+});
+
+test('meal and accommodation slip reprints have different approval roles',()=>{
+  for (const [group,expected] of [['prasada','ticketing-supervisor'],['accommodation','accommodation-supervisor']]) {
+    const data=describeRoles(group,'Printed slip',new Map([[group,[expected]]]),{role:expected,permissions:[...roleTemplate(expected)]});
+    assert.deepEqual(data?.steps.find(s=>s.kind==='Review')?.roles,[expected]);
+  }
+});
+
+test('approval shortcuts ignore policy explanations, empty queues and pending payments',async()=>{
+  const {waitingForReview}=await load('journeys');
+  for (const text of ['No pending approvals','0 awaiting approval','Payment pending','Demo defaults awaiting departmental confirmation','Approved']) assert.equal(waitingForReview(text),false,text);
+  for (const text of ['Awaiting a decision','Pending','Awaiting Ministry approval','Submitted for review']) assert.equal(waitingForReview(text),true,text);
+});

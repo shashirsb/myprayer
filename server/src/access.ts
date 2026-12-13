@@ -718,6 +718,51 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       }
       return { session, needsAssignment: !assignmentId };
     },
+    // Only server-selected stages of a visible service can request contacts.
+    // A role contact may still need a case assignment or sufficient financial authority.
+    async reviewContacts(raw: string, id: string, stages: {roles:string[]; permissions:string[]}[],
+      temple?: {id:string; stateScope:string; jurisdiction:string} | null) {
+      const { account, assignment: a } = await context(raw);
+      if (!a || a.id !== id) throw new AccessError(409, 'assignment_changed');
+      const now = clock();
+      const local = assignmentWorkspace(a.role) === 'temple' && temple?.id === a.institution ? temple : null;
+      const scopes = new Set([a.institution]);
+      if (local && stages.some(s => s.roles.some(r => assignmentWorkspace(r) === 'ministry'))) scopes.add(local.stateScope);
+      const people = !store.staffAt || a.contract || !stages.length ? [] :
+        (await Promise.all([...scopes].map(scope => store.staffAt!(scope).catch(() => [])))).flat()
+        .filter(p => p.enabled && !p.developmentTester).map(p => ({p, seats:openAssignments(p,now)}));
+      return stages.map(stage => stage.roles.map(role => {
+        const ministry = assignmentWorkspace(role) === 'ministry';
+        const institution = ministry ? local?.stateScope ?? a.institution : a.institution;
+        const jurisdiction = local?.jurisdiction ?? a.jurisdiction;
+        const contacts = people.filter(({seats}) => seats.some(x =>
+          x.role === role && !x.contract && x.institution === institution &&
+          (ministry || assignmentWorkspace(a.role) === 'temple') &&
+          (!x.jurisdiction || x.jurisdiction === jurisdiction) &&
+          (!x.station || x.station === a.station) && (!x.shift || x.shift === a.shift) &&
+          (!x.workOrderId || x.workOrderId === a.workOrderId) &&
+          stage.permissions.some(permission => grantedPermissions(x).includes(permission) &&
+            (!isAuthorityPermission(permission) || x.authority?.some(g => g.permission === permission &&
+              g.reference && g.validFrom <= now && now < g.validUntil)))))
+          .map(({p}) => ({name:p.displayName, login:p.staffLogin, you:p.personId === account.personId}))
+          .filter(p => p.name || p.login);
+        return {role, ministry, contacts};
+      }));
+    },
+    async tariffReviewers(raw: string, id: string, tariffs: import('./ticketing.ts').Tariff[]) {
+      const { account, assignment: a } = await context(raw);
+      if (!a || a.id !== id) throw new AccessError(409, 'assignment_changed');
+      const now = clock();
+      const people = store.staffAt ? await store.staffAt(a.institution).catch(() => []) : [];
+      return new Map(tariffs.map(t => {
+        const eligible = (x: Assignment, personId: string) => x.institution === a.institution &&
+          !!roleDecision(x,'tariff.approve',{...t,initiatorPersonId:t.proposedBy},personId,now);
+        const contacts = people.filter(p => p.enabled && !p.developmentTester &&
+          openAssignments(p,now).some(x => eligible(x,p.personId) && grantedPermissions(x).includes('tariff.read')))
+          .map(p => ({name:p.displayName, login:p.staffLogin})).filter(p => p.name || p.login);
+        return [t.id, {canApprove:eligible(a,account.personId), contacts}] as const;
+      }));
+    },
     // A role label can have a name only within the current local scope.
     // Multiple holders, restricted grants and outside teams stay role-only.
     async roleNames(raw: string, id: string, roles: string[]) {

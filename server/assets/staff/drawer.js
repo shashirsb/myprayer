@@ -5,7 +5,7 @@ import { enhanceInputs, pricingValues } from './structured.js';
 // with depth, Back, Escape to close everything (guarded when there are unsaved edits), J/K to step through the rows of the list behind it,
 // focus trapped inside and returned to the opener, and browser Back stepping through drawer levels without reloading the page; the page
 // underneath keeps its filters, scroll position and focus, and is refreshed in place after an edit.
-import { syncCash, resolutionForForm, guideWork, nextOnRecord, outcome, recovery, resumeWork, rememberOutcome, takeOutcome } from './journeys.js';
+import { rememberReview, syncCash, resolutionForForm, guideWork, nextOnRecord, outcome, recovery, resumeWork, rememberOutcome, takeOutcome } from './journeys.js';
 
 const find = selector => document.querySelector(selector);
 let stack = [];
@@ -1908,6 +1908,7 @@ document.addEventListener('submit', async event => {
       return;
     }
     finishSave();
+    rememberReview(form,result);
     const message = outcome(form.dataset.form, form.getAttribute('action'), result);
     if (!inDrawer) {
       if (deferRefresh(find('main#main'))) return;

@@ -8,13 +8,14 @@ export function describeRoles(group: string, name: string, menus: MenuRoles, act
   if (!moduleRoles) return null;
   const roles = allRoles();
   const steps = [...guideActions[name], ...(relatedActions[name] ?? [])].map(({ label, kind, anyOf }) => {
+    if (name === 'Printed slip' && kind === 'Review') anyOf = group === 'accommodation' ? ['room.block.approve'] : ['ticket.reprint.approve'];
     // Some journeys cross module and workspace boundaries. Do not limit the
     // responsible roles to the menu from which the guide was opened.
     const eligible = roles.filter(role => {
       if (name === 'Review and follow up') return moduleRoles.includes(role) && assignmentWorkspace(role) === 'ministry';
       if (name === 'Find a user or role') return moduleRoles.includes(role);
       if (name === 'Decision' && assignmentWorkspace(role) !== 'temple') return false;
-      if (['Printed slip','Test payment'].includes(name) && !moduleRoles.includes(role)) return false;
+      if (kind !== 'Review' && ['Printed slip','Test payment'].includes(name) && !moduleRoles.includes(role)) return false;
       return anyOf.some(permission => permission === '*' || roleTemplate(role).includes(permission));
     });
     const conditions = [...new Set(anyOf.flatMap(permissionConditions))];
@@ -28,4 +29,15 @@ export function describeRoles(group: string, name: string, menus: MenuRoles, act
         anyOf.some(p => p === '*' || active.permissions.includes(p))) };
   });
   return { moduleRoles, steps, current: active.role, ministry: roles.filter(r => assignmentWorkspace(r) === 'ministry') };
+}
+
+// Use the same workflow order as the illustrated guide. This is role guidance,
+// never an authorization check or a statement that a record is pending.
+export function reviewStages(group: string, workflows: string[], menus: MenuRoles, active: {role:string; permissions:string[]}) {
+  return workflows.flatMap(workflow => {
+    const guide = describeRoles(group, workflow, menus, active);
+    const actions = [...(guideActions[workflow] ?? []), ...(relatedActions[workflow] ?? [])];
+    return guide?.steps.flatMap((step,index) => step.kind === 'Review'
+      ? [{ workflow, index, label:step.label, roles:step.roles, permissions:actions[index].anyOf }] : []) ?? [];
+  });
 }

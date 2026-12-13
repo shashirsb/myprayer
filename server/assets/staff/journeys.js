@@ -136,6 +136,7 @@ function showRoute(parent, route) {
   parent.append(ol);
 }
 function routeOf(form) {
+  if (form.dataset.form === 'slip-reprint-request') return {name:'Printed slip',index:1,label:'Request reprint',stages:['Print','Request reprint','Approve a reprint']};
   const route = routeFor(form.dataset.form ?? controls.find(key => form.hasAttribute(key)), form.getAttribute('action'));
   if (route) return route;
   const label = labelOf(form);
@@ -163,9 +164,11 @@ function guidance(routes, label) {
 // Group repeated row controls once per table. Use a disclosure so the same
 // explanation is available by touch, mouse and keyboard without adding a column.
 export function guideWork(root) {
-  if (!root || root.querySelector('[data-module-milestones]')) return;
+  if (!root) return;
   const body = root.querySelector('.drawer-body,[data-page-body]');
   if (!body) return;
+  void approvalHelp(body);
+  if (root.querySelector('[data-module-milestones]')) return;
   if (!body.dataset.journeyBound) {
     body.dataset.journeyBound = '1';
     body.addEventListener('toggle', event => {
@@ -282,7 +285,7 @@ const results = {
   'oversight-step-report': 'Progress recorded. The reviewing officer verifies the evidence.',
   'reprint-request': 'Request saved. Wait for approval before printing a replacement.',
   'refund-request': 'Request recorded. Check the decision before taking further action.',
-  '/v1/ticketing/tariffs': 'Price proposed. A different authorised person reviews it.',
+  '/v1/ticketing/tariffs': 'Price proposed. An independent Appointed Administrator reviews it. See Next step for the contact.',
 };
 export function outcome(name, action, result) {
   if (result.replayed) return 'This action was already recorded. Check the existing record.';
@@ -530,4 +533,172 @@ export function syncCash(form) {
   const submit = form.querySelector('button[type=submit]');
   if (submit && !submit.hasAttribute('aria-busy')) submit.disabled = blocked;
   return blocked;
+}
+
+// Read-only contacts. Never infer a specific pending decision from a badge or
+// award authority based on a role. The service decides against the actual record.
+export async function reviewDirectory(group, signal) {
+  const scope = document.querySelector('meta[name=work-scope]')?.content;
+  const response = await fetch('/v1/guide-roles?' + new URLSearchParams({group,reviews:'1'}),
+    {headers:{'x-work-scope':scope || ''},cache:'no-store',signal});
+  if (!response.ok || scope !== document.querySelector('meta[name=work-scope]')?.content) throw Error(String(response.status));
+  return (await response.json()).stages;
+}
+
+export function reviewPeople(stage, independent = false) {
+  const box = element('div','','approval-people');
+  for (const {role, ministry, contacts} of stage.reviewers) {
+    const person = element('div','','approval-contact');
+    const title = role.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+    person.append(element('strong',title + (ministry ? ' · Ministry' : '')));
+    const others = contacts.filter(p=>!independent || !p.you);
+    for (const p of others) {
+      person.append(element('small',[p.name,p.login].filter(Boolean).join(' · ') + (p.you ? ' (you)' : '')));
+    }
+    if (!others.length) person.append(element('small', ministry ? 'Contact the Ministry office for this jurisdiction.' :
+      'Ask the Access Administrator to confirm who is assigned.'));
+    box.append(person);
+  }
+  return box;
+}
+
+// Only carry a workflow and stage across navigation. No record data, names or usernames.
+export function rememberReview(form, result) {
+  if (result.replayed || result.error || result.ok === false || result.success === false || result.status === 'failed') return;
+  const route = routeOf(form);
+  const action = (form.dataset.form || '') + ' ' + form.getAttribute('action');
+  if (!workflowIndex.has(route.name) || /withdraw|reject|cancel|discard|decline|revoke|remove|void|delete/.test(action)) return;
+  try {
+    const key = noticeKey();
+    if (key) sessionStorage.setItem(key+'-review',JSON.stringify({name:route.name,index:route.index,at:Date.now()}));
+  } catch { /* optional */ }
+}
+function recentReview(stages) {
+  try {
+    const key = noticeKey();
+    if (!key) return;
+    const saved = JSON.parse(sessionStorage.getItem(key+'-review') || 'null');
+    if (!saved || Date.now()-saved.at>15000) return;
+    const stage = stages.find(s=>s.workflow===saved.name && s.index===saved.index+1);
+    if (stage) sessionStorage.removeItem(key+'-review');
+    return stage;
+  } catch { return; }
+}
+
+// Prefer a named workflow over a broad module. Never choose between unrelated
+// approvals using the amount, free text or the order of roles on screen.
+export function reviewOptions(stages, heading, nearby) {
+  const words = heading.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/ +/).map(w=>w.replace(/s$/,'')).join(' ');
+  const alias = /purchase request/.test(words) ? 'Supplies' : /purchase order/.test(words) ? 'Purchase' :
+    /reprint/.test(words) && stages.some(s=>s.workflow==='Printed slip') ? 'Printed slip' : '';
+  const named = stages.filter(s=>alias ? s.workflow===alias :
+    (' '+words+' ').includes(' '+s.workflow.toLowerCase().replace(/s$/,'')+' '));
+  if (alias==='Purchase' && named.some(s=>s.label==='Decision')) return named.filter(s=>s.label==='Decision');
+  const local = stages.filter(s=>nearby.includes(s.workflow));
+  return named.length ? named : local.length ? local : stages;
+}
+
+export function waitingForReview(value) {
+  const text = value.trim().replace(/\s+/g,' ');
+  if (/\b(?:no|zero|0) (?:items? )?(?:pending|awaiting)\b/i.test(text)) return false;
+  return /^(pending|submitted)$|\b(?:awaiting (?:a |an )?(?:decision|approval|review)|pending (?:approval|review|decision)|submitted for review|needs approval|awaiting [\w -]{1,40} approval)\b/i.test(text);
+}
+
+async function approvalHelp(body) {
+  const nav = document.querySelector('#sidebar [data-nav-group] a[aria-current=page]')?.closest('[data-nav-group]') ??
+    document.querySelector('#sidebar [data-nav-group][open]');
+  if (!nav || body.dataset.approvalBound) return;
+  body.dataset.approvalBound = '1';
+  const panel = element('details','','approval-help');
+  const title = element('summary','Who can approve or review?');
+  panel.append(title);
+  try {
+    const stages = await reviewDirectory(nav.dataset.navGroup);
+    if (!body.isConnected || !stages.length) return;
+    const forms = [...body.querySelectorAll(selector)];
+    const routes = forms.map(routeOf);
+    const matches = stages.filter(s=>routes.some(r=>r.name===s.workflow));
+    const list = element('div','','approval-grid');
+    const show = selected => {
+      list.replaceChildren();
+      for (const stage of selected) {
+        const card = element('div');
+        card.append(element('b',stage.workflow + ' · ' + stage.label),reviewPeople(stage));
+        list.append(card);
+      }
+    };
+    panel.append(element('p','These are review contacts. The record determines who can act. A proposer cannot give their own independent approval.'));
+    const order = [...matches,...stages.filter(s=>!matches.includes(s))];
+    const workflows = [...new Set(order.map(s=>s.workflow))];
+    if (workflows.length > 1) {
+      const picker = element('select');
+      picker.setAttribute('aria-label','Find reviewers by workflow');
+      picker.add(new Option('All workflows',''));
+      for (const name of workflows) picker.add(new Option(name,name));
+      picker.onchange = () => show(order.filter(s=>!picker.value || s.workflow===picker.value));
+      panel.append(picker);
+    }
+    show(order);
+    panel.append(list);
+    body.prepend(panel);
+    const recent = recentReview(stages);
+    if (recent && !body.querySelector('[data-tariff-review]')) {
+      const follow = element('div','','approval-next');
+      follow.setAttribute('role','status');
+      follow.append(element('b',recent.workflow+' · '+recent.label),reviewPeople(recent,true),
+        element('small','Confirm the request is pending before contacting a reviewer.'));
+      panel.before(follow);
+    }
+    // Show the next review directly beside proposal forms, even in collapsed tabs.
+    forms.forEach((form,i)=>{
+      const route = routes[i];
+      const next = matches.find(s=>s.workflow===route.name && s.index===route.index+1);
+      if (form.querySelector('[data-direct-setting]')) return;
+      if (!next || next===recent || form.closest('tr') || form.querySelector('.approval-next') ||
+        /withdraw|reject|cancel|discard|decline|revoke|remove|void|delete/.test(form.dataset.form || '')) return;
+      const hint = element('div','','approval-next');
+      hint.append(element('b',next.workflow+' · '+next.label),reviewPeople(next,true));
+      form.append(hint);
+    });
+    // A waiting record can be read-only, with no form to identify its stage.
+    const shown = new Set();
+    for (const badge of body.querySelectorAll('.chip, [data-status], .status, .notice, .work-help p, td, dd, h4, .note, .work-guide p')) {
+      if (badge.matches('details') || badge.closest('a,button,form,summary,.rate-decision,.approval-help') || badge.querySelector('.chip,.approval-link,[data-status]')) continue;
+      if (!waitingForReview(badge.textContent)) continue;
+      const context = badge.closest('tr,section,article,dl') || badge.parentElement;
+      if (shown.has(context)) continue;
+      shown.add(context);
+      const nearby = forms.flatMap((form,i)=>context.contains(form) ? [routes[i].name] : []);
+      const heading = badge.closest('table')?.caption?.textContent ||
+        badge.closest('section,article')?.querySelector('h2,h3')?.textContent || '';
+      const options = reviewOptions(order,heading,nearby);
+      if (options.length===1) {
+        const details = element('details','','approval-inline');
+        const stage = options[0];
+        const roles = stage.reviewers.map(r=>r.role.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()));
+        details.append(element('summary',roles.length===1 ? roles[0]+' · contact' : 'Who can review?'),reviewPeople(stage));
+        details.open = !badge.closest('table') && stage.reviewers.length===1;
+        if (badge.matches('td,dd')) badge.append(details);
+        else badge.after(details);
+        continue;
+      }
+      const link = element('button','Who can review?','approval-link');
+      link.type = 'button';
+      link.onclick = () => {
+        const picker = panel.querySelector('select');
+        if (picker) picker.value = new Set(options.map(s=>s.workflow)).size===1 ? options[0].workflow : '';
+        show(picker?.value ? options : order);
+        panel.open = true;
+        title.focus({preventScroll:true});
+        panel.scrollIntoView({block:'nearest'});
+      };
+      if (badge.matches('td,dd')) badge.append(link);
+      else badge.after(link);
+    }
+  } catch (error) {
+    if (!body.isConnected) return;
+    panel.append(element('p',error.message==='409' ? 'Assignment changed. Reload this page.' :
+      'Contacts unavailable. Open How it works to check the review roles.'));
+    body.prepend(panel);
+  }
 }

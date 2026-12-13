@@ -94,7 +94,7 @@ export const topics = {
   'refunds': ['Refund', 'Bank settlement'],
   'funds': ['Donation', 'Hundi', 'Hundi register', 'Receipt correction', 'Valuables', 'Count discrepancy', 'Donation certificate', 'Valuable transfer', 'Valuable disposal', 'Fund alerts', 'Endowment', 'Appraisal evidence'],
   'accommodation': ['Stay', 'Housekeeping', 'Room setup', 'Rate', 'Room maintenance', 'Guest identity', 'Room block', 'Room deposit', 'Booking cancellation', 'Printed slip', 'Test payment'],
-  'prasada': ['Meal service', 'Kitchen', 'Kitchen stock', 'Meal availability', 'Meal dispatch', 'Coupon cancellation', 'Printed slip', 'Test payment'],
+  'prasada': ['Meal service', 'Rate', 'Kitchen', 'Kitchen stock', 'Meal availability', 'Meal dispatch', 'Coupon cancellation', 'Printed slip', 'Test payment'],
   'stores': ['Supplies', 'Purchase', 'Invoice', 'Stock transfer', 'Stock count', 'Stock quality', 'Vendor register'],
   'assets': ['Asset', 'Repair', 'Asset maintenance', 'Spare parts', 'Asset value', 'Asset evidence', 'Asset tag', 'Asset disposal', 'Asset transfer'],
   'rituals': ['Ritual', 'Service closure', 'Ritual statement', 'Ritual restrictions', 'Endowed service', 'Ritual supplies', 'Calendar source', 'Priest qualification'],

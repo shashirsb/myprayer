@@ -1718,3 +1718,17 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .app .duty-holder small{display:block;font-size:12px;color:#52665d;font-weight:400}
 .how .guide-names .duty-holder{margin:5px 0 8px;font-weight:550}
 .app .day-reviews .duty-holder{margin-top:6px;border-top:1px solid var(--line);padding-top:9px}
+
+.app .approval-help,.app .approval-next{padding:10px 14px;margin:10px 0;border:1px solid var(--line);border-radius:10px;background:#f6faf8;color:#172e27;font-size:14px}
+.app .approval-help summary{cursor:pointer;color:#155a47;font-weight:650}
+.app .approval-help p{margin:8px 0;line-height:1.5}
+.app .approval-help select{width:auto;max-width:100%;margin:4px 0 10px}
+.app .approval-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:10px}
+.app .approval-grid>div{border:1px solid var(--line);background:white;border-radius:8px;padding:12px}
+.app .approval-contact{display:grid;gap:2px;margin:8px 0;line-height:1.45;overflow-wrap:anywhere}
+.app .approval-contact strong{font-size:14px;color:#155a47}
+.app .approval-contact small{display:block;font-size:12px;color:#455650;overflow-wrap:anywhere}
+.app .approval-link{display:inline-block;margin:3px 6px;padding:2px;background:none;color:#155a47;text-decoration:underline;border:none;cursor:pointer;font-size:12px;min-height:0}
+.app form .approval-next{grid-column:1/-1;flex-basis:100%}
+.app .approval-inline{margin:4px 0;white-space:normal}
+.app .approval-inline summary{cursor:pointer;color:#155a47;font-size:12px;text-decoration:underline}

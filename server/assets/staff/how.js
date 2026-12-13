@@ -1,6 +1,6 @@
 // A read-only guide, separate from the record drawer. Only the existing sidebar
 // supplies destinations. Examples cannot post, edit or mark a real task complete.
-import { workflowIndex } from './journeys.js';
+import { workflowIndex, reviewDirectory, reviewPeople } from './journeys.js';
 import { handoffFor } from './workflows.js';
 import { topics, stories, counterGuide, artwork, shiftExample, examples } from './guides.js';
 
@@ -232,7 +232,19 @@ function loadRoles(panel, group, workflow, signal) {
   }).then(async response=>{
     if (!response.ok) throw Error(String(response.status));
     const data=await response.json();
-    if (!signal.aborted) roleGuide(panel,data);
+    const reviews = await reviewDirectory(group,signal).catch(()=>[]);
+    if (signal.aborted) return;
+    roleGuide(panel,data);
+    const stages = reviews.filter(s=>s.workflow===workflow);
+    if (stages.length) {
+      const grid=node('div',null,'approval-grid');
+      for (const stage of stages) {
+        const card=node('div');
+        card.append(node('b',stage.label),reviewPeople(stage));
+        grid.append(card);
+      }
+      panel.append(node('strong','Who to contact for review'),grid);
+    }
   }).catch(error=>{
     if (signal.aborted) return;
     const retry=control('Retry',()=>loadRoles(panel,group,workflow,signal));

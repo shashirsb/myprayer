@@ -38,7 +38,8 @@ const yesNoLabel = (v?: boolean) => v ? 'Yes' : 'No';
 // settings: the temple's registry module settings; registryOn: whether a registry is wired (always, outside isolated unit wiring).
 export type CatalogueExtras = { eligibility: Map<string, Eligibility>; definitions: Definition[] };
 export function ticketingDrawer(institution: string, permissions: string[], entries: CatalogueEntry[], view: string, id: string | null,
-  settings: TicketingSettings | null = null, registryOn = false, extras?: CatalogueExtras, today?: string) {
+  settings: TicketingSettings | null = null, registryOn = false, extras?: CatalogueExtras, today?: string,
+  reviewers?: Map<string, {canApprove:boolean; contacts:{name?:string; login?:string}[]}>) {
   const closed = registryOn ? ticketingRefusal(settings && { ticketing: settings }) : null;
   const kinds = registryOn ? settings?.kinds ?? [] : ['darshan', 'seva'];
   const writable = (kind?: string) => !registryOn || !ticketingRefusal(settings && { ticketing: settings }, kind);
@@ -116,12 +117,20 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     `<dt>Proposal reason</dt><dd>${escapeHtml(t.proposalReason)}</dd>` +
     (t.approval ? `<dt>Approved by</dt><dd>${escapeHtml(t.approval.by)}</dd><dt>Decision reason</dt><dd>${escapeHtml(t.approval.reason)}</dd>` : '') + '</dl>';
   const revision = (t: Tariff) => {
-    const canApprove = !t.approval && open && permissions.includes('tariff.approve');
+    const review = reviewers?.get(t.id);
+    const canApprove = !t.approval && open && (review?.canApprove ?? permissions.includes('tariff.approve'));
+    const contact = !open || t.approval || canApprove ? '' :
+      '<div class="approval-contact" data-tariff-review><strong>Appointed Administrator</strong>' +
+      (review?.contacts.length ? review.contacts.map(p =>
+        '<small>' + [p.name,p.login].filter(Boolean).map(v => escapeHtml(v!)).join(' · ') + '</small>').join('') +
+        '<p>Ask them to open E-ticketing → Setup and catalogue → ' + escapeHtml(item.name) + ' → Approve tariff.</p>'
+        : '<p>No eligible local reviewer could be confirmed. Ask the Access Administrator to check tariff approval authority and the amount limit.</p>') + '</div>';
     const date = escapeHtml(t.effectiveOn);
     const next = t.approval ? 'Scheduled rate' : canApprove ? 'Review the new rate' : 'Awaiting a decision';
     const instruction = t.approval ? `Approved for ${date} (IST).` : canApprove
       ? `Approval sets the rate to ${amount(t.amountMinor)} from ${date} (IST). Existing orders keep their original price.`
-      : 'An authorised person other than the proposer must approve this rate.';
+      : !open ? 'Rate changes are paused. Check the module status before requesting approval.'
+      : 'A different person must approve this rate by ' + date + ' (IST).';
     const decision = canApprove ? form('tariffs/approve', `<input type="hidden" name="tariff" value="${escapeHtml(t.id)}">` +
       '<label>Decision reason<textarea name="reason" required maxlength="250" placeholder="Explain your decision…"></textarea></label>', 'Approve tariff') : '';
     const summary =
@@ -130,7 +139,7 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
       `<div class="rate-pair">${current ? rate(current, 'Current Effective Tariff') : '<div class="rate">No tariff in effect</div>'}` +
       rate(t, t.approval ? 'Approved Tariff' : 'Pending Proposal') + '</div>' + change(t) +
       `<div class="rate-note"><h4>Proposal reason</h4><p>${escapeHtml(t.proposalReason)}</p><small>Proposed by ${escapeHtml(t.proposedBy)}</small></div></section>`;
-    const decisionCard = `<section class="rate-decision"><span class="eyebrow">${canApprove ? 'Your decision' : 'Next step'}</span><h4>${next}</h4><p>${instruction}</p>${decision}` +
+    const decisionCard = `<section class="rate-decision"><span class="eyebrow">${canApprove ? 'Your decision' : 'Next step'}</span><h4>${next}</h4><p>${instruction}</p>${contact}${decision}` +
       (t.approval ? record(t) : '') + '</section>';
     return { summary, decisionCard, anchor: t === firstPending ? ' id="pending-tariff"' : '' };
   };
@@ -159,7 +168,7 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
   // Receipt photo setting: the value in effect, any pending change awaiting an independent approver, and the edit/decision forms.
   const pending = item.pendingSetting;
   const direct = item.source !== 'statewide' && (item.review?.status === 'draft' || item.review?.status === 'rejected');
-  const settingEdit = propose && open && !pending ? form('items/setting', `<input type="hidden" name="item" value="${escapeHtml(item.id)}">` + imageQuestion(!!item.imageAttachmentRequired) +
+  const settingEdit = propose && open && !pending ? form('items/setting', (direct ? '<span hidden data-direct-setting></span>' : '') +  `<input type="hidden" name="item" value="${escapeHtml(item.id)}">` + imageQuestion(!!item.imageAttachmentRequired) +
     '<label>Reason <textarea name="reason" maxlength="250" placeholder="Enter justification for change…" required></textarea></label>',
     direct ? 'Save setting' : 'Propose setting change') : '';
   const settingDecide = pending && open && permissions.includes('tariff.approve') ? ['approve', 'reject'].map(decision => form('items/setting/decide',

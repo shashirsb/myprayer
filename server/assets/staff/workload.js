@@ -1,3 +1,5 @@
+import { reviewDirectory, reviewOptions, reviewPeople } from './journeys.js';
+
 // Load after the home page so a slow reporting service cannot hold up navigation.
 let current;
 function element(tag, text, className) {
@@ -12,6 +14,40 @@ function duty(data, role) {
   holder.append(element('b', role.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')));
   if (data.names?.[role]) holder.append(element('small', data.names[role]));
   return holder;
+}
+
+function queueReview(link, row) {
+  if (!/approv|awaiting .*review|awaiting .*decision|for review/i.test(row.label)) return;
+  const target = link.pathname;
+  const nav = [...document.querySelectorAll('#sidebar [data-nav-group] a[href^="/"]')]
+    .filter(a=>a.pathname===target || target.startsWith(a.pathname+'/'))
+    .sort((a,b)=>b.pathname.length-a.pathname.length)[0];
+  const group = nav?.closest('[data-nav-group]')?.dataset.navGroup;
+  if (!group) return;
+  const details = element('details','','approval-inline');
+  const summary = element('summary','Who can review?');
+  const content = element('div','','approval-grid');
+  details.append(summary,content);
+  link.after(details);
+  details.addEventListener('toggle',async ()=>{
+    if (!details.open) return;
+    content.replaceChildren(element('small','Checking review contacts…'));
+    try {
+      const stages = await reviewDirectory(group);
+      if (!details.isConnected) return;
+      const options = /tariffs/i.test(row.label) ? stages.filter(s=>s.label==='Rate review') :
+        reviewOptions(stages, group === 'stores' && row.label === 'Requests awaiting another approver' ? 'Purchase requests' : row.label,[]);
+      content.replaceChildren();
+      for (const stage of options) {
+        const card = element('div');
+        card.append(element('b',stage.workflow+' · '+stage.label),reviewPeople(stage,/another approver/.test(row.label)));
+        content.append(card);
+      }
+      if (!options.length) content.append(element('small','Open the record to check its approval stage.'));
+    } catch {
+      content.replaceChildren(element('small','Open the record to confirm the current reviewer.'));
+    }
+  });
 }
 
 function mount() {
@@ -134,6 +170,7 @@ function mount() {
       }
       const more = element('details');
       more.append(element('summary'));
+      let extraCount = 0;
       rows.forEach((r, i) => {
         const link = element('a', '', 'work-item');
         link.href = r.href;
@@ -142,10 +179,13 @@ function mount() {
         detail.append(element('small', r.module), element('strong', r.label));
         link.append(element('span', r.count.toLocaleString('en-IN'), 'work-number'), detail,
           element('small', { urgent: 'Urgent', due: 'Pending', info: 'Status' }[r.priority]), element('span', r.action + ' →'));
-        (ending || i < 4 || r.priority === 'urgent' ? body : more).append(link);
+        const parent = ending || i < 4 || r.priority === 'urgent' ? body : more;
+        if (parent===more) extraCount++;
+        parent.append(link);
+        queueReview(link,r);
       });
-      if (more.childElementCount > 1) {
-        more.firstChild.textContent = 'Show ' + (more.childElementCount - 1) + ' more';
+      if (extraCount) {
+        more.firstChild.textContent = 'Show ' + extraCount + ' more';
         body.append(more);
       }
       if (data.limited.length) body.append(element('p', 'Some counts are outside this assignment for ' + data.limited.join(', ') + '.'));

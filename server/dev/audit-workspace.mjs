@@ -16,7 +16,7 @@ const password = randomBytes(24).toString('hex');
 const { users, server } = await karnatakaData(new Date(), undefined, {origin,password});
 server.listen(port,'127.0.0.1');
 await once(server,'listening');
-const guides = new Map();
+const guides = new Map(), reviews = new Set();
 const roles = new Set(), groups = new Set(), failures = [];
 let assignments = 0, links = 0, actions = 0, shortcuts = 0;
 const hrefs = html => [...new Set([...html.matchAll(/href="(\/[^"]+)"/g)]
@@ -112,6 +112,23 @@ try {
         if (path.endsWith('?desk=guides')) {
           for (const [,id] of sidebar.matchAll(/data-nav-group="([^"]+)"/g)) {
             groups.add(id);
+            const review = await request('/v1/guide-roles?reviews=1&group='+id, undefined, {'x-work-scope':scope});
+            assert.equal(review.code,200,a.id+' '+id);
+            for (const stage of JSON.parse(review.text).stages) {
+              reviews.add(stage.workflow+' / '+stage.label);
+              assert.ok(stage.reviewers.length,stage.workflow);
+              for (const reviewer of stage.reviewers) for (const contact of reviewer.contacts) {
+                const person=users.find(u=>u.staffLogin===contact.login);
+                assert.equal(person?.displayName,contact.name);
+                assert.ok(person?.assignments.some(x=>x.role===reviewer.role &&
+                  x.institution===(reviewer.ministry?'syn-state':a.institution) &&
+                  (!x.jurisdiction || x.jurisdiction===a.jurisdiction)),a.id+' '+contact.login);
+              }
+              if (id==='eticketing' && a.role==='executive-officer' && stage.label==='Rate review') {
+                assert.equal(stage.reviewers[0].role,'appointed-administrator');
+                assert.equal(stage.reviewers[0].contacts[0]?.login,local.find(u=>u.assignments.some(x=>x.role==='appointed-administrator')).staffLogin);
+              }
+            }
             for (const workflow of guideChoices(id,root==='/ministry',[])) {
               const key = new URLSearchParams({group:id,workflow}).toString();
               if (guides.has(key)) {
@@ -163,7 +180,7 @@ try {
     }
     await request('/v1/sign-out',{});
   }
-  console.log({guides:guides.size,accounts:users.length,assignments,roles:roles.size,groups:groups.size,links,actions,shortcuts,offers,switches,failures:failures.length});
+  console.log({reviews:reviews.size,guides:guides.size,accounts:users.length,assignments,roles:roles.size,groups:groups.size,links,actions,shortcuts,offers,switches,failures:failures.length});
   assert.deepEqual(failures,[]);
 } finally {
   server.close();

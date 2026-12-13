@@ -82,7 +82,8 @@ import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
 import { governancePolicy } from './governance-policy.ts';
 import { assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder } from './roles.ts';
-import { describeRoles, type MenuRoles } from './guide-roles.ts';
+import { topics } from '../assets/staff/guides.js';
+import { describeRoles, reviewStages, type MenuRoles } from './guide-roles.ts';
 import { staffingPermissions } from './staffing.ts';
 import { governanceMinistryPage, governanceTemplePage, staffingTemplePage } from './governance-pages.ts';
 import { festivalPolicy } from './festival-policy.ts';
@@ -577,7 +578,22 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const {active} = await access.profile(session);
         if (!active || req.headers['x-work-scope'] !== workScope(session,active.id)) throw new AccessError(409,'assignment_changed');
         const query = new URLSearchParams(req.url?.split('?')[1]);
-        const data = describeRoles(query.get('group') ?? '', query.get('workflow') ?? '', await (guideMenus ??= menuRoles()), active);
+        const group = query.get('group') ?? '';
+        const menus = await (guideMenus ??= menuRoles());
+        if (query.has('reviews')) {
+          if (!Object.hasOwn(topics, group)) return respond(res,404,{error:'guide_not_found'});
+          const temple = active.workspace === 'temple' ? await templeFor(session) : null;
+          const nav = temple ? templeNav(temple.visible) : ministryMenu(active).nav;
+          if (group !== 'identity' && !nav.some(g => g.id === group)) return respond(res,404,{error:'guide_not_found'});
+          const workflows = [...topics[group]];
+          if (['counter','gate'].includes(group)) workflows.push('Counter sale and shift');
+          if (temple && cardModules[group]?.length && !workflows.includes('Module activation')) workflows.push('Module activation');
+          const stages = reviewStages(group, workflows, menus, active);
+          const contacts = await access.reviewContacts(session,active.id,stages,temple?.templeScope);
+          if ((await access.profile(session)).active?.id !== active.id) throw new AccessError(409,'assignment_changed');
+          return respond(res,200,{stages:stages.map(({workflow,index,label},i) => ({workflow,index,label,reviewers:contacts[i]}))});
+        }
+        const data = describeRoles(group, query.get('workflow') ?? '', menus, active);
         if (!data) return respond(res,404,{error:'guide_not_found'});
         const names = data.moduleRoles.includes(active.role) ? await access.roleNames(session, active.id, data.moduleRoles) : {};
         return respond(res,200,{ ...data, names });
@@ -969,7 +985,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             eligibility: new Map((await offerings.eligibility(active.institution, entries)).map(x => [x.item.id, x])),
             definitions: view === 'statewide' ? await offerings.definitionsFor(session) : [],
           } : undefined;
-          const rendered = ticketingDrawer(name, active.permissions, entries, view, itemId, settings?.ticketing ?? null, !!registry, extras, ticketing.today());
+          const today = ticketing.today();
+          const pending = entries[0]?.tariffs.filter(t => !t.approval && t.effectiveOn >= today) ?? [];
+          const reviewers = pending.length ? await access.tariffReviewers(session,active.id,pending) : undefined;
+          const rendered = ticketingDrawer(name, active.permissions, entries, view, itemId, settings?.ticketing ?? null, !!registry, extras, today, reviewers);
           return rendered && t.groups.has('tariff') ? page(rendered) : notFound();
         }
         if (a === 'slots' && b && !c) {

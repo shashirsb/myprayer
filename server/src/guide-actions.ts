@@ -4,7 +4,7 @@ export type GuideAction = { label: string; kind: 'Create' | 'Modify' | 'Review' 
 export const guideActions: Record<string, GuideAction[]> = {
   'Module activation': [
     { label: 'Request or withdraw', kind: 'Create', anyOf: ['registry.module.request'] },
-    { label: 'Ministry review', kind: 'Modify', anyOf: ['registry.propose'] },
+    { label: 'Ministry review', kind: 'Review', anyOf: ['registry.propose'] },
     { label: 'Decision', kind: 'Review', anyOf: ['registry.approve'] },
   ],
   'Temple profile': [
@@ -1014,6 +1014,8 @@ export const guideActions: Record<string, GuideAction[]> = {
 // Actions inside a combined stage are listed separately when they need different
 // permissions or have a different effect on a record.
 export const relatedActions: Record<string, GuideAction[]> = {
+  'Printed slip': [{label:'Approve a reprint',kind:'Review',anyOf:['room.block.approve','ticket.reprint.approve']}],
+  'Offering': [{label:'Public listing review',kind:'Review',anyOf:['catalogue.offering.review']}],
   'Ticket slot': [{label:'Create a slot',kind:'Create',anyOf:['slot.configure']}],
   'Cash handover': [{label:'Cancel an unaccepted float',kind:'Modify',anyOf:['staff.session.end']}],
   'Counter sale and shift': [
