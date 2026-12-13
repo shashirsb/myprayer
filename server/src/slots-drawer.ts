@@ -17,7 +17,7 @@ function salesStatus(slot: Slot, now: string, through: string) {
   if (slotEnd(slot) <= now) return 'Closed · ended at ' + slot.end + ' IST';
   if (slot.status !== 'open') return slot.status;
   if (slotStart(slot) <= now) return 'Counter open until ' + slot.end + ' IST';
-  if (slot.date > through) return 'Outside the 7-day counter window';
+  if (slot.date > through) return 'Visible at the counter on the slot date';
   return slot.status;
 }
 

@@ -13,7 +13,7 @@ export const counterGuide = [
 ['My count does not match','Count again with the supervisor. If the float is disputed, the supervisor must cancel it and issue a new one. Never change your count just to make it match.']]],
 ['ticket-1','Reserve places','You','Choose a time and quantity',[
 ['Ask what the visitor wants','Confirm the darshan or seva, date, time and number of people.'],
-['Open the sales page','Open Services, find Counter and select the Counter link. Find Open slots with remaining places.'],
+['Open the sales page','Open Services, find Counter and select the Counter link. Find Open slots with remaining places. Only today’s slots are shown, using Indian Standard Time (IST).'],
 ['Find the right row','Read Date, Time (IST), Offering and Price back to the visitor. Check Remaining is enough for everyone.'],
 ['Choose the number of places','In Hold places, choose the number of visitors. For example, choose 2 for two people.'],
 ['Select Reserve places once','A hold is a temporary reservation. It keeps these places aside while the visitor pays.'],

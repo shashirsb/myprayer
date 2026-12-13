@@ -27,16 +27,17 @@ test('M03-06 fixed instants: a hold made at 23:55 IST lives until 00:05 IST next
   assert.equal(first.expiresAt, '2026-12-31T18:35:00.000Z', 'expiry is 600 s after the hold: 00:05 IST on 1 January');
   assert.equal(w.slotOf(slotA).held, 3);
 
-  // 23:59:59.999 IST: board (today = 31 Dec) lists tomorrow's slot as full; both holds active and not expired.
+  // 23:59:59.999 IST: tomorrow’s slots stay off the board. Existing holds remain payable.
   h.freeze(MIDNIGHT - 1);
   let board = await board_(w);
-  assert.equal(board.slots.find((s: { slot: string }) => s.slot === slotA)?.remaining, 0);
+  assert.equal(board.slots.length, 0);
+  assert.equal(board.holds.length, 3);
   assert.ok(board.holds.every((x: { expired: boolean }) => !x.expired));
-  // 00:00:00 IST: the IST day turns; the slot (now today) stays on the board and holds stay active.
+  // 00:00:00 IST: the IST day turns; the slot (now today) appears on the board and holds stay active.
   h.freeze(MIDNIGHT);
   assert.equal(localDay(h.clock()), '2027-01-01');
   board = await board_(w);
-  assert.equal(board.slots.find((s: { slot: string }) => s.slot === slotA)?.remaining, 0, 'slot still listed after IST midnight');
+  assert.equal(board.slots.find((s: { slot: string }) => s.slot === slotA)?.remaining, 0, 'slot listed from IST midnight');
   assert.equal(board.holds.length, 3);
   assert.equal(await h.slots.expireDue(), 0, 'nothing expires at IST midnight itself');
 
@@ -91,10 +92,10 @@ test('M03-06 fixed instants: counter holds across midnight survive the slot star
   assert.equal(rel.status, 200, rel.text);
   assert.equal((await h.request('/v1/ticketing/holds/release', w.cashier.a, { hold: extra.id, reason: 'Twice' })).json().error, 'hold_not_active');
   assert.equal(w.slotOf(midnightSlot).held, 2);
-  // 23:59:59.999: still offered on the public page and on the board.
+  // 23:59:59.999: still offered on the public page. The counter waits for midnight.
   h.freeze(MIDNIGHT - 1);
   assert.equal((await h.request(`/v1/public/temples/${w.code('a')}/availability?date=2027-01-01`)).json().slots.length, 2);
-  assert.ok((await board_(w)).slots.some((s: { slot: string }) => s.slot === midnightSlot));
+  assert.ok(!(await board_(w)).slots.some((s: { slot: string }) => s.slot === midnightSlot));
   h.freeze(MIDNIGHT);
   await w.hold('a', 1, midnightSlot);
   assert.equal(w.slotOf(midnightSlot).held, 3);

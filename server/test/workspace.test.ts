@@ -5,7 +5,7 @@ import { harness } from './demo-harness.ts';
 import { demoRegistryOperator } from '../dev/demo.ts';
 
 test('Today separates opening cash from noncash and keeps the shift guide and assigned services accessible', async () => {
-  const w = await bookingWorld({ capacity: 2 });
+  const w = await bookingWorld({ capacity: 2, gate: true });
   const get = async (path:string) => (await w.h.request('/temple'+path,w.cashier.a)).text;
   const today = await get('');
   assert.match(today,/desk-nav[^]*Today[^]*My tasks[^]*Services[^]*How it works/);

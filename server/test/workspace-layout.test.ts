@@ -108,7 +108,7 @@ test('district filters count affected temples and show only the requested record
 
 test('counter excludes sold-out slots and expired holds from actionable totals', () => {
   const slot = { name: 'Archana', kind: 'seva', date: '2026-12-13', start: '09:00', end: '10:00', capacity: 20, unitAmountMinor: 50000 };
-  const html = counterPage('Lotus', { holdSeconds: 600, slots: [
+  const html = counterPage('Lotus', { today: slot.date, holdSeconds: 600, slots: [
     { ...slot, slot: 'a', remaining: 0 }, { ...slot, slot: 'b', remaining: 12 }],
     holds: [{ id: 'expired', quantity: 1, totalMinor: 50000, createdBy: 'staff', name: 'Archana',
       slot, expired: true, expiresAt: '2026-12-13T00:00:00Z' }] }, true).page();

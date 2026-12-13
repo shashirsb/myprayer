@@ -8,6 +8,7 @@ import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
 import { chip, countLinks, table } from './layout.ts';
 
 type Board = {
+  today: string;
   slots: { ongoing?: boolean; endsAt?: string; slot: string; name: string; kind: string; date: string; start: string; end: string; capacity: number; remaining: number; unitAmountMinor: number; imageRequired?: boolean }[];
   holds: { id: string; mine?: boolean; name: string; quantity: number; totalMinor: number; expiresAt: string; expired: boolean; createdBy: string; slot: { date: string; start: string; end: string }; imageRequired?: boolean }[];
   holdSeconds: number;
@@ -37,7 +38,7 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
     head: ['Date', 'Time (IST)', 'Offering', 'Price', 'Remaining', 'Hold places'], numeric: [3, 4],
     rows: board.slots.map(s => [escapeHtml(s.date), `${escapeHtml(s.start)}–${escapeHtml(s.end)}${s.ongoing ? ' ' + chip('In progress', 'ok') : ''}`, `${escapeHtml(s.name)} <span class="muted">${escapeHtml(s.kind)}</span>${photoChip(s.imageRequired)}`,
       money(s.unitAmountMinor), `<span data-remaining>${s.remaining}</span> of ${s.capacity}`, holdForm(s)]),
-    empty: 'No slots available for sale today or in the next 7 days.',
+    empty: 'No more slots available today.',
   });
   const holds = table({
     caption: 'Active holds of this temple', attrs: 'data-counter-holds', stackActions: true,
@@ -72,6 +73,6 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
       '<label>Resume by reference <input name="hold" required maxlength="64" spellcheck="false" autocomplete="off" placeholder="Enter the hold reference"></label>' +
       '<button type="submit">Find sale</button></form>' +
       `<p>Holds last up to <strong>${minutes} ${minutes === 1 ? 'minute' : 'minutes'}</strong> and expire by the slot end. Unpaid places then return to sale.</p></div>` +
-      summary + `<h3 id="open-slots">Choose a time</h3>${slots}<h3 id="active-holds">Active holds</h3>` +
+      summary + `<h3 id="open-slots" data-counter-day="${escapeHtml(board.today)}">Choose a time · Today, ${escapeHtml(board.today)} (IST)</h3>${slots}<h3 id="active-holds">Active holds</h3>` +
       '<p class="counter-help">Open a hold to take payment, issue the receipt and print tickets.</p>' + holds });
 }

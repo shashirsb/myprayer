@@ -118,13 +118,12 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
     return offeringEligibility({ tenant: item.institution, temple, item, tariffs, definition, now: clock(), on });
   }
 
-  const counterThrough = (at: Date, days = 7) => localDay(new Date(at.getTime() + Math.max(1, Math.min(days, 14)) * 86400_000));
   const api = {
     // ---- Staff (own temple) ----
     async slotsFor(session: string, itemId: string) {
       const op = await operation(session, 'ticketing.slot.list');
       const item = await own(op, 'tariff.read', idPattern.test(itemId) ? await items.item(itemId) : null, itemId);
-      return { item, slots: (await store.slots(item.institution, item.id)).map(s => effectiveSlot(s, op.at.toISOString())), now: op.at.toISOString(), through: counterThrough(op.at) };
+      return { item, slots: (await store.slots(item.institution, item.id)).map(s => effectiveSlot(s, op.at.toISOString())), now: op.at.toISOString(), through: localDay(op.at) };
     },
     async slotDetail(session: string, slotId: string) {
       const op = await operation(session, 'ticketing.slot.read');
@@ -178,9 +177,9 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       return { slot: slot.id };
     },
 
-    // Counter board: the actor's own temple only (ticket.issue there). Open, eligible slots from today (IST) for `days` days with their
+    // Counter board: the actor's own temple only (ticket.issue there). Open, eligible slots for today (IST) with their
     // remaining places, and the temple's active holds. Read-only: holds past expiry are shown as expired-pending-sweep, not closed here.
-    async counterBoard(session: string, query: { days?: number } = {}) {
+    async counterBoard(session: string) {
       const op = await operation(session, 'ticketing.counter.read');
       const { assignment, personId } = op.actor;
       const place = assignment ? { institution: assignment.institution, jurisdiction: assignment.jurisdiction, ...(assignment.station ? { station: assignment.station } : {}) } : null;
@@ -189,12 +188,11 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       }
       const now = op.at.toISOString();
       const today = localDay(op.at);
-      const last = counterThrough(op.at, query.days);
-      const open = (await store.slots(assignment.institution)).filter(s => s.status === 'open');
+      const scheduled = (await store.slots(assignment.institution)).filter(s => s.date === today);
       let unavailable = false;
       const eligible = new Map<string, Promise<{ eligible: boolean; tariff?: { amountMinor: number } | null }>>();
       const rows = [];
-      for (const slot of open.filter(s => s.date >= today && s.date <= last && slotEnd(s) > now)) {
+      for (const slot of scheduled.filter(s => s.status === 'open' && slotEnd(s) > now)) {
         const key = slot.itemId + '|' + slot.date;
         if (!eligible.has(key)) eligible.set(key, items.item(slot.itemId).then(async item => item ? eligibilityOn(item, slot.date) : { eligible: false }));
         const e = await eligible.get(key)!;
@@ -212,12 +210,10 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
         .map(h => ({ ...holdView(h), mine: h.createdBy === personId, name: h.offering.name, slot: h.slot, createdBy: h.createdBy, createdAt: h.createdAt, expired: h.expiresAt <= now, imageRequired: !!h.offering.imageRequired }))
         .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
       await store.record(event(op, 'allowed', { id: assignment.institution, jurisdiction: assignment.jurisdiction }, undefined, { slots: rows.length, activeHolds: holds.length }));
-      const later = open.filter(s => s.date > last).map(s => s.date).sort()[0];
-      const reason = rows.length ? 'All listed slots are full. Check again later or ask the Executive Officer for another slot.'
-        : unavailable ? 'Ask the Executive Officer to check offering approval and the tariff for the slot date.'
-        : later ? `The next scheduled slot is on ${later}. The counter shows dates through ${last} IST.`
-        : open.some(s => slotEnd(s) <= now) ? 'Sales have ended. Ask the Executive Officer to add a later slot.'
-        : 'No upcoming slots are open. Ask the Executive Officer to add a time slot in the catalogue.';
+      const reason = rows.length ? 'All slots for today are full. Ask the Executive Officer to check capacity.'
+        : unavailable ? 'Ask the Executive Officer to check offering approval and today’s tariff.'
+        : scheduled.length && scheduled.every(s => slotEnd(s) <= now) ? 'Sales have ended for today. Ask the Executive Officer if another slot is needed today.'
+        : 'No slots are open for today. Ask the Executive Officer to check today’s schedule in E-ticketing.';
       return { slots: rows, holds, holdSeconds, today, reason: rows.some(s => s.remaining > 0) ? undefined : reason };
     },
 

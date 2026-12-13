@@ -812,10 +812,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             if (!slots || !has('ticket.issue')) return;
             const v = await slots.counterBoard(session);
             add(v.holds.filter(h => h.mine && !h.expired).length, 'Your holds awaiting payment', 'urgent', 'Resume sale');
-            const available = v.slots.filter(s => s.remaining > 0);
-            const today = available.filter(s => s.date === v.today).length;
-            add(today, 'Slots with places today', 'info', 'Open counter', '/temple/counter#open-slots');
-            add(available.length - today, 'Slots with places after today', 'info', 'Open counter', '/temple/counter#open-slots');
+            add(v.slots.filter(s => s.remaining > 0).length, 'Slots with places today', 'info', 'Open counter', '/temple/counter#open-slots');
             if (v.reason) add(0, v.reason, 'info', 'Check slots', '/temple/counter#open-slots', true);
           });
           if (hospitality) read('/temple/counter/tills', async add => {

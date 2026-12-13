@@ -1991,6 +1991,8 @@ document.addEventListener('change', event => {
 // Keep an idle counter from offering an expired reservation. The server rechecks
 // its own clock in the capacity transaction, including after a suspended tab resumes.
 let counterEndTimer;
+let counterRefreshing = false;
+
 function scheduleCounterEnd() {
   clearTimeout(counterEndTimer);
   let next = Infinity;
@@ -2002,6 +2004,21 @@ function scheduleCounterEnd() {
     form.querySelectorAll('button, select').forEach(control => { control.disabled = true; });
     form.querySelector('button[type=submit]').textContent = 'Sales closed';
     form.closest('tr')?.querySelector('.chip-ok')?.remove();
+  }
+  // Refresh an idle counter at the next IST midnight, even on a sold-out day.
+  // Leave payment drawers and unfinished edits alone.
+  const day = document.querySelector('main [data-counter-day]')?.dataset.counterDay;
+  if (day) {
+    const midnight = Date.parse(day + 'T00:00:00+05:30') + 86400000;
+    if (midnight > now) next = Math.min(next, midnight);
+    else if (Number.isFinite(midnight)) {
+      next = now + 30000;
+      if (!counterRefreshing && !document.hidden && location.pathname === '/temple/counter' &&
+          !document.querySelector('dialog[open], form[data-edited], [aria-busy=true]')) {
+        counterRefreshing = true;
+        refreshMain().finally(() => { counterRefreshing = false; });
+      }
+    }
   }
   if (Number.isFinite(next)) counterEndTimer = setTimeout(scheduleCounterEnd, next - now);
 }
