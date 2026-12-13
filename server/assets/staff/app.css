@@ -1667,3 +1667,29 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .app .task-switch [data-cancel]{display:block;margin:0 0 36px auto}
 .app .task-switch .switch-path{display:grid;gap:6px;background:var(--desk-soft);padding:18px;border-radius:12px;margin:18px 0}
 .app .task-switch [data-continue]{width:100%;margin-top:16px}
+
+/* Independent sections on operational boards. Keep page actions and shared filters above them. */
+.app .board-tabs{margin:16px 0 12px;min-width:0;scroll-margin-top:calc(var(--header,56px) + 14px)}
+.app .board-tablist{display:flex;flex-wrap:wrap;position:relative;align-items:stretch;gap:4px;border-bottom:1px solid var(--line);padding-top:3px}
+.app .board-tablist .board-tab{display:inline-flex;align-items:center;justify-content:flex-start;gap:5px;max-width:100%;min-height:44px;padding:9px 10px;background:transparent;color:inherit;border:0;border-radius:8px 8px 0 0;border-bottom:3px solid transparent;font:600 14px/1.35 var(--font);text-align:left;box-shadow:none;white-space:normal}
+.app .board-tablist .board-tab:hover{background:#f1f4f3}
+.app .board-tablist .board-tab[aria-selected=true]{background:#edf5f2;border-color:#126654;color:#103f36}
+.app .board-tablist .board-tab:focus-visible{outline:2px solid #145e50;outline-offset:-3px}
+.app .tab-name{margin-right:3px;overflow-wrap:anywhere}
+.app .tab-total{display:inline-flex;align-items:center;justify-content:center;min-width:22px;padding:2px 6px;font:650 12px/1.4 var(--font);font-variant-numeric:tabular-nums;border-radius:20px}
+.app .tab-green{color:#11603c;background:#d9f4e3}
+.app .tab-red{color:#9f2027;background:#ffe2e3}
+.app .tab-legend{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:9px;font:500 12px/1.4 var(--font)}
+.app .tab-legend span{display:inline-flex;align-items:center;gap:5px;background:transparent}
+.app .tab-legend span:before{content:'';height:8px;width:8px;border-radius:50%;background:currentColor}
+.app :is(.page-body,.drawer-body,.role-home) [role=tabpanel][hidden]{display:none!important}
+.app .page-body [role=tabpanel]{min-width:0;scroll-margin-top:calc(var(--header,56px) + 16px)}
+.app .tab-grouped>h2{margin:0 0 12px}
+@media(max-width:760px){
+  .app .board-tablist{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+  .app .board-tablist .board-tab{flex:none;max-width:85%}
+}
+@media print{
+  .app .board-tabs{display:none}
+  .app :is(.page-body,.drawer-body,.role-home) [role=tabpanel][hidden]{display:block!important}
+}

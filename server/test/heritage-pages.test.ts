@@ -24,6 +24,11 @@ test('temple and Ministry screens render for each role; every form posts to a kn
   const register = await page('/temple/heritage', w.p.custodian2.a);
   assert.match(register, new RegExp(`data-heritage-item="${v.registerNumber.replace(/[/]/g, '\\/')}"`));
   assert.match(register, /data-heritage-items/);
+  assert.ok(register.includes('src="/staff/section-tabs.js"'));
+  for (const id of ['register', 'issues', 'inspections', 'discrepancies', 'insurance-cover', 'loss-and-damage']) {
+    assert.ok(register.includes('id="' + id + '"'), id);
+  }
+  assert.match(register, /data-tab-attention="true" data-issue-status=/);
   assert.match(await page('/temple/heritage/new', w.p.clerk.a), /data-form="heritage-intake"/);
   assert.doesNotMatch(await page('/temple/heritage/new', w.p.valuer.a), /data-form="heritage-intake"/, 'a valuer does not record intake');
   const item = await page('/temple/heritage/items/' + v.id, w.p.valuer.a);

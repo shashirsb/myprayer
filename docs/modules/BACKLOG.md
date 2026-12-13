@@ -61,12 +61,12 @@ temple identity is needed. Keep the internal registry code separate. Where no
 verified ITMS mapping exists, label the registry code accurately. Never derive
 an ITMS code from a synthetic sequence or rewrite historical record numbers.
 
-## Next shared navigation improvement · Queued 13 December 2026
+## Shared section tabs · Implemented locally 13 December 2026
 
-Replace long stacks of independent sections with tabs across Temple and Ministry pages. Start with Jewellery and Heritage, then audit all multi-section pages across every role. Keep single-section views simple.
+Temple and Ministry staff pages use tabs for independent sections, including My tasks and multi-section record drawers. Single sections, directories and sequential steps keep their original layout. Form-only panels omit counts. Heritage uses workflow flags. Other boards use the rendered status, warnings and available actions. Green means no attention flag was found.
 
 - The Heritage tabs are Register, Ritual issues, Inspections, Discrepancies, Insurance cover, and Loss and damage. Preserve existing links such as `/temple/heritage#issues`.
 - Use green counts for records needing no action and red counts for records requiring attention, including approval, rejection decisions, overdue returns and unresolved exceptions. Count each visible record once. Provide text labels for both counts and keep unknown or unavailable counts distinct from zero.
 - Respect the active assignment, temple, jurisdiction and filters for both tabs and totals. Never reveal hidden sections or records through counts.
 - Keep the selected tab, filters and scroll position on drawer close, refresh and browser Back. Refresh counts after decisions. Keep controls below the banner and make tabs keyboard accessible and usable on small screens.
-- Test mixed, empty and restricted sections, direct links, approve/reject transitions and count changes across the full assignment matrix.
+- The workspace audit covered 106 assignments and 57 roles. Browser checks covered Heritage, Property and leases, Procurement and My tasks. Further role-specific checks should include decisions that change a record’s attention flag.

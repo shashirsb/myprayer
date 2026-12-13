@@ -80,11 +80,13 @@ function items(routes = assignedRoutes(), recent = recentRoutes(routes)) {
   }
   // Jump within the current workspace without changing filters or navigating away.
   for (const heading of document.querySelectorAll('main#main h2')) {
-    if (!heading.getClientRects().length) continue;
+    const panel = heading.closest('[role="tabpanel"][hidden]');
+    if (!heading.getClientRects().length && (!panel || heading.closest('[hidden]') !== panel)) continue;
     list.push({ kind: 'go', label: heading.textContent.trim(), meta: 'Section', group: 'On this page', run: () => {
+      if (panel) document.getElementById(panel.getAttribute('aria-labelledby'))?.click();
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
-      heading.scrollIntoView({ block: 'start' });
+      (panel?.parentElement.querySelector('.board-tabs') || heading).scrollIntoView({ block: 'start' });
     } });
   }
   // Records listed on this page (the first link of each table row).
