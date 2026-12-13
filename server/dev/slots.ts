@@ -1,7 +1,7 @@
 // In-memory slot and hold store for the isolated demo and tests. Shares the registry's serial queue, so its checks and writes are atomic
 // with module transitions, and mirrors the MongoDB store's outcomes.
 import type { EvidenceLog } from '../src/evidence.ts';
-import { slotStart } from '../src/slots.ts';
+import { slotStart, slotEnd } from '../src/slots.ts';
 import type { Hold, HoldResult, Slot, SlotStore } from '../src/slots.ts';
 
 export function memorySlots(evidence: EvidenceLog, serial: <T>(run: () => Promise<T>) => Promise<T>, guards: {
@@ -12,6 +12,14 @@ export function memorySlots(evidence: EvidenceLog, serial: <T>(run: () => Promis
   const copy = <T>(value: T) => structuredClone(value);
   return {
     slotsById, holdsById,
+    async endedSlots(now, limit) { return [...slotsById.values()].filter(s => s.status === 'open' && slotEnd(s) <= now).slice(0, limit).map(copy); },
+    closeEnded: (slot, now, event) => serial(async () => {
+      const current = slotsById.get(slot.id);
+      if (!current || current.status !== 'open' || slotEnd(current) > now) return false;
+      await evidence.append(event);
+      slotsById.set(slot.id, { ...current, status: 'closed', updatedAt: now, version: current.version + 1 });
+      return true;
+    }),
     async slots(institution, itemId) { return [...slotsById.values()].filter(s => s.institution === institution && (!itemId || s.itemId === itemId)).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).map(copy); },
     async slot(id) { const s = slotsById.get(id); return s ? copy(s) : null; },
     async hold(id) { const h = holdsById.get(id); return h ? copy(h) : null; },
@@ -35,15 +43,16 @@ export function memorySlots(evidence: EvidenceLog, serial: <T>(run: () => Promis
       slotsById.set(slot.id, { ...current, ...change, version: current.version + 1, updatedAt: at });
       return 'saved' as const;
     }),
-    createHold: (hold, event, clock, definitionId) => serial(async (): Promise<HoldResult> => {
+    createHold: (hold, event, clock, definitionId, channel) => serial(async (): Promise<HoldResult> => {
       const earlier = [...holdsById.values()].find(h => h.institution === hold.institution && h.requestKey === hold.requestKey);
       if (earlier) return { result: earlier.requestDigest === hold.requestDigest ? 'replay' : 'key_reused', hold: copy(earlier) };
       if (!guards.active(hold.institution, hold.offering.kind)) return { result: 'closed' };
       if (definitionId && !guards.published(definitionId)) return { result: 'definition_closed' };
       const slot = slotsById.get(hold.slotId);
       if (!slot || slot.status !== 'open') return { result: 'slot_closed' };
-      // Fresh clock inside the serialized write: the slot must not have started.
-      if (slotStart(slot) <= clock().toISOString()) return { result: 'slot_started' };
+      const now = clock().toISOString();
+      if (channel === 'counter' && slotEnd(slot) <= now) return { result: 'slot_ended' };
+      if (channel !== 'counter' && slotStart(slot) <= now) return { result: 'slot_started' };
       if (slot.held + (slot.booked ?? 0) + hold.quantity > slot.capacity) return { result: 'sold_out' };
       await evidence.append(event);
       slotsById.set(slot.id, { ...slot, held: slot.held + hold.quantity });

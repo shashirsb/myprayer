@@ -57,3 +57,49 @@ test('setup passes from the officer to the Ministry and district reviews stay in
   assert.equal(recommend(district, queue, new Map(), 'deputy-commissioner', [], {})?.action, 'Review temple');
   assert.equal(recommend([], queue, new Map(), 'deputy-commissioner', [], {}), undefined);
 });
+
+test('cashier and officer agree on the IST cutoff and the full counter window', async () => {
+  const w = await bookingWorld({ gate: true });
+  const { request, workCount } = w.h;
+  const home = async () => primary((await request('/temple', w.cashier.a)).text);
+  const catalogue = async () => (await request('/temple/catalogue/items/' + w.item.a + '/slots', w.officer.a)).text;
+  assert.equal(await workCount(w.cashier.a, 'Slots with places today', '/temple'), 1);
+  w.toWindow(0);
+  assert.match(await catalogue(), /Counter open until 07:00 IST/);
+  assert.match(await home(), /Sell tickets/);
+  const counter = (await request('/temple/counter', w.cashier.a)).text;
+  assert.match(counter, /In progress/);
+  assert.match(counter, /data-form="hold-create"/);
+  w.toWindow(20 * 60_000);
+  const order = await w.order('a', (await w.hold('a')).id);
+  assert.equal((await w.capture('a', order)).json().outcome, 'booked');
+  w.toWindow(3600_000);
+  assert.match(await catalogue(), /Closed · ended at 07:00 IST/);
+  assert.doesNotMatch(await home(), /Sell tickets/);
+  assert.doesNotMatch((await request('/temple/counter', w.cashier.a)).text, /data-form="hold-create"/);
+  const reopen = await request('/v1/ticketing/slots/update', w.officer.a, { slot: w.slot.a, status: 'open', reason: 'Attempt reopen after expiry' });
+  assert.equal(reopen.json().error, 'slot_ended');
+  const closed = await Promise.all([w.h.slots.closeEnded(), w.h.slots.closeEnded()]);
+  assert.equal(closed[0] + closed[1], 2, 'one slot in each temple closed exactly once');
+  assert.equal(w.slotOf(w.slot.a).status, 'closed');
+  assert.equal(w.slotOf(w.slot.a).booked, 1);
+  assert.equal(await w.h.slots.closeEnded(), 0);
+  for (const days of [8, 7]) {
+    const created = await request('/v1/ticketing/slots', w.officer.a, {
+      item: w.item.a, date: w.day(days), start: '09:00', end: '10:00', capacity: '6',
+    });
+    assert.equal(created.status, 201, created.text);
+    if (days === 8) {
+      assert.match(await catalogue(), /Outside the 7-day counter window/);
+      assert.match(await home(), /next scheduled slot/);
+    }
+  }
+  assert.equal(await workCount(w.cashier.a, 'Slots with places today', '/temple'), 0);
+  assert.equal(await workCount(w.cashier.a, 'Slots with places after today', '/temple'), 1);
+  for (const cookie of [w.cashier.a, w.cashier.a + '; __Host-myp_view=cashier']) {
+    const action = primary((await request('/temple', cookie)).text);
+    assert.match(action, /Sell tickets/);
+    assert.ok(action.includes(w.day(7)));
+    assert.ok(!action.includes(w.day(8)));
+  }
+});

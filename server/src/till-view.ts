@@ -20,6 +20,7 @@ const countField = (label: string) => `<label>${label} (₹) <input name="count"
 export function tillsPage(templeName: string, view: View, station?: string, contact?: string): Panel {
   const ownTill = view.tills.find(t => t.cashier.personId === view.personId && t.counter === station && t.open);
   const start = !station || view.day !== view.today ? '' :
+    ownTill?.stale ? guide('Settle your previous till', 'This till is from ' + ownTill.businessDay + '. Ask the ticketing supervisor to settle it and issue today’s opening cash.') :
     ownTill?.status === 'open' ? guide('Your cash till is open', 'You can record cash payments at this counter.', [], 0, ['/temple/counter', 'Back to sales']) :
     ownTill?.status === 'issued' ? guide('Count your opening cash', 'Enter what you counted below and select Accept float. The till opens when the amounts match.') :
     guide(ownTill ? 'Check the till status' : 'Opening cash needed', (contact ? 'Contact ' + contact + ' first. ' : '') +

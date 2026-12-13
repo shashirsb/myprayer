@@ -1699,7 +1699,8 @@ const formErrors = {
   invalid_count: 'Enter a number of tickets between 1 and the number left to print.',
   request_key_reused: 'This print form is out of date. Reload the page and try again.',
   slot_sold_out: 'Not enough places are left in this slot. Reload to see what remains.',
-  slot_started: 'This slot has already started and takes no new holds.',
+  slot_started: 'Advance booking has closed for this slot.',
+  slot_ended: 'This slot has ended. Choose a later time.',
   slot_closed: 'This slot is closed.',
   invalid_hold: 'Choose between 1 and 10 places.',
   offering_not_eligible: 'This offering cannot be sold for that date (tariff, review or module state).',
@@ -1949,3 +1950,25 @@ document.addEventListener('change', event => {
   if (total) total.value = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
     .format(Number(total.dataset.unitMinor) * Number(select.value) / 100);
 });
+
+// Keep an idle counter from offering an expired reservation. The server rechecks
+// its own clock in the capacity transaction, including after a suspended tab resumes.
+let counterEndTimer;
+function scheduleCounterEnd() {
+  clearTimeout(counterEndTimer);
+  let next = Infinity;
+  const now = Date.now();
+  for (const form of document.querySelectorAll('form[data-sale-end]')) {
+    const end = Date.parse(form.dataset.saleEnd);
+    if (!Number.isFinite(end)) continue;
+    if (end > now) { next = Math.min(next, end); continue; }
+    form.querySelectorAll('button, select').forEach(control => { control.disabled = true; });
+    form.querySelector('button[type=submit]').textContent = 'Sales closed';
+    form.closest('tr')?.querySelector('.chip-ok')?.remove();
+  }
+  if (Number.isFinite(next)) counterEndTimer = setTimeout(scheduleCounterEnd, next - now);
+}
+document.addEventListener('myp:main-updated', scheduleCounterEnd);
+window.addEventListener('pageshow', scheduleCounterEnd);
+document.addEventListener('visibilitychange', scheduleCounterEnd);
+scheduleCounterEnd();

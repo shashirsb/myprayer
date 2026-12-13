@@ -34,7 +34,9 @@ export function recommend(nav: NavGroup[], queues: Map<string, Step[]>, ready: M
   if (issue && !blocked) {
     const till = counter.find(s => s.href === '/temple/counter/tills');
     const slot = counter.find(s => s.href === '/temple/counter');
-    if (till?.href && canOpen(till.href) && (till.state === 'waiting' || !slot)) return { label: 'Opening cash', detail: till.title, href: till.href, action: 'Check my till' };
+    const empty = counter.find(s => s.href === '/temple/counter#open-slots');
+    if (till?.href && canOpen(till.href) && (till.state === 'waiting' || !slot)) return { label: 'Cash till', detail: [till.title, slot?.title, slot?.detail, empty?.title].filter(Boolean).join(' · '), href: till.href, action: 'Check my till' };
+    if (!slot && empty?.href) return { label: 'No places available', detail: empty.title, href: empty.href, action: 'Check slots' };
     return slot ? { label: 'Next available slot', detail: [slot.title, slot.detail, till?.title].filter(Boolean).join(' · '), href: '/temple/counter', action: 'Sell tickets' }
       : { label: 'Your counter', detail: 'Check upcoming slots and existing bookings before starting a sale.', href: '/temple/counter', action: 'Check availability' };
   }

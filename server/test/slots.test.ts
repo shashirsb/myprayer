@@ -212,7 +212,7 @@ test('pending, suspended or kind-removed offerings take no new commitments; exis
   assert.match((await w.h.request('/temple?area=tariff&view=slot&slot=' + slotL, w.officer.a)).text, /data-hold-status="released"/);
 });
 
-test('start boundary: holds and public availability use the full IST start instant; before, at and after; expiry capped at start; retries never renew', async () => {
+test('public booking closes at the IST start, counter holds close at the end and retries never renew', async () => {
   // The whole demo runs on a frozen clock: two hours before tomorrow's 06:00 IST slot.
   const tomorrow = localDay(new Date(Date.now() + 86400_000));
   const start = startInstant(tomorrow, '06:00').getTime();
@@ -224,34 +224,35 @@ test('start boundary: holds and public availability use the full IST start insta
   assert.equal(h.slotStore.slotsById.get(slotId)!.startsAt, new Date(start).toISOString());
   const visible = async () => (await w.availability('a', tomorrow)).slots.length;
 
-  // 1 ms before the start: offered, holdable; the hold's expiry is capped at the start, not 600 s later.
+  const end = start + 3600_000;
   h.freeze(start - 1);
   assert.equal(await visible(), 1);
-  const before = await w.hold('a', slotId, 1, 'boundary-key-0001');
-  assert.equal(before.status, 201, before.text);
-  assert.equal(before.json().hold.expiresAt, new Date(start).toISOString());
-  // Exactly at the start: neither offered nor holdable.
   h.freeze(start);
   assert.equal(await visible(), 0);
-  const at = await w.hold('a', slotId, 1, 'boundary-key-0002');
-  assert.deepEqual([at.status, at.json().error], [409, 'slot_started']);
-  // After the start: same.
-  h.freeze(start + 1);
+  assert.equal((await w.hold('a', slotId, 1, 'boundary-start-0001')).status, 201);
+  h.freeze(end - 1);
   assert.equal(await visible(), 0);
-  assert.equal((await w.hold('a', slotId, 1, 'boundary-key-0003')).json().error, 'slot_started');
+  const before = await w.hold('a', slotId, 1, 'boundary-key-0001');
+  assert.equal(before.status, 201, before.text);
+  assert.equal(before.json().hold.expiresAt, new Date(end).toISOString());
+  h.freeze(end);
+  const at = await w.hold('a', slotId, 1, 'boundary-key-0002');
+  assert.deepEqual([at.status, at.json().error], [409, 'slot_ended']);
+  h.freeze(end + 1);
+  assert.equal((await w.hold('a', slotId, 1, 'boundary-key-0003')).json().error, 'slot_ended');
   // Creating a slot that has already started (same date, earlier time) is refused too.
   assert.equal((await h.request('/v1/ticketing/slots', w.officer.a, { item, date: tomorrow, start: '05:00', end: '05:30', capacity: '5' })).status, 400);
 
   // A retry of the earlier request returns the same hold with the same expiry: no renewal, no new commitment.
   const retry = await w.hold('a', slotId, 1, 'boundary-key-0001');
-  assert.deepEqual([retry.status, retry.json().replayed, retry.json().hold.id, retry.json().hold.expiresAt], [200, true, before.json().hold.id, new Date(start).toISOString()]);
+  assert.deepEqual([retry.status, retry.json().replayed, retry.json().hold.id, retry.json().hold.expiresAt], [200, true, before.json().hold.id, new Date(end).toISOString()]);
   assert.equal(w.held(slotId), 1);
-  // Recoverable: the hold is still on record and visible to staff; the sweep closes it once (its expiry was the start) and returns the place once.
+  // Recoverable: the hold is still on record and visible to staff; the sweep closes it once (its expiry was the end) and returns the place once.
   assert.match((await h.request('/temple?area=tariff&view=slot&slot=' + slotId, w.officer.a)).text, /data-hold-status="active"/);
   assert.equal(await h.slots.expireDue(), 1);
   assert.equal(await h.slots.expireDue(), 0);
   assert.equal(w.held(slotId), 0);
   const events = await h.events();
-  assert.equal(events.filter(e => e.action === 'ticketing.hold.create' && e.reason === 'slot_started').length, 2);
+  assert.equal(events.filter(e => e.action === 'ticketing.hold.create' && e.reason === 'slot_ended').length, 2);
   assert.ok(events.some(e => e.action === 'ticketing.hold.expire' && e.record === before.json().hold.id));
 });

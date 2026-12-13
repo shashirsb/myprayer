@@ -121,6 +121,9 @@ async function launch() {
     if (process.env.MYPRAYER_TEST_PRINTER === 'local' && mode === 'production') throw new Error('The local test printer is not allowed in production');
     const testPrinter = process.env.MYPRAYER_TEST_PRINTER === 'local' ? localTestPrinter() : undefined;
     // Expiry sweep: each expired hold closes once and returns its places once (closeHold is conditional on status 'active').
+    const closeEnded = () => slots.closeEnded().catch(() => console.error('slot_closure_failed'));
+    void closeEnded();
+    setInterval(closeEnded, 30_000).unref();
     setInterval(() => { slots.expireDue().catch(() => console.error('hold_expiry_failed')); }, 30_000).unref();
     // Counters and printers: one store for printing and for their administration (changes are evidenced in the same transaction).
     const devices = await mongoDevices(database, evidence);

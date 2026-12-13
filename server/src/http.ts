@@ -377,12 +377,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const cashier = !!slots && caps.counter && has('ticket.issue');
     if (cashier) {
       const [board, day] = await Promise.all([
-        quietly(() => slots!.counterBoard(session, { days: 1 })),
+        quietly(() => slots!.counterBoard(session)),
         hospitality && caps.tills && active.station ? quietly(() => hospitality.tills.day(session, {})) : null,
       ]);
       const till = day?.tills.find(t => t.cashier.personId === day.personId && t.counter === active.station && t.open);
-      if (till?.status === 'issued') add('counter', [{ state: 'waiting', title: 'Count and accept your opening cash before taking cash payments.', href: '/temple/counter/tills' }]);
+      if (till?.stale) add('counter', [{ state: 'waiting', title: 'Your till is from ' + till.businessDay + '. Settle it with the ticketing supervisor before taking cash.', href: '/temple/counter/tills' }]);
+      else if (till?.status === 'issued') add('counter', [{ state: 'waiting', title: 'Count and accept your opening cash before taking cash payments.', href: '/temple/counter/tills' }]);
       if (day && !till) add('counter', [{ state: 'next', title: 'For cash payments, ask the ticketing supervisor to issue opening cash for ' + active.station + '.', href: '/temple/counter/tills' }]);
+      if (board?.reason) add('counter', [{ state: 'later', title: board.reason, href: '/temple/counter#open-slots' }]);
       // Holds this cashier opened and has not yet taken payment for come first (they expire), then the slots open for sale.
       add('counter', (board?.holds ?? []).filter(h => h.createdBy === personId && !h.expired).slice(0, 8).map(h => ({ state: 'waiting' as const,
         title: `Take payment: ${h.name} × ${h.quantity}`, href: holdUrl(h.id), at: h.createdAt, detail: `${money(h.totalMinor)} · hold expires at ${new Date(h.expiresAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST`, badges: ['Hold open'] })));
@@ -705,15 +707,19 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           });
           read('/temple/counter', async add => {
             if (!slots || !has('ticket.issue')) return;
-            const v = await slots.counterBoard(session, { days: 1 });
+            const v = await slots.counterBoard(session);
             add(v.holds.filter(h => h.mine && !h.expired).length, 'Your holds awaiting payment', 'urgent', 'Resume sale');
-            add(v.slots.filter(s => s.remaining > 0).length, 'Slots with places today', 'info', 'Open counter');
+            const available = v.slots.filter(s => s.remaining > 0);
+            const today = available.filter(s => s.date === v.today).length;
+            add(today, 'Slots with places today', 'info', 'Open counter', '/temple/counter#open-slots');
+            add(available.length - today, 'Slots with places after today', 'info', 'Open counter', '/temple/counter#open-slots');
+            if (v.reason) add(0, v.reason, 'info', 'Check slots', '/temple/counter#open-slots', true);
           });
           if (hospitality) read('/temple/counter/tills', async add => {
             const v = await hospitality.tills.day(session, {});
-            add(v.tills.filter(t => t.open && t.cashier.personId === v.personId && t.counter === active.station && t.status === 'issued').length, 'Opening cash to accept', 'due', 'Check till');
+            add(v.tills.filter(t => t.open && !t.stale && t.cashier.personId === v.personId && t.counter === active.station && t.status === 'issued').length, 'Opening cash to accept', 'due', 'Check till');
             add(v.tills.filter(t => t.open && t.stale).length, 'Overdue tills', 'urgent');
-            add(v.tills.filter(t => t.open).length, 'Open tills', 'info');
+            add(v.tills.filter(t => t.open && !t.stale).length, 'Open tills', 'info');
           });
           if (printing) read('/temple/reprints', async add => {
             const v = await printing.reprintQueue(session);
@@ -822,9 +828,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (view === 'slots') {
             if (!slots || !registry) return notFound();
             const temple = await registry.settings(active.institution);
-            const { item, slots: list } = await slots.slotsFor(session, itemId ?? '');
+            const { item, slots: list, now, through } = await slots.slotsFor(session, itemId ?? '');
             if (!t.groups.has('tariff')) return notFound();
-            return page(slotsDrawer(item, list, active.permissions, !ticketingRefusal(temple, item.kind)));
+            return page(slotsDrawer(item, list, active.permissions, !ticketingRefusal(temple, item.kind), now, through));
           }
           const entries = await ticketing.catalogue(session, itemId ?? undefined);
           const settings = registry ? await registry.settings(active.institution) : null;
@@ -839,10 +845,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!slots || !registry) return notFound();
           const temple = await registry.settings(active.institution);
           const { slot, holds } = await slots.slotDetail(session, decodeURIComponent(b));
-          const { item, slots: list } = await slots.slotsFor(session, slot.itemId);
+          const { item, slots: list, now, through } = await slots.slotsFor(session, slot.itemId);
           if (!t.groups.has('tariff')) return notFound();
           const writable = !ticketingRefusal(temple, slot.kind);
-          return page(slotsDrawer(item, list, active.permissions, !ticketingRefusal(temple, item.kind)), slotDrawer(slot, holds, active.permissions, writable));
+          return page(slotsDrawer(item, list, active.permissions, !ticketingRefusal(temple, item.kind), now, through), slotDrawer(slot, holds, active.permissions, writable, now, through));
         }
         if (a === 'settings' && !b) {
           if (!registry) return notFound();

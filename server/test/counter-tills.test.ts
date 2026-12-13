@@ -10,8 +10,8 @@ import { makeCounterTills } from '../src/counter-tills.ts';
 import { bookingWorld } from './booking-world.ts';
 import type { T } from './booking-world.ts';
 
-async function tillWorld() {
-  const w = await bookingWorld({ capacity: 50 });
+async function tillWorld(startAt?: number) {
+  const w = await bookingWorld({ capacity: 50, startAt });
   const { h } = w;
   h.advance(61_000);
   const sup = { a: await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-a'), b: await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-b') };
@@ -194,4 +194,18 @@ test('batch 3: the counter_till policy decides whether cash needs an open till; 
   const production = makeCounterTills(h.hospitalityStore, h.access, { registry: h.registryStore, production: true, clock: h.clock,
     policies: { resolve: async () => null }, ledger: async () => [] });
   assert.deepEqual(await production.cashTill('syn-temple-b', 'syn-counter-01', 'demo-operator', h.clock()), { required: false, till: null, applied: null });
+});
+
+test('an overdue till is counted once and the cashier can still see upcoming ticket times', async () => {
+  const w = await tillWorld(Date.parse('2026-12-12T23:45:00+05:30'));
+  const { h, cashier } = w;
+  const issued = await w.issue(w.sup.a, 'syn-counter-01', 'demo-operator', '2000', 'previous-day-till');
+  assert.equal(issued.status, 201, issued.text);
+  await w.post('accept', cashier.a, { till: issued.json().till.id, count: '2000' });
+  h.advance(20 * 60_000);
+  assert.equal(await h.workCount(cashier.a, 'Overdue tills', '/temple'), 1);
+  assert.equal(await h.workCount(cashier.a, 'Open tills', '/temple'), 0);
+  assert.equal(await h.workCount(cashier.a, 'Slots with places today', '/temple'), 1);
+  assert.match((await h.request('/temple', cashier.a)).text, /Settle it with the ticketing supervisor[^<]*06:00/);
+  assert.match((await h.request('/temple/counter/tills', cashier.a)).text, /Settle your previous till/);
 });

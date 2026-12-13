@@ -76,14 +76,14 @@ test('M03-06 fixed instants: a hold made at 23:55 IST lives until 00:05 IST next
   assert.equal(verifyChain(events).ok, true);
 });
 
-test('M03-06 fixed instants: a slot starting at 00:00 IST caps hold expiry at its start; at midnight it closes to holds and the sweep releases the place once', async () => {
+test('M03-06 fixed instants: counter holds across midnight survive the slot start while public advance sales close', async () => {
   const w = await bookingWorld({ startAt: ist('2026-12-31T23:50:00'), capacity: 3 });
   const { h } = w;
   const midnightSlot = await w.slotFor('a', 3, '00:00');   // 2027-01-01 00:00–07:00 IST
   assert.equal(w.slotOf(midnightSlot).startsAt, new Date(MIDNIGHT).toISOString());
   h.freeze(ist('2026-12-31T23:58:00'));
   const held = await w.hold('a', 2, midnightSlot);
-  assert.equal(held.expiresAt, new Date(MIDNIGHT).toISOString(), 'a hold never outlives the slot start');
+  assert.equal(held.expiresAt, new Date(MIDNIGHT + 8 * 60_000).toISOString());
   // Released at 23:59 IST: one place back, exactly once.
   const extra = await w.hold('a', 1, midnightSlot);
   h.freeze(ist('2026-12-31T23:59:00'));
@@ -95,16 +95,20 @@ test('M03-06 fixed instants: a slot starting at 00:00 IST caps hold expiry at it
   h.freeze(MIDNIGHT - 1);
   assert.equal((await h.request(`/v1/public/temples/${w.code('a')}/availability?date=2027-01-01`)).json().slots.length, 2);
   assert.ok((await board_(w)).slots.some((s: { slot: string }) => s.slot === midnightSlot));
-  // 00:00:00: started. No hold, no order, gone from public and board; the sweep returns the two held places once.
   h.freeze(MIDNIGHT);
-  assert.equal((await h.request('/v1/ticketing/holds', w.cashier.a, { slot: midnightSlot, quantity: 1, requestKey: 'midnight-start-1' })).json().error, 'slot_started');
-  assert.equal((await h.request('/v1/ticketing/orders', w.cashier.a, { hold: held.id })).json().error, 'hold_not_active');
-  assert.ok(!(await board_(w)).slots.some((s: { slot: string }) => s.slot === midnightSlot));
+  await w.hold('a', 1, midnightSlot);
+  assert.equal(w.slotOf(midnightSlot).held, 3);
+  assert.ok((await board_(w)).slots.some((s: { slot: string }) => s.slot === midnightSlot));
   assert.equal((await h.request(`/v1/public/temples/${w.code('a')}/availability?date=2027-01-01`)).json().slots.length, 1, 'only the 06:00 slot remains');
-  assert.equal(await h.slots.expireDue(), 1);
-  assert.equal(w.slotOf(midnightSlot).held, 0);
+  assert.equal(await h.slots.expireDue(), 0);
   // A slot for 31 December can no longer be created at 00:00:30 on 1 January (past IST day).
   h.freeze(MIDNIGHT + 30_000);
   assert.equal((await h.request('/v1/ticketing/slots', w.officer.a, { item: w.item.a, date: '2026-12-31', start: '23:00', end: '23:30', capacity: '1' })).status, 400);
+  h.freeze(MIDNIGHT + 8 * 60_000);
+  assert.equal(await h.slots.expireDue(), 1);
+  assert.equal(w.slotOf(midnightSlot).held, 1);
+  h.freeze(MIDNIGHT + 10 * 60_000);
+  assert.equal(await h.slots.expireDue(), 1);
+  assert.equal(w.slotOf(midnightSlot).held, 0);
   assert.equal(verifyChain(await h.events()).ok, true);
 });
