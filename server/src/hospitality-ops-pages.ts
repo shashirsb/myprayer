@@ -51,7 +51,11 @@ function taskDrawer(v: HousekeepingView, t: HousekeepingTask) {
   const mine = t.assignedTo === v.personId;
   const actions = [
     (t.status === 'open' || t.status === 'failed' || (t.status === 'assigned' && !t.assignedTo)) && v.can.work ? form('/v1/housekeeping/tasks/assign', 'task-claim', hidden('task', t.id), 'Claim this task') : '',
-    (t.status === 'open' || t.status === 'assigned' || t.status === 'failed') && v.can.supervise ? form('/v1/housekeeping/tasks/assign', 'task-assign', hidden('task', t.id) + input('to', 'Assign to (person ID of a housekeeper)', 'required maxlength="80"'), 'Assign', true) : '',
+    (t.status === 'open' || t.status === 'assigned') && v.can.supervise
+      ? v.workers.length ? form('/v1/housekeeping/tasks/assign', 'task-assign', hidden('task', t.id) +
+        select('to', 'Assign cleaning to', [['', 'Choose a housekeeper'], ...v.workers.map((id): [string,string] => [id, id])], t.assignedTo), 'Assign', true)
+        : '<p class="notice">No housekeeper is available for this temple. Ask the temple administrator to check active housekeeping assignments, then refresh this task.</p>'
+      : '',
     t.status === 'assigned' && mine && v.can.work ? form('/v1/housekeeping/tasks/start', 'task-start', hidden('task', t.id), 'Start cleaning') : '',
     t.status === 'in_progress' && mine && v.can.work ? form('/v1/housekeeping/tasks/complete', 'task-complete', hidden('task', t.id) + input('note', 'Note (optional)', 'maxlength="200"'), 'Mark cleaned') : '',
     t.status === 'cleaned' && v.can.supervise ? (t.cleanedBy === v.personId ? '<p data-own-cleaning>You cleaned this room; another supervisor inspects it.</p>'
@@ -288,9 +292,9 @@ function rulesPage(v: RulesView) {
 function ruleDrawer(v: RulesView, ruleId: string) {
   const r = v.rules.find(x => x.id === ruleId)!;
   const open = r.open;
-  const params = ruleId === 'HX-3' ? input('parameters.idCapture', 'Capture an ID document (true or false)', 'required pattern="true|false" value="false"') +
+  const params = ruleId === 'HX-3' ? select('parameters.idCapture', 'Capture an ID document?', [['false','No'], ['true','Yes']]) +
       input('parameters.docTypes', 'Document types (comma separated)', 'data-rows="parameters.docTypes" data-split=","') + input('parameters.retentionDays', 'Retention after check-out (days)', 'type="number" min="0" max="3650"') +
-      input('parameters.purpose', 'Purpose', 'maxlength="80"') + input('parameters.mandatoryAtCheckIn', 'Mandatory at check-in (true or false)', 'pattern="true|false" value="false"')
+      input('parameters.purpose', 'Purpose', 'maxlength="80"') + select('parameters.mandatoryAtCheckIn', 'Mandatory at check-in?', [['false','No'], ['true','Yes']])
     : input('parameters.summary', 'Key parameter (optional, e.g. 24h)', 'maxlength="120"');
   const jur = hidden('jurisdiction', v.scope.jurisdiction);
   const propose = !open && v.can.propose ? section('Propose a version', form('/v1/hospitality/rules/propose', 'rule-propose', hidden('rule', ruleId) + jur +

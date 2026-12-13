@@ -425,6 +425,20 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     return [...pairs.values()].sort((a,b) => a.station.localeCompare(b.station) || a.person.localeCompare(b.person));
   }
 
+  async function housekeepingWorkers(raw: string, institution: string) {
+    const { account, assignment } = await context(raw);
+    const now = clock();
+    if (!assignment || assignment.institution !== institution || !store.staffAt || !roleDecision(assignment,
+      'room.task.assign', { institution, jurisdiction: assignment.jurisdiction, station: assignment.station }, account.personId, now)) return [];
+    const workers = new Set<string>();
+    for (const a of await store.staffAt(institution)) {
+      if (!a.enabled) continue;
+      if (openAssignments(a, now).some(x => x.institution === institution && roleDecision(x, 'room.task.complete',
+        { institution, jurisdiction: assignment.jurisdiction, station: x.station }, a.personId, now))) workers.add(a.personId);
+    }
+    return [...workers].sort();
+  }
+
   async function rosterView(raw: string) {
     const { account, session, assignment } = await context(raw);
     if (!assignment) return deny(session.attemptId, 'roster_read', 403, 'assignment_required', account.personId);
@@ -708,7 +722,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     ...lifecycle,
     sweepExpired,
     roster,
-    tillCashiers, rosterView,
+    tillCashiers, housekeepingWorkers, rosterView,
     roleCounts,
     // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
     policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),

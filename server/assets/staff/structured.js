@@ -145,6 +145,7 @@ function rowEditor(source) {
 
 export function enhanceInputs(root) {
   if (!root) return;
+  for (const form of root.querySelectorAll('form:has([data-pricing-lines])')) pricingForm(form);
   for (const c of root.querySelectorAll('[data-rows]')) if (!c.closest('[hidden]')) rowEditor(c);
   for (const c of root.querySelectorAll('input[pattern]:not([type])')) {
     if (c.pattern === String.raw`\d{4}-\d{2}-\d{2}` && (!c.value || /^\d{4}-\d{2}-\d{2}$/.test(c.value))) c.type = 'date';
@@ -161,4 +162,78 @@ export function enhanceInputs(root) {
     role.form.addEventListener('reset', () => queueMicrotask(update));
     update();
   }
+}
+
+// Keep request line numbers and catalogue codes out of the buyer's typing path.
+function pricingForm(form) {
+  const box = form.querySelector('[data-pricing-lines]');
+  if (!box || box.dataset.ready) return;
+  box.dataset.ready = 'true';
+  const { indent, source, quote, tender, rateContract, justification } = form.elements;
+  const help = form.querySelector('[data-price-help]');
+  const drafts = new Map();
+  let previous, previousQuote;
+  function display(control, visible) {
+    control.disabled = !visible;
+    control.closest('label').hidden = !visible;
+  }
+  function refresh() {
+    const request = indent.value;
+    const lines = JSON.parse(indent.selectedOptions[0]?.dataset.lines || '[]');
+    const active = source && { quotes: quote, tender, rate_contract: rateContract }[source.value];
+    if (source) {
+      for (const field of [quote, tender, rateContract]) display(field, field === active && !!request);
+      for (const opt of quote.options) {
+        if (opt.value) opt.disabled = opt.hidden = opt.dataset.indent !== request;
+      }
+      if (quote.selectedOptions[0]?.disabled) quote.value = '';
+      if (quote.value !== previousQuote) justification.value = '';
+      previousQuote = quote.value;
+      display(justification, active === quote && quote.selectedOptions[0]?.dataset.higher === 'true');
+      const empty = ![...active.options].some(opt => opt.value && !opt.disabled);
+      help.textContent = !request ? 'Choose a request to see its pricing options.' : !empty ? ''
+        : active === quote ? 'No current quotation for this request. Record one above or choose another price source.'
+        : active === tender ? 'No approved tender awards for this temple. Choose another price source.'
+        : 'No active rate contracts for today. Choose another price source.';
+      help.hidden = !help.textContent;
+      form.querySelector('button[type=submit]').disabled = !!request && empty;
+    }
+    const key = JSON.stringify([request, source?.value, active?.value]);
+    if (previous === key) return;
+    if (previous) drafts.set(previous, [...box.querySelectorAll('[data-line]')].map(c => c.value));
+    previous = key;
+    box.replaceChildren(box.querySelector('legend'));
+    box.hidden = !request || !!source && (active === quote || !active.value);
+    if (box.hidden) return;
+    const options = active && JSON.parse(active.selectedOptions[0].dataset.items);
+    lines.forEach(([n, title], index) => {
+      const label = element('label', title);
+      const field = element(options ? 'select' : 'input');
+      field.dataset.line = n;
+      field.required = true;
+      if (options) {
+        field.add(new Option('Choose matching item', ''));
+        for (const [code, text] of options) field.add(new Option(text,code));
+      } else {
+        field.inputMode = 'decimal';
+        field.pattern = '[0-9]+([.][0-9]{1,2})?';
+        field.placeholder = 'Rate in rupees';
+      }
+      field.value = drafts.get(key)?.[index] ?? '';
+      label.append(field);
+      box.append(label);
+    });
+  }
+  form.addEventListener('change', e => {
+    if ([indent, source, quote, tender, rateContract].includes(e.target)) refresh();
+  });
+  form.addEventListener('reset', () => queueMicrotask(() => { previous = undefined; drafts.clear(); refresh(); }));
+  refresh();
+}
+
+export function pricingValues(form) {
+  const rows = [...form.querySelectorAll('[data-pricing-lines] [data-line]')];
+  if (!rows.length) return {};
+  const field = form.dataset.form === 'quote-record' ? 'rates' : 'items';
+  return { [field]: rows.map(row => row.dataset.line + '=' + row.value.trim()).join('\n') };
 }

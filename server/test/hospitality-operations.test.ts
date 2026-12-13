@@ -51,6 +51,12 @@ test('housekeeping: claim, clean, independent inspection (fail then pass), readi
   for (const who of [w.desk.a, w.server.a, w.auditor]) assert.equal((await w.h.request('/v1/housekeeping/tasks/assign', who, { task: task.id })).status, 403);
   assert.equal((await w.h.request('/v1/housekeeping/tasks/start', housekeeper, { task: task.id })).json().error, 'task_not_assigned_to_you');
   // Concurrent claims: exactly one succeeds.
+  const taskPage = '/temple/accommodation/housekeeping/tasks/' + task.id;
+  const supervisorPage = await w.h.request(taskPage, supervisor);
+  assert.equal(supervisorPage.status, 200);
+  assert.ok(supervisorPage.text.includes('select name="to"'));
+  assert.ok(!supervisorPage.text.includes('input name="to"'));
+  assert.ok(!(await w.h.request(taskPage, housekeeper)).text.includes('select name="to"'));
   const claims = await Promise.all([w.h.request('/v1/housekeeping/tasks/assign', housekeeper, { task: task.id }), w.h.request('/v1/housekeeping/tasks/assign', housekeeper, { task: task.id })]);
   assert.deepEqual(claims.map(c => c.status).sort(), [200, 409]);
   assert.equal(claims.find(c => c.status === 409)!.json().error, 'task_already_assigned');

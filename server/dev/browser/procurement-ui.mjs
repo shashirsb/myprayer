@@ -58,6 +58,23 @@ async function submit(page, form, values = {}) {
   const sel = `form[data-form="${form}"]`;
   await page.waitForSelector(sel, { visible: true });
   for (const [k, v] of Object.entries(values)) {
+    if (k === 'rates') {
+      for (const pair of v.split('\n')) {
+        const [n, rate] = pair.split('=');
+        await page.type(`${sel} [data-line="${n}"]`, rate);
+      }
+      continue;
+    }
+    if (k === 'lines') {
+      const cells = v.split(form === 'indent-raise' ? ';' : /[=@+]/).map(x => x.trim());
+      const fields = await page.$$(`${sel} .staff-row :is(input,select)`);
+      assert.equal(fields.length, cells.length);
+      for (const [i,field] of fields.entries()) {
+        if (await field.evaluate(el => el.tagName === 'SELECT')) await field.select(cells[i]);
+        else await field.type(cells[i]);
+      }
+      continue;
+    }
     const f = `${sel} [name="${k}"]`;
     const [tag, type] = await page.$eval(f, el => [el.tagName, el.type]);
     if (tag === 'SELECT') await page.select(f, String(v));

@@ -1,4 +1,4 @@
-import { enhanceInputs } from './structured.js';
+import { enhanceInputs, pricingValues } from './structured.js';
 // Shell behaviour (docs/design/LAYOUT.md): the sidebar (240px, or the 64px icon rail), in-page forms, toasts, the centered confirm
 // modal and the slide-over drawer. The drawer is a modal dialog with three width tiers, a sticky header and footer, a nested stack shown
 // with depth, Back, Escape to close everything (guarded when there are unsaved edits), J/K to step through the rows of the list behind it,
@@ -1813,7 +1813,7 @@ const formErrors = {
 // Form fields to JSON. Plain names map to strings (as before); `name[]` collects every checked or filled value into an array;
 // `a.b` nests into an object; `data-split=","` turns one text field into a trimmed list.
 function formBody(form) {
-  const body = {};
+  const body = pricingValues(form);
   const pair = form.querySelector('[data-till-pair]')?.selectedOptions[0];
   if (pair) {
     body.counter = pair.dataset.counter;

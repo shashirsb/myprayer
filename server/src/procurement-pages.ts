@@ -83,16 +83,38 @@ function indentsDrawer(v: Board) {
     textarea('lines', `Lines, one per line: item; quantity; estimated rate (₹). Items: ${items.map(i => i.join(' ')).join(', ') || 'none'}`, `data-rows="indent" required rows="4" data-options="${e(JSON.stringify(items))}"`), 'Raise indent')) : '';
   const pending = v.indents.filter(i => i.status === 'pending'), approved = v.indents.filter(i => i.status === 'approved');
   const decide = v.can.approve && pending.length ? section('Approve an indent', form('/v1/procurement/indents/decide', 'indent-decide', select('indent', 'Indent', pending.map(i => [i.id, `${i.number} · ${money(i.estimateMinor)}`])) + decision + reason, 'Record decision')) : '';
-  const quote = v.can.buyer && approved.length ? section('Record a quotation', form('/v1/procurement/quotes', 'quote-record', hidden('requestKey', key('qt')) + select('indent', 'Indent', approved.map(i => [i.id, i.number])) +
-    select('vendor', 'Vendor', v.vendors.map(x => [x.id, `${x.name} (${x.number})`])) + input('quoteRef', 'Vendor quotation reference', 'required maxlength="40"') + input('validUntil', 'Valid until', 'required type="date"') +
-    textarea('rates', 'Rates per line, one per line as n=rate (₹)', 'data-rows="rates" required rows="3"'), 'Record quotation')) : '';
-  const order = v.can.buyer && approved.length ? section('Prepare a purchase order', form('/v1/procurement/orders', 'order-prepare', hidden('requestKey', key('po')) + select('indent', 'Indent', approved.map(i => [i.id, i.number])) +
-    select('source', 'Priced by', [['quotes', 'Quotations (lowest, or a justification)'], ['tender', 'An awarded tender'], ['rate_contract', 'An active rate contract']]) + input('quote', 'Quotation id (quotations)', 'maxlength="40"') +
-    input('tender', 'Tender id (tender)', 'maxlength="40"') + input('rateContract', 'Rate contract id (rate contract)', 'maxlength="40"') + textarea('items', 'Tender or rate contract items per line as n=ITEMCODE', 'data-rows="contract" rows="3"') +
-    input('justification', 'Justification (single or not lowest quotation)', 'maxlength="300"'), 'Prepare order')) : '';
+  const indentPicker = () => '<label>Approved request (indent) <select name="indent" required><option value="">Choose a request</option>' +
+    approved.map(i => {
+      const lines = i.lines.map(l => [l.n, l.name + ' · ' + l.quantity + ' ' + l.unit]);
+      return `<option value="${e(i.id)}" data-lines="${e(JSON.stringify(lines))}">${e(i.number)} · ${e(i.purpose)}</option>`;
+    }).join('') + '</select></label>';
+  const quote = v.can.buyer && approved.length ? section('Record a quotation', form('/v1/procurement/quotes', 'quote-record', hidden('requestKey', key('qt')) + indentPicker() +
+    select('vendor', 'Vendor', [['', 'Choose a vendor'], ...v.vendors.map((x): [string,string] => [x.id, x.name + ' (' + x.number + ')'])]) +
+    input('quoteRef', 'Vendor quotation reference', 'required maxlength="40"') + input('validUntil', 'Valid until', 'required type="date"') +
+    '<fieldset data-pricing-lines hidden><legend>Quoted rate per unit (₹)</legend></fieldset>', 'Record quotation')) : '';
+  const priceOption = (id: string, label: string, items: { code: string; description: string; unit: string }[]) => {
+    const choices = items.map(i => [i.code, i.description + ' · ' + i.unit + ' (' + i.code + ')']);
+    return `<option value="${e(id)}" data-items="${e(JSON.stringify(choices))}">${e(label)}</option>`;
+  };
+  const currentQuotes = v.quotes.filter(q => q.validUntil >= v.today);
+  const lowest = new Map<string, number>();
+  for (const q of currentQuotes) lowest.set(q.indentId, Math.min(lowest.get(q.indentId) ?? Infinity, q.netMinor));
+  const order = v.can.buyer && approved.length ? section('Prepare a purchase order', form('/v1/procurement/orders', 'order-prepare', hidden('requestKey', key('po')) + indentPicker() +
+    select('source', 'Use prices from', [['quotes', 'Quotation'], ['tender', 'Awarded tender'], ['rate_contract', 'Active rate contract']]) +
+    '<label>Quotation <select name="quote" required><option value="">Choose a quotation</option>' +
+    currentQuotes.map(q =>
+      `<option value="${e(q.id)}" data-indent="${e(q.indentId)}" data-higher="${q.netMinor > lowest.get(q.indentId)!}">${e(q.number)} · ${e(q.vendorName)} · ${money(q.netMinor)}</option>`).join('') +
+    '</select></label><label>Tender <select name="tender" required><option value="">Choose a tender</option>' +
+    v.awarded.map(t => priceOption(t.id, t.number + ' · ' + t.title, t.items)).join('') +
+    '</select></label><label>Rate contract <select name="rateContract" required><option value="">Choose a contract</option>' +
+    v.rateContracts.filter(r => r.status === 'active' && r.validFrom <= v.today && v.today <= r.validTo)
+      .map(r => priceOption(r.id, r.number + ' · ' + r.vendorName, r.items)).join('') +
+    '</select></label><p role="status" data-price-help></p>' +
+    '<fieldset data-pricing-lines hidden><legend>Match each requested item to the selected price list</legend></fieldset>' +
+    input('justification', 'Why choose this higher quotation? ' + (v.settings.lowestUnlessJustified ? '(at least 10 characters)' : '(optional)'), (v.settings.lowestUnlessJustified ? 'required ' : '') + 'minlength="10" maxlength="300"'), 'Prepare order')) : '';
   const awaiting = v.orders.filter(o => o.status === 'pending');
   const decideOrder = v.can.approve && awaiting.length ? section('Approve a purchase order', form('/v1/procurement/orders/decide', 'order-decide', select('order', 'Order', awaiting.map(o => [o.id, `${o.number} · ${o.vendorName} · ${money(o.grossMinor)}`])) + decision + reason, 'Record decision')) : '';
-  const quotes = table({ caption: 'Quotations', head: ['Quotation', 'Indent', 'Vendor', 'Net'], numeric: [3], attrs: 'data-quote-list', rows: v.quotes.map(q => [`${e(q.number)}<br><small>${e(q.id)}</small>`, e(q.indentNumber), e(q.vendorName), money(q.netMinor)]), empty: 'No quotations.' });
+  const quotes = table({ caption: 'Quotations', head: ['Quotation', 'Indent', 'Vendor', 'Net'], numeric: [3], attrs: 'data-quote-list', rows: v.quotes.map(q => [e(q.number), e(q.indentNumber), e(q.vendorName), money(q.netMinor)]), empty: 'No quotations.' });
   return drawer({ id: 'proc-indents-title', title: 'Indents, quotations and orders', subtitle: `At least ${v.settings.minQuotes} quotations above ${money(v.settings.singleQuoteBelowMinor)} (PX-3)`, close: back, body: raise + decide + quote + quotes + order + decideOrder });
 }
 function orderDrawer(v: Board, o: Awaited<ReturnType<H['procurement']['order']>>) {
