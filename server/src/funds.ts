@@ -87,6 +87,8 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
   return {
     core,
     module: moduleOf,
+    // The pending Ministry change of the fund module (module readiness milestones).
+    pendingModuleChange: async (templeId: string) => (await store.find('changes', { templeId, status: 'pending' }, 5))[0] ?? null,
 
     // ---- Module enablement: Ministry proposes (registry.propose), an independent Ministry approver decides (registry.approve). ----
     async proposeModule(session: string, body: Record<string, unknown>) {

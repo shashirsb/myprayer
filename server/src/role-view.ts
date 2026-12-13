@@ -10,6 +10,8 @@ import { escapeHtml } from './drawer.ts';
 import type { EvidenceEvent } from './evidence.ts';
 import { icon } from './layout.ts';
 import type { NavGroup } from './layout.ts';
+import { moduleHome, readinessLine } from './module-milestones.ts';
+import type { Readiness } from './module-milestones.ts';
 
 export const viewCookie = '__Host-myp_view';
 const roleId = /^[a-z0-9-]{1,60}$/;
@@ -36,9 +38,9 @@ export function viewToggle(on: boolean) {
 }
 
 // ---- Threads -------------------------------------------------------------------------------------------------------------------------
-export type StepState = 'waiting' | 'done' | 'refused' | 'next' | 'later';
+export type StepState = 'waiting' | 'done' | 'refused' | 'next' | 'later' | 'others';
 export type Step = { state: StepState; title: string; detail?: string; href?: string; at?: string; ref?: { seq: number; hash: string; href?: string }; badges?: string[] };
-export type Thread = { id: string; title: string; href: string; art?: string; iconName: string; summary: string; steps: Step[]; deadline?: string };
+export type Thread = { id: string; title: string; href: string; art?: string; iconName: string; summary: string; steps: Step[]; deadline?: string; milestones?: boolean; line?: string };
 
 // Approved art for each module (one picture per thread; a picture is never repeated on the page).
 const moduleArt: Record<string, string> = {
@@ -141,7 +143,7 @@ export function orderThreads(threads: Thread[], pinned: string[] = []) {
 }
 
 // ---- Rendering -----------------------------------------------------------------------------------------------------------------------
-const stateLabel: Record<StepState, string> = { waiting: 'Waiting on you', done: 'Done', refused: 'Refused', next: 'Your part', later: 'Next if nothing happens' };
+const stateLabel: Record<StepState, string> = { waiting: 'Waiting on you', done: 'Done', refused: 'Refused', next: 'Your part', later: 'Next if nothing happens', others: 'With another role' };
 const when = (iso?: string) => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -162,11 +164,12 @@ function threadHtml(t: Thread, used: Set<string>, open: boolean) {
   const avatar = picture ? `<img class="thread-avatar" data-art="${picture}" src="/staff/art/${picture}" alt="">` : `<span class="thread-avatar thread-avatar-icon" aria-hidden="true">${icon(t.iconName, 22)}</span>`;
   const waiting = t.steps.filter(s => s.state === 'waiting').length;
   const recent = t.steps.filter(s => s.state === 'done' || s.state === 'refused');
-  const visible = [...t.steps.filter(s => s.state === 'waiting'), ...recent.slice(0, 3), ...t.steps.filter(s => s.state === 'next' || s.state === 'later')];
-  const earlier = recent.slice(3);
-  const label = status === 'waiting' ? `${waiting} waiting on you` : status === 'moving' ? `${recent.length} recent step${recent.length === 1 ? '' : 's'}` : 'Nothing waiting';
+  const visible = t.milestones ? t.steps : [...t.steps.filter(s => s.state === 'waiting'), ...recent.slice(0, 3), ...t.steps.filter(s => s.state === 'next' || s.state === 'later')];
+  const earlierOf = t.milestones ? [] : recent.slice(3);
+  const earlier = earlierOf;
+  const label = t.milestones ? `Not open yet · ${t.steps.filter(s => s.state === 'done').length} of ${t.steps.length} milestones met${waiting ? ` · ${waiting} waiting on you` : ''}` : status === 'waiting' ? `${waiting} waiting on you` : status === 'moving' ? `${recent.length} recent step${recent.length === 1 ? '' : 's'}` : 'Nothing waiting';
   return `<article class="thread" data-thread="${escapeHtml(t.id)}" data-status="${status}"><header class="thread-head">${avatar}<div>` +
-    `<h3><a href="${escapeHtml(t.href)}">${escapeHtml(t.title)}</a></h3><p class="thread-meta"><span class="thread-status">${label}</span>${t.summary ? ' · ' + escapeHtml(t.summary) : ''}</p></div></header>` +
+    `<h3><a href="${escapeHtml(t.href)}">${escapeHtml(t.title)}</a></h3>${t.line ?? ''}<p class="thread-meta"><span class="thread-status">${label}</span>${t.summary ? ' · ' + escapeHtml(t.summary) : ''}</p></div></header>` +
     `<details class="thread-steps"${open ? ' open' : ''}><summary>${open ? 'Steps' : 'Show steps'}</summary><ol>${visible.map(stepHtml).join('')}</ol>` +
     (earlier.length ? `<details class="thread-earlier"><summary>Show ${earlier.length} earlier step${earlier.length === 1 ? '' : 's'}</summary><ol>${earlier.map(stepHtml).join('')}</ol></details>` : '') +
     '</details></article>';
@@ -205,4 +208,22 @@ export function roleHome(h: RoleHome) {
     `It uses the same permissions and server checks, and it decides nothing itself. Each step opens the module page where the work is done. ` +
     `Others are shown by their role, never by name. Recent steps come from the evidence log${h.canSeeAudit ? ', and each reference opens the event in Audit' : ''}.</p>` +
     `<p>To go back, choose Classic view at the top. The choice is remembered for this role on this browser.</p></aside></div>`;
+}
+
+// Module readiness in the role view (src/module-milestones.ts). A module that is not open shows its milestones as the thread's steps: steps
+// this role takes are "waiting on you", steps of other roles are named by role. An open module keeps its thread and gets the one-line status.
+export const threadModule: Record<string, string> = {
+  accommodation: 'accommodation', prasada: 'prasada', rituals: 'rituals', governance: 'governance', staffing: 'governance', oversight: 'oversight', tenders: 'tenders',
+  heritage: 'heritage', festivals: 'festivals', amenities: 'amenities', sanitation: 'sanitation', estate: 'estate', grievances: 'grievances', funds: 'funds', eticketing: 'ticketing',
+};
+export function withReadiness(threads: Thread[], readiness: Map<string, Readiness>, role: string) {
+  return threads.map(t => {
+    const r = readiness.get(threadModule[t.id] ?? '');
+    if (!r) return t;
+    if (r.open) return { ...t, line: readinessLine(r, (moduleHome[r.module] ?? t.href) + '?milestones=1') };
+    const steps: Step[] = r.milestones.map(m => ({ state: m.state === 'done' ? 'done' : m.roles.includes(role) ? 'waiting' : 'others',
+      title: m.title, detail: `${m.roles.includes(role) && m.state !== 'done' ? 'Your part' : m.who} · ${m.status}`, href: m.href || undefined,
+      badges: m.block ? [] : ['Needed to work'] }));
+    return { ...t, steps, milestones: true, summary: '' };
+  });
 }

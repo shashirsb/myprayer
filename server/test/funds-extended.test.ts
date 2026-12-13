@@ -451,12 +451,17 @@ test('variance alerts: raised for the temple, escalated to Ministry finance over
 
 test('inactive module: role-aware guidance and next steps instead of an empty page; local seed is opt-in and still uses two people', async () => {
   const w = await fundWorld({ activate: [] });
-  const counter = await w.h.request('/temple/donations', w.counter.a);
+  // Until the module is open its pages show only the readiness milestones (src/module-milestones.ts); setup mode keeps the guidance.
+  const milestones = await w.h.request('/temple/donations', w.counter.a);
+  assert.match(milestones.text, /data-module-milestones="funds:not_open"/);
+  assert.match(milestones.text, /Ministry registry approver/);
+  assert.doesNotMatch(milestones.text, /data-funds-guidance/);
+  const counter = await w.h.request('/temple/donations?setup=1', w.counter.a);
   assert.match(counter.text, /data-funds-guidance/);
   assert.match(counter.text, /data-funds-module="not_requested"/);
   assert.match(counter.text, /Donation counter worker/i);
   assert.match(counter.text, /issue receipts/i);
-  const hundi = await w.h.request('/temple/hundi', w.hundi.a);
+  const hundi = await w.h.request('/temple/hundi?setup=1', w.hundi.a);
   assert.match(hundi.text, /data-funds-guidance/);
   assert.match(hundi.text, /count, finalize and print acknowledgements/i);
   assert.match(counter.text, /data-demo-seed-hint/);
@@ -470,7 +475,8 @@ test('inactive module: role-aware guidance and next steps instead of an empty pa
   assert.equal([...s.h.fundStore.data.donations.values()].length, 3);
   assert.ok([...s.h.fundStore.data.donations.values()].every(d => d.synthetic));
   assert.doesNotMatch((await s.h.request('/temple/donations', s.counter.a)).text, /data-funds-guidance/);
-  assert.match((await s.h.request('/temple/donations', s.counter.b)).text, /data-funds-guidance/);
+  assert.match((await s.h.request('/temple/donations', s.counter.b)).text, /data-module-milestones="funds:not_open"/);
+  assert.match((await s.h.request('/temple/donations', s.counter.a)).text, /data-module-readiness="funds:open"/);
   // Not seeded outside the local demo.
   const { demoFundSeedAllowed } = await import('../dev/fund-demo.ts');
   assert.equal(demoFundSeedAllowed({ MYPRAYER_DEMO_FUNDS_SEED: 'local', MYPRAYER_DEMO_MODE: 'local', MYPRAYER_ENVIRONMENT: 'production' }), false);
