@@ -56,7 +56,7 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
       form('/v1/dev/payment-simulator', 'simulate-failed', hidden('order', order.id) + hidden('outcome', 'failed'), 'Simulate failed payment') : '';
   const log = events.length ? '<h3>Payment callbacks</h3><ul class="payment-events">' +
     events.map(e => `<li data-callback-outcome="${e.outcome}">${escapeHtml(e.receivedAt)} · ${escapeHtml(e.status ?? '')} · ${e.outcome}${e.reason ? ' · ' + escapeHtml(e.reason) : ''}</li>`).join('') + '</ul>' : '';
-  return drawer({ id: 'booking-title', title: 'Hold ' + hold.id, subtitle: hold.offering.name, close: '/temple/counter', back: '/temple/counter', backLabel: 'Counter',
+  return drawer({ id: 'booking-title', title: 'Hold · ' + hold.offering.name, subtitle: hold.slot.date + ' · ' + hold.slot.start + '–' + hold.slot.end + ' IST', close: '/temple/counter', back: '/temple/counter', backLabel: 'Counter',
     // Two columns on a wide page: the order and its payment on the left, the receipt and printing on the right.
-    body: guidance + `<div class="split"><div>${facts + create + pay + log + refund}</div>${receipt ? `<div id="ticket-output">${receiptSection(receipt) + printing}</div>` : ''}</div>` });
+    body: guidance + `<div class="split"><div>${facts + create + pay + refund}<details class="sale-reference"><summary>Full reservation reference and payment history</summary><p><code>${escapeHtml(hold.id)}</code></p>${log}</details></div>${receipt ? `<div id="ticket-output">${receiptSection(receipt) + printing}</div>` : ''}</div>` });
 }

@@ -16,7 +16,7 @@ const { users, server } = await karnatakaData(new Date(), undefined, {origin,pas
 server.listen(port,'127.0.0.1');
 await once(server,'listening');
 const roles = new Set(), groups = new Set(), failures = [];
-let assignments = 0, links = 0, actions = 0;
+let assignments = 0, links = 0, actions = 0, shortcuts = 0;
 const hrefs = html => [...new Set([...html.matchAll(/href="(\/[^"]+)"/g)]
   .map(m => m[1].replaceAll('&amp;', '&')).filter(s => !s.includes('signout')))];
 try {
@@ -48,6 +48,21 @@ try {
       assert.ok(sidebar,a.id);
       const routes = hrefs(sidebar).filter(s => s !== root);
       for (const desk of ['tasks','services','guides']) assert.ok(routes.includes(root+'?desk='+desk),a.id+' '+desk);
+      // The dynamic workload can advertise deeper links than the sidebar.
+      const mainHome = home.match(/<main .*?<\/main>/s)?.[0] ?? '';
+      const extras = new Set(hrefs(mainHome).filter(url => !routes.includes(url) && !url.includes('manage=')));
+      const scope = home.match(/name="work-scope" content="([^"]+)"/)?.[1];
+      assert.ok(scope, a.id);
+      const response = await fetch(origin+root+'/workload', {headers:{cookie,'x-work-scope':scope}});
+      assert.equal(response.status,200,a.id+' workload');
+      const work = await response.json();
+      for (const item of [...work.rows,...work.setup]) {
+        if (item.href && !routes.includes(item.href)) extras.add(item.href);
+      }
+      for (const url of extras) {
+        await get(url);
+        shortcuts++;
+      }
       for (const path of routes) {
         const html = await get(path);
         links++;
@@ -77,7 +92,7 @@ try {
     }
     await request('/v1/sign-out',{});
   }
-  console.log({accounts:users.length,assignments,roles:roles.size,groups:groups.size,links,actions,failures:failures.length});
+  console.log({accounts:users.length,assignments,roles:roles.size,groups:groups.size,links,actions,shortcuts,failures:failures.length});
   assert.deepEqual(failures,[]);
 } finally {
   server.close();

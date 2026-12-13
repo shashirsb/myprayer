@@ -43,7 +43,7 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
     caption: 'Active holds of this temple', attrs: 'data-counter-holds', stackActions: true,
     head: ['Hold', 'Offering and slot', 'Places', 'Total', 'Expires (IST)', 'Release'], numeric: [2, 3],
     rows: board.holds.map(h => [
-      `<a href="/temple/counter/holds/${encodeURIComponent(h.id)}" data-hold="${escapeHtml(h.id)}">${escapeHtml(h.id)}</a>`,
+      `<a href="/temple/counter/holds/${encodeURIComponent(h.id)}" data-hold="${escapeHtml(h.id)}" title="${escapeHtml(h.id)}">Open · ${escapeHtml(h.id.slice(0,8))}</a>`,
       `${escapeHtml(h.name)}${photoChip(h.imageRequired)}<br><span class="muted">${escapeHtml(h.slot.date)} ${escapeHtml(h.slot.start)}–${escapeHtml(h.slot.end)}</span>`,
       String(h.quantity), money(h.totalMinor),
       h.expired ? chip('Expired, places return at the next sweep', 'warn') : escapeHtml(istTime(h.expiresAt)),

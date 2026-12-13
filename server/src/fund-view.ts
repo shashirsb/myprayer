@@ -50,24 +50,25 @@ export function donationsPage(view: CounterView, templeName: string, guidance?: 
   const totals = (title: string, list: [string, number][]) => table({ caption: title, head: [title, 'Amount'], rows: list.map(([k, v]) => [e(modeLabel[k] ?? k), rupees(v)]), numeric: [1], empty: 'None.' });
   return drawer({ id: 'page-title', title: 'Donations', subtitle: `${templeName} · ${view.businessDay} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
     body: (guidance ?? moduleBanner(view.module.state)) +
-      (actions ? guide('Record a donation', 'After receiving the payment, select Record donation. Choose the fund and enter the amount to issue a receipt.') : '') + `<div class="day-tools">${filter}` +
+      (actions ? guide('Record a donation', 'First check the receipts for this day to avoid duplicates. Select Record donation only after you receive payment. Choose the fund, check the amount and issue the receipt.') :
+        view.module.state === 'active' ? guide('Review donation receipts', 'Select a day and open a receipt number to check it. To record a new donation, choose a donation counter assignment with a counter under My assignment.', [], 0, ['/staff/sign-in?manage', 'My assignment']) : '') + `<div class="day-tools">${filter}` +
       `<dl class="settlement-totals" data-donation-total="${view.total}"><dt>Receipts</dt><dd>${view.counted}${view.receipts.length !== view.counted ? ` (+${view.receipts.length - view.counted} voided)` : ''}</dd><dt>Total</dt><dd><strong>${rupees(view.total)}</strong></dd></dl></div>` +
       `<p class="note">Receipts are numbered by temple and year. They have no QR code and do not grant admission. Donor details are masked. Viewing them requires a reason and is audited.</p>` +
       '<div class="paired-sections">' + section('By fund', totals('Fund', view.byFund)) + section('By payment mode', totals('Mode', view.byMode)) + '</div>' +
-      section('Receipts', table({ caption: 'Donation receipts', head: ['Receipt', 'Issued', 'Fund', 'Amount', 'Mode', 'Donor', 'Counter', 'Status'], rows, numeric: [3], empty: 'No donation receipts on this day.', attrs: 'data-donation-list' })) });
+      section('Receipts', table({ caption: 'Donation receipts', head: ['Receipt', 'Issued', 'Fund', 'Amount', 'Mode', 'Donor', 'Counter', 'Status'], rows, numeric: [3], empty: 'No donation receipts on this day. Choose a different day and select Show to find earlier receipts.', attrs: 'data-donation-list' })) });
 }
 export function newDonationDrawer(view: CounterView) {
   const p = view.policy;
   const body = view.canIssue && view.module.state === 'active' ? form('/v1/funds/donations', 'donation-issue', hidden('requestKey', 'don-' + key()) +
-    `<p>Counter <strong>${e(view.station ?? '')}</strong>. Payments are recorded as received offline (cash, or an instrument/transaction reference); no payment is taken here.</p>` +
+    `<p class="donation-step"><strong>1 · Check the payment</strong> · ${e(view.station?.replace(/^syn-counter-0*/, 'Counter ') ?? '')}<br>Record only money already received. Select the fund requested by the donor.</p>` +
     select('fund', 'Fund', p.funds.map(f => [f.id, f.name + (f.kind === 'designated' ? ' (designated)' : ' (general)')])) +
-    `<label>Amount (₹) <input name="amount" inputmode="decimal" pattern="\\d{1,10}(\\.\\d{1,2})?" required autocomplete="off"></label>` +
+    `<label>Amount (₹) <input name="amount" aria-describedby="donation-range" inputmode="decimal" pattern="\\d{1,10}(\\.\\d{1,2})?" required autocomplete="off"><small id="donation-range">${rupees(p.donation.minAmountMinor)} to ${rupees(p.donation.maxAmountMinor)}</small></label>` +
     select('mode', 'Payment mode', p.donation.modes.map(m => [m, modeLabel[m]])) +
-    `<label>Payment reference (UPI/card transaction, cheque or DD number; not for cash) <input name="reference" maxlength="64" autocomplete="off" spellcheck="false"></label>` +
-    `<fieldset class="yes-no"><legend>Donor</legend><label><input type="radio" name="donorKind" value="named" checked> Named donor</label><label><input type="radio" name="donorKind" value="anonymous"> Anonymous (no details kept)</label></fieldset>` +
-    `<label>Donor name (named donors) <input name="donor.name" maxlength="120" autocomplete="off"></label><label>Donor phone (optional) <input name="donor.phone" inputmode="tel" maxlength="16" autocomplete="off"></label>` +
+    `<label><span data-reference-label>Payment reference (leave blank for cash)</span> <input name="reference" data-required-modes="${e(p.donation.referenceRequired.join(','))}" maxlength="64" autocomplete="off" spellcheck="false"></label>` +
+    `<fieldset class="yes-no"><legend>2 · Who should appear on the receipt?</legend><label><input type="radio" name="donorKind" value="named" checked> Named donor</label><label><input type="radio" name="donorKind" value="anonymous"> Anonymous (no details kept)</label></fieldset>` +
+    `<label>Donor name <input name="donor.name" minlength="2" maxlength="120" autocomplete="off"></label><label>Donor phone${p.donation.donorPhoneRequired ? '' : ' (optional)'} <input name="donor.phone"${p.donation.donorPhoneRequired ? ' required' : ''} inputmode="tel" maxlength="16" autocomplete="off"></label>` +
     `<label>Donor address (optional) <input name="donor.address" maxlength="200" autocomplete="off"></label>` +
-    `<p class="consequence">The receipt number is final. Retrying this form after a network error returns the same receipt; it never issues a second one.</p>`, 'Issue donation receipt')
+    `<div class="donation-review"><strong>3 · Check before issuing</strong><p data-donation-preview aria-live="polite">Confirm the fund, amount, payment method and donor choice.</p><small>The receipt number is final. After a network error, retry this same form to avoid a duplicate.</small></div>`, 'Issue donation receipt')
     : '<p data-cannot-issue>Recording donations needs the donation counter role at an assigned counter of this temple, with the fund module active.</p>';
   return drawer({ id: 'donation-new-title', title: 'Record donation', subtitle: 'Issues a numbered donation receipt (no admission)', close: donationsUrl, body });
 }

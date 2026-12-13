@@ -587,6 +587,10 @@ function noteTarget(field) {
   return [...field.form.elements].find(other => other.type === 'radio' && other.name === field.name && other.willValidate) ?? field;
 }
 function validationText(field) {
+  if (field.form?.dataset?.form === 'donation-issue' && field.validity.valueMissing) {
+    if (field.name === 'reference') return 'Enter the reference from the payment confirmation before issuing a receipt.';
+    if (field.name === 'donor.name') return 'Enter the donor’s name, or choose Anonymous to omit their details.';
+  }
   if (field.validity.patternMismatch && field.name === 'amount' && field.closest('.money-field')) {
     return 'Enter up to 9 digits and 2 decimal places, for example 500.00.';
   }
@@ -2035,3 +2039,46 @@ document.addEventListener('click', async event => {
     status.textContent = 'Select and copy the message above, then share it with your ticketing supervisor.';
   }
 });
+
+// The receipt policy comes from the server. Disabled fields are omitted from the request.
+function mountDonation(form) {
+  if (form.dataset.donationReady) return;
+  const field = name => form.elements.namedItem(name);
+  const reference = field('reference');
+  const summary = form.querySelector('[data-donation-preview]');
+  if (!reference || !summary) return;
+  form.dataset.donationReady = '1';
+  const required = reference.dataset.requiredModes.split(',');
+  const phoneRequired = field('donor.phone').required;
+  function visible(input, show, mandatory) {
+    input.disabled = !show;
+    input.required = show && mandatory;
+    input.closest('label').hidden = !show;
+    if (!show) clearFieldNote(input);
+  }
+  function update() {
+    const mode = field('mode').value;
+    const named = field('donorKind').value === 'named';
+    const label = field('mode').selectedOptions[0]?.textContent ?? '';
+    visible(reference, mode !== 'cash', required.includes(mode));
+    form.querySelector('[data-reference-label]').textContent = label + ' reference' + (reference.required ? ' (required)' : ' (optional)');
+    visible(field('donor.name'),named,true);
+    visible(field('donor.phone'),named,phoneRequired);
+    visible(field('donor.address'),named,false);
+    const amount = field('amount');
+    const price = amount.value && amount.validity.valid && Number(amount.value) > 0
+      ? Number(amount.value).toLocaleString('en-IN',{style:'currency',currency:'INR'}) : 'Enter the amount';
+    summary.textContent = [field('fund').selectedOptions[0]?.textContent, price, label, named ? 'Named donor' : 'Anonymous'].join(' · ');
+  }
+  form.addEventListener('input',update);
+  form.addEventListener('change',update);
+  form.addEventListener('reset',()=>queueMicrotask(update));
+  update();
+}
+function syncDonationForms() {
+  document.querySelectorAll('form[data-form="donation-issue"]').forEach(mountDonation);
+}
+document.addEventListener('myp:record-open',syncDonationForms);
+document.addEventListener('myp:main-updated',syncDonationForms);
+window.addEventListener('pageshow',syncDonationForms);
+syncDonationForms();

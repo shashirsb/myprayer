@@ -718,7 +718,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (hospitality && (has('registry.module.request') || has('temple.operations.read')))
             nav.push({ id: 'activation', label: 'Module activation', href: '/temple/modules', icon: 'modules' });
           if (caps.staff) nav.push({ id: 'staff', label: 'Staff access', href: '/temple/staff', icon: 'people' });
-          if (hospitality && (caps.stores || caps.tenders) && procurementPermissions.read.some(has))
+          if (hospitality && (caps.stores || caps.tenders) && procurementPermissions.read.some(p => p !== 'audit.read' && has(p)))
             nav.push({ id: 'procurement', label: 'Procurement', href: '/temple/procurement', icon: 'box' });
           const keys = new Set(nav.flatMap(g => g.id === 'procurement' ? ['procurement'] : cardModules[g.id] ?? []));
           const board = workload(nav, await readinessFor(session, active.institution, [...keys]), active.role);

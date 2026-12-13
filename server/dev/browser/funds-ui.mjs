@@ -86,6 +86,7 @@ try {
     await demo1.type('dialog[open] [name=amount]', '1001.50');
     await demo1.type('dialog[open] [name="donor.name"]', 'Ananya Synthetic');
     await demo1.type('dialog[open] [name="donor.phone"]', '9000012345');
+    assert.ok(await demo1.$eval('dialog[open] [name=reference]', el => el.disabled && !el.getClientRects().length), 'cash omits the reference');
     await shot(demo1, '03-donation-drawer');
     const body = await demo1.$eval('dialog[open] form[data-form="donation-issue"]', f => ({ requestKey: f.requestKey.value, fund: f.fund.value, amount: f.amount.value, mode: f.mode.value,
       reference: '', donorKind: 'named', donor: { name: f['donor.name'].value, phone: f['donor.phone'].value, address: '' } }));
@@ -106,11 +107,13 @@ try {
     await demo1.type('dialog[open] [name=amount]', '251');
     await demo1.select('dialog[open] [name=mode]', 'upi');
     await submitIn(demo1, 'dialog[open]', 'donation-issue');
-    assert.match(await formError(demo1, 'dialog[open]', 'donation-issue'), /reference/i, 'UPI without a reference is refused with a message');
+    assert.match(await demo1.$eval('dialog[open] [name=reference][aria-invalid=true]', el => document.getElementById(el.dataset.fieldNote).textContent), /reference/i, 'UPI without a reference is refused with a message');
     await demo1.type('dialog[open] [name=reference]', 'UPI-SYN-20261206');
+    await demo1.type('dialog[open] [name="donor.name"]', 'Synthetic donor');
     await demo1.click('dialog[open] [name=donorKind][value=anonymous]');
-    await demo1.$eval('dialog[open] [name="donor.name"]', el => { el.value = ''; });
-    await demo1.$eval('dialog[open] [name="donor.phone"]', el => { el.value = ''; });
+    assert.deepEqual(await demo1.$$eval('dialog[open] [name^="donor."]', fields =>
+      fields.map(el => el.disabled && !el.getClientRects().length)), [true, true, true], 'anonymous receipts omit personal fields');
+    assert.match(await demo1.$eval('dialog[open] [data-donation-preview]', el => el.textContent), /₹251.00 · UPI · Anonymous/);
     await submitIn(demo1, 'dialog[open]', 'donation-issue');
     await demo1.waitForSelector('dialog[open] [data-receipt-number]', { visible: true });
     await demo1.goto(base + '/temple/donations', { waitUntil: 'load' });

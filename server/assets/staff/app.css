@@ -1630,3 +1630,10 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .desk-request blockquote{margin:12px 0;padding:14px;background:var(--desk-soft);border-radius:8px;user-select:all}
 .desk-request [role=status]{font-size:14px;color:var(--ink-2)}
 .app .desk-alternate{display:inline-block;margin:7px 10px;color:var(--desk-green);text-decoration:underline;font-size:14px;font-weight:550}
+.app .donation-step,.app .donation-review{grid-column:1/-1}
+.app .donation-review{padding:15px 17px;border:1px solid var(--desk-border);border-radius:12px;background:var(--desk-soft);overflow-wrap:anywhere}
+.app .donation-review p{margin:6px 0;font-weight:550}
+.app [data-form="donation-issue"] label[hidden]{display:none!important}
+.app .sale-reference{margin-block:15px;overflow-wrap:anywhere}
+.app .sale-reference summary{color:var(--desk-green);font-weight:550;cursor:pointer}
+.app .page-title .desk-guide{white-space:nowrap}

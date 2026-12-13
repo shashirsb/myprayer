@@ -125,7 +125,7 @@ function control(label,fn) {
   b.addEventListener('click',fn);
   return b;
 }
-function openGuide(trigger) {
+function openGuide(trigger, opener = trigger) {
   const group=trigger.closest('[data-nav-group]');
   const id=trigger.dataset.how;
   if(!group || !topics[id]) return;
@@ -163,7 +163,7 @@ function openGuide(trigger) {
   body.append(head,node('p','Select a picture to see the steps. Examples are for practice only. Your assignment determines which actions you can take.'),trail,cards,details,footer);
   dialog.append(top,body);
   document.body.append(dialog);
-  dialog.addEventListener('close',()=>{dialog.remove();trigger.focus({preventScroll:true});},{once:true});
+  dialog.addEventListener('close',()=>{dialog.remove();opener.focus({preventScroll:true});},{once:true});
   function render() {
     const steps=walkthrough(id,select.value,links);
     // A Ministry view can describe temple work without pointing to a different
@@ -249,5 +249,27 @@ if(typeof document!=='undefined') document.addEventListener('click',event=>{
   if(!trigger)return;
   event.preventDefault();
   event.stopPropagation();
-  openGuide(trigger);
+  openGuide(trigger, shortcut ?? trigger);
 },true);
+
+// Keep the guide for the active service one click away, even on a collapsed rail.
+function mountPageGuide() {
+  const head = document.querySelector('main .page-head .page-title');
+  if (!head || head.querySelector('[data-open-guide]')) return;
+  const active = document.querySelector('#sidebar [data-nav-group] a[aria-current="page"]');
+  const group = active?.closest('[data-nav-group]');
+  const id = group?.dataset.navGroup;
+  if (!id || !topics[id]) return;
+  const button = node('button','How it works','desk-guide');
+  button.type = 'button';
+  button.dataset.openGuide = id;
+  button.setAttribute('aria-haspopup','dialog');
+  button.setAttribute('aria-label','How it works · '+group.querySelector('summary').textContent.trim());
+  const actions = head.querySelector('.page-actions') ?? node('div',null,'page-actions');
+  actions.append(button);
+  if (!actions.isConnected) head.append(actions);
+}
+if (typeof document !== 'undefined') {
+  mountPageGuide();
+  document.addEventListener('myp:main-updated',mountPageGuide);
+}
