@@ -180,6 +180,7 @@ export function guideWork(root) {
         if (!field.matches?.('[data-form-error],[data-image-error],[data-step-up-error],[data-media-status],[data-import-status]')) continue;
         if (field.matches('[data-form-error]') && field.closest('[data-drawer-form]')) continue;
         if (field.nextElementSibling?.matches('[data-recovery]')) field.nextElementSibling.remove();
+        if(field.dataset.cameraMessage) continue;
         const message = field.textContent.trim();
         if (!message || /^(Uploading…|No face check|Already cleared)/.test(message)) continue;
         const code = field.matches('[data-image-error]') ? 'attachment' : field.matches('[data-step-up-error]') ? 'face_check' : '';

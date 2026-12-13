@@ -1753,3 +1753,10 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .live-summary small,.how .live-done{display:block;color:var(--ok);margin-top:6px}
 .live-summary button{margin:6px 8px 6px 0}
 @media print{.app button.live-link{display:none}}
+
+.sample-ticket{margin:14px 0}
+.sample-ticket summary{font-weight:600;cursor:pointer;color:var(--ok)}
+.sample-ticket>div{max-width:320px;padding:18px;text-align:center;border:1px dashed var(--line-strong);margin:12px auto}
+.sample-ticket>div strong{display:block;letter-spacing:.06em;border-bottom:1px dashed var(--line-strong);padding-bottom:10px}
+[data-print-blocked="enrollment"] code{overflow-wrap:anywhere;white-space:normal}
+@media print{.sample-ticket{display:none}}

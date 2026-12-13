@@ -32,7 +32,7 @@ export const counterGuide = [
 ['Open the paid sale','Use the same Hold page. If you left it, go to Counter, enter the reference and select Find sale.'],
 ['Find the receipt','Check Payment received. Select View tickets if shown. Look for the printing section beside or below the receipt.'],
 ['If the till is open but printing is blocked','Do not take payment again. Device Support checks the counter ID and printer under Services › Devices › Register. The Ticketing Supervisor enables the devices and assigns the printer to your counter under Services › Devices. Refresh the same receipt.'],
-['Complete any required checks','If prompted, attach the required receipt photo or complete the identity check before printing.'],
+['Complete any required checks','A receipt attachment and your staff photo are separate. Attach the receipt photo if asked. If your staff photo is missing, follow the enrollment instructions on the receipt and sign in again. Select Verify face to print. Preview sample ticket only shows the layout and cannot be used for entry.'],
 ['Check Number of tickets to print','For two paid places with no tickets printed yet, enter 2. If some are already printed, check how many remain.'],
 ['Check the printer','Read the printer name. If there is a Printer list, choose the printer at your counter.'],
 ['Select Print tickets once','Wait for the printer. If nothing comes out, check Print jobs before clicking again.'],

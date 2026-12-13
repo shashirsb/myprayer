@@ -675,7 +675,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     },
     // Step-up status for a purpose on this session (for drawers): when the last matching verification happened, if any.
     async stepUpStatus(raw: string, purpose: string, maxAgeSeconds = 120) {
-      const { session } = await context(raw);
+      const { session, account } = await context(raw);
+      if (purpose.startsWith('print:') && !account.enrollment)
+        return { fresh:false as const, enrollmentRequired:true as const, localCashier:!!(account.synthetic && session.devShortcut &&
+          account.staffLogin==='syn-nan-deepa-kulkarni' && purpose==='print:syn-counter-01') };
       const v = session.verified;
       if (!v || v.purpose !== purpose) return { fresh: false as const };
       const until = new Date(v.at.getTime() + maxAgeSeconds * 1000);

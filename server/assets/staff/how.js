@@ -378,8 +378,8 @@ function liveSummary(panel,record,dialog) {
   if(record.el?.matches('[data-printing]')) {
     const blocker=record.el.querySelector('[data-print-blocked]');
     if(record.status==='check_jobs') panel.append(node('p','Check Print jobs before trying again. An original may already have been sent.'));
-    if(blocker) panel.append(node('p',blocker.textContent));
-    const help=record.el.querySelector('.approval-next');
+    if(blocker) panel.append(blocker.cloneNode(true));
+    const help=record.el.querySelector('.approval-next:not([data-print-blocked])');
     if (help) panel.append(help.cloneNode(true));
   }
   if(record.el?.matches('[data-counter-status]')) {
