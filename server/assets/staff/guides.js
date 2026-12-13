@@ -102,6 +102,7 @@ export const topics = {
   'assets': ['Asset', 'Repair', 'Asset maintenance', 'Spare parts', 'Asset value', 'Asset evidence', 'Asset tag', 'Asset disposal', 'Asset transfer'],
   'rituals': ['Ritual', 'Service closure', 'Ritual statement', 'Ritual restrictions', 'Endowed service', 'Ritual supplies', 'Calendar source', 'Priest qualification'],
   'governance': ['Decision', 'Government case', 'Committee meeting', 'Governance follow-up', 'Inspection findings', 'Direction compliance', 'Court order'],
+  'verification':['Workflow verification'],
   'users': ['Staff access'],
   'staffing': ['Shift', 'Payroll', 'Budget', 'Budget reconciliation', 'Payroll exception', 'Organisation structure', 'Worker induction', 'Staff departure'],
   'institutions': ['Programme', 'Course', 'Scholarship', 'Publication', 'Hall setup', 'Programme changes', 'Course certificate', 'Animal register', 'Goshala records', 'Scholarship scheme', 'Affiliate listing', 'Public card', 'Publication media'],
@@ -309,6 +310,10 @@ export const stories = {
   'Evidence export': [
     ['Choose the authorised scope, reference and date range. Explain why the evidence is needed.', 'Receipt R-72 · One day'],
     ['Check the decision and expiry. Only use an approved export within its scope.', 'R-72 · Access approved']],
+  'Workflow verification': [
+    ['Open Services → Verification queue. Find the reference and compare the details with the original document.','Purchase request · Rice · 25 kg'],
+    ['Select I checked this request once. A colleague may already have checked it. Refresh the queue if the record changed.','Checked · Waiting for the Executive Officer'],
+    ['Open the original module to approve or reject the verified request. The maker and verifier cannot decide it.','Executive Officer · Decision recorded']],
   'Staff access': [
     ['Match the worker to the correct temple, role and effective dates.', 'Asha · Cashier · Counter 01'],
     ['Check the proposed assignment and any required confirmation.', 'Counter 01 · Confirmed'],
@@ -330,7 +335,7 @@ export const examples = [
 export const artwork = {
   eticketing:'ticketing-1', counter:'print-counter', gate:'ticketing-4', refunds:'ticketing-5',
   'hospitality-accounts':'ticketing-6', devices:'ticketing-3', policies:'ministry-governance',
-  users:'scene-staffing',
+  verification:'scene-staffing', users:'scene-staffing',
   audit:'ministry-audit', identity:'scene-staffing', districts:'ministry-hero', registry:'ministry-registry',
   catalogue:'ticket-1', hospitality:'scene-accommodation', modules:'ministry-inspections', devotee:'ticketing-2',
 };

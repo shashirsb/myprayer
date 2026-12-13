@@ -310,6 +310,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const { account, session, assignment, assignments } = await context(raw);
       const refuse = (status: number, reason: string) => deny(session.attemptId, 'roster_proposed', status, reason, account.personId, assignment ? snapshot(assignment) : {});
       if (!assignment) return refuse(403, 'assignment_required');
+      if (input.role==='workflow-verifier' && (!assignment.eoFinal || input.station || assignment.contract || assignment.delegation)) return refuse(403,'permission_denied');
       const own = grantedPermissions(assignment);
       const vendorSide = own.includes('roster.propose');
       if (!vendorSide && !own.includes('staff.invite')) return refuse(403, 'permission_denied');
@@ -768,6 +769,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         const jurisdiction = local?.jurisdiction ?? a.jurisdiction;
         const contacts = people.filter(({p,seats}) => p.personId !== stage.initiator && seats.some(x =>
           x.role === role && !x.contract && x.institution === institution &&
+          (role!=='workflow-verifier' || !x.delegation && !x.caseId && !x.workOrderId && !x.station && !x.shift) &&
           (ministry || assignmentWorkspace(a.role) === 'temple') &&
           (!x.jurisdiction || x.jurisdiction === jurisdiction) &&
           (!x.station || x.station === a.station) && (!x.shift || x.shift === a.shift) &&
@@ -786,7 +788,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const now = clock();
       const people = store.staffAt ? await store.staffAt(a.institution).catch(() => []) : [];
       return new Map(tariffs.map(t => {
-        const eligible = (x: Assignment, personId: string) => x.institution === a.institution &&
+        const eligible = (x: Assignment, personId: string) => x.institution === a.institution && t.workflowCheck?.by!==personId &&
           !!roleDecision(x,'tariff.approve',{...t,initiatorPersonId:t.proposedBy},personId,now);
         const contacts = people.filter(p => p.enabled && !p.developmentTester &&
           openAssignments(p,now).some(x => eligible(x,p.personId) && grantedPermissions(x).includes('tariff.read')))
@@ -855,7 +857,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         assignmentWorkspace(a.role) === workspace && a.jurisdiction === assignment.jurisdiction)
         .map(a => ({ id: a.id, role: a.role, institution: a.institution, jurisdiction: a.jurisdiction,
           station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId, workspace,
-          contracted: !!a.contract, current: a.id === assignment.id, permissions: grantedPermissions(a) }));
+          ...(a.eoFinal ? {eoFinal:true} : {}), contracted: !!a.contract, current: a.id === assignment.id, permissions: grantedPermissions(a) }));
     },
     async profile(raw: string) {
       const { assignment, assignments } = await context(raw);
@@ -878,6 +880,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       return next;
     },
     authorize,
+    async verificationStaff(institution:string) {
+      if (!store.staffAt) return [];
+      return (await store.staffAt(institution)).filter(a=>!a.developmentTester);
+    },
     async activeActor(raw: string) {
       const { account, assignment, assignments } = await context(raw);
       const verifier = assignment && !account.developmentTester && verifierSeat(assignments,assignment,'module.tasks.assign',account.personId,clock());

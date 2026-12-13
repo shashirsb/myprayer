@@ -78,6 +78,15 @@ export async function mongoTicketing(db: Db, evidence: Awaited<ReturnType<typeof
         return 'saved' as const;
       });
     },
+    async verifyTariff(tariff,check,event) {
+      return transaction(async session=>{
+        const updated=await tariffs.updateOne({id:tariff.id,institution:tariff.institution,approval:{$exists:false},
+          'workflowCheck.id':check.id,'workflowCheck.state':'waiting'},{$set:{workflowCheck:check}},{session});
+        if(!updated.matchedCount) return 'conflict' as const;
+        await evidence.append(event,session);
+        return 'saved' as const;
+      });
+    },
     async approve(tariff, approval, event, kind) {
       return transaction(async session => {
         await fence(tariff.institution, kind, session);

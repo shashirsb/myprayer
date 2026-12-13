@@ -4,6 +4,8 @@ import type { PolicyStore, PolicyVersion } from '../src/policy.ts';
 
 const copy = <T>(v: T): T => structuredClone(v);
 export function memoryPolicies(evidence?: EvidenceLog): PolicyStore & { byId: Map<string, PolicyVersion> } {
+  let tail=Promise.resolve();
+  const serial=<T>(run:()=>Promise<T>)=>{ const result=tail.then(run); tail=result.then(()=>{},()=>{});return result; };
   const byId = new Map<string, PolicyVersion>();
   return {
     byId,
@@ -22,6 +24,17 @@ export function memoryPolicies(evidence?: EvidenceLog): PolicyStore & { byId: Ma
       Object.assign(v, copy(patch));
       return copy(v);
     },
+    async pendingChecks(institution,status) {
+      return [...byId.values()].filter(r=>r.institution===institution && r.status===status && r.workflowCheck?.state==='waiting').map(copy);
+    },
+    markChecked: (r,check,event)=>serial(async()=>{
+      const current=byId.get(r.id);
+      if (!current || current.institution!==r.institution || current.status!==r.status ||
+        current.workflowCheck?.id!==check.id || current.workflowCheck.state!=='waiting') return false;
+      await evidence?.append(event);
+      current.workflowCheck=check;
+      return true;
+    }),
     async record(event) { await evidence?.append(event); },
   };
 }

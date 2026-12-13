@@ -168,8 +168,9 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     (t.approval ? `<dt>Approved by</dt><dd>${escapeHtml(t.approval.by)}</dd><dt>Decision reason</dt><dd>${escapeHtml(t.approval.reason)}</dd>` : '') + '</dl>';
   const revision = (t: Tariff) => {
     const review = reviewers?.get(t.id);
-    const canApprove = !t.approval && open && (review?.canApprove ?? permissions.includes('tariff.approve'));
-    const contact = !open || t.approval || canApprove ? '' :
+    const waiting=t.workflowCheck?.state==='waiting';
+    const canApprove = !waiting && !t.approval && open && (review?.canApprove ?? permissions.includes('tariff.approve'));
+    const contact = waiting ? '<p class="note">A Workflow Verifier must check this price first. Open Services → Verification queue. The Executive Officer decides next.</p>' : !open || t.approval || canApprove ? '' :
       '<div class="approval-contact" data-tariff-review><strong>'+(extras?.team?.eoFinal?'Executive Officer':'Appointed Administrator')+'</strong>' +
       (review?.contacts.length ? review.contacts.map(p =>
         '<small>' + [p.name,p.login].filter(Boolean).map(v => escapeHtml(v!)).join(' · ') + '</small>').join('') +

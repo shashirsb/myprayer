@@ -1,3 +1,4 @@
+import { counterReview, type Stamp, type ReviewStore } from './workflow-verification.ts';
 // Gate redemption: admits one person per printed ticket, once (docs/modules/admission.md). Authority rules are illustrative.
 //
 // Only an individual ticket QR (MPT1, current copy) is an admission credential. Each scan is one transaction: the scan record, the
@@ -37,6 +38,7 @@ export type Admission = { admittedAt: string; admittedCopy: number; admittedBy: 
 // A supervised exception: gate staff ask to admit an otherwise valid ticket outside its booked window; a separate authorized approver
 // of the same temple and gate decides. Approval rechecks the ticket and consumes the admission in the same transaction.
 export type GateException = {
+  workflowCheck?:Stamp;
   id: string; institution: string; jurisdiction?: string; gate: string; ticketId: string; ticketNumber: string; copy: number; copyId: string; amountMinor: number;
   windowState: 'too_early' | 'too_late'; opensAt: string; closesAt: string; reason: string; requestedBy: string; requestedAt: string; expiresAt: string;
   status: 'pending' | 'approved' | 'rejected' | 'void' | 'expired';
@@ -59,7 +61,7 @@ export interface AdmissionTx {
   // Conditional on the current status; false when it changed meanwhile.
   updateException(id: string, from: GateException['status'], patch: Partial<GateException>): Promise<boolean>;
 }
-export interface AdmissionStore {
+export interface AdmissionStore extends ReviewStore {
   transact<T>(run: (tx: AdmissionTx) => Promise<T>): Promise<T>;
   recent(institution: string, limit: number): Promise<Scan[]>;
   record(event: EvidenceInput): Promise<void>;
@@ -91,6 +93,7 @@ export const windowState = (slot: { date: string; start: string; end: string }, 
 export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStore, 'temple'>, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>,
   options: { policies?: Pick<ReturnType<typeof makePolicies>, 'resolve'>; clock?: () => Date; qrSecret: string }) {
   const clock = options.clock ?? (() => new Date());
+  const workflowReview=counterReview('gateExceptions',store,access,clock);
   if (options.qrSecret.length < 32) throw new Error('QR secret must be at least 32 characters');
   async function operation(session: string, action: string): Promise<Operation> {
     return { actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() };
@@ -209,6 +212,7 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
   });
 
   return {
+    workflowReview,
     // Online scan: decided now. `scanId` makes a retried request idempotent.
     async scan(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'ticketing.admission.scan');
@@ -256,6 +260,7 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
           copy: parsed.copy, copyId: parsed.copyId, amountMinor: t.unitAmountMinor, windowState: windowState(t.slot, at) as 'too_early' | 'too_late', ...admissionWindow(t.slot),
           reason, requestedBy: op.actor.personId, requestedAt: at, expiresAt: new Date(now.getTime() + expiryMinutes * 60_000).toISOString(), status: 'pending',
           ...(policy ? { policy: { ...policy.applied, bookedDayOnly: policy.parameters.bookedDayOnly, expiryMinutes } } : {}) };
+        await workflowReview.prepare(e);
         await tx.insertException(e);
         await tx.append(tenantEvent(op.actor, { action: op.action, outcome: 'allowed', record: e.id, correlation: op.correlation, at: now, policyVersion,
           detail: { ticketId: t.id, ticketNumber: t.number, gate: e.gate, windowState: e.windowState, opensAt: e.opensAt, closesAt: e.closesAt, reason, expiresAt: e.expiresAt,
@@ -290,6 +295,7 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
         const why = found.requestedBy === personId ? 'self_approval_refused' : assignment.station !== undefined && assignment.station !== found.gate ? 'gate_scope_mismatch' : 'permission_denied';
         return deny(why, 403, found.id, place, { gate: found.gate });
       }
+      workflowReview.guard(found,personId);
       for (let attempt = 0; ; attempt++) {
         try {
           const result = await store.transact(async tx => {

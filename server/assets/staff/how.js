@@ -528,6 +528,14 @@ function openGuide(trigger, opener = trigger) {
       const index=actionIndex(activeIndex+1);
       const follow=loaded?.steps[index];
       if (next && loaded) {
+        const check=loaded.verification?.[index] ?? [];
+        if(check.length) {
+          handoff.append(node('strong','Before approval · Workflow Verifier'));
+          handoff.append(node('p','Services → Verification queue'));
+          handoff.append(node('small',check.map(p=>[p.name,p.login].filter(Boolean).join(' · ')).join(', ')));
+          handoff.append(node('p',check.some(p=>p.you) ? 'If you submit this request, it goes directly to an independent approver.' :
+            'One verifier checks the request. If the maker holds this duty too, the request goes straight to the approver.'));
+        }
         handoff.append(node('strong','Next, if needed · '+next.title));
         if (!follow || follow.allRoles) handoff.append(node('p',follow?'All roles':next.actor));
         else for(const role of follow.roles) {

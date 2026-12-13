@@ -60,6 +60,17 @@ export function memoryAdmission(evidence: EvidenceLog, serial: <T>(run: () => Pr
       }
     }),
     async recent(institution, limit) { return [...scans.values()].filter(s => s.institution === institution).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)).slice(0, limit).map(copy); },
+    async pendingChecks(institution,status) {
+      return [...exceptionsById.values()].filter(r=>r.institution===institution && r.status===status && r.workflowCheck?.state==='waiting').map(copy);
+    },
+    markChecked: (r,check,event)=>serial(async()=>{
+      const current=exceptionsById.get(r.id);
+      if (!current || current.institution!==r.institution || current.status!==r.status ||
+        current.workflowCheck?.id!==check.id || current.workflowCheck.state!=='waiting') return false;
+      await evidence?.append(event);
+      current.workflowCheck=check;
+      return true;
+    }),
     async record(event) { await evidence.append(event); },
     async exceptions(institution, limit) { return [...exceptionsById.values()].filter(e => e.institution === institution).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).slice(0, limit).map(copy); },
   };

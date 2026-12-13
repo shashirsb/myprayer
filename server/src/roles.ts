@@ -1,3 +1,4 @@
+import { checks, tariffCheck, counterChecks } from './verification-rules.ts';
 export const policyVersion = 'roles-blueprint-v2';
 
 export type Scope = {
@@ -152,6 +153,7 @@ const preparation: Record<string,string[]> = {
   'procurement-sanctioner': ['procurement.review'],
 };
 function template(role: string, eoFinal = false): readonly string[] {
+  if (eoFinal && role==='workflow-verifier') return [...checks,tariffCheck,...counterChecks].map(rule=>rule.permission);
   if (eoFinal && Object.hasOwn(roles,role) && !isMinistryRole(role)) {
     if (role === 'executive-officer') return ['temple.operations.read','staff.roster.read','oversight.flag.respond',
       'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions];
@@ -161,7 +163,7 @@ function template(role: string, eoFinal = false): readonly string[] {
 }
 
 // Powers a vendor-side proposer may never request for a worker: decisions, staff administration and roster powers.
-export const isPrivilegedPermission = (permission: string) => authorityActions.has(permission) || permission.startsWith('staff.') || permission.startsWith('roster.');
+export const isPrivilegedPermission = (permission: string) => authorityActions.has(permission) || permission.startsWith('verify.') || permission.startsWith('staff.') || permission.startsWith('roster.');
 export function grantedPermissions(assignment: Assignment): string[] {
   return template(assignment.role,assignment.eoFinal).filter(permission => assignment.permissions.includes(permission));
 }

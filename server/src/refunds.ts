@@ -1,3 +1,4 @@
+import { counterReview, type Stamp, type ReviewStore } from './workflow-verification.ts';
 // Refunds and settlement reconciliation (docs/modules/refunds.md). Synthetic payments only. Authority rules are illustrative.
 //
 // A refund is requested with a reason for a whole paid order (a booking) or a captured-but-unfulfilled payment, and decided by an
@@ -25,6 +26,7 @@ import type { LedgerEntry } from './settlement.ts';
 export type RefundStatus = 'pending' | 'processing' | 'refunded' | 'failed' | 'rejected';
 export type RefundAttempt = { n: number; at: string; by: string; outcome: 'sent' | 'refunded' | 'declined' | 'no_response'; error?: string; providerRef?: string };
 export type Refund = {
+  workflowCheck?:Stamp;
   id: string; institution: string; jurisdiction?: string; orderId: string; kind: 'booking' | 'unfulfilled'; amountMinor: number; currency: 'INR';
   receiptId?: string; receiptNumber?: string; slotId?: string; quantity?: number; reason: string; requestedBy: string; requestedAt: string; status: RefundStatus;
   open?: true; decidedBy?: string; decidedAt?: string; note?: string; authorityReference?: string; attempts: RefundAttempt[]; providerRef?: string; refundedAt?: string;
@@ -48,7 +50,7 @@ export interface RefundTx {
   insertLedger(entry: LedgerEntry): Promise<void>;
   append(event: EvidenceInput): Promise<void>;
 }
-export interface RefundStore {
+export interface RefundStore extends ReviewStore {
   transact<T>(run: (tx: RefundTx) => Promise<T>): Promise<T>;
   order(id: string): Promise<Order | null>;
   receipt(id: string): Promise<Receipt | null>;
@@ -75,6 +77,7 @@ const explicit = new Set(['self_approval_refused']);
 
 export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, provider: RefundProvider, options: { policies?: Pick<ReturnType<typeof makePolicies>, 'resolve' | 'recorded'>; registry?: { temple(id: string): Promise<{ ticketing: { state: string } } | null> }; clock?: () => Date } = {}) {
   const clock = options.clock ?? (() => new Date());
+  const workflowReview=counterReview('refunds',store,access,clock);
   async function operation(session: string, action: string): Promise<Operation> {
     return { actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() };
   }
@@ -149,6 +152,7 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
   }
 
   return {
+    workflowReview,
     // ---- Request: a reason, own temple, a paid order or a captured-but-unfulfilled payment, nothing admitted, no open refund. ----
     async request(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'refund.request');
@@ -180,6 +184,7 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
           ...(kind === 'booking' ? { receiptId: receipt!.id, receiptNumber: receipt!.number, slotId: current.slotId, quantity: receipt!.quantity } : {}),
           reason, requestedBy: op.actor.personId, requestedAt: at, status: 'pending', open: true, attempts: [],
           counter: current.counter ?? 'unassigned', cashier: current.createdBy, shift: current.shift ?? 'unassigned', service: current.service ?? '', ...(policy ? { policy: policy.applied } : {}) };
+        await workflowReview.prepare(refund);
         if (await tx.insertRefund(refund) === 'open_exists') throw new RefundRefusal('refund_exists', 409);
         await tx.append(event(op, 'allowed', place, refund.id, { orderId: order.id, kind, amountMinor: refund.amountMinor, reason, ...policyDetail }));
         return refund;
@@ -219,6 +224,7 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
             receiptId: receipt.id, receiptNumber: receipt.number, slotId: current.slotId, quantity: receipt.quantity, reason: input.reason.slice(0, 300), requestedBy: input.requestedBy, requestedAt: at,
             status: 'pending', open: true, attempts: [], counter: current.counter ?? 'unassigned', cashier: current.createdBy, shift: current.shift ?? 'unassigned', service: current.service ?? '',
             ...(policy ? { policy: policy.applied } : {}) };
+          await workflowReview.prepare(r);
           if (await tx.insertRefund(r) === 'open_exists') return { id: (await store.refunds({ orderId: order.id })).find(x => x.open)?.id ?? '', created: false };
           await tx.append(event(op, 'allowed', place, r.id, { orderId: order.id, kind: 'booking', amountMinor: r.amountMinor, reason: r.reason, source: input.origin ?? 'ritual.cancellation', ritual: input.source,
             ...(policy ? { policyKind: 'refund', policyVersion: policy.applied.version, policySource: policy.applied.source } : {}), refundWindow: 'not_applied_temple_cancellation' }));
@@ -240,6 +246,7 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
       const refundId = typeof body.refund === 'string' && idPattern.test(body.refund) ? body.refund : undefined;
       const { refund, authorityReference } = await approver(op, refundId ? await store.refund(refundId) : null, refundId);
       const place = { id: refund.institution, jurisdiction: refund.jurisdiction };
+      workflowReview.guard(refund,op.actor.personId);
       const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
       if (!decision) return refuse(op, 'invalid_decision', 400, place, refund.id);
       const note = text(body.note, decision === 'reject' ? 5 : 0, 300) ?? (decision === 'approve' && (body.note === undefined || body.note === '') ? '' : null);

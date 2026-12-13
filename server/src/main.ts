@@ -40,6 +40,7 @@ import { makeForwarder } from './outbox-forwarder.ts';
 import { mongoForwarderState } from './outbox-forwarder-mongo.ts';
 import { clickhouseSink, readMart } from './clickhouse.ts';
 import { httpsOrigin, httpsProviders } from './providers.ts';
+import { routedFunds } from './workflow-verification.ts';
 import { mongoFunds } from './funds-mongo.ts';
 import { makeFunds } from './funds.ts';
 import { makeFundCorrections } from './fund-corrections.ts';
@@ -158,7 +159,7 @@ async function launch() {
     // Fund collection (docs/modules/fund-collection.md) runs on pilot-default policy that awaits departmental confirmation. It is wired only
     // when explicitly enabled and never in production; each temple still needs a Ministry two-person activation of the fund module.
     if (process.env.MYPRAYER_FUNDS === 'enabled' && mode === 'production') throw new Error('Fund collection is not allowed in production before policy sign-off');
-    const fundStore = process.env.MYPRAYER_FUNDS === 'enabled' ? await mongoFunds(database, evidence) : undefined;
+    const fundStore = process.env.MYPRAYER_FUNDS === 'enabled' ? routedFunds(await mongoFunds(database, evidence),mongoWorkforce(database)) : undefined;
     const fundOptions = { registry: registryStore };
     // Alerts become notices in the shared outbox (in-app, and SMS via the local simulator only; FX-2, src/fund-notices.ts).
     const funds = fundStore ? { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),

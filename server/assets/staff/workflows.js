@@ -296,7 +296,7 @@ function assign(names, instruction) {
   for (const name of names.split('|')) handoffs.set(name, instruction);
 }
 assign('Module activation|Module change|Registry change|Temple profile|New temple|Ticketing activation', 'Ask the Executive Officer for the request reference. The Ministry registry team can check pending changes and the independent decision.');
-assign('Staff access|Access review|Organisation structure|Delegation|Worker induction|Officer succession|Staff departure|Temporary access|Workspace', 'Ask the access administrator to check the assignment, its effective dates and any pending approval.');
+assign('Workflow verification|Staff access|Access review|Organisation structure|Delegation|Worker induction|Officer succession|Staff departure|Temporary access|Workspace', 'Ask the access administrator to check the assignment, its effective dates and any pending approval.');
 assign('Department rules|Temple policy', 'Ask the policy reviewer to confirm which approved version and effective date apply.');
 assign('Offering|Offering revision|Offering settings|Statewide catalogue|Ticket slot', 'Ask the Executive Officer to check the approved offering, effective tariff and available slot times for the selected day.');
 assign('Counter setup|Device availability|Printer enrolment|Reprint', 'Ask device support to check the counter and printer assignment. The Ticketing Supervisor can check a pending reprint request.');

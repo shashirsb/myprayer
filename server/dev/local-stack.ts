@@ -1,3 +1,4 @@
+import { routedFunds } from '../src/workflow-verification.ts';
 // Local Docker demo stack (deploy/local-demo): the demo's synthetic people and fixtures, served by the production module wiring over a
 // local MongoDB and a local ClickHouse. Development only, synthetic data only, never a deployed host. Not part of the production image.
 //
@@ -194,7 +195,7 @@ export async function startLocalStack(env: Env = process.env) {
     },
   };
   // Fund collection over MongoDB transactions (same wiring as the demo; synthetic policy fixtures).
-  const fundStore = await mongoFunds(db, evidence);
+  const fundStore = routedFunds(await mongoFunds(db, evidence),access.verificationStaff);
   const fundOptions = { registry: registryStore, policies: fundPolicyFixtures };
   const funds = { donations: makeFunds(fundStore, access, fundOptions), hundi: makeHundi(fundStore, access, fundOptions),
     corrections: makeFundCorrections(fundStore, access, fundOptions), images: makeFundImages(fundStore, access, { ...fundOptions, ...(images ? { images } : {}) }),
