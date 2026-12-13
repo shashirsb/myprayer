@@ -56,7 +56,7 @@ try {
       const response = await fetch(origin+root+'/workload', {headers:{cookie,'x-work-scope':scope}});
       assert.equal(response.status,200,a.id+' workload');
       const work = await response.json();
-      for (const item of [...work.rows,...work.setup]) {
+      for (const item of [...work.rows,...work.setup,...work.reviews,...work.closing]) {
         if (item.href && !routes.includes(item.href)) extras.add(item.href);
       }
       for (const url of extras) {

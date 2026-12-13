@@ -1,3 +1,4 @@
+import { dayChecks } from './day-plan.ts';
 // Assignment-scoped counts and the same setup handoff as the destination.
 // No record details or roster lists reach the Overview.
 import { sanitationPolicy } from './sanitation-policy.ts';
@@ -10,7 +11,7 @@ import { newBookingUrl } from './hospitality-view.ts';
 
 type Priority = 'urgent' | 'due' | 'info';
 export type WorkRow = { module: string; label: string; count: number; priority: Priority; href: string; action: string };
-type Add = (count: number, label: string, priority?: Priority, action?: string, target?: string, includeZero?: boolean) => void;
+type Add = (count: number, label: string, priority?: Priority | 'closing', action?: string, target?: string, includeZero?: boolean) => void;
 type Reader = (add: Add) => Promise<void>;
 
 export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = '') {
@@ -21,6 +22,7 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
   }
   const jobs: (() => Promise<void>)[] = [];
   const rows: WorkRow[] = [];
+  const closing: WorkRow[] = [];
   const checked = new Set<string>();
   const registered = new Set<string>();
   const setup = new Map<string, { href: string; next: string }>();
@@ -39,12 +41,17 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
     }
     jobs.push(async () => {
       const batch: WorkRow[] = [];
+      const handovers: WorkRow[] = [];
       try {
         await reader((count, label, priority = 'due', action = 'Open ' + module, target = href, includeZero = false) => {
-          if (Number.isSafeInteger(count) && (count > 0 || (count === 0 && includeZero))) batch.push({ module, count, label, priority, action, href: target });
+          if (Number.isSafeInteger(count) && (count > 0 || (count === 0 && includeZero))) {
+            if (priority === 'closing') handovers.push({ module, count, label, priority: 'due', action, href: target });
+            else batch.push({ module, count, label, priority, action, href: target });
+          }
         });
         checked.add(module);
         rows.push(...batch);
+        closing.push(...handovers);
       } catch (err) {
         if (err instanceof AccessError && err.status === 403) {
           limited.add(module);
@@ -77,6 +84,7 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
       } else unavailable.add(g.label);
     }
     return {
+      closing, reviews: dayChecks(nav, new Set([...setup.keys(), ...limited]), role),
       rows, guidance: [...guidance].sort(), checked: [...checked].sort(), limited: [...limited].sort(),
       setup: Array.from(setup, ([label, detail]) => ({ label, ...detail })), unavailable: [...unavailable].sort(),
     };

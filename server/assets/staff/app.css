@@ -1635,3 +1635,24 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .app .sale-reference{margin-block:15px;overflow-wrap:anywhere}
 .app .sale-reference summary{color:var(--desk-green);font-weight:550;cursor:pointer}
 .app .page-title .desk-guide{white-space:nowrap}
+
+/* The same daily review is available on Today and the role dashboard. */
+.app .workload[data-plan]{background:var(--panel,#fff);border:1px solid var(--line);border-radius:14px;padding:14px clamp(12px,2vw,24px) 18px}
+.app .day-modes{display:flex;gap:3px;padding:4px;background:var(--desk-soft);border-radius:10px;margin-right:auto}
+.app .day-modes a{padding:9px 14px;text-decoration:none;color:inherit;font-weight:600;border-radius:7px}
+.app .day-modes a[aria-current]{background:#112437;color:white}
+.app .day-modes a:hover{text-decoration:underline}
+.app .workload[data-plan] h2{margin:18px 0 8px;font-size:17px}
+.app .workload[data-plan] p{font-size:14px;line-height:1.5;margin:6px 0 12px}
+.app .day-reviews{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:10px}
+.app .day-reviews a{display:grid;align-content:start;gap:5px;padding:14px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:inherit;line-height:1.5}
+.app .day-reviews strong{color:var(--desk-green)}
+.app .day-reviews a:is(:hover,:focus-visible){background:var(--desk-soft);border-color:var(--desk-green)}
+.app .day-finish{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.app .day-finish p{flex:1 1 230px}
+.app :is(.overview,.role-home):has(> .workload[data-plan=end]) :is(.home-action,.desk-steps,.hero-copy .desk-guide){display:none}
+@media(max-width:640px){
+  .app .day-modes{width:100%}
+  .app .day-modes a{flex:1;text-align:center;padding:9px 4px}
+  .app .work-head [role=status]{margin-right:auto}
+}

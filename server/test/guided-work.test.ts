@@ -113,6 +113,15 @@ test('every temple and Ministry sidebar destination has an orientation, with dif
 test('cashier sees the next cash handover action before and after accepting the opening float', async () => {
   const w = await bookingWorld(), { h } = w;
   const page = async () => (await h.request('/temple/counter/tills', w.cashier.a)).text;
+  const daily = async (cookie: string) => {
+    const home = await h.request('/temple?plan=end', cookie);
+    const scope = home.text.match(/name="work-scope" content="([^"]+)"/)?.[1];
+    assert.ok(scope);
+    const data = await h.once('/temple/workload', cookie, undefined, { 'x-work-scope': scope });
+    assert.equal(data.status, 200);
+    return data.json();
+  };
+  assert.deepEqual((await daily(w.cashier.a)).closing, []);
   assert.match(await page(), /Opening cash needed/);
   const supervisor = await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-a');
   const issued = await h.request('/v1/ticketing/tills/issue', supervisor, { counter: 'syn-counter-01', cashier: 'demo-operator', float: '100', requestKey: 'guided-till-001' });
@@ -121,4 +130,13 @@ test('cashier sees the next cash handover action before and after accepting the 
   const accepted = await h.request('/v1/ticketing/tills/accept', w.cashier.a, { till: issued.json().till.id, count: '100' });
   assert.equal(accepted.status, 200);
   assert.match(await page(), /Your cash till is open[^]*Back to sales/);
+  const open = await daily(w.cashier.a);
+  assert.equal(open.closing[0].action, 'Close my till');
+  assert.equal(open.closing[0].href, '/temple/counter/tills');
+  assert.ok(!open.rows.some((r: {action:string}) => r.action === 'Close my till'));
+  assert.deepEqual((await daily(supervisor)).closing, []);
+  const closed = await h.request('/v1/ticketing/tills/close', w.cashier.a, { till: issued.json().till.id, denominations: { '100': 1 } });
+  assert.equal(closed.status, 200, closed.text);
+  assert.equal((await daily(w.cashier.a)).closing[0].action, 'Check handover');
+  assert.ok((await daily(supervisor)).rows.some((r: {action:string}) => r.action === 'Review handovers'));
 });

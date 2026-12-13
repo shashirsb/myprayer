@@ -743,6 +743,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (hospitality) read('/temple/counter/tills', async add => {
             const v = await hospitality.tills.day(session, {});
             add(v.tills.filter(t => t.open && !t.stale && t.cashier.personId === v.personId && t.counter === active.station && t.status === 'issued').length, 'Opening cash to accept', 'due', 'Check till');
+            const mine = v.tills.filter(t => !t.stale && t.cashier.personId === v.personId && t.counter === active.station);
+            add(mine.filter(t => t.status === 'open').length, 'Count your cash and submit the closing amount', 'closing', 'Close my till');
+            add(mine.filter(t => t.status === 'closing').length, 'Your count is submitted. Ask the supervisor to receive the cash', 'closing', 'Check handover');
+            add(mine.filter(t => t.status === 'float_disputed').length, 'Starting cash did not match. Contact the ticketing supervisor', 'urgent', 'Check till');
+            if (v.canDecide && v.exceptions) add(v.exceptions.inReview, 'Till differences awaiting review', 'due', 'Review tills');
+            add(v.tills.filter(t => t.canReceive).length, 'Cash handovers awaiting your count', 'due', 'Review handovers');
             add(v.tills.filter(t => t.open && t.stale).length, 'Overdue tills', 'urgent');
             add(v.tills.filter(t => t.open && !t.stale).length, 'Open tills', 'info');
           });
@@ -1234,7 +1240,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             (links ? '<nav class="ministry-directory">' + links + '</nav>' : '<p>No districts are available. Ask the Ministry registry team to check district setup.</p>') + '</section>', view));
         }
         const ministryBoard = (groups: typeof nav) => {
-          const board = workload(groups, new Map());
+          const board = workload(groups, new Map(), active.role);
           const { read } = board;
           if (hospitality) ministryWork(read, hospitality, session, active);
           if (oversight) read('/ministry/districts', async add => {

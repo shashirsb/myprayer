@@ -44,7 +44,21 @@ function mount() {
     syncGuide(row.href);
     fallback.replaceChildren(element('strong', row.module), element('p', row.label + ' · ' + row.count.toLocaleString('en-IN')), link);
   }
+  const ending = new URLSearchParams(location.search).get('plan') === 'end';
   const panel = element('section', '', 'workload');
+  panel.dataset.plan = ending ? 'end' : 'start';
+  const modes = element('nav', '', 'day-modes');
+  modes.setAttribute('aria-label', 'Daily checklist');
+  for (const end of [false, true]) {
+    const url = new URL(location.href);
+    url.hash = '';
+    if (end) url.searchParams.set('plan', 'end');
+    else url.searchParams.delete('plan');
+    const link = element('a', end ? 'End my day' : 'Start my day');
+    link.href = url.pathname + url.search;
+    if (end === ending) link.setAttribute('aria-current', 'page');
+    modes.append(link);
+  }
   panel.setAttribute('aria-label', 'Work by module');
   const head = element('div', '', 'work-head');
   const refresh = element('button', 'Refresh');
@@ -55,25 +69,37 @@ function mount() {
   const status = element('span');
   status.setAttribute('role', 'status');
   const body = element('div');
-  head.append(element('h2', path === 'temple' ? 'Work at your temple' : 'Across your jurisdiction'), status, filter, refresh);
+  head.append(modes, status, filter, refresh);
   panel.append(head, body);
   hero.after(panel);
 
   function show(data) {
-    suggest(data.rows[0]);
+    if (!ending) suggest(data.rows[0]);
+    const reviews = data.reviews ?? [];
+    const work = ending ? [...data.rows.filter(r => r.priority !== 'info'), ...(data.closing ?? [])] : data.rows;
     const selected = filter.value;
-    const modules = [...new Set(data.rows.map(r => r.module))].sort();
+    const modules = [...new Set([...work.map(r => r.module), ...reviews.map(r => r.label)])].sort();
     filter.replaceChildren(new Option('All modules', ''), ...modules.map(m => new Option(m, m)));
-    filter.hidden = modules.length < 2;
-    if (modules.includes(selected)) filter.value = selected;
+    filter.hidden = ending || modules.length < 2;
+    if (!ending && modules.includes(selected)) filter.value = selected;
     function render() {
-      const rows = data.rows.filter(r => !filter.value || r.module === filter.value);
+      const rows = work.filter(r => !filter.value || r.module === filter.value);
       body.replaceChildren();
-      if (!hero.querySelector('[data-home-action]:not([data-default-action])') && data.checked.length && !data.unavailable.length && !rows.some(r => r.priority !== 'info')) {
-        body.append(element('p', 'No pending work in the queues checked.'));
+      const steps = reviews.filter(r => !filter.value || r.label === filter.value);
+      const pending = rows.some(r => r.priority !== 'info');
+      body.append(element('h2', ending ? '1 · Finish or hand over open work' : '1 · Check what needs attention'));
+      if (ending) body.append(element('p', 'Review urgent items first. If something must wait, tell the next person what is open, who owns it and when it is due.'));
+      if (!pending && data.checked.length && !data.unavailable.length && !data.limited.length &&
+          !data.setup.length && (!filter.value || data.checked.includes(filter.value))) {
+        body.append(element('p', 'No pending items reported by the queues checked.'));
+      }
+      if (!rows.length && !steps.length && !data.checked.length && !data.limited.length && !data.unavailable.length && !data.setup.length) {
+        const access = element('a', 'Check your assignment');
+        access.href = '/staff/sign-in?manage';
+        body.append(element('p', 'No queues assigned to this role.'), access);
       }
       const more = element('details');
-      more.append(element('summary', 'Show ' + (rows.length - 4) + ' more'));
+      more.append(element('summary'));
       rows.forEach((r, i) => {
         const link = element('a', '', 'work-item');
         link.href = r.href;
@@ -82,9 +108,12 @@ function mount() {
         detail.append(element('small', r.module), element('strong', r.label));
         link.append(element('span', r.count.toLocaleString('en-IN'), 'work-number'), detail,
           element('small', { urgent: 'Urgent', due: 'Pending', info: 'Status' }[r.priority]), element('span', r.action + ' →'));
-        (i < 4 ? body : more).append(link);
+        (ending || i < 4 || r.priority === 'urgent' ? body : more).append(link);
       });
-      if (rows.length > 4) body.append(more);
+      if (more.childElementCount > 1) {
+        more.firstChild.textContent = 'Show ' + (more.childElementCount - 1) + ' more';
+        body.append(more);
+      }
       if (data.limited.length) body.append(element('p', 'Some counts are outside this assignment for ' + data.limited.join(', ') + '.'));
       for (const note of data.guidance) body.append(element('p', note));
       if (data.limited.length || data.unavailable.length) {
@@ -98,13 +127,9 @@ function mount() {
         checked.append(element('summary', 'Modules checked (' + data.checked.length + ')'), element('p', data.checked.join(', ')));
         body.append(checked);
       }
-      if (!body.childElementCount && !data.setup.length) {
-        const access = element('a', 'Check your assignment');
-        access.href = '/staff/sign-in?manage';
-        body.append(element('p', 'No queues assigned to this role.'), access);
-      }
       if (data.setup.length) {
         const group = element('details', '', 'work-links');
+        group.open = true;
         group.append(element('summary', 'Check setup (' + data.setup.length + ')'));
         const list = element('ul');
         for (const entry of data.setup) {
@@ -116,6 +141,31 @@ function mount() {
         }
         group.append(list);
         body.append(group);
+      }
+      if (steps.length) {
+        body.append(element('h2', ending ? '2 · Check before you leave' : '2 · Prepare for your shift'));
+        const list = element('div', '', 'day-reviews');
+        const other = element('div', '', 'day-reviews');
+        const hasFocus = steps.some(s => !s.secondary);
+        for (const step of steps) {
+          const link = element('a');
+          link.href = step.href;
+          link.append(element('strong', step.label + ' →'), element('span', ending ? step.end : step.start));
+          (step.secondary && hasFocus ? other : list).append(link);
+        }
+        body.append(element('p', 'Manual checks for your current assignment. Open a service to verify the details.'), list);
+        if (other.childElementCount) {
+          const details = element('details');
+          details.append(element('summary', 'Other services you can check (' + other.childElementCount + ')'), other);
+          body.append(details);
+        }
+      }
+      if (ending) {
+        const footer = element('div', '', 'day-finish');
+        const exit = element('a', 'Sign out', 'button');
+        exit.href = '/staff/sign-in?signout';
+        footer.append(element('p', 'Refresh after making changes. Signing out leaves open work, tills and handovers unchanged.'), exit);
+        body.append(footer);
       }
     }
     filter.onchange = render;
@@ -136,7 +186,7 @@ function mount() {
     } catch (err) {
       if (controller.signal.aborted) return;
       body.replaceChildren();
-      suggest();
+      if (!ending) suggest();
       filter.hidden = true;
       status.textContent = err.message === '409' ? 'Assignment changed. Reload this page.' : 'Counts unavailable. Try Refresh.';
     } finally {
