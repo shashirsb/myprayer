@@ -32,7 +32,7 @@ export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^.
 
 // What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
 export type TempleCaps = { catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
-  exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean; staff?: boolean; policies?: boolean;
+  exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean; users?: boolean; staff?: boolean; policies?: boolean;
   // Fund collection (donations counter, reconciliation, hundi).
   donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean;
   // Accommodation and food/prasada (module 6).
@@ -111,6 +111,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.assets) nav.push({ id: 'assets', label: 'Assets and maintenance', icon: 'wrench', href: '/temple/assets', match: ['/temple/assets'] });
   if (caps.rituals) nav.push({ id: 'rituals', label: 'Ritual calendar', icon: 'calendar', href: '/temple/rituals', match: ['/temple/rituals'] });
   if (caps.governance) nav.push({ id: 'governance', label: 'Governance', icon: 'gavel', href: '/temple/governance', match: ['/temple/governance'] });
+  if (caps.users) nav.push({ id: 'users', label: 'Users & Roles', icon: 'people', href: '/temple/users' });
   if (caps.staffing) nav.push({ id: 'staffing', label: 'Staff and budgets', icon: 'people', href: '/temple/staffing', match: ['/temple/staffing'] });
   if (caps.institutions) nav.push({ id: 'institutions', label: 'Temple institutions', icon: 'building', href: '/temple/institutions', match: ['/temple/institutions'] });
   if (caps.oversight) nav.push({ id: 'oversight', label: 'Government oversight', icon: 'flag', href: '/temple/oversight', match: ['/temple/oversight'] });
@@ -146,7 +147,7 @@ function scopeLine(active: Active) {
 const overviewGroups = [
   { title: 'Welcome and serve devotees', ids: ['eticketing', 'funds', 'accommodation', 'amenities', 'prasada', 'grievances', 'institutions', 'counter', 'gate'] },
   { title: 'Run the temple', ids: ['rituals', 'festivals', 'kitchen', 'stores', 'sanitation', 'assets', 'heritage', 'housekeeping', 'devices'] },
-  { title: 'Manage people, property and oversight', ids: ['staffing', 'estate', 'tenders', 'governance', 'oversight', 'refunds', 'hospitality-accounts', 'audit'] },
+  { title: 'Manage people, property and oversight', ids: ['users', 'staffing', 'estate', 'tenders', 'governance', 'oversight', 'refunds', 'hospitality-accounts', 'audit'] },
 ];
 
 // Module readiness on each overview card (src/module-milestones.ts): open with a tick, or not open yet (the institutions card counts its six).
@@ -229,6 +230,9 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   if (caps.governance) {
     cards.push({ id: 'governance', href: '/temple/governance', title: 'Governance', description: 'Committee or administrator, resolutions with voting and signing, court orders and directions with compliance, audit objections and government cases.', icon: 'overview' });
     steps.push(['/temple/governance', 'Run the governing body', 'Propose a resolution, vote, sign it independently, comply with orders and answer findings before their deadlines.']);
+  }
+  if (caps.users) {
+    cards.push({ id: 'users', href: '/temple/users', title: 'Users & Roles', description: 'Find staff, roles and permissions at this temple.', art: 'scene-staffing', icon: 'people' });
   }
   if (caps.staffing) {
     cards.push({ id: 'staffing', href: '/temple/staffing', title: 'Staff and budgets', description: 'Organization and delegations, workers and volunteers, shifts and attendance, payroll export, and budgets.', icon: 'overview' });

@@ -52,6 +52,7 @@ export function choices(id, ministry, links) {
     const priority = preferred[1].split('|');
     names.sort((a,b) => Number(priority.includes(b)) - Number(priority.includes(a)));
   }
+  if (id === 'users') return ['Find a user or role'];
   if (id === 'counter' || id === 'gate') {
     if (links.some(l=>['Counter','Cash tills','Gate scanner'].includes(l.label))) names.unshift(mainGuide);
     else names.push(mainGuide);
@@ -67,6 +68,16 @@ function destination(id, name, links) {
 }
 const stageArt = ['ministry-registry','ministry-inspections','ministry-governance','ministry-audit','ticketing-6'];
 export function walkthrough(id, name, links) {
+  if (id === 'users') return [
+    ['Find a person','Check the temple in the header. Type part of a name or username and select Find users.','Name · Deepa','Only matching people remain.'],
+    ['Find everyone in a role','Choose a role and select Find users. Each matching person appears once, even if they have other duties.','Role · Cashier','The role is listed beside each matching person.'],
+    ['Check their access','Open View assignments. Check the role status, station and dates. Expand Assigned permissions to see what the role allows.','Cashier · Active · Counter 01','You know who can perform the task and where.'],
+  ].map(([title,description,sample,done])=>({
+    art:'scene-staffing',title,heading:title,actor:'Temple directory',items:[[title,description]],samples:[sample],done,
+    problem:'Cannot find the right person?',why:'Filters apply together and only show this temple.',
+    fix:'Select Clear, check the temple and try the role alone. If the role is missing or expired, ask the access administrator to check the roster.',
+    who:'Temple access administrator',link:links[0],faq:[],trail:['Users & Roles',title],
+  }));
   if (name === mainGuide) return counterGuide.map(([art,title,actor,heading,items,problem,why,fix,who,done,faq],i) => {
     const target = ['Cash tills','Counter','Counter','Counter','Gate scanner','Cash tills'][i];
     const link = links.find(l => l.label === target);

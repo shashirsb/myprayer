@@ -9,6 +9,8 @@ export type { Assignment, Scope } from './roles.ts';
 export type Account = {
   id: string;
   personId: string;
+  displayName?: string;
+  staffLogin?: string;
   enabled: boolean;
   enrollment: string | null;
   developmentTester?: boolean;
@@ -439,6 +441,28 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     return [...workers].sort();
   }
 
+  async function usersAndRoles(raw: string) {
+    const { account, assignment, session } = await context(raw);
+    const now = clock();
+    if (!assignment || assignmentWorkspace(assignment.role) !== 'temple' ||
+        !roleDecision(assignment, assignment.role === 'executive-officer' ? 'staff.assignment.propose' : 'staff.roster.read',
+          { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, account.personId, now)) {
+      return deny(session.attemptId, 'roster_read', 403, 'permission_denied', account.personId);
+    }
+    if (!store.staffAt) return deny(session.attemptId, 'roster_read', 503, 'lifecycle_unavailable', account.personId);
+    const institution = assignment.institution;
+    return (await store.staffAt(institution)).flatMap(a => {
+      const roles = a.assignments.filter(x => x.institution === institution).map(x => ({
+        role: x.role, station: x.station, start: x.validFrom, end: x.validUntil, permissions: grantedPermissions(x),
+        vendor: x.contract?.vendor, delegatedBy: x.delegation?.fromPersonId,
+        status: !a.enabled ? 'Disabled' : x.revoked ? 'Revoked' : x.validFrom > now ? 'Scheduled' :
+          x.validUntil && x.validUntil <= now ? 'Expired' : x.contract && (!x.contract.rosterActive || x.contract.endsOn <= now) ? 'Inactive' : 'Active',
+      }));
+      return roles.length ? [{ person: a.personId, name: a.displayName || a.personId, login: a.staffLogin,
+        self: a.id === account.id, enabled: a.enabled, roles }] : [];
+    }).sort((a,b) => a.name.localeCompare(b.name));
+  }
+
   async function rosterView(raw: string) {
     const { account, session, assignment } = await context(raw);
     if (!assignment) return deny(session.attemptId, 'roster_read', 403, 'assignment_required', account.personId);
@@ -722,7 +746,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     ...lifecycle,
     sweepExpired,
     roster,
-    tillCashiers, housekeepingWorkers, rosterView,
+    tillCashiers, housekeepingWorkers, rosterView, usersAndRoles,
     roleCounts,
     // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
     policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),

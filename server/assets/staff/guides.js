@@ -99,6 +99,7 @@ export const topics = {
   'assets': ['Asset', 'Repair', 'Asset maintenance', 'Spare parts', 'Asset value', 'Asset evidence', 'Asset tag', 'Asset disposal', 'Asset transfer'],
   'rituals': ['Ritual', 'Service closure', 'Ritual statement', 'Ritual restrictions', 'Endowed service', 'Ritual supplies', 'Calendar source', 'Priest qualification'],
   'governance': ['Decision', 'Government case', 'Committee meeting', 'Governance follow-up', 'Inspection findings', 'Direction compliance', 'Court order'],
+  'users': ['Staff access'],
   'staffing': ['Shift', 'Payroll', 'Budget', 'Budget reconciliation', 'Payroll exception', 'Organisation structure', 'Worker induction', 'Staff departure'],
   'institutions': ['Programme', 'Course', 'Scholarship', 'Publication', 'Hall setup', 'Programme changes', 'Course certificate', 'Animal register', 'Goshala records', 'Scholarship scheme', 'Affiliate listing', 'Public card', 'Publication media'],
   'oversight': ['Oversight', 'Visit', 'Evidence pack', 'Evidence disclosure', 'Oversight escalation', 'Evidence export'],
@@ -325,6 +326,7 @@ export const examples = [
 export const artwork = {
   eticketing:'ticketing-1', counter:'print-counter', gate:'ticketing-4', refunds:'ticketing-5',
   'hospitality-accounts':'ticketing-6', devices:'ticketing-3', policies:'ministry-governance',
+  users:'scene-staffing',
   audit:'ministry-audit', identity:'scene-staffing', districts:'ministry-hero', registry:'ministry-registry',
   catalogue:'ticket-1', hospitality:'scene-accommodation', modules:'ministry-inspections', devotee:'ticketing-2',
 };

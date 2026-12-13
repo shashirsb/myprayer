@@ -28,6 +28,7 @@ const tasks: Record<string, string> = {
   '/temple/assets': 'report fault repair equipment',
   '/temple/rituals': 'schedule priest seva festival',
   '/temple/governance': 'committee resolutions court orders audit objections',
+  '/temple/users': 'users roles people team staff directory permissions username account assignment',
   '/temple/staffing': 'staff shifts attendance payroll workers budget',
   '/temple/institutions': 'hall marriage goshala education',
   '/temple/oversight': 'inspection visits red flag remediation',

@@ -45,6 +45,7 @@ const topics: Record<string, string> = {
   assets: 'Find the asset by tag or name. Check its custodian and any open repairs.',
   rituals: 'Choose the date and service. Check the priest assignment and any schedule conflicts.',
   governance: 'Open the meeting, resolution or case. Check the latest decision and follow-up deadline.',
+  users: 'Find someone by name or choose a role. Open View assignments to see access dates and permissions for this temple.',
   staffing: 'Choose the worker and date. Check the assigned shift before reviewing attendance.',
   sanitation: 'Choose the area and shift. Check the round, inspection result and any outstanding clean-up.',
   institutions: 'Choose the service first, then open the relevant hall, programme, course or application.',

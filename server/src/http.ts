@@ -16,6 +16,7 @@ import { drawer as panel, escapeHtml } from './drawer.ts';
 import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { counterPage, counterUrl } from './counter-view.ts';
 import { tillsPage } from './till-view.ts';
+import { usersPage } from './users-page.ts';
 import { staffPage } from './staff-view.ts';
 import type { makePolicies } from './policy.ts';
 import type { makePrintAgents } from './print-agent.ts';
@@ -246,6 +247,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       refunds: !!refunds && has('refund.approve', 'refund.request'), finance: !!refunds && has('finance.reconcile'),
       devices: !!deviceAdmin && has('device.register', 'device.manage'), audit: !!evidence && has('audit.read'),
       // Staff and roster page: any roster or staff-lifecycle permission (the service scopes what each one sees).
+      users: has('staff.roster.read') || (active.role === 'executive-officer' && has('staff.assignment.propose')),
       staff: has('staff.roster.read', 'staff.invite', 'staff.assignment.approve', 'roster.propose', 'roster.confirm', 'staff.session.end', 'staff.offboard'),
       policies: !!policies && has('policy.propose', 'policy.approve', 'refund.approve', 'refund.request', 'admission.exception.approve', 'temple.operations.read', 'finance.reconcile'),
       // Fund collection: each flag mirrors the service check behind its page (src/funds.ts, src/hundi.ts).
@@ -776,6 +778,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             add(review, 'Policy proposals for review');
             add(pending.length - review, 'Policies awaiting another approver', 'info');
           });
+          if (caps.users) read('/temple/users', async add => {
+            const users = await access.usersAndRoles(session);
+            add(users.filter(u=>u.roles.some(r=>r.status==='Active')).length, 'Active users at this temple', 'info', 'View users', '/temple/users');
+          });
           read('/temple/staff', async add => {
             const v = await access.rosterView(session);
             const others = v.requests.filter(r => r.proposedBy !== v.self.person);
@@ -1142,6 +1148,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (a === 'policies' && !b) {
           if (!policies || !caps.policies) return notFound();
           return page(policiesPage(name, await policies.view(session)));
+        }
+        if (a === 'users' && !b) {
+          if (!caps.users) return notFound();
+          return page(usersPage(name, await access.usersAndRoles(session), !!caps.staff, query.get('role') ?? '', query.get('q') ?? ''));
         }
         if (a === 'staff' && !b) {
           if (!caps.staff) return notFound();
