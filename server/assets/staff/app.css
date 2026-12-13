@@ -1558,3 +1558,17 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 @media screen {
   .app [data-full-reference] > .record-prefix { display: none; }
 }
+
+/* Ministry scope is explicit in the URL and in the heading above each action. */
+.ministry-scope { padding: 18px 22px; border: 1px solid currentColor; border-radius: 14px; margin: 0 0 18px; }
+.ministry-scope h1, .ministry-scope h2 { margin: 0; font-size: 1.26rem; line-height: 1.3; }
+.ministry-scope p { margin: 5px 0; font-size: .9rem; }
+.ministry-scope nav { margin-bottom: 14px; font-size: .88rem; }
+.admin-summary, .admin-picker { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.admin-summary { margin-bottom: 12px; }
+.admin-picker { flex: 1 1 350px; max-width: 650px; min-width:0; align-items:end; }
+.admin-picker label { display:grid; gap:5px; flex:1 1 255px; min-width:0; }
+.admin-picker select { width:100%; min-width:0; text-overflow:ellipsis; }
+.admin-picker button { min-height: 40px; }
+.admin-tasks a { min-height:60px; }
+.admin-return { display:inline-block; margin-bottom:14px; font-size:.89rem; }

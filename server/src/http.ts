@@ -1,3 +1,6 @@
+import { administration, templeTasks, templeNavigation, adminUrl } from './ministry-admin.ts';
+import type { AdminTemple } from './ministry-admin.ts';
+import { ministryModulesPage } from './module-catalogue-pages.ts';
 import { recommend } from './home-action.ts';
 import { orientation } from './task-guidance.ts';
 import { readFile } from 'node:fs/promises';
@@ -1243,12 +1246,82 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           : (a === 'registry' || a === 'modules') && active.role === 'registry-approver'
             ? 'If the proposal is missing, ask the Ministry registry operator for its reference and check your jurisdiction.'
             : 'No reporting contact is listed here. Ask your Ministry supervisor to check the assignment and jurisdiction for this task.';
-        const page = (panel: Panel, drawerPanel?: Panel) => html(res, ministryShell(active, nav, current, panel.options.title, panel.page(help, orientation(current, active)), { workScope: view.workScope, drawer: drawerPanel?.drawer(help) }));
-        if (!a && roleView) return html(res, ministryShell(active, nav, current, 'My work', await ministryRoleHome(session, m), view));
+        const tasks = templeTasks(active, nav, !!hospitality);
+        const globalLink = tasks.length ? '<a class="admin-return" href="/ministry#administration">← Global administration · Choose a temple</a>' : '';
+        const page = (panel: Panel, drawerPanel?: Panel) => html(res, ministryShell(active, nav, current, panel.options.title, globalLink + panel.page(help, orientation(current, active)), { workScope: view.workScope, drawer: drawerPanel?.drawer(help) }));
         if (!a) {
+          // Always re-resolve the active assignment. Never trust a temple from a prior session, cookie or tab.
+          const has = (permission: string) => active.permissions.includes(permission);
+          const scope = registry && active.permissions.some(p=>['registry.propose','registry.approve','oversight.state.read','oversight.jurisdiction.read'].includes(p))
+            ? await registry.overview(session) : undefined;
+          const queue = caps.review && offerings ? await offerings.queue(session) : [];
+          let temples: AdminTemple[] = scope?.temples ?? [];
+          if (!scope && has('finance.oversight.read') && funds) {
+            temples = (await funds.donations.ministryView(session, id => funds.hundi.openingsFor(id))).rows.map(r=>r.temple);
+          } else if (!scope && hospitality && caps.governance) {
+            temples = (await hospitality.governance.ministryView(session)).rows.map(r=>r.temple);
+          } else if (!scope && caps.review) {
+            temples = [...new Map(queue.map(row=>[row.temple.id,row.temple])).values()];
+          }
+          const selected = temples.find(t=>t.id===query.get('manage'));
+          const task = tasks.find(t=>t.id===query.get('task'));
+          if (query.getAll('manage').length>1 || query.getAll('task').length>1 ||
+              (query.has('manage') && !selected) || (query.has('task') && (!task || !selected))) return notFound();
+          const bar = tasks.length ? administration(active,temples,tasks,selected,task,scope?.pending.length) : '';
+          if (selected) {
+            const id = selected.id;
+            const show = (content?: Panel | null, extra = '') => content || !task
+              ? html(res,ministryShell(active,templeNavigation(id,tasks,nav),adminUrl(id, task?.id),task?.label ?? selected.name,bar + (content?.page(help) ?? '') + extra,{workScope:view.workScope}))
+              : notFound();
+            if (!task) return show();
+            if (task.id==='registry' && registry && scope) {
+              const temple = await registry.temple(session,id);
+              return show(ministryRegistryDrawer({ permissions:active.permissions,view:null,temples:[temple.temple],
+                pending:scope.pending.filter(c=>c.templeId===id),jurisdictions:[selected.jurisdiction],scopeLabel:selected.name,temple }));
+            }
+            if (task.id==='catalogue') return show(ministryCatalogueDrawer({permissions:active.permissions,view:null,definitions:[],
+              queue:queue.filter(row=>row.temple.id===id),scopeLabel:selected.name,offering:null}));
+            if (task.id==='funds' && funds) {
+              const all = await funds.donations.ministryView(session, key=>funds.hundi.openingsFor(key));
+              const rows = all.rows.filter(r=>r.temple.id===id);
+              if(!rows.length) return notFound();
+              const alerts = funds.alerts ? [{temple:selected.name,alerts:await funds.alerts.escalated(id)}] : [];
+              return show(ministryFundsPage({...all,rows},alerts,has('finance.oversight.read')));
+            }
+            if (!hospitality) return notFound();
+            const h = hospitality, detail = ['temples',id], filter = new URLSearchParams({temple:id});
+            switch(task.id){
+              case 'modules': {
+                const result=await ministryModulesPage(h.moduleCatalogue,h.templeIdentity,session,filter);
+                return show(result.drawer,result.main.options.body);
+              }
+              case 'hospitality': {
+                const all=await h.accommodation.core.ministryView(session);
+                const rows=all.rows.filter(r=>r.temple.id===id);
+                return rows.length ? show(ministryHospitalityPage({...all,rows})) : notFound();
+              }
+              case 'stores': return show((await storesMinistryPage(h,session,[],filter,id))?.main);
+              case 'grievances': return show((await grievanceMinistryPage(h.grievances,session,[],id))?.main);
+              case 'flags': return show((await oversightMinistryPage(h,session,['flags'],filter))?.main);
+              case 'governance': return show((await governanceMinistryPage(h,session,detail,id))?.drawer);
+              case 'case': case 'order': case 'inspection':
+                return show((await governanceMinistryPage(h,session,[task.id+'s','new'],id))?.drawer);
+              case 'assets': return show((await assetsMinistryPage(h.assets,session,detail))?.drawer);
+              case 'estate': return show((await estateMinistryPage(h.estate,session,detail))?.drawer);
+              case 'rituals': return show((await ritualsMinistryPage(h,session,detail,filter))?.drawer);
+              case 'institutions': return show((await institutionalMinistryPage(h,session,detail,filter))?.drawer);
+              case 'tenders': return show((await tendersMinistryPage(h,session,detail,filter))?.drawer);
+              case 'amenities': return show((await amenityMinistryPage(h,session,detail,filter))?.drawer);
+              case 'heritage': return show((await heritageMinistryPage(h,session,detail,filter))?.drawer);
+              case 'festivals': return show((await festivalMinistryPage(h,session,detail,filter))?.drawer);
+              case 'sanitation': return show((await sanitationMinistryPage(h,session,detail,filter))?.drawer);
+              default: return notFound();
+            }
+          }
+          if (roleView) return html(res, ministryShell(active, nav, current, 'My work', bar + await ministryRoleHome(session, m), view));
           const search = query.get('q') ?? '';
           const focus = search.trim() ? undefined : recommend(nav, await ministryQueues(m), new Map(), active.role, [], {});
-          return html(res, ministryShell(active, nav, current, 'Overview', ministryOverview(active, caps.districts, nav, search, focus), view));
+          return html(res, ministryShell(active, nav, current, 'Overview', bar + ministryOverview(active, caps.districts, nav, search, focus), view));
         }
         // Pre-GCP batch 7 Ministry pages (src/extra-http.ts; each service authorizes).
         if (hospitality) { const routed = await extraMinistryPage(hospitality, session, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query); if (routed !== undefined) return routed ? page(routed.main, routed.drawer) : notFound(); }

@@ -212,9 +212,11 @@ function shiftDrawer(s: StaffView['shifts'][number], v: StaffView, name: string)
 }
 
 // ======================== Ministry ========================
-export async function governanceMinistryPage(h: HospitalityServices, session: string, [b, c]: (string | undefined)[]): Promise<Routed> {
+export async function governanceMinistryPage(h: HospitalityServices, session: string, [b, c]: (string | undefined)[], onlyTemple?: string): Promise<Routed> {
   const g = h.governance;
-  const v = await g.ministryView(session);
+  const all = await g.ministryView(session);
+  const v = onlyTemple ? { ...all, rows: all.rows.filter(r=>r.temple.id===onlyTemple) } : all;
+  if (onlyTemple && !v.rows.length) return null;
   const rows = v.rows.map(r => [link(`${ministryGovernanceUrl}/temples/${r.temple.id}`, r.temple.name, `data-ministry-governance="${e(r.temple.id)}"`), e(r.temple.jurisdiction), r.module === 'active' ? chip('Active', 'ok') : chip(r.module.replace('_', ' '), 'neutral'),
     r.module !== 'active' ? 'Inactive' : r.inspections.due ? 'Due' : 'Up to date',
     `${r.cases.open} open · ${r.cases.overdueReview + r.cases.overdueDecision} overdue`, `${r.orders.inForce} in force · ${r.orders.stayed} stayed`, `${r.directions.open} open · ${r.directions.overdue} overdue`, `${r.findings.open} open · ${r.findings.overdue} overdue`,
@@ -224,16 +226,19 @@ export async function governanceMinistryPage(h: HospitalityServices, session: st
     section('Temples in scope', table({ caption: 'Temples in scope', head: ['Temple', 'District', 'Module', 'Inspection', 'Cases', 'Court orders', 'Directions', 'Findings', 'Governing body'], attrs: 'data-ministry-governance-temples', rows, empty: 'No temples in scope.' }), { id: 'inspection-schedule' }) +
     (v.pending.length ? `<p class="note">Rules GV-1 to GV-16 are decided through the pilot rules page; production use is refused until each has a departmental decision.</p>` : '') });
   if (!b) return { main };
+  const templeField = onlyTemple
+    ? hidden('temple', onlyTemple) + '<p>Temple · ' + e(v.rows[0].temple.name) + '</p>'
+    : select('temple', 'Temple', v.rows.map(r => [r.temple.id, r.temple.name] as [string, string]));
   const choicesFor = (temple?: string) => g.choices(session, { temple });
-  if (b === 'cases' && c === 'new') return { main, drawer: panel('drawer-title', 'Draft a case', 'Government case file', ministryGovernanceUrl, form('/v1/governance/cases', 'governance-case-new', k('case') + select('temple', 'Temple', v.rows.map(r => [r.temple.id, r.temple.name] as [string, string])) + select('kind', 'Kind', caseKindLabels) +
+  if (b === 'cases' && c === 'new') return { main, drawer: panel('drawer-title', 'Draft a case', 'Government case file', ministryGovernanceUrl, form('/v1/governance/cases', 'governance-case-new', k('case') + templeField + select('kind', 'Kind', caseKindLabels) +
     input('subject', 'Subject', 'required minlength="5" maxlength="160"') + area('summary', 'Summary', 'What the case is about'), 'Draft case')) };
   if (b === 'cases' && !c) { const w = await g.caseWork(session); return { main, drawer: caseWorkDrawer(w) }; }
   if (b === 'cases' && c) { const d = await optional(() => g.caseDetail(session, c)); return d ? { main, drawer: caseDrawer(d, d.case.templeName, ministryGovernanceUrl + '/cases') } : null; }
-  if (b === 'orders' && c === 'new') return { main, drawer: panel('drawer-title', 'Record a court order', 'Court orders', ministryGovernanceUrl, form('/v1/governance/court-orders', 'governance-order-new', k('co') + select('temple', 'Temple', v.rows.map(r => [r.temple.id, r.temple.name] as [string, string])) +
+  if (b === 'orders' && c === 'new') return { main, drawer: panel('drawer-title', 'Record a court order', 'Court orders', ministryGovernanceUrl, form('/v1/governance/court-orders', 'governance-order-new', k('co') + templeField +
     input('court', 'Court', 'required maxlength="120"') + input('courtCaseNumber', 'Court case number', 'required') + select('kind', 'Kind', courtKindLabels) + input('orderDate', 'Order date (YYYY-MM-DD)', 'required pattern="\\d{4}-\\d{2}-\\d{2}"') + input('parties', 'Parties', 'required') +
     area('summary', 'Summary of the order', 'What the court ordered') + area('directions', 'Directions (one per line: text | days | temple or ministry)', '', false), 'Record order')) };
   if (b === 'orders' && c) { const d = await optional(() => g.courtOrder(session, c)); return d ? { main, drawer: courtOrderDrawer(d, d.order.number, ministryGovernanceUrl) } : null; }
-  if (b === 'inspections' && c === 'new') return { main, drawer: panel('drawer-title', 'Record an inspection', 'Inspections', ministryGovernanceUrl, form('/v1/governance/inspections', 'governance-inspection-new', k('ins') + select('temple', 'Temple', v.rows.map(r => [r.temple.id, r.temple.name] as [string, string])) +
+  if (b === 'inspections' && c === 'new') return { main, drawer: panel('drawer-title', 'Record an inspection', 'Inspections', ministryGovernanceUrl, form('/v1/governance/inspections', 'governance-inspection-new', k('ins') + templeField +
     input('scope', 'Scope of the inspection', 'required minlength="5"') + area('summary', 'Summary', 'What the inspection found overall') + area('findings', 'Findings (one per line: category | severity | text)', 'records | minor | Visitor register not signed daily', false), 'Record inspection')) };
   if (b === 'directions' && c) { const d = await optional(() => g.direction(session, c)); return d ? { main, drawer: directionDrawer(d, d.direction.number, ministryGovernanceUrl + '/cases') } : null; }
   if (b === 'temples' && c) { const t = await optional(() => g.ministryTemple(session, c)); return t ? { main, drawer: ministryTempleDrawer(t) } : null; }

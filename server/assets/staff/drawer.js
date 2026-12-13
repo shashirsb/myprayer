@@ -1906,7 +1906,10 @@ document.addEventListener('submit', async event => {
     if (!inDrawer) {
       if (deferRefresh(find('main#main'))) return;
       // Full page: the same page is refreshed in place (scroll kept, "Saved" announced); another page is navigated to.
-      const target = new URL(result.drawerUrl ?? location.href, location.href);
+      const scope = new URLSearchParams(location.search);
+      const stayAtTemple = location.pathname === '/ministry' && scope.has('manage') &&
+        ['registry', 'modules', 'funds', 'hospitality', 'grievances'].includes(scope.get('task'));
+      const target = new URL(stayAtTemple ? location.href : result.drawerUrl ?? location.href, location.href);
       if (form.dataset.form === 'schedules-generate' && target.pathname + target.search === location.pathname + location.search) {
         const reasons = {
           work_order_open: 'Close the existing work order before generating another.',

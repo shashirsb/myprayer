@@ -63,7 +63,7 @@ export type NavGroup = { id: string; label: string; icon: string; href?: string;
 const matches = (current: string, prefixes: string[]) => prefixes.some(p => current === p || current.startsWith(p + '/') || current.startsWith(p + '?'));
 function sidebar(groups: NavGroup[], current: string, footer: NavGroup) {
   // A link is current on its own path, or under its match prefixes (its own path's prefix when it lists none).
-  const linkHere = (l: NavLink) => current.split('?')[0] === l.href.split('?')[0] || matches(current, l.match ?? [l.href.split('?')[0]]);
+  const linkHere = (l: NavLink) => l.href.startsWith('/ministry?manage=') ? current === l.href : current.split('?')[0] === l.href.split('?')[0] || matches(current, l.match ?? [l.href.split('?')[0]]);
   const linkHtml = (l: NavLink) => `<li><a href="${escapeHtml(l.href)}"${linkHere(l) ? ' aria-current="page"' : ''}>${escapeHtml(l.label)}</a></li>`;
   const group = (g: NavGroup) => {
     if (!g.links && g.id !== 'overview' && g.href) {
@@ -71,7 +71,7 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup) {
       g = { ...g, links: [{ label: g.label, href: g.href, match: g.match }] };
     }
     if (!g.links) {
-      const here = g.exact ? current.split('?')[0] === g.href : matches(current, g.match ?? [g.href!]);
+      const here = g.exact ? !current.startsWith('/ministry?manage=') && current.split('?')[0] === g.href : matches(current, g.match ?? [g.href!]);
       return `<li class="nav-single"><a href="${escapeHtml(g.href!)}"${here ? ' aria-current="page"' : ''}>${icon(g.icon)}<span>${escapeHtml(g.label)}</span></a></li>`;
     }
     const open = g.links.some(linkHere) || matches(current, g.match ?? []);

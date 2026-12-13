@@ -69,7 +69,9 @@ export async function templeModulesPage(cat: ModuleCatalogue, id: TempleIdentity
   return { main: drawer({ id: 'page-title', title: 'Modules and identity', subtitle: `${v.temple.name} · ${v.today} (IST)`, close: '/temple', body: catalogueBody(v) + (i ? identityBody(i, templeModulesUrl) : '') }) };
 }
 export async function ministryModulesPage(cat: ModuleCatalogue, id: TempleIdentity, session: string, query: URLSearchParams): Promise<{ main: Panel; drawer?: Panel }> {
-  const q = await cat.ministryQueue(session);
+  const all = await cat.ministryQueue(session);
+  const focus = query.get('temple');
+  const q = focus ? { ...all, changes: all.changes.filter(c=>c.templeId===focus), requests: all.requests.filter(r=>r.institution===focus) } : all;
   const queue = table({ caption: 'Pending module changes', attrs: 'data-module-queue', head: ['Temple', 'Module', 'Change', 'Proposed by', 'Impact', ''], rows: q.changes.map(c => [`<a href="${ministryModulesUrl}?temple=${e(c.templeId)}">${e(c.templeId)}</a>`, e(c.module), `${e(c.from)} → ${e(c.to)}`, e(c.proposedBy),
     c.needsImpact ? (c.impact ? `<span data-change-impact="${e(c.id)}:${c.impact.count}">${c.impact.count} commitment(s), acknowledged</span>` : '<span data-change-impact="none">not assessed</span>') : '—',
     (c.needsImpact ? form('/v1/modules/impact', 'module-impact', hidden('change', c.id) + input('note', 'Acknowledgement', 'required minlength="10" maxlength="500"'), c.impact ? 'Reassess' : 'Assess and acknowledge', true) : '') +
