@@ -154,13 +154,39 @@ export function verificationDesk(base:HospitalityStore,access:FundAccess,clock:(
     }
   };
 }
-export function verificationPage(name:string,rows:Awaited<ReturnType<ReturnType<typeof verificationDesk>['list']>>,contacts:Map<string,string[]>=new Map()) {
-  return drawer({id:'page-title',title:'Verification queue',subtitle:name,close:'/temple',body:
-    '<p class="note">One person checks each request. Compare the reference and details with the original record. If anything is wrong, ask the maker to correct it. The Executive Officer decides after verification.</p>'+
-    (rows.length ? rows.map(r=>'<section><h3>'+e(r.workflow)+'</h3><p>'+e(r.details)+'</p><small>'+e(r.id)+' · '+e(r.at.slice(0,10))+'</small>'+
-      (r.canVerify?'<form data-drawer-form data-form="workflow-verify" method="post" action="/v1/workflow/verify">'+
+type QueueRow=Awaited<ReturnType<ReturnType<typeof verificationDesk>['list']>>[number];
+const queueDay=(iso:string)=>new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).format(new Date(iso));
+const queueChip=(text:string,tone:'ok'|'neutral')=>'<span class="chip chip-'+tone+'">'+e(text)+'</span>';
+function queueCard(r:QueueRow,contacts:Map<string,string[]>) {
+  const people=contacts.get(r.kind) ?? [];
+  const head='<div class="verify-card-head"><h4>'+e(r.workflow)+'</h4>'+(r.canVerify?queueChip('Ready for you','ok'):queueChip('Waiting for a verifier','neutral'))+'</div>'+
+    '<p class="verify-details">'+e(r.details)+'</p>'+
+    '<p class="verify-meta"><span class="verify-ref">'+e(r.id)+'</span><span>Submitted '+e(queueDay(r.at))+'</span></p>';
+  const action=r.canVerify ?
+    '<form data-drawer-form data-form="workflow-verify" method="post" action="/v1/workflow/verify">'+
       ['kind','id','check'].map(k=>'<input type="hidden" name="'+k+'" value="'+e(r[k as 'id'|'kind'|'check'])+'">').join('')+
-      '<button type="submit">I checked this request</button><p role="alert" data-form-error></p></form>':'<p>Waiting for a workflow verifier.</p><small>'+e(contacts.get(r.kind)?.join(' · ') || 'Ask the access administrator to assign a verifier for this workflow.')+'</small>')+'</section>').join(''):'<p>No requests waiting for verification.</p>')});
+      '<button type="submit">I checked this request</button><p role="alert" data-form-error></p></form>' :
+    '<div class="verify-contacts"><strong>Who can check it</strong>'+(people.length ?
+      '<ul>'+people.map(p=>'<li>'+e(p)+'</li>').join('')+'</ul>' :
+      '<p>No verifier is assigned for this workflow yet. Ask the access administrator to assign one.</p>')+'</div>';
+  return '<li class="verify-card" data-verify-state="'+(r.canVerify?'ready':'waiting')+'">'+head+action+'</li>';
+}
+export function verificationPage(name:string,rows:QueueRow[],contacts:Map<string,string[]>=new Map()) {
+  const ready=rows.filter(r=>r.canVerify), waiting=rows.filter(r=>!r.canVerify);
+  const flow='<ol class="verify-flow" aria-label="How a shared request is decided">'+
+    [['Maker','Submits the request'],['Verifier','One person checks it against the original record'],['Executive Officer','Approves or rejects it']]
+      .map(([who,what],i)=>'<li'+(i===1?' aria-current="step"':'')+'><b>'+who+'</b><span>'+what+'</span></li>').join('')+'</ol>';
+  const counts='<nav class="count-links" aria-label="Verification queue"><a href="#verify-ready"><strong>'+ready.length+'</strong> Ready for you to check</a>'+
+    (waiting.length ? '<a href="#verify-waiting"><strong>'+waiting.length+'</strong> Waiting for another verifier</a>' : '')+'</nav>';
+  const list=(id:string,title:string,hint:string,items:QueueRow[],none:string)=>
+    '<section class="verify-group" id="'+id+'"><h3>'+e(title)+'</h3><p class="verify-hint">'+e(hint)+'</p>'+
+    (items.length ? '<ul class="verify-list">'+items.map(r=>queueCard(r,contacts)).join('')+'</ul>' : '<p class="empty">'+e(none)+'</p>')+'</section>';
+  const body=flow+'<p class="note">Compare the reference and details with the original record. If anything is wrong, do not check it: ask the maker to correct it. The maker and the verifier cannot decide the request.</p>'+
+    (rows.length ? counts+
+      list('verify-ready','Ready for you to check','Select I checked this request once you have compared it. A colleague may check it first; the queue then updates.',ready,'Nothing is waiting for your check.')+
+      (waiting.length ? list('verify-waiting','Waiting for another verifier','You cannot check these yourself. The people listed can.',waiting,'') : '') :
+      '<div class="empty-state"><p class="empty-title">No requests waiting for verification.</p><p class="empty">New shared requests appear here when a maker submits them.</p></div>');
+  return drawer({id:'page-title',title:'Verification queue',subtitle:name,close:'/temple',body});
 }
 
 // Ticket and policy services use dedicated stores. Their proposals are immutable until decision.

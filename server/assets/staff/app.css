@@ -1883,3 +1883,152 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .how .guide-handoff:not(:empty){padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #d9ddd8}
 .how .guide-handoff small{display:block;letter-spacing:0;text-transform:none;font-size:12px;font-weight:400}
 .how .how-grid aside .guide-handoff p{margin:5px 0;font-weight:600}
+/* Verification queue: who acts at each stage, then one card per shared request. */
+.verify-flow{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);overflow:hidden}
+.verify-flow li{position:relative;padding:10px 14px 10px 18px;min-width:0;font-size:var(--t-sm);color:var(--ink-2)}
+.verify-flow li+li{border-left:1px solid var(--line)}
+.verify-flow b{display:block;color:var(--ink);font-size:var(--t-sm)}
+.verify-flow li[aria-current=step]{background:var(--ok-bg);box-shadow:inset 0 3px 0 var(--ok)}
+.verify-group{margin-top:18px}
+.app :is(.page-body,.drawer-body) .verify-hint{color:var(--ink-2);font-size:var(--t-sm);margin:2px 0 12px}
+.verify-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.app :is(.page-body,.drawer-body) .verify-card{max-width:none}
+.verify-card{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:12px 14px;box-shadow:var(--shadow-1)}
+.verify-card[data-verify-state=ready]{border-left:3px solid var(--ok)}
+.verify-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.verify-card-head .chip{flex:none}
+.verify-card-head :is(h3,h4){margin:0;font-size:var(--t-md,16px)}
+.app :is(.page-body,.drawer-body) .verify-details{margin:6px 0 0;overflow-wrap:anywhere}
+.app :is(.page-body,.drawer-body) .verify-meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 12px;font-size:var(--t-xs);color:var(--ink-2)}
+.verify-ref{font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.verify-card form{margin:0}
+.verify-contacts{font-size:var(--t-sm);border-top:1px solid var(--line);padding-top:8px}
+.verify-contacts ul{margin:4px 0 0;padding-left:18px}
+.verify-contacts p{margin:4px 0 0;color:var(--ink-2)}
+@media(max-width:640px){.verify-flow{grid-template-columns:1fr}.verify-flow li+li{border-left:0;border-top:1px solid var(--line)}}
+
+/* ==== Visual consistency layer (UI only). The rules above grew page by page; these come last so every page shares one
+   button scale, aligned action rows and filter forms, one style for help disclosures and steadier spacing. ==== */
+.app{--control:40px;--control-s:32px}
+@media(pointer:coarse){.app{--control:var(--touch);--control-s:40px}}
+/* One button scale: same height, padding, weight and radius for buttons and button links in pages, drawers and footers. */
+body.app :is(.page-body,.page-actions,.drawer-body,.overview-actions,.form-footer,.modal-actions) :is(button,a.button,a.btn):not(.record-toggle,[role=tab],[hidden],[class*=link],th *,.how *){
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--control);padding:0 16px;
+  font-size:14px;font-weight:600;line-height:1.25;white-space:nowrap;border-radius:var(--radius-s);vertical-align:middle;text-decoration:none}
+body.app :is(.page-body,.page-actions,.drawer-body,.form-footer,.modal-actions) :is(button,a.button,a.btn).btn-secondary{background:var(--panel);color:var(--ink);border:1px solid var(--line-strong)}
+body.app :is(.page-body,.page-actions,.drawer-body,.form-footer,.modal-actions) :is(button,a.button,a.btn).btn-secondary:not([disabled]):hover{border-color:var(--ink);background:var(--stone)}
+body.app button.desk-guide{min-height:var(--control);padding:0 16px;border-radius:var(--radius-s);font-size:14px;font-weight:600;line-height:1.25}
+/* Compact size where buttons sit inside rows, tips and toolbars. */
+body.app :is(td,.task-tip,.journey details,.tariff-toolbar,form.inline-form,.section-head,.verify-card) :is(button,a.button,a.btn):not(.record-toggle,[hidden],[class*=link],th *){min-height:var(--control-s);padding:0 12px;font-size:13px}
+body.app .task-tip button{margin-inline-start:8px}
+/* Long labels may wrap only on narrow screens, never mid-row on desktop. */
+@media(max-width:560px){body.app :is(.page-body,.page-actions,.drawer-body,.form-footer) :is(button,a.button,a.btn){white-space:normal;text-align:center;max-width:100%}}
+/* Action rows: buttons line up on one baseline with one gap. */
+body.app :is(.page-actions,.form-footer,.modal-actions,.empty-actions){display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+body.app .page-head + .page-actions{margin:0 0 14px}
+/* A form that is only a button (Confirm, Approve, Reject …) sits beside its siblings instead of stacking on its own row or card. */
+body.app :is(.page-body,.drawer-body) form:not(:has(input:not([type=hidden]),select,textarea)):has(button){
+  display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 8px 8px 0;padding:0;border:0;background:none;box-shadow:none;max-width:100%;vertical-align:top}
+body.app :is(.page-body,.drawer-body) form:not(:has(input:not([type=hidden]),select,textarea)):has(button) [data-form-error]{flex-basis:100%;margin:0}
+body.app [data-form-error]:empty{display:none}
+/* Filter and lookup forms: field and button on one row, button aligned with the field. */
+body.app form.filters-inline{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px}
+body.app form.filters.filters-inline:is(form)>label{flex:0 1 440px;min-width:0}
+body.app form.filters-inline>label :is(input,select){width:100%}
+body.app form.filters-inline>button{flex:none;min-height:var(--control)}
+body.app form.filters-inline :is(input,select){min-height:var(--control)}
+body.app .day-tools form.filters.filters-inline:is(form){flex:0 1 auto;flex-wrap:nowrap}
+body.app .day-tools form.filters.filters-inline:is(form)>label{flex:0 1 200px}
+/* Help disclosures share one quiet style and spacing. */
+body.app :is(.page-body,.drawer-body)>:is(.approval-help,.work-help,.journey){margin:0 0 10px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);box-shadow:none;font-size:14px;color:var(--ink-2)}
+body.app :is(.approval-help,.work-help,.journey) summary{cursor:pointer;width:fit-content;font-weight:600;color:var(--ink)}
+body.app .journey details[open] summary{margin-bottom:6px}
+body.app .journey details button{margin:0 6px 6px 0}
+body.app :is(.approval-help,.work-help,.journey)+:is(.approval-help,.work-help,.journey){margin-top:-2px}
+body.app :is(.page-body,.drawer-body)>details.note{margin:0 0 10px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);color:var(--ink-2);font-size:14px}
+body.app :is(.page-body,.drawer-body)>details.note>summary{cursor:pointer;font-weight:600;color:var(--ink)}
+/* Fields and buttons share one control height, so a button beside a field lines up top and bottom. */
+body.app :is(.page-body,.drawer-body) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=range]),select){min-height:var(--control)}
+/* Module milestones on phones: each milestone becomes one stacked card instead of a table that pushes the page sideways. */
+body.app .milestones,body.app .milestones-wrap{min-width:0;max-width:100%}
+@media(max-width:640px){
+  body.app .milestones-table thead{display:none}
+  body.app .milestones-table,body.app .milestones-table tbody{display:block;width:100%;min-width:0}
+  body.app .milestones-table tr{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:12px;border-bottom:1px solid var(--line)}
+  body.app .milestones-table td{display:block;padding:0;border:0;min-width:0}
+  body.app .milestones-table td:last-child:not(:empty){margin-top:6px}
+}
+body.app .verify-card form{margin:0}
+/* Help row: one line of compact buttons under the title instead of a stack of full-width boxes. */
+body.app main .page-help{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 18px;max-width:none}
+body.app main .page-help[hidden]{display:none}
+body.app main .page-help>*{order:5;position:relative;margin:0!important;max-width:none}
+body.app main .page-help>.desk-guide{order:0}
+body.app main .page-help>.approval-help{order:1}
+body.app main .page-help>.journey{order:2}
+body.app main .page-help>.work-help{order:3}
+body.app main .page-help>:is(.approval-help,.work-help,.journey,details.note){padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+body.app main .page-help summary,body.app main .page-body .page-help>button.desk-guide.desk-guide{
+  display:inline-flex;align-items:center;gap:6px;min-height:var(--control-s);padding:0 12px 0 10px;max-width:340px;
+  border:1px solid var(--line-strong);border-radius:999px;background:var(--panel);color:var(--ink);
+  font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;list-style:none}
+body.app main .page-help summary::-webkit-details-marker{display:none}
+body.app main .page-help summary::before{content:'';flex:none;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translate(-1px,-1px);opacity:.6}
+body.app main .page-help details[open]>summary{background:var(--ink);color:#fff;border-color:var(--ink)}
+body.app main .page-help summary:hover,body.app main .page-help>button.desk-guide:hover{border-color:var(--ink);background:var(--stone)}
+body.app main .page-body .page-help>button.desk-guide.desk-guide{color:var(--ok);border-color:#9cc59a;background:var(--ok-bg)}
+body.app main .page-help>button.desk-guide::before{content:'?';display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1.5px solid currentColor;font-size:10px;font-weight:700}
+body.app main .page-help details[open]::details-content{
+  position:absolute;top:calc(100% + 6px);left:0;z-index:40;width:min(560px,calc(100vw - 48px));max-height:min(60vh,520px);overflow:auto;
+  padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-2);color:var(--ink-2);font-size:14px;line-height:1.5}
+body.app main .page-help .journey details[open]::details-content{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+body.app main .page-help .journey details button{margin:0}
+@media(max-width:640px){
+  body.app main .page-help details[open]{flex-basis:100%}
+  body.app main .page-help details[open]::details-content{position:static;width:auto;margin-top:6px}
+}
+/* Tab legend sits on the same line as the tabs. */
+body.app .board-tabs:has(>.tab-legend){display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:16px;border-bottom:1px solid var(--line)}
+body.app .board-tabs:has(>.tab-legend)>.board-tablist{flex:1 1 auto;min-width:0;border-bottom:0}
+body.app .board-tabs>.tab-legend{margin:0 0 0 auto;padding:0 0 12px}
+body.app main .page-help details.align-end[open]::details-content{left:auto;right:0}
+body.app main .page-help .journey details.align-end[open]::details-content{left:auto;right:0}
+/* Table headings in the reading font: easier to scan than spaced capitals. */
+body.app .table-wrap th,body.app .table-wrap th button.sort{font:600 12.5px/1.4 var(--font);letter-spacing:0;text-transform:none;color:var(--ink-2)}
+body.app main .page-help .pill-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ==== Page frame v2: header holds title, status and actions; calm flat surfaces; one vertical rhythm. ==== */
+body.app{--surface:#f5f6f4}
+body.app main.workspace{background:var(--surface)}
+body.app .page-head.has-art{min-height:0;padding:26px var(--gutter) 22px;margin-bottom:22px;background:linear-gradient(180deg,#fff,#fbfcfb)}
+body.app .page-head .page-title>div:first-child{max-width:min(64%,56rem)}
+body.app .page-head .page-title h1{font-size:clamp(26px,2.4vw,34px);line-height:1.15;margin:2px 0 4px}
+body.app .page-head .subtitle{color:var(--ink-2);font-size:14px;margin:0}
+body.app .page-head .head-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 0;justify-content:flex-start}
+body.app .page-head .head-actions:empty{display:none}
+@media(max-width:699px){body.app .page-head .page-title>div:first-child{max-width:none}}
+/* Surfaces: white cards on a soft page, separated by space rather than shadows. */
+body.app main .page-body>:is(section,form:not(.inline-form),dl,.links,.filters,.section,.day-tools,.count-links,.paired-sections>.section),
+body.app main .paired-sections>.section,body.app main .count-links,body.app main .day-tools{box-shadow:none;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+body.app main .page-body>*{margin-top:0;margin-bottom:20px}
+body.app main .page-body>:last-child{margin-bottom:0}
+body.app main .page-body>:is(h2,h3){margin:28px 0 12px}
+body.app main .page-body>.page-help{margin-bottom:20px}
+body.app main .page-body>.note{border-radius:10px}
+body.app main .count-links strong{font-weight:600;font-size:28px}
+body.app main .count-links>:is(a,div){padding:16px 18px}
+body.app .page-head .module-line{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;width:fit-content;margin:4px 0 8px;padding:3px 10px;border:1px solid #9cc59a;border-radius:999px;background:var(--ok-bg);color:var(--ok);font-size:12.5px;font-weight:500;line-height:1.5}
+body.app .page-head .module-line[data-tone=warn]{border-color:#e2c36b;background:var(--warn-bg);color:var(--gold-ink)}
+body.app .page-head .module-line strong{font-weight:650}
+body.app .page-head .module-line a{color:inherit;font-weight:600;text-underline-offset:2px;margin-left:4px}
+body.app .page-head .module-line .module-tick{display:inline;width:auto;height:auto;background:none;color:inherit;border:0;font-size:12px}
+body.app .page-head .module-line span{color:inherit;opacity:.85}
+body.app .page-head .module-line{margin:10px 0 0}
+/* Drawers: the same help pills; an open one expands in place. */
+body.app .drawer-body>:is(.approval-help,.work-help){display:inline-block;vertical-align:top;margin:0 6px 14px 0;padding:0;border:0;background:none;box-shadow:none;max-width:100%}
+body.app .drawer-body>:is(.approval-help,.work-help)[open]{display:block;margin-right:0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+body.app .drawer-body>:is(.approval-help,.work-help)>summary{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-s);padding:0 12px;border:1px solid var(--line-strong);border-radius:999px;background:var(--panel);color:var(--ink);font-size:13px;font-weight:600;list-style:none;cursor:pointer}
+body.app .drawer-body>:is(.approval-help,.work-help)>summary::-webkit-details-marker{display:none}
+body.app .drawer-body>:is(.approval-help,.work-help)[open]>summary{margin-bottom:8px;background:var(--ink);color:#fff;border-color:var(--ink)}
+body.app .drawer-body>:is(h3,h4){margin-top:24px}
+@media(max-width:699px){body.app .page-head.has-art{padding-top:132px}}
