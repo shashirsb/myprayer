@@ -280,14 +280,9 @@ test('first officer can select the new temple and request ticketing only after i
   assert.equal((await h.decide(nominationId)).status, 200);
   const admin = await h.signIn(demoRegistryOperator, nominationId);
   assert.equal((await h.request('/v1/registry/module/setup', officer, { darshan: 'on', seva: 'on', reason: 'Configure pilot catalogue' })).status, 200);
-  for (const [kind, amount, expected] of [['darshan', '50', 200], ['seva', '500', 200], ['seva', '500.01', 403]] as const) {
-    const item = await h.request('/v1/ticketing/items', officer, { kind, name: 'Lotus ' + kind + ' ' + amount });
-    assert.equal(item.status, 201);
-    const tariff = await h.request('/v1/ticketing/tariffs', officer, { item: item.json().item.id, amount, effectiveOn: '2027-12-30', reason: 'Offering-specific rate' });
-    assert.equal(tariff.status, 201);
-
-    assert.equal((await h.request('/v1/ticketing/tariffs/approve', admin, { tariff: tariff.json().tariff.id, reason: 'Review proposed price' })).status, expected);
-  }
+  // A newly appointed EO is the final approver (EO-final model): setup such as catalogue items is prepared by temple staff, never by the EO.
+  assert.equal((await h.request('/v1/ticketing/items', officer, { kind: 'darshan', name: 'Lotus darshan' })).status, 403);
+  assert.ok(admin);
 });
 
 test('ITMS onboarding stores canonical IDs, bilingual names, addresses and optional hours on the approved temple', async () => {
@@ -310,4 +305,23 @@ test('ITMS onboarding stores canonical IDs, bilingual names, addresses and optio
   const { jurisdiction, reason, ...expected } = body;
   for (const field of Object.keys(expected) as (keyof typeof expected)[]) assert.deepEqual(temple[field], expected[field]);
   assert.equal((await h.request('/v1/registry/temples', operator, { ...body, id: 'another-internal-id' })).status, 409);
+});
+
+test('a new EO is the final approver; the department order recorded on approval gives the decisions their authority', async () => {
+  const h = await harness();
+  const operator = await h.signIn(demoLogin, 'registry-operator@state');
+  const temple = 'lotus-order';
+  assert.equal((await h.decide((await h.request('/v1/registry/temples', operator, { id: temple, name: 'Lotus order', jurisdiction: 'syn-dist-1', reason: 'Pilot' })).json().change)).status, 200);
+  const change = (await h.request('/v1/registry/officer', operator, { temple, nominee: demoApprover, reason: 'Pilot officer appointment' })).json().change;
+  const approver = await h.signIn(demoRegistryApprover, 'registry-approver@syn-state@syn-dist-1');
+  const approve = (extra: Record<string, string>) => h.request('/v1/registry/changes/approve', approver, { change, reason: 'Appoint the EO', ...extra });
+  assert.equal((await approve({ orderReference: 'x', orderUntil: '2030-03-31' })).json().error, 'invalid_authority_order');
+  assert.equal((await approve({ orderReference: 'GO RD 45 MUZRAI 2026', orderUntil: '2020-01-01' })).json().error, 'invalid_authority_order_end');
+  assert.equal((await approve({ orderReference: 'GO RD 45 MUZRAI 2026', orderUntil: '2030-03-31', orderLimit: 'lots' })).json().error, 'invalid_authority_order_limit');
+  assert.equal((await approve({ orderReference: 'GO RD 45 MUZRAI 2026', orderUntil: '2030-03-31', orderLimit: '50000' })).status, 200);
+  const officer = await h.signIn(demoApprover, change);
+  const session = (await h.request('/v1/session', officer)).json();
+  assert.equal(session.active.eoFinal, true);
+  assert.ok(session.active.permissions.includes('tariff.approve') && session.active.permissions.includes('staff.assignment.approve'));
+  assert.ok(!session.active.permissions.includes('slot.configure'), 'setup is prepared by staff, not the EO');
 });

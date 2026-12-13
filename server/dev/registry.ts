@@ -58,7 +58,7 @@ export function memoryRegistry(evidence: EvidenceLog, fixtures: TempleRecord[] =
       const officer = appointment && candidate(change.proposed.nominee!, change.templeId, change.kind === 'administrator' ? 'appointed-administrator' : 'executive-officer');
       if (appointment && (!officer || temple?.[field])) return 'stale';
       await evidence.append(event);
-      if (officer) officer.assignments.push(officerAssignment(change, at));
+      if (officer) officer.assignments.push(officerAssignment({ ...change, decision }, at));
       changes.set(change.id, { ...current, status: 'approved', decision });
       if (change.kind === 'onboard') {
         const seq = (counters.get(change.stateScope) ?? 0) + 1;

@@ -1,4 +1,5 @@
 import { itmsIdentity, templeIdentifier } from './temple-profile.ts';
+import { orderFieldset } from './authority-order.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import { serviceKinds } from './registry.ts';
 import type { ModuleState, RegistryChange, TempleRecord, TicketingSettings } from './registry.ts';
@@ -44,9 +45,15 @@ function changeSection(change: RegistryChange, options: { decide?: boolean; with
   const before = change.before ? describeSettings(change.before.ticketing) : 'No registry record';
   const after = change.kind === 'administrator' ? 'Tariff administrator: ' + change.proposed.nominee + ' · approval authority up to ₹' + (change.proposed.approvalLimitMinor! / 100).toFixed(2) + ' · until ' + change.proposed.authorityEnds : change.kind === 'officer' ? 'Executive officer: ' + change.proposed.nominee : change.kind === 'onboard' ? `New temple "${change.proposed.name}" · ${describeSettings(change.proposed.ticketing)}` : describeSettings(change.proposed.ticketing);
   const decision = change.decision ? `<dt>${escapeHtml(outcomeLabel[change.decision.outcome])} by</dt><dd>${escapeHtml(change.decision.by)}</dd>` +
-    `<dt>Reason</dt><dd>${escapeHtml(change.decision.reason)}</dd>` + (change.decision.authorityReference ? `<dt>Authority</dt><dd>${escapeHtml(change.decision.authorityReference)}</dd>` : '') : '';
+    `<dt>Reason</dt><dd>${escapeHtml(change.decision.reason)}</dd>` + (change.decision.authorityReference ? `<dt>Authority</dt><dd>${escapeHtml(change.decision.authorityReference)}</dd>` : '') +
+    (change.kind === 'officer' && change.status === 'approved' ? `<dt>EO decision order</dt><dd data-eo-order>${change.decision.order ? escapeHtml(change.decision.order.reference + ' · until ' + change.decision.order.validUntil.slice(0, 10) +
+      (change.decision.order.maximumAmountMinor !== undefined ? ' · up to ₹' + (change.decision.order.maximumAmountMinor / 100).toLocaleString('en-IN') + ' per decision' : ' · no amount limit')) : 'None recorded: the EO cannot approve anything yet'}</dd>` : '') : '';
   const pending = change.status === 'pending';
-  const controls = (pending && options.decide ? form('changes/approve', hidden('change', change.id) + reasonField, 'Approve', 'approve') +
+  // An EO appointment carries the department's order for the EO's decisions; without one the EO can set up and hire but approves nothing.
+  const orderFields = change.kind === 'officer' ? orderFieldset('Department order for the EO\'s decisions',
+    'The EO becomes the temple\'s final approver: prices, policies, purchases, leases, refunds and adjustments, room blocks, ticket exceptions, staff roles and tender awards. ' +
+    'Enter the government order that gives this authority. Leave all three empty if there is no order yet: the EO can then set up and hire, but every approval waits until the order is recorded.') : '';
+  const controls = (pending && options.decide ? form('changes/approve', hidden('change', change.id) + orderFields + reasonField, 'Approve', 'approve') +
     form('changes/reject', hidden('change', change.id) + reasonField, 'Reject', 'reject') : '') +
     (pending && options.withdraw ? form('changes/withdraw', hidden('change', change.id) + reasonField, 'Withdraw', 'withdraw') : '');
   return `<section class="registry-change" data-change-status="${change.status}"><h3>${kindLabel[change.kind]} · ${outcomeLabel[change.status]}</h3><dl>` +

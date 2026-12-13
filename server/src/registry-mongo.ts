@@ -103,7 +103,7 @@ export async function mongoRegistry(db: Db, evidence: Evidence): Promise<Registr
             const updated = await temples.updateOne({ id: change.templeId, version: change.baseVersion, [field]: { $exists: false } },
               { $set: { [field]: personId, updatedAt: at, lastChangeId: change.id }, $inc: { version: 1 } }, { session });
             if (!updated.modifiedCount) throw new Abort('stale' as const);
-            const granted = await accounts.updateOne({ personId, enabled: true }, { $push: { assignments: officerAssignment(change, at) } }, { session });
+            const granted = await accounts.updateOne({ personId, enabled: true }, { $push: { assignments: officerAssignment({ ...change, decision }, at) } }, { session });
             if (!granted.modifiedCount) throw new Abort('stale' as const);
           } else {
             const filter = { id: change.templeId, version: change.baseVersion, ...(change.kind === 'activation' ? { 'ticketing.state': 'awaiting_approval' as const } : {}) };
