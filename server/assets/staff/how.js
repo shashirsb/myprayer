@@ -167,6 +167,78 @@ function control(label,fn) {
   b.addEventListener('click',fn);
   return b;
 }
+// Present the full template alongside the selected assignment. A role in the
+// directory is not evidence that a particular user may act on this record.
+function roleName(role) {
+  return role.split('-').map(word=>word==='hrice' ? 'HRICE' : word[0].toUpperCase()+word.slice(1)).join(' ');
+}
+
+function roleGuide(panel, data) {
+  const {steps, current, moduleRoles, ministry} = data;
+  function names(roles, highlight) {
+    const list=node('div',null,'guide-names');
+    for (const side of ['Temple','Ministry']) {
+      const group=roles.filter(r=>(ministry.includes(r)?'Ministry':'Temple')===side);
+      if (!group.length) continue;
+      const row=node('div');
+      row.append(node('b',side+' · '));
+      group.forEach((role,i)=>{
+        if (i) row.append(', ');
+        const mine=highlight && role===current;
+        row.append(node(mine?'mark':'span',roleName(role)+(mine?' (you)':'')));
+      });
+      list.append(row);
+    }
+    return list;
+  }
+  const title=node('div',null,'guide-role-title');
+  title.append(node('strong','Who can do what?'),node('span','Your role · '+roleName(current)));
+  const grid=node('div',null,'guide-actions');
+  for (const kind of ['Create','Modify','Review','Delete']) {
+    const actions=steps.filter(s=>s.kind===kind);
+    const box=node('div');
+    box.append(node('strong',kind==='Review'?'Review or approve':kind));
+    const roles=[...new Set(actions.flatMap(s=>s.roles))];
+    if (!actions.length) box.append(node('span',kind==='Delete'?'No delete action':'No separate action'));
+    else {
+      box.append(actions.some(s=>s.allRoles) ? node('span','All roles, subject to the conditions below') : names(roles,actions.some(s=>s.current)));
+      if (actions.some(s=>s.allRoles) || steps.some(s=>s.allRoles) && kind==='Modify')
+        box.append(node('p',actions[0].conditions.join('. ')+'.'));
+      if(kind==='Delete') box.append(node('p',actions[0].label+' only. '+actions[0].conditions.join('. ')+'.'));
+    }
+    grid.append(box);
+  }
+  const access=node('details'), byStep=node('details');
+  access.append(node('summary','Module access · '+moduleRoles.length+' roles'),names(moduleRoles,true),
+    node('p','These roles have a menu entry. Each role sees only its permitted screens.'));
+  byStep.append(node('summary','Roles for each step'));
+  for (const step of steps) {
+    const row=node('div',null,'guide-role-step');
+    row.append(node('strong',step.label),step.allRoles ? node('span','All roles') : names(step.roles,step.current));
+    if (step.conditions.length) row.append(node('p',step.conditions.join('. ')+'.'));
+    byStep.append(row);
+  }
+  const info=node('p','Roles cover different steps. Your assignment, location, record status and approval limits still apply. Cancelling or closing keeps the record.');
+  panel.replaceChildren(title,grid,access,byStep,info);
+}
+
+function loadRoles(panel, group, workflow, signal) {
+  panel.replaceChildren(node('p','Checking roles…'));
+  const scope=document.querySelector('meta[name="work-scope"]')?.content;
+  fetch('/v1/guide-roles?'+new URLSearchParams({group,workflow}),{
+    headers:{'x-work-scope':scope || ''},signal,cache:'no-store',
+  }).then(async response=>{
+    if (!response.ok) throw Error(String(response.status));
+    const data=await response.json();
+    if (!signal.aborted) roleGuide(panel,data);
+  }).catch(error=>{
+    if (signal.aborted) return;
+    const retry=control('Retry',()=>loadRoles(panel,group,workflow,signal));
+    panel.replaceChildren(node('p',error.message==='409'?'Your assignment changed. Refresh this page to check roles.':'Roles could not be loaded. Check your connection and try again.'));
+    if(error.message!=='409') panel.append(retry);
+  });
+}
+
 function openGuide(trigger, opener = trigger) {
   const group=trigger.closest('[data-nav-group]');
   const id=trigger.dataset.how;
@@ -198,15 +270,22 @@ function openGuide(trigger, opener = trigger) {
   picker.append(select);
   const head=node('div',null,'how-head');
   head.append(title,picker);
+  const permissions=node('section',null,'guide-roles');
+  permissions.setAttribute('aria-label','Workflow permissions');
+  let request;
+  dialog.addEventListener('close',()=>request?.abort(),{once:true});
   const trail=node('div',null,'how-trail');
   const cards=node('div',null,'how-cards');
   const details=node('div',null,'how-grid');
   const footer=node('div',null,'how-footer');
-  body.append(head,node('p','Select a picture to see the steps. Examples are for practice only. Your assignment determines which actions you can take.'),trail,cards,details,footer);
+  body.append(head,permissions,node('p','Select a picture to see the steps. Examples are for practice only. Your assignment determines which actions you can take.'),trail,cards,details,footer);
   dialog.append(top,body);
   document.body.append(dialog);
   dialog.addEventListener('close',()=>{dialog.remove();opener.focus({preventScroll:true});},{once:true});
   function render() {
+    request?.abort();
+    request=new AbortController();
+    loadRoles(permissions,id,select.value,request.signal);
     const court=select.value==='Court order';
     const steps=walkthrough(id,select.value,links,document.querySelector('main [data-order-contact]')?.textContent);
     // A Ministry view can describe temple work without pointing to a different

@@ -80,7 +80,8 @@ import { ritualsPolicy } from './rituals-policy.ts';
 import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
 import { governancePolicy } from './governance-policy.ts';
-import { assignmentWorkspace } from './roles.ts';
+import { assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder } from './roles.ts';
+import { describeRoles, type MenuRoles } from './guide-roles.ts';
 import { staffingPermissions } from './staffing.ts';
 import { governanceMinistryPage, governanceTemplePage, staffingTemplePage } from './governance-pages.ts';
 import { festivalPolicy } from './festival-policy.ts';
@@ -243,7 +244,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     return templeMenu(active, identity);
   }
   type Seat = NonNullable<Awaited<ReturnType<typeof access.profile>>['active']>;
-  async function templeMenu(active: Seat, identity?: Awaited<ReturnType<typeof access.workspaceIdentity>>) {
+  async function templeMenu(active: Seat, identity?: Awaited<ReturnType<typeof access.workspaceIdentity>>, templateOnly = false) {
     const groups = groupsOf(active);
     const has = (...permissions: string[]) => permissions.some(p => active.permissions.includes(p));
     const caps: TempleCaps = {
@@ -305,7 +306,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       // Institutional extensions (module 19; mirrors src/institutional.ts overview: readers of the temple's records).
       institutions: !!hospitality && has(...institutionalPolicy.permissions.read),
     };
-    const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
+    const record = registry && !templateOnly ? await registry.settings(active.institution).catch(() => null) : null;
     // Sidebar and suggestions only. Deep links and write checks use the original service permissions.
     // Case-bound evidence access does not imply access to an unscoped operational register.
     const operational = (...permissions: string[]) => permissions.some(p => p !== 'audit.read' && has(p));
@@ -354,6 +355,25 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       devotee: !!hospitality && active.permissions.some(p => ['catalogue.offering.review', 'registry.propose', 'registry.approve', 'oversight.state.read', 'oversight.jurisdiction.read'].includes(p)),
     };
     return { active, caps, nav: ministryNav(active, caps) };
+  }
+  // The same sidebar rules as the real workspace, evaluated once per server
+  // for full role templates. No accounts, sessions or temple data are cached.
+  let guideMenus: Promise<MenuRoles> | undefined;
+  async function menuRoles() {
+    const menus: MenuRoles = new Map();
+    for (const role of allRoles()) {
+      const workspace = assignmentWorkspace(role);
+      const seat = { role, workspace, permissions: [...roleTemplate(role)], id: '', institution: '',
+        jurisdiction: undefined, station: undefined, shift: undefined, caseId: undefined,
+        workOrderId: needsWorkOrder(role) ? 'assigned' : undefined };
+      const nav = workspace === 'ministry' ? ministryMenu(seat).nav
+        : templeNav((await templeMenu(seat, { contracted: role === 'works-contractor' }, true)).visible);
+      for (const id of new Set(['identity', ...nav.map(g => g.id)])) {
+        if (!menus.has(id)) menus.set(id, []);
+        menus.get(id)!.push(role);
+      }
+    }
+    return menus;
   }
   // Resolve shortcuts from eligible seats and their real menus. Do not read inactive queues.
   async function assignmentTasks(session: string, scope: unknown, query = '') {
@@ -547,6 +567,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       const session = readCookie(req, staffCookie);
       const attempt = readCookie(req, attemptCookie);
 
+      if (req.method === 'GET' && path === '/v1/guide-roles') {
+        const {active} = await access.profile(session);
+        if (!active || req.headers['x-work-scope'] !== workScope(session,active.id)) throw new AccessError(409,'assignment_changed');
+        const query = new URLSearchParams(req.url?.split('?')[1]);
+        const data = describeRoles(query.get('group') ?? '', query.get('workflow') ?? '', await (guideMenus ??= menuRoles()), active);
+        return data ? respond(res,200,data) : respond(res,404,{error:'guide_not_found'});
+      }
       if (req.method === 'GET' && path === '/v1/assignment-tasks') {
         const query = new URLSearchParams(req.url?.split('?')[1]).get('q') ?? '';
         return respond(res, 200, await assignmentTasks(session, req.headers['x-work-scope'], query));

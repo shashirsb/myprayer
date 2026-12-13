@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { karnatakaData } from './karnataka-data.ts';
+import { choices as guideChoices } from '../assets/staff/how.js';
 import { topics } from '../assets/staff/guides.js';
 import { demoRefusals } from './guard.ts';
 
@@ -15,6 +16,7 @@ const password = randomBytes(24).toString('hex');
 const { users, server } = await karnatakaData(new Date(), undefined, {origin,password});
 server.listen(port,'127.0.0.1');
 await once(server,'listening');
+const guides = new Map();
 const roles = new Set(), groups = new Set(), failures = [];
 let assignments = 0, links = 0, actions = 0, shortcuts = 0;
 const hrefs = html => [...new Set([...html.matchAll(/href="(\/[^"]+)"/g)]
@@ -87,6 +89,19 @@ try {
         if (path.endsWith('?desk=guides')) {
           for (const [,id] of sidebar.matchAll(/data-nav-group="([^"]+)"/g)) {
             groups.add(id);
+            for (const workflow of guideChoices(id,root==='/ministry',[])) {
+              const key = new URLSearchParams({group:id,workflow}).toString();
+              if (guides.has(key)) {
+                if (!guides.get(key).includes(a.role)) failures.push([a.id,id,workflow,'role missing from module']);
+                continue;
+              }
+              const result = await request('/v1/guide-roles?'+key, undefined, {'x-work-scope':scope});
+              const guide = JSON.parse(result.text);
+              if (result.code !== 200 || guide.current !== a.role || !guide.moduleRoles.includes(a.role) || !guide.steps.every(step=>step.roles.length)) {
+                failures.push([a.id,id,workflow,'incomplete role guide',result.code]);
+              }
+              guides.set(key,guide.moduleRoles ?? []);
+            }
             if (!topics[id] || !html.includes('data-open-guide="'+id+'"')) failures.push([a.id,id,'guide missing']);
           }
         }
@@ -123,7 +138,7 @@ try {
     }
     await request('/v1/sign-out',{});
   }
-  console.log({accounts:users.length,assignments,roles:roles.size,groups:groups.size,links,actions,shortcuts,offers,switches,failures:failures.length});
+  console.log({guides:guides.size,accounts:users.length,assignments,roles:roles.size,groups:groups.size,links,actions,shortcuts,offers,switches,failures:failures.length});
   assert.deepEqual(failures,[]);
 } finally {
   server.close();

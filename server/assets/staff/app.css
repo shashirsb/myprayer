@@ -1693,3 +1693,21 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
   .app .board-tabs{display:none}
   .app :is(.page-body,.drawer-body,.role-home) [role=tabpanel][hidden]{display:block!important}
 }
+
+/* Workflow role directory in How it works. */
+.how .guide-roles{margin:16px 0 10px;padding:14px 16px;border:1px solid #d6dfdb;border-radius:12px;background:#fafcfb;font-size:14px;line-height:1.5}
+.how .guide-role-title{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.how .guide-role-title strong{font-size:17px}
+.how .guide-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0}
+.how .guide-actions>div{background:#fff;border:1px solid #dfe6e2;border-radius:8px;padding:9px 12px;overflow-wrap:anywhere}
+.how .guide-actions strong{display:block;margin-bottom:3px}
+.how .guide-names b{font-weight:500;color:#52665d}
+.how .guide-names mark{color:#075d47;background:#d8f4e8;border-radius:4px;font-weight:650;padding:1px 3px}
+.how .guide-roles details{margin:0;padding:0;border:0;border-top:1px solid #dfe6e2}
+.how .guide-roles summary{cursor:pointer;padding:7px 0;font-weight:600}
+.how .guide-roles details[open]{padding-bottom:8px}
+.how .guide-role-step{display:grid;grid-template-columns:minmax(130px,28%) 1fr;gap:3px 12px;padding:7px 0}
+.how .guide-role-step p{grid-column:2}
+.how .guide-roles p{font-size:13px;margin:3px 0}
+@media(max-width:990px){.how .guide-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.how .guide-actions,.how .guide-role-step{grid-template-columns:1fr}.how .guide-role-step p{grid-column:1}.how .guide-roles{padding:10px}}

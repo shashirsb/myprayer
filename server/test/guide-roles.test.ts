@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { guideActions, relatedActions } from '../src/guide-actions.ts';
+import { describeRoles } from '../src/guide-roles.ts';
+import { allRoles, roleTemplate } from '../src/roles.ts';
+
+const load = (file: string) => import(new URL('../assets/staff/'+file+'.js',import.meta.url).href);
+const { workflowIndex } = await load('journeys');
+const { choices } = await load('how');
+const { topics } = await load('guides');
+
+test('every guide choice and every named stage has a role mapping backed by the catalogue', () => {
+  const permissions = new Set(allRoles().flatMap(roleTemplate));
+  for (const group of Object.keys(topics)) for (const ministry of [false,true]) {
+    for (const name of choices(group,ministry,[])) assert.ok(guideActions[name]?.length,name);
+  }
+  for (const [name,workflow] of workflowIndex) {
+    assert.deepEqual(guideActions[name]?.map(s=>s.label),workflow.stages,name);
+  }
+  for (const [name,steps] of [...Object.entries(guideActions),...Object.entries(relatedActions)]) for (const step of steps) {
+    assert.ok(step.anyOf.length,name);
+    for (const p of step.anyOf) assert.ok(p==='*' || permissions.has(p),name+' '+p);
+  }
+});
+
+const guide = (name:string,role:string,permissions=[...roleTemplate(role)]) =>
+  describeRoles('group', name,new Map([['group',[role]]]),{role,permissions})!;
+test('an EO can open governance without being the court order recorder',()=>{
+  const result=guide('Court order','executive-officer');
+  assert.deepEqual(result.moduleRoles,['executive-officer']);
+  assert.deepEqual(result.steps.map(s=>s.kind),['Create','Modify','Modify']);
+  for(const s of result.steps) {
+    assert.equal(s.current,false);
+    assert.deepEqual(s.roles,['department-secretariat']);
+    assert.ok(s.conditions.includes('Only for your assigned case'));
+  }
+  assert.equal(guide('Court order','department-secretariat').steps[0].current,true);
+  assert.equal(guide('Court order','department-secretariat',[]).steps[0].current,false);
+  assert.equal(guide('__proto__','cashier'),null);
+});
+test('cash handover separates float, cashier count and variance approval',()=>{
+  const {steps}=guide('Cash handover','cashier');
+  assert.deepEqual(steps.map(s=>s.current),[false,true,true,false,false,false]);
+  assert.deepEqual(steps[0].roles,['access-administrator','ticketing-supervisor']);
+  assert.deepEqual(steps[4].roles,['finance-approver']);
+});
+test('removing plan items differs from cancelling a booking',()=>{
+  assert.equal(guide('Booking cancellation','accommodation-worker').steps.some(s=>s.kind==='Delete'),false);
+  assert.equal(guide('Festival changes','module-supervisor').steps.find(s=>s.kind==='Delete')?.label,'Remove a plan item');
+});
