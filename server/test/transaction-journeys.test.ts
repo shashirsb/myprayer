@@ -73,3 +73,55 @@ test('the signed-in workspace serves the guide and separates temple assignments'
   assert.match((await h.request('/staff/journeys.js', cashier.a)).text, /export function guideWork/);
   assert.match((await h.request('/staff/workflows.js', cashier.a)).text, /export function registerWorkflows/);
 });
+
+test('recovery prioritises safe next steps over a generic retry', async () => {
+  const { resolutionSteps } = await import(new URL('../assets/staff/journeys.js', import.meta.url).href);
+  const plan = (status: number, code: string) => resolutionSteps(routeFor('booking-checkout'), status, code).join(' ');
+  assert.match(plan(409, 'rooms_not_ready'), /Housekeeping.*inspector.*Ready/);
+  assert.match(plan(409, 'stores_lot_qc_hold'), /storekeeper.*released stock/);
+  assert.match(plan(403, 'self_approval'), /another authorised reviewer/);
+  assert.match(plan(401, 'session_expired'), /Sign in again/);
+  assert.match(plan(409, 'hold_expired'), /payment status/);
+  assert.match(plan(503, 'unavailable'), /Do not submit again/);
+});
+
+test('cash guidance blocks only cash and preserves an in-flight submission', async () => {
+  const { syncCash } = await import(new URL('../assets/staff/journeys.js', import.meta.url).href);
+  let busy = false;
+  const submit = { disabled: false, hasAttribute: () => busy };
+  const panel = { hidden: true };
+  const tender = { value: '' };
+  const form = { elements: { namedItem: () => tender }, querySelector: (key: string) => key === '[data-cash-block]' ? panel : submit };
+  for (const value of ['cash', 'upi', 'cash', 'card']) {
+    tender.value = value;
+    assert.equal(syncCash(form), value === 'cash');
+    assert.equal(panel.hidden, value !== 'cash');
+    assert.equal(submit.disabled, value === 'cash');
+  }
+  busy = submit.disabled = true;
+  syncCash(form);
+  assert.equal(submit.disabled, true);
+});
+
+test('all workflows expose available steps without assuming the earlier steps happened',async()=>{
+  const {workflowIndex,liveStages}=await import(new URL('../assets/staff/journeys.js',import.meta.url).href);
+  for(const [name,workflow] of workflowIndex){
+    for(const [i,label] of workflow.stages.entries()){
+      const plan=liveStages(name,'',[i]);
+      assert.deepEqual(plan.filter((s:{available:boolean})=>s.available).map((s:{label:string})=>s.label),[label],name);
+      assert.ok(plan.every((s:{done:boolean;next:boolean})=>!s.done && !s.next),name);
+    }
+  }
+  for(const [name,state,count,next] of [
+    ['Counter setup','registered',1,'Register printer'],['Counter setup','unassigned',2,'Assign printer'],
+    ['Ticket sale','paid',2,'Print paid tickets'],['Ticket sale','check_jobs',2,undefined],
+    ['Cash handover','closed',4,undefined],['Stay','checked_in',2,'Check out'],
+    ['Hundi','awaiting_witness',2,'Witness'],['Repair','repaired',3,'Sign off'],
+    ['Tender','awarded',6,undefined],['Supplies','approved',2,'Delivery'],
+    ['Heritage custody','issued',4,'Return'],['Refund','rejected',2,undefined],
+  ]) {
+    const plan=liveStages(name,state);
+    assert.equal(plan.filter((s:{done:boolean})=>s.done).length,count,String(name));
+    assert.equal(plan.find((s:{next:boolean})=>s.next)?.label,next,String(name));
+  }
+});

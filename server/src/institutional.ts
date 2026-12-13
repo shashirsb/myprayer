@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Institutional Extensions (Module 19): the shared context of the six opt-in capabilities (kalyana mantapa and programmes, publications and
 // permitted media, religious education, goshala, scholarships, affiliated hospitals and charities), the public card workflow, the public page,
 // Ministry oversight and the background sweep. The capabilities themselves are in src/institutional-mantapa.ts, -content.ts, -education.ts,
@@ -337,7 +338,7 @@ export function makeInstitutional(ctx: Ctx) {
     async ministryView(session: string) {
       const op = await operation(session, 'institutional.oversight.read');
       const { scope, temples } = await ministryTemples(op);
-      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, ...(await figures(t, op.at)) })));
+      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, ...(await figures(t, op.at)) })));
       await store.record(event(op, 'allowed', undefined, op.actor.assignment!.institution, { stateScope: scope.stateScope, ...(scope.jurisdiction ? { scopeJurisdiction: scope.jurisdiction } : {}), temples: rows.length }));
       const a = op.actor.assignment!;
       return { scope, today: istDay(op.at), rows, capabilities: capabilityLabels.map(([id, label]) => ({ id, label })), pending: institutionalPending, personId: op.actor.personId,
@@ -350,7 +351,7 @@ export function makeInstitutional(ctx: Ctx) {
       if (!t) return refuse(op, 'permission_denied', 403, undefined, undefined, { scope: scope.stateScope + (scope.jurisdiction ? '|' + scope.jurisdiction : ''), refDigest: fingerprint({ templeId }).slice(0, 16) });
       const eff = await settingsOf(t);
       await store.record(event(op, 'allowed', { id: t.id, jurisdiction: t.jurisdiction }, t.id, {}));
-      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, today: istDay(op.at), sources: eff.sources, ...(await figures(t, op.at)) };
+      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, today: istDay(op.at), sources: eff.sources, ...(await figures(t, op.at)) };
     },
 
     // ---- Background sweep: automatic withdrawal of stale cards (source changed, event over, permission lapsed, review overdue) and erasure of personal data after retention. ----

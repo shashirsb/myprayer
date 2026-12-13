@@ -306,7 +306,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const query = q.trim().slice(0, 40);
       const digits = query.replace(/\D/g, '');
       const all = await store.find('bookings', { institution: temple.id }, 20000);
-      const found = query.includes('/') ? all.filter(b => b.number === query) : digits.length >= 4 && digits === query.replace(/[\s+-]/g, '') ? all.filter(b => b.guest.phone.endsWith(digits)) : [];
+      const found = query.includes('/') ? all.filter(b => b.number === query || b.number === temple.registryCode + '/' + query) : digits.length >= 4 && digits === query.replace(/[\s+-]/g, '') ? all.filter(b => b.guest.phone.endsWith(digits)) : [];
       await store.record(event(op, 'allowed', place, temple.id, { queryKind: query.includes('/') ? 'number' : 'phone_suffix', matches: found.length }));
       return { query, results: found.sort((a, b) => b.checkIn.localeCompare(a.checkIn)).slice(0, 50) };
     },

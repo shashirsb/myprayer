@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Temple asset register and maintenance (module 8, first slice): fixed assets with a permanent temple-scoped number, custody, independent
 // verification with evidence, fault reports, work orders assigned to temple staff or a contractor, repair with evidence and an independent
 // sign-off before the order closes:
@@ -581,7 +582,7 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
       const op = await operation(session, 'assets.oversight.read');
       const { scope, temples } = await ministryTemples(op);
       const today = istDay(op.at);
-      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, ...(await oversightOf(t, today)).summary })));
+      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, ...(await oversightOf(t, today)).summary })));
       await store.record(event(op, 'allowed', undefined, op.actor.assignment!.institution, { stateScope: scope.stateScope, ...(scope.jurisdiction ? { scopeJurisdiction: scope.jurisdiction } : {}), temples: rows.length }));
       return { scope, today, rows, pending: assetsPending };
     },
@@ -594,7 +595,7 @@ export function makeAssets(store: HospitalityStore, access: FundAccess, options:
       const today = istDay(op.at);
       const o = await oversightOf(t, today);
       await store.record(event(op, 'allowed', { id: t.id, jurisdiction: t.jurisdiction }, t.id, { assets: o.assets.length, openOrders: o.summary.openOrders, overdueOrders: o.summary.overdueOrders }));
-      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, today, summary: o.summary,
+      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, today, summary: o.summary,
         assets: o.states.sort((x, y) => x.a.seq - y.a.seq).map(({ a, state, dueOn }) => ({ number: a.number, name: a.name, category: a.category, location: a.location, condition: a.condition,
           status: a.status, custodyAssigned: !!a.custodian, verification: state, verificationDue: dueOn, lastVerified: a.verification.lastAt ?? null })),
         workOrders: o.orders.filter(w => w.status !== 'closed').sort((x, y) => x.dueBy.localeCompare(y.dueBy)).map(w => ({ number: w.number, assetNumber: w.assetNumber, assetName: w.assetName,

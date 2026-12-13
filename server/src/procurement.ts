@@ -607,6 +607,11 @@ export function makeProcurement(ctx: ProcurementCtx) {
         store.find('procQuotes', { institution }, 10000), store.find('procOrders', { institution }, 5000), store.find('procInvoices', { institution }, 10000), store.find('procJournal', { institution }, 50000),
         store.find('procOnboarding', { institution }, 1000), store.find('tenderVendors', { institution }, 2000), store.find('ingredients', { institution }, 1000), store.find('sanitationItems', { institution }, 1000),
         store.find('rateContracts', { institution }, 500)]);
+      const awarded = can(op, P.buyer, place)
+        ? (await store.find('tenders', { institution, status: 'awarded' }, 2000))
+          .filter(t => t.award?.status === 'approved')
+          .map(t => ({ id: t.id, title: t.title, number: t.number, items: t.items.map(({ code, description, unit }) => ({ code, description, unit })) }))
+        : [];
       const eff = await settingsOf(temple);
       await store.record(event(op, 'allowed', place, temple.id, { indents: indents.length, orders: orders.length, invoices: invoices.length }));
       const desc = <T extends { seq: number }>(l: T[]) => l.sort((a, b) => b.seq - a.seq);
@@ -614,7 +619,7 @@ export function makeProcurement(ctx: ProcurementCtx) {
       return { temple, today: istDay(op.at), personId: op.actor.personId, settings: eff.settings, sources: eff.sources, policy: eff.policy, pending: procurementPending,
         moduleState: (await moduleOf(temple.id, 'procurement')).state, budgets: desc(budgets), indents: desc(indents), quotes: desc(quotes), orders: desc(orders), invoices: desc(invoices),
         journal: journal.sort((a, b) => b.postedAt.localeCompare(a.postedAt)), journalBalanced: debit === credit, onboarding: desc(onboarding),
-        vendors: vendors.filter(v => v.status === 'verified'), ingredients: ingredients.filter(i => i.status === 'active'), consumables: items.filter(i => i.status === 'active'), rateContracts,
+        vendors: vendors.filter(v => v.status === 'verified'), ingredients: ingredients.filter(i => i.status === 'active'), consumables: items.filter(i => i.status === 'active'), rateContracts, awarded,
         exceptions: { invoiceExceptions: invoices.filter(i => i.status === 'exception').length, payoutFailed: invoices.filter(i => i.status === 'payout_failed').length, ordersAwaiting: orders.filter(o => o.status === 'pending').length },
         can: { budget: can(op, P.invoiceRecord, place), approve: can(op, P.approve, place, readAs(op)), raise: can(op, P.raise, place), buyer: can(op, P.buyer, place), receive: can(op, P.receive, place),
           invoice: can(op, P.invoiceRecord, place), pay: can(op, P.invoiceApprove, place, readAs(op)), release: can(op, P.release, place) } };

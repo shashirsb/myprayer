@@ -418,8 +418,20 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const credential = { accountId: account.id, login: demoLogin, passwordHash, demoOtpPhone: demoPhone };
   const approverCredential = { accountId: approver.id, login: demoApprover, passwordHash };
   const otps = new Map<string, { id: string; accountId: string; digest: string; expiresAt: Date }>(); const limits = new Map<string, number>();
+  let directory: TempleSummary[] | undefined;
+  // A development snapshot can replace the stock demo roster before this server listens.
+  function useDirectory(people: Account[], places: TempleSummary[]) {
+    if (server.listening || sessions.size || directory) throw Error('Demo has already started');
+    directory = places;
+    accounts.clear();
+    for (const user of people) accounts.set(user.id,user);
+  }
   const credentials: CredentialStore = {
     async find(field, value) {
+      if (directory) {
+        const a = accounts.get(value);
+        return field === 'login' && a?.synthetic && a.staffLogin === value ? { accountId:a.id,login:value,passwordHash } : null;
+      }
       if (field === 'login' && value === demoApprover) return approverCredential;
       if (field === 'login' && [demoInstitutionSupervisor, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoSecondHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoFestivalControl, demoMarshal, demoSecondMarshal, demoVolunteer, demoSecondVolunteer, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins, ...amenityLogins, ...tenderLogins].includes(value)) return { accountId: value, login: value, passwordHash };
       return (field === 'login' ? credential.login : credential.demoOtpPhone) === value ? credential : null;
@@ -429,7 +441,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     async consume(id, digest, now) { const otp = otps.get(id); if (!otp || otp.digest !== digest || otp.expiresAt <= now) return null; otps.delete(id); return otp; },
   };
   const oversight: OversightStore = {
-    async list(assignment) { const filter = oversightFilter(assignment); if (!filter) return []; return (syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples).filter(t => Object.entries(filter).every(([k, v]) => t[k as keyof TempleSummary] === v)); },
+    async list(assignment) { const filter = oversightFilter(assignment); if (!filter) return []; return (directory ?? (syntheticRoster(env) ? buildRoster().temples as TempleSummary[] : demoTemples)).filter(t => Object.entries(filter).every(([k, v]) => t[k as keyof TempleSummary] === v)); },
   };
   // Controlled fixture: accepts a well-formed pair of camera JPEGs. It exists only in this launcher. Opt-in alternative for browser checks of
   // the verified and denied paths with a synthetic camera: MYPRAYER_DEMO_CAMERA=synthetic-content judges the frames' content (dev/fund-demo.ts).
@@ -452,17 +464,17 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const slotStore = memorySlots(evidence, registryStore.serial, { writable: moduleOpen, active: moduleActive,
     published: id => offeringStore.definitionsById.get(id)?.status === 'published' });
   const holdSeconds = env.MYPRAYER_HOLD_SECONDS ? Number(env.MYPRAYER_HOLD_SECONDS) : undefined;
-  const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { clock, holdSeconds });
+  const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers, evidence);
+  const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { devices, clock, holdSeconds });
   // Synthetic payment only: a local simulator with per-process secrets. No real payment provider is reachable from the demo.
   const bookingSecrets = { qrSecret: randomBytes(32).toString('hex'), paymentSecret: randomBytes(32).toString('hex') };
   const bookingStore = memoryBookings(evidence, registryStore.serial, { holds: slotStore.holdsById, slots: slotStore.slotsById, temples: registryStore.temples,
     published: id => offeringStore.definitionsById.get(id)?.status === 'published', clock });
   // M11-01: the seva counter records SMS consent through the hospitality devotee-notice service (built below; called only at order time).
-  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { clock, ...bookingSecrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
+  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { devices, clock, ...bookingSecrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
     tills: { cashTill: (institution, counter, personId, at) => hospitality.tills.cashTill(institution, counter, personId, at) } });
   const printStore = memoryPrinting(evidence, registryStore.serial, { receipts: bookingStore.receiptsById, clock });
   // Synthetic counters and printers (counter 01 and 02 with a printer each, 03 without) and the local test printer: no device is reached.
-  const devices = memoryDevices(deviceFixture.counters, deviceFixture.printers, evidence);
   const testPrinter = localTestPrinter({ spool: env.MYPRAYER_TEST_PRINTER_SPOOL });
   // ESC/POS printers are reached through enrolled print agents (the reference agent and the thermal printer simulator, locally).
   const printAgentStore = memoryPrintAgents(evidence);
@@ -509,7 +521,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const staffAt = async (institution: string) => [...accounts.values()].flatMap(a => a.assignments
     .filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > clock()))
     .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
-  const deviceAdmin = makeDeviceAdmin(devices, access, { clock, staffAt });
+  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, clock, staffAt });
   // Outbox forwarder over the local mart (same contract as ClickHouse). Not started automatically: the demo drives delivery explicitly
   // (lineage walkthrough); set MYPRAYER_DEMO_FORWARDER=on to run it on a schedule. Its status is served to loopback callers.
   const forwarderState = memoryForwarderState();
@@ -685,7 +697,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       { operator: demoRegistryOperator, approver: demoRegistryApprover, requester: demoPerson, decider: demoApprover, keeper: demoAssetCustodian });
   }
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds, hospitality);
-  return { grievanceSeed, ritualDelivery, smsProvider, payoutProvider, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, guestDocObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
+  return { useDirectory, grievanceSeed, ritualDelivery, smsProvider, payoutProvider, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, guestDocObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

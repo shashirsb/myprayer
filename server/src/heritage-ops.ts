@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Jewellery & Heritage (Module 15), part 2: periodic inventory and condition inspections (JH-5), discrepancy follow-up (JH-6), insurance cover and
 // renewal with a simulated insurer (JH-7), loss, theft and damage incidents (JH-8), the daily sweep, the register and detail views, and the
 // jurisdiction-scoped read-only Ministry view (JH-9). Shares the context, gates, numbering and evidence of src/heritage.ts.
@@ -683,7 +684,10 @@ export function makeHeritageOps(ctx: HeritageContext) {
       const coverages = kind === 'incident' ? await store.find('heritageCoverages', { institution: d.institution }, 5000) : [];
       const events = priest ? null : await lineageEvents(d.institution, new Set([d.id]));
       await store.record(event(op, 'allowed', place, d.id, { kind }, 'heritage.' + kind + '.read'));
-      return { kind, doc: d as never, item, temple, personId: me, settings: eff.settings, events, today: istDay(op.at), coverages: coverages.filter(c => ['bound', 'renewed'].includes(c.status) && item && c.items.includes(item.id)),
+      const reports = kind === 'discrepancy' && d.valuableId && can(op, P.custody, place)
+        ? (await store.find('heritageIncidents', { institution: d.institution, valuableId: d.valuableId }, 500))
+          .map(i => ({ id: i.id, number: i.number, kind: i.kind, status: i.status })) : [];
+      return { reports, kind, doc: d as never, item, temple, personId: me, settings: eff.settings, events, today: istDay(op.at), coverages: coverages.filter(c => ['bound', 'renewed'].includes(c.status) && item && c.items.includes(item.id)),
         can: {
           custody: can(op, P.custody, place), authorise: can(op, P.authorise, place, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }), approve: can(op, P.approve, place, { initiatorPersonId: 'read-only:' + me, amountMinor: 0 }),
           insure: can(op, P.insure, place), recipient: can(op, P.recipient, place), inspect: P.inspect.some(p => can(op, p, place)),
@@ -726,7 +730,7 @@ export function makeHeritageOps(ctx: HeritageContext) {
       const op = await operation(session, 'heritage.oversight.read');
       const { scope, temples } = await ministryTemples(op);
       const today = istDay(op.at);
-      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, module: await moduleState(t.id), ...(await oversightOf(t, today)).summary })));
+      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, module: await moduleState(t.id), ...(await oversightOf(t, today)).summary })));
       await store.record(event(op, 'allowed', undefined, op.actor.assignment!.institution, { stateScope: scope.stateScope, ...(scope.jurisdiction ? { scopeJurisdiction: scope.jurisdiction } : {}), temples: rows.length }));
       return { scope, today, rows, canPropose: grantedPermissions(op.actor.assignment!).includes('registry.propose'), canDecide: grantedPermissions(op.actor.assignment!).includes('registry.approve'), personId: op.actor.personId,
         pendingChanges: (await hosp.find('changes', { module: 'heritage', status: 'pending' }, 500)).filter(c => rows.some(r => r.temple.id === c.templeId)) };
@@ -740,7 +744,7 @@ export function makeHeritageOps(ctx: HeritageContext) {
       const o = await oversightOf(t, today);
       const s = o.settings;
       await store.record(event(op, 'allowed', { id: t.id, jurisdiction: t.jurisdiction }, t.id, { items: o.summary.items, openDiscrepancies: o.summary.discrepanciesOpen, openIncidents: o.summary.incidentsOpen }));
-      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, today, summary: o.summary, shows: { values: s.ministryShowsValues, descriptions: s.ministryShowsDescriptions },
+      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, today, summary: o.summary, shows: { values: s.ministryShowsValues, descriptions: s.ministryShowsDescriptions },
         items: o.items.map(v => ({ registerNumber: v.registerNumber ?? v.id, kind: v.heritage?.kind ?? v.category, status: v.status, condition: v.condition ?? null, ...(s.ministryShowsValues ? { valueMinor: valueOf(v) } : {}), ...(s.ministryShowsDescriptions ? { description: v.description } : {}),
           inspectionDue: o.inspectionDue.has(v.id), insurance: o.cover.get(v.id) ?? 'not_required' })),
         discrepancies: o.discrepancies.filter(d => d.status !== 'closed').map(d => ({ number: d.number, registerNumber: d.registerNumber, kind: d.kind, status: d.status, escalation: d.escalation ?? null, dueDay: d.dueDay })),

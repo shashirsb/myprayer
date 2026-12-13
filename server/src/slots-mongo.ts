@@ -3,7 +3,7 @@ import type { ClientSession, Db } from 'mongodb';
 import type { mongoEvidence } from './evidence-mongo.ts';
 import { writableStates } from './registry.ts';
 import { transactionRunner } from './registry-mongo.ts';
-import { startInstant } from './slots.ts';
+import { startInstant, slotEnd } from './slots.ts';
 import type { Hold, HoldResult, Slot, SlotStore } from './slots.ts';
 
 class Stop<T> extends Error { result: T; constructor(result: T) { super('stop'); this.result = result; } }
@@ -16,6 +16,7 @@ export async function mongoSlots(db: Db, evidence: Awaited<ReturnType<typeof mon
   const registry = db.collection('temple_registry');
   const definitions = db.collection('ticketing_definitions');
   await Promise.all([
+    slots.createIndex({ status: 1, endsAt: 1 }),
     slots.createIndex({ id: 1 }, { unique: true }),
     slots.createIndex({ institution: 1, itemId: 1, date: 1, start: 1 }, { unique: true, name: 'one_slot_per_item_start' }),
     holds.createIndex({ id: 1 }, { unique: true }),
@@ -26,6 +27,10 @@ export async function mongoSlots(db: Db, evidence: Awaited<ReturnType<typeof mon
   // Slots written before start instants were stored: add `startsAt` (idempotent).
   for (const slot of await slots.find({ startsAt: { $exists: false } }, { projection: { _id: 0, id: 1, date: 1, start: 1 } }).toArray()) {
     await slots.updateOne({ id: slot.id, startsAt: { $exists: false } }, { $set: { startsAt: startInstant(slot.date, slot.start).toISOString() } });
+  }
+  // Existing Lotus slots predate the end-time index.
+  for await (const slot of slots.find({ endsAt: { $exists: false } }, { projection: { id: 1, date: 1, end: 1 } })) {
+    await slots.updateOne({ id: slot.id, endsAt: { $exists: false } }, { $set: { endsAt: slotEnd(slot) } });
   }
   const transaction = transactionRunner(db);
   const run = async <T>(body: (session: ClientSession) => Promise<T>): Promise<T> => {
@@ -40,6 +45,14 @@ export async function mongoSlots(db: Db, evidence: Awaited<ReturnType<typeof mon
   };
 
   return {
+    endedSlots: (now, limit) => slots.find({ status: 'open', endsAt: { $lte: now } }, hidden).sort({ endsAt: 1 }).limit(limit).toArray(),
+    closeEnded: (slot, now, event) => run(async session => {
+      const result = await slots.updateOne({ id: slot.id, institution: slot.institution, status: 'open', endsAt: { $lte: now } },
+        { $set: { status: 'closed', updatedAt: now }, $inc: { version: 1 } }, { session });
+      if (!result.modifiedCount) return false;
+      await evidence.append(event, session);
+      return true;
+    }),
     slots: (institution, itemId) => slots.find({ institution, ...(itemId ? { itemId } : {}) }, hidden).sort({ date: 1, start: 1 }).limit(500).toArray(),
     slot: id => slots.findOne({ id }, hidden),
     hold: id => holds.findOne({ id }, hidden),
@@ -76,7 +89,7 @@ export async function mongoSlots(db: Db, evidence: Awaited<ReturnType<typeof mon
       });
     },
 
-    async createHold(hold, event, clock, definitionId): Promise<HoldResult> {
+    async createHold(hold, event, clock, definitionId, channel): Promise<HoldResult> {
       try {
         return await run(async (session): Promise<HoldResult> => {
           const earlier = await holds.findOne({ institution: hold.institution, requestKey: hold.requestKey }, { session, projection: { _id: 0 } });
@@ -88,16 +101,17 @@ export async function mongoSlots(db: Db, evidence: Awaited<ReturnType<typeof mon
             const published = await definitions.updateOne({ id: definitionId, status: 'published' }, { $inc: { holdFence: 1 } }, { session });
             if (!published.matchedCount) throw new Stop<HoldResult>({ result: 'definition_closed' });
           }
-          // Fresh clock, read inside the transaction after any wait (and again on every retry): the slot must not have started.
+          // Fresh clock, read inside the transaction after any wait (and again on every retry): apply the correct channel cutoff.
           const now = clock().toISOString();
           // Capacity is enforced by the database: the increment applies only while held + quantity <= capacity on an open slot
-          // that has not started.
+          // before the end for cashiers, before the start for public bookings.
+          const cutoff = channel === 'counter' ? 'endsAt' : 'startsAt';
           const taken = await slots.updateOne(
-            { id: hold.slotId, institution: hold.institution, status: 'open', startsAt: { $gt: now }, $expr: { $lte: [{ $add: ['$held', { $ifNull: ['$booked', 0] }, hold.quantity] }, '$capacity'] } },
+            { id: hold.slotId, institution: hold.institution, status: 'open', [cutoff]: { $gt: now }, $expr: { $lte: [{ $add: ['$held', { $ifNull: ['$booked', 0] }, hold.quantity] }, '$capacity'] } },
             { $inc: { held: hold.quantity } }, { session });
           if (!taken.modifiedCount) {
             const current = await slots.findOne({ id: hold.slotId }, { session });
-            throw new Stop<HoldResult>({ result: current?.status !== 'open' ? 'slot_closed' : (current.startsAt ?? '') <= now ? 'slot_started' : 'sold_out' });
+            throw new Stop<HoldResult>({ result: current?.status !== 'open' ? 'slot_closed' : (current[cutoff] ?? '') <= now ? (channel === 'counter' ? 'slot_ended' : 'slot_started') : 'sold_out' });
           }
           await evidence.append(event, session);
           await holds.insertOne({ ...hold }, { session, forceServerObjectId: true });

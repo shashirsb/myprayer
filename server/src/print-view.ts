@@ -15,7 +15,7 @@ const form = (action: string, name: string, fields: string, label: string) =>
 
 type Printing = {
   originalsPrinted: number; tickets: Ticket[]; batches: PrintBatch[]; reprints: ReprintRequest[]; jobs: PrintJob[]; counter: Counter | null; printers: Printer[];
-  stepUp: { fresh: boolean; verifiedAt?: string; freshUntil?: string }; testPrinter: boolean; can: { print: boolean; request: boolean };
+  stepUp: { enrollmentRequired?: boolean; localCashier?: boolean; fresh: boolean; verifiedAt?: string; freshUntil?: string }; testPrinter: boolean; can: { print: boolean; request: boolean };
   image?: { required: boolean; current: ReceiptImage | null; locked: boolean };
 };
 
@@ -55,36 +55,60 @@ const printerChoice = (printers: Printer[], selected?: string) => printers.lengt
 
 // Counter: print originals on the counter's own printer after a fresh face check, follow each print job, retry a job that failed before
 // any paper was produced, print approved duplicates, and request a reprint for an issued ticket.
-export function printingSection(receipt: Receipt, printing: Printing, requestKey: string) {
+export function printingSection(receipt: Receipt, printing: Printing, requestKey: string, station?: string, contacts: string[] = []) {
   const remaining = receipt.quantity - printing.originalsPrinted;
   const status = `<p data-originals-printed="${printing.originalsPrinted}" data-originals-quantity="${receipt.quantity}">Originals printed: ${printing.originalsPrinted} of ${receipt.quantity}` +
     (remaining > 0 ? ` · ${remaining} left to print` : ' · all originals issued; a replacement needs an approved reprint') + '</p>';
-  const ready = printing.can.print && !!printing.counter && printing.printers.length > 0;
-  const place = !printing.counter ? '<p data-print-blocked="counter">This assignment has no counter at this temple, so it cannot print.</p>'
+  const configured = printing.can.print && printing.counter?.status === 'active' && printing.printers.length > 0;
+  const ready = configured && !printing.stepUp.enrollmentRequired;
+  const simulated = configured && printing.testPrinter && printing.printers.some(p=>p.adapter==='local-test');
+  const sample = simulated && remaining > 0 && receipt.status!=='refunded' ?
+    '<details class="sample-ticket" data-sample-ticket><summary>Preview sample ticket · no camera or printer needed</summary>' +
+    '<p>This preview does not send a print job or use a paid ticket.</p>' +
+    '<div><strong>SAMPLE · NOT VALID FOR ENTRY</strong>' +
+    `<p>${escapeHtml(receipt.templeName)}</p><b>${escapeHtml(receipt.offeringName)}</b>` +
+    `<p>${escapeHtml(receipt.slot.date)} · ${escapeHtml(receipt.slot.start)}–${escapeHtml(receipt.slot.end)} IST</p>` +
+    `<p>1 person · ${money(receipt.unitAmountMinor)}</p><small>No admission code issued</small></div></details>` : '';
+  const enroll = configured && printing.stepUp.enrollmentRequired && (remaining>0 || printing.reprints.some(r=>r.status==='approved' && !r.dispatched) || printing.jobs.some(j=>j.status==='failed_no_paper')) ?
+    '<section class="approval-next" data-print-blocked="enrollment"><b>Photo enrollment needed before printing</b>' +
+    '<p>Payment is recorded. Do not collect it again. A cashier photo is required for the identity check, even with a test printer.</p>' +
+    (simulated && printing.stepUp.localCashier ?
+      '<p>For this local test account, run <code>zsh ~/Documents/ChatGPT/myprayer/vajra-ux/server/dev/enroll-nanjungudu.command</code> in Terminal on the test Mac. Choose your own photo.</p>' :
+      '<p>Ask the Photo Enrollment Operator to register your staff photo.</p>') +
+    '<p>Sign in again as Cashier. Reopen this receipt, select Verify face to print and follow the camera instructions. Then select Print tickets once.</p></section>' : '';
+  const role = (name:string,i:number) => '<strong>'+name+'</strong>'+(contacts[i] ? ' <small>'+escapeHtml(contacts[i])+'</small>' : '');
+  const help = !remaining || !printing.can.print || printing.printers.length || !station ? '' :
+    '<div class="approval-next"><b>Payment received. Keep this receipt and do not charge again.</b>' +
+    '<p>An open till lets you take cash. Printing also needs a registered counter and an active printer.</p>' +
+    (!printing.counter || printing.counter.status==='active' ? '<p>'+role('Device Support',0)+' · Services › Devices › Register. Check counter <b>'+escapeHtml(station)+'</b> and its printer. Register only missing devices.</p>' : '') +
+    '<p>'+role('Ticketing Supervisor',1)+' · Services › Devices. Check that the counter and printer are enabled and select Assign printer if needed.</p>' +
+    '<p>Cashier · Refresh this receipt, complete any required checks and select Print tickets once.</p></div>';
+  const place = !printing.counter ? '<p data-print-blocked="counter">'+(station ? 'Counter '+escapeHtml(station)+' is missing from the temple device register.' : 'No counter on this assignment. Check My assignment or ask the access administrator to assign a station.')+'</p>'
     : printing.counter.status !== 'active' ? `<p data-print-blocked="counter-disabled">${escapeHtml(printing.counter.name)} is disabled. Printing is not possible until a ticketing supervisor re-enables it.</p>`
     : !printing.printers.length ? `<p data-print-blocked="printer">No active printer is assigned to ${escapeHtml(printing.counter.name)}.</p>`
     : `<p data-counter="${escapeHtml(printing.counter.id)}">Counter: <strong>${escapeHtml(printing.counter.name)}</strong></p>`;
   const purpose = printing.counter ? 'print:' + printing.counter.id : '';
   const stepUp = ready ? `<div class="step-up" data-step-up data-purpose="${escapeHtml(purpose)}" data-step-up-state="${printing.stepUp.fresh ? 'fresh' : 'required'}">` +
     (printing.stepUp.fresh ? `<p>Face verified at ${escapeHtml(ist(printing.stepUp.verifiedAt!))}; valid for printing until ${escapeHtml(ist(printing.stepUp.freshUntil!))}.</p>`
-      : `<p>A fresh face and liveness check at this counter is required before printing${printing.stepUp.verifiedAt ? ` (the last one, at ${escapeHtml(ist(printing.stepUp.verifiedAt))}, has expired)` : ''}.</p>`) +
+      : `<p>Select Verify face to print to open the camera. Complete the identity check before printing${printing.stepUp.verifiedAt ? ` (the last one, at ${escapeHtml(ist(printing.stepUp.verifiedAt))}, has expired)` : ''}.</p>`) +
     `<button type="button" data-step-up-start>${printing.stepUp.fresh ? 'Verify face again' : 'Verify face to print'}</button>` +
     `<div data-step-up-panel hidden><video data-step-up-preview playsinline muted aria-label="Live camera preview"></video><p data-step-up-instruction aria-live="polite"></p>` +
     `<button type="button" data-step-up-capture>Start camera</button></div><p role="alert" data-step-up-error></p></div>` : '';
   const imageMissing = !!printing.image?.required && !printing.image.current && remaining > 0;
+  const verified = ready && printing.stepUp.fresh;
   const print = ready && remaining > 0 && imageMissing
     ? `<p class="notice" data-print-blocked="image">Attach the receipt photo above before printing tickets.</p><button type="button" disabled>Print tickets</button>`
-    : ready && remaining > 0
+    : verified && remaining > 0
     ? `<form data-drawer-form data-form="ticket-print" action="/v1/ticketing/prints" method="post">${hidden('receipt', receipt.id)}${hidden('requestKey', requestKey)}` +
       `<label>Number of tickets to print <input type="number" name="count" min="1" max="${remaining}" value="${remaining}" required></label>${printerChoice(printing.printers)}` +
       `<button type="submit">Print tickets</button><p role="alert" data-form-error></p></form>` : '';
-  const duplicates = ready ? printing.reprints.filter(r => r.status === 'approved' && !r.dispatched).map(r =>
+  const duplicates = verified ? printing.reprints.filter(r => r.status === 'approved' && !r.dispatched).map(r =>
     form('/v1/ticketing/reprints/print', 'reprint-print', hidden('request', r.id) + `<p>Approved duplicate of ${escapeHtml(r.ticketNumber)} (copy ${r.toCopy}).</p>` + printerChoice(printing.printers),
       'Print approved duplicate')).join('') : '';
   const jobs = printing.jobs.slice().reverse().map(j => `<li data-print-job="${escapeHtml(j.id)}" data-print-job-kind="${j.kind}" data-print-job-status="${j.status}">` +
     `<strong>${j.kind === 'original' ? 'Originals' : 'Duplicate'}</strong> · ${j.numbers.map(escapeHtml).join(', ')}${j.kind === 'reprint' ? ` (copy ${j.copies[0]})` : ''} · ` +
     `${escapeHtml(jobLabels[j.status])}${j.lastError && j.status !== 'printed' ? ` (${escapeHtml(j.lastError)})` : ''} · attempt ${j.attempts.filter(a => a.phase === 'sent').length}` +
-    (j.status === 'failed_no_paper' && ready ? form('/v1/ticketing/print-jobs/retry', 'print-retry', hidden('job', j.id) + printerChoice(printing.printers, j.printerId), 'Retry print (same tickets and QRs)') : '') +
+    (j.status === 'failed_no_paper' && verified ? form('/v1/ticketing/print-jobs/retry', 'print-retry', hidden('job', j.id) + printerChoice(printing.printers, j.printerId), 'Retry print (same tickets and QRs)') : '') +
     (j.status === 'uncertain' ? '<p>Do not retry: paper may exist. Replace a missing ticket through a reprint request.</p>' : '') +
     (j.status === 'printed' && printing.testPrinter ? ` · <a href="/v1/dev/test-printer/jobs/${escapeHtml(j.id)}" target="_blank" rel="noopener" data-test-printer-output>Test printer output</a>` : '') + '</li>').join('');
   const pendingFor = (t: Ticket) => printing.reprints.find(r => r.ticketId === t.id && r.status === 'pending');
@@ -100,7 +124,7 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
   const originals = printing.jobs.filter(j => j.kind === 'original');
   const completed = remaining === 0 && originals.length > 0 && originals.every(j => j.status === 'printed');
   const result = completed ? '<p class="note" data-sale-complete><strong>All original tickets printed.</strong> <a href="/temple/counter">Start another sale</a></p>' : '';
-  return result + photo + `<section class="printing" data-printing><h3>Ticket printing</h3>${status}${place}${stepUp}${print}${duplicates}` +
+  return result + photo + `<section class="printing" data-printing><h3>Ticket printing</h3>${status}${place}${help}${sample}${enroll}${stepUp}${print}${duplicates}` +
     (jobs ? `<h4>Print jobs</h4><ul class="print-jobs">${jobs}</ul>` : '') +
     (rows ? `<h4>Issued tickets</h4><div class="table-wrap"><table class="tickets"><caption class="sr-only">Issued tickets</caption><thead><tr><th scope="col">Ticket number</th><th scope="col">Position</th><th scope="col">Copy</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : '') + '</section>';
 }

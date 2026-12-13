@@ -1,10 +1,12 @@
-import { registerWorkflows } from './workflows.js';
+import { registerWorkflows, handoffFor } from './workflows.js';
 
 // Typical paths describe the work, not a record's history. Only a form the server
 // offered for this assignment can be selected. No action is performed here.
 const routes = new Map();
+export const workflowIndex = new Map();
 function path(name, hint, ...parts) {
   const stages = parts.map(([label]) => label);
+  workflowIndex.set(name, { name, stages, hint });
   parts.forEach(([label, keys], index) => {
     if (!keys) return;
     const route = { name, stages, index, label, hint };
@@ -21,8 +23,8 @@ path('Access review', 'Compare the current assignment with the duties the worker
 path('Registry change', 'Check the temple and proposed values. The proposer cannot make the independent decision.', ['Propose','/v1/registry/changes /v1/registry/changes/withdraw'], ['Decision','/v1/registry/changes/approve /v1/registry/changes/reject']);
 path('Department rules', 'Match the rule, effective date and authority reference to the issued order.', ['Proposal','rule-propose fv-rule-propose'], ['Review','rule-review fv-rule-review'], ['Decision','rule-decide fv-rule-decide']);
 path('Temple policy', 'Compare the current policy with the proposed version and its effective date.', ['Propose','policy-propose-refund policy-propose-exception policy-propose-till'], ['Decision','policy-approve policy-reject']);
-path('Counter setup', 'Check the station and printer identifiers. Test the assigned printer before issuing tickets.', ['Register counter','counter-register'], ['Register printer','printer-register'], ['Assign printer','printer-assign']);
-path('Offering', 'Check the offering, effective price and approvals before opening slots.', ['Item','/v1/ticketing/items'], ['Price','/v1/ticketing/tariffs'], ['Rate review','/v1/ticketing/tariffs/approve'], ['Time slots','/v1/ticketing/slots']);
+path('Counter setup', 'Check the station and printer identifiers. Test the assigned printer before issuing tickets.', ['Register counter','counter-register'], ['Register printer','printer-register'], ['Assign printer','printer-assign'], ['Assign tickets','counter-offerings']);
+path('Offering', 'Check the offering, effective price and approvals before opening slots.', ['Item','/v1/ticketing/items'], ['Price','/v1/ticketing/tariffs'], ['Rate review','/v1/ticketing/tariffs/approve'], ['Submit offering','/v1/catalogue/offerings/submit'], ['Ministry decision','/v1/catalogue/offerings/review'], ['Time slots','/v1/ticketing/slots']);
 path('Cash handover', 'Count the cash at your assigned counter. Record any difference before the handover is accepted.', ['Issue or cancel float','till-issue till-cancel'], ['Count','till-accept'], ['Close shift','till-close'], ['Receive','till-receive'], ['Variance review if needed','till-decide']);
 path('Reprint', 'Find the paid receipt and check the last print result. A reprint replaces the original ticket code.', ['Request','reprint-request slip-reprint-request'], ['Decision','reprint-approve reprint-reject slip-reprint-approve slip-reprint-reject'], ['Print if approved','reprint-print slip-reprint-print']);
 path('Refund', 'Match the payment and refund amount. Check the last provider response before retrying.', ['Request','refund-request'], ['Decision','refund-approve refund-reject'], ['Payment if approved','refund-retry refund-pay amenity-refund-pay']);
@@ -72,6 +74,7 @@ path('Service closure', 'Check affected slots and bookings. Verify the closure s
 path('Evidence export', 'Check the authorised evidence scope and approval before downloading or revoking access.', ['Request','oversight-export-new export-request'], ['Decision','oversight-export-decide export-approve export-reject oversight-export-revoke']);
 
 registerWorkflows(path);
+workflowIndex.set('Module change', routeFor('guide-module-propose'));
 export function routeFor(name, action) {
   if (/-module-(approve|propose|reject)$/.test(name)) {
     const index = name.endsWith('-propose') ? 0 : 1;
@@ -133,6 +136,7 @@ function showRoute(parent, route) {
   parent.append(ol);
 }
 function routeOf(form) {
+  if (form.dataset.form === 'slip-reprint-request') return {name:'Printed slip',index:1,label:'Request reprint',stages:['Print','Request reprint','Approve a reprint']};
   const route = routeFor(form.dataset.form ?? controls.find(key => form.hasAttribute(key)), form.getAttribute('action'));
   if (route) return route;
   const label = labelOf(form);
@@ -151,6 +155,8 @@ function guidance(routes, label) {
     details.append(element('strong', route.name));
     showRoute(details, route);
     if (route.hint) details.append(element('p', route.hint));
+    const handoff = handoffFor(route.name);
+    if (handoff) details.append(element('p', handoff));
   }
   return details;
 }
@@ -158,14 +164,30 @@ function guidance(routes, label) {
 // Group repeated row controls once per table. Use a disclosure so the same
 // explanation is available by touch, mouse and keyboard without adding a column.
 export function guideWork(root) {
-  if (!root || root.querySelector('[data-module-milestones]')) return;
+  if (!root) return;
   const body = root.querySelector('.drawer-body,[data-page-body]');
   if (!body) return;
+  void approvalHelp(body);
+  if (root.querySelector('[data-module-milestones]')) return;
   if (!body.dataset.journeyBound) {
     body.dataset.journeyBound = '1';
     body.addEventListener('toggle', event => {
       if (event.target.matches('details') && event.target.querySelector(selector)) guideWork(root);
     }, true);
+    // Dedicated controls report failures outside the shared drawer submit handler.
+    new MutationObserver(changes => {
+      for (const field of new Set(changes.map(change => change.target))) {
+        if (!field.matches?.('[data-form-error],[data-image-error],[data-step-up-error],[data-media-status],[data-import-status]')) continue;
+        if (field.matches('[data-form-error]') && field.closest('[data-drawer-form]')) continue;
+        if (field.nextElementSibling?.matches('[data-recovery]')) field.nextElementSibling.remove();
+        if(field.dataset.cameraMessage) continue;
+        const message = field.textContent.trim();
+        if (!message || /^(Uploading…|No face check|Already cleared)/.test(message)) continue;
+        const code = field.matches('[data-image-error]') ? 'attachment' : field.matches('[data-step-up-error]') ? 'face_check' : '';
+        const status = /could not be confirmed/i.test(message) ? 0 : Number(field.dataset.failureStatus) || 400;
+        field.after(resolutionForForm(field.closest('form') || field, status, code));
+      }
+    }).observe(body, { childList: true, subtree: true });
     // Gate enrolment becomes available after the device check.
     body.querySelectorAll('form[data-gate-enroll]').forEach(form =>
       new MutationObserver(() => guideWork(root)).observe(form, { attributes: true, attributeFilter: ['hidden'] }));
@@ -194,6 +216,10 @@ export function guideWork(root) {
   const guided = body.querySelector('.work-guide,[data-setup-progress]');
   if (same && !guided) {
     showRoute(choice, routes[0]);
+    const help = element('details', '', 'journey-help');
+    help.append(element('summary', 'What needs to happen if I’m blocked?'));
+    help.append(stepList(resolutionSteps(routes[0], 409, '', body.querySelector('.work-help p')?.textContent)));
+    choice.append(help);
     if (routes[0].hint && !forms.some(f => f.dataset.specificHint))
       choice.append(element('p', routes[0].hint, 'task-intro'));
   } else if (guided) {
@@ -241,6 +267,9 @@ const results = {
   'order-prepare': 'Order prepared. Check its approval before receiving goods.',
   'booking-checkout': 'Checkout recorded. Check room readiness before the next stay.',
   'task-complete': 'Cleaning recorded. The room still needs inspection.',
+  'order-create': 'Order created. Wait for the payment result before issuing tickets.',
+  'till-accept': 'Opening count recorded. Check that the till says Open before taking cash.',
+  'till-receive': 'Handover recorded. Check the result. Finance reviews any dispute separately.',
   'till-issue': 'Opening cash issued. The cashier must count and accept it.',
   'till-close': 'Cash count submitted. A different person checks the handover.',
   'grievance-record': 'Complaint recorded. Check the reference and assigned officer.',
@@ -257,7 +286,9 @@ const results = {
   'oversight-step-report': 'Progress recorded. The reviewing officer verifies the evidence.',
   'reprint-request': 'Request saved. Wait for approval before printing a replacement.',
   'refund-request': 'Request recorded. Check the decision before taking further action.',
-  '/v1/ticketing/tariffs': 'Price proposed. A different authorised person reviews it.',
+  '/v1/ticketing/tariffs/approve': 'Tariff approved. This decision covers the price only. Check the offering status for the next step.',
+  '/v1/catalogue/offerings/submit': 'Offering sent to the Ministry. The Catalogue Reviewer can now decide it in the review queue.',
+  '/v1/ticketing/tariffs': 'Price proposed. An independent Appointed Administrator reviews it. See Next step for the contact.',
 };
 export function outcome(name, action, result) {
   if (result.replayed) return 'This action was already recorded. Check the existing record.';
@@ -426,4 +457,389 @@ export function takeOutcome() {
     if (item && item.area === location.pathname.split('/')[2] && Date.now() - item.at < 15000 && typeof item.message === 'string')
       return item.message;
   } catch { /* ignore stale or unavailable storage */ }
+}
+
+// Each action inherits its own workflow's checks. A refusal overrides the usual
+// path when retrying would be unsafe or someone else must act first.
+export function resolutionSteps(route, status, code = '', contact = '') {
+  const check = route?.hint || 'Check the selected record, location and current status.';
+  const help = contact || 'If you are still blocked, give your supervisor the record reference and the message shown here.';
+  const handoff = handoffFor(route?.name) || help;
+  const resume = 'Reopen the record and confirm the change before continuing.';
+  if (status === 401) return ['Sign in again and select the same role and location.', 'Find the record and check whether the action was saved before repeating it.'];
+  if (status >= 500 || status === 0) return ['Do not submit again yet. Check the latest record or receipt for this attempt.', 'If the result is unclear, ask for confirmation using the reference and time.', help];
+  if (code === 'attachment') return ['Check whether the image is already attached before uploading again.', 'Choose a supported image within the size limit and check the preview before saving.', help];
+  if (code === 'face_check') return ['Allow camera access and make sure your face is clearly visible.', 'If the check still fails, ask your supervisor to verify your enrolment before continuing.', help];
+  if (code === 'till_not_open' || code === 'till_already_live') return [
+    'Open Cash tills and check the cashier, counter and status. Do not take cash yet.',
+    'If Closing, a different Ticketing Supervisor must receive the cash first. If no till is assigned, ask the supervisor to issue opening cash.',
+    'Count the opening cash and select Accept float. Continue when your till says Open.', help];
+  if (/self_|independent|same_person|own_request/.test(code)) return [
+    'Give the record reference to another authorised reviewer. Switching your own role does not make you an independent reviewer.',
+    'Wait for their decision and check the updated status before continuing.', help];
+  if (/module_not_active|module_inactive|module_closed|not_activated|module_not_open|dependency|dependencies/.test(code)) return [
+    'Open the module’s Milestones and find the first unfinished requirement.',
+    'Follow the action marked Your part or ask the person listed under Who acts to finish it.',
+    'Return when the required steps are complete.', help];
+  if (status === 403 || /permission|assignment|jurisdiction|station_required/.test(code)) return [
+    'Open My assignment and check the role, location and scope for this task.',
+    'If the assignment is correct, ask the person responsible for access to verify your permission. Share the task and the error message.', help];
+  if (status === 404 || status === 410) return ['Return to the module list and check your active assignment and filters.', 'Find the current record by its reference before creating a replacement.', help];
+  if (/^rooms?_not_ready|housekeeping_required/.test(code)) return [
+    'Check the stay dates and available rooms in Accommodation.',
+    'Housekeeping must clean the room. An inspector must pass it and the room must be released as Ready.',
+    'Refresh availability and select a ready room before checking in.', help];
+  if (/^slot_(ended|closed|sold_out|started)|hold_not_active|hold_expired/.test(code)) return [
+    'Check the original booking and payment status. If already paid, use the receipt instead of collecting again.',
+    'For an unpaid reservation, check remaining capacity and choose another available time or quantity.', help];
+  if (/qc_hold|qc_failed|insufficient_stock|insufficient_stores_stock|insufficient_spares/.test(code)) return [
+    'Check the store, lot, available balance and quality status.',
+    'Ask the storekeeper to verify the receipt and any inspection hold. Only use released stock.',
+    'Check the available quantity again before recording an issue.', help];
+  if (/step_up|face_required|liveness|photo_required/.test(code)) return [
+    'Check the assigned counter and camera access. Complete the required verification on this record.',
+    'Check the last result before trying the action again.', help];
+  if (/duplicate|already_|_exists|key_reused|replay/.test(code)) return [
+    'Find the original record by its reference. Compare its details and latest status.',
+    'Continue from the existing record if it matches. Do not create a second copy.', help];
+  if (/approval|not_approved|pending_review|pending_decision|not_signed_off/.test(code)) return [
+    check, 'Find the pending request and give its reference to the authorised reviewer. Check the decision and effective date before continuing.', help];
+  if (status === 409 || /stale|conflict|changed|locked/.test(code)) return [
+    check, 'Keep a note of any unsaved changes. Reopen the record and check whether another person has already completed this step.',
+    handoff, 'Continue only if the action is still available and needed.', ...(contact ? [contact] : [])];
+  if (status === 400 || status === 422) return [check, 'Correct the highlighted entry or the value named in the message. Check the other fields before submitting again.'];
+  return [check, handoff, ...(contact ? [contact] : []), resume];
+}
+
+function stepList(steps) {
+  const list = element('ol');
+  for (const step of new Set(steps)) list.append(element('li', step));
+  return list;
+}
+
+export function resolutionForForm(form, status, code) {
+  const contact = form.closest('.drawer-body,[data-page-body]')?.querySelector('.work-help p')?.textContent;
+  const panel = element('div', '', 'resolution');
+  panel.dataset.recovery = '';
+  panel.append(element('b', 'What needs to happen'));
+  panel.append(stepList(resolutionSteps(routeOf(form), status, code, contact)));
+  return panel;
+}
+
+// A blocked cash method must leave other tenders usable. The server checks
+// the till again on submission in case it changed while the sale was open.
+export function syncCash(form) {
+  const panel = form.querySelector('[data-cash-block]');
+  if (!panel) return false;
+  const blocked = form.elements.namedItem('tender')?.value === 'cash';
+  panel.hidden = !blocked;
+  const submit = form.querySelector('button[type=submit]');
+  if (submit && !submit.hasAttribute('aria-busy')) submit.disabled = blocked;
+  return blocked;
+}
+
+// Read-only contacts. Never infer a specific pending decision from a badge or
+// award authority based on a role. The service decides against the actual record.
+export async function reviewDirectory(group, signal) {
+  const scope = document.querySelector('meta[name=work-scope]')?.content;
+  const response = await fetch('/v1/guide-roles?' + new URLSearchParams({group,reviews:'1'}),
+    {headers:{'x-work-scope':scope || ''},cache:'no-store',signal});
+  if (!response.ok || scope !== document.querySelector('meta[name=work-scope]')?.content) throw Error(String(response.status));
+  return (await response.json()).stages;
+}
+
+export function reviewPeople(stage, independent = false) {
+  const box = element('div','','approval-people');
+  for (const {role, ministry, contacts} of stage.reviewers) {
+    const person = element('div','','approval-contact');
+    const title = role.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+    person.append(element('strong',title + (ministry ? ' · Ministry' : '')));
+    const others = contacts.filter(p=>!independent || !p.you);
+    for (const p of others) {
+      person.append(element('small',[p.name,p.login].filter(Boolean).join(' · ') + (p.you ? ' (you)' : '')));
+    }
+    if (!others.length) person.append(element('small', ministry ? 'Contact the Ministry office for this jurisdiction.' :
+      'Ask the Access Administrator to confirm who is assigned.'));
+    box.append(person);
+  }
+  return box;
+}
+
+// Only carry a workflow and stage across navigation. No record data, names or usernames.
+export function rememberReview(form, result) {
+  if (result.replayed || result.error || result.ok === false || result.success === false || result.status === 'failed') return;
+  const route = routeOf(form);
+  const action = (form.dataset.form || '') + ' ' + form.getAttribute('action');
+  if (!workflowIndex.has(route.name)) return;
+  const stop=/withdraw|reject|cancel|discard|decline|revoke|remove|void|delete|fail/.test(action);
+  try {
+    const key = noticeKey();
+    if (!key) return;
+    const saved=JSON.stringify({name:route.name,index:route.index,at:Date.now(),stop});
+    sessionStorage.setItem(key+'-saved-stage',saved);
+    if (!stop) sessionStorage.setItem(key+'-review',saved);
+    else sessionStorage.removeItem(key+'-review');
+  } catch { /* optional */ }
+}
+// A one-time confirmation for the action just submitted. Never bind this to a
+// different row, infer an approval, or mark following stages complete.
+export function takeSavedStage(names) {
+  try {
+    const key=noticeKey();
+    if (!key) return;
+    const raw=sessionStorage.getItem(key+'-saved-stage');
+    if (!raw) return;
+    sessionStorage.removeItem(key+'-saved-stage');
+    const saved=JSON.parse(raw);
+    if (!names.includes(saved.name) || Date.now()-saved.at>15000 || Date.now()<saved.at) return;
+    const stage=workflowIndex.get(saved.name)?.stages[saved.index];
+    if (stage) return {name:saved.name,stage,index:saved.index,stop:saved.stop};
+  } catch { /* optional */ }
+}
+function recentReview(stages) {
+  try {
+    const key = noticeKey();
+    if (!key) return;
+    const saved = JSON.parse(sessionStorage.getItem(key+'-review') || 'null');
+    if (!saved || Date.now()-saved.at>15000) return;
+    const stage = stages.find(s=>s.workflow===saved.name && s.index===saved.index+1);
+    if (stage) sessionStorage.removeItem(key+'-review');
+    return stage;
+  } catch { return; }
+}
+
+// Prefer a named workflow over a broad module. Never choose between unrelated
+// approvals using the amount, free text or the order of roles on screen.
+export function reviewOptions(stages, heading, nearby) {
+  const words = heading.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/ +/).map(w=>w.replace(/s$/,'')).join(' ');
+  const alias = /purchase request/.test(words) ? 'Supplies' : /purchase order/.test(words) ? 'Purchase' :
+    /reprint/.test(words) && stages.some(s=>s.workflow==='Printed slip') ? 'Printed slip' : '';
+  const named = stages.filter(s=>alias ? s.workflow===alias :
+    (' '+words+' ').includes(' '+s.workflow.toLowerCase().replace(/s$/,'')+' '));
+  if (alias==='Purchase' && named.some(s=>s.label==='Decision')) return named.filter(s=>s.label==='Decision');
+  const local = stages.filter(s=>nearby.includes(s.workflow));
+  return named.length ? named : local.length ? local : stages;
+}
+
+export function waitingForReview(value) {
+  const text = value.trim().replace(/\s+/g,' ');
+  if (/\b(?:no|zero|0) (?:items? )?(?:pending|awaiting)\b/i.test(text)) return false;
+  return /^(pending|submitted)$|\b(?:awaiting (?:a |an )?(?:decision|approval|review)|pending (?:approval|review|decision)|submitted for review|needs approval|awaiting [\w -]{1,40} approval)\b/i.test(text);
+}
+
+async function approvalHelp(body) {
+  const nav = document.querySelector('#sidebar [data-nav-group] a[aria-current=page]')?.closest('[data-nav-group]') ??
+    document.querySelector('#sidebar [data-nav-group][open]');
+  if (!nav || body.dataset.approvalBound) return;
+  body.dataset.approvalBound = '1';
+  const panel = element('details','','approval-help');
+  const title = element('summary','Who can approve or review?');
+  panel.append(title);
+  try {
+    const stages = await reviewDirectory(nav.dataset.navGroup);
+    if (!body.isConnected || !stages.length) return;
+    const forms = [...body.querySelectorAll(selector)];
+    const routes = forms.map(routeOf);
+    const matches = stages.filter(s=>routes.some(r=>r.name===s.workflow));
+    const list = element('div','','approval-grid');
+    const show = selected => {
+      list.replaceChildren();
+      for (const stage of selected) {
+        const card = element('div');
+        card.append(element('b',stage.workflow + ' · ' + stage.label),reviewPeople(stage));
+        list.append(card);
+      }
+    };
+    panel.append(element('p','These are review contacts. The record determines who can act. A proposer cannot give their own independent approval.'));
+    const order = [...matches,...stages.filter(s=>!matches.includes(s))];
+    const workflows = [...new Set(order.map(s=>s.workflow))];
+    if (workflows.length > 1) {
+      const picker = element('select');
+      picker.setAttribute('aria-label','Find reviewers by workflow');
+      picker.add(new Option('All workflows',''));
+      for (const name of workflows) picker.add(new Option(name,name));
+      picker.onchange = () => show(order.filter(s=>!picker.value || s.workflow===picker.value));
+      panel.append(picker);
+    }
+    show(order);
+    panel.append(list);
+    body.prepend(panel);
+    const recent = recentReview(stages);
+    if (recent && !body.querySelector('[data-tariff-review],[data-offering-step]')) {
+      const follow = element('div','','approval-next');
+      follow.setAttribute('role','status');
+      follow.append(element('b',recent.workflow+' · '+recent.label),reviewPeople(recent,true),
+        element('small','Confirm the request is pending before contacting a reviewer.'));
+      panel.before(follow);
+    }
+    // Show the next review directly beside proposal forms, even in collapsed tabs.
+    forms.forEach((form,i)=>{
+      const route = routes[i];
+      const next = matches.find(s=>s.workflow===route.name && s.index===route.index+1);
+      if (form.querySelector('[data-direct-setting]')) return;
+      if (!next || next===recent || form.closest('tr') || form.querySelector('.approval-next') ||
+        /withdraw|reject|cancel|discard|decline|revoke|remove|void|delete/.test(form.dataset.form || '')) return;
+      const hint = element('div','','approval-next');
+      hint.append(element('b',next.workflow+' · '+next.label),reviewPeople(next,true));
+      form.append(hint);
+    });
+    // A waiting record can be read-only, with no form to identify its stage.
+    const shown = new Set();
+    for (const badge of body.querySelectorAll('.chip, [data-status], .status, .notice, .work-help p, td, dd, h4, .note, .work-guide p')) {
+      if (badge.matches('details') || badge.closest('a,button,form,summary,.rate-decision,.approval-help') || badge.querySelector('.chip,.approval-link,[data-status]')) continue;
+      if (!waitingForReview(badge.textContent)) continue;
+      const context = badge.closest('tr,section,article,dl') || badge.parentElement;
+      if (shown.has(context)) continue;
+      shown.add(context);
+      const nearby = forms.flatMap((form,i)=>context.contains(form) ? [routes[i].name] : []);
+      const heading = badge.closest('table')?.caption?.textContent ||
+        badge.closest('section,article')?.querySelector('h2,h3')?.textContent || '';
+      const options = reviewOptions(order,heading,nearby);
+      if (options.length===1) {
+        const details = element('details','','approval-inline');
+        const stage = options[0];
+        const roles = stage.reviewers.map(r=>r.role.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()));
+        details.append(element('summary',roles.length===1 ? roles[0]+' · contact' : 'Who can review?'),reviewPeople(stage));
+        details.open = !badge.closest('table') && stage.reviewers.length===1;
+        if (badge.matches('td,dd')) badge.append(details);
+        else badge.after(details);
+        continue;
+      }
+      const link = element('button','Who can review?','approval-link');
+      link.type = 'button';
+      link.onclick = () => {
+        const picker = panel.querySelector('select');
+        if (picker) picker.value = new Set(options.map(s=>s.workflow)).size===1 ? options[0].workflow : '';
+        show(picker?.value ? options : order);
+        panel.open = true;
+        title.focus({preventScroll:true});
+        panel.scrollIntoView({block:'nearest'});
+      };
+      if (badge.matches('td,dd')) badge.append(link);
+      else badge.after(link);
+    }
+  } catch (error) {
+    if (!body.isConnected) return;
+    panel.append(element('p',error.message==='409' ? 'Assignment changed. Reload this page.' :
+      'Contacts unavailable. Open How it works to check the review roles.'));
+    body.prepend(panel);
+  }
+}
+// Ordered stages are a guide, not an audit log. Only persisted facts for this
+// record may mark a stage complete. A visible action is an option, never proof.
+const states = {
+  'Cash handover': { issued:[1,1], open:[2,2], closing:[3,3], closed:[4,null], variance_review:[4,4], variance_accepted:[5,null], float_disputed:[0,0], handover_disputed:[3,null] },
+  Stay: { confirmed:[1,1], checked_in:[2,2], checked_out:[3,null] },
+  Housekeeping: { open:[0,0], assigned:[1,1], in_progress:[2,2], cleaned:[3,3], passed:[4,null] },
+  Supplies: { pending:[1,1], approved:[2,2], partially_received:[2,2], received:[3,3] },
+  Payroll: { proposed:[1,1], issued:[2,2], rejected:[2,null] },
+  Shift: { draft:[1,null] },
+  'Government case': { draft:[1,1], routed:[2,2], reviewed:[3,null], decided:[4,null] },
+  'Ticket sale': { paid:[2,2], printed:[3,null], check_jobs:[2,null] },
+  'Counter setup': { registered:[1,1], unassigned:[2,2], assigned:[4,null], disabled:[1,null] },
+  'Meal service': { reserved:[1,1], partially_fulfilled:[1,1], fulfilled:[2,null] },
+  Hundi: { counting:[1,1], awaiting_witness:[2,2], ready:[3,3], finalized:[4,4], remitted:[5,null] },
+  'Heritage custody': { requested:[1,1], authorised:[2,2], handed_over:[3,3], issued:[4,4], return_offered:[5,5], returned:[6,null] },
+  'Receipt correction': { pending:[1,1], approved:[2,null], rejected:[2,null] },
+  'Temple policy': { pending:[1,1], approved:[2,null], rejected:[2,null] },
+  Reprint: { pending:[1,1], approved:[2,2], rejected:[2,null] },
+  Refund: { pending:[1,1], processing:[2,null], refunded:[3,null], rejected:[2,null] },
+  Repair: { reported:[1,1], assigned:[2,2], repaired:[3,3], closed:[4,null] },
+  Complaint: { new:[1,1], assigned:[2,2], responded:[3,3], resolved:[4,null] },
+  Tender: { draft:[1,1], routed:[2,2], sanctioned:[3,3], published:[4,4], opened:[5,null], evaluated:[5,5], awarded:[6,null] },
+};
+export function liveStages(name,status,available=[]) {
+  const stages=workflowIndex.get(name)?.stages ?? [];
+  const fact=Object.hasOwn(states,name) && Object.hasOwn(states[name],status) ? states[name][status] : null;
+  const stopped=/^(rejected|declined|cancelled|withdrawn|voided|expired|refunded|failed)$/.test(status);
+  return stages.map((label,index)=>({
+    label,index,done:!!fact && index<fact[0],next:!!fact && index===fact[1],
+    available:available.includes(index), stopped,
+    optional:/\b(if |optional|as needed|when needed)/i.test(label),
+  }));
+}
+
+// Each attribute is already rendered on the authorised row or detail view.
+// Match by module and attribute together (e.g. orders also exist in ticketing).
+const statusFields = {
+  'Court order':'court-order-status', 'Government case':'case-status', Payroll:'payroll-status', Shift:'shift-status',
+  'Cash handover':'till-status', Stay:'booking-status', Housekeeping:'task-status', Supplies:'request-detail request-status',
+  'Ticket sale':'printing', 'Counter setup':'counter-status', 'Meal service':'coupon-status', Kitchen:'plan-status',
+  'Temple policy':'policy-status', 'Receipt correction':'correction-status', 'Donation certificate':'certificate-status',
+  Donation:'remittance-status', Hundi:'opening-status', Valuables:'valuable-status', 'Fund alerts':'alert-status',
+  'Heritage custody':'issue-status', 'Heritage register':'heritage-status', 'Heritage inspection':'inspection-status',
+  'Heritage discrepancy':'discrepancy-status', 'Admission exception':'exception-status quarantine-status', Reprint:'reprint-status',
+  Refund:'refund-status', Complaint:'grievance-status grievance-detail ministry-grievance-detail', 'Lost property':'found-status',
+  'Missing person':'missing-status', 'Cleaning round':'round-status round-detail', 'Cleaning invoice':'invoice-status invoice-detail',
+  'Cleaning sensor':'sensor-detail', 'Cleaning setup':'area-detail', Repair:'order-status order-detail', Asset:'asset-detail',
+  'Asset transfer':'transfer-status','Asset disposal':'disposal-status','Asset value':'valuation-status',
+  'Service point':'point-status', Property:'property-status property-detail', 'Property accounts':'statement-status statement-detail',
+  Ritual:'occurrence-status occurrence-detail', 'Service closure':'closure-status', Festival:'festival-status ministry-festival-status',
+  Incident:'incident-detail', 'Hall setup':'hall-status', Programme:'programme-status', Publication:'publication-status',
+  Course:'course-status', 'Animal register':'animal-status','Scholarship scheme':'scheme-status', Scholarship:'application-status',
+  'Affiliate listing':'affiliate-status', 'Public card':'card-status', 'Queue token':'token-status', 'Receipt template':'template-status',
+  'Offering revision':'revision-status', Endowment:'endowment-status', 'Vendor onboarding':'vendor-status vendor-detail',
+  Tender:'tender-status', Contract:'contract-status', 'Evidence export':'export-status', 'Bank settlement':'statement-status statement-detail',
+};
+export function recordProgress(body,names) {
+  const list=[];
+  const rows=new Map();
+  for(const name of names) for(const key of statusFields[name]?.split(' ') ?? []) {
+    for(const el of body.querySelectorAll('[data-'+key+']')) {
+      const row=el.closest('tr');
+      const parts=el.getAttribute('data-'+key).split(':');
+      let status=parts[1] || parts[0];
+      let reference=row?.querySelector('[data-till]')?.textContent || el.dataset.bookingNumber || (parts.length>1 ? parts[0] : '');
+      if(key==='printing') {
+        const count=el.querySelector('[data-originals-printed]')?.dataset;
+        status=body.querySelector('[data-sale-complete]') ? 'printed' :
+          count?.originalsPrinted===count?.originalsQuantity || el.querySelector('[data-print-job-kind="original"]:is([data-print-job-status="uncertain"],[data-print-job-status="sent"],[data-print-job-status="failed_no_paper"])') ? 'check_jobs' : 'paid';
+      }
+      if(key==='counter-status') {
+        reference=el.dataset.counter;
+        if(status==='active') status=el.querySelector('[data-printer-status="active"]') ? 'assigned' :
+          body.querySelector('[data-unassigned] [data-printer-status="active"]') ? 'unassigned' :
+          el.querySelector('[data-printer-status]') ? 'disabled' : 'registered';
+      }
+      if(!/^[a-z_-]{1,50}$/.test(status)) continue;
+      const record={name,status,reference,row,actions:[],el};
+      list.push(record);
+      if(row) rows.set(row,record);
+    }
+  }
+  const details=new Map();
+  for(const r of list) if(!r.row && r.el.matches('dl,[data-printing]'))
+    details.set(r.name,details.has(r.name) ? null : r);
+  for(const table of body.querySelectorAll('table')) {
+    const title=table.caption?.textContent.trim().toLowerCase();
+    const alias={'resolutions':'Decision','payroll exports':'Payroll','directions':'Direction compliance','findings':'Inspection findings','follow-up actions':'Governance follow-up','ritual issues':'Heritage custody'};
+    const name=names.find(n=>title===n.toLowerCase() || title===n.toLowerCase()+'s' || alias[title]===n);
+    if(!name || !workflowIndex.has(name) || !table.tBodies[0]) continue;
+    for(const row of table.tBodies[0].rows) {
+      if(rows.has(row) || row.cells.length<2) continue;
+      const record={name,row,reference:row.cells[0].textContent.trim().slice(0,72),status:'',actions:[]};
+      list.push(record);
+      rows.set(row,record);
+    }
+  }
+  for (const form of body.querySelectorAll(selector)) {
+    const route=routeOf(form);
+    if (!names.includes(route.name) || !workflowIndex.has(route.name) || form.closest('[inert]')) continue;
+    const row=form.closest('tr');
+    let record=row ? rows.get(row) : details.get(route.name);
+    if(record?.name!==route.name) record=null;
+    if (!record) {
+      record={name:route.name,row,form,actions:[],status:'',reference:row?.cells[0]?.textContent.trim().slice(0,72)};
+      list.push(record);
+      if(row) rows.set(row,record);
+    }
+    if (form.querySelector('button[type=submit]:not(:disabled):not([hidden])') && !form.closest('[hidden]'))
+      record.actions.push({index:route.index,form,label:labelOf(form)});
+  }
+  return list;
+}
+export function focusRecordAction(form) {
+  if (!form?.isConnected || form.closest('[hidden],[inert]')) return;
+  for(let el=form.parentElement;el;el=el.parentElement) if(el.matches('details')) el.open=true;
+  goTo(form);
 }

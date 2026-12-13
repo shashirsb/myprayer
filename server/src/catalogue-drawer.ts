@@ -1,3 +1,4 @@
+import { templeIdentifier, itmsIdentity } from './temple-profile.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import { currentSubmission, reviewOf } from './offerings.ts';
 import type { Definition, DefinitionVersion, Eligibility } from './offerings.ts';
@@ -5,6 +6,7 @@ import type { TempleRecord } from './registry.ts';
 import type { CatalogueItem } from './ticketing.ts';
 import { chip, table } from './layout.ts';
 
+const identifier = (t: TempleRecord) => templeIdentifier({ registryCode: t.registryCode, ...itmsIdentity(t) });
 export const ministryCatalogueUrl = '/ministry/catalogue';
 export const definitionUrl = (id: string) => ministryCatalogueUrl + '/definitions/' + encodeURIComponent(id);
 export const offeringUrl = (id: string) => ministryCatalogueUrl + '/offerings/' + encodeURIComponent(id);
@@ -53,8 +55,8 @@ export function ministryCatalogueDrawer(options: {
     const submission = currentSubmission(item) ?? '';
     const decide = (decision: 'approve' | 'reject', label: string) =>
       catalogueForm('offerings/review', hidden('item', item.id) + hidden('submission', submission) + hidden('decision', decision) + reasonField, label, decision);
-    return drawer({ id: 'catalogue-title', title: item.name, subtitle: `${temple.name} · ${temple.registryCode}`, close, back: ministryCatalogueUrl, backLabel: 'Catalogue',
-      body: `<dl><dt>Temple</dt><dd>${escapeHtml(temple.name)} (${escapeHtml(temple.registryCode)})</dd><dt>Jurisdiction</dt><dd>${escapeHtml(temple.jurisdiction)}</dd>` +
+    return drawer({ id: 'catalogue-title', title: item.name, subtitle: `${temple.name} · ${identifier(temple)}`, close, back: ministryCatalogueUrl, backLabel: 'Catalogue',
+      body: `<dl><dt>Temple</dt><dd>${escapeHtml(temple.name)} (${escapeHtml(identifier(temple))})</dd><dt>Jurisdiction</dt><dd>${escapeHtml(temple.jurisdiction)}</dd>` +
         `<dt>Service type</dt><dd>${escapeHtml(item.kind)}</dd></dl>` + reviewHistory(item) +
         '<p class="note">This decision applies to this temple only. Its local prices are approved separately by the temple.</p>' +
         (reviewOf(item).status === 'submitted' ? decide('approve', 'Approve offering') + decide('reject', 'Reject offering') : '') });
@@ -83,7 +85,7 @@ export function ministryCatalogueDrawer(options: {
       rows: definitions.map(d => [`<a href="${escapeHtml(definitionUrl(d.id))}"><code>${escapeHtml(d.code)}</code></a>`, escapeHtml(d.name), escapeHtml(d.kind), 'v' + d.version,
         chip(d.status, d.status === 'published' ? 'ok' : 'neutral')]) }) + '</section>' : '';
   const pending = reviewer ? '<section class="section"><div class="section-head"><h2>Local offerings awaiting review</h2></div>' +
-    table({ caption: 'Local offerings awaiting review', head: ['Offering', 'Type', 'Temple', 'Registry code'], empty: 'No offerings are awaiting review in your scope.', attrs: 'data-review-queue',
-      rows: queue.map(q => [`<a href="${escapeHtml(offeringUrl(q.item.id))}">${escapeHtml(q.item.name)}</a>`, escapeHtml(q.item.kind), escapeHtml(q.temple.name), `<code>${escapeHtml(q.temple.registryCode)}</code>`]) }) + '</section>' : '';
+    table({ caption: 'Local offerings awaiting review', head: ['Offering', 'Type', 'Temple', 'Identifier'], empty: 'No offerings are awaiting review in your scope.', attrs: 'data-review-queue',
+      rows: queue.map(q => [`<a href="${escapeHtml(offeringUrl(q.item.id))}">${escapeHtml(q.item.name)}</a>`, escapeHtml(q.item.kind), escapeHtml(q.temple.name), `<code>${escapeHtml(identifier(q.temple))}</code>`]) }) + '</section>' : '';
   return drawer({ id: 'catalogue-title', title: 'Darshan and seva catalogue', subtitle: scopeLabel, close: '/ministry', body: defs + pending });
 }

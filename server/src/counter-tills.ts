@@ -25,6 +25,9 @@ import type { PolicyParams, AppliedPolicy } from './policy.ts';
 import type { LedgerEntry } from './settlement.ts';
 import { istDay } from './settlement.ts';
 
+export type CashCheck = { required: boolean; till: string | null; blocker?: {
+  status: CounterTill['status'] | 'missing' | 'occupied' | 'other_counter'; counter: string; day?: string;
+} };
 export type TillOptions = HospitalityOptions & {
   policies?: { resolve(institution: string, kind: 'counter_till', at: Date): Promise<{ parameters: PolicyParams['counter_till']; applied: AppliedPolicy } | null> };
   ledger?: (institution: string, fromDay: string, toDay: string) => Promise<LedgerEntry[]>;
@@ -90,17 +93,19 @@ export function makeCounterTills(store: HospitalityStore, access: FundAccess, op
   const independentOfCashier = (op: Operation, t: CounterTill) => op.actor.personId !== t.cashier.personId;
 
   return {
-    // The cashier's open till at this counter (bookings ask this before taking cash).
-    async openTill(institution: string, counter: string, personId: string) {
-      const found = (await store.find('counterTills', { institution, counter, open: true }))[0];
-      return found && found.status === 'open' && found.cashier.personId === personId ? found.id : null;
-    },
     // What a cash booking needs (pre-GCP batch 3): whether the applicable counter_till version requires an open till, and the cashier's open
     // till if there is one. No applicable version (production before sign-off) means not required; an open till is still linked when present.
     async cashTill(institution: string, counter: string, personId: string, at: Date) {
       const p = options.policies ? await options.policies.resolve(institution, 'counter_till', at) : null;
       const required = p ? p.parameters.requireOpenTillForCash !== false : false;
-      return { required, till: await this.openTill(institution, counter, personId), applied: p?.applied ?? null };
+      const live = (await store.find('counterTills', { institution, counter, open: true }))[0];
+      const own = live?.cashier.personId === personId ? live : undefined;
+      const till = own?.status === 'open' ? own.id : null;
+      const other = required && !live && (await store.find('counterTills', { institution, cashierLive: personId }))[0];
+      const blocker: CashCheck['blocker'] = !required || till ? undefined :
+        own ? { status: own.status, counter, day: own.businessDay } :
+        { status: live ? 'occupied' : other ? 'other_counter' : 'missing', counter };
+      return { required, till, ...(blocker ? { blocker } : {}), applied: p?.applied ?? null };
     },
 
     // ---- Supervisor issues an opening float to a cashier at a counter. ----

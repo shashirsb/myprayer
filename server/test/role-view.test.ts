@@ -34,7 +34,8 @@ test('role view: classic is the default; the toggle switches it on per role, and
   assert.match(home.text, /data-view-toggle="role"/);
   // Every module of the sidebar is a thread, and no picture repeats on the page.
   const sidebar = classic.text.split('<ul class="nav-list">')[1].split('nav-footer')[0];
-  const reachable = (sidebar.match(/class="nav-single"|data-nav-group=/g) ?? []).length - 1;
+  // Today and the other workspace shortcuts now sit outside the module list.
+  const reachable = (sidebar.match(/data-nav-group=/g) ?? []).length;
   const threads = [...home.text.matchAll(/data-thread="([a-z-]+)"/g)].map(m => m[1]);
   assert.ok(reachable > 10);
   assert.equal(threads.length, reachable, 'one thread per sidebar module (Overview aside)');
@@ -54,12 +55,12 @@ test('role view: classic is the default; the toggle switches it on per role, and
 });
 
 test('role view: a cashier\'s counter thread starts with their open holds and lists today\'s slots for sale', async () => {
-  const h = await harness();
+  const day = localDay(new Date(Date.now() + 86400_000));
+  const h = await harness({ startAt: Date.parse(day + 'T04:00:00+05:30') });
   await h.enable('syn-temple-a', 'active', ['darshan', 'seva']);
   const officer = await h.signIn(demoLogin, 'executive-officer@temple-a');
   const admin = await h.signIn(demoApprover, 'appointed-administrator@temple-a');
   const reviewer = await h.signIn(demoCatalogueReviewer, 'catalogue-reviewer@syn-state@syn-dist-1');
-  const day = localDay(new Date(h.clock().getTime() + 86400_000));
   const item = (await h.request('/v1/ticketing/items', officer, { name: 'Role Darshan', kind: 'darshan' })).json().item.id as string;
   const tariff = await h.request('/v1/ticketing/tariffs', officer, { item, amount: '40', effectiveOn: localDay(h.clock()), reason: 'Synthetic rate' });
   assert.equal((await h.request('/v1/ticketing/tariffs/approve', admin, { tariff: tariff.json().tariff.id, reason: 'Synthetic decision' })).status, 200);

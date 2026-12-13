@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Festival Control (Module 13), live operations: shifts and check-in with the cross-temple overlap and rest fence (FE-5), temporary counters and
 // processions (FE-2, FE-4), crowd counts and queue actions (FE-6), shuttle departures (FE-7), notices in versions (FE-8), sanitation requests that
 // link to existing sanitation rounds (FE-9), incidents with acknowledgement and escalation (FE-10), the sweep, the festival board and the
@@ -683,7 +684,7 @@ export function makeFestivalOps(ctx: FestivalCtx) {
     async ministryView(session: string) {
       const op = await operation(session, 'festival.oversight.read');
       const { scope, temples } = await ministryTemples(op);
-      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, ...(await ministryFigures(t, op.at)) })));
+      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, ...(await ministryFigures(t, op.at)) })));
       await store.record(event(op, 'allowed', undefined, op.actor.assignment!.institution, { stateScope: scope.stateScope, ...(scope.jurisdiction ? { scopeJurisdiction: scope.jurisdiction } : {}), temples: rows.length }));
       const a = op.actor.assignment!;
       return { scope, today: istDay(op.at), rows, pending: festivalPending, personId: op.actor.personId, canPropose: grantedPermissions(a).includes('registry.propose'), canDecide: grantedPermissions(a).includes('registry.approve') };
@@ -705,7 +706,7 @@ export function makeFestivalOps(ctx: FestivalCtx) {
           marshals: s.ministryShowsNames ? [...new Set(f.processions.map(p => name(p.marshal)).filter(Boolean))] : [] };
       }));
       await store.record(event(op, 'allowed', { id: t.id, jurisdiction: t.jurisdiction }, t.id, { festivals: festivals.length }));
-      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, today: istDay(op.at), sources: eff.sources, festivals: per };
+      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, today: istDay(op.at), sources: eff.sources, festivals: per };
     },
   };
 

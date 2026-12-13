@@ -30,7 +30,18 @@ test('procurement board: budgets, indents, invoices, onboarding drawers by role;
   assert.match(await page('/temple/procurement/indents', await who.approver()), /data-form="indent-decide"/);
   assert.doesNotMatch(await page('/temple/procurement/indents', await who.kitchen()), /data-form="indent-decide"/);
   await p.approveIndent(indent.id);
-  assert.match(await page('/temple/procurement/indents', await who.buyer()), /data-form="quote-record"/);
+  const vendor = await p.vendor(1);
+  const q = (await p.ok(p.quote(indent.id, vendor, { 1: '0.20' }))).quote;
+  const higher = (await p.ok(p.quote(indent.id, await p.vendor(2), { 1: '0.25' }))).quote;
+  const buyerPage = await page('/temple/procurement/indents', await who.buyer());
+  assert.match(buyerPage, /data-form="quote-record"/);
+  assert.ok(buyerPage.includes('data-lines='));
+  assert.ok(buyerPage.includes('value="' + q.id + '" data-indent="' + indent.id + '"'));
+  assert.ok(buyerPage.includes('value="' + higher.id + '" data-indent="' + indent.id + '" data-higher="true"'));
+  for (const name of ['quote', 'rateContract', 'tender']) {
+    assert.ok(buyerPage.includes('select name="' + name + '"'));
+    assert.ok(!buyerPage.includes('input name="' + name + '"'));
+  }
   assert.match(await page('/temple/procurement/onboarding', await who.buyer()), /data-form="onboarding-record"/);
   await page('/temple/procurement/invoices', await who.accountant());
   assert.match(await page('/temple/procurement/maintenance', await who.accountant()), /data-maintenance-module="not_requested"|Maintenance contractor bills/);

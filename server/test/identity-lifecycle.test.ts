@@ -29,6 +29,13 @@ test('M01-01: officer replacement is approved by someone else, moves the office\
   await w.ok(h.request('/v1/assets/work-orders/assign', g.supervisor, { workOrder: order.id, assignee: demoContractor + '|works-contractor@temple-a' }), 200);
   await h.hospitalityStore.transact(async tx => { await tx.insert('tasks', { id: randomUUID(), institution: 'syn-temple-a', jurisdiction: 'syn-dist-1', roomId: 'r1', roomLabel: 'Synthetic room 101', kind: 'turnover', sourceKey: 'synthetic:' + randomUUID(),
     status: 'assigned', assignedTo: demoContractor, version: 1, createdBy: 'system:test', createdAt: '2027-01-10T04:00:00.000Z', updatedAt: '2027-01-10T04:00:00.000Z', history: [] } as never); });
+  const picker = await h.request('/temple/identity-lifecycle', g.admin.a);
+  assert.equal(picker.status, 200);
+  assert.ok(picker.text.includes('select name="assignment"'));
+  assert.ok(picker.text.includes('data-person="' + demoContractor + '"'));
+  assert.ok(picker.text.includes('value="' + demoCleaner + '" data-held='));
+  assert.ok(!picker.text.includes('data-person="' + demoAccessAdmin + '"'));
+  assert.ok(!picker.text.includes('works-contractor@temple-b'));
   const propose = (fields: Record<string, unknown> = {}, who = g.admin.a) => g.id('successions', who, { requestKey: w.next('suc'), outgoing: demoContractor, assignment: 'works-contractor@temple-a', incoming: demoCleaner, kind: 'staff_transfer',
     effectiveOn: w.today, orderReference: 'SYN-GO-TRF-001', reason: 'Synthetic transfer of the maintenance worker to another temple', ...fields });
   assert.equal((await propose({}, g.supervisor)).status, 403, 'the supervisor does not administer access');

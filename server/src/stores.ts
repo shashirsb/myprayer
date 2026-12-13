@@ -147,7 +147,7 @@ export function makeStores(store: HospitalityStore, access: FundAccess, options:
   }
   async function lineageFor(op: Operation, temple: TempleRecord, place: Place, ref: string) {
     const d = await templeData(temple.id);
-    const root = findRoot(d, ref);
+    const root = findRoot(d, ref) ?? (/^(PR|GRN|ISS)\/\d+$/.test(ref) ? findRoot(d, temple.registryCode + '/' + ref) : undefined);
     if (!root) return refuse(op, 'not_found', 404, place, undefined, { refDigest: fingerprint({ ref }).slice(0, 16) });
     const graph = lineageOf(d, root);
     // Evidence for every record in the lineage, allowed and refused, from the shared chain (this temple's events only).

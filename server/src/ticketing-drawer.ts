@@ -36,9 +36,56 @@ const imageQuestion = (current = false, name = 'imageAttachmentRequired') => `<f
 const yesNoLabel = (v?: boolean) => v ? 'Yes' : 'No';
 
 // settings: the temple's registry module settings; registryOn: whether a registry is wired (always, outside isolated unit wiring).
-export type CatalogueExtras = { eligibility: Map<string, Eligibility>; definitions: Definition[] };
+type Contact = {name?:string; login?:string};
+type OfferingTeam = { officer: Contact[]; ministry: Contact[]; openSlots?:number };
+function offeringProgress(item: CatalogueEntry, team: OfferingTeam, eligibility: Eligibility | undefined, current: Tariff | undefined,
+  pending: Tariff | undefined, submit: string, open: boolean) {
+  const review = reviewOf(item);
+  const scheduled = !current && item.tariffs.filter(t=>t.approval).at(-1);
+  const local = item.source !== 'statewide';
+  const sent = review.status === 'submitted';
+  const refused = review.status === 'rejected';
+  const draft = local && !sent && review.status !== 'approved';
+  const initial = !current && !scheduled;
+  const step = initial ? pending ? 2 : 1 : draft ? 3 : sent ? 4 : 5;
+  const rate = current ? amount(current.amountMinor)+' active' : scheduled ? 'Approved for '+escapeHtml(scheduled.effectiveOn) :
+    pending ? 'Awaiting approval' : 'No active price';
+  const states = [
+    ['Item','Created',true],
+    ['Tariff',rate,!!current || !!scheduled],
+    ...(local ? [['Submission',draft ? refused ? 'Resubmit after corrections' : 'Not submitted' : 'Submitted',!draft],
+      ['Ministry decision',refused ? 'Rejected' : sent ? 'Under review' : draft ? 'Waiting for submission' : 'Approved',review.status==='approved']] : []),
+    ['Public listing',eligibility?.eligible ? 'Listed' : 'Not listed',eligibility?.eligible],
+    ['Slots',team.openSlots===undefined ? 'Check availability' : team.openSlots+' open',!!team.openSlots],
+  ];
+  const contacts = (role:string, people:Contact[]) => '<div class="approval-contact"><strong>'+role+'</strong>'+
+    (people.length ? people.map(p=>'<small>'+[p.name,p.login].filter(Boolean).map(x=>escapeHtml(x!)).join(' · ')+'</small>').join('') :
+      '<small>Ask the access administrator to confirm the current contact.</small>')+'</div>';
+  const officer = contacts('Executive Officer',team.officer);
+  const ministry = contacts('Catalogue Reviewer · Ministry',team.ministry);
+  let action = '';
+  if (!open) action = '<strong>Check E-ticketing setup before continuing.</strong>';
+  else if (initial) action = pending ? '<strong>Review the proposed price below.</strong> Approving a tariff does not submit the offering.' :
+    '<strong>Propose a tariff.</strong> Enter a price and effective date below. The Appointed Administrator reviews the price.'+officer;
+  else if (draft) action = '<strong>'+(refused ? 'Check the rejection reason and resubmit.' : 'Tariff approved. The offering has not been submitted.')+'</strong>'+
+    (refused ? '<p>'+escapeHtml(review.history.at(-1)?.reason ?? '')+'</p>' : '')+
+    '<p>'+(submit ? 'Enter a reason below and select Submit for Ministry review.' :
+      'Ask the Executive Officer to open E-ticketing → Setup and catalogue → '+escapeHtml(item.name)+' → Submit for Ministry review.')+'</p>'+officer;
+  else if (sent) action = '<strong>Waiting for the Ministry to review the offering.</strong><p>Ministry → Catalogue → Review queue → '+escapeHtml(item.name)+' → Approve offering or Reject offering.</p>'+ministry;
+  else if (!eligibility?.eligible) action = '<strong>Check the public listing requirements below.</strong> '+(scheduled ? 'The approved price is not in effect yet.' : 'Check the service and tariff status.');
+  else action = '<strong>Publicly listed.</strong> '+(team.openSlots===0 ? 'No open slots. Ask the Executive Officer to add one.' : 'Check the slot date and remaining places before selling.')+
+    (team.openSlots===0 ? officer : '')+' '+link(itemUrl(item.id)+'/slots','Slots and capacity');
+  const marker = local && open ? ' data-offering-step="'+step+'"' : '';
+  return '<div class="offering-progress"'+marker+'><strong>Offering progress</strong><ol>'+
+    states.map(([title,value,done])=>'<li><b>'+title+'</b>'+chip(String(value),done?'ok':'warn')+'</li>').join('')+
+    '</ol><div class="offering-next">'+action+(open && draft ? submit : '')+'</div>'+
+    (local ? '<small>The temple approves the price. The Ministry approves the offering separately. Both are needed for public listing.</small>' : '')+'</div>';
+}
+
+export type CatalogueExtras = { team?: OfferingTeam; eligibility: Map<string, Eligibility>; definitions: Definition[] };
 export function ticketingDrawer(institution: string, permissions: string[], entries: CatalogueEntry[], view: string, id: string | null,
-  settings: TicketingSettings | null = null, registryOn = false, extras?: CatalogueExtras, today?: string) {
+  settings: TicketingSettings | null = null, registryOn = false, extras?: CatalogueExtras, today?: string,
+  reviewers?: Map<string, {canApprove:boolean; contacts:{name?:string; login?:string}[]}>) {
   const closed = registryOn ? ticketingRefusal(settings && { ticketing: settings }) : null;
   const kinds = registryOn ? settings?.kinds ?? [] : ['darshan', 'seva'];
   const writable = (kind?: string) => !registryOn || !ticketingRefusal(settings && { ticketing: settings }, kind);
@@ -72,6 +119,9 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
       return [`<a href="${escapeHtml(itemUrl(item.id))}">${escapeHtml(item.name)}</a>`, escapeHtml(kindLabel(item.kind)), amountOf(item),
         chip(reviewLabel[review] ?? review, review === 'approved' || review === 'not_required' ? 'ok' : review === 'rejected' ? 'danger' : review === 'submitted' ? 'warn' : 'neutral'),
         extras ? (listed(item.id) ? chip('Publicly listed', 'ok') : chip('Not listed')) : '—',
+        (extras && writable(item.kind) && item.source !== 'statewide' && review !== 'approved' ?
+          link(itemUrl(item.id),review === 'submitted' ? 'Ministry review pending' : review === 'rejected' ? 'Check rejection' :
+            inEffect(item) ? 'Submit for Ministry review · Executive Officer' : 'Check price and submission') + ' ' : '') +
         `<a href="${escapeHtml(itemUrl(item.id) + '/slots')}">Slots</a>`];
     });
     // Show measured progress. Slot availability is only loaded on each offering's own page.
@@ -79,7 +129,7 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     const priced = entries.filter(e => inEffect(e)).length;
     const visible = entries.filter(e => listed(e.id)).length;
     const steps: { label: string; done?: boolean; text: string; href: string }[] = [];
-    if (registryOn) steps.push({ label: 'Ministry approval', done: state === 'active', text: stateLabel[state] ?? state, href: settingsUrl });
+    if (registryOn) steps.push({ label: 'E-ticketing activation', done: state === 'active', text: stateLabel[state] ?? state, href: settingsUrl });
     steps.push({ label: 'Active tariffs', done: priced > 0 && priced === entries.length, text: `${priced} of ${entries.length} items`, href: '#items' });
     if (extras) steps.push({ label: 'Public listings', done: visible > 0 && visible === entries.length, text: `${visible} of ${entries.length} listed`, href: '#items' });
     steps.push({ label: 'Booking slots', text: entries.length ? 'Choose an item' : 'No items yet', href: '#items' });
@@ -116,12 +166,20 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     `<dt>Proposal reason</dt><dd>${escapeHtml(t.proposalReason)}</dd>` +
     (t.approval ? `<dt>Approved by</dt><dd>${escapeHtml(t.approval.by)}</dd><dt>Decision reason</dt><dd>${escapeHtml(t.approval.reason)}</dd>` : '') + '</dl>';
   const revision = (t: Tariff) => {
-    const canApprove = !t.approval && open && permissions.includes('tariff.approve');
+    const review = reviewers?.get(t.id);
+    const canApprove = !t.approval && open && (review?.canApprove ?? permissions.includes('tariff.approve'));
+    const contact = !open || t.approval || canApprove ? '' :
+      '<div class="approval-contact" data-tariff-review><strong>Appointed Administrator</strong>' +
+      (review?.contacts.length ? review.contacts.map(p =>
+        '<small>' + [p.name,p.login].filter(Boolean).map(v => escapeHtml(v!)).join(' · ') + '</small>').join('') +
+        '<p>Ask them to open E-ticketing → Setup and catalogue → ' + escapeHtml(item.name) + ' → Approve tariff.</p>'
+        : '<p>No eligible local reviewer could be confirmed. Ask the Access Administrator to check tariff approval authority and the amount limit.</p>') + '</div>';
     const date = escapeHtml(t.effectiveOn);
     const next = t.approval ? 'Scheduled rate' : canApprove ? 'Review the new rate' : 'Awaiting a decision';
     const instruction = t.approval ? `Approved for ${date} (IST).` : canApprove
       ? `Approval sets the rate to ${amount(t.amountMinor)} from ${date} (IST). Existing orders keep their original price.`
-      : 'An authorised person other than the proposer must approve this rate.';
+      : !open ? 'Rate changes are paused. Check the module status before requesting approval.'
+      : 'A different person must approve this rate by ' + date + ' (IST).';
     const decision = canApprove ? form('tariffs/approve', `<input type="hidden" name="tariff" value="${escapeHtml(t.id)}">` +
       '<label>Decision reason<textarea name="reason" required maxlength="250" placeholder="Explain your decision…"></textarea></label>', 'Approve tariff') : '';
     const summary =
@@ -130,7 +188,7 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
       `<div class="rate-pair">${current ? rate(current, 'Current Effective Tariff') : '<div class="rate">No tariff in effect</div>'}` +
       rate(t, t.approval ? 'Approved Tariff' : 'Pending Proposal') + '</div>' + change(t) +
       `<div class="rate-note"><h4>Proposal reason</h4><p>${escapeHtml(t.proposalReason)}</p><small>Proposed by ${escapeHtml(t.proposedBy)}</small></div></section>`;
-    const decisionCard = `<section class="rate-decision"><span class="eyebrow">${canApprove ? 'Your decision' : 'Next step'}</span><h4>${next}</h4><p>${instruction}</p>${decision}` +
+    const decisionCard = `<section class="rate-decision"><span class="eyebrow">${canApprove ? 'Your decision' : 'Next step'}</span><h4>${next}</h4><p>${instruction}</p>${contact}${decision}` +
       (t.approval ? record(t) : '') + '</section>';
     return { summary, decisionCard, anchor: t === firstPending ? ' id="pending-tariff"' : '' };
   };
@@ -159,7 +217,7 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
   // Receipt photo setting: the value in effect, any pending change awaiting an independent approver, and the edit/decision forms.
   const pending = item.pendingSetting;
   const direct = item.source !== 'statewide' && (item.review?.status === 'draft' || item.review?.status === 'rejected');
-  const settingEdit = propose && open && !pending ? form('items/setting', `<input type="hidden" name="item" value="${escapeHtml(item.id)}">` + imageQuestion(!!item.imageAttachmentRequired) +
+  const settingEdit = propose && open && !pending ? form('items/setting', (direct ? '<span hidden data-direct-setting></span>' : '') +  `<input type="hidden" name="item" value="${escapeHtml(item.id)}">` + imageQuestion(!!item.imageAttachmentRequired) +
     '<label>Reason <textarea name="reason" maxlength="250" placeholder="Enter justification for change…" required></textarea></label>',
     direct ? 'Save setting' : 'Propose setting change') : '';
   const settingDecide = pending && open && permissions.includes('tariff.approve') ? ['approve', 'reject'].map(decision => form('items/setting/decide',
@@ -172,12 +230,13 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
   const status = reviewOf(item).status;
   const submit = permissions.includes('catalogue.offering.submit') && open && item.source !== 'statewide' && ['draft', 'rejected', 'unreviewed'].includes(status)
     ? catalogueForm('offerings/submit', `<input type="hidden" name="item" value="${escapeHtml(item.id)}">` + reasonField, 'Submit for Ministry review', 'submit') : '';
+  const progress = extras?.team ? offeringProgress(item,extras.team,extras.eligibility.get(item.id),current,firstPending,submit,open) : '';
   const offering = extras ? `<section class="offering"><h3>Offering &amp; Audit Status</h3><dl><dt>Category</dt><dd>${kindLabel(item.kind)}</dd></dl>${item.source === 'statewide' ? `<p>Adopted statewide definition (v${item.definitionVersion})</p>` : ''}` +
-    reviewHistory(item, true) + submit + eligibilityBlock(extras.eligibility.get(item.id)) + '</section>' : '';
+    reviewHistory(item, true) + (progress ? '' : submit) + eligibilityBlock(extras.eligibility.get(item.id)) + '</section>' : '';
   const badges = chip(institution, 'warn') + chip(kindLabel(item.kind)) +
     (extras ? chip(reviewLabel[status], status === 'approved' ? 'ok' : status === 'rejected' ? 'danger' : 'neutral') : '');
   return drawer({ id: 'ticketing-title', title: item.name, status: badges,
-    body: notice + kindNotice + `<div class="tariff-toolbar"><h3>Tariffs${firstPending && current ? ' (Current &amp; Pending)' : ''}</h3>${history}` +
+    body: notice + kindNotice + progress + `<div class="tariff-toolbar"><h3>Tariffs${firstPending && current ? ' (Current &amp; Pending)' : ''}</h3>${history}` +
       `<a href="${escapeHtml(itemUrl(item.id))}">${icon('refresh', 15)}Refresh</a></div>` +
       `<div class="tariff-grid">${pastNotice}${revisions.map(r => `<div class="rate-review"${r.anchor}>${r.summary}${r.decisionCard}</div>`).join('')}` +
       `<div class="rate-review"${last?.anchor ?? ''}><div class="rate-stack">${last?.summary ?? ''}` +

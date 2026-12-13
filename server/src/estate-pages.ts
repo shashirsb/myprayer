@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 9 screens: the temple estate page (property register, leases, rent demands and the reconciliation) with right-drawer flows for
 // registering a property, proposing a lease, approving or rejecting it, raising a month's demand and recording rent receipts; and the Ministry
 // estate page (arrears and reconciliation per temple in scope, temple drill-down drawer without lessee details). Every read and action is
@@ -188,7 +189,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
       `<span data-ministry-lease-overdue="${e(l.number)}:${l.overdueMinor}">${l.overdueMinor ? chip(`${r(l.overdueMinor)} · ${l.oldestDaysPastDue} days`, 'danger') : r(0)}</span>`, leaseChip(l.status)]), empty: 'No leases.' });
   const ageing = table({ caption: 'Arrears by age', head: ['Days past due', 'Amount', 'Demands'], numeric: [1, 2], attrs: 'data-ministry-temple-ageing',
     rows: t.ageing.map(a => [e(a.label), r(a.amountMinor), String(a.demands)]), empty: '' });
-  return drawer({ id: 'ministry-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction}`, close: ministryEstateUrl,
+  return drawer({ id: 'ministry-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction}`, close: ministryEstateUrl,
     body: `<p data-ministry-temple-summary="${t.summary.properties}|${t.summary.activeLeases}|${t.summary.outstandingMinor}|${t.summary.overdueMinor}|${t.summary.reconciled}">${t.summary.properties} properties · ${t.summary.activeLeases} active leases · ${r(t.summary.outstandingMinor)} outstanding, of which ${r(t.summary.overdueMinor)} overdue · ${t.summary.reconciled ? 'reconciled' : t.summary.exceptions + ' reconciliation exception(s)'}</p>` +
       section('Arrears', ageing) + section('Leases (no lessee details)', leases) +
       section('Journal (demo account codes, FX-1)', `<p>Receivable ${r(t.books.receivableMinor)} · income ${r(t.books.incomeMinor)} · cash and bank ${r(t.books.cashAndBankMinor)}</p>`) +

@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
-import { assignmentWorkspace, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, policyVersion, roleDecision } from './roles.ts';
+import { assignmentWorkspace, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, policyVersion, roleDecision } from './roles.ts';
 import { redactText } from './evidence.ts';
 import type { EvidenceLog } from './evidence.ts';
 import type { Assignment, Resource } from './roles.ts';
@@ -9,6 +9,8 @@ export type { Assignment, Scope } from './roles.ts';
 export type Account = {
   id: string;
   personId: string;
+  displayName?: string;
+  staffLogin?: string;
   enabled: boolean;
   enrollment: string | null;
   developmentTester?: boolean;
@@ -408,6 +410,59 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   //   staff.session.end             station-bound (counter and gate) assignments only, for counter handover
   //   roster.propose (vendor side)  only workers on the sponsor's own contract and the requests it proposed
   // Contract roster references and duties are shown to roster readers and the owning vendor only. The read is evidenced.
+  async function tillCashiers(raw: string) {
+    const { account, assignment } = await context(raw);
+    const now = clock();
+    if (!assignment || !store.staffAt || !roleDecision(assignment, 'staff.session.end',
+      { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, account.personId, now)) return null;
+    const pairs = new Map<string, { station: string; person: string }>();
+    for (const a of await store.staffAt(assignment.institution)) {
+      if (!a.enabled || a.personId === account.personId) continue;
+      for (const x of openAssignments(a, now)) {
+        if (x.institution !== assignment.institution || !x.station || !roleDecision(x, 'ticket.issue',
+          { institution: x.institution, jurisdiction: assignment.jurisdiction, station: x.station }, a.personId, now)) continue;
+        pairs.set(JSON.stringify([x.station, a.personId]), { station: x.station, person: a.personId });
+      }
+    }
+    return [...pairs.values()].sort((a,b) => a.station.localeCompare(b.station) || a.person.localeCompare(b.person));
+  }
+
+  async function housekeepingWorkers(raw: string, institution: string) {
+    const { account, assignment } = await context(raw);
+    const now = clock();
+    if (!assignment || assignment.institution !== institution || !store.staffAt || !roleDecision(assignment,
+      'room.task.assign', { institution, jurisdiction: assignment.jurisdiction, station: assignment.station }, account.personId, now)) return [];
+    const workers = new Set<string>();
+    for (const a of await store.staffAt(institution)) {
+      if (!a.enabled) continue;
+      if (openAssignments(a, now).some(x => x.institution === institution && roleDecision(x, 'room.task.complete',
+        { institution, jurisdiction: assignment.jurisdiction, station: x.station }, a.personId, now))) workers.add(a.personId);
+    }
+    return [...workers].sort();
+  }
+
+  async function usersAndRoles(raw: string) {
+    const { account, assignment, session } = await context(raw);
+    const now = clock();
+    if (!assignment || assignmentWorkspace(assignment.role) !== 'temple' ||
+        !roleDecision(assignment, assignment.role === 'executive-officer' ? 'staff.assignment.propose' : 'staff.roster.read',
+          { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, account.personId, now)) {
+      return deny(session.attemptId, 'roster_read', 403, 'permission_denied', account.personId);
+    }
+    if (!store.staffAt) return deny(session.attemptId, 'roster_read', 503, 'lifecycle_unavailable', account.personId);
+    const institution = assignment.institution;
+    return (await store.staffAt(institution)).flatMap(a => {
+      const roles = a.assignments.filter(x => x.institution === institution).map(x => ({
+        role: x.role, station: x.station, start: x.validFrom, end: x.validUntil, permissions: grantedPermissions(x),
+        vendor: x.contract?.vendor, delegatedBy: x.delegation?.fromPersonId,
+        status: !a.enabled ? 'Disabled' : x.revoked ? 'Revoked' : x.validFrom > now ? 'Scheduled' :
+          x.validUntil && x.validUntil <= now ? 'Expired' : x.contract && (!x.contract.rosterActive || x.contract.endsOn <= now) ? 'Inactive' : 'Active',
+      }));
+      return roles.length ? [{ person: a.personId, name: a.displayName || a.personId, login: a.staffLogin,
+        self: a.id === account.id, enabled: a.enabled, roles }] : [];
+    }).sort((a,b) => a.name.localeCompare(b.name));
+  }
+
   async function rosterView(raw: string) {
     const { account, session, assignment } = await context(raw);
     if (!assignment) return deny(session.attemptId, 'roster_read', 403, 'assignment_required', account.personId);
@@ -620,7 +675,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     },
     // Step-up status for a purpose on this session (for drawers): when the last matching verification happened, if any.
     async stepUpStatus(raw: string, purpose: string, maxAgeSeconds = 120) {
-      const { session } = await context(raw);
+      const { session, account } = await context(raw);
+      if (purpose.startsWith('print:') && !account.enrollment)
+        return { fresh:false as const, enrollmentRequired:true as const, localCashier:!!(account.synthetic && session.devShortcut &&
+          account.staffLogin==='syn-nan-deepa-kulkarni' && purpose==='print:syn-counter-01') };
       const v = session.verified;
       if (!v || v.purpose !== purpose) return { fresh: false as const };
       const until = new Date(v.at.getTime() + maxAgeSeconds * 1000);
@@ -663,6 +721,114 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       }
       return { session, needsAssignment: !assignmentId };
     },
+    // Only server-selected stages of a visible service can request contacts.
+    // A role contact may still need a case assignment or sufficient financial authority.
+    async reviewContacts(raw: string, id: string, stages: {roles:string[]; permissions:string[]; initiator?:string}[],
+      temple?: {id:string; stateScope:string; jurisdiction:string} | null) {
+      const { account, assignment: a } = await context(raw);
+      if (!a || a.id !== id) throw new AccessError(409, 'assignment_changed');
+      const now = clock();
+      const local = assignmentWorkspace(a.role) === 'temple' && temple?.id === a.institution ? temple : null;
+      const scopes = new Set([a.institution]);
+      if (local && stages.some(s => s.roles.some(r => assignmentWorkspace(r) === 'ministry'))) scopes.add(local.stateScope);
+      const people = !store.staffAt || a.contract || !stages.length ? [] :
+        (await Promise.all([...scopes].map(scope => store.staffAt!(scope).catch(() => [])))).flat()
+        .filter(p => p.enabled && !p.developmentTester).map(p => ({p, seats:openAssignments(p,now)}));
+      return stages.map(stage => stage.roles.map(role => {
+        const ministry = assignmentWorkspace(role) === 'ministry';
+        const institution = ministry ? local?.stateScope ?? a.institution : a.institution;
+        const jurisdiction = local?.jurisdiction ?? a.jurisdiction;
+        const contacts = people.filter(({p,seats}) => p.personId !== stage.initiator && seats.some(x =>
+          x.role === role && !x.contract && x.institution === institution &&
+          (ministry || assignmentWorkspace(a.role) === 'temple') &&
+          (!x.jurisdiction || x.jurisdiction === jurisdiction) &&
+          (!x.station || x.station === a.station) && (!x.shift || x.shift === a.shift) &&
+          (!x.workOrderId || x.workOrderId === a.workOrderId) &&
+          stage.permissions.some(permission => grantedPermissions(x).includes(permission) &&
+            (!isAuthorityPermission(permission) || x.authority?.some(g => g.permission === permission &&
+              g.reference && g.validFrom <= now && now < g.validUntil)))))
+          .map(({p}) => ({name:p.displayName, login:p.staffLogin, you:p.personId === account.personId}))
+          .filter(p => p.name || p.login);
+        return {role, ministry, contacts};
+      }));
+    },
+    async tariffReviewers(raw: string, id: string, tariffs: import('./ticketing.ts').Tariff[]) {
+      const { account, assignment: a } = await context(raw);
+      if (!a || a.id !== id) throw new AccessError(409, 'assignment_changed');
+      const now = clock();
+      const people = store.staffAt ? await store.staffAt(a.institution).catch(() => []) : [];
+      return new Map(tariffs.map(t => {
+        const eligible = (x: Assignment, personId: string) => x.institution === a.institution &&
+          !!roleDecision(x,'tariff.approve',{...t,initiatorPersonId:t.proposedBy},personId,now);
+        const contacts = people.filter(p => p.enabled && !p.developmentTester &&
+          openAssignments(p,now).some(x => eligible(x,p.personId) && grantedPermissions(x).includes('tariff.read')))
+          .map(p => ({name:p.displayName, login:p.staffLogin})).filter(p => p.name || p.login);
+        return [t.id, {canApprove:eligible(a,account.personId), contacts}] as const;
+      }));
+    },
+    // A role label can have a name only within the current local scope.
+    // Multiple holders, restricted grants and outside teams stay role-only.
+    async roleNames(raw: string, id: string, roles: string[]) {
+      const { account, assignment: a } = await context(raw);
+      if (!a || a.id !== id) throw new AccessError(409, 'assignment_changed');
+      const names: Record<string,string> = {};
+      if (roles.includes(a.role) && account.displayName) names[a.role] = account.displayName;
+      if (!store.staffAt || a.contract || roles.every(role => role === a.role)) return names;
+      const now = clock();
+      // Role instructions and live work must survive an unavailable directory.
+      const people = await store.staffAt(a.institution).catch(() => []);
+      for (const role of new Set(roles)) {
+        if (role === a.role || assignmentWorkspace(role) !== assignmentWorkspace(a.role)) continue;
+        const holders = people.filter(p => p.enabled && openAssignments(p, now).some(x =>
+          x.role === role && x.institution === a.institution && x.jurisdiction === a.jurisdiction &&
+          !x.contract && !x.caseId && !x.workOrderId && (!x.station || x.station === a.station) &&
+          (!x.shift || x.shift === a.shift) && roleTemplate(role).every(grant => x.permissions.includes(grant))));
+        if (holders.length === 1 && holders[0].displayName) names[role] = holders[0].displayName;
+      }
+      return names;
+    },
+    // A duty contact is not a reporting relationship. Return only the display name of
+    // one unambiguous, current, local duty holder, never a directory or login details.
+    async workspaceIdentity(raw: string): Promise<{ name?: string; contracted?: boolean; contact?: string }> {
+      const { account, assignment: a } = await context(raw);
+      const name = account.displayName;
+      const info = { name, contracted: !!a?.contract };
+      if (!a || !store.staffAt || assignmentWorkspace(a.role) !== 'temple') return info;
+      const duty = a.role === 'cashier' ? ['ticketing-supervisor','staff.session.end'] :
+        ['accommodation-worker','housekeeper'].includes(a.role) ? ['accommodation-supervisor','room.task.assign'] :
+        ['executive-officer','appointed-administrator'].includes(a.role) ? null : ['executive-officer','temple.operations.read'];
+      if (!duty) return info;
+      const now = clock();
+      const eligible = (await store.staffAt(a.institution)).filter(other => other.enabled && other.personId !== account.personId &&
+        openAssignments(other, now).some(x => !x.contract && x.role === duty[0] && x.institution === a.institution &&
+          roleDecision(x, duty[1], { institution: a.institution, jurisdiction: a.jurisdiction }, other.personId, now)));
+      const contact = eligible.length === 1 && eligible[0].displayName
+        ? eligible[0].displayName + ' (' + duty[0].replaceAll('-', ' ') + ')' : undefined;
+      return { ...info, contact };
+    },
+    // The governance page supplies the temple from its authenticated overview.
+    // Expose a service contact only to its EO and only when a single person qualifies.
+    async courtOrderContact(raw: string, temple: {id:string; stateScope:string; jurisdiction:string}) {
+      const {assignment} = await context(raw);
+      if (!store.staffAt || assignment?.role !== 'executive-officer' || assignment.institution !== temple.id) return;
+      const now = clock();
+      const eligible = (await store.staffAt(temple.stateScope)).filter(person => person.enabled &&
+        openAssignments(person, now).some(a => a.role === 'department-secretariat' &&
+          a.institution === temple.stateScope && a.caseId && /^[A-Za-z0-9][A-Za-z0-9._:/-]{2,63}$/.test(a.caseId) &&
+          roleDecision(a, 'government.case.draft', { institution: temple.stateScope, jurisdiction: temple.jurisdiction, caseId: a.caseId }, person.personId, now)));
+      return eligible.length === 1 ? eligible[0].displayName : undefined;
+    },
+    // Internal menu projection only. Never serialize other assignments' grants into a profile.
+    async taskSeats(raw: string) {
+      const { assignment, assignments } = await context(raw);
+      if (!assignment) throw new AccessError(409, 'assignment_changed');
+      const workspace = assignmentWorkspace(assignment.role);
+      return assignments.filter(a => a.institution === assignment.institution &&
+        assignmentWorkspace(a.role) === workspace && a.jurisdiction === assignment.jurisdiction)
+        .map(a => ({ id: a.id, role: a.role, institution: a.institution, jurisdiction: a.jurisdiction,
+          station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId, workspace,
+          contracted: !!a.contract, current: a.id === assignment.id, permissions: grantedPermissions(a) }));
+    },
     async profile(raw: string) {
       const { assignment, assignments } = await context(raw);
       const summary = ({ id, role, institution, jurisdiction, station, shift, caseId, workOrderId }: Assignment) => ({
@@ -691,7 +857,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     ...lifecycle,
     sweepExpired,
     roster,
-    rosterView,
+    tillCashiers, housekeepingWorkers, rosterView, usersAndRoles,
     roleCounts,
     // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
     policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),

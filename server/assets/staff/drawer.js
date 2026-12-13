@@ -1,9 +1,11 @@
+import { installReferences, expand } from './references.js';
+import { enhanceInputs, pricingValues } from './structured.js';
 // Shell behaviour (docs/design/LAYOUT.md): the sidebar (240px, or the 64px icon rail), in-page forms, toasts, the centered confirm
 // modal and the slide-over drawer. The drawer is a modal dialog with three width tiers, a sticky header and footer, a nested stack shown
 // with depth, Back, Escape to close everything (guarded when there are unsaved edits), J/K to step through the rows of the list behind it,
 // focus trapped inside and returned to the opener, and browser Back stepping through drawer levels without reloading the page; the page
 // underneath keeps its filters, scroll position and focus, and is refreshed in place after an edit.
-import { guideWork, nextOnRecord, outcome, recovery, resumeWork, rememberOutcome, takeOutcome } from './journeys.js';
+import { rememberReview, syncCash, resolutionForForm, guideWork, nextOnRecord, outcome, recovery, resumeWork, rememberOutcome, takeOutcome } from './journeys.js';
 
 const find = selector => document.querySelector(selector);
 let stack = [];
@@ -154,6 +156,8 @@ installRail();
 function filterMenu(pane, value) {
   const words = value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   let count = 0;
+  const all = pane.querySelector('.desk-all');
+  if (all && words.length) all.open = true;
   for (const list of pane.querySelectorAll('.nav-list')) {
     let matches = 0;
     for (const row of list.children) {
@@ -470,6 +474,7 @@ const taskHints = new Map(Object.entries({
   'grievance-resolve': 'Record how the complaint was addressed and check the response before closing.',
   'closure-propose': 'Check which bookings and services would be affected during the closure.',
   'waitlist-assisted': 'Check the service date and party size. A waiting list entry does not guarantee a booking.',
+  'counter-offerings': 'Only checked tickets can be sold at this counter in selected mode. Clear every ticket to pause sales.',
   'printer-assign': 'Match the printer to the correct counter before saving the assignment.',
   'policy-approve': 'Check the proposed values and the date they take effect before approving.',
 }));
@@ -573,6 +578,7 @@ function showFieldNote(field, message, source) {
   note.textContent = message;
 }
 function clearFormNotes(form) {
+  form.querySelector('[data-recovery]')?.remove();
   for (const field of form.querySelectorAll('[data-field-note]')) clearFieldNote(field);
   const error = form.querySelector('[data-form-error]');
   if (error) error.textContent = '';
@@ -582,6 +588,10 @@ function noteTarget(field) {
   return [...field.form.elements].find(other => other.type === 'radio' && other.name === field.name && other.willValidate) ?? field;
 }
 function validationText(field) {
+  if (field.form?.dataset?.form === 'donation-issue' && field.validity.valueMissing) {
+    if (field.name === 'reference') return 'Enter the reference from the payment confirmation before issuing a receipt.';
+    if (field.name === 'donor.name') return 'Enter the donor’s name, or choose Anonymous to omit their details.';
+  }
   if (field.validity.patternMismatch && field.name === 'amount' && field.closest('.money-field')) {
     return 'Enter up to 9 digits and 2 decimal places, for example 500.00.';
   }
@@ -603,7 +613,10 @@ function refreshFieldNote(event) {
   const note = document.getElementById(field.dataset.fieldNote);
   if (note?.dataset.source === 'server') {
     const error = field.form.querySelector('[data-form-error]');
-    if (error && error.textContent === note.textContent) error.textContent = '';
+    if (error && error.textContent === note.textContent) {
+      error.textContent = '';
+      field.form.querySelector('[data-recovery]')?.remove();
+    }
   }
   if (field.validationMessage) showFieldNote(field, validationText(field), 'browser');
   else clearFieldNote(field);
@@ -615,7 +628,12 @@ document.addEventListener('reset', event => {
     if (!event.defaultPrevented) clearFormNotes(event.target);
   });
 });
-function revealFormError(error, field) {
+function revealFormError(error, field, status = 400, code = '') {
+  const form = error.closest('form');
+  if (form) {
+    form.querySelector('[data-recovery]')?.remove();
+    error.after(resolutionForForm(form, status, code));
+  }
   if (!error.isConnected) return;
   let target = error;
   if (field?.matches('input:not([type=hidden]):enabled,select:enabled,textarea:enabled')) {
@@ -713,6 +731,7 @@ function render() {
   syncDrafts();
   if (top.html) {
     dialog.dataset.size = sizeFor(top, layer);
+    enhanceInputs(layer);
     enhanceForms(layer);
     if (stack.length === 1) recordControls(layer, siblings(), new URL(top.url, location.href).href, step);
     markRow(stack[0].url);
@@ -924,8 +943,14 @@ document.addEventListener('keydown', event => {
   if (form && submit && !submit.disabled) { event.preventDefault(); form.requestSubmit(submit); }
 });
 resumeWork();
-guideWork(find('main#main'));
-document.addEventListener('myp:main-updated', () => guideWork(find('main#main')));
+function guideMain() {
+  const main = find('main#main');
+  enhanceInputs(main);
+  guideWork(main);
+}
+guideMain();
+installReferences();
+document.addEventListener('myp:main-updated', guideMain);
 const notice = takeOutcome();
 if (notice) toast(notice, { timeout: 7000 });
 // A deep link arrives with the drawer already rendered; upgrade it in place.
@@ -1341,6 +1366,8 @@ const formErrors = {
   response_required_first: 'Record the response to the devotee before resolving the case.',
   not_case_assignee: 'Only the assigned grievance officer can respond to or resolve this case.',
   assignee_not_eligible: 'That officer cannot take cases at this temple now. Choose another grievance officer.',
+  invalid_ticket_selection: 'Refresh Devices and choose tickets from this temple.',
+  counter_ticket_unavailable: 'This ticket is unavailable here. Ask the Ticketing Supervisor to check Devices → Counters → Assign tickets.',
   request_key_reused: 'This form was already used for a different entry. Reopen the case and try again.',
   note_required: 'Write a note of at least 3 characters.',
   // Cleanliness and sanitation (module 12).
@@ -1699,7 +1726,8 @@ const formErrors = {
   invalid_count: 'Enter a number of tickets between 1 and the number left to print.',
   request_key_reused: 'This print form is out of date. Reload the page and try again.',
   slot_sold_out: 'Not enough places are left in this slot. Reload to see what remains.',
-  slot_started: 'This slot has already started and takes no new holds.',
+  slot_started: 'Advance booking has closed for this slot.',
+  slot_ended: 'This slot has ended. Choose a later time.',
   slot_closed: 'This slot is closed.',
   invalid_hold: 'Choose between 1 and 10 places.',
   offering_not_eligible: 'This offering cannot be sold for that date (tariff, review or module state).',
@@ -1796,7 +1824,12 @@ const formErrors = {
 // Form fields to JSON. Plain names map to strings (as before); `name[]` collects every checked or filled value into an array;
 // `a.b` nests into an object; `data-split=","` turns one text field into a trimmed list.
 function formBody(form) {
-  const body = {};
+  const body = pricingValues(form);
+  const pair = form.querySelector('[data-till-pair]')?.selectedOptions[0];
+  if (pair) {
+    body.counter = pair.dataset.counter;
+    body.cashier = pair.dataset.cashier;
+  }
   for (const el of form.elements) {
     if (!el.name || el.disabled || el.type === 'submit' || el.type === 'button') continue;
     const many = el.name.endsWith('[]');
@@ -1808,6 +1841,13 @@ function formBody(form) {
     if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) continue;
     const value = el.dataset.split ? el.value.split(el.dataset.split).map(v => v.trim()).filter(Boolean) : el.value;
     if (many) target[last].push(value); else target[last] = value;
+  }
+  const action = form.dataset.form;
+  const field = action === 'coupon-serve' ? 'coupon'
+    : action === 'refund-pay' || action?.startsWith('line-clear-') ? 'target' : null;
+  if (field && typeof body[field] === 'string' && form.elements.namedItem(field)?.type === 'text') {
+    const code = document.querySelector('meta[name="temple-registry-code"]')?.content;
+    body[field] = expand(body[field].trim(), code);
   }
   return body;
 }
@@ -1822,6 +1862,9 @@ document.addEventListener('input', event => {
   if (from instanceof HTMLInputElement && to instanceof HTMLInputElement) to.min = from.value;
 });
 
+document.addEventListener('change', event => {
+  if (event.target.matches('[data-ticket-assign] select[name=mode]')) event.target.form.querySelector('fieldset').hidden = event.target.value === 'all';
+});
 document.addEventListener('submit', async event => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.matches('[data-drawer-form]')) return;
@@ -1830,6 +1873,7 @@ document.addEventListener('submit', async event => {
   const error = form.querySelector('[data-form-error]');
   const inDrawer = !!dialog?.contains(form);
   const current = stack.at(-1);
+  if (syncCash(form)) return;
   if ((inDrawer && !current) || submit.disabled || submit.getAttribute('aria-busy') === 'true') return;
   if (inDrawer) {
     const pending = dialog.querySelector('.record-nav[aria-busy]');
@@ -1864,21 +1908,25 @@ document.addEventListener('submit', async event => {
       }
       const tenderItems = result.error === 'invalid_items' && ['tender-create', 'tender-revise'].includes(form.dataset.form);
       error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : formErrors[result.error] ?? recovery(response.status, result.error);
-      if (response.status === 403 || /self_|independent|same_person|own_request/.test(result.error ?? '')) {
-        const help = form.closest('.drawer-body,[data-page-body]')?.querySelector('.work-help p');
-        if (help) error.textContent += ' ' + help.textContent;
-      }
       // Field-level: when the server names the field, mark it and say it beside the field as well.
       const field = typeof result.field === 'string' ? form.querySelector(`[name="${CSS.escape(result.field)}"]`) : null;
-      revealFormError(error, field);
+      revealFormError(error, field, response.status, result.error);
       return;
     }
     finishSave();
+    if (form.closest('[data-quick]')) {
+      form.dispatchEvent(new CustomEvent('qp-result', { bubbles: true, detail: result }));
+      return;
+    }
+    rememberReview(form,result);
     const message = outcome(form.dataset.form, form.getAttribute('action'), result);
     if (!inDrawer) {
       if (deferRefresh(find('main#main'))) return;
       // Full page: the same page is refreshed in place (scroll kept, "Saved" announced); another page is navigated to.
-      const target = new URL(result.drawerUrl ?? location.href, location.href);
+      const scope = new URLSearchParams(location.search);
+      const stayAtTemple = location.pathname === '/ministry' && scope.has('manage') &&
+        ['registry', 'modules', 'funds', 'hospitality', 'grievances'].includes(scope.get('task'));
+      const target = new URL(stayAtTemple ? location.href : result.drawerUrl ?? location.href, location.href);
       if (form.dataset.form === 'schedules-generate' && target.pathname + target.search === location.pathname + location.search) {
         const reasons = {
           work_order_open: 'Close the existing work order before generating another.',
@@ -1913,11 +1961,12 @@ document.addEventListener('submit', async event => {
     toast(message, { timeout: 7000 });
   } catch {
     error.textContent = 'The result could not be confirmed. Reload the page to check before retrying.';
-    revealFormError(error);
+    revealFormError(error, null, 0);
     toast('The result could not be confirmed. Reload to check before retrying.', { tone: 'error', action: { label: 'Reload', run: () => location.reload() } });
   } finally {
     submit.removeAttribute('aria-busy');
     submit.disabled = false;
+    syncCash(form);
   }
 });
 
@@ -1949,3 +1998,126 @@ document.addEventListener('change', event => {
   if (total) total.value = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
     .format(Number(total.dataset.unitMinor) * Number(select.value) / 100);
 });
+
+// Keep an idle counter from offering an expired reservation. The server rechecks
+// its own clock in the capacity transaction, including after a suspended tab resumes.
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-quick-open]');
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  try {
+    const { openQuickPrint } = await import('./quick-print.js');
+    openQuickPrint(() => refreshMain());
+  } catch {
+    toast('Quick Print failed to load. Reload the counter or use Reserve places.', { tone: 'error' });
+  } finally { button.disabled = false; }
+});
+let counterEndTimer;
+let counterRefreshing = false;
+
+function scheduleCounterEnd() {
+  clearTimeout(counterEndTimer);
+  let next = Infinity;
+  const now = Date.now();
+  for (const form of document.querySelectorAll('form[data-sale-end]')) {
+    const end = Date.parse(form.dataset.saleEnd);
+    if (!Number.isFinite(end)) continue;
+    if (end > now) { next = Math.min(next, end); continue; }
+    form.querySelectorAll('button, select').forEach(control => { control.disabled = true; });
+    form.querySelector('button[type=submit]').textContent = 'Sales closed';
+    form.closest('tr')?.querySelector('.chip-ok')?.remove();
+  }
+  // Refresh an idle counter at the next IST midnight, even on a sold-out day.
+  // Leave payment drawers and unfinished edits alone.
+  const day = document.querySelector('main [data-counter-day]')?.dataset.counterDay;
+  if (day) {
+    const midnight = Date.parse(day + 'T00:00:00+05:30') + 86400000;
+    if (midnight > now) next = Math.min(next, midnight);
+    else if (Number.isFinite(midnight)) {
+      next = now + 30000;
+      if (!counterRefreshing && !document.hidden && location.pathname === '/temple/counter' &&
+          !document.querySelector('dialog[open], form[data-edited], [aria-busy=true]')) {
+        counterRefreshing = true;
+        refreshMain().finally(() => { counterRefreshing = false; });
+      }
+    }
+  }
+  if (Number.isFinite(next)) counterEndTimer = setTimeout(scheduleCounterEnd, next - now);
+}
+document.addEventListener('myp:main-updated', scheduleCounterEnd);
+window.addEventListener('pageshow', scheduleCounterEnd);
+document.addEventListener('visibilitychange', scheduleCounterEnd);
+scheduleCounterEnd();
+
+document.addEventListener('change', event => {
+  const control = event.target;
+  if (control.matches('select[name=tender]') && control.form?.querySelector('[data-cash-block]')) {
+    clearFormNotes(control.form);
+    syncCash(control.form);
+  }
+});
+function syncPayments() {
+  document.querySelectorAll('form[data-form="order-create"]').forEach(syncCash);
+}
+window.addEventListener('pageshow', syncPayments);
+document.addEventListener('myp:main-updated', syncPayments);
+document.addEventListener('myp:record-open', syncPayments);
+document.addEventListener('reset', event => queueMicrotask(() => syncCash(event.target)));
+syncPayments();
+
+// Hand the text to the cashier. Copying a request never sends it or changes a till.
+document.addEventListener('click', async event => {
+  const button = event.target.closest?.('[data-copy-request]');
+  if (!button) return;
+  const request = button.closest('.desk-request');
+  const status = request.querySelector('[role=status]');
+  try {
+    await navigator.clipboard.writeText(request.querySelector('blockquote').textContent);
+    status.textContent = 'Copied. Send the message to your ticketing supervisor, then refresh this page after they issue the cash.';
+  } catch {
+    status.textContent = 'Select and copy the message above, then share it with your ticketing supervisor.';
+  }
+});
+
+// The receipt policy comes from the server. Disabled fields are omitted from the request.
+function mountDonation(form) {
+  if (form.dataset.donationReady) return;
+  const field = name => form.elements.namedItem(name);
+  const reference = field('reference');
+  const summary = form.querySelector('[data-donation-preview]');
+  if (!reference || !summary) return;
+  form.dataset.donationReady = '1';
+  const required = reference.dataset.requiredModes.split(',');
+  const phoneRequired = field('donor.phone').required;
+  function visible(input, show, mandatory) {
+    input.disabled = !show;
+    input.required = show && mandatory;
+    input.closest('label').hidden = !show;
+    if (!show) clearFieldNote(input);
+  }
+  function update() {
+    const mode = field('mode').value;
+    const named = field('donorKind').value === 'named';
+    const label = field('mode').selectedOptions[0]?.textContent ?? '';
+    visible(reference, mode !== 'cash', required.includes(mode));
+    form.querySelector('[data-reference-label]').textContent = label + ' reference' + (reference.required ? ' (required)' : ' (optional)');
+    visible(field('donor.name'),named,true);
+    visible(field('donor.phone'),named,phoneRequired);
+    visible(field('donor.address'),named,false);
+    const amount = field('amount');
+    const price = amount.value && amount.validity.valid && Number(amount.value) > 0
+      ? Number(amount.value).toLocaleString('en-IN',{style:'currency',currency:'INR'}) : 'Enter the amount';
+    summary.textContent = [field('fund').selectedOptions[0]?.textContent, price, label, named ? 'Named donor' : 'Anonymous'].join(' · ');
+  }
+  form.addEventListener('input',update);
+  form.addEventListener('change',update);
+  form.addEventListener('reset',()=>queueMicrotask(update));
+  update();
+}
+function syncDonationForms() {
+  document.querySelectorAll('form[data-form="donation-issue"]').forEach(mountDonation);
+}
+document.addEventListener('myp:record-open',syncDonationForms);
+document.addEventListener('myp:main-updated',syncDonationForms);
+window.addEventListener('pageshow',syncDonationForms);
+syncDonationForms();

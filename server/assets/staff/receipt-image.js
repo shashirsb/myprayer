@@ -60,7 +60,8 @@ function show(box, result) {
   const p = parts(box);
   if (result.blob.size > maxBytes) throw new Error('image_too_large');
   if (pending) URL.revokeObjectURL(pending.url);
-  pending = { blob: result.blob, url: URL.createObjectURL(result.blob) };
+  if (!box.isConnected) return;
+  pending = { box, blob: result.blob, url: URL.createObjectURL(result.blob) };
   p.img.src = pending.url;
   p.info.textContent = `${result.width} × ${result.height} · ${Math.round(result.blob.size / 1024)} KB · JPEG`;
   p.live.hidden = true; p.actions.hidden = true; p.preview.hidden = false;
@@ -85,7 +86,8 @@ document.addEventListener('click', async event => {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
         .catch(error => { if (error?.name === 'NotAllowedError' || error?.name === 'NotFoundError') throw error; return null; });
       if (!stream) { box.querySelector('[data-image-camera-fallback]').click(); return; }
-      live = { stream };
+      if (!box.isConnected) { stream.getTracks().forEach(track => track.stop()); return; }
+      live = { stream, box };
       p.video.srcObject = stream;
       p.live.hidden = false; p.actions.hidden = true;
       await p.video.play().catch(() => {});
@@ -119,6 +121,10 @@ document.addEventListener('click', async event => {
         reset(box);
         const sectionSelector = box.dataset.uploadUrl.startsWith('/v1/sanitation/evidence?') ? 'section.receipt-image' : '[data-repair-photos]';
         const photoSection = box.closest(sectionSelector);
+        if (box.closest('[data-quick]')) {
+          box.dispatchEvent(new CustomEvent('qp-result', { bubbles: true }));
+          return;
+        }
         if (!photoSection) { location.reload(); return; }
         // Keep the worker's draft and condition selection while refreshing the saved thumbnails.
         try {
@@ -155,3 +161,10 @@ document.addEventListener('change', async event => {
   try { show(box, await fromFile(input.files?.[0])); } catch (error) { fail(box, error); } finally { input.value = ''; }
 });
 addEventListener('pagehide', stopLive);
+new MutationObserver(() => {
+  if (live && !live.box.isConnected) stopLive();
+  if (pending && !pending.box.isConnected) {
+    URL.revokeObjectURL(pending.url);
+    pending = null;
+  }
+}).observe(document.body,{childList:true,subtree:true});

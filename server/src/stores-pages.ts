@@ -182,8 +182,10 @@ function ministryPage(v: MinistryView) {
       section('Temples', table({ caption: 'Stores by temple', head: ['Temple', 'District', 'Awaiting decision', 'Open', 'Received', 'Rejected', 'Receipts', 'Issues', 'Lots reconciled', 'Trace'],
         numeric: [2, 3, 4, 5, 6, 7], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-stores-table' })) });
 }
-export async function storesMinistryPage(h: HospitalityServices, session: string, [b]: (string | undefined)[], query: URLSearchParams): Promise<Routed> {
-  const v = await h.stores.ministryView(session);
+export async function storesMinistryPage(h: HospitalityServices, session: string, [b]: (string | undefined)[], query: URLSearchParams, onlyTemple?: string): Promise<Routed> {
+  const all = await h.stores.ministryView(session);
+  const v = onlyTemple ? { ...all, rows: all.rows.filter(r=>r.temple.id===onlyTemple) } : all;
+  if (onlyTemple && !v.rows.length) return null;
   const main = ministryPage(v);
   if (!b) return { main };
   if (b === 'lineage') {

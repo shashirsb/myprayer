@@ -1,4 +1,4 @@
-import { guide } from './workflow.ts';
+import { guide, resolution } from './workflow.ts';
 // Module readiness milestones: what must happen before a module of a temple is open for work, and who acts at each step.
 //
 // Every milestone is a check the code already makes; nothing here decides or approves anything:
@@ -162,7 +162,10 @@ export function milestonesPanel(r: Readiness, templeName: string, viewerRole: st
   const mine = next?.roles.includes(viewerRole);
   const intro = next ? guide(mine ? 'Your turn' : 'Who can help', handoff(r, viewerRole), [], 0,
     mine && href && next.action ? [href, next.action] : undefined) : '';
-  const body = intro + `<section class="milestones" data-module-milestones="${e(r.module)}:${r.open ? 'open' : 'not_open'}" aria-labelledby="milestones-title">` +
+  const remaining = r.milestones.filter(m => m.state !== 'done' && m !== next);
+  const plan = next ? resolution(next.status, [next, ...remaining].map(m =>
+    (m.roles.includes(viewerRole) ? 'Your part' : m.who) + ' — ' + m.title + (m.note ? '. ' + m.note : ''))) : '';
+  const body = intro + plan + `<section class="milestones" data-module-milestones="${e(r.module)}:${r.open ? 'open' : 'not_open'}" aria-labelledby="milestones-title">` +
     `<div class="milestones-head"><h3 id="milestones-title">${r.open ? 'Milestones met' : `Before ${e(r.label)} can start`}</h3><span><strong>${met} of ${total}</strong> milestones met</span></div>` +
     `<div class="milestones-bar" aria-hidden="true">${segments(r)}</div>` +
     `<p class="note">${r.open ? 'The module is open. Setup or staff steps still open are listed below.' : 'You can start work once the required steps are complete.'} Each step is a check the system already makes; development or demo values never count as a department decision.</p>` +

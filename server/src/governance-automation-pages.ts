@@ -20,7 +20,7 @@ function page(v: View) {
     table({ caption: 'Lines', head: ['Line', 'Budget', 'From journals', 'All actuals', 'Mapped accounts'], numeric: [1, 2, 3], attrs: `data-ga-budget="${e(b.number)}"`,
       rows: b.lines.map(l => [`${e(l.code)} · ${e(l.head)}`, rupees(l.amountMinor), `<span data-auto-actual="${e(b.number)}:${e(l.code)}:${l.autoMinor}">${rupees(l.autoMinor)}</span>`, rupees(l.actualMinor),
         e(b.map?.find(m => m.code === l.code)?.accounts.join(', ') ?? '—')]), empty: 'No lines.' }) +
-    (v.can.map ? form('/v1/governance-automation/actuals/map', 'actual-map', hidden('budget', b.id) + textarea('map', 'Map lines to account codes (LINE=ACC1,ACC2; one per line)', 'required maxlength="2000"') +
+    (v.can.map ? form('/v1/governance-automation/actuals/map', 'actual-map', hidden('budget', b.id) + textarea('map', 'Map lines to account codes (LINE=ACC1,ACC2; one per line)', 'data-rows="map" required maxlength="2000"') +
       '<p class="consequence">Posted journal entries of this temple in the budget period, on these accounts, become actuals on the line (net debits), once each.</p>', 'Save mapping', true) +
       (b.map ? form('/v1/governance-automation/actuals/collect', 'actual-collect', hidden('budget', b.id), 'Collect actuals now', true) : '') : ''))).join('');
   const runs = table({ caption: 'Reconciliation runs', head: ['When', 'By', 'Events', 'Missing', 'Altered', 'Result'], numeric: [2, 3, 4], attrs: 'data-mart-runs',

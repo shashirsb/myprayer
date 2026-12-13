@@ -10,8 +10,8 @@ import { makeCounterTills } from '../src/counter-tills.ts';
 import { bookingWorld } from './booking-world.ts';
 import type { T } from './booking-world.ts';
 
-async function tillWorld() {
-  const w = await bookingWorld({ capacity: 50 });
+async function tillWorld(startAt?: number) {
+  const w = await bookingWorld({ capacity: 50, startAt });
   const { h } = w;
   h.advance(61_000);
   const sup = { a: await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-a'), b: await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-b') };
@@ -90,7 +90,16 @@ test('float, cash sales into the till, blind close and receipt; a variance goes 
   const supView = (await w.day(w.sup.a)).tills.find(t => t.id === again.id)!;
   assert.deepEqual([supView.close && 'countedMinor' in supView.close, supView.canReceive], [false, true]);
   assert.equal((await w.post('receive', w.selfSup, { till: again.id, count: '2110' })).json().error, 'till_receiver_not_independent');
+  const tillPage = async (who: string) => (await w.h.request('/temple/counter/tills', who)).text;
+  const samePerson = await tillPage(w.selfSup);
+  assert.match(samePerson, /still closing[^]*Switching roles[^]*Counter → Cash tills/);
+  assert.match(samePerson, /data-awaiting-receiver[^]*cannot receive your own handover/);
+  assert.doesNotMatch(samePerson, /data-form="till-receive"/);
+  const otherPerson = await tillPage(w.sup.a);
+  assert.match(otherPerson, /Cash handover pending[^]*data-form="till-receive"/);
+  assert.doesNotMatch(otherPerson, /₹2,110/);
   const received = await w.post('receive', w.sup.a, { till: again.id, count: '2110' });
+  assert.doesNotMatch(await tillPage(w.selfSup), /data-awaiting-receiver|still closing/);
   assert.deepEqual([received.json().till.status, received.json().till.receipt.matchesCashier], ['variance_review', true]);
   // The counter is free again: a new float can be issued there.
   assert.equal((await w.issue(w.sup.a, 'syn-counter-01', demoSecondCounter, '500')).status, 201);
@@ -194,4 +203,57 @@ test('batch 3: the counter_till policy decides whether cash needs an open till; 
   const production = makeCounterTills(h.hospitalityStore, h.access, { registry: h.registryStore, production: true, clock: h.clock,
     policies: { resolve: async () => null }, ledger: async () => [] });
   assert.deepEqual(await production.cashTill('syn-temple-b', 'syn-counter-01', 'demo-operator', h.clock()), { required: false, till: null, applied: null });
+});
+
+test('an overdue till is counted once and the cashier can still see upcoming ticket times', async () => {
+  const w = await tillWorld(Date.parse('2026-12-12T23:45:00+05:30'));
+  const { h, cashier } = w;
+  const issued = await w.issue(w.sup.a, 'syn-counter-01', 'demo-operator', '2000', 'previous-day-till');
+  assert.equal(issued.status, 201, issued.text);
+  await w.post('accept', cashier.a, { till: issued.json().till.id, count: '2000' });
+  h.advance(20 * 60_000);
+  assert.equal(await h.workCount(cashier.a, 'Overdue tills', '/temple'), 1);
+  assert.equal(await h.workCount(cashier.a, 'Open tills', '/temple'), 0);
+  assert.equal(await h.workCount(cashier.a, 'Slots with places today', '/temple'), 1);
+  assert.match((await h.request('/temple', cashier.a)).text, /Settle it with the ticketing supervisor[^<]*06:00/);
+  assert.match((await h.request('/temple/counter/tills', cashier.a)).text, /Settle your previous till/);
+});
+
+test('the same unpaid reservation explains each cash handoff without disclosing blind counts', async () => {
+  const w = await tillWorld();
+  const { h, cashier, sup } = w;
+  const held = await w.hold('a');
+  const page = async () => (await h.request('/temple/counter/holds/' + held.id, cashier.a)).text;
+  const initial = await page();
+  assert.match(initial, /data-cash-block[^]*What needs to happen[^]*Ticketing Supervisor[^]*Accept float[^]*Open Cash tills/);
+  assert.match(initial, /value="upi"[^]*value="card"/);
+  const issued = await w.issue(sup.a, 'syn-counter-01', 'demo-operator', '723', 'help-cash-001');
+  const till = issued.json().till.id;
+  const counting = await page();
+  assert.match(counting, /opening cash is waiting for your count/);
+  assert.doesNotMatch(counting, /₹723/);
+  await w.post('accept', cashier.a, { till, count: '723' });
+  assert.doesNotMatch(await page(), /data-cash-block/);
+  await w.post('close', cashier.a, { till, count: '700' });
+  assert.match(await page(), /waiting for handover[^]*Receive cash[^]*independent Finance Approver[^]*separately/);
+  await w.post('receive', sup.a, { till, count: '700' });
+  assert.match(await page(), /No opening cash has been issued/);
+  const other = await w.issue(sup.a, 'syn-counter-01', demoSecondCounter, '300', 'help-cash-002');
+  assert.equal(other.status, 201);
+  const occupied = await page();
+  assert.match(occupied, /assigned to another cashier/);
+  assert.ok(!occupied.includes(other.json().till.id));
+});
+
+test('the till picker offers eligible counter pairs only and removes occupied assignments', async () => {
+  const w = await tillWorld();
+  const page = async (who: string) => (await w.h.request('/temple/counter/tills', who)).text;
+  const pair = /data-counter="syn-counter-01" data-cashier="demo-operator"/;
+  const supervisor = await page(w.sup.a);
+  assert.ok(pair.test(supervisor), 'The supervisor should see the assigned cashier');
+  assert.doesNotMatch(supervisor, /<input name="(?:counter|cashier)"/);
+  assert.doesNotMatch(await page(w.selfSup), pair);
+  assert.doesNotMatch(await page(w.cashier.a), /data-till-pair/);
+  assert.equal((await w.issue(w.sup.a, 'syn-counter-01', 'demo-operator', '100')).status, 201);
+  assert.doesNotMatch(await page(w.sup.a), pair);
 });

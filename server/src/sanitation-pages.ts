@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 12 screens. Temple: the sanitation board (rounds in a window, overdue rounds and inspections, open corrective actions, areas,
 // checklists and the SN rules in effect) with right drawers for a new area, an area (links to rooms and assets, schedule rounds), checklist
 // versions (draft, independent approval), scheduling, a round (assign, cancel, record item by item with photos, independent inspection that
@@ -188,7 +189,7 @@ function checklistsDrawer(v: Overview) {
     `<span data-checklist-status="${e(c.code)}:${c.version}:${c.status}">${checklistStatus(c.status)}</span>`, `${e(c.draftedBy)}${c.decision ? '<br><small>' + e(c.decision.outcome) + ' by ' + e(c.decision.by) + '</small>' : ''}`]);
   const draft = v.can.configure ? section('Draft a checklist version', form('/v1/sanitation/checklists', 'sanitation-checklist-draft', hidden('requestKey', key('chk')) +
     input('code', 'Checklist code (a new version if it exists)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('title', 'Title', 'required minlength="3" maxlength="120"') +
-    textarea('items', `Items, one per line (up to ${v.settings.maxChecklistItems}); add "; critical" and/or "; photo"`, 'required rows="8"', 'Floor swept and mopped; photo\nNo standing water; critical\nWaste bins emptied') +
+    textarea('items', `Items, one per line (up to ${v.settings.maxChecklistItems}); add "; critical" and/or "; photo"`, 'data-rows="checks" required rows="8"', 'Floor swept and mopped; photo\nNo standing water; critical\nWaste bins emptied') +
     input('reason', 'Reason', 'required minlength="5" maxlength="250"') +
     `<p class="consequence">${v.settings.checklistApproval ? 'A different person with policy approval power approves the version before rounds use it.' : 'Under SN-2 no independent approval is required: the version is in use at once.'} Items and checksum cannot change afterwards.</p>`, 'Submit version')) : '';
   return drawer({ id: 'sanitation-checklists-title', title: 'Checklists', subtitle: 'Versions', close: sanitationUrl,
@@ -217,7 +218,7 @@ function scheduleDrawer(v: Overview, c: Choices, areaId: string | null) {
       input('date', 'First date', `required type="date" min="${e(v.today)}" max="${e(addDays(v.today, s.horizonDays))}" value="${e(v.today)}"`) +
       input('until', 'Until (inclusive; daily and weekly)', `type="date" min="${e(v.today)}" max="${e(addDays(v.today, s.horizonDays))}"`) +
       checks('weekdays', 'Weekdays (weekly only)', weekdayLabels) +
-      input('times', `Start times (IST, every ${s.minuteStep} minutes from midnight, comma separated)`, `required pattern="\\s*\\d{2}:\\d{2}(\\s*,\\s*\\d{2}:\\d{2})*\\s*" value="06:00"`) +
+      input('times', `Start times (IST, every ${s.minuteStep} minutes from midnight, comma separated)`, `data-rows="times" required pattern="\\s*\\d{2}:\\d{2}(\\s*,\\s*\\d{2}:\\d{2})*\\s*" value="06:00"`) +
       input('dueMinutes', `Due within minutes of the start (${s.minDueMinutes} to ${s.maxDueMinutes})`, `required inputmode="numeric" pattern="\\d{1,4}" value="${Math.max(s.minDueMinutes, 60)}"`) +
       optionalSelect('assignee', 'Cleaner', assignable(c), '', 'Assign later') +
       `<p class="consequence">Each round freezes the area's approved checklist version. At most ${s.maxRoundsPerSeries} rounds within ${s.horizonDays} days; one live round per area and start time. The cleaner is notified.</p>`, 'Schedule');
@@ -402,7 +403,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
     rows: t.overdueRounds.map(r => [`<span data-ministry-overdue-round="${e(r.number)}:${e(r.overdue)}">${e(r.number)}</span>`, e(r.areaCode), `${e(r.day)} ${e(r.start)}`, e(r.overdue), r.escalation ? 'L' + r.escalation : '—', r.cleaner ? e(r.cleaner) : '<span class="muted">withheld</span>']), empty: 'None.' });
   const actions = table({ caption: 'Corrective actions not verified', head: ['Action', 'Area', 'Severity', 'Kind', 'Due', 'Status', 'Owner'], attrs: 'data-ministry-sanitation-open-actions',
     rows: t.openActions.map(a => [e(a.number), e(a.areaCode), severityChip(a.severity), e(a.kind) + (a.workOrderNumber ? ' · ' + e(a.workOrderNumber) : ''), e(ist(a.dueAt)), `<span data-ministry-action="${e(a.number)}:${a.status}${a.overdue ? ':overdue' : ''}">${actionChip({ ...a, escalation: { level: a.escalation } })}</span>`, a.owner ? e(a.owner) : '<span class="muted">withheld</span>']), empty: 'None.' });
-  return drawer({ id: 'ministry-sanitation-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction} · read only`, close: ministrySanitationUrl,
+  return drawer({ id: 'ministry-sanitation-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministrySanitationUrl,
     body: summaryLine(t.summary as Report['summary'], 'data-ministry-sanitation-summary') + operations(t.operations) + section('Areas', areas) + section('Overdue rounds', overdue) + section('Corrective actions', actions) });
 }
 type ParamSpec = { label: string; type: string; min?: number; max?: number; options?: [string, string][] };

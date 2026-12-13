@@ -223,6 +223,9 @@ test('tenant isolation: temple B staff cannot see, look up, change or check in t
     const who = url.includes('rates') ? w.rateApprover.b : url.includes('room-types') ? w.officer.b : w.desk.b;
     assert.equal((await w.h.request(url, who, body)).status, 403, url);
   }
+  const shortLookup = '/temple/accommodation/lookup?q=' + encodeURIComponent(booking.number.split('/').slice(1).join('/'));
+  assert.ok((await w.h.request(shortLookup, w.desk.a)).text.includes(booking.number));
+  assert.ok(!(await w.h.request(shortLookup, w.desk.b)).text.includes(booking.number));
   // Booking temple A's room type from temple B is refused like a missing one.
   assert.equal((await w.book('b', a.paid.id)).json().error, 'room_type_not_found');
   assert.equal((await w.h.request('/temple/accommodation/bookings/' + booking.id, w.desk.b)).status, 403);

@@ -254,7 +254,7 @@ export function registerWorkflows(path) {
   path('Offering settings', 'Compare the proposed change with the active offering before reviewing it.',
     ['Propose','/v1/ticketing/items/setting'], ['Decision','/v1/ticketing/items/setting/decide']);
   path('Statewide catalogue', 'Check the definition version, temple offering and review status before use.',
-    ['Publish','/v1/catalogue/definitions /v1/catalogue/definitions/withdraw'], ['Adopt','/v1/catalogue/offerings/adopt'], ['Submit','/v1/catalogue/offerings/submit'], ['Review','/v1/catalogue/offerings/review']);
+    ['Publish','/v1/catalogue/definitions /v1/catalogue/definitions/withdraw'], ['Adopt','/v1/catalogue/offerings/adopt']);
   path('Ticket slot', 'Check booked places and active holds before changing capacity or closing a slot.',
     ['Capacity','slot-capacity'], ['Availability','slot-status']);
   path('Assisted booking', 'Check availability and whether the devotee already has a booking or waitlist entry.',
@@ -288,3 +288,40 @@ export function registerWorkflows(path) {
   path('Workspace', 'Check the active role and location before opening the workspace.',
     ['Select assignment','/v1/assignment'], ['Choose view','/v1/role-view']);
 }
+
+// Who to ask and what to verify when a step is missing. These are handoffs,
+// never grants of authority or instructions to approve an item.
+const handoffs = new Map();
+function assign(names, instruction) {
+  for (const name of names.split('|')) handoffs.set(name, instruction);
+}
+assign('Module activation|Module change|Registry change|Temple profile|New temple|Ticketing activation', 'Ask the Executive Officer for the request reference. The Ministry registry team can check pending changes and the independent decision.');
+assign('Staff access|Access review|Organisation structure|Delegation|Worker induction|Officer succession|Staff departure|Temporary access|Workspace', 'Ask the access administrator to check the assignment, its effective dates and any pending approval.');
+assign('Department rules|Temple policy', 'Ask the policy reviewer to confirm which approved version and effective date apply.');
+assign('Offering|Offering revision|Offering settings|Statewide catalogue|Ticket slot', 'Ask the Executive Officer to check the approved offering, effective tariff and available slot times for the selected day.');
+assign('Counter setup|Device availability|Printer enrolment|Reprint', 'Ask device support to check the counter and printer assignment. The Ticketing Supervisor can check a pending reprint request.');
+assign('Ticket sale|Cash handover|Assisted booking|Test payment|Receipt template|Printed slip|Release reservation', 'Ask the Ticketing Supervisor to check the counter and sale reference. Confirm the payment result before collecting again.');
+assign('Gate enrolment|Gate access|Admission exception', 'Ask the gate supervisor to check the device and the latest scan or exception decision before admitting anyone.');
+assign('Refund|Bank settlement|Hospitality accounts|Account mapping|Fund alerts|Property accounts|Budget reconciliation', 'Ask the finance team to match the original transaction and any pending adjustment. Check the latest ledger entry before repeating a posting.');
+assign('Donation|Receipt correction|Donation certificate|Endowment', 'Ask the collections team to match the original receipt and remittance status before recording another payment or correction.');
+assign('Hundi|Hundi register|Count discrepancy|Valuables|Valuable transfer|Valuable disposal', 'Ask the custodian to check the latest handover, count and witness records. Resolve differences before transferring custody.');
+assign('Room setup|Rate|Stay|Housekeeping|Room maintenance|Room block|Guest identity|Room deposit|Booking cancellation', 'Ask the accommodation desk to check the booking dates and room status. For a room awaiting release, housekeeping and inspection must finish first.');
+assign('Meal service|Kitchen|Kitchen stock|Meal availability|Meal dispatch|Coupon cancellation', 'Ask the kitchen lead to check the meal slot, batch and remaining portions before issuing or redeeming another coupon.');
+assign('Supplies|Stock transfer|Stock count|Stock quality|Spare parts', 'Ask the storekeeper to verify the lot, available quantity and any inspection or transfer still pending.');
+assign('Purchase|Invoice|Vendor register|Vendor onboarding', 'Ask the procurement team to check the request, approval and supplier reference. Match delivered quantities before invoicing.');
+assign('Asset|Repair|Asset maintenance|Asset value|Asset evidence|Asset tag|Asset disposal|Asset transfer|Maintenance bill|Maintenance rework', 'Give the asset or work order number to the maintenance lead. Check assignment, inspection and outstanding sign-off.');
+assign('Property|Property auction|Encroachment|Lease deposit|Lease renewal|Rent revision|Lease closure|Property notice', 'Ask the estate officer to check the property register, applicable order and lease dates before changing a demand.');
+assign('Complaint|Missing person|Assisted review|Support restriction|Service recovery', 'Give the case reference to the grievance officer. Check the assigned owner and latest response without sharing personal details.');
+assign('Ritual|Ritual statement|Ritual restrictions|Endowed service|Ritual supplies|Calendar source|Priest qualification', 'Ask the ritual coordinator to verify the calendar, priest assignment and affected services before changing the schedule.');
+assign('Cleaning round|Cleaning contract|Cleaning invoice|Cleaning supplies|Cleaning sensor|Cleaning setup|Cleaning follow-up', 'Ask the sanitation supervisor to check the location, crew and open inspection findings. Confirm any corrective work before closure.');
+assign('Festival|Incident|Festival announcements|Festival counter|Festival calendar|Festival planning|Festival referral|Festival changes|Festival staffing|Crowd control|Festival notice|Festival sanitation|Festival operations|Procession|Festival review', 'Give the event or incident reference to the festival coordinator. Confirm the approved plan, duty assignment and latest operational status.');
+assign('Pilgrim service|Item custody|Parking|Service point|Pilgrim visit|Lost claim token|Custody handover|Unclaimed item|Tonsure|Service fees|Pilgrim service setup|Transport route|Lost property|Queue token', 'Ask the service desk supervisor to verify the assigned service point, token and last recorded handover.');
+assign('Heritage custody|Heritage register|Heritage inspection|Heritage discrepancy|Heritage insurance|Heritage incident|Heritage archive|Heritage import|Appraisal evidence', 'Ask the custodian to check the register entry, latest inspection and supporting evidence before any change of custody.');
+assign('Tender|Contract|Sealed bids|Tender clarification|Reverse auction|Tender challenge|Tender security|Rate contract|Concession|Tender changes|Bid evaluation', 'Ask the tender officer to verify the current stage, deadline and outstanding decisions. Keep sealed bid details confidential.');
+assign('Works amendment|Works milestone|Works measurement|Defect repair|Works bill', 'Ask the assigned engineer to check the work order, measurements and inspection status before certification.');
+assign('Decision|Government case|Committee meeting|Governance follow-up|Inspection findings|Direction compliance|Court order', 'Ask the responsible case or committee officer to confirm the current direction and required sign-off. Do not proceed while a restriction applies.');
+assign('Shift|Payroll|Budget|Payroll exception', 'Ask the staffing or accounts team to check the period, unresolved entries and required approvals before processing.');
+assign('Oversight|Visit|Evidence export|Evidence pack|Evidence disclosure|Oversight escalation', 'Give the reference to the assigned oversight officer. Confirm the scope, outstanding evidence and review status before closing or sharing.');
+assign('Scholarship|Programme|Course|Publication|Hall setup|Programme changes|Course certificate|Animal register|Goshala records|Scholarship scheme|Affiliate listing|Public card|Publication media', 'Ask the institution coordinator to verify the programme or register entry and the outstanding review for this record.');
+assign('Service closure|Notifications', 'Ask the service owner to check affected bookings and the last recorded response before repeating an action.');
+export const handoffFor = name => handoffs.get(name);

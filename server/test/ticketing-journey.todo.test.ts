@@ -70,6 +70,9 @@ test('tariff approval: a tariff change needs an approver other than its proposer
   const { item, drawerUrl } = await run.add(proposer, 'seva');
   assert.equal(item.kind, 'seva');
   const tariff = await run.propose(proposer, item.id);
+  const waiting = (await run.request(drawerUrl,proposer)).html;
+  assert.match(waiting,/data-tariff-review[^]*Appointed Administrator/);
+  assert.doesNotMatch(waiting,/An authorised person other than the proposer|action="\/v1\/ticketing\/tariffs\/approve"/);
   const duplicate = await run.request('/v1/ticketing/tariffs', proposer, {
     item: item.id, amount: '80', effectiveOn: run.effectiveOn, reason: 'Same effective date',
   });
@@ -119,6 +122,7 @@ test('tariff approval: self-approval and out-of-scope approvers are rejected and
   const samePerson = await run.signIn(demoLogin, 'appointed-administrator@temple-a');
   const wrongTemple = await run.signIn(demoApprover, 'appointed-administrator@temple-b');
   const cashier = await run.signIn(demoLogin, 'cashier@temple-a');
+  assert.doesNotMatch((await run.request(drawerUrl,samePerson)).html,/action="\/v1\/ticketing\/tariffs\/approve"/);
   assert.equal((await run.approve(samePerson, tariff)).status, 403);
   const foreign = await run.approve(wrongTemple, tariff);
   assert.equal(foreign.status, 403);

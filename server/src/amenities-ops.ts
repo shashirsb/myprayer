@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Pilgrim Amenities (Module 14), services and reads: bathing and rest facilities by capacity (AM-7), tonsure slots and appointments with the
 // barber roster (AM-8), parking passes per vehicle class (AM-9), the temple's own vehicle services (AM-10), pilgrimage route and shuttle
 // information with the festival plan's shuttles and accessible routes (AM-11, reusing Festival Control), the amenities board, point pages with
@@ -815,7 +816,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
     async ministryView(session: string) {
       const op = await operation(session, 'amenity.oversight.read');
       const { scope, temples } = await ministryTemples(op);
-      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, ...(await ministryFigures(t, op.at)) })));
+      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, ...(await ministryFigures(t, op.at)) })));
       await store.record(event(op, 'allowed', undefined, op.actor.assignment!.institution, { stateScope: scope.stateScope, ...(scope.jurisdiction ? { scopeJurisdiction: scope.jurisdiction } : {}), temples: rows.length }));
       const a = op.actor.assignment!;
       return { scope, today: istDay(op.at), rows, pending: amenityPending, personId: op.actor.personId, canPropose: grantedPermissions(a).includes('registry.propose'), canDecide: grantedPermissions(a).includes('registry.approve') };
@@ -834,7 +835,7 @@ export function makeAmenityOps(ctx: AmenityCtx) {
           fees: p.fees.length, custodian: s.ministryShowsNames ? p.custodian?.personId ?? null : null };
       }));
       await store.record(event(op, 'allowed', { id: t.id, jurisdiction: t.jurisdiction }, t.id, { points: points.length }));
-      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, today: istDay(op.at), sources: eff.sources, points: per };
+      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, today: istDay(op.at), sources: eff.sources, points: per };
     },
   };
   async function ministryTemples(op: Operation) {

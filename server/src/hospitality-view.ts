@@ -131,7 +131,7 @@ const paymentText = (p: RoomBooking['payment'] | Coupon['payment']) => !p ? '' :
 export function bookingDrawer(v: BookingView, extra = '') {
   const b = v.booking;
   const nights = b.nightlyRates.length ? `<h3>Charges</h3><ul data-nightly>${b.nightlyRates.map(n => `<li>${e(n.date)} · ${rupees(n.amountMinor)}</li>`).join('')}</ul>` : '';
-  const actions = (v.can.checkIn ? form('/v1/accommodation/bookings/check-in', 'booking-checkin', hidden('booking', b.id) + input('roomLabels', 'Room numbers (optional, comma separated)', 'maxlength="80"'), 'Check in') : '') +
+  const actions = (v.can.checkIn ? form('/v1/accommodation/bookings/check-in', 'booking-checkin', hidden('booking', b.id) + input('roomLabels', 'Room numbers (optional, comma separated)', 'data-rows="roomLabels" maxlength="80"'), 'Check in') : '') +
     (v.can.checkOut ? form('/v1/accommodation/bookings/check-out', 'booking-checkout', hidden('booking', b.id) + `<p class="consequence">${v.today < b.checkOut ? 'Early departure: nights from today are released for sale; no partial refund (pilot rule).' : 'Rooms are released.'}</p>`, 'Check out') : '') +
     (v.can.cancel ? form('/v1/accommodation/bookings/cancel', 'booking-cancel', hidden('booking', b.id) + `<p class="consequence">${v.today < b.checkIn ? (b.payment ? `Before arrival: ${rupees(b.amountMinor)} becomes refundable.` : 'Before arrival.') : 'On or after the arrival date this is recorded as a no-show; nothing is refunded.'}</p>` + reason(), 'Cancel booking', true) : '');
   return drawer({ id: 'booking-title', title: 'Booking', subtitle: b.number, close: accommodationUrl,

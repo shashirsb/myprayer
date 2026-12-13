@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 16 screens (Tenders, Contracts & Works). Temple: the board (tenders, vendors, contracts), the tender page (timeline, sealed bids until the
 // opening, evaluation, award signatures, the public notice) and the contract page (items, amendments, milestones, measurement book, bills,
 // reconciliation, audit trail), with right drawers for every action. Ministry: read-only oversight per temple in scope, module enablement (two
@@ -169,7 +170,7 @@ function bidsDrawer(d: Detail) {
     t.status === 'published' && b.status === 'received' && d.can.route ? form('/v1/tenders/bids/withdraw', 'bid-withdraw-' + b.number, hidden('bid', b.id) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Withdraw', true) : '']);
   const record = t.status === 'published' && d.can.route ? section('Record a sealed bid', form('/v1/tenders/bids', 'bid-record', hidden('tender', t.id) + hidden('requestKey', key('bid')) +
     select('vendor', 'Vendor (verified, not debarred, of this category)', d.eligibleVendors.map(v => [v.id, `${v.name} (${v.number})`])) +
-    textarea('rates', 'Rates in rupees, one per line as CODE=rate', 'required rows="4"', t.items.map(i => i.code + '=').join('\n')) + input('emdReference', 'Earnest money reference', 'required maxlength="64"') +
+    textarea('rates', 'Rates in rupees, one per line as CODE=rate', 'data-rows="bid" required rows="4"', t.items.map(i => i.code + '=').join('\n')) + input('emdReference', 'Earnest money reference', 'required maxlength="64"') +
     input('emdAmount', `Earnest money amount (₹, at least ${(t.emdMinor / 100).toFixed(2)})`, 'required inputmode="decimal"'), 'Record bid')) : '';
   return drawer({ id: 'tender-bids-title', title: 'Bids', subtitle: `${t.number} · ${d.sealed ? 'sealed: no quote is visible before the opening' : 'opened'}`, close: close(t.id),
     body: table({ caption: 'Bids', head: ['Bid', 'Total', 'Status', 'Received', ''], attrs: 'data-bid-list', numeric: [1], rows, empty: 'No bids yet.' }) + record });
@@ -197,7 +198,7 @@ function awardDrawer(d: Detail) {
   const sigs = a ? table({ caption: 'Signatures', head: ['Signer', 'When', 'Reason'], attrs: 'data-award-signatures', rows: a.signatures.map(s => [e(s.by), e(ist(s.at)), e(s.reason)]), empty: 'No signatures yet.' }) : '';
   const contract = t.status === 'awarded' && !t.contractId && d.can.draft ? section('Draft the works contract', form('/v1/works/contracts', 'contract-create', hidden('tender', t.id) + hidden('requestKey', key('wc')) +
     input('startDay', 'Start date', 'required type="date"') + input('endDay', 'End date', 'required type="date"') + input('securityReference', 'Performance security reference', 'required maxlength="40"') +
-    input('securityAmount', 'Performance security (₹)', 'required inputmode="decimal"') + textarea('milestones', 'Milestones (one per line: name; due date; weight; weights total 100)', 'required rows="4" placeholder="Foundation; 2027-02-20; 40"') +
+    input('securityAmount', 'Performance security (₹)', 'required inputmode="decimal"') + textarea('milestones', 'Milestones (one per line: name; due date; weight; weights total 100)', 'data-rows="milestones" required rows="4" placeholder="Foundation; 2027-02-20; 40"') +
     input('assetNumber', 'Temple asset number (optional)', 'maxlength="40"'), 'Draft contract')) : '';
   return drawer({ id: 'tender-award-title', title: 'Award', subtitle: `${t.number} · checksum ${t.report?.checksum.slice(0, 12) ?? ''}`, close: close(t.id),
     body: (a ? `<p data-award-status="${e(t.code)}:${a.status}:${a.signatures.length}/${a.required}">${e(a.status)} · ${a.signatures.length} of ${a.required} signature(s)${a.number ? ' · ' + e(a.number) : ''}</p>` : '<p>No signature yet.</p>') + sigs + sign + contract });
@@ -343,7 +344,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
     x.awardMinor !== null ? money(x.awardMinor) + (x.vendor ? '<br><small>' + e(x.vendor) + '</small>' : '') : '—', x.checksum ? `<small>${e(x.checksum.slice(0, 12))}</small>` : '—']);
   const contracts = t.contracts.map(x => [`${e(x.number)}<br><small>${e(x.tenderNumber)}${x.vendor ? ' · ' + e(x.vendor) : ''}</small>`, statusChip(x.status), money(x.originalValueMinor), money(x.valueMinor), `${x.certified} of ${x.milestones}`,
     x.delayed ? chip(String(x.delayed), 'danger') : '0', e(x.originalEndDay) + (x.endDay !== x.originalEndDay ? ' → ' + e(x.endDay) : ''), money(x.paidMinor)]);
-  return drawer({ id: 'ministry-tender-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction} · read only`, close: ministryTendersUrl,
+  return drawer({ id: 'ministry-tender-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministryTendersUrl,
     body: section('Tenders', table({ caption: 'Tenders', head: ['Tender', 'Status', 'Estimate', 'Bids', 'Corrigenda', 'Signatures', 'Award', 'Report'], attrs: 'data-ministry-tender-tenders', numeric: [2], rows: tenders, empty: 'No tenders.' })) +
       section('Contracts', table({ caption: 'Contracts', head: ['Contract', 'Status', 'Original value', 'Current value', 'Milestones', 'Delayed', 'End date', 'Paid'], attrs: 'data-ministry-tender-contracts', numeric: [2, 3, 7], rows: contracts, empty: 'No contracts.' })) });
 }

@@ -143,7 +143,7 @@ export function adjustmentSection(o: HundiOpening, corrections: Correction[], ca
     form('/v1/hundi/adjustments', 'hundi-adjustment', hidden('opening', o.id) +
       `<div class="table-wrap"><table data-adjust-denominations><caption class="sr-only">Corrected count</caption><thead><tr><th scope="col">Denomination</th><th scope="col">Pieces</th></tr></thead><tbody>` +
       denominations.map(d => `<tr><td>${e(d.label)}</td><td><input name="lines.${d.key}" inputmode="numeric" pattern="\\d{0,7}" size="7" value="${(o.adjustments?.length ? o.adjustments[o.adjustments.length - 1].lines : o.count?.lines ?? {})[d.key] ?? ''}" aria-label="${e(d.label)} pieces"></td></tr>`).join('') + '</tbody></table></div>' +
-      `<label>Evidence references (optional, comma separated) <input name="evidenceRefs" maxlength="400" spellcheck="false"></label><label>Reason <input name="reason" minlength="10" maxlength="300" required></label>`, 'Request adjustment') + '</details>' : '';
+      `<label>Evidence references (optional, comma separated) <input data-rows="evidenceRefs" name="evidenceRefs" maxlength="400" spellcheck="false"></label><label>Reason <input name="reason" minlength="10" maxlength="300" required></label>`, 'Request adjustment') + '</details>' : '';
   return adj + (history || formHtml ? '<h3>Corrections</h3>' + history + formHtml : '');
 }
 export function boxEditDrawer(box: HundiBox, policy: FundPolicy) {

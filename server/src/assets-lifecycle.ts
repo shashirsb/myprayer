@@ -1,3 +1,4 @@
+import { itmsIdentity, templeIdentifier } from './temple-profile.ts';
 // Asset lifecycle (pre-GCP batch 7): M08-01 valuation, depreciation, disposal and transfers; M08-02 preventive maintenance schedules and spare
 // parts; M08-04 QR tags and evidence retention. Built on the module 8 register (src/assets.ts) and its rules: one transaction per change with
 // its evidence (allowed and refused), request keys for retries, assets fenced by version, records of one temple only, the Identity & Access
@@ -118,7 +119,7 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
     family: assetLifecycleFamily, disposalMethods: disposalMethodLabels,
 
     // ---- Lifecycle page data for one temple: valuations, books, disposals, transfers (out and in), schedules, spares, tags and retention. ----
-    async overview(session: string) {
+    async overview(session: string, includeDestinations = false) {
       const op = await operation(session, 'assets.lifecycle.read');
       const { temple, place } = await myTemple(op, [...P.read, APPROVE, BOOKS, HOLD]);
       // Readers of the register, and the people who decide or book lifecycle steps (finance approver, accountant, administrator).
@@ -131,6 +132,11 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
         store.find('assetSchedules', { institution: temple.id }, 5000), store.find('assetSpares', { institution: temple.id }, 5000), store.find('assetSpareMoves', { institution: temple.id }, 5000),
         store.find('assetTags', { institution: temple.id }, 20000), store.find('assetDepreciationRuns', { institution: temple.id }, 100), store.find('assetEvidence', { institution: temple.id }, 50000)]);
       const s = await settingsFor(temple.id), st = s.settings as AssetLifecycleSettings;
+      const destinations = includeDestinations && st.interTempleTransfers && can(op, CUSTODY, place) && options.registry.list
+        ? (await options.registry.list({ stateScope: temple.stateScope }))
+          .filter(t => t.stateScope === temple.stateScope && t.id !== temple.id)
+          .map(t => ({ id: t.id, label: t.name + ' · ' + t.jurisdiction + ' · ' + templeIdentifier({ registryCode: t.registryCode, ...itmsIdentity(t) }) }))
+          .sort((a,b) => a.label.localeCompare(b.label)) : [];
       const lead = addDays(today, st.preventiveLeadDays);
       const unusedBefore = new Date(op.at.getTime() - st.unlinkedEvidenceDays * 86_400_000).toISOString();
       const retiredAssets = new Map(assets.filter(a => !live(a) && !a.evidenceHold).map(a => [a.id, a]));
@@ -138,7 +144,7 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
         && addDays((retiredAssets.get(e.assetId)!.disposedAt ?? today).slice(0, 10), st.evidenceRetentionYears * 365) < today);
       await store.record(event(op, 'allowed', place, temple.id, { assets: assets.length, pendingValuations: valuations.filter(v => v.pending).length, schedules: schedules.length, spares: spares.length }));
       const approveExtra = { initiatorPersonId: 'read-only:' + me, amountMinor: 0 };
-      return { temple, today, personId: me, financialYear: financialYear(today), settings: st, sources: s.sources, missing: s.missing, productionReady: s.productionReady,
+      return { temple, destinations, today, personId: me, financialYear: financialYear(today), settings: st, sources: s.sources, missing: s.missing, productionReady: s.productionReady,
         assets: assets.sort((a, b) => a.seq - b.seq).map(a => ({ id: a.id, number: a.number, name: a.name, category: a.category, location: a.location, status: a.status, custodian: a.custodian?.personId ?? null,
           verificationState: verificationState(a, today).state, valuation: a.valuation ?? null, bookValueMinor: a.valuation ? bookValue(a.valuation, today) : null, inTransitTo: a.inTransitTo ?? null,
           evidenceHold: a.evidenceHold ?? null, tag: tags.find(t => t.assetId === a.id && t.status === 'active')?.code ?? null, openWorkOrderId: a.openWorkOrderId ?? null })),

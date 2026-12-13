@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 13 screens (Festival Control). Temple: the festival board, the festival page (plan, zone board, shifts, counts and queue actions, incidents,
 // notices, sanitation requests, departures, after-action review, audit trail) with right drawers for every action: a new plan, plan sections, the
 // lifecycle (submit, approve or return, go live, close, cancel), shifts and assignments, counts and queue actions, incidents, notices, sanitation
@@ -75,12 +76,15 @@ function boardPage(v: Overview, templeName: string) {
       : 'You see festivals you are rostered on and live festivals. Check in to your shift, record counts at your zone and report incidents.'}</p>${full ? '</details>' : ''}` + module + rulesNote(v.sources, v.productionReady) +
       section('Festivals', table({ caption: 'Festival plans', head: ['Festival', 'Dates', 'Status', 'Plan', 'After-action review'], attrs: 'data-festival-list', rows, empty: 'No festival plans yet.' }), { id: 'plans' }) });
 }
-function newFestivalDrawer(v: Overview) {
+function newFestivalDrawer(v: Overview, entries: { source: string; ref: string; day: string; label: string }[]) {
   const s = v.settings;
   const body = !v.can.configure ? '<p>Festival plans are drafted by the executive officer.</p>' : form('/v1/festival/plans', 'festival-create', hidden('requestKey', key('fes')) +
     input('code', 'Festival code (letters, digits, dashes)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="100"') +
     input('startDay', 'First day', 'required type="date"') + input('endDay', `Last day (up to ${s.maxFestivalDays} days)`, 'required type="date"') +
-    input('utsavaSource', 'Approved calendar source id (optional)', 'pattern="[0-9a-f-]{36}"') + input('utsavaEntry', 'Calendar entry reference (optional)', 'maxlength="40"') +
+    (entries.length ? hidden('utsavaSource', '') + hidden('utsavaEntry', '') +
+      '<label>Approved calendar entry (optional)<select data-calendar-entry><option value="">No calendar link</option>' +
+      entries.map((x,i) => `<option value="${i}" data-source="${e(x.source)}" data-ref="${e(x.ref)}" data-day="${e(x.day)}">${e(x.label)}</option>`).join('') +
+      '</select></label><p data-choice-help role="status"></p>' : '<p>No approved calendar entries are available. You can create the plan without a calendar link.</p>') +
     input('reason', 'Reason', 'required minlength="5" maxlength="250"') +
     `<p class="consequence">The plan starts as a draft. Add its sections, then submit it${s.planApproval ? '; a different person with policy approval power approves it' : ' (FE-1: no independent approval required)'}. ${e('Submit at least ' + s.minLeadDays + ' day(s) before the first day.')}</p>`, 'Create plan');
   return drawer({ id: 'festival-new-title', title: 'New festival plan', subtitle: 'Temple-unique code', close: festivalsUrl, body });
@@ -163,7 +167,7 @@ const planSections: Sec[] = [
       input('capacity', 'Capacity (people at once)', 'required inputmode="numeric" pattern="\\d{2,6}"') + `<label>Linked sanitation area <select name="areaCode"><option value="">None</option>${c.areas.map(a => `<option value="${e(a.code)}">${e(a.code)} ${e(a.name)}</option>`).join('')}</select></label>` + checkbox('accessible', 'Accessible zone') },
   { id: 'processions', title: 'Processions', head: ['Day', 'Procession', 'Time', 'Marshal'], rows: f => f.processions.map(p => ({ key: p.id, cells: [e(p.day), e(p.name), `${e(p.start)}–${e(p.end)}`, e(p.marshal) || '—'] })),
     fields: (d, c) => select('day', 'Day', dayOptions(d.festival)) + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('start', 'Start (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d"') + input('end', 'End (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d"') +
-      textarea('route', `Route waypoints, ${lineHint} (at least 2)`, 'required rows="4"') + textarea('diversion', `Accessible diversion waypoints, ${lineHint}`, 'rows="3"') +
+      textarea('route', `Route waypoints, ${lineHint} (at least 2)`, 'data-rows="route" required rows="4"') + textarea('diversion', `Accessible diversion waypoints, ${lineHint}`, 'data-rows="diversion" rows="3"') +
       `<label>Marshal <select name="marshal"><option value="">None</option>${[...new Set(c.staff.map(x => x.personId))].map(p => `<option value="${e(p)}">${e(p)}</option>`).join('')}</select></label>` +
       `<label>Calendar occurrence (optional) <select name="occurrence"><option value="">None</option>${c.occurrences.map(o => `<option value="${e(o.number)}">${e(o.number)} ${e(o.itemName)} ${e(o.day)}</option>`).join('')}</select></label>` },
   { id: 'gates', title: 'Gate capacity', head: ['Day', 'Gate zone', 'Entries per hour'], rows: f => f.gates.map(g => ({ key: g.zone + '|' + g.day, cells: [e(g.day), e(g.zone), String(g.perHour)] })),
@@ -174,8 +178,8 @@ const planSections: Sec[] = [
     fields: d => input('code', 'Counter code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', counterKindLabels.filter(([k]) => d.settings.counterKinds.includes(k))) +
       input('location', 'Location', 'required minlength="3" maxlength="120"') + input('from', 'Opens (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d"') + input('to', 'Closes (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d"') + input('station', 'Station (Ticketing and counters, optional)', 'maxlength="40"') },
   { id: 'shuttles', title: 'Shuttles', head: ['Code', 'Shuttle', 'Departures'], rows: f => f.shuttles.map(s => ({ key: s.code, cells: [e(s.code), `${e(s.name)}${s.accessible ? ' (accessible)' : ''}`, e(s.departures.join(', '))] })),
-    fields: () => input('code', 'Shuttle code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + textarea('stops', `Stops in order, ${lineHint}`, 'required rows="3"') +
-      textarea('departures', `Departure times each day (HH:MM), ${lineHint}`, 'required rows="3"') + input('capacity', 'Seats per departure', 'required inputmode="numeric" pattern="\\d{1,3}"') + checkbox('accessible', 'Accessible vehicle (ramp or lift)') },
+    fields: () => input('code', 'Shuttle code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + textarea('stops', `Stops in order, ${lineHint}`, 'data-rows="stops" required rows="3"') +
+      textarea('departures', `Departure times each day (HH:MM), ${lineHint}`, 'data-rows="departures" required rows="3"') + input('capacity', 'Seats per departure', 'required inputmode="numeric" pattern="\\d{1,3}"') + checkbox('accessible', 'Accessible vehicle (ramp or lift)') },
   { id: 'routes', title: 'Accessible routes', head: ['Code', 'Route', 'Step free', 'Assistance point'], rows: f => f.routes.map(r => ({ key: r.code, cells: [e(r.code), `${e(r.name)}: ${e(r.from)} → ${e(r.to)}`, r.stepFree ? 'Yes' : 'No', e(r.assistancePoint)] })),
     fields: () => input('code', 'Route code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('from', 'From', 'required minlength="2" maxlength="80"') + input('to', 'To', 'required minlength="2" maxlength="80"') +
       input('assistancePoint', 'Assistance point', 'required minlength="3" maxlength="100"') + input('wheelchairs', 'Wheelchairs available', 'inputmode="numeric" pattern="\\d{1,3}" value="0"') + checkbox('stepFree', 'Step free all the way') },
@@ -284,7 +288,7 @@ function reviewDrawer(d: Detail, r: ReviewView) {
   const f = d.festival, rv = r.review, fig = (rv?.figures ?? r.live ?? {}) as Record<string, number | string>;
   const figures = table({ caption: rv?.figures ? 'Figures fixed at submission' : 'Figures as they stand now', head: ['Measure', 'Value'], numeric: [1], attrs: 'data-festival-figures', rows: Object.entries(fig).map(([k, v]) => [e(k.replace(/([A-Z])/g, ' $1').toLowerCase()), `<span data-figure="${e(k)}:${e(String(v))}">${e(String(v))}</span>`]), empty: '' });
   const edit = r.can.save ? section(rv ? 'Revise the review' : 'Write the review', form('/v1/festival/reviews', 'festival-review-save', hidden('festival', f.id) + hidden('requestKey', key('rev')) + (rv ? hidden('version', String(rv.version)) : '') +
-    textarea('summary', 'Summary (what went well, what did not)', 'required minlength="20" maxlength="2000" rows="5"', rv?.summary ?? '') + textarea('findings', 'Findings: "finding | owner person id | due date (YYYY-MM-DD)", one per line', 'rows="5"', (rv?.findings ?? []).map(x => `${x.text} | ${x.owner} | ${x.dueDay}`).join('\n')), 'Save draft')) : '';
+    textarea('summary', 'Summary (what went well, what did not)', 'required minlength="20" maxlength="2000" rows="5"', rv?.summary ?? '') + textarea('findings', 'Findings: "finding | owner person id | due date (YYYY-MM-DD)", one per line', 'data-rows="review" rows="5"', (rv?.findings ?? []).map(x => `${x.text} | ${x.owner} | ${x.dueDay}`).join('\n')), 'Save draft')) : '';
   const submit = r.can.submit && rv ? section('Submit', form('/v1/festival/reviews/submit', 'festival-review-submit', hidden('review', rv.id), 'Submit for approval') + '<p class="consequence">The figures and the text are fixed at submission and checksummed.</p>') : '';
   const decide = rv?.status === 'pending' ? section('Decision', r.can.decide ? form('/v1/festival/reviews/decide', 'festival-review-decide', hidden('review', rv.id) + select('decision', 'Decision', [['approve', 'Approve'], ['return', 'Return']]) + input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record decision')
     : r.can.decideHeld ? '<p class="note" data-review-self>You submitted this review; a different approver decides.</p>' : '<p class="note">Awaiting an approver.</p>') : '';
@@ -302,7 +306,7 @@ export async function festivalTemplePage(h: H, session: string, name: string, [b
   const v = await h.festival.overview(session);
   const main = boardPage(v, name);
   if (!b) return { main };
-  if (b === 'new' && !c) return { main, drawer: newFestivalDrawer(v) };
+  if (b === 'new' && !c) return { main, drawer: newFestivalDrawer(v, await h.festival.calendarChoices(session)) };
   if (b === 'notifications' && !c) return { main, drawer: inboxDrawer(await h.festivalOps.notifications(session)) };
   const d = await optional(() => h.festivalOps.detail(session, b));
   if (!d) return null;
@@ -351,7 +355,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
   const rows = t.festivals.map(f => [`${e(f.name)}<br><small>${e(f.number)} · ${e(f.startDay)} to ${e(f.endDay)}</small>`, `<span data-ministry-festival-status="${e(f.code)}:${f.status}">${statusChip(f.status)}</span>`, `${f.zones} (${f.zonesRed} red, ${f.zonesHeld} held)`,
     `<span data-ministry-incidents="${e(f.code)}:${f.incidents.total}:${f.incidents.open}">${f.incidents.total}</span> total · ${f.incidents.open} open · ${f.incidents.critical} critical · ${f.incidents.escalated} escalated · ${f.incidents.lateAck} late`,
     `${f.shifts.assigned} of ${f.shifts.headcount} assigned · ${f.shifts.checkedIn} checked in`, `${f.sanitationRequests.open} open of ${f.sanitationRequests.total}`, f.review ? e(f.review) : '—']);
-  return drawer({ id: 'ministry-festival-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction} · read only`, close: ministryFestivalsUrl,
+  return drawer({ id: 'ministry-festival-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministryFestivalsUrl,
     body: table({ caption: 'Festivals', head: ['Festival', 'Status', 'Zones', 'Incidents', 'Shifts', 'Sanitation', 'Review'], attrs: 'data-ministry-festival-festivals', rows, empty: 'No festivals.' }) });
 }
 type ParamSpec = { label: string; type: string; min?: number; max?: number; options?: [string, string][] };

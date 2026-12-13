@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Temple identity (M02-02; pre-GCP batch 7; rule RG-2, provisional): the public names of the temple, its campuses and shrines and the presiding
 // deities, in every required language, published by version.
 //
@@ -227,7 +228,7 @@ export function makeTempleIdentity(store: HospitalityStore, access: FundAccess, 
       const t = /^[a-z0-9-]{3,64}$/.test(templeId) ? await options.registry.temple(templeId) : null;
       if (!t) return null;
       const p = (await store.find('templeProfiles', { institution: t.id, status: 'published' }))[0];
-      return p ? { temple: t.id, registryCode: t.registryCode, version: p.version, publishedOn: p.publishedAt!.slice(0, 10), languages: p.languages, content: p.content, sha256: p.sha256 } : null;
+      return p ? { temple: t.id, registryCode: t.registryCode, ...itmsIdentity(t), version: p.version, publishedOn: p.publishedAt!.slice(0, 10), languages: p.languages, content: p.content, sha256: p.sha256 } : null;
     },
   };
 }

@@ -36,11 +36,11 @@ function proposeForm(view: View) {
     `<datalist id="staff-accounts">${accounts.map(([id, person]) => `<option value="${escapeHtml(id)}">${escapeHtml(person)}</option>`).join('')}</datalist>` +
     `<label>Role <select name="role">${counterRoles.map(r => `<option value="${r}"${r === 'cashier' ? ' selected' : ''}>${r}</option>`).join('')}</select></label>` +
     `<fieldset><legend>Permissions (only ones the role can hold)</legend>${permissions.map(p =>
-      `<label class="check"><input type="checkbox" name="permissions[]" value="${p}"${cashier.has(p) ? ' checked' : ''}> ${p}</label>`).join('')}</fieldset>` +
+      `<label class="check"><input type="checkbox" name="permissions[]" data-roles="${counterRoles.filter(r => roleTemplate(r).includes(p)).join(' ')}" value="${p}"${cashier.has(p) ? ' checked' : ''}> ${escapeHtml(p.replaceAll('.', ' ').replaceAll('_', ' '))}</label>`).join('')}</fieldset>` +
     `<label>Counter or gate (station) <input name="station" maxlength="120" placeholder="counter-demo-02" autocomplete="off" spellcheck="false"></label>` +
     `<label>Assignment ends <input type="date" name="validUntil" required value="${nextYear}"></label>` +
     (view.caps.vendor ? `<fieldset><legend>Contract</legend><label>Roster reference <input name="contract.rosterRef" required maxlength="80"></label>` +
-      `<label>Duties (comma separated) <input name="contract.duties" data-split="," required maxlength="400"></label>` +
+      `<label>Duties (comma separated) <input data-rows="contract.duties" name="contract.duties" data-split="," required maxlength="400"></label>` +
       `<label>Contract ends <input type="date" name="contract.endsOn" required></label></fieldset>` : '') +
     `<button type="submit">Propose assignment</button><p role="alert" data-form-error></p></form>`;
 }

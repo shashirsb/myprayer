@@ -63,7 +63,7 @@ export async function seedSanitation(store: HospitalityStore, options: Hospitali
   const at = (when: Date) => makeHospitalityServices(store, access, { ...options, ...(workforce ? { workforce } : {}), clock: () => when });
   const ist = (day: string, hhmm: string) => istInstant(day, hhmm);
   let n = 0, photo = 0;
-  const k = (p: string) => `demo-seed-${p}-${++n}`;
+  const k = (p: string) => `demo-sanitation-${p}-${++n}`;
   const setup = at(new Date(now.getTime() - 3 * 86_400_000));
   // 1. Module activation (two-person Ministry decision) at A and B.
   for (const t of temples.slice(0, 2)) {

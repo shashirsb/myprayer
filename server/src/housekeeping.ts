@@ -128,8 +128,10 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
       const [rooms, tasks, roomTypes, assets] = await Promise.all([store.find('rooms', { institution: temple.id }, 5000), store.find('tasks', { institution: temple.id }, 20000),
         store.find('roomTypes', { institution: temple.id }, 1000), linkAsset ? store.find('assets', { institution: temple.id }, 5000) : Promise.resolve([])]);
       await store.record(event(op, 'allowed', place, temple.id, { rooms: rooms.length, openTasks: tasks.filter(t => !['passed', 'resolved', 'cancelled'].includes(t.status)).length }));
+      const workers = can(op, H.supervise, place) && access.housekeepingWorkers
+        ? (await access.housekeepingWorkers(session, temple.id)).filter(id => personPattern.test(id)) : [];
       const counts = Object.fromEntries(['ready', 'occupied', 'dirty', 'cleaning', 'inspection', 'maintenance', 'out_of_service'].map(s => [s, rooms.filter(r => r.status === s).length]));
-      return { temple, today: istDay(op.at), personId: op.actor.personId, roomTypes: roomTypes.filter(t => t.status === 'active'),
+      return { temple, workers, today: istDay(op.at), personId: op.actor.personId, roomTypes: roomTypes.filter(t => t.status === 'active'),
         rooms: rooms.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })), counts,
         tasks: tasks.filter(t => !['passed', 'resolved', 'cancelled'].includes(t.status)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
         done: tasks.filter(t => ['passed', 'resolved'].includes(t.status)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 20),

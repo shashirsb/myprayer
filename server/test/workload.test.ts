@@ -33,6 +33,8 @@ test('workload follows the active desk, booking and check-in without exposing gu
   assert.equal((await request('/temple/workload', w.desk.a)).status, 409);
   const officer = await load(w.officer.a);
   assert.ok(officer.checked.includes('Accommodation'));
+  assert.ok(officer.reviews.some((r: {href:string;end:string}) => r.href === '/temple/accommodation' && r.end.includes('cleaning')));
+  assert.ok(!officer.reviews.some((r: {href:string}) => r.href === '/temple/rituals'));
   assert.ok(officer.setup.some((m: {href: string}) => m.href === '/temple/rituals'));
   await load(w.operator, '/ministry');
   const cashier = await load(w.cashier);

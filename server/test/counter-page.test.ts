@@ -8,7 +8,7 @@ import { localDay } from '../src/ticketing.ts';
 import { harness } from './demo-harness.ts';
 
 async function world() {
-  const h = await harness();
+  const h = await harness({ startAt: Date.parse('2026-12-13T04:00:00+05:30') });
   await h.enable('syn-temple-a', 'active', ['darshan', 'seva']);
   await h.enable('syn-temple-b', 'configuring', ['darshan', 'seva']);
   await h.enable('syn-temple-b', 'active', ['darshan', 'seva']);
@@ -26,7 +26,7 @@ async function world() {
     return item;
   };
   const slot = async (t: 'a' | 'b', item: string, capacity: number, start = '06:00') => {
-    const created = await h.request('/v1/ticketing/slots', officer[t], { item, date: day(1), start, end: start.replace(/^0(\d)/, (_, d) => '0' + (Number(d) + 1)), capacity: String(capacity) });
+    const created = await h.request('/v1/ticketing/slots', officer[t], { item, date: day(0), start, end: start.replace(/^0(\d)/, (_, d) => '0' + (Number(d) + 1)), capacity: String(capacity) });
     assert.equal(created.status, 201, created.text);
     return created.json().slot.id as string;
   };

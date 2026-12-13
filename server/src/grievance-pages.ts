@@ -188,8 +188,10 @@ function ministryCaseDrawer(m: MinistryCase) {
       section('Audit history', table({ caption: 'Audit history', head: ['#', 'When', 'Action', 'Role', 'Outcome'], numeric: [0], attrs: 'data-ministry-grievance-history',
         rows: m.history.map(h => [String(h.seq), e(ist(h.at)), e(h.action), e(h.role ?? ''), h.outcome === 'allowed' ? chip('allowed', 'ok') : chip('refused: ' + (h.reason ?? ''), 'danger')]), empty: 'No events.' })) });
 }
-export async function grievanceMinistryPage(g: Grievances, session: string, [b, c]: (string | undefined)[]): Promise<Routed> {
-  const v = await g.ministryView(session);
+export async function grievanceMinistryPage(g: Grievances, session: string, [b, c]: (string | undefined)[], onlyTemple?: string): Promise<Routed> {
+  const all = await g.ministryView(session);
+  const v = onlyTemple ? { ...all, rows: all.rows.filter(r=>r.temple.id===onlyTemple) } : all;
+  if (onlyTemple && !v.rows.length) return null;
   const main = ministryPage(v);
   if (!b) return { main };
   if (b === 'cases' && c) return { main, drawer: ministryCaseDrawer(await g.ministryCase(session, c)) };

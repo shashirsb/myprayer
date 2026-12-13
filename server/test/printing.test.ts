@@ -92,6 +92,12 @@ test('counter and printer: wrong temple, a station that is not a counter, a coun
   assert.equal(w.printed(receipt.id), 0, 'nothing claimed by a refused print');
   assert.equal(w.tickets(receipt.id).length, 0);
   assert.ok((await w.denials('counter_not_assigned')).length >= 1 && (await w.denials('printer_not_assigned')).length >= 4);
+  const holdId = w.h.bookingStore.orders.get(receipt.orderId)!.holdId;
+  const blocked = await w.h.request('/temple/counter/holds/'+holdId,w.counter99);
+  assert.match(blocked.text,/Counter syn-counter-99 is missing/);
+  assert.match(blocked.text,/do not charge again/);
+  assert.match(blocked.text,/Device Support.*Services › Devices › Register.*Ticketing Supervisor.*Assign printer/);
+  assert.doesNotMatch(blocked.text,/data-form="ticket-print"/);
   // The cashier of counter 02 prints on counter 02's own printer.
   await w.h.stepUp(w.counter2, 'print:syn-counter-02');
   const ok = await w.print('a', receipt.id, 1, { who: w.counter2, printer: 'syn-printer-02' });
@@ -309,4 +315,29 @@ test('serials cross ten billion, expand beyond eleven digits and keep legacy rec
   receipt.ticketRange.first = '99999999999';
   assert.equal(admissionTicketNumber(receipt, 2), 'KAR-TM000020/SD/100000000000');
   assert.equal(admissionTicketNumber({ ...receipt, ticketRange: undefined }, 2), 'old-receipt-2');
+});
+
+test('a cashier without an enrollment gets a safe local preview and the enrollment step before camera or print',async()=>{
+  const { printingSection }=await import('../src/print-view.ts');
+  const w=await printWorld();
+  const receipt=await w.paid('a',1);
+  const state={
+    originalsPrinted:0,tickets:[],batches:[],reprints:[],jobs:[],
+    counter:w.h.devices.counters.find(c=>c.id==='syn-counter-01')!,
+    printers:w.h.devices.printers.filter(p=>p.counterId==='syn-counter-01' && p.institution===receipt.institution),
+    stepUp:{fresh:false,enrollmentRequired:true,localCashier:true},testPrinter:true,can:{print:true,request:true},
+  };
+  const blocked=printingSection(receipt,state,'example');
+  assert.match(blocked,/data-print-blocked="enrollment"/);
+  assert.match(blocked,/enroll-nanjungudu.command/);
+  assert.match(blocked,/SAMPLE · NOT VALID FOR ENTRY/);
+  assert.doesNotMatch(blocked,/data-step-up-start|data-form="ticket-print"|data-qr-content/);
+  const real=printingSection(receipt,{...state,testPrinter:false},'example');
+  assert.doesNotMatch(real,/data-sample-ticket|enroll-nanjungudu.command/);
+  const waiting=printingSection(receipt,{...state,stepUp:{fresh:false}},'example');
+  assert.match(waiting,/data-step-up-start/);
+  assert.doesNotMatch(waiting,/data-form="ticket-print"/);
+  const verified=printingSection(receipt,{...state,stepUp:{fresh:true,verifiedAt:receipt.issuedAt,freshUntil:receipt.issuedAt}},'example');
+  assert.match(verified,/data-form="ticket-print"/);
+  assert.equal(w.printed(receipt.id),0);
 });

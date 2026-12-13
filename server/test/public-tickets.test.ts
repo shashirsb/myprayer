@@ -36,6 +36,8 @@ test('public booking: online share of the shared slot, paid and free places, pay
   const body = { slot: w.slot.a, paid: 2, free: { child: 1 }, phone: '9876500001', requestKey: rk() };
   const booked = await h.request(pub(code, 'book'), '', body);
   assert.equal(booked.status, 201, booked.text);
+  const deskAfterBooking = await h.request('/temple/devotee/tickets', w.cashier.a);
+  assert.ok(deskAfterBooking.text.includes('2 available</option>'), 'assisted sales retain the two places outside the online quota');
   const b = booked.json();
   assert.deepEqual([b.status, b.quantity, b.paidCount, b.amountMinor], ['awaiting_payment', 3, 2, 6000]);
   assert.match(b.number, /^TR-SYN-STATE-\d{6}\/WEB\/000001$/);
@@ -137,6 +139,11 @@ test('temple isolation and RBAC: another temple\'s slot is refused like a missin
   // Staff boards: temple A's officer sees A's booking; temple B's officer does not.
   const boardA = await h.request('/temple/devotee/tickets', w.officer.a);
   assert.equal(boardA.status, 200);
+  assert.equal(boardA.text.includes('data-form="assisted-book"'), false);
+  const desk = await h.request('/temple/devotee/tickets', w.cashier.a);
+  assert.equal(desk.text.includes('data-form="assisted-book"'), true);
+  assert.equal(desk.text.includes('value="' + w.slot.a + '"'), true);
+  assert.equal(desk.text.includes(w.slot.b), false);
   assert.match(boardA.text, new RegExp(a.number.replace(/[/]/g, '\\/')));
   assert.doesNotMatch((await h.request('/temple/devotee/tickets', w.officer.b)).text, /WEB\/000001/);
   // Assisted booking: the cashier (ticket.issue) books for a devotee with assistance needs; the officer (no ticket.issue) is refused.
@@ -151,4 +158,15 @@ test('temple isolation and RBAC: another temple\'s slot is refused like a missin
   assert.equal((await h.request('/temple/devotee/tickets', cleaner)).status, 404);
   assert.equal((await h.request('/v1/ticketing/assisted/book', cleaner, { slot: w.slot.a, paid: 1, phone: '9876500013', requestKey: rk() })).status, 403);
   void demoLogin;
+});
+
+test('after a visit starts the assisted desk points to the counter before asking for visitor details', async () => {
+  const w = await bookingWorld({ gate: true });
+  w.toWindow();
+  for (const page of ['tickets', 'waitlist']) {
+    const response = await w.h.request('/temple/devotee/' + page, w.cashier.a);
+    assert.equal(response.status, 200);
+    assert.ok(response.text.includes('Go to Counter'));
+    assert.ok(!response.text.includes('name="phone"'));
+  }
 });

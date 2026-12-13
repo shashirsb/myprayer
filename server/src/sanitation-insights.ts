@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Sanitation insights (pre-GCP batch 8, M12-01) on the module 12 records (src/sanitation.ts): the location report (every place named on the
 // temple's cleaning areas, with its rounds, inspections, failures, actions, rooms on hold and repeat failures) and the repeat-failure metric
 // (a checklist item of one area failing in at least SX-1 repeatThreshold different rounds within the rolling window). Temple readers get both,
@@ -163,7 +164,7 @@ export function makeSanitationInsights(store: HospitalityStore, access: FundAcce
         const eff = await insightSettings(t), sx = eff.settings;
         const f = await figures(t, addDays(today, -29), today, op.at, await snSettings(t), sx);
         const worst = f.locations.filter(l => l.passRate !== null).sort((a, b) => a.passRate! - b.passRate!)[0];
-        rows.push({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, locations: f.locations.length, rounds: f.totals.rounds, missed: f.totals.missed,
+        rows.push({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, locations: f.locations.length, rounds: f.totals.rounds, missed: f.totals.missed,
           passRate: f.totals.passRate, repeats: f.repeats.length, criticalRepeats: f.repeats.filter(r => r.critical).length, repeatRate: f.repeatRate,
           worstLocation: worst ? { label: sx.ministryShowsLocations ? worst.label : null, passRate: worst.passRate } : null, rulesMissing: eff.missing });
       }
@@ -181,7 +182,7 @@ export function makeSanitationInsights(store: HospitalityStore, access: FundAcce
       await store.record(event(op, 'allowed', { id: t.id, jurisdiction: t.jurisdiction }, t.id, { locations: f.locations.length, repeats: f.repeats.length }));
       const label = (l: string, i: number) => sx.ministryShowsLocations ? l : `Location ${i + 1}`;
       const labels = new Map(f.locations.map((l, i) => [l.key, label(l.label, i)]));
-      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, today, from: addDays(today, -29), totals: f.totals, repeatRate: f.repeatRate, rules: eff.sources,
+      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, today, from: addDays(today, -29), totals: f.totals, repeatRate: f.repeatRate, rules: eff.sources,
         locations: f.locations.map((l, i) => ({ label: label(l.label, i), areas: l.areas.map(a => ({ code: a.code, category: a.category, rounds: a.rounds, missed: a.missed, passRate: a.passRate, repeats: a.repeats })),
           rounds: l.rounds, missed: l.missed, inspected: l.inspected, passRate: l.passRate, failedCritical: l.failedCritical, actionsOverdue: l.actionsOverdue, roomsOnHold: l.roomsOnHold, repeats: l.repeats })),
         // No item text (it can carry free text), only the area code, checklist code and item reference.

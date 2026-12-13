@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 8 screens: the temple assets page (register and work orders, or only the assigned work orders for a maintenance worker or contractor)
 // with right-drawer flows for registering an asset, custody, independent verification, fault reports, work order assignment, repair with
 // photos and sign-off; and the Ministry assets page (verification status and overdue work per temple in scope, temple drill-down drawer).
@@ -197,7 +198,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
   const orders = table({ caption: 'Open work orders', head: ['Work order', 'Asset', 'Severity', 'Due', 'Status'], attrs: 'data-ministry-temple-orders',
     rows: t.workOrders.map(w => [e(w.number), `${e(w.assetNumber)}<br><small>${e(w.assetName)}</small>`, severityLabel(w.severity), e(w.dueBy),
       `<span data-ministry-order="${e(w.number)}:${w.status}${w.overdue ? ':overdue' : ''}">${orderChip(w)}</span>`]), empty: 'No open work orders.' });
-  return drawer({ id: 'ministry-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction}`, close: ministryAssetsUrl,
+  return drawer({ id: 'ministry-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction}`, close: ministryAssetsUrl,
     body: `<p data-ministry-temple-summary="${t.summary.assets}|${t.summary.verified}|${t.summary.overdueOrders}">${t.summary.assets} assets · ${t.summary.verified} verified · ${t.summary.due + t.summary.unverified} awaiting verification · ${t.summary.discrepancy} discrepancies · ${t.summary.openOrders} open orders (${t.summary.overdueOrders} overdue)</p>` +
       section('Verification status', assets) + section('Open and overdue work', orders) });
 }

@@ -207,12 +207,12 @@ export function roleHome(h: RoleHome) {
     `<p class="hero-line">Your work as ${escapeHtml(h.roleLabel)}, at ${escapeHtml(h.place)}.</p>${homeAction(focus)}</div>` +
     `<img class="role-hero-art" data-art="${h.hero}" src="/staff/art/${h.hero}" alt=""></section>` + strip + switcher +
     section('waiting', 'Your assigned steps', 'No individual steps listed. Check the module queues above for team work.') +
-    section('moving', 'Moving', 'No recent steps by you in the last 14 days.') +
+    section('moving', 'Recent activity', 'No recent steps by you in the last 14 days.') +
     section('quiet', 'Your other modules', 'Every module you can reach has recent work above.') +
     `<aside class="role-note" aria-label="What this view can do"><h2>What this view can do</h2><p>It arranges the same work as the classic view. ` +
     `It uses the same permissions and server checks, and it decides nothing itself. Each step opens the module page where the work is done. ` +
-    `Others are shown by their role, never by name. Recent steps come from the evidence log${h.canSeeAudit ? ', and each reference opens the event in Audit' : ''}.</p>` +
-    `<p>To go back, choose Classic view at the top. The choice is remembered for this role on this browser.</p></aside></div>`;
+    `Guidance may identify the person to contact for a blocked task. Recent steps come from the evidence log${h.canSeeAudit ? ', and each reference opens the event in Audit' : ''}.</p>` +
+    `<p>Choose Today to return to the overview. Use My assignment to change your active role.</p></aside></div>`;
 }
 
 // Module readiness in the role view (src/module-milestones.ts). A module that is not open shows its milestones as the thread's steps: steps

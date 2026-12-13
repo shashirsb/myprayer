@@ -1,0 +1,310 @@
+import './step-up.js';
+import './receipt-image.js';
+import { syncCash } from './journeys.js';
+
+function art(i){
+const [bg,ink] = [['#f7ead6','#9c5c25'],['#e2efeb','#23655e'],['#f9e5df','#ab4d38'],
+    ['#f6e4ea','#a04567'],['#eae7f6','#63548c'],['#f8eed1','#95611a']][i]
+let tower='<path d="M-38 85H38V93H-38ZM-31 85V68H31V85M-8 85V76Q0 65 8 76V85M-25 73V83M25 73V83"/>'
+for(let n=0;n<4;n++){let w=34-n*5;tower+='<g transform="translate(0 '+(68-n*11)+')"><path d="M-'+w+' 0H'+w+'l3 -4H-'+(w+3)+'ZM-'+(w-4)+' -4V-11H'+(w-4)+'V-4"/>'+[-1,0,1].map(k=>'<path transform="translate('+k*(w-9)+' 0)" d="M-3 -4v-3q3 -6 6 0v3"/>').join('')+'</g>'}
+tower+='<path d="M-18 24Q-14 11 0 15Q14 11 18 24ZM0 15V8M-9 15V11M9 15V11"/>'
+let flame='<path fill="#ffb54b" d="M0 49C-18 41 1 27 -2 15C7 24 17 40 0 49Z"/><path d="M0 49Q-5 42 1 35L3 46"/>'
+let designs=[tower,'<g transform="translate(-41 32) scale(.65)">'+tower+'</g><g transform="translate(41 32) scale(.65)">'+tower+'</g>'+tower,
+'<path d="M-42 79H42L34 88H-34ZM-24 78Q-42 42 -4 38Q33 32 25 78ZM-13 39L-20 23L-7 29L0 13L6 29L18 21L12 40M-28 56Q0 72 27 56M-26 65Q0 80 26 65"/><circle cx="0" cy="48" r="5"/><path d="M-49 78L-68 26M-42 78L-54 23M-69 22q-9 -8 0 -14"/>',
+'<path d="M0 82Q-39 65 0 16Q39 65 0 82ZM0 82Q-42 80 -38 31Q-19 36 -15 46M0 82Q42 80 38 31Q19 36 15 46M-36 52L-59 49Q-48 90 0 82Q48 90 59 49L36 52M0 82Q-29 102 -49 88ZM0 82Q29 102 49 88Z"/>',
+'<path d="M-19 50Q-51 75 -17 90H17Q51 75 19 50ZM-23 43H23V50H-23ZM-13 42Q-19 25 0 13Q19 25 13 42M-10 43Q-27 24 -46 30Q-39 42 -23 45M10 43Q27 24 46 30Q39 42 23 45M-30 62Q0 72 30 62M-30 75Q0 85 30 75"/><circle cx="0" cy="72" r="5"/>',
+flame+'<path d="M-43 50H43Q34 72 6 71L10 82L25 88V92H-25V88L-10 82L-6 71Q-34 72 -43 50ZM-38 57H38M-21 86H21M-23 36L-31 29M23 36L31 29M-19 24L-23 16M19 24L23 16"/>']
+return '<svg aria-hidden="true" class="qp-art" viewBox="-110 0 220 110"><rect x="-400" width="800" height="110" fill="'+bg+'"/><ellipse cy="94" rx="74" ry="4" fill="'+ink+'" opacity=".09"/><circle cy="53" r="43" fill="white" opacity=".5"/><g stroke="'+ink+'" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" fill="'+bg+'"><path opacity=".55" d="M-91 94H91M-77 44h12m-6 -6v12M64 21h10m-5 -5v10M80 64h6m-3 -3v6M-54 18h6m-3 -3v6"/>'+designs[i]+'</g></svg>'
+}
+
+const money = value => '₹' + (value / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const make = (tag, text, cls) => {
+  const el = document.createElement(tag);
+  if (text) el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+};
+function button(label, action, selected) {
+  const b = make('button', label);
+  b.type = 'button';
+  if (selected !== undefined) b.setAttribute('aria-pressed', String(selected));
+  b.onclick = action;
+  return b;
+}
+
+export function openQuickPrint(refresh) {
+  if (document.querySelector('[data-quick]')) return;
+  const dialog = make('dialog', '', 'qp');
+  dialog.dataset.quick = '';
+  dialog.setAttribute('aria-labelledby','qp-title');
+  dialog.innerHTML = '<div class="qp-header"><div><h2 id="qp-title">Quick Print</h2><small></small></div><span></span><button type="button" aria-label="Close Quick Print">×</button></div><div class="qp-body"></div>';
+  const body = dialog.querySelector('.qp-body');
+  const busy = () => !!dialog.querySelector('[aria-busy=true]');
+  const close = () => { if (!busy()) dialog.close(); };
+  dialog.querySelector('button').onclick = close;
+  dialog.oncancel = e => { if (busy()) e.preventDefault(); };
+  let sale, changed = false, tender = 'cash', total, generation = 0, autoPrint = false;
+  let expiry, selection, orderRequested = false;
+  function information(title, content) {
+    const box = make('details','','qp-info');
+    box.append(make('summary',title),content);
+    return box;
+  }
+  function showRight(...elements) {
+    const right = body.querySelector('.qp-right');
+    if (right) right.replaceChildren(...elements);
+    else body.replaceChildren(...elements);
+  }
+  dialog.onclose = () => {
+    clearTimeout(expiry);
+    generation++;
+    dialog.remove();
+    if (changed) refresh();
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+
+  async function load(url) {
+    const request = ++generation;
+    body.querySelector('.qp-camera')?.remove();
+    const list = body.querySelector('.qp-left');
+    if (list) list.hidden = false;
+    clearTimeout(expiry);
+    showRight(make('p', 'Checking the counter…'));
+    try {
+      const res = await fetch(url, { cache: 'no-store', redirect: 'error' });
+      if (!res.ok) throw Error();
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      if (request !== generation || !dialog.open) return;
+      if (sale) showSale(doc);
+      else board(doc);
+    } catch {
+      if (request !== generation) return;
+      orderRequested = false;
+      autoPrint = false;
+      showRight(make('p', 'Could not check the latest status. Do not take payment again. Check your sign-in and retry.'),
+        button('Check again', () => load(url)));
+    }
+  }
+  function start() {
+    sale = null;
+    orderRequested = false;
+    autoPrint = false;
+    tender = 'cash';
+    load('/temple/counter');
+  }
+  function board(doc) {
+    const launch = doc.querySelector('[data-quick-open]');
+    if (!launch) throw Error();
+    const { place, printer, cash } = launch.dataset;
+    dialog.querySelector('small').textContent = place;
+    dialog.querySelector('.qp-header span').textContent = cash + ' · ' + (printer === 'true' ? 'Printer assigned' : 'Printer needed');
+    const forms = [...doc.querySelectorAll('form[data-form=hold-create]')];
+    const open = f => Date.parse(f.dataset.saleEnd) > Date.now();
+    const choices = forms.filter(open).sort((a,b) => a.dataset.kind.localeCompare(b.dataset.kind));
+    const left = make('div','','qp-left'), right = make('div','','qp-right');
+    const tools = make('div','','qp-row'), grid = make('div','','qp-grid'), search = make('input');
+    search.type = 'search';
+    search.placeholder = 'Search tickets';
+    search.setAttribute('aria-label', search.placeholder);
+    const filters = make('div','','qp-row');
+    tools.append(search, filters);
+    left.append(tools, doc.querySelector('[data-quick-info]').content, grid);
+    body.replaceChildren(left, right);
+    let selected = choices[0], qty = 1, filter = 'All';
+    const titles = ['All','Darshan','Seva'];
+    function renderGrid() {
+      const matching = kind => choices.filter(f => kind === 'All' || f.dataset.kind === kind.toLowerCase());
+      filters.replaceChildren(...titles.map(kind => button(kind + ' · ' + matching(kind).length, () => {
+        filter = kind;
+        renderGrid();
+      }, filter === kind)));
+      grid.replaceChildren();
+      for (const f of matching(filter)) {
+        const d = f.dataset;
+        if (!d.name.toLowerCase().includes(search.value.trim().toLowerCase())) continue;
+        const card = button('', () => { selected = f; qty = 1; renderGrid(); summary(); }, selected === f);
+        card.className = 'qp-card';
+        const index = choices.filter(x => x.dataset.kind === d.kind).indexOf(f);
+        const illustration = /deepa|diya/i.test(d.name) ? 5 : /abhishek/i.test(d.name) ? 4 :
+          /archan/i.test(d.name) ? 3 : /tade/i.test(d.name) ? 2 : 2 + index % 4;
+        card.innerHTML = art(d.kind === 'darshan' ? index % 2 : illustration);
+        const bottom = make('div','','qp-row');
+        bottom.append(make('strong',money(f.querySelector('output').dataset.unitMinor)), make('small',d.remaining + ' left'));
+        card.append(make('b', d.name),make('small', d.time + (d.photo === 'true' ? ' · Photo required' : '')),bottom);
+        grid.append(card);
+      }
+      if (!grid.childElementCount && choices.length) grid.append(make('p','No matches. Clear the search or choose All.'));
+    }
+    function summary() {
+      right.replaceChildren(make('h3','Current sale'));
+      if (!selected) {
+        right.append(make('p','No tickets available right now.'),button('Refresh',start));
+        return;
+      }
+      const d = selected.dataset;
+      const rate = Number(selected.querySelector('output').dataset.unitMinor);
+      total = rate * qty;
+      selection = { name: d.name, time: d.time, qty, slot: d.slot, rate };
+      const plus = button('+', () => { qty++; summary(); }), minus = button('−', () => { qty--; summary(); });
+      plus.disabled = qty >= Math.min(10,Number(d.remaining));
+      minus.disabled = qty <= 1;
+      plus.setAttribute('aria-label','Increase quantity');
+      minus.setAttribute('aria-label','Decrease quantity');
+      const count = make('div','','qp-row'), methods = make('div','','qp-row');
+      count.append(make('b','Quantity'),minus,make('strong',String(qty)),plus);
+      for (const label of ['Cash','UPI','Card']) methods.append(button(label, () => {
+        tender = label.toLowerCase();
+        summary();
+      }, tender === label.toLowerCase()));
+      right.append(make('strong',d.name), make('small',d.time + ' IST · ' + money(rate) + ' each'), count, make('b','Payment method'), methods);
+      if (d.photo === 'true') right.append(make('p','Attach a receipt photo after payment to print.'));
+      const blocked = tender === 'cash' && ['Cash paused','Check till'].includes(cash);
+      if (blocked) {
+        const help = doc.querySelector('[data-quick-cash]').content.cloneNode(true);
+        const summary = help.querySelector('strong')?.textContent ?? 'Check the cash till before taking money.';
+        right.append(information(summary + ' How to fix this',help));
+      }
+      const amount = make('div','','qp-row qp-total');
+      amount.append(make('b','Total payable'),make('strong',money(total)));
+      const form = selected.cloneNode(true);
+      form.removeAttribute('data-sale-end');
+      form.className = 'qp-checkout';
+      const submit = form.querySelector('button');
+      const quantity = make('input');
+      quantity.type = 'hidden'; quantity.name = 'quantity'; quantity.value = String(qty);
+      form.querySelector('label').replaceWith(quantity);
+      form.querySelector('output').remove();
+      submit.disabled = blocked || printer !== 'true' || !open(selected);
+      submit.textContent = submit.disabled ? 'Refresh status' : 'Reserve & pay ' + money(total);
+      if (submit.disabled) {
+        const retry = button('Refresh status',start);
+        retry.className = 'qp-primary';
+        right.append(amount,retry);
+        return;
+      }
+      right.append(amount,make('small','Print follows confirmed payment and any required verification.'),form);
+
+    }
+    search.oninput = renderGrid;
+    renderGrid();
+    summary();
+    // Keep a single request key and selection while a reservation is in flight.
+    body.onbeforeinput = event => { if (busy()) event.preventDefault(); };
+
+    if (choices.length) expiry = setTimeout(() => {
+      if (!busy()) start();
+    }, Math.min(...choices.map(f => Date.parse(f.dataset.saleEnd))) - Date.now() + 50);
+  }
+
+  // The existing step-up handler owns the live stream and challenge. Removing the
+  // camera panel cancels the stream, including a late permission response.
+  function camera(verify, stage) {
+    const panel = make('div','','qp-camera');
+    const back = button('Cancel camera', () => load(sale));
+    const left = body.querySelector('.qp-left');
+    const open = button('Verify face to print', () => {
+      left.hidden = true;
+      body.prepend(panel);
+      open.hidden = true;
+      verify.querySelector('[data-step-up-start]').click();
+    });
+    open.className = 'qp-primary';
+    verify.querySelector('p')?.remove();
+    const error = verify.querySelector('[data-step-up-error]');
+    new MutationObserver(() => {
+      if (error.textContent) verify.querySelector('[data-step-up-start]').textContent = 'Try camera again';
+    }).observe(error, {childList:true});
+    panel.append(make('h3','Cashier verification'),verify,back);
+    stage.append(make('strong','Payment received'),make('p','Verify your face here before printing. Do not collect payment again.'),open);
+  }
+
+  function showSale(doc) {
+    const page = doc.querySelector('[data-page-body]'), split = page?.querySelector('.split');
+    if (!split?.querySelector('[data-hold-status]')) throw Error();
+    const payment = split.querySelector('[data-form=order-create]');
+    const print = split.querySelector('[data-form=ticket-print]');
+    const receipt = split.querySelector('[data-receipt]');
+    const job = split.querySelector('[data-print-job]');
+    const paid = split.querySelector('[data-order-status=paid]');
+    const complete = split.querySelector('[data-sale-complete]');
+    const breakdown = make('div','','qp-row qp-total');
+    breakdown.append(make('b',receipt ? 'Paid' : 'Total payable'),make('strong',money(total)));
+    const stage = make('div','','qp-stage');
+    const refreshButton = button('Refresh status', () => load(sale));
+    const saleDetails = information('Sale details',split.querySelector('dl'));
+    const history = split.querySelector('.sale-reference');
+    if (history) saleDetails.append(history);
+    if (receipt) {
+      saleDetails.append(receipt);
+      stage.append(make('small','Receipt · ' + receipt.querySelector('[data-receipt-number]').textContent));
+      const output = split.querySelector('#ticket-output');
+      if (complete) {
+        stage.append(make('strong','✓ All tickets printed'),make('p','Give the tickets to the visitor.'));
+        const next = button('Next visitor →',start);
+        next.className = 'qp-primary';
+        stage.append(next);
+      } else {
+        const image = output.querySelector('[data-receipt-image][data-image-state=missing]');
+        const blocked = output.querySelector('[data-print-blocked]');
+        const verify = output.querySelector('[data-step-up]');
+        const jobs = output.querySelector('.print-jobs');
+        if (image) stage.append(image);
+        else if (blocked) stage.append(blocked);
+        else if (print) stage.append(print);
+        else if (verify?.dataset.stepUpState === 'required' && (!job || job.dataset.printJobStatus === 'failed_no_paper')) camera(verify,stage);
+        if (jobs) stage.append(jobs);
+        if (!output.querySelector('[data-printing]')) stage.append(make('p','Payment received. Ask the Ticketing Supervisor to check printer access.'));
+        stage.append(refreshButton);
+      }
+      saleDetails.append(output);
+    } else if (payment) {
+      payment.elements.tender.value = tender;
+      syncCash(payment);
+      payment.querySelector('button').textContent = 'Confirm payment order · ' + money(total);
+      stage.append(make('p','Review the reserved amount and payment method.'), payment);
+    } else {
+      const simulate = split.querySelector('[data-form=simulate-captured]');
+      stage.append(make('strong',page.querySelector('.work-guide strong')?.textContent || 'Check payment status'));
+      if (simulate) {
+        stage.append(make('small','Test payment only · no real funds'),simulate);
+        saleDetails.append(split.querySelector('[data-form=simulate-failed]'));
+      } else stage.append(make('p','Check payment status before taking money again.'));
+      stage.append(refreshButton);
+    }
+    if (!receipt && !paid) saleDetails.append(button('Leave sale & return to tickets',start));
+    showRight(make('h3',receipt ? 'Tickets' : 'Payment'),make('strong',selection.name),
+      make('small',selection.time + ' IST · ' + selection.qty + ' × ' + money(selection.rate) + ' · ' + tender.toUpperCase()),
+      breakdown,stage,saleDetails);
+    body.querySelector('.qp-right').scrollTop = 0;
+    const create = orderRequested && payment && !syncCash(payment);
+    orderRequested = false;
+    if (create) { payment.requestSubmit(); return; }
+    // Never simulate payment automatically. Only dispatch a fresh original after an explicit payment/verification
+    // action, with a single assigned printer and no prior job. Manual refresh cannot replay a print.
+    const send = autoPrint && paid && print && !job && print.querySelector('input[type=hidden][name=printer]');
+    autoPrint = false;
+    if (send) print.requestSubmit();
+  }
+  dialog.addEventListener('click', event => {
+    if (busy()) { event.preventDefault(); event.stopPropagation(); }
+  },true);
+  dialog.addEventListener('change',event => {
+    if (event.target.name === 'tender') tender = event.target.value;
+  });
+  dialog.addEventListener('qp-result', event => {
+    const result = event.detail;
+    if (result?.hold?.id) {
+      sale = result.drawerUrl;
+      body.querySelector('.qp-left').inert = true;
+      orderRequested = !result.replayed && result.hold.totalMinor === total &&
+        result.hold.slotId === selection.slot && result.hold.quantity === selection.qty;
+      selection.rate = result.hold.unitAmountMinor;
+      total = result.hold.totalMinor;
+    }
+    changed = true;
+    autoPrint = !result || ['simulate-captured','order-create'].includes(event.target.dataset.form);
+    if (sale) load(sale);
+  });
+  start();
+}

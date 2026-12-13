@@ -232,3 +232,10 @@ dialog.photo-drawer::backdrop { background: linear-gradient(transparent var(--pr
   .printer-options { flex-wrap: wrap; }
   .mock-workspace .primary { padding-inline: 12px; }
 }
+
+.booking-form:has(> label ~ label):not([hidden]) {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr));
+  align-items: end;
+}
+.booking-form > :is(label:has(textarea),p,fieldset,button,[role=alert]) { grid-column: 1 / -1; }
+.booking-form > label { min-width:0; }

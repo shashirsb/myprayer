@@ -81,6 +81,9 @@ test('stores acceptance: request, independent approval, partial receipt, issue a
   // Lineage forward from the request reaches the batch; backward from the batch reaches the request and its decision.
   const forward = await w.ok(w.h.request('/v1/stores/lineage?ref=' + encodeURIComponent(request.number), w.kitchen), 200);
   assert.equal(forward.root.kind, 'request');
+  const shortRef = request.number.slice(request.number.indexOf('/') + 1);
+  const shortTrace = await w.ok(w.h.request('/v1/stores/lineage?ref=' + encodeURIComponent(shortRef), w.kitchen), 200);
+  assert.deepEqual(shortTrace.root, forward.root);
   assert.deepEqual(forward.batches.map((b: { batch: { batchCode: string }; fromTheseLots: number }) => [b.batch.batchCode, b.fromTheseLots]), [[batch.batchCode, 2000]]);
   assert.equal(forward.issues.length, 1); assert.equal(forward.receipts.length, 1); assert.equal(forward.reconciled, true);
   const backward = await w.ok(w.h.request('/v1/stores/lineage?ref=' + encodeURIComponent(batch.batchCode), w.auditor), 200);

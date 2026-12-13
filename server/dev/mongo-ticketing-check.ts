@@ -591,27 +591,27 @@ await check('suspension during a hold on MongoDB (forced interleaving): the hold
   assert.ok(before);
 });
 
-await check('start boundary on MongoDB (forced interleaving): a hold that passed its checks before the start but writes after it is refused with a fresh clock; earlier holds are not renewed', async () => {
+await check('end boundary on MongoDB (forced interleaving): a hold that passed its checks before the end but writes after it is refused with a fresh clock; earlier holds are not renewed', async () => {
   const { itemA } = slotState!;
   const startDate = localDay(new Date(clock().getTime() + 2 * 86400_000));
   const slot = await s.slots.createSlot('officerA', { item: itemA, date: startDate, start: '06:00', end: '07:00', capacity: '5' });
-  const start = startInstant(startDate, '06:00').getTime();
-  assert.equal(slot.startsAt, new Date(start).toISOString());
-  offset = start - 1000 - Date.now();   // one second before the start
+  const end = startInstant(startDate, '07:00').getTime();
+  assert.equal(slot.endsAt, new Date(end).toISOString());
+  offset = end - 1000 - Date.now();   // one second before the end
   const early = (await s.slots.createHold('cashierA', { slot: slot.id, quantity: 1, requestKey: 'boundary-early-0001' })).hold;
-  assert.equal(early.expiresAt, new Date(start).toISOString(), 'expiry capped at the start');
+  assert.equal(early.expiresAt, new Date(end).toISOString(), 'expiry capped at the end');
   const pause = pauseAt('capacity');
   const racing = status(() => s.slots.createHold('cashierA', { slot: slot.id, quantity: 1, requestKey: 'boundary-race-0001' }));
-  await pause.at;   // eligibility and the application-level start check passed before the start
-  offset = start + 1 - Date.now();   // the start passes while the transaction waits
+  await pause.at;   // eligibility and the application-level end check passed before the end
+  offset = end + 1 - Date.now();   // the end passes while the transaction waits
   pause.release();
   assert.equal(await racing, 409);
   assert.equal(await db.collection('ticketing_holds').countDocuments({ requestKey: 'boundary-race-0001' }), 0);
   const refusal = (await all()).filter(e => e.action === 'ticketing.hold.create' && e.outcome === 'denied').at(-1);
-  assert.deepEqual([refusal?.reason, refusal?.detail?.decidedInTransaction], ['slot_started', true]);
+  assert.deepEqual([refusal?.reason, refusal?.detail?.decidedInTransaction], ['slot_ended', true]);
   assert.equal((await db.collection('ticketing_slots').findOne({ id: slot.id }))?.held, 1);
-  // Exactly at the start and after it, the application check refuses directly; public availability excludes the slot.
-  offset = start - Date.now();
+  // Exactly at the end and after it, the application check refuses directly; public availability excludes the slot.
+  offset = end - Date.now();
   assert.equal(await status(() => s.slots.createHold('cashierA', { slot: slot.id, quantity: 1, requestKey: 'boundary-at-0001' })), 409);
   const codeA = (await s.registryStore.temple(templeA.institution))!.registryCode;
   assert.ok(!(await s.slots.availability(codeA, startDate))!.slots.some(x => x.start === '06:00' && x.name === 'Morning Seva'));

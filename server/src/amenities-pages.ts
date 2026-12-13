@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 14 screens (Pilgrim Amenities). Temple: the amenities board (points by kind, how full, custody, today's work), one point's page (its
 // records, the day's collections, the audit trail) with right drawers for every action: register a point, details and opening, fees (propose,
 // approve), deposits (new deposit, the issued claim slip, return on token and check code, lost token, unclaimed items and disposal), custody and
@@ -374,9 +375,9 @@ function servicesDrawer(v: Overview) {
 function routesDrawer(v: Overview) {
   const draft = v.can.configure ? section('Draft a route or a revision', form('/v1/amenities/routes', 'amenity-route-draft', hidden('requestKey', key('art')) + input('code', 'Route code (an existing code is revised)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,15}" maxlength="16"') +
     select('kind', 'Kind', routeKindLabels) + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('from', 'From', 'required minlength="2" maxlength="80"') + input('to', 'To', 'required minlength="2" maxlength="80"') +
-    textarea('waypoints', 'Waypoints, one per line', 'rows="3"') + input('distanceKm', 'Distance (km)', 'inputmode="decimal" pattern="\\d{1,4}(\\.\\d)?"') + checkbox('stepFree', 'Step free all the way') +
+    textarea('waypoints', 'Waypoints, one per line', 'data-rows="waypoints" rows="3"') + input('distanceKm', 'Distance (km)', 'inputmode="decimal" pattern="\\d{1,4}(\\.\\d)?"') + checkbox('stepFree', 'Step free all the way') +
     `<fieldset><legend>Facilities on the way</legend>${facilityLabels.map(([k, l]) => `<label class="inline"><input type="checkbox" name="facilities[]" value="${e(k)}"> ${e(l)}</label>`).join(' ')}</fieldset>` +
-    textarea('departures', 'Shuttle departures (HH:MM), one per line', 'rows="3"') + textarea('notes', 'Notes for pilgrims', 'maxlength="400" rows="2"') +
+    textarea('departures', 'Shuttle departures (HH:MM), one per line', 'data-rows="departures" rows="3"') + textarea('notes', 'Notes for pilgrims', 'maxlength="400" rows="2"') +
     '<p class="consequence">A different person publishes it; a published revision replaces the earlier one on the public page (AM-11).</p>', 'Save draft')) : '';
   const rows = v.routes.map(r => [`${e(r.code)} r${r.revision}<br><small>${e(r.number)}</small>`, `${e(r.name)}<br><small>${e(r.from)} → ${e(r.to)}${r.distanceKm !== undefined ? ' · ' + r.distanceKm + ' km' : ''}${r.stepFree ? ' · step free' : ''}</small>`, routeChip(r),
     (r.status === 'draft' && v.can.publish && r.draftedBy !== v.personId ? form('/v1/amenities/routes/publish', 'amenity-route-publish', hidden('route', r.id), 'Publish') : r.status === 'draft' ? '<small>A different person publishes.</small>' : '') +
@@ -467,7 +468,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
   const rows = t.points.map(p => [`${e(p.name)}<br><small>${e(p.number)} · ${e(p.code)}</small>`, e(label(amenityKindLabels, p.kind)), `<span data-ministry-point="${e(p.code)}:${p.status}">${e(p.status)}</span>`,
     `${p.occupancy} of ${p.capacity}`, p.held !== null ? `${p.held} held · ${p.unclaimed} unclaimed · ${p.lostPending} lost-token` : p.today ? `${p.today.booked} booked · ${p.today.completed} done · ${p.today.noShow} no-show` : p.parked !== null ? `${p.parked} parked · ${p.overstays} over time` : p.inside !== null ? `${p.inside} groups inside · ${p.overstays} over time` : '—',
     p.fees ? String(p.fees) + ' fee version(s)' : 'Free']);
-  return drawer({ id: 'ministry-amenity-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction} · read only`, close: ministryAmenitiesUrl,
+  return drawer({ id: 'ministry-amenity-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministryAmenitiesUrl,
     body: table({ caption: 'Amenity points', head: ['Point', 'Kind', 'Status', 'Occupancy', 'Today', 'Fees'], attrs: 'data-ministry-amenity-points', rows, empty: 'No amenity points.' }) });
 }
 type Spec = { label: string; type: string; min?: number; max?: number; options?: [string, string][] };

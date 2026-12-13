@@ -69,8 +69,8 @@ test('processing: an HD upload is decoded, turned upright, downscaled into the A
   assert.ok(!('refused' in pngOut) && pngOut.width === 200 && pngOut.height === 120 && pngOut.contentType === 'image/jpeg');
 });
 
-async function imageWorld() {
-  const w = await bookingWorld({ capacity: 40 });
+async function imageWorld(today = false) {
+  const w = await bookingWorld({ capacity: 40, gate: today });
   const { h } = w;
   const supervisor = await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-a');
   // An approved local offering of temple t with "Image attachment required?" set at creation.
@@ -154,9 +154,9 @@ test('catalogue edit: a draft changes at once; an approved offering needs an ind
 });
 
 test('snapshot: the receipt keeps the setting it was sold under; a later catalogue change applies only to new orders', async () => {
-  const w = await imageWorld();
+  const w = await imageWorld(true);
   const item = await w.offering('a', 'Photo Seva', 'seva', 'yes');
-  const slot = (await w.h.request('/v1/ticketing/slots', w.officer.a, { item, date: w.day(1), start: '08:00', end: '09:00', capacity: '20' })).json().slot.id;
+  const slot = (await w.h.request('/v1/ticketing/slots', w.officer.a, { item, date: w.day(0), start: '08:00', end: '09:00', capacity: '20' })).json().slot.id;
   // The counter board shows the requirement before the hold is made, and the hold page before payment.
   const board = await w.h.request('/temple/counter', w.cashier.a);
   assert.match(board.text, /Photo Seva <span class="muted">seva<\/span> <span data-photo-required/);

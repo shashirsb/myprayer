@@ -1,0 +1,141 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How it works · E-ticketing · Lotus Temple</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#202522;background:#fcfcfa;font:14px/1.55 "Avenir Next",system-ui,sans-serif}header,nav,.line,footer{display:flex;align-items:center;gap:15px}header{height:60px;background:white;border-bottom:1px solid #dddeda;padding:0 25px}.brand{font-size:26px;letter-spacing:-1.5px;width:166px}.brand:after{content:"";display:inline-block;width:17px;height:10px;background:linear-gradient(#efbb48 50%,#b44540 50%);margin-left:6px}small,.muted,aside,header{color:#646963}b,strong{color:#202522}.right{margin-left:auto}.avatar,.num{display:grid;place-items:center;border-radius:50%;background:#efefeb;width:32px;height:32px;font-weight:600}.shell{display:grid;grid-template-columns:210px 1fr}aside{min-height:calc(100vh - 60px);border-right:1px solid #dddeda;padding:27px 15px;background:#f6f7f4}aside div,aside b{display:block;padding:9px 13px}nav{align-items:stretch;flex-direction:column;gap:1px;margin:5px 0 20px 20px;border-left:1px solid #d4d8d4;padding-left:8px}nav div{padding:8px 11px}.active{background:#222824;color:white;border-radius:7px}main{min-width:0;padding:32px clamp(23px,3.2vw,65px);max-width:1540px;width:100%;margin:auto;margin-top:0}h1,h2,p{margin:0}h1{font-size:clamp(30px,3vw,45px);line-height:1.25;letter-spacing:-1.6px}h2{font-size:24px;letter-spacing:-.75px;margin:5px 0 12px}p{color:#58605a}small{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}.line p{margin-top:6px;font-size:15px}.pill{border:1px solid #dddfda;padding:6px 13px;background:white;border-radius:25px;font-size:13px;white-space:nowrap}
+#steps{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:28px 0}button{font:inherit;cursor:pointer;color:inherit;background:white;border:1px solid #d9ddd8;border-radius:10px;padding:9px 15px;font-weight:600}button:hover{background:#f3f5f1;border-color:#828881}button:focus-visible{outline:3px solid #bc8d25}button:disabled{opacity:.4;cursor:default}#steps button{position:relative;padding:0 0 14px;min-width:0;font-size:14px}img{width:100%;display:block;aspect-ratio:1.38;object-fit:cover;border-radius:9px 9px 0 0}#steps button:not(:last-child):after{content:"→";position:absolute;right:-17px;top:31%;z-index:1;border:1px solid #deded8;background:white;width:21px;height:21px;border-radius:50%;line-height:18px}#steps button[aria-pressed=true]{box-shadow:0 0 0 1.5px #242a26;border-color:#242a26;background:#f4f5f1}.num{margin:-14px auto 7px;position:relative;font-size:12px;border:3px solid white;color:white;background:#252b27}#steps button[aria-pressed=true] .num{background:#ffce62;color:#222}#steps span:last-child{display:block;font-size:12px;color:#646963;font-weight:500;margin-top:3px}
+article{background:white;border:1px solid #dbded9;border-radius:15px;overflow:hidden}.grid{display:grid;grid-template-columns:1.35fr 1fr}.grid>div{padding:25px 30px}.help{background:#f4f5f1;border-left:1px solid #dedfd9}.help b{font-size:16px;display:block;margin-bottom:8px}.help p{margin:8px 0 15px}.who{border-top:1px solid #d8dbd5;padding-top:13px;font-size:13px}ol{padding:0;list-style:none;counter-reset:n;margin:0}li{counter-increment:n;display:flex;align-items:baseline;gap:11px;margin:10px 0}li:before{content:counter(n);background:#f0f1ee;min-width:24px;text-align:center;border-radius:50%;font-weight:600;font-size:13px;line-height:24px}footer{padding:14px 26px;border-top:1px solid #dedfd9}#next{background:#222824;color:white}footer button{font-size:13px}.caption{text-align:center;font-size:12px;margin:14px}
+@media(max-width:1050px){aside,.brand+span{display:none}.shell{display:block}.brand{width:auto}#steps{overflow:auto;grid-template-columns:repeat(6,minmax(135px,1fr));padding:4px}}@media(max-width:720px){header{font-size:12px;gap:8px;padding:0 12px}.pill,.avatar,header .right{display:none}.grid{display:block}.grid>div,main{padding:18px}footer{padding:12px}#steps{margin:15px 0}.help{border:0}}
+
+#steps{margin:20px 0}#steps img{aspect-ratio:1.65}.trail{display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding:14px 25px;border-bottom:1px solid #dedfd9;font-size:13px}.trail small{margin-right:8px}.trail span{color:#828882}.trail b{font-size:16px}.trail b:last-child{background:#ffefc6;padding:3px 9px;border-radius:5px}
+.grid{grid-template-columns:1.55fr 1fr}.grid>div{padding:22px 25px}li{align-items:flex-start;margin:14px 0}li:before{background:#252b27;color:white;flex-shrink:0}li p{font-size:13px;margin-top:2px}.help{font-size:14px}.help section{margin:0 0 19px;border-bottom:1px solid #d8dbd5}.help small{display:block;margin-bottom:6px}.help details{border-top:1px solid #d8dbd5;padding:12px 0}.help details p{margin-bottom:2px}summary{cursor:pointer;font-weight:600}.help .finish{border:1px solid #d8dbd5;background:white;border-radius:10px;padding:14px 16px}.finish p{margin:0}.jump{margin:0 auto;display:flex;align-items:center;gap:12px}.jump button{font-size:13px;padding:5px 10px}.jump button:disabled{display:none}#steps button[aria-pressed=true]{background:#fffaf0}
+@media(max-width:720px){.trail{padding:13px}.jump{display:none}}
+
+.trail{position:sticky;top:0;z-index:10;background:#232925;color:white;margin:18px 0 0;border-radius:10px;border:0;padding:13px 20px;gap:13px;box-shadow:0 3px 10px #13221517}
+.trail small{color:#fff;font-size:15px;letter-spacing:0;text-transform:none;border-right:1px solid #ffffff55;padding-right:20px}
+.trail b{color:white;font-size:16px}.trail span{color:#ddd}.trail b:last-child{color:#202522;background:#ffdc8c}
+@media(max-width:650px){.trail{gap:6px;padding:10px}.trail small{width:100%;border:0}.trail b{font-size:13px}}
+
+#todo li>div{flex:1;min-width:0}.shift li{border-bottom:1px solid #e8eae7;padding:6px 0 20px;scroll-margin-top:85px}.shift li:last-child{border:none;padding-bottom:0}.shift li>div>strong{font-size:16px}.shift li>div>p{font-size:14px}
+.sample{margin:13px 0 0;border:1px solid #d7dcd7;border-radius:10px;overflow:hidden;background:white;font-size:13px;box-shadow:0 3px 8px #20332208}
+.sample figcaption,.sample .row,.sample .buttons{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sample figcaption{padding:8px 13px;background:#f3f5f2;border-bottom:1px solid #dfe3de;justify-content:space-between;font-size:12px}
+.sample figcaption span{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#515951;font-weight:700}
+.sample .screen{padding:15px}.sample .row{justify-content:space-between}.sample .row+.row,.sample .buttons{margin-top:12px}
+.sample em{font-style:normal;color:#606960;font-size:12px;display:block}.sample .status{background:#e1f3e7;color:#1b653d;border-radius:18px;padding:4px 10px;font-weight:650}.sample .wait{background:#fff1ce;color:#794d00}
+.sample .field,.sample .key{display:inline-block;background:#fff;border:1px solid #ccd2ce;padding:6px 10px;border-radius:6px;color:#222;font-weight:600}
+.sample .key{background:#202621;color:white;border-color:#202621}.sample .focus{outline:3px solid #f2bf4e;outline-offset:2px}
+.sample .tip{padding:9px 13px;background:#fff8e6;font-size:12px;color:#594418}
+.sample .notes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.notes>div{text-align:center}.notes .note{background:#edeae2;border:3px double #bcb5a2;border-radius:5px;padding:7px;margin:0 auto 9px;max-width:98px;font-size:16px;box-shadow:1px 2px #d4d0c3,2px 4px #edeae2}.notes>div:nth-child(2) .note{background:#e0e9ef;border-color:#a7bbc8}.notes>div:last-child .note{background:#e1ebe0;border-color:#a8bda8}
+.sample .counts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 7px;margin-top:12px}.counts>div{display:flex;align-items:center;justify-content:space-between;gap:3px}.counts .field{min-width:35px;text-align:center}
+.shift .help{align-self:start;position:sticky;top:72px;border-bottom:1px solid #ddd}.shift article{overflow:visible}.shift .grid{align-items:start}.shift .help:before{content:'SHIFT CHECKLIST';font-size:11px;letter-spacing:1px;font-weight:bold}.shift .help .finish{margin-top:13px}
+@media(max-width:800px){.shift .help{position:static}.sample .counts{grid-template-columns:repeat(2,1fr)}.shift li{scroll-margin-top:115px}.sample .screen{padding:11px}}
+</style>
+<header><b class="brand">pray</b><span>E-ticket</span> &gt; <strong id="sectionName">Counter</strong> &gt; How it works<span class="right">Lotus Temple　 ·　 Cashier</span><span class="avatar">C</span></header>
+<div class="shell"><aside><div>⌂　Overview</div><b>▾　E-ticket</b><nav><div class="active">How it works</div><div id="counterMenu">Counter</div><div id="gateMenu">Gate</div></nav><div>›　Refunds and settlement</div><div>›　Prasada & meals</div><div>›　Pilgrim amenities</div><div>›　Devotee services</div></aside>
+<main><div class="line"><div><h1>How E-ticketing works</h1><p>Follow a ticket from the first sale to the end of your shift. Select a step to see who does what.</p></div><span class="pill right">Viewing as <b>Cashier</b></span></div>
+<div class="trail" id="trail" aria-label="Where to find this task"></div>
+<section id="steps" aria-label="Workflow steps"></section>
+<article><div class="grid" aria-live="polite"><div><small id="stage"></small><h2 id="title"></h2><ol id="todo"></ol></div><div class="help"><section class="finish"><small>✓ How you know it worked</small><p id="done"></p></section><b id="issue"></b><p id="reason"></p><strong>What needs to happen</strong><p id="fix"></p><div id="extras"></div><div class="who">Who can help　 <strong id="person"></strong></div></div></div>
+<footer><button id="prev">← Previous</button><span class="muted right" id="count"></span><button id="next"></button></footer></article>
+<p class="caption">Illustrated walkthrough　 ·　 Example only　 ·　 No changes to Lotus Temple</p></main></div>
+<script>
+const data=[
+['ticket-6','Open the till','Supervisor + you','Get ready to take cash',[
+['Check the top right of your screen','You should see Lotus Temple and Cashier. If either is wrong, open My assignment and choose the correct temple and role.'],
+['Open the Counter menu','On the left, expand E-ticket. Choose Counter, then select Cash tills. The page title is Counter cash tills.'],
+['Find your counter','Set Day to today and select Show. Look under Counter and cashier. Use only the row with your name and counter.'],
+['Check the Status column','Open means you can skip to Reserve places. If the status is Closing, follow the handover instructions on the right before continuing.'],
+['Get your opening cash','Ask the Ticketing Supervisor to give you change for your shift. This is called a float. They select Issue float. Refresh Cash tills and find your issued float.'],
+['Count the notes and coins yourself','For example, two ₹100 notes and one ₹50 note add up to ₹250. Enter 250 in Float counted (₹) only if that is what you received.'],
+['Select Accept float once','Look at Status again. Do not take cash from a visitor until your own till says Open.']
+],'Why is cash paused?','Example: the previous till says Closing. The cashier has entered a count, but the supervisor has not recorded the handover yet.','Hand the cash to a Ticketing Supervisor other than yourself. They open Cash tills, find the previous shift, enter Cash received (₹) and select Receive cash. They can then issue your new float. Finance checks any difference separately.','Ticketing Supervisor','Your row says Open. You can now take cash at this counter.',[
+['I cannot find my row','Check the day, your counter and My assignment. Ask the supervisor whether opening cash was issued to you at this counter.'],
+['My count does not match','Count again with the supervisor. If the float is disputed, the supervisor must cancel it and issue a new one. Never change your count just to make it match.']]],
+['ticket-1','Reserve places','You','Choose a time and quantity',[
+['Ask what the visitor wants','Confirm the darshan or seva, date, time and number of people.'],
+['Open the sales page','On the left, expand E-ticket and select Counter. Find Open slots with remaining places.'],
+['Find the right row','Read Date, Time (IST), Offering and Price back to the visitor. Check Remaining is enough for everyone.'],
+['Choose the number of places','In Hold places, choose the number of visitors. For example, choose 2 for two people.'],
+['Select Reserve places once','A hold is a temporary reservation. It keeps these places aside while the visitor pays.'],
+['Keep the hold reference','Copy the reference from the Hold heading. Check the quantity, total and expiry time before you take money.']
+],'No suitable time?','The slot may have ended, sold out or not been published.','Check the offering and date. Offer another available time. If the expected slot is missing, ask the supervisor to check the published schedule.','Ticketing Supervisor','The Hold page shows the right offering, quantity and price. The hold is active.',[['I lost the reservation','Go to E-ticket → Counter. Paste the reference into Resume by reference and select Find sale. Check the payment status before starting another sale.']]],
+['ticket-2','Take payment','You','Collect the correct amount',[
+['Open the visitor’s hold','After Reserve places the hold opens automatically. To return, open E-ticket → Counter, enter the hold reference under Resume by reference and select Find sale.'],
+['Check the booking before taking money','Check the hold is active. If you see Payment received or a receipt, do not take payment again.'],
+['Read the total aloud','For example, two places at ₹30 each cost ₹60. Ask how the visitor wants to pay.'],
+['Open the Payment list','Select Cash, UPI or Card. Never use Not recorded to get around a blocked cash sale.'],
+['For cash, check the till first','If cash is paused, do not accept money. Follow Open the till. When it is open, count the cash and confirm any change due.'],
+['Select Create payment order once','Wait for the result. Creating an order alone does not confirm payment. For UPI or card, check the result in MyPrayer.'],
+['Check for a receipt','Only move to Print tickets when you see Payment received and the receipt for this booking.']
+],'Payment still pending?','MyPrayer has not confirmed the payment yet.','Keep the hold reference. Reopen the same sale with Find sale. If the visitor has paid but there is no receipt, give the supervisor the reference, time and amount. Do not collect twice.','Ticketing Supervisor','Payment received and a receipt appear for the same booking.',[['How do I test this on Lotus?','For a simulated sale only, find Local payment simulator and select Simulate successful payment. This does not collect real money.'],['Cash is unavailable','Return to step 1. If the visitor chooses to pay by UPI or card instead, select that method before creating the order.']]],
+['ticketing-3','Print tickets','You','Print and hand over the tickets',[
+['Open the paid sale','Use the same Hold page. If you left it, go to E-ticket → Counter, enter the reference and select Find sale.'],
+['Find the receipt','Check Payment received. Select View tickets if shown. Look for the printing section beside or below the receipt.'],
+['Complete any required checks','If prompted, attach the required receipt photo or complete the identity check before printing.'],
+['Check Number of tickets to print','For two paid places with no tickets printed yet, enter 2. If some are already printed, check how many remain.'],
+['Check the printer','Read the printer name. If there is a Printer list, choose the printer at your counter.'],
+['Select Print tickets once','Wait for the printer. If nothing comes out, check Print jobs before clicking again.'],
+['Check the paper tickets','Count them, check the date and time, and make sure each square QR code is clear. Hand them to the visitor.']
+],'Nothing printed?','The job may already have been sent.','Check Print jobs, paper and power. If a ticket needs replacing, use Request reprint and give the reason. Wait for approval. A replacement invalidates the old QR code.','Ticketing Supervisor','The visitor has the correct number of readable tickets for the booked time.',[['No printer listed','Give the supervisor your counter name and ask them to check which active printer is assigned. Do not create another payment.']]],
+['ticketing-4','Scan at entry','Gate staff','Check one ticket at a time',[
+['Cashier: explain where to go','Tell the visitor when to arrive and to keep the printed QR code visible. Gate staff handle the next steps.'],
+['Gate staff: open Gate scanner','Open E-ticket → Gate, then select Gate scanner. Check that you are assigned to this gate.'],
+['Ask for one ticket','Find the square QR code. Use the scanner with Scan or enter the ticket QR.'],
+['Select Check ticket','Wait for the result for this ticket. A pending scan is not permission to enter.'],
+['Read the result','Allow one person through only when admission is confirmed. For a refusal, read the reason and follow the instructions.'],
+['Repeat for each person','Use a different valid ticket each time. Check Recent scans at this temple if you need to verify the last result.']
+],'Scan refused?','The ticket could be for a different time, already used or replaced.','Check the printed time and whether this is the latest copy. If a review is needed, follow Gate exceptions. Do not override a refusal.','Gate supervisor','Each person admitted has a confirmed scan. The cashier does not need to open the gate screen.',[['The scanner is offline','Keep scans pending. When online, select Reconnect and confirm pending scans. Admit nobody until confirmed.'],['I cannot see Gate','This is expected for a cashier without gate access. Give the visitor their ticket and let the assigned gate staff scan it.']]],
+['ticketing-6','Close the till','You + supervisor','Finish your shift',[
+['Finish the last sale','Check any pending payments first. Stop taking new cash before counting.'],
+['Find your open till','Go to E-ticket → Counter, then select Cash tills. Check Day and select Show. Match your name and counter before continuing.'],
+['Sort the notes and coins','Group each value separately. Keep the opening cash with the rest of the till money.'],
+['Enter how many of each you have','Under Cash counted by denomination, enter 3 beside ₹100 if you have three ₹100 notes. Enter the number of notes, not 300.'],
+['Check your counts and select Close shift','Closing means your count was submitted. You still need to hand over the money.'],
+['Give the cash to a different Ticketing Supervisor','The supervisor counts it independently, enters Cash received (₹) and selects Receive cash.'],
+['Check the handover','Refresh Cash tills. Confirm the row is no longer Closing. Report any discrepancy using the till reference.']
+],'Still says Closing?','Your count is in, but the supervisor has not yet recorded receiving the cash.','Give the supervisor the counter and shift date. Ask them to check the matching row and record receipt. Do not enter another shift count.','Ticketing Supervisor','Receipt of cash is recorded. The counter can be used for a new till even if Finance still needs to review a difference.',[['The two counts differ','Keep both actual counts. An independent Finance Approver reviews disputed amounts. Do not change a count to force a match.']]]
+];
+const badge=(text,wait=false)=>'<span class="status '+(wait?'wait':'')+'">'+text+'</span>';
+const sampleScreens=[
+['Hold · Payment','Cashier',
+'<div class="row"><div><b>Morning Darshan</b><em>1 ticket · Cash · ₹50</em></div>'+badge('✓ Payment received')+'</div><div class="row"><span>Receipt</span><b>R-0142</b></div>',
+'Look for Payment received and a receipt. If payment is pending, check the same sale before closing.'],
+['Counter cash tills','Cashier',
+'<div class="buttons" style="margin-top:0">Day <span class="field">13/12/2026</span><span class="key">Show</span></div><div class="row"><div><em>Till</em><b>T-014</b></div><div><em>Counter and cashier</em><b>Counter 01 · Asha</b></div><div class="focus" style="border-radius:18px">'+badge('Open')+'</div></div>',
+'Example only. Find your own name and counter, then check that the status says Open.'],
+['On your desk','Cashier',
+'<div class="notes">'+[[100,3],[50,2],[10,1]].map(([v,n])=>'<div><div class="note">₹'+v+'</div><b>'+n+(n===1?' note':' notes')+'</b><em>₹'+(v*n)+'</em></div>').join('')+'</div><div class="row"><b>Total counted</b><b>₹300 + ₹100 + ₹10 = ₹410</b></div>',
+'Count all the money in the till, including the opening cash. Your actual amounts will be different.'],
+['Cash counted by denomination','Cashier',
+'<b>T-014 · Counter 01</b><div class="counts">'+[500,200,100,50,20,10,5,2,1].map(v=>'<div>₹'+v+' × <span class="field '+(v===100?'focus':'')+'">'+({100:3,50:2,10:1}[v]||0)+'</span></div>').join('')+'</div>',
+'Three ₹100 notes? Type 3 in the highlighted box. Leave unused values at 0.'],
+['Counter cash tills','Cashier',
+'<div class="row"><div><b>T-014 · Counter 01</b><em>₹100 × 3　 ₹50 × 2　 ₹10 × 1</em></div><span class="key focus">Close shift</span></div><div class="row"><em>After you select Close shift</em>'+badge('Closing',true)+'</div>',
+'Closing means your count is saved. The supervisor still needs to receive the money.'],
+['Counter cash tills','Supervisor only',
+'<div class="row"><b>T-014 · Counter 01</b>'+badge('Closing',true)+'</div><div class="row"><div><em>Cash received (₹)</em><span class="field" style="min-width:100px">410</span></div><span class="key focus">Receive cash</span></div>',
+'The supervisor enters their own independent count. Here they also counted ₹410. The cashier does not perform this step.'],
+['Counter cash tills','Cashier',
+'<div class="row"><div><em>Till</em><b>T-014</b></div><div><em>Counter and cashier</em><b>Counter 01 · Asha</b></div><div>'+badge('✓ Closed')+'<em>received by Ravi</em></div></div>',
+'In this example the counts match and the till closes. If Finance review is needed, check for “received by” and keep the till reference.']
+];
+function example(n){
+ const [name,role,screen,tip]=sampleScreens[n];
+ const f=document.createElement('figure');f.className='sample';
+ f.innerHTML='<figcaption><b>'+name+'</b><span>Example · '+role+'</span></figcaption><div class="screen">'+screen+'</div><div class="tip">'+tip+'</div>';
+ return f;
+}
+const el=id=>document.getElementById(id);let current=0;
+data.forEach(([image,label,role],i)=>{const b=document.createElement('button');b.innerHTML='<img alt="" src="../../server/assets/staff/art/'+image+'.jpg"><span class="num">'+(i+1)+'</span>'+label+'<span>'+role+'</span>';b.onclick=()=>show(i);el('steps').append(b)});
+function show(i){current=i;document.querySelector("main").classList.toggle("shift",i===5);
+const [done,faq]=data[i].slice(9);
+const section=i===4?'Gate':'Counter';
+el('sectionName').textContent=section;
+const destinations=['Cash tills','Open slots with remaining places','Hold|Payment','Hold|View tickets','Gate scanner','Cash tills|Close shift'];
+el('trail').innerHTML='<small>Where to find it</small>'+['E-ticket',section,...destinations[i].split('|')].map(label=>'<b>'+label+'</b>').join('<span>&gt;</span>');
+el('counterMenu').style.fontWeight=i===4?'400':'700';
+el('gateMenu').style.fontWeight=i===4?'700':'400';
+el('done').textContent=done;
+el('extras').innerHTML=faq.map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('');
+const [,,role,title,items,issue,reason,fix,person]=data[i];[...el('steps').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===i));el('stage').textContent='Step 0'+(i+1)+'　 /　 '+role;for(const [k,v] of Object.entries({title,issue,reason,fix,person}))el(k).textContent=v;el('todo').replaceChildren(...items.map((t,n)=>{let li=document.createElement('li');const box=document.createElement("div");const heading=document.createElement("strong");heading.textContent=t[0];const detail=document.createElement("p");detail.textContent=t[1];box.append(heading,detail);if(i===5)box.append(example(n));li.append(box);return li}));el('prev').disabled=!i;el('count').textContent=(i+1)+' of 6';el('next').textContent=i===5?'Back to start ↺':data[i+1][1]+' →';if(el('steps').scrollWidth>el('steps').clientWidth)el('steps').scrollLeft=el('steps').children[i].offsetLeft-24}
+el('prev').onclick=()=>show(current-1);el('next').onclick=()=>show((current+1)%6);show(location.hash==="#finish"?5:0);
+</script></html>

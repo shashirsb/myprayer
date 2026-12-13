@@ -80,11 +80,13 @@ function items(routes = assignedRoutes(), recent = recentRoutes(routes)) {
   }
   // Jump within the current workspace without changing filters or navigating away.
   for (const heading of document.querySelectorAll('main#main h2')) {
-    if (!heading.getClientRects().length) continue;
+    const panel = heading.closest('[role="tabpanel"][hidden]');
+    if (!heading.getClientRects().length && (!panel || heading.closest('[hidden]') !== panel)) continue;
     list.push({ kind: 'go', label: heading.textContent.trim(), meta: 'Section', group: 'On this page', run: () => {
+      if (panel) document.getElementById(panel.getAttribute('aria-labelledby'))?.click();
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
-      heading.scrollIntoView({ block: 'start' });
+      (panel?.parentElement.querySelector('.board-tabs') || heading).scrollIntoView({ block: 'start' });
     } });
   }
   // Records listed on this page (the first link of each table row).
@@ -92,7 +94,8 @@ function items(routes = assignedRoutes(), recent = recentRoutes(routes)) {
     const link = row.querySelector('a[href]');
     if (!link || !link.getClientRects().length) continue;
     const cells = [...row.cells].map(c => c.textContent.trim()).filter(Boolean);
-    list.push({ kind: 'record', label: cells.slice(0, 3).join(' · ') || link.textContent.trim(), meta: link.matches('[data-opens-drawer]') ? 'Opens beside the list' : 'Record', el: link, group: 'On this page' });
+    const full = cells.slice(0, 3).join(' · ') || link.textContent.trim();
+    list.push({ kind: 'record', label: row.querySelector('[data-full-reference]') ? [...row.cells].map(c => c.innerText.trim()).filter(Boolean).slice(0,3).join(' · ') : full, keywords: full.toLowerCase(), meta: link.matches('[data-opens-drawer]') ? 'Opens beside the list' : 'Record', el: link, group: 'On this page' });
   }
   for (const r of recent.filter(r => !onRoute(r)).slice(0, 4)) {
     list.push({ kind: 'recent', label: r.label, meta: r.group, href: r.href, group: 'Recent pages' });
@@ -105,7 +108,9 @@ function items(routes = assignedRoutes(), recent = recentRoutes(routes)) {
 // Match a phrase first, then words in any order across the label and its module.
 function searchHit(item, query) {
   const text = item.label + (item.kind === 'go' && item.meta !== 'Go to' ? ' ' + item.meta : '');
-  const words = query.toLowerCase().trim().split(/\s+/);
+  const raw = query.toLowerCase().trim().split(/[\s-]+/);
+  const meaningful = raw.filter(w=>!['i','my','how','do','the','a','to','can','for','where','is'].includes(w));
+  const words = meaningful.length ? meaningful : raw;
   const phrase = words.join(' ');
   const hay = text.toLowerCase();
   if (!phrase || hay.includes(phrase)) {
@@ -129,6 +134,7 @@ function searchResults(all, query, scope) {
   const order = ['Recent pages', 'Actions', 'Go to', 'On this page', 'Help'];
   const recent = new Set(all.filter(item => item.kind === 'recent').map(item => item.href));
   return all.filter(item => {
+    if (item.switchTask && !query) return false;
     if (item.kind === 'recent') return !query && scope === 'All';
     if (scope === 'Pages') return !!item.href;
     if (scope === 'Actions') return item.kind === 'action' || item.kind === 'key';
@@ -136,6 +142,91 @@ function searchResults(all, query, scope) {
     return !!query || (item.kind !== 'record' && !recent.has(item.href));
   }).map(item => ({ item, hit: searchHit(item, query) })).filter(x => x.hit)
     .sort((a, b) => query ? b.hit.score - a.hit.score : order.indexOf(a.item.group) - order.indexOf(b.item.group));
+}
+
+// Suggestions contain menu labels only. Switching always requires a separate confirmation.
+async function otherTasks(query = '') {
+  const scope = find('meta[name=work-scope]')?.content;
+  if (!scope || new URLSearchParams(location.search).has('manage')) return;
+  const response = await fetch('/v1/assignment-tasks' + (query ? '?q=' + encodeURIComponent(query) : ''),
+    { headers: { 'X-Work-Scope': scope }, cache: 'no-store' });
+  if (!response.ok) throw new Error('assignment unavailable');
+  return { ...await response.json(), scope };
+}
+function switchTask(data, task, opener) {
+  if (anyDialogOpen()) return;
+  const box = document.createElement('dialog');
+  box.className = 'task-switch';
+  box.setAttribute('aria-labelledby', 'switch-heading');
+  box.innerHTML = '<button type="button" class="btn-secondary" data-cancel>Cancel ×</button>' +
+    '<p class="eyebrow">' + esc(data.place) + '</p><h2 id="switch-heading">Switch to ' + esc(task.role) + '?</h2>' +
+    '<p>You are working as <strong>' + esc(data.current) + '</strong>. This changes the active assignment in this browser, including other tabs.</p>' +
+    '<div class="switch-path"><strong>' + esc(task.role) + '</strong>' + (task.detail ? '<small>' + esc(task.detail) + '</small>' : '') +
+    '<span>' + esc(task.module) + ' → ' + esc(task.task) + '</span></div>' +
+    '<p>You’ll open the service to continue. You can switch back under My assignment.</p>' +
+    '<p role="alert"></p><button type="button" data-continue>Switch and continue</button>';
+  const confirm = box.querySelector('[data-continue]');
+  const cancel = box.querySelector('[data-cancel]');
+  const error = box.querySelector('[role=alert]');
+  cancel.onclick = () => box.close();
+  box.oncancel = event => { if (cancel.disabled) event.preventDefault(); };
+  box.onkeydown = event => event.stopPropagation();
+  box.onclose = () => { box.remove(); opener?.focus({ preventScroll: true }); };
+  document.body.append(box);
+  box.showModal();
+  if (find('form[data-edited]')) {
+    error.textContent = 'Save or discard your changes before switching roles.';
+    confirm.disabled = true;
+  }
+  confirm.onclick = async () => {
+    confirm.disabled = cancel.disabled = true;
+    confirm.textContent = 'Switching…';
+    try {
+      const res = await fetch('/v1/assignment-task', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Work-Scope': data.scope },
+        body: JSON.stringify({ assignment: task.assignment, href: task.href, task: task.task }) });
+      if (!res.ok || (await res.json()).destination !== task.href) throw new Error();
+      location.assign(task.href);
+    } catch {
+      error.textContent = 'Could not confirm the switch. Refresh to check your current assignment before trying again.';
+      cancel.disabled = false;
+      confirm.textContent = 'Refresh workspace';
+      confirm.disabled = false;
+      confirm.onclick = () => location.reload();
+    }
+  };
+}
+async function showOtherTasks() {
+  const target = find('[data-other-tasks]');
+  if (!target || target.dataset.loaded) return;
+  target.dataset.loaded = '1';
+  const query = new URLSearchParams(location.search).get('q')?.trim();
+  try {
+    const data = await otherTasks(query);
+    if (!target.isConnected || !data?.tasks.length) return;
+    const empty = target.previousElementSibling?.querySelector(':scope > p');
+    if (empty) empty.textContent = 'No matches in your current role. Choose a task below to switch roles.';
+    target.innerHTML = '<h2>Available in your other roles</h2><p>Choose a task to review the role change before continuing.</p>';
+    for (const role of new Set(data.tasks.map(t => t.role))) {
+      const group = document.createElement('details');
+      group.open = !!query;
+      group.innerHTML = '<summary>' + esc(role) + '</summary><div></div>';
+      for (const task of data.tasks.filter(t => t.role === role)) {
+        const button = document.createElement('button');
+        button.className = 'btn-secondary';
+        button.type = 'button';
+        button.setAttribute('aria-haspopup','dialog');
+        button.textContent = [task.task, task.detail].filter(Boolean).join(' · ') + ' →';
+        button.onclick = () => switchTask(data, task, button);
+        group.lastChild.append(button);
+      }
+      target.append(group);
+    }
+    target.hidden = false;
+  } catch {
+    target.innerHTML = 'Other roles could not be loaded. <a href="/staff/sign-in?manage">Check my assignment</a>';
+    target.hidden = false;
+  }
 }
 
 // ---- The palette dialog (a combobox with a listbox, focus trapped by the modal dialog) ----
@@ -228,6 +319,17 @@ function openPalette(initial = '', all = items(), navigate = href => location.as
   palette.addEventListener('cancel', event => { event.preventDefault(); close(); });
   palette.addEventListener('click', event => { if (event.target === palette) close(); });
   palette.showModal();
+  const opened = palette;
+  otherTasks().then(data => {
+    if (!data || palette !== opened || !data.tasks.length) return;
+    all = all.concat(data.tasks.map(t => ({
+      kind: 'action', switchTask: true, group: 'Other roles', label: t.task,
+      keywords: [t.role, t.module, t.keywords, t.detail].join(' ').toLowerCase(),
+      meta: 'Switch to ' + t.role + (t.detail ? ' · ' + t.detail : ''),
+      run: () => switchTask(data, t, returnTo),
+    })));
+    if (input.value.trim()) paint();
+  }).catch(() => { /* Current assignment search remains available offline. */ });
   input.value = initial;
   paint();
   input.focus();
@@ -491,6 +593,6 @@ function enhanceEmpty() {
 }
 const wrapActions = el => { const div = document.createElement('div'); div.className = 'empty-actions'; div.append(el); return div; };
 
-function enhance() { hintCreate(); enhanceTables(); enhanceEmpty(); }
+function enhance() { showOtherTasks(); hintCreate(); enhanceTables(); enhanceEmpty(); }
 enhance();
 document.addEventListener('myp:main-updated', enhance);
