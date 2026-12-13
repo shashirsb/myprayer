@@ -47,3 +47,18 @@ test('Karnataka development fixtures keep one temple clean and populate every mo
   assert.ok(photos.length);
   assert.ok(verifyChain(data.get('staff_evidence')!.map(({outbox, ...e})=>e) as EvidenceEvent[]).ok);
 });
+
+test('statewide staff assignments survive MongoDB serialization without a null jurisdiction', async () => {
+  const { BSON } = await import('mongodb');
+  const { karnatakaRoster } = await import('../dev/karnataka.ts');
+  const { assertSafe } = await import('../src/evidence.ts');
+  const { users } = karnatakaRoster(new Date());
+  const assignments = users.flatMap(a=>a.assignments);
+  const roundTrip = BSON.deserialize(BSON.serialize({assignments}, {ignoreUndefined:false})).assignments as typeof assignments;
+  for (const a of roundTrip) {
+    assertSafe({ at:new Date(), action:'assignment', actor:'synthetic', outcome:'allowed', correlation:'test',
+      policyVersion:'test', assignmentId:a.id, role:a.role, institution:a.institution, jurisdiction:a.jurisdiction });
+    if (a.institution !== 'syn-state') assert.ok(a.jurisdiction);
+  }
+  assert.equal(roundTrip.filter(a=>a.institution==='syn-state' && !('jurisdiction' in a)).length,8);
+});

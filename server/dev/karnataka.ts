@@ -50,7 +50,7 @@ export function karnatakaRoster(now: Date) {
   function person(name: string, prefix: string, roles: string[], institution: string, jurisdiction?: string) {
     const staffLogin = 'syn-' + prefix + '-' + name.toLowerCase().replace(' ', '-');
     const start = institution === fresh ? Date.parse(today + 'T00:00:00+05:30') : first;
-    const assignments = roles.map(role => ({ ...assignmentFor(role, { institution, jurisdiction }, start + 86400000), validFrom: new Date(start) }));
+    const assignments = roles.map(role => ({ ...assignmentFor(role, { institution, ...(jurisdiction ? { jurisdiction } : {}) }, start + 86400000), validFrom: new Date(start) }));
     users.push({ id: staffLogin, personId: staffLogin, staffLogin, displayName: name, enabled: true, synthetic: true, enrollment: null, assignments });
   }
   for (const [i,t] of temples.entries()) teams[i].forEach((n,j) => person(n, i ? 'kab' : 'nan', bundles[j], t.id, t.jurisdiction));
