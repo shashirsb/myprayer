@@ -18,6 +18,8 @@ export interface CredentialStore {
   limit(key: string, now: Date, maximum: number): Promise<boolean>;
   issue(otp: Otp): Promise<void>;
   consume(id: string, digest: string, now: Date): Promise<Otp | null>;
+  // Add a staff member: stores a new login. False when the login is taken. Absent => adding staff is unavailable.
+  create?(credential: Credential): Promise<boolean>;
 }
 
 export async function hashStaffPassword(password: string) {
@@ -87,6 +89,13 @@ export function credentialService(store: CredentialStore, key: string, developme
       if (!verified) throw new AccessError(401, 'first_factor_rejected');
       return { ...proof(verified.accountId, 'otp'), entry: verified.entry ?? 'phone-otp' };
     },
+    // Add a staff member: the temporary password the adding officer hands over privately. Same length rule as every staff password.
+    canRegister: () => !!store.create,
+    async register(accountId: string, login: string, password: string) {
+      if (!store.create) return false;
+      if (await store.find('login', login)) return false;
+      return store.create({ accountId, login, passwordHash: await hashStaffPassword(password) });
+    },
   };
 }
 
@@ -126,5 +135,9 @@ export async function mongoCredentials(db: Db): Promise<CredentialStore> {
     },
     async issue(otp) { await codes.insertOne(otp); },
     consume: (id, digest, now) => codes.findOneAndDelete({id,digest,expiresAt:{$gt:now}}),
+    async create(credential) {
+      try { await credentials.insertOne({ ...credential }); return true; }
+      catch (error) { if (error instanceof MongoServerError && error.code === 11000) return false; throw error; }
+    },
   };
 }

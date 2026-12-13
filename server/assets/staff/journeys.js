@@ -19,7 +19,7 @@ function path(name, hint, ...parts) {
 path('Module activation', 'Check the temple, requested service and dependencies. A different Ministry officer reviews the change.', ['Request or withdraw','module-request module-request-withdraw'], ['Ministry review','module-request-handle module-impact'], ['Decision','module-decision module-decide']);
 path('Temple profile', 'Check the official names, temple identifier and location before publishing or restoring a profile.', ['Draft','identity-draft'], ['Submit','identity-submit'], ['Publication review','identity-decide identity-rollback']);
 path('Workflow verification','If you hold both duties, submission goes directly to the Executive Officer. Mandatory checks still apply.', ['Find the request',''],['Check details','workflow-verify'],['Decide','']);
-path('Staff access', 'Check the worker, role, location and dates. Each reviewer must use their own assignment.', ['Propose','roster-propose'], ['Confirm','roster-confirm roster-reroute'], ['Decision','roster-approve roster-reject']);
+path('Staff access', 'Add the person first, then propose a role. Check the worker, role, location and dates. Each reviewer must use their own assignment.', ['Add the person','staff-add officer-person-add staff-enrollment'], ['Propose','roster-propose'], ['Confirm','roster-confirm roster-reroute'], ['Decision','roster-approve roster-reject first-hire-approve first-hire-reject']);
 path('Access review', 'Compare the current assignment with the duties the worker still needs.', ['Start','access-review-start review-start'], ['Review','access-review-decide review-decide']);
 path('Registry change', 'Check the temple and proposed values. The proposer cannot make the independent decision.', ['Propose','/v1/registry/changes /v1/registry/changes/withdraw'], ['Decision','/v1/registry/changes/approve /v1/registry/changes/reject']);
 path('Department rules', 'Match the rule, effective date and authority reference to the issued order.', ['Proposal','rule-propose fv-rule-propose'], ['Review','rule-review fv-rule-review'], ['Decision','rule-decide fv-rule-decide']);
@@ -262,6 +262,11 @@ export function guideWork(root) {
 }
 
 const results = {
+  'staff-enrollment': 'Photo enrollment recorded. The person can now sign in once a role is approved.',
+  'staff-add': 'Person added with no access yet. Next: propose their role under Propose an assignment.',
+  'officer-person-add': 'Person added. Next: enter their sign-in name as the nominee and submit the nomination.',
+  'first-hire-approve': 'First hire approved. The role is active for that person now.',
+  'first-hire-reject': 'First hire rejected. The temple can propose again.',
   'module-request': 'Request sent. The Ministry registry operator reviews it next.',
   'request-create': 'Purchase request recorded. A different approver reviews it next.',
   'indent-raise': 'Purchase request recorded. Check its approval status before gathering quotations.',

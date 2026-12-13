@@ -5,12 +5,15 @@ import { randomBytes } from 'node:crypto';
 import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
 import { chip, table } from './layout.ts';
 import { byKind, counterChecks } from './verification-rules.ts';
-import { roleTemplate } from './roles.ts';
+import { allRoles, isMinistryRole, isPrivilegedPermission, roleTemplate } from './roles.ts';
+import { roleLabel } from './module-milestones.ts';
 
+type Recruit = { accountId: string; person: string; name: string; enrolled?: boolean; contractor?: { firm: string; duties: string[] }; addedBy?: string; addedAt?: Date; roles: string[] };
 type View = {
-  caps: { read: boolean; propose: boolean; vendor: boolean; confirm: boolean; approve: boolean; endSessions: boolean; offboard: boolean };
+  caps: { read: boolean; propose: boolean; vendor: boolean; confirm: boolean; approve: boolean; endSessions: boolean; offboard: boolean; add?: boolean };
+  recruits?: Recruit[];
   requests: { id: string; state: string; subjectAccountId: string; subject: string; role: string; permissions: string[]; station?: string; validUntil: Date;
-    proposedBy: string; verificationSkipped?: string; confirmedBy?: string; approvedBy?: string; rejectedBy?: string; exceptionOwner?: string; createdAt: Date; contract?: { rosterRef: string; duties: string[]; endsOn: Date } }[];
+    proposedBy: string; firstHire?: boolean; verificationSkipped?: string; confirmedBy?: string; approvedBy?: string; rejectedBy?: string; exceptionOwner?: string; createdAt: Date; contract?: { rosterRef: string; duties: string[]; endsOn: Date } }[];
   staff: { accountId: string; person: string; assignmentId: string; role: string; station?: string; validUntil?: Date; self: boolean; delegatedBy?: string; contract?: { vendor: string; rosterRef: string; endsOn: Date } }[];
   delegable: string[]; maxDelegationDays?: number;
   self: { eoFinal?:boolean; accountId: string; person: string; assignmentId: string; delegated: boolean; validUntil?: Date };
@@ -28,17 +31,56 @@ const hidden = (name: string, value: string) => `<input type="hidden" name="${na
 const reasonSelect = (label: string, options: string[]) => `<label><span class="sr-only">${label}</span><select name="reason" required>` +
   options.map(o => `<option value="${o}">${o.replaceAll('_', ' ')}</option>`).join('') + '</select></label>';
 
+// Contractor duties offered when adding a contractor (the temple's maintenance and cleaning contracts in the first instance).
+const contractorDuties = ['Maintenance', 'Cleaning and sanitation', 'Electrical', 'Plumbing', 'Gardening'];
+// Roles the temple's executive officer or access administrator may propose: every temple role. A vendor sponsor keeps the counter list.
+const templeRoles = () => allRoles().filter(r => !isMinistryRole(r) && r !== 'executive-officer');
+
+function addForm(view: View) {
+  return `<form data-drawer-form data-form="staff-add" action="/v1/staff/accounts" method="post">` +
+    `<label>Full name <input name="name" required minlength="3" maxlength="80" autocomplete="off"></label>` +
+    `<label>Sign-in name <input name="login" required pattern="[a-z0-9][a-z0-9._-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="staff-login-help"></label>` +
+    `<p class="hint" id="staff-login-help">Lowercase letters, numbers, dot, dash or underscore, for example <code>ravi.kumar</code>. You will type it again to give a role.</p>` +
+    `<fieldset><legend>This person is</legend><label class="check"><input type="radio" name="kind" value="staff" checked> Temple staff</label>` +
+    `<label class="check"><input type="radio" name="kind" value="contractor"> A contractor's worker (no approvals, money or staff powers)</label></fieldset>` +
+    `<fieldset data-contractor-fields><legend>Contractor details (only for a contractor's worker)</legend>` +
+    `<label>Contractor firm <input name="contractor.firm" maxlength="80" autocomplete="off"></label>` +
+    contractorDuties.map(d => `<label class="check"><input type="checkbox" name="contractor.duties[]" value="${escapeHtml(d)}"> ${escapeHtml(d)}</label>`).join('') + `</fieldset>` +
+    `<label>Temporary password <input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password" aria-describedby="staff-password-help"></label>` +
+    `<p class="hint" id="staff-password-help">At least 15 characters. Give it to the person privately. They also pass the photo check when they sign in.</p>` +
+    `<label>Photo enrollment reference (optional) <input name="enrollment" pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="staff-enrollment-help"></label>` +
+    `<p class="hint" id="staff-enrollment-help">The reference the photo enrollment desk gives after taking their reference photos. Without it they cannot sign in yet; you can add it later below.</p>` +
+    `<p class="consequence">Adds the person with no access. Nothing opens for them until a role is proposed and approved.</p>` +
+    `<button type="submit">Add person</button><p role="alert" data-form-error></p></form>`;
+}
+
+function recruitsTable(view: View) {
+  const enrol = (r: Recruit) => `<form class="inline-form" data-drawer-form data-form="staff-enrollment" action="/v1/staff/enrollment" method="post">${hidden('account', r.accountId)}` +
+    `<label>Photo enrollment reference for ${escapeHtml(r.name)} <input name="enrollment" required pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>` +
+    `<button type="submit">Record enrollment</button><p role="alert" data-form-error></p></form>`;
+  return table({ caption: 'People added at this temple', attrs: 'data-recruits', head: ['Name', 'Sign-in name', 'Type', 'Photo enrollment', 'Roles now', 'Next step'],
+    rows: (view.recruits ?? []).map(r => [escapeHtml(r.name), `<code>${escapeHtml(r.person)}</code>`,
+      r.contractor ? chip('Contractor', 'warn') + `<br><span class="muted">${escapeHtml(r.contractor.firm)} · ${escapeHtml(r.contractor.duties.join(', '))}</span>` : chip('Staff', 'neutral'),
+      r.enrolled ? chip('Enrolled', 'ok') : chip('Needed before sign-in', 'warn') + enrol(r),
+      r.roles.length ? escapeHtml(r.roles.map(roleLabel).join(', ')) : '<span class="muted">No role yet</span>',
+      view.requests.some(q => q.subject === r.person && ['proposed', 'confirmed', 'exception'].includes(q.state)) ? 'Waiting for approval (see roster requests)'
+        : `<a href="#propose-assignment" data-propose-for="${escapeHtml(r.person)}">Propose a role</a>`]),
+    empty: 'Nobody added yet. Use Add a staff member above.' });
+}
+
 function proposeForm(view: View) {
-  const counterRoles=view.self.eoFinal && !view.caps.vendor ? [...baseRoles,'workflow-verifier'] : baseRoles;
-  const accounts = [...new Map(view.staff.filter(s => !s.self).map(s => [s.accountId, s.person])).entries()];
+  const counterRoles = view.caps.vendor ? baseRoles : [...templeRoles().filter(r => r !== 'workflow-verifier'), ...(view.self.eoFinal ? ['workflow-verifier'] : [])];
+  const accounts = [...new Map([...view.staff.filter(s => !s.self).map(s => [s.accountId, s.person] as [string, string]),
+    ...(view.recruits ?? []).map(r => [r.accountId, r.name + (r.contractor ? ' (contractor)' : '') + (r.roles.length ? '' : ' · no role yet')] as [string, string])]).entries()];
   const permissions = [...new Set(counterRoles.flatMap(r => [...roleTemplate(r,view.self.eoFinal)]))].sort();
   const cashier = new Set(roleTemplate('cashier'));
   const nextYear = new Date(Date.now() + 180 * 86400_000).toISOString().slice(0, 10);
   return `<form data-drawer-form data-form="roster-propose" action="/v1/roster/propose" method="post">${hidden('key', key())}` +
     `<label>Staff account <input name="account" required maxlength="160" list="staff-accounts" autocomplete="off" spellcheck="false"></label>` +
     `<datalist id="staff-accounts">${accounts.map(([id, person]) => `<option value="${escapeHtml(id)}">${escapeHtml(person)}</option>`).join('')}</datalist>` +
-    `<label>Role <select name="role">${counterRoles.map(r => `<option value="${r}"${r === 'cashier' ? ' selected' : ''}>${roleName(r)}</option>`).join('')}</select></label>` +
+    `<label>Role <select name="role">${counterRoles.map(r => `<option value="${r}"${r === 'cashier' ? ' selected' : ''}${[...roleTemplate(r,view.self.eoFinal)].some(isPrivilegedPermission) ? ' data-privileged' : ''}>${r === 'workflow-verifier' ? roleName(r) : escapeHtml(roleLabel(r))}</option>`).join('')}</select></label>` +
     (counterRoles.includes('workflow-verifier') ? '<p class="note" data-role-note="workflow-verifier" hidden>Choose the workflows this person can check and leave the station blank. Repeat for each verifier. If the maker of a request also holds this duty, their own requests skip verification and go straight to an independent approver.</p>' : '') +
+    (view.caps.vendor ? '' : '<p class="hint">Choosing a role ticks all of its permissions. Untick any this person should not hold. A contractor cannot hold approvals, verification, staff or roster permissions.</p>') +
     `<fieldset><legend>Permissions (only ones the role can hold)</legend>${permissions.map(p =>
       `<label class="check"><input type="checkbox" name="permissions[]" data-roles="${counterRoles.filter(r => roleTemplate(r,view.self.eoFinal).includes(p)).join(' ')}" value="${p}"${cashier.has(p) ? ' checked' : ''}> ${escapeHtml(p==='verify.tariffs'?'Seva and darshan prices':counterChecks.find(rule=>rule.permission===p)?.workflow ?? byKind.get(p.slice(7))?.workflow ?? p.replaceAll('.', ' ').replaceAll('_', ' '))}</label>`).join('')}</fieldset>` +
     `<label>Counter or gate (station) <input name="station" maxlength="120" placeholder="counter-demo-02" autocomplete="off" spellcheck="false"></label>` +
@@ -97,7 +139,7 @@ export function staffPage(templeName: string, institution: string, view: View | 
       escapeHtml(day(r.validUntil)),
       `<span data-request-state="${escapeHtml(r.state)}" data-request="${escapeHtml(r.id)}">${chip(r.state, stateTone[r.state] ?? 'neutral')}</span><br><span class="muted">by ${escapeHtml(r.proposedBy)}` +
         `${r.confirmedBy ? ', confirmed ' + escapeHtml(r.confirmedBy) : ''}${r.approvedBy ? ', approved ' + escapeHtml(r.approvedBy) : ''}${r.rejectedBy ? ', rejected ' + escapeHtml(r.rejectedBy) : ''}` +
-        `${r.exceptionOwner ? ', exception owner ' + escapeHtml(r.exceptionOwner) : ''}</span>` +
+        `${r.firstHire ? ', first hire: waiting for the district Deputy Commissioner (rule SA-1, proposed, awaiting the department)' : r.exceptionOwner ? ', exception owner ' + escapeHtml(r.exceptionOwner) : ''}</span>` +
         (r.verificationSkipped ? '<br><span class="chip chip-neutral" data-verification-skipped title="The maker also holds the verifier duty, so the request went straight to the approver.">Combined duties · verification skipped</span>' : ''),
       requestActions(view, r)]),
     empty: 'No roster requests.',
@@ -112,7 +154,10 @@ export function staffPage(templeName: string, institution: string, view: View | 
   });
   return panel({ id: 'page-title', title: 'Staff and roster', subtitle: templeName, close: '/temple',
     body: `<p class="note">${escapeHtml(scope)} One eligible verifier confirms each request. If an internal maker also holds the verifier assignment, it goes straight to ${view.self.eoFinal ? 'the Executive Officer' : 'the grant approver'}. The approver must be independent. Ending access signs the person out everywhere. Every action is evidenced.</p>` +
-      (view.caps.propose ? `<h3>Propose an assignment</h3>${proposeForm(view)}` : '') +
+      (view.caps.add ? `<h3 id="add-staff">Add a staff member</h3><p class="note">Three steps: 1. Add the person. 2. Propose their role below. ` +
+        `3. An independent approver decides. While this temple has no grant approver of its own, the district Deputy Commissioner approves first hires ` +
+        `(rule SA-1: proposed value, awaiting the department).</p>${addForm(view)}<h3 id="added-people">People added</h3>${recruitsTable(view)}` : '') +
+      (view.caps.propose ? `<h3 id="propose-assignment">Propose an assignment</h3>${proposeForm(view)}` : '') +
       `<h3 id="roster-requests">Roster requests</h3>${requests}<h3 id="staff-list">Staff</h3>${staff}` +
       `<h3>Delegate your assignment</h3>${delegateForm(view)}` });
 }

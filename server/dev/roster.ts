@@ -45,6 +45,8 @@ export function assignmentFor(role: string, place: Place, now = Date.now(), eoFi
     // Synthetic authority instruments for approval permissions (fictitious references, bounded amounts).
     ...(permissions.some(isAuthorityPermission) ? { authority: permissions.filter(isAuthorityPermission).map(permission => ({
       reference: 'SYN-AUTH-' + role + '-' + permission, permission, validFrom: new Date(now - 86_400_000), validUntil: new Date(now + 5 * 365 * 86_400_000), maximumAmountMinor: 5_000_000,
+      // Rule SA-1 (proposed, awaiting the department): a district officer's synthetic instrument for first hires covers its own district.
+      ...(permission === 'staff.assignment.approve' && isMinistryRole(role) && place.jurisdiction ? { jurisdictions: [place.jurisdiction] } : {}),
     })) } : {}),
   };
 }

@@ -17,6 +17,9 @@ export type Authority = {
   maximumAmountMinor?: number;
   // Other institutions this instrument covers (e.g. a remote approver for a small temple). Approvals only; operations stay local.
   institutions?: string[];
+  // Districts this instrument covers for first hires (rule SA-1): a Deputy Commissioner approving the first staff at a temple
+  // that has no grant approver of its own. Only staff.assignment.approve honours it.
+  jurisdictions?: string[];
   // Whether the holder may pass this decision power to an acting officer. Default: no.
   delegable?: boolean;
 };
@@ -51,7 +54,7 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   // oversight.flag.* and oversight.export.*: government oversight red flags, escalation and controlled exports (module 18, pilot mapping OV-4, OV-6, OV-8).
   'hrice-commissioner': ['oversight.state.read', 'government.case.review', 'government.case.decide', 'oversight.flag.act', 'oversight.flag.close', 'oversight.export.request', 'oversight.export.approve'],
   'state-parishat-member': ['governance.case.read', 'governance.case.vote'],
-  'deputy-commissioner': ['oversight.jurisdiction.read', 'government.case.review', 'government.case.decide', 'oversight.flag.act', 'oversight.flag.close', 'oversight.export.request', 'oversight.export.approve'],
+  'deputy-commissioner': ['oversight.jurisdiction.read', 'government.case.review', 'government.case.decide', 'oversight.flag.act', 'oversight.flag.close', 'oversight.export.request', 'oversight.export.approve', 'staff.assignment.approve'],
   'assistant-commissioner': ['oversight.jurisdiction.read', 'government.case.review', 'government.case.decide', 'oversight.flag.act', 'oversight.flag.close', 'oversight.export.request'],
   'district-parishat-member': ['governance.case.read', 'governance.case.vote'],
   'jurisdiction-reviewer': ['oversight.jurisdiction.read', 'government.case.review', 'oversight.flag.act'],
@@ -67,11 +70,11 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   // estate.lease.approve: lease activation (module 9, pilot mapping LR-3); estate.rent.collect on the accountant records rent receipts (LR-5).
   'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve'],
-  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.assignment.propose', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise'],
+  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.assignment.propose', 'staff.invite', 'staff.account.create', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
-  'access-administrator': ['staff.roster.read', 'staff.invite', 'staff.assignment.propose', 'staff.offboard', 'staff.session.end'],
+  'access-administrator': ['staff.roster.read', 'staff.invite', 'staff.account.create', 'staff.assignment.propose', 'staff.offboard', 'staff.session.end'],
   'grant-approver': ['staff.roster.read', 'staff.assignment.approve'],
   'photo-enrollment-operator': ['photo.enroll'],
   'vendor-roster-sponsor': ['roster.propose'],
@@ -155,7 +158,7 @@ const preparation: Record<string,string[]> = {
 function template(role: string, eoFinal = false): readonly string[] {
   if (eoFinal && role==='workflow-verifier') return [...checks,tariffCheck,...counterChecks].map(rule=>rule.permission);
   if (eoFinal && Object.hasOwn(roles,role) && !isMinistryRole(role)) {
-    if (role === 'executive-officer') return ['temple.operations.read','staff.roster.read','oversight.flag.respond',
+    if (role === 'executive-officer') return ['temple.operations.read','staff.roster.read','staff.invite','staff.account.create','oversight.flag.respond',
       'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions];
     return [...roles[role].filter(p => !templeDecisions.has(p)), ...(preparation[role] ?? [])];
   }
@@ -171,10 +174,12 @@ export function grantedPermissions(assignment: Assignment): string[] {
 // A remote approver (e.g. a small temple with no on-site independent approver) is covered only by an explicit instrument naming the
 // institution, and only for approval-type decisions. Every other permission stays institution-bound.
 function remoteCover(assignment: Assignment, permission: string, resource: Resource) {
-  return permission !== 'tariff.approve' && permission !== 'policy.approve' && authorityActions.has(permission) && !!assignment.authority?.some(g => g.permission === permission && g.institutions?.includes(resource.institution));
+  return permission !== 'tariff.approve' && permission !== 'policy.approve' && authorityActions.has(permission) && !!assignment.authority?.some(g => g.permission === permission && (g.institutions?.includes(resource.institution) || districtCover(g, resource)));
 }
+const districtCover = (grant: Authority, resource: Resource) => grant.permission === 'staff.assignment.approve' && !!resource.jurisdiction && !!grant.jurisdictions?.includes(resource.jurisdiction);
 
-export function roleDecision(assignment: Assignment, permission: string, resource: Resource, personId: string, now: Date) {
+export type Decision = { authorityReference?: string; remote?: boolean; district?: boolean };
+export function roleDecision(assignment: Assignment, permission: string, resource: Resource, personId: string, now: Date): Decision | null {
   if (!template(assignment.role,assignment.eoFinal).includes(permission) || !assignment.permissions.includes(permission)) return null;
 
   // Jurisdiction-wide grants cover only the explicitly assigned jurisdiction. Case decisions and
@@ -198,12 +203,13 @@ export function roleDecision(assignment: Assignment, permission: string, resourc
   if (!resource.initiatorPersonId || resource.initiatorPersonId === personId) return null;
   const authority = assignment.authority?.find(grant =>
     grant.permission === permission && grant.reference && grant.validFrom <= now && grant.validUntil > now &&
-    (resource.institution === assignment.institution || !!grant.institutions?.includes(resource.institution)) &&
+    (resource.institution === assignment.institution || !!grant.institutions?.includes(resource.institution) || districtCover(grant, resource)) &&
     (grant.maximumAmountMinor === undefined ||
       (typeof resource.amountMinor === 'number' && Number.isSafeInteger(resource.amountMinor) &&
         resource.amountMinor >= 0 && resource.amountMinor <= grant.maximumAmountMinor)),
   );
-  return authority ? { authorityReference: authority.reference, remote: resource.institution !== assignment.institution } : null;
+  return authority ? { authorityReference: authority.reference, remote: resource.institution !== assignment.institution,
+    ...(resource.institution !== assignment.institution && !authority.institutions?.includes(resource.institution) ? { district: true } : {}) } : null;
 }
 
 export function developmentAssignments(institution: string, jurisdiction: string): Assignment[] {

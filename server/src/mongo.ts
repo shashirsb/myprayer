@@ -18,6 +18,8 @@ export async function mongoStore(db: Db): Promise<Store> {
     events.createIndex({ attemptId: 1, at: 1 }),
     requests.createIndex({ id: 1 }, { unique: true }),
     requests.createIndex({ key: 1 }, { unique: true }),
+    accounts.createIndex({ homeInstitution: 1 }, { sparse: true }),
+    requests.createIndex({ jurisdiction: 1, firstHire: 1 }, { sparse: true }),
   ]);
   return {
     account: id => accounts.findOne({ id }),
@@ -79,6 +81,14 @@ export async function mongoStore(db: Db): Promise<Store> {
     holders: (permission, _now) => accounts.find({ enabled: true, 'assignments.permissions': permission }).toArray(),
     requestsAt: institution => requests.find({ institution }).sort({ createdAt: -1 }).limit(200).toArray(),
     staffAt: institution => accounts.find({ 'assignments.institution': institution }).toArray(),
+    async createAccount(account) {
+      if (await accounts.countDocuments({ $or: [{ personId: account.personId }, { staffLogin: account.staffLogin }] }, { limit: 1 })) return false;
+      try { await accounts.insertOne({ ...account }); return true; }
+      catch (error) { if (error instanceof MongoServerError && error.code === 11000) return false; throw error; }
+    },
+    async setEnrollment(accountId, enrollment) { return (await accounts.updateOne({ id: accountId, enrollment: null }, { $set: { enrollment } })).modifiedCount === 1; },
+    recruitsAt: institution => accounts.find({ homeInstitution: institution }).limit(200).toArray(),
+    firstHires: jurisdiction => requests.find({ jurisdiction, firstHire: true }).sort({ createdAt: -1 }).limit(200).toArray(),
     async revokeAssignment(accountId, assignmentId) {
       return (await accounts.updateOne({ id: accountId }, { $set: { 'assignments.$[a].revoked': true } }, { arrayFilters: [{ 'a.id': assignmentId }] })).modifiedCount === 1;
     },

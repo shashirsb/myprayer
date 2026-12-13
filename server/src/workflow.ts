@@ -58,6 +58,7 @@ const tasks: Record<string, string> = {
   '/audit/funds': 'trace donation hundi deposit history',
   '/audit/hospitality': 'trace room booking meal coupon history',
   '/ministry/districts': 'find temples jurisdiction district inspection',
+  '/ministry/first-hires': 'first hires new temple staff recruit approve role executive officer deputy commissioner',
   '/ministry/catalogue/publish': 'publish definition statewide darshan seva',
   '/ministry/hospitality/rules': 'review accommodation room food rules',
   '/ministry/rituals': 'check ritual calendar priests overdue services',

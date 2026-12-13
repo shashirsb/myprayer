@@ -61,7 +61,9 @@ export function karnatakaRoster(now: Date) {
     const a = users.at(-1)!;
     a.assignments = a.assignments.flatMap(x => x.permissions.includes('oversight.jurisdiction.read') ||
       ['registry-approver','catalogue-reviewer','jurisdiction-reviewer','district-parishat-member','sanctioner','inspector'].includes(x.role)
-      ? ['syn-dist-1','syn-dist-2'].map(jurisdiction => ({ ...x, jurisdiction, id: x.id + '@' + jurisdiction })) : [x]);
+      ? ['syn-dist-1','syn-dist-2'].map(jurisdiction => ({ ...x, jurisdiction, id: x.id + '@' + jurisdiction,
+        // Rule SA-1 (proposed, awaiting the department): the synthetic first-hire instrument covers this district only.
+        ...(x.authority ? { authority: x.authority.map(g => g.permission === 'staff.assignment.approve' ? { ...g, jurisdictions: [jurisdiction] } : g) } : {}) })) : [x]);
   });
   for (const t of temples) {
     const here = users.filter(u => u.assignments.some(a => a.institution === t.id));

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { guideActions, relatedActions } from '../src/guide-actions.ts';
 import { describeRoles } from '../src/guide-roles.ts';
-import { allRoles, roleTemplate } from '../src/roles.ts';
+import { allRoles, isMinistryRole, roleTemplate } from '../src/roles.ts';
 
 const load = (file: string) => import(new URL('../assets/staff/'+file+'.js',import.meta.url).href);
 const { workflowIndex } = await load('journeys');
@@ -92,6 +92,8 @@ test('EO-final guides resolve every workflow, separate the five duties and prese
   for (const permission of ['tariff.approve','policy.approve','purchase.request.approve','estate.lease.approve',
     'refund.approve','adjustment.approve','contract.payment.approve','room.block.approve','ticket.reprint.approve',
     'admission.exception.approve','staff.assignment.approve','tender.award']) {
-    assert.deepEqual(allRoles().filter(role=>roleTemplate(role,true).includes(permission)),['executive-officer'],permission);
+    // Temple side: only the Executive Officer. Ministry side: the district Deputy Commissioner approves first hires (rule SA-1) only.
+    assert.deepEqual(allRoles().filter(role=>!isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),['executive-officer'],permission);
+    assert.deepEqual(allRoles().filter(role=>isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),permission==='staff.assignment.approve'?['deputy-commissioner']:[],permission);
   }
 });

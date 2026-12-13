@@ -117,7 +117,8 @@ test('catalog: every blueprint role template exists, project-core and unknown ro
   assert.equal(reconciled.filter(item => item.class === 'alias-to-confirm').length, 1);
   assert.equal(reconciled.filter(item => item.class === 'future-module').length, 4);
   // The one Wave 2 alias really is the same permission set the blueprint lists for the duty.
-  assert.deepEqual([...roleTemplate('access-administrator')].sort(), ['staff.assignment.propose', 'staff.invite', 'staff.offboard', 'staff.roster.read', 'staff.session.end']);
+  // staff.account.create: "Add a staff member" (a person with no access until a role is proposed and approved).
+  assert.deepEqual([...roleTemplate('access-administrator')].sort(), ['staff.account.create', 'staff.assignment.propose', 'staff.invite', 'staff.offboard', 'staff.roster.read', 'staff.session.end']);
   // Wave 2 (Identity & Access) roles the blueprint enumerates are all present: administration, grant approval, enrolment, vendor and temple sponsors, module supervisor, device support.
   for (const role of ['access-administrator', 'grant-approver', 'photo-enrollment-operator', 'vendor-roster-sponsor', 'temple-sponsor', 'module-supervisor', 'device-support']) assert.ok(roles.includes(role), role);
   notes.push(...reconciled.map(item => 'Blueprint position "' + item.position + '" (' + item.section + '): ' + (item.class === 'alias-to-confirm' ? 'alias of ' + item.coveredBy + ' pending owner confirmation of the name' : 'future module, no grant') + '. ' + item.basis));
@@ -193,6 +194,11 @@ test('matrix: for every role and every catalog permission, in-scope allow only f
         await deny('foreign jurisdiction name', place(a, p, { jurisdiction: 'syn-dist-9' }));
         // Jurisdiction-wide by design: a temple of the assigned jurisdiction is in scope whatever its institution.
         await deny('temple within the assigned jurisdiction', place(a, p, { institution: 'syn-temple-a' }), 200);
+      } else if (role === 'deputy-commissioner' && p === 'staff.assignment.approve') {
+        // Rule SA-1 (proposed): the synthetic first-hire instrument covers temples in the officer's own district only.
+        await deny('temple within the assigned district (first hires)', place(a, p, { institution: 'syn-temple-z' }), 200);
+        await deny('temple in another district', place(a, p, { institution: 'syn-temple-z', jurisdiction: a.jurisdiction === 'syn-dist-1' ? 'syn-dist-2' : 'syn-dist-1' }));
+        await deny('no jurisdiction on request', place(a, p, { institution: 'syn-temple-z', jurisdiction: undefined }));
       } else {
         await deny('other institution', place(a, p, { institution: 'syn-temple-z' }));
         await deny('sibling temple', place(a, p, { institution: syntheticTemples.find(t => t.institution !== a.institution)?.institution ?? 'syn-temple-b' }));

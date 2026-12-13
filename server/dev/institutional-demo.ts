@@ -89,7 +89,9 @@ export async function seedInstitutions(store: HospitalityStore, options: Hospita
     startDay: addDays(today, -14), endDay: addDays(today, 90), capacity: 20, weekday: 0, start: '07:00', end: '08:00' })).course;
   await run.education.setCourseStatus(o, { course: course.id, status: 'open' });
   const student = (await run.education.enrol(desk, { course: course.id, requestKey: k('enr'), studentName: 'Synthetic Student (demo)', dob: '2005-05-05' })).enrolment;
-  const sunday = addDays(today, -((new Date(today + 'T00:00:00Z').getUTCDay() + 7) % 7 || 7));
+  // The last Sunday on or before the seeding clock's own day (run is two days back), so Mondays and Tuesdays seed too.
+  const runDay = istDay(past(2));
+  const sunday = addDays(runDay, -(new Date(runDay + 'T00:00:00Z').getUTCDay() % 7));
   await run.education.recordAttendance('teacher@' + a.id, { course: course.id, day: sunday, marks: { [student.id]: 'present' } });
   await publish({ kind: 'course', id: course.id }, 'Vedic recitation class', 'ವೇದ ಪಠಣ ತರಗತಿ');
   const courseB = (await at(past(2)).education.createCourse('officer@' + b.id, { requestKey: k('crs'), code: 'BHAJ1', title: 'Synthetic bhajan class (demo)', teacherName: 'Synthetic Teacher', teacherPersonId: people.teacher, language: 'kn', level: 'beginner',

@@ -70,6 +70,7 @@ const topics: Record<string, string> = {
   'audit/hospitality': 'Trace a booking or meal coupon to its payment and service.',
   registry: 'Find the temple and check the proposed changes against its current registration.',
   districts: 'Choose a district and temple to review inspections and outstanding issues.',
+  'first-hires': 'Check the temple, the person and the role proposed by its Executive Officer, then approve or reject (rule SA-1, proposed).',
   funds: 'Compare receipts, counts and deposits for the selected temple and date.',
   hospitality: 'Choose a temple to review room bookings, meals and exceptions.',
   'modules/inspections': 'Check the assigned inspection and outstanding follow-up.',

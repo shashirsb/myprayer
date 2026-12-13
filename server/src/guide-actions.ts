@@ -18,6 +18,7 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label:'Decide',kind:'Review',anyOf:['policy.approve'] },
   ],
   'Staff access': [
+    { label: 'Add the person', kind: 'Create', anyOf: ['staff.account.create', 'registry.propose'] },
     { label: 'Propose', kind: 'Create', anyOf: ['roster.propose', 'staff.invite'] },
     { label: 'Confirm', kind: 'Modify', anyOf: ['roster.confirm'] },
     { label: 'Decision', kind: 'Review', anyOf: ['staff.assignment.approve'] },
