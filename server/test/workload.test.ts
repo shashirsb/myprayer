@@ -37,6 +37,7 @@ test('workload follows the active desk, booking and check-in without exposing gu
   await load(w.operator, '/ministry');
   const cashier = await load(w.cashier);
   assert.ok(cashier.setup.some((m: {label: string}) => m.label === 'Counter'));
+  assert.match(cashier.setup.find((m: { label: string }) => m.label === 'Counter').next, /Executive Officer|Responsible role/);
   assert.ok(!cashier.checked.includes('Accommodation'));
   const count = async (cookie: string, label: string) => (await load(cookie)).rows.find((r: { label: string }) => r.label === label)?.count ?? 0;
   assert.equal(await count(w.desk.a, 'Rooms available tonight'), 3);
@@ -51,13 +52,13 @@ test('workload follows the active desk, booking and check-in without exposing gu
   assert.equal(await count(w.desk.a, 'Stays in house'), 0);
 });
 
-test('every role has scoped coverage, including active temple services and Ministry reference pages', async () => {
+test('every role has scoped coverage, including active temple services and Ministry work pages', async () => {
   const { buildRoster } = await import('../dev/roster.ts');
   const { assignmentWorkspace, allRoles } = await import('../src/roles.ts');
   const { demoLogin } = await import('../dev/demo.ts');
   const { h } = await hospitalityWorld({ activate: { rituals: ['a'], sanitation: ['a'], governance: ['a'], festivals: ['a'], amenities: ['a'], heritage: ['a'], estate: ['a'], oversight: ['a'], tenders: ['a'], mantapa: ['a'], publications: ['a'], education: ['a'], goshala: ['a'], scholarships: ['a'], affiliates: ['a'] } });
   const seen = new Set<string>();
-  const placeholders = new Set<string>();
+  const connected = new Set<string>();
   let previous = '';
   h.advance(61000);
   for (const a of buildRoster().superUser.assignments) {
@@ -75,17 +76,30 @@ test('every role has scoped coverage, including active temple services and Minis
     const reply = await h.once(path + '/workload', cookie, undefined, { 'x-work-scope': scope });
     assert.equal(reply.status, 200, a.role);
     const data = reply.json();
-    // The synthetic roster has no staff lifecycle store.
-    assert.deepEqual(data.unavailable.filter((m: string) => m !== 'Staff access'), [], a.role);
-    for (const link of data.disconnected) placeholders.add(link.href);
+    assert.deepEqual(data.unavailable, [], a.role);
+    if (path === '/ministry') {
+      const { allowedModules } = await import('../src/ministry.ts');
+      for (const entry of allowedModules(a).filter(m => m.href.startsWith('/ministry/modules/'))) {
+        assert.ok(data.checked.includes(entry.title), a.role + ' ' + entry.title);
+        const module = await h.request(entry.href, cookie);
+        assert.equal(module.status, 200, entry.href);
+        assert.match(module.text, /data-module-work=/);
+        assert.doesNotMatch(module.text, /Records will appear here when connected/);
+        connected.add(entry.href);
+      }
+    }
     for (const r of data.rows) {
       assert.ok(data.checked.includes(r.module));
       assert.ok(r.href.startsWith(path + '/') || r.href === '/audit');
-      assert.equal((await h.request(r.href.split('#')[0], cookie)).status, 200, a.role + ' ' + r.href);
+      const [target, anchor] = r.href.split('#');
+      const destination = await h.request(target, cookie);
+      assert.equal(destination.status, 200, a.role + ' ' + r.href);
+      if (anchor) assert.ok(destination.text.includes('id="' + anchor + '"'), a.role + ' ' + r.href);
+      assert.ok(r.action && r.action !== 'View', r.label);
     }
   }
   assert.equal(seen.size, allRoles().length);
-  assert.deepEqual([...placeholders].sort(), ['finance','governance','inspections','performance'].map(k => '/ministry/modules/' + k));
+  assert.deepEqual([...connected].sort(), ['finance','governance','inspections','performance'].map(k => '/ministry/modules/' + k));
 });
 
 test('cashier sees unexpired holds at their own counter and gets the same queue in both views', async () => {
@@ -132,4 +146,30 @@ test('pending tariff counts distinguish the proposer from an independent reviewe
   assert.deepEqual(await rows(w.admin.b), []);
   assert.equal((await w.h.request('/v1/ticketing/tariffs/approve', w.admin.a, { tariff: proposal.json().tariff.id, reason: 'Synthetic approval' })).status, 200);
   assert.deepEqual(await rows(w.admin.a), []);
+});
+
+test('demo roster work moves between independent staff at the same temple', async () => {
+  const { demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoSecondCounter } = await import('../dev/demo.ts');
+  const { harness } = await import('./demo-harness.ts');
+  const h = await harness();
+  const admin = await h.signIn(demoAccessAdmin, 'access-administrator@temple-a');
+  const sponsor = await h.signIn(demoTempleSponsor, 'temple-sponsor@temple-a');
+  const other = await h.signIn(demoTempleSponsor, 'temple-sponsor@temple-b');
+  const approver = await h.signIn(demoGrantApprover, 'grant-approver@temple-a');
+  const input = { key: 'roster-workload', account: demoSecondCounter, role: 'volunteer', permissions: ['visitor.directions'],
+    validUntil: new Date(h.clock().getTime() + 86400000).toISOString() };
+  const propose = () => h.request('/v1/roster/propose', admin, input);
+  const response = await propose();
+  assert.equal(response.status, 200, response.text);
+  const request = response.json().requestId;
+  assert.equal((await propose()).json().requestId, request);
+  const count = (cookie: string, label: string) => h.workCount(cookie, label, '/temple');
+  assert.equal(await count(sponsor, 'Roster requests to confirm'), 1);
+  assert.equal(await count(other, 'Roster requests to confirm'), 0);
+  assert.equal((await h.request('/v1/roster/confirm', sponsor, { request })).json().state, 'confirmed');
+  assert.equal(await count(sponsor, 'Roster requests to confirm'), 0);
+  assert.equal(await count(approver, 'Staff assignments for review'), 1);
+  assert.equal((await h.request('/v1/roster/approve', approver, { request })).json().state, 'approved');
+  assert.equal(await count(approver, 'Staff assignments for review'), 0);
+  assert.equal(await count(admin, 'Your pending roster requests'), 0);
 });

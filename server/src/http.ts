@@ -694,7 +694,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (hospitality && (caps.stores || caps.tenders) && procurementPermissions.read.some(has))
             nav.push({ id: 'procurement', label: 'Procurement', href: '/temple/procurement', icon: 'box' });
           const keys = new Set(nav.flatMap(g => g.id === 'procurement' ? ['procurement'] : cardModules[g.id] ?? []));
-          const board = workload(nav, await readinessFor(session, active.institution, [...keys], false));
+          const board = workload(nav, await readinessFor(session, active.institution, [...keys]), active.role);
           const { read } = board;
           if (hospitality) templeWork(read, hospitality, session, active.permissions);
           if (ticketing) read('/temple/catalogue', async add => {
@@ -773,8 +773,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           read('/temple/staff', async add => {
             const v = await access.rosterView(session);
             const others = v.requests.filter(r => r.proposedBy !== v.self.person);
-            if (v.caps.confirm) add(others.filter(r => r.state === 'proposed').length, 'Roster requests to confirm');
-            if (v.caps.approve) add(others.filter(r => ['confirmed','exception'].includes(r.state) && r.confirmedBy !== v.self.person).length, 'Staff assignments for review');
+            if (v.caps.confirm) add(others.filter(r => r.state === 'proposed').length, 'Roster requests to confirm', 'due', 'Confirm requests', '/temple/staff#roster-requests');
+            if (v.caps.approve) add(others.filter(r => ['confirmed','exception'].includes(r.state) && r.confirmedBy !== v.self.person).length, 'Staff assignments for review', 'due', 'Review assignments', '/temple/staff#roster-requests');
+            add(v.requests.filter(r => r.proposedBy === v.self.person && ['proposed','confirmed','exception'].includes(r.state)).length, 'Your pending roster requests', 'info', 'Track requests', '/temple/staff#roster-requests');
+            add(v.staff.length, 'Visible staff assignments', 'info', 'View staff', '/temple/staff#staff-list');
           });
           return sendWork(res, session, active.id, board);
         }
@@ -1171,31 +1173,52 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const roleView = viewRoles(req.headers.cookie).has(active.role);
         // The Classic / Role view switch is on the home page only; module pages are the same in both views.
         const view = { viewToggle: viewToggle(roleView), roleView, workScope: workScope(session, active.id) };
-        if (a === 'workload' && !b) {
-          if (req.headers['x-work-scope'] !== view.workScope) return respond(res, 409, { error: 'assignment_changed' });
-          const groups = [...nav];
-          if (hospitality && active.permissions.some(p => ['registry.propose','registry.approve'].includes(p)))
-            groups.push({ id: 'catalogue-changes', label: 'Module activation', icon: 'modules', href: '/ministry/modules' });
+        const ministryBoard = (groups: typeof nav) => {
           const board = workload(groups, new Map());
           const { read } = board;
           if (hospitality) ministryWork(read, hospitality, session, active);
           if (oversight) read('/ministry/districts', async add => {
             const places = await oversight.list(active);
-            add(places.filter(t => t.exceptions > 0).length, 'Temples with exceptions', 'urgent');
-            add(places.filter(t => t.inspection === 'Due').length, 'Temples due for inspection');
+            add(places.filter(t => t.exceptions > 0).length, 'Temples with exceptions', 'urgent', 'Review exceptions', '/ministry/districts?status=exceptions');
+            add(places.filter(t => t.inspection === 'Due').length, 'Temples due for inspection', 'due', 'Find temples', '/ministry/districts?status=due');
           });
           if (registry) read('/ministry/registry', async add => add((await registry.overview(session)).pending.length, 'Pending registry changes'));
           if (offerings) read('/ministry/catalogue', async add => {
             if (caps.review) add((await offerings.queue(session, undefined)).length, 'Offerings awaiting review');
             if (caps.publish) add((await offerings.definitionsFor(session)).length, 'Definitions', 'info');
           });
-          if (funds) read('/ministry/funds', async add => {
-            const v = await funds.donations.ministryView(session, institution => funds.hundi.openingsFor(institution));
-            add(v.rows.reduce((n, r) => n + r.hundi.openExceptions, 0), 'Open hundi exceptions', 'urgent');
-            add(v.rows.reduce((n, r) => n + r.hundi.awaitingWitness, 0), 'Hundi counts awaiting witness');
-            add(v.rows.reduce((n, r) => n + r.remittancesInReview, 0), 'Remittances under review');
-          });
-          return sendWork(res, session, active.id, board);
+          if (funds) {
+            const load = () => funds.donations.ministryView(session, institution => funds.hundi.openingsFor(institution));
+            let snapshot: ReturnType<typeof load> | undefined;
+            const totals = () => snapshot ??= load();
+            read('/ministry/funds', async add => {
+              const { rows } = await totals();
+              add(rows.reduce((n, r) => n + r.hundi.openExceptions, 0), 'Open hundi exceptions', 'urgent', 'Review exceptions');
+              add(rows.reduce((n, r) => n + r.hundi.awaitingWitness, 0), 'Hundi counts awaiting witness');
+              if (!active.permissions.includes('finance.oversight.read')) add(rows.reduce((n, r) => n + r.remittancesInReview, 0), 'Remittances under review');
+            });
+            read('/ministry/modules/finance', async add => {
+              const { rows } = await totals();
+              const target = '/ministry/funds#fund-totals';
+              add(rows.reduce((n, r) => n + r.remittancesInReview, 0), 'Remittances under review', 'due', 'Review variances', target);
+              add(rows.filter(r => r.donations.unremittedMinor > 0).length, 'Temples with unremitted donations', 'due', 'Compare totals', target);
+              add(rows.reduce((n, r) => n + r.hundi.variances, 0), 'Recorded hundi variances', 'info', 'View variances', target);
+            });
+            const alerts = funds.alerts;
+            if (alerts) read('/ministry/modules/finance', async add => {
+              const { rows } = await totals();
+              const escalated = await Promise.all(rows.map(r => alerts.escalated(r.temple.id)));
+              add(escalated.flat().filter(a => a.status === 'open').length, 'Finance alerts to acknowledge', 'urgent', 'Review alerts', '/ministry/funds#fund-alerts');
+            });
+          }
+          return board;
+        };
+        if (a === 'workload' && !b) {
+          if (req.headers['x-work-scope'] !== view.workScope) return respond(res, 409, { error: 'assignment_changed' });
+          const groups = [...nav];
+          if (hospitality && active.permissions.some(p => ['registry.propose','registry.approve'].includes(p)))
+            groups.push({ id: 'catalogue-changes', label: 'Module activation', icon: 'modules', href: '/ministry/modules' });
+          return sendWork(res, session, active.id, ministryBoard(groups));
         }
         const help = (a === 'registry' || a === 'modules') && active.role === 'registry-operator'
           ? 'A different Ministry registry approver must review your proposal. Share its reference with the approver for your jurisdiction.'
@@ -1358,7 +1381,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(ministryHospitalityPage(await hospitality.accommodation.core.ministryView(session)));
         }
         if (a === 'modules' && b && !c) {
-          const rendered = modulePanel(active, b);
+          const link = nav.find(g => g.id === 'modules')?.links?.find(l => l.href === path);
+          if (!link) return notFound();
+          const board = ministryBoard([{ id: 'modules', label: link.label, icon: 'modules', links: [link] }]);
+          const result = await board.collect();
+          if ((await access.profile(session)).active?.id !== active.id) return respond(res, 409, { error: 'assignment_changed' });
+          const rendered = modulePanel(active, b, result);
           return rendered ? page(rendered) : notFound();
         }
         if (a === 'access' && !c) {

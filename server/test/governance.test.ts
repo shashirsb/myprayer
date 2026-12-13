@@ -40,14 +40,20 @@ test('case lifecycle: draft, route, review, decide with an order and directions;
   assert.equal((await h.request('/v1/governance/cases/route', g.secretariat, { requestKey: w.next('r'), case: drafted.case.id, reviewer: demoGovSecretariat })).status, 400);
   const routed = await w.ok(h.request('/v1/governance/cases/route', g.secretariat, { requestKey: w.next('r'), case: drafted.case.id, reviewer: demoGovReviewer, note: 'Synthetic routing' }), 200);
   assert.equal(routed.case.status, 'routed');
+  assert.equal(await h.workCount(g.reviewer, 'Cases assigned to you'), 1);
+  assert.equal(await h.workCount(g.secondReviewer, 'Cases assigned to you'), 0);
+  assert.match((await h.request('/ministry/modules/governance', g.reviewer)).text, /cases#review/);
   assert.equal((await h.request('/v1/governance/cases/review', g.secondReviewer, { case: drafted.case.id, findings: 'Synthetic findings of the second reviewer', recommendation: 'direct' })).status, 403);
   const reviewed = await w.ok(h.request('/v1/governance/cases/review', g.reviewer, { requestKey: w.next('rv'), case: drafted.case.id, findings: 'Synthetic findings recorded by the reviewer', recommendation: 'direct' }), 200);
   assert.equal(reviewed.case.status, 'reviewed');
+  assert.equal(await h.workCount(g.reviewer, 'Cases assigned to you'), 0);
+  assert.equal(await h.workCount(g.commissioner, 'Cases awaiting your decision'), 1);
   const decide = (who: string, extra: Record<string, unknown> = {}) => h.request('/v1/governance/cases/decide', who, { requestKey: w.next('d'), case: drafted.case.id, outcome: 'direct',
     orderText: 'Synthetic order directing the temple to file accounts', directions: 'File the offering accounts | 14 | temple', ...extra });
   assert.equal((await decide(g.reviewer)).status, 403, 'the reviewer cannot also decide');
   const decided = await w.ok(decide(g.commissioner), 200);
   assert.equal(decided.case.status, 'decided');
+  assert.equal(await h.workCount(g.commissioner, 'Cases awaiting your decision'), 0);
   assert.match(decided.case.decision.orderNumber, /GO/);
   assert.equal(decided.case.decision.directionIds.length, 1);
 });
@@ -150,8 +156,11 @@ test('audit objection: recorded, answered by the temple, closed only by an indep
   assert.equal((await h.request('/v1/governance/findings/close', w.officer.a, { finding: id, outcome: 'close', note: 'Closing as the responder' })).status, 403, 'the responder cannot close');
   const closed = await w.ok(h.request('/v1/governance/findings/close', second, { finding: id, outcome: 'close', note: 'Reconciliation checked against the register' }), 200);
   assert.equal(closed.finding.status, 'closed');
+  assert.equal(await h.workCount(inspector, 'Temples due for a governance inspection'), 1);
   const inspected = await w.ok(h.request('/v1/governance/inspections', inspector, { requestKey: w.next('i'), temple: w.temple('a'), scope: 'Synthetic annual inspection of the offices', summary: 'Synthetic summary of the inspection visit.',
     findings: 'records | minor | Synthetic register of visitors not signed daily' }));
+  assert.equal(await h.workCount(inspector, 'Temples due for a governance inspection'), 0);
+  assert.equal(await h.workCount(inspector, 'Recorded inspections'), 1);
   assert.equal(inspected.inspection.findingIds?.length ?? inspected.findings?.length, 1);
 });
 

@@ -73,7 +73,7 @@ function boardPage(v: Overview, templeName: string) {
   return drawer({ id: 'page-title', title: 'Festival control', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
     body: `${full ? '<details class="note"><summary>Planning, staffing and review</summary>' : ''}<p class="note">${full ? 'The executive officer plans the festival (zones, processions, gates and meals, temporary counters, shuttles, accessible routes, contacts). A different approver approves the plan; the control room runs it live, marshals count and report, volunteers see their own shifts, and a different approver signs off the after-action review.'
       : 'You see festivals you are rostered on and live festivals. Check in to your shift, record counts at your zone and report incidents.'}</p>${full ? '</details>' : ''}` + module + rulesNote(v.sources, v.productionReady) +
-      section('Festivals', table({ caption: 'Festival plans', head: ['Festival', 'Dates', 'Status', 'Plan', 'After-action review'], attrs: 'data-festival-list', rows, empty: 'No festival plans yet.' })) });
+      section('Festivals', table({ caption: 'Festival plans', head: ['Festival', 'Dates', 'Status', 'Plan', 'After-action review'], attrs: 'data-festival-list', rows, empty: 'No festival plans yet.' }), { id: 'plans' }) });
 }
 function newFestivalDrawer(v: Overview) {
   const s = v.settings;

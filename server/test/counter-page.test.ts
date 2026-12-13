@@ -121,12 +121,14 @@ test('counter page: an expired hold is flagged, cannot be released, and its plac
   assert.equal(h.slotStore.slotsById.get(slotA)!.held, 0, 'capacity returned exactly once');
 });
 
-test('staff and roster page: shown to roster and lifecycle roles only; without a roster store it says so instead of listing nothing', async () => {
+test('staff and roster page: shown to roster and lifecycle roles only; synthetic staff store is connected', async () => {
   const h = await harness();
   const admin = await h.signIn(demoLogin, 'access-administrator@temple-a');
   const page = await h.request('/temple/staff', admin);
   assert.equal(page.status, 200);
-  assert.match(page.text, /data-roster-unavailable/);
+  assert.doesNotMatch(page.text, /data-roster-unavailable/);
+  assert.match(page.text, /id="roster-requests"/);
+  assert.match(page.text, /data-roster-staff/);
   assert.match((await h.request('/temple', admin)).text, /href="\/temple\/staff"/, 'the Identity & Access group links the page');
   const cashier = await h.signIn(demoLogin, 'cashier@temple-a');
   assert.equal((await h.request('/temple/staff', cashier)).status, 404);

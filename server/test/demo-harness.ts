@@ -53,6 +53,16 @@ export async function harness(options: { startAt?: number; agentTimings?: object
     sessions.set(login + ' ' + assignment, selected.cookie);
     return selected.cookie;
   };
+  const workCount = async (cookie: string, label: string, path = '/ministry') => {
+    const page = await request(path, cookie);
+    const scope = page.text.match(/name="work-scope" content="([^"]+)"/)?.[1];
+    assert.ok(scope);
+    const result = await once(path + '/workload', cookie, undefined, { 'x-work-scope': scope });
+    assert.equal(result.status, 200);
+    const data = result.json();
+    assert.deepEqual(data.unavailable, []);
+    return data.rows.find((row: { label: string }) => row.label === label)?.count ?? 0;
+  };
   const events = () => demo.evidence.all();
   const decide = async (change: string, verb = 'approve', assignment = 'registry-approver@syn-state@syn-dist-1') => {
     const approver = await signIn(demoRegistryApprover, assignment);
@@ -97,6 +107,6 @@ export async function harness(options: { startAt?: number; agentTimings?: object
   };
   // Forget cached sessions (after a large clock jump, sessions expire like real ones; sign in again).
   const resetSessions = () => sessions.clear();
-  return { ...demo, request, once, post, raw, signIn, events, enable, decide, advance, freeze, clock, stepUp, resetSessions };
+  return { ...demo, request, once, workCount, post, raw, signIn, events, enable, decide, advance, freeze, clock, stepUp, resetSessions };
 }
 

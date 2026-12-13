@@ -107,6 +107,6 @@ export function staffPage(templeName: string, institution: string, view: View | 
   return panel({ id: 'page-title', title: 'Staff and roster', subtitle: templeName, close: '/temple',
     body: `<p class="note">${escapeHtml(scope)} Proposals need a different person to confirm and an independent grant approver; ending sessions or an assignment signs the person out everywhere. Every action is evidenced.</p>` +
       (view.caps.propose ? `<h3>Propose an assignment</h3>${proposeForm(view)}` : '') +
-      `<h3>Roster requests</h3>${requests}<h3>Staff</h3>${staff}` +
+      `<h3 id="roster-requests">Roster requests</h3>${requests}<h3 id="staff-list">Staff</h3>${staff}` +
       `<h3>Delegate your assignment</h3>${delegateForm(view)}` });
 }

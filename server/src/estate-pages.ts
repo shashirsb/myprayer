@@ -79,7 +79,7 @@ function templePage(v: Overview, templeName: string) {
     body: section('Rent reconciliation', reconciliationPanel(v.reconciliation, 'data-estate-reconciliation')) +
       `<details class="note"><summary>Lease approvals and rent receipts</summary><p>Temple-owned property keeps a permanent number. The estate clerk proposes a lease and a different authorised approver activates it. Each month's rent is demanded once; receipts are recorded against the demand, part payments included, and never exceed what is outstanding. Every step and every refusal is recorded.</p></details>` +
       pendingNote(v.pending) + outOfScope +
-      section('Property register', properties) + section('Leases', leases) + section('Rent demands', demands) });
+      section('Property register', properties) + section('Leases', leases) + section('Rent demands', demands, { id: 'demands' }) });
 }
 function newPropertyDrawer(v: Overview) {
   const body = v.can.register ? form('/v1/estate/properties', 'property-register', hidden('requestKey', key('prp')) +

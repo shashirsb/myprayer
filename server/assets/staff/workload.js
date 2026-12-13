@@ -54,7 +54,7 @@ function mount() {
     function render() {
       const rows = data.rows.filter(r => !filter.value || r.module === filter.value);
       body.replaceChildren();
-      if (data.checked.length && !rows.some(r => r.priority !== 'info')) {
+      if (data.checked.length && !data.unavailable.length && !rows.some(r => r.priority !== 'info')) {
         body.append(element('p', 'No pending work in the queues checked.'));
       }
       const more = element('details');
@@ -71,22 +71,35 @@ function mount() {
       });
       if (rows.length > 4) body.append(more);
       if (data.limited.length) body.append(element('p', 'Some counts are outside this assignment for ' + data.limited.join(', ') + '.'));
+      for (const note of data.guidance) body.append(element('p', note));
+      if (data.limited.length || data.unavailable.length) {
+        const link = element('a', 'Check your assignment');
+        link.href = '/staff/sign-in?manage';
+        body.append(link);
+      }
       if (data.unavailable.length) body.append(element('p', 'Could not load counts for ' + data.unavailable.join(', ') + '. Try Refresh.'));
       if (data.checked.length) {
         const checked = element('details');
         checked.append(element('summary', 'Modules checked (' + data.checked.length + ')'), element('p', data.checked.join(', ')));
         body.append(checked);
       }
-      if (!body.childElementCount && !data.setup.length && !data.disconnected.length) body.append(element('p', 'No queues assigned to this role.'));
-      for (const [title, entries] of [['Check setup', data.setup], ['No live feed', data.disconnected]]) {
-        if (!entries.length) continue;
+      if (!body.childElementCount && !data.setup.length) {
+        const access = element('a', 'Check your assignment');
+        access.href = '/staff/sign-in?manage';
+        body.append(element('p', 'No queues assigned to this role.'), access);
+      }
+      if (data.setup.length) {
         const group = element('details', '', 'work-links');
-        group.append(element('summary', title + ' (' + entries.length + ')'));
-        for (const entry of entries) {
+        group.append(element('summary', 'Check setup (' + data.setup.length + ')'));
+        const list = element('ul');
+        for (const entry of data.setup) {
           const link = element('a', entry.label);
           link.href = entry.href;
-          group.append(link);
+          const item = element('li');
+          item.append(link, document.createTextNode(entry.next));
+          list.append(item);
         }
+        group.append(list);
         body.append(group);
       }
     }

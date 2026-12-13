@@ -185,6 +185,19 @@ export function makeTicketWaitlist(store: HospitalityStore, access: FundAccess, 
       await dc.require(op, ['ticket.issue'], { id: temple.id, jurisdiction: temple.jurisdiction }, temple.id);
       return join(temple, body, op);
     },
+    // A dashboard read must never promote, expire, reserve or notify.
+    async counts(session: string) {
+      const op = await dc.operation(session, 'ticketing.waitlist.read');
+      const { temple, place } = await dc.ownTemple(op, ['ticket.lookup', 'slot.configure', 'tariff.read']);
+      const entries = await store.find('ticketWaitlist', { institution: temple.id, open: true }, 2000);
+      const at = op.at.toISOString();
+      const slots = entries.length ? await link().slots.slots(temple.id) : [];
+      const active = new Set(slots.filter(s => s.status === 'open' && slotStart(s) > at).map(s => s.id));
+      const waiting = entries.filter(e => active.has(e.slotId) && e.status === 'waiting').length;
+      const offered = entries.filter(e => active.has(e.slotId) && e.status === 'offered' && (e.offer?.expiresAt ?? '') > at).length;
+      await store.record(dc.event(op, 'allowed', place, undefined, { waiting, offered }));
+      return { waiting, offered };
+    },
     // Staff view: open entries of the temple's slots (masked numbers), oldest slot first.
     async board(session: string) {
       const op = await dc.operation(session, 'ticketing.waitlist.read');

@@ -1,6 +1,7 @@
 import { homeAction } from './home-action.ts';
 import type { HomeAction } from './home-action.ts';
 import { taskWords } from './workflow.ts';
+import type { WorkSummary } from './workload.ts';
 import type { TempleSummary } from './oversight.ts';
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
@@ -107,12 +108,23 @@ export function ministryOverview(a: MinistryAssignment, districts: boolean, nav:
       { id: 'modules', actions: filter }) + '</div>';
 }
 
-// Placeholder oversight modules (no records connected yet).
-export function modulePanel(a: MinistryAssignment, id: string) {
+// Use the same scoped rows as the Overview. Decisions remain on the source pages.
+export function modulePanel(a: MinistryAssignment, id: string, data?: WorkSummary) {
   const m = allowedModules(a).find(x => x.id === id && ['inspections', 'finance', 'governance', 'performance'].includes(x.id));
   if (!m) return null;
+  const has = (p: string) => a.permissions.includes(p);
+  const [action, href] = id === 'governance' ? ['Open my case work', '/ministry/governance/cases']
+    : id === 'finance' ? ['Review temple totals', '/ministry/funds']
+    : id === 'inspections' ? (has('inspection.record') ? ['Record an inspection', '/ministry/governance/inspections/new'] : ['View inspection schedule', '/ministry/governance#inspection-schedule'])
+    : has('oversight.state.read') || has('oversight.jurisdiction.read') ? ['View service indicators', '/ministry/oversight'] : ['Track evidence requests', '/ministry/oversight/exports'];
+  const rows = data?.rows ?? [];
+  const warning = !data || data.unavailable.length ? 'Some counts could not load. Open the source below or refresh this page.'
+    : data.limited.length ? 'Some counts require a different assignment. Ask your Ministry supervisor to verify your jurisdiction.'
+    : !rows.some(r => r.priority !== 'info') ? 'No pending items for this assignment.' : '';
+  const links = rows.map(r => `<li><a href="${escapeHtml(r.href)}"><strong>${r.count} · ${escapeHtml(r.label)}</strong> — ${escapeHtml(r.action)}</a></li>`).join('');
   return drawer({ id: 'page-title', title: m.title, subtitle: scopeOf(a), close: '/ministry', back: '/ministry', backLabel: 'Overview',
-    body: `<p class="note">${escapeHtml(m.description)} Records will appear here when connected.</p>` });
+    body: `<div data-module-work="${id}">${warning ? '<p class="note">' + warning + '</p>' : ''}${links ? '<ul class="links">' + links + '</ul>' : ''}` +
+      `<a class="button btn-secondary" href="${href}">${action}</a></div>` });
 }
 
 export function districtsPanel(a: MinistryAssignment, temples: TempleSummary[], filter = '') {
