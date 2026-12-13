@@ -42,7 +42,7 @@ Jewellery & Heritage, Module 15 (agreed scope built on branch `jewellery-heritag
 
 ## UI improvement queue
 
-### Compact record numbers across all modules — queued 13 December 2026
+### Compact record numbers across all modules — implemented locally 13 December 2026
 
 When a screen already identifies a single temple, display `WO/000003` in place of
 `TR-SYN-STATE-000006/WO/000003`. Apply the same rule to lists, selectors,
@@ -53,9 +53,9 @@ breadcrumbs, drawers, headings and confirmations across modules.
 - Keep full numbers in storage, APIs, audit entries, exports and printed documents. Allow staff to copy the full reference and search by either version within the temple.
 - Verify two temples with the same short number, older records, and references that have no temple prefix.
 
-### Temple identity and ITMS naming — queued 13 December 2026
+### Temple identity and ITMS naming — implemented locally 13 December 2026
 
-Review every place that labels a registry code as a temple ID. Prefer the verified
+Prefer the verified
 state and ITMS temple identifier, for example `KAR-TM000020`, when the full
 temple identity is needed. Keep the internal registry code separate. Where no
 verified ITMS mapping exists, label the registry code accurately. Never derive

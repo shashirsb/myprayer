@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 14 screens (Pilgrim Amenities). Temple: the amenities board (points by kind, how full, custody, today's work), one point's page (its
 // records, the day's collections, the audit trail) with right drawers for every action: register a point, details and opening, fees (propose,
 // approve), deposits (new deposit, the issued claim slip, return on token and check code, lost token, unclaimed items and disposal), custody and
@@ -467,7 +468,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
   const rows = t.points.map(p => [`${e(p.name)}<br><small>${e(p.number)} · ${e(p.code)}</small>`, e(label(amenityKindLabels, p.kind)), `<span data-ministry-point="${e(p.code)}:${p.status}">${e(p.status)}</span>`,
     `${p.occupancy} of ${p.capacity}`, p.held !== null ? `${p.held} held · ${p.unclaimed} unclaimed · ${p.lostPending} lost-token` : p.today ? `${p.today.booked} booked · ${p.today.completed} done · ${p.today.noShow} no-show` : p.parked !== null ? `${p.parked} parked · ${p.overstays} over time` : p.inside !== null ? `${p.inside} groups inside · ${p.overstays} over time` : '—',
     p.fees ? String(p.fees) + ' fee version(s)' : 'Free']);
-  return drawer({ id: 'ministry-amenity-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction} · read only`, close: ministryAmenitiesUrl,
+  return drawer({ id: 'ministry-amenity-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministryAmenitiesUrl,
     body: table({ caption: 'Amenity points', head: ['Point', 'Kind', 'Status', 'Occupancy', 'Today', 'Fees'], attrs: 'data-ministry-amenity-points', rows, empty: 'No amenity points.' }) });
 }
 type Spec = { label: string; type: string; min?: number; max?: number; options?: [string, string][] };

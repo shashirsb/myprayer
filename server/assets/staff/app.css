@@ -1553,3 +1553,8 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .app form[data-form="till-issue"] > label:first-of-type { flex: 2 1 18rem; }
 .app form > fieldset, .app form fieldset.staff-rows { margin-inline: 0; min-inline-size: 0; box-sizing: border-box; }
 .app form[data-drawer-form] label:has(> :is(input,select,textarea)):not(.check) { grid-template-columns: minmax(0, 1fr); }
+
+/* Preserve the full text for search, sorting and printed records. */
+@media screen {
+  .app [data-full-reference] > .record-prefix { display: none; }
+}

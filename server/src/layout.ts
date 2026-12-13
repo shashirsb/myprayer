@@ -181,12 +181,13 @@ function commands(nav: NavGroup[], footer: NavGroup, context: ShellContext) {
 }
 
 // The page frame. `main` is already-rendered content; `drawer` an optional aside rendered after it (deep link).
-export function shell(options: { title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; viewToggle?: string; workScope?: string; roleView?: boolean }) {
+export function shell(options: { registryCode?: string; title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; viewToggle?: string; workScope?: string; roleView?: boolean }) {
   const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false, viewToggle = '', roleView = false } = options;
   const home = '/' + context.workspace;
   const footer = identityGroup(context.workspace, staff);
   const scene = sceneFor(current);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+${context.workspace === 'temple' && options.registryCode ? '<meta name="temple-registry-code" content="' + escapeHtml(options.registryCode) + '">' : ''}
 ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
 <title>${escapeHtml(title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
 <link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
@@ -244,7 +245,7 @@ export function countLinks(name: string, items: [number, string, string][]) {
     `<a href="#${escapeHtml(id)}"><strong>${value}</strong> ${escapeHtml(label)}</a>`).join('')}</nav>`;
 }
 export const section = (title: string, body: string, options: { id?: string; actions?: string } = {}) =>
-  `<section class="section"${options.id ? ` id="${options.id}"` : ''}><div class="section-head"><h2>${escapeHtml(title)}</h2>${options.actions ?? ''}</div>${body}</section>`;
+  `<section class="section"${/^Audit trail/i.test(title) ? ' data-keep-references' : ''}${options.id ? ` id="${options.id}"` : ''}><div class="section-head"><h2>${escapeHtml(title)}</h2>${options.actions ?? ''}</div>${body}</section>`;
 export const chip = (text: string, tone: 'ok' | 'warn' | 'danger' | 'neutral' = 'neutral') => `<span class="chip chip-${tone}">${escapeHtml(text)}</span>`;
 export function table(options: { caption: string; head: string[]; rows: string[][]; numeric?: number[]; empty: string; attrs?: string; stackActions?: boolean }) {
   if (!options.rows.length) return `<p class="empty">${escapeHtml(options.empty)}</p>`;

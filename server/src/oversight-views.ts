@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Government oversight (module 18) reads: the temple's own flag board, the jurisdiction-scoped Ministry dashboard with its aggregate counts, the
 // drill-down lists those counts open, and the evidence of one flag. Every count is computed only from records inside the viewer's scope (a state
 // officer: the state; a district officer: the district; a temple: itself), so a number never reveals a temple outside it (OV-9). Lists carry
@@ -76,7 +77,7 @@ export function makeOversightViews(ctx: OversightContext, flags: Oversight) {
       const names = new Map([[t.id, { name: t.name, registryCode: t.registryCode }]]);
       const rows = v.flags.map(f => row(f, today, names, steps, true, s)).sort((a, b) => Number(b.live) - Number(a.live) || b.detectedOn.localeCompare(a.detectedOn) || a.number.localeCompare(b.number));
       await store.record(event(op, 'allowed', place, t.id, { flags: rows.length, live: rows.filter(r => r.live).length }));
-      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, module: module.state, today, personId: op.actor.personId, flags: rows,
+      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, module: module.state, today, personId: op.actor.personId, flags: rows,
         counts: { total: rows.length, live: rows.filter(r => r.live).length, open: rows.filter(r => r.status === 'open').length, responded: rows.filter(r => r.status === 'responded').length, overdueResponse: rows.filter(r => r.overdueResponse).length,
           closed: rows.filter(r => r.status === 'closed' || r.status === 'dismissed').length },
         remediation: { open: steps.filter(r => r.status === 'open').length, reported: steps.filter(r => r.status === 'reported').length, overdue: steps.filter(r => r.status === 'open' && r.dueOn < today).length, verified: steps.filter(r => r.status === 'verified').length },
@@ -106,7 +107,7 @@ export function makeOversightViews(ctx: OversightContext, flags: Oversight) {
       for (const f of all) if (f.detectedOn >= from) weeks.set(weekStart(f.detectedOn), (weeks.get(weekStart(f.detectedOn)) ?? 0) + 1);
       const districts = [...new Set(inT.map(t => t.jurisdiction).concat(all.map(f => f.jurisdiction)))].sort();
       const byTemple = inT.map(t => { const mine = all.filter(f => f.institution === t.id), liveMine = mine.filter(live);
-        return { id: t.id, name: t.name, registryCode: t.registryCode, jurisdiction: t.jurisdiction, watched: watched.has(t.id), total: mine.length, live: liveMine.length, high: count(liveMine, f => f.severity === 'high'),
+        return { id: t.id, name: t.name, registryCode: t.registryCode, ...itmsIdentity(t), jurisdiction: t.jurisdiction, watched: watched.has(t.id), total: mine.length, live: liveMine.length, high: count(liveMine, f => f.severity === 'high'),
           topLevel: liveMine.reduce((m, f) => Math.max(m, f.level), 0), responded: count(liveMine, f => f.status === 'responded'), overdueResponses: count(liveMine, f => overdueResponse(f, today)),
           remediationOpen: sSteps.filter(r => r.institution === t.id && r.status !== 'verified').length, visitsScheduled: sVisits.filter(x => x.institution === t.id && x.status === 'scheduled').length }; })
         .sort((a, b) => b.high - a.high || b.live - a.live || a.name.localeCompare(b.name));
@@ -199,7 +200,7 @@ export function makeOversightViews(ctx: OversightContext, flags: Oversight) {
       const scope = scopeOf(op, perms);
       if (!scope) return refuse(op, 'permission_denied', 403);
       const temples = (await options.registry.list(scope)).filter(t => inScope(scope, t));
-      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, module: (await core.moduleOf(t.id, 'oversight')).state,
+      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, module: (await core.moduleOf(t.id, 'oversight')).state,
         pendingChange: (await store.find('changes', { templeId: t.id, module: 'oversight', status: 'pending' }, 5))[0] ?? null, rulesMissing: (await settingsOf(t)).missing })));
       return { scope, rows, personId: op.actor.personId, canPropose: grantedPermissions(a).includes('registry.propose'),
         canDecide: grantedPermissions(a).includes('registry.approve') };

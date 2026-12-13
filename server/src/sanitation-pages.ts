@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 12 screens. Temple: the sanitation board (rounds in a window, overdue rounds and inspections, open corrective actions, areas,
 // checklists and the SN rules in effect) with right drawers for a new area, an area (links to rooms and assets, schedule rounds), checklist
 // versions (draft, independent approval), scheduling, a round (assign, cancel, record item by item with photos, independent inspection that
@@ -402,7 +403,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
     rows: t.overdueRounds.map(r => [`<span data-ministry-overdue-round="${e(r.number)}:${e(r.overdue)}">${e(r.number)}</span>`, e(r.areaCode), `${e(r.day)} ${e(r.start)}`, e(r.overdue), r.escalation ? 'L' + r.escalation : '—', r.cleaner ? e(r.cleaner) : '<span class="muted">withheld</span>']), empty: 'None.' });
   const actions = table({ caption: 'Corrective actions not verified', head: ['Action', 'Area', 'Severity', 'Kind', 'Due', 'Status', 'Owner'], attrs: 'data-ministry-sanitation-open-actions',
     rows: t.openActions.map(a => [e(a.number), e(a.areaCode), severityChip(a.severity), e(a.kind) + (a.workOrderNumber ? ' · ' + e(a.workOrderNumber) : ''), e(ist(a.dueAt)), `<span data-ministry-action="${e(a.number)}:${a.status}${a.overdue ? ':overdue' : ''}">${actionChip({ ...a, escalation: { level: a.escalation } })}</span>`, a.owner ? e(a.owner) : '<span class="muted">withheld</span>']), empty: 'None.' });
-  return drawer({ id: 'ministry-sanitation-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction} · read only`, close: ministrySanitationUrl,
+  return drawer({ id: 'ministry-sanitation-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministrySanitationUrl,
     body: summaryLine(t.summary as Report['summary'], 'data-ministry-sanitation-summary') + operations(t.operations) + section('Areas', areas) + section('Overdue rounds', overdue) + section('Corrective actions', actions) });
 }
 type ParamSpec = { label: string; type: string; min?: number; max?: number; options?: [string, string][] };

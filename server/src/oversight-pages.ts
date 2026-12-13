@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 18 screens (Government oversight). Temple: /temple/oversight (the temple's red flags with responses due, remediation steps, scheduled
 // visits, the inbox). Ministry: /ministry/oversight (the jurisdiction-scoped dashboard with drill-down lists, one flag with its evidence and the
 // officer's actions, follow-up visits for inspectors, controlled exports, rules OV-1 to OV-10). Every action goes through the services, which
@@ -191,7 +192,7 @@ async function exportsRoute(h: H, session: string, main: Panel, c: string | unde
     ...districts.map((d): [string,string] => [d,d]),
   ]) : input('jurisdiction', 'District (required for state-level officers)', 'pattern="[a-z0-9-]{3,64}"');
   const templeField = view ? '<label>Temple (optional)<select name="filters.temple"><option value="">All temples in this district</option>' +
-    view.byTemple.map(t => `<option data-district="${e(t.jurisdiction)}" value="${e(t.id)}">${e(t.name)} · ${e(t.registryCode)}</option>`).join('') +
+    view.byTemple.map(t => `<option data-district="${e(t.jurisdiction)}" value="${e(t.id)}">${e(t.name)} · ${e(templeIdentifier(t))}</option>`).join('') +
     '</select></label>' : input('filters.temple', 'Temple reference (optional)', 'pattern="[a-z0-9-]{3,64}"');
   if (c === 'new') return { main, drawer: drawer({ id: 'drawer-title', title: 'Request an evidence export', subtitle: 'Needs approval by a different officer', close: ministryExportsUrl, body:
     '<p class="note">An export names one district and carries record numbers, dates and role titles only. It is generated when you first download it and expires.</p>' + form('/v1/oversight/exports', 'oversight-export-new', k('ovx') +

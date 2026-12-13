@@ -92,7 +92,8 @@ function items(routes = assignedRoutes(), recent = recentRoutes(routes)) {
     const link = row.querySelector('a[href]');
     if (!link || !link.getClientRects().length) continue;
     const cells = [...row.cells].map(c => c.textContent.trim()).filter(Boolean);
-    list.push({ kind: 'record', label: cells.slice(0, 3).join(' · ') || link.textContent.trim(), meta: link.matches('[data-opens-drawer]') ? 'Opens beside the list' : 'Record', el: link, group: 'On this page' });
+    const full = cells.slice(0, 3).join(' · ') || link.textContent.trim();
+    list.push({ kind: 'record', label: row.querySelector('[data-full-reference]') ? [...row.cells].map(c => c.innerText.trim()).filter(Boolean).slice(0,3).join(' · ') : full, keywords: full.toLowerCase(), meta: link.matches('[data-opens-drawer]') ? 'Opens beside the list' : 'Record', el: link, group: 'On this page' });
   }
   for (const r of recent.filter(r => !onRoute(r)).slice(0, 4)) {
     list.push({ kind: 'recent', label: r.label, meta: r.group, href: r.href, group: 'Recent pages' });

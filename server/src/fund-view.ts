@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 import { guide } from './workflow.ts';
 // Fund collection screens: donation counter page, record-donation and receipt drawers, the printable donation receipt (A4, browser print,
 // no physical printer dependency), the reconciliation page with remittance review drawers, the hundi page with box, opening and count
@@ -243,7 +244,7 @@ export function ministryFundsPage(view: MinistryView, escalated: { temple: strin
     const next = r.module.state === 'active' ? [['suspended', 'Suspend'], ['retired', 'Retire']] : r.module.state === 'suspended' ? [['active', 'Reactivate'], ['retired', 'Retire']] : [['active', 'Activate']];
     const propose = !change && view.canPropose ? form('/v1/funds/module/propose', 'funds-module-propose', hidden('temple', r.temple.id) + select('state', 'Change to', next as [string, string][]) +
       '<label>Reason <input name="reason" minlength="5" maxlength="250" required></label>', 'Propose') : '';
-    return [`<span data-funds-temple="${e(r.temple.id)}">${e(r.temple.name)}</span><br><small>${e(r.temple.registryCode)} · ${e(r.temple.jurisdiction)}</small>`,
+    return [`<span data-funds-temple="${e(r.temple.id)}">${e(r.temple.name)}</span><br><small>${e(templeIdentifier(r.temple))} · ${e(r.temple.jurisdiction)}</small>`,
       `<span data-funds-state="${e(r.module.state)}">${e(r.module.state.replace('_', ' '))}</span>${pending}${propose}`,
       `${r.donations.count} · ${rupees(r.donations.totalMinor)}`, rupees(r.donations.reconciledMinor), rupees(r.donations.unremittedMinor), String(r.remittancesInReview),
       `${r.hundi.openings} · ${rupees(r.hundi.countedMinor)}`, rupees(r.hundi.remittedMinor), `${r.hundi.awaitingWitness} / ${r.hundi.openExceptions} / ${r.hundi.variances}`];

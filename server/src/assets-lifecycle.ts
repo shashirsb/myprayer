@@ -1,3 +1,4 @@
+import { itmsIdentity, templeIdentifier } from './temple-profile.ts';
 // Asset lifecycle (pre-GCP batch 7): M08-01 valuation, depreciation, disposal and transfers; M08-02 preventive maintenance schedules and spare
 // parts; M08-04 QR tags and evidence retention. Built on the module 8 register (src/assets.ts) and its rules: one transaction per change with
 // its evidence (allowed and refused), request keys for retries, assets fenced by version, records of one temple only, the Identity & Access
@@ -134,7 +135,7 @@ export function makeAssetLifecycle(store: HospitalityStore, access: FundAccess, 
       const destinations = includeDestinations && st.interTempleTransfers && can(op, CUSTODY, place) && options.registry.list
         ? (await options.registry.list({ stateScope: temple.stateScope }))
           .filter(t => t.stateScope === temple.stateScope && t.id !== temple.id)
-          .map(t => ({ id: t.id, label: t.name + ' · ' + t.jurisdiction + ' · ' + t.registryCode }))
+          .map(t => ({ id: t.id, label: t.name + ' · ' + t.jurisdiction + ' · ' + templeIdentifier({ registryCode: t.registryCode, ...itmsIdentity(t) }) }))
           .sort((a,b) => a.label.localeCompare(b.label)) : [];
       const lead = addDays(today, st.preventiveLeadDays);
       const unusedBefore = new Date(op.at.getTime() - st.unlinkedEvidenceDays * 86_400_000).toISOString();

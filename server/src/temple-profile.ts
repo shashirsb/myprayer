@@ -46,3 +46,14 @@ export function readTempleProfile(body: Record<string, unknown>): TempleProfile 
       !aliases || aliases.length > 50 || aliases.some(a => !str(a)) || rawPhone && !str(rawPhone, 40)) return null;
   return { state, itms, temple_id, source_system, names: { ...official, aliases: aliases.map(a => str(a)) }, location, ...(timings.length ? { timings } : {}), contact: { landline: str(rawPhone, 40) || null } };
 }
+
+// A registry sequence and a state-issued temple identifier are independent.
+export function itmsIdentity(t: Partial<TempleProfile>): { temple_id?: string } {
+  return t.state === 'KAR' && t.itms && /^TM\d{6}$/.test(t.itms) &&
+    t.temple_id === t.state + '-' + t.itms && t.source_system?.itms_code === t.itms
+    ? { temple_id: t.temple_id } : {};
+}
+
+export function templeIdentifier(t: { registryCode: string; temple_id?: string }) {
+  return t.temple_id ? 'Temple ID ' + t.temple_id : 'Registry code ' + t.registryCode;
+}

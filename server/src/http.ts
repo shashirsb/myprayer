@@ -295,7 +295,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       institutions: !!hospitality && has(...institutionalPolicy.permissions.read),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
-    return { active, caps, groups, name: record?.name ?? active.institution };
+    return { active, caps, groups, name: record?.name ?? active.institution, registryCode: record?.registryCode };
   }
   async function ministryFor(session: string) {
     const { active } = await access.profile(session);
@@ -477,7 +477,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/references.js' || path === '/staff/structured.js' || path === '/staff/how.js' || path === '/staff/guides.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -685,7 +685,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const notFound = () => respond(res, 404, { error: 'not_found' });
         const roleView = viewRoles(req.headers.cookie).has(active.role);
         // The Classic / Role view switch is on the home page only; module pages are the same in both views.
-        const view = { viewToggle: viewToggle(roleView), roleView, workScope: workScope(session, active.id) };
+        const view = { registryCode: t.registryCode, viewToggle: viewToggle(roleView), roleView, workScope: workScope(session, active.id) };
         if (a === 'workload' && !b) {
           if (req.headers['x-work-scope'] !== view.workScope) return respond(res, 409, { error: 'assignment_changed' });
           const nav = templeNav(caps);
@@ -803,7 +803,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               main = milestones.page(); heading = milestones.options.title;
             } else main = readinessLine(readiness, readiness.open ? home + '?milestones=1' : home) + main;
           }
-          return html(res, templeShell(active, caps, name, current, heading, main, { workScope: view.workScope, drawer: drawerPanel?.drawer(help), scripts }));
+          return html(res, templeShell(active, caps, name, current, heading, main, { registryCode: t.registryCode, workScope: view.workScope, drawer: drawerPanel?.drawer(help), scripts }));
         };
         if (!a && roleView) return html(res, templeShell(active, caps, name, current, 'My work', await templeRoleHome(session, t), view));
         if (!a) {

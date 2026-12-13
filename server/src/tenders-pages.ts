@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 16 screens (Tenders, Contracts & Works). Temple: the board (tenders, vendors, contracts), the tender page (timeline, sealed bids until the
 // opening, evaluation, award signatures, the public notice) and the contract page (items, amendments, milestones, measurement book, bills,
 // reconciliation, audit trail), with right drawers for every action. Ministry: read-only oversight per temple in scope, module enablement (two
@@ -343,7 +344,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
     x.awardMinor !== null ? money(x.awardMinor) + (x.vendor ? '<br><small>' + e(x.vendor) + '</small>' : '') : '—', x.checksum ? `<small>${e(x.checksum.slice(0, 12))}</small>` : '—']);
   const contracts = t.contracts.map(x => [`${e(x.number)}<br><small>${e(x.tenderNumber)}${x.vendor ? ' · ' + e(x.vendor) : ''}</small>`, statusChip(x.status), money(x.originalValueMinor), money(x.valueMinor), `${x.certified} of ${x.milestones}`,
     x.delayed ? chip(String(x.delayed), 'danger') : '0', e(x.originalEndDay) + (x.endDay !== x.originalEndDay ? ' → ' + e(x.endDay) : ''), money(x.paidMinor)]);
-  return drawer({ id: 'ministry-tender-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction} · read only`, close: ministryTendersUrl,
+  return drawer({ id: 'ministry-tender-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministryTendersUrl,
     body: section('Tenders', table({ caption: 'Tenders', head: ['Tender', 'Status', 'Estimate', 'Bids', 'Corrigenda', 'Signatures', 'Award', 'Report'], attrs: 'data-ministry-tender-tenders', numeric: [2], rows: tenders, empty: 'No tenders.' })) +
       section('Contracts', table({ caption: 'Contracts', head: ['Contract', 'Status', 'Original value', 'Current value', 'Milestones', 'Delayed', 'End date', 'Paid'], attrs: 'data-ministry-tender-contracts', numeric: [2, 3, 7], rows: contracts, empty: 'No contracts.' })) });
 }

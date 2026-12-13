@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Calendar and ritual fulfilment (module 11): the ritual lead picks one of the temple's own approved sevas and schedules dated occurrences
 // (once, daily, weekly, on the days of a festival or on every occurrence of a tithi from an approved calendar source) in Asia/Kolkata
 // wall-clock time; the executive officer declares whole-day temple blackouts, which no occurrence may fall on; the ritual lead assigns an
@@ -924,7 +925,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
     async ministryView(session: string) {
       const op = await operation(session, 'ritual.oversight.read');
       const { scope, temples } = await ministryTemples(op);
-      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, ...(await oversightOf(t, op.at)).summary })));
+      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, ...(await oversightOf(t, op.at)).summary })));
       await store.record(event(op, 'allowed', undefined, op.actor.assignment!.institution, { stateScope: scope.stateScope, ...(scope.jurisdiction ? { scopeJurisdiction: scope.jurisdiction } : {}), temples: rows.length }));
       return { scope, today: istDay(op.at), rows, pending: ritualsPending };
     },
@@ -935,7 +936,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
       if (!t) return refuse(op, 'permission_denied', 403, undefined, undefined, { scope: scope.stateScope + (scope.jurisdiction ? '|' + scope.jurisdiction : ''), refDigest: fingerprint({ templeId }).slice(0, 16) });
       const o = await oversightOf(t, op.at);
       await store.record(event(op, 'allowed', { id: t.id, jurisdiction: t.jurisdiction }, t.id, { scheduledAhead: o.summary.scheduledAhead, overdue: o.summary.overdue }));
-      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, today: istDay(op.at), summary: o.summary,
+      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, today: istDay(op.at), summary: o.summary,
         occurrences: o.occurrences.sort((a, b) => a.startsAt.localeCompare(b.startsAt)).map(x => ({ number: x.number, seva: x.itemName, day: x.day, start: x.start, end: x.end,
           status: x.status, assigned: !!x.priestId, ...(o.settings.ministryShowsPriests && x.priestId ? { priest: x.priestId } : {}), overdue: overdue(x, op.at),
           ...(x.calendarRef ? { source: x.calendarRef.sourceNumber } : {}), ...(x.cancellation ? { cancelCategory: x.cancellation.category } : {}),

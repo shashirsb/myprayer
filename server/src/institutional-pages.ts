@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 19 screens (Institutional Extensions). Temple: the institutions hub (six capabilities and their state), one page per capability
 // (kalyana mantapa, publications and media, religious education, goshala, scholarships, affiliated institutions) and the public cards, each
 // with right drawers for every action. Ministry: capability enablement (two Ministry people), read-only aggregates per temple in scope and the
@@ -434,7 +435,7 @@ function ministryPage(v: Ministry) {
 type MT = Awaited<ReturnType<H['institutional']['ministryTemple']>>;
 function ministryTempleDrawer(t: MT) {
   const f = (obj: Record<string, number>, money: string[] = []) => `<dl>${Object.entries(obj).map(([k, n]) => `<dt>${e(k.replace(/([A-Z])/g, ' $1').toLowerCase())}</dt><dd data-fig="${e(k)}">${money.includes(k) ? rs(n) : n}</dd>`).join('')}</dl>`;
-  return drawer({ id: 'ministry-institution-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction} · read only`, close: ministryInstitutionsUrl,
+  return drawer({ id: 'ministry-institution-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministryInstitutionsUrl,
     body: section('Kalyana mantapa', f(t.mantapa, ['collectedMinor', 'refundDueMinor'])) + section('Publications and media', f(t.publications)) + section('Religious education', f(t.education)) + section('Goshala', f(t.goshala, ['sponsorshipsMinor']))
       + section('Scholarships', f(t.scholarships, ['budgetMinor', 'committedMinor', 'disbursedMinor'])) + section('Affiliated institutions', f(t.affiliates)) + section('Public cards', f(t.cards)) });
 }

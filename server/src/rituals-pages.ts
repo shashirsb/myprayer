@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 11 screens. Temple: the ritual calendar (occurrences in a window, overdue rituals, blackout days, festivals from approved calendar
 // sources, the temple's sevas and the CR rules in effect) with right drawers for scheduling (once, recurrence, festival or tithi), blackout
 // days, an occurrence (assign a qualified priest, reschedule, record fulfilment, cancel with its booking and refund impact), a series and its
@@ -324,7 +325,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
     rows: t.occurrences.map(o => [e(o.day), `${e(o.start)}–${e(o.end)}`, `${e(o.seva)}<br><small>${e(o.number)}${o.source ? ' · ' + e(o.source) : ''}</small>`, o.assigned ? ('priest' in o && o.priest ? e(o.priest) : 'Yes') : 'No',
       `<span data-ministry-occurrence="${e(o.number)}:${o.status}${o.overdue ? ':overdue' : ''}">${statusChip(o)}${o.cancelCategory ? ' <small>' + e(label(cancelCategoryLabels, o.cancelCategory)) + '</small>' : ''}${'refundsOpened' in o && o.refundsOpened ? ' <small>' + o.refundsOpened + ' refund(s)</small>' : ''}</span>`]), empty: 'No rituals.' });
   const blackouts = table({ caption: 'Blackout days ahead', head: ['Day', 'Category'], attrs: 'data-ministry-temple-blackouts', rows: t.blackouts.map(b => [e(b.day), e(label(blackoutCategoryLabels, b.category))]), empty: 'None.' });
-  return drawer({ id: 'ministry-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction} · read only`, close: ministryRitualsUrl,
+  return drawer({ id: 'ministry-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministryRitualsUrl,
     body: `<p data-ministry-temple-summary="${t.summary.scheduledAhead}|${t.summary.unassignedAhead}|${t.summary.fulfilledWindow}|${t.summary.cancelledWindow}|${t.summary.overdue}|${t.summary.blackoutDays}">${t.summary.scheduledAhead} scheduled in the next ${w} days (${t.summary.unassignedAhead} without a priest) · ${t.summary.fulfilledWindow} fulfilled and ${t.summary.cancelledWindow} cancelled in the last ${w} days · ${t.summary.overdue} overdue · ${t.summary.blackoutDays} blackout days ahead</p>` +
       section('Rituals (no priest identities)', occurrences) + section('Blackout days', blackouts) });
 }

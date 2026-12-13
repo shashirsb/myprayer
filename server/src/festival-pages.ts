@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module 13 screens (Festival Control). Temple: the festival board, the festival page (plan, zone board, shifts, counts and queue actions, incidents,
 // notices, sanitation requests, departures, after-action review, audit trail) with right drawers for every action: a new plan, plan sections, the
 // lifecycle (submit, approve or return, go live, close, cancel), shifts and assignments, counts and queue actions, incidents, notices, sanitation
@@ -354,7 +355,7 @@ function ministryTempleDrawer(t: MinistryTemple) {
   const rows = t.festivals.map(f => [`${e(f.name)}<br><small>${e(f.number)} · ${e(f.startDay)} to ${e(f.endDay)}</small>`, `<span data-ministry-festival-status="${e(f.code)}:${f.status}">${statusChip(f.status)}</span>`, `${f.zones} (${f.zonesRed} red, ${f.zonesHeld} held)`,
     `<span data-ministry-incidents="${e(f.code)}:${f.incidents.total}:${f.incidents.open}">${f.incidents.total}</span> total · ${f.incidents.open} open · ${f.incidents.critical} critical · ${f.incidents.escalated} escalated · ${f.incidents.lateAck} late`,
     `${f.shifts.assigned} of ${f.shifts.headcount} assigned · ${f.shifts.checkedIn} checked in`, `${f.sanitationRequests.open} open of ${f.sanitationRequests.total}`, f.review ? e(f.review) : '—']);
-  return drawer({ id: 'ministry-festival-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction} · read only`, close: ministryFestivalsUrl,
+  return drawer({ id: 'ministry-festival-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministryFestivalsUrl,
     body: table({ caption: 'Festivals', head: ['Festival', 'Status', 'Zones', 'Incidents', 'Shifts', 'Sanitation', 'Review'], attrs: 'data-ministry-festival-festivals', rows, empty: 'No festivals.' }) });
 }
 type ParamSpec = { label: string; type: string; min?: number; max?: number; options?: [string, string][] };

@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Shared module catalogue for the executive officer (M02-01) and the impact of suspension, retirement and reactivation on dated commitments
 // (M02-03); pre-GCP batch 7, rules RG-1 and RG-3 (src/registry-policy.ts), all provisional.
 //
@@ -193,7 +194,7 @@ export function makeModuleCatalogue(store: HospitalityStore, access: FundAccess,
       const requests = (await store.find('moduleRequests', { institution: t.id }, 500)).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).map(reqView);
       const impacts = (await store.find('moduleImpacts', { institution: t.id }, 500)).sort((a, b) => b.at.localeCompare(a.at));
       await store.record(event(op, 'allowed', own(t), t.id, { viewer: v.as, modules: modules.length, requests: requests.filter(r => r.status === 'requested').length }));
-      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, jurisdiction: t.jurisdiction }, viewer: v.as, today, personId: op.actor.personId,
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode, ...itmsIdentity(t), jurisdiction: t.jurisdiction }, viewer: v.as, today, personId: op.actor.personId,
         ticketing: { state: t.ticketing.state, kinds: t.ticketing.kinds }, modules, requests, impacts, settings: s, rules: { sources: rg.sources, productionReady: rg.productionReady, missing: rg.missing },
         can: { request: v.as === 'temple' && can(op, 'registry.module.request', own(t)), forward: v.as === 'ministry' && !!core.decide(op, 'registry.propose', ministry(t), { amountMinor: 0 }),
           acknowledge: v.as === 'ministry' && (!!core.decide(op, 'registry.propose', ministry(t), { amountMinor: 0 }) || !!core.decide(op, 'registry.approve', ministry(t), { initiatorPersonId: 'registry:none', amountMinor: 0 })) } };

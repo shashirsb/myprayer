@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Jewellery & Heritage (Module 15) screens: the temple register page (items, ritual issues, inspections, discrepancies, insurance cover, loss and
 // damage incidents) with right-drawer flows for each, a recipient-only view for priests, and the Ministry page (counts and statuses per temple in
 // scope, temple drill-down, module enablement and the JH rules). Every read and action is authorised by src/heritage.ts and src/heritage-ops.ts;
@@ -305,7 +306,7 @@ function ministryPage(v: MinistryView) {
 function ministryTempleDrawer(t: MinistryTemple) {
   const items = t.items.map(x => [e(x.registerNumber) + ('description' in x && x.description ? '<br><small>' + e(String(x.description)) + '</small>' : ''), e(words(x.kind)), `<span data-ministry-item-status="${e(x.registerNumber)}:${x.status}">${statusChip(x.status)}</span>`, x.condition ? e(x.condition) : '—',
     'valueMinor' in x ? e(money(x.valueMinor as number)) : 'hidden', insuranceChip(x.insurance) + (x.inspectionDue ? ' ' + chip('Inspection due', 'warn') : '')]);
-  return drawer({ id: 'ministry-heritage-temple-title', title: t.temple.name, subtitle: `${t.temple.registryCode} · ${t.temple.jurisdiction} · read only`, close: ministryHeritageUrl,
+  return drawer({ id: 'ministry-heritage-temple-title', title: t.temple.name, subtitle: `${templeIdentifier(t.temple)} · ${t.temple.jurisdiction} · read only`, close: ministryHeritageUrl,
     body: table({ caption: 'Register', head: ['Item', 'Kind', 'Status', 'Condition', 'Value', 'Checks'], attrs: 'data-ministry-heritage-items', rows: items, empty: 'No items.' }) +
       section('Open discrepancies', table({ caption: 'Discrepancies', head: ['Number', 'Item', 'Kind', 'Status', 'Escalation'], attrs: 'data-ministry-heritage-discrepancy-list', rows: t.discrepancies.map(d => [e(d.number), e(d.registerNumber), e(words(d.kind)), e(d.status), d.escalation ? chip(d.escalation, 'danger') : '—']), empty: 'None.' })) +
       section('Incidents', table({ caption: 'Incidents', head: ['Number', 'Item', 'Kind', 'Status', 'Claim'], attrs: 'data-ministry-heritage-incident-list', rows: t.incidents.map(i => [e(i.number), e(i.registerNumber), e(i.kind) + (i.late ? ' ' + chip('late report', 'warn') : ''), e(i.status), i.claim ? e(i.claim) : '—']), empty: 'None.' })) +

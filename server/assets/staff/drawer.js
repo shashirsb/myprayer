@@ -1,3 +1,4 @@
+import { installReferences, expand } from './references.js';
 import { enhanceInputs, pricingValues } from './structured.js';
 // Shell behaviour (docs/design/LAYOUT.md): the sidebar (240px, or the 64px icon rail), in-page forms, toasts, the centered confirm
 // modal and the slide-over drawer. The drawer is a modal dialog with three width tiers, a sticky header and footer, a nested stack shown
@@ -941,6 +942,7 @@ function guideMain() {
   guideWork(main);
 }
 guideMain();
+installReferences();
 document.addEventListener('myp:main-updated', guideMain);
 const notice = takeOutcome();
 if (notice) toast(notice, { timeout: 7000 });
@@ -1830,6 +1832,13 @@ function formBody(form) {
     if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) continue;
     const value = el.dataset.split ? el.value.split(el.dataset.split).map(v => v.trim()).filter(Boolean) : el.value;
     if (many) target[last].push(value); else target[last] = value;
+  }
+  const action = form.dataset.form;
+  const field = action === 'coupon-serve' ? 'coupon'
+    : action === 'refund-pay' || action?.startsWith('line-clear-') ? 'target' : null;
+  if (field && typeof body[field] === 'string' && form.elements.namedItem(field)?.type === 'text') {
+    const code = document.querySelector('meta[name="temple-registry-code"]')?.content;
+    body[field] = expand(body[field].trim(), code);
   }
   return body;
 }

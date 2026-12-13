@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Fund collection: per-temple module enablement (two-person Ministry decision), donation receipts at the counter, donor-detail access by
 // role and purpose, and reconciliation of receipts against remittance/settlement references with independent variance review
 // (docs/modules/fund-collection.md). Synthetic or recorded-offline payments only: no money moves.
@@ -406,7 +407,7 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
         const [receipts, remittances, openings, module, changes] = await Promise.all([store.find('donations', { institution: t.id, status: 'issued' }, 20000), store.find('remittances', { institution: t.id, source: null }, 2000),
           hundi(t.id), moduleOf(t.id), store.find('changes', { templeId: t.id, status: 'pending' }, 5)]);
         const sum = (list: { amountMinor: number }[]) => list.reduce((s, x) => s + x.amountMinor, 0);
-        return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, module, pendingChange: changes[0] ?? null,
+        return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, module, pendingChange: changes[0] ?? null,
           donations: { count: receipts.length, totalMinor: sum(receipts), designatedMinor: sum(receipts.filter(r => r.fund.kind === 'designated')),
             reconciledMinor: sum(receipts.filter(r => r.reconciledAt)), unremittedMinor: sum(receipts.filter(r => !r.remittanceId)) },
           remittancesInReview: remittances.filter(r => r.status === 'variance_review').length,

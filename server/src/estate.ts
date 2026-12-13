@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Temple property and lease revenue (module 9, first slice): a temple-owned property register, leases activated only by an independent
 // authorised approver, monthly rent demands raised exactly once per lease and period, manual or synthetic rent receipts allocated to a demand
 // (part payments allowed, never more than what is outstanding), and a reconciliation of amounts demanded, received, outstanding and overdue
@@ -504,7 +505,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
       const op = await operation(session, 'estate.oversight.read');
       const { scope, temples } = await ministryTemples(op);
       const today = istDay(op.at);
-      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, ...(await oversightOf(t, today)).summary })));
+      const rows = await Promise.all(temples.map(async t => ({ temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, ...(await oversightOf(t, today)).summary })));
       await store.record(event(op, 'allowed', undefined, op.actor.assignment!.institution, { stateScope: scope.stateScope, ...(scope.jurisdiction ? { scopeJurisdiction: scope.jurisdiction } : {}), temples: rows.length }));
       return { scope, today, rows, pending: estatePending };
     },
@@ -516,7 +517,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
       const today = istDay(op.at);
       const o = await oversightOf(t, today);
       await store.record(event(op, 'allowed', { id: t.id, jurisdiction: t.jurisdiction }, t.id, { leases: o.r.leases.length, outstandingMinor: o.rec.outstandingMinor, overdueMinor: o.rec.overdueMinor }));
-      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, today, summary: o.summary, ageing: o.rec.ageing, books: o.rec.books,
+      return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, today, summary: o.summary, ageing: o.rec.ageing, books: o.rec.books,
         exceptions: o.rec.exceptions.map(x => ({ kind: x.kind, ref: x.ref })),
         properties: o.r.properties.sort((a, b) => a.seq - b.seq).map(p => ({ number: p.number, kind: p.kind, status: p.status })),
         leases: o.r.leases.filter(l => l.status !== 'rejected').sort((a, b) => a.seq - b.seq).map(l => ({ number: l.number, propertyNumber: l.propertyNumber, status: l.status,

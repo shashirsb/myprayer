@@ -1,3 +1,4 @@
+import { itmsIdentity } from './temple-profile.ts';
 // Tenders, Contracts & Works (Module 16), part 1: the vendor register and the tender up to the award.
 //
 //   vendor: registered ─► verified by a different person with sanction power (TW-2) ─► may bid; debarment and its lifting need an authority
@@ -764,7 +765,7 @@ function makeTenderReads(ctx: TenderCtx) {
         const s = eff.settings;
         const delayed = contracts.filter(c => c.status === 'active').reduce((n, c) => n + c.milestones.filter(m => m.status !== 'certified' && addDays(m.dueDay, s.delayGraceDays) < today).length, 0);
         const variation = (c: { originalValueMinor: number; valueMinor: number }) => c.originalValueMinor ? Math.round(Math.abs(c.valueMinor - c.originalValueMinor) * 1000 / c.originalValueMinor) / 10 : 0;
-        return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode }, module: module.state, pendingChange: changes[0] ?? null, rulesMissing: eff.missing,
+        return { temple: { id: t.id, name: t.name, jurisdiction: t.jurisdiction, registryCode: t.registryCode, ...itmsIdentity(t) }, module: module.state, pendingChange: changes[0] ?? null, rulesMissing: eff.missing,
           tenders: tenders.length, open: tenders.filter(x => x.status === 'published').length, inEvaluation: tenders.filter(x => x.status === 'opened' || x.status === 'evaluated').length,
           awarded: tenders.filter(x => x.status === 'awarded').length, cancelled: tenders.filter(x => x.status === 'cancelled').length,
           lowCompetitionAwards: tenders.filter(x => x.status === 'awarded' && x.report?.lowCompetition).length, awardedMinor: tenders.reduce((n, x) => n + (x.award?.status === 'approved' ? x.award.valueMinor : 0), 0),
@@ -784,7 +785,7 @@ function makeTenderReads(ctx: TenderCtx) {
         store.find('worksBills', { institution: temple.id }, 20000)]);
       const s = eff.settings, today = istDay(op.at);
       await store.record(event(op, 'allowed', { id: temple.id, jurisdiction: temple.jurisdiction }, temple.id, { scopeJurisdiction: scope.jurisdiction ?? '', tenders: tenders.length }));
-      return { temple: { id: temple.id, name: temple.name, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode }, today, showVendors: s.ministryShowsVendors,
+      return { temple: { id: temple.id, name: temple.name, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, ...itmsIdentity(temple) }, today, showVendors: s.ministryShowsVendors,
         tenders: tenders.sort((a, b) => b.seq - a.seq).map(t => ({ number: t.number, code: t.code, title: t.title, category: t.category, status: t.status, estimateMinor: t.estimateMinor,
           bidDueAt: t.bidDueAt, bids: t.opening?.bids ?? null, corrigenda: t.corrigenda.length, portal: !!t.publication?.portalReference, lowCompetition: !!t.report?.lowCompetition,
           signatures: t.award?.signatures.length ?? 0, required: t.award?.required ?? null, awardMinor: t.award?.status === 'approved' ? t.award.valueMinor : null,

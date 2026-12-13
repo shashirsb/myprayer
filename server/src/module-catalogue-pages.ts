@@ -1,3 +1,4 @@
+import { templeIdentifier } from './temple-profile.ts';
 // Module catalogue and temple identity screens (M02-01..03; pre-GCP batch 7): /temple/modules for the executive officer and /ministry/modules for
 // Ministry registry officers. src/module-catalogue.ts and src/temple-identity.ts authorize every read and action; these pages decide only what to show.
 import { drawer, escapeHtml } from './drawer.ts';
@@ -79,7 +80,7 @@ export async function ministryModulesPage(cat: ModuleCatalogue, id: TempleIdenti
   if (!temple) return { main };
   const v = await cat.catalogue(session, temple);
   const i = await id.versions(session, temple).catch(() => null);
-  return { main, drawer: drawer({ id: 'temple-modules', title: v.temple.name, subtitle: `${v.temple.registryCode} · ${v.temple.jurisdiction}`, close: ministryModulesUrl, body: catalogueBody(v) + (i ? identityBody(i, ministryModulesUrl) : '') }) };
+  return { main, drawer: drawer({ id: 'temple-modules', title: v.temple.name, subtitle: `${templeIdentifier(v.temple)} · ${v.temple.jurisdiction}`, close: ministryModulesUrl, body: catalogueBody(v) + (i ? identityBody(i, ministryModulesUrl) : '') }) };
 }
 
 // Public page of a temple's published identity, in the language asked for (first required language otherwise).
@@ -90,5 +91,5 @@ export function publicIdentityPage(p: NonNullable<Awaited<ReturnType<TempleIdent
   return `<!doctype html><html lang="${e(l)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${name(p.content.names)}</title><link rel="stylesheet" href="/public/grievance.css"></head><body><main class="public">` +
     `<p data-lang-switch>${switcher}</p><h1 data-public-identity="${p.version}">${name(p.content.names)}</h1><p>${name(p.content.deity)}</p>${p.content.description[l] ? `<p>${name(p.content.description)}</p>` : ''}` +
     p.content.campuses.map(c => `<section><h2>${name(c.names)}</h2><ul>${p.content.shrines.filter(s => s.campus === c.code).map(s => `<li>${name(s.names)} · ${name(s.deity)}</li>`).join('')}</ul></section>`).join('') +
-    `<p><small>${e(p.registryCode)} · version ${p.version} · published ${e(p.publishedOn)}</small></p></main></body></html>`;
+    `<p><small>${e(templeIdentifier(p))} · version ${p.version} · published ${e(p.publishedOn)}</small></p></main></body></html>`;
 }
