@@ -19,14 +19,29 @@ function mount() {
   // intact. Only replace a generic starting point, and never move a focused link.
   const fallback = hero.querySelector('[data-default-action]');
   const original = fallback?.cloneNode(true);
+  // Live work can change the suggested service. Keep the adjacent guide in sync.
+  const guide = hero.querySelector('[data-open-guide]');
+  const originalGroup = guide?.dataset.openGuide;
+  function syncGuide(href) {
+    if (!guide) return;
+    const target = href && new URL(href, location.href).pathname;
+    const links = [...document.querySelectorAll('#sidebar [data-nav-group] a[href^="/"]')];
+    const match = target && links.filter(a => target === a.pathname || target.startsWith(a.pathname + '/'))
+      .sort((a,b) => b.pathname.length - a.pathname.length)[0];
+    const group = href ? match?.closest('[data-nav-group]')?.dataset.navGroup : originalGroup;
+    guide.hidden = !group;
+    if (group) guide.dataset.openGuide = group;
+  }
   function suggest(row) {
     if (!fallback || fallback.matches(':focus-within, :hover')) return;
     if (!row || row.priority === 'info') {
+      syncGuide();
       fallback.replaceChildren(...original.cloneNode(true).childNodes);
       return;
     }
     const link = element('a', row.action === 'View' ? 'Open ' + row.module : row.action, 'button');
     link.href = row.href;
+    syncGuide(row.href);
     fallback.replaceChildren(element('strong', row.module), element('p', row.label + ' · ' + row.count.toLocaleString('en-IN')), link);
   }
   const panel = element('section', '', 'workload');
@@ -54,7 +69,7 @@ function mount() {
     function render() {
       const rows = data.rows.filter(r => !filter.value || r.module === filter.value);
       body.replaceChildren();
-      if (data.checked.length && !data.unavailable.length && !rows.some(r => r.priority !== 'info')) {
+      if (!hero.querySelector('[data-home-action]:not([data-default-action])') && data.checked.length && !data.unavailable.length && !rows.some(r => r.priority !== 'info')) {
         body.append(element('p', 'No pending work in the queues checked.'));
       }
       const more = element('details');

@@ -43,6 +43,13 @@ export function cashSteps(block: Blocker, contact?: string, atTill = false) {
 
 export function tillsPage(templeName: string, view: View, station?: string, contact?: string, pairs?: { station: string; person: string }[] | null): Panel {
   const ownTill = view.tills.find(t => t.cashier.personId === view.personId && t.counter === station && t.open);
+  const counterLabel = station?.replace(/^syn-counter-0*/, 'Counter ');
+  const request = station && view.today === view.day && !ownTill && !view.tills.some(t => t.open && (t.counter === station || t.cashier.personId === view.personId))
+    ? '<section class="desk-request"><h3>Opening cash needed</h3><p>Opening cash is the change you start with. It is also called a float.</p>' +
+      '<ol><li>Share the request below with your ticketing supervisor.</li><li>When the cash arrives, refresh this page and count the money yourself.</li><li>Enter your count and select Accept float. Wait for Open before collecting cash.</li></ol>' +
+      '<blockquote>Please issue my opening cash for ' + escapeHtml(counterLabel ?? station) + ' at ' + escapeHtml(templeName) +
+      ' today. Open Services → Counter → Cash tills and choose Give a cashier starting cash.</blockquote>' +
+      '<button type="button" data-copy-request>Copy request</button> <span role="status">Copying this message does not send it.</span></section>' : '';
   const start = !station || view.day !== view.today ? '' :
     ownTill?.stale && ownTill.status === 'open' ? guide('Settle your previous till', 'This till is from ' + ownTill.businessDay + '. Ask the ticketing supervisor to settle it and issue today’s opening cash.') :
     ownTill?.status === 'open' ? guide('Your cash till is open', 'You can record cash payments at this counter.', [], 0, ['/temple/counter', 'Back to sales']) :
@@ -107,11 +114,11 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
   const exceptions = view.exceptions ? `<p data-till-exceptions>${view.exceptions.inReview} awaiting a finance approver · ${view.exceptions.stale} left open from earlier days · ` +
     `${view.exceptions.lateCash} with cash captured after the close · ${view.exceptions.unattributedCash} cash collections without a till</p>` : '';
   return panel({ id: 'page-title', title: 'Counter cash tills', subtitle: templeName, close: '/temple',
-    body: start + handoverHelp + (station && !(ownHandover && view.canIssue) && view.day === view.today && ownTill?.status !== 'open'
-      ? cashSteps({ status: ownTill?.status ?? (view.tills.some(t => t.open && t.cashier.personId === view.personId) ? 'other_counter' : 'missing'), counter: station, day: ownTill?.businessDay }, contact, true) : '') +
-      '<p class="note">A supervisor issues the float; the cashier counts it and the till opens only when the count matches. Cash orders need the cashier\'s open till. ' +
+    body: (request || start) + handoverHelp + (!request && station && !(ownHandover && view.canIssue) && view.day === view.today && ownTill?.status !== 'open'
+      ? cashSteps({ status: ownTill?.status ?? (view.tills.some(t => t.open && t.cashier.personId === view.personId) ? 'other_counter' : view.tills.some(t => t.open && t.counter === station) ? 'occupied' : 'missing'), counter: counterLabel ?? station, day: ownTill?.businessDay }, contact, true) : '') +
+      '<details><summary>How the count and handover work</summary><p class="note">A supervisor issues the float. The cashier counts it and the till opens only when the count matches. Cash orders need the cashier\'s open till. ' +
       'At the end of the shift the cashier counts and closes; another supervisor receives the cash and counts it again. A variance over the tolerance, or a count that differs, ' +
-      'waits for a finance approver. Policy values are proposals until the temple approves a counter till policy (Policies page).</p>' +
+      'waits for a finance approver. Policy values are proposals until the temple approves a counter till policy (Policies page).</p></details>' +
       `<form class="filters" method="get" action="${tillsUrl}"><label>Day <input type="date" name="day" value="${escapeHtml(view.day)}"></label><button type="submit">Show</button></form>` +
       exceptions + tills + issue });
 }

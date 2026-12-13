@@ -718,6 +718,25 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       }
       return { session, needsAssignment: !assignmentId };
     },
+    // A duty contact is not a reporting relationship. Return only the display name of
+    // one unambiguous, current, local duty holder, never a directory or login details.
+    async workspaceIdentity(raw: string): Promise<{ name?: string; contracted?: boolean; contact?: string }> {
+      const { account, assignment: a } = await context(raw);
+      const name = account.displayName;
+      const info = { name, contracted: !!a?.contract };
+      if (!a || !store.staffAt || assignmentWorkspace(a.role) !== 'temple') return info;
+      const duty = a.role === 'cashier' ? ['ticketing-supervisor','staff.session.end'] :
+        ['accommodation-worker','housekeeper'].includes(a.role) ? ['accommodation-supervisor','room.task.assign'] :
+        ['executive-officer','appointed-administrator'].includes(a.role) ? null : ['executive-officer','temple.operations.read'];
+      if (!duty) return info;
+      const now = clock();
+      const eligible = (await store.staffAt(a.institution)).filter(other => other.enabled && other.personId !== account.personId &&
+        openAssignments(other, now).some(x => !x.contract && x.role === duty[0] && x.institution === a.institution &&
+          roleDecision(x, duty[1], { institution: a.institution, jurisdiction: a.jurisdiction }, other.personId, now)));
+      const contact = eligible.length === 1 && eligible[0].displayName
+        ? eligible[0].displayName + ' (' + duty[0].replaceAll('-', ' ') + ')' : undefined;
+      return { ...info, contact };
+    },
     async profile(raw: string) {
       const { assignment, assignments } = await context(raw);
       const summary = ({ id, role, institution, jurisdiction, station, shift, caseId, workOrderId }: Assignment) => ({

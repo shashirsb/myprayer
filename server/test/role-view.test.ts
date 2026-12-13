@@ -34,7 +34,8 @@ test('role view: classic is the default; the toggle switches it on per role, and
   assert.match(home.text, /data-view-toggle="role"/);
   // Every module of the sidebar is a thread, and no picture repeats on the page.
   const sidebar = classic.text.split('<ul class="nav-list">')[1].split('nav-footer')[0];
-  const reachable = (sidebar.match(/class="nav-single"|data-nav-group=/g) ?? []).length - 1;
+  // Today and the other workspace shortcuts now sit outside the module list.
+  const reachable = (sidebar.match(/data-nav-group=/g) ?? []).length;
   const threads = [...home.text.matchAll(/data-thread="([a-z-]+)"/g)].map(m => m[1]);
   assert.ok(reachable > 10);
   assert.equal(threads.length, reachable, 'one thread per sidebar module (Overview aside)');

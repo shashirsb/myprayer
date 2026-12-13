@@ -66,7 +66,20 @@ export function ministryNav(a: MinistryAssignment, caps: { institutions?: boolea
   const others = allowed.filter(m => ['inspections', 'finance', 'governance', 'performance'].includes(m.id));
   if (others.length) nav.push({ id: 'modules', label: 'Oversight modules', icon: 'modules', links: others.map(m => ({ label: m.title, href: m.href })) });
   if (allowed.some(m => m.id === 'audit')) nav.push({ id: 'audit', label: 'Audit', icon: 'audit', href: '/audit', match: ['/audit'] });
-  return nav;
+  // Rules require an explicit district. Export-only staff cannot list red flags.
+  const permits = (...keys: string[]) => keys.some(k => a.permissions.includes(k));
+  const readable = permits('oversight.state.read','oversight.jurisdiction.read');
+  const rules = readable || permits('registry.approve','registry.propose');
+  return nav.flatMap(g => {
+    if (g.id === 'governance' && !readable && !a.permissions.some(k => /^(government[.]case[.]|governance[.]case[.]|inspection[.]|audit[.])/.test(k))) return [];
+    if (!g.links) return [g];
+    const links = g.links.filter(l => {
+      if (l.href.endsWith('/rules')) return rules;
+      if (l.href === '/ministry/oversight/flags') return readable || permits('oversight.flag.act','oversight.flag.close');
+      return true;
+    });
+    return links.length ? [{ ...g, links }] : [];
+  });
 }
 export function ministryShell(a: MinistryAssignment, nav: NavGroup[], current: string, pageTitle: string, main: string, options: { drawer?: string; viewToggle?: string; workScope?: string; roleView?: boolean } = {}) {
   return shell({ title: pageTitle, context: { workspace: 'ministry', workspaceLabel: 'Ministry oversight', place: 'Karnataka · HRI&CE', role: roleTitle(a.role) + ' · ' + scopeOf(a) },

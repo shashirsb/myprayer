@@ -1572,3 +1572,61 @@ form .staff-rows { grid-column: 1 / -1; min-width: 0; }
 .admin-picker button { min-height: 40px; }
 .admin-tasks a { min-height:60px; }
 .admin-return { display:inline-block; margin-bottom:14px; font-size:.89rem; }
+
+/* Daily workspace shared by temple and Ministry assignments. */
+.app{--desk-green:#145e50;--desk-soft:#e5efe9;--desk-border:#dadfd9}
+.app .desk-nav{gap:5px;margin:5px 0 14px}
+.app .desk-nav a{font-size:14px;min-height:44px;font-weight:550;border-radius:9px}
+.app .desk-nav a[aria-current=page]{color:var(--desk-green);background:var(--desk-soft);font-weight:650}
+.app .desk-nav a[aria-current=page] svg{color:inherit}
+.desk-all{border-block:1px solid var(--line);padding:8px 0;margin-bottom:12px}
+.desk-all>summary{font-size:13px;padding:10px;cursor:pointer;color:var(--ink-2);font-weight:600}
+.desk-all>summary:hover,.app button.desk-guide:hover{background:var(--desk-soft)}
+.app .desk-intro{margin:0 0 22px}
+.app .desk-intro .eyebrow,.app .desk-directory .eyebrow{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--ink-2);margin:0 0 6px}
+.app .desk-intro strong{font-size:clamp(26px,3vw,36px);line-height:1.15;letter-spacing:-1px}
+.app .overview>.hero:has(.home-action){display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);padding:0;margin:0 0 20px;border:1px solid var(--desk-border);border-radius:16px;overflow:hidden;background:white;min-height:0;position:relative;isolation:isolate}
+.app .overview>.hero:has(.home-action) .hero-art{position:absolute;inset:0 0 0 auto;width:39%;height:100%;object-fit:cover;filter:grayscale(1);opacity:1;mask-image:linear-gradient(90deg,transparent,#000 22%);z-index:0}
+.app .overview>.hero:has(.home-action) .hero-copy{padding:clamp(20px,2.3vw,34px);max-width:none;position:relative;z-index:1;width:100%;grid-column:1}
+.app .overview>.hero:has(.home-action) .hero-copy h1,.app .overview>.hero:has(.home-action) .hero-line{font-size:13px;display:inline;letter-spacing:0;line-height:1.6;color:var(--ink-2);font-weight:500}
+.app .overview>.hero:has(.home-action) .hero-line:before{content:' · '}
+.app .overview .home-action{margin-top:14px}
+.app .overview .home-action strong{font-size:clamp(21px,2.2vw,29px);line-height:1.2;letter-spacing:-.65px}
+.app .overview .home-action p{margin:8px 0 18px;max-width:60ch}
+.app .home-action a.button,.app .desk-directory form button,.app .admin-picker button{background:var(--desk-green);border:1px solid var(--desk-green);color:white;min-height:42px;padding:10px 16px;border-radius:9px}
+.app .home-action a.button:hover,.app .admin-picker button:hover{background:#0e483d}
+.app button.desk-guide{background:white;color:var(--desk-green);border:1px solid var(--desk-border);padding:9px 14px;min-height:42px;border-radius:9px;cursor:pointer}
+.app .hero-copy:has(.desk-guide) .home-action{display:contents}
+.app .hero-copy:has(.desk-guide) .home-action strong{margin-top:14px}
+.app .hero-copy .desk-guide{margin-left:8px;vertical-align:middle}
+.app .desk-steps{margin:22px 0;background:#fff;border:1px solid var(--desk-border);border-radius:15px;overflow:hidden}
+.app .desk-steps h2{font-size:19px;padding:18px 21px;margin:0}
+.app .desk-steps a{display:flex;align-items:center;gap:16px;color:inherit;border-top:1px solid var(--desk-border);padding:16px 21px;text-decoration:none}
+.app .desk-steps a:hover{background:#f3f7f4}
+.app .desk-steps a>span:first-child{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--desk-soft);color:var(--desk-green);font-weight:600}
+.app .desk-steps small{display:block;font-size:14px;color:var(--ink-2);line-height:1.45;margin-top:4px}
+.app .desk-steps a>span:last-child{margin-left:auto;color:var(--desk-green);font-size:19px}
+.desk-directory h1{font-size:32px;margin:0;letter-spacing:-1px}
+.desk-directory>p{color:var(--ink-2);line-height:1.6}
+.desk-directory form{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:18px 0 26px}
+.desk-directory form input[type=search]{flex:1;max-width:32rem;min-width:min(100%,190px);padding:10px 12px;border:1px solid var(--desk-border);border-radius:9px;background:white}
+.desk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:18px;align-items:start}
+.desk-grid article{border-radius:14px;overflow:hidden;background:white;border:1px solid var(--desk-border);padding-bottom:12px;max-width:540px}
+.desk-grid img{width:100%;display:block;aspect-ratio:2.5;object-fit:cover;filter:grayscale(1)}
+.app .desk-grid h2{font-size:17px;margin:16px 18px 6px;line-height:1.3}
+.desk-grid article a{display:block;font-size:14px;line-height:1.45;padding:9px 18px;text-decoration:none;color:var(--desk-green)}
+.desk-grid article a:hover{background:var(--desk-soft)}
+.app .desk-grid .desk-guide{margin:8px 18px}
+@media(min-width:960px){.app.nav-collapsed .desk-all{display:none}}
+@media(max-width:760px){
+.app .overview>.hero:has(.home-action){display:flex;flex-direction:column-reverse;align-items:stretch}
+.app .overview>.hero:has(.home-action) .hero-art{position:static;width:100%;height:145px;mask-image:none}
+.app .hero-copy .desk-guide{margin:8px 0 0;width:100%}
+.app .desk-steps a{gap:10px;padding:13px}
+}
+.app .sidebar{justify-content:flex-start}
+.app .sidebar .nav-footer{margin-top:auto}
+.app .desk-request{border:1px solid var(--desk-border);border-radius:12px;padding:18px;margin:15px 0}
+.desk-request blockquote{margin:12px 0;padding:14px;background:var(--desk-soft);border-radius:8px;user-select:all}
+.desk-request [role=status]{font-size:14px;color:var(--ink-2)}
+.app .desk-alternate{display:inline-block;margin:7px 10px;color:var(--desk-green);text-decoration:underline;font-size:14px;font-weight:550}

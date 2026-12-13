@@ -37,7 +37,7 @@ export function templeTasks(a: MinistryAssignment, nav: NavGroup[], modules: boo
   return list;
 }
 
-export function administration(a: MinistryAssignment, places: AdminTemple[], tasks: AdminTask[], selected?: AdminTemple, current?: AdminTask, pending?: number) {
+export function administration(a: MinistryAssignment, places: AdminTemple[], tasks: AdminTask[], selected?: AdminTemple, current?: AdminTask, pending?: number, directoryView = false) {
   const sorted = [...places].sort((x,y)=>x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
   const label = (t: AdminTemple) => [t.name,t.jurisdiction,t.temple_id || t.registryCode || t.id].join(' · ');
   const scope = a.jurisdiction ? 'District · '+a.jurisdiction : 'All districts in your assignment';
@@ -64,7 +64,7 @@ export function administration(a: MinistryAssignment, places: AdminTemple[], tas
     (current?' › '+e(current.label):'')+'</nav><div class="admin-summary"><div><h1>'+e(selected.name)+'</h1><p>' +
     e([selected.jurisdiction,selected.temple_id || selected.registryCode,selected.status].filter(Boolean).join(' · '))+'</p></div>'+picker+'</div>' +
     (current?'<a href="'+e(url)+'">← All actions for this temple</a>':'<p>Choose an action below. Use All temples to return to global administration.</p>')+'</section>' +
-    (current?'':'<nav class="ministry-directory admin-tasks" aria-label="Actions for this temple">'+tasks.map(task=>
+    (current || directoryView?'':'<nav class="ministry-directory admin-tasks" aria-label="Actions for this temple">'+tasks.map(task=>
       '<a href="'+e(adminUrl(selected.id,task.id))+'">'+icon(task.icon,20)+'<span>'+e(task.label)+'</span></a>').join('')+'</nav>');
 }
 

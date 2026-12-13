@@ -300,7 +300,24 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       institutions: !!hospitality && has(...institutionalPolicy.permissions.read),
     };
     const record = registry ? await registry.settings(active.institution).catch(() => null) : null;
-    return { active, caps, groups, name: record?.name ?? active.institution, registryCode: record?.registryCode };
+    // Sidebar and suggestions only. Deep links and write checks use the original service permissions.
+    // Case-bound evidence access does not imply access to an unscoped operational register.
+    const identity = await access.workspaceIdentity(session).catch(() => undefined);
+    const operational = (...permissions: string[]) => permissions.some(p => p !== 'audit.read' && has(p));
+    const visible = {
+      ...caps,
+      addItem: caps.addItem && (!registry || (!ticketingRefusal(record) && !!record?.ticketing.kinds.length)),
+      ledger: caps.ledger && has('finance.reconcile', 'adjustment.approve'),
+      valuables: caps.valuables && has('asset.read','asset.custody.record','asset.valuation.record','hundi.count.record','temple.operations.read','finance.reconcile','adjustment.approve'),
+      rituals: caps.rituals && operational(...ritualsPolicy.permissions.read, ...ritualsPolicy.permissions.assigned),
+      institutions: caps.institutions && operational(...institutionalPolicy.permissions.read),
+      heritage: caps.heritage && operational(...heritagePolicy.permissions.read, heritagePolicy.permissions.recipient),
+      estate: caps.estate && operational(...estatePolicy.permissions.read),
+      hospitalityAccounts: caps.hospitalityAccounts && operational(...hospitalityPolicy.permissions.accounts.read),
+      tenders: caps.tenders && (has(...tendersPolicy.permissions.read, tendersPolicy.permissions.evaluate, tendersPolicy.permissions.award) ||
+        (identity?.contracted && !!active.workOrderId && has(tendersPolicy.permissions.contractor))),
+    };
+    return { active, visible, identity, caps, groups, name: record?.name ?? active.institution, registryCode: record?.registryCode };
   }
   async function ministryFor(session: string) {
     const { active } = await access.profile(session);
@@ -388,7 +405,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       const till = day?.tills.find(t => t.cashier.personId === day.personId && t.counter === active.station && t.open);
       if (till?.stale) add('counter', [{ state: 'waiting', title: 'Your till is from ' + till.businessDay + '. Settle it with the ticketing supervisor before taking cash.', href: '/temple/counter/tills' }]);
       else if (till?.status === 'issued') add('counter', [{ state: 'waiting', title: 'Count and accept your opening cash before taking cash payments.', href: '/temple/counter/tills' }]);
-      if (day && !till) add('counter', [{ state: 'next', title: 'For cash payments, ask the ticketing supervisor to issue opening cash for ' + active.station + '.', href: '/temple/counter/tills' }]);
+      else if (till?.status === 'float_disputed') add('counter', [{ state: 'waiting', title: 'Opening cash did not match. Ask the ticketing supervisor to cancel and reissue it. Do not take cash yet.', href: '/temple/counter/tills' }]);
+      else if (till?.status === 'closing') add('counter', [{ state: 'waiting', title: 'Hand over the closing cash. The supervisor must count it independently before the shift is settled.', href: '/temple/counter/tills' }]);
+      if (day && !till) add('counter', [{ state: 'next', title: 'For cash payments, ask ' + (t.identity?.contact ?? 'the ticketing supervisor') + ' to issue opening cash for ' + active.station?.replace(/^syn-counter-0*/, 'Counter ') + '. Count it before accepting cash.', href: '/temple/counter/tills' }]);
       if (board?.reason) add('counter', [{ state: 'later', title: board.reason, href: '/temple/counter#open-slots' }]);
       // Holds this cashier opened and has not yet taken payment for come first (they expire), then the slots open for sale.
       add('counter', (board?.holds ?? []).filter(h => h.createdBy === personId && !h.expired).slice(0, 8).map(h => ({ state: 'waiting' as const,
@@ -401,7 +420,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   async function templeRoleHome(session: string, t: Awaited<ReturnType<typeof templeFor>>) {
     const { active, caps, name } = t;
     const { waiting, personId, cashier } = await templeQueues(session, t);
-    const nav = templeNav(caps);
+    const nav = templeNav(t.visible);
     const readiness = await readinessFor(session, active.institution, [...new Set(nav.map(g => threadModule[g.id]).filter((m): m is string => !!m))]);
     const threads = withReadiness(threadsFromNav(nav, await activity(personId, active.institution, caps.audit ? '/audit' : undefined), waiting), readiness, active.role);
     const eo = active.role === 'executive-officer';
@@ -449,7 +468,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       if (temple) out.set('ticketing', ticketingReadiness(legacyStates[temple.ticketing.state] ?? temple.ticketing.state, staff));
     } catch { /* the page renders without its milestone frame */ }
     if (includeContact && hospitality && [...out.values()].some(r => r.milestones.some(m => m.state !== 'done'))) {
-      const contact = await hospitality.staffing.myReportingContact(session).catch(() => undefined);
+      const contact = await hospitality.staffing.myReportingContact(session).catch(() => undefined) ??
+        (await access.workspaceIdentity(session).catch(() => undefined))?.contact;
       if (contact) for (const r of out.values()) r.contact = contact;
     }
     return out;
@@ -467,7 +487,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     main.options.subtitle = main.options.subtitle?.replace(t.active.institution, t.name);
     const contact = await hospitality?.staffing.myReportingContact(session).catch(() => undefined);
     const help = contact ? 'Contact ' + contact + ' first.' : 'Ask the temple access administrator to check your audit assignment.';
-    return templeShell(t.active, t.caps, t.name, current, main.options.title, main.page(help, orientation(current, t.active)), { workScope: workScope(session, t.active.id), drawer: side?.drawer(help) });
+    return templeShell(t.active, t.visible, t.name, current, main.options.title, main.page(help, orientation(current, t.active)), { workScope: workScope(session, t.active.id), drawer: side?.drawer(help) });
   }
   // The laptop installer supplies this private file only for synthetic Lotus walkthroughs.
   async function lotusFixturePassword() {
@@ -693,7 +713,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const view = { registryCode: t.registryCode, viewToggle: viewToggle(roleView), roleView, workScope: workScope(session, active.id) };
         if (a === 'workload' && !b) {
           if (req.headers['x-work-scope'] !== view.workScope) return respond(res, 409, { error: 'assignment_changed' });
-          const nav = templeNav(caps);
+          const nav = templeNav(t.visible);
           const has = (p: string) => active.permissions.includes(p);
           if (hospitality && (has('registry.module.request') || has('temple.operations.read')))
             nav.push({ id: 'activation', label: 'Module activation', href: '/temple/modules', icon: 'modules' });
@@ -799,11 +819,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         // once open, one line at the top says so (?milestones=1 shows the full list).
         const gated = a ? moduleForPath(path) : null;
         const readiness = gated ? (await readinessFor(session, active.institution, [gated], false)).get(gated) : undefined;
-        const contact = a && hospitality ? await hospitality.staffing.myReportingContact(session).catch(() => undefined) : undefined;
+        const manager = a && hospitality ? await hospitality.staffing.myReportingContact(session).catch(() => undefined) : undefined;
+        const contact = manager ?? t.identity?.contact;
         if (readiness) readiness.contact = contact;
         const page = (panel: Panel, drawerPanel?: Panel, scripts?: string[]) => {
           const help = contact ? 'Contact ' + contact + ' first. Share the task and the message you see.' :
-            'No reporting contact is available for this assignment. Ask the temple access administrator to check your reporting line.';
+            (active.role === 'executive-officer'
+              ? 'For service setup, check the module milestones. For staff access, ask your access administrator to verify the assignment.'
+              : 'Ask your temple access administrator to confirm the supervisor for this assignment. Share the task name and temple.');
           let main = panel.page(help, orientation(current, active)), heading = panel.options.title;
           if (readiness) {
             const home = moduleHome[readiness.module] ?? path;
@@ -812,21 +835,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               main = milestones.page(); heading = milestones.options.title;
             } else main = readinessLine(readiness, readiness.open ? home + '?milestones=1' : home) + main;
           }
-          return html(res, templeShell(active, caps, name, current, heading, main, { registryCode: t.registryCode, workScope: view.workScope, drawer: drawerPanel?.drawer(help), scripts }));
+          return html(res, templeShell(active, t.visible, name, current, heading, main, { registryCode: t.registryCode, workScope: view.workScope, drawer: drawerPanel?.drawer(help), scripts }));
         };
-        if (!a && roleView) return html(res, templeShell(active, caps, name, current, 'My work', await templeRoleHome(session, t), view));
+        if (!a && ['guides','services'].includes(query.get('desk') ?? ''))
+          return html(res, templeShell(active, t.visible, name, current, 'Services', '', view));
+        if (!a && (roleView || query.get('desk') === 'tasks')) return html(res, templeShell(active, t.visible, name, current, 'My work', await templeRoleHome(session, t), view));
         if (!a) {
           const search = query.get('q') ?? '';
           const [ready, live] = await Promise.all([
             readinessFor(session, active.institution, [...new Set(Object.values(cardModules).flat())], !search.trim()),
             search.trim() || !(caps.counter || caps.exceptions || caps.refunds || caps.reprints) ? null : quietly(() => templeQueues(session, t)),
           ]);
-          const focus = search.trim() ? undefined : recommend(templeNav(caps), live?.waiting ?? new Map(), ready, active.role, active.permissions, cardModules);
+          const focus = search.trim() ? undefined : recommend(templeNav(t.visible), live?.waiting ?? new Map(), ready, active.role, active.permissions, cardModules);
           const status = Object.fromEntries(Object.entries(cardModules).map(([card, modules]) => {
             const known = modules.map(m => ready.get(m)).filter(r => !!r);
             return [card, { open: known.filter(r => r.open).length, total: known.length }];
           }));
-          return html(res, templeShell(active, caps, name, current, 'Overview', templeOverview(active, caps, name, search, status, ready, focus), view));
+          return html(res, templeShell(active, t.visible, name, current, 'Overview', templeOverview(active, t.visible, name, search, status, ready, focus, t.identity?.name), view));
         }
         // E-ticketing pages: the services authorize first (403 without the permission), then the page needs the tariff area (404), as before.
         if (a === 'catalogue' && !e) {
@@ -928,7 +953,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const guidanceFor = (state: string) => moduleGuidance(state, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint);
           const has = (...p: string[]) => p.some(x => active.permissions.includes(x));
           const links = `<nav aria-label="Donation tools" data-fund-links>${[caps.reconcile ? '<a href="/temple/donations/reconcile">Reconciliation</a>' : '', caps.corrections ? '<a href="/temple/donations/corrections">Corrections</a>' : '',
-            caps.certificates ? '<a href="/temple/donations/certificates">Certificates (sample)</a>' : '', caps.ledger ? '<a href="/temple/donations/ledger">Journal</a>' : ''].filter(Boolean).join('')}</nav>`;
+            caps.certificates ? '<a href="/temple/donations/certificates">Certificates (sample)</a>' : '', t.visible.ledger ? '<a href="/temple/donations/ledger">Journal</a>' : ''].filter(Boolean).join('')}</nav>`;
           if ((!b || b === 'new' || b === 'receipts') && caps.donations) {
             if (!b || (b === 'new' && !c)) {
               const view = await f.counterView(session, query.get('day'));
@@ -1078,7 +1103,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'sanitation' && caps.sanitation && !d) {
-          const routed = await sanitationTemplePage(hospitality.sanitation, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, hospitality);
+          // Finance and stores can perform specific work without access to the cleaning board.
+          const sp = sanitationPolicy.permissions;
+          const holds = (p: string) => active.permissions.includes(p);
+          const destination = b || ([...sp.read, ...sp.assigned].some(holds) ? undefined :
+            [sp.stockReceive, sp.stockIssue].some(holds) ? 'stock' : 'contracts');
+          const routed = await sanitationTemplePage(hospitality.sanitation, session, name, [destination, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, hospitality);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer, routed.scripts);
         }
@@ -1194,6 +1224,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const roleView = viewRoles(req.headers.cookie).has(active.role);
         // The Classic / Role view switch is on the home page only; module pages are the same in both views.
         const view = { viewToggle: viewToggle(roleView), roleView, workScope: workScope(session, active.id) };
+        // Statewide readers must choose a real district before opening a district rule book.
+        if (b === 'rules' && !c && !active.jurisdiction && !query.get('jurisdiction') && registry &&
+            nav.some(g => g.links?.some(l => l.href === path))) {
+          const districts = (await registry.overview(session)).jurisdictions;
+          const links = districts.map(key => '<a href="' + escapeHtml(path + '?jurisdiction=' + encodeURIComponent(key)) + '">' + escapeHtml(key) + '</a>').join('');
+          return html(res, ministryShell(active, nav, current, 'Choose a district',
+            '<section class="ministry-scope"><h1>Choose a district</h1><p>Rules apply to one district. Choose the district whose rules you want to review.</p>' +
+            (links ? '<nav class="ministry-directory">' + links + '</nav>' : '<p>No districts are available. Ask the Ministry registry team to check district setup.</p>') + '</section>', view));
+        }
         const ministryBoard = (groups: typeof nav) => {
           const board = workload(groups, new Map());
           const { read } = board;
@@ -1267,11 +1306,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const task = tasks.find(t=>t.id===query.get('task'));
           if (query.getAll('manage').length>1 || query.getAll('task').length>1 ||
               (query.has('manage') && !selected) || (query.has('task') && (!task || !selected))) return notFound();
-          const bar = tasks.length ? administration(active,temples,tasks,selected,task,scope?.pending.length) : '';
+          const directoryView = !task && ['guides','services'].includes(query.get('desk') ?? '');
+          const bar = tasks.length ? administration(active,temples,tasks,selected,task,scope?.pending.length,directoryView) : '';
+          if (directoryView && !selected) return html(res, ministryShell(active,nav,current,'Services','',view));
           if (selected) {
             const id = selected.id;
             const show = (content?: Panel | null, extra = '') => content || !task
-              ? html(res,ministryShell(active,templeNavigation(id,tasks,nav),adminUrl(id, task?.id),task?.label ?? selected.name,bar + (content?.page(help) ?? '') + extra,{workScope:view.workScope}))
+              ? html(res,ministryShell(active,templeNavigation(id,tasks,nav),directoryView ? current : adminUrl(id, task?.id),task?.label ?? selected.name,bar + (content?.page(help) ?? '') + extra,{workScope:view.workScope}))
               : notFound();
             if (!task) return show();
             if (task.id==='registry' && registry && scope) {
@@ -1318,7 +1359,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               default: return notFound();
             }
           }
-          if (roleView) return html(res, ministryShell(active, nav, current, 'My work', bar + await ministryRoleHome(session, m), view));
+          if (roleView || query.get('desk') === 'tasks') return html(res, ministryShell(active, nav, current, 'My work', bar + await ministryRoleHome(session, m), view));
           const search = query.get('q') ?? '';
           const focus = search.trim() ? undefined : recommend(nav, await ministryQueues(m), new Map(), active.role, [], {});
           return html(res, ministryShell(active, nav, current, 'Overview', bar + ministryOverview(active, caps.districts, nav, search, focus), view));

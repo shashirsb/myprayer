@@ -1,0 +1,84 @@
+// Read-only navigation checks against a disposable in-memory Karnataka application.
+// Run from server with node dev/audit-workspace.mjs. No Docker or database is needed.
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { karnatakaData } from './karnataka-data.ts';
+import { topics } from '../assets/staff/guides.js';
+import { demoRefusals } from './guard.ts';
+
+const blocked = demoRefusals({...process.env, MYPRAYER_DEMO_MODE:'local', MYPRAYER_ENVIRONMENT:'development'});
+if (blocked.length) throw Error(blocked.join(', '));
+const port = 19394;
+const origin = 'http://localhost:' + port;
+const password = randomBytes(24).toString('hex');
+const { users, server } = await karnatakaData(new Date(), undefined, {origin,password});
+server.listen(port,'127.0.0.1');
+await once(server,'listening');
+const roles = new Set(), groups = new Set(), failures = [];
+let assignments = 0, links = 0, actions = 0;
+const hrefs = html => [...new Set([...html.matchAll(/href="(\/[^"]+)"/g)]
+  .map(m => m[1].replaceAll('&amp;', '&')).filter(s => !s.includes('signout')))];
+try {
+  for (const user of users) {
+    let cookie = '';
+    async function request(path, body) {
+      assert.equal(new URL(path,origin).origin,origin);
+      const res = await fetch(origin+path, {method:body?'POST':'GET',redirect:'manual',
+        headers:{origin,cookie,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
+      const session = res.headers.getSetCookie().find(c => c.startsWith('__Host-myp_session='));
+      if (session) cookie = session.split(';')[0];
+      const text = await res.text();
+      if (body) assert.ok(res.ok,path+' '+res.status);
+      return {code:res.status,text};
+    }
+    await request('/v1/dev/sign-in',{login:user.staffLogin,password});
+    for (const a of user.assignments) {
+      await request('/v1/assignment',{assignment:a.id});
+      assignments++;
+      roles.add(a.role);
+      const root = a.institution === 'syn-state' ? '/ministry' : '/temple';
+      const get = async path => {
+        const {code,text} = await request(path);
+        if (code !== 200) failures.push([a.id,path,code]);
+        return text;
+      };
+      const home = await get(root);
+      const sidebar = home.match(/<nav class="sidebar".*?<\/nav>/s)?.[0];
+      assert.ok(sidebar,a.id);
+      const routes = hrefs(sidebar).filter(s => s !== root);
+      for (const desk of ['tasks','services','guides']) assert.ok(routes.includes(root+'?desk='+desk),a.id+' '+desk);
+      for (const path of routes) {
+        const html = await get(path);
+        links++;
+        if (path.endsWith('?desk=guides')) {
+          for (const [,id] of sidebar.matchAll(/data-nav-group="([^"]+)"/g)) {
+            groups.add(id);
+            if (!topics[id] || !html.includes('data-open-guide="'+id+'"')) failures.push([a.id,id,'guide missing']);
+          }
+        }
+        if (path.endsWith('?desk=services')) {
+          const main = html.match(/<main .*?<\/main>/s)?.[0] ?? '';
+          for (const url of hrefs(main)) if (!routes.includes(url)) failures.push([a.id,url,'extra service']);
+        }
+      }
+      if (root === '/ministry') {
+        for (const [,id] of home.matchAll(/<option value="(syn-temple-[ab])"/g)) {
+          const hub = '/ministry?manage='+id;
+          const html = await get(hub);
+          const scoped = hrefs(html).filter(s=>s.startsWith(hub+'&'));
+          for (const path of scoped) {
+            const page = await get(path);
+            if (!page.includes('aria-label="Temple administration"')) failures.push([a.id,path,'missing temple context']);
+            actions++;
+          }
+        }
+      }
+    }
+    await request('/v1/sign-out',{});
+  }
+  console.log({accounts:users.length,assignments,roles:roles.size,groups:groups.size,links,actions,failures:failures.length});
+  assert.deepEqual(failures,[]);
+} finally {
+  server.close();
+}

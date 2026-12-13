@@ -12,7 +12,7 @@ const tasks: Record<string, string> = {
   '/ministry/oversight': 'inspect red flag visit',
   '/temple/catalogue': 'set up darshan seva offerings prices rates slots tariffs',
   '/temple/counter': 'find booking hold reference receipt ticket',
-  '/temple/counter/tills': 'open close cash till opening float balance',
+  '/temple/counter/tills': 'open close cash till opening float balance change money handover hand over start finish shift drawer supervisor collect accept payments',
   '/temple/reprints': 'review reprint requests duplicate tickets',
   '/temple/gate': 'scan admit verify tickets QR',
   '/temple/refunds': 'refund payment cancellation',
@@ -20,15 +20,15 @@ const tasks: Record<string, string> = {
   '/temple/donations': 'record donation collect money receipt',
   '/temple/donations/reconcile': 'match deposits bank receipts',
   '/temple/hundi': 'count cash box seal witness remit',
-  '/temple/accommodation': 'book a room find guest check in check out arrivals departures',
-  '/temple/accommodation/housekeeping': 'clean inspect room ready',
-  '/temple/stores': 'buy purchase request order receive goods ingredients stock delivery issue supplier',
+  '/temple/accommodation': 'book a room find guest check in check out checkin checkout arrivals departures front desk key stay reservation',
+  '/temple/accommodation/housekeeping': 'clean inspect room ready housekeeping dirty release',
+  '/temple/stores': 'buy purchase request order receive goods ingredients stock delivery issue supplier replenish vendor inventory',
   '/temple/kitchen': 'cook prepare meals ingredients batches stock',
   '/temple/prasada': 'serve food meals coupons',
   '/temple/assets': 'report fault repair equipment',
   '/temple/rituals': 'schedule priest seva festival',
   '/temple/governance': 'committee resolutions court orders audit objections',
-  '/temple/users': 'users roles people team staff directory permissions username account assignment',
+  '/temple/users': 'users roles people team staff directory permissions username account assignment supervisor who help',
   '/temple/staffing': 'staff shifts attendance payroll workers budget',
   '/temple/institutions': 'hall marriage goshala education',
   '/temple/oversight': 'inspection visits red flag remediation',
@@ -38,7 +38,7 @@ const tasks: Record<string, string> = {
   '/temple/amenities': 'pilgrim services deposits claim tokens',
   '/temple/sanitation': 'cleaning inspection rounds',
   '/temple/estate': 'rent lease property land',
-  '/temple/grievances': 'complaint case follow up',
+  '/temple/grievances': 'complaint case follow up report issue grievance',
   '/temple/devotee': 'devotee services',
   '/temple/hospitality-accounts': 'rooms payments refunds deposits',
   '/temple/devices': 'assign printer counter scanner',
@@ -87,11 +87,19 @@ const tasks: Record<string, string> = {
   '/audit': 'trace history evidence receipt',
 };
 export function taskWords(href: string, issue = false) {
-  return href === '/temple/counter' && issue ? 'sell tickets print tickets take payment reserve places ' + tasks[href] : tasks[href] ?? '';
+  if (href.includes('desk=guides')) return 'help instructions learn steps tutorial walkthrough';
+  if (href.includes('desk=tasks')) return 'my tasks pending progress waiting work history responsibilities';
+  if (href.includes('desk=services')) return 'services modules directory';
+  if (href.startsWith('/ministry?manage=')) {
+    const key = new URLSearchParams(href.split('?')[1]).get('task');
+    if (key) return tasks['/ministry/'+key] ?? key;
+  }
+  return href === '/temple/counter' && issue ? 'sell tickets issue print tickets take payment reserve places resume sale collect payment ' + tasks[href] : tasks[href] ?? '';
 }
 export function matchesTask(query: string, ...fields: string[]) {
   const text = fields.join(' ').toLowerCase().replaceAll('-', ' ');
-  return query.toLowerCase().trim().split(/[\s-]+/).every(word => text.includes(word));
+  const words = query.toLowerCase().trim().split(/[\s-]+/);
+  return words.every(word => text.includes(word) || ['i','my','how','do','the','a','to','can','for','where','is'].includes(word));
 }
 
 // The caller chooses the current step from live server state. Never imply completion from a click.

@@ -1,3 +1,4 @@
+import { directory, workspaceRoute } from './workspace.ts';
 import { taskWords } from './workflow.ts';
 // Shared page shell for every signed-in page (docs/design/LAYOUT.md §3): top bar, role-aware sidebar with expandable groups, page frame,
 // footer, editorial hero, illustrated cards / work tiles, and the art registry. One stylesheet family (/staff/tokens.css, /staff/app.css).
@@ -24,6 +25,7 @@ const paths: Record<string, string> = {
   registry: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6',
   districts: 'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11zM12 8v4',
   catalogue: 'M12 3c1.5 2 2 3.3 2 4.5a2 2 0 0 1-4 0C10 6.3 10.5 5 12 3zM6 14h12l-2 6H8zM12 10v4',
+  help: 'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M9 9C9 5 16 5 15 9Q15 10 12 12V14M12 17H12.1',
   identity: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 20a8 6 0 0 1 16 0',
   modules: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   menu: 'M4 6h16M4 12h16M4 18h16', close: 'M6 6l12 12M18 6 6 18', signout: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10',
@@ -61,7 +63,10 @@ export const icon = (name: string, size = 20) => `<svg class="icon" width="${siz
 export type NavLink = { label: string; href: string; match?: string[] };
 export type NavGroup = { id: string; label: string; icon: string; href?: string; links?: NavLink[]; match?: string[]; exact?: boolean };
 const matches = (current: string, prefixes: string[]) => prefixes.some(p => current === p || current.startsWith(p + '/') || current.startsWith(p + '?'));
-function sidebar(groups: NavGroup[], current: string, footer: NavGroup) {
+function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context: ShellContext) {
+  const route = workspaceRoute(current, context.workspace);
+  const shortcuts = route.pages.map(p=>'<li class="nav-single"><a href="'+escapeHtml(p.href)+'"'+(p.active?' aria-current="page"':'')+'>'+icon(p.icon)+'<span>'+p.label+'</span></a></li>').join('');
+  const menu = groups.filter(g => g.id !== 'overview' || route.selected);
   // A link is current on its own path, or under its match prefixes (its own path's prefix when it lists none).
   const linkHere = (l: NavLink) => l.href.startsWith('/ministry?manage=') ? current === l.href : current.split('?')[0] === l.href.split('?')[0] || matches(current, l.match ?? [l.href.split('?')[0]]);
   const linkHtml = (l: NavLink) => `<li><a href="${escapeHtml(l.href)}"${linkHere(l) ? ' aria-current="page"' : ''}>${escapeHtml(l.label)}</a></li>`;
@@ -80,7 +85,8 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup) {
   return `<nav class="sidebar" id="sidebar" aria-label="Workspace">
     <div class="mobile-menu-head"><div><strong>Workspace</strong><button type="button" data-nav-close aria-label="Close menu">${icon('close')}</button></div>
     <label>${icon('search', 16)}<input type="search" autocomplete="off" data-nav-filter aria-label="Find a destination" placeholder="Find a destination" enterkeyhint="go"></label>
-    <span role="status" data-nav-status></span></div><ul class="nav-list">${groups.map(group).join('')}</ul>` +
+    <span role="status" data-nav-status></span></div><ul class="nav-list desk-nav">${shortcuts}</ul>
+    <details class="desk-all"${current.split('?')[0] !== '/'+context.workspace || route.selected ? ' open' : ''}><summary>All destinations</summary><ul class="nav-list">${menu.map(group).join('')}</ul></details>` +
     `<ul class="nav-list nav-footer">${group(footer)}</ul></nav>`;
 }
 
@@ -146,7 +152,7 @@ function crumbsFor(nav: NavGroup[], current: string, context: ShellContext, titl
   const home = '/' + context.workspace;
   const trail: Crumb[] = [{ label: context.workspaceLabel, href: home }];
   const path = current.split('?')[0];
-  const here = (href: string, match?: string[]) => path === href.split('?')[0] || matches(current, match ?? [href.split('?')[0]]);
+  const here = (href: string, match?: string[]) => href.startsWith('/ministry?manage=') ? current === href : path === href.split('?')[0] || matches(current, match ?? [href.split('?')[0]]);
   const scored: { group: NavGroup; link?: NavLink; len: number }[] = [];
   for (const g of nav) {
     if (g.id === 'overview') continue;
@@ -171,11 +177,13 @@ const crumbHtml = (trail: Crumb[]) => `<nav class="crumbs" aria-label="Breadcrum
 }).join('')}</ol></nav>`;
 
 // ---- Command palette data: every destination this assignment can open (the same permission-gated nav), as inert JSON.
-function commands(nav: NavGroup[], footer: NavGroup, context: ShellContext) {
+function commands(nav: NavGroup[], footer: NavGroup, context: ShellContext, current: string) {
   const list: { label: string; href: string; group: string; icon: string }[] = [];
+  for (const page of workspaceRoute(current, context.workspace).pages)
+    list.push({label:page.label,href:page.href,icon:page.icon,group:'Workspace'});
   for (const g of [...nav, footer]) {
     if (g.links) for (const l of g.links) list.push({ label: l.label, href: l.href, group: g.label, icon: g.icon });
-    else if (g.href) list.push({ label: g.id === 'overview' ? context.workspaceLabel + ' overview' : g.label, href: g.href, group: 'Go to', icon: g.icon });
+    else if (g.href && !list.some(l => l.href === g.href)) list.push({ label: g.label, href: g.href, group: 'Go to', icon: g.icon });
   }
   return JSON.stringify(list.map(r => ({ ...r, keywords: taskWords(r.href, context.issueTickets) }))).replaceAll('<', '\\u003c');
 }
@@ -186,23 +194,27 @@ export function shell(options: { registryCode?: string; title: string; context: 
   const home = '/' + context.workspace;
   const footer = identityGroup(context.workspace, staff);
   const scene = sceneFor(current);
+  const route = workspaceRoute(current, context.workspace);
+  const listing = directory(current, context, [...nav, footer], sceneFor);
+  const deskTitle = route.pages.find(p=>p.active && p.id)?.label;
+  const content = listing ? (route.selected ? main : '') + listing : main;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${context.workspace === 'temple' && options.registryCode ? '<meta name="temple-registry-code" content="' + escapeHtml(options.registryCode) + '">' : ''}
 ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
-<title>${escapeHtml(title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
+<title>${escapeHtml(deskTitle ?? title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
 <link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
 <body class="app" data-workspace="${context.workspace}"${roleView ? ' data-view="role"' : ''}${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
 <a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a><span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
-${crumbHtml(crumbsFor(nav, current, context, title))}
-<button type="button" class="search-trigger" data-palette-open aria-label="Search or jump to…" aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search or jump to…</span><kbd data-mod-key>Ctrl K</kbd></button>
+${crumbHtml(deskTitle ? [{label:context.workspaceLabel, href:route.home},{label:deskTitle}] : crumbsFor(nav, current, context, title))}
+<button type="button" class="search-trigger" data-palette-open aria-label="Search or jump to…" aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search tasks and help</span><kbd data-mod-key>Ctrl K</kbd></button>
 <p class="topbar-context"><span class="topbar-place">${escapeHtml(context.place)}</span><span class="topbar-role">${escapeHtml(context.role)}</span></p>${viewToggle}
 <nav class="topbar-account" aria-label="Account">${main.includes('id="pending-tariff"') ? `<a class="pending-link" href="#pending-tariff" aria-label="Jump to pending tariff" title="Pending tariff">${icon('bell', 15)}</a>` : ''}<a href="/staff/sign-in?manage">${icon('identity', 16)}My assignment</a><a href="/staff/sign-in?signout">Sign out</a></nav></header>
-<div class="frame">${sidebar(nav, current, footer)}<div class="scrim" data-scrim hidden></div>
-<main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${illustrate(main, scene)}</main></div>
+<div class="frame">${sidebar(nav, current, footer, context)}<div class="scrim" data-scrim hidden></div>
+<main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${illustrate(content, scene)}</main></div>
 <footer class="footer"><p>MyPrayer · Karnataka HRI&amp;CE · local synthetic build</p><p class="footer-keys"><kbd data-mod-key>Ctrl K</kbd> search · <kbd>?</kbd> shortcuts</p></footer>
 <div class="toasts" data-toasts role="status" aria-live="polite"></div>
-<script type="application/json" id="app-commands">${commands(nav, footer, context)}</script>
+<script type="application/json" id="app-commands">${commands(nav, footer, context, current)}</script>
 ${drawer ?? ''}</body></html>`;
 }
 

@@ -173,8 +173,9 @@ function openGuide(trigger) {
     cards.replaceChildren();
     function show(i,move=false) {
       const s=steps[i];
-      const crumbs=select.value===mainGuide ? s.trail : templeProcess ? ['Temple workflow',select.value] : [...new Set([label,...s.trail])];
+      const crumbs=select.value===mainGuide ? [...s.trail] : templeProcess ? ['Temple workflow',select.value] : [...new Set([label,...s.trail])];
       trail.replaceChildren(node('strong','Where to find it'));
+      if (!templeProcess && crumbs[0] !== 'Services') crumbs.unshift('Services');
       crumbs.forEach((part,j)=>{
         if(j)trail.append(node('span','›'));
         trail.append(node('b',part));
@@ -243,7 +244,8 @@ function openGuide(trigger) {
   render();
 }
 if(typeof document!=='undefined') document.addEventListener('click',event=>{
-  const trigger=event.target.closest?.('#sidebar [data-how]');
+  const shortcut=event.target.closest?.('[data-open-guide]');
+  const trigger=shortcut ? document.querySelector('#sidebar [data-how="'+CSS.escape(shortcut.dataset.openGuide)+'"]') : event.target.closest?.('#sidebar [data-how]');
   if(!trigger)return;
   event.preventDefault();
   event.stopPropagation();

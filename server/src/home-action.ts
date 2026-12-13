@@ -4,12 +4,13 @@ import type { Readiness } from './module-milestones.ts';
 import type { Step } from './role-view.ts';
 import type { NavGroup } from './layout.ts';
 
-export type HomeAction = { label: string; detail: string; href: string; action: string };
+export type HomeAction = { label: string; detail: string; href: string; action: string; alternative?: {href:string; label:string} };
 
 export function homeAction(item?: HomeAction) {
   if (!item) return '';
   return '<div class="home-action"' + (item.label === 'Start here' ? ' data-default-action' : '') + ' data-home-action><strong>' + e(item.label) + '</strong>' +
-    '<p>' + e(item.detail) + '</p><a class="button" href="' + e(item.href) + '">' + e(item.action) + '</a></div>';
+    '<p>' + e(item.detail) + '</p><a class="button" href="' + e(item.href) + '">' + e(item.action) + '</a>' +
+    (item.alternative ? '<a class="desk-alternate" href="'+e(item.alternative.href)+'">'+e(item.alternative.label)+'</a>' : '') + '</div>';
 }
 
 // Only use queues returned by the signed-in services and destinations in the active navigation.
@@ -35,7 +36,9 @@ export function recommend(nav: NavGroup[], queues: Map<string, Step[]>, ready: M
     const till = counter.find(s => s.href === '/temple/counter/tills');
     const slot = counter.find(s => s.href === '/temple/counter');
     const empty = counter.find(s => s.href === '/temple/counter#open-slots');
-    if (till?.href && canOpen(till.href) && (till.state === 'waiting' || !slot)) return { label: 'Cash till', detail: [till.title, slot?.title, slot?.detail, empty?.title].filter(Boolean).join(' · '), href: till.href, action: 'Check my till' };
+    if (till?.href && canOpen(till.href)) return { label: till.state === 'next' ? 'Opening cash needed' : 'Cash till', detail: [till.title, slot?.title.replace(/^Sell /,'Next slot · '), slot?.detail, empty?.title].filter(Boolean).join(' · '),
+      href: till.href, action: 'Check my till',
+      alternative: slot && till.state === 'next' ? {href: '/temple/counter', label:'Sell tickets by UPI or card'} : undefined };
     if (!slot && empty?.href) return { label: 'No places available', detail: empty.title, href: empty.href, action: 'Check slots' };
     return slot ? { label: 'Next available slot', detail: [slot.title, slot.detail, till?.title].filter(Boolean).join(' · '), href: '/temple/counter', action: 'Sell tickets' }
       : { label: 'Your counter', detail: 'Check upcoming slots and existing bookings before starting a sale.', href: '/temple/counter', action: 'Check availability' };

@@ -156,6 +156,8 @@ installRail();
 function filterMenu(pane, value) {
   const words = value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   let count = 0;
+  const all = pane.querySelector('.desk-all');
+  if (all && words.length) all.open = true;
   for (const list of pane.querySelectorAll('.nav-list')) {
     let matches = 0;
     for (const row of list.children) {
@@ -2019,3 +2021,17 @@ document.addEventListener('myp:main-updated', syncPayments);
 document.addEventListener('myp:record-open', syncPayments);
 document.addEventListener('reset', event => queueMicrotask(() => syncCash(event.target)));
 syncPayments();
+
+// Hand the text to the cashier. Copying a request never sends it or changes a till.
+document.addEventListener('click', async event => {
+  const button = event.target.closest?.('[data-copy-request]');
+  if (!button) return;
+  const request = button.closest('.desk-request');
+  const status = request.querySelector('[role=status]');
+  try {
+    await navigator.clipboard.writeText(request.querySelector('blockquote').textContent);
+    status.textContent = 'Copied. Send the message to your ticketing supervisor, then refresh this page after they issue the cash.';
+  } catch {
+    status.textContent = 'Select and copy the message above, then share it with your ticketing supervisor.';
+  }
+});

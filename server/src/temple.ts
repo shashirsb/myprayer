@@ -171,12 +171,14 @@ function overviewCard(card: Card, status?: CardStatus) {
   return `<a class="overview-module" href="${escapeHtml(card.href)}" data-card="${card.id}">${artwork}${cardStatus(status)}<strong>${escapeHtml(card.title)}</strong><span class="module-description">${escapeHtml(card.description)}</span></a>`;
 }
 
-export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}, readiness = new Map<string, Readiness>(), focus?: HomeAction) {
+export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}, readiness = new Map<string, Readiness>(), focus?: HomeAction, person?: string) {
   const cards: Card[] = [];
   const steps: [string, string, string][] = [];
   if (caps.catalogue) {
     cards.push({ id: 'eticketing', href: '/temple/catalogue', title: 'E-ticketing', description: 'Darshan and seva catalogue, tariffs, slots and module setup.', art: art.eticketing, icon: 'ticketing' });
-    steps.push(['/temple/catalogue', 'Continue e-ticketing setup', 'See which step is next: module approval, tariffs, Ministry review or slots.']);
+    steps.push(readiness.get('ticketing')?.open
+      ? ['/temple/catalogue', 'Review offerings and slots', 'Check the current price and available times for each darshan or seva.']
+      : ['/temple/catalogue', 'Continue e-ticketing setup', 'See which step is next: module approval, tariffs, Ministry review or slots.']);
   }
   const issue = active.permissions.includes('ticket.issue');
   if (caps.counter || caps.reprints || caps.tills) {
@@ -290,7 +292,7 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     steps.push(['/audit', 'Review audit evidence', 'Filter events, open one, or trace a receipt.']);
   }
   steps.push(['/temple/access', 'Your access', 'Every permission of this assignment and its conditions.']);
-  const scope = scopeLine(active);
+  const scope = scopeLine({ ...active, jurisdiction: active.jurisdiction?.startsWith('syn-dist-') ? undefined : active.jurisdiction, station: active.station?.replace(/^syn-counter-0*/, 'Counter ') });
   const needle = search.trim().toLowerCase();
   const matches = steps.filter(([url, label, detail]) => matchesTask(needle, label, detail, taskWords(url, issue)));
   const visible = cards.filter(card => matchesTask(needle, card.title, taskWords(card.href, issue)) ||
@@ -319,18 +321,37 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     const key = url === '/temple/catalogue' ? 'ticketing' : moduleForPath(url);
     return !key || readiness.get(key)?.open !== false;
   });
-  const [href, action, detail] = available[0];
+  const [href, action, detail] = available[0] ?? ['/temple/access','Check my assignment','Check your active role and what it can open.'];
   const primary = needle ? undefined : focus ?? { label: 'Start here', href, action, detail };
   const links = (needle ? matches : available.filter(([url]) => url !== primary?.href)).map(([url, label, detail]) =>
     `<a href="${escapeHtml(url)}">${escapeHtml(label)}${needle ? '<small>' + escapeHtml(detail) + '</small>' : ''}</a>`);
   const searchForm = `<form action="/temple" role="search"><input type="search" name="q" aria-label="Find a task or module" placeholder="Find a task or module" value="${escapeHtml(search)}"><button type="submit">Search</button></form>`;
-  return `<div class="overview temple-overview">${hero({ eyebrow: displayName, title: 'Temple workspace', image: art.templeHero, id: 'page-title',
-    afterLines: homeAction(primary), lines: [escapeHtml(title(active.role)), ...(scope ? [scope] : [])] })}` +
+  const service = templeNav(caps).find(g => g.id !== 'overview' && [g.href, ...(g.links ?? []).map(l => l.href)]
+    .some(url => url && (primary?.href === url || primary?.href.startsWith(url + '/'))));
+  const guide = service ? '<button type="button" class="desk-guide" data-open-guide="'+escapeHtml(service.id)+'">How it works</button>' : '';
+  const name = person?.trim().split(/\s+/)[0];
+  const intro = '<div class="desk-intro"><p class="eyebrow">' + escapeHtml(new Date().toLocaleDateString('en-IN', {timeZone:'Asia/Kolkata',weekday:'long',day:'numeric',month:'long'})) +
+    '</p><strong>'+escapeHtml(name ? 'Welcome, '+name : 'Today')+'</strong></div>';
+  const image = issue && caps.tills ? art.counter : active.role === 'executive-officer' ? 'scene-staffing' : active.role === 'accommodation-worker' ? 'scene-accommodation' : art.templeHero;
+  return `<div class="overview temple-overview">${needle ? '' : intro}${hero({ eyebrow: displayName, title: 'Temple workspace', image, id: 'page-title',
+    afterLines: homeAction(primary) + guide, lines: [escapeHtml(title(active.role)), ...(scope ? [scope] : [])] })}` +
     (!needle && todo.length ? '<nav class="overview-actions" aria-label="Your setup tasks"><details><summary>Your setup tasks (' +
       todo.length + ')</summary><div>' + todo.join('') + '</div></details></nav>' : '') +
-    (links.length ? `<nav class="overview-actions" aria-label="Next steps"><strong>${needle ? 'Matching tasks' : 'Quick actions'}</strong>${links.slice(0, 3).join('')}` +
+    (!needle && issue && caps.tills && caps.counter && readiness.get('ticketing')?.open !== false ? shiftPlan(primary) : '') +
+    (links.length ? `<nav class="overview-actions"  aria-label="Next steps"><strong>${needle ? 'Matching tasks' : 'Quick actions'}</strong>${links.slice(0, 3).join('')}` +
     (links.length > 3 ? `<details><summary>More actions</summary><div>${links.slice(3).join('')}</div></details>` : '') + '</nav>' : '') +
     section(`Modules (${visible.length})`, groups || (cards.length ? `<p>${links.length ? 'Use a matching task above.' : 'Try a shorter task or check your assignment.'} <a href="/temple">Clear search</a></p>` : '<p>No operational modules are available for this assignment. <a href="/temple/access">Your access</a></p>'), {actions: searchForm}) + '</div>';
+}
+
+function shiftPlan(action?: HomeAction) {
+  const steps = [
+    ['Cash till', 'Ask the ticketing supervisor for starting cash. Count it before taking cash payments.', '/temple/counter/tills'],
+    ['Sell tickets', 'Choose a slot, hold the places and check payment before printing. Resume an existing sale first.', '/temple/counter'],
+    ['Finish your shift', 'Count all the cash, close the till and hand it to the supervisor for a separate count.', '/temple/counter/tills'],
+  ];
+  if (action?.href.startsWith('/temple/counter/holds/')) steps[1] = ['Resume sale', 'Check the payment status before collecting any money.', action.href];
+  return '<section class="desk-steps"><h2>Your shift</h2>' + steps.map(([label, detail, href], index) =>
+    '<a href="'+escapeHtml(href)+'"><span>'+ (index + 1) +'</span><div><b>'+label+'</b><small>'+detail+'</small></div><span aria-hidden="true">→</span></a>').join('') + '</section>';
 }
 
 // Identity & Access → Your access: every permission area of this assignment (built modules and areas without screens yet).

@@ -106,7 +106,9 @@ function items(routes = assignedRoutes(), recent = recentRoutes(routes)) {
 // Match a phrase first, then words in any order across the label and its module.
 function searchHit(item, query) {
   const text = item.label + (item.kind === 'go' && item.meta !== 'Go to' ? ' ' + item.meta : '');
-  const words = query.toLowerCase().trim().split(/\s+/);
+  const raw = query.toLowerCase().trim().split(/[\s-]+/);
+  const meaningful = raw.filter(w=>!['i','my','how','do','the','a','to','can','for','where','is'].includes(w));
+  const words = meaningful.length ? meaningful : raw;
   const phrase = words.join(' ');
   const hay = text.toLowerCase();
   if (!phrase || hay.includes(phrase)) {
