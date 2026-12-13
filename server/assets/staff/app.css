@@ -1362,3 +1362,39 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
   .work-item{display:grid;grid-template-columns:36px 1fr auto;gap:4px 8px}
   .work-item span:last-child{grid-column:2/-1}
 }
+
+/* Keep catalogue sorting and filtering, with a separate action panel per module. */
+.app .table-wrap:has(> [data-module-catalogue]){container-type:inline-size;border:0;background:transparent;box-shadow:none}
+.app table[data-module-catalogue],.app [data-module-catalogue] :is(thead,tbody){display:block;min-width:0}
+.app [data-module-catalogue] thead tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:8px 12px}
+.app [data-module-catalogue] thead tr::before{content:"Sort by";font-size:var(--t-xs);color:var(--ink-2)}
+.app .table-wrap [data-module-catalogue] th{position:static;padding:4px 0;background:none;border:0}
+.app [data-module-catalogue] tbody tr:not([hidden]){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(16rem,32%);
+  grid-template-areas:"title state action" "deps setup action" "rules future action" "impact impact action";
+  margin:0 0 14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden
+}
+.app .table-wrap [data-module-catalogue] tbody td{min-width:0;padding:10px 18px;border:0;overflow-wrap:anywhere}
+.app [data-module-catalogue] td:first-child{grid-area:title;align-self:center}
+.app [data-module-catalogue] td:first-child strong{font-size:var(--t-h3)}
+.app [data-module-catalogue] td small{font-size:var(--t-sm);color:var(--ink-2)}
+.app [data-module-catalogue] td:nth-child(2){grid-area:state;text-align:right;align-self:center}
+.app [data-module-catalogue] td:nth-child(3){grid-area:deps}
+.app [data-module-catalogue] td:nth-child(4){grid-area:setup}
+.app [data-module-catalogue] td:nth-child(5){grid-area:rules}
+.app [data-module-catalogue] td:nth-child(6){grid-area:future}
+.app [data-module-catalogue] td:nth-child(7){grid-area:impact}
+.app [data-module-catalogue] .module-field-label::before{content:attr(data-label);display:block;color:var(--ink-2);font-size:var(--t-xs);font-weight:600;margin-bottom:4px}
+.app .table-wrap [data-module-catalogue] tbody td:last-child{grid-area:action;border-left:1px solid var(--line);padding:18px;background:var(--stone)}
+.app [data-module-catalogue] td:last-child:empty{display:none}
+.app [data-module-catalogue] tbody tr:has(td:last-child:empty){grid-template-columns:repeat(2,minmax(0,1fr)) 0}
+.app [data-module-catalogue] td form[data-drawer-form]{margin:0;gap:12px;grid-template-columns:minmax(0,1fr)}
+.app [data-module-catalogue] td form :is(label,textarea,select,button[type=submit]){min-width:0;width:100%;max-width:none}
+.app [data-module-catalogue] td textarea{min-height:4.5rem;resize:vertical}
+@container (max-width: 720px){
+  .app [data-module-catalogue] tbody tr:not([hidden]),.app [data-module-catalogue] tbody tr:has(td:last-child:empty){
+    grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"title title" "state state" "deps setup" "rules future" "impact impact" "action action"
+  }
+  .app [data-module-catalogue] td:nth-child(2){text-align:left}
+  .app .table-wrap [data-module-catalogue] tbody td:last-child{border-left:0;border-top:1px solid var(--line)}
+}

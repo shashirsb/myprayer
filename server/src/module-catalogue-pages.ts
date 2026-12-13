@@ -18,6 +18,7 @@ type Versions = Awaited<ReturnType<TempleIdentity['versions']>>;
 function catalogueBody(v: Catalogue) {
   const rules = `<details class="note" data-rg-rules="${v.rules.productionReady ? 'ready' : 'pending'}"><summary>Rules RG-1 to RG-3: ${v.rules.productionReady ? 'decided by the department' : 'proposed values awaiting the department'}</summary><ul>${
     Object.entries(v.rules.sources).map(([id, s]) => `<li data-rule-source="${e(id)}:${e(s.state)}"><strong>${e(id)}</strong> ${e(s.state === 'demo-default' ? 'proposed value, development only' : s.state === 'approved-synthetic-fixture' ? 'approved synthetic fixture (never production)' : 'approved by order ' + (s.orderReference ?? ''))}</li>`).join('')}</ul></details>`;
+  const head = ['Module', 'State', 'Depends on', 'Setup recorded', 'Rules', 'Future commitments', 'If changed', ''];
   const rows = v.modules.map(m => {
     const deps = m.dependencies.length ? m.dependencies.map(d => `<span data-dependency="${e(m.module)}>${e(d.module)}:${d.enforced ? 'enforced' : 'recommended'}">${e(d.module)} ${state(d.state)}${d.enforced ? '' : ' <small>(recommended)</small>'}</span>`).join(', ') : '—';
     const setup = Object.entries(m.setup).map(([k, n]) => `${e(k)} ${n}`).join(', ') || '—';
@@ -26,13 +27,17 @@ function catalogueBody(v: Catalogue) {
       m.preview.retire?.refusedForCommitments ? 'Retirement refused while commitments remain' : ''].filter(Boolean).join('. ');
     const open = v.requests.find(r => r.module === m.module && r.status === 'requested');
     const req = v.can.request && !open && !m.pendingChange && m.next.length ? form('/v1/modules/requests', 'module-request', hidden('requestKey', key('mr')) + hidden('module', m.module) + select('to', 'Ask for', m.next.map(n => [n, n === 'active' ? 'Activation' : n === 'suspended' ? 'Suspension' : 'Retirement'] as [string, string])) +
-      input('reason', 'Why', 'required minlength="10" maxlength="300"'), 'Request', true) : open ? `<span data-request-open="${e(m.module)}">Requested ${e(open.to)}</span>` : m.pendingChange ? `<span data-change-pending="${e(m.module)}">Ministry change pending: ${e(m.pendingChange.to)}</span>` : '';
+      textarea('reason', 'Why', 'rows="2" required minlength="10" maxlength="300"'), 'Request', true) : open ? `<span data-request-open="${e(m.module)}">Requested ${e(open.to)}</span>` : m.pendingChange ? `<span data-change-pending="${e(m.module)}">Ministry change pending: ${e(m.pendingChange.to)}</span>` : '';
     const decision = m.pendingChange?.canDecide ? form('/v1/hospitality/module/decide', 'module-decision', hidden('change', m.pendingChange.id) + hidden('returnTo', 'module-catalogue') +
       select('decision', 'Decision', [['', 'Choose a decision'], ['approve', 'Approve'], ['reject', 'Reject']]) + input('reason', 'Decision reason', 'required minlength="5" maxlength="250"'), 'Record decision') : '';
-    return [`<strong>${e(m.label)}</strong><br><small>${e(m.does)}</small>`, `<span data-module-state="${e(m.module)}:${m.state}">${state(m.state)}</span>`, deps, setup,
+    const fields = [`<strong>${e(m.label)}</strong><br><small>${e(m.does)}</small>`, `<span data-module-state="${e(m.module)}:${m.state}">${state(m.state)}</span>`, deps, setup,
       m.rules.family ? `<span data-module-rules="${e(m.module)}:${m.rules.decided}/${m.rules.total}">${m.rules.decided}/${m.rules.total} decided</span>` : '—', `<span data-module-commitments="${e(m.module)}:${m.commitments}">${m.commitments}</span>`, `<small data-module-preview="${e(m.module)}">${preview}</small>`, req + decision];
+    // Preserve the individual sort keys and keep labels out of the searchable text.
+    return fields.map((value, i) => i >= 2 && i <= 6
+      ? `<span aria-hidden="true" class="module-field-label" data-label="${e(head[i])}"></span>${value || '—'}`
+      : value);
   });
-  const catalogue = table({ caption: 'Modules', attrs: 'data-module-catalogue', head: ['Module', 'State', 'Depends on', 'Setup recorded', 'Rules', 'Future commitments', 'If changed', ''], rows, empty: '' });
+  const catalogue = table({ caption: 'Modules', attrs: 'data-module-catalogue', head, rows, empty: '' });
   const requests = table({ caption: 'Module requests', attrs: 'data-module-requests', head: ['Number', 'Module', 'Asked for', 'Status', 'At request', ''], rows: v.requests.map(r => [e(r.number), e(r.module), e(r.to), `<span data-request="${e(r.number)}:${r.status}">${state(r.status)}</span>`,
     `<small>${r.preview.missingDependencies.length ? 'missing ' + e(r.preview.missingDependencies.join(', ')) + '; ' : ''}${r.preview.commitments} commitment(s)</small>`,
     v.viewer === 'ministry' && v.can.forward && r.status === 'requested' ? form('/v1/modules/requests/handle', 'module-request-handle', hidden('request', r.id) + select('outcome', 'Outcome', [['forward', 'Forward as a module change'], ['decline', 'Decline']]) + input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record', true)
