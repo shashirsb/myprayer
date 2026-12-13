@@ -109,8 +109,21 @@ export function ministryRegistryDrawer(options: {
     let appointment = '';
     if (temple.temple.origin === 'onboarding') {
       if (temple.temple.firstOfficer) appointment = '<p>Appointed executive officer: ' + escapeHtml(temple.temple.firstOfficer) + '</p>';
-      else if (propose && !open) appointment = '<h3>Nominate the first executive officer</h3>' + form('officer', hidden('temple', temple.temple.id) +
-        '<label>Existing staff person ID <input name="nominee" required maxlength="120"></label>' + reasonField, 'Submit nomination');
+      else if (propose && !open) appointment = '<h3>Nominate the first executive officer</h3>' +
+        '<ol class="steps"><li>If the officer has no MyPrayer sign-in yet, add them below. They get no access until the nomination is approved.</li>' +
+        '<li>Enter their sign-in name as the nominee and submit. A different registry approver decides.</li></ol>' +
+        '<details data-add-officer><summary>Add a new person as the officer</summary>' +
+        `<form data-drawer-form data-form="officer-person-add" action="/v1/staff/accounts" method="post">${hidden('temple', temple.temple.id)}` +
+        '<label>Full name <input name="name" required minlength="3" maxlength="80" autocomplete="off"></label>' +
+        '<label>Sign-in name <input name="login" required pattern="[a-z0-9][a-z0-9._-]{2,59}" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="officer-login-help"></label>' +
+        '<p class="hint" id="officer-login-help">Lowercase letters, numbers, dot, dash or underscore. This is also their person ID.</p>' +
+        '<label>Temporary password <input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>' +
+        '<p class="hint">At least 15 characters. Give it to the officer privately; they also pass the photo check at sign-in.</p>' +
+        '<label>Photo enrollment reference <input name="enrollment" required pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>' +
+        '<p class="hint">From the photo enrollment desk, after it takes the officer\'s reference photos. The officer cannot sign in without it.</p>' +
+        '<button type="submit">Add person</button><p role="alert" data-form-error></p></form></details>' +
+        form('officer', hidden('temple', temple.temple.id) +
+        '<label>Nominee sign-in name (person ID) <input name="nominee" required maxlength="120" autocomplete="off" spellcheck="false"></label>' + reasonField, 'Submit nomination');
       else if (!open) appointment = '<p>A registry operator can nominate the first executive officer here. A separate registry approver reviews the nomination.</p>';
     }
     if (temple.temple.id === 'lotus' && temple.temple.firstOfficer) {

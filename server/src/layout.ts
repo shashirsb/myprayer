@@ -125,7 +125,7 @@ const scenePrefixes: [string, string][] = [
   ['/temple/users', 'scene-staffing'], ['/temple/staff', 'scene-staffing'], ['/temple/devotee', 'scene-grievances'], ['/temple/policies', 'ministry-governance'],
   ['/temple/access', 'temple-login'], ['/ministry/access', 'temple-login'],
   // Ministry and audit.
-  ['/ministry/registry', 'ministry-registry'], ['/ministry/registry/onboard', 'temple-feature'], ['/ministry/districts', 'ministry-inspections'],
+  ['/ministry/registry', 'ministry-registry'], ['/ministry/registry/onboard', 'temple-feature'], ['/ministry/districts', 'ministry-inspections'], ['/ministry/first-hires', 'scene-staffing'],
   ['/ministry/catalogue', 'module-4'], ['/ministry/catalogue/publish', 'ticket-1'], ['/ministry/hospitality', 'scene-accommodation'],
   ['/ministry/hospitality/rules', 'stay-1'], ['/ministry/devotee', 'scene-grievances'], ['/ministry/oversight/visits', 'ministry-inspections'],
   ['/ministry/oversight/exports', 'ministry-audit'], ['/ministry/modules/inspections', 'ministry-inspections'], ['/ministry/modules/finance', 'ministry-finance'],

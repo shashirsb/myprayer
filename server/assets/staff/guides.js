@@ -121,6 +121,7 @@ export const topics = {
   'audit': ['Evidence export', 'Evidence pack', 'Evidence disclosure'],
   'identity': ['Staff access', 'Access review', 'Organisation structure', 'Delegation', 'Worker induction', 'Officer succession', 'Staff departure', 'Temporary access', 'Workspace'],
   'districts': ['Temple profile', 'Registry change'],
+  'first-hires': ['Staff access'],
   'registry': ['New temple', 'Registry change', 'Module activation', 'Module change', 'Temple profile'],
   'catalogue': ['Statewide catalogue', 'Offering revision', 'Offering'],
   'hospitality': ['Hospitality accounts', 'Rate', 'Department rules'],
@@ -315,6 +316,7 @@ export const stories = {
     ['Select I checked this request once. A colleague may already have checked it. Refresh the queue if the record changed.','Checked · Waiting for the Executive Officer'],
     ['Open the original module to approve or reject the verified request. The maker and verifier cannot decide it.','Executive Officer · Decision recorded']],
   'Staff access': [
+    ['Open Staff access → Add a staff member. Enter the full name, a sign-in name and a temporary password. Contractors get no approval or staff powers.', 'Asha Rao · asha.rao · No role yet'],
     ['Match the worker to the correct temple, role and effective dates.', 'Asha · Cashier · Counter 01'],
     ['Check the proposed assignment and any required confirmation.', 'Counter 01 · Confirmed'],
     ['The authorised reviewer checks the request. Verify the assignment after approval.', 'Cashier · Active']],
@@ -336,7 +338,7 @@ export const artwork = {
   eticketing:'ticketing-1', counter:'print-counter', gate:'ticketing-4', refunds:'ticketing-5',
   'hospitality-accounts':'ticketing-6', devices:'ticketing-3', policies:'ministry-governance',
   verification:'scene-staffing', users:'scene-staffing',
-  audit:'ministry-audit', identity:'scene-staffing', districts:'ministry-hero', registry:'ministry-registry',
+  audit:'ministry-audit', identity:'scene-staffing', districts:'ministry-hero', 'first-hires':'scene-staffing', registry:'ministry-registry',
   catalogue:'ticket-1', hospitality:'scene-accommodation', modules:'ministry-inspections', devotee:'ticketing-2',
 };
 

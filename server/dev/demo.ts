@@ -398,6 +398,14 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     async staffAt(institution) {
       return [...accounts.values()].filter(a => a.assignments.some(x => x.institution === institution)).slice(0, 500);
     },
+    async createAccount(account) {
+      if (accounts.has(account.id) || [...accounts.values()].some(a => a.personId === account.personId || (a.staffLogin ?? a.id) === account.staffLogin)) return false;
+      accounts.set(account.id, structuredClone(account));
+      return true;
+    },
+    async setEnrollment(accountId, enrollment) { const a = accounts.get(accountId); if (!a || a.enrollment) return false; a.enrollment = enrollment; return true; },
+    async recruitsAt(institution) { return [...accounts.values()].filter(a => a.homeInstitution === institution).slice(0, 200); },
+    async firstHires(jurisdiction) { return [...rosterRequests.values()].filter(r => r.firstHire && r.jurisdiction === jurisdiction).map(r => structuredClone(r)); },
     account: async id => accounts.get(id) ?? null,
     async newAttempt(attempt) { if ([...attempts.values()].some(item => item.primaryReceipt === attempt.primaryReceipt)) return false; attempts.set(attempt.key, attempt); return true; },
     async consumeAttempt(key, now) { const value = attempts.get(key); if (!value || value.expiresAt <= now || used.has(key)) return null; used.add(key); return value; },
@@ -427,11 +435,16 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     accounts.clear();
     for (const user of people) accounts.set(user.id,user);
   }
+  // Logins added through "Add a staff member" (development memory only).
+  const added = new Map<string, { accountId: string; login: string; passwordHash: string }>();
   const credentials: CredentialStore = {
+    async create(credential) { if (added.has(credential.login) || await credentials.find('login', credential.login)) return false; added.set(credential.login, credential as { accountId: string; login: string; passwordHash: string }); return true; },
     async find(field, value) {
+      if (field === 'login' && added.has(value)) return added.get(value)!;
       if (directory) {
         const a = accounts.get(value);
-        return field === 'login' && a?.synthetic && a.staffLogin === value ? { accountId:a.id,login:value,passwordHash } : null;
+        // People added through "Add a staff member" sign in with their own temporary password (the added map above), never the shared one.
+        return field === 'login' && a?.synthetic && !a.homeInstitution && a.staffLogin === value ? { accountId:a.id,login:value,passwordHash } : null;
       }
       if (field === 'login' && value === demoApprover) return approverCredential;
       if (field === 'login' && [demoInstitutionSupervisor, demoRegistryOperator, demoRegistryApprover, demoCataloguePublisher, demoCatalogueReviewer, demoTicketingSupervisor, demoSecondCounter, demoFinanceApprover, demoAccessAdmin, demoTempleSponsor, demoGrantApprover, demoAssetCustodian, demoAssetValuer, demoSecondCustodian, demoAccommodationSupervisor, demoMaintenanceSupervisor, demoWorksCertifier, demoContractor, demoSecondContractor, demoHelpdesk, demoSecondHelpdesk, demoGrievanceOfficer, demoSecondGrievanceOfficer, demoPriest, demoSecondPriest, demoVisitingPriest, demoSanitationSupervisor, demoSanitationInspector, demoCleaner, demoSecondCleaner, demoFestivalControl, demoMarshal, demoSecondMarshal, demoVolunteer, demoSecondVolunteer, demoCrewOne, demoCrewTwo, demoCrewOutsider, demoSanitationAccountant, ...governanceLogins, ...amenityLogins, ...tenderLogins].includes(value)) return { accountId: value, login: value, passwordHash };

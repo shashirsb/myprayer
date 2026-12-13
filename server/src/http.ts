@@ -17,6 +17,7 @@ import { fundsReadiness, milestonesPanel, moduleForPath, moduleHome, readinessLi
 import type { Readiness } from './module-milestones.ts';
 import type { TempleCaps } from './temple.ts';
 import type { Panel } from './drawer.ts';
+import { firstHiresPage, firstHiresUrl } from './first-hires.ts';
 import { verificationPage } from './workflow-verification.ts';
 import { drawer as panel, escapeHtml } from './drawer.ts';
 import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
@@ -337,6 +338,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   }
   function ministryMenu(active: Seat) {
     const caps = {
+      firstHires: active.permissions.includes('staff.assignment.approve') && !!active.jurisdiction,
       districts: !!oversight, registry: !!registry && active.permissions.some(p => /^(registry\.|oversight\.jurisdiction\.read$)/.test(p)), onboard: active.permissions.includes('registry.propose'),
       catalogue: !!offerings && active.permissions.some(p => p.startsWith('catalogue.')), publish: active.permissions.includes('catalogue.definition.publish'),
       review: active.permissions.includes('catalogue.offering.review'),
@@ -1430,6 +1432,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             add(places.filter(t => t.inspection === 'Due').length, 'Temples due for inspection', 'due', 'Find temples', '/ministry/districts?status=due');
           });
           if (registry) read('/ministry/registry', async add => add((await registry.overview(session)).pending.length, 'Pending registry changes'));
+          if (caps.firstHires) read(firstHiresUrl, async add => add((await access.firstHireView(session)).requests.filter(r => r.state === 'exception').length,
+            'First hires waiting for your approval', 'due', 'Review first hires', firstHiresUrl));
           if (offerings) read('/ministry/catalogue', async add => {
             if (caps.review) add((await offerings.queue(session, undefined)).length, 'Offerings awaiting review');
             if (caps.publish) add((await offerings.definitionsFor(session)).length, 'Definitions', 'info');
@@ -1562,6 +1566,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const detail = query.get('detail');
           if (!temple || (detail && !['inspection', 'exceptions'].includes(detail))) return notFound();
           return page(list, templeDrawer(temple, detail));
+        }
+        if (a === 'first-hires' && !b) {
+          if (!caps.firstHires) return notFound();
+          const view = await access.firstHireView(session);
+          const names = new Map<string, string>();
+          for (const id of new Set(view.requests.map(r => r.institution))) {
+            const found = registry ? await registry.temple(session, id).catch(() => null) : null;
+            names.set(id, found?.temple.name ?? id);
+          }
+          return page(firstHiresPage(view, id => names.get(id) ?? id));
         }
         if (a === 'registry' && !d) {
           if (!registry || !caps.registry) return notFound();
@@ -2283,8 +2297,32 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const contract = body.contract && typeof body.contract === 'object' && !Array.isArray(body.contract) ? body.contract as Record<string, unknown> : undefined;
           if (!Array.isArray(body.permissions) || body.permissions.length > (body.role==='workflow-verifier'?100:40) || (contract && (!Array.isArray(contract.duties) || contract.duties.length > 10))) throw new AccessError(400, 'invalid_request');
           return respond(res, 200, await access.roster.propose(session, { key: field(body.key, 80), subjectAccountId: field(body.account, 160), role: field(body.role, 80), permissions: body.permissions.map(item => field(item, 120)),
-            validUntil: new Date(field(body.validUntil, 40)), ...(body.station === undefined ? {} : { station: field(body.station, 120) }), ...(body.renews === undefined ? {} : { renews: field(body.renews, 160) }),
+            validUntil: new Date(field(body.validUntil, 40)), ...(body.station === undefined || body.station === '' ? {} : { station: field(body.station, 120) }), ...(body.renews === undefined ? {} : { renews: field(body.renews, 160) }),
             ...(contract ? { contract: { rosterRef: field(contract.rosterRef, 80), duties: (contract.duties as unknown[]).map(d => field(d, 80)), endsOn: new Date(field(contract.endsOn, 40)) } } : {}) }));
+        }
+        case '/v1/staff/accounts': {
+          // Add a staff member (temple) or a new person to nominate as a temple's first executive officer (Ministry, with temple).
+          const body = await json(req);
+          if (!credentials?.canRegister()) throw new AccessError(503, 'lifecycle_unavailable');
+          const password = typeof body.password === 'string' ? body.password : '';
+          if (password.length < 15 || password.length > 256) return respond(res, 400, { error: 'invalid_temporary_password', field: 'password' });
+          const contractorBody = body.contractor && typeof body.contractor === 'object' && !Array.isArray(body.contractor) ? body.contractor as Record<string, unknown> : undefined;
+          const kind = body.kind === 'contractor' ? 'contractor' : 'staff';
+          const temple = body.temple === undefined || body.temple === '' ? undefined : field(body.temple, 120);
+          if (temple) {
+            if (!registry) throw new AccessError(404, 'not_found');
+            await registry.inScopeForProposal(session, temple);
+          }
+          const duties = contractorBody && Array.isArray(contractorBody.duties) ? contractorBody.duties.slice(0, 5).map(d => field(d, 80)) : [];
+          const enrollment = typeof body.enrollment === 'string' && body.enrollment.trim() ? field(body.enrollment, 120) : undefined;
+          const added = await access.addStaffMember(session, { name: field(body.name, 80), login: field(body.login, 60), ...(enrollment ? { enrollment } : {}),
+            ...(kind === 'contractor' ? { contractor: { firm: contractorBody ? field(contractorBody.firm, 80) : '', duties } } : {}), ...(temple ? { temple } : {}) },
+            (accountId, login) => credentials.register(accountId, login, password));
+          return respond(res, 201, { ...added, ...(temple ? { drawerUrl: '/ministry/registry/temples/' + encodeURIComponent(temple) } : { drawerUrl: '/temple/staff#added-people' }) });
+        }
+        case '/v1/staff/enrollment': {
+          const body = await json(req);
+          return respond(res, 200, { ...await access.recordEnrollment(session, field(body.account, 60), field(body.enrollment, 120)), drawerUrl: '/temple/staff#added-people' });
         }
         case '/v1/roster/confirm': return respond(res, 200, await access.roster.confirm(session, field((await json(req)).request, 160)));
         case '/v1/roster/approve': return respond(res, 200, await access.roster.approve(session, field((await json(req)).request, 160)));
@@ -2753,7 +2791,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return respond(res, 404, { error: 'not_found' });
       }
     } catch (error) {
-      if (error instanceof AccessError) return respond(res, error.status, { error: error.message });
+      if (error instanceof AccessError) return respond(res, error.status, { error: error.message, ...(typeof (error as { field?: unknown }).field === 'string' ? { field: (error as { field?: string }).field } : {}) });
       if (error instanceof Error && 'status' in error && error.status === 403) return respond(res, 403, { error: error.message });
       // Error class and numeric code only: messages can carry connection or record details.
       console.error('staff_access_request_failed', error instanceof Error ? error.name : typeof error, (error as { code?: unknown })?.code ?? '');

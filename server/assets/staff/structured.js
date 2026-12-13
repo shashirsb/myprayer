@@ -152,17 +152,40 @@ export function enhanceInputs(root) {
     if (c.pattern === String.raw`\d{4}-\d{2}-\d{2}` && (!c.value || /^\d{4}-\d{2}-\d{2}$/.test(c.value))) c.type = 'date';
   }
   for (const role of root.querySelectorAll('[data-form="roster-propose"] select[name="role"]')) {
-    function update() {
+    // Choosing another role ticks every permission it can hold (the officer unticks what the person should not hold).
+    function update(chosen) {
       for (const c of role.form.querySelectorAll('[data-roles]')) {
         const allowed = c.dataset.roles.split(' ').includes(role.value);
         c.disabled = c.closest('label').hidden = !allowed;
         if (!allowed) c.checked = false;
+        else if (chosen) c.checked = true;
       }
       for (const note of role.form.querySelectorAll('[data-role-note]')) note.hidden = note.dataset.roleNote !== role.value;
     }
-    role.onchange = update;
-    role.form.addEventListener('reset', () => queueMicrotask(update));
-    update();
+    role.onchange = () => update(true);
+    role.form.addEventListener('reset', () => queueMicrotask(() => update(false)));
+    update(false);
+  }
+  // Add a staff member: contractor details only for a contractor's worker.
+  for (const form of root.querySelectorAll('form[data-form="staff-add"]')) {
+    const box = form.querySelector('[data-contractor-fields]');
+    const sync = () => {
+      const contractor = form.elements.kind.value === 'contractor';
+      box.hidden = !contractor;
+      for (const el of box.querySelectorAll('input')) el.disabled = !contractor;
+      box.querySelector('[name="contractor.firm"]').required = contractor;
+    };
+    for (const r of form.querySelectorAll('[name=kind]')) r.addEventListener('change', sync);
+    sync();
+  }
+  // "Propose a role" beside a person just added fills the propose form with their sign-in name.
+  for (const link of root.querySelectorAll('[data-propose-for]')) {
+    link.addEventListener('click', () => {
+      const field = root.querySelector('form[data-form="roster-propose"] [name=account]');
+      if (!field) return;
+      field.value = link.dataset.proposeFor;
+      queueMicrotask(() => field.form.querySelector('select[name=role]')?.focus());
+    });
   }
 }
 

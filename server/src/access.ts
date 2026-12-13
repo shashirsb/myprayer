@@ -19,6 +19,12 @@ export type Account = {
   // Bumped to end every session the account holds (handover, transfer, offboarding, suspension).
   sessionEpoch?: number;
   assignments: Assignment[];
+  // Added through the temple's "Add a staff member" screen (or by the Ministry for a first executive officer). The person has
+  // no access until a role is proposed and approved; homeInstitution only lists them on that temple's staff page.
+  homeInstitution?: string;
+  contractor?: { firm: string; duties: string[] };
+  addedBy?: string;
+  addedAt?: Date;
 };
 export type Entry = 'username-password' | 'username-otp' | 'phone-otp';
 export type PrimaryProof = { accountId: string; receipt: string; method: 'password' | 'otp'; authenticatedAt: Date; entry?: Entry };
@@ -39,6 +45,8 @@ export type RosterRequest = {
   contract?: { vendor: string; rosterRef: string; duties: string[]; endsOn: Date };
   eoFinal?: boolean; verificationSkipped?: string; renews?: string; proposedBy: string; state: RosterState; confirmedBy?: string; approvedBy?: string; rejectedBy?: string;
   exceptionOwner?: string; assignmentId?: string; createdAt: Date;
+  // Rule SA-1 (proposed, awaiting the department): the temple had no grant approver of its own, so the district Deputy Commissioner decides.
+  firstHire?: boolean;
 };
 export type Session = { key: string; attemptId: string; accountId: string; assignmentId?: string; enrollment: string; expiresAt: Date; lastSeen?: Date; epoch?: number; devShortcut?: boolean; verified?: { purpose: string; at: Date } };
 export type Audit = {
@@ -99,6 +107,13 @@ export interface Store {
   // Read views for the Staff and roster page (one institution; bounded). Absent => the page reports the roster as unavailable.
   requestsAt?(institution: string): Promise<RosterRequest[]>;
   staffAt?(institution: string): Promise<Account[]>;
+  // Add a staff member: inserts an account with no assignments. False when the id, person or login is already taken.
+  createAccount?(account: Account): Promise<boolean>;
+  recruitsAt?(institution: string): Promise<Account[]>;
+  // Records the photo service's enrollment reference once (only while the account has none). False when already set or unknown.
+  setEnrollment?(accountId: string, enrollment: string): Promise<boolean>;
+  // First hires (rule SA-1) awaiting a district decision, across that district's temples.
+  firstHires?(jurisdiction: string): Promise<RosterRequest[]>;
   audit(event: Audit): Promise<void>;
 }
 export class AccessError extends Error {
@@ -257,7 +272,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       ...snapshot(assignment), permission, policyVersion, requestedInstitution: resource.institution, authorityReference: decision.authorityReference,
       ...(decision.remote ? { reason: 'remote_approval' } : {}),
     });
-    return { actor: account.personId, assignment };
+    return { actor: account.personId, assignment, district: !!decision.district };
   }
 
 
@@ -292,14 +307,15 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const found = new Set<string>();
     for (const account of await rosterOps().holders('staff.assignment.approve', now)) {
       if (!account.enabled || account.personId === request.subjectPersonId || exclude.includes(account.personId)) continue;
-      if (openAssignments(account, now).some(a => roleDecision(a, 'staff.assignment.approve', { institution: request.institution, jurisdiction: request.jurisdiction, initiatorPersonId: request.proposedBy, amountMinor: 0 }, account.personId, now))) found.add(account.personId);
+      if (openAssignments(account, now).some(a => { const d = roleDecision(a, 'staff.assignment.approve', { institution: request.institution, jurisdiction: request.jurisdiction, initiatorPersonId: request.proposedBy, amountMinor: 0 }, account.personId, now); return !!d && !d.district; })) found.add(account.personId);
     }
     return [...found];
   }
-  async function exceptionOwner(institution: string) {
+  async function exceptionOwner(institution: string, besides: string[] = []) {
     const now = clock();
     const owners = new Set<string>();
     for (const account of await rosterOps().holders(ownerPermission, now)) {
+      if (besides.includes(account.personId)) continue;
       if (openAssignments(account, now).some(a => roleDecision(a, ownerPermission, { institution }, account.personId, now))) owners.add(account.personId);
     }
     return [...owners].sort()[0] ?? 'department-authority-register';
@@ -327,15 +343,23 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       }
       const target = await store.account(input.subjectAccountId);
       if (!target?.enabled || target.personId === account.personId) return refuse(403, 'invalid_subject');
+      // A contractor added by the temple never holds decisions, verification, staff administration or roster powers.
+      if (target.contractor && permissions.some(isPrivilegedPermission)) return refuse(403, 'contractor_privileged_grant');
       const contract = vendorSide ? { vendor: assignment.contract!.vendor, rosterRef: redactText(input.contract!.rosterRef), duties: input.contract!.duties.slice(0, 10).map(d => redactText(d)), endsOn: input.contract!.endsOn } : undefined;
       const proposed: RosterRequest = { id: 'roster:' + newId(), key: account.personId + ':' + input.key, institution: assignment.institution, jurisdiction: assignment.jurisdiction, ...(input.station ? { station: input.station } : {}),
         subjectAccountId: target.id, subjectPersonId: target.personId, role: input.role, permissions, validUntil: input.validUntil, ...(contract ? { contract } : {}),
         ...(input.renews ? { renews: input.renews } : {}), proposedBy: account.personId, state: 'proposed', createdAt: now };
       if (assignment.eoFinal) proposed.eoFinal = true;
+      // Rule SA-1 (proposed, awaiting the department): at a temple with no grant approver of its own other than the proposer and the
+      // new person, the request goes straight to the district Deputy Commissioner, who is the independent second person.
+      // Only when nobody else at the temple could step in either (the proposer is the temple's only exception owner).
+      const firstHire = !vendorSide && !assignment.contract && !(await resolveApprovers(proposed, [account.personId, target.personId])).length &&
+        [account.personId, 'department-authority-register'].includes(await exceptionOwner(proposed.institution, [account.personId]));
+      if (firstHire) Object.assign(proposed, { firstHire: true, state: 'exception', exceptionOwner: 'district-deputy-commissioner' });
       // Only an internal invitation can combine duties. A vendor cannot sponsor its own contract.
       const combined = !vendorSide && !assignment.contract && !account.developmentTester &&
         verifierSeat(assignments, assignment, 'roster.confirm', account.personId, now);
-      if (combined) {
+      if (combined && !firstHire) {
         proposed.verificationSkipped = combined.id;
         const available = await resolveApprovers(proposed,[account.personId,target.personId]);
         proposed.state = available.length ? 'confirmed' : 'exception';
@@ -371,6 +395,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!request) return deny(session.attemptId, 'roster_approved', 404, 'request_not_found', account.personId);
       const actor = await authorize(raw, 'staff.assignment.approve', { institution: request.institution, jurisdiction: request.jurisdiction, initiatorPersonId: request.proposedBy, amountMinor: 0 });
       if (actor.actor === request.subjectPersonId || actor.actor === request.confirmedBy) return deny(session.attemptId, 'roster_approved', 403, 'independent_approver_required', actor.actor, snapshot(actor.assignment));
+      if (actor.district && !request.firstHire) return deny(session.attemptId, 'roster_approved', 403, 'temple_has_own_approver', actor.actor, snapshot(actor.assignment));
       if (request.state === 'approved') return { requestId, state: 'approved' as const, assignmentId: request.assignmentId };      // retry
       if (request.state !== 'confirmed' && request.state !== 'exception') return deny(session.attemptId, 'roster_approved', 409, 'request_not_confirmed', actor.actor, snapshot(actor.assignment));
       if (!store.addAssignment) return deny(session.attemptId, 'roster_approved', 503, 'lifecycle_unavailable', actor.actor);
@@ -399,6 +424,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const request = await ops.get(requestId);
       if (!request) return deny(session.attemptId, 'roster_rejected', 404, 'request_not_found', account.personId);
       const actor = await authorize(raw, request.state === 'proposed' ? 'roster.confirm' : 'staff.assignment.approve', { institution: request.institution, jurisdiction: request.jurisdiction, initiatorPersonId: request.proposedBy, amountMinor: 0 });
+      if (actor.district && !request.firstHire) return deny(session.attemptId, 'roster_rejected', 403, 'temple_has_own_approver', actor.actor);
       if ([request.subjectPersonId,request.proposedBy,request.confirmedBy].includes(actor.actor))
         return deny(session.attemptId,'roster_rejected',403,'independent_reviewer_required',actor.actor);
       const moved = await ops.move(requestId, [request.state].filter(s => s === 'proposed' || s === 'confirmed' || s === 'exception'), { state: 'rejected', rejectedBy: actor.actor });
@@ -515,7 +541,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 100)
       .map(r => ({ id: r.id, state: r.state, subjectAccountId: r.subjectAccountId, subject: r.subjectPersonId, role: r.role, permissions: r.permissions, station: r.station,
         validUntil: r.validUntil, proposedBy: r.proposedBy, verificationSkipped:r.verificationSkipped, confirmedBy: r.confirmedBy, approvedBy: r.approvedBy, rejectedBy: r.rejectedBy, exceptionOwner: r.exceptionOwner,
-        renews: r.renews, createdAt: r.createdAt, ...(r.contract && (caps.read || r.contract.vendor === vendor) ? { contract: r.contract } : {}) }));
+        renews: r.renews, createdAt: r.createdAt, firstHire: r.firstHire, ...(r.contract && (caps.read || r.contract.vendor === vendor) ? { contract: r.contract } : {}) }));
     const staff = (await store.staffAt(assignment.institution)).filter(a => a.enabled).flatMap(a => a.assignments
       .filter(x => x.institution === assignment.institution && !x.revoked && x.validFrom <= now && (!x.validUntil || x.validUntil > now))
       .filter(x => caps.read || caps.offboard || (caps.endSessions && !!x.station) || (caps.vendor && x.contract?.vendor === vendor))
@@ -523,10 +549,85 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         ...(x.delegation ? { delegatedBy: x.delegation.fromPersonId } : {}),
         ...(x.contract && (caps.read || x.contract.vendor === vendor) ? { contract: { vendor: x.contract.vendor, rosterRef: x.contract.rosterRef, endsOn: x.contract.endsOn } } : {}) })))
       .sort((a, b) => (a.station ?? '~').localeCompare(b.station ?? '~') || a.person.localeCompare(b.person) || a.role.localeCompare(b.role));
+    const recruits = caps.propose && !caps.vendor && store.recruitsAt ? (await store.recruitsAt(assignment.institution)).filter(a => a.enabled && a.id !== account.id).map(a => ({
+      accountId: a.id, person: a.personId, name: a.displayName ?? a.personId, contractor: a.contractor, addedBy: a.addedBy, addedAt: a.addedAt, enrolled: !!a.enrollment,
+      roles: a.assignments.filter(x => x.institution === assignment.institution && !x.revoked && (!x.validUntil || x.validUntil > now)).map(x => x.role) }))
+      .sort((a, b) => a.name.localeCompare(b.name)) : [];
+    const canAdd = !!roleDecision(assignment, 'staff.account.create', place, account.personId, now) && !!store.createAccount;
     await record({ attemptId: session.attemptId, actor: account.personId, event: 'roster_read', outcome: 'allowed', ...snapshot(assignment), requestedInstitution: assignment.institution });
-    return { institution: assignment.institution, caps, requests, staff, delegable: own, maxDelegationDays: options.maxDelegationDays,
+    return { institution: assignment.institution, caps: { ...caps, add: canAdd }, recruits, requests: requests.map(r => ({ ...r, firstHire: !!(r as { firstHire?: boolean }).firstHire })), staff, delegable: own, maxDelegationDays: options.maxDelegationDays,
       self: { ...(assignment.eoFinal ? {eoFinal:true} : {}), accountId: account.id, person: account.personId, assignmentId: assignment.id, delegated: !!assignment.delegation, validUntil: assignment.validUntil } };
   }
+  // Add a staff member. The temple's executive officer or access administrator adds a person to their own temple; a Ministry registry
+  // operator adds the person it will nominate as a new temple's first executive officer (the caller checks that temple is in scope).
+  // The account starts with no role, so it opens nothing until a role is proposed and approved. setPassword stores the first-factor
+  // credential; when it fails the account is disabled again so no half-made person can sign in.
+  async function addStaffMember(raw: string, input: { name: string; login: string; contractor?: { firm: string; duties: string[] }; temple?: string; enrollment?: string },
+      setPassword: (accountId: string, login: string) => Promise<boolean>) {
+    const { account, session, assignment } = await context(raw);
+    const refuse = (status: number, reason: string, field?: string) => deny(session.attemptId, 'staff_account_added', status, reason, account.personId,
+      assignment ? snapshot(assignment) : {}).catch(error => { if (field) Object.assign(error, { field }); throw error; });
+    if (!assignment) return refuse(403, 'assignment_required');
+    const now = clock();
+    const ministry = !!input.temple;
+    const allowed = ministry ? grantedPermissions(assignment).includes('registry.propose')
+      : !!roleDecision(assignment, 'staff.account.create', { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, account.personId, now);
+    if (!allowed || (ministry && input.contractor)) return refuse(403, 'permission_denied');
+    if (!store.createAccount) return refuse(503, 'lifecycle_unavailable');
+    const name = input.name.trim().replace(/\s+/g, ' '), login = input.login.trim().toLowerCase();
+    if (name.length < 3 || name.length > 80) return refuse(400, 'invalid_name', 'name');
+    if (!/^[a-z0-9][a-z0-9._-]{2,59}$/.test(login)) return refuse(400, 'invalid_login', 'login');
+    const contractor = input.contractor && { firm: redactText(input.contractor.firm.trim()), duties: input.contractor.duties.map(d => d.trim()).filter(Boolean).slice(0, 5) };
+    if (contractor && (contractor.firm.length < 2 || !contractor.duties.length)) return refuse(400, 'invalid_contractor', 'contractor.firm');
+    const institution = input.temple ?? assignment.institution;
+    const enrollment = input.enrollment?.trim() || null;
+    if (enrollment && !/^[a-zA-Z0-9_-]{6,120}$/.test(enrollment)) return refuse(400, 'invalid_enrollment', 'enrollment');
+    const added: Account = { id: login, personId: login, staffLogin: login, displayName: name, enabled: true, enrollment, assignments: [],
+      homeInstitution: institution, ...(contractor ? { contractor } : {}), addedBy: account.personId, addedAt: now,
+      // Isolated development only: people added there can use the development test login (no camera over plain HTTP). Never elsewhere.
+      ...(development ? { synthetic: true } : {}) };
+    if (!await store.createAccount(added)) return refuse(409, 'login_taken', 'login');
+    // The caller checked the login is free; a race here leaves a role-less account that cannot sign in, and the officer is told.
+    if (!await setPassword(added.id, login)) return refuse(409, 'login_taken', 'login');
+    await record({ attemptId: session.attemptId, actor: account.personId, event: 'staff_account_added', outcome: 'allowed', subject: login,
+      ...snapshot(assignment), requestedInstitution: institution, ...(contractor ? { reason: 'contractor' } : {}) });
+    return { accountId: added.id, person: login, name, institution };
+  }
+
+  // Photo enrollment reference for a person added at this temple: the opaque reference the photo enrollment desk issues after it
+  // captures the reference photos (MyPrayer never holds the photos). Set once; a wrong reference needs the access administrator offline.
+  async function recordEnrollment(raw: string, accountId: string, enrollment: string) {
+    const { account, session, assignment } = await context(raw);
+    const refuse = (status: number, reason: string) => deny(session.attemptId, 'photo_enrollment_recorded', status, reason, account.personId, assignment ? snapshot(assignment) : {});
+    if (!assignment) return refuse(403, 'assignment_required');
+    const now = clock(), place = { institution: assignment.institution, jurisdiction: assignment.jurisdiction };
+    if (!roleDecision(assignment, 'staff.account.create', place, account.personId, now) && !roleDecision(assignment, 'photo.enroll', place, account.personId, now)) return refuse(403, 'permission_denied');
+    if (!/^[a-zA-Z0-9_-]{6,120}$/.test(enrollment)) return refuse(400, 'invalid_enrollment');
+    const target = await store.account(accountId);
+    if (!target || target.homeInstitution !== assignment.institution || target.id === account.id) return refuse(403, 'invalid_subject');
+    if (!store.setEnrollment) return refuse(503, 'lifecycle_unavailable');
+    if (target.enrollment || !await store.setEnrollment(target.id, enrollment)) return refuse(409, 'enrollment_already_recorded');
+    await record({ attemptId: session.attemptId, actor: account.personId, event: 'photo_enrollment_recorded', outcome: 'allowed', subject: target.personId, ...snapshot(assignment) });
+    return { accountId: target.id, enrolled: true };
+  }
+
+  // Rule SA-1 queue for a district Deputy Commissioner: first hires at temples in the active assignment's district.
+  async function firstHireView(raw: string) {
+    const { account, session, assignment } = await context(raw);
+    const now = clock();
+    if (!assignment?.jurisdiction || !grantedPermissions(assignment).includes('staff.assignment.approve') ||
+        !assignment.authority?.some(g => g.permission === 'staff.assignment.approve' && g.jurisdictions?.includes(assignment.jurisdiction!) && g.validFrom <= now && g.validUntil > now))
+      return deny(session.attemptId, 'first_hires_read', 403, 'permission_denied', account.personId);
+    if (!store.firstHires) return deny(session.attemptId, 'first_hires_read', 503, 'lifecycle_unavailable', account.personId);
+    const requests = (await store.firstHires(assignment.jurisdiction)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 200);
+    const people = new Map<string, Account | null>();
+    for (const r of requests) if (!people.has(r.subjectAccountId)) people.set(r.subjectAccountId, await store.account(r.subjectAccountId));
+    await record({ attemptId: session.attemptId, actor: account.personId, event: 'first_hires_read', outcome: 'allowed', ...snapshot(assignment) });
+    return { jurisdiction: assignment.jurisdiction, me: account.personId, requests: requests.map(r => ({ id: r.id, institution: r.institution, state: r.state, subject: r.subjectPersonId,
+      name: people.get(r.subjectAccountId)?.displayName ?? r.subjectPersonId, contractor: people.get(r.subjectAccountId)?.contractor, role: r.role, permissions: r.permissions,
+      station: r.station, validUntil: r.validUntil, proposedBy: r.proposedBy, approvedBy: r.approvedBy, rejectedBy: r.rejectedBy, createdAt: r.createdAt })) };
+  }
+
   // Number of current assignments per role at the active assignment's temple (module readiness: is anyone in the working roles yet).
   // Counts only, no people; null where the roster store is not available.
   async function roleCounts(raw: string): Promise<Record<string, number> | null> {
@@ -892,7 +993,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     ...lifecycle,
     sweepExpired,
     roster,
-    tillCashiers, housekeepingWorkers, rosterView, usersAndRoles,
+    tillCashiers, housekeepingWorkers, rosterView, usersAndRoles, addStaffMember, recordEnrollment, firstHireView,
     roleCounts,
     // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
     policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),

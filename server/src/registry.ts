@@ -303,6 +303,17 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
       return { change: change.id, templeId: id };
     },
 
+    // Adding a new person to nominate as first executive officer: the same scope and permission as the nomination itself, and only
+    // while that temple (from onboarding) still has no executive officer.
+    async inScopeForProposal(session: string, templeId: string) {
+      const op = await operation(session, 'registry.officer.person.add');
+      const temple = await store.temple(templeId);
+      if (!temple) return refuse(op, 'temple_not_found', 404);
+      await permit(op, 'registry.propose', temple, temple.id);
+      if (temple.origin !== 'onboarding' || temple.firstOfficer) return refuse(op, 'officer_nomination_unavailable', 409, temple, temple.id);
+      return { id: temple.id, name: temple.name };
+    },
+
     async nominateOfficer(session: string, body: Record<string, unknown>, administrator = false) {
       const op = await operation(session, administrator ? 'registry.administrator.propose' : 'registry.officer.propose');
       const temple = typeof body.temple === 'string' ? await store.temple(body.temple) : null;
