@@ -185,7 +185,7 @@ export function shell(options: { title: string; context: ShellContext; nav: NavG
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
 <title>${escapeHtml(title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
-<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
+<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/workload.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
 <body class="app" data-workspace="${context.workspace}"${roleView ? ' data-view="role"' : ''}${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
 <a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a><span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>

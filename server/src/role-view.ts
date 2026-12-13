@@ -169,7 +169,7 @@ function threadHtml(t: Thread, used: Set<string>, open: boolean) {
   const visible = t.milestones ? t.steps : [...t.steps.filter(s => s.state === 'waiting'), ...recent.slice(0, 3), ...t.steps.filter(s => s.state === 'next' || s.state === 'later')];
   const earlierOf = t.milestones ? [] : recent.slice(3);
   const earlier = earlierOf;
-  const label = t.milestones ? `Not open yet · ${t.steps.filter(s => s.state === 'done').length} of ${t.steps.length} milestones met${waiting ? ` · ${waiting} waiting on you` : ''}` : status === 'waiting' ? `${waiting} waiting on you` : status === 'moving' ? `${recent.length} recent step${recent.length === 1 ? '' : 's'}` : 'Nothing waiting';
+  const label = t.milestones ? `Not open yet · ${t.steps.filter(s => s.state === 'done').length} of ${t.steps.length} milestones met${waiting ? ` · ${waiting} waiting on you` : ''}` : status === 'waiting' ? `${waiting} waiting on you` : status === 'moving' ? `${recent.length} recent step${recent.length === 1 ? '' : 's'}` : 'No individual steps';
   return `<article class="thread" data-thread="${escapeHtml(t.id)}" data-status="${status}"><header class="thread-head">${avatar}<div>` +
     `<h3><a href="${escapeHtml(t.href)}">${escapeHtml(t.title)}</a></h3>${t.line ?? ''}<p class="thread-meta"><span class="thread-status">${label}</span>${t.summary ? ' · ' + escapeHtml(t.summary) : ''}</p></div></header>` +
     `<details class="thread-steps"${open ? ' open' : ''}><summary>${open ? 'Steps' : 'Show steps'}</summary><ol>${visible.map(stepHtml).join('')}</ol>` +
@@ -192,7 +192,7 @@ export function roleHome(h: RoleHome) {
   const today = h.now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' });
   const strip = `<dl class="role-strip"><div><dt>Role</dt><dd>${escapeHtml(h.roleLabel)}</dd></div><div><dt>Place</dt><dd>${escapeHtml(h.place)}</dd></div>` +
     (h.scope ? `<div><dt>Scope</dt><dd>${h.scope}</dd></div>` : '') + `<div><dt>Today</dt><dd>${escapeHtml(today)}</dd></div>` +
-    `<div><dt>Waiting on you</dt><dd data-count="waiting">${groups.waiting.reduce((n, t) => n + t.steps.filter(s => s.state === 'waiting').length, 0)}</dd></div>` +
+    `<div><dt>Your assigned steps</dt><dd data-count="waiting">${groups.waiting.reduce((n, t) => n + t.steps.filter(s => s.state === 'waiting').length, 0)}</dd></div>` +
     `<div><dt>Moving</dt><dd data-count="moving">${groups.moving.length}</dd></div></dl>`;
   // Roles at the same place first (at most six chips); every role stays one step away on the assignment page.
   const chips = [...h.switcher.filter(r => r.current), ...h.switcher.filter(r => !r.current && r.samePlace)].slice(0, 6);
@@ -206,7 +206,7 @@ export function roleHome(h: RoleHome) {
     `<section class="role-hero"><div class="hero-copy"><p class="eyebrow">${escapeHtml(h.eyebrow)}</p><h1 id="page-title" tabindex="-1">${escapeHtml(h.heading)}</h1>` +
     `<p class="hero-line">Your work as ${escapeHtml(h.roleLabel)}, at ${escapeHtml(h.place)}.</p>${homeAction(focus)}</div>` +
     `<img class="role-hero-art" data-art="${h.hero}" src="/staff/art/${h.hero}" alt=""></section>` + strip + switcher +
-    section('waiting', 'Waiting on you', 'Nothing is waiting on you right now.') +
+    section('waiting', 'Your assigned steps', 'No individual steps listed. Check the module queues above for team work.') +
     section('moving', 'Moving', 'No recent steps by you in the last 14 days.') +
     section('quiet', 'Your other modules', 'Every module you can reach has recent work above.') +
     `<aside class="role-note" aria-label="What this view can do"><h2>What this view can do</h2><p>It arranges the same work as the classic view. ` +

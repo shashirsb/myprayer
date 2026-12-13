@@ -38,6 +38,7 @@ type NewTariff = Omit<Tariff, 'proposalEventId' | 'approval'>;
 type WriteResult = 'saved' | 'conflict' | 'closed';
 export interface TicketingStore {
   list(scope: TempleScope, id?: string): Promise<CatalogueItem[]>;
+  pendingTariffs(scope: TempleScope, today: string): Promise<Tariff[]>;
   revisions(item: CatalogueItem): Promise<Tariff[]>;
   item(id: string): Promise<CatalogueItem | null>;
   tariff(id: string): Promise<Tariff | null>;
@@ -142,6 +143,18 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
 
   return {
     today: () => localDay(clock()),
+    // Catalogue list reads deliberately omit revision history. Read pending
+    // tariffs once for the whole scope, using the same decision as approve().
+    async catalogueWork(session: string) {
+      const op = await operation(session, 'ticketing.catalogue.read');
+      const { assignment, personId } = op.actor;
+      const permission = assignment && grantedPermissions(assignment).includes('tariff.propose') ? 'tariff.propose' : 'tariff.read';
+      const { resource } = await permit(op, permission, assignment && templeScope(assignment));
+      const [items, pending] = await Promise.all([store.list(resource), store.pendingTariffs(resource, localDay(op.at))]);
+      const review = pending.filter(t => assignment && roleDecision(assignment, 'tariff.approve', { ...t, initiatorPersonId: t.proposedBy }, personId, op.at)).length;
+      await store.record(event(op, 'allowed', resource, undefined, { count: items.length, pending: pending.length }));
+      return { items: items.length, review, other: pending.length - review };
+    },
     async catalogue(session: string, itemId?: string): Promise<CatalogueEntry[]> {
       const op = await operation(session, 'ticketing.catalogue.read');
       const scope = op.actor.assignment;

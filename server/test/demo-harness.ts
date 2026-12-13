@@ -22,9 +22,9 @@ export async function harness(options: { startAt?: number; agentTimings?: object
     if (!body && reply.status === 302 && reply.location && hops < 3) return request(reply.location, cookie, undefined, hops + 1);
     return reply;
   };
-  const once = async (url: string, cookie = '', body?: object) => {
+  const once = async (url: string, cookie = '', body?: object, headers: Record<string, string> = {}) => {
     const req = Object.assign(Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []), {
-      url, method: body ? 'POST' : 'GET', headers: { cookie, origin, 'content-type': 'application/json' },
+      url, method: body ? 'POST' : 'GET', headers: { cookie, origin, 'content-type': 'application/json', ...headers },
     }) as IncomingMessage;
     return new Promise<Reply>(resolve => {
       let status = 0, nextCookie = '', attemptCookie = '', location: string | undefined;
@@ -97,6 +97,6 @@ export async function harness(options: { startAt?: number; agentTimings?: object
   };
   // Forget cached sessions (after a large clock jump, sessions expire like real ones; sign in again).
   const resetSessions = () => sessions.clear();
-  return { ...demo, request, post, raw, signIn, events, enable, decide, advance, freeze, clock, stepUp, resetSessions };
+  return { ...demo, request, once, post, raw, signIn, events, enable, decide, advance, freeze, clock, stepUp, resetSessions };
 }
 

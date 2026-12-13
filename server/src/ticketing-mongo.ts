@@ -37,6 +37,10 @@ export async function mongoTicketing(db: Db, evidence: Awaited<ReturnType<typeof
     list: (scope, id) => items.find({
       institution: scope.institution, ...(scope.jurisdiction ? { jurisdiction: scope.jurisdiction } : {}), ...(id ? { id } : {}),
     }, { projection: { _id: 0 } }).sort({ name: 1, id: 1 }).toArray(),
+    pendingTariffs: (scope, today) => tariffs.find({
+      institution: scope.institution, ...(scope.jurisdiction ? { jurisdiction: scope.jurisdiction } : {}),
+      approval: { $exists: false }, effectiveOn: { $gte: today },
+    }, { projection: { _id: 0 } }).toArray(),
     revisions: item => tariffs.find({ institution: item.institution, itemId: item.id }, { projection: { _id: 0 } }).toArray(),
     item: id => items.findOne({ id }, { projection: { _id: 0 } }),
     tariff: id => tariffs.findOne({ id }, { projection: { _id: 0 } }),

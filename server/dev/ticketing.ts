@@ -21,6 +21,10 @@ export function memoryTicketing(evidence: EvidenceLog, open: (institution: strin
         (!scope.jurisdiction || item.jurisdiction === scope.jurisdiction) && (!id || item.id === id))
         .sort((a, b) => a.name.localeCompare(b.name));
     },
+    async pendingTariffs(scope, today) {
+      return [...tariffs.values()].filter(t => t.institution === scope.institution && (!scope.jurisdiction || t.jurisdiction === scope.jurisdiction)
+        && !t.approval && t.effectiveOn >= today);
+    },
     async revisions(item) { return [...tariffs.values()].filter(tariff => tariff.itemId === item.id); },
     async item(id) { return items.get(id) ?? null; },
     async tariff(id) { return tariffs.get(id) ?? null; },

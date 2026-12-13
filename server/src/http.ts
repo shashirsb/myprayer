@@ -3,6 +3,8 @@ import { orientation } from './task-guidance.ts';
 import { readFile } from 'node:fs/promises';
 import type { credentialService } from './credentials.ts';
 import type { OversightStore } from './oversight.ts';
+import { ministryWork, templeWork, workload } from './workload.ts';
+import { procurementPermissions } from './procurement.ts';
 import { accessPanel, areaPanel, cardModules, groupsOf, permissionPanel, staffImage, templeNav, templeOverview, templeShell, title as roleTitle } from './temple.ts';
 import { activityByModule, orderThreads, roleHome, threadModule, threadsFromNav, viewCookieHeader, viewRoles, viewToggle, withReadiness } from './role-view.ts';
 import type { Step } from './role-view.ts';
@@ -335,6 +337,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   async function activity(personId: string, institution: string | null, auditHref?: string) {
     return evidence ? activityByModule(await evidence.all(), personId, institution, new Date(), 14, auditHref) : new Map<string, Step[]>();
   }
+  async function sendWork(res: ServerResponse, session: string, assignment: string, board: ReturnType<typeof workload>) {
+    if (evidence) board.read('/audit', async add => {
+      const v = await auditRead(access, evidence, session, 'audit.read');
+      add(v.visible.length, 'Visible audit events', 'info', 'View evidence');
+    });
+    const result = await board.collect();
+    if ((await access.profile(session)).active?.id !== assignment) return respond(res, 409, { error: 'assignment_changed' });
+    return respond(res, 200, result);
+  }
   async function templeQueues(session: string, t: Awaited<ReturnType<typeof templeFor>>) {
     const { active, caps } = t;
     const me = await access.activeActor(session);
@@ -464,7 +475,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
 
       if (req.method === 'GET' && path === '/') { res.writeHead(302, {location: '/staff/sign-in'}); return res.end(); }
       if (req.method === 'GET' && path === '/v1/staff-config') return respond(res, 200, { demoOtp: !!credentials && demoOtp, devShortcut: access.devShortcut(), ...(await lotusFixturePassword() ? { lotusUsernameLogin: true } : {}), fullAuth: access.available(), otp: !!credentials?.otpAvailable(), module: entryNote });
-      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/journeys.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js')) {
+      if (req.method === 'GET' && (path === '/staff/sign-in' || path === '/staff/sign-in.js' || path === '/staff/tokens.css' || path === '/staff/app.css' || path === '/staff/drawer.js' || path === '/staff/journeys.js' || path === '/staff/workload.js' || path === '/staff/workflows.js' || path === '/staff/palette.js' || path === '/staff/print.css' || path === '/staff/step-up.js' || path === '/staff/receipt-a4.css' || path === '/staff/receipt-a4.js' || path === '/staff/receipt-image.js' || path === '/staff/gate.js' || path === '/staff/hospitality.js' || path === '/staff/heritage-import.js' || path === '/staff/media-upload.js' || path === '/staff/festival-feed.js')) {
         const [file, type] = path.endsWith('.js') ? [path.slice('/staff/'.length), 'text/javascript']
           : path.endsWith('.css') ? [path.slice('/staff/'.length), 'text/css'] : ['sign-in.html', 'text/html'];
         const content = await readFile(new URL('../assets/staff/' + file, import.meta.url));
@@ -673,6 +684,100 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const roleView = viewRoles(req.headers.cookie).has(active.role);
         // The Classic / Role view switch is on the home page only; module pages are the same in both views.
         const view = { viewToggle: viewToggle(roleView), roleView, workScope: workScope(session, active.id) };
+        if (a === 'workload' && !b) {
+          if (req.headers['x-work-scope'] !== view.workScope) return respond(res, 409, { error: 'assignment_changed' });
+          const nav = templeNav(caps);
+          const has = (p: string) => active.permissions.includes(p);
+          if (hospitality && (has('registry.module.request') || has('temple.operations.read')))
+            nav.push({ id: 'activation', label: 'Module activation', href: '/temple/modules', icon: 'modules' });
+          if (caps.staff) nav.push({ id: 'staff', label: 'Staff access', href: '/temple/staff', icon: 'people' });
+          if (hospitality && (caps.stores || caps.tenders) && procurementPermissions.read.some(has))
+            nav.push({ id: 'procurement', label: 'Procurement', href: '/temple/procurement', icon: 'box' });
+          const keys = new Set(nav.flatMap(g => g.id === 'procurement' ? ['procurement'] : cardModules[g.id] ?? []));
+          const board = workload(nav, await readinessFor(session, active.institution, [...keys], false));
+          const { read } = board;
+          if (hospitality) templeWork(read, hospitality, session, active.permissions);
+          if (ticketing) read('/temple/catalogue', async add => {
+            const v = await ticketing.catalogueWork(session);
+            add(v.review, 'Tariffs for review', 'due', 'Open catalogue');
+            add(v.other, 'Tariffs awaiting another approver', 'info');
+            add(v.items, 'Catalogue items', 'info');
+          });
+          read('/temple/counter', async add => {
+            if (!slots || !has('ticket.issue')) return;
+            const v = await slots.counterBoard(session, { days: 1 });
+            add(v.holds.filter(h => h.mine && !h.expired).length, 'Your holds awaiting payment', 'urgent', 'Resume sale');
+            add(v.slots.filter(s => s.remaining > 0).length, 'Slots with places today', 'info', 'Open counter');
+          });
+          if (hospitality) read('/temple/counter/tills', async add => {
+            const v = await hospitality.tills.day(session, {});
+            add(v.tills.filter(t => t.open && t.cashier.personId === v.personId && t.counter === active.station && t.status === 'issued').length, 'Opening cash to accept', 'due', 'Check till');
+            add(v.tills.filter(t => t.open && t.stale).length, 'Overdue tills', 'urgent');
+            add(v.tills.filter(t => t.open).length, 'Open tills', 'info');
+          });
+          if (printing) read('/temple/reprints', async add => {
+            const v = await printing.reprintQueue(session);
+            add(v.pending.filter(r => r.requestedBy !== v.personId).length, 'Reprints for review', 'due', 'Review');
+            add(v.pending.filter(r => r.requestedBy === v.personId).length, 'Your pending reprints', 'info');
+          });
+          if (admission) {
+            read('/temple/gate', async add => add((await admission.gateView(session)).scans.length, 'Recent scans', 'info', 'Open gate'));
+            read('/temple/gate/exceptions', async add => {
+              const v = await admission.exceptionQueue(session);
+              const now = new Date().toISOString();
+              const pending = v.exceptions.filter(r => r.status === 'pending' && r.expiresAt > now);
+              const review = pending.filter(r => v.canApprove && r.requestedBy !== v.personId).length;
+              add(review, 'Gate exceptions for review', 'urgent', 'Review');
+              add(pending.length - review, 'Gate exceptions awaiting another approver', 'info');
+            });
+          }
+          if (refunds) {
+            read('/temple/refunds', async add => {
+              const v = await refunds.queue(session);
+              const pending = v.refunds.filter(r => r.status === 'pending');
+              const review = pending.filter(r => v.canApprove && r.requestedBy !== v.personId).length;
+              add(review, 'Refunds for review', 'due', 'Review');
+              add(pending.length - review, 'Refunds awaiting another approver', 'info');
+            });
+            read('/temple/finance', async add => {
+              const v = await refunds.reconcile(session, {});
+              add(v.exceptions.unfulfilledNotRefunded.length, 'Unfulfilled sales without refund', 'urgent');
+              add(v.exceptions.refundsOpen.length, 'Open refunds');
+            });
+          }
+          if (funds) {
+            read('/temple/donations', async add => add((await funds.donations.counterView(session, null)).receipts.length, 'Receipts today', 'info'));
+            read('/temple/donations/reconcile', async add => add((await funds.donations.reconciliation(session, {})).unremitted.length, 'Unremitted donations'));
+            const { corrections, valuables } = funds;
+            if (corrections) read('/temple/donations/corrections', async add => {
+              const v = await corrections.list(session);
+              add(v.corrections.filter(r => r.pending && r.canDecide).length, 'Corrections for review');
+              add(v.corrections.filter(r => r.pending && !r.canDecide).length, 'Corrections awaiting another approver', 'info');
+            });
+            if (valuables) read('/temple/hundi/valuables', async add => add((await valuables.register(session)).items.filter(i => i.verificationDue).length, 'Valuables due for verification'));
+            read('/temple/hundi', async add => {
+              const v = await funds.hundi.overview(session);
+              add(v.openings.filter(o => o.status === 'awaiting_witness').length, 'Hundi counts awaiting witness');
+              add(v.openings.filter(o => o.status === 'ready').length, 'Hundi counts ready to finalise');
+              add(v.openings.filter(o => o.status === 'counting').length, 'Hundi counts in progress');
+            });
+          }
+          if (deviceAdmin) read('/temple/devices', async add => add((await deviceAdmin.overview(session)).unassigned.length, 'Unassigned devices'));
+          if (policies) read('/temple/policies', async add => {
+            const v = await policies.view(session);
+            const pending = v.versions.filter(r => r.status === 'proposed');
+            const review = pending.filter(r => v.canApprove && r.proposedBy !== v.personId).length;
+            add(review, 'Policy proposals for review');
+            add(pending.length - review, 'Policies awaiting another approver', 'info');
+          });
+          read('/temple/staff', async add => {
+            const v = await access.rosterView(session);
+            const others = v.requests.filter(r => r.proposedBy !== v.self.person);
+            if (v.caps.confirm) add(others.filter(r => r.state === 'proposed').length, 'Roster requests to confirm');
+            if (v.caps.approve) add(others.filter(r => ['confirmed','exception'].includes(r.state) && r.confirmedBy !== v.self.person).length, 'Staff assignments for review');
+          });
+          return sendWork(res, session, active.id, board);
+        }
         // Module readiness: until a module is open its pages show only its milestones (setup mode, ?setup=1, shows the page for setup work);
         // once open, one line at the top says so (?milestones=1 shows the full list).
         const gated = a ? moduleForPath(path) : null;
@@ -1066,6 +1171,32 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const roleView = viewRoles(req.headers.cookie).has(active.role);
         // The Classic / Role view switch is on the home page only; module pages are the same in both views.
         const view = { viewToggle: viewToggle(roleView), roleView, workScope: workScope(session, active.id) };
+        if (a === 'workload' && !b) {
+          if (req.headers['x-work-scope'] !== view.workScope) return respond(res, 409, { error: 'assignment_changed' });
+          const groups = [...nav];
+          if (hospitality && active.permissions.some(p => ['registry.propose','registry.approve'].includes(p)))
+            groups.push({ id: 'catalogue-changes', label: 'Module activation', icon: 'modules', href: '/ministry/modules' });
+          const board = workload(groups, new Map());
+          const { read } = board;
+          if (hospitality) ministryWork(read, hospitality, session, active);
+          if (oversight) read('/ministry/districts', async add => {
+            const places = await oversight.list(active);
+            add(places.filter(t => t.exceptions > 0).length, 'Temples with exceptions', 'urgent');
+            add(places.filter(t => t.inspection === 'Due').length, 'Temples due for inspection');
+          });
+          if (registry) read('/ministry/registry', async add => add((await registry.overview(session)).pending.length, 'Pending registry changes'));
+          if (offerings) read('/ministry/catalogue', async add => {
+            if (caps.review) add((await offerings.queue(session, undefined)).length, 'Offerings awaiting review');
+            if (caps.publish) add((await offerings.definitionsFor(session)).length, 'Definitions', 'info');
+          });
+          if (funds) read('/ministry/funds', async add => {
+            const v = await funds.donations.ministryView(session, institution => funds.hundi.openingsFor(institution));
+            add(v.rows.reduce((n, r) => n + r.hundi.openExceptions, 0), 'Open hundi exceptions', 'urgent');
+            add(v.rows.reduce((n, r) => n + r.hundi.awaitingWitness, 0), 'Hundi counts awaiting witness');
+            add(v.rows.reduce((n, r) => n + r.remittancesInReview, 0), 'Remittances under review');
+          });
+          return sendWork(res, session, active.id, board);
+        }
         const help = (a === 'registry' || a === 'modules') && active.role === 'registry-operator'
           ? 'A different Ministry registry approver must review your proposal. Share its reference with the approver for your jurisdiction.'
           : (a === 'registry' || a === 'modules') && active.role === 'registry-approver'

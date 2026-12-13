@@ -8,7 +8,7 @@ export type HomeAction = { label: string; detail: string; href: string; action: 
 
 export function homeAction(item?: HomeAction) {
   if (!item) return '';
-  return '<div class="home-action" data-home-action><strong>' + e(item.label) + '</strong>' +
+  return '<div class="home-action"' + (item.label === 'Start here' ? ' data-default-action' : '') + ' data-home-action><strong>' + e(item.label) + '</strong>' +
     '<p>' + e(item.detail) + '</p><a class="button" href="' + e(item.href) + '">' + e(item.action) + '</a></div>';
 }
 

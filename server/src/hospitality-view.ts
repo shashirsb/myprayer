@@ -88,7 +88,7 @@ export function accommodationPage(v: AccommodationView, templeName: string) {
       countLinks('Front desk bookings', [[v.arrivals.length, 'Arrivals', 'arrivals'], [v.inHouse.length, 'In house now', 'in-house'],
         [v.departures.length, 'Departures', 'departures'], [blocks.length, 'Pending or active blocks', 'room-blocks']]) +
       `<p class="note">Rooms are held nightly until checkout. Cancellations and early departures release rooms immediately. Guest details are masked.</p>` +
-      section('Availability (available / rooms)', grid) + list('Arrivals', v.arrivals, 'data-arrivals') + list('In house', v.inHouse, 'data-in-house') + list('Departures', v.departures, 'data-departures') +
+      section('Availability (available / rooms)', grid, { id: 'availability' }) + list('Arrivals', v.arrivals, 'data-arrivals') + list('In house', v.inHouse, 'data-in-house') + list('Departures', v.departures, 'data-departures') +
       list('Recent bookings', v.recent, 'data-recent-bookings') +
       section('Room blocks', table({ caption: 'Room blocks', head: ['Room type', 'Nights', 'Rooms', 'Reason', 'Status', 'Action'], rows: blockRows, numeric: [2], empty: 'No pending or active blocks.', attrs: 'data-blocks' }), { id: 'room-blocks' }) +
       ratesSection(v.rates, v.can.decideRate, v.personId) });
