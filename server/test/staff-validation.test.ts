@@ -12,9 +12,11 @@ function fixture() {
     getElementById(id:string) { return notes.get(id); },
     createElement() { return {id:'',dataset:{},remove(){notes.delete(this.id);}}; },
   };
-  const reveal = runInNewContext(source.slice(source.indexOf('let fieldNoteId'),source.indexOf('// The rows of the list')) + 'revealFormError', {document,queueMicrotask});
-  const error = {textContent:'',isConnected:true,focused:false,focus(){this.focused=true;},scrollIntoView(){}};
-  const form = {matches:()=>true,querySelector:()=>error,querySelectorAll:()=>form.elements,elements:[] as object[]};
+  let recovery: {remove():void} | null = null;
+  const resolutionForForm = () => ({ remove() { recovery = null; } });
+  const reveal = runInNewContext(source.slice(source.indexOf('let fieldNoteId'),source.indexOf('// The rows of the list')) + 'revealFormError', {document,queueMicrotask,resolutionForForm});
+  const error = {closest: (): object => form, after(panel: {remove():void}) { recovery = panel; }, textContent:'',isConnected:true,focused:false,focus(){this.focused=true;},scrollIntoView(){}};
+  const form = {matches:()=>true,querySelector:(key:string)=>key === '[data-recovery]' ? recovery : error,querySelectorAll:()=>form.elements,elements:[] as object[]};
   const attrs = new Map([['aria-describedby','amount-hint']]);
   const wrap = {insertAdjacentElement(_:string,note:{id:string,textContent:string}){notes.set(note.id,note);}};
   const field = {
@@ -54,14 +56,16 @@ test('radio groups get one note and a reset removes it', async () => {
   assert.equal(notes.size,0);
 });
 test('server feedback focuses the named field or falls back to the form alert', () => {
-  const {notes,error,field,fire,reveal}=fixture();
+  const {notes,error,field,form,fire,reveal}=fixture();
   error.textContent='Check the amount.';
   reveal(error,field);
   assert.ok(field.focused);
+  assert.ok(form.querySelector('[data-recovery]'));
   assert.equal(notes.size,1);
   field.validationMessage='';
   fire('change');
   assert.equal(error.textContent,'');
+  assert.equal(form.querySelector('[data-recovery]'),null);
   assert.equal(notes.size,0);
   error.textContent='Please reload.';
   reveal(error);
