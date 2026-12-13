@@ -322,7 +322,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       tenders: caps.tenders && (has(...tendersPolicy.permissions.read, tendersPolicy.permissions.evaluate, tendersPolicy.permissions.award) ||
         (identity?.contracted && !!active.workOrderId && has(tendersPolicy.permissions.contractor))),
     };
-    return { active, visible, identity, caps, groups, name: record?.name ?? active.institution, registryCode: record?.registryCode };
+    return { active, visible, identity, caps, groups, templeScope: record && {id: active.institution, stateScope: record.stateScope, jurisdiction: record.jurisdiction}, name: record?.name ?? active.institution, registryCode: record?.registryCode };
   }
   async function ministryFor(session: string) {
     const { active } = await access.profile(session);
@@ -878,6 +878,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const readiness = gated ? (await readinessFor(session, active.institution, [gated], false)).get(gated) : undefined;
         const manager = a && hospitality ? await hospitality.staffing.myReportingContact(session).catch(() => undefined) : undefined;
         const contact = manager ?? t.identity?.contact;
+        const orderContact = a === 'governance' && caps.governance && t.templeScope && active.role === 'executive-officer'
+          ? await access.courtOrderContact(session, t.templeScope).catch(() => undefined) : undefined;
         if (readiness) readiness.contact = contact;
         const page = (panel: Panel, drawerPanel?: Panel, scripts?: string[]) => {
           const help = contact ? 'Contact ' + contact + ' first. Share the task and the message you see.' :
@@ -890,6 +892,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             if ((!readiness.open && query.get('setup') !== '1') || query.get('milestones') === '1') {
               const milestones = milestonesPanel(readiness, name, active.role, home + '?setup=1');
               main = milestones.page(); heading = milestones.options.title;
+              if (orderContact) main += '<p class="note">Once Staff and governance is active, send court orders to the Ministry’s Department secretariat · <strong data-order-contact>' + escapeHtml(orderContact) + '</strong>.</p>';
             } else main = readinessLine(readiness, readiness.open ? home + '?milestones=1' : home) + main;
           }
           return html(res, templeShell(active, t.visible, name, current, heading, main, { registryCode: t.registryCode, workScope: view.workScope, drawer: drawerPanel?.drawer(help), scripts }));
@@ -1108,7 +1111,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'governance' && caps.governance && !d) {
-          const routed = await governanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          const routed = await governanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), orderContact);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }

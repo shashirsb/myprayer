@@ -78,6 +78,12 @@ try {
       for (const path of routes) {
         const html = await get(path);
         links++;
+        if (path === '/temple/governance') {
+          if (html.includes('data-new-court-order')) failures.push([a.id,path,'temple offered Ministry entry']);
+          const contact = html.match(/data-order-contact>([^<]+)</)?.[1];
+          const expected = users.find(u=>u.assignments.some(x=>x.role==='department-secretariat'))?.displayName;
+          if (contact !== (a.role==='executive-officer' ? expected : undefined)) failures.push([a.id,path,'wrong court order contact']);
+        }
         if (path.endsWith('?desk=guides')) {
           for (const [,id] of sidebar.matchAll(/data-nav-group="([^"]+)"/g)) {
             groups.add(id);
@@ -94,9 +100,11 @@ try {
           const hub = '/ministry?manage='+id;
           const html = await get(hub);
           const scoped = hrefs(html).filter(s=>s.startsWith(hub+'&'));
+          if (scoped.includes(hub+'&task=order') !== (a.role==='department-secretariat')) failures.push([a.id,hub,'court order access']);
           for (const path of scoped) {
             const page = await get(path);
             if (!page.includes('aria-label="Temple administration"')) failures.push([a.id,path,'missing temple context']);
+            if (path.endsWith('&task=order') && !page.includes('governance-order-new')) failures.push([a.id,path,'missing court order form']);
             actions++;
           }
         }

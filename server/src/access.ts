@@ -737,6 +737,18 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         ? eligible[0].displayName + ' (' + duty[0].replaceAll('-', ' ') + ')' : undefined;
       return { ...info, contact };
     },
+    // The governance page supplies the temple from its authenticated overview.
+    // Expose a service contact only to its EO and only when a single person qualifies.
+    async courtOrderContact(raw: string, temple: {id:string; stateScope:string; jurisdiction:string}) {
+      const {assignment} = await context(raw);
+      if (!store.staffAt || assignment?.role !== 'executive-officer' || assignment.institution !== temple.id) return;
+      const now = clock();
+      const eligible = (await store.staffAt(temple.stateScope)).filter(person => person.enabled &&
+        openAssignments(person, now).some(a => a.role === 'department-secretariat' &&
+          a.institution === temple.stateScope && a.caseId && /^[A-Za-z0-9][A-Za-z0-9._:/-]{2,63}$/.test(a.caseId) &&
+          roleDecision(a, 'government.case.draft', { institution: temple.stateScope, jurisdiction: temple.jurisdiction, caseId: a.caseId }, person.personId, now)));
+      return eligible.length === 1 ? eligible[0].displayName : undefined;
+    },
     // Internal menu projection only. Never serialize other assignments' grants into a profile.
     async taskSeats(raw: string) {
       const { assignment, assignments } = await context(raw);

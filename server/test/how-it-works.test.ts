@@ -59,3 +59,15 @@ test('cashier sees the complete handover, without a link to restricted gate acti
   assert.doesNotMatch(page,/data-how="gate"/);
   for(const path of ['/staff/how.js','/staff/guides.js'])assert.equal((await h.request(path,cashier.a)).status,200);
 });
+
+test('court order help explains Ministry entry and temple compliance without a cross-role action', () => {
+  const links = [{label:'Governance',href:'/temple/governance'}];
+  assert.equal(choices('governance',false,links)[0], 'Court order');
+  const [check, record, report] = walkthrough('governance','Court order',links,'Example contact');
+  assert.match(check.who,/Example contact/);
+  assert.match(check.fix,/activation/);
+  assert.equal(record.actor,'Department secretariat');
+  assert.equal(record.link,undefined);
+  assert.deepEqual(record.trail,['Ministry','Global administration','Choose a temple','Open temple','Record a court order']);
+  assert.equal(report.trail.at(-1),'Directions and compliance');
+});

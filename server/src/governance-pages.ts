@@ -29,10 +29,10 @@ const panel = (id: string, title: string, subtitle: string, close: string, body:
 const history = (rows: { at: string; by: string; action: string }[]) => table({ caption: 'History', head: ['When', 'By', 'What'], rows: rows.map(h => [e(ist(h.at)), e(h.by), e(h.action.replaceAll('_', ' '))]), empty: '' });
 
 // ======================== Temple: governance ========================
-export async function governanceTemplePage(h: HospitalityServices, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
+export async function governanceTemplePage(h: HospitalityServices, session: string, name: string, [b, c]: (string | undefined)[], contact?: string): Promise<Routed> {
   const g = h.governance;
   const { place: _place, ...v } = await g.overview(session);
-  const main = drawer({ id: 'page-title', title: 'Governance', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', ...boardBody(v) });
+  const main = drawer({ id: 'page-title', title: 'Governance', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', ...boardBody(v, contact) });
   if (!b) return { main };
   if (b === 'resolutions' && c === 'new') return { main, drawer: panel('drawer-title', 'Propose a resolution', name, governanceUrl, form('/v1/governance/resolutions', 'governance-resolution-new', k('res') +
     select('kind', 'Kind', resolutionKindLabels) + input('title', 'Title', 'required minlength="5" maxlength="160"') + area('text', 'Resolution text', 'What the committee resolves') + input('meetingOn', 'Meeting date (YYYY-MM-DD, optional)', 'pattern="\\d{4}-\\d{2}-\\d{2}"'), 'Propose')) };
@@ -50,7 +50,11 @@ export async function governanceTemplePage(h: HospitalityServices, session: stri
   return null;
 }
 type Board = Omit<Awaited<ReturnType<HospitalityServices['governance']['overview']>>, 'place'>;
-function boardBody(v: Board) {
+function boardBody(v: Board, contact?: string) {
+  const handoff = `<div class="note" data-order-help><strong>Need to record a court order?</strong>
+    <p>Temple staff can view orders here. Send the order copy, temple name, case number and any deadlines to the Ministry’s Department secretariat${contact ? ' · <strong data-order-contact>' + e(contact) + '</strong>' : ''}. Ask for the saved order number.</p>
+    <p>Where they enter it · Ministry › Global administration › Choose a temple › Open temple › Record a court order</p>
+    <p>${v.module === 'active' ? 'Check the order below, then open <a href="#directions-and-compliance">Directions and compliance</a> for any temple action.' : 'Governance must be active before the Ministry can save a new order. Ask the Ministry to check module activation for this temple.'}</p></div>`;
   const body = v.committee ? `<p data-governing-body>${e(v.committee.number)} · term to ${e(v.committee.termTo)} · ${v.committee.members.length} members ${v.committee.live ? chip('In force', 'ok') : chip(v.committee.status, 'neutral')}</p>`
     : v.appointment ? `<p data-governing-body>Administrator appointed ${e(v.appointment.number)} until ${e(v.appointment.to)}</p>` : '<p data-governing-body class="empty">No committee or administrator is in force.</p>';
   const resolutions = table({ caption: 'Resolutions', head: ['Number', 'Title', 'Kind', 'Status'], attrs: 'data-governance-resolutions', rows: v.resolutions.map(r => [e(r.number),
@@ -67,7 +71,7 @@ function boardBody(v: Board) {
   const buttons = (v.can.propose ? button(`${governanceUrl}/resolutions/new`, 'Propose a resolution', 'data-new-resolution', false) + button(`${governanceUrl}/meetings/new`, 'Schedule a meeting', 'data-new-meeting') : '') + (v.can.auditRecord ? button(`${governanceUrl}/findings/new`, 'Record an audit objection', 'data-new-finding') : '') +
     button(staffingUrl, 'Staff and budgets', 'data-staffing-link').replace(' data-opens-drawer', '') + button('/temple/governance-automation', 'Actuals, payroll receiver and holds', 'data-automation-link').replace(' data-opens-drawer', '');
   const pending = v.pending.length && v.policy.source !== 'approved' ? `<p class="note" data-governance-policy>Rules GV-1 to GV-16: ${e(v.policy.source)}. Departmental decisions are pending; synthetic fixtures are for local use only.</p>` : '';
-  return { actions: buttons, body: `${pending}${section('Governing body', body)}${section('Committee meetings', meetings)}${section('Resolutions', resolutions)}${section('Directions and compliance', directions)}${section('Court orders', orders)}${section('Government cases', cases, { id: 'cases' })}${section('Audit objections and inspection findings', findings, { id: 'findings' })}` };
+  return { actions: buttons, body: `${pending}${section('Governing body', body)}${section('Committee meetings', meetings)}${section('Resolutions', resolutions)}${section('Directions and compliance', directions, { id: 'directions-and-compliance' })}${section('Court orders', handoff + orders, { id: 'court-orders' })}${section('Government cases', cases, { id: 'cases' })}${section('Audit objections and inspection findings', findings, { id: 'findings' })}` };
 }
 const resolutionDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']['resolution']>>, name: string) => {
   const r = d.resolution;

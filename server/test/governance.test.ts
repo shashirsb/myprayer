@@ -170,6 +170,10 @@ test('pages: temple governance and staffing, and the Ministry oversight, render 
   const t = await h.request('/temple/governance', w.officer.a);
   assert.equal(t.status, 200);
   assert.match(t.text, /data-governance-cases/);
+  assert.match(t.text, /data-order-help/);
+  assert.doesNotMatch(t.text, /data-new-court-order/);
+  assert.match(t.text, /Department secretariat/);
+  assert.match(t.text, /id="court-orders"/);
   assert.match(t.text, /Governance/);
   const s = await h.request('/temple/staffing', w.officer.a);
   assert.equal(s.status, 200);
@@ -177,6 +181,7 @@ test('pages: temple governance and staffing, and the Ministry oversight, render 
   const m = await h.request('/ministry/governance', g.secretariat);
   assert.equal(m.status, 200);
   assert.match(m.text, /data-ministry-governance-temples/);
+  assert.match(m.text, /data-new-court-order/);
   const work = await h.request('/ministry/governance/cases', g.secretariat);
   assert.equal(work.status, 200);
   assert.match(work.text, new RegExp(drafted.case.number.replaceAll('/', '\\/')));

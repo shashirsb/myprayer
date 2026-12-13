@@ -58,6 +58,7 @@ export function choices(id, ministry, links) {
     else names.push(mainGuide);
   }
   if (ministry && !ministryOperations.has(id)) names.unshift(oversight);
+  if (id === 'governance') names.unshift(...names.splice(names.indexOf('Court order'),1));
   return names;
 }
 
@@ -67,7 +68,48 @@ function destination(id, name, links) {
   return links.find(l => l.label !== 'Sign out');
 }
 const stageArt = ['ministry-registry','ministry-inspections','ministry-governance','ministry-audit','ticketing-6'];
-export function walkthrough(id, name, links) {
+function courtOrderSteps(links, contact) {
+  const temple = links.find(l=>l.href==='/temple/governance');
+  const ministry = links.find(l=>l.href==='/ministry/governance');
+  const who = contact ? contact+' · Ministry Department secretariat' : 'Ministry Department secretariat for this temple';
+  const register = ['Temple','Governance','Court orders'];
+  const record = ['Ministry','Global administration','Choose a temple','Open temple','Record a court order'];
+  return [
+    {
+      title:'Check the register', actor:'Executive Officer', heading:'Who enters a court order?', trail:register, link:temple,
+      art:'scene-governance', items:[
+        ['Find the case','Open Court orders. Compare the court, case number and order date. If the order exists, open it and use its number.'],
+        ['Send a new order to the Ministry','Only the Department secretariat records a new order. Send the order copy, temple name, court, case number, parties and deadlines to '+who+'. Ask for the saved order number.'],
+      ], samples:['High Court · WP 123/2026 · 10 December 2026','Please record the attached interim order for our temple and send back its reference.'],
+      problem:'Why is there no Add button?', why:'The Executive Officer checks orders and follows up on temple directions. The Ministry maintains the register.',
+      fix:'If Staff and governance says “Not open yet”, select Request and follow the activation steps. Once active, the secretariat uses '+record.join(' › ')+'.',
+      done:'You have an existing order number or the secretariat has the details needed for entry.',
+    },
+    {
+      title:'Record the order', actor:'Department secretariat', heading:'Enter the order for the correct temple', trail:record, link:ministry,
+      art:'ministry-governance', items:[
+        ['Check the assignment','In My assignment, choose Department secretariat. In Global administration choose the temple, select Open temple, then Record a court order. Check the temple name.'],
+        ['Copy the order details','Enter the court, case number, kind, order date, parties and summary. Copy any directions using one line per direction, with the days allowed and the responsible side.'],
+        ['Select Record order','Check the saved court and case number. Send the new reference to the Executive Officer.'],
+      ], samples:['Global administration › Open temple › Record a court order','Submit compliance report | 14 | temple','Compare the saved order date with the signed copy.'],
+      problem:'Cannot find Record a court order?', why:'A Ministry login alone is insufficient. The assignment needs case drafting access and a case docket.',
+      fix:'Check My assignment and the selected temple. Ask the Ministry access administrator to verify the docket if the action is missing.',
+      done:'The order has a number and appears in the temple register.',
+    },
+    {
+      title:'Follow up', actor:'Executive Officer', heading:'Check what the temple must do', trail:['Temple','Governance','Directions and compliance'], link:temple,
+      art:'ministry-inspections', items:[
+        ['Check the reference','Find the saved order in Court orders. Open Directions and compliance and check the owner and due date for each direction.'],
+        ['Report completed work','For a temple direction assigned to you, open it, select Report compliance, enter what was done and the evidence references, then select Report.'],
+      ], samples:['Owner · Temple','Compliance report sent · Reference 123/2026'],
+      problem:'No Report compliance form?', why:'An order may have no temple direction or may already be under review.',
+      fix:'Check the owner and status. Send later orders and hearing updates to the secretariat with the existing reference.',
+      done:'The report is visible for verification. Check back for the decision.',
+    },
+  ].map(step=>({...step,who,faq:[]}));
+}
+export function walkthrough(id, name, links, contact) {
+  if (id === 'governance' && name === 'Court order') return courtOrderSteps(links,contact);
   if (id === 'users') return [
     ['Find a person','Check the temple in the header. Type part of a name or username and select Find users.','Name · Deepa','Only matching people remain.'],
     ['Find everyone in a role','Choose a role and select Find users. Each matching person appears once, even if they have other duties.','Role · Cashier','The role is listed beside each matching person.'],
@@ -165,22 +207,23 @@ function openGuide(trigger, opener = trigger) {
   document.body.append(dialog);
   dialog.addEventListener('close',()=>{dialog.remove();opener.focus({preventScroll:true});},{once:true});
   function render() {
-    const steps=walkthrough(id,select.value,links);
+    const court=select.value==='Court order';
+    const steps=walkthrough(id,select.value,links,document.querySelector('main [data-order-contact]')?.textContent);
     // A Ministry view can describe temple work without pointing to a different
     // Ministry action as if it were the same form.
-    const templeProcess=ministry && !ministryOperations.has(id) && select.value!==oversight;
+    const templeProcess=!court && ministry && !ministryOperations.has(id) && select.value!==oversight;
     const gateStart=select.value===mainGuide && id==='gate';
     cards.replaceChildren();
     function show(i,move=false) {
       const s=steps[i];
-      const crumbs=select.value===mainGuide ? [...s.trail] : templeProcess ? ['Temple workflow',select.value] : [...new Set([label,...s.trail])];
+      const crumbs=court || select.value===mainGuide ? [...s.trail] : templeProcess ? ['Temple workflow',select.value] : [...new Set([label,...s.trail])];
       trail.replaceChildren(node('strong','Where to find it'));
-      if (!templeProcess && crumbs[0] !== 'Services') crumbs.unshift('Services');
+      if (!court && !templeProcess && crumbs[0] !== 'Services') crumbs.unshift('Services');
       crumbs.forEach((part,j)=>{
         if(j)trail.append(node('span','›'));
         trail.append(node('b',part));
       });
-      if(s.link && !templeProcess) {
+      if(s.link && !templeProcess && !court) {
         const a=node('a','Open '+s.link.label+' ↗');
         a.href=s.link.href;
         trail.append(a);
@@ -209,7 +252,7 @@ function openGuide(trigger, opener = trigger) {
       finish.append(node('strong','✓ How you know it worked'),node('p',s.done));
       right.append(finish);
       if(templeProcess) right.append(node('p','This describes temple staff work. Choose Review and follow up for the Ministry view.'));
-      else if(!s.link) right.append(node('p','This destination is outside your current menu. Follow the handoff below.'));
+      else if(!court && !s.link) right.append(node('p','This destination is outside your current menu. Follow the handoff below.'));
       right.append(node('strong',s.problem),node('p',s.why),node('strong','What needs to happen'),node('p',s.fix));
       for(const [question,answer] of s.faq) {
         const entry=node('details');
@@ -217,7 +260,7 @@ function openGuide(trigger, opener = trigger) {
         right.append(entry);
       }
       if(s.who)right.append(node('strong','Who can help'),node('p',s.who));
-      if(helper && group.querySelector('[aria-current=page]'))right.append(node('p',helper));
+      if(!court && helper && group.querySelector('[aria-current=page]'))right.append(node('p',helper));
       details.replaceChildren(left,right);
       const prev=control('← Previous',()=>show(i-1,true));
       prev.disabled=i===0;
