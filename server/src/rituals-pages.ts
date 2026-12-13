@@ -200,7 +200,7 @@ function seriesDrawer(d: SeriesDetail) {
       trail(d.events) });
 }
 const sourceStatus = (s: Pick<RitualSource, 'status'>) => s.status === 'approved' ? chip('Approved', 'ok') : s.status === 'rejected' ? chip('Rejected', 'danger') : chip('Awaiting decision', 'warn');
-const entryLines = (example: string) => textarea('entries', 'Entries, one per line: date; tithi; paksha; festival (tithi or festival required)', 'required rows="8"', example);
+const entryLines = (example: string) => textarea('entries', 'Entries, one per line: date; tithi; paksha; festival (tithi or festival required)', 'data-rows="entries" required rows="8"', example);
 function templeSourcesDrawer(v: Sources) {
   if (v.workspace !== 'temple') return null;
   const adopt = v.can.configure ? v.statewide.map(s => form('/v1/rituals/sources/adopt', 'source-adopt-' + s.number.replace(/[^A-Za-z0-9]/g, '-'), hidden('source', s.id) + input('reason', 'Reason for adopting', 'required minlength="5" maxlength="250"'),

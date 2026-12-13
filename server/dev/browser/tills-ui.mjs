@@ -52,6 +52,14 @@ const ok = async (reply, codes = [200, 201]) => { const r = await reply; assert.
 // A form on the page for one till (its hidden till field), filled and submitted; resolves after the page refresh.
 const tillForm = (name, till) => `form[data-form="${name}"]:has(input[name="till"][value="${till}"])`;
 async function submit(page, selector, values = {}) {
+  if (values.cashier) {
+    const picker = selector + ' [data-till-pair]';
+    const choice = await page.$eval(picker, (el, v) => [...el.options].find(o =>
+      o.dataset.cashier === v.cashier && o.dataset.counter === v.counter)?.value, values);
+    assert.ok(choice, 'Assigned cashier and counter are available');
+    await page.select(picker, choice);
+    values = { float: values.float };
+  }
   for (const [k, v] of Object.entries(values)) { const f = `${selector} [name="${k}"]`; await page.$eval(f, el => { el.value = ''; }); await page.type(f, String(v)); }
   await page.click(`${selector} button[type=submit]`);
   await wait(1200);
@@ -107,8 +115,8 @@ try {
     await submit(sup, issue, { counter: 'syn-counter-01', cashier: 'demo-operator', float: '6000' });
     assert.match(await formError(sup, issue), /above the limit/);
     await open(selfSup, '/temple/counter/tills');
-    await submit(selfSup, issue, { counter: 'syn-counter-01', cashier: 'demo-operator', float: '2000' });
-    assert.match(await formError(selfSup, issue), /yourself/);
+    assert.equal(await selfSup.$('[data-till-pair] [data-cashier="demo-operator"]'), null);
+    assert.equal((await api(selfSup, '/v1/ticketing/tills/issue', { requestKey: 'self-test-issue', counter: 'syn-counter-01', cashier: 'demo-operator', float: '2000' })).status, 403);
     await shot(selfSup, 't02-self-issue-refused', false);
     await open(sup, '/temple/counter/tills');
     await submit(sup, issue, { counter: 'syn-counter-01', cashier: 'demo-operator', float: '2000' });

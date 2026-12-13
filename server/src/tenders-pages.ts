@@ -169,7 +169,7 @@ function bidsDrawer(d: Detail) {
     t.status === 'published' && b.status === 'received' && d.can.route ? form('/v1/tenders/bids/withdraw', 'bid-withdraw-' + b.number, hidden('bid', b.id) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Withdraw', true) : '']);
   const record = t.status === 'published' && d.can.route ? section('Record a sealed bid', form('/v1/tenders/bids', 'bid-record', hidden('tender', t.id) + hidden('requestKey', key('bid')) +
     select('vendor', 'Vendor (verified, not debarred, of this category)', d.eligibleVendors.map(v => [v.id, `${v.name} (${v.number})`])) +
-    textarea('rates', 'Rates in rupees, one per line as CODE=rate', 'required rows="4"', t.items.map(i => i.code + '=').join('\n')) + input('emdReference', 'Earnest money reference', 'required maxlength="64"') +
+    textarea('rates', 'Rates in rupees, one per line as CODE=rate', 'data-rows="bid" required rows="4"', t.items.map(i => i.code + '=').join('\n')) + input('emdReference', 'Earnest money reference', 'required maxlength="64"') +
     input('emdAmount', `Earnest money amount (₹, at least ${(t.emdMinor / 100).toFixed(2)})`, 'required inputmode="decimal"'), 'Record bid')) : '';
   return drawer({ id: 'tender-bids-title', title: 'Bids', subtitle: `${t.number} · ${d.sealed ? 'sealed: no quote is visible before the opening' : 'opened'}`, close: close(t.id),
     body: table({ caption: 'Bids', head: ['Bid', 'Total', 'Status', 'Received', ''], attrs: 'data-bid-list', numeric: [1], rows, empty: 'No bids yet.' }) + record });
@@ -197,7 +197,7 @@ function awardDrawer(d: Detail) {
   const sigs = a ? table({ caption: 'Signatures', head: ['Signer', 'When', 'Reason'], attrs: 'data-award-signatures', rows: a.signatures.map(s => [e(s.by), e(ist(s.at)), e(s.reason)]), empty: 'No signatures yet.' }) : '';
   const contract = t.status === 'awarded' && !t.contractId && d.can.draft ? section('Draft the works contract', form('/v1/works/contracts', 'contract-create', hidden('tender', t.id) + hidden('requestKey', key('wc')) +
     input('startDay', 'Start date', 'required type="date"') + input('endDay', 'End date', 'required type="date"') + input('securityReference', 'Performance security reference', 'required maxlength="40"') +
-    input('securityAmount', 'Performance security (₹)', 'required inputmode="decimal"') + textarea('milestones', 'Milestones (one per line: name; due date; weight; weights total 100)', 'required rows="4" placeholder="Foundation; 2027-02-20; 40"') +
+    input('securityAmount', 'Performance security (₹)', 'required inputmode="decimal"') + textarea('milestones', 'Milestones (one per line: name; due date; weight; weights total 100)', 'data-rows="milestones" required rows="4" placeholder="Foundation; 2027-02-20; 40"') +
     input('assetNumber', 'Temple asset number (optional)', 'maxlength="40"'), 'Draft contract')) : '';
   return drawer({ id: 'tender-award-title', title: 'Award', subtitle: `${t.number} · checksum ${t.report?.checksum.slice(0, 12) ?? ''}`, close: close(t.id),
     body: (a ? `<p data-award-status="${e(t.code)}:${a.status}:${a.signatures.length}/${a.required}">${e(a.status)} · ${a.signatures.length} of ${a.required} signature(s)${a.number ? ' · ' + e(a.number) : ''}</p>` : '<p>No signature yet.</p>') + sigs + sign + contract });

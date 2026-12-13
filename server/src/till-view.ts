@@ -41,7 +41,7 @@ export function cashSteps(block: Blocker, contact?: string, atTill = false) {
   return resolution(reason, steps, contact, atTill ? undefined : [tillsUrl, 'Open Cash tills']);
 }
 
-export function tillsPage(templeName: string, view: View, station?: string, contact?: string): Panel {
+export function tillsPage(templeName: string, view: View, station?: string, contact?: string, pairs?: { station: string; person: string }[] | null): Panel {
   const ownTill = view.tills.find(t => t.cashier.personId === view.personId && t.counter === station && t.open);
   const start = !station || view.day !== view.today ? '' :
     ownTill?.stale && ownTill.status === 'open' ? guide('Settle your previous till', 'This till is from ' + ownTill.businessDay + '. Ask the ticketing supervisor to settle it and issue today’s opening cash.') :
@@ -95,9 +95,15 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
   });
   const tills = table({ caption: 'Cash tills of ' + view.day, attrs: 'data-tills', head: ['Till', 'Counter and cashier', 'Float', 'Cash taken', 'Counted', 'Variance', 'Status', 'Action'],
     numeric: [2, 3, 4, 5], rows, empty: 'No tills for this day.' });
-  const issue = view.canIssue ? '<h3>Issue an opening float</h3>' + form('till-issue', '/v1/ticketing/tills/issue', hidden('requestKey', 'till-' + randomBytes(12).toString('base64url')) +
-    '<label>Counter <input name="counter" required maxlength="64" autocomplete="off"></label><label>Cashier <input name="cashier" required maxlength="128" autocomplete="off"></label>' +
-    '<label>Float (₹) <input name="float" required inputmode="decimal" pattern="\\d{1,7}(\\.\\d{1,2})?"></label>', 'Issue float') : '';
+  const available = pairs?.filter(p => !view.tills.some(t => t.open && (t.counter === p.station || t.cashier.personId === p.person)));
+  const issue = !view.canIssue ? '' : view.day !== view.today ? '<a href="/temple/counter/tills">Go to today to give a cashier starting cash</a>'
+    : !available?.length ? '<p>' + (pairs?.length ? 'All assigned cashiers or counters have an open till. Check the tills below before starting another shift.'
+      : 'No cashier and counter available. Ask the temple administrator to check the cashier’s active counter assignment, then refresh this page.') + '</p>'
+    : '<h3>Give a cashier starting cash</h3><p>Count the money you give the cashier for change. This is the opening float. The cashier must count and accept it before taking cash.</p>' + form('till-issue', '/v1/ticketing/tills/issue', hidden('requestKey', 'till-' + randomBytes(12).toString('base64url')) +
+    '<label>Counter and cashier <select required data-till-pair><option value="">Choose an assigned cashier</option>' +
+    available.map((p,i) => `<option value="${i}" data-counter="${escapeHtml(p.station)}" data-cashier="${escapeHtml(p.person)}">${escapeHtml(p.station)} · ${escapeHtml(p.person)}</option>`).join('') +
+    '</select></label>' +
+    '<label>Starting cash (₹) <input name="float" required inputmode="decimal" pattern="\\d{1,7}(\\.\\d{1,2})?"></label>', 'Issue float');
   const exceptions = view.exceptions ? `<p data-till-exceptions>${view.exceptions.inReview} awaiting a finance approver · ${view.exceptions.stale} left open from earlier days · ` +
     `${view.exceptions.lateCash} with cash captured after the close · ${view.exceptions.unattributedCash} cash collections without a till</p>` : '';
   return panel({ id: 'page-title', title: 'Counter cash tills', subtitle: templeName, close: '/temple',

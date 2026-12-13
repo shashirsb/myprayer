@@ -188,7 +188,7 @@ function checklistsDrawer(v: Overview) {
     `<span data-checklist-status="${e(c.code)}:${c.version}:${c.status}">${checklistStatus(c.status)}</span>`, `${e(c.draftedBy)}${c.decision ? '<br><small>' + e(c.decision.outcome) + ' by ' + e(c.decision.by) + '</small>' : ''}`]);
   const draft = v.can.configure ? section('Draft a checklist version', form('/v1/sanitation/checklists', 'sanitation-checklist-draft', hidden('requestKey', key('chk')) +
     input('code', 'Checklist code (a new version if it exists)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('title', 'Title', 'required minlength="3" maxlength="120"') +
-    textarea('items', `Items, one per line (up to ${v.settings.maxChecklistItems}); add "; critical" and/or "; photo"`, 'required rows="8"', 'Floor swept and mopped; photo\nNo standing water; critical\nWaste bins emptied') +
+    textarea('items', `Items, one per line (up to ${v.settings.maxChecklistItems}); add "; critical" and/or "; photo"`, 'data-rows="checks" required rows="8"', 'Floor swept and mopped; photo\nNo standing water; critical\nWaste bins emptied') +
     input('reason', 'Reason', 'required minlength="5" maxlength="250"') +
     `<p class="consequence">${v.settings.checklistApproval ? 'A different person with policy approval power approves the version before rounds use it.' : 'Under SN-2 no independent approval is required: the version is in use at once.'} Items and checksum cannot change afterwards.</p>`, 'Submit version')) : '';
   return drawer({ id: 'sanitation-checklists-title', title: 'Checklists', subtitle: 'Versions', close: sanitationUrl,
@@ -217,7 +217,7 @@ function scheduleDrawer(v: Overview, c: Choices, areaId: string | null) {
       input('date', 'First date', `required type="date" min="${e(v.today)}" max="${e(addDays(v.today, s.horizonDays))}" value="${e(v.today)}"`) +
       input('until', 'Until (inclusive; daily and weekly)', `type="date" min="${e(v.today)}" max="${e(addDays(v.today, s.horizonDays))}"`) +
       checks('weekdays', 'Weekdays (weekly only)', weekdayLabels) +
-      input('times', `Start times (IST, every ${s.minuteStep} minutes from midnight, comma separated)`, `required pattern="\\s*\\d{2}:\\d{2}(\\s*,\\s*\\d{2}:\\d{2})*\\s*" value="06:00"`) +
+      input('times', `Start times (IST, every ${s.minuteStep} minutes from midnight, comma separated)`, `data-rows="times" required pattern="\\s*\\d{2}:\\d{2}(\\s*,\\s*\\d{2}:\\d{2})*\\s*" value="06:00"`) +
       input('dueMinutes', `Due within minutes of the start (${s.minDueMinutes} to ${s.maxDueMinutes})`, `required inputmode="numeric" pattern="\\d{1,4}" value="${Math.max(s.minDueMinutes, 60)}"`) +
       optionalSelect('assignee', 'Cleaner', assignable(c), '', 'Assign later') +
       `<p class="consequence">Each round freezes the area's approved checklist version. At most ${s.maxRoundsPerSeries} rounds within ${s.horizonDays} days; one live round per area and start time. The cleaner is notified.</p>`, 'Schedule');

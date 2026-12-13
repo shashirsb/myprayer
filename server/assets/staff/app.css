@@ -1488,3 +1488,60 @@ body:has(.how[open]){overflow:hidden}
 
 .how .sample .buttons:first-child{margin-top:0}.how .sample .field{min-width:40px}.how .sample .row .focus{border-radius:10px}
 @media(max-width:650px){.how .sample .counts{grid-template-columns:repeat(2,1fr)}}
+
+/* Keep repeated fields together on wide screens and stack them on phones. */
+form label[hidden], form label.check[hidden] { display: none !important; }
+form .staff-rows { grid-column: 1 / -1; min-width: 0; }
+.staff-row { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 9rem),1fr)); align-items: end; gap: .75rem; padding-block: .75rem; border-bottom: 1px solid var(--line); }
+.staff-row label, .staff-row select, .staff-row input { min-width: 0; max-width: 100%; }
+.staff-rows > button { margin-top: .75rem; }
+
+/* Shared staff, temple and ministry forms. Wrap according to available space
+   inside a drawer, a panel or a fieldset. Preserve source and keyboard order. */
+.app :is(form:not(.inline-form,[role=search]), form fieldset:not(.yes-no,.staff-rows)):not([hidden]):has(> label ~ label) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+.app :is(form, form fieldset):has(> label ~ label) > :not(label,button,input,select,legend) {
+  flex-basis: 100%;
+  min-inline-size: 0;
+}
+.app :is(form:not(.inline-form,[role=search]), form fieldset:not(.yes-no)):has(> label ~ label) > label {
+  flex: 1 1 max(15rem, 29%);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+.app :is(form, form fieldset):has(> label ~ label) > label:has(textarea, input[type=file]) {
+  flex-basis: 100%;
+}
+.app form label :is(input:not([type=radio],[type=checkbox],[type=hidden]),select,textarea) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+.app form:not(.inline-form) label :is(input:not([type=radio],[type=checkbox],[type=hidden]),select,textarea) {
+  inline-size: 100%;
+}
+.app form.filters > label, .app form.inline-form:has(> label ~ label) > label {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+.app form.inline-form:has(> label ~ label) { align-items: flex-end; }
+.app form > .form-footer { flex: 1 0 100%; }
+.app form .staff-rows { flex: 1 0 100%; box-sizing: border-box; max-inline-size: 100%; }
+.app form .staff-row label:has(input[type=checkbox]) { display: flex; align-items: center; min-height: 44px; }
+
+.app form.inline-form:has(> label ~ label) label :is(input:not([type=checkbox],[type=radio]),select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.app form[data-form="till-issue"] > label:first-of-type { flex: 2 1 18rem; }
+.app form > fieldset, .app form fieldset.staff-rows { margin-inline: 0; min-inline-size: 0; box-sizing: border-box; }
+.app form[data-drawer-form] label:has(> :is(input,select,textarea)):not(.check) { grid-template-columns: minmax(0, 1fr); }

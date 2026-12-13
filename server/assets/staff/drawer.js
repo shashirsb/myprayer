@@ -1,3 +1,4 @@
+import { enhanceInputs } from './structured.js';
 // Shell behaviour (docs/design/LAYOUT.md): the sidebar (240px, or the 64px icon rail), in-page forms, toasts, the centered confirm
 // modal and the slide-over drawer. The drawer is a modal dialog with three width tiers, a sticky header and footer, a nested stack shown
 // with depth, Back, Escape to close everything (guarded when there are unsaved edits), J/K to step through the rows of the list behind it,
@@ -722,6 +723,7 @@ function render() {
   syncDrafts();
   if (top.html) {
     dialog.dataset.size = sizeFor(top, layer);
+    enhanceInputs(layer);
     enhanceForms(layer);
     if (stack.length === 1) recordControls(layer, siblings(), new URL(top.url, location.href).href, step);
     markRow(stack[0].url);
@@ -933,8 +935,13 @@ document.addEventListener('keydown', event => {
   if (form && submit && !submit.disabled) { event.preventDefault(); form.requestSubmit(submit); }
 });
 resumeWork();
-guideWork(find('main#main'));
-document.addEventListener('myp:main-updated', () => guideWork(find('main#main')));
+function guideMain() {
+  const main = find('main#main');
+  enhanceInputs(main);
+  guideWork(main);
+}
+guideMain();
+document.addEventListener('myp:main-updated', guideMain);
 const notice = takeOutcome();
 if (notice) toast(notice, { timeout: 7000 });
 // A deep link arrives with the drawer already rendered; upgrade it in place.
@@ -1807,6 +1814,11 @@ const formErrors = {
 // `a.b` nests into an object; `data-split=","` turns one text field into a trimmed list.
 function formBody(form) {
   const body = {};
+  const pair = form.querySelector('[data-till-pair]')?.selectedOptions[0];
+  if (pair) {
+    body.counter = pair.dataset.counter;
+    body.cashier = pair.dataset.cashier;
+  }
   for (const el of form.elements) {
     if (!el.name || el.disabled || el.type === 'submit' || el.type === 'button') continue;
     const many = el.name.endsWith('[]');

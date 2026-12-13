@@ -33,7 +33,7 @@ export const ministryExportUrl = (id: string) => ministryExportsUrl + '/' + enco
 export const ministryOversightRulesUrl = ministryOversightUrl + '/rules';
 export const ministryOversightRuleUrl = (id: string, jurisdiction?: string) => ministryOversightRulesUrl + '/' + encodeURIComponent(id) + (jurisdiction ? '?jurisdiction=' + encodeURIComponent(jurisdiction) : '');
 const k = (p: string) => hidden('requestKey', key(p));
-const area = (name: string, label: string, hint = '', required = true) => `<label>${e(label)} <textarea name="${e(name)}" rows="3" ${required ? 'required ' : ''}placeholder="${e(hint)}"></textarea></label>`;
+const area = (name: string, label: string, hint = '', required = true) => `<label>${e(label)} <textarea name="${e(name)}" ${['members', 'directions', 'lines', 'findings', 'steps', 'results'].includes(name) ? 'data-rows="' + (name === 'lines' ? 'budget' : name) + '"' : ''} rows="3" ${required ? 'required ' : ''}placeholder="${e(hint)}"></textarea></label>`;
 const kvs = (rows: [string, string][]) => `<dl>${rows.map(([a, b]) => `<dt>${e(a)}</dt><dd>${b}</dd>`).join('')}</dl>`;
 const optional = async <T>(run: () => Promise<T>): Promise<T | null> => run().catch(error => { if (error instanceof AccessError && (error.status === 404 || error.status === 403)) return null; throw error; });
 const sev = (s: string) => chip(s, s === 'high' ? 'danger' : 'warn');

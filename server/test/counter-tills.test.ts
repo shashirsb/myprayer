@@ -244,3 +244,16 @@ test('the same unpaid reservation explains each cash handoff without disclosing 
   assert.match(occupied, /assigned to another cashier/);
   assert.ok(!occupied.includes(other.json().till.id));
 });
+
+test('the till picker offers eligible counter pairs only and removes occupied assignments', async () => {
+  const w = await tillWorld();
+  const page = async (who: string) => (await w.h.request('/temple/counter/tills', who)).text;
+  const pair = /data-counter="syn-counter-01" data-cashier="demo-operator"/;
+  const supervisor = await page(w.sup.a);
+  assert.ok(pair.test(supervisor), 'The supervisor should see the assigned cashier');
+  assert.doesNotMatch(supervisor, /<input name="(?:counter|cashier)"/);
+  assert.doesNotMatch(await page(w.selfSup), pair);
+  assert.doesNotMatch(await page(w.cashier.a), /data-till-pair/);
+  assert.equal((await w.issue(w.sup.a, 'syn-counter-01', 'demo-operator', '100')).status, 201);
+  assert.doesNotMatch(await page(w.sup.a), pair);
+});

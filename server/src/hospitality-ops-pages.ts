@@ -289,7 +289,7 @@ function ruleDrawer(v: RulesView, ruleId: string) {
   const r = v.rules.find(x => x.id === ruleId)!;
   const open = r.open;
   const params = ruleId === 'HX-3' ? input('parameters.idCapture', 'Capture an ID document (true or false)', 'required pattern="true|false" value="false"') +
-      input('parameters.docTypes', 'Document types (comma separated)', 'data-split=","') + input('parameters.retentionDays', 'Retention after check-out (days)', 'type="number" min="0" max="3650"') +
+      input('parameters.docTypes', 'Document types (comma separated)', 'data-rows="parameters.docTypes" data-split=","') + input('parameters.retentionDays', 'Retention after check-out (days)', 'type="number" min="0" max="3650"') +
       input('parameters.purpose', 'Purpose', 'maxlength="80"') + input('parameters.mandatoryAtCheckIn', 'Mandatory at check-in (true or false)', 'pattern="true|false" value="false"')
     : input('parameters.summary', 'Key parameter (optional, e.g. 24h)', 'maxlength="120"');
   const jur = hidden('jurisdiction', v.scope.jurisdiction);

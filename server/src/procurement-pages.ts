@@ -76,19 +76,19 @@ function budgetsDrawer(v: Board) {
   return drawer({ id: 'proc-budgets-title', title: 'Budgets', subtitle: 'Hard stop on the approved allotment (PX-2)', close: back, body: (record + decide) || '<p>Nothing to do for you here.</p>' });
 }
 function indentsDrawer(v: Board) {
-  const items = [...v.ingredients.map(i => `ingredient:${i.id} (${i.name})`), ...v.consumables.map(i => `consumable:${i.id} (${i.name})`)];
+  const items = [...v.ingredients.map(i => ['ingredient:' + i.id, i.name + ' (ingredient)']), ...v.consumables.map(i => ['consumable:' + i.id, i.name + ' (consumable)'])];
   const budgets = v.budgets.filter(b => b.status === 'approved');
   const raise = v.can.raise && budgets.length ? section('Raise an indent', form('/v1/procurement/indents', 'indent-raise', hidden('requestKey', key('ind')) + select('budget', 'Budget head', budgets.map(b => [b.id, `${b.head} · ${b.name}`])) +
     input('purpose', 'Purpose', 'required minlength="5" maxlength="200"') + input('requiredBy', 'Required by', 'required type="date"') +
-    textarea('lines', `Lines, one per line: item; quantity; estimated rate (₹). Items: ${items.join(', ') || 'none'}`, 'required rows="4"'), 'Raise indent')) : '';
+    textarea('lines', `Lines, one per line: item; quantity; estimated rate (₹). Items: ${items.map(i => i.join(' ')).join(', ') || 'none'}`, `data-rows="indent" required rows="4" data-options="${e(JSON.stringify(items))}"`), 'Raise indent')) : '';
   const pending = v.indents.filter(i => i.status === 'pending'), approved = v.indents.filter(i => i.status === 'approved');
   const decide = v.can.approve && pending.length ? section('Approve an indent', form('/v1/procurement/indents/decide', 'indent-decide', select('indent', 'Indent', pending.map(i => [i.id, `${i.number} · ${money(i.estimateMinor)}`])) + decision + reason, 'Record decision')) : '';
   const quote = v.can.buyer && approved.length ? section('Record a quotation', form('/v1/procurement/quotes', 'quote-record', hidden('requestKey', key('qt')) + select('indent', 'Indent', approved.map(i => [i.id, i.number])) +
     select('vendor', 'Vendor', v.vendors.map(x => [x.id, `${x.name} (${x.number})`])) + input('quoteRef', 'Vendor quotation reference', 'required maxlength="40"') + input('validUntil', 'Valid until', 'required type="date"') +
-    textarea('rates', 'Rates per line, one per line as n=rate (₹)', 'required rows="3"'), 'Record quotation')) : '';
+    textarea('rates', 'Rates per line, one per line as n=rate (₹)', 'data-rows="rates" required rows="3"'), 'Record quotation')) : '';
   const order = v.can.buyer && approved.length ? section('Prepare a purchase order', form('/v1/procurement/orders', 'order-prepare', hidden('requestKey', key('po')) + select('indent', 'Indent', approved.map(i => [i.id, i.number])) +
     select('source', 'Priced by', [['quotes', 'Quotations (lowest, or a justification)'], ['tender', 'An awarded tender'], ['rate_contract', 'An active rate contract']]) + input('quote', 'Quotation id (quotations)', 'maxlength="40"') +
-    input('tender', 'Tender id (tender)', 'maxlength="40"') + input('rateContract', 'Rate contract id (rate contract)', 'maxlength="40"') + textarea('items', 'Tender or rate contract items per line as n=ITEMCODE', 'rows="3"') +
+    input('tender', 'Tender id (tender)', 'maxlength="40"') + input('rateContract', 'Rate contract id (rate contract)', 'maxlength="40"') + textarea('items', 'Tender or rate contract items per line as n=ITEMCODE', 'data-rows="contract" rows="3"') +
     input('justification', 'Justification (single or not lowest quotation)', 'maxlength="300"'), 'Prepare order')) : '';
   const awaiting = v.orders.filter(o => o.status === 'pending');
   const decideOrder = v.can.approve && awaiting.length ? section('Approve a purchase order', form('/v1/procurement/orders/decide', 'order-decide', select('order', 'Order', awaiting.map(o => [o.id, `${o.number} · ${o.vendorName} · ${money(o.grossMinor)}`])) + decision + reason, 'Record decision')) : '';
@@ -109,7 +109,7 @@ function orderDrawer(v: Board, o: Awaited<ReturnType<H['procurement']['order']>>
 function invoicesDrawer(v: Board) {
   const open = v.orders.filter(o => o.status === 'approved');
   const record = v.can.invoice && open.length ? section('Record a supplier invoice (three-way match)', form('/v1/procurement/invoices', 'invoice-record', hidden('requestKey', key('inv')) + select('order', 'Order', open.map(o => [o.id, `${o.number} · ${o.vendorName}`])) +
-    input('vendorInvoiceRef', 'Supplier invoice number', 'required maxlength="40"') + input('invoiceDay', 'Invoice date', 'required type="date"') + textarea('lines', 'Invoice lines (one per line). Enter line number=quantity@unit rate+line tax, for example 1=100@1+5. Amounts in ₹.', 'required rows="3"'), 'Record invoice')) : '';
+    input('vendorInvoiceRef', 'Supplier invoice number', 'required maxlength="40"') + input('invoiceDay', 'Invoice date', 'required type="date"') + textarea('lines', 'Invoice lines (one per line). Enter line number=quantity@unit rate+line tax, for example 1=100@1+5. Amounts in ₹.', 'data-rows="invoice" required rows="3"'), 'Record invoice')) : '';
   const matched = v.invoices.filter(i => i.status === 'matched');
   const decide = v.can.pay && matched.length ? section('Approve a matched invoice', form('/v1/procurement/invoices/decide', 'invoice-decide', select('invoice', 'Invoice', matched.map(i => [i.id, `${i.number} · ${money(i.payableMinor)}`])) + decision + reason, 'Record decision')) : '';
   const payable = v.invoices.filter(i => i.status === 'approved' || i.status === 'payout_failed');
@@ -188,14 +188,14 @@ function controlsDrawer(x: Controls) {
   const blocks: string[] = [];
   if (temple && x.can.answer && t.status === 'draft') blocks.push(section('Envelopes', form('/v1/tenders/envelopes', 'tender-envelopes', id + select('envelopes', 'Bids are received in', [['single', 'One envelope'], ['two', 'Two envelopes (technical, then financial)']]), 'Save')));
   if (vendor && t.status === 'published') {
-    blocks.push(section('Submit your sealed bid', form('/v1/tenders/bids/submit', 'vendor-bid', id + hidden('requestKey', key('vbid')) + textarea('rates', 'Rates in rupees, one per line as CODE=rate', 'required rows="3"') +
+    blocks.push(section('Submit your sealed bid', form('/v1/tenders/bids/submit', 'vendor-bid', id + hidden('requestKey', key('vbid')) + textarea('rates', 'Rates in rupees, one per line as CODE=rate', 'data-rows="bid" required rows="3"') +
       input('emdReference', 'Earnest money reference', 'required maxlength="64"') + input('emdAmount', 'Earnest money (₹)', 'required inputmode="decimal"') + input('technicalRef', 'Technical envelope reference (two envelopes)', 'maxlength="40"') +
       textarea('technicalSummary', 'Technical envelope summary', 'maxlength="600"'), 'Submit sealed bid')));
     blocks.push(section('Ask a clarification', form('/v1/tenders/clarifications', 'clarification-ask', id + hidden('requestKey', key('clr')) + textarea('question', 'Question (answers are published to every bidder without your name)', 'required minlength="10" maxlength="600"'), 'Ask')));
   }
   if (temple && x.can.answer) for (const q of x.openQuestions) blocks.push(section('Answer ' + q.number, `<p>${e(q.question)}</p>` + form('/v1/tenders/clarifications/answer', 'clarification-answer-' + q.number, hidden('clarification', q.id) +
     textarea('answer', 'Answer (published)', 'required minlength="10" maxlength="1000"') + select('corrigendum', 'Changes the scope?', [['false', 'No'], ['true', 'Yes: a corrigendum was issued after the question']]), 'Publish answer')));
-  if (temple && t.status === 'opened') blocks.push(section('Open the financial envelopes (qualified bids only)', form('/v1/tenders/open-financial', 'tender-open-financial', id + textarea('present', 'Panel members present (one per line)', 'required rows="2"'), 'Open financial envelopes')));
+  if (temple && t.status === 'opened') blocks.push(section('Open the financial envelopes (qualified bids only)', form('/v1/tenders/open-financial', 'tender-open-financial', id + textarea('present', 'Panel members present (one per line)', 'data-rows="present" required rows="2"'), 'Open financial envelopes')));
   if (temple && t.status === 'opened') blocks.push(section('Reverse auction', form('/v1/tenders/auction/start', 'auction-start', id + input('minutes', 'Duration (minutes)', 'required inputmode="numeric" value="30"'), 'Start auction') +
     form('/v1/tenders/auction/close', 'auction-close', id, 'Close auction', true)));
   if (vendor && t.status === 'opened') blocks.push(section('Auction bid', form('/v1/tenders/auction/bid', 'auction-bid', id + input('total', 'Your new total (₹), lower than the current lowest by the step', 'required inputmode="decimal"'), 'Bid')));
@@ -229,7 +229,7 @@ function controlsDrawer(x: Controls) {
 }
 function rateContractsDrawer(v: Market) {
   const create = v.can.draft && v.awardedTenders.length ? section('Rate contract from an awarded tender', form('/v1/tenders/rate-contracts', 'rate-contract-create', hidden('requestKey', key('rc')) + select('tender', 'Tender', v.awardedTenders.map(t => [t.id, `${t.number} · ${t.title}`])) +
-    input('validFrom', 'Valid from', 'required type="date"') + input('validTo', 'Valid to', 'required type="date"') + textarea('ceilings', 'Quantity ceilings, one per line as CODE=quantity', 'rows="3"'), 'Draft rate contract')) : '';
+    input('validFrom', 'Valid from', 'required type="date"') + input('validTo', 'Valid to', 'required type="date"') + textarea('ceilings', 'Quantity ceilings, one per line as CODE=quantity', 'data-rows="ceilings" rows="3"'), 'Draft rate contract')) : '';
   const drafts = v.rateContracts.filter(r => r.status === 'draft');
   const execute = drafts.length ? section('Execute a rate contract (a sanctioner bound to the tender)', form('/v1/tenders/rate-contracts/execute', 'rate-contract-execute', select('rateContract', 'Rate contract', drafts.map(r => [r.id, `${r.number} · ${r.vendorName}`])) + reason, 'Execute')) : '';
   return drawer({ id: 'rate-contracts-title', title: 'Rate contracts', subtitle: `Maximum validity: ${v.rateContractMaxDays} days (PX-10)`, close: tenderMarketBoardUrl, body: (create + execute) || (v.can.draft ? '<p>Award a tender before drafting a rate contract.</p>' : '<p>No rate contracts are awaiting action here.</p>') });

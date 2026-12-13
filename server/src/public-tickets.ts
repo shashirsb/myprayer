@@ -381,6 +381,23 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
       return book(temple, body, op);
     },
     // The temple's online and assisted bookings (masked contact), with each slot's online share in use. Ticketing staff and the EO.
+    async staffSlots(session: string) {
+      const op = await dc.operation(session, 'ticketing.online.read');
+      const { temple } = await dc.ownTemple(op, ['ticket.lookup', 'slot.configure', 'tariff.read']);
+      if (!options.tickets) return [];
+      const now = op.at, t = link();
+      const result = [];
+      for (const item of await t.items.list({ institution: temple.id, jurisdiction: temple.jurisdiction })) {
+        const slots = (await t.slots.slots(temple.id, item.id)).filter(s => s.status === 'open' && slotStart(s) > now.toISOString());
+        if (!slots.length) continue;
+        const [tariffs, definition] = await Promise.all([t.items.revisions(item), item.definitionId ? t.definition(item.definitionId) : Promise.resolve(null)]);
+        for (const slot of slots) {
+          if (offeringEligibility({ tenant: item.institution, temple, item, tariffs, definition, now, on: slot.date }).eligible)
+            result.push({ id: slot.id, label: slot.date + ' · ' + slot.start + '–' + slot.end + ' IST · ' + item.name });
+        }
+      }
+      return result.sort((a,b) => a.label.localeCompare(b.label));
+    },
     async board(session: string, query: { day?: string | null } = {}) {
       const op = await dc.operation(session, 'ticketing.online.read');
       const { temple, place } = await dc.ownTemple(op, ['ticket.lookup', 'slot.configure', 'tariff.read']);

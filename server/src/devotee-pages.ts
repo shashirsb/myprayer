@@ -51,7 +51,14 @@ export function devoteeHubPage(templeName: string, code: string | null = null) {
 }
 
 type Board = Awaited<ReturnType<PublicTickets['board']>>;
-export function onlineBookingsPage(templeName: string, v: Board) {
+type SlotChoice = { id: string; label: string };
+function chooseSlot(slots: SlotChoice[]) {
+  return '<label>Visit date, time and service <select name="slot" required><option value="">Choose a visit</option>' +
+    slots.map(s => `<option value="${e(s.id)}">${e(s.label)}</option>`).join('') + '</select></label>' +
+    (slots.length ? '' : '<p>No upcoming visits available. Ask the ticketing supervisor to check published services and open slots.</p>');
+}
+
+export function onlineBookingsPage(templeName: string, v: Board, slots: SlotChoice[] = []) {
   const rows = v.bookings.map(b => [`<span data-booking="${e(b.id)}">${e(b.number)}</span><br><span class="muted">${e(b.channel)}</span>`, `${e(b.offering)}<br><span class="muted">${e(b.date)} ${e(b.start)}</span>`,
     `${b.quantity}${b.free.length ? '<br><span class="muted">free: ' + e(b.free.map(f => f.category + '×' + f.count).join(', ')) + '</span>' : ''}${b.group ? '<br>' + chip('group of ' + b.group.size) : ''}`,
     money(b.amountMinor), `<span data-status="${e(b.status)}">${chip(b.status.replace(/_/g, ' '), tone[b.status] ?? 'neutral')}</span>${b.receiptNumber ? '<br>' + e(b.receiptNumber) : ''}`,
@@ -61,7 +68,7 @@ export function onlineBookingsPage(templeName: string, v: Board) {
   const list = table({ caption: 'Online and assisted bookings', attrs: 'data-online-bookings', head: ['Booking', 'Offering and slot', 'Places', 'Amount', 'Status', 'Mobile', 'Assistance', 'By'],
     numeric: [2, 3], rows, empty: 'No online or assisted bookings.' });
   const assisted = '<h3>Assisted booking</h3><p class="hint">Book on behalf of a devotee who needs help. Paid places are paid at this counter; free entitlement places are issued at once.</p>' +
-    staffForm('assisted-book', '/v1/ticketing/assisted/book', key('assist') + input('Slot ID', 'slot', 'required pattern="[0-9a-f-]{36}" autocomplete="off"') +
+    staffForm('assisted-book', '/v1/ticketing/assisted/book', key('assist') + chooseSlot(slots) +
       input('Paid places', 'paid', 'type="number" min="0" max="30" value="1"') +
       v.settings.freeCategories.map(c => input('Free: ' + (entitlementLabels.find(([k]) => k === c)?.[1] ?? c), 'free.' + c, 'type="number" min="0" max="10" value="0"')).join('') +
       input('Devotee mobile', 'phone', 'required inputmode="numeric" pattern="[6-9][0-9]{9}"') +
@@ -119,13 +126,13 @@ export function closuresPage(templeName: string, v: ClosureView) {
 }
 
 type WaitBoard = Awaited<ReturnType<TicketWaitlistService['board']>>;
-export function waitlistPage(templeName: string, v: WaitBoard) {
+export function waitlistPage(templeName: string, v: WaitBoard, slots: SlotChoice[] = []) {
   const list = table({ caption: 'Waitlist entries', attrs: 'data-waitlist', head: ['Entry', 'Offering and slot', 'Places', 'Status', 'Mobile', 'By'], numeric: [2],
     rows: v.entries.map(w => [e(w.number) + (w.assisted ? '<br>' + chip('assisted', 'neutral') : ''), `${e(w.offering)}<br><span class="muted">${e(w.date)} ${e(w.start)}</span>`, String(w.quantity),
       `<span data-waitlist-status="${e(w.number)}:${e(w.status)}">${chip(w.status, w.status === 'offered' ? 'warn' : w.status === 'booked' ? 'ok' : 'neutral')}</span>${w.offerExpiresAt ? '<br><span class="muted">offer ends ' + e(w.offerExpiresAt.slice(11, 16)) + ' UTC</span>' : ''}`,
       e(w.contact), e(w.createdBy)]), empty: 'Nobody is waiting.' });
   const add = '<h3>Add a devotee who needs assistance</h3><p class="hint">Assisted entries are offered places first while rule DS-5 says so.</p>' +
-    staffForm('waitlist-assisted', '/v1/ticketing/waitlist/assisted', key('wla') + input('Slot ID', 'slot', 'required pattern="[0-9a-f-]{36}" autocomplete="off"') +
+    staffForm('waitlist-assisted', '/v1/ticketing/waitlist/assisted', key('wla') + chooseSlot(slots) +
       input('Places', 'quantity', 'type="number" min="1" max="30" value="1" required') + input('Devotee mobile', 'phone', 'required inputmode="numeric" pattern="[6-9][0-9]{9}"') +
       `<fieldset><legend>Assistance needed</legend>${assistanceLabels.map(([k, l]) => `<label><input type="checkbox" name="assistance[]" value="${e(k)}"> ${e(l)}</label>`).join('')}</fieldset>`, 'Add to waitlist');
   return panel({ id: 'page-title', title: 'Waitlist', subtitle: templeName, close: '/temple/devotee', body: list + add });
@@ -220,10 +227,12 @@ export function guestDocsPage(templeName: string, v: GuestDocBoard, booking: str
   const list = table({ caption: 'Guest documents', attrs: 'data-guest-docs', head: ['Booking', 'Document', 'Status', 'Kept until', 'Views', 'Attached by'], numeric: [4], rows, empty: 'No guest documents attached.' });
   const policy = v.idPolicy;
   const pick = policy ? `<h3>Attach for a booking</h3><form method="get" action="/temple/devotee/guest-documents" class="inline-form" data-form="guest-doc-pick">` +
-    input('Booking ID', 'booking', `required pattern="[0-9a-f-]{36}" autocomplete="off" value="${e(booking ?? '')}"`) +
+    '<label>Booking <select name="booking" required><option value="">Choose a stay</option>' +
+    v.bookings.map(b => `<option value="${e(b.id)}"${booking === b.id ? ' selected' : ''}>${e(b.number)} · ${e(b.facility)} · ${e(b.checkIn)}</option>`).join('') +
+    '</select></label>' + (v.bookings.length ? '' : '<p>Confirm a stay before attaching a document.</p>') +
     `<label>Document <select name="docType">${policy.docTypes.map(t => `<option value="${e(t)}"${t === docType ? ' selected' : ''}>${e(t)}</option>`).join('')}</select></label><button type="submit">Choose</button></form>`
     : '<p class="note" data-guest-id-pending>The guest identity rule (HX-3) has no approved version for this district, so no document can be attached.</p>';
-  const upload = policy && booking && docType && /^[0-9a-f-]{36}$/.test(booking) ? `<section class="receipt-image" data-guest-doc-capture><h3>Picture of the ${e(docType)} for booking ${e(booking.slice(0, 8))}…</h3>` +
+  const upload = policy && booking && docType && /^[0-9a-f-]{36}$/.test(booking) ? `<section class="receipt-image" data-guest-doc-capture><h3>Picture of the ${e(docType)} for booking ${e(v.bookings.find(b => b.id === booking)?.number ?? 'selected')}</h3>` +
     (policy.fixture ? '<p class="note" data-fixture-only>Development: only the synthetic samples in dev/samples/guest-docs may be attached (synthetic fixture policy).</p>' : '') +
     `<div class="image-capture" data-image-capture data-upload-url="${e('/v1/accommodation/guest-documents?booking=' + encodeURIComponent(booking) + '&docType=' + encodeURIComponent(docType) + (policy.fixture ? '&sample=synthetic' : ''))}">` +
     `<div class="image-actions"><button type="button" data-image-camera>Take photo</button><label class="btn btn-secondary file-pick">Choose from files<input type="file" accept="image/jpeg,image/png" data-image-file></label>` +

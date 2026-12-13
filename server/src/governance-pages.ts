@@ -17,7 +17,7 @@ export const governanceUrl = '/temple/governance';
 export const staffingUrl = '/temple/staffing';
 export const ministryGovernanceUrl = '/ministry/governance';
 const lbl = (labels: [string, string][], v: string) => labels.find(([k]) => k === v)?.[1] ?? v;
-const area = (name: string, label: string, hint = '', required = true) => `<label>${e(label)} <textarea name="${e(name)}" rows="3" ${required ? 'required ' : ''}placeholder="${e(hint)}"></textarea></label>`;
+const area = (name: string, label: string, hint = '', required = true) => `<label>${e(label)} <textarea name="${e(name)}" ${['members', 'directions', 'lines', 'findings', 'steps', 'results'].includes(name) ? 'data-rows="' + (name === 'lines' ? 'budget' : name) + '"' : ''} rows="3" ${required ? 'required ' : ''}placeholder="${e(hint)}"></textarea></label>`;
 const rupees = (minor: number) => '₹' + (minor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const k = (p: string) => hidden('requestKey', key(p));
 const status = (s: string) => chip(s.replaceAll('_', ' '), ['active', 'approved', 'effective', 'verified', 'closed', 'issued', 'passed', 'decided', 'in-force', 'published', 'present'].includes(s) ? 'ok' : ['overdue', 'revoked', 'rejected', 'failed', 'absent', 'stayed'].includes(s) ? 'danger' : 'neutral');

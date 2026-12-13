@@ -259,7 +259,7 @@ function scholarshipsPage(v: SV, name: string) {
 function newSchemeDrawer(v: SV) {
   return sideDrawer('new-scheme-title', 'Propose a scheme', 'Approved by a different administrator', instUrl('scholarships'), !v.can.propose ? '<p>Schemes are proposed by the executive officer.</p>'
     : form('/v1/institutional/schemes', 'scheme-propose', hidden('requestKey', key('sch')) + input('code', 'Scheme code', 'required maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="120"') + textarea('description', 'Eligibility and purpose', 'required minlength="10" maxlength="600"')
-      + input('classes', 'Eligible classes (comma separated)', 'required maxlength="200"') + input('budget', 'Budget (₹)', 'required inputmode="decimal"') + input('maxAward', `Largest award (₹, up to ${rs(v.settings.maxAwardMinor)})`, 'required inputmode="decimal"')
+      + input('classes', 'Eligible classes (comma separated)', 'data-rows="classes" required maxlength="200"') + input('budget', 'Budget (₹)', 'required inputmode="decimal"') + input('maxAward', `Largest award (₹, up to ${rs(v.settings.maxAwardMinor)})`, 'required inputmode="decimal"')
       + input('incomeCeiling', `Family income ceiling (₹ a year, up to ${rs(v.settings.incomeCeilingMinor)})`, 'required inputmode="decimal"') + input('windowFrom', 'Applications open', 'type="date" required') + input('windowTo', 'Applications close', 'type="date" required'), 'Propose scheme'));
 }
 type SD = Awaited<ReturnType<H['scholarships']['scheme']>>;
@@ -309,7 +309,7 @@ function affiliatesPage(v: AffV, name: string) {
 function affiliateForm(v: AffV, a?: AffV['affiliates'][number]) {
   return form('/v1/institutional/affiliates', a ? 'affiliate-update' : 'affiliate-create', (a ? hidden('affiliate', a.id) : hidden('requestKey', key('aff')) + input('code', 'Code', 'required maxlength="24"')) + input('name', 'Name', `required minlength="3" maxlength="120" value="${e(a?.name ?? '')}"`)
     + select('kind', 'Kind', v.kinds, a?.kind) + select('operatedBy', 'Operated by', v.operators, a?.operatedBy) + input('registrationRef', 'Registration reference', `maxlength="64" value="${e(a?.registrationRef ?? '')}"`) + input('linkUrl', 'Public link (https)', `required maxlength="300" value="${e(a?.linkUrl ?? '')}"`)
-    + input('services', 'Services (non-clinical, comma separated)', `required maxlength="300" value="${e(a?.services.join(', ') ?? '')}"`) + textarea('summary_kn', 'Summary in Kannada', 'required minlength="10" maxlength="600"', a?.summary.kn) + textarea('summary_en', 'Summary in English', 'required minlength="10" maxlength="600"', a?.summary.en)
+    + input('services', 'Services (non-clinical, comma separated)', `data-rows="services" required maxlength="300" value="${e(a?.services.join(', ') ?? '')}"`) + textarea('summary_kn', 'Summary in Kannada', 'required minlength="10" maxlength="600"', a?.summary.kn) + textarea('summary_en', 'Summary in English', 'required minlength="10" maxlength="600"', a?.summary.en)
     + input('contactPhone', 'Public enquiry number (optional)', `maxlength="20" value="${e(a?.contactPhone ?? '')}"`), a ? 'Save changes (needs review again)' : 'Add institution');
 }
 function newAffiliateDrawer(v: AffV) { return sideDrawer('new-affiliate-title', 'Add an institution', 'A hospital, dispensary, school or charity', instUrl('affiliates'), v.can.create ? affiliateForm(v) : '<p>Institutions are added by the executive officer.</p>'); }

@@ -408,6 +408,23 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   //   staff.session.end             station-bound (counter and gate) assignments only, for counter handover
   //   roster.propose (vendor side)  only workers on the sponsor's own contract and the requests it proposed
   // Contract roster references and duties are shown to roster readers and the owning vendor only. The read is evidenced.
+  async function tillCashiers(raw: string) {
+    const { account, assignment } = await context(raw);
+    const now = clock();
+    if (!assignment || !store.staffAt || !roleDecision(assignment, 'staff.session.end',
+      { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, account.personId, now)) return null;
+    const pairs = new Map<string, { station: string; person: string }>();
+    for (const a of await store.staffAt(assignment.institution)) {
+      if (!a.enabled || a.personId === account.personId) continue;
+      for (const x of openAssignments(a, now)) {
+        if (x.institution !== assignment.institution || !x.station || !roleDecision(x, 'ticket.issue',
+          { institution: x.institution, jurisdiction: assignment.jurisdiction, station: x.station }, a.personId, now)) continue;
+        pairs.set(JSON.stringify([x.station, a.personId]), { station: x.station, person: a.personId });
+      }
+    }
+    return [...pairs.values()].sort((a,b) => a.station.localeCompare(b.station) || a.person.localeCompare(b.person));
+  }
+
   async function rosterView(raw: string) {
     const { account, session, assignment } = await context(raw);
     if (!assignment) return deny(session.attemptId, 'roster_read', 403, 'assignment_required', account.personId);
@@ -691,7 +708,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     ...lifecycle,
     sweepExpired,
     roster,
-    rosterView,
+    tillCashiers, rosterView,
     roleCounts,
     // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
     policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),

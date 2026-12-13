@@ -22,7 +22,7 @@ function page(v: View) {
     Object.entries(v.sources).map(([id, s]) => `<li data-rule-source="${e(id)}:${e(s.state)}"><strong>${e(id)}</strong> ${e(s.state === 'demo-default' ? 'proposed value, development only' : s.state === 'approved-synthetic-fixture' ? 'approved synthetic fixture (never production)' : 'approved by order ' + (s.orderReference ?? ''))}</li>`).join('')}</ul></details>`;
   const importForm = v.can.import ? form('/v1/bank/statements', 'bank-import', hidden('requestKey', 'bst-' + Date.now().toString(36)) +
     '<label>Statement reference <input name="statementRef" required maxlength="40" autocomplete="off"></label>' +
-    '<label>Lines (date,CR|DR,amount,reference,bank txn id,narration; one per line) <textarea name="lines" required rows="6" maxlength="60000" spellcheck="false"></textarea></label>' +
+    '<label>Lines (date,CR|DR,amount,reference,bank txn id,narration; one per line) <textarea data-rows="bank" name="lines" required rows="6" maxlength="60000" spellcheck="false"></textarea></label>' +
     '<p class="consequence">Each line is matched to a posted bank movement of this temple by reference and amount; a repeated bank transaction is recorded as a duplicate and never matched twice. Synthetic statements only.</p>', 'Import statement') : '';
   const rematch = v.can.import ? form('/v1/bank/rematch', 'bank-rematch', '<p class="consequence">Tries the open lines again against movements recorded since (late settlements or payouts).</p>', 'Match open lines again', true) : '';
   const statements = table({ caption: 'Statements', head: ['Statement', 'Bank reference', 'Period', 'Lines', 'Credits', 'Debits', 'Imported'], numeric: [3, 4, 5], attrs: 'data-bank-statements',

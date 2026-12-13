@@ -102,7 +102,10 @@ export function makeGuestDocuments(store: HospitalityStore, access: FundAccess, 
       const s = await dc.templeSettings(place.id);
       const p = await options.guestIds.policyFor(place.id);
       await store.record(event(op, 'allowed', place, only && docs[0] ? docs[0].id : undefined, { listed: docs.length }));
-      return { documents: docs.map(view), sources: s.sources, idPolicy: p ? { docTypes: p.docTypes, fixture: p.fixture, version: p.version } : null, rules: { retentionDays: s.settings.guestDocRetentionDays, maxKb: s.settings.guestDocMaxKb, reasonRequired: s.settings.guestDocRevealReason, policy: s.policy.source },
+      const bookings = !only && p && can(op, G.capture, place)
+        ? (await store.find('bookings', { institution: place.id }, 2000)).filter(b => ['confirmed','checked_in'].includes(b.status))
+          .map(b => ({ id: b.id, number: b.number, facility: b.facilityName, checkIn: b.checkIn })) : [];
+      return { bookings, documents: docs.map(view), sources: s.sources, idPolicy: p ? { docTypes: p.docTypes, fixture: p.fixture, version: p.version } : null, rules: { retentionDays: s.settings.guestDocRetentionDays, maxKb: s.settings.guestDocMaxKb, reasonRequired: s.settings.guestDocRevealReason, policy: s.policy.source },
         can: { view: can(op, G.reveal, place) } };
     },
     // Step 1 of viewing: a stated reason is evidenced and grants one read of the picture, for one minute, to this person.
