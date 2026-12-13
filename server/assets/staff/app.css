@@ -1411,3 +1411,71 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
 .app .form-footer [data-recovery]{order:-1;max-height:28vh;overflow:auto}
 .app [data-cash-block]{grid-column:1/-1}
 .app [data-cash-block][hidden]{display:none}
+
+/* Illustrated, read-only module walkthrough. Keep the menu path in view. */
+.app .sidebar a[data-how]{font-weight:650;display:flex;align-items:center;gap:7px}
+.app .sidebar a[data-how]::before{content:"?";border:1px solid;border-radius:50%;width:16px;line-height:14px;text-align:center;font-size:11px}
+body:has(.how[open]){overflow:hidden}
+.app dialog.how{margin:0;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;border:none;border-radius:0;padding:0;background:#fcfcfa;color:#202522;font:14px/1.55 var(--font);overflow:auto;overscroll-behavior:contain}
+.how .how-body{width:min(1260px,100%);margin:auto;padding:24px clamp(16px,4vw,54px)}
+.how .how-top,.how .how-head,.how .how-trail,.how .how-footer,.how .how-head label{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.how .how-top{position:sticky;top:0;height:56px;z-index:4;background:white;padding:0 4%;border-bottom:1px solid #dddeda;flex-wrap:nowrap}
+.how .how-top b,.how .how-top span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.how .how-top span,.how .how-head label,.how .how-footer span{margin-left:auto}
+.how .how-top button{flex:none}
+.how .how-head select{max-width:min(290px,80vw);font:inherit;background:white;color:inherit;border:1px solid #ccd1cd;padding:7px;border-radius:7px}
+.how h2,.how h3,.how p,.how ol{margin:0}
+.how h2{font-size:clamp(26px,3vw,38px);line-height:1.25;letter-spacing:-1px}
+.how h3{font-size:23px;margin:5px 0 15px}
+.how p{color:#535d56;margin-top:5px}
+.how small{font-size:11px;letter-spacing:1px;text-transform:uppercase;font-weight:700;color:#616962}
+.how button{font:inherit;font-weight:600;color:inherit;background:white;border:1px solid #d9ddd8;border-radius:9px;padding:7px 14px;cursor:pointer}
+.how button:disabled{opacity:.45;cursor:default}
+.how button:hover{border-color:#797f79}
+.how .how-trail{position:sticky;top:56px;z-index:3;background:#232925;color:white;padding:12px 18px;border-radius:10px;margin:19px 0;gap:12px}
+.how .how-trail strong{border-right:1px solid #ffffff55;padding-right:14px}
+.how .how-trail b:last-of-type{background:#ffdb85;color:#202522;padding:3px 9px;border-radius:5px}
+.how .how-trail a{margin-left:auto;color:white;text-decoration:underline;text-underline-offset:3px}
+.how .how-cards{position:relative;display:flex;gap:14px;overflow-x:auto;padding:4px;margin:0 -4px 18px}
+.how .how-cards button{flex:1 0 136px;position:relative;min-width:0;padding:0 0 13px;display:flex;align-items:center;flex-direction:column;white-space:normal}
+.how .how-cards img{width:100%;aspect-ratio:1.65;max-height:155px;object-fit:cover;border-radius:8px 8px 0 0;filter:grayscale(1)}
+.how .how-cards button:not(:last-child)::after{content:'→';position:absolute;right:-19px;top:30%;background:white;z-index:1;border-radius:50%;width:23px;border:1px solid #ddd}
+.how .how-cards button[aria-pressed=true]{background:#fffaf0;box-shadow:0 0 0 2px #242a26}
+.how .how-cards button span{position:relative;display:grid;place-items:center;width:31px;height:31px;border-radius:50%;background:#252b27;color:white;border:3px solid white;margin:-15px auto 5px;font-size:12px}
+.how .how-cards button[aria-pressed=true] span{background:#ffce62;color:#222}
+.how .how-cards small{font-size:12px;text-transform:none;letter-spacing:0;font-weight:500}
+.how .how-cards b,.how .how-cards small{padding:0 6px}
+.how .how-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);border:1px solid #dbded9;border-radius:14px 14px 0 0;background:white}
+.how .how-grid>div,.how .how-grid>aside{padding:24px}
+.how .how-grid>aside{background:#f4f5f1;border-radius:0 14px 0 0;border-left:1px solid #ddd}
+.how .how-grid aside p{margin:5px 0 18px}
+.how .how-finish{background:white;border-radius:9px;border:1px solid #d9ddd8;margin-bottom:20px;padding:14px}
+.how .how-finish p:last-child{margin-bottom:0}
+.how .how-grid details{border-top:1px solid #ddd;padding:12px 0}
+.how summary{font-weight:600;cursor:pointer}
+.how ol{list-style:none;counter-reset:guide;padding:0}
+.how ol li{display:flex;align-items:flex-start;gap:12px;counter-increment:guide;margin-top:18px}
+.how ol li>div{flex:1;min-width:0}
+.how ol li:before{content:counter(guide);min-width:24px;border-radius:50%;line-height:24px;text-align:center;background:#252b27;color:white;font-size:13px;font-weight:600}
+.how .how-example{margin:9px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#f6f7f5;padding:10px 13px;border-radius:7px}
+.how .how-footer{padding:14px 20px;border:1px solid #dbded9;border-top:0;border-radius:0 0 14px 14px;background:white}
+.how .how-footer button:last-child{background:#222824;color:white}
+@media(max-width:800px){
+.how .how-grid{display:block}.how .how-grid>div,.how .how-grid>aside{padding:15px}
+.how .how-head label{margin:0;gap:5px}.how .how-top span{display:none}.how .how-top button{margin-left:auto}
+.how .how-trail{padding:9px;gap:6px;font-size:12px}.how .how-trail strong{width:100%;border:0}.how .how-footer{gap:6px;padding:10px}
+}
+.how .sample{margin:13px 0 0;border:1px solid #d7dcd7;border-radius:10px;overflow:hidden;background:white;font-size:13px;box-shadow:0 3px 8px #20332208}
+.how .sample figcaption,.how .sample .row,.how .sample .buttons{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.how .sample figcaption{padding:8px 13px;background:#f3f5f2;border-bottom:1px solid #dfe3de;justify-content:space-between;font-size:12px}
+.how .sample figcaption span{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#515951;font-weight:700}
+.how .sample .screen{padding:15px}.how .sample .row{justify-content:space-between}.how .sample .row+.row,.how .sample .buttons{margin-top:12px}
+.how .sample em{font-style:normal;color:#606960;font-size:12px;display:block}.how .sample .status{background:#e1f3e7;color:#1b653d;border-radius:18px;padding:4px 10px;font-weight:650}.how .sample .wait{background:#fff1ce;color:#794d00}
+.how .sample .field,.how .sample .key{display:inline-block;background:#fff;border:1px solid #ccd2ce;padding:6px 10px;border-radius:6px;color:#222;font-weight:600}
+.how .sample .key{background:#202621;color:white;border-color:#202621}.how .sample .focus{outline:3px solid #f2bf4e;outline-offset:2px}
+.how .sample .tip{padding:9px 13px;background:#fff8e6;font-size:12px;color:#594418}
+.how .sample .notes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.how .notes>div{text-align:center}.notes .note{background:#edeae2;border:3px double #bcb5a2;border-radius:5px;padding:7px;margin:0 auto 9px;max-width:98px;font-size:16px;box-shadow:1px 2px #d4d0c3,2px 4px #edeae2}.how .notes>div:nth-child(2) .note{background:#e0e9ef;border-color:#a7bbc8}.how .notes>div:last-child .note{background:#e1ebe0;border-color:#a8bda8}
+.how .sample .counts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 7px;margin-top:12px}.how .counts>div{display:flex;align-items:center;justify-content:space-between;gap:3px}.how .counts .field{min-width:35px;text-align:center}
+
+.how .sample .buttons:first-child{margin-top:0}.how .sample .field{min-width:40px}.how .sample .row .focus{border-radius:10px}
+@media(max-width:650px){.how .sample .counts{grid-template-columns:repeat(2,1fr)}}

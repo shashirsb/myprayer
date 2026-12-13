@@ -3,8 +3,10 @@ import { registerWorkflows, handoffFor } from './workflows.js';
 // Typical paths describe the work, not a record's history. Only a form the server
 // offered for this assignment can be selected. No action is performed here.
 const routes = new Map();
+export const workflowIndex = new Map();
 function path(name, hint, ...parts) {
   const stages = parts.map(([label]) => label);
+  workflowIndex.set(name, { name, stages, hint });
   parts.forEach(([label, keys], index) => {
     if (!keys) return;
     const route = { name, stages, index, label, hint };
@@ -72,6 +74,7 @@ path('Service closure', 'Check affected slots and bookings. Verify the closure s
 path('Evidence export', 'Check the authorised evidence scope and approval before downloading or revoking access.', ['Request','oversight-export-new export-request'], ['Decision','oversight-export-decide export-approve export-reject oversight-export-revoke']);
 
 registerWorkflows(path);
+workflowIndex.set('Module change', routeFor('guide-module-propose'));
 export function routeFor(name, action) {
   if (/-module-(approve|propose|reject)$/.test(name)) {
     const index = name.endsWith('-propose') ? 0 : 1;

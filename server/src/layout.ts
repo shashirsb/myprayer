@@ -66,12 +66,16 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup) {
   const linkHere = (l: NavLink) => current.split('?')[0] === l.href.split('?')[0] || matches(current, l.match ?? [l.href.split('?')[0]]);
   const linkHtml = (l: NavLink) => `<li><a href="${escapeHtml(l.href)}"${linkHere(l) ? ' aria-current="page"' : ''}>${escapeHtml(l.label)}</a></li>`;
   const group = (g: NavGroup) => {
+    if (!g.links && g.id !== 'overview' && g.href) {
+      // Keep the original destination first, including its matching rules.
+      g = { ...g, links: [{ label: g.label, href: g.href, match: g.match }] };
+    }
     if (!g.links) {
       const here = g.exact ? current.split('?')[0] === g.href : matches(current, g.match ?? [g.href!]);
       return `<li class="nav-single"><a href="${escapeHtml(g.href!)}"${here ? ' aria-current="page"' : ''}>${icon(g.icon)}<span>${escapeHtml(g.label)}</span></a></li>`;
     }
     const open = g.links.some(linkHere) || matches(current, g.match ?? []);
-    return `<li><details class="nav-group" data-nav-group="${g.id}"${open ? ' open' : ''}><summary>${icon(g.icon)}<span>${escapeHtml(g.label)}</span></summary><ul data-label="${escapeHtml(g.label)}">${g.links.map(linkHtml).join('')}</ul></details></li>`;
+    return `<li><details class="nav-group" data-nav-group="${g.id}"${open ? ' open' : ''}><summary>${icon(g.icon)}<span>${escapeHtml(g.label)}</span></summary><ul data-label="${escapeHtml(g.label)}">${g.links.map(linkHtml).join('')}<li><a href="#how-${escapeHtml(g.id)}" data-how="${escapeHtml(g.id)}" aria-haspopup="dialog" aria-label="How it works · ${escapeHtml(g.label)}">How it works</a></li></ul></details></li>`;
   };
   return `<nav class="sidebar" id="sidebar" aria-label="Workspace">
     <div class="mobile-menu-head"><div><strong>Workspace</strong><button type="button" data-nav-close aria-label="Close menu">${icon('close')}</button></div>
@@ -185,7 +189,7 @@ export function shell(options: { title: string; context: ShellContext; nav: NavG
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
 <title>${escapeHtml(title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
-<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/workload.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
+<link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
 <body class="app" data-workspace="${context.workspace}"${roleView ? ' data-view="role"' : ''}${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
 <a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a><span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>

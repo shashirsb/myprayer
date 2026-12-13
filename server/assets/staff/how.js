@@ -1,0 +1,240 @@
+// A read-only guide, separate from the record drawer. Only the existing sidebar
+// supplies destinations. Examples cannot post, edit or mark a real task complete.
+import { workflowIndex } from './journeys.js';
+import { handoffFor } from './workflows.js';
+import { topics, stories, counterGuide, artwork, shiftExample, examples } from './guides.js';
+
+const submenus = {
+  funds: { Donations:'Donation|Endowment', Hundi:'Hundi|Hundi register|Count discrepancy', 'Valuables register':'Valuables|Valuable transfer|Valuable disposal|Appraisal evidence', Corrections:'Receipt correction', 'Certificates (sample)':'Donation certificate' },
+  accommodation: { 'Front desk':'Stay|Booking cancellation|Guest identity|Room deposit|Printed slip', Housekeeping:'Housekeeping|Room maintenance', 'Setup and rates':'Room setup|Rate|Room block' },
+  prasada: { 'Counter and slots':'Meal service|Coupon cancellation|Meal availability', 'Kitchen production':'Kitchen|Kitchen stock|Meal dispatch' },
+  oversight: { 'Red flags':'Oversight|Oversight escalation', 'Follow-up visits':'Visit', 'Evidence exports':'Evidence export' },
+  eticketing: { 'Setup and catalogue':'Offering|Ticket slot|Offering revision|Offering settings', 'Registry and modules':'Temple profile|Module activation|Module change', 'Statewide definitions':'Statewide catalogue' },
+  counter: { Counter:'Ticket sale|Release reservation', 'Cash tills':'Cash handover', 'Reprint approvals':'Reprint' },
+  refunds: { Refunds:'Refund', Settlement:'Bank settlement' },
+  identity: { 'Staff and roster':'Staff access|Worker induction|Staff departure|Temporary access|Organisation structure|Officer succession|Delegation', 'Your access':'Access review', 'My assignment':'Workspace' },
+  registry: { 'Onboard a temple':'New temple', 'Temples and changes':'Registry change|Temple profile|Module activation|Module change' },
+  gate: { 'Gate scanner':'Gate enrolment|Gate access', 'Gate exceptions':'Admission exception' },
+};
+// For less common tasks, explain what to check at this particular stage.
+// These are checks, never instructions to approve or to bypass role separation.
+function stageCheck(title) {
+  if (/review|decision|approve|verify|confirm|inspect|witness/i.test(title))
+    return 'Read the original request and compare it with the supporting evidence. If the decision belongs to another person, send them the reference and wait for their response.';
+  if (/payment|settle|deposit|receipt|invoice|bill|amount|count|refund/i.test(title))
+    return 'Compare the amount, date and reference with the original entry. Look for a receipt or a pending result before recording money again.';
+  if (/assign|delegate|nominate|roster|custod/i.test(title))
+    return 'Match the person to the correct location, dates and responsibility. Verify the assignment before handing over the work.';
+  if (/publish|go live|release|activate|issue/i.test(title))
+    return 'Check the approved version, audience and effective dates. Verify that the required reviews are complete before making anything available.';
+  if (/close|cancel|withdraw|revoke|reject|remove|archive/i.test(title))
+    return 'Check what is still open and who would be affected. Read the reason and confirm the record reference before making a final change.';
+  if (/upload|attach|evidence|import|export/i.test(title))
+    return 'Check the reference, file contents and scope. Make sure the evidence belongs to this record and check whether it is already attached or available.';
+  if (/register|new|draft|create|propos|request|record|submit/i.test(title))
+    return 'Check for an existing entry first. Enter details from the original document, review the required fields and keep the reference after saving.';
+  return 'Read the current status and the available actions. Check that this step is still needed and use only the action offered for your assignment.';
+}
+
+const review = [
+  ['Choose scope','Use the assigned district or temple. Confirm the reporting period and the type of record before comparing figures.','December · One temple'],
+  ['Check evidence','Open the relevant entry. Compare its reference, status and dates with the supporting record.','Reference 014 · Evidence checked'],
+  ['Follow up','Keep the reference and describe any discrepancy to the responsible officer. Recheck the outcome in the same scope.','Reference 014 · Follow-up reviewed'],
+];
+const ministryOperations = new Set(['registry','catalogue','oversight','identity','audit']);
+const mainGuide = 'Counter sale and shift';
+const oversight = 'Review and follow up';
+
+export function choices(id, ministry, links) {
+  const names = [...topics[id]];
+  const preferred = Object.entries(submenus[id] || {}).find(([label]) => links.some(l => l.label === label));
+  if (preferred) {
+    const priority = preferred[1].split('|');
+    names.sort((a,b) => Number(priority.includes(b)) - Number(priority.includes(a)));
+  }
+  if (id === 'counter' || id === 'gate') {
+    if (links.some(l=>['Counter','Cash tills','Gate scanner'].includes(l.label))) names.unshift(mainGuide);
+    else names.push(mainGuide);
+  }
+  if (ministry && !ministryOperations.has(id)) names.unshift(oversight);
+  return names;
+}
+
+function destination(id, name, links) {
+  const label = Object.entries(submenus[id] || {}).find(([,set]) => set.split('|').includes(name))?.[0];
+  if (label) return links.find(l => l.label === label);
+  return links.find(l => l.label !== 'Sign out');
+}
+const stageArt = ['ministry-registry','ministry-inspections','ministry-governance','ministry-audit','ticketing-6'];
+export function walkthrough(id, name, links) {
+  if (name === mainGuide) return counterGuide.map(([art,title,actor,heading,items,problem,why,fix,who,done,faq],i) => {
+    const target = ['Cash tills','Counter','Counter','Counter','Gate scanner','Cash tills'][i];
+    const link = links.find(l => l.label === target);
+    const job = i === 4 ? 'Gate staff' : [0,5].includes(i) ? 'Cashier + supervisor' : 'Cashier';
+    return { art,title,actor:job,heading,items,problem,why,fix,who,done,faq,link,
+      trail:['E-ticket', i === 4 ? 'Gate' : 'Counter', ...['Cash tills','Open slots with remaining places','Hold → Payment','Hold → View tickets','Gate scanner','Cash tills → Close shift'][i].split(' → ')],
+      samples:examples[i],closing:i===5 };
+  });
+  const link = name === oversight ? links[0] : destination(id,name,links);
+  const route = workflowIndex.get(name);
+  const stages = route?.stages || review.map(r=>r[0]);
+  const hint = route?.hint || 'Check the temple, date range and record reference against the original evidence.';
+  const fix = handoffFor(name) || 'Ask the officer responsible for this temple to verify the evidence and respond with the record reference.';
+  return stages.map((title,i) => {
+    const example = name === oversight ? review[i].slice(1) : stories[name]?.[i];
+    const part = i===0 ? 'Start' : i===stages.length-1 ? 'Finish' : 'Continue';
+    const next = stages[i+1];
+    const prior = stages[i-1];
+    const heading = name === oversight ? title : name + ' · ' + title;
+    const first = prior ? 'Find the same reference you used for “'+prior+'”. Read its latest status before continuing.' :
+      'Check your active assignment. Find the right location and date, then check for an existing record before starting another.';
+    const items = [
+      [prior ? 'Find the previous step' : 'Find the right record',first],
+      [title,example?.[0] || stageCheck(title)],
+      [next ? 'Check before moving on' : 'Check the outcome',next ?
+        'Check the saved result. Continue to “'+next+'” only if it applies and your role can perform it. Otherwise pass the reference to the responsible person.' :
+        'Reopen the record and check the final status. Keep the reference. If the result is unclear, check before repeating the action.'],
+    ];
+    const art = i===0 ? artwork[id] || 'scene-'+id : stageArt[(i-1)%stageArt.length];
+    return { art,title,actor:part,heading,items,problem:'Unable to continue?',why:hint,fix,link,faq:[],
+      samples:[prior || name, example?.[1] || name+' → '+title, next ? 'Next, if applicable · '+next : 'Review · '+title],
+      trail:link ? [link.label] : [],done:next ? 'You can see the result of “'+title+'” and know who handles “'+next+'”.' : 'Check the recorded outcome for “'+title+'” against the original request.' };
+  });
+}
+
+function node(tag,text,cls) {
+  const n=document.createElement(tag);
+  if(text) n.textContent=text;
+  if(cls) n.className=cls;
+  return n;
+}
+function control(label,fn) {
+  const b=node('button',label);
+  b.type='button';
+  b.addEventListener('click',fn);
+  return b;
+}
+function openGuide(trigger) {
+  const group=trigger.closest('[data-nav-group]');
+  const id=trigger.dataset.how;
+  if(!group || !topics[id]) return;
+  const label=group.querySelector('summary').textContent.trim();
+  const links=[...group.querySelectorAll('a:not([data-how])')].map(a=>({label:a.textContent.trim(),href:a.getAttribute('href')}));
+  const ministry=document.body.dataset.workspace==='ministry';
+  const role=document.querySelector('.topbar-role')?.textContent;
+  const helper=document.querySelector('main .work-help p')?.textContent;
+  const dialog=node('dialog',null,'how');
+  dialog.setAttribute('aria-labelledby','how-title');
+  const top=node('div',null,'how-top');
+  const close=control('Close ×',()=>dialog.close());
+  top.append(node('b',label+'  /  How it works'),node('span',role),close);
+  const body=node('div',null,'how-body');
+  const title=node('h2',id==='counter' ? 'How E-ticketing works' : label+' · How it works');
+  title.id='how-title';
+  const select=node('select');
+  const picker=node('label','Walkthrough ');
+  const names=choices(id,ministry,links);
+  // Prefer the current submenu when a worker opens help midway through a task.
+  const current=group.querySelector('a[aria-current=page]')?.textContent.trim();
+  const task=submenus[id]?.[current]?.split('|')[0];
+  if(task && names.includes(task) && ![mainGuide,oversight].includes(names[0])) {
+    names.splice(names.indexOf(task),1);
+    names.unshift(task);
+  }
+  for(const name of names) select.add(new Option(name,name));
+  picker.append(select);
+  const head=node('div',null,'how-head');
+  head.append(title,picker);
+  const trail=node('div',null,'how-trail');
+  const cards=node('div',null,'how-cards');
+  const details=node('div',null,'how-grid');
+  const footer=node('div',null,'how-footer');
+  body.append(head,node('p','Select a picture to see the steps. Examples are for practice only. Your assignment determines which actions you can take.'),trail,cards,details,footer);
+  dialog.append(top,body);
+  document.body.append(dialog);
+  dialog.addEventListener('close',()=>{dialog.remove();trigger.focus({preventScroll:true});},{once:true});
+  function render() {
+    const steps=walkthrough(id,select.value,links);
+    // A Ministry view can describe temple work without pointing to a different
+    // Ministry action as if it were the same form.
+    const templeProcess=ministry && !ministryOperations.has(id) && select.value!==oversight;
+    const gateStart=select.value===mainGuide && id==='gate';
+    cards.replaceChildren();
+    function show(i,move=false) {
+      const s=steps[i];
+      const crumbs=select.value===mainGuide ? s.trail : templeProcess ? ['Temple workflow',select.value] : [...new Set([label,...s.trail])];
+      trail.replaceChildren(node('strong','Where to find it'));
+      crumbs.forEach((part,j)=>{
+        if(j)trail.append(node('span','›'));
+        trail.append(node('b',part));
+      });
+      if(s.link && !templeProcess) {
+        const a=node('a','Open '+s.link.label+' ↗');
+        a.href=s.link.href;
+        trail.append(a);
+      }
+      [...cards.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+      const left=node('div');
+      const h=node('h3',s.heading);
+      h.tabIndex=-1;
+      left.append(node('small','Step '+(i+1)+' of '+steps.length+' · '+s.actor),h);
+      const list=node('ol');
+      s.items.forEach(([heading,description],j)=>{
+        const li=node('li'),box=node('div');
+        box.append(node('strong',heading),node('p',description));
+        if(s.closing) box.append(shiftExample(j));
+        else {
+          const fig=node('figure',null,'how-example');
+          fig.append(node('small','Example'),node('b',s.samples[j]));
+          box.append(fig);
+        }
+        li.append(box);
+        list.append(li);
+      });
+      left.append(list);
+      const right=node('aside');
+      const finish=node('section',null,'how-finish');
+      finish.append(node('strong','✓ How you know it worked'),node('p',s.done));
+      right.append(finish);
+      if(templeProcess) right.append(node('p','This describes temple staff work. Choose Review and follow up for the Ministry view.'));
+      else if(!s.link) right.append(node('p','This destination is outside your current menu. Follow the handoff below.'));
+      right.append(node('strong',s.problem),node('p',s.why),node('strong','What needs to happen'),node('p',s.fix));
+      for(const [question,answer] of s.faq) {
+        const entry=node('details');
+        entry.append(node('summary',question),node('p',answer));
+        right.append(entry);
+      }
+      if(s.who)right.append(node('strong','Who can help'),node('p',s.who));
+      if(helper && group.querySelector('[aria-current=page]'))right.append(node('p',helper));
+      details.replaceChildren(left,right);
+      const prev=control('← Previous',()=>show(i-1,true));
+      prev.disabled=i===0;
+      const next=(i+1)%steps.length;
+      footer.replaceChildren(prev,node('span',(i+1)+' of '+steps.length),control(next ? steps[next].title+' →' : 'Back to start ↺',()=>show(next,true)));
+      if(move)h.focus({preventScroll:true});
+      dialog.scrollTop=0;
+      const card=cards.children[i];
+      cards.scrollLeft=card.offsetLeft-(cards.clientWidth-card.offsetWidth)/2;
+    }
+    steps.forEach((s,i)=>{
+      const button=control('',()=>show(i));
+      const img=node('img');
+      img.src='/staff/art/'+s.art;
+      img.alt='';
+      button.append(img,node('span',String(i+1)),node('b',s.title),node('small',s.actor));
+      cards.append(button);
+    });
+    show(gateStart ? 4 : 0);
+  }
+  select.onchange=render;
+  dialog.addEventListener('keydown',event=>event.stopPropagation());
+  dialog.showModal();
+  render();
+}
+if(typeof document!=='undefined') document.addEventListener('click',event=>{
+  const trigger=event.target.closest?.('#sidebar [data-how]');
+  if(!trigger)return;
+  event.preventDefault();
+  event.stopPropagation();
+  openGuide(trigger);
+},true);
