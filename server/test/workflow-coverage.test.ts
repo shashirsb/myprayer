@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import ts from 'typescript';
 
-const { routeFor, outcome } = await import(new URL('../assets/staff/journeys.js', import.meta.url).href);
+const { handoffFor } = await import(new URL('../assets/staff/workflows.js', import.meta.url).href);
+const { routeFor, outcome, resolutionSteps } = await import(new URL('../assets/staff/journeys.js', import.meta.url).href);
 const src = new URL('../src/', import.meta.url);
 
 // Inspect calls, including multiline forms, rather than counting items in the
@@ -20,6 +21,9 @@ test('every staff form has a workflow, a current stage and guidance', t => {
       const r = routeFor(name, action);
       if (!r) { misses.add([file, name, action].join(' ')); return; }
       assert.equal(r.stages[r.index], r.label);
+      assert.ok(handoffFor(r.name), r.name);
+      const plan = resolutionSteps(r, 409, 'record_changed', 'Contact your shift lead.');
+      assert.ok(plan.includes(r.hint) && plan.includes(handoffFor(r.name)) && plan.includes('Contact your shift lead.'), r.name);
       assert.ok(r.stages.length >= 2 && r.hint?.length > 20, r.name);
       assert.ok(r.stages.every((s: string) => s.trim()), name);
       assert.doesNotMatch(outcome(name, action, {}), /undefined|^Saved\./);

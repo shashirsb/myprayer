@@ -1,4 +1,4 @@
-import { guide } from './workflow.ts';
+import { guide, resolution } from './workflow.ts';
 // Counter cash tills page (M04-02): the tills of an IST day with float, close, receipt and variance, and the forms each person may use.
 // Every rule (who, which counter, blind counts, independence, tolerance, authority) is enforced by src/counter-tills.ts; this only renders.
 import { randomBytes } from 'node:crypto';
@@ -17,12 +17,37 @@ const statusTone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { open:
 const notes = ['500', '200', '100', '50', '20', '10', '5', '2', '1'];
 const countField = (label: string) => `<label>${label} (₹) <input name="count" inputmode="decimal" required pattern="\\d{1,7}(\\.\\d{1,2})?" autocomplete="off"></label>`;
 
+type Blocker = NonNullable<import('./counter-tills.ts').CashCheck['blocker']>;
+export function cashSteps(block: Blocker, contact?: string, atTill = false) {
+  const { status, day, counter } = block;
+  let reason = 'No opening cash has been issued to you at ' + counter + '.';
+  const steps: string[] = [];
+  if (status === 'closing') {
+    reason = 'The till for ' + counter + ' from ' + day + ' is waiting for handover.';
+    steps.push('Hand the cash to a Ticketing Supervisor other than yourself. They count it and select Receive cash.',
+      'The counter is free after receipt. An independent Finance Approver reviews any disputed count or variance above tolerance separately.');
+  } else if (status === 'float_disputed') {
+    reason = 'Your opening count did not match the amount issued.';
+    steps.push('Recount with the Ticketing Supervisor. They must cancel the disputed float before issuing another.');
+  } else if (status === 'issued') {
+    reason = 'Your opening cash is waiting for your count at ' + counter + '.';
+  } else if (status === 'occupied' || status === 'other_counter') {
+    reason = status === 'occupied' ? 'This counter already has a till assigned to another cashier.' : 'Your till is assigned to another counter.';
+    steps.push('Check your counter under My assignment. Ask the Ticketing Supervisor to resolve the existing till before switching counters.');
+  }
+  if (status !== 'issued') steps.push('Ask the Ticketing Supervisor to issue opening cash to you at ' + counter + '.');
+  steps.push('In Cash tills, count what you received, enter the amount and select Accept float.',
+    'Once the till says Open, return to the sale. Check that the reservation is active and unpaid before taking cash.');
+  return resolution(reason, steps, contact, atTill ? undefined : [tillsUrl, 'Open Cash tills']);
+}
+
 export function tillsPage(templeName: string, view: View, station?: string, contact?: string): Panel {
   const ownTill = view.tills.find(t => t.cashier.personId === view.personId && t.counter === station && t.open);
   const start = !station || view.day !== view.today ? '' :
-    ownTill?.stale ? guide('Settle your previous till', 'This till is from ' + ownTill.businessDay + '. Ask the ticketing supervisor to settle it and issue today’s opening cash.') :
+    ownTill?.stale && ownTill.status === 'open' ? guide('Settle your previous till', 'This till is from ' + ownTill.businessDay + '. Ask the ticketing supervisor to settle it and issue today’s opening cash.') :
     ownTill?.status === 'open' ? guide('Your cash till is open', 'You can record cash payments at this counter.', [], 0, ['/temple/counter', 'Back to sales']) :
     ownTill?.status === 'issued' ? guide('Count your opening cash', 'Enter what you counted below and select Accept float. The till opens when the amounts match.') :
+    ownTill?.status === 'closing' ? guide('Cash sales paused', 'Your shift count is submitted. Do not collect cash until the handover is complete and your new till is open.') :
     guide(ownTill ? 'Check the till status' : 'Opening cash needed', (contact ? 'Contact ' + contact + ' first. ' : '') +
       (ownTill ? 'Ask the ticketing supervisor to review the till below.' : 'Ask the ticketing supervisor to issue your opening cash for ' + station + '.'));
   const rows = view.tills.map(t => {
@@ -60,7 +85,9 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
   const exceptions = view.exceptions ? `<p data-till-exceptions>${view.exceptions.inReview} awaiting a finance approver · ${view.exceptions.stale} left open from earlier days · ` +
     `${view.exceptions.lateCash} with cash captured after the close · ${view.exceptions.unattributedCash} cash collections without a till</p>` : '';
   return panel({ id: 'page-title', title: 'Counter cash tills', subtitle: templeName, close: '/temple',
-    body: start + '<p class="note">A supervisor issues the float; the cashier counts it and the till opens only when the count matches. Cash orders need the cashier\'s open till. ' +
+    body: start + (station && view.day === view.today && ownTill?.status !== 'open'
+      ? cashSteps({ status: ownTill?.status ?? (view.tills.some(t => t.open && t.cashier.personId === view.personId) ? 'other_counter' : 'missing'), counter: station, day: ownTill?.businessDay }, contact, true) : '') +
+      '<p class="note">A supervisor issues the float; the cashier counts it and the till opens only when the count matches. Cash orders need the cashier\'s open till. ' +
       'At the end of the shift the cashier counts and closes; another supervisor receives the cash and counts it again. A variance over the tolerance, or a count that differs, ' +
       'waits for a finance approver. Policy values are proposals until the temple approves a counter till policy (Policies page).</p>' +
       `<form class="filters" method="get" action="${tillsUrl}"><label>Day <input type="date" name="day" value="${escapeHtml(view.day)}"></label><button type="submit">Show</button></form>` +

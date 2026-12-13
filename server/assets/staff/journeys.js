@@ -1,4 +1,4 @@
-import { registerWorkflows } from './workflows.js';
+import { registerWorkflows, handoffFor } from './workflows.js';
 
 // Typical paths describe the work, not a record's history. Only a form the server
 // offered for this assignment can be selected. No action is performed here.
@@ -151,6 +151,8 @@ function guidance(routes, label) {
     details.append(element('strong', route.name));
     showRoute(details, route);
     if (route.hint) details.append(element('p', route.hint));
+    const handoff = handoffFor(route.name);
+    if (handoff) details.append(element('p', handoff));
   }
   return details;
 }
@@ -166,6 +168,19 @@ export function guideWork(root) {
     body.addEventListener('toggle', event => {
       if (event.target.matches('details') && event.target.querySelector(selector)) guideWork(root);
     }, true);
+    // Dedicated controls report failures outside the shared drawer submit handler.
+    new MutationObserver(changes => {
+      for (const field of new Set(changes.map(change => change.target))) {
+        if (!field.matches?.('[data-form-error],[data-image-error],[data-step-up-error],[data-media-status],[data-import-status]')) continue;
+        if (field.matches('[data-form-error]') && field.closest('[data-drawer-form]')) continue;
+        if (field.nextElementSibling?.matches('[data-recovery]')) field.nextElementSibling.remove();
+        const message = field.textContent.trim();
+        if (!message || /^(Uploading…|No face check|Already cleared)/.test(message)) continue;
+        const code = field.matches('[data-image-error]') ? 'attachment' : field.matches('[data-step-up-error]') ? 'face_check' : '';
+        const status = /could not be confirmed/i.test(message) ? 0 : Number(field.dataset.failureStatus) || 400;
+        field.after(resolutionForForm(field.closest('form') || field, status, code));
+      }
+    }).observe(body, { childList: true, subtree: true });
     // Gate enrolment becomes available after the device check.
     body.querySelectorAll('form[data-gate-enroll]').forEach(form =>
       new MutationObserver(() => guideWork(root)).observe(form, { attributes: true, attributeFilter: ['hidden'] }));
@@ -194,6 +209,10 @@ export function guideWork(root) {
   const guided = body.querySelector('.work-guide,[data-setup-progress]');
   if (same && !guided) {
     showRoute(choice, routes[0]);
+    const help = element('details', '', 'journey-help');
+    help.append(element('summary', 'What needs to happen if I’m blocked?'));
+    help.append(stepList(resolutionSteps(routes[0], 409, '', body.querySelector('.work-help p')?.textContent)));
+    choice.append(help);
     if (routes[0].hint && !forms.some(f => f.dataset.specificHint))
       choice.append(element('p', routes[0].hint, 'task-intro'));
   } else if (guided) {
@@ -241,6 +260,9 @@ const results = {
   'order-prepare': 'Order prepared. Check its approval before receiving goods.',
   'booking-checkout': 'Checkout recorded. Check room readiness before the next stay.',
   'task-complete': 'Cleaning recorded. The room still needs inspection.',
+  'order-create': 'Order created. Wait for the payment result before issuing tickets.',
+  'till-accept': 'Opening count recorded. Check that the till says Open before taking cash.',
+  'till-receive': 'Handover recorded. Check the result. Finance reviews any dispute separately.',
   'till-issue': 'Opening cash issued. The cashier must count and accept it.',
   'till-close': 'Cash count submitted. A different person checks the handover.',
   'grievance-record': 'Complaint recorded. Check the reference and assigned officer.',
@@ -426,4 +448,83 @@ export function takeOutcome() {
     if (item && item.area === location.pathname.split('/')[2] && Date.now() - item.at < 15000 && typeof item.message === 'string')
       return item.message;
   } catch { /* ignore stale or unavailable storage */ }
+}
+
+// Each action inherits its own workflow's checks. A refusal overrides the usual
+// path when retrying would be unsafe or someone else must act first.
+export function resolutionSteps(route, status, code = '', contact = '') {
+  const check = route?.hint || 'Check the selected record, location and current status.';
+  const help = contact || 'If you are still blocked, give your supervisor the record reference and the message shown here.';
+  const handoff = handoffFor(route?.name) || help;
+  const resume = 'Reopen the record and confirm the change before continuing.';
+  if (status === 401) return ['Sign in again and select the same role and location.', 'Find the record and check whether the action was saved before repeating it.'];
+  if (status >= 500 || status === 0) return ['Do not submit again yet. Check the latest record or receipt for this attempt.', 'If the result is unclear, ask for confirmation using the reference and time.', help];
+  if (code === 'attachment') return ['Check whether the image is already attached before uploading again.', 'Choose a supported image within the size limit and check the preview before saving.', help];
+  if (code === 'face_check') return ['Allow camera access and make sure your face is clearly visible.', 'If the check still fails, ask your supervisor to verify your enrolment before continuing.', help];
+  if (code === 'till_not_open' || code === 'till_already_live') return [
+    'Open Cash tills and check the cashier, counter and status. Do not take cash yet.',
+    'If Closing, a different Ticketing Supervisor must receive the cash first. If no till is assigned, ask the supervisor to issue opening cash.',
+    'Count the opening cash and select Accept float. Continue when your till says Open.', help];
+  if (/self_|independent|same_person|own_request/.test(code)) return [
+    'Give the record reference to another authorised reviewer. Switching your own role does not make you an independent reviewer.',
+    'Wait for their decision and check the updated status before continuing.', help];
+  if (/module_not_active|module_inactive|module_closed|not_activated|module_not_open|dependency|dependencies/.test(code)) return [
+    'Open the module’s Milestones and find the first unfinished requirement.',
+    'Follow the action marked Your part or ask the person listed under Who acts to finish it.',
+    'Return when the required steps are complete.', help];
+  if (status === 403 || /permission|assignment|jurisdiction|station_required/.test(code)) return [
+    'Open My assignment and check the role, location and scope for this task.',
+    'If the assignment is correct, ask the person responsible for access to verify your permission. Share the task and the error message.', help];
+  if (status === 404 || status === 410) return ['Return to the module list and check your active assignment and filters.', 'Find the current record by its reference before creating a replacement.', help];
+  if (/^rooms?_not_ready|housekeeping_required/.test(code)) return [
+    'Check the stay dates and available rooms in Accommodation.',
+    'Housekeeping must clean the room. An inspector must pass it and the room must be released as Ready.',
+    'Refresh availability and select a ready room before checking in.', help];
+  if (/^slot_(ended|closed|sold_out|started)|hold_not_active|hold_expired/.test(code)) return [
+    'Check the original booking and payment status. If already paid, use the receipt instead of collecting again.',
+    'For an unpaid reservation, check remaining capacity and choose another available time or quantity.', help];
+  if (/qc_hold|qc_failed|insufficient_stock|insufficient_stores_stock|insufficient_spares/.test(code)) return [
+    'Check the store, lot, available balance and quality status.',
+    'Ask the storekeeper to verify the receipt and any inspection hold. Only use released stock.',
+    'Check the available quantity again before recording an issue.', help];
+  if (/step_up|face_required|liveness|photo_required/.test(code)) return [
+    'Check the assigned counter and camera access. Complete the required verification on this record.',
+    'Check the last result before trying the action again.', help];
+  if (/duplicate|already_|_exists|key_reused|replay/.test(code)) return [
+    'Find the original record by its reference. Compare its details and latest status.',
+    'Continue from the existing record if it matches. Do not create a second copy.', help];
+  if (/approval|not_approved|pending_review|pending_decision|not_signed_off/.test(code)) return [
+    check, 'Find the pending request and give its reference to the authorised reviewer. Check the decision and effective date before continuing.', help];
+  if (status === 409 || /stale|conflict|changed|locked/.test(code)) return [
+    check, 'Keep a note of any unsaved changes. Reopen the record and check whether another person has already completed this step.',
+    handoff, 'Continue only if the action is still available and needed.', ...(contact ? [contact] : [])];
+  if (status === 400 || status === 422) return [check, 'Correct the highlighted entry or the value named in the message. Check the other fields before submitting again.'];
+  return [check, handoff, ...(contact ? [contact] : []), resume];
+}
+
+function stepList(steps) {
+  const list = element('ol');
+  for (const step of new Set(steps)) list.append(element('li', step));
+  return list;
+}
+
+export function resolutionForForm(form, status, code) {
+  const contact = form.closest('.drawer-body,[data-page-body]')?.querySelector('.work-help p')?.textContent;
+  const panel = element('div', '', 'resolution');
+  panel.dataset.recovery = '';
+  panel.append(element('b', 'What needs to happen'));
+  panel.append(stepList(resolutionSteps(routeOf(form), status, code, contact)));
+  return panel;
+}
+
+// A blocked cash method must leave other tenders usable. The server checks
+// the till again on submission in case it changed while the sale was open.
+export function syncCash(form) {
+  const panel = form.querySelector('[data-cash-block]');
+  if (!panel) return false;
+  const blocked = form.elements.namedItem('tender')?.value === 'cash';
+  panel.hidden = !blocked;
+  const submit = form.querySelector('button[type=submit]');
+  if (submit && !submit.hasAttribute('aria-busy')) submit.disabled = blocked;
+  return blocked;
 }

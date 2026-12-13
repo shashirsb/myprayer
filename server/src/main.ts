@@ -110,7 +110,7 @@ async function launch() {
     const simulator = process.env.MYPRAYER_PAYMENT_SIMULATOR === 'on';
     if (simulator && mode === 'production') throw new Error('Payment simulator is not allowed in production');
     const bookingStore = process.env.MYPRAYER_QR_SECRET && process.env.MYPRAYER_PAYMENT_SECRET ? await mongoBookings(database, evidence) : undefined;
-    const tillLink: { cashTill?: (institution: string, counter: string, personId: string, at: Date) => Promise<{ required: boolean; till: string | null }> } = {};
+    const tillLink: { cashTill?: (institution: string, counter: string, personId: string, at: Date) => Promise<import('./counter-tills.ts').CashCheck> } = {};
     const bookings = bookingStore
       ? makeBookings(bookingStore, slotStore, registryStore, access,
         { qrSecret: process.env.MYPRAYER_QR_SECRET!, paymentSecret: process.env.MYPRAYER_PAYMENT_SECRET!, simulator,

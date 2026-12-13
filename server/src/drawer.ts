@@ -7,8 +7,11 @@ export const escapeHtml = (value: string) => value.replaceAll('&','&amp;').repla
 // status: an already-rendered chip shown beside the title (record status at a glance).
 export type PanelOptions = { id: string; title: string; subtitle?: string; body: string; close: string; back?: string; backLabel?: string; actions?: string;
   size?: 'compact' | 'standard' | 'wide'; status?: string };
-function workHelp(help?: string) {
-  return help ? '<details class="work-help"><summary>Who can help me?</summary><p>' + escapeHtml(help) + '</p></details>' : '';
+function workHelp(help?: string, hint = '') {
+  return help ? '<details class="work-help"><summary>Who can help me?</summary><p>' + escapeHtml(help) + '</p><b>What needs to happen</b><ol><li>' +
+    escapeHtml(hint || 'Check the current status and the last recorded action.') +
+    '</li><li>If an action is missing, check your role and location under My assignment. Look for pending setup or review.</li>' +
+    '<li>Give the person responsible the reference and the message you see. Reopen the record to check the result before repeating a step.</li></ol></details>' : '';
 }
 export class Panel {
   readonly options: PanelOptions;
@@ -28,7 +31,7 @@ export class Panel {
       `<div class="page-title"><div><h1 id="${id}" tabindex="-1">${escapeHtml(title)}</h1>${status ? `<p class="page-status">${status}</p>` : ''}${subtitle ? `<p class="subtitle">${escapeHtml(subtitle)}</p>` : ''}</div>` +
       `${actions ? `<div class="page-actions">${actions}</div>` : ''}</div><p class="sr-only" role="status" data-page-status></p></header>` +
       // Views write drawer-level headings (h3 sections under an h2 title); on a page they sit under the h1, so they move up one level.
-      `<div class="page-body" data-page-body>${hint && !/class="work-guide"|data-setup-progress|class="rate-decision"/.test(body) ? '<p class="task-intro">' + escapeHtml(hint) + '</p>' : ''}${workHelp(help)}${body.replace(/<(\/?)h([34])\b/g, (_, slash: string, level: string) => `<${slash}h${Number(level) - 1}`)}</div>`;
+      `<div class="page-body" data-page-body>${hint && !/class="work-guide"|data-setup-progress|class="rate-decision"/.test(body) ? '<p class="task-intro">' + escapeHtml(hint) + '</p>' : ''}${workHelp(help, hint)}${body.replace(/<(\/?)h([34])\b/g, (_, slash: string, level: string) => `<${slash}h${Number(level) - 1}`)}</div>`;
   }
   toString() { return this.drawer(); }
 }

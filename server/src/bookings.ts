@@ -117,7 +117,7 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
   access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, options: { clock?: () => Date; qrSecret: string; paymentSecret: string; simulator?: boolean;
     notices?: { recordConsentNow(c: { institution: string; jurisdiction?: string; phone: string; purposes: 'service-updates'[]; by: string; at: string; source: string; synthetic?: boolean }): Promise<string> };
     // M04-02: the cashier's open till at this counter (cash is taken only into an open till of the cashier at that counter).
-    tills?: { cashTill(institution: string, counter: string, personId: string, at: Date): Promise<{ required: boolean; till: string | null }> } }) {
+    tills?: { cashTill(institution: string, counter: string, personId: string, at: Date): Promise<import('./counter-tills.ts').CashCheck> } }) {
   const clock = options.clock ?? (() => new Date());
   if (options.qrSecret.length < 32 || options.paymentSecret.length < 32) throw new Error('Booking secrets must be at least 32 characters');
   async function operation(session: string, action: string): Promise<Operation> {
@@ -366,7 +366,11 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
       const hold = await own(op, 'ticket.lookup', idPattern.test(holdId) ? await slots.hold(holdId) : null, holdId);
       const order = await store.orderForHold(hold.id);
       const receipt = order?.bookingId ? await store.receiptForBooking(order.bookingId) : null;
-      return { hold, order, receipt, expired: hold.status === 'expired' || (hold.status === 'active' && hold.expiresAt <= op.at.toISOString()), events: order ? await store.paymentEvents(order.id) : [] };
+      const a = op.actor.assignment;
+      const cash = !order && hold.status === 'active' && hold.expiresAt > op.at.toISOString() && a?.station &&
+        grantedPermissions(a).includes('ticket.issue') && options.tills
+        ? await options.tills.cashTill(hold.institution, a.station, op.actor.personId, op.at).catch(() => null) : undefined;
+      return { hold, order, receipt, cash, expired: hold.status === 'expired' || (hold.status === 'active' && hold.expiresAt <= op.at.toISOString()), events: order ? await store.paymentEvents(order.id) : [] };
     },
     async receiptView(session: string, receiptId: string) {
       const op = await operation(session, 'ticketing.receipt.read');

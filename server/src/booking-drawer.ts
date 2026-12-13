@@ -1,3 +1,5 @@
+import { cashSteps } from './till-view.ts';
+import type { CashCheck } from './counter-tills.ts';
 import { guide } from './workflow.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import { qrSvg } from './qr-image.ts';
@@ -21,7 +23,7 @@ export function receiptSection(receipt: Receipt) {
 }
 
 // Counter view of one hold of the caller's own temple: payment order, local simulator (development only) and the issued receipt.
-export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean, printing = '', refund = '', expired = false, tills = false, contact?: string) {
+export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean, printing = '', refund = '', expired = false, tills = false, contact?: string, cash?: CashCheck | null) {
   const issue = permissions.includes('ticket.issue');
   const facts = `<dl><dt>Offering</dt><dd>${escapeHtml(hold.offering.name)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(hold.slot.date)} ${escapeHtml(hold.slot.start)}–${escapeHtml(hold.slot.end)}</dd>` +
     (hold.offering.imageRequired ? `<dt>Receipt photo</dt><dd data-photo-required-hold>Required: attach one photo after payment, before tickets are printed</dd>` : '') +
@@ -40,11 +42,14 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
     : !active ? guide(expired ? 'Reservation expired' : 'Reservation closed', 'Check any outstanding payment before reserving places again.', [], 0, ['/temple/counter', 'Back to counter'])
     : !issue ? guide('Awaiting payment', 'A cashier can continue this sale using the hold reference.', stages, 1)
     : order ? guide(order.status === 'failed' ? 'Payment failed' : 'Waiting for payment', simulator ? 'Use the simulator below to test a payment result.' : 'Check the payment result before collecting money again.', stages, 1)
-    : guide('Choose how to pay', 'Confirm the quantity and amount, then create the payment order. Cash may require an open till.', stages, 1,
+    : guide('Choose how to pay', 'Confirm the quantity and amount, then create the payment order. ' +
+        (cash?.blocker ? 'Cash is paused. Select Cash to see how to reopen it, or choose UPI or card if that is how the visitor will pay.' :
+          cash?.till ? 'Your till is open for cash.' : cash === null ? 'Check your till before collecting cash. Its status is unavailable.' : 'Choose the payment method the visitor is using.'), stages, 1,
         tills ? ['/temple/counter/tills', 'Check cash till'] : undefined);
+  const cashHelp = cash?.blocker && tills ? '<div data-cash-block role="status" hidden>' + cashSteps(cash.blocker, contact) + '</div>' : '';
   const create = !order && issue && active ? form('/v1/ticketing/orders', 'order-create', hidden('hold', hold.id) +
     // M04-02: how the devotee pays; cash goes into the cashier's open till (Counter cash tills).
-    '<label>Payment <select name="tender"><option value="">Not recorded</option><option value="cash">Cash (into my open till)</option><option value="upi">UPI</option><option value="card">Card</option></select></label>', 'Create payment order') : '';
+    `<label>Payment <select name="tender"><option value="">Not recorded</option><option value="cash">Cash${cashHelp ? ' (till needed)' : cash?.till ? ' (into my open till)' : ''}</option><option value="upi">UPI</option><option value="card">Card</option></select></label>` + cashHelp, 'Create payment order') : '';
   const pay = active && order && simulator && issue && (order.status === 'pending' || order.status === 'failed')
     ? '<h3>Local payment simulator (synthetic, development only)</h3>' +
       form('/v1/dev/payment-simulator', 'simulate-captured', hidden('order', order.id) + hidden('outcome', 'captured'), 'Simulate successful payment') +

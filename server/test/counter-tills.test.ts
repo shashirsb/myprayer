@@ -209,3 +209,29 @@ test('an overdue till is counted once and the cashier can still see upcoming tic
   assert.match((await h.request('/temple', cashier.a)).text, /Settle it with the ticketing supervisor[^<]*06:00/);
   assert.match((await h.request('/temple/counter/tills', cashier.a)).text, /Settle your previous till/);
 });
+
+test('the same unpaid reservation explains each cash handoff without disclosing blind counts', async () => {
+  const w = await tillWorld();
+  const { h, cashier, sup } = w;
+  const held = await w.hold('a');
+  const page = async () => (await h.request('/temple/counter/holds/' + held.id, cashier.a)).text;
+  const initial = await page();
+  assert.match(initial, /data-cash-block[^]*What needs to happen[^]*Ticketing Supervisor[^]*Accept float[^]*Open Cash tills/);
+  assert.match(initial, /value="upi"[^]*value="card"/);
+  const issued = await w.issue(sup.a, 'syn-counter-01', 'demo-operator', '723', 'help-cash-001');
+  const till = issued.json().till.id;
+  const counting = await page();
+  assert.match(counting, /opening cash is waiting for your count/);
+  assert.doesNotMatch(counting, /₹723/);
+  await w.post('accept', cashier.a, { till, count: '723' });
+  assert.doesNotMatch(await page(), /data-cash-block/);
+  await w.post('close', cashier.a, { till, count: '700' });
+  assert.match(await page(), /waiting for handover[^]*Receive cash[^]*independent Finance Approver[^]*separately/);
+  await w.post('receive', sup.a, { till, count: '700' });
+  assert.match(await page(), /No opening cash has been issued/);
+  const other = await w.issue(sup.a, 'syn-counter-01', demoSecondCounter, '300', 'help-cash-002');
+  assert.equal(other.status, 201);
+  const occupied = await page();
+  assert.match(occupied, /assigned to another cashier/);
+  assert.ok(!occupied.includes(other.json().till.id));
+});

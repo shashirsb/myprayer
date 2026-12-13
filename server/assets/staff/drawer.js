@@ -3,7 +3,7 @@
 // with depth, Back, Escape to close everything (guarded when there are unsaved edits), J/K to step through the rows of the list behind it,
 // focus trapped inside and returned to the opener, and browser Back stepping through drawer levels without reloading the page; the page
 // underneath keeps its filters, scroll position and focus, and is refreshed in place after an edit.
-import { guideWork, nextOnRecord, outcome, recovery, resumeWork, rememberOutcome, takeOutcome } from './journeys.js';
+import { syncCash, resolutionForForm, guideWork, nextOnRecord, outcome, recovery, resumeWork, rememberOutcome, takeOutcome } from './journeys.js';
 
 const find = selector => document.querySelector(selector);
 let stack = [];
@@ -573,6 +573,7 @@ function showFieldNote(field, message, source) {
   note.textContent = message;
 }
 function clearFormNotes(form) {
+  form.querySelector('[data-recovery]')?.remove();
   for (const field of form.querySelectorAll('[data-field-note]')) clearFieldNote(field);
   const error = form.querySelector('[data-form-error]');
   if (error) error.textContent = '';
@@ -603,7 +604,10 @@ function refreshFieldNote(event) {
   const note = document.getElementById(field.dataset.fieldNote);
   if (note?.dataset.source === 'server') {
     const error = field.form.querySelector('[data-form-error]');
-    if (error && error.textContent === note.textContent) error.textContent = '';
+    if (error && error.textContent === note.textContent) {
+      error.textContent = '';
+      field.form.querySelector('[data-recovery]')?.remove();
+    }
   }
   if (field.validationMessage) showFieldNote(field, validationText(field), 'browser');
   else clearFieldNote(field);
@@ -615,7 +619,12 @@ document.addEventListener('reset', event => {
     if (!event.defaultPrevented) clearFormNotes(event.target);
   });
 });
-function revealFormError(error, field) {
+function revealFormError(error, field, status = 400, code = '') {
+  const form = error.closest('form');
+  if (form) {
+    form.querySelector('[data-recovery]')?.remove();
+    error.after(resolutionForForm(form, status, code));
+  }
   if (!error.isConnected) return;
   let target = error;
   if (field?.matches('input:not([type=hidden]):enabled,select:enabled,textarea:enabled')) {
@@ -1831,6 +1840,7 @@ document.addEventListener('submit', async event => {
   const error = form.querySelector('[data-form-error]');
   const inDrawer = !!dialog?.contains(form);
   const current = stack.at(-1);
+  if (syncCash(form)) return;
   if ((inDrawer && !current) || submit.disabled || submit.getAttribute('aria-busy') === 'true') return;
   if (inDrawer) {
     const pending = dialog.querySelector('.record-nav[aria-busy]');
@@ -1865,13 +1875,9 @@ document.addEventListener('submit', async event => {
       }
       const tenderItems = result.error === 'invalid_items' && ['tender-create', 'tender-revise'].includes(form.dataset.form);
       error.textContent = tenderItems ? 'Check each bill-of-quantities line. Enter code; description; unit; quantity; rate. Use nos for individual items. Other units: cum, sqm, rm, kg, ls, day.' : formErrors[result.error] ?? recovery(response.status, result.error);
-      if (response.status === 403 || /self_|independent|same_person|own_request/.test(result.error ?? '')) {
-        const help = form.closest('.drawer-body,[data-page-body]')?.querySelector('.work-help p');
-        if (help) error.textContent += ' ' + help.textContent;
-      }
       // Field-level: when the server names the field, mark it and say it beside the field as well.
       const field = typeof result.field === 'string' ? form.querySelector(`[name="${CSS.escape(result.field)}"]`) : null;
-      revealFormError(error, field);
+      revealFormError(error, field, response.status, result.error);
       return;
     }
     finishSave();
@@ -1914,11 +1920,12 @@ document.addEventListener('submit', async event => {
     toast(message, { timeout: 7000 });
   } catch {
     error.textContent = 'The result could not be confirmed. Reload the page to check before retrying.';
-    revealFormError(error);
+    revealFormError(error, null, 0);
     toast('The result could not be confirmed. Reload to check before retrying.', { tone: 'error', action: { label: 'Reload', run: () => location.reload() } });
   } finally {
     submit.removeAttribute('aria-busy');
     submit.disabled = false;
+    syncCash(form);
   }
 });
 
@@ -1972,3 +1979,19 @@ document.addEventListener('myp:main-updated', scheduleCounterEnd);
 window.addEventListener('pageshow', scheduleCounterEnd);
 document.addEventListener('visibilitychange', scheduleCounterEnd);
 scheduleCounterEnd();
+
+document.addEventListener('change', event => {
+  const control = event.target;
+  if (control.matches('select[name=tender]') && control.form?.querySelector('[data-cash-block]')) {
+    clearFormNotes(control.form);
+    syncCash(control.form);
+  }
+});
+function syncPayments() {
+  document.querySelectorAll('form[data-form="order-create"]').forEach(syncCash);
+}
+window.addEventListener('pageshow', syncPayments);
+document.addEventListener('myp:main-updated', syncPayments);
+document.addEventListener('myp:record-open', syncPayments);
+document.addEventListener('reset', event => queueMicrotask(() => syncCash(event.target)));
+syncPayments();

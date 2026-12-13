@@ -100,3 +100,11 @@ export function guide(title: string, detail: string, stages: string[] = [], curr
   return `<section class="work-guide" aria-label="Task guidance"><div>${steps ? '<ol>' + steps + '</ol>' : ''}<strong>${e(title)}</strong><p>${e(detail)}</p></div>` +
     (link ? `<a href="${e(link[0])}">${e(link[1])} →</a>` : '') + '</section>';
 }
+
+// Keep the reason, people involved and point of return together. All values are plain text.
+export function resolution(reason: string, steps: string[], contact?: string, link?: [string, string]) {
+  return '<div class="resolution"><strong>' + e(reason) + '</strong><b>What needs to happen</b><ol>' +
+    steps.map(step => '<li>' + e(step) + '</li>').join('') + '</ol>' +
+    (contact ? '<p>For help, contact ' + e(contact) + '.</p>' : '') +
+    (link ? '<a href="' + e(link[0]) + '">' + e(link[1]) + ' →</a>' : '') + '</div>';
+}
