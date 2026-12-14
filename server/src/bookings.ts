@@ -295,14 +295,23 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
         await store.record(callbackEvidence({ bodyDigest: sha(raw).slice(0, 16) }, 'denied', now, undefined, undefined, undefined, 'invalid_callback'));
         return { status: 400, body: { error: 'invalid_callback' } };
       }
-      const result = await apply(raw, { eventId, orderId, temple, amountMinor, currency, status });
+      return this.applyVerified(raw, { eventId, orderId, temple, amountMinor, currency, status });
+    },
+    // A provider event whose authenticity the caller has already established (the HMAC callback above, or a UPI gateway webhook verified
+    // with the temple's own merchant secret in src/upi-payments.ts). The same conversion, replay and evidence rules apply; `source` names the
+    // provider in the evidence.
+    async applyVerified(raw: string, e: { eventId: string; orderId: string; temple: string; amountMinor: number; currency: string; status: 'captured' | 'failed' }, source = 'payment:simulator'):
+      Promise<{ status: number; body: { outcome?: CallbackOutcome; reason?: string; replayed?: boolean; error?: string } }> {
+      const now = clock();
+      const { eventId } = e;
+      const result = await apply(raw, e, source);
       if (result.replay) {
         const order = result.earlier.orderId ? await store.order(result.earlier.orderId) : null;
         if (!result.sameDigest) {
-          await store.record(callbackEvidence({ eventIdDigest: sha(eventId).slice(0, 16) }, 'denied', now, order?.institution, order?.jurisdiction, order?.id, 'event_id_reused'));
+          await store.record({ ...callbackEvidence({ eventIdDigest: sha(eventId).slice(0, 16) }, 'denied', now, order?.institution, order?.jurisdiction, order?.id, 'event_id_reused'), actor: source });
           return { status: 409, body: { error: 'event_id_reused' } };
         }
-        await store.record(callbackEvidence({ eventIdDigest: sha(eventId).slice(0, 16), replay: true, outcome: result.earlier.outcome }, 'allowed', now, order?.institution, order?.jurisdiction, order?.id));
+        await store.record({ ...callbackEvidence({ eventIdDigest: sha(eventId).slice(0, 16), replay: true, outcome: result.earlier.outcome }, 'allowed', now, order?.institution, order?.jurisdiction, order?.id), actor: source });
         return { status: 200, body: { outcome: result.earlier.outcome, reason: result.earlier.reason, replayed: true } };
       }
       return { status: 200, body: { outcome: result.record.outcome, reason: result.record.reason, replayed: false } };

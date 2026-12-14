@@ -33,6 +33,8 @@ import type { makeRegistry } from './registry.ts';
 import type { makeOfferings } from './offerings.ts';
 import type { makeSlots } from './slots.ts';
 import type { makeBookings } from './bookings.ts';
+import type { UpiPayments } from './upi-payments.ts';
+import { UpiRefusal } from './upi-payments.ts';
 import type { makePrinting } from './printing.ts';
 import type { makeAdmission } from './admission.ts';
 import type { makeRefunds } from './refunds.ts';
@@ -234,7 +236,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     // Local demo only: show how to start with seeded sample data, and allow tests to run the alert sweep on demand.
     demoSeedHint?: boolean; devAlertSweep?: boolean },
   // Accommodation and food/prasada (docs/modules/accommodation-prasada.md). Off when not wired.
-  hospitality?: HospitalityServices) {
+  hospitality?: HospitalityServices,
+  // Shared UPI layer (src/upi-payments.ts): per-temple merchant QR, gateway webhook. Off when not wired; refused in production.
+  upi?: UpiPayments) {
   const entryNote = 'Identity & Access';
   const pageCsp = "default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; media-src mediastream: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
   const html = (res: ServerResponse, content: string, status = 200) => {
@@ -2040,6 +2044,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return respond(res, 200, { ...profile, assignments: profile.assignments.map(a => names.has(a.institution) ? { ...a, displayName: names.get(a.institution) } : a) });
       }
       if (req.method !== 'POST') return respond(res, 404, { error: 'not_found' });
+      // UPI gateway webhook for one temple's own merchant (server to server). Verified with that temple's webhook secret (src/upi-payments.ts).
+      const upiHook = /^\/v1\/upi\/razorpay\/webhook\/(TR-[A-Z0-9-]+-\d{6})$/.exec(path ?? "");
+      if (upiHook && upi?.enabled) {
+        if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
+        const chunks: Buffer[] = [];
+        let length = 0;
+        for await (const chunk of req) { length += chunk.length; if (length > 65536) throw new AccessError(413, 'request_too_large'); chunks.push(chunk); }
+        const result = await upi.webhook(upiHook[1], Buffer.concat(chunks).toString('utf8'), req.headers as Record<string, string | string[] | undefined>);
+        return respond(res, result.status, result.body);
+      }
       // Payment provider callback (server to server, no staff session or browser origin). Authenticated by an HMAC over the raw body.
       if (path === '/v1/payments/simulator/callback' && bookings?.simulatorEnabled) {
         if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
@@ -2718,6 +2732,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const hold = await bookings.holdForOrder(session, orderId);
           // A print job that reached the printer but failed is still a recorded job (2xx); the body carries its status.
           return respond(res, 'batch' in result && result.replayed ? 200 : 201, { ...result, ...(hold ? { drawerUrl: holdUrl(hold) } : {}) });
+        }
+        case '/v1/upi/qr': {
+          // Start (or show again) the UPI QR for an open order of the caller's temple: a ticketing order (ticket lookup at that temple) or an
+          // accommodation/prasada payment order (the hospitality payment read rule).
+          if (!upi?.enabled) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const kind = body.kind === 'ticketing' || body.kind === 'hospitality' ? body.kind : null;
+          const orderId = typeof body.order === 'string' ? body.order : '';
+          if (!kind || !orderId) throw new AccessError(400, 'invalid_request');
+          if (kind === 'ticketing') { if (!bookings || !await bookings.holdForOrder(session, orderId)) throw new AccessError(403, 'permission_denied'); }
+          else if (!hospitality?.payments) throw new AccessError(404, 'not_found');
+          else await hospitality.payments.order(session, orderId);
+          const actor = await access.activeActor(session);
+          try {
+            const link = await upi.startQr({ kind, orderId, by: actor.personId, ...(actor.synthetic ? { synthetic: true } : {}) });
+            return respond(res, 200, { qr: { id: link.qrId, imageUrl: link.imageUrl, amountMinor: link.amountMinor, closeBy: link.closeBy, status: link.status } });
+          } catch (error) { if (error instanceof UpiRefusal) throw new AccessError(error.status, error.message); throw error; }
         }
         case '/v1/ticketing/orders':
         case '/v1/dev/payment-simulator': {

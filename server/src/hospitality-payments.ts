@@ -174,7 +174,13 @@ export function makeHospitalityPayments(store: HospitalityStore, access: FundAcc
         return { status: 400, body: { error: 'invalid_callback' } };
       }
       const providerRef = typeof p.providerRef === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(p.providerRef) ? p.providerRef : undefined;
-      const result = await apply(raw, { eventId: p.eventId, orderId: p.orderId, amountMinor: p.amountMinor, status: p.status, providerRef });
+      return this.applyVerified(raw, { eventId: p.eventId, orderId: p.orderId, amountMinor: p.amountMinor, status: p.status, providerRef });
+    },
+    // A provider event whose authenticity the caller has already established (the HMAC callback above, or a UPI gateway webhook verified with
+    // the temple's own merchant secret in src/upi-payments.ts). Same rules: replay by event id, amount and expiry checks, late capture refunded.
+    async applyVerified(raw: string, e: { eventId: string; orderId: string; amountMinor: number; status: 'captured' | 'failed'; providerRef?: string }) {
+      const p = e;
+      const result = await apply(raw, e);
       if (result.replay) {
         if (!result.sameDigest) {
           await store.record(providerEvent('hospitality.payment.callback', 'denied', null, { eventIdDigest: sha(p.eventId).slice(0, 16) }, 'event_id_reused'));
