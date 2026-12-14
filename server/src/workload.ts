@@ -269,7 +269,12 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     const v = await h.festival.overview(session);
     add(v.festivals.filter(f => f.status === 'live').length, 'Live festivals', 'due', 'Open festival plans', '/temple/festivals#plans');
     if (v.can.approve) for (const f of v.festivals) if (f.status === 'pending' && (f.submittedBy ?? f.draftedBy) !== v.personId && decisionReady(f,v.personId))
-      notify('Festival · ' + f.name, '/temple/festivals/' + encodeURIComponent(f.id));
+      notify('Festival plan · ' + f.name, '/temple/festivals/' + encodeURIComponent(f.id), undefined, { status: 'Needs your decision', action: 'Approve the plan', detail: 'The control room sent it. Approve it, or send it back with what to change.' });
+    // Festival Control UX: the live festival is the day's one job for everyone who works it; a draft is the planner's.
+    for (const f of v.festivals.filter(f => f.status === 'live'))
+      notify(f.name + ' is live', '/temple/festivals/' + encodeURIComponent(f.id), undefined, { status: 'Live now', action: v.mode === 'temple' ? 'Open the control room' : 'Open your shift', detail: v.mode === 'temple' ? 'Problems reported, red zones and empty shifts show first.' : 'Check in at your post, count the crowd and report problems.' });
+    if (v.can.configure) for (const f of v.festivals.filter(f => f.status === 'draft'))
+      notify('Festival plan · ' + f.name, '/temple/festivals/' + encodeURIComponent(f.id), undefined, { status: 'Draft', action: 'Get the plan ready', detail: 'Add zones and phone numbers, then send it for approval.' });
     add(v.festivals.filter(f => f.status === 'pending').length, 'Festival plans awaiting approval', 'due', 'Open festival plans', '/temple/festivals#plans');
   }, has('policy.approve'));
   read('/temple/amenities', async add => {

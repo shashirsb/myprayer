@@ -166,7 +166,7 @@ function festivalPage(d: Detail, name: string, dir: Directory = emptyDirectory()
     section('Zones now', board(d)) + section(full ? 'Shifts' : 'Your shifts', table({ caption: 'Shifts', head: ['When', 'Post', 'Who', 'Filled', 'Assigned', ''], attrs: 'data-festival-shift-list', rows: shiftRows(d.shifts, d.personId, dir, f), empty: 'No shifts.' })) +
     section(full ? 'Incidents' : 'Problems you reported', incidents) + plan + trail(d.events) + `<h3>History</h3>${historyList(f.history)}`;
   return drawer({ id: 'page-title', title: f.name, subtitle: `${name} · ${datesLabel(f)} · ${statusLabels[f.status]}`, close: festivalsUrl, back: festivalsUrl, backLabel: 'Festivals', actions: tools.head,
-    body: card + `<details class="path-more fx-more"${card ? '' : ' open'}><summary>More details</summary><div class="path-more-body">${more}</div></details>` });
+    body: card + `<details class="path-more fx-more"${withCard && !card ? ' open' : ''}><summary>More details</summary><div class="path-more-body">${more}</div></details>` });
 }
 function incidentChip(i: Pick<FestivalIncident, 'status' | 'escalation' | 'ack'>) {
   if (i.status === 'resolved') return chip('Resolved', 'ok');
@@ -326,8 +326,11 @@ function reviewDrawer(d: Detail, r: ReviewView, dir: Directory = emptyDirectory(
     : r.can.decideHeld ? '<p class="note" data-review-self>You submitted this review; a different approver decides.</p>' : '<p class="note">Awaiting an approver.</p>') : '';
   const findings = rv ? table({ caption: 'Findings', head: ['Finding', 'Owner', 'Due', 'Status'], attrs: 'data-festival-findings', rows: rv.findings.map(x => [e(x.text), e(who(dir, x.owner)), e(x.dueDay), `<span data-finding="${e(x.ref)}:${x.status}">${x.status === 'done' ? chip('Done', 'ok') : chip('Open', 'warn')}</span>` +
     (x.status === 'open' && x.owner === r.personId && rv.status === 'approved' ? form('/v1/festival/reviews/findings', 'festival-finding-done', hidden('review', rv.id) + hidden('finding', x.ref) + input('note', 'What was done', 'required minlength="5" maxlength="250"'), 'Mark done', true) : '')]), empty: 'No findings.' }) : '';
-  return drawer({ id: 'festival-review-title', title: 'After-action review', subtitle: `${f.number} · ${rv ? rv.status : 'not started'}`, close: close(f.id),
-    body: (rv ? `<p data-review-state="${e(rv.status)}">${chip(rv.status, rv.status === 'approved' ? 'ok' : 'warn')}</p><p>${e(rv.summary)}</p>` : '<p class="note">No review written yet. It is due within the period set by FE-12 after closing.</p>') + figures + findings + edit + submit + decide });
+  // The one job first (write, send or decide), then the findings; the figures stay one click away.
+  const reviewState: Record<string, string> = { draft: 'Draft', pending: 'With the approver', approved: 'Approved', returned: 'Sent back for changes' };
+  return drawer({ id: 'festival-review-title', title: 'After-action review', subtitle: `${f.name} · ${rv ? reviewState[rv.status] ?? rv.status : 'not written yet'}`, close: close(f.id),
+    body: (rv ? `<p data-review-state="${e(rv.status)}">${chip(reviewState[rv.status] ?? rv.status, rv.status === 'approved' ? 'ok' : 'warn')}</p><p>${e(rv.summary)}</p>` : '<p class="note">No review written yet. Write what went well, what did not, and who fixes each finding.</p>') +
+      decide + edit + submit + findings + `<details class="path-more"><summary>Figures from the festival</summary><div class="path-more-body">${figures}</div></details>` });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -361,6 +364,22 @@ export async function festivalTemplePage(h: H, session: string, name: string, [b
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Ministry
+// Ministry: what needs attention across the temples in scope, first; one line per temple, worst first. Read only, like the table below it.
+function ministryAttention(v: MinistryView) {
+  const items = v.rows.map(x => {
+    const why = [x.zonesRed ? `${x.zonesRed} red zone${x.zonesRed === 1 ? '' : 's'}` : '', x.incidentsCritical ? `${x.incidentsCritical} critical problem${x.incidentsCritical === 1 ? '' : 's'}` : '',
+      x.incidentsEscalated ? `${x.incidentsEscalated} escalated` : '', x.incidentsLateAck ? `${x.incidentsLateAck} answered late` : '', x.sanitationRequestsOverdue ? `${x.sanitationRequestsOverdue} cleaning overdue` : '',
+      x.reviewsOverdue ? `${x.reviewsOverdue} review${x.reviewsOverdue === 1 ? '' : 's'} overdue` : ''].filter(Boolean);
+    const weight = x.zonesRed * 4 + x.incidentsCritical * 5 + x.incidentsEscalated * 3 + x.incidentsLateAck * 2 + x.sanitationRequestsOverdue + x.reviewsOverdue;
+    return { x, why, weight };
+  }).filter(i => i.why.length).sort((a, b) => b.weight - a.weight);
+  const live = v.rows.reduce((n, x) => n + x.live, 0);
+  const body = items.length ? `<ol class="fx-list">${items.map(({ x, why }) => `<li class="fx-item" data-need="temple"><div><b>${e(x.temple.name)}</b><small>${e(why.join(' · '))}</small></div>` +
+    `<div class="fx-item-act"><a class="button btn-secondary" data-opens-drawer href="${e(ministryFestivalTempleUrl(x.temple.id))}">See the temple</a></div></li>`).join('')}</ol>`
+    : `<p>No red zones, serious problems or overdue work across ${v.rows.length} temple${v.rows.length === 1 ? '' : 's'}.</p>`;
+  return `<section class="eticket-path ministry-card fx-card" data-festival-card="ministry"><span class="path-kicker">${live ? `${live} festival${live === 1 ? '' : 's'} live now` : 'No festival live now'} · read only</span>` +
+    `<h2>${items.length ? `${items.length} temple${items.length === 1 ? ' needs' : 's need'} attention` : 'All calm'}</h2>${body}<p class="path-hint">Temples run their own festivals. Call the temple's Executive Officer if something here worries you.</p></section>`;
+}
 function ministryPage(v: MinistryView) {
   const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministryFestivalTempleUrl(x.temple.id))}" data-ministry-festival="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(x.temple.jurisdiction),
     `<span data-ministry-festival-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Active', 'ok') : chip(x.module.replace('_', ' '), 'neutral')}</span>`,
@@ -380,9 +399,9 @@ function ministryPage(v: MinistryView) {
   const w = v.rows[0]?.window ?? festivalDefaults.ministryWindowDays;
   return drawer({ id: 'page-title', title: 'Temple festival control', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${v.today} (IST)`, close: '/ministry',
     actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryFestivalRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-festival-rules>Rules FE-1 to FE-13</a> <a class="button btn-secondary" href="/ministry/festival-extensions${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-festival-extensions>Festival operations and rules FV-1 to FV-7</a>`,
-    body: `<p class="note">Read only. Festivals, crowd levels, incidents, sanitation requests and after-action reviews for the temples in your scope (${w} days back and ahead). Notice text, contact numbers, staff names and incident descriptions stay with each temple; nothing can be planned or changed from here.</p>` +
-      `<p class="note" data-festival-rules-pending="${missing.length}">Rules without a departmental decision in your scope: ${e(missing.join(', ')) || 'none'}. Production use stays blocked until all are decided.</p>` +
-      section('Temples', table({ caption: 'Festivals by temple', head: ['Temple', 'District', 'Module', 'Festivals', 'Zones red · held', 'Incidents', 'Sanitation requests', 'Reviews'], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-festival-table' })) + modules });
+    body: ministryAttention(v) + `<details class="path-more fx-more"><summary>More details: rules, how this page works, opening the module</summary><div class="path-more-body"><p class="note">Read only. Festivals, crowd levels, incidents, sanitation requests and after-action reviews for the temples in your scope (${w} days back and ahead). Notice text, contact numbers, staff names and incident descriptions stay with each temple; nothing can be planned or changed from here.</p>` +
+      `<p class="note" data-festival-rules-pending="${missing.length}">Rules without a departmental decision in your scope: ${e(missing.join(', ')) || 'none'}. Production use stays blocked until all are decided.</p>` + modules + '</div></details>' +
+      section('Temples', table({ caption: 'Festivals by temple', head: ['Temple', 'District', 'Module', 'Festivals', 'Red · held zones', 'Problems reported', 'Cleaning requests', 'Reviews'], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-festival-table' })) });
 }
 function ministryTempleDrawer(t: MinistryTemple) {
   const rows = t.festivals.map(f => [`${e(f.name)}<br><small>${e(f.number)} · ${e(f.startDay)} to ${e(f.endDay)}</small>`, `<span data-ministry-festival-status="${e(f.code)}:${f.status}">${statusChip(f.status)}</span>`, `${f.zones} (${f.zonesRed} red, ${f.zonesHeld} held)`,
