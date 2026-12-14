@@ -1149,6 +1149,8 @@ export function supervisorPlan(data, routes) {
   if (decision) step = {title:decision.label,detail:'Check the request and supporting details before you decide.',href:decision.href,action:'Review request'};
   else if (pending) step = {title:pending.label,detail:pending.href===tills && pending.priority!=='urgent' ? 'Count the returned cash yourself before confirming the handover.' : pending.module+' · '+pending.count+' pending',
     action:pending.action,href:pending.href};
+  // The "Open e-ticketing" path (data.path, from the server): the supervisor's own stop, with the person who acts next (src/eticket-path.ts).
+  else if (data.path && data.path.status !== 'E-ticketing is on') step = {...data.path, help:data.path.title + '. ' + data.path.detail};
   else if (blocked) step = {title:blocked.label,detail:blocked.next,href:blocked.href,action:'Check setup',owner:blocked.owners?.[0]};
   else if (opening && allowed.has(opening.href)) step = {...opening,action:'Check cash handover'};
   else if (first) step = {title:first.label,detail:first.detail,href:first.href,action:'Open '+first.label.toLowerCase()};
