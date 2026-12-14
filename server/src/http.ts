@@ -88,7 +88,7 @@ import { ritualsPolicy } from './rituals-policy.ts';
 import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
 import { governancePolicy } from './governance-policy.ts';
-import { assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder } from './roles.ts';
+import { assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder, isMinistryRole } from './roles.ts';
 import { topics, guideExtras } from '../assets/staff/guides.js';
 
 import { describeRoles, reviewStages, type MenuRoles } from './guide-roles.ts';
@@ -579,6 +579,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     for (const r of q.requests) cards.push(ministryRequestCard(r, await ctx(r.institution, r.module)));
     for (const c of q.changes) cards.push(ministryChangeCard(c, await ctx(c.templeId, c.module)));
     return cards.join('');
+  }
+  // The people the Staff and roster page names (src/access-path.ts): everyone holding a role at the temple and the district's Deputy
+  // Commissioners, by name and work mobile. Read-only lookups of the roster; an unavailable directory leaves the page with sign-in names.
+  async function staffPeople(session: string, institution: string, temple?: { stateScope: string; jurisdiction: string }): Promise<People> {
+    const roles = allRoles().filter(r => !isMinistryRole(r));
+    const [local, district] = await Promise.all([
+      access.roleHolders(session, institution, roles).catch(() => ({})),
+      temple ? access.roleHolders(session, temple.stateScope, ['deputy-commissioner'], temple.jurisdiction).catch(() => ({})) : Promise.resolve({}),
+    ]);
+    return { ...local, ...district };
   }
   // Temples in the Ministry viewer's scope that asked to open e-ticketing and are not forwarded yet (for the modules page and the desk).
   async function eticketRequests(session: string) {
@@ -1540,7 +1550,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             if (error instanceof AccessError && error.status === 503) return { unavailable: true as const };
             throw error;
           });
-          return page(staffPage(name, active.institution, view, deviceAdmin && 'caps' in view && view.caps.propose && !view.caps.vendor ? await deviceAdmin.staffCounters(session) : []));
+          return page(staffPage(name, active.institution, view, deviceAdmin && 'caps' in view && view.caps.propose && !view.caps.vendor ? await deviceAdmin.staffCounters(session) : [],
+            'caps' in view ? await staffPeople(session, active.institution, t.templeScope ?? undefined) : {}));
         }
         if (a === 'access' && !c) {
           if (!b) return page(accessPanel(active, name));
@@ -2525,7 +2536,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           const duties = contractorBody && Array.isArray(contractorBody.duties) ? contractorBody.duties.slice(0, 5).map(d => field(d, 80)) : [];
           const enrollment = typeof body.enrollment === 'string' && body.enrollment.trim() ? field(body.enrollment, 120) : undefined;
-          const added = await access.addStaffMember(session, { name: field(body.name, 80), login: field(body.login, 60), ...(enrollment ? { enrollment } : {}),
+          const mobile = typeof body.mobile === 'string' && body.mobile.trim() ? field(body.mobile, 16) : undefined;
+          const added = await access.addStaffMember(session, { name: field(body.name, 80), login: field(body.login, 60), ...(enrollment ? { enrollment } : {}), ...(mobile ? { mobile } : {}),
             ...(kind === 'contractor' ? { contractor: { firm: contractorBody ? field(contractorBody.firm, 80) : '', duties } } : {}), ...(temple ? { temple } : {}) },
             (accountId, login) => credentials.register(accountId, login, password));
           return respond(res, 201, { ...added, ...(temple ? { drawerUrl: '/ministry/registry/temples/' + encodeURIComponent(temple) } : { drawerUrl: '/temple/staff#added-people' }) });

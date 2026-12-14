@@ -1979,7 +1979,11 @@ document.addEventListener('submit', async event => {
           panel.append(status);
           status.textContent = message;
         }
-      } else if (target.pathname + target.search === location.pathname + location.search) await refreshMain(target.href, message);
+      } else if (target.pathname + target.search === location.pathname + location.search) {
+        await refreshMain(target.href, message);
+        // Staff and roster: after adding a person or choosing a role, open the section that holds the next step (its tab).
+        if (['staff-add', 'roster-propose'].includes(form.dataset.form) && target.hash && target.hash !== location.hash) location.hash = target.hash;
+      }
       else { rememberOutcome(target, message); location.assign(target.href); }
       return;
     }
