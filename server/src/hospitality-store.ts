@@ -142,6 +142,9 @@ export type PaymentOrder = {
   amountMinor: number; currency: 'INR'; status: PaymentOrderStatus; createdBy: string; createdAt: string; expiresAt: string; updatedAt: string; version: number;
   providerRef?: string; capturedAt?: string; reason?: string; settlementId?: string;
   refund?: { key: string; amountMinor: number; status: 'pending' | 'refunded' | 'failed'; providerRef?: string; requestedBy: string; at: string; error?: string };
+  // Two approvals before an online refund is sent at an EO-final temple: a finance check (not the requester), then the Executive Officer.
+  approval?: { kind: 'cancellation' | 'late_capture'; amountMinor: number; requestedBy: string; requestedAt: string; returnTo: 'captured' | 'captured_late';
+    check?: { by: string; at: string }; decided?: { by: string; at: string; decision: 'approve' | 'reject'; reason: string } };
   history: HistoryEntry[]; synthetic?: boolean;
 };
 export type HospitalityPaymentEvent = { eventId: string; digest: string; orderId?: string; institution?: string; status?: 'captured' | 'failed'; amountMinor?: number;

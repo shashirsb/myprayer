@@ -328,7 +328,8 @@ export const stories = {
     ['The authorised reviewer checks the request. Verify the assignment after approval.', 'Cashier · Active']],
   Refund: [
     ['Find the original paid booking. Check eligibility and record the reason.', 'Booking B-04 · ₹50 requested'],
-    ['A different authorised person reviews the request and amount.', 'B-04 · Approved'],
+    ['A finance approver who did not request it checks the payment and amount (Verification queue or Hospitality accounts).', 'B-04 · Finance check done'],
+    ['The Executive Officer gives the final approval. No money is sent before it.', 'B-04 · Approved'],
     ['Check the payment outcome before making another attempt.', '₹50 refunded · Reference RF-08']],
 };
 

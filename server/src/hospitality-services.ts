@@ -164,7 +164,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   // M02-01/M02-03 (pre-GCP batch 7): module dependency and commitment checks inside every approving module decision.
   const base: HospitalityServicesOptions = { ...options, onlinePayments: online, moduleGuard: makeModuleGuard(options) };
   const payments = options.paymentSecret && options.refunds
-    ? makeHospitalityPayments(store, access, { ...base, paymentSecret: options.paymentSecret, refunds: options.refunds, online, simulator: !!options.simulator && !options.production })
+    ? makeHospitalityPayments(store, access, { ...base, paymentSecret: options.paymentSecret, refunds: options.refunds, workforce: options.workforce, online, simulator: !!options.simulator && !options.production })
     : undefined;
   const guestIds = makeGuestIds(store, access, base);
   const accommodation = makeAccommodation(store, access, base, {

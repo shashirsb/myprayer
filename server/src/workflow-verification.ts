@@ -197,12 +197,23 @@ export interface ReviewStore {
   pendingChecks?(institution:string,status:string):Promise<Proposal[]>;
   markChecked?(r:Proposal,check:Stamp,event:EvidenceInput):Promise<boolean>;
 }
-export function counterReview(kind:string,store:ReviewStore,access:FundAccess & {verificationStaff?:Workforce},clock:()=>Date) {
+// mandatory: at a temple where the Executive Officer decides (any eoFinal assignment there), the check is always required and is
+// never combined with the request, even when no verifier is assigned yet (the record then waits until one is).
+export function counterReview(kind:string,store:ReviewStore,access:FundAccess & {verificationStaff?:Workforce},clock:()=>Date,opts:{mandatory?:boolean}={}) {
   const rule=counterChecks.find(x=>x.kind===kind)!;
   return {
     kind,
     async prepare(r:Proposal) {
       if (!access.verificationStaff || !store.markChecked || !store.pendingChecks) return;
+      if (opts.mandatory) {
+        const maker=row(r)[rule.maker];
+        if (typeof maker!=='string' || !maker || r.status!==rule.status) return;
+        const people=await access.verificationStaff(r.institution);
+        if (people.some(p=>p.assignments.some(a=>a.eoFinal && a.institution===r.institution && !a.revoked))) {
+          r.workflowCheck={id:randomUUID(),state:'waiting',maker,at:clock().toISOString()};
+          return;
+        }
+      }
       const check=await routeCheck(rule,row(r),access.verificationStaff,clock());
       if(check) r.workflowCheck=check;
     },

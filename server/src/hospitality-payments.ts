@@ -14,12 +14,13 @@ import { AccessError } from './access.ts';
 import { adjustNights } from './accommodation.ts';
 import { redactText } from './evidence.ts';
 import type { EvidenceInput } from './evidence.ts';
-import { Refusal, Retry, hospitalityCore, uuidPattern } from './hospitality-core.ts';
+import { Refusal, Retry, hospitalityCore, text, uuidPattern } from './hospitality-core.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
 import { postLateCapture, postPayment, postRefundPaid } from './hospitality-accounts.ts';
 import type { Coupon, HospitalityStore, HospitalityTx, PaymentOrder, RoomBooking } from './hospitality-store.ts';
 import type { RefundProvider } from './refund-provider.ts';
+import type { Workforce } from './assets.ts';
 import { policyVersion } from './roles.ts';
 import { istDay } from './settlement.ts';
 
@@ -27,7 +28,7 @@ const hmac = (secret: string, value: string) => createHmac('sha256', secret).upd
 export const signHospitalityCallback = (secret: string, raw: string) => hmac(secret, raw).toString('hex');
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 const eventIdPattern = /^[A-Za-z0-9_-]{8,80}$/;
-export type PaymentsOptions = HospitalityOptions & { paymentSecret: string; refunds: RefundProvider; online: boolean; simulator?: boolean };
+export type PaymentsOptions = HospitalityOptions & { paymentSecret: string; refunds: RefundProvider; online: boolean; simulator?: boolean; workforce?: Workforce };
 
 // Open an online order inside the booking or coupon transaction (called by accommodation.book and prasada.issue).
 export async function openOrder(tx: HospitalityTx, target: { kind: 'booking' | 'coupon'; id: string; number: string; institution: string; jurisdiction?: string; amountMinor: number; synthetic?: boolean },
@@ -71,6 +72,21 @@ export function makeHospitalityPayments(store: HospitalityStore, access: FundAcc
     record: order?.id, correlation: randomUUID(), detail, ...(reason ? { reason } : {}) });
   const sourceOf = async (order: PaymentOrder) => order.target === 'booking' ? await store.get('bookings', order.targetId) : await store.get('coupons', order.targetId);
 
+  // Every refund at an EO-final temple waits for two approvals (Shashi, 2026-12-14): finance check, then the Executive Officer.
+  const twoLevel = async (institution: string) => !!options.workforce &&
+    (await options.workforce(institution)).some(p => p.assignments.some(a => a.eoFinal && a.institution === institution && !a.revoked));
+  async function holdForApproval(order: PaymentOrder, kind: 'cancellation' | 'late_capture', amountMinor: number, by: string) {
+    return store.transact(async tx => {
+      const fresh = (await tx.get('payments', order.id))!;
+      if (fresh.approval && !fresh.approval.decided) return fresh;
+      const at = tx.now().toISOString();
+      const approval = { kind, amountMinor, requestedBy: by, requestedAt: at, returnTo: kind === 'late_capture' ? 'captured_late' as const : 'captured' as const };
+      const set = { approval, status: 'refund_pending' as const, version: fresh.version + 1, updatedAt: at, history: [...fresh.history, { at, by, action: 'refund_awaiting_approval' }] };
+      if (!await tx.update('payments', fresh.id, { version: fresh.version }, set)) throw new Retry();
+      await tx.append(providerEvent('hospitality.payment.refund.hold', 'allowed', fresh, { number: fresh.number, amountMinor, kind, levels: 2 }));
+      return { ...fresh, ...set } as PaymentOrder;
+    });
+  }
   // Refund through the provider (idempotent by key), then record the result. Never twice: the key is per order.
   async function refundOrder(order: PaymentOrder, amountMinor: number, by: string, kind: 'cancellation' | 'late_capture') {
     const key = (kind === 'late_capture' ? 'late|' : 'refund|') + order.id;
@@ -192,7 +208,8 @@ export function makeHospitalityPayments(store: HospitalityStore, access: FundAcc
         return { status: 200, body: { outcome: result.earlier.outcome, replayed: true } };
       }
       // A late capture is refunded at once (the booking or coupon was already released).
-      if (result.outcome === 'late_capture' && result.order) await refundOrder((await store.get('payments', result.order.id))!, result.order.amountMinor, 'payment:provider', 'late_capture');
+      if (result.outcome === 'late_capture' && result.order && await twoLevel(result.order.institution)) await holdForApproval((await store.get('payments', result.order.id))!, 'late_capture', result.order.amountMinor, 'payment:provider');
+      else if (result.outcome === 'late_capture' && result.order) await refundOrder((await store.get('payments', result.order.id))!, result.order.amountMinor, 'payment:provider', 'late_capture');
       return { status: 200, body: { outcome: result.outcome, ...(result.reason ? { reason: result.reason } : {}), replayed: false } };
     },
     // Expire pending orders whose time is up, releasing their rooms or places (sweep; also safe to run concurrently).
@@ -219,12 +236,64 @@ export function makeHospitalityPayments(store: HospitalityStore, access: FundAcc
       if (target.payment?.mode !== 'online' || !target.cancelled?.refundDueMinor) return null;
       const order = await store.get('payments', target.payment.orderId);
       if (!order || order.refund?.status === 'refunded') return order;
+      if (await twoLevel(order.institution)) {
+        if (order.status !== 'captured') return order;
+        return holdForApproval(order, 'cancellation', target.cancelled.refundDueMinor, target.cancelled.by);
+      }
       await store.transact(async tx => {
         const fresh = (await tx.get('payments', order.id))!;
         if (fresh.status !== 'captured') return;
         if (!await tx.update('payments', fresh.id, { version: fresh.version }, { status: 'refund_pending', version: fresh.version + 1, updatedAt: tx.now().toISOString() })) throw new Retry();
       });
       return refundOrder((await store.get('payments', order.id))!, target.cancelled.refundDueMinor, target.cancelled.by, 'cancellation');
+    },
+    // Level 1: a finance check by someone other than the person whose action caused the refund.
+    async checkRefund(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'hospitality.payment.refund.check');
+      const order = typeof body.order === 'string' && uuidPattern.test(body.order) ? await store.get('payments', body.order) : null;
+      const place = order ? placeOf(order) : null;
+      await require(op, ['verify.refunds'], place, typeof body.order === 'string' ? body.order.slice(0, 64) : undefined);
+      const a = order!.approval;
+      if (!a || a.decided || a.check) return refuse(op, 'refund_not_awaiting_check', 409, place!, order!.id);
+      if (a.requestedBy === op.actor.personId) return refuse(op, 'independent_checker_required', 403, place!, order!.id);
+      return store.transact(async tx => {
+        const fresh = (await tx.get('payments', order!.id))!;
+        const at = tx.now().toISOString();
+        if (!fresh.approval || fresh.approval.check || fresh.approval.decided) throw new Refusal('refund_not_awaiting_check', 409);
+        const set = { approval: { ...fresh.approval, check: { by: op.actor.personId, at } }, version: fresh.version + 1, updatedAt: at,
+          history: [...fresh.history, { at, by: op.actor.personId, action: 'refund_checked' }] };
+        if (!await tx.update('payments', fresh.id, { version: fresh.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place!, fresh.id, { number: fresh.number, amountMinor: fresh.approval.amountMinor, level: 1 }));
+        return { ...fresh, ...set } as PaymentOrder;
+      });
+    },
+    // Level 2: the Executive Officer's final decision (refund.approve at an EO-final temple), never the requester or the checker.
+    async decideRefund(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'hospitality.payment.refund.decide');
+      const order = typeof body.order === 'string' && uuidPattern.test(body.order) ? await store.get('payments', body.order) : null;
+      const place = order ? placeOf(order) : null;
+      const a = order?.approval;
+      await require(op, ['refund.approve'], place, typeof body.order === 'string' ? body.order.slice(0, 64) : undefined,
+        a ? { initiatorPersonId: a.requestedBy, amountMinor: a.amountMinor } : undefined);
+      if (!a || a.decided) return refuse(op, 'refund_not_pending', 409, place!, order!.id);
+      if (!a.check) return refuse(op, 'workflow_verification_required', 409, place!, order!.id);
+      if (a.requestedBy === op.actor.personId || a.check.by === op.actor.personId) return refuse(op, 'independent_approver_required', 403, place!, order!.id);
+      const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision as 'approve' | 'reject' : null;
+      if (!decision) return refuse(op, 'invalid_decision', 400, place!, order!.id);
+      const reason = text(body.reason, decision === 'reject' ? 5 : 0, 250) ?? (decision === 'approve' ? '' : null);
+      if (reason === null) return refuse(op, 'reason_required', 400, place!, order!.id);
+      const decided = await store.transact(async tx => {
+        const fresh = (await tx.get('payments', order!.id))!;
+        const at = tx.now().toISOString();
+        if (!fresh.approval?.check || fresh.approval.decided) throw new Refusal('refund_not_pending', 409);
+        const set = { approval: { ...fresh.approval, decided: { by: op.actor.personId, at, decision, reason } }, version: fresh.version + 1, updatedAt: at,
+          ...(decision === 'reject' ? { status: fresh.approval.returnTo } : {}),
+          history: [...fresh.history, { at, by: op.actor.personId, action: decision === 'approve' ? 'refund_approved' : 'refund_rejected' }] };
+        if (!await tx.update('payments', fresh.id, { version: fresh.version }, set)) throw new Retry();
+        await tx.append(event(op, 'allowed', place!, fresh.id, { number: fresh.number, amountMinor: fresh.approval.amountMinor, level: 2, decision }));
+        return { ...fresh, ...set } as PaymentOrder;
+      });
+      return decision === 'approve' ? refundOrder(decided, a.amountMinor, op.actor.personId, a.kind) : decided;
     },
     // Finance retries a refund that the provider declined or lost (same idempotency key: never paid twice).
     async retryRefund(session: string, body: Record<string, unknown>) {

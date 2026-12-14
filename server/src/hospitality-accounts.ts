@@ -156,7 +156,10 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
       return { temple, from, to, entries: period, period: trialBalance(period), cumulative: trialBalance(journal.filter(e => e.businessDay <= to)), accounts, mapVersion,
         exceptions: exceptions.sort((a, b) => b.raisedAt.localeCompare(a.raisedAt)), deposits, settlements, maps: maps.sort((a, b) => b.version - a.version),
         exports: exports.sort((a, b) => b.at.localeCompare(a.at)), unexported: journal.filter(e => !e.exportId).length, unsettled, destination: options.destination?.name ?? null,
-        otherJournals, amenityRefunds, personId: op.actor.personId, can: { record: can(op, P.record, place), approve: can(op, P.approve, place, readAs(op)) } };
+        otherJournals, amenityRefunds, personId: op.actor.personId,
+        refundApprovals: orders.filter(o => o.approval && !o.approval.decided).sort((a, b) => a.approval!.requestedAt.localeCompare(b.approval!.requestedAt)),
+        can: { record: can(op, P.record, place), approve: can(op, P.approve, place, readAs(op)),
+          checkRefund: can(op, 'verify.refunds', place), decideRefund: can(op, 'refund.approve', place, readAs(op)) } };
     },
     // Counter cash (or card/UPI slips) deposited to the bank: never more than the holding balance.
     async recordDeposit(session: string, body: Record<string, unknown>) {

@@ -29,7 +29,7 @@ path('Counter setup', 'Check the station and printer identifiers. Test the assig
 path('Offering', 'Check the offering, effective price and approvals before opening slots.', ['Item','/v1/ticketing/items'], ['Price','/v1/ticketing/tariffs'], ['Rate review','/v1/ticketing/tariffs/approve'], ['Submit offering','/v1/catalogue/offerings/submit'], ['Ministry decision','/v1/catalogue/offerings/review'], ['Time slots','/v1/ticketing/slots']);
 path('Cash handover', 'Count the cash at your assigned counter. Record any difference before the handover is accepted.', ['Issue or cancel float','till-issue till-cancel'], ['Count','till-accept'], ['Close shift','till-close'], ['Receive','till-receive'], ['Variance review if needed','till-decide']);
 path('Reprint', 'Find the paid receipt and check the last print result. A reprint replaces the original ticket code.', ['Request','reprint-request slip-reprint-request'], ['Decision','reprint-approve reprint-reject slip-reprint-approve slip-reprint-reject'], ['Print if approved','reprint-print slip-reprint-print']);
-path('Refund', 'Match the payment and refund amount. Check the last provider response before retrying.', ['Request','refund-request'], ['Decision','refund-approve refund-reject'], ['Payment if approved','refund-retry refund-pay amenity-refund-pay']);
+path('Refund', 'Match the payment and refund amount. Every refund needs a finance check and then the Executive Officer’s final approval. Check the last provider response before retrying.', ['Request','refund-request'], ['Finance check','hospitality-refund-check'], ['Decision','refund-approve refund-reject hospitality-refund-approve hospitality-refund-reject'], ['Payment if approved','refund-retry refund-pay amenity-refund-pay']);
 path('Admission exception', 'Compare the scan time with the booked window. A held scan still needs a decision.', ['Review scan','exception-approve exception-reject'], ['Resolve held scan if needed','quarantine-resolve']);
 path('Bank settlement', 'Compare the statement reference and amount with the movement before confirming or excluding a line.', ['Import','bank-import'], ['Match','bank-match bank-rematch bank-exclude'], ['Confirm','bank-confirm bank-reject']);
 path('Donation', 'Match the receipt, fund and deposit reference. Check the remittance decision before closing the collection.', ['Receipt','donation-issue donation-print'], ['Deposit','remittance-record'], ['Review','remittance-accept remittance-reject']);
@@ -753,7 +753,7 @@ const states = {
   'Receipt correction': { pending:[1,1], approved:[2,null], rejected:[2,null] },
   'Temple policy': { pending:[1,1], approved:[2,null], rejected:[2,null] },
   Reprint: { pending:[1,1], approved:[2,2], rejected:[2,null] },
-  Refund: { pending:[1,1], processing:[2,null], refunded:[3,null], rejected:[2,null] },
+  Refund: { pending:[1,1], processing:[3,null], refunded:[4,null], rejected:[3,null] },
   Repair: { reported:[1,1], assigned:[2,2], repaired:[3,3], closed:[4,null] },
   Complaint: { new:[1,1], assigned:[2,2], responded:[3,3], resolved:[4,null] },
   Tender: { draft:[1,1], routed:[2,2], sanctioned:[3,3], published:[4,4], opened:[5,null], evaluated:[5,5], awarded:[6,null] },

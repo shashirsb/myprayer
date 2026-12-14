@@ -73,6 +73,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   ],
   'Refund': [
     { label: 'Request', kind: 'Create', anyOf: ['refund.request'] },
+    { label: 'Finance check', kind: 'Review', anyOf: ['verify.refunds'] },
     { label: 'Decision', kind: 'Review', anyOf: ['refund.approve'] },
     { label: 'Payment if approved', kind: 'Modify', anyOf: ['finance.reconcile'] },
   ],

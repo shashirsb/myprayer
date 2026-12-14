@@ -30,7 +30,12 @@ type Queue = Awaited<ReturnType<ReturnType<typeof makeRefunds>['queue']>>;
 export function refundsDrawer(queue: Queue) {
   const item = (r: Refund) => {
     const own = r.requestedBy === queue.personId;
-    const actions = !queue.canApprove ? '' : r.status === 'pending'
+    // Two levels at an EO-final temple: the finance check first, then the Executive Officer's final decision.
+    const check = r.status === 'pending' ? r.workflowCheck : undefined;
+    const level = !check ? '' : check.state === 'waiting'
+      ? '<p class="note" data-refund-level="1">Step 1 of 2: waiting for the finance check by someone other than the requester (Services → Verification queue). The Executive Officer gives the final approval after that. No money is sent before it.</p>'
+      : '<p class="note" data-refund-level="2">Step 2 of 2: finance check done. Waiting for the Executive Officer’s final approval.</p>';
+    const actions = !queue.canApprove || check?.state === 'waiting' ? '' : r.status === 'pending'
       ? (own ? '<p data-own-request>You requested this refund; a different authorized person must decide it.</p>' : '') +
         form('/v1/refunds/decide', 'refund-approve', hidden('refund', r.id) + hidden('decision', 'approve') + '<label>Note (optional) <input type="text" name="note" maxlength="300"></label>', 'Approve refund (cancels the tickets)') +
         form('/v1/refunds/decide', 'refund-reject', hidden('refund', r.id) + hidden('decision', 'reject') + '<label>Reason for rejection <input type="text" name="note" minlength="5" maxlength="300" required></label>', 'Reject')
@@ -38,7 +43,7 @@ export function refundsDrawer(queue: Queue) {
     const last = r.attempts.filter(a => a.outcome !== 'sent').at(-1);
     return `<li data-refund-item="${escapeHtml(r.id)}" data-refund-status="${r.status}"><dl><dt>Amount</dt><dd>${money(r.amountMinor)} (${r.kind === 'booking' ? 'booking ' + escapeHtml(r.receiptNumber ?? '') : 'captured payment without booking'})</dd>` +
       `<dt>Status</dt><dd>${escapeHtml(statusText[r.status])}${last?.error ? ' (' + escapeHtml(last.error) + ')' : ''}</dd><dt>Reason</dt><dd>${escapeHtml(r.reason)}</dd>` +
-      `<dt>Requested</dt><dd>${escapeHtml(ist(r.requestedAt))} at ${escapeHtml(r.counter)}</dd></dl>${actions && r.status === 'pending' ? '<p class="consequence">Approving cancels every ticket of this order and pays out the amount once; a refunded ticket is refused at the gate.</p>' : ''}${actions}</li>`;
+      `<dt>Requested</dt><dd>${escapeHtml(ist(r.requestedAt))} at ${escapeHtml(r.counter)}</dd></dl>${level}${actions && r.status === 'pending' ? '<p class="consequence">Approving cancels every ticket of this order and pays out the amount once; a refunded ticket is refused at the gate.</p>' : ''}${actions}</li>`;
   };
   const open = queue.refunds.filter(r => r.status === 'pending' || r.status === 'processing' || r.status === 'failed');
   const closed = queue.refunds.filter(r => r.status === 'refunded' || r.status === 'rejected').slice(-15).reverse();
