@@ -50,3 +50,40 @@ test('seedCleanSlate refuses while a temple still exists', async () => {
   await assert.rejects(seedCleanSlate(db, cleanSlateRoster(now), 'hash'), /Existing data in temple_registry/);
   assert.equal((await db.collection('staff_accounts').find({}).toArray()).length, 0);
 });
+
+test('templeStaffRoster adds ten people who, with the EO, hold every temple role with requester and approver apart', async () => {
+  const { templeStaff, templeStaffRoster } = await import('../dev/clean-slate.ts');
+  const staff = templeStaffRoster(now), { users } = cleanSlateRoster(now);
+  assert.equal(staff.length, 10);
+  assert.equal(new Set([...users, ...staff].map(u => u.staffLogin)).size, users.length + 10);
+  const held = new Set(['executive-officer', ...staff.flatMap(u => u.assignments.map(a => a.role))]);
+  assert.deepEqual(allRoles().filter(r => !isMinistryRole(r) && !held.has(r)), []);
+  for (const [i, u] of staff.entries()) {
+    assert.match(u.staffLogin!, /^syn-[a-z-]+$/);
+    assert.ok(looksSynthetic(u) && u.contact?.mobile?.match(/^9000020\d{3}$/) && u.contact.email?.endsWith('@example.org'), u.id);
+    assert.deepEqual(u.assignments.map(a => a.role), templeStaff[i].roles);
+    assert.ok(u.assignments.every(a => a.institution === temple.id && a.jurisdiction === temple.jurisdiction && a.eoFinal === true), u.id);
+    assert.ok(!u.assignments.some(a => a.role === 'executive-officer'));
+  }
+  const who = (role: string) => staff.filter(u => u.assignments.some(a => a.role === role)).map(u => u.id);
+  for (const [a, b] of [['access-administrator', 'temple-sponsor'], ['accountant', 'finance-approver'], ['accountant', 'auditor'], ['cashier', 'ticketing-supervisor'],
+    ['procurement-officer', 'evaluation-panel-member'], ['procurement-officer', 'procurement-sanctioner'], ['evaluation-panel-member', 'procurement-sanctioner'],
+    ['works-contractor', 'works-certifier'], ['maintenance-worker', 'maintenance-supervisor'], ['accommodation-worker', 'accommodation-supervisor'],
+    ['helpdesk-operator', 'grievance-officer'], ['committee-chair', 'committee-member'], ['committee-chair', 'trustee']])
+    assert.ok(who(a).every(x => !who(b).includes(x)), a + ' / ' + b);
+  assert.ok(who('hundi-counter').length >= 2 && who('evaluation-panel-member').length >= 2);
+});
+
+test('addTempleStaff needs the seeded temple and its EO, and refuses a second run', async () => {
+  const { addTempleStaff, templeStaffRoster } = await import('../dev/clean-slate.ts');
+  const empty = fakeDb();
+  await assert.rejects(addTempleStaff(empty, templeStaffRoster(now), 'hash'), /not found/);
+  const db = fakeDb();
+  await seedCleanSlate(db, cleanSlateRoster(now), 'hash');
+  const before = (await db.collection('staff_accounts').find({}).toArray()).length;
+  await addTempleStaff(db, templeStaffRoster(now), 'hash');
+  assert.equal((await db.collection('staff_accounts').find({}).toArray()).length, before + 10);
+  assert.equal((await db.collection('staff_credentials').find({}).toArray()).length, before + 10);
+  await assert.rejects(addTempleStaff(db, templeStaffRoster(now), 'hash'), /Already exists/);
+  assert.equal((await db.collection('staff_accounts').find({}).toArray()).length, before + 10);
+});
