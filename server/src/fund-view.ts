@@ -14,7 +14,7 @@ import type { DonationReceipt, DonorDetail, HundiOpening, Remittance } from './f
 import { effectiveTotal } from './funds-store.ts';
 import type { makeHundi } from './hundi.ts';
 import { chip, countLinks, section, table } from './layout.ts';
-import { deciders, facts, jobCard, moreDetails, nameOf, needHelp, peopleCards, stageStrip, witnessRoles } from './fund-ux.ts';
+import { deciders, facts, recorders, jobCard, moreDetails, nameOf, needHelp, peopleCards, stageStrip, witnessRoles } from './fund-ux.ts';
 import type { People } from './fund-ux.ts';
 import { roleLabel } from './module-milestones.ts';
 
@@ -64,13 +64,13 @@ export function donationsPage(view: CounterView, templeName: string, guidance?: 
   const list = `<div class="fund-list"><h3>${today ? 'Today’s receipts' : 'Receipts on ' + e(view.businessDay)}</h3>` + table({ caption: 'Donation receipts', head: ['Receipt', 'Donor', 'Amount', 'Paid by', 'Status'], rows, numeric: [2],
     empty: today ? 'No receipts yet today. Each donation you record appears here.' : 'No receipts on this day. Pick another day under More details.', attrs: 'data-donation-list' }) + '</div>';
   const card = !active ? '' : canRecord
-    ? jobCard({ kicker: 'Donation counter' + (view.station ? ' · ' + counterName(view.station) : ''), eyebrow: 'Your turn', title: 'Record a donation',
+    ? jobCard({ kicker: 'Donations' + (view.station ? ' · ' + counterName(view.station) : ''), eyebrow: 'Your turn', title: 'Record a donation',
         lead: 'Take the money first, then record it here and hand over the receipt. Check today’s list below so nobody gets two receipts.',
         act: `<a class="button path-action" data-opens-drawer href="${newDonationUrl}">Record a donation →</a>${strip}`,
         tail: `<p class="path-wait"><b>After you record</b> The accountant${people['accountant']?.[0] ? ', ' + e(people['accountant'][0].name) + ',' : ''} puts the day’s money in the bank. A wrong receipt is fixed by asking for a correction, never by recording it twice.</p>`,
         help: needHelp(people, ['accountant', 'executive-officer'], 'if the receipt does not appear, the amount is wrong, or the counter cannot record.') })
-    : jobCard({ kicker: 'Donations', title: 'Donations received', lead: 'Open a receipt to check it or print it. Donations are recorded at the donation counter.',
-        act: strip, people: peopleCards(people, ['donation-counter-worker'], 'Who records donations'), help: needHelp(people, ['accountant', 'executive-officer'], 'if a receipt looks wrong.') });
+    : jobCard({ kicker: 'Donations', title: 'Donations received', lead: 'Open a receipt to check it or print it. Donations are recorded at the counter.',
+        act: strip, people: peopleCards(people, recorders(people), 'Who records donations'), help: needHelp(people, ['accountant', 'executive-officer'], 'if a receipt looks wrong.') });
   const more = moreDetails(`<div class="day-tools">${filter}</div>` +
     `<p class="note">Receipts are numbered by temple and year. They have no QR code and do not let anyone in for darshan or seva. Donor names are partly hidden; showing them needs a reason and is recorded.</p>` +
     `<div class="paired-sections"><div><h4>By fund</h4>${totals('Fund', view.byFund)}</div><div><h4>By payment</h4>${totals('Mode', view.byMode)}</div></div>` + (guidance && active ? guidance : ''), 'More details: other days, totals by fund and payment');
@@ -90,7 +90,7 @@ export function newDonationDrawer(view: CounterView) {
     `<label>Donor name <input name="donor.name" minlength="2" maxlength="120" autocomplete="off" placeholder="As the donor wants it printed"></label><label>Donor mobile${p.donation.donorPhoneRequired ? '' : ' (optional)'} <input name="donor.phone"${p.donation.donorPhoneRequired ? ' required' : ''} inputmode="tel" maxlength="16" autocomplete="off" placeholder="10 digits, e.g. 9000099001"></label>` +
     `<label>Donor address (optional) <input name="donor.address" maxlength="200" autocomplete="off"></label>` +
     `<div class="donation-review"><strong>3 · Check, then issue</strong><p data-donation-preview aria-live="polite">Check the fund, amount, payment and name.</p><small>The receipt number cannot be changed later. If the screen shows a network error, press Issue again on this same form: it will not make a second receipt.</small></div>`, 'Issue the receipt')
-    : '<p data-cannot-issue>Recording donations needs the donation counter role at a counter of this temple, and donations must be switched on. Ask your Executive Officer.</p>';
+    : '<p data-cannot-issue>Recording donations needs a counter role at a counter of this temple, and donations must be switched on. Ask your Executive Officer.</p>';
   return drawer({ id: 'donation-new-title', title: 'Record a donation', subtitle: 'Gives the donor a numbered receipt (not a darshan or seva ticket)', close: donationsUrl, body });
 }
 type ReceiptView = Awaited<ReturnType<ReturnType<typeof makeFunds>['receipt']>>;

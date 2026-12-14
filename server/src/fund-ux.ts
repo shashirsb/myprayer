@@ -11,13 +11,17 @@ const e = escapeHtml;
 const phoneHref = (phone: string) => 'tel:' + (phone.startsWith('+') ? phone : '+91' + phone.replace(/\D/g, ''));
 
 // The roles a temple page names: who records, counts, banks, decides, keeps valuables, witnesses and runs the temple.
-export const fundTempleRoles = ['executive-officer', 'appointed-administrator', 'donation-counter-worker', 'hundi-counter', 'accountant', 'finance-approver', 'asset-custodian', 'asset-valuer'];
+export const fundTempleRoles = ['executive-officer', 'appointed-administrator', 'donation-counter-worker', 'cashier', 'hundi-counter', 'accountant', 'finance-approver', 'asset-custodian', 'asset-valuer'];
 // Who may witness a hundi count under the default policy's witness permissions (temple.operations.read, finance.reconcile, adjustment.approve).
 export const witnessRoles = ['executive-officer', 'appointed-administrator', 'accountant', 'finance-approver'];
 
 // Who decides fund corrections and deposit differences: the finance approver, or the Executive Officer where the temple runs
 // EO-final decisions (the finance approver then only reviews and fundPeople leaves them out).
 export const deciders = (people: People) => people['finance-approver']?.length ? ['finance-approver'] : ['executive-officer'];
+
+// Who records donations: counter staff (the donation counter worker today; the cashier at their own counter once that role is retired).
+// Only roles somebody holds are named; with nobody, a single empty card for the cashier.
+export const recorders = (people: People) => { const held = ['donation-counter-worker', 'cashier'].filter(r => people[r]?.length); return held.length ? held : ['cashier']; };
 
 // A login as the person's name where the roster knows it; the login itself only when it does not.
 export function nameOf(people: People, login?: string) {
