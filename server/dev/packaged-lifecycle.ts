@@ -25,7 +25,7 @@ const approverAuthority = [{ reference: 'PLC-ORDER', permission: 'staff.assignme
 const cast = {
   vendor: person('vendor', asg('vs', 'vendor-roster-sponsor', temple, ['roster.propose'], { contract: { vendor: 'plc-vendor', rosterRef: 'R1', sponsorInstitution: temple, endsOn: new Date(now.getTime() + 20 * day), rosterActive: true, duties: ['counter'] } })),
   sponsor: person('sponsor', asg('ts', 'temple-sponsor', temple, ['roster.confirm']), asg('ts-small', 'temple-sponsor', small, ['roster.confirm'])),
-  approver: person('approver', asg('ga', 'grant-approver', temple, ['staff.assignment.approve'], { authority: approverAuthority })),
+  approver: person('approver', asg('ga', 'executive-officer', temple, ['staff.assignment.approve'], { eoFinal: true, authority: approverAuthority })),
   worker: person('worker'),
   vendorSmall: person('vendor-small', asg('vs-small', 'vendor-roster-sponsor', small, ['roster.propose'], { contract: { vendor: 'plc-vendor', rosterRef: 'R2', sponsorInstitution: small, endsOn: new Date(now.getTime() + 20 * day), rosterActive: true, duties: ['counter'] } })),
   workerSmall: person('worker-small'),
