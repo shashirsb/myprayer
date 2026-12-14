@@ -168,8 +168,8 @@ export function ministryTicketingCard(temple: TempleRecord, changes: RegistryCha
   const kinds = temple.ticketing.kinds.length ? temple.ticketing.kinds : [...serviceKinds];
   const boxes = serviceKinds.map(kind => `<label class="check"><input type="checkbox" name="${kind}"${kinds.includes(kind) ? ' checked' : ''}> ${kind === 'darshan' ? 'Darshan' : 'Seva'}</label>`).join('');
   const reason = (name: string, value: string) => `<label>Reason (you can change it) <textarea name="reason" maxlength="250" required>${e(value)}</textarea></label>`;
-  const form = (endpoint: string, name: string, fields: string, label: string) =>
-    `<form data-drawer-form data-form="${name}" action="/v1/registry/${endpoint}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
+  const form = (action: string, name: string, fields: string, label: string) =>
+    `<form data-drawer-form data-form="${name}" action="${action}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
   const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${e(value)}">`;
   const nameOf = (login: string) => Object.values(people).flat().find(p => p.login === login || p.name === login);
   const wrap = (title: string, body: string, kind: string, eyebrow: string) => `<section class="eticket-path ministry-card" data-ministry-card="${kind}"><span class="path-kicker">${e(eyebrow)}</span><h2>${title}</h2>${body}</section>`;
@@ -178,7 +178,7 @@ export function ministryTicketingCard(temple: TempleRecord, changes: RegistryCha
     return wrap(`${e(temple.name)} asks to open e-ticketing`, `<div class="person-grid">${askedCard}${approvers}</div>` +
       `<p class="ministry-facts">Asked on ${e(day(temple.updatedAt))} · Services: ${e(kinds.join(', '))}</p>` +
       '<p>Check the temple, then forward the request. A different registry approver opens setup; selling stays off until the temple is switched on later.</p>' +
-      `<div class="path-act">${form('changes', 'propose', hidden('temple', temple.id) + hidden('state', 'configuring') + `<fieldset><legend>Services</legend>${boxes}</fieldset>` + reason('reason', FORWARD_REASON), 'Forward for approval')}</div>`, 'forward', 'E-ticketing request · needs you to forward');
+      `<div class="path-act">${form('/v1/registry/changes', 'propose', hidden('temple', temple.id) + hidden('state', 'configuring') + `<fieldset><legend>Services</legend>${boxes}</fieldset>` + reason('reason', FORWARD_REASON), 'Forward for approval')}</div>`, 'forward', 'E-ticketing request · needs you to forward');
   }
   if (pending) {
     const switchOn = pending.kind === 'activation' || pending.proposed.ticketing.state === 'active';
@@ -193,8 +193,8 @@ export function ministryTicketingCard(temple: TempleRecord, changes: RegistryCha
     if (viewer.decide && pending.proposedBy !== viewer.personId) {
       const after = switchOn ? 'Approving switches e-ticketing on: the temple can sell from that moment.' : 'Approving opens setup only. The temple sets up tickets and prices, then asks again to switch on.';
       return wrap(title, `<div class="person-grid">${people2}</div>${quote}<p>${after}</p>` +
-        `<div class="path-act decide-act">${form('changes/approve', 'approve', hidden('change', pending.id) + reason('reason', APPROVE_REASON), 'Approve')}` +
-        `<details class="decide-back"><summary>Send it back instead</summary>${form('changes/reject', 'reject', hidden('change', pending.id) + '<label>Why it goes back <textarea name="reason" maxlength="250" required placeholder="Tell the temple what to fix"></textarea></label>', 'Send back')}</details></div>`,
+        `<div class="path-act decide-act">${form('/v1/registry/changes/approve', 'approve', hidden('change', pending.id) + reason('reason', APPROVE_REASON), 'Approve')}` +
+        `<details class="decide-back"><summary>Send it back instead</summary>${form('/v1/registry/changes/reject', 'reject', hidden('change', pending.id) + '<label>Why it goes back <textarea name="reason" maxlength="250" required placeholder="Tell the temple what to fix"></textarea></label>', 'Send back')}</details></div>`,
         'decide', switchOn ? 'E-ticketing switch-on · needs your decision' : 'E-ticketing setup · needs your decision');
     }
     const waitingOn = whoBlock({ who: ['registry-approver'] } as Stop, people, 'Waiting for');
