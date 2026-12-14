@@ -2299,53 +2299,92 @@ body.app:has([data-role-desk][data-focused]):has(#main > .role-desk){background:
 /* Ministry desks: the temple chooser stays one tap away ("Choose a temple") instead of above the desk. */
 #main:has(> [data-task-layout][data-focused]):has(> .role-desk) .ministry-scope:not(:target){display:none}
 
-/* Open e-ticketing path (src/eticket-path.ts): one stop open at a time, people named with a phone to tap. */
-body.app .eticket-path{max-width:760px;margin:0 auto}
-body.app .eticket-path .path-lead{font-size:17px;color:#3b3f38;margin:0 0 18px}
-body.app .eticket-path .path-lead strong{color:#20211f}
-body.app .path-stops{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-body.app .path-stops>li{display:grid;grid-template-columns:36px 1fr;gap:14px;align-items:start;padding:12px 16px;border:1px solid var(--line,#dfe3dc);border-radius:12px;background:#fff}
-body.app .path-stops>li>div{min-width:0}
-body.app .path-stops>li b{display:block;font-weight:550;color:#20211f}
-body.app .path-stops>li small{display:block;color:#5a6660;font-size:13px}
-body.app .path-stops>li[data-stop$=":done"] b{color:#4c5a53}
-body.app .path-stops>li[data-stop$=":later"]{background:#fafbf9}
-body.app .path-stops>li[data-stop$=":later"] b{color:#6b746f}
-body.app .path-stops>li.path-now{background:#fffdf7;border-color:#e4c98a;box-shadow:0 1px 0 #f1e5c8;padding:18px 20px 16px}
-body.app .path-mark{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#eef1ec;color:#4c5a53;font-weight:600;margin-top:2px}
-body.app .path-mark[data-mark=done]{background:#e5f4ec;color:#1f6b4a}
-body.app .path-mark[data-mark=now]{background:#ae701c;color:#fff}
-body.app .path-mark[data-mark=waiting]{background:#fff3dc;color:#8a5a12}
-body.app .path-now h3{font:normal 24px/1.2 Georgia,serif;letter-spacing:-.02em;margin:0 0 6px}
-body.app .path-now>div>p{margin:0 0 12px;color:#3b3f38}
-body.app .path-who{margin:0 0 12px}
-body.app .path-who b{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#6b746f;margin-bottom:4px}
-body.app .path-who ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-body.app .path-person{display:inline-flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}
-body.app .path-phone,body.app .cw-person a{font-variant-numeric:tabular-nums;font-weight:550;text-decoration:underline;text-underline-offset:2px}
-body.app .path-now form{margin:12px 0 0;display:grid;gap:10px}
-body.app .path-now form fieldset{display:flex;gap:16px;flex-wrap:wrap;border:0;padding:0;margin:0}
-body.app .path-now form legend{font-weight:550;margin-bottom:4px}
-body.app .path-now form textarea{min-height:64px}
-body.app .path-now form button[type=submit]{justify-self:start;min-height:var(--control,40px);padding:0 18px}
-body.app .path-now .button.path-action{display:inline-block;margin:4px 0 8px}
-body.app .path-wait{font-size:14px;color:#5a6660;margin:8px 0 0}
-body.app .path-help,body.app .path-more{margin-top:12px}
+/* Open e-ticketing path (src/eticket-path.ts): a stepper with lineage connectors, one stop open at a time, people as cards with Call and Copy. */
+body.app .eticket-path{max-width:780px;margin:0 auto;--path-ink:#20211f;--path-muted:#5f6a64;--path-line:#d9ded7;--path-gold:#b4741c;--path-gold-soft:#fff3dc;--path-green:#1f6b4a;--path-green-soft:#e3f3ea}
+body.app .path-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:0 0 10px}
+body.app .path-kicker{display:block;font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--path-gold)}
+body.app .eticket-path .path-lead{font:normal 22px/1.25 Georgia,serif;letter-spacing:-.015em;color:var(--path-ink);margin:4px 0 0;max-width:none}
+body.app .path-count{flex:none;font-size:14px;color:var(--path-muted)}
+body.app .path-count strong{font-size:26px;font-weight:600;color:var(--path-ink);line-height:1}
+body.app .path-bar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;height:8px;margin:0 0 22px}
+body.app .path-bar span{border-radius:4px;background:#e6e9e3}
+body.app .path-bar span[data-mark=done]{background:var(--path-green)}
+body.app .path-bar span[data-mark=now]{background:var(--path-gold)}
+body.app .path-bar span[data-mark=waiting]{background:repeating-linear-gradient(90deg,var(--path-gold) 0 6px,#f1d9a8 6px 10px)}
+body.app .path-stops{list-style:none;margin:0;padding:0;position:relative}
+body.app .path-stops>li{position:relative;display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:start;padding:10px 0 10px}
+body.app .path-stops>li::before{content:"";position:absolute;left:19px;top:38px;bottom:-12px;border-left:2px solid var(--path-line)}
+body.app .path-stops>li:last-child::before{display:none}
+body.app .path-stops>li[data-stop$=":done"]::before{border-color:var(--path-green)}
+body.app .path-row{padding:6px 0;border-bottom:1px solid transparent}
+body.app .path-stops>li b{display:block;font-weight:550;color:var(--path-ink);font-size:16px}
+body.app .path-stops>li small{display:block;color:var(--path-muted);font-size:13px;margin-top:1px}
+body.app .path-stops>li[data-stop$=":done"] b{color:#4c5a53;text-decoration:line-through;text-decoration-color:#b9c3bd;text-decoration-thickness:1px}
+body.app .path-stops>li[data-stop$=":later"] b{color:#7b847e}
+body.app .path-mark{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#fff;border:2px solid var(--path-line);color:#7b847e;font-weight:600;position:relative;z-index:1}
+body.app .path-mark[data-mark=done]{background:var(--path-green);border-color:var(--path-green);color:#fff}
+body.app .path-mark[data-mark=now]{background:var(--path-gold);border-color:var(--path-gold);color:#fff;box-shadow:0 0 0 6px var(--path-gold-soft)}
+body.app .path-mark[data-mark=waiting]{background:var(--path-gold-soft);border-color:var(--path-gold);color:#8a5a12;box-shadow:0 0 0 6px #fff8ea}
+body.app .path-open{background:#fff;border:1px solid #e4d2a8;border-radius:16px;padding:22px 24px 20px;box-shadow:0 8px 24px -16px rgba(60,45,10,.35)}
+body.app .path-eyebrow{display:inline-block;font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8a5a12;background:var(--path-gold-soft);padding:3px 10px;border-radius:999px;margin-bottom:10px}
+body.app .eticket-path .path-open h3{font:normal 26px/1.15 Georgia,serif;letter-spacing:-.02em;margin:0 0 8px;color:var(--path-ink)}
+body.app .path-head>p{margin:0 0 16px;color:#3b3f38;font-size:16px;max-width:60ch}
+body.app .path-who{margin:0 0 16px}
+body.app .path-who>b,body.app .person-heading{display:block;font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;color:var(--path-muted);margin-bottom:8px}
+body.app .person-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+body.app .person-card{border:1px solid var(--path-line);border-radius:12px;padding:12px 14px;background:#fbfcfa;display:grid;gap:10px;align-content:start}
+body.app .person-card .person-heading{margin-bottom:0}
+body.app .person-row{display:flex;align-items:center;gap:12px}
+body.app .person-avatar{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#e8eee9;color:#2f5f4a;font-weight:650;font-size:15px;letter-spacing:.02em}
+body.app .person-empty .person-avatar{background:#f0f0ee;color:#8c938f}
+body.app .person-row strong{display:block;font-size:16px;font-weight:600;color:var(--path-ink);line-height:1.2}
+body.app .person-row small{display:block;font-size:13px;color:var(--path-muted);margin-top:2px}
+body.app .person-actions{display:flex;flex-wrap:wrap;gap:8px}
+body.app .person-call{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:#1f6b4a;color:#fff;font-weight:600;text-decoration:none;font-variant-numeric:tabular-nums}
+body.app .person-call:hover{background:#17553a}
+body.app button.person-copy{min-height:36px;padding:0 12px;border-radius:999px;background:#fff;border:1px solid var(--path-line);color:#2f3b35;font-weight:500;font-size:14px}
+body.app .person-nophone{margin:0;font-size:13px;color:var(--path-muted)}
+body.app .path-act{margin:4px 0 12px;padding:16px 18px;background:#f7f8f5;border-radius:12px}
+body.app .path-act form{margin:0;display:grid;gap:12px}
+body.app .path-act form fieldset{display:flex;gap:18px;flex-wrap:wrap;border:0;padding:0;margin:0}
+body.app .path-act form legend,body.app .path-act form>label{font-weight:550;color:var(--path-ink)}
+body.app .path-act form textarea{min-height:64px;background:#fff}
+body.app .path-act form button[type=submit]{justify-self:start;min-height:44px;padding:0 22px;font-size:16px;border-radius:10px}
+body.app .path-act .button.path-action{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;font-size:16px;border-radius:10px}
+body.app .path-wait{font-size:14px;color:#3b3f38;margin:0 0 8px;padding:10px 12px;border-left:3px solid var(--path-gold);background:#fffaf0;border-radius:0 8px 8px 0}
+body.app .path-wait b{font-weight:650;margin-right:4px}
+body.app .path-help{margin-top:4px}
 body.app .path-help summary,body.app .path-more summary{cursor:pointer;font-weight:550;color:#2f5f4a}
 body.app .path-help p{margin:8px 0 0;font-size:14px;color:#3b3f38}
-body.app .eticket-path>.path-more{margin-top:22px;padding-top:14px;border-top:1px solid var(--line,#dfe3dc)}
+body.app .eticket-path>.path-more{margin-top:24px;padding-top:14px;border-top:1px solid var(--path-line)}
 body.app .path-more[open]>summary{margin-bottom:12px}
-body.app .ministry-card{margin-bottom:20px;padding:18px 20px;border:1px solid #e4c98a;border-radius:12px;background:#fffdf7}
-body.app .ministry-card h2{font:normal 24px/1.2 Georgia,serif;letter-spacing:-.02em;margin:0 0 8px}
-body.app .ministry-card p{margin:0 0 10px;color:#3b3f38}
-body.app .ministry-card form{margin:12px 0;display:grid;gap:10px}
-body.app .ministry-card form fieldset{display:flex;gap:16px;flex-wrap:wrap;border:0;padding:0;margin:0}
-body.app .ministry-card form textarea{min-height:56px}
-body.app .ministry-card form button[type=submit]{justify-self:start;min-height:var(--control,40px);padding:0 18px}
-body.app .ministry-card form[data-form=reject] button[type=submit]{background:#fff;color:#8a2f1f;border:1px solid #d9a99c}
-.cw-desk .cw-person{display:grid;justify-items:center;gap:2px;margin:-8px auto 16px;font-size:15px}
-.cw-desk .cw-person b{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#6b746f;font-weight:600}
-.cw-desk .cw-progress{font-size:13px;color:#6b746f;margin-top:-10px}
-@media (max-width:600px){body.app .path-stops>li{grid-template-columns:28px 1fr;gap:10px;padding:10px 12px}body.app .path-mark{width:26px;height:26px;font-size:13px}}
-/* The path names the next reviewer itself; the generic "next review" hint under these forms would repeat it without the name. */
-body.app :is(.path-now,.ministry-card) form .approval-next{display:none}
+body.app .path-more-body{padding:16px 18px;border:1px solid var(--path-line);border-radius:12px;background:#fff}
+/* The path names the next reviewer itself; the generic journey trail and "next review" hint under these forms would repeat it without the name. */
+body.app :is(.path-now,.ministry-card) :is(.approval-next,.journey,[data-journey],[data-live-progress]){display:none}
+body.app .page-body:has(> .ministry-card)>:is(details.path-more,p,h3,section,form){max-width:780px;margin-inline:auto}
+body.app .page-body:has(> .eticket-path) > .task-intro{display:none}
+/* Ministry: the request as one card. */
+body.app .ministry-card{margin:0 auto 22px;padding:22px 24px 20px;border:1px solid #e4d2a8;border-radius:16px;background:#fff;box-shadow:0 8px 24px -16px rgba(60,45,10,.35)}
+body.app .ministry-card h2{font:normal 28px/1.15 Georgia,serif;letter-spacing:-.02em;margin:4px 0 14px;color:var(--path-ink)}
+body.app .ministry-card>p{margin:12px 0;color:#3b3f38;max-width:64ch}
+body.app .ministry-facts{font-size:14px;color:var(--path-muted)}
+body.app .decide-act{display:grid;gap:12px}
+body.app .decide-act form[data-form=approve] button[type=submit]{background:#1f6b4a;border-color:#1f6b4a}
+body.app .decide-back summary{cursor:pointer;color:#8a2f1f;font-weight:550}
+body.app .decide-back form{margin-top:10px}
+body.app .decide-back form button[type=submit]{background:#fff;color:#8a2f1f;border:1px solid #d9a99c}
+/* Desk: the same person card and progress bar, centred. */
+.cw-desk .cw-progress{display:grid;gap:6px;max-width:360px;margin:-6px auto 18px}
+.cw-desk .cw-progress .path-bar{margin:0;height:8px}
+body.app .cw-desk .cw-progress .path-bar span{display:block;background:#e6e9e3;border-radius:4px}
+body.app .cw-desk .cw-progress .path-bar span[data-mark=done]{background:#1f6b4a}
+body.app .cw-desk .cw-progress .path-bar span[data-mark=now]{background:#b4741c}
+body.app .cw-desk .cw-progress .path-bar span[data-mark=waiting]{background:repeating-linear-gradient(90deg,#b4741c 0 6px,#f1d9a8 6px 10px)}
+body.app .cw-desk .person-card button.person-copy{min-width:0;width:auto;min-height:36px;padding:0 12px;border-radius:999px;background:#fff;border:1px solid #d9ded7;color:#2f3b35;font-weight:500;font-size:14px}
+body.app .cw-desk .person-card button.person-copy:hover{background:#f3f6f2}
+.cw-desk .cw-progress small{font-size:13px;color:#6b746f}
+.cw-desk .person-card.cw-person{max-width:360px;margin:0 auto 18px;text-align:left}
+body.app .cw-desk:has(.cw-person) .cw-help>summary{background:#fff;color:#2f5f4a;border:1px solid #d9ded7;font-weight:550;padding:10px 18px;min-width:0;font-size:15px}
+body.app .cw-desk:has(.cw-person) .cw-help>summary:hover{background:#f3f6f2}
+body.app .cw-desk .cw-help .person-card{text-align:left}
+@media (max-width:600px){body.app .path-stops>li{grid-template-columns:32px 1fr;gap:10px}body.app .path-mark{width:32px;height:32px;font-size:14px}body.app .path-stops>li::before{left:15px;top:34px}body.app .path-open{padding:16px 14px}body.app .path-open h3{font-size:22px}body.app .path-top{flex-direction:column;align-items:flex-start;gap:4px}body.app .ministry-card{padding:16px 14px}}

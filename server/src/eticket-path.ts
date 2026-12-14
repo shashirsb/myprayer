@@ -46,7 +46,7 @@ export function ticketingStops(temple: TempleRecord, changes: RegistryChange[], 
     detail: pending && !toActive ? 'The registry operator has forwarded your request. A registry approver now approves it.'
       : 'A registry operator forwards your request, then a different registry approver approves it. Setup opens as soon as it is approved.',
     status: setupOpen ? 'Done' : pending && !toActive ? 'Forwarded ' + day(pending.proposedAt) : asking ? 'With the Ministry' : undefined,
-    wait: !setupOpen && eo ? { text: 'While you wait, get your ticketing supervisor on the roster.', href: '/temple/staff', label: 'Open staff and roster' } : undefined };
+    wait: !setupOpen && eo ? { text: 'Get your ticketing supervisor on the roster so prices can be set up the day setup opens.', href: '/temple/staff', label: 'Open staff and roster' } : undefined };
   const setup: Stop = { id: 'setup', n: 3, title: 'Set up tickets and prices', who: [supervisor], mine: viewer.role === supervisor || (eo && state === 'configuring'),
     state: open || state === 'awaiting_approval' ? 'done' : state === 'configuring' ? 'now' : 'later',
     detail: (viewer.eoFinal ? 'The ticketing supervisor adds each darshan and seva, proposes its price and opens time slots. ' : 'Add each darshan and seva, propose its price and open time slots. ') +
@@ -81,14 +81,25 @@ export function personLine(p: Person, role?: string) {
     p.phone ? `<a class="path-phone" href="${e(phoneHref(p.phone))}">${e(phoneText(p.phone))}</a>` : ''].filter(Boolean);
   return `<span class="path-person">${parts.join(' · ')}</span>`;
 }
-// The people who act on a stop, by name and phone; a role with nobody on the roster says so instead of a login.
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('');
+// A person as a card: initials, name, role, and the phone as Call and Copy buttons (tel: link; copy is a client-side nicety).
+export function personCard(p: Person, role: string, heading?: string) {
+  const phone = p.phone ? `<div class="person-actions"><a class="person-call" href="${e(phoneHref(p.phone))}"><span aria-hidden="true">☎</span> Call ${e(phoneText(p.phone))}</a>` +
+    `<button type="button" class="person-copy" data-copy-text="${e(p.phone)}">Copy number</button></div>` : '<p class="person-nophone">No work mobile on the roster</p>';
+  return `<div class="person-card" data-person-role="${e(role)}">${heading ? `<b class="person-heading">${e(heading)}</b>` : ''}` +
+    `<div class="person-row"><span class="person-avatar" aria-hidden="true">${e(initials(p.name))}</span><div><strong>${e(p.name)}${p.you ? ' (you)' : ''}</strong><small>${e(roleLabel(role))}</small></div></div>${phone}</div>`;
+}
+export function roleEmptyCard(role: string, heading?: string) {
+  return `<div class="person-card person-empty" data-person-role="${e(role)}">${heading ? `<b class="person-heading">${e(heading)}</b>` : ''}` +
+    `<div class="person-row"><span class="person-avatar" aria-hidden="true">?</span><div><strong>Nobody yet</strong><small>${e(roleLabel(role))} · not on the roster</small></div></div></div>`;
+}
+// The people who act on a stop, as cards; a role with nobody on the roster says so instead of a login.
 export function whoBlock(stop: Stop, people: People, heading = 'Who has this now') {
-  const rows = stop.who.map(role => {
+  const cards = stop.who.flatMap(role => {
     const holders = people[role] ?? [];
-    if (!holders.length) return `<li><span class="path-person">${e(roleLabel(role))} · nobody on the roster yet</span></li>`;
-    return holders.slice(0, 3).map(p => `<li>${personLine(p, role)}</li>`).join('');
+    return holders.length ? holders.slice(0, 3).map(p => personCard(p, role)) : [roleEmptyCard(role)];
   }).join('');
-  return `<div class="path-who"><b>${e(heading)}</b><ul>${rows}</ul></div>`;
+  return `<div class="path-who"><b>${e(heading)}</b><div class="person-grid">${cards}</div></div>`;
 }
 function helpBlock(stop: Stop, people: People) {
   const first = stop.who.map(r => people[r]?.find(p => !p.you)).find(Boolean);
@@ -102,28 +113,33 @@ export type PathForms = { request?: string; submit?: string };
 export function pathCard(stops: Stop[], people: People, options: { forms?: PathForms; more?: string; moreLabel?: string }) {
   const current = currentStop(stops);
   const total = stops.filter(s => s.id !== 'staff').length;
-  const lead = stops.every(s => s.state === 'done') ? 'E-ticketing is on. Tickets can be sold at the counter and checked at the gate.'
-    : currentStop(stops).id === 'staff' ? 'E-ticketing is on. One more thing before selling starts.'
-    : `Sell darshan and seva tickets at the counter and gate. <strong>${doneCount(stops)} of ${total} steps done.</strong>`;
-  // Every stop the viewer can act on now is open (setup and switch-on come together); the first is the current one.
+  const done = doneCount(stops);
+  const allDone = stops.every(s => s.state === 'done');
+  const lead = allDone ? 'E-ticketing is on. Tickets can be sold at the counter and checked at the gate.'
+    : current.id === 'staff' ? 'E-ticketing is on. One more thing before selling starts.'
+    : current.state === 'waiting' ? `Step ${current.n} of ${total} · with the Ministry` : `Step ${current.n} of ${total} · ${current.mine ? 'your turn' : 'your team’s turn'}`;
+  const bar = `<div class="path-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${Math.min(done, total)}" aria-label="${done} of ${total} steps done">` +
+    stops.filter(s => s.id !== 'staff').map(s => `<span data-mark="${s.state}"></span>`).join('') + '</div>';
   const items = stops.map(stop => {
     const here = stop === current || (stop.state === 'now' && current.state === 'now');
     const mark = stop.state === 'done' ? '✓' : stop.state === 'waiting' ? '◷' : String(stop.n);
     const head = `<span class="path-mark" data-mark="${stop.state}" aria-hidden="true">${mark}</span>`;
-    if (!here) return `<li data-stop="${stop.id}:${stop.state}">${head}<div><b>${e(stop.title)}</b>${stop.status ? `<small>${e(stop.status)}</small>` : ''}</div></li>`;
-    const body = [`<h3>${e(stop.title)}</h3>`, `<p>${e(stop.detail)}</p>`];
+    const whoLine = stop.who.map(r => roleLabel(r)).join(' or ');
+    if (!here) return `<li data-stop="${stop.id}:${stop.state}">${head}<div class="path-row"><b>${e(stop.title)}</b><small>${e(stop.status ?? (stop.state === 'later' ? whoLine : ''))}</small></div></li>`;
+    const body = [`<div class="path-head"><span class="path-eyebrow">${stop.state === 'waiting' ? 'Waiting on the Ministry' : stop.mine ? 'Your turn' : 'Your team’s turn'}</span><h3>${e(stop.title)}</h3><p>${e(stop.detail)}</p></div>`];
     if (stop.state === 'waiting') body.push(whoBlock(stop, people));
     else if (!stop.mine) body.push(whoBlock(stop, people, 'Whose turn'));
     else if (stop.who.length > 1 || !stop.who.includes('executive-officer')) body.push(whoBlock(stop, people, 'Who acts'));
-    if (stop.form && options.forms?.[stop.form]) body.push(options.forms[stop.form]!);
-    if (stop.action) body.push(`<a class="button path-action" href="${e(stop.action.href)}">${e(stop.action.label)}</a>`);
-    if (stop.wait) body.push(`<p class="path-wait">${e(stop.wait.text)} <a href="${e(stop.wait.href)}">${e(stop.wait.label)}</a></p>`);
-    if (stop.state === 'waiting' || stop.id === 'open' || stop.id === 'on') body.push(helpBlock(stop, people));
-    else if (stop.id !== 'ask') body.push(helpBlock(stop, people));
-    return `<li class="path-now" data-stop="${stop.id}:${stop.state}"${stop === current ? ' aria-current="step"' : ''}>${head}<div>${body.join('')}</div></li>`;
+    if (stop.form && options.forms?.[stop.form]) body.push(`<div class="path-act">${options.forms[stop.form]!}</div>`);
+    if (stop.action) body.push(`<div class="path-act"><a class="button path-action" href="${e(stop.action.href)}">${e(stop.action.label)} →</a></div>`);
+    if (stop.wait) body.push(`<p class="path-wait"><b>While you wait</b> ${e(stop.wait.text)} <a href="${e(stop.wait.href)}">${e(stop.wait.label)}</a></p>`);
+    if (stop.id !== 'ask') body.push(helpBlock(stop, people));
+    return `<li class="path-now" data-stop="${stop.id}:${stop.state}"${stop === current ? ' aria-current="step"' : ''}>${head}<div class="path-open">${body.join('')}</div></li>`;
   }).join('');
-  const more = options.more ? `<details class="path-more"><summary>${e(options.moreLabel ?? 'More details')}</summary>${options.more}</details>` : '';
-  return `<section class="eticket-path" data-eticket-path="${e(current.id)}:${e(current.state)}"><p class="path-lead">${lead}</p><ol class="path-stops">${items}</ol>${more}</section>`;
+  const more = options.more ? `<details class="path-more"><summary>${e(options.moreLabel ?? 'More details')}</summary><div class="path-more-body">${options.more}</div></details>` : '';
+  return `<section class="eticket-path" data-eticket-path="${e(current.id)}:${e(current.state)}">` +
+    `<header class="path-top"><div><span class="path-kicker">Open e-ticketing</span><p class="path-lead">${lead}</p></div><span class="path-count"><strong>${Math.min(done, total)}</strong>/${total} done</span></header>${bar}` +
+    `<ol class="path-stops">${items}</ol>${more}</section>`;
 }
 
 // What the Executive Officer's desk shows for the path: the current stop as the one thing to do, with the person who holds it.
@@ -148,6 +164,7 @@ export function ministryTicketingCard(temple: TempleRecord, changes: RegistryCha
   const pending = changes.find(c => c.status === 'pending' && (c.kind === 'ticketing' || c.kind === 'activation'));
   const eo = people['executive-officer']?.[0];
   const askedBy = eo ? `Asked by ${personLine(eo, 'executive-officer')}` : 'Asked by the temple’s Executive Officer (nobody holds the role on the roster yet)';
+  const askedCard = eo ? personCard(eo, 'executive-officer', 'Asked by') : roleEmptyCard('executive-officer', 'Asked by');
   const kinds = temple.ticketing.kinds.length ? temple.ticketing.kinds : [...serviceKinds];
   const boxes = serviceKinds.map(kind => `<label class="check"><input type="checkbox" name="${kind}"${kinds.includes(kind) ? ' checked' : ''}> ${kind === 'darshan' ? 'Darshan' : 'Seva'}</label>`).join('');
   const reason = (name: string, value: string) => `<label>Reason (you can change it) <textarea name="reason" maxlength="250" required>${e(value)}</textarea></label>`;
@@ -155,29 +172,35 @@ export function ministryTicketingCard(temple: TempleRecord, changes: RegistryCha
     `<form data-drawer-form data-form="${name}" action="/v1/registry/${endpoint}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
   const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${e(value)}">`;
   const nameOf = (login: string) => Object.values(people).flat().find(p => p.login === login || p.name === login);
-  const wrap = (title: string, body: string, kind: string) => `<section class="eticket-path ministry-card" data-ministry-card="${kind}"><h2>${title}</h2>${body}</section>`;
+  const wrap = (title: string, body: string, kind: string, eyebrow: string) => `<section class="eticket-path ministry-card" data-ministry-card="${kind}"><span class="path-kicker">${e(eyebrow)}</span><h2>${title}</h2>${body}</section>`;
   if (!pending && state === 'requested' && viewer.propose) {
-    const goes = whoBlock({ who: ['registry-approver'] } as Stop, people, 'Goes to');
-    return wrap(`${e(temple.name)} asks to open e-ticketing`, `<p>${askedBy} on ${e(day(temple.updatedAt))}. Services: ${e(kinds.join(', '))}.</p>` +
+    const approvers = people['registry-approver']?.length ? people['registry-approver'].slice(0, 2).map(p => personCard(p, 'registry-approver', 'Goes to')).join('') : roleEmptyCard('registry-approver', 'Goes to');
+    return wrap(`${e(temple.name)} asks to open e-ticketing`, `<div class="person-grid">${askedCard}${approvers}</div>` +
+      `<p class="ministry-facts">Asked on ${e(day(temple.updatedAt))} · Services: ${e(kinds.join(', '))}</p>` +
       '<p>Check the temple, then forward the request. A different registry approver opens setup; selling stays off until the temple is switched on later.</p>' +
-      form('changes', 'propose', hidden('temple', temple.id) + hidden('state', 'configuring') + `<fieldset><legend>Services</legend>${boxes}</fieldset>` + reason('reason', FORWARD_REASON), 'Forward for approval') + goes, 'forward');
+      `<div class="path-act">${form('changes', 'propose', hidden('temple', temple.id) + hidden('state', 'configuring') + `<fieldset><legend>Services</legend>${boxes}</fieldset>` + reason('reason', FORWARD_REASON), 'Forward for approval')}</div>`, 'forward', 'E-ticketing request · needs you to forward');
   }
   if (pending) {
     const switchOn = pending.kind === 'activation' || pending.proposed.ticketing.state === 'active';
     const toSetup = pending.kind === 'ticketing' && pending.proposed.ticketing.state === 'configuring';
     const title = switchOn ? `Switch e-ticketing on at ${e(temple.name)}` : toSetup ? `Open e-ticketing setup at ${e(temple.name)}` : `E-ticketing change at ${e(temple.name)}`;
     const by = nameOf(pending.proposedBy);
-    const forwarded = `${switchOn && pending.kind === 'activation' ? 'Sent' : 'Forwarded'} by ${by ? personLine(by) : e(pending.proposedBy)} on ${e(day(pending.proposedAt))}: “${e(pending.reason)}”`;
+    const byRole = pending.kind === 'activation' ? 'executive-officer' : 'registry-operator';
+    const byLabel = switchOn && pending.kind === 'activation' ? 'Sent by' : 'Forwarded by';
+    const byCard = by ? personCard(by, byRole, byLabel) : `<div class="person-card person-empty"><b class="person-heading">${byLabel}</b><div class="person-row"><span class="person-avatar" aria-hidden="true">?</span><div><strong>${e(pending.proposedBy)}</strong><small>${e(roleLabel(byRole))}</small></div></div></div>`;
+    const people2 = pending.kind === 'activation' ? byCard : askedCard + byCard;
+    const quote = `<p class="ministry-facts">${e(byLabel.replace(' by', ''))} ${e(day(pending.proposedAt))} · “${e(pending.reason)}”</p>`;
     if (viewer.decide && pending.proposedBy !== viewer.personId) {
       const after = switchOn ? 'Approving switches e-ticketing on: the temple can sell from that moment.' : 'Approving opens setup only. The temple sets up tickets and prices, then asks again to switch on.';
-      return wrap(title, `<p>${askedBy}. ${forwarded}</p><p>${after}</p>` +
-        form('changes/approve', 'approve', hidden('change', pending.id) + reason('reason', APPROVE_REASON), 'Approve') +
-        form('changes/reject', 'reject', hidden('change', pending.id) + '<label>Why it goes back <textarea name="reason" maxlength="250" required placeholder="Tell the temple what to fix"></textarea></label>', 'Send back'), 'decide');
+      return wrap(title, `<div class="person-grid">${people2}</div>${quote}<p>${after}</p>` +
+        `<div class="path-act decide-act">${form('changes/approve', 'approve', hidden('change', pending.id) + reason('reason', APPROVE_REASON), 'Approve')}` +
+        `<details class="decide-back"><summary>Send it back instead</summary>${form('changes/reject', 'reject', hidden('change', pending.id) + '<label>Why it goes back <textarea name="reason" maxlength="250" required placeholder="Tell the temple what to fix"></textarea></label>', 'Send back')}</details></div>`,
+        'decide', switchOn ? 'E-ticketing switch-on · needs your decision' : 'E-ticketing setup · needs your decision');
     }
     const waitingOn = whoBlock({ who: ['registry-approver'] } as Stop, people, 'Waiting for');
-    return wrap(title, `<p>${forwarded}.</p>${waitingOn}`, 'waiting');
+    return wrap(title, `<div class="person-grid">${people2}</div>${quote}${waitingOn}`, 'waiting', 'E-ticketing · with the approver');
   }
-  if (state === 'configuring') return wrap(`${e(temple.name)} is setting up e-ticketing`, `<p>Setup is open. ${askedBy}. The temple adds tickets and prices, then asks to switch on; you will see that request here.</p>`, 'setup');
-  if (state === 'active') return wrap(`E-ticketing is on at ${e(temple.name)}`, `<p>Services: ${e(kinds.join(', '))}. ${eo ? 'Executive Officer: ' + personLine(eo) + '.' : ''}</p>`, 'on');
+  if (state === 'configuring') return wrap(`${e(temple.name)} is setting up e-ticketing`, `<div class="person-grid">${askedCard}</div><p>Setup is open. The temple adds tickets and prices, then asks to switch on; you will see that request here.</p>`, 'setup', 'E-ticketing · setup open');
+  if (state === 'active') return wrap(`E-ticketing is on at ${e(temple.name)}`, `<div class="person-grid">${askedCard}</div><p>Services: ${e(kinds.join(', '))}.</p>`, 'on', 'E-ticketing · on');
   return '';
 }

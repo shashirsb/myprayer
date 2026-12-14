@@ -46,15 +46,15 @@ test('the card opens one stop, names the people with a phone to tap and keeps th
   assert.match(html, /<li class="path-now" data-stop="ask:now" aria-current="step">/);
   assert.match(html, /<form data-form="request"><\/form>/);
   assert.match(html, /0 of 5 steps done/);
-  assert.match(html, /<details class="path-more"><summary>More details<\/summary><dl>facts<\/dl>/);
+  assert.match(html, /<details class="path-more"><summary>More details<\/summary><div class="path-more-body"><dl>facts<\/dl>/);
   const waiting = pathCard(ticketingStops(temple('requested'), [], eo), people, {});
-  assert.match(waiting, /data-stop="open:waiting"[^]*Who has this now[^]*Latha Kulkarni · Ministry registry operator · <a class="path-phone" href="tel:\+919000010012">90000 10012<\/a>/);
+  assert.match(waiting, /data-stop="open:waiting"[^]*Who has this now[^]*<strong>Latha Kulkarni<\/strong><small>Ministry registry operator<\/small>[^]*<a class="person-call" href="tel:\+919000010012">[^]*Call 90000 10012<\/a><button type="button" class="person-copy" data-copy-text="9000010012">Copy number<\/button>/);
   assert.match(waiting, /Mahesh Shenoy/);
   assert.match(waiting, /Need help\?[^]*Call Latha Kulkarni/);
-  assert.match(waiting, /While you wait, get your ticketing supervisor on the roster/);
+  assert.match(waiting, /While you wait<\/b> Get your ticketing supervisor on the roster/);
   assert.doesNotMatch(waiting, /syn-latha-kulkarni/, 'no logins on the card');
   const nobody = pathCard(ticketingStops(temple('requested'), [], eo), {}, {});
-  assert.match(nobody, /Ministry registry operator · nobody on the roster yet/);
+  assert.match(nobody, /<strong>Nobody yet<\/strong><small>Ministry registry operator · not on the roster<\/small>/);
   assert.match(nobody, /Nobody holds this role yet/);
   assert.equal(phoneText('9000010012'), '90000 10012');
   assert.equal(phoneText('+919000010012'), '90000 10012');
@@ -81,7 +81,7 @@ test('the Ministry card gives the operator the forward form and the approver the
   const forward = ministryTicketingCard(temple('requested'), [], people, operator);
   assert.match(forward, /data-ministry-card="forward"/);
   assert.match(forward, /Sri Vishnuvardhana Temple asks to open e-ticketing/);
-  assert.match(forward, /Asked by <span class="path-person">Rajesh Hebbar · Executive Officer · <a class="path-phone" href="tel:\+919000020001">90000 20001<\/a>/);
+  assert.match(forward, /<b class="person-heading">Asked by<\/b><div class="person-row"><span class="person-avatar" aria-hidden="true">RH<\/span><div><strong>Rajesh Hebbar<\/strong><small>Executive Officer<\/small>[^]*href="tel:\+919000020001"/);
   assert.match(forward, /<form data-drawer-form data-form="propose" action="\/v1\/registry\/changes" method="post"><input type="hidden" name="temple" value="syn-sri-vishnuvardhana"><input type="hidden" name="state" value="configuring">/);
   assert.match(forward, /name="darshan" checked[^]*name="seva" checked/);
   assert.match(forward, /<textarea name="reason" maxlength="250" required>Forwarding/);
@@ -90,7 +90,7 @@ test('the Ministry card gives the operator the forward form and the approver the
   const pending = [change('ticketing', 'configuring')];
   const decide = ministryTicketingCard(temple('requested'), pending, people, approver);
   assert.match(decide, /data-ministry-card="decide"[^]*Open e-ticketing setup at Sri Vishnuvardhana Temple/);
-  assert.match(decide, /Forwarded by <span class="path-person">Latha Kulkarni/);
+  assert.match(decide, /<b class="person-heading">Forwarded by<\/b>[^]*<strong>Latha Kulkarni<\/strong>/);
   assert.match(decide, /<form data-drawer-form data-form="approve" action="\/v1\/registry\/changes\/approve" method="post"><input type="hidden" name="change" value="chg-1">/);
   assert.match(decide, /<form data-drawer-form data-form="reject" action="\/v1\/registry\/changes\/reject" method="post">/);
   assert.match(decide, /Approving opens setup only/);
@@ -98,7 +98,7 @@ test('the Ministry card gives the operator the forward form and the approver the
   assert.match(own, /data-ministry-card="waiting"/);
   assert.doesNotMatch(own, /data-form="approve"/, 'the proposer waits for a different approver');
   const switchOn = ministryTicketingCard(temple('awaiting_approval'), [{ ...change('activation', 'active'), proposedBy: 'syn-rajesh-hebbar' }], people, approver);
-  assert.match(switchOn, /Switch e-ticketing on at Sri Vishnuvardhana Temple[^]*Sent by <span class="path-person">Rajesh Hebbar/);
+  assert.match(switchOn, /Switch e-ticketing on at Sri Vishnuvardhana Temple[^]*<b class="person-heading">Sent by<\/b>[^]*<strong>Rajesh Hebbar<\/strong>/);
   assert.match(switchOn, /Approving switches e-ticketing on/);
   assert.match(ministryTicketingCard(temple('configuring'), [], people, operator), /data-ministry-card="setup"/);
   assert.match(ministryTicketingCard(temple('active'), [], people, operator), /data-ministry-card="on"/);
