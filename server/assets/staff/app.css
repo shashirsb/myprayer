@@ -2415,4 +2415,8 @@ body.app .hx-turn{margin:0 0 14px}
 body.app .hx-report{margin-top:8px}
 @media (max-width:640px){body.app .hx-work>li{flex-direction:column;align-items:stretch}body.app .hx-essentials{grid-template-columns:1fr}}
 /* The heritage path names the people and the next step itself; the generic journey trail above it would repeat it without names. */
-body.app :is(aside[data-drawer],.page-body):has(.heritage-path,.hx-today) :is(section.journey[data-journey],.task-intro){display:none}
+body.app :is(.drawer-body,.page-body):has(.heritage-path,.hx-today) > :is(section.journey[data-journey],.task-intro){display:none}
+body.app .heritage-path :is(.approval-next,.journey,[data-journey],[data-live-progress],.task-tip){display:none}
+body.app .hx-lead{margin:0 0 14px;color:#3b3f38;font-size:16px;max-width:64ch}
+body.app .hx-wait .person-grid{margin-top:4px}
+body.app .hx-fold{margin:6px 0}

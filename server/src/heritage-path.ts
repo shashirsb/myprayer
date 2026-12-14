@@ -10,7 +10,7 @@ import { roleLabel } from './module-milestones.ts';
 
 const e = escapeHtml;
 // The temple roles whose holders appear on heritage screens (who records, holds, values, approves, asks, receives and insures).
-export const heritageRoles = ['asset-custodian', 'asset-valuer', 'executive-officer', 'appointed-administrator', 'finance-approver', 'ritual-lead', 'ritual-worker', 'module-supervisor', 'accountant'];
+export const heritageRoles = ['access-administrator', 'asset-custodian', 'asset-valuer', 'executive-officer', 'appointed-administrator', 'finance-approver', 'ritual-lead', 'ritual-worker', 'module-supervisor', 'accountant'];
 // Who authorises a ritual issue (policy.approve) and who approves money decisions (adjustment.approve): at an EO-final temple the Executive
 // Officer holds both; elsewhere the appointed administrator authorises and the finance approver approves (src/roles.ts templates).
 export const authoriserRoles = (eoFinal?: boolean) => eoFinal ? ['executive-officer'] : ['appointed-administrator', 'executive-officer'];
@@ -140,7 +140,7 @@ export function issuePath(i: HeritageIssue, item: Valuable | null, stops: IssueS
 // "Your work today" on the jewellery page: only what waits on this person, each with the ornament's name first, who it is with, one button.
 export type WorkRow = { title: string; sub: string; who?: string; href: string; action: string; tone?: 'urgent' | 'normal'; attr: string };
 export function workCard(rows: WorkRow[], heading: string, empty: string, extra = '') {
-  const list = rows.length ? `<ul class="hx-work">${rows.map(r => `<li data-heritage-work="${e(r.attr)}"${r.tone === 'urgent' ? ' data-urgent' : ''}><div><strong>${e(r.title)}</strong><small>${e(r.sub)}</small>${r.who ? `<small class="hx-who">${r.who}</small>` : ''}</div><a class="button" data-opens-drawer href="${e(r.href)}">${e(r.action)}</a></li>`).join('')}</ul>`
+  const list = rows.length ? `<ul class="hx-work">${rows.map(r => `<li data-heritage-work="${e(r.attr)}"${r.tone === 'urgent' ? ' data-urgent' : ''}><div><strong>${e(r.title)}</strong><small>${e(r.sub)}</small>${r.who ? `<small class="hx-who">${r.who}</small>` : ''}</div><a class="button"${r.href.startsWith('#') ? '' : ' data-opens-drawer'} href="${e(r.href)}">${e(r.action)}</a></li>`).join('')}</ul>`
     : `<p class="hx-empty">${e(empty)}</p>`;
   return `<section class="hx-today" data-heritage-today="${rows.length}"><span class="path-kicker">${e(heading)}</span>${list}${extra}</section>`;
 }
@@ -152,3 +152,15 @@ export function whoLine(dir: Directory | undefined, login: string | undefined, p
   const phone = p?.phone && login !== dir?.me ? ` · <a href="tel:${e(p.phone.startsWith('+') ? p.phone : '+91' + p.phone.replace(/\D/g, ''))}">☎ ${e(phoneText(p.phone))}</a>` : '';
   return `${e(prefix)} ${e(name)}${phone}`;
 }
+
+// Any other heritage record (inspection, discrepancy, cover, incident) as the same card: where it stands in one sentence, the viewer's own
+// turns with the existing forms, who has it otherwise (person cards), "Need help?", and everything else under "More details".
+export type Turn = { title: string; detail: string; form: string; attr: string; fold?: boolean };
+export const unsection = (html: string) => html.replace(/^<section[^>]*>\s*<h2[^>]*>[^<]*<\/h2>/, '').replace(/<\/section>$/, '');
+export function recordCard(o: { kicker: string; lead: string; attr: string; turns: Turn[]; waiting?: { heading: string; text: string; cards: string }; more: string; help?: string; top?: string }) {
+  const turns = o.turns.filter(t => !t.fold).map(t => `<div class="path-open hx-turn" data-heritage-turn="${e(t.attr)}"><div class="path-head"><span class="path-eyebrow">Your turn</span><h3>${e(t.title)}</h3><p>${e(t.detail)}</p></div><div class="path-act">${t.form}</div></div>`).join('');
+  const folds = o.turns.filter(t => t.fold).map(t => `<details class="path-more hx-fold" data-heritage-turn="${e(t.attr)}"><summary>${e(t.title)}</summary><div class="path-more-body"><p>${e(t.detail)}</p>${t.form}</div></details>`).join('');
+  const waiting = o.waiting ? `<div class="path-open hx-turn hx-wait"><div class="path-head"><span class="path-eyebrow">${e(o.waiting.heading)}</span><p>${e(o.waiting.text)}</p></div><div class="person-grid">${o.waiting.cards}</div>${o.help ?? ''}</div>` : '';
+  return `<section class="eticket-path heritage-path hx-item" data-heritage-record="${e(o.attr)}"><span class="path-kicker">${e(o.kicker)}</span><p class="hx-big">${e(o.lead)}</p>${o.top ?? ''}${turns}${waiting}${folds}<details class="path-more"><summary>More details</summary><div class="path-more-body">${o.more}</div></details></section>`;
+}
+export const needHelp = (text: string) => `<details class="path-help"><summary>Need help?</summary><p>${e(text)}</p><p>There is no ticket desk for staff yet; a phone call is the way.</p></details>`;
