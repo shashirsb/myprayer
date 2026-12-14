@@ -2296,3 +2296,5 @@ body.app:has([data-role-desk][data-focused]):has(#main > .role-desk){background:
 #main .role-desk nav a small[data-blocked]{color:#6b6e66}
 #main .role-desk nav>a{flex-direction:column;gap:0}
 #main .role-desk .cw-help+.cw-check+.cw-check{margin-top:4px;color:#595c54}
+/* Ministry desks: the temple chooser stays one tap away ("Choose a temple") instead of above the desk. */
+#main:has(> [data-task-layout][data-focused]):has(> .role-desk) .ministry-scope:not(:target){display:none}

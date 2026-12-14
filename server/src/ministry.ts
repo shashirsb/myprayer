@@ -83,7 +83,7 @@ export function ministryNav(a: MinistryAssignment, caps: { firstHires?: boolean;
   });
 }
 export function ministryShell(a: MinistryAssignment, nav: NavGroup[], current: string, pageTitle: string, main: string, options: { drawer?: string; workScope?: string; } = {}) {
-  return shell({ title: pageTitle, context: { workspace: 'ministry', workspaceLabel: 'Ministry oversight', assignment: { jurisdiction: scopeOf(a), station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId }, place: 'Karnataka · HRI&CE', role: roleTitle(a.role) + ' · ' + scopeOf(a) },
+  return shell({ title: pageTitle, context: { workspace: 'ministry', workspaceLabel: 'Ministry oversight', roleDesk: true, assignment: { jurisdiction: scopeOf(a), station: a.station, shift: a.shift, caseId: a.caseId, workOrderId: a.workOrderId }, place: 'Karnataka · HRI&CE', role: roleTitle(a.role) + ' · ' + scopeOf(a) },
     nav, current, main, ...options });
 }
 

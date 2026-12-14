@@ -992,6 +992,49 @@ export const roleDesks = {
   auditor: { name: 'Auditor', art: 'scene-oversight', ready: ['Check the records in your scope', 'Look through the records you are auditing and record any finding.', 'Open audit trail'],
     tasks: [['/audit','Audit trail','Records and findings in your scope.',true],['/temple/stores','Stores','Goods received and issued.'],['/temple/assets','Assets','Temple property and repairs.'],
       ['/temple/grievances','Devotee grievances','Complaints and how they were handled.'],['/temple/governance','Governance','Committee cases and decisions.']] },
+  // Wave 5: Ministry. District and state officers are leaders over many temples; `scope` keeps a role to the
+  // queues that are its own job, and `watch` marks read-only roles (they follow up, they do not act).
+  'registry-operator': { name: 'Registry operator', art: 'temple-feature', leader: true, scope: ['/ministry/registry','/ministry/modules'], readyHref: '/ministry/modules',
+    ready: ['Keep the temple registry up to date', 'Add new temples and forward each temple’s module requests for approval.', 'Open module requests'],
+    tasks: [['/ministry/modules','Module requests','Temples asking to open a module.',true],['/ministry/registry/onboard','Add a temple','Register a new temple.'],['/ministry/registry','Temple registry','Temples and their officers.']] },
+  'registry-approver': { name: 'Registry approver', art: 'temple-feature', leader: true, scope: ['/ministry/registry','/ministry/modules'], readyHref: '/ministry/modules',
+    ready: ['Approve registry changes', 'Check each forwarded temple or module request, then approve it or send it back.', 'Open module requests'],
+    tasks: [['/ministry/modules','Module requests','Requests forwarded for approval.',true],['/ministry/registry','Temple registry','Temples and their officers.']] },
+  'catalogue-publisher': { name: 'Catalogue publisher', art: 'ticketing-2', ready: ['Publish darshan and seva types', 'Publish the statewide types temples can offer, after review.', 'Open publishing'],
+    tasks: [['/ministry/catalogue/publish','Publish','Statewide darshan and seva types.'],['/ministry/catalogue','Catalogue','Everything temples offer.']] },
+  'catalogue-reviewer': { name: 'Catalogue reviewer', art: 'ticketing-2', ready: ['Review temple offerings', 'Check each darshan or seva a temple submitted, then approve it or send it back.', 'Open catalogue'],
+    tasks: [['/ministry/catalogue','Catalogue','Offerings waiting for review.'],['/ministry/devotee/revisions','Booking rule changes','Changes to booking rules.'],['/ministry/rituals','Rituals','Temple ritual calendars.']] },
+  'deputy-commissioner': { name: 'Deputy Commissioner', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',
+    ready: ['Nothing needs you right now', 'Every queue in your district is on time. Check again later.', 'Open district overview'],
+    tasks: [['/ministry/first-hires','First hires','First staff at temples without an approver.'],['/ministry/districts','Temples','Temples in your district.']] },
+  'assistant-commissioner': { name: 'Assistant Commissioner', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',
+    ready: ['Nothing needs you right now', 'Every queue in your district is on time. Check again later.', 'Open district overview'],
+    tasks: [['/ministry/districts','Temples','Temples in your district.']] },
+  'jurisdiction-reviewer': { name: 'Jurisdiction reviewer', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',
+    ready: ['Nothing needs your review', 'No flags or cases in your area are waiting. Check again later.', 'Open district overview'],
+    tasks: [['/ministry/oversight/flags','Flags','Red flags in your area.'],['/ministry/districts','Temples','Temples in your district.']] },
+  sanctioner: { name: 'Sanctioner', art: 'scene-governance', ready: ['Decide government cases', 'Read each case sent to you, then sanction it or send it back with reasons.', 'Open governance'],
+    tasks: [['/ministry/governance','Governance','Cases and inspections.'],['/ministry/modules/inspections','Inspections','Inspection reports.']] },
+  inspector: { name: 'Inspector', art: 'scene-oversight', ready: ['Inspect temples', 'Visit the temples due for inspection and record what you find.', 'Open inspection schedule'],
+    tasks: [['/ministry/governance','Inspection schedule','Temples due for inspection.'],['/ministry/oversight/visits','Visits','Visits you have recorded.'],['/ministry/modules/inspections','Inspection reports','Reports and recommendations.']] },
+  'district-parishat-member': { name: 'District parishat', art: 'scene-governance', ready: ['Review governance matters', 'Read the cases before the parishat and give your view.', 'Open governance'],
+    tasks: [['/ministry/governance','Governance','Cases before the parishat.']] },
+  'state-parishat-member': { name: 'State parishat', art: 'scene-governance', ready: ['Review governance matters', 'Read the cases before the parishat and give your view.', 'Open governance'],
+    tasks: [['/ministry/governance','Governance','Cases before the parishat.']] },
+  'hrice-commissioner': { name: 'Commissioner', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',
+    ready: ['Nothing needs you right now', 'Every queue in the state is on time. Check again later.', 'Open state overview'],
+    tasks: [['/ministry/districts','Temples','Temples across the state.']] },
+  'department-secretariat': { name: 'Department secretariat', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',
+    ready: ['Nothing needs you right now', 'Every queue in the state is on time. Check again later.', 'Open state overview'],
+    tasks: [['/ministry/devotee/rules','Rules awaiting a decision','Rules sent to the department.'],['/ministry/districts','Temples','Temples across the state.']] },
+  'ministry-finance-reviewer': { name: 'Finance reviewer', art: 'scene-funds', leader: true, scope: ['/ministry/funds','/ministry/estate','/ministry/stores','/ministry/modules/finance','/ministry/hospitality'], readyHref: '/ministry/modules/finance',
+    ready: ['Review temple finances', 'Check money not yet banked, rent due and purchases across temples.', 'Open finance'],
+    tasks: [['/ministry/modules/finance','Finance','Money across temples.'],['/ministry/funds','Donations and hundi','Donations not yet banked.']] },
+  'ministry-auditor': { name: 'Ministry auditor', art: 'scene-oversight', ready: ['Review the audit trail', 'Look through records in your scope and note any finding.', 'Open audit trail'],
+    tasks: [['/audit','Audit trail','Records in your scope.'],['/ministry/oversight/exports','Evidence exports','Exports for review.'],['/ministry/governance','Governance','Cases and inspections.']] },
+  'state-oversight-reader': { name: 'Oversight reader', art: 'scene-oversight', leader: true, watch: true, readyHref: '/ministry?desk=services',
+    ready: ['Nothing to follow up', 'No temple in the state has overdue work. Check again later.', 'Open state overview'],
+    tasks: [['/ministry/districts','Temples','Temples across the state.']] },
 };
 
 // Leaders: the main step is the most pressing item anywhere in their temple; the shortcuts are the
@@ -1000,20 +1043,21 @@ function leaderPlan(desk, data, allowed, fixed) {
   const { rows = [], approvals = [], setup = [] } = data;
   const path = href => href.split(/[?#]/)[0];
   const reachable = href => [...allowed].some(r => path(href) === r || path(href).startsWith(r + '/'));
-  const open = rows.filter(r => r.priority !== 'info' && !/notices/i.test(r.label) && !desk.quiet?.test(r.label) && reachable(r.href));
+  const inScope = href => !desk.scope || desk.scope.some(p => path(href) === p || path(href).startsWith(p + '/'));
+  const open = rows.filter(r => r.priority !== 'info' && !/notices/i.test(r.label) && !desk.quiet?.test(r.label) && reachable(r.href) && inScope(r.href));
   const mine = setup.filter(s => s.owners?.includes(data.role) && reachable(s.href));
   const items = [...open.filter(r => r.priority === 'urgent'), ...open.filter(r => r.priority === 'due')]
     .map(r => ({href:r.href, label:r.label, detail:r.module, note:(r.count ?? 1) + (r.priority === 'urgent' ? ' overdue' : ' waiting'), row:r}));
   const starts = mine.map(s => ({href:s.href, label:'Open ' + s.label, detail:s.next, note:'Needs you', setup:s}));
   const greeting = desk.name;
   let step, used;
-  const decision = approvals[0];
+  const decision = approvals.find(a => inScope(a.href));
   const urgent = items.find(i => i.row.priority === 'urgent');
   if (decision) step = {status:'Needs your decision', title:decision.label, detail:'Check the request and its details before you decide.', href:decision.href, action:'Review request'};
-  else if (urgent) { used = urgent; step = {status:'Do this first', title:urgent.label, detail:urgent.detail + ' · ' + urgent.note, href:urgent.href, action:urgent.row.action ?? 'Open'}; }
+  else if (urgent) { used = urgent; step = {status:desk.watch ? 'To follow up' : 'Do this first', title:urgent.label, detail:urgent.detail + ' · ' + urgent.note, href:urgent.href, action:desk.watch ? 'View' : urgent.row.action ?? 'Open'}; }
   else if (starts.length) { used = starts[0]; step = {status:'Needs you to start', title:starts[0].setup.label + ' is not open yet', detail:starts[0].setup.next, href:starts[0].href, action:'Open setup steps'}; }
   else if (items.length) { used = items[0]; step = {status:'Work waiting', title:items[0].label, detail:items[0].detail + ' · ' + items[0].note, href:items[0].href, action:items[0].row.action ?? 'Open'}; }
-  else { const [title, detail, action] = desk.ready; step = {status:greeting, ready:true, title, detail, href:'/temple?desk=services', action}; }
+  else { const [title, detail, action] = desk.ready; step = {status:greeting, ready:true, title, detail, href:desk.readyHref ?? '/temple?desk=services', action}; }
   const shortcuts = [...items, ...starts, ...fixed.filter(f => !items.some(i => path(i.href) === f.href))].filter(t => t !== used);
   return {name:desk.name, art:desk.art, step, shortcuts};
 }

@@ -53,7 +53,7 @@ function queueReview(link, row) {
 }
 
 function renderDesk(hero, data) {
-  const routes = [...document.querySelectorAll('#sidebar [data-nav-group] a[href^="/temple/"]')].map(a=>a.pathname);
+  const routes = [...document.querySelectorAll('#sidebar [data-nav-group] a[href^="/"]')].map(a=>a.pathname);
   const supervisor = data.role === 'ticketing-supervisor';
   const plan = supervisor ? supervisorPlan(data,routes) : rolePlan(data,routes);
   if (!plan) return;
@@ -109,6 +109,8 @@ function renderDesk(hero, data) {
     return a;
   }
   for (const item of shortcuts.slice(0,3)) nav.append(shortcut(item));
+  // Ministry: the temple chooser is hidden behind the desk; keep one way to reach it.
+  if (document.querySelector('#main .ministry-scope')) nav.append(link('Choose a temple','/ministry?desk=services#administration'));
   if (shortcuts.length>3) {
     const more = element('details');
     more.append(element('summary','More tasks ▾'));

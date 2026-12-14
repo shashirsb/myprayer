@@ -113,7 +113,7 @@ test('supervisor work ignores unrelated queues and takes eligible decisions stra
 test('frontline My work desks: ready state names the job, a closed module names who acts next, side pages never stand in', async () => {
   const {rolePlan, roleDesks} = await import(new URL('../assets/staff/journeys.js', import.meta.url).href);
   const {roleDeskRoles} = await import('../src/temple.ts');
-  assert.deepEqual([...roleDeskRoles].sort(), Object.keys(roleDesks).sort());
+  assert.deepEqual([...roleDeskRoles].sort(), Object.keys(roleDesks).filter(r => !r.startsWith('ministry-') && !['registry-operator','registry-approver','catalogue-publisher','catalogue-reviewer','deputy-commissioner','assistant-commissioner','jurisdiction-reviewer','sanctioner','inspector','district-parishat-member','state-parishat-member','hrice-commissioner','department-secretariat','state-oversight-reader'].includes(r)).sort());
   const gate = rolePlan({role:'gate-verifier',names:{'gate-verifier':'Ravi Kumar'}},['/temple/gate','/temple/gate/exceptions']);
   assert.equal(gate.step.title,'Scan tickets');
   assert.equal(gate.step.status,'Welcome, Ravi');
@@ -175,4 +175,19 @@ test('wave 4 leader desks: decisions, then overdue work anywhere, then setup the
   assert.equal(rolePlan({role:'appointed-administrator',rows,approvals:[lease]},routes).step.href,lease.href);
   assert.equal(rolePlan({role:'executive-officer'},routes).step.title,'Nothing needs you right now');
   assert.equal(rolePlan({role:'auditor'},[]).step.href,'/audit');
+});
+
+test('wave 5 Ministry desks: each role sees only its own queues, read-only roles follow up instead of act', async () => {
+  const {rolePlan} = await import(new URL('../assets/staff/journeys.js', import.meta.url).href);
+  const rows = [{href:'/ministry/grievances',module:'Grievances',label:'Overdue grievances',priority:'urgent',count:3,action:'Review'},
+    {href:'/ministry/estate',module:'Estate',label:'Overdue rent demands',priority:'urgent',count:9,action:'Review'}];
+  const routes = ['/ministry/grievances','/ministry/estate','/ministry/registry','/ministry/funds','/ministry/districts'];
+  const operator = rolePlan({role:'registry-operator',rows},routes);
+  assert.equal(operator.step.title,'Keep the temple registry up to date');
+  assert.equal(operator.step.href,'/ministry/modules');
+  assert.equal(rolePlan({role:'deputy-commissioner',rows},routes).step.title,'Overdue grievances');
+  const reader = rolePlan({role:'state-oversight-reader',rows},routes);
+  assert.equal(reader.step.status,'To follow up');
+  assert.equal(reader.step.action,'View');
+  assert.equal(rolePlan({role:'ministry-finance-reviewer',rows},routes).step.title,'Overdue rent demands');
 });
