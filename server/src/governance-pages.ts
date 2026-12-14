@@ -9,6 +9,9 @@ import type { Panel } from './drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { form, hidden, input, ist, key, select } from './hospitality-view.ts';
 import { chip, section, table } from './layout.ts';
+import { caseHolders, cardList, currentStop, directory, nameOf, needHelp, peopleCards, permissionWords, personInline, personOptions, personPicker, roleName, setupCard, setupStops, statusText, taskCard } from './governance-path.ts';
+import type { Directory, SetupInput } from './governance-path.ts';
+import type { People } from './eticket-path.ts';
 import { caseKindLabels, courtKindLabels, findingCategoryLabels, outcomeLabels, resolutionKindLabels, severityLabels, workerCategoryLabels } from './governance-policy.ts';
 
 const e = escapeHtml;
@@ -26,13 +29,34 @@ const kvs = (rows: [string, string][]) => `<dl>${rows.map(([a, b]) => `<dt>${e(a
 const link = (href: string, text: string, attr = '') => `<a data-opens-drawer href="${e(href)}" ${attr}>${e(text)}</a>`;
 const button = (href: string, text: string, attr = '', secondary = true) => `<a class="button${secondary ? ' btn-secondary' : ''}" data-opens-drawer href="${e(href)}" ${attr}>${e(text)}</a> `;
 const panel = (id: string, title: string, subtitle: string, close: string, body: string) => drawer({ id, title, subtitle, close, body });
-const history = (rows: { at: string; by: string; action: string }[]) => table({ caption: 'History', head: ['When', 'By', 'What'], rows: rows.map(h => [e(ist(h.at)), e(h.by), e(h.action.replaceAll('_', ' '))]), empty: '' });
+const history = (rows: { at: string; by: string; action: string }[], ui: Ui = {}) => table({ caption: 'History', head: ['When', 'By', 'What'], rows: rows.map(h => [e(ist(h.at)), e(nameOf(ui.dir, h.by)), e(h.action.replaceAll('_', ' '))]), empty: '' });
+// What the page knows about the viewer and the people around them (read-only roster lookups made by src/http.ts). Without it every
+// screen renders as before: ids in place of names, text boxes in place of person pickers.
+export type Ui = { dir?: Directory; role?: string; permissions?: string[]; templePeople?: (institution: string) => Promise<People> };
+export { directory };
+type StaffLite = { org: { kind: string }[]; workers: { status: string }[]; shifts: { status: string }[]; budgets: { status: string }[] } | null;
+function setupInput(gov: { committee: { live?: boolean; number: string; members: { personId: string; seat: string }[] } | null; appointment: { personId: string } | null; cases: { kind: string; status: string; number: string; subject: string }[] }, staff: StaffLite): SetupInput {
+  return { committee: gov.committee, appointment: gov.appointment, cases: gov.cases,
+    staff: staff ? { positions: staff.org.filter(o => o.kind === 'position').length, workers: staff.workers.filter(w => w.status === 'active').length,
+      shiftsPublished: staff.shifts.filter(x => x.status !== 'draft' && x.status !== 'cancelled').length, shiftsDraft: staff.shifts.filter(x => x.status === 'draft').length,
+      budgetApproved: staff.budgets.some(x => x.status === 'approved'), budgetProposed: staff.budgets.some(x => x.status === 'proposed') } : null };
+}
+// The "Set up governance and staff" path leads the page until every stop is done; the page as it was stays under "More details".
+function withSetup(body: string, input: SetupInput, ui: Ui) {
+  if (!ui.role || !input.staff) return { body, done: true };
+  const stops = setupStops(input, { role: ui.role });
+  if (stops.every(x => x.state === 'done')) return { body, done: true };
+  return { body: setupCard(stops, ui.dir?.people ?? {}, { kicker: 'Set up governance and staff', doneLead: 'Governance and staff are set up.', more: body, moreLabel: 'More details: everything recorded so far' }), done: false };
+}
 
 // ======================== Temple: governance ========================
-export async function governanceTemplePage(h: HospitalityServices, session: string, name: string, [b, c]: (string | undefined)[], contact?: string): Promise<Routed> {
+export async function governanceTemplePage(h: HospitalityServices, session: string, name: string, [b, c]: (string | undefined)[], contact?: string, ui: Ui = {}): Promise<Routed> {
   const g = h.governance;
   const { place: _place, ...v } = await g.overview(session);
-  const main = drawer({ id: 'page-title', title: 'Governance', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', ...boardBody(v, contact) });
+  const staff = ui.role ? await h.staffing.overview(session).catch(() => null) : null;
+  const board = boardBody(v, contact, ui);
+  const setup = withSetup(board.body, setupInput(v, staff), ui);
+  const main = drawer({ id: 'page-title', title: 'Governance', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', actions: board.actions, body: setup.body });
   if (!b) return { main };
   if (b === 'resolutions' && c === 'new') return { main, drawer: panel('drawer-title', 'Propose a resolution', name, governanceUrl, form('/v1/governance/resolutions', 'governance-resolution-new', k('res') +
     select('kind', 'Kind', resolutionKindLabels) + input('title', 'Title', 'required minlength="5" maxlength="160"') + area('text', 'Resolution text', 'What the committee resolves') + input('meetingOn', 'Meeting date (YYYY-MM-DD, optional)', 'pattern="\\d{4}-\\d{2}-\\d{2}"'), 'Propose')) };
@@ -45,12 +69,12 @@ export async function governanceTemplePage(h: HospitalityServices, session: stri
     input('responseDays', 'Days allowed to answer (optional)', 'inputmode="numeric"') + select('linkKind', 'Rests on an existing record (optional)', [['', 'None'], ['sanitation-action', 'Sanitation corrective action'], ['maintenance-work-order', 'Maintenance work order']]) + input('linkNumber', 'Record number (when linked)', 'maxlength="64"'), 'Record objection')) };
   if (b === 'findings' && c) { const d = await optional(() => g.finding(session, c)); return d ? { main, drawer: findingDrawer(d, name, v.personId) } : null; }
   if (b === 'directions' && c) { const d = await optional(() => g.direction(session, c)); return d ? { main, drawer: directionDrawer(d, name) } : null; }
-  if (b === 'cases' && c) { const d = await optional(() => g.caseDetail(session, c)); return d ? { main, drawer: caseDrawer(d, name, governanceUrl) } : null; }
+  if (b === 'cases' && c) { const d = await optional(() => g.caseDetail(session, c)); return d ? { main, drawer: caseDrawer(d, name, governanceUrl, ui) } : null; }
   if (b === 'orders' && c) { const d = await optional(() => g.courtOrder(session, c)); return d ? { main, drawer: courtOrderDrawer(d, name, governanceUrl) } : null; }
   return null;
 }
 type Board = Omit<Awaited<ReturnType<HospitalityServices['governance']['overview']>>, 'place'>;
-function boardBody(v: Board, contact?: string) {
+function boardBody(v: Board, contact?: string, _ui: Ui = {}) {
   const handoff = `<div class="note" data-order-help><strong>Need to record a court order?</strong>
     <p>Temple staff can view orders here. Send the order copy, temple name, case number and any deadlines to the Ministry’s Department secretariat${contact ? ' · <strong data-order-contact>' + e(contact) + '</strong>' : ''}. Ask for the saved order number.</p>
     <p>Where they enter it · Ministry › Global administration › Choose a temple › Open temple › Record a court order</p>
@@ -111,19 +135,43 @@ const directionDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']
   return panel('drawer-title', x.number, name, close, `${kvs([['Direction', e(x.text)], ['Due', e(x.effectiveDue)], ['Status', status(x.status)], ['Owner', e(x.owner)]])}${reports}${report}${verify}${history(x.history)}`);
 };
 type CaseDetail = Awaited<ReturnType<HospitalityServices['governance']['caseDetail']>>;
-export function caseDrawer(d: CaseDetail, name: string, close: string) {
-  const c = d.case;
-  const route = d.can.route ? section('Route to a reviewer', form('/v1/governance/cases/route', 'governance-case-route', hidden('case', c.id) + select('reviewer', 'Reviewer', d.reviewers.map(r => [r.personId, `${r.personId} (${r.role})`] as [string, string])) + input('note', 'Note (optional)', 'maxlength="500"'), 'Route')) : '';
-  const review = d.can.review ? section('Review', form('/v1/governance/cases/review', 'governance-case-review', hidden('case', c.id) + area('findings', 'Findings', 'What the file shows') +
-    select('recommendation', 'Recommendation', outcomeLabels), 'Record review')) : '';
-  const advise = d.can.advise ? section('Parishat advice', form('/v1/governance/cases/advise', 'governance-case-advise', hidden('case', c.id) + select('vote', 'Advice', [['for', 'For'], ['against', 'Against'], ['abstain', 'Abstain']]) + input('note', 'Note (optional)', 'maxlength="500"'), 'Give advice')) : '';
-  const committee = d.candidates && 'voters' in d.candidates && c.kind === 'committee-constitution' ? area('members', 'Members (one per line: person|chair, person|member, person|trustee)', 'Enter one person and seat per line') + input('termMonths', 'Term (months)', 'inputmode="numeric" required') : '';
-  const decide = d.can.decide ? section('Decide', form('/v1/governance/cases/decide', 'governance-case-decide', hidden('case', c.id) + k('dec') + select('outcome', 'Outcome', outcomeLabels) + area('orderText', 'Order text', 'The order issued') +
-    area('directions', 'Directions (one per line: text | days | temple or ministry)', '', false) + input('departureReason', 'Reason for departing from the advice (if any)', 'maxlength="1000"') + committee + input('person', 'Administrator (person id, for an appointment)', ''), 'Issue the order')) : '';
+// The forms on a case, one per officer action; the same fields and endpoints as before, with people picked by name and phone.
+// Reviewers listed with the usual first reviewer on top (presentation only; every listed officer can still be chosen).
+const reviewOrder = (role: string) => { const i = ['jurisdiction-reviewer', 'assistant-commissioner', 'deputy-commissioner', 'sanctioner', 'hrice-commissioner'].indexOf(role); return i < 0 ? 99 : i; };
+const ROUTE_NOTE = 'Please review the file and recommend.';
+export function caseForms(d: CaseDetail, ui: Ui = {}) {
+  const c = d.case, dir = ui.dir;
+  const reviewerLabel = (r: { personId: string; role: string }) => { const p = dir?.byId.get(r.personId); return p ? [p.name, roleName(r.role), p.phone ? phoneShort(p.phone) : ''].filter(Boolean).join(' · ') : `${r.personId} (${r.role})`; };
+  const route = d.can.route ? form('/v1/governance/cases/route', 'governance-case-route', hidden('case', c.id) + select('reviewer', dir ? 'Send to this reviewer' : 'Reviewer', (dir ? [...d.reviewers].sort((a, b) => reviewOrder(a.role) - reviewOrder(b.role)) : d.reviewers).map(r => [r.personId, reviewerLabel(r)] as [string, string])) +
+    input('note', 'Note for the reviewer (optional)', `maxlength="500"${dir ? ` value="${e(ROUTE_NOTE)}"` : ''}`), dir ? 'Send to the reviewer' : 'Route') : '';
+  const review = d.can.review ? form('/v1/governance/cases/review', 'governance-case-review', hidden('case', c.id) + (dir ? `<label>What the file shows <small class="gp-hint">A few sentences, at least 10 letters. The deciding officer reads this.</small><textarea name="findings" rows="3" required minlength="10" maxlength="2000" placeholder="For example: the temple is registered and active; no committee is in force."></textarea></label>` : area('findings', 'Findings', 'What the file shows')) +
+    select('recommendation', dir ? 'What you recommend' : 'Recommendation', outcomeLabels), dir ? 'Send my review' : 'Record review') : '';
+  const advise = d.can.advise ? form('/v1/governance/cases/advise', 'governance-case-advise', hidden('case', c.id) + select('vote', dir ? 'Your advice' : 'Advice', [['for', 'For'], ['against', 'Against'], ['abstain', 'Abstain']]) + input('note', 'Note (optional)', 'maxlength="500"'), 'Give advice') : '';
+  const candidates = d.candidates && 'voters' in d.candidates ? [...new Map([...(d.candidates.voters ?? []), ...(d.candidates.signers ?? [])].map(x => [x.personId, x])).values()] : [];
+  const memberOptions = candidates.map(x => { const p = dir?.byId.get(x.personId); return [x.personId, p ? [p.name, roleName(x.role), p.phone ? phoneShort(p.phone) : ''].filter(Boolean).join(' · ') : x.personId] as [string, string]; });
+  const committee = d.candidates && 'voters' in d.candidates && c.kind === 'committee-constitution'
+    ? (dir && memberOptions.length ? area('members', 'Choose the chairperson, members and trustees', 'One person and seat per row').replace('<textarea ', `<textarea data-options="${e(JSON.stringify(memberOptions))}" `)
+      : area('members', 'Members (one per line: person|chair, person|member, person|trustee)', 'Enter one person and seat per line')) + input('termMonths', dir ? 'Term of the committee (months)' : 'Term (months)', `inputmode="numeric" required${dir ? ' value="36"' : ''}`) : '';
+  const admins = d.candidates && 'administrators' in d.candidates ? d.candidates.administrators ?? [] : [];
+  const adminField = dir && c.kind !== 'administrator-appointment' ? '' : dir && admins.length ? personPicker('person', 'Administrator to appoint (for an appointment)', admins.map(x => { const p = dir.byId.get(x.personId); return [x.personId, p ? p.name + (p.phone ? ' · ' + phoneShort(p.phone) : '') : x.personId] as [string, string]; }), '', { required: false, empty: 'Nobody (not an appointment)' })
+    : input('person', 'Administrator (person id, for an appointment)', '');
+  const decide = d.can.decide ? form('/v1/governance/cases/decide', 'governance-case-decide', hidden('case', c.id) + k('dec') + select('outcome', dir ? 'Your decision' : 'Outcome', outcomeLabels) + area('orderText', dir ? 'Order text (what the order says)' : 'Order text', 'The order issued') +
+    area('directions', 'Directions (one per line: text | days | temple or ministry)', '', false) + input('departureReason', 'Reason for departing from the advice (if any)', 'maxlength="1000"') + committee + adminField, 'Issue the order') : '';
   const withdraw = d.can.withdraw ? form('/v1/governance/cases/withdraw', 'governance-case-withdraw', hidden('case', c.id) + input('reason', 'Reason', 'required minlength="5" maxlength="500"'), 'Withdraw the case', true) : '';
+  return { route, review, advise, decide, withdraw };
+}
+const phoneShort = (p: string) => p.replace(/^(\+91)?(\d{5})(\d{5})$/, '$2 $3');
+export function caseDrawer(d: CaseDetail, name: string, close: string, ui: Ui = {}) {
+  const c = d.case;
+  const f = caseForms(d, ui);
+  const route = f.route ? section('Route to a reviewer', f.route) : '';
+  const review = f.review ? section('Review', f.review) : '';
+  const advise = f.advise ? section('Parishat advice', f.advise) : '';
+  const decide = f.decide ? section('Decide', f.decide) : '';
+  const withdraw = f.withdraw;
   const dirs = d.directions.length ? table({ caption: 'Directions', head: ['Direction', 'Text', 'Due', 'Status'], rows: d.directions.map(x => [e(x.number), e(x.text), e(x.effectiveDue), status(x.status)]), empty: '' }) : '';
   const notes = d.notes && c.review ? kvs([['Review', e(c.review.findings)], ['Recommendation', e(c.review.recommendation)]]) : '';
-  return panel('drawer-title', c.number, name, close, `${kvs([['Subject', e(c.subject)], ['Kind', e(lbl(caseKindLabels, c.kind))], ['Status', status(c.status)], ['Summary', e(c.summary)], ...(c.decision ? [['Order', e(c.decision.orderNumber + ': ' + c.decision.orderText)] as [string, string]] : [])])}${notes}${dirs}${route}${review}${advise}${decide}${withdraw}${history(c.history)}`);
+  return panel('drawer-title', c.number, name, close, `${kvs([['Subject', e(c.subject)], ['Kind', e(lbl(caseKindLabels, c.kind))], ['Status', status(c.status)], ['Summary', e(c.summary)], ...(c.decision ? [['Order', e(c.decision.orderNumber + ': ' + c.decision.orderText)] as [string, string]] : [])])}${notes}${dirs}${route}${review}${advise}${decide}${withdraw}${history(c.history, ui)}`);
 }
 type OrderDetail = Awaited<ReturnType<HospitalityServices['governance']['courtOrder']>>;
 export function courtOrderDrawer(d: OrderDetail, name: string, close: string) {
@@ -138,9 +186,12 @@ export function courtOrderDrawer(d: OrderDetail, name: string, close: string) {
 }
 
 // ======================== Temple: staffing ========================
-export async function staffingTemplePage(h: HospitalityServices, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
+export async function staffingTemplePage(h: HospitalityServices, session: string, name: string, [b, c]: (string | undefined)[], ui: Ui = {}): Promise<Routed> {
   const { place: _place, ...v } = await h.staffing.overview(session);
-  const main = drawer({ id: 'page-title', title: 'Staff and budgets', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', ...staffBody(v) });
+  const gov = ui.role ? await h.governance.overview(session).catch(() => null) : null;
+  const sb = staffBody(v, ui);
+  const setup = gov ? withSetup(sb.body, setupInput(gov, v), ui) : { body: sb.body, done: true };
+  const main = drawer({ id: 'page-title', title: 'Staff and budgets', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', actions: sb.actions, body: setup.body });
   if (!b) return { main };
   const close = staffingUrl;
   if (b === 'org' && c === 'new') return { main, drawer: panel('drawer-title', 'Add a unit or position', name, close,
@@ -183,7 +234,7 @@ export async function staffingTemplePage(h: HospitalityServices, session: string
   return null;
 }
 type StaffView = Omit<Awaited<ReturnType<HospitalityServices['staffing']['overview']>>, 'place'>;
-function staffBody(v: StaffView) {
+function staffBody(v: StaffView, _ui: Ui = {}) {
   const org = table({ caption: 'Units and positions', head: ['Code', 'Name', 'Kind', 'Reports to', 'Holder'], attrs: 'data-staffing-org', rows: v.org.map(o => [link(`${staffingUrl}/org/${o.id}`, o.code, `data-org="${e(o.code)}"`), e(o.name), e(o.kind), e(v.org.find(x => x.id === o.reportsTo)?.name ?? '—'), e(o.holder?.personId ?? (o.kind === 'position' ? 'Vacant' : '—'))]), empty: 'No units or positions recorded.' });
   const dels = table({ caption: 'Delegations', head: ['Number', 'Delegate', 'Actions', 'Period', 'Status'], attrs: 'data-staffing-delegations', rows: v.delegations.map(d => [link(`${staffingUrl}/delegations/${d.id}`, d.number, `data-delegation="${e(d.number)}"`), e(d.delegate.personId), e(d.actions.join(', ')),
     `${e(d.from)} to ${e(d.to)}`, d.inForce ? chip('In force', 'ok') : d.expired ? chip('Expired', 'neutral') : status(d.status)]), empty: 'No delegations.' });
@@ -216,7 +267,7 @@ function shiftDrawer(s: StaffView['shifts'][number], v: StaffView, name: string)
 }
 
 // ======================== Ministry ========================
-export async function governanceMinistryPage(h: HospitalityServices, session: string, [b, c]: (string | undefined)[], onlyTemple?: string): Promise<Routed> {
+export async function governanceMinistryPage(h: HospitalityServices, session: string, [b, c]: (string | undefined)[], onlyTemple?: string, ui: Ui = {}): Promise<Routed> {
   const g = h.governance;
   const all = await g.ministryView(session);
   const v = onlyTemple ? { ...all, rows: all.rows.filter(r=>r.temple.id===onlyTemple) } : all;
@@ -225,10 +276,12 @@ export async function governanceMinistryPage(h: HospitalityServices, session: st
     r.module !== 'active' ? 'Inactive' : r.inspections.due ? 'Due' : 'Up to date',
     `${r.cases.open} open · ${r.cases.overdueReview + r.cases.overdueDecision} overdue`, `${r.orders.inForce} in force · ${r.orders.stayed} stayed`, `${r.directions.open} open · ${r.directions.overdue} overdue`, `${r.findings.open} open · ${r.findings.overdue} overdue`,
     r.body.committee ? e(r.body.committee.number) + (r.body.committee.ending ? ' ' + chip('term ending', 'warn') : '') : r.body.appointment ? e(r.body.appointment.number) : r.body.administratorRequired ? chip('Administrator required', 'danger') : '—']);
-  const main = drawer({ id: 'page-title', title: 'Governance oversight', subtitle: v.scope.stateScope + (v.scope.jurisdiction ? ' / ' + v.scope.jurisdiction : ''), close: '/ministry', body:
+  const classic = { id: 'page-title', title: 'Governance oversight', subtitle: v.scope.stateScope + (v.scope.jurisdiction ? ' / ' + v.scope.jurisdiction : ''), close: '/ministry', body:
     `<p>${v.officer ? button(`${ministryGovernanceUrl}/cases`, 'My case work', 'data-case-work', false) : ''}${v.can.draft ? button(`${ministryGovernanceUrl}/cases/new`, 'Draft a case', 'data-new-case') + button(`${ministryGovernanceUrl}/orders/new`, 'Record a court order', 'data-new-court-order') : ''}${v.can.inspect ? button(`${ministryGovernanceUrl}/inspections/new`, 'Record an inspection', 'data-new-inspection') : ''}</p>` +
     section('Temples in scope', table({ caption: 'Temples in scope', head: ['Temple', 'District', 'Module', 'Inspection', 'Cases', 'Court orders', 'Directions', 'Findings', 'Governing body'], attrs: 'data-ministry-governance-temples', rows, empty: 'No temples in scope.' }), { id: 'inspection-schedule' }) +
-    (v.pending.length ? `<p class="note">Rules GV-1 to GV-16 are decided through the pilot rules page; production use is refused until each has a departmental decision.</p>` : '') });
+    (v.pending.length ? `<p class="note">Rules GV-1 to GV-16 are decided through the pilot rules page; production use is refused until each has a departmental decision.</p>` : '') };
+  const cards = ui.dir && !onlyTemple ? await ministryCards(g, session, v, ui) : '';
+  const main = drawer(cards ? { ...classic, body: cards + `<details class="path-more gov-more"><summary>More details: every temple in scope, with counts</summary><div class="path-more-body">${classic.body}</div></details>` } : classic);
   if (!b) return { main };
   const templeField = onlyTemple
     ? hidden('temple', onlyTemple) + '<p>Temple · ' + e(v.rows[0].temple.name) + '</p>'
@@ -237,7 +290,7 @@ export async function governanceMinistryPage(h: HospitalityServices, session: st
   if (b === 'cases' && c === 'new') return { main, drawer: panel('drawer-title', 'Draft a case', 'Government case file', ministryGovernanceUrl, form('/v1/governance/cases', 'governance-case-new', k('case') + templeField + select('kind', 'Kind', caseKindLabels) +
     input('subject', 'Subject', 'required minlength="5" maxlength="160"') + area('summary', 'Summary', 'What the case is about'), 'Draft case')) };
   if (b === 'cases' && !c) { const w = await g.caseWork(session); return { main, drawer: caseWorkDrawer(w) }; }
-  if (b === 'cases' && c) { const d = await optional(() => g.caseDetail(session, c)); return d ? { main, drawer: caseDrawer(d, d.case.templeName, ministryGovernanceUrl + '/cases') } : null; }
+  if (b === 'cases' && c) { const d = await optional(() => g.caseDetail(session, c)); return d ? { main, drawer: caseDrawer(d, d.case.templeName, ministryGovernanceUrl + '/cases', { ...ui, dir: directory(ui.dir?.people ?? {}, await (ui.templePeople?.(d.case.institution) ?? Promise.resolve({}))) }) } : null; }
   if (b === 'orders' && c === 'new') return { main, drawer: panel('drawer-title', 'Record a court order', 'Court orders', ministryGovernanceUrl, form('/v1/governance/court-orders', 'governance-order-new', k('co') + templeField +
     input('court', 'Court', 'required maxlength="120"') + input('courtCaseNumber', 'Court case number', 'required') + select('kind', 'Kind', courtKindLabels) + input('orderDate', 'Order date (YYYY-MM-DD)', 'required pattern="\\d{4}-\\d{2}-\\d{2}"') + input('parties', 'Parties', 'required') +
     area('summary', 'Summary of the order', 'What the court ordered') + area('directions', 'Directions (one per line: text | days | temple or ministry)', '', false), 'Record order')) };
@@ -250,6 +303,76 @@ export async function governanceMinistryPage(h: HospitalityServices, session: st
   return null;
 }
 type CaseWork = Awaited<ReturnType<HospitalityServices['governance']['caseWork']>>;
+type MinistryView = Awaited<ReturnType<HospitalityServices['governance']['ministryView']>>;
+// The officer's work as cards, one per case that needs them, each with its one action inline and the people named (Phase 1).
+async function ministryCards(g: HospitalityServices['governance'], session: string, v: MinistryView, ui: Ui) {
+  const w = v.officer || v.can.draft ? await g.caseWork(session).catch(() => null) : null;
+  const dir = ui.dir;
+  const eoOf = async (institution: string) => directory(await (ui.templePeople?.(institution) ?? Promise.resolve({} as People)));
+  const kindText = (kind: string) => lbl(caseKindLabels, kind);
+  const cards: string[] = [];
+  const steps: [keyof Pick<CaseWork, 'toRoute' | 'toReview' | 'toAdvise' | 'toDecide'>, string, 'route' | 'review' | 'advise' | 'decide', string][] = [
+    ['toRoute', 'Needs you to send it to a reviewer', 'route', 'The reviewer checks the file and recommends. You will see the case again only if it comes back.'],
+    ['toReview', 'Needs your review', 'review', 'Your recommendation goes to the deciding officer (and to the parishat first, for cases that need their advice).'],
+    ['toAdvise', 'Needs your advice', 'advise', 'When enough parishat members have advised, the case goes to the deciding officer.'],
+    ['toDecide', 'Needs your decision', 'decide', 'The order is issued at once. For a committee, the people you name can start their committee work the same day.'],
+  ];
+  for (const [list, eyebrow, action, after] of steps) {
+    for (const x of (w?.[list] ?? []).slice(0, 6)) {
+      const d = await g.caseDetail(session, x.id).catch(() => null);
+      if (!d) continue;
+      const local = await eoOf(x.institution);
+      const f = caseForms(d, { ...ui, dir: directory(dir?.people ?? {}, local.people) });
+      if (!f[action]) continue;
+      const asked = peopleCards(local, [{ role: 'executive-officer', heading: 'Temple’s Executive Officer' }]);
+      const drafted = d.case.history?.find(h => h.action === 'drafted')?.by;
+      const by = drafted ? peopleCards(dir, [{ id: drafted, role: 'department-secretariat', heading: 'Drafted by' }]) : '';
+      cards.push(taskCard({ kind: 'case-' + action, eyebrow, title: x.subject, tone: 'now',
+        text: `${e(x.templeName)} · case ${e(x.number)} · ${e(kindText(x.kind))}${x.dueOn ? ' · due ' + e(x.dueOn) : ''}`,
+        people: `<div class="person-grid gov-pair">${asked.replace(/^<div class="person-grid">|<\/div>$/g, '')}${by.replace(/^<div class="person-grid">|<\/div>$/g, '')}</div>`,
+        action: f[action], after: e(after), help: needHelp(['department-secretariat'], dir?.people ?? {}, 'case'),
+        more: `<p><a data-opens-drawer href="${ministryGovernanceUrl}/cases/${e(x.id)}">Open the full case file and its history</a></p>` }));
+    }
+  }
+  // The secretariat: temples with the module open but no committee, no administrator and no case to set one up. Drafting the case is
+  // the same form as "Draft a case", with the kind, subject and summary filled in (all editable).
+  if (v.can.draft && w) {
+    const open = new Set(w.inProgress.filter(x => x.kind === 'committee-constitution' || x.kind === 'administrator-appointment').map(x => x.institution));
+    for (const r of v.rows.filter(r => r.module === 'active' && !r.body.committee && !r.body.appointment && !open.has(r.temple.id)).slice(0, 6)) {
+      const local = await eoOf(r.temple.id);
+      const subject = 'Constitute the managing committee of ' + r.temple.name;
+      const fields = hidden('temple', r.temple.id) + select('kind', 'Kind of case', caseKindLabels, 'committee-constitution') +
+        `<label>Subject <input name="subject" required minlength="5" maxlength="160" value="${e(subject)}" autocomplete="off"></label>` +
+        `<label>Summary <textarea name="summary" rows="3" required>${e(r.temple.name + ' has opened Staff and governance and has no managing committee or administrator. Constitute the committee.')}</textarea></label>`;
+      cards.push(taskCard({ kind: 'case-draft', eyebrow: 'Temple has no committee', title: r.temple.name + ' needs a managing committee', tone: 'now',
+        text: 'Staff and governance is open at this temple, but nobody can propose or vote on a resolution until a committee or an administrator is in force.',
+        people: peopleCards(local, [{ role: 'executive-officer', heading: 'Executive Officer' }]),
+        action: form('/v1/governance/cases', 'governance-case-new', k('case') + fields, 'Draft the case'),
+        after: 'The case opens as a draft on your desk. Then send it to a reviewer: ' + (dir?.people['jurisdiction-reviewer']?.map(p => e(p.name)).join(', ') || 'a jurisdiction reviewer') + '.' }));
+    }
+  }
+  // Cases on your docket that wait on someone else: who has each one now, with their phone, and what holds it up.
+  const acted = new Set(steps.flatMap(([list]) => (w?.[list] ?? []).map(x => x.id)));
+  const waiting: string[] = [];
+  for (const x of (w?.inProgress ?? []).filter(x => !acted.has(x.id)).slice(0, 6)) {
+    const roles = caseHolders(x.status);
+    const reviewer = x.status === 'routed' && x.reviewer ? [{ id: x.reviewer, role: 'jurisdiction-reviewer', heading: 'With' }] : roles.map(role => ({ role, heading: 'With' }));
+    let held = '';
+    if (x.status === 'advice') {
+      const d = await g.caseDetail(session, x.id).catch(() => null);
+      const given = d?.case.advice?.votes.length ?? 0, quorum = d?.settings.adviceQuorum ?? 0;
+      const members = new Set([...(dir?.people['state-parishat-member'] ?? []), ...(dir?.people['district-parishat-member'] ?? [])].map(p => p.login)).size;
+      held = `${given} of ${quorum} parishat members have advised.` + (members < quorum ? ` Only ${members} people hold a parishat role here, so the case cannot reach ${quorum}: ask the Ministry office to add a parishat member for this case.` : '');
+    }
+    waiting.push(taskCard({ kind: 'case-waiting', eyebrow: 'Waiting on ' + (roles.map(roleName).join(' or ') || 'others'), title: x.subject, tone: 'wait',
+      text: `${e(x.templeName)} · case ${e(x.number)} · ${e(statusText(x.status))}${x.dueOn ? ' · due ' + e(x.dueOn) : ''}${held ? '<br><strong data-advice-shortfall>' + e(held) + '</strong>' : ''}`,
+      people: peopleCards(dir, reviewer), help: needHelp(roles, dir?.people ?? {}, 'case'),
+      more: `<p><a data-opens-drawer href="${ministryGovernanceUrl}/cases/${e(x.id)}">Open the full case file and its history</a></p>` }));
+  }
+  const lead = cards.length ? 'Each card is one case or temple that needs you now, with the person to call.' : 'Nothing needs you right now.';
+  if (waiting.length) return cardList('Your work today', lead, cards, 'Nothing needs you right now.') + cardList('Waiting on others', 'Cases you are part of that someone else holds now.', waiting);
+  return cardList('Your work today', lead, cards, 'Nothing needs you right now. Cases you are part of are under More details.');
+}
 function caseWorkDrawer(w: CaseWork) {
   const list = (id: string, title: string, rows: CaseWork['toRoute']) => section(title, table({ caption: title, head: ['Case', 'Temple', 'Subject', 'Due'], attrs: `data-casework="${e(title)}"`, rows: rows.map(x => [link(`${ministryGovernanceUrl}/cases/${x.id}`, x.number, `data-case="${e(x.number)}" data-case-status="${e(x.number)}:${x.status}"`), e(x.templeName), e(x.subject), e(x.dueOn ?? '—')]), empty: 'None.' }), { id });
   return panel('drawer-title', 'My case work', `Docket ${w.docket ?? 'none'}`, ministryGovernanceUrl, list('route', 'To route', w.toRoute) + list('review', 'To review', w.toReview) + list('advise', 'To advise', w.toAdvise) + list('decide', 'To decide', w.toDecide) + list('progress', 'In progress', w.inProgress) +

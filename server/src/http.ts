@@ -93,7 +93,8 @@ import { topics, guideExtras } from '../assets/staff/guides.js';
 
 import { describeRoles, reviewStages, type MenuRoles } from './guide-roles.ts';
 import { staffingPermissions } from './staffing.ts';
-import { governanceMinistryPage, governanceTemplePage, staffingTemplePage } from './governance-pages.ts';
+import { directory as governanceDirectory, governanceMinistryPage, governanceTemplePage, staffingTemplePage } from './governance-pages.ts';
+import type { Ui as GovernanceUi } from './governance-pages.ts';
 import { festivalPolicy } from './festival-policy.ts';
 import { institutionalMinistryPage, institutionalTemplePage, ministryInstitutionsUrl } from './institutional-pages.ts';
 import { institutionalPublicPage } from './institutional-public.ts';
@@ -587,6 +588,19 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     return temples.filter(t => t.ticketing.state === 'requested' && !pending.some(c => c.templeId === t.id && c.kind !== 'onboard'))
       .map(t => ({ templeId: t.id, name: t.name, href: entryUrl(t.id), state: 'Asked to open', kinds: t.ticketing.kinds,
         since: new Date(t.updatedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) }));
+  }
+  // Staff and governance (src/governance-path.ts): the people a screen names, by role, with their work mobile. Read-only roster lookups;
+  // a failed lookup leaves the screens as they were (ids and text boxes).
+  const ministryGovRoles = ['department-secretariat', 'jurisdiction-reviewer', 'state-parishat-member', 'district-parishat-member', 'hrice-commissioner',
+    'deputy-commissioner', 'assistant-commissioner', 'sanctioner', 'inspector', 'ministry-auditor'];
+  const templeRoleList = () => allRoles().filter(r => assignmentWorkspace(r) === 'temple');
+  async function governanceUi(session: string, active: { role: string; permissions: string[]; institution: string }, temple?: { id: string; stateScope: string; jurisdiction: string } | null): Promise<GovernanceUi> {
+    const [ministry, local] = await Promise.all([
+      access.roleHolders(session, temple?.stateScope ?? active.institution, ministryGovRoles, temple?.jurisdiction).catch(() => ({})),
+      temple ? access.roleHolders(session, temple.id, templeRoleList()).catch(() => ({})) : Promise.resolve({}),
+    ]);
+    return { dir: governanceDirectory(local, ministry), role: active.role, permissions: active.permissions,
+      templePeople: temple ? undefined : (institution: string) => access.roleHolders(session, institution, templeRoleList()).catch(() => ({})) };
   }
   async function readinessFor(session: string, institution: string, modules: string[], includeContact = true) {
     const out = new Map<string, Readiness>();
@@ -1393,12 +1407,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'governance' && caps.governance && !d) {
-          const routed = await governanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), orderContact);
+          const routed = await governanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), orderContact, await governanceUi(session, active, t.templeScope));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'staffing' && caps.staffing && !d) {
-          const routed = await staffingTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          const routed = await staffingTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), await governanceUi(session, active, t.templeScope));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
@@ -1848,7 +1862,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'governance' && !d) {
           if (!hospitality || !caps.governance) return notFound();
-          const routed = await governanceMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          const routed = await governanceMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), undefined, await governanceUi(session, active));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
