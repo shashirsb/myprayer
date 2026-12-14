@@ -80,7 +80,23 @@ function renderDesk(hero, data) {
     a.href = href;
     return a;
   }
-  if (step.waiting) {
+  // Who has the step now: name, role and a phone to tap (from the server's path, src/eticket-path.ts).
+  if (step.person) {
+    const who = element('div','','cw-person');
+    who.append(element('b', step.waiting ? 'Who has this now' : 'Who acts next'), element('span', step.person.name + ' · ' + step.person.role));
+    if (step.person.phone) {
+      const tel = link(step.person.phoneText || step.person.phone, 'tel:' + (step.person.phone.startsWith('+') ? step.person.phone : '+91' + step.person.phone.replace(/\D/g,'')));
+      who.append(tel);
+    }
+    desk.append(who);
+    if (step.total) desk.append(element('p','Step ' + (step.done + 1 > step.total ? step.total : step.done + 1) + ' of ' + step.total + ' · ' + step.done + ' done','cw-progress'));
+  }
+  if (step.waiting && step.person) {
+    const help = element('details','','cw-help');
+    help.append(element('summary','Need help?'),
+      element('p','Call ' + step.person.name + (step.person.phone ? ' (' + (step.person.phoneText || step.person.phone) + ')' : '') + ' if nothing has changed after a working day. Say which temple you are calling about and which step you are on.'));
+    desk.append(help, link('Check again',location.pathname,'cw-check'), link(step.action,step.href,'cw-check'));
+  } else if (step.waiting) {
     // Blocked: name who acts next and give a message to send them, as the cashier desk does.
     const who = data.names?.[step.owner] ?? ('your ' + (step.owner ?? '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '));
     const help = element('details','','cw-help');

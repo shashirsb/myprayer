@@ -2298,3 +2298,54 @@ body.app:has([data-role-desk][data-focused]):has(#main > .role-desk){background:
 #main .role-desk .cw-help+.cw-check+.cw-check{margin-top:4px;color:#595c54}
 /* Ministry desks: the temple chooser stays one tap away ("Choose a temple") instead of above the desk. */
 #main:has(> [data-task-layout][data-focused]):has(> .role-desk) .ministry-scope:not(:target){display:none}
+
+/* Open e-ticketing path (src/eticket-path.ts): one stop open at a time, people named with a phone to tap. */
+body.app .eticket-path{max-width:760px;margin:0 auto}
+body.app .eticket-path .path-lead{font-size:17px;color:#3b3f38;margin:0 0 18px}
+body.app .eticket-path .path-lead strong{color:#20211f}
+body.app .path-stops{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+body.app .path-stops>li{display:grid;grid-template-columns:36px 1fr;gap:14px;align-items:start;padding:12px 16px;border:1px solid var(--line,#dfe3dc);border-radius:12px;background:#fff}
+body.app .path-stops>li>div{min-width:0}
+body.app .path-stops>li b{display:block;font-weight:550;color:#20211f}
+body.app .path-stops>li small{display:block;color:#5a6660;font-size:13px}
+body.app .path-stops>li[data-stop$=":done"] b{color:#4c5a53}
+body.app .path-stops>li[data-stop$=":later"]{background:#fafbf9}
+body.app .path-stops>li[data-stop$=":later"] b{color:#6b746f}
+body.app .path-stops>li.path-now{background:#fffdf7;border-color:#e4c98a;box-shadow:0 1px 0 #f1e5c8;padding:18px 20px 16px}
+body.app .path-mark{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#eef1ec;color:#4c5a53;font-weight:600;margin-top:2px}
+body.app .path-mark[data-mark=done]{background:#e5f4ec;color:#1f6b4a}
+body.app .path-mark[data-mark=now]{background:#ae701c;color:#fff}
+body.app .path-mark[data-mark=waiting]{background:#fff3dc;color:#8a5a12}
+body.app .path-now h3{font:normal 24px/1.2 Georgia,serif;letter-spacing:-.02em;margin:0 0 6px}
+body.app .path-now>div>p{margin:0 0 12px;color:#3b3f38}
+body.app .path-who{margin:0 0 12px}
+body.app .path-who b{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#6b746f;margin-bottom:4px}
+body.app .path-who ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+body.app .path-person{display:inline-flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}
+body.app .path-phone,body.app .cw-person a{font-variant-numeric:tabular-nums;font-weight:550;text-decoration:underline;text-underline-offset:2px}
+body.app .path-now form{margin:12px 0 0;display:grid;gap:10px}
+body.app .path-now form fieldset{display:flex;gap:16px;flex-wrap:wrap;border:0;padding:0;margin:0}
+body.app .path-now form legend{font-weight:550;margin-bottom:4px}
+body.app .path-now form textarea{min-height:64px}
+body.app .path-now form button[type=submit]{justify-self:start;min-height:var(--control,40px);padding:0 18px}
+body.app .path-now .button.path-action{display:inline-block;margin:4px 0 8px}
+body.app .path-wait{font-size:14px;color:#5a6660;margin:8px 0 0}
+body.app .path-help,body.app .path-more{margin-top:12px}
+body.app .path-help summary,body.app .path-more summary{cursor:pointer;font-weight:550;color:#2f5f4a}
+body.app .path-help p{margin:8px 0 0;font-size:14px;color:#3b3f38}
+body.app .eticket-path>.path-more{margin-top:22px;padding-top:14px;border-top:1px solid var(--line,#dfe3dc)}
+body.app .path-more[open]>summary{margin-bottom:12px}
+body.app .ministry-card{margin-bottom:20px;padding:18px 20px;border:1px solid #e4c98a;border-radius:12px;background:#fffdf7}
+body.app .ministry-card h2{font:normal 24px/1.2 Georgia,serif;letter-spacing:-.02em;margin:0 0 8px}
+body.app .ministry-card p{margin:0 0 10px;color:#3b3f38}
+body.app .ministry-card form{margin:12px 0;display:grid;gap:10px}
+body.app .ministry-card form fieldset{display:flex;gap:16px;flex-wrap:wrap;border:0;padding:0;margin:0}
+body.app .ministry-card form textarea{min-height:56px}
+body.app .ministry-card form button[type=submit]{justify-self:start;min-height:var(--control,40px);padding:0 18px}
+body.app .ministry-card form[data-form=reject] button[type=submit]{background:#fff;color:#8a2f1f;border:1px solid #d9a99c}
+.cw-desk .cw-person{display:grid;justify-items:center;gap:2px;margin:-8px auto 16px;font-size:15px}
+.cw-desk .cw-person b{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#6b746f;font-weight:600}
+.cw-desk .cw-progress{font-size:13px;color:#6b746f;margin-top:-10px}
+@media (max-width:600px){body.app .path-stops>li{grid-template-columns:28px 1fr;gap:10px;padding:10px 12px}body.app .path-mark{width:26px;height:26px;font-size:13px}}
+/* The path names the next reviewer itself; the generic "next review" hint under these forms would repeat it without the name. */
+body.app :is(.path-now,.ministry-card) form .approval-next{display:none}

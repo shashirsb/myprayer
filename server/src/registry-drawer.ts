@@ -4,6 +4,8 @@ import { drawer, escapeHtml } from './drawer.ts';
 import { serviceKinds } from './registry.ts';
 import type { ModuleState, RegistryChange, TempleRecord, TicketingSettings } from './registry.ts';
 import { chip, table } from './layout.ts';
+import { ministryTicketingCard, pathCard, REQUEST_REASON, SUBMIT_REASON, ticketingStops } from './eticket-path.ts';
+import type { People } from './eticket-path.ts';
 
 export const registryUrl = '/ministry/registry';
 export const entryUrl = (id: string) => registryUrl + '/temples/' + encodeURIComponent(id);
@@ -15,9 +17,9 @@ const form = (endpoint: string, fields: string, label: string, name = '') =>
   `<form data-drawer-form${name ? ` data-form="${name}"` : ''} action="/v1/registry/${endpoint}" method="post">${fields}<button type="submit">${label}</button><p role="alert" data-form-error></p></form>`;
 const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
 export const stateLabel: Record<string, string> = {
-  not_requested: 'Not requested', requested: 'Requested', configuring: 'Configuring (staff drafts only)', awaiting_approval: 'Awaiting Ministry approval',
-  active: 'Active', suspended: 'Suspended', retired: 'Retired', none: 'Not registered',
-  disabled: 'Not requested', setup: 'Configuring (staff drafts only)', live: 'Active',
+  not_requested: 'Not requested', requested: 'Asked to open', configuring: 'Setup open (not selling yet)', awaiting_approval: 'Waiting for switch-on',
+  active: 'On', suspended: 'Suspended', retired: 'Retired', none: 'Not registered',
+  disabled: 'Not requested', setup: 'Setup open (not selling yet)', live: 'On',
 };
 export const describeSettings = (settings: TicketingSettings) =>
   `${stateLabel[settings.state] ?? settings.state}${settings.kinds.length ? ' · ' + settings.kinds.join(', ') : ''}`;
@@ -96,8 +98,10 @@ function officerHandoff(temple: TempleRecord) {
 export function ministryRegistryDrawer(options: {
   permissions: string[]; view: string | null; temples: TempleRecord[]; pending: RegistryChange[]; jurisdictions: string[]; scopeLabel: string;
   temple?: { temple: TempleRecord; changes: RegistryChange[] }; change?: RegistryChange;
+  // The people on the path (src/eticket-path.ts) and the viewer, for the request card on a temple's page.
+  people?: People; personId?: string;
 }) {
-  const { permissions, view, temples, pending, jurisdictions, scopeLabel, temple, change } = options;
+  const { permissions, view, temples, pending, jurisdictions, scopeLabel, temple, change, people, personId } = options;
   const propose = permissions.includes('registry.propose');
   const decide = permissions.includes('registry.approve');
   const close = registryUrl;
@@ -140,8 +144,16 @@ export function ministryRegistryDrawer(options: {
           '<label>Last day of appointment (IST) <input name="until" type="date" required></label>' + reasonField, 'Submit administrator nomination');
     }
     const history = temple.changes.length ? temple.changes.map(item => changeSection(item, { decide, withdraw: propose && item.kind !== 'activation' })).join('') : '<p>No registry changes yet.</p>';
+    // The e-ticketing request leads the page as one card with the one action the viewer takes. Everything that stood on the page before
+    // (facts, profile, the general module-change form and the full change history, with their approve, reject and withdraw forms) is kept
+    // under "More details". The first-officer appointment stays in view: it is the first thing a new temple needs.
+    const card = people ? ministryTicketingCard(temple.temple, temple.changes, people, { propose, decide, personId: personId ?? '' }) : '';
+    const details = facts(temple.temple) + profileFacts(temple.temple) + officerHandoff(temple.temple) + proposal + '<h3>Change history</h3>' + history;
+    const body = card ? card + appointment + `<details class="path-more"><summary>More details: registry record, other changes and history</summary>${details}</details>`
+      : facts(temple.temple) + profileFacts(temple.temple) + appointment + officerHandoff(temple.temple) + proposal + '<h3>Change history</h3>' + history;
     return drawer({ id: 'registry-title', title: temple.temple.name, subtitle: `${templeIdentifier({ registryCode: temple.temple.registryCode, ...itmsIdentity(temple.temple) })} · ${temple.temple.jurisdiction}`, close, back: registryUrl, backLabel: 'Temple registry',
-      body: facts(temple.temple) + profileFacts(temple.temple) + appointment + officerHandoff(temple.temple) + proposal + '<h3>Change history</h3>' + history });
+      status: card ? `<span class="chip chip-${temple.temple.ticketing.state === 'active' ? 'ok' : 'neutral'}">E-ticketing: ${escapeHtml(stateLabel[temple.temple.ticketing.state] ?? temple.temple.ticketing.state)}</span>` : undefined,
+      body });
   }
   if (view === 'onboard') {
     if (!propose) return null;
@@ -172,22 +184,29 @@ export function ministryRegistryDrawer(options: {
     body: '<section class="section"><div class="section-head"><h2>Temples</h2></div>' + list + '</section>' + waiting });
 }
 
-// Temple-side drawer: own temple only. The Executive Officer's module selector requests, saves and submits; only an independent Ministry
-// approval makes the module active.
-export function templeSettingsDrawer(temple: TempleRecord, changes: RegistryChange[], permissions: string[]) {
+// Temple-side page: own temple only. The Executive Officer's "Open e-ticketing" path: the same request, setup and submit forms as before
+// (same endpoints, same fields), one stop at a time, with the people who act next. Only an independent Ministry approval makes the module active.
+// `people`: role holders for the stops (src/eticket-path.ts); `staff`: role counts for the last stop; `viewer`: the viewer's role and EO authority.
+export function templeSettingsDrawer(temple: TempleRecord, changes: RegistryChange[], permissions: string[],
+  options: { people?: People; staff?: Record<string, number> | null; viewer?: { role: string; eoFinal?: boolean } } = {}) {
   const selector = permissions.includes('registry.module.request');
   const { state, kinds } = temple.ticketing;
-  let controls = '';
-  if (selector) {
-    if (state === 'not_requested' || state === 'retired') {
-      controls = '<h3>Request e-ticketing</h3>' + form('module/request', `<fieldset><legend>Service types</legend>${kindBoxes(kinds.length ? kinds : serviceKinds)}</fieldset>` + reasonField, 'Request module', 'request');
-    } else if (state === 'requested' || state === 'configuring') {
-      controls = '<h3>Module setup</h3>' + form('module/setup', `<fieldset><legend>Service types</legend>${kindBoxes(kinds)}</fieldset>` + reasonField, 'Save setup', 'setup') +
-        (state === 'configuring' ? '<h3>Submit for Ministry approval</h3><p class="note">The module stays inactive until an independent Ministry approver approves it.</p>' +
-          form('module/submit', reasonField, 'Submit for approval', 'submit') : '');
-    }
-  }
+  const viewer = options.viewer ?? { role: selector ? 'executive-officer' : 'staff' };
+  const people = options.people ?? {};
+  const stops = ticketingStops(temple, changes, viewer, options.staff);
+  const prefilled = (value: string) => `<label>Reason for the Ministry (you can change it) <textarea name="reason" maxlength="250" required>${escapeHtml(value)}</textarea></label>`;
+  const forms = selector ? {
+    request: form('module/request', `<fieldset><legend>Services to sell</legend>${kindBoxes(kinds.length ? kinds : serviceKinds)}</fieldset>` + prefilled(REQUEST_REASON), 'Send the request to the Ministry', 'request'),
+    submit: form('module/submit', prefilled(SUBMIT_REASON), 'Ask the Ministry to switch on', 'submit'),
+  } : {};
+  // Kept from the old page: the setup form (service types) while the request is open, and the change history with its withdraw form.
+  const setup = selector && (state === 'requested' || state === 'configuring')
+    ? '<h3>Change the services</h3><p class="note">Tick the services the temple will sell. The Ministry sees the change on the request.</p>' +
+      form('module/setup', `<fieldset><legend>Services to sell</legend>${kindBoxes(kinds)}</fieldset>` + reasonField, 'Save services', 'setup') : '';
   const history = changes.slice(0, 8).map(c => changeSection(c, { withdraw: selector && c.kind === 'activation' })).join('');
-  return drawer({ id: 'registry-title', title: 'Temple registry and modules', subtitle: temple.name, close: '/temple', back: catalogueUrl, backLabel: 'Setup and catalogue',
-    body: (itmsIdentity(temple).temple_id ? '<p>Temple ID <strong>' + escapeHtml(temple.temple_id!) + '</strong></p>' : '') + facts(temple) + controls + '<h3>Recent changes</h3>' + (history || '<p>No registry changes yet.</p>') });
+  const more = (itmsIdentity(temple).temple_id ? '<p>Temple ID <strong>' + escapeHtml(temple.temple_id!) + '</strong></p>' : '') + facts(temple) + setup +
+    '<h3>Recent changes</h3>' + (history || '<p>No registry changes yet.</p>');
+  const status = `<span class="chip chip-${state === 'active' ? 'ok' : state === 'not_requested' ? 'neutral' : 'warn'}">${escapeHtml(stateLabel[state] ?? state)}</span>`;
+  return drawer({ id: 'registry-title', title: 'Open e-ticketing', subtitle: temple.name, status, close: '/temple', back: catalogueUrl, backLabel: 'Setup and catalogue',
+    body: pathCard(stops, people, { forms, more, moreLabel: 'More details: registry record, services and recent changes' }) });
 }

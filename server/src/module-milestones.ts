@@ -156,6 +156,12 @@ function rows(r: Readiness, viewerRole: string, setupHref: string) {
 
 // The page a module shows until it is open (and, read only, from the "Milestones" link once it is open).
 export function milestonesPanel(r: Readiness, templeName: string, viewerRole: string, setupHref: string): Panel {
+  const body = milestonesBody(r, viewerRole, setupHref);
+  const status = r.open ? '<span class="chip chip-ok">Module open</span>' : `<span class="chip chip-warn">Not open yet</span>`;
+  return drawer({ id: 'page-title', title: r.label, subtitle: `${templeName} · module milestones`, status, close: '/temple', back: '/temple', backLabel: 'Overview', body });
+}
+// The milestone list on its own, so a module's guided path can keep it under "More details".
+export function milestonesBody(r: Readiness, viewerRole: string, setupHref: string) {
   const met = metCount(r), total = r.milestones.length;
   const next = nextMilestone(r);
   const href = next?.href === '' ? (r.open ? setupHref.replace(/\?setup=1$/, '') : setupHref) : next?.href;
@@ -171,8 +177,7 @@ export function milestonesPanel(r: Readiness, templeName: string, viewerRole: st
     `<p class="note">${r.open ? 'The module is open. Setup or staff steps still open are listed below.' : 'You can start work once the required steps are complete.'} Each step is a check the system already makes; development or demo values never count as a department decision.</p>` +
     `<div class="milestones-wrap"><table class="milestones-table"><caption class="sr-only">Milestones</caption><thead><tr><th scope="col">Milestone</th><th scope="col">Who acts</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Next</span></th></tr></thead>` +
     `<tbody>${rows(r, viewerRole, setupHref)}</tbody></table></div></section>`;
-  const status = r.open ? '<span class="chip chip-ok">Module open</span>' : `<span class="chip chip-warn">Not open yet</span>`;
-  return drawer({ id: 'page-title', title: r.label, subtitle: `${templeName} · module milestones`, status, close: '/temple', back: '/temple', backLabel: 'Overview', body });
+  return body;
 }
 
 // One line at the top of an open module's page; in setup mode, the reminder that the module is not open yet.

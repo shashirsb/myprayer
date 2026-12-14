@@ -1053,8 +1053,11 @@ function leaderPlan(desk, data, allowed, fixed) {
   let step, used;
   const decision = approvals.find(a => inScope(a.href));
   const urgent = items.find(i => i.row.priority === 'urgent');
-  if (decision) step = {status:'Needs your decision', title:decision.label, detail:'Check the request and its details before you decide.', href:decision.href, action:'Review request'};
+  // A decision carries its own plain words when the server gives them (status, action, detail); otherwise the generic ones.
+  if (decision) step = {status:decision.status ?? 'Needs your decision', title:decision.label, detail:decision.detail ?? 'Check the request and its details before you decide.', href:decision.href, action:decision.action ?? 'Review request'};
   else if (urgent) { used = urgent; step = {status:desk.watch ? 'To follow up' : 'Do this first', title:urgent.label, detail:urgent.detail + ' · ' + urgent.note, href:urgent.href, action:desk.watch ? 'View' : urgent.row.action ?? 'Open'}; }
+  // The "Open e-ticketing" path (data.path, from the server) replaces the module's generic "not open yet" entry: one stop, one person.
+  else if (data.path) { used = starts.find(s => s.setup.label === data.path.module); step = {...data.path, help:data.path.title + '. ' + data.path.detail}; }
   else if (starts.length) { used = starts[0]; step = {status:'Needs you to start', title:starts[0].setup.label + ' is not open yet', detail:starts[0].setup.next, href:starts[0].href, action:'Open setup steps'}; }
   else if (items.length) { used = items[0]; step = {status:'Work waiting', title:items[0].label, detail:items[0].detail + ' · ' + items[0].note, href:items[0].href, action:items[0].row.action ?? 'Open'}; }
   else { const [title, detail, action] = desk.ready; step = {status:greeting, ready:true, title, detail, href:desk.readyHref ?? '/temple?desk=services', action}; }

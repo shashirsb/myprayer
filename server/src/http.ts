@@ -13,13 +13,15 @@ import { procurementPermissions } from './procurement.ts';
 import { accessPanel, areaPanel, cardModules, groupsOf, permissionPanel, staffImage, templeNav, templeOverview, templeShell, title as roleTitle } from './temple.ts';
 import { activityByModule, orderThreads, roleHome, threadModule, threadsFromNav, withReadiness } from './role-view.ts';
 import type { Step } from './role-view.ts';
-import { fundsReadiness, milestonesPanel, moduleForPath, moduleHome, readinessLine, ticketingReadiness } from './module-milestones.ts';
+import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, ticketingReadiness } from './module-milestones.ts';
+import { pathCard, pathStep, ticketingStops } from './eticket-path.ts';
+import type { People } from './eticket-path.ts';
 import type { Readiness } from './module-milestones.ts';
 import type { TempleCaps } from './temple.ts';
 import type { Panel } from './drawer.ts';
 import { firstHiresPage, firstHiresUrl } from './first-hires.ts';
 import { verificationPage } from './workflow-verification.ts';
-import { drawer as panel, escapeHtml } from './drawer.ts';
+import { drawer as panel, drawer as buildPanel, escapeHtml } from './drawer.ts';
 import { catalogueUrl, itemUrl, ticketingDrawer } from './ticketing-drawer.ts';
 import { cashierWork, counterPage, counterUrl } from './counter-view.ts';
 import { tillsPage } from './till-view.ts';
@@ -435,7 +437,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   async function activity(personId: string, institution: string | null, auditHref?: string) {
     return evidence ? activityByModule(await evidence.all(), personId, institution, new Date(), 14, auditHref) : new Map<string, Step[]>();
   }
-  async function sendWork(res: ServerResponse, session: string, assignment: string, board: ReturnType<typeof workload>, approvalsOnly = false) {
+  async function sendWork(res: ServerResponse, session: string, assignment: string, board: ReturnType<typeof workload>, approvalsOnly = false, extra: Record<string, unknown> = {}) {
     if (evidence && !approvalsOnly) board.read('/audit', async add => {
       const v = await auditRead(access, evidence, session, 'audit.read');
       add(v.visible.length, 'Visible audit events', 'info', 'View evidence');
@@ -448,7 +450,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const names = await access.roleNames(session, assignment, [result.role, ...result.reviews.map(r => r.owner), ...result.setup.flatMap(s => s.owners),
       ...(result.opening ? [result.opening.role] : [])]);
     if ((await access.profile(session)).active?.id !== assignment) return respond(res, 409, { error: 'assignment_changed' });
-    return respond(res, 200, { ...result, names });
+    return respond(res, 200, { ...result, names, ...extra });
   }
   async function templeQueues(session: string, t: Awaited<ReturnType<typeof templeFor>>) {
     const { active, caps } = t;
@@ -538,6 +540,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   }
   // Module readiness milestones for the active temple assignment (src/module-milestones.ts). A failure here never breaks a page: the page then
   // shows as before, and every service still refuses transactions while its module is not active.
+  // The people on the "Open e-ticketing" path (src/eticket-path.ts): the temple's own officers and the Ministry registry operators and
+  // approvers for its jurisdiction. Read-only lookups of the roster; an unavailable directory leaves the path without names.
+  async function ticketingPeople(session: string, temple: { id: string; stateScope: string; jurisdiction: string }): Promise<People> {
+    const [ministry, local] = await Promise.all([
+      access.roleHolders(session, temple.stateScope, ['registry-operator', 'registry-approver'], temple.jurisdiction).catch(() => ({})),
+      access.roleHolders(session, temple.id, ['executive-officer', 'ticketing-supervisor', 'access-administrator']).catch(() => ({})),
+    ]);
+    return { ...ministry, ...local };
+  }
+  // Temples in the Ministry viewer's scope that asked to open e-ticketing and are not forwarded yet (for the modules page and the desk).
+  async function eticketRequests(session: string) {
+    if (!registry) return [];
+    const { temples, pending } = await registry.overview(session);
+    return temples.filter(t => t.ticketing.state === 'requested' && !pending.some(c => c.templeId === t.id && c.kind !== 'onboard'))
+      .map(t => ({ templeId: t.id, name: t.name, href: entryUrl(t.id), state: 'Asked to open', kinds: t.ticketing.kinds,
+        since: new Date(t.updatedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) }));
+  }
   async function readinessFor(session: string, institution: string, modules: string[], includeContact = true) {
     const out = new Map<string, Readiness>();
     if (!modules.length) return out;
@@ -987,7 +1006,18 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             add(v.requests.filter(r => r.proposedBy === v.self.person && ['proposed','confirmed','exception','ministry'].includes(r.state)).length, 'Your pending roster requests', 'info', 'Track requests', '/temple/staff#roster-requests');
             add(v.staff.length, 'Visible staff assignments', 'info', 'View staff', '/temple/staff#staff-list');
           }, has('staff.assignment.approve'));
-          return sendWork(res, session, active.id, board, query.has('approvals'));
+          // The Executive Officer's desk leads with the "Open e-ticketing" path until the module is on (src/eticket-path.ts).
+          let extra: Record<string, unknown> = {};
+          if (registry && t.templeScope && active.role === 'executive-officer' && has('registry.module.request') && !query.has('approvals')) {
+            try {
+              const { temple, changes } = await registry.temple(session, active.institution);
+              if ((legacyStates[temple.ticketing.state] ?? temple.ticketing.state) !== 'active') {
+                const [people, staff] = await Promise.all([ticketingPeople(session, t.templeScope), access.roleCounts(session).catch(() => null)]);
+                extra = { path: pathStep(ticketingStops(temple, changes, { role: active.role, eoFinal: active.eoFinal }, staff), people) };
+              }
+            } catch { /* the desk falls back to the module's setup entry */ }
+          }
+          return sendWork(res, session, active.id, board, query.has('approvals'), extra);
         }
         // Module readiness: until a module is open its pages show only its milestones (setup mode, ?setup=1, shows the page for setup work);
         // once open, one line at the top says so (?milestones=1 shows the full list).
@@ -998,6 +1028,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         const orderContact = a === 'governance' && caps.governance && t.templeScope && active.role === 'executive-officer'
           ? await access.courtOrderContact(session, t.templeScope).catch(() => undefined) : undefined;
         if (readiness) readiness.contact = contact;
+        const ticketPath = readiness?.module === 'ticketing' && !readiness.open && registry && t.templeScope && active.role === 'executive-officer' && active.permissions.includes('registry.module.request')
+          ? await (async () => { try {
+              const { temple, changes } = await registry.temple(session, active.institution);
+              const [people, staff] = await Promise.all([ticketingPeople(session, t.templeScope!), access.roleCounts(session).catch(() => null)]);
+              return { temple, changes, people, staff };
+            } catch { return null; } })() : null;
         const page = (panel: Panel, drawerPanel?: Panel, scripts?: string[]) => {
           const help = contact ? 'Contact ' + contact + ' first. Share the task and the message you see.' :
             (active.role === 'executive-officer'
@@ -1009,6 +1045,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             if ((!readiness.open && query.get('setup') !== '1') || query.get('milestones') === '1') {
               const milestones = milestonesPanel(readiness, name, active.role, home + '?setup=1');
               main = milestones.page(); heading = milestones.options.title;
+              // E-ticketing, seen by the Executive Officer: the "Open e-ticketing" path leads; the milestone table stays under "More details".
+              if (readiness.module === 'ticketing' && !readiness.open && registry && t.templeScope && active.role === 'executive-officer' && active.permissions.includes('registry.module.request') && ticketPath) {
+                const { temple, changes, people, staff } = ticketPath;
+                const stops = ticketingStops(temple, changes, { role: active.role, eoFinal: active.eoFinal }, staff);
+                const body = pathCard(stops, people, { more: milestonesBody(readiness, active.role, home + '?setup=1'), moreLabel: 'More details: every milestone' }) +
+                  `<p class="note"><a href="${escapeHtml(templeSettingsUrl)}">Open e-ticketing</a> has the request form and the registry record.</p>`;
+                const pathPanel = buildPanel({ id: 'page-title', title: 'Open e-ticketing', subtitle: name + ' · ' + readiness.label, status: '<span class="chip chip-warn">Not open yet</span>', close: '/temple', back: '/temple', backLabel: 'Overview', body });
+                main = pathPanel.page(); heading = pathPanel.options.title;
+              }
               if (orderContact) main += '<p class="note">Once Staff and governance is active, send court orders to the Ministry’s Department secretariat · <strong data-order-contact>' + escapeHtml(orderContact) + '</strong>.</p>';
             } else main = readinessLine(readiness, readiness.open ? home + '?milestones=1' : home) + main;
           }
@@ -1092,7 +1137,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!registry) return notFound();
           const { temple, changes } = await registry.temple(session, active.institution);
           if (!t.groups.has('tariff')) return notFound();
-          return page(templeSettingsDrawer(temple, changes, active.permissions));
+          const [people, staff] = await Promise.all([t.templeScope ? ticketingPeople(session, t.templeScope) : Promise.resolve({}), access.roleCounts(session).catch(() => null)]);
+          return page(templeSettingsDrawer(temple, changes, active.permissions, { people, staff, viewer: { role: active.role, eoFinal: active.eoFinal } }));
         }
         if (a === 'counter' && b === 'work' && !c) {
           if (active.role !== 'cashier' || !caps.counter || !active.permissions.includes('ticket.issue') || !slots || !bookings) return notFound();
@@ -1500,14 +1546,31 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             add(places.filter(t => t.inspection === 'Due').length, 'Temples due for inspection', 'due', 'Find temples', '/ministry/districts?status=due');
           });
           if (registry) read('/ministry/registry', async (add, notify) => {
-            const { pending } = await registry.overview(session);
+            const { temples, pending } = await registry.overview(session);
+            const nameOf = (id: string) => temples.find(t => t.id === id)?.name ?? id;
             add(pending.length, 'Pending registry changes');
+            // Temples that asked to open e-ticketing wait for a registry operator to forward the request (src/eticket-path.ts).
+            if (active.permissions.includes('registry.propose')) {
+              const asking = temples.filter(t => t.ticketing.state === 'requested' && !pending.some(c => c.templeId === t.id && c.kind !== 'onboard'));
+              add(asking.length, 'Temples asking to open e-ticketing', 'due', 'Forward requests');
+              for (const t of asking) notify(t.name + ' asks to open e-ticketing', entryUrl(t.id), 1,
+                { status: 'Needs you to forward', action: 'Forward for approval', detail: 'Check the temple and forward its request. A different registry approver opens setup.' });
+            }
             if (active.permissions.includes('registry.approve')) {
               const {personId} = await access.activeActor(session);
-              for (const c of pending) if (c.proposedBy !== personId && c.proposed.nominee !== personId)
-                notify('Registry change · ' + c.templeId, changeUrl(c.id));
+              for (const c of pending) if (c.proposedBy !== personId && c.proposed.nominee !== personId) {
+                const ticket = c.kind === 'ticketing' || c.kind === 'activation';
+                const toActive = c.kind === 'activation' || c.proposed.ticketing.state === 'active';
+                const label = c.kind === 'onboard' ? 'Onboarding · ' + (c.proposed.name ?? c.templeId)
+                  : ticket && toActive ? 'Switch e-ticketing on at ' + nameOf(c.templeId)
+                  : ticket && c.proposed.ticketing.state === 'configuring' ? 'Open e-ticketing setup at ' + nameOf(c.templeId)
+                  : c.kind === 'officer' ? 'First Executive Officer at ' + nameOf(c.templeId)
+                  : 'Registry change · ' + nameOf(c.templeId);
+                notify(label, c.kind === 'onboard' ? changeUrl(c.id) : entryUrl(c.templeId), 1,
+                  { status: 'Needs your decision', action: 'Review and approve', detail: ticket ? (toActive ? 'The temple has set up tickets and prices and asks to sell. Approving switches e-ticketing on.' : 'Approving opens setup only; selling waits for a second approval.') : undefined });
+              }
             }
-          }, active.permissions.includes('registry.approve'));
+          }, active.permissions.some(p => p === 'registry.approve' || p === 'registry.propose'));
           if (caps.firstHires) read(firstHiresUrl, async (add, notify) => {
             const v = await access.firstHireView(session);
             const pending = v.requests.filter(r => r.state === 'ministry' && ![r.subject,r.proposedBy,r.confirmedBy,r.eoApprovedBy].includes(v.me));
@@ -1596,8 +1659,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             if (!task) return show();
             if (task.id==='registry' && registry && scope) {
               const temple = await registry.temple(session,id);
+              const [people, { personId }] = await Promise.all([ticketingPeople(session, temple.temple), access.activeActor(session)]);
               return show(ministryRegistryDrawer({ permissions:active.permissions,view:null,temples:[temple.temple],
-                pending:scope.pending.filter(c=>c.templeId===id),jurisdictions:[selected.jurisdiction],scopeLabel:selected.name,temple }));
+                pending:scope.pending.filter(c=>c.templeId===id),jurisdictions:[selected.jurisdiction],scopeLabel:selected.name,temple,people,personId }));
             }
             if (task.id==='catalogue') return show(ministryCatalogueDrawer({permissions:active.permissions,view:null,definitions:[],
               queue:queue.filter(row=>row.temple.id===id),scopeLabel:selected.name,offering:null}));
@@ -1612,7 +1676,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const h = hospitality, detail = ['temples',id], filter = new URLSearchParams({temple:id});
             switch(task.id){
               case 'modules': {
-                const result=await ministryModulesPage(h.moduleCatalogue,h.templeIdentity,session,filter);
+                const result=await ministryModulesPage(h.moduleCatalogue,h.templeIdentity,session,filter,caps.registry ? await eticketRequests(session).catch(()=>[]) : []);
                 return show(result.drawer,result.main.options.body);
               }
               case 'hospitality': {
@@ -1644,6 +1708,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return html(res, ministryShell(active, nav, current, 'Overview', bar + ministryOverview(active, caps.districts, nav, search, focus), view));
         }
         // Pre-GCP batch 7 Ministry pages (src/extra-http.ts; each service authorizes).
+        if (hospitality && a === 'modules' && !b && registry && caps.registry) {
+          // Temple modules with the e-ticketing requests listed too, so the operator's "Open module requests" shortcut finds them.
+          const routed = await ministryModulesPage(hospitality.moduleCatalogue, hospitality.templeIdentity, session, query, await eticketRequests(session).catch(() => []));
+          return page(routed.main, routed.drawer);
+        }
         if (hospitality) { const routed = await extraMinistryPage(hospitality, session, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query); if (routed !== undefined) return routed ? page(routed.main, routed.drawer) : notFound(); }
         if (a === 'districts' && !c) {
           if (!oversight) return notFound();
@@ -1678,10 +1747,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               'Content-Disposition': `attachment; filename="${encodeURIComponent(temple.temple.id)}-officer-handoff.txt"` });
             return res.end(note);
           }
+          const people = temple ? await ticketingPeople(session, temple.temple) : undefined;
+          const personId = temple ? (await access.activeActor(session)).personId : undefined;
           const rendered = ministryRegistryDrawer({
             permissions: active.permissions, view, temples: overview.temples, pending: overview.pending, jurisdictions: overview.jurisdictions,
             scopeLabel: overview.scope.stateScope + (overview.scope.jurisdiction ? ' · ' + overview.scope.jurisdiction : ''),
-            temple,
+            temple, people, personId,
             change: b === 'changes' ? await registry.pendingOnboarding(session, decodeURIComponent(c)) : undefined,
           });
           return rendered ? page(rendered) : notFound();

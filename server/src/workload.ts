@@ -19,8 +19,10 @@ export function decisionReady(record: object, person: string) {
 type Priority = 'urgent' | 'due' | 'info';
 export type WorkRow = { module: string; label: string; count: number; priority: Priority; href: string; action: string };
 type Add = (count: number, label: string, priority?: Priority | 'closing', action?: string, target?: string, includeZero?: boolean) => void;
-type Approval = { label: string; href: string; module: string; count: number };
-type Notify = (label: string, href?: string, count?: number) => void;
+// A decision for the bell and the desk. `status`, `action` and `detail` are optional plain words for the desk ("Needs you to forward",
+// "Forward for approval"); without them the desk uses its generic wording.
+type Approval = { label: string; href: string; module: string; count: number; status?: string; action?: string; detail?: string };
+type Notify = (label: string, href?: string, count?: number, extra?: { status?: string; action?: string; detail?: string }) => void;
 type Reader = (add: Add, notify: Notify) => Promise<void>;
 
 export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = '', approvalsOnly = false) {
@@ -63,9 +65,9 @@ export function workload(nav: NavGroup[], ready: Map<string, Readiness>, role = 
             if (priority === 'closing') handovers.push({ module, count, label, priority: 'due', action, href: target });
             else batch.push({ module, count, label, priority, action, href: target });
           }
-        }, (label, target = href, count = 1) => {
+        }, (label, target = href, count = 1, extra) => {
           if (decisions && Number.isSafeInteger(count) && count > 0 && /^\/(temple|ministry)\//.test(target))
-            alerts.push({ label, href: target, module, count });
+            alerts.push({ label, href: target, module, count, ...extra });
         });
         approvals.push(...alerts);
         checked.add(module);
