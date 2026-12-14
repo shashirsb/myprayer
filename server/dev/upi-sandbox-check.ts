@@ -11,7 +11,7 @@ const m: UpiMerchant = { institution: 'sandbox', registryCode: 'TR-SANDBOX-00000
 const g = razorpayGateway();
 const step = async <T>(name: string, f: () => Promise<T>) => {
   try { const v = await f(); console.log('ok   ' + name); return v; }
-  catch (e) { console.log('FAIL ' + name + ': ' + ((e as { code?: string }).code ?? (e as Error).message) + ((e as { status?: number }).status ? ' (HTTP ' + (e as { status?: number }).status + ')' : '')); process.exit(1); }
+  catch (e) { console.log('FAIL ' + name + ': ' + ((e as { code?: string }).code ?? (e as Error).message) + ((e as { status?: number }).status ? ' (HTTP ' + (e as { status?: number }).status + ')' : '') + ((e as { detail?: string }).detail ? ': ' + (e as { detail?: string }).detail : '')); process.exit(1); }
 };
 const qr = await step('create single-use UPI QR for 100 paise', () => g.createQr(m, { amountMinor: 100, closeBy: new Date(Date.now() + 10 * 60_000), description: 'MyPrayer sandbox check',
   notes: { mp_order: '00000000-0000-4000-8000-000000000000', mp_kind: 'ticketing', mp_temple: m.registryCode } }));

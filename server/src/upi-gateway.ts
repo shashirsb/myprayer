@@ -27,8 +27,9 @@ export type UpiWebhook =
   | { kind: 'ignored'; eventId: string; event: string };
 
 export class GatewayError extends Error {
-  readonly code: string; readonly status?: number;
-  constructor(code: string, status?: number) { super(code); this.code = code; this.status = status; }
+  readonly code: string; readonly status?: number; readonly detail?: string;
+  // detail: the gateway's own error description (no secrets), kept for evidence and diagnosis.
+  constructor(code: string, status?: number, detail?: string) { super(code); this.code = code; this.status = status; this.detail = detail; }
 }
 
 export interface UpiGateway {
@@ -79,7 +80,7 @@ export function razorpayGateway(options: { fetch?: typeof fetch; timeoutMs?: num
     if (response.status === 401) throw new GatewayError('gateway_auth_failed', 401);
     if (!response.ok) {
       const description = str(obj(obj(result)?.error)?.description, 200) ?? '';
-      throw new GatewayError(/duplicate receipt/i.test(description) ? 'duplicate_receipt' : 'gateway_error', response.status);
+      throw new GatewayError(/duplicate receipt/i.test(description) ? 'duplicate_receipt' : 'gateway_error', response.status, description || undefined);
     }
     const value = obj(result);
     if (!value) throw new GatewayError('gateway_invalid_response');
