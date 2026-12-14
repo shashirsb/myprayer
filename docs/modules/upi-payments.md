@@ -21,6 +21,19 @@ Flow: counter or devotee page starts a QR for an order. The QR notes carry the o
 
 A failed UPI attempt does not end the order: the devotee can pay again until the QR closes, and expiry still releases the hold.
 
+## Step 2: per-temple UPI payment set-up
+
+Decided (Shashi, 2026-12-14): each temple brings its own Razorpay account and keys (no partner or sub-merchant model), and MyPrayer has no bank-QR fallback; when the gateway is down, temples use their own bank QR and reconcile outside MyPrayer.
+
+- Temple page **UPI payments** (`/temple/upi-setup`): shows the webhook address to paste into the temple's Razorpay dashboard, the active set-up, any pending proposal and the history.
+- The Executive Officer (`policy.propose`) enters the key ID, key secret and a separate webhook secret. Only `rzp_test_` keys are accepted until a production secret store and live-key policy are approved. Secrets go to the secret vault; the database keeps a masked key ID and vault references only, and secrets are never shown again.
+- **Test connection** creates a Rs 1 single-use QR on the temple's own account and closes it at once; the result is recorded.
+- A different authorised person (`policy.approve`, appointed administrator) approves or rejects with a reason; self-approval is refused. Approval replaces the previous active set-up. Only one proposal can be pending.
+- The UPI layer reads each temple's merchant from the active set-up, so payments settle to that temple's own bank account.
+- Ministry page **UPI readiness** (`/ministry/upi-readiness`): per temple in the reader's state or district, one of not set up, awaiting approval, approved but not tested, ready. Read-only.
+- The demo seeds one approved SYNTHETIC set-up for temple A against the fake gateway. This is a development fixture, not departmental approval.
+- Production refuses set-up writes until a real secret store is wired (`memoryVault` is development only).
+
 ## Not yet built (next steps)
 
 - QR on the counter and devotee pages (the API exists; the screens do not show it yet).
@@ -44,4 +57,4 @@ To run the demo against real test merchants instead of the fake: `MYPRAYER_UPI_M
 
 ## Open decisions
 
-Gateway or bank, merchant onboarding per temple, settlement account per fund, who bears MDR above Rs 2,000, refund rules, counter QR set-up, payer data retention, FX-1 account codes, order expiry per module, production target.
+Gateway or bank, settlement account per fund, who bears MDR above Rs 2,000, refund rules, counter QR set-up, payer data retention, FX-1 account codes, order expiry per module, production target.

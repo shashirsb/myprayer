@@ -3,7 +3,7 @@
 // No network, no live keys, no money.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { demoFinanceApprover } from '../dev/demo.ts';
+import { demoApprover, demoFinanceApprover, demoGovSecretariat, demoLogin } from '../dev/demo.ts';
 import { razorpayGateway, receiptFor, signRazorpayWebhook } from '../src/upi-gateway.ts';
 import type { UpiMerchant } from '../src/upi-gateway.ts';
 import { makeUpiPayments, memoryUpiLinks, staticMerchants } from '../src/upi-payments.ts';
@@ -11,7 +11,7 @@ import { bookingWorld } from './booking-world.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
 
 type H = Awaited<ReturnType<typeof bookingWorld>>['h'];
-const merchantA = (h: H) => h.upiMerchants.byCode(h.registryStore.temples.get('syn-temple-a')!.registryCode)!;
+const merchantA = async (h: H) => (await h.upiMerchants.byCode(h.registryStore.temples.get('syn-temple-a')!.registryCode))!;
 const hook = (h: H, code: string, w: { raw: string; headers: Record<string, string> }) => h.post('/v1/upi/razorpay/webhook/' + code, w.raw, w.headers);
 
 async function ticketWorld() {
@@ -43,7 +43,7 @@ test('counter UPI QR: the temple\'s own merchant issues a single-use QR; a signe
   const orderB = await w.counterOrder('b', 1);
   assert.equal((await w.qr(w.cashier.b, orderB.id)).json().error, 'upi_merchant_not_configured');
 
-  const paid = h.fakeGateway.pay(merchantA(h), qr.id);
+  const paid = h.fakeGateway.pay(await merchantA(h), qr.id);
   // Forged signature, wrong temple path: refused, nothing applied.
   assert.equal((await hook(h, w.code('a'), { raw: paid.raw, headers: { ...paid.headers, 'x-razorpay-signature': 'ab'.repeat(32) } })).status, 401);
   assert.equal((await hook(h, w.code('b'), paid)).status, 404, 'temple B has no merchant: no secret to verify with');
@@ -51,7 +51,7 @@ test('counter UPI QR: the temple\'s own merchant issues a single-use QR; a signe
 
   const done = await hook(h, w.code('a'), paid);
   assert.deepEqual([done.status, done.json().outcome, done.json().replayed], [200, 'booked', false]);
-  const retry = h.fakeGateway.webhook(merchantA(h), JSON.parse(paid.raw));   // the gateway delivers again under a new event id
+  const retry = h.fakeGateway.webhook(await merchantA(h), JSON.parse(paid.raw));   // the gateway delivers again under a new event id
   assert.deepEqual([(await hook(h, w.code('a'), retry)).json().outcome, (await hook(h, w.code('a'), retry)).json().replayed], ['booked', true]);
   assert.equal(w.receipts('a').length, 1, 'one receipt');
   const ledger = [...h.bookingStore.ledger.values()].filter(e => e.orderId === order.id);
@@ -69,7 +69,7 @@ test('webhook content must match the temple and the QR it was issued for; a fail
   const { h } = w;
   const order = await w.counterOrder('a', 1);
   const qr = (await w.qr(w.cashier.a, order.id)).json().qr;
-  const m = merchantA(h);
+  const m = await merchantA(h);
   const failed = h.fakeGateway.pay(m, qr.id, { outcome: 'failed' });
   assert.equal((await hook(h, w.code('a'), failed)).json().outcome, 'failure_recorded');
   assert.equal(h.bookingStore.orders.get(order.id)!.status, 'pending', 'the devotee can try again');
@@ -95,7 +95,7 @@ test('a webhook that never arrives: the poll finds the captured payment and book
   const { h } = w;
   const order = await w.counterOrder('a', 1);
   const qr = (await w.qr(w.cashier.a, order.id)).json().qr;
-  const paid = h.fakeGateway.pay(merchantA(h), qr.id);   // webhook lost
+  const paid = h.fakeGateway.pay(await merchantA(h), qr.id);   // webhook lost
   const [p1, p2] = await Promise.all([h.upi.pollOpen(), h.upi.pollOpen()]);
   assert.equal(p1.applied + p2.applied >= 1, true);
   assert.equal(h.bookingStore.orders.get(order.id)!.status, 'paid');
@@ -110,7 +110,7 @@ test('ticketing refund of a UPI-paid order goes back through the temple\'s gatew
   const approver = await h.signIn(demoFinanceApprover, 'finance-approver@temple-a');
   const order = await w.counterOrder('a', 2);
   const qr = (await w.qr(w.cashier.a, order.id)).json().qr;
-  const paid = h.fakeGateway.pay(merchantA(h), qr.id);
+  const paid = h.fakeGateway.pay(await merchantA(h), qr.id);
   await hook(h, w.code('a'), paid);
   const refund = (await h.request('/v1/refunds/request', w.cashier.a, { order: order.id, reason: 'Devotee cannot attend' })).json().refund;
   h.fakeGateway.fault('refund_lost');   // the gateway refunds but the answer is lost
@@ -135,7 +135,7 @@ test('accommodation online booking paid by UPI QR; cancellation refunds through 
   const started = await w.h.request('/v1/upi/qr', w.desk.a, { kind: 'hospitality', order: b.payment.orderId });
   assert.equal(started.status, 200, started.text);
   const qr = started.json().qr;
-  const m = merchantA(h);
+  const m = await merchantA(h);
   const paid = h.fakeGateway.pay(m, qr.id);
   const done = await hook(h, h.registryStore.temples.get('syn-temple-a')!.registryCode, paid);
   assert.equal(done.json().outcome, 'applied', JSON.stringify(done.json()));
@@ -165,4 +165,78 @@ test('Razorpay adapter: webhook signature is HMAC-SHA256 hex of the raw body; pr
   assert.equal((await prod.webhook('TR-X-000001', raw, {})).status, 404);
   assert.equal(receiptFor('short-key'), 'short-key');
   assert.equal(receiptFor('refund|' + 'f'.repeat(36)).length, 40);
+});
+
+test('UPI set-up: temple B\'s Executive Officer enters its own Razorpay test keys, another person approves, the connection test passes, then its counter takes UPI on that account', async () => {
+  const w = await ticketWorld();
+  const { h } = w;
+  const eoB = await h.signIn(demoLogin, 'executive-officer@temple-b');
+  const adminB = await h.signIn(demoApprover, 'appointed-administrator@temple-b');
+  const page = await h.request('/temple/upi-setup', eoB);
+  assert.equal(page.status, 200);
+  assert.match(page.text, /data-upi-active="none"/);
+  assert.match(page.text, /href="\/temple\/upi-setup"/, 'in the temple menu');
+  assert.match(page.text, new RegExp('/v1/upi/razorpay/webhook/' + w.code('b')));
+  assert.equal((await h.request('/temple/upi-setup', w.cashier.b)).status, 403, 'a cashier has no say in the temple account');
+  const keys = { keyId: 'rzp_test_TEMPLEB0001', keySecret: 'templeBKeySecret01', webhookSecret: 'temple-b-webhook-secret' };
+  assert.equal((await h.request('/v1/upi/setup/propose', eoB, { ...keys, keyId: 'rzp_live_TEMPLEB0001' })).json().error, 'live_keys_not_allowed');
+  assert.equal((await h.request('/v1/upi/setup/propose', eoB, { ...keys, keySecret: 'short' })).json().error, 'invalid_key_secret');
+  assert.equal((await h.request('/v1/upi/setup/propose', w.cashier.b, keys)).status, 403);
+  const proposed = await h.request('/v1/upi/setup/propose', eoB, keys);
+  assert.equal(proposed.status, 201, proposed.text);
+  const id = proposed.json().setting.id as string;
+  assert.equal((await h.request('/v1/upi/setup/propose', eoB, keys)).json().error, 'setup_pending');
+  // Secrets are only in the vault: not in the stored record, the page, the API reply or the evidence.
+  const stored = JSON.stringify([...h.upiSettings.all.values()]);
+  for (const secret of [keys.keySecret, keys.webhookSecret]) {
+    assert.ok(!stored.includes(secret));
+    assert.ok(!(await h.request('/temple/upi-setup', eoB)).text.includes(secret));
+    assert.ok(!JSON.stringify(await h.events()).includes(secret));
+  }
+  assert.ok(!(await h.request('/temple/upi-setup', eoB)).text.includes(keys.keyId), 'key ID shown masked');
+  // Not yet active: the counter still cannot take UPI.
+  const order = await w.counterOrder('b', 1);
+  assert.equal((await w.qr(w.cashier.b, order.id)).json().error, 'upi_merchant_not_configured');
+  // The proposer cannot approve; temple A's administrator cannot either.
+  assert.equal((await h.request('/v1/upi/setup/decide', eoB, { setting: id, decision: 'approve', reason: 'Looks right' })).status, 403);
+  assert.equal((await h.request('/v1/upi/setup/decide', await h.signIn(demoApprover, 'appointed-administrator@temple-a'), { setting: id, decision: 'approve', reason: 'Looks right' })).status, 403);
+  // Test before approving, then approve.
+  const tested = await h.request('/v1/upi/setup/test', eoB, { setting: id });
+  assert.equal(tested.json().test.ok, true, tested.text);
+  assert.ok([...h.fakeGateway.qrs.values()].some(q => q.key === keys.keyId && q.status === 'closed'), 'test QR created and closed on temple B\'s account');
+  assert.match((await h.request('/temple/upi-setup', adminB)).text, /name="decision"/);
+  const approved = await h.request('/v1/upi/setup/decide', adminB, { setting: id, decision: 'approve', reason: 'Temple B account verified' });
+  assert.equal(approved.json().setting.status, 'active', approved.text);
+  // Temple B's counter now draws QR codes on temple B's account, and its webhook is verified with temple B's secret.
+  const qr = (await w.qr(w.cashier.b, order.id)).json().qr;
+  assert.equal(h.fakeGateway.qrs.get(qr.id)!.key, keys.keyId);
+  const mB = (await h.upiMerchants.byCode(w.code('b')))!;
+  assert.deepEqual([mB.keyId, mB.webhookSecret], [keys.keyId, keys.webhookSecret]);
+  const paid = h.fakeGateway.pay(mB, qr.id);
+  assert.equal((await hook(h, w.code('a'), paid)).status, 401, 'temple A\'s secret does not verify temple B\'s notification');
+  assert.equal((await hook(h, w.code('b'), paid)).json().outcome, 'booked');
+  // Replacing keys: the earlier set-up is kept as history.
+  const next = (await h.request('/v1/upi/setup/propose', eoB, { ...keys, keyId: 'rzp_test_TEMPLEB0002' })).json().setting.id;
+  assert.equal((await h.request('/v1/upi/setup/decide', adminB, { setting: next, decision: 'reject', reason: 'Wrong account' })).json().setting.status, 'rejected');
+  const again = (await h.request('/v1/upi/setup/propose', eoB, { ...keys, keyId: 'rzp_test_TEMPLEB0003' })).json().setting.id;
+  await h.request('/v1/upi/setup/decide', adminB, { setting: again, decision: 'approve', reason: 'New key after rotation' });
+  assert.deepEqual([...h.upiSettings.all.values()].filter(s => s.institution === 'syn-temple-b').map(s => s.status).sort(), ['active', 'rejected', 'replaced']);
+  assert.equal((await h.upiMerchants.forTemple('syn-temple-b'))!.keyId, 'rzp_test_TEMPLEB0003');
+  // A failing connection test is shown with the gateway's reason.
+  h.fakeGateway.fault('down');
+  assert.equal((await h.request('/v1/upi/setup/test', adminB, { setting: again })).json().test.ok, false);
+  assert.match((await h.request('/temple/upi-setup', eoB)).text, /data-upi-test="failed"/);
+});
+
+test('Ministry UPI readiness lists temples in scope by state, never keys', async () => {
+  const w = await ticketWorld();
+  const { h } = w;
+  const secretariat = await h.signIn(demoGovSecretariat, 'department-secretariat@syn-state');
+  const page = await h.request('/ministry/upi-readiness', secretariat);
+  assert.equal(page.status, 200, page.text.slice(0, 300));
+  assert.match(page.text, new RegExp(`data-upi-state="${w.code('a')}:approved_not_tested"`));
+  assert.match(page.text, new RegExp(`data-upi-state="${w.code('b')}:not_set_up"`));
+  assert.ok(!page.text.includes('rzp_test_'));
+  assert.match(page.text, /href="\/ministry\/upi-readiness"/);
+  assert.equal((await h.request('/ministry/upi-readiness', w.cashier.a)).status >= 300, true);
 });

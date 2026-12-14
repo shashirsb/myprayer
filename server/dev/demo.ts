@@ -81,8 +81,8 @@ import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { localPayoutProvider, localSmsProvider } from '../src/sanitation-simulators.ts';
 import { localAccountsSandbox } from '../src/hospitality-accounts.ts';
 import { razorpayGateway } from '../src/upi-gateway.ts';
-import type { UpiMerchant } from '../src/upi-gateway.ts';
 import { makeUpiPayments, memoryUpiLinks, merchantsFromFile } from '../src/upi-payments.ts';
+import { makeUpiSetup, maskKeyId, memoryUpiSettings, memoryVault } from '../src/upi-setup.ts';
 import type { UpiMerchants, UpiPayments } from '../src/upi-payments.ts';
 import type { RefundProvider } from '../src/refund-provider.ts';
 import { fakeRazorpay } from './fake-razorpay.ts';
@@ -719,23 +719,39 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     await seedStores(hospitalityStore, { clock, registry: registryStore }, pair as { id: string; stateScope: string; jurisdiction: string }[],
       { operator: demoRegistryOperator, approver: demoRegistryApprover, requester: demoPerson, decider: demoApprover, keeper: demoAssetCustodian });
   }
-  // UPI: the local fake gateway with a synthetic test merchant for temple A only (temple B has none), unless MYPRAYER_UPI_MERCHANTS names a
-  // development file of real Razorpay TEST merchants (one per temple). Never live keys.
+  // UPI: each temple's own Razorpay account, entered on /temple/upi-setup and approved by a second person (src/upi-setup.ts). The demo seeds an
+  // approved SYNTHETIC set-up for temple A only (temple B has none) against the local fake gateway. MYPRAYER_UPI_GATEWAY=razorpay-test talks to
+  // the real Razorpay TEST environment instead (keys entered on the page); MYPRAYER_UPI_MERCHANTS names a development file of test merchants.
   const fakeGateway = fakeRazorpay(clock);
-  const fakeMerchant = (): UpiMerchant | null => { const a = registryStore.temples.get('syn-temple-a');
-    return a ? { institution: a.id, registryCode: a.registryCode, provider: 'razorpay', keyId: 'rzp_test_SYNTHETICA', keySecret: 'synthetic-key-secret', webhookSecret: 'synthetic-webhook-secret-temple-a', baseUrl: 'http://127.0.0.1/' } : null; };
-  const upiMerchants: UpiMerchants = env.MYPRAYER_UPI_MERCHANTS ? merchantsFromFile(env.MYPRAYER_UPI_MERCHANTS, false)
-    : { forTemple: i => fakeMerchant()?.institution === i ? fakeMerchant() : null, byCode: c => fakeMerchant()?.registryCode === c ? fakeMerchant() : null };
+  const realGateway = env.MYPRAYER_UPI_GATEWAY === 'razorpay-test' || !!env.MYPRAYER_UPI_MERCHANTS;
+  const upiGateway = razorpayGateway(realGateway ? {} : { fetch: fakeGateway.fetch });
+  const upiVault = memoryVault();
+  const upiSettings = memoryUpiSettings();
+  const templeView = (t: { id: string; name: string; registryCode: string; jurisdiction?: string; stateScope?: string }) => ({ id: t.id, name: t.name, registryCode: t.registryCode, jurisdiction: t.jurisdiction, stateScope: t.stateScope });
+  const upiSetup = makeUpiSetup({ store: upiSettings, vault: upiVault, access, gateway: upiGateway, clock, webhookBase: env.MYPRAYER_UPI_WEBHOOK_BASE ?? origin,
+    record: e => evidence.append(e).then(() => undefined),
+    registry: { temple: async id => { const t = registryStore.temples.get(id); return t ? templeView(t) : null; }, temples: async () => [...registryStore.temples.values()].map(templeView) } });
+  { const a = registryStore.temples.get('syn-temple-a');
+    if (a && !realGateway) {
+      const id = 'syn-upi-setting-temple-a', at = clock().toISOString();
+      await upiVault.put(`upi/${a.id}/${id}/key-secret`, 'syntheticKeySecretA1');
+      await upiVault.put(`upi/${a.id}/${id}/webhook-secret`, 'synthetic-webhook-secret-temple-a');
+      await upiSettings.insert({ id, institution: a.id, ...(a.jurisdiction ? { jurisdiction: a.jurisdiction } : {}), registryCode: a.registryCode, provider: 'razorpay', mode: 'test',
+        keyId: 'rzp_test_SYNTHETICA', keyIdMasked: maskKeyId('rzp_test_SYNTHETICA'), keySecretRef: `upi/${a.id}/${id}/key-secret`, webhookSecretRef: `upi/${a.id}/${id}/webhook-secret`,
+        status: 'proposed', proposedBy: 'development-fixture', proposedAt: at, version: 1, synthetic: true });
+      await upiSettings.update(id, { version: 1, status: 'proposed' }, { status: 'active', decision: { by: 'development-fixture', at, outcome: 'approved', reason: 'SYNTHETIC development fixture, not a temple decision' }, version: 2 });
+    } }
+  const upiMerchants: UpiMerchants = env.MYPRAYER_UPI_MERCHANTS ? merchantsFromFile(env.MYPRAYER_UPI_MERCHANTS, false) : upiSetup.merchants;
   const upiLinks = memoryUpiLinks();
-  upi = makeUpiPayments({ gateway: razorpayGateway(env.MYPRAYER_UPI_MERCHANTS ? {} : { fetch: fakeGateway.fetch }), merchants: upiMerchants, links: upiLinks, clock,
+  upi = makeUpiPayments({ gateway: upiGateway, merchants: upiMerchants, links: upiLinks, clock,
     record: e => evidence.append(e).then(() => undefined),
     targets: {
       ticketing: { order: id => bookings.order(id), registryCode: async i => registryStore.temples.get(i)?.registryCode ?? null, service: async id => (await bookings.order(id))?.service ?? '',
         applyVerified: (raw, e, source) => bookings.applyVerified(raw, e, source) },
       ...(hospitality.payments ? { hospitality: { order: id => hospitalityStore.get('payments', id), applyVerified: (raw, e) => hospitality.payments!.applyVerified(raw, e) } } : {}),
     } });
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds, hospitality, upi);
-  return { upi, upiLinks, fakeGateway, upiMerchants, useDirectory, grievanceSeed, ritualDelivery, smsProvider, payoutProvider, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, guestDocObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds, hospitality, upi, upiSetup);
+  return { upi, upiSetup, upiSettings, upiVault, upiLinks, fakeGateway, upiMerchants, useDirectory, grievanceSeed, ritualDelivery, smsProvider, payoutProvider, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, guestDocObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

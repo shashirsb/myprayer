@@ -36,6 +36,11 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Review', kind: 'Review', anyOf: ['registry.approve'] },
     { label: 'Decision', kind: 'Review', anyOf: ['registry.approve'] },
   ],
+  'UPI payment set-up': [
+    { label: 'Propose', kind: 'Create', anyOf: ['policy.propose'] },
+    { label: 'Test connection', kind: 'Review', anyOf: ['policy.propose', 'policy.approve'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['policy.approve'] },
+  ],
   'Temple policy': [
     { label: 'Propose', kind: 'Create', anyOf: ['policy.propose'] },
     { label: 'Decision', kind: 'Review', anyOf: ['policy.approve'] },

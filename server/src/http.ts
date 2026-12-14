@@ -35,6 +35,8 @@ import type { makeSlots } from './slots.ts';
 import type { makeBookings } from './bookings.ts';
 import type { UpiPayments } from './upi-payments.ts';
 import { UpiRefusal } from './upi-payments.ts';
+import type { UpiSetup } from './upi-setup.ts';
+import { upiReadinessPage, upiSetupPage, upiSetupUrl } from './upi-setup-pages.ts';
 import type { makePrinting } from './printing.ts';
 import type { makeAdmission } from './admission.ts';
 import type { makeRefunds } from './refunds.ts';
@@ -238,7 +240,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   // Accommodation and food/prasada (docs/modules/accommodation-prasada.md). Off when not wired.
   hospitality?: HospitalityServices,
   // Shared UPI layer (src/upi-payments.ts): per-temple merchant QR, gateway webhook. Off when not wired; refused in production.
-  upi?: UpiPayments) {
+  upi?: UpiPayments,
+  // Per-temple UPI set-up (src/upi-setup.ts): keys of the temple's own Razorpay account, second-person approval, connection test.
+  upiSetup?: UpiSetup) {
   const entryNote = 'Identity & Access';
   const pageCsp = "default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; media-src mediastream: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
   const html = (res: ServerResponse, content: string, status = 200) => {
@@ -270,6 +274,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       users: has('staff.roster.read') || (active.role === 'executive-officer' && has('staff.assignment.propose')),
       staff: has('staff.roster.read', 'staff.invite', 'staff.assignment.approve', 'roster.propose', 'roster.confirm', 'staff.session.end', 'staff.offboard'),
       policies: !!policies && has('policy.propose', 'policy.approve', 'refund.approve', 'refund.request', 'admission.exception.approve', 'temple.operations.read', 'finance.reconcile'),
+      // UPI set-up (src/upi-setup.ts): the temple's own Razorpay account; the service scopes what each one can do.
+      upi: !!upiSetup && has('policy.propose', 'policy.approve', 'temple.operations.read', 'finance.reconcile'),
       // Fund collection: each flag mirrors the service check behind its page (src/funds.ts, src/hundi.ts).
       donations: !!funds && has('donation.receipt.issue', 'finance.reconcile', 'adjustment.approve', 'temple.operations.read'),
       reconcile: !!funds && has('finance.reconcile', 'adjustment.approve'),
@@ -343,6 +349,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   function ministryMenu(active: Seat) {
     const caps = {
       firstHires: active.permissions.includes('staff.assignment.approve') && !!active.jurisdiction,
+      upiReadiness: !!upiSetup && active.permissions.some(p => p === 'oversight.state.read' || p === 'oversight.jurisdiction.read'),
       districts: !!oversight, registry: !!registry && active.permissions.some(p => /^(registry\.|oversight\.jurisdiction\.read$)/.test(p)), onboard: active.permissions.includes('registry.propose'),
       catalogue: !!offerings && active.permissions.some(p => p.startsWith('catalogue.')), publish: active.permissions.includes('catalogue.definition.publish'),
       review: active.permissions.includes('catalogue.offering.review'),
@@ -954,6 +961,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             add(rows.filter(r=>r.canVerify).length,'Shared requests to verify','due','Verify requests');
             add(rows.filter(r=>!r.canVerify).length,'Awaiting verification','info','Track requests');
           });
+          if (upiSetup) read('/temple/upi-setup', async add => {
+            const v = await upiSetup.view(session);
+            if (v.pending && v.can.approve && v.pending.proposedBy !== v.me) add(1, 'UPI set-up awaiting your approval', 'due', 'Review UPI set-up', '/temple/upi-setup');
+            if (!v.active && !v.pending && v.can.propose && !v.production) add(1, 'UPI payments are not set up for this temple', 'info', 'Set up UPI', '/temple/upi-setup');
+            if (v.active && !v.active.test?.ok && (v.can.propose || v.can.approve)) add(1, 'UPI account approved but not tested', 'info', 'Test connection', '/temple/upi-setup');
+          });
           read('/temple/staff', async add => {
             const v = await access.rosterView(session);
             const others = v.requests.filter(r => r.proposedBy !== v.self.person);
@@ -1305,6 +1318,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (upiSetup && a === 'upi-setup' && !b) return page((await upiSetupPage(upiSetup, session)).main);
         // Pre-GCP batch 7 temple pages (src/extra-http.ts).
         if (hospitality) {
           const file = await extraTempleFile(hospitality, session, path, query);
@@ -1436,6 +1450,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             add(places.filter(t => t.inspection === 'Due').length, 'Temples due for inspection', 'due', 'Find temples', '/ministry/districts?status=due');
           });
           if (registry) read('/ministry/registry', async add => add((await registry.overview(session)).pending.length, 'Pending registry changes'));
+          if (upiSetup && caps.upiReadiness) read('/ministry/upi-readiness', async add => add((await upiSetup.readiness(session)).rows.filter(r => r.state !== 'ready').length,
+            'Temples without a tested UPI set-up', undefined, 'Check UPI readiness', '/ministry/upi-readiness'));
           if (caps.firstHires) read(firstHiresUrl, async add => add((await access.firstHireView(session)).requests.filter(r => r.state === 'exception').length,
             'First hires waiting for your approval', 'due', 'Review first hires', firstHiresUrl));
           if (offerings) read('/ministry/catalogue', async add => {
@@ -1560,6 +1576,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return html(res, ministryShell(active, nav, current, 'Overview', bar + ministryOverview(active, caps.districts, nav, search, focus), view));
         }
         // Pre-GCP batch 7 Ministry pages (src/extra-http.ts; each service authorizes).
+        if (upiSetup && a === 'upi-readiness' && !b) return page((await upiReadinessPage(upiSetup, session)).main);
         if (hospitality) { const routed = await extraMinistryPage(hospitality, session, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query); if (routed !== undefined) return routed ? page(routed.main, routed.drawer) : notFound(); }
         if (a === 'districts' && !c) {
           if (!oversight) return notFound();
@@ -2732,6 +2749,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const hold = await bookings.holdForOrder(session, orderId);
           // A print job that reached the printer but failed is still a recorded job (2xx); the body carries its status.
           return respond(res, 'batch' in result && result.replayed ? 200 : 201, { ...result, ...(hold ? { drawerUrl: holdUrl(hold) } : {}) });
+        }
+        case '/v1/upi/setup/propose':
+        case '/v1/upi/setup/decide':
+        case '/v1/upi/setup/test': {
+          if (!upiSetup) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const result = path === '/v1/upi/setup/propose' ? await upiSetup.propose(session, body) : path === '/v1/upi/setup/decide' ? await upiSetup.decide(session, body) : await upiSetup.test(session, body);
+          return respond(res, path === '/v1/upi/setup/propose' ? 201 : 200, { ...result, drawerUrl: upiSetupUrl });
         }
         case '/v1/upi/qr': {
           // Start (or show again) the UPI QR for an open order of the caller's temple: a ticketing order (ticket lookup at that temple) or an

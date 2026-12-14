@@ -34,7 +34,8 @@ export interface UpiLinkStore {
   markPaid(orderId: string, set: { paymentId: string; paidAt: string; outcome: string }): Promise<boolean>;
   open(limit: number): Promise<UpiLink[]>;
 }
-export interface UpiMerchants { forTemple(institution: string): UpiMerchant | null; byCode(registryCode: string): UpiMerchant | null }
+// Resolved at each use (a temple's approved set-up can change at any time); secrets are read from the vault, never the database.
+export interface UpiMerchants { forTemple(institution: string): Promise<UpiMerchant | null>; byCode(registryCode: string): Promise<UpiMerchant | null> }
 
 // The order a QR is drawn for, as each core holds it (read-only here).
 type OrderView = { id: string; institution: string; jurisdiction?: string; amountMinor: number; status: string; expiresAt: string; synthetic?: boolean };
@@ -91,7 +92,7 @@ export function merchantsFromFile(path: string, production: boolean): UpiMerchan
 export function staticMerchants(list: UpiMerchant[]): UpiMerchants {
   const byInstitution = new Map(list.map(m => [m.institution, m])), byCode = new Map(list.map(m => [m.registryCode, m]));
   if (byInstitution.size !== list.length || byCode.size !== list.length) throw new Error('One merchant per temple');
-  return { forTemple: i => byInstitution.get(i) ?? null, byCode: c => byCode.get(c) ?? null };
+  return { forTemple: async i => byInstitution.get(i) ?? null, byCode: async c => byCode.get(c) ?? null };
 }
 
 const MIN_QR_MS = 3 * 60_000, MAX_QR_MS = 2 * 60 * 60_000;   // gateway: close_by at least 2 minutes ahead, at most 2 hours
@@ -145,7 +146,7 @@ export function makeUpiPayments(o: { gateway: UpiGateway; merchants: UpiMerchant
       }
       if (order.status !== 'pending') return refuse('order_not_pending', 409, placed);
       if (!(order.amountMinor > 0)) return refuse('order_not_payable', 409, placed);
-      const merchant = o.merchants.forTemple(order.institution);
+      const merchant = await o.merchants.forTemple(order.institution);
       if (!merchant) return refuse('upi_merchant_not_configured', 409, placed);
       const now = clock();
       const closeBy = new Date(Math.min(Date.parse(order.expiresAt), now.getTime() + MAX_QR_MS));
@@ -171,7 +172,7 @@ export function makeUpiPayments(o: { gateway: UpiGateway; merchants: UpiMerchant
     // Gateway webhook for one temple (server to server). Always answers 2xx for an authentic event it has recorded, so the gateway stops retrying.
     async webhook(registryCode: string, raw: string, headers: Record<string, string | string[] | undefined>): Promise<{ status: number; body: Record<string, unknown> }> {
       if (o.production) return { status: 404, body: { error: 'not_found' } };
-      const merchant = o.merchants.byCode(registryCode);
+      const merchant = await o.merchants.byCode(registryCode);
       if (!merchant) { await o.record(ev('upi.webhook', 'denied', null, undefined, { registryCode: registryCode.slice(0, 40) }, 'merchant_not_found')); return { status: 404, body: { error: 'not_found' } }; }
       const place = { institution: merchant.institution };
       const v = o.gateway.verifyWebhook(merchant, raw, headers);
@@ -206,7 +207,7 @@ export function makeUpiPayments(o: { gateway: UpiGateway; merchants: UpiMerchant
     async pollOpen(limit = 200) {
       let applied = 0, checked = 0, errors = 0;
       for (const link of await o.links.open(limit)) {
-        const merchant = o.merchants.forTemple(link.institution);
+        const merchant = await o.merchants.forTemple(link.institution);
         if (!merchant) continue;
         checked++;
         let payments: UpiPayment[];
@@ -223,7 +224,7 @@ export function makeUpiPayments(o: { gateway: UpiGateway; merchants: UpiMerchant
         async refund(req: RefundRequest): Promise<RefundResult> {
           const link = await o.links.get(req.orderId);
           if (!link?.paymentId) return fallback.refund(req);
-          const merchant = o.merchants.forTemple(link.institution);
+          const merchant = await o.merchants.forTemple(link.institution);
           if (!merchant || link.institution !== req.institution) return { status: 'declined', error: 'upi_merchant_not_configured' };
           let r;
           try { r = await o.gateway.refund(merchant, { paymentId: link.paymentId, amountMinor: req.amountMinor, key: req.key }); }
