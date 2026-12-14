@@ -197,7 +197,8 @@ test('two-temple isolation: identical names and direct references never cross te
   const tariffB = (await h.request('/v1/ticketing/tariffs', officerB, { item: itemB.item.id, amount: '99', effectiveOn, reason: 'Temple B rate' })).json();
 
   const listA = await h.request('/temple?area=tariff&view=catalogue', officerA);
-  assert.equal(listA.text.match(/Common Seva/g)?.length, 1);
+  // The guide card above the table names the temple's own item once more; the items table itself lists only this temple's.
+  assert.equal(listA.text.split('data-catalogue-items')[1].match(/Common Seva/g)?.length, 1);
   assert.ok(listA.text.includes(itemA.item.id) && !listA.text.includes(itemB.item.id));
   assert.equal((await h.request('/temple?area=tariff&view=catalogue&item=' + itemB.item.id, officerA)).status, 404);
   const foreign = await h.request('/v1/ticketing/tariffs', officerA, { item: itemB.item.id, amount: '1', effectiveOn, reason: 'Cross temple' });
