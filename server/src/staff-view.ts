@@ -67,7 +67,7 @@ function addForm() {
     `<p class="consequence">Sign-in requires an approved role.</p>` +
     `<button type="submit">Create account</button><p role="alert" data-form-error></p></form>`;
 }
-const addIntro = '<p class="ap-intro">Step 1. Create the person\'s sign-in. They cannot open anything yet: next you choose their role, then two other people check and approve it.</p>';
+const addIntro = '<p class="ap-intro">Step 1. Create the person\'s sign-in. They cannot open anything yet: next you choose their role, then the Executive Officer approves it.</p>';
 
 // Photo operators can record a reference without reading the staff roster.
 export function enrollmentPage(temple: string) {
@@ -207,7 +207,7 @@ export function staffPage(templeName: string, institution: string, view: View | 
     body: '<p class="note" data-roster-unavailable>Staff changes are not available in this environment (no roster store).</p>' });
   const dir = directory(people);
   for (const r of view.recruits ?? []) if (!dir.has(r.person)) dir.set(r.person, { name: r.name, ...(r.phone ? { phone: r.phone } : {}) });
-  const viewerRole = view.caps.add || (view.caps.propose && !view.caps.vendor) ? 'access-administrator' : view.caps.confirm ? 'temple-sponsor' : view.caps.approve ? 'executive-officer' : '';
+  const viewerRole = view.caps.add || (view.caps.propose && !view.caps.vendor) ? 'access-administrator' : view.caps.approve ? 'executive-officer' : view.caps.confirm ? 'access-administrator' : '';
   const open = ['proposed', 'confirmed', 'exception', 'ministry'];
   const cardFor = (r: View['requests'][number]) => requestCard(r, people, dir, view.recruits?.find(x => x.accountId === r.subjectAccountId)?.name ?? nameOf(dir, r.subject),
     dir.get(r.subject)?.phone, requestActions(view, r, people), view.self.person);
@@ -215,12 +215,12 @@ export function staffPage(templeName: string, institution: string, view: View | 
   const moving = view.requests.filter(r => open.includes(r.state) && !mine.includes(r));
   const closed = view.requests.filter(r => !open.includes(r.state));
   const requests = `<div data-roster-requests class="ap-requests">` +
-    (mine.length ? `<p class="ap-intro"><b>Needs you (${mine.length}).</b> ${viewerRole === 'temple-sponsor' ? 'Check the person and the role. Confirm sends it to the Executive Officer.' : 'Check the person, the role and the dates, then decide.'}</p>${mine.map(cardFor).join('')}` : '') +
+    (mine.length ? `<p class="ap-intro"><b>Needs you (${mine.length}).</b> ${viewerRole === 'executive-officer' ? 'Check the person, the role and the dates, then decide.' : 'Check the person and the role. Confirm sends it to the Executive Officer.'}</p>${mine.map(cardFor).join('')}` : '') +
     (moving.length ? `<p class="ap-intro"><b>On the way (${moving.length}).</b> Each card names who has it now.</p>${moving.map(cardFor).join('')}` : '') +
     (!mine.length && !moving.length ? '<p class="empty">Nothing is waiting. New requests appear here with the person who has them.</p>' : '') +
     (closed.length ? `<details class="ap-more ap-closed"><summary>Finished requests (${closed.length})</summary>${closed.map(cardFor).join('')}</details>` : '') + '</div>';
   const add = view.caps.add ? `<h3 id="add-staff">Add a person</h3>${addIntro}${addForm()}` : '';
-  const propose = view.caps.propose ? `<h3 id="added-people">Choose a role</h3><p class="ap-intro">Step 2. Pick the person and their job. Then ${escapeHtml(people['temple-sponsor']?.[0]?.name ?? 'the temple sponsor')} checks it and ${escapeHtml(people['executive-officer']?.[0]?.name ?? 'the Executive Officer')} approves it.</p>` +
+  const propose = view.caps.propose ? `<h3 id="added-people">Choose a role</h3><p class="ap-intro">Step 2. Pick the person and their job. Then ${escapeHtml(people['executive-officer']?.[0]?.name ?? 'the Executive Officer')} approves it.</p>` +
     recruitCards(view) +
     (needsCounterNote(view, counters)) +
     `<div id="propose-assignment">${proposeForm(view,counters,people)}</div>` +
@@ -235,5 +235,5 @@ export function staffPage(templeName: string, institution: string, view: View | 
 // Cashiers and other counter roles need a registered counter; say so before the form, not after submit.
 function needsCounterNote(view: View, counters: Counters) {
   if (view.caps.vendor || counters.length) return '';
-  return '<p class="note ap-counter-note" data-no-counters>No counter is registered at this temple yet, so a cashier cannot be given a role. Ask Device Support to register the counter first; every other role works now.</p>';
+  return '<p class="note ap-counter-note" data-no-counters>No counter is registered at this temple yet, so a cashier cannot be given a role. Ask the ticketing supervisor to register the counter first; every other role works now.</p>';
 }

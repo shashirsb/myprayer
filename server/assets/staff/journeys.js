@@ -307,7 +307,7 @@ export function outcome(name, action, result) {
     if (ack.matches === false) return 'Discrepancy — Review required. Check the shortage with Stores.';
   }
   if (['roster-propose', 'roster-confirm', 'roster-reroute'].includes(name)) {
-    if (result.state === 'proposed') return 'Sent for a check. The temple sponsor checks it next; the request card names them.';
+    if (result.state === 'proposed') return 'Sent for a check. Another access administrator checks it next; the request card names them.';
     if (result.state === 'confirmed') return 'Checked. It now waits for the Executive Officer; the request card names them.';
     if (result.state === 'exception') return 'No eligible Executive Officer is available. Check the approval assignment before re-routing.';
   }

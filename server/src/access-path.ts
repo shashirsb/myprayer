@@ -19,11 +19,13 @@ export const nameOf = (dir: Directory, id?: string) => id ? dir.get(id)?.name ??
 const day = (d?: Date) => d ? new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const phoneHref = (phone: string) => 'tel:' + (phone.startsWith('+') ? phone : '+91' + phone.replace(/\D/g, ''));
 
-// The five stops a role goes through, with the people who hold each step now. Rendered as a compact strip at the top of the page.
+// The stops a role goes through, with the people who hold each step now. Rendered as a compact strip at the top of the page.
+// Roles and approvals simplification (docs/design/Temple-approval-routing.md, RS-5): the access administrator asks and the Executive
+// Officer approves an internal hire; no separate checker is named. A request that does wait for a check (a contractor's worker) says so on
+// its own card, naming another access administrator.
 export const stopsFor = (ministryNamed: boolean) => [
   { n: 1, title: 'Add the person', role: 'access-administrator', note: 'Name, sign-in name, temporary password' },
   { n: 2, title: 'Choose their role', role: 'access-administrator', note: 'Role, counter if needed, end date' },
-  { n: 3, title: 'Check it', role: 'temple-sponsor', note: 'A second person checks the person and role' },
   { n: 4, title: 'Approve', role: 'executive-officer', note: 'The Executive Officer decides' },
   { n: 5, title: 'District approval', role: 'deputy-commissioner', note: ministryNamed ? 'Only when the Executive Officer asks for it' : 'Only when asked' },
 ];
@@ -35,8 +37,8 @@ function holderLine(people: People, role: string) {
 export function stopsStrip(people: People, viewerRole: string) {
   const stops = stopsFor(true);
   return `<section class="access-path" data-access-path aria-label="How a person gets a role">` +
-    `<header class="ap-top"><span class="path-kicker">Give a person a role</span><p class="ap-lead">Four people, five steps. Each step names who does it.</p></header>` +
-    `<ol class="ap-stops">${stops.map(s => `<li data-ap-stop="${s.n}"${s.role === viewerRole ? ' data-ap-mine' : ''}><span class="path-mark" data-mark="${s.role === viewerRole ? 'now' : 'later'}" aria-hidden="true">${s.n}</span>` +
+    `<header class="ap-top"><span class="path-kicker">Give a person a role</span><p class="ap-lead">The access administrator asks, the Executive Officer approves. Each step names who does it.</p></header>` +
+    `<ol class="ap-stops">${stops.map((s, i) => `<li data-ap-stop="${s.n}"${s.role === viewerRole ? ' data-ap-mine' : ''}><span class="path-mark" data-mark="${s.role === viewerRole ? 'now' : 'later'}" aria-hidden="true">${i + 1}</span>` +
       `<div><b>${e(s.title)}</b><span class="ap-role">${e(roleLabel(s.role))}</span>${holderLine(people, s.role)}</div></li>`).join('')}</ol></section>`;
 }
 
@@ -47,7 +49,7 @@ type Request = {
 };
 // Which step a request stands at, who holds it, and the one sentence that says so.
 export function requestStep(r: Request): { n: number; role: string; label: string; open: boolean } {
-  if (r.state === 'proposed') return { n: 3, role: 'temple-sponsor', label: 'Waiting for a check', open: true };
+  if (r.state === 'proposed') return { n: 3, role: 'access-administrator', label: 'Waiting for a check', open: true };
   if (r.state === 'confirmed' || r.state === 'exception') return { n: 4, role: 'executive-officer', label: r.state === 'exception' ? 'Needs the Executive Officer (no other approver)' : 'Waiting for the Executive Officer', open: true };
   if (r.state === 'ministry') return { n: 5, role: 'deputy-commissioner', label: 'Waiting for the district Deputy Commissioner', open: true };
   if (r.state === 'approved') return { n: 6, role: '', label: 'Approved. They can sign in with this role', open: false };
@@ -55,7 +57,6 @@ export function requestStep(r: Request): { n: number; role: string; label: strin
   return { n: 6, role: '', label: r.state === 'rejected' ? 'Rejected' : r.state, open: false };
 }
 const whatTheyDo: Record<string, string> = {
-  'temple-sponsor': 'checks that the person and the role are right, then sends it to the Executive Officer.',
   'executive-officer': 'approves the role, or sends it back with what to correct.',
   'deputy-commissioner': 'gives the district approval the Executive Officer asked for.',
   'access-administrator': 'proposes a corrected role.',
@@ -64,9 +65,11 @@ const whatTheyDo: Record<string, string> = {
 // One request as a card: who it is for, which step it is at, the person who has it now (Call, Copy), and the viewer's own action.
 export function requestCard(r: Request, people: People, dir: Directory, subjectName: string, subjectPhone: string | undefined, action: string, viewer: string) {
   const step = requestStep(r);
-  const holders = step.role ? (people[step.role] ?? []) : [];
+  // A check is given by someone other than the person who asked.
+  const holders = step.role ? (people[step.role] ?? []).filter(p => !(step.n === 3 && p.login === r.proposedBy)) : [];
+  const checked = r.state === 'proposed' || (!!r.confirmedBy && !r.verificationSkipped);
   const mine = !!action;
-  const marks = [2, 3, 4, ...(r.ministryReview || r.state === 'ministry' ? [5] : [])].map(n => {
+  const marks = [2, ...(checked ? [3] : []), 4, ...(r.ministryReview || r.state === 'ministry' ? [5] : [])].map(n => {
     const state = !step.open && r.state === 'approved' ? 'done' : n < step.n ? 'done' : n === step.n ? (mine ? 'now' : 'waiting') : 'later';
     const label = n === 2 ? 'Asked' : n === 3 ? 'Checked' : n === 4 ? 'Approved' : 'District';
     return `<span class="ap-mini" data-mark="${state}">${state === 'done' ? '✓ ' : ''}${label}</span>`;
@@ -83,13 +86,14 @@ export function requestCard(r: Request, people: People, dir: Directory, subjectN
   let who = '';
   if (step.open && !mine) {
     who = `<div class="path-who"><b>Who has it now</b><div class="person-grid">${holders.length ? holders.slice(0, 2).map(p => personCard(p, step.role)).join('') : roleEmptyCard(step.role)}</div></div>` +
-      `<p class="path-wait"><b>What happens next</b> The ${e(roleLabel(step.role).toLowerCase())} ${e(whatTheyDo[step.role] ?? 'decides.')}` +
+      `<p class="path-wait"><b>What happens next</b> ${step.n === 3 ? 'Another access administrator checks that the person and the role are right, then it goes to the Executive Officer.'
+        : `The ${e(roleLabel(step.role).toLowerCase())} ${e(whatTheyDo[step.role] ?? 'decides.')}`}` +
       (r.proposedBy === viewer ? ' Nothing for you to do until then. If nothing changes in a working day, call them.' : '') + '</p>';
   }
   const act = mine ? `<div class="path-act ap-act">${action}</div>` : '';
   const detail = `<details class="ap-more"><summary>More details</summary><p>Sign-in name <code>${e(r.subject)}</code> · ends ${e(day(r.validUntil))} · ` +
     `${r.permissions.length} permissions: ${e(r.permissions.map(p => p.replaceAll('.', ' ').replaceAll('_', ' ')).join(', '))}</p>` +
-    (r.verificationSkipped ? '<p>The person who asked also holds the checking duty, so the check was skipped and it went straight to the approver.</p>' : '') + '</details>';
+    (r.verificationSkipped ? '<p>The person who asked also holds the checking duty, so it went straight to the Executive Officer. The record says so.</p>' : '') + '</details>';
   // The request-state span keeps the markers the guides and desk read (data-staff-person, data-request-state, data-request).
   const marker = `<span hidden data-staff-person="${e(r.subject)}" ${r.state === 'approved' && r.eoApprovedBy ? 'data-ministry-approved ' : ''}data-request-state="${e(r.state)}" data-request="${e(r.id)}"></span>`;
   return `<article class="ap-card eticket-path" data-ap-request="${e(r.id)}:${e(r.state)}"${mine ? ' data-ap-mine' : ''}>${marker}${head}${status}${correction}${who}${act}${detail}</article>`;

@@ -24,7 +24,11 @@ const button = (action: 'approve' | 'reject', id: string, text: string, conseque
 // A waiting request as a card: who it is for, the temple, the people who asked, checked and approved it (Call), and Approve leading
 // with Reject folded underneath. Same forms and endpoints as the table rows they replace.
 function waitingCard(view: View, r: View['requests'][number], temple: string, people: People) {
-  const find = (login?: string) => login ? Object.entries(people).flatMap(([role, list]) => list.map(p => ({ p, role }))).find(x => x.p.login === login) : undefined;
+  // Name each person by the job they did here: access administrator or Executive Officer first, never a retired role (RS-1 to RS-5).
+  const retired = new Set(['temple-sponsor', 'photo-enrollment-operator', 'device-support', 'print-operator', 'donation-counter-worker']);
+  const order = (role: string) => role === 'access-administrator' || role === 'executive-officer' ? 0 : 1;
+  const find = (login?: string) => login ? Object.entries(people).filter(([role]) => !retired.has(role)).sort(([a], [b]) => order(a) - order(b))
+    .flatMap(([role, list]) => list.map(p => ({ p, role }))).find(x => x.p.login === login) : undefined;
   const cards = [['Asked by', r.proposedBy], ['Checked by', r.confirmedBy], ['Executive Officer', r.eoApprovedBy]].map(([h, login]) => {
     const hit = find(login);
     return hit ? personCard(hit.p, hit.role, h) : login ? `<div class="person-card person-empty"><b class="person-heading">${e(h!)}</b><div class="person-row"><span class="person-avatar" aria-hidden="true">?</span><div><strong>${e(login)}</strong></div></div></div>` : '';

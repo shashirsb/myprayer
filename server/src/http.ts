@@ -1850,7 +1850,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           // The temple people on each card (asked, checked, EO), by name and work mobile: read-only role-holder lookups.
           const people: Record<string, People> = {};
           for (const id of new Set(view.requests.filter(r => r.state === 'ministry').map(r => r.institution)))
-            people[id] = await access.roleHolders(session, id, ['access-administrator', 'temple-sponsor', 'executive-officer']).catch(() => ({}));
+            people[id] = await staffPeople(session, id);
           return page(firstHiresPage(view, id => names.get(id) ?? id, people));
         }
         if (a === 'registry' && !d) {
