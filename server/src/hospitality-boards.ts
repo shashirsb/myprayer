@@ -248,7 +248,9 @@ export function planSignpost(p: KitchenPlan, can: { stock: boolean; plan: boolea
 type AccountsBoardView = { from: string; to: string; personId: string; period: { rows: { account: string; name: string; balanceMinor: number }[]; balanced: boolean };
   accounts: Record<string, string>; exceptions: { status: string; kind: string; amountMinor: number; detail: string; raisedBy?: string }[]; unexported: number; destination?: string | null;
   can: { record: boolean; approve: boolean } };
-export const accountsRoles = (eoFinal = false) => ({ record: templeRolesWith('hospitality.accounts.deposit', eoFinal), approve: templeRolesWith('hospitality.accounts.exception.resolve', eoFinal) });
+// The accounts pages check finance.reconcile (record) and adjustment.approve (resolve, approve maps): src/hospitality-policy.ts.
+export const accountsRoles = (eoFinal = false) => ({ record: templeRolesWith('finance.reconcile', eoFinal), approve: templeRolesWith('adjustment.approve', eoFinal) });
+const shortDay = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 export function accountsBoard(v: AccountsBoardView, crew: Crew, o: { refundsDue: number; amenityDue: number }) {
   const roles = accountsRoles(crew.eoFinal);
   const bal = (key: string) => v.period.rows.find(r => r.account === v.accounts[key])?.balanceMinor ?? 0;
@@ -265,7 +267,7 @@ export function accountsBoard(v: AccountsBoardView, crew: Crew, o: { refundsDue:
       meta: `${rupees(x.amountMinor)} · ${x.detail}`, status: { label: x.raisedBy === v.personId ? 'Another person decides' : 'Needs a decision', tone: 'danger' as const }, actions: link('Open', 'exceptions') })),
     ...(v.can.record && v.unexported && v.destination ? [{ title: 'Send entries to the accounts system', meta: `${plural(v.unexported, 'entry', 'entries')} not sent yet.`, status: { label: 'To do', tone: 'neutral' as const }, actions: link('Send', 'export') }] : []),
   ];
-  return workBoard({ kicker: `Rooms and prasada money · ${v.from} to ${v.to}`, attr: 'data-work-board="accounts"',
+  return workBoard({ kicker: `Rooms and prasada money · ${shortDay(v.from)} to ${shortDay(v.to)}`, attr: 'data-work-board="accounts"',
     lead: v.can.record ? 'Bank the counter cash, pay refunds, and clear anything that does not match.' : 'Check the money from rooms and prasada.',
     top: facts, groups: [{ title: 'To do', items: todo, empty: 'Nothing to do for this period. Every rupee is banked and matched.', attr: 'data-accounts-group="todo"' }],
     people: peopleCards(v.can.approve ? 'Who records the money' : 'Who decides when money does not match', v.can.approve ? roles.record : roles.approve, crew.people, { skipYou: true }),

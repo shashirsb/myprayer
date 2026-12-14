@@ -2475,3 +2475,5 @@ body.app .setup-body{padding:0 14px 14px 56px}
 body.app .setup-optional{font-style:normal;font-weight:400;color:var(--path-muted);font-size:14px}
 body.app .drawer-body:has(>.work-setup)>:is(.approval-help,.journey,.work-help){display:none}
 body.app .work-board input[name=reason],body.app .work-board input[name=note]{min-width:min(340px,100%)}
+body.app .work-status,body.app .work-status *{text-decoration:none}
+body.app .drawer-body:has(>.work-signpost) .journey-help{display:none}
