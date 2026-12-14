@@ -2394,3 +2394,51 @@ body.app .decide-act form[data-form$="-approve"] button[type=submit],body.app .d
 body.app .decide-back form[data-form$="-decline"] button[type=submit]{background:#fff;color:#8a2f1f;border:1px solid #d9a99c}
 body.app .module-path .path-rules{margin:16px 0 0;font-size:14px;color:#5f6a64}
 body.app .module-path .path-rules b{color:#20211f;font-weight:600;margin-right:4px}
+/* Property and leases, role first (src/estate-desk.ts): rows with one button, decision and waiting cards in the path style. Additive. */
+body.app .estate-desk{max-width:860px}
+body.app .estate-group{margin:0 0 26px}
+body.app .estate-group>h3{font:normal 24px/1.2 Georgia,serif;letter-spacing:-.015em;margin:0 0 4px;color:var(--path-ink)}
+body.app .estate-hint{margin:0 0 12px;color:var(--path-muted);font-size:15px;max-width:64ch}
+body.app .estate-rows{list-style:none;margin:0;padding:0;border:1px solid var(--path-line);border-radius:14px;background:#fff;overflow:hidden}
+body.app .estate-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:14px 18px;border-top:1px solid var(--path-line)}
+body.app .estate-row:first-child{border-top:0}
+body.app .estate-row-main strong{display:block;font-size:17px;font-weight:600;color:var(--path-ink)}
+body.app .estate-row-main small,body.app .estate-row-amount small{display:block;font-size:14px;color:var(--path-muted);margin-top:2px}
+body.app .estate-row-amount{text-align:right}
+body.app .estate-row-amount strong{font-size:18px;font-weight:600;color:var(--path-ink)}
+body.app .estate-row-amount small.estate-late{color:#a1361f;font-weight:600}
+body.app .estate-row-act form{margin:0;display:block}
+body.app .estate-row-act form [data-form-error]{margin:4px 0 0;font-size:13px}
+body.app .estate-row-act :is(.button,button[type=submit]){min-height:44px;padding:0 18px;border-radius:10px;font-size:15px;white-space:nowrap;display:inline-flex;align-items:center}
+body.app .estate-decide,body.app .estate-wait{background:#fff;border:1px solid #e4d2a8;border-radius:16px;padding:18px 20px;margin:0 0 14px;box-shadow:0 8px 24px -16px rgba(60,45,10,.35)}
+body.app .estate-terms{font-size:16px;line-height:1.5;margin:0 0 14px;color:#2b2f2a}
+body.app .estate-decide>p,body.app .estate-wait>p{max-width:64ch}
+body.app .estate-more-link{margin:6px 0 0;font-size:14px}
+body.app .estate-team{padding-top:18px;border-top:1px solid var(--path-line)}
+body.app .estate-team .person-heading{text-transform:none;letter-spacing:0;font-size:13px}
+body.app .estate-summary{background:#fffaf0;border:1px solid #ecd9ae;border-radius:14px;padding:14px 18px;margin:0 0 18px}
+body.app .estate-summary[data-estate-summary=paid]{background:#f1f8f3;border-color:#bcd9c6}
+body.app .estate-summary-head{font:normal 24px/1.2 Georgia,serif;margin:0 0 4px;color:var(--path-ink)}
+body.app .estate-summary>p{margin:0;color:#3b3f38}
+body.app .estate-summary .person-grid{margin-top:12px}
+body.app .estate-decision{margin:0 0 18px}
+body.app .estate-decision .estate-decide{box-shadow:none}
+body.app :is(.estate-desk,.estate-decision,.estate-summary) :is(.approval-next,.journey,[data-journey],[data-live-progress]){display:none}
+@media (max-width:640px){body.app .estate-row{grid-template-columns:1fr auto;gap:10px}body.app .estate-row-act{grid-column:1/-1}body.app .estate-row-act :is(.button,button[type=submit]){width:100%;justify-content:center}}
+body.app .estate-desk .estate-group>h3{font:normal 24px/1.2 Georgia,serif;letter-spacing:-.015em;margin:0 0 4px;color:var(--path-ink)}
+body.app .estate-desk .estate-rows>li.estate-row{max-width:none;width:auto;margin:0}
+body.app dialog:has(:is(.estate-summary,.estate-decision)) :is(.journey,[data-journey],.approval-next,[data-live-progress]){display:none}
+/* Property and leases, phases 2-5: folded lease tasks, numbered month-end steps, summary variants (additive). */
+body.app .estate-summary[data-estate-summary=yours]{background:#eef4fb;border-color:#b9cde6}
+body.app .estate-summary[data-estate-summary=step]{background:#f6f5f0;border-color:#dcd8c8}
+body.app .estate-tasks{display:grid;gap:8px;margin:0 0 16px}
+body.app .estate-task{border:1px solid #e2e0d6;border-radius:12px;background:#fff}
+body.app .estate-task>summary{cursor:pointer;padding:12px 16px;font-weight:600;list-style:none}
+body.app .estate-task>summary::-webkit-details-marker{display:none}
+body.app .estate-task>summary::after{content:"Open";float:right;font-weight:400;color:#5b6157;font-size:14px}
+body.app .estate-task[open]>summary::after{content:"Close"}
+body.app .estate-task-body{padding:0 16px 14px}
+body.app .estate-steps{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+body.app .estate-steps>li{padding:10px 14px;border-radius:10px;background:#fff;border:1px solid #e2e0d6}
+body.app .estate-steps>li.done{background:#f1f8f3;border-color:#bcd9c6}
+body.app .estate-steps>li.done strong::after{content:" ✓";color:#2f7a4a}

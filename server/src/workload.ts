@@ -9,6 +9,7 @@ import { handoff, moduleForPath, nextMilestone } from './module-milestones.ts';
 import { moduleMeta } from './module-catalogue.ts';
 import type { Readiness } from './module-milestones.ts';
 import { newBookingUrl } from './hospitality-view.ts';
+import { rupees } from './fund-policy.ts';
 
 export const approvalLink = (path: string, id: string) => path + '#approval-' + encodeURIComponent(id);
 // Verification stamps can be added by the storage adapter after a proposal.
@@ -206,10 +207,12 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
   read('/temple/estate', async (add, notify) => {
     const v = await h.estate.overview(session);
     const eligible = new Set(v.pendingDecisions);
+    // Plain words for the desk (src/estate-desk.ts): the property and tenant, not the lease number; the rows open the role-first rent list.
     for (const l of v.leases) if (eligible.has(l.id) && decisionReady(l,v.personId))
-      notify('Lease · ' + l.number, '/temple/estate/leases/' + encodeURIComponent(l.id));
-    add(v.demands.filter(d => d.overdue).length, 'Overdue rent demands', 'urgent', 'Review demands', '/temple/estate#demands');
-    add(v.demands.filter(d => !d.overdue && d.outstandingMinor > 0).length, 'Other unpaid demands', 'due', 'Review demands', '/temple/estate#demands');
+      notify('Approve lease: ' + l.propertyName + ' for ' + l.lessee.name, '/temple/estate/leases/' + encodeURIComponent(l.id), 1,
+        { status: 'Needs your decision', action: 'Read and approve', detail: rupees(l.rentMinor) + ' a month for ' + l.termMonths + ' months. Rent can be raised once you approve.' });
+    add(v.demands.filter(d => d.overdue).length, 'Tenants late with rent', 'urgent', 'See who owes rent', '/temple/estate');
+    add(v.demands.filter(d => !d.overdue && d.outstandingMinor > 0).length, 'Rent due, not yet paid', 'due', 'See who owes rent', '/temple/estate');
   }, has('estate.lease.approve'));
   read('/temple/grievances', async add => {
     const { counts } = await h.grievances.overview(session);
@@ -395,7 +398,7 @@ export function ministryWork(read: Read, h: HospitalityServices, session: string
   });
   read('/ministry/estate', async add => {
     const { rows } = await h.estate.ministryView(session);
-    add(sum(rows, r => r.overdueDemands), 'Overdue rent demands', 'urgent');
+    add(sum(rows, r => r.overdueDemands), 'Months of temple rent overdue', 'urgent');
     add(sum(rows, r => r.proposedLeases), 'Proposed leases');
   });
   read('/ministry/grievances', async add => {

@@ -13,7 +13,7 @@ import { procurementPermissions } from './procurement.ts';
 import { accessPanel, areaPanel, cardModules, groupsOf, permissionPanel, staffImage, templeNav, templeOverview, templeShell, title as roleTitle } from './temple.ts';
 import { activityByModule, orderThreads, roleHome, threadModule, threadsFromNav, withReadiness } from './role-view.ts';
 import type { Step } from './role-view.ts';
-import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, ticketingReadiness } from './module-milestones.ts';
+import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, templeRolesWith, ticketingReadiness } from './module-milestones.ts';
 import { pathCard, pathStep, ticketingStops } from './eticket-path.ts';
 import type { People } from './eticket-path.ts';
 import { ministryChangeCard, ministryRequestCard, moduleRequestForm, modulePathCard, readinessStops, rulesLine } from './module-path.ts';
@@ -579,6 +579,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     for (const r of q.requests) cards.push(ministryRequestCard(r, await ctx(r.institution, r.module)));
     for (const c of q.changes) cards.push(ministryChangeCard(c, await ctx(c.templeId, c.module)));
     return cards.join('');
+  }
+  // The people of Property and leases at the viewer's temple (src/estate-desk.ts): estate clerk, accountant and the roles that hold lease
+  // approval under the temple's grant model (the EO alone where the EO holds final authority). Read-only; failures leave the cards unnamed.
+  async function estatePeople(session: string, institution: string, eoFinal?: boolean): Promise<People> {
+    const approvers = ['executive-officer', 'appointed-administrator'].filter(r => templeRolesWith('estate.lease.approve', eoFinal).includes(r));
+    return access.roleHolders(session, institution, ['asset-custodian', 'accountant', ...approvers]).catch(() => ({}));
   }
   // Temples in the Ministry viewer's scope that asked to open e-ticketing and are not forwarded yet (for the modules page and the desk).
   async function eticketRequests(session: string) {
@@ -1455,7 +1461,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer, routed.scripts);
         }
         if (hospitality && a === 'estate' && caps.estate && !d) {
-          const routed = await estateTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          const routed = await estateTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), await estatePeople(session, active.institution, active.eoFinal));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
@@ -1896,7 +1902,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'estate' && !d) {
           if (!hospitality || !caps.estate) return notFound();
-          const routed = await estateMinistryPage(hospitality.estate, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          const routed = await estateMinistryPage(hospitality.estate, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), t => access.roleHolders(session, t, ['executive-officer', 'accountant']));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
