@@ -1,5 +1,5 @@
 import { approvalControl } from './section-tabs.js';
-import { supervisorPlan, suggestedWork, reviewDirectory, reviewOptions, reviewPeople } from './journeys.js';
+import { supervisorPlan, rolePlan, suggestedWork, reviewDirectory, reviewOptions, reviewPeople } from './journeys.js';
 
 // Load after the home page so a slow reporting service cannot hold up navigation.
 let current;
@@ -54,40 +54,69 @@ function queueReview(link, row) {
 
 function renderDesk(hero, data) {
   const routes = [...document.querySelectorAll('#sidebar [data-nav-group] a[href^="/temple/"]')].map(a=>a.pathname);
-  const plan = supervisorPlan(data,routes);
+  const supervisor = data.role === 'ticketing-supervisor';
+  const plan = supervisor ? supervisorPlan(data,routes) : rolePlan(data,routes);
   if (!plan) return;
   const {step, shortcuts} = plan;
+  const name = plan.name ?? 'Ticketing supervisor';
   const root = hero.parentElement;
   const desk = element('section','','cw-desk role-desk');
+  desk.dataset.roleDesk = data.role;
   const image = document.querySelector('#assignment-card img')?.cloneNode();
   if (image) desk.append(image);
   const greeting = root.querySelector('.desk-intro strong')?.textContent;
-  desk.append(element('div',greeting?.startsWith('Welcome') ? greeting : 'Ticketing supervisor','cw-state'),
-    element('h1',step.title),element('p',step.detail));
+  const state = element('div',step.status ?? (greeting?.startsWith('Welcome') ? greeting : name),'cw-state');
+  if (step.ready) state.dataset.ready = 'true';
+  desk.append(state,element('h1',step.title),element('p',step.detail));
   if (step.owner && step.owner !== data.role) desk.append(duty(data,step.owner));
   function link(text,href,cls) {
     const a = element('a',text,cls);
     a.href = href;
     return a;
   }
-  desk.append(link(step.action+' →',step.href,'cw-action'));
+  if (step.waiting) {
+    // Blocked: name who acts next and give a message to send them, as the cashier desk does.
+    const who = data.names?.[step.owner] ?? ('your ' + (step.owner ?? '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '));
+    const help = element('details','','cw-help');
+    const me = data.names?.[data.role];
+    const place = document.querySelector('.topbar-place')?.textContent;
+    help.append(element('summary','Request help'),element('p','Share this with '+who+'.'),
+      element('blockquote',[me, place, name, step.help].filter(Boolean).join(' · ')));
+    const share = element('button','Share or copy message');
+    share.type = 'button';
+    share.dataset.shareCounter = '';
+    const status = element('p');
+    status.setAttribute('role','status');
+    help.append(share,status);
+    const again = link('Check again',location.pathname,'cw-check');
+    desk.append(help,again,link(step.action,step.href,'cw-check'));
+  } else desk.append(link(step.action+' →',step.href,'cw-action'));
   if (data.incomplete || data.unavailable?.length) desk.append(element('p','Some queues are unavailable. Refresh to check again.'));
   const nav = element('nav');
-  nav.setAttribute('aria-label','Ticketing supervisor tasks');
-  for (const item of shortcuts.slice(0,3)) nav.append(link(item.label,item.href));
+  nav.setAttribute('aria-label',name+' tasks');
+  function shortcut(item) {
+    const a = link(item.label,item.href);
+    if (item.note) {
+      const note = element('small',item.note);
+      if (item.blocked) note.dataset.blocked = '';
+      a.append(note);
+    }
+    return a;
+  }
+  for (const item of shortcuts.slice(0,3)) nav.append(shortcut(item));
   if (shortcuts.length>3) {
     const more = element('details');
     more.append(element('summary','More tasks ▾'));
     const list = element('ul');
     for (const item of shortcuts.slice(3)) {
       const li = element('li');
-      li.append(link(item.label,item.href),element('p',item.detail));
+      li.append(shortcut(item),element('p',item.detail));
       list.append(li);
     }
     more.append(list);
     nav.append(more);
   }
-  desk.append(nav);
+  if (nav.childElementCount) desk.append(nav);
   root.before(desk);
 }
 function mount() {
@@ -131,10 +160,10 @@ function mount() {
   }
   const ending = new URLSearchParams(location.search).get('plan') === 'end';
   const focusedHome = !ending && !location.hash && !new URLSearchParams(location.search).has('desk') &&
-    document.querySelector('main#main [data-ticket-supervisor]');
+    document.querySelector('main#main :is([data-ticket-supervisor],[data-role-desk])');
   if (focusedHome) {
     const loading = element('section','','cw-desk role-desk');
-    loading.append(element('p','Checking your counters and approvals…'));
+    loading.append(element('p','Checking your work…'));
     loading.setAttribute('role','status');
     hero.parentElement.before(loading);
   }
@@ -168,7 +197,7 @@ function mount() {
 
   function show(data) {
     if (!ending) suggest(suggestedWork(data));
-    if (focusedHome && data.role === 'ticketing-supervisor') renderDesk(hero,data);
+    if (focusedHome) renderDesk(hero,data);
     const reviews = data.reviews ?? [];
     const work = ending ? [...data.rows.filter(r => r.priority !== 'info'), ...(data.closing ?? [])] : data.rows;
     const selected = filter.value;
@@ -469,9 +498,7 @@ function assignmentPicker(card) {
       if (active?.id !== seat.id) throw new Error();
       const home = active.workspace === 'ministry' ? '/ministry' :
         active.role === 'cashier' && active.permissions.includes('ticket.issue') ? '/temple/counter/work' :
-        active.role === 'gate-verifier' && active.permissions.includes('admission.redeem') ? '/temple/gate' :
-        active.role === 'device-support' && active.permissions.includes('device.register') ? '/temple/devices' :
-        active.role === 'print-operator' && active.permissions.includes('ticket.lookup') ? '/temple/counter' : '/temple';
+        active.role === 'device-support' && active.permissions.includes('device.register') ? '/temple/devices' : '/temple';
       let destination = home;
       if (previous.workspace === active.workspace && previous.institution === active.institution &&
           /^\/(temple|ministry|audit)(\/|$)/.test(location.pathname)) {

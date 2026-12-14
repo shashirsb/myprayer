@@ -92,7 +92,7 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context:
 }
 
 type AssignmentDetails = { station?: string; shift?: string; jurisdiction?: string; caseId?: string; workOrderId?: string };
-export type ShellContext = { supervisor?: boolean; assignment?: AssignmentDetails; issueTickets?: boolean; workspace: 'temple' | 'ministry'; workspaceLabel: string; place: string; role: string };
+export type ShellContext = { supervisor?: boolean; roleDesk?: boolean; assignment?: AssignmentDetails; issueTickets?: boolean; workspace: 'temple' | 'ministry'; workspaceLabel: string; place: string; role: string };
 export function identityGroup(workspace: 'temple' | 'ministry', staff = false): NavGroup {
   return { id: 'identity', label: 'Identity & Access', icon: 'identity', links: [
     { label: 'Your access', href: '/' + workspace + '/access' },
@@ -261,7 +261,7 @@ function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, rout
   };
   const destinations = route.pages.filter(page=>!page.active).map(page=>
     '<a href="'+escapeHtml(page.href)+'"><img loading="lazy" alt="" src="/staff/art/'+shortcutArt[page.id]+'">'+escapeHtml(page.id==='services'?'All services':page.label)+'</a>').join('');
-  const toolbar = '<div class="task-layout" data-task-layout'+(context.supervisor?' data-ticket-supervisor':'')+' hidden>' +
+  const toolbar = '<div class="task-layout" data-task-layout'+(context.supervisor?' data-ticket-supervisor':'')+(context.roleDesk?' data-role-desk':'')+' hidden>' +
     '<button type="button" data-task-menu aria-expanded="false" aria-controls="task-menu">My work &amp; help ▾</button>' +
     '<span>'+escapeHtml(context.place)+' · '+escapeHtml(context.role)+'</span>' +
     '<button type="button" data-toggle-task>Classic view</button></div>';

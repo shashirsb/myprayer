@@ -896,6 +896,73 @@ export function workLayout(desk, bar, toggle, scope, storage) {
   });
 }
 
+// "My work" for frontline roles: one state at a time, the same shape as the cashier desk.
+// Each role names its main job (the Ready state) and its other tasks; links not granted to
+// the assignment are dropped, so a desk never offers a page the person cannot open.
+export const roleDesks = {
+  'gate-verifier': { name: 'Gate verifier', ready: ['Scan tickets', 'Scan each visitor’s ticket before letting them in. If a scan is refused, do not let them in.', 'Open scanner'],
+    tasks: [['/temple/gate','Scan tickets','Check each ticket at the gate.'],['/temple/gate/exceptions','Gate exceptions','Tickets the supervisor needs to review.']] },
+  'print-operator': { name: 'Print operator', ready: ['Print tickets', 'Find the sale by its reference, then print or reprint its tickets.', 'Find a sale'],
+    tasks: [['/temple/counter','Find a sale','Look up a sale to print or reprint it.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
+  housekeeper: { name: 'Housekeeper', core: 2, ready: ['Clean your rooms and areas', 'Open the rooms and cleaning rounds given to you. Mark each one done when it is finished.', 'Start cleaning'],
+    tasks: [['/temple/accommodation/housekeeping','Rooms to clean','Rooms to clean after guests leave.'],['/temple/sanitation','Cleaning rounds','Areas given to you today.']] },
+  'accommodation-worker': { name: 'Accommodation desk', ready: ['Check guests in and out', 'Find the booking, check the guest’s identity, then check them in or out.', 'Open front desk'],
+    tasks: [['/temple/accommodation','Front desk','Bookings, check-in and check-out.'],['/temple/accommodation/housekeeping','Room status','Which rooms are clean and ready.'],
+      ['/temple/accommodation/setup','Rooms and rates','Rooms and prices set up for this temple.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
+  'kitchen-lead': { name: 'Kitchen lead', core: 2, ready: ['Prepare today’s meals', 'Check the planned meals and stock, then record what the kitchen makes.', 'Open kitchen'],
+    tasks: [['/temple/kitchen','Kitchen production','Today’s meals and what was made.'],['/temple/prasada','Serving counter','Serving times and portions.'],
+      ['/temple/prasada/setup','Stock','Ingredients and stock levels.'],['/temple/stores','Stores requests','Items you asked for from stores.'],['/temple/assets','Equipment repairs','Kitchen equipment that needs work.']] },
+  'meal-worker': { name: 'Meal worker', core: 2, ready: ['Serve prasada and meals', 'Check the serving time, then record each portion you hand out.', 'Open serving counter'],
+    tasks: [['/temple/prasada','Serving counter','Serving times and portions.'],['/temple/kitchen','Kitchen production','What the kitchen is making today.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
+  'donation-counter-worker': { name: 'Donation counter', ready: ['Record donations', 'Give a receipt for every donation you accept. Check the fund before you record it.', 'Record a donation'],
+    tasks: [['/temple/donations','Donations','Record a donation and give a receipt.'],['/temple/donations/corrections','Corrections','Ask to fix a receipt that is wrong.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
+  'hundi-counter': { name: 'Hundi counter', ready: ['Count the hundi', 'Check the box and its seal with the witnesses, then record the count.', 'Open hundi'],
+    tasks: [['/temple/hundi','Hundi','Boxes, seals and counts.'],['/temple/hundi/valuables','Valuables register','Gold, silver and other valuables found.'],['/temple/donations/corrections','Corrections','Ask to fix a count that is wrong.']] },
+};
+
+export function rolePlan(data, routes) {
+  const desk = roleDesks[data.role];
+  if (!desk) return null;
+  const { rows = [], approvals = [], setup = [] } = data;
+  const allowed = new Set(routes);
+  const path = href => href.split(/[?#]/)[0];
+  const owns = (task, href) => path(href) === task.href || path(href).startsWith(task.href + '/');
+  const tasks = desk.tasks.filter(([href]) => allowed.has(href)).map(([href,label,detail]) => ({href,label,detail}));
+  if (!tasks.length) return null;
+  const taskOf = href => tasks.filter(t => owns(t, href)).sort((a,b) => b.href.length - a.href.length)[0];
+  // A module that is not open blocks every task inside it, not only the page the setup entry points to.
+  const blockOf = task => setup.find(s => taskOf(s.href) === task || task.href.startsWith(path(s.href) + '/'));
+  for (const task of tasks) {
+    const block = blockOf(task);
+    if (block) { task.blocked = block; task.note = 'Not open yet'; }
+    const due = rows.filter(r => r.priority !== 'info' && taskOf(r.href) === task).reduce((n,r) => n + (r.count ?? 1), 0);
+    if (due) task.note = due + ' waiting';
+  }
+  // Only the role's core jobs can become the main step. A side page (devotee services, corrections) never
+  // stands in for a job that cannot start, so a blocked core job is shown as blocked.
+  const core = tasks.filter(t => desk.tasks.slice(0, desk.core ?? 1).some(([href]) => href === t.href));
+  const main = core.find(t => !t.blocked);
+  const greeting = name => name ? 'Welcome, ' + name.split(/\s+/)[0] : desk.name;
+  const decision = approvals.find(a => taskOf(a.href));
+  const urgent = rows.find(r => r.priority === 'urgent' && taskOf(r.href));
+  const due = rows.find(r => r.priority === 'due' && taskOf(r.href) && taskOf(r.href) === main);
+  let step;
+  if (decision) step = {status:'Needs your decision', title:decision.label, detail:'Check the request and its details before you decide.', href:decision.href, action:'Review request'};
+  else if (urgent) step = {status:'Do this first', title:urgent.label, detail:urgent.module + ' · ' + urgent.count + ' waiting', href:urgent.href, action:urgent.action};
+  else if (!main && (core[0] ?? tasks[0]).blocked) {
+    const block = (core[0] ?? tasks[0]).blocked;
+    step = {status:'You cannot start yet', title:block.label + ' is not open yet', detail:block.next, href:block.href, action:'View setup status',
+      owner:block.owners?.[0], waiting:true, help:block.label + ' is not open yet. ' + block.next};
+  } else if (due) step = {status:'Work waiting', title:due.label, detail:main.label + ' · ' + due.count + ' waiting', href:due.href, action:due.action};
+  else if (!main) return null;
+  else {
+    const [title, detail, action] = desk.ready;
+    step = main === tasks[0] ? {status:greeting(data.names?.[data.role]), ready:true, title, detail, href:main.href, action}
+      : {status:greeting(data.names?.[data.role]), ready:true, title:main.label, detail:main.detail, href:main.href, action:'Open ' + main.label.toLowerCase()};
+  }
+  return {name:desk.name, step, shortcuts:tasks.filter(t => t !== taskOf(step.href) || step.waiting)};
+}
+
 // Only rank destinations already returned for the active assignment.
 export function suggestedWork({ rows, reviews = [], approvals = [] }) {
   const first = rows[0];

@@ -109,3 +109,29 @@ test('supervisor work ignores unrelated queues and takes eligible decisions stra
   assert.equal(supervisorPlan(data,[]),null);
   assert.equal(supervisorPlan({...data,rows:[{href:tills,label:'Receive cash',priority:'due',action:'Review'}]},routes).step.title,'Receive cash');
 });
+
+test('frontline My work desks: ready state names the job, a closed module names who acts next, side pages never stand in', async () => {
+  const {rolePlan, roleDesks} = await import(new URL('../assets/staff/journeys.js', import.meta.url).href);
+  const {roleDeskRoles} = await import('../src/temple.ts');
+  assert.deepEqual([...roleDeskRoles].sort(), Object.keys(roleDesks).sort());
+  const gate = rolePlan({role:'gate-verifier',names:{'gate-verifier':'Ravi Kumar'}},['/temple/gate','/temple/gate/exceptions']);
+  assert.equal(gate.step.title,'Scan tickets');
+  assert.equal(gate.step.status,'Welcome, Ravi');
+  assert.deepEqual(gate.shortcuts.map((s:{href:string})=>s.href),['/temple/gate/exceptions']);
+  assert.equal(rolePlan({role:'gate-verifier'},['/temple/access']),null);
+  assert.equal(rolePlan({role:'cashier'},['/temple/counter']),null);
+  const closed = {label:'Accommodation',href:'/temple/accommodation',next:'The Executive Officer needs to request activation.',owners:['executive-officer']};
+  const desk = rolePlan({role:'accommodation-worker',setup:[closed]},['/temple/accommodation','/temple/accommodation/housekeeping','/temple/devotee']);
+  assert.equal(desk.step.title,'Accommodation is not open yet');
+  assert.equal(desk.step.owner,'executive-officer');
+  assert.ok(desk.step.waiting);
+  assert.deepEqual(desk.shortcuts.map((s:{note?:string})=>s.note),['Not open yet','Not open yet',undefined]);
+  const rooms = {...closed,href:'/temple/accommodation/housekeeping'};
+  const cleaner = rolePlan({role:'housekeeper',setup:[rooms]},['/temple/accommodation/housekeeping','/temple/sanitation']);
+  assert.equal(cleaner.step.href,'/temple/sanitation');
+  assert.equal(cleaner.step.title,'Cleaning rounds');
+  const hundi = rolePlan({role:'hundi-counter',rows:[{href:'/temple/hundi',label:'Openings to count',priority:'due',count:2,action:'Count'}]},['/temple/hundi','/temple/hundi/valuables']);
+  assert.equal(hundi.step.title,'Openings to count');
+  const urgent = rolePlan({role:'kitchen-lead',rows:[{href:'/temple/stores#issues',module:'Stores',label:'Stock ran out',priority:'urgent',count:1,action:'View'}]},['/temple/kitchen','/temple/stores']);
+  assert.equal(urgent.step.title,'Stock ran out');
+});
