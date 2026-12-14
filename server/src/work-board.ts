@@ -80,3 +80,14 @@ export function dayWords(day: string, today: string) {
   return d.toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
 }
 export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
+// A setup path: numbered steps in the order the work has to happen. Each step says what exists already (summary) and holds the existing
+// form; the first unfinished step is open. `optional` steps never block the ones after them.
+export type SetupStep = { title: string; done: boolean; summary?: string; body: string; optional?: boolean; attr?: string };
+export function setupSteps(steps: SetupStep[], intro?: string) {
+  const now = steps.findIndex(s => !s.done && !s.optional);
+  return `<section class="work-board work-setup" data-setup-steps>${intro ? `<p class="work-lead">${e(intro)}</p>` : ''}<ol class="setup-steps">${steps.map((s, i) =>
+    `<li data-step-state="${s.done ? 'done' : i === now ? 'now' : s.optional ? 'optional' : 'later'}"${s.attr ? ' ' + s.attr : ''}><details${i === now ? ' open' : ''}>` +
+    `<summary><span class="setup-mark">${s.done ? '✓' : i + 1}</span><span><b>${e(s.title)}</b>${s.optional ? ' <i class="setup-optional">(when needed)</i>' : ''}${s.summary ? `<small>${e(s.summary)}</small>` : ''}</span></summary>` +
+    `<div class="setup-body">${s.body}</div></details></li>`).join('')}</ol></section>`;
+}

@@ -2454,3 +2454,24 @@ body.app .work-fields legend{font-weight:650;color:#20211f;padding:0 6px}
 body.app .page-body:has(> .work-board) > .task-intro{display:none}
 body.app .work-board :is(.approval-next,.journey,[data-journey],[data-live-progress]){display:none}
 @media (max-width:600px){body.app .work-board{padding:16px 14px;border-radius:12px}body.app .work-lead{font-size:20px}body.app .work-item{grid-template-columns:1fr}body.app .work-status{justify-self:start}body.app .work-primary .work-button{width:100%;justify-content:center}}
+/* Classic and focused view alike: a today board or a drawer signpost already names the people and the next step, so the generic
+   "Who can help me?" / "Who can approve or review?" pills, the journey line and the hand-off box repeat it. "How it works" stays. */
+body.app .page-body:has(.work-board)>.page-help>:is(.work-help,.approval-help){display:none}
+body.app .work-board .approval-next,body.app .work-board .live-link{display:none}
+body.app .drawer-body:has(>.work-signpost)>:is(.approval-help,.journey,.work-help),body.app .drawer-body:has(>.work-signpost) :is(.approval-next,.live-link){display:none}
+/* Setup paths (work-board.ts setupSteps): numbered steps, done steps quiet with a tick, the current one open. */
+body.app .work-setup{max-width:none;margin:0 0 16px;padding:16px 18px}
+body.app .setup-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+body.app .setup-steps>li{border:1px solid var(--path-line);border-radius:12px;background:#fff}
+body.app .setup-steps>li[data-step-state=now]{border-color:var(--path-gold);box-shadow:0 0 0 3px var(--path-gold-soft)}
+body.app .setup-steps summary{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;cursor:pointer;list-style:none}
+body.app .setup-steps summary::-webkit-details-marker{display:none}
+body.app .setup-steps summary small{display:block;color:var(--path-muted);font-size:14px;margin-top:2px}
+body.app .setup-mark{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:#eef0ec;color:var(--path-ink)}
+body.app [data-step-state=done] .setup-mark{background:var(--path-green);color:#fff}
+body.app [data-step-state=now] .setup-mark{background:var(--path-gold);color:#fff}
+body.app .setup-body{padding:0 14px 14px 56px}
+@media (max-width:600px){body.app .setup-body{padding:0 12px 12px}}
+body.app .setup-optional{font-style:normal;font-weight:400;color:var(--path-muted);font-size:14px}
+body.app .drawer-body:has(>.work-setup)>:is(.approval-help,.journey,.work-help){display:none}
+body.app .work-board input[name=reason],body.app .work-board input[name=note]{min-width:min(340px,100%)}

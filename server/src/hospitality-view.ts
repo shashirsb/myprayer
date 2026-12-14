@@ -11,9 +11,10 @@ import type { HospitalityCore } from './hospitality-core.ts';
 import type { Coupon, RateRevision, RoomBlock, RoomBooking } from './hospitality-store.ts';
 import { chip, countLinks, section, table } from './layout.ts';
 import type { Prasada, traceHospitality } from './prasada.ts';
-import { bookingSignpost, couponSignpost, decisionsBoard, frontDeskBoard, servingBoard, waitingOnOthers } from './hospitality-boards.ts';
+import { bookingSignpost, couponSignpost, hospitalityRoles, decisionsBoard, frontDeskBoard, servingBoard, waitingOnOthers } from './hospitality-boards.ts';
 import type { Crew } from './hospitality-boards.ts';
-import { moreDetails, nameOf } from './work-board.ts';
+import { moreDetails, nameOf, needHelp, peopleCards, setupSteps, workBoard, workButton } from './work-board.ts';
+import type { SetupStep, WorkItem } from './work-board.ts';
 const housekeepingUrl = '/temple/accommodation/housekeeping';
 
 export const accommodationUrl = '/temple/accommodation';
@@ -48,8 +49,12 @@ const bookingState = (b: RoomBooking) => b.status === 'awaiting_payment' ? chip(
   : chip(b.cancelled?.kind === 'no_show' ? 'No-show' : 'Cancelled', 'danger');
 const couponState = (c: Coupon) => c.status === 'awaiting_payment' ? chip('Awaiting online payment', 'warn') : c.status === 'expired' ? chip('Payment expired', 'neutral') : c.status === 'reserved' ? chip('Reserved', 'ok') : c.status === 'partially_fulfilled' ? chip('Partly served', 'warn') : c.status === 'fulfilled' ? chip('Served', 'neutral') : chip('Cancelled', 'danger');
 export const money = (minor: number) => minor ? rupees(minor) : 'Free';
-export const historyList = (entries: { at: string; by: string; action: string; detail?: Record<string, unknown> }[]) => `<ol class="history" data-history>${entries.map(h =>
-  `<li>${e(ist(h.at))} · ${e(h.action.replaceAll('_', ' '))} · ${e(h.by)}${h.detail ? ' · ' + e(Object.entries(h.detail).map(([k, v]) => k + ' ' + String(v)).join(', ')) : ''}</li>`).join('')}</ol>`;
+// With the crew known, history names people and folds away under "History" (it was always below the actions).
+export const historyBlock = (entries: Parameters<typeof historyList>[0], crew?: Crew) => crew
+  ? moreDetails('History: who did what, and when', historyList(entries, id => nameOf(crew.people, id)), 'data-history-more')
+  : `<h3>History</h3>${historyList(entries)}`;
+export const historyList = (entries: { at: string; by: string; action: string; detail?: Record<string, unknown> }[], who: (id: string) => string = id => id) => `<ol class="history" data-history>${entries.map(h =>
+  `<li>${e(ist(h.at))} · ${e(h.action.replaceAll('_', ' '))} · ${e(who(h.by))}${h.detail ? ' · ' + e(Object.entries(h.detail).map(([k, v]) => k + ' ' + String(v)).join(', ')) : ''}</li>`).join('')}</ol>`;
 
 function ratesSection(rates: RateRevision[], canDecide: boolean, personId: string) {
   const rows = rates.slice(0, 30).map(r => [e(r.targetName), rupees(r.amountMinor), e(r.effectiveFrom),
@@ -122,10 +127,11 @@ export function accommodationPage(v: AccommodationView, templeName: string, crew
       section('Room blocks', table({ caption: 'Room blocks', head: ['Room type', 'Nights', 'Rooms', 'Reason', 'Status', 'Action'], rows: blockRows, numeric: [2], empty: 'No pending or active blocks.', attrs: 'data-blocks' }), { id: 'room-blocks' }) +
       ratesSection(v.rates, v.can.decideRate, v.personId));
 }
-export function accommodationSetupDrawer(v: AccommodationView) {
+export function accommodationSetupDrawer(v: AccommodationView, crew?: Crew) {
   const facilities = v.facilities.filter(f => f.status === 'active').map(f => [f.id, f.name] as [string, string]);
   const types = v.roomTypes.filter(t => t.status === 'active');
   const paid = types.filter(t => t.charge === 'paid').map(t => [t.id, t.name] as [string, string]);
+  if (crew && (v.can.configure || v.can.proposeRate)) return accommodationSetupPath(v, crew, facilities, types, paid);
   const body = !v.can.configure && !v.can.proposeRate ? '<p>Open How it works and check who can set up rooms at this temple.</p>' :
     (v.can.configure ? section('Add a facility', form('/v1/accommodation/facilities', 'facility-create', input('code', 'Code (e.g. GH-A)', 'required maxlength="24" pattern="[A-Za-z0-9-]{2,24}"') +
       input('name', 'Name', 'required minlength="3" maxlength="80"') + input('location', 'Location', 'required minlength="3" maxlength="120"'), 'Add facility')) +
@@ -152,7 +158,7 @@ function guidedBookingForm(v: AccommodationView, roomType: string | null, modes:
     `<fieldset class="work-fields"><legend>2. When</legend>${input('checkIn', 'Arrives (IST)', `type="date" required value="${e(v.today)}"`)}${input('checkOut', 'Leaves (IST)', `type="date" required value="${e(next)}"`)}</fieldset>` +
     `<fieldset class="work-fields"><legend>3. Which room</legend>${select('roomType', 'Room type', types.map(t => [t.id, label(t)]), chosen?.id)}${input('rooms', 'How many rooms', 'type="number" min="1" max="4" value="1" required')}</fieldset>` +
     `<fieldset class="work-fields"><legend>4. Payment</legend><label>How the guest pays <select name="payment.mode"><option value=""${chosen?.charge === 'free' ? ' selected' : ''}>Nothing to pay (free room)</option>` +
-    `${modes.map(m => `<option value="${m}"${chosen?.charge === 'paid' && m === 'cash' ? ' selected' : ''}>${m === 'online' ? 'Online (the guest pays on their phone)' : modeLabel(m)}</option>`).join('')}</select></label>` +
+    `${modes.map(m => `<option value="${m}"${chosen?.charge === 'paid' && m === 'cash' ? ' selected' : ''}>${modeLabel(m)}</option>`).join('')}</select></label>` +
     `<details class="work-other"><summary>More payment details (UPI or card)</summary>${input('payment.reference', 'UPI or card transaction reference (not for cash)', 'maxlength="64" spellcheck="false"')}` +
     `${input('payment.amount', 'Amount you told the guest (₹, optional check)', 'inputmode="decimal" pattern="\\d{1,10}(\\.\\d{1,2})?"')}</details></fieldset>` +
     `<p class="consequence">All nights are held at once, or none. If the network fails, press again: it never books twice.</p>`, 'Confirm booking');
@@ -194,7 +200,7 @@ export function bookingDrawer(v: BookingView, extra = '', crew?: Crew) {
       (b.checkedIn ? `<dt>Checked in</dt><dd>${e(ist(b.checkedIn.at))}${b.checkedIn.roomLabels.length ? ' · rooms ' + e(b.checkedIn.roomLabels.join(', ')) : ''}</dd>` : '') +
       (b.checkedOut ? `<dt>Checked out</dt><dd>${e(ist(b.checkedOut.at))}${b.checkedOut.early ? ` · early (${b.checkedOut.released.length} night(s) released)` : ''}${b.checkedOut.late ? ' · late' : ''}</dd>` : '') +
       (b.cancelled ? `<dt>Cancelled</dt><dd data-refund-due="${b.cancelled.refundDueMinor}">${e(ist(b.cancelled.at))} · ${e(b.cancelled.kind.replace('_', '-'))} · ${e(b.cancelled.reason)} · refund due ${rupees(b.cancelled.refundDueMinor)}</dd>` : '') +
-      `</dl>${nights}${actions}${extra}<h3>History</h3>${historyList(b.history)}` });
+      `</dl>${nights}${actions}${extra}${historyBlock(b.history, crew)}` });
 }
 export function lookupPage(results: RoomBooking[], query: string, templeName: string) {
   return drawer({ id: 'page-title', title: 'Find booking', subtitle: templeName, close: accommodationUrl, back: accommodationUrl, backLabel: 'Accommodation',
@@ -244,9 +250,10 @@ export function prasadaPage(v: PrasadaView, templeName: string, crew?: Crew) {
         [v.coupons.length, 'Coupons', 'coupons']]) +
       serve + section('Service slots', slots, { id: 'service-slots' }) + section('Coupons', coupons, { id: 'coupons' }) + ratesSection(v.rates, v.can.decideRate, v.personId) });
 }
-export function prasadaSetupDrawer(v: PrasadaView) {
+export function prasadaSetupDrawer(v: PrasadaView, crew?: Crew) {
   const offerings = v.offerings.filter(o => o.status === 'active');
   const paid = offerings.filter(o => o.charge === 'paid').map(o => [o.id, o.name] as [string, string]);
+  if (crew && (v.can.configure || v.can.stock || v.can.proposeRate)) return prasadaSetupPath(v, crew, offerings, paid);
   const body = (v.can.configure ? section('Add an offering', form('/v1/prasada/offerings', 'offering-create', input('code', 'Code (e.g. LADDU)', 'required maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') +
       select('kind', 'Kind', [['prasada', 'Prasada'], ['meal', 'Meal (anna dana)']]) + input('unit', 'Unit (packet, plate…)', 'required minlength="2" maxlength="20"') +
       select('charge', 'Charge', [['free', 'Free'], ['paid', 'Paid (needs an approved price)']]) + input('perReservationLimit', 'Most per coupon', 'type="number" min="1" max="20" required'), 'Add offering')) : '') +
@@ -281,7 +288,7 @@ export function couponDrawer(v: CouponView, extra = '', crew?: Crew) {
       `<dt>Issued</dt><dd>${e(ist(c.issuedAt))} by ${e(crew ? nameOf(crew.people, c.issuedBy) : c.issuedBy)}${c.counter ? ' at ' + e(c.counter) : ''}</dd>` +
       (c.cancelled ? `<dt>Cancelled</dt><dd data-refund-due="${c.cancelled.refundDueMinor}">${e(ist(c.cancelled.at))} · ${e(c.cancelled.reason)} · released ${c.cancelled.releasedQuantity} · refund due ${rupees(c.cancelled.refundDueMinor)}</dd>` : '') +
       `</dl>${c.fulfilments.length ? `<h3>Served</h3><ul data-fulfilments>${c.fulfilments.map(f => `<li>${e(ist(f.at))} · ${f.quantity} · ${e(crew ? nameOf(crew.people, f.by) : f.by)}${f.counter ? ' at ' + e(f.counter) : ''}${f.batches?.length ? ' · batch ' + e(f.batches.map(x => x.batchCode).join(', ')) : ''}</li>`).join('')}</ul>` : ''}` +
-      (!v.can.fulfil && (c.status === 'reserved' || c.status === 'partially_fulfilled') && v.today !== c.date ? `<p class="note">Served only on ${e(c.date)} (IST).</p>` : '') + actions + extra + `<h3>History</h3>${historyList(c.history)}` });
+      (!v.can.fulfil && (c.status === 'reserved' || c.status === 'partially_fulfilled') && v.today !== c.date ? `<p class="note">Served only on ${e(c.date)} (IST).</p>` : '') + actions + extra + `${historyBlock(c.history, crew)}` });
 }
 
 // ---------------- Ministry and audit ----------------
@@ -302,12 +309,30 @@ export function ministryHospitalityPage(v: MinistryView) {
     moduleCell(r, 'accommodation'), `${r.accommodation.occupiedTonight}/${r.accommodation.units}${r.accommodation.blockedTonight ? ` (+${r.accommodation.blockedTonight} blocked)` : ''}`,
     `${r.accommodation.bookings} · ${r.accommodation.inHouse} in house · ${r.accommodation.cancelled} cancelled`, rupees(r.accommodation.collectedMinor), rupees(r.accommodation.refundDueMinor),
     moduleCell(r, 'prasada'), `${r.prasada.allocatedToday}/${r.prasada.capacityToday} · served ${r.prasada.fulfilledToday}`, rupees(r.prasada.collectedMinor)]);
-  return drawer({ id: 'page-title', title: 'Accommodation and prasada oversight', subtitle: v.scope.stateScope + (v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : '') + ' · ' + v.today + ' (IST)',
+  // One card per temple in plain words first; the table with the propose and decide forms (unchanged) under More details, opened when a
+  // change is waiting so the decision is one click away.
+  const stateWords = (st: string) => st === 'active' ? 'open' : st === 'suspended' ? 'paused' : st === 'retired' ? 'closed for good' : 'not open';
+  const waiting = v.rows.some(r => r.pending.accommodation || r.pending.prasada);
+  const cards: WorkItem[] = v.rows.map(r => {
+    const ch = (['accommodation', 'prasada'] as const).filter(m => r.pending[m]);
+    return { title: r.temple.name, attr: `data-oversight-card="${e(r.temple.id)}"`,
+      meta: `Rooms ${stateWords(r.modules.accommodation.state)}: ${r.accommodation.occupiedTonight} of ${r.accommodation.units} taken tonight, ${rupees(r.accommodation.collectedMinor)} collected` +
+        (r.accommodation.refundDueMinor ? `, ${rupees(r.accommodation.refundDueMinor)} to refund` : '') +
+        ` · Prasada ${stateWords(r.modules.prasada.state)}: ${r.prasada.allocatedToday} of ${r.prasada.capacityToday} coupons today, ${r.prasada.fulfilledToday} served, ${rupees(r.prasada.collectedMinor)} collected`,
+      status: ch.length ? { label: 'Change waiting', tone: 'warn' } : r.accommodation.refundDueMinor ? { label: 'Refunds due', tone: 'warn' } : { label: 'Nothing needs you', tone: 'ok' },
+      note: ch.map(m => `${m === 'accommodation' ? 'Rooms' : 'Prasada'}: asked to change from ${stateWords(r.pending[m]!.from)} to ${stateWords(r.pending[m]!.to)}${r.pending[m]!.proposedBy === v.personId ? ' (you asked; a different officer decides)' : ''}`).join(' · ') || undefined,
+      actions: ch.length && v.canDecide ? `<a class="button work-button" href="#temples-in-scope" data-section-link="temples-in-scope">Decide</a>` : '' };
+  });
+  const board = workBoard({ kicker: 'Rooms and prasada at your temples', attr: 'data-work-board="oversight"',
+    lead: waiting ? 'A change is waiting for a decision.' : 'Totals for each temple. Guest names and phone numbers stay at the temple.',
+    groups: [{ title: 'Temples', items: cards, empty: 'No temples in your area have rooms or prasada yet.' }] });
+  const details = section('Temples in scope', table({ caption: 'Accommodation and prasada by temple', head: ['Temple', 'Accommodation', 'Occupied tonight', 'Bookings', 'Collected', 'Refunds due', 'Prasada', 'Today issued / capacity', 'Collected'],
+        rows, numeric: [4, 5, 8], empty: 'No temples in scope.', attrs: 'data-hospitality-oversight' }), { id: 'temples-in-scope' }) +
+      section('Rules pending departmental confirmation', `<ul data-hospitality-pending>${v.pending.map(x => `<li><strong>${e(x.id)}</strong> ${e(x.rule)}</li>`).join('')}</ul>`);
+  return drawer({ id: 'page-title', title: 'Accommodation and prasada oversight', subtitle: 'Temples you look after · ' + v.today + ' (IST)',
     close: '/ministry', back: '/ministry', backLabel: 'Overview',
-    body: `<p class="note">Per-temple aggregates only: no guest details and no booking or coupon rows. Each module is activated per temple by a proposer and a different approver with jurisdiction.</p>` +
-      section('Temples in scope', table({ caption: 'Accommodation and prasada by temple', head: ['Temple', 'Accommodation', 'Occupied tonight', 'Bookings', 'Collected', 'Refunds due', 'Prasada', 'Today issued / capacity', 'Collected'],
-        rows, numeric: [4, 5, 8], empty: 'No temples in scope.', attrs: 'data-hospitality-oversight' })) +
-      section('Rules pending departmental confirmation', `<ul data-hospitality-pending>${v.pending.map(x => `<li><strong>${e(x.id)}</strong> ${e(x.rule)}</li>`).join('')}</ul>`) });
+    body: board + moreDetails(waiting ? 'Decide here: every temple, change requests and rules the department still has to confirm' : 'More details: every temple, change requests and rules the department still has to confirm',
+      `<p class="note">Per-temple aggregates only: no guest details and no booking or coupon rows. Each module is activated per temple by a proposer and a different approver with jurisdiction.</p>` + details, waiting ? 'open' : '') });
 }
 export function hospitalityLineagePage(institution: string, chainOk: boolean, trace: ReturnType<typeof traceHospitality> | null, ref: string) {
   const lookup = `<form class="filters filters-inline" method="get" action="${hospitalityLineageUrl}" role="search"><label>Booking or coupon number <input name="ref" value="${e(ref)}" required maxlength="80" spellcheck="false"></label><button type="submit">Trace</button></form>`;
@@ -316,4 +341,65 @@ export function hospitalityLineagePage(institution: string, chainOk: boolean, tr
     body: lookup + `<p data-chain="${chainOk ? 'ok' : 'broken'}">${chainOk ? 'Chain verified.' : 'Chain verification failed.'}</p>` +
       (ref ? trace ? section(`Trail of ${trace.ref} (${trace.kind})`, table({ caption: 'Lineage', head: ['Seq', 'At', 'Action', 'Outcome', 'Actor', 'Role'], rows, empty: 'No events.', attrs: 'data-hospitality-trail' }))
         : '<p class="empty" data-hospitality-trail-empty>No booking or coupon with that number in your scope.</p>' : '') });
+}
+
+// ---- Setup paths (crew known): the same forms in the order the work happens, each step saying what exists already and who approves. ----
+const priceApprovers = (crew: Crew) => peopleCards('Who approves prices', hospitalityRoles(crew.eoFinal).rateApprover, crew.people, { skipYou: true });
+const listWords = (names: string[]) => names.length > 4 ? names.slice(0, 4).join(', ') + ` and ${names.length - 4} more` : names.join(', ');
+function accommodationSetupPath(v: AccommodationView, crew: Crew, facilities: [string, string][], types: AccommodationView['roomTypes'], paid: [string, string][]) {
+  const priced = (id: string) => v.currentRates.some(r => r.roomType === id && r.rate);
+  const pending = (id: string) => v.rates.some(r => r.target === id && r.status === 'pending');
+  const unpriced = paid.filter(([id]) => !priced(id));
+  const steps: SetupStep[] = [];
+  if (v.can.configure) {
+    steps.push({ title: 'Add the guest house or building', done: facilities.length > 0, summary: facilities.length ? listWords(facilities.map(f => f[1])) : 'Where guests stay, for example Yatri Nivas.',
+      body: form('/v1/accommodation/facilities', 'facility-create', input('name', 'Name of the building', 'required minlength="3" maxlength="80"') + input('location', 'Where it is', 'required minlength="3" maxlength="120"') +
+        input('code', 'Short code (letters, numbers or -, e.g. YN-1)', 'required maxlength="24" pattern="[A-Za-z0-9-]{2,24}"'), 'Add building') });
+    steps.push({ title: 'Add the kinds of rooms', done: types.length > 0, summary: types.length ? listWords(types.map(t => `${t.name} (${t.units})`)) : 'For example Double room, Dormitory bed.',
+      body: facilities.length ? form('/v1/accommodation/room-types', 'roomtype-create', select('facility', 'Building', facilities) + input('name', 'Kind of room', 'required minlength="3" maxlength="80"') +
+        input('units', 'How many rooms of this kind', 'type="number" min="1" max="500" required') + input('maxGuests', 'Guests per room', 'type="number" min="1" max="20" required') +
+        select('charge', 'Do guests pay?', [['paid', 'Yes, a nightly price (approved before use)'], ['free', 'No, free']]) + input('code', 'Short code (e.g. DBL)', 'required maxlength="24"'), 'Add kind of room') : '<p>Add the building first.</p>' });
+    steps.push({ title: 'Number each room', done: false, optional: true,
+      summary: 'Room numbers (101, D1…) are added on the Housekeeping page, so cleaning can be tracked room by room.',
+      body: `<p>Open Housekeeping, then More details, then “Register a room”.</p>${workButton('Open Housekeeping', '/temple/accommodation/housekeeping', { secondary: true, drawer: false })}` });
+  }
+  if (v.can.proposeRate && paid.length) steps.push({ title: 'Set the nightly prices', done: unpriced.length === 0,
+    summary: unpriced.length ? `${unpriced.length} still without an approved price: ${listWords(unpriced.map(([id, n]) => n + (pending(id) ? ' (waiting for approval)' : '')))}` : 'Every paid kind of room has an approved price.',
+    body: form('/v1/hospitality/rates', 'rate-propose', hidden('module', 'accommodation') + select('target', 'Kind of room', unpriced.length ? unpriced : paid) +
+      input('amount', 'Price per room per night (₹)', 'inputmode="decimal" required') + input('effectiveFrom', 'From (IST)', `type="date" required value="${e(v.today)}"`) +
+      input('reason', 'Why this price', 'minlength="5" maxlength="250" required value="Price for the new rooms."'), 'Send price for approval') +
+      '<p class="work-hint">A different person approves the price. Until then this kind of room cannot be booked.</p>' + priceApprovers(crew) });
+  if (v.can.configure && types.length) steps.push({ title: 'Change the number of rooms', done: false, optional: true, summary: 'When rooms are added, closed or rebuilt.',
+    body: form('/v1/accommodation/room-types/update', 'roomtype-update', select('roomType', 'Kind of room', types.map(t => [t.id, `${t.name} (${t.units} rooms, ${t.maxGuests} guests)`])) +
+      input('units', 'Rooms of this kind (leave empty: no change)', 'type="number" min="0" max="500"') + input('maxGuests', 'Guests per room (leave empty: no change)', 'type="number" min="1" max="20"') + reason('Why'), 'Save change') });
+  if (v.can.configure && types.length) steps.push({ title: 'Hold rooms back for a festival or repairs', done: false, optional: true, summary: 'Held rooms cannot be booked. Someone else approves the hold.',
+    body: form('/v1/accommodation/blocks', 'block-request', select('roomType', 'Kind of room', types.map(t => [t.id, t.name])) + input('from', 'From (IST)', 'type="date" required') +
+      input('to', 'Until (IST, this day not included)', 'type="date" required') + input('units', 'How many rooms', 'type="number" min="1" required') + reason('Why'), 'Ask to hold rooms', true) +
+      peopleCards('Who approves a hold', hospitalityRoles(crew.eoFinal).blockApprover, crew.people, { skipYou: true }) });
+  return drawer({ id: 'accommodation-setup-title', title: 'Set up rooms and prices', subtitle: 'Do these in order. Each step shows what is already there.', close: accommodationUrl,
+    body: setupSteps(steps) + needHelp(hospitalityRoles(crew.eoFinal).rateApprover, crew.people, 'If a step refuses or a price waits too long:') });
+}
+function prasadaSetupPath(v: PrasadaView, crew: Crew, offerings: PrasadaView['offerings'], paid: [string, string][]) {
+  const approved = (id: string) => v.prices.some(p => p.offering === id && p.rate);
+  const pending = (id: string) => v.rates.some(r => r.target === id && r.status === 'pending');
+  const unpriced = paid.filter(([id]) => !approved(id));
+  const steps: SetupStep[] = [];
+  if (v.can.configure) steps.push({ title: 'Add what is served', done: offerings.length > 0, summary: offerings.length ? listWords(offerings.map(o => o.name)) : 'For example Anna dana meal, Laddu.',
+    body: form('/v1/prasada/offerings', 'offering-create', input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', [['prasada', 'Prasada'], ['meal', 'Meal (anna dana)']]) +
+      input('unit', 'Given as (packet, plate…)', 'required minlength="2" maxlength="20"') + select('charge', 'Do devotees pay?', [['free', 'No, free'], ['paid', 'Yes (price approved before use)']]) +
+      input('perReservationLimit', 'Most on one coupon', 'type="number" min="1" max="20" required value="2"') + input('code', 'Short code (e.g. LADDU)', 'required maxlength="24"'), 'Add') });
+  if (v.can.proposeRate && paid.length) steps.push({ title: 'Set the prices', done: unpriced.length === 0,
+    summary: unpriced.length ? `${unpriced.length} still without an approved price: ${listWords(unpriced.map(([id, n]) => n + (pending(id) ? ' (waiting for approval)' : '')))}` : 'Every paid item has an approved price.',
+    body: form('/v1/hospitality/rates', 'rate-propose', hidden('module', 'prasada') + select('target', 'Item', unpriced.length ? unpriced : paid) + input('amount', 'Price for one (₹)', 'inputmode="decimal" required') +
+      input('effectiveFrom', 'From (IST)', `type="date" required value="${e(v.today)}"`) + input('reason', 'Why this price', 'minlength="5" maxlength="250" required value="Price for the counter."'), 'Send price for approval') +
+      '<p class="work-hint">A different person approves the price. Until then coupons for it cannot be given.</p>' + priceApprovers(crew) });
+  if ((v.can.configure || v.can.stock) && offerings.length) steps.push({ title: 'Add serving times for ' + (v.date === v.today ? 'today' : v.date), done: v.slots.length > 0,
+    summary: v.slots.length ? listWords(v.slots.map(s => `${s.offeringName} ${s.start}–${s.end}`)) : 'When and how many can be served.',
+    body: form('/v1/prasada/slots', 'slot-create', select('offering', 'Item', offerings.map(o => [o.id, o.name])) + input('date', 'Date (IST)', `type="date" required value="${e(v.date)}"`) +
+      input('start', 'From', 'type="time" required') + input('end', 'Until', 'type="time" required') + input('capacity', 'How many can be served', 'type="number" min="1" required'), 'Add serving time') });
+  if ((v.can.stock || v.can.configure) && v.slots.length) steps.push({ title: 'Change how many can be served, or close a serving time', done: false, optional: true, summary: 'When food runs short or more is cooked.',
+    body: form('/v1/prasada/stock', 'slot-stock', select('slot', 'Serving time', v.slots.map(s => [s.id, `${s.offeringName} ${s.start}–${s.end} (room for ${s.capacity}, ${s.allocated} given)`])) +
+      input('capacity', 'How many can be served (never below what is already given)', 'type="number" min="0"') + select('status', 'Serving time', [['open', 'Open'], ['closed', 'Closed (no new coupons)']]) + reason('Why'), 'Save') });
+  return drawer({ id: 'prasada-setup-title', title: 'Set up prasada and meals', subtitle: 'Do these in order. Each step shows what is already there.', close: prasadaUrl,
+    body: setupSteps(steps) + needHelp(hospitalityRoles(crew.eoFinal).rateApprover, crew.people, 'If a step refuses or a price waits too long:') });
 }

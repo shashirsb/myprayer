@@ -29,13 +29,14 @@ const stayMeta = (b: RoomBooking, today: string) => `${b.roomTypeName} · ${plur
 type DeskView = {
   date: string; today: string; personId: string; module: { state: string }; roomTypes: { id: string; name: string; units: number; status: string; charge: string }[];
   grid: { roomType: { id: string; name: string; units: number }; nights: { date: string; available: number; blocked?: number; notReady?: number }[] }[];
-  arrivals: RoomBooking[]; inHouse: RoomBooking[]; departures: RoomBooking[]; blocks: RoomBlock[]; rates: RateRevision[];
+  arrivals: RoomBooking[]; inHouse: RoomBooking[]; departures: RoomBooking[]; blocks: RoomBlock[]; rates: RateRevision[]; currentRates?: { roomType: string; rate: unknown }[];
   can: { configure: boolean; book: boolean; checkIn: boolean; checkOut: boolean; proposeRate: boolean; decideRate: boolean; approveBlock: boolean; guestDetails: boolean };
 };
 export function frontDeskBoard(v: DeskView, crew: Crew, urls: { booking: (id: string) => string; newBooking: string; lookup: string; housekeeping: string; setup: string }) {
   const r = hospitalityRoles(crew.eoFinal);
   const tonight = v.grid.map(g => { const n = g.nights.find(x => x.date === v.today) ?? g.nights[0]; return { name: g.roomType.name, units: g.roomType.units, free: n?.available ?? 0, notReady: n?.notReady ?? 0, blocked: n?.blocked ?? 0 }; });
-  const roomsLine = tonight.length ? `<ul class="work-facts" data-rooms-tonight>${tonight.map(t => `<li><b>${e(t.name)}</b> ${t.free} of ${t.units} free tonight` +
+  const unpriced = (name: string) => { const t = v.roomTypes.find(x => x.name === name); return !!t && t.charge === 'paid' && !!v.currentRates && !v.currentRates.some(r => r.roomType === t.id && r.rate); };
+  const roomsLine = tonight.length ? `<ul class="work-facts" data-rooms-tonight>${tonight.map(t => unpriced(t.name) ? `<li><b>${e(t.name)}</b> not bookable yet: its price is waiting for approval</li>` : `<li><b>${e(t.name)}</b> ${t.free} of ${t.units} free tonight` +
     (t.notReady ? ` · ${plural(t.notReady, 'room')} still being cleaned` : '') + (t.blocked ? ` · ${t.blocked} held back` : '') + '</li>').join('')}</ul>` : '';
   const leaving = v.inHouse.filter(b => b.checkOut <= v.today);
   const staying = v.inHouse.filter(b => b.checkOut > v.today);
@@ -139,7 +140,7 @@ export function taskSignpost(t: HousekeepingTask, personId: string, crew: Crew) 
   const sup = crew.people[r.supervisor[0] ?? '']?.find(p => !p.you)?.name;
   if (t.status === 'open') return signpost('next', 'Waiting for someone to clean it', 'Take this room to make it yours.');
   if (t.status === 'assigned') return t.assignedTo === personId ? signpost('next', 'This room is yours', 'Press Start cleaning when you go in.') : signpost('wait', `With ${nameOf(crew.people, t.assignedTo)}`, 'They start cleaning next.');
-  if (t.status === 'in_progress') return t.assignedTo === personId ? signpost('next', 'You are cleaning this room', 'Press Cleaning done when it is ready to be checked.') : signpost('wait', `${nameOf(crew.people, t.assignedTo)} is cleaning it`);
+  if (t.status === 'in_progress') return t.assignedTo === personId ? signpost('next', 'You are cleaning this room', `Press Cleaning done when it is ready. ${sup ? sup + ' (supervisor)' : 'The supervisor'} checks it next.`) : signpost('wait', `${nameOf(crew.people, t.assignedTo)} is cleaning it`);
   if (t.status === 'cleaned') return t.cleanedBy === personId ? signpost('done', 'Cleaning done. Thank you.', `${sup ? sup + ' (supervisor)' : 'The supervisor'} checks the room next. You can take another room.`) : signpost('next', 'Cleaned. Check the room now.', 'Pass it, or send it back with what to redo.');
   if (t.status === 'failed') return signpost('stop', 'Sent back to clean again', t.note ? '“' + t.note + '”' : undefined);
   if (t.status === 'passed') return signpost('done', 'Passed the check', 'Release the room from the Housekeeping page to give it back to guests.');
@@ -195,4 +196,78 @@ export function couponSignpost(c: Coupon) {
   if (c.status === 'cancelled') return signpost('stop', 'Cancelled');
   if (c.status === 'expired') return signpost('stop', 'Online payment did not arrive in time');
   return '';
+}
+
+// ---- Kitchen ----
+type KitchenPlan = { plan: { id: string; offeringName: string; shift: string; plannedQty: number; status: string; slotId: string; closed?: { variance: number } | null }; produced: number; served: number; wasted: number; batches: { remaining: number; expired?: boolean }[] };
+type KitchenBoardView = { date: string; today: string; plans: KitchenPlan[]; slots: { id: string; date: string; offeringName: string; start: string; end: string; capacity: number; allocated: number }[];
+  lots: { ingredientName: string; lotCode: string; remaining: number; unit: string; expiresOn: string }[]; can: { stock: boolean; configure: boolean; plan: boolean; wastage: boolean } };
+export const planWords = (p: KitchenPlan) => {
+  const onHand = p.produced - p.served - p.wasted, toCook = Math.max(0, p.plan.plannedQty - p.produced);
+  if (p.plan.status === 'closed') return { label: p.plan.closed?.variance ? 'Closed, counts differ' : 'Closed', tone: (p.plan.closed?.variance ? 'warn' : 'ok') as 'warn' | 'ok', next: '' };
+  if (toCook) return { label: `${toCook} still to cook`, tone: 'warn' as const, next: 'Record cooking' };
+  if (onHand) return { label: `${onHand} on the counter`, tone: 'ok' as const, next: 'Open' };
+  return { label: 'Ready to close', tone: 'warn' as const, next: 'Close for the day' };
+};
+export function kitchenBoard(v: KitchenBoardView, crew: Crew, o: { planUrl: (id: string) => string; newPlanUrl: (slot: string, day: string) => string; stockUrl: string; noExpiry: string }) {
+  const r = hospitalityRoles(crew.eoFinal);
+  const planned = new Set(v.plans.map(p => p.plan.slotId));
+  const cook: WorkItem[] = v.plans.filter(p => p.plan.status !== 'closed').map(p => {
+    const w = planWords(p);
+    return { title: `${p.plan.offeringName} · ${p.plan.shift}`, meta: `Plan ${p.plan.plannedQty} · cooked ${p.produced} · served ${p.served}${p.wasted ? ' · wasted ' + p.wasted : ''}`,
+      status: { label: w.label, tone: w.tone }, attr: `data-kitchen-plan="${e(p.plan.offeringName)}"`, actions: workButton(w.next || 'Open', o.planUrl(p.plan.id), { secondary: w.next === 'Open' }) };
+  });
+  const unplanned: WorkItem[] = v.slots.filter(s => !planned.has(s.id)).map(s => ({ title: s.offeringName, meta: `${s.start}–${s.end} · ${s.allocated} coupons given so far · room for ${s.capacity}`,
+    status: { label: 'No plan yet', tone: 'warn' }, attr: `data-kitchen-unplanned="${e(s.offeringName)}"`, actions: v.can.plan ? workButton('Plan cooking', o.newPlanUrl(s.id, s.date)) : '' }));
+  const soon = v.lots.filter(l => l.expiresOn !== o.noExpiry && l.expiresOn <= v.today).map(l => ({ title: `${l.ingredientName} · ${l.lotCode}`, meta: `${l.remaining} ${l.unit} left`,
+    status: { label: l.expiresOn < v.today ? 'Past its use-by date' : 'Use today', tone: (l.expiresOn < v.today ? 'danger' : 'warn') as 'danger' | 'warn' } }));
+  const closed = v.plans.filter(p => p.plan.status === 'closed').length;
+  const facts = `<ul class="work-facts" data-kitchen-facts><li><b>${v.plans.length}</b> ${v.plans.length === 1 ? 'plan' : 'plans'} today</li>${closed ? `<li><b>${closed}</b> closed</li>` : ''}<li><b>${v.lots.length}</b> stock ${v.lots.length === 1 ? 'lot' : 'lots'} in the store</li></ul>`;
+  const nothing = !v.plans.length && !v.slots.length;
+  return workBoard({ kicker: 'Kitchen · ' + dayWords(v.date, v.today), attr: 'data-work-board="kitchen"',
+    lead: nothing ? 'Nothing to cook on this day yet.' : 'Cook what the coupons need, and record each batch you make.',
+    primary: v.can.stock || v.can.configure ? workButton('Receive stock', o.stockUrl, { secondary: true }) : '',
+    top: nothing ? `<p class="work-wait"><b>While you wait</b> Serving times are set up by the person below; each one then needs a cooking plan here.</p>` : facts,
+    groups: nothing ? [] : [
+      { title: 'Cook today', hint: 'Open a plan to record each batch you cook. Close it when everything is served or recorded as wasted.', items: cook, empty: 'No cooking plan is open.', attr: 'data-kitchen-group="cook"' },
+      ...(unplanned.length ? [{ title: 'Serving times without a plan', items: unplanned, attr: 'data-kitchen-group="plan"' }] : []),
+      ...(soon.length ? [{ title: 'Stock to use or throw away', hint: 'Stock past its use-by date cannot go into a batch.', items: soon, attr: 'data-kitchen-group="stock"' }] : []),
+    ],
+    people: peopleCards('Who sets up serving', r.setup, crew.people, { skipYou: true }) + peopleCards('Who serves', r.server, crew.people, { skipYou: true }),
+    help: needHelp(r.setup.concat(r.kitchen), crew.people, 'If stock is short, a batch is refused, or the counts do not match:') });
+}
+export function planSignpost(p: KitchenPlan, can: { stock: boolean; plan: boolean }) {
+  const w = planWords(p), onHand = p.produced - p.served - p.wasted;
+  if (p.plan.status === 'closed') return signpost('done', 'Closed for the day', p.plan.closed?.variance ? `The counts differ by ${p.plan.closed.variance}; the accountant sees this.` : 'Cooked, served and wasted all match.');
+  if (w.next === 'Record cooking') return signpost('next', w.label, can.stock ? 'After each pot or tray, write how many portions it made and press Record what was cooked. Ingredients are taken from the oldest stock first.' : undefined);
+  if (onHand) return signpost('wait', `${plural(onHand, 'portion')} on the counter`, 'Serve them, or record what had to be thrown away. Then close the plan.');
+  return signpost('next', 'Everything is served or recorded', can.plan ? 'Press Close for the day.' : 'The kitchen lead closes the plan.');
+}
+
+// ---- Hospitality accounts (accountant and finance approver) ----
+type AccountsBoardView = { from: string; to: string; personId: string; period: { rows: { account: string; name: string; balanceMinor: number }[]; balanced: boolean };
+  accounts: Record<string, string>; exceptions: { status: string; kind: string; amountMinor: number; detail: string; raisedBy?: string }[]; unexported: number; destination?: string | null;
+  can: { record: boolean; approve: boolean } };
+export const accountsRoles = (eoFinal = false) => ({ record: templeRolesWith('hospitality.accounts.deposit', eoFinal), approve: templeRolesWith('hospitality.accounts.exception.resolve', eoFinal) });
+export function accountsBoard(v: AccountsBoardView, crew: Crew, o: { refundsDue: number; amenityDue: number }) {
+  const roles = accountsRoles(crew.eoFinal);
+  const bal = (key: string) => v.period.rows.find(r => r.account === v.accounts[key])?.balanceMinor ?? 0;
+  const cash = bal('cashOnHand'), rooms = -bal('accommodationIncome'), food = -bal('prasadaIncome');
+  const open = v.exceptions.filter(x => x.status === 'open');
+  const facts = `<ul class="work-facts" data-accounts-facts><li><b>${rupees(cash)}</b> counter cash not yet banked</li><li><b>${rupees(rooms)}</b> from rooms</li><li><b>${rupees(food)}</b> from prasada and meals</li>` +
+    `<li>${v.period.balanced ? 'Totals balance' : '<b>Totals do not balance</b>'}</li></ul>`;
+  const link = (label: string, id: string, secondary = true) => `<a class="button work-button${secondary ? ' btn-secondary' : ''}" href="#${id}" data-section-link="${id}">${e(label)}</a>`;
+  const todo: WorkItem[] = [
+    ...(v.can.record && cash > 0 ? [{ title: 'Bank the counter cash', meta: `${rupees(cash)} is with the counters. Deposit it, then record the bank slip number.`, status: { label: 'To do', tone: 'warn' as const }, actions: link('Record a bank deposit', 'bank-deposit', false) }] : []),
+    ...(v.can.record && o.refundsDue ? [{ title: 'Refunds to pay at the counter', meta: `${plural(o.refundsDue, 'cancelled booking or coupon')} with money due back to the devotee.`, status: { label: 'To do', tone: 'warn' as const }, actions: link('Pay a refund', 'refund-pay') }] : []),
+    ...(o.amenityDue ? [{ title: 'Amenity refunds due', meta: plural(o.amenityDue, 'cancelled vehicle service'), status: { label: 'To do', tone: 'warn' as const }, actions: link('Open', 'amenity-refunds') }] : []),
+    ...open.map(x => ({ title: x.kind === 'settlement_mismatch' ? 'Bank settlement does not match' : x.kind === 'refund_failed' ? 'An online refund failed' : x.kind.replaceAll('_', ' '),
+      meta: `${rupees(x.amountMinor)} · ${x.detail}`, status: { label: x.raisedBy === v.personId ? 'Another person decides' : 'Needs a decision', tone: 'danger' as const }, actions: link('Open', 'exceptions') })),
+    ...(v.can.record && v.unexported && v.destination ? [{ title: 'Send entries to the accounts system', meta: `${plural(v.unexported, 'entry', 'entries')} not sent yet.`, status: { label: 'To do', tone: 'neutral' as const }, actions: link('Send', 'export') }] : []),
+  ];
+  return workBoard({ kicker: `Rooms and prasada money · ${v.from} to ${v.to}`, attr: 'data-work-board="accounts"',
+    lead: v.can.record ? 'Bank the counter cash, pay refunds, and clear anything that does not match.' : 'Check the money from rooms and prasada.',
+    top: facts, groups: [{ title: 'To do', items: todo, empty: 'Nothing to do for this period. Every rupee is banked and matched.', attr: 'data-accounts-group="todo"' }],
+    people: peopleCards(v.can.approve ? 'Who records the money' : 'Who decides when money does not match', v.can.approve ? roles.record : roles.approve, crew.people, { skipYou: true }),
+    help: needHelp(roles.approve.concat(['executive-officer']), crew.people, 'If the cash does not match the counter, or the bank slip is lost:') });
 }

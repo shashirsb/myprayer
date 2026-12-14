@@ -9,12 +9,12 @@ import { rupees } from './fund-policy.ts';
 import { housekeepingUrl, hospitalityAccountsUrl, kitchenStockUrl, kitchenUrl, newPlanUrl, pilotRuleUrl, pilotRulesUrl, planUrl, roomUrl, storesLineageUrl, taskUrl } from './hospitality-http.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { Coupon, HousekeepingTask, Room, RoomBooking } from './hospitality-store.ts';
-import { form, hidden, historyList, input, ist, key, money, reason, select } from './hospitality-view.ts';
+import { form, hidden, historyBlock, historyList, input, ist, key, money, reason, select } from './hospitality-view.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { chip, section, table } from './layout.ts';
 import { workOrderUrl } from './assets-pages.ts';
-import { housekeepingBoard, taskSignpost } from './hospitality-boards.ts';
+import { accountsBoard, housekeepingBoard, kitchenBoard, planSignpost, taskSignpost } from './hospitality-boards.ts';
 import type { Crew } from './hospitality-boards.ts';
 import { moreDetails, nameOf } from './work-board.ts';
 import { assetsPolicy } from './assets-policy.ts';
@@ -89,7 +89,7 @@ function taskDrawer(v: HousekeepingView, t: HousekeepingTask, crew?: Crew) {
   return drawer({ id: 'task-title', title: crew ? (t.kind === 'turnover' ? 'Clean room ' + t.roomLabel : 'Repair room ' + t.roomLabel) : t.kind === 'turnover' ? 'Turnover task' : 'Maintenance task', subtitle: 'Room ' + t.roomLabel, close: housekeepingUrl,
     body: (crew ? taskSignpost(t, v.personId, crew) : '') + `<dl data-task-status="${e(t.status)}"><dt>Status</dt><dd>${taskChip(t)}</dd><dt>${crew ? 'With' : 'Assigned'}</dt><dd>${e(who(t.assignedTo) ?? '—')}</dd>` +
       (t.cleanedBy ? `<dt>Cleaned by</dt><dd>${e(who(t.cleanedBy) ?? '')}</dd>` : '') + (t.note ? `<dt>Note</dt><dd>${e(t.note)}</dd>` : '') +
-      (t.workOrder ? `<dt>Asset work order</dt><dd data-task-work-order="${e(t.workOrder.number)}"><a href="${e(workOrderUrl(t.workOrder.id))}">${e(t.workOrder.number)}</a> · asset ${e(t.workOrder.assetNumber)}<br><small>Completing this task needs the work order signed off in Assets.</small></dd>` : '') + `</dl>${actions}<h3>History</h3>${historyList(t.history)}` });
+      (t.workOrder ? `<dt>Asset work order</dt><dd data-task-work-order="${e(t.workOrder.number)}"><a href="${e(workOrderUrl(t.workOrder.id))}">${e(t.workOrder.number)}</a> · asset ${e(t.workOrder.assetNumber)}<br><small>Completing this task needs the work order signed off in Assets.</small></dd>` : '') + `</dl>${actions}${historyBlock(t.history, crew)}` });
 }
 function roomDrawer(v: HousekeepingView, r: Room, crew?: Crew) {
   const open = v.tasks.filter(t => t.roomId === r.id);
@@ -107,12 +107,12 @@ function roomDrawer(v: HousekeepingView, r: Room, crew?: Crew) {
   return drawer({ id: 'room-title', title: 'Room ' + r.label, subtitle: r.roomTypeName, close: housekeepingUrl,
     body: `<dl data-room-detail="${e(r.label)}:${r.status}"><dt>Status</dt><dd>${roomChip(r.status)}</dd>` + (r.fault ? `<dt>Fault</dt><dd>${e(r.fault.note)}</dd>` : '') +
       (r.outOfService ? `<dt>Out of service</dt><dd>${e(r.outOfService.from)} → ${e(r.outOfService.to)} · ${e(r.outOfService.reason)}</dd>` : '') +
-      `<dt>Open tasks</dt><dd>${open.length ? open.map(t => `<a data-opens-drawer href="${e(taskUrl(t.id))}">${e(t.kind)}</a>` + (t.workOrder ? ` · work order <a href="${e(workOrderUrl(t.workOrder.id))}" data-room-work-order="${e(t.workOrder.number)}">${e(t.workOrder.number)}</a>` : '')).join(', ') : 'none'}</dd></dl>${actions}<h3>History</h3>${historyList(r.history)}` });
+      `<dt>Open tasks</dt><dd>${open.length ? open.map(t => `<a data-opens-drawer href="${e(taskUrl(t.id))}">${e(t.kind)}</a>` + (t.workOrder ? ` · work order <a href="${e(workOrderUrl(t.workOrder.id))}" data-room-work-order="${e(t.workOrder.number)}">${e(t.workOrder.number)}</a>` : '')).join(', ') : 'none'}</dd></dl>${actions}${historyBlock(r.history, crew)}` });
 }
 
 // ---------------- Kitchen ----------------
 type KitchenView = Awaited<ReturnType<HospitalityServices['kitchen']['overview']>>;
-function kitchenPage(v: KitchenView, templeName: string) {
+function kitchenPage(v: KitchenView, templeName: string, crew?: Crew) {
   const filter = `<form class="filters filters-inline" method="get" action="${kitchenUrl}"><label>Service date (IST) <input type="date" name="day" value="${e(v.date)}"></label><button type="submit" class="btn-secondary">Show</button></form>`;
   const planned = new Set(v.plans.map(p => p.plan.slotId));
   const plans = table({ caption: 'Production plans', head: ['Offering', 'Shift', 'Planned', 'Produced', 'Served', 'Wasted', 'On hand', 'Status'], numeric: [2, 3, 4, 5, 6], attrs: 'data-plans',
@@ -127,10 +127,11 @@ function kitchenPage(v: KitchenView, templeName: string) {
       l.expiresOn === storesPolicy.noExpirySentinel ? 'No expiry' : l.expiresOn < v.today ? chip(l.expiresOn + ' expired', 'danger') : e(l.expiresOn),
       e(l.supplier) + (l.source ? ` · <a href="${e(storesLineageUrl(l.lotCode))}" data-from-stores="${e(l.lotCode)}">from stores</a>` : '')]), empty: 'No stock received.' });
   return drawer({ id: 'page-title', title: 'Kitchen production', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple/prasada', backLabel: 'Prasada and meals',
-    actions: v.can.stock || v.can.configure ? `<a class="button btn-secondary" data-opens-drawer href="${kitchenStockUrl}">Ingredients and stock</a>` : '',
-    body: `<p class="note">A plan sets the slot's capacity. Batches draw ingredients from the earliest-expiring lots and carry a best-before time (${hospitalityPolicy.kitchen.bestBeforeHours} h, pilot default). ` +
+    actions: !crew && (v.can.stock || v.can.configure) ? `<a class="button btn-secondary" data-opens-drawer href="${kitchenStockUrl}">Ingredients and stock</a>` : '',
+    body: (crew ? kitchenBoard(v, crew, { planUrl: id => planUrl(id) + '?day=' + encodeURIComponent(v.date), newPlanUrl, stockUrl: kitchenStockUrl, noExpiry: storesPolicy.noExpirySentinel }) + moreDetails('More details: other dates, every plan, stock lots and how batches work', kitchenDetails()) : kitchenDetails()) });
+  function kitchenDetails() { return `<p class="note">A plan sets the slot's capacity. Batches draw ingredients from the earliest-expiring lots and carry a best-before time (${hospitalityPolicy.kitchen.bestBeforeHours} h, pilot default). ` +
       `Serving a coupon draws from unexpired batches first-expiring first, so every plate is traceable to its batch and lots. A plan closes when produced = served + wasted.</p>` +
-      filter + section('Production plans', plans) + (slots ? section('Slots without a plan', slots) : '') + section('Stock lots', lots) });
+      filter + section('Production plans', plans) + (slots ? section('Slots without a plan', slots) : '') + section('Stock lots', lots); }
 }
 function kitchenStockDrawer(v: KitchenView) {
   const ingredients = v.ingredients.map(i => [i.id, `${i.name} (${i.unit})`] as [string, string]);
@@ -152,26 +153,26 @@ function newPlanDrawer(v: KitchenView, slotId: string) {
     `<fieldset><legend>Menu (ingredients per unit)</legend>${rows}</fieldset>`, 'Create plan') : '<p>Planning needs the kitchen lead or executive officer role, and a slot on this date.</p>';
   return drawer({ id: 'plan-new-title', title: 'Plan production', subtitle: slot?.offeringName ?? '', close: kitchenUrl, body });
 }
-function planDrawer(v: KitchenView, p: KitchenView['plans'][number]) {
+function planDrawer(v: KitchenView, p: KitchenView['plans'][number], crew?: Crew) {
   const plan = p.plan, onHand = p.produced - p.served - p.wasted;
   const batches = table({ caption: 'Batches', head: ['Batch', 'Produced', 'Served', 'Wasted', 'Best before', 'Lots'], numeric: [1, 2, 3], attrs: 'data-batches',
     rows: p.batches.map(b => [`<span data-batch="${e(b.batchCode)}">${e(b.batchCode)}</span>`, String(b.producedQty), String(b.servedQty), String(b.wastedQty),
       b.expired ? chip(ist(b.bestBefore) + ' passed', 'danger') : e(ist(b.bestBefore)), e(b.lotsUsed.map(l => l.lotCode).join(', '))]), empty: 'No batches yet.' });
   const open = plan.status === 'planned';
-  const actions = (open && v.can.stock ? form('/v1/kitchen/batches', 'batch-produce', hidden('plan', plan.id) + input('quantity', `Quantity produced (planned ${plan.plannedQty}, produced ${p.produced})`, 'type="number" min="1" required') +
-      '<p class="consequence">Ingredients are drawn now from the earliest-expiring lots; refused if stock is short.</p>', 'Record batch') : '') +
+  const actions = (open && v.can.stock ? form('/v1/kitchen/batches', 'batch-produce', hidden('plan', plan.id) + input('quantity', crew ? `Portions cooked in this batch (plan ${plan.plannedQty}, cooked so far ${p.produced})` : `Quantity produced (planned ${plan.plannedQty}, produced ${p.produced})`, 'type="number" min="1" required') +
+      '<p class="consequence">Ingredients are drawn now from the earliest-expiring lots; refused if stock is short.</p>', crew ? 'Record what was cooked' : 'Record batch') : '') +
     (open && v.can.wastage && p.batches.some(b => b.remaining > 0) ? form('/v1/kitchen/wastage', 'batch-waste', select('batch', 'Batch', p.batches.filter(b => b.remaining > 0).map(b => [b.id, `${b.batchCode} (${b.remaining} left)`])) +
-      input('quantity', 'Quantity wasted', 'type="number" min="1" required') + reason('Reason (spoilage, best-before passed, spill…)'), 'Record wastage', true) : '') +
-    (open && v.can.plan ? form('/v1/kitchen/plans/close', 'plan-close', hidden('plan', plan.id) + `<p class="consequence">${onHand ? `${onHand} unit(s) are still on hand: serve or record them as wasted first.` : 'Reconciles produced, served and wasted against coupons served.'}</p>`, 'Close plan', true) : '');
-  return drawer({ id: 'plan-title', title: 'Production plan', subtitle: `${plan.offeringName} · ${plan.date} · ${plan.shift}`, close: kitchenUrl + '?day=' + encodeURIComponent(plan.date),
-    body: `<dl data-plan-status="${e(plan.status)}"><dt>Planned</dt><dd>${plan.plannedQty}</dd><dt>Produced / served / wasted</dt><dd data-reconcile="${p.produced}|${p.served}|${p.wasted}">${p.produced} / ${p.served} / ${p.wasted}</dd>` +
+      input('quantity', 'Quantity wasted', 'type="number" min="1" required') + reason('Reason (spoilage, best-before passed, spill…)'), crew ? 'Record what was thrown away' : 'Record wastage', true) : '') +
+    (open && v.can.plan ? form('/v1/kitchen/plans/close', 'plan-close', hidden('plan', plan.id) + `<p class="consequence">${onHand ? `${onHand} unit(s) are still on hand: serve or record them as wasted first.` : 'Reconciles produced, served and wasted against coupons served.'}</p>`, crew ? 'Close for the day' : 'Close plan', !crew || !!onHand) : '');
+  return drawer({ id: 'plan-title', title: crew ? `Cooking: ${plan.offeringName}` : 'Production plan', subtitle: `${plan.offeringName} · ${plan.date} · ${plan.shift}`, close: kitchenUrl + '?day=' + encodeURIComponent(plan.date),
+    body: (crew ? planSignpost(p, v.can) : '') + `<dl data-plan-status="${e(plan.status)}"><dt>Planned</dt><dd>${plan.plannedQty}</dd><dt>Produced / served / wasted</dt><dd data-reconcile="${p.produced}|${p.served}|${p.wasted}">${p.produced} / ${p.served} / ${p.wasted}</dd>` +
       `<dt>Menu per unit</dt><dd>${e(plan.menu.map(m => `${m.ingredientName} ${m.perUnit} ${m.unit}`).join(', '))}</dd>` +
       (plan.closed ? `<dt>Closed</dt><dd data-variance="${plan.closed.variance}">${e(ist(plan.closed.at))} · coupons served ${plan.closed.couponsServed} · variance ${plan.closed.variance}</dd>` : '') + `</dl>${batches}${actions}` });
 }
 
 // ---------------- Hospitality accounts ----------------
 type AccountsView = Awaited<ReturnType<HospitalityServices['accounts']['overview']>>;
-function accountsPage(v: AccountsView, templeName: string, retry: boolean) {
+function accountsPage(v: AccountsView, templeName: string, retry: boolean, crew?: Crew) {
   const filter = `<form class="filters filters-inline" method="get" action="${hospitalityAccountsUrl}"><label>From <input type="date" name="from" value="${e(v.from)}"></label><label>To <input type="date" name="to" value="${e(v.to)}"></label><button type="submit" class="btn-secondary">Show</button></form>`;
   const tb = (rows: AccountsView['period']) => table({ caption: 'Trial balance', head: ['Account', 'Name', 'Debit', 'Credit', 'Balance'], numeric: [2, 3, 4], attrs: 'data-trial-balance',
     rows: rows.rows.map(a => [`<code>${e(a.account)}</code>`, e(a.name), rupees(a.debitMinor), rupees(a.creditMinor), `<span data-balance="${e(a.account)}">${rupees(a.balanceMinor)}</span>`]), empty: "No entries." }) + `<p data-balanced="${rows.balanced}">${rows.balanced ? "Debits equal credits." : "Out of balance."}</p>`;
@@ -187,13 +188,13 @@ function accountsPage(v: AccountsView, templeName: string, retry: boolean) {
   const unsettled = v.unsettled.map(o => [o.id, `${o.number} · ${rupees(o.amountMinor)} · ${o.status}`] as [string, string]);
   const pendingMap = v.maps.find(m => m.status === 'proposed');
   const record = v.can.record ? section('Record a bank deposit', form('/v1/hospitality/accounts/deposits', 'deposit-record', select('holding', 'From', [['cashOnHand', 'Counter cash and slips'], ['settlementReceivable', 'Provider settlement receivable']]) +
-      input('reference', 'Bank deposit reference', 'required maxlength="64"') + input('amount', 'Amount (₹)', 'inputmode="decimal" required') + input('depositedOn', 'Deposited on (IST)', `type="date" required value="${e(v.to)}"`), 'Record deposit', true)) +
+      input('reference', 'Bank deposit reference', 'required maxlength="64"') + input('amount', 'Amount (₹)', 'inputmode="decimal" required') + input('depositedOn', 'Deposited on (IST)', `type="date" required value="${e(v.to)}"`), 'Record deposit', true), { id: 'bank-deposit' }) +
     (unsettled.length ? section('Record a provider settlement', form('/v1/hospitality/accounts/settlements', 'settlement-record', input('reference', 'Settlement reference', 'required maxlength="64"') +
       `<fieldset><legend>Orders settled</legend>${unsettled.map(([id, label]) => `<label><input type="checkbox" name="orders[]" value="${e(id)}" checked> ${e(label)}</label>`).join('')}</fieldset>` +
       input('gross', 'Gross settled (₹)', 'inputmode="decimal" required') + input('fees', 'Provider fees (₹)', 'inputmode="decimal" value="0"') + input('settledOn', 'Settled on (IST)', `type="date" required value="${e(v.to)}"`) +
       '<p class="consequence">A difference between expected (captured less refunded) and gross is posted to suspense and raised as an exception for an independent approver.</p>', 'Record settlement', true)) : '') +
     section('Export to accounts', `<p>${v.unexported} entr${v.unexported === 1 ? 'y' : 'ies'} not yet exported. Destination: <strong data-destination="${e(v.destination ?? 'none')}">${e(v.destination ?? 'not configured')}</strong> · account map ${e(String(v.mapVersion))}.</p>` +
-      (v.destination ? form('/v1/hospitality/accounts/exports', 'accounts-export', hidden('requestKey', key('exp')), 'Export unexported entries', true) : '<p class="note">No accounts destination is configured (the departmental destination is not supplied: FX-1).</p>')) : '';
+      (v.destination ? form('/v1/hospitality/accounts/exports', 'accounts-export', hidden('requestKey', key('exp')), 'Export unexported entries', true) : '<p class="note">No accounts destination is configured (the departmental destination is not supplied: FX-1).</p>'), { id: 'export' }) : '';
   const map = section('Account map', `<p class="note">Pilot account codes are placeholders until the department supplies its chart of accounts (FX-1). A temple map is proposed by finance and approved by a different person.</p>` +
     table({ caption: 'Accounts in use', head: ['Key', 'Code'], rows: Object.entries(v.accounts).map(([k, c]) => [e(k), `<code>${e(c)}</code>`]), empty: '' }) +
     (pendingMap ? `<p data-pending-map>Version ${pendingMap.version} proposed by ${e(pendingMap.proposedBy)} (${e(pendingMap.destination)}).</p>` + (v.can.approve && pendingMap.proposedBy !== v.personId
@@ -202,10 +203,12 @@ function accountsPage(v: AccountsView, templeName: string, retry: boolean) {
         select('destination', 'Destination', [['local-sandbox', 'Local sandbox (development)'], ['departmental', 'Departmental (not configured)']]) + reason(), 'Propose map', true) : ''));
   const refundsDue = v.entries.filter(x => x.kind === 'refund_due');
   return drawer({ id: 'page-title', title: 'Hospitality accounts', subtitle: `${templeName} · ${v.from} → ${v.to} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
-    body: `<p class="note">Every payment, refund, deposit and settlement of accommodation and prasada posts one balanced entry, idempotent by its source. Nothing is posted to a live ledger from here.</p>` +
-      filter + section('Trial balance (period)', tb(v.period)) + section('Exceptions', exceptions) + record + map +
+    body: (crew ? accountsBoard(v, crew, { refundsDue: refundsDue.length, amenityDue: v.amenityRefunds.filter(r => r.status !== 'paid').length }) : '') +
+      (crew ? moreDetails('How the entries are kept', `<p class="note">Every payment, refund, deposit and settlement of accommodation and prasada posts one balanced entry, idempotent by its source. Nothing is posted to a live ledger from here.</p>`) :
+      `<p class="note">Every payment, refund, deposit and settlement of accommodation and prasada posts one balanced entry, idempotent by its source. Nothing is posted to a live ledger from here.</p>`) +
+      filter + section('Trial balance (period)', tb(v.period)) + section('Exceptions', exceptions, { id: 'exceptions' }) + record + map +
       (refundsDue.length && v.can.record ? section('Pay a counter refund', form('/v1/hospitality/accounts/refunds/pay', 'refund-pay', select('kind', 'For', [['booking', 'Booking'], ['coupon', 'Coupon']]) +
-        input('target', 'Printed booking or coupon number (or ID)', 'required maxlength="64"') + select('via', 'Paid by', [['cash', 'Cash at the counter'], ['bank', 'Bank transfer']]), 'Record refund paid', true)) : '') +
+        input('target', 'Printed booking or coupon number (or ID)', 'required maxlength="64"') + select('via', 'Paid by', [['cash', 'Cash at the counter'], ['bank', 'Bank transfer']]), 'Record refund paid', true), { id: 'refund-pay' }) : '') +
       section('Journal', entries) +
       section('Other temple journals (demo account codes, not exported)', '<p class="note">Pilgrim amenity fees and institutional extensions post their own balanced entries in the same transaction as the business record, with demo-default codes until the department supplies its chart of accounts (FX-1). They are shown here read-only and are not exported.</p>' +
         v.otherJournals.map(j => `<h3>${e(j.label)}</h3>` + table({ caption: j.label + ' trial balance', head: ['Account', 'Name', 'Debit', 'Credit', 'Balance'], numeric: [2, 3, 4], attrs: `data-other-journal="${e(j.key)}"`,
@@ -215,7 +218,7 @@ function accountsPage(v: AccountsView, templeName: string, retry: boolean) {
         rows: v.amenityRefunds.map(r => [e(r.number), rupees(r.amountMinor), `<span data-amenity-refund="${e(r.number)}:${e(r.status)}">${e(r.status)}${r.lastError ? ' · ' + e(r.lastError) : ''}</span>`,
           !v.can.record ? '' : r.cancelledBy === v.personId ? 'You cancelled this booking; another accounts holder pays it.' : r.status === 'requested' ? 'Provider call in progress.'
             : form('/v1/amenities/services/bookings/refund', 'amenity-refund-pay', hidden('booking', r.id) + select('via', 'Pay by', [['cash', 'Cash at the counter'], ['provider', 'Refund provider (synthetic)'], ['bank', 'Bank transfer (recorded)']]) +
-              input('reference', 'Bank reference (bank transfer only)', 'maxlength="40"'), 'Pay refund', true)]), empty: 'No amenity refunds due.' })) });
+              input('reference', 'Bank reference (bank transfer only)', 'maxlength="40"'), 'Pay refund', true)]), empty: 'No amenity refunds due.' }), { id: 'amenity-refunds' }) });
 }
 
 // ---------------- Booking and coupon drawer extras ----------------
@@ -285,10 +288,10 @@ export async function hospitalityTemplePage(h: HospitalityServices, session: str
         for (const day of [query.get('day')].filter(Boolean)) { v = await h.kitchen.overview(session, day); found = v.plans.find(p => p.plan.id === c); }
       }
       if (!found) return null;
-      return { main: kitchenPage(v, name), drawer: planDrawer(v, found) };
+      return { main: kitchenPage(v, name, crew), drawer: planDrawer(v, found, crew) };
     }
     const v = await h.kitchen.overview(session, query.get('day'));
-    const main = kitchenPage(v, name);
+    const main = kitchenPage(v, name, crew);
     if (!b) return { main };
     if (b === 'stock' && !c) return { main, drawer: kitchenStockDrawer(v) };
     if (b === 'plans' && c === 'new') return { main, drawer: newPlanDrawer(v, query.get('slot') ?? '') };
@@ -296,7 +299,7 @@ export async function hospitalityTemplePage(h: HospitalityServices, session: str
   }
   if (a === 'hospitality-accounts' && !b && caps.hospitalityAccounts) {
     const v = await h.accounts.overview(session, { from: query.get('from'), to: query.get('to') });
-    return { main: accountsPage(v, name, !!h.payments) };
+    return { main: accountsPage(v, name, !!h.payments, crew) };
   }
   return null;
 }

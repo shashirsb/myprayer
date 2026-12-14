@@ -3,7 +3,7 @@ import { taskWords, matchesTask } from './workflow.ts';
 import { administration, templeTasks, templeNavigation, adminUrl } from './ministry-admin.ts';
 import type { AdminTemple } from './ministry-admin.ts';
 import { ministryModulesPage } from './module-catalogue-pages.ts';
-import { hospitalityRoleList } from './hospitality-boards.ts';
+import { accountsRoles, hospitalityRoleList } from './hospitality-boards.ts';
 import type { Crew } from './hospitality-boards.ts';
 import { recommend } from './home-action.ts';
 import { orientation } from './task-guidance.ts';
@@ -584,9 +584,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   }
   // The people of the accommodation and prasada boards (src/hospitality-boards.ts): who holds each working role at the viewer's temple, by
   // name and work mobile. Read-only; an unavailable directory leaves the boards without names (roles show as "Nobody yet").
-  async function hospitalityCrew(session: string, active: { institution: string; eoFinal?: boolean }): Promise<Crew> {
+  async function hospitalityCrew(session: string, active: { institution: string; eoFinal?: boolean }, accounts = false): Promise<Crew> {
     const eoFinal = !!active.eoFinal;
-    const people = await access.roleHolders(session, active.institution, [...hospitalityRoleList(eoFinal), 'executive-officer']).catch(() => ({}));
+    const extra = accounts ? Object.values(accountsRoles(eoFinal)).flat() : [];
+    const people = await access.roleHolders(session, active.institution, [...new Set([...hospitalityRoleList(eoFinal), ...extra, 'executive-officer'])]).catch(() => ({}));
     return { people, eoFinal };
   }
   // Temples in the Ministry viewer's scope that asked to open e-ticketing and are not forwarded yet (for the modules page and the desk).
@@ -1486,7 +1487,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && (a === 'kitchen' || a === 'hospitality-accounts' || (a === 'accommodation' && b === 'housekeeping'))) {
-          const crew = a === 'accommodation' ? await hospitalityCrew(session, active) : undefined;
+          const crew = await hospitalityCrew(session, active, a === 'hospitality-accounts');
           const routed = await hospitalityTemplePage(hospitality, session, caps, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query, crew);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer, routed.scripts);
@@ -1500,7 +1501,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const [view, crew] = await Promise.all([acc.overview(session, query.get('day')), hospitalityCrew(session, active)]);
           const main = accommodationPage(view, name, crew);
           if (!b) return page(main, undefined, ['/staff/hospitality.js']);
-          if (b === 'setup' && !c) return page(main, accommodationSetupDrawer(view));
+          if (b === 'setup' && !c) return page(main, accommodationSetupDrawer(view, crew));
           if (b === 'bookings' && c === 'new' && !d) return page(main, newBookingDrawer(view, query.get('roomType'), [...hospitalityPolicy.accommodation.paymentModes, ...(hospitality.online ? ['online'] : [])], crew));
           if (b === 'bookings' && c && !d) {
             const detail = await acc.booking(session, decodeURIComponent(c));
@@ -1513,7 +1514,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const [view, crew] = await Promise.all([pr.overview(session, query.get('day')), hospitalityCrew(session, active)]);
           const main = prasadaPage(view, name, crew);
           if (!b) return page(main);
-          if (b === 'setup' && !c) return page(main, prasadaSetupDrawer(view));
+          if (b === 'setup' && !c) return page(main, prasadaSetupDrawer(view, crew));
           if (b === 'issue' && !c) {
             const slot = query.get('slot') ?? '';
             if (!view.slots.some(s => s.id === slot)) return notFound();
