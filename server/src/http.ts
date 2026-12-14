@@ -2298,6 +2298,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!Array.isArray(body.permissions) || body.permissions.length > (body.role==='workflow-verifier'?100:40) || (contract && (!Array.isArray(contract.duties) || contract.duties.length > 10))) throw new AccessError(400, 'invalid_request');
           return respond(res, 200, await access.roster.propose(session, { key: field(body.key, 80), subjectAccountId: field(body.account, 160), role: field(body.role, 80), permissions: body.permissions.map(item => field(item, 120)),
             validUntil: new Date(field(body.validUntil, 40)), ...(body.station === undefined || body.station === '' ? {} : { station: field(body.station, 120) }), ...(body.renews === undefined ? {} : { renews: field(body.renews, 160) }),
+            ...(body.workReference === undefined || body.workReference === '' ? {} : { workReference: field(body.workReference, 80) }),
             ...(contract ? { contract: { rosterRef: field(contract.rosterRef, 80), duties: (contract.duties as unknown[]).map(d => field(d, 80)), endsOn: new Date(field(contract.endsOn, 40)) } } : {}) }));
         }
         case '/v1/staff/accounts': {
@@ -2325,7 +2326,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return respond(res, 200, { ...await access.recordEnrollment(session, field(body.account, 60), field(body.enrollment, 120)), drawerUrl: '/temple/staff#added-people' });
         }
         case '/v1/roster/confirm': return respond(res, 200, await access.roster.confirm(session, field((await json(req)).request, 160)));
-        case '/v1/roster/approve': return respond(res, 200, await access.roster.approve(session, field((await json(req)).request, 160)));
+        case '/v1/roster/approve': { const body = await json(req); return respond(res, 200, await access.roster.approve(session, field(body.request, 160), body)); }
         case '/v1/roster/reject': return respond(res, 200, await access.roster.reject(session, field((await json(req)).request, 160)));
         case '/v1/roster/reroute': return respond(res, 200, await access.roster.reroute(session, field((await json(req)).request, 160)));
         case '/v1/roster/withdraw': { const body = await json(req); return respond(res, 200, await access.roster.withdraw(session, field(body.account, 160), field(body.assignment, 160))); }

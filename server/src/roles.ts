@@ -151,6 +151,9 @@ const preparation: Record<string,string[]> = {
   'ticketing-supervisor': ['tariff.read','tariff.propose','ticket.slot.configure'],
   'module-supervisor': ['slot.configure','hospitality.rate.propose'],
   'appointed-administrator': ['policy.propose'],
+  // With no appointed administrator, someone on the temple staff must prepare budgets, policies, receipt templates and
+  // resolutions for the EO's decision; the accountant does, so the EO never approves their own proposal.
+  accountant: ['policy.propose'],
   'procurement-officer': ['purchase.request.raise'],
   'finance-approver': ['finance.review'],
   'procurement-sanctioner': ['procurement.review'],
@@ -235,6 +238,8 @@ export function permissionConditions(permission: string): string[] {
 export const allRoles = (): string[] => Object.keys(roles).filter(role => roles[role].length > 0);
 export const roleTemplate = (role: string, eoFinal = false): readonly string[] => template(role,eoFinal);
 export const isAuthorityPermission = (permission: string) => authorityActions.has(permission);
+// The decisions an EO-final executive officer holds (PR 48). Those that are authority actions need the department's order on the appointment.
+export const eoDecisions = (): string[] => [...templeDecisions];
 export const needsStation = (permission: string) => stationActions.has(permission);
 export const needsCase = (permission: string) => caseActions.has(permission);
 export const needsWorkOrder = (role: string) => assignedWorkRoles.has(role);

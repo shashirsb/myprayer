@@ -6,6 +6,7 @@ import { drawer as panel, escapeHtml } from './drawer.ts';
 import type { Panel } from './drawer.ts';
 import { chip, table } from './layout.ts';
 import { roleLabel } from './module-milestones.ts';
+import { roleOrderFields } from './staff-view.ts';
 
 export const firstHiresUrl = '/ministry/first-hires';
 type View = {
@@ -17,9 +18,9 @@ const e = escapeHtml;
 const day = (d: Date) => new Date(d).toISOString().slice(0, 10);
 const tone: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { approved: 'ok', exception: 'warn', rejected: 'danger' };
 const label: Record<string, string> = { exception: 'waiting for you', approved: 'approved', rejected: 'rejected' };
-const button = (action: 'approve' | 'reject', id: string, text: string, consequence: string) =>
+const button = (action: 'approve' | 'reject', id: string, text: string, consequence: string, fields = '') =>
   `<form class="inline-form" data-drawer-form data-form="first-hire-${action}" action="/v1/roster/${action}" method="post"${action === 'reject' ? ' data-confirm' : ''}>` +
-  `<input type="hidden" name="request" value="${e(id)}"><p class="consequence sr-only">${e(consequence)}</p><button type="submit"${action === 'reject' ? ' class="secondary"' : ''}>${text}</button><p role="alert" data-form-error></p></form>`;
+  `<input type="hidden" name="request" value="${e(id)}">${fields}<p class="consequence sr-only">${e(consequence)}</p><button type="submit"${action === 'reject' ? ' class="secondary"' : ''}>${text}</button><p role="alert" data-form-error></p></form>`;
 
 export function firstHiresPage(view: View, templeName: (id: string) => string): Panel {
   const waiting = view.requests.filter(r => r.state === 'exception');
@@ -30,7 +31,7 @@ export function firstHiresPage(view: View, templeName: (id: string) => string): 
     `${e(r.proposedBy)}<br><span class="muted">${e(day(r.createdAt))}, ends ${e(day(r.validUntil))}</span>`,
     `<span data-first-hire="${e(r.id)}:${e(r.state)}">${chip(label[r.state] ?? r.state, tone[r.state] ?? 'neutral')}</span>${r.approvedBy ? `<br><span class="muted">by ${e(r.approvedBy)}</span>` : r.rejectedBy ? `<br><span class="muted">by ${e(r.rejectedBy)}</span>` : ''}`,
     act && r.state === 'exception' && ![r.subject, r.proposedBy].includes(view.me)
-      ? button('approve', r.id, 'Approve', `Gives ${r.name} the ${roleLabel(r.role)} role at ${templeName(r.institution)}.`) + button('reject', r.id, 'Reject', `${r.name} does not get this role. The temple can propose again.`)
+      ? button('approve', r.id, 'Approve', `Gives ${r.name} the ${roleLabel(r.role)} role at ${templeName(r.institution)}.`, roleOrderFields(r.role, r.permissions)) + button('reject', r.id, 'Reject', `${r.name} does not get this role. The temple can propose again.`)
       : '—']);
   const head = ['Temple', 'Person', 'Role', 'Proposed by', 'State', 'Decision'];
   return panel({ id: 'page-title', title: 'First hires at new temples', subtitle: 'District ' + view.jurisdiction, close: '/ministry',

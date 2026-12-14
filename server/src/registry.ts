@@ -8,8 +8,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
 import { redactText } from './evidence.ts';
+import { orderInstruments, readAuthorityOrder } from './authority-order.ts';
+import type { AuthorityOrder } from './authority-order.ts';
 import type { EvidenceInput } from './evidence.ts';
-import { assignmentWorkspace, grantedPermissions, policyVersion, roleTemplate, roleDecision } from './roles.ts';
+import { assignmentWorkspace, eoDecisions, grantedPermissions, isAuthorityPermission, policyVersion, roleTemplate, roleDecision } from './roles.ts';
 import type { Assignment, Resource } from './roles.ts';
 
 // Blueprint lifecycle. `not_requested` is the state before any request (the earlier slice called it `disabled`).
@@ -39,7 +41,9 @@ export type RegistryChange = {
   before: { ticketing: TicketingSettings; version: number } | null; baseVersion: number;
   proposedBy: string; proposedAt: string; reason: string; proposalEventId: string;
   status: ChangeStatus;
-  decision?: { by: string; at: string; reason: string; authorityReference?: string; outcome: Exclude<ChangeStatus, 'pending'> };
+  decision?: { by: string; at: string; reason: string; authorityReference?: string; outcome: Exclude<ChangeStatus, 'pending'>;
+    // The department's order the approver records with an EO appointment: it is what gives the EO's decisions their authority.
+    order?: AuthorityOrder };
 };
 type NewChange = Omit<RegistryChange, 'proposalEventId'>;
 export function officerAssignment(change: RegistryChange, at: string): Assignment {
@@ -49,8 +53,13 @@ export function officerAssignment(change: RegistryChange, at: string): Assignmen
       permissions: ['tariff.read', 'tariff.approve'], validFrom, validUntil,
       authority: [{ reference: change.id, permission: 'tariff.approve', maximumAmountMinor: change.proposed.approvalLimitMinor!, validFrom, validUntil }] };
   }
-  return { id: change.id, role: 'executive-officer', institution: change.templeId, jurisdiction: change.jurisdiction,
-    permissions: [...roleTemplate('executive-officer')], validFrom: new Date(at) };
+  // A newly appointed EO is the temple's final approver (the EO-final model). Each decision that needs an authority instrument carries the
+  // department's order recorded by the Ministry approver; without an order the EO holds the decisions but cannot use them.
+  const order = change.decision?.order;
+  const validFrom = new Date(at);
+  return { id: change.id, role: 'executive-officer', institution: change.templeId, jurisdiction: change.jurisdiction, eoFinal: true,
+    permissions: [...roleTemplate('executive-officer', true)], validFrom,
+    ...(order ? { authority: orderInstruments(order, eoDecisions().filter(isAuthorityPermission), validFrom) } : {}) };
 }
 export type Decision = NonNullable<RegistryChange['decision']>;
 export type RegistryScope = { stateScope: string; jurisdiction?: string };
@@ -390,7 +399,14 @@ export function makeRegistry(store: RegistryStore, access: Pick<ReturnType<typeo
       if (!reason) return refuse(op, 'invalid_decision_reason', 400, place, change.id, detail, approvals);
       if (change.status !== 'pending') return refuse(op, 'change_already_decided', 409, place, change.id, detail, approvals);
       const at = op.at.toISOString();
-      const decision: Decision = { by: op.actor.personId, at, reason, authorityReference: authority.authorityReference, outcome };
+      // EO appointment: the department's order for the EO's decisions (reference, end date, optional limit in rupees). All or nothing.
+      let order: Decision['order'];
+      if (outcome === 'approved' && change.kind === 'officer') {
+        const read = readAuthorityOrder(body, op.at);
+        if (read.error) return refuse(op, read.error, 400, place, change.id);
+        order = read.order;
+      }
+      const decision: Decision = { by: op.actor.personId, at, reason, authorityReference: authority.authorityReference, outcome, ...(order ? { order } : {}) };
       const audit = { ...event(op, 'allowed', place, change.id, { ...detail, ...(outcome === 'approved' ? { afterVersion: change.baseVersion + 1 } : {}),
         authorityReference: redactText(authority.authorityReference ?? ''), decisionReason: redactText(reason) }), approvals };
       const result = await persist(audit, () => outcome === 'approved' ? store.approve(change, decision, audit, at) : store.close(change, decision, audit, at));

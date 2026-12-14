@@ -108,3 +108,29 @@ test('a contractor added by the temple can hold work roles but never approval, v
   const ok = await w.access.roster.propose(s, proposal('crew.one', 'housekeeper', [...roleTemplate('housekeeper')]));
   assert.equal(ok.state, 'exception');
 });
+
+test('a decision-making role gets authority only from the department order its approver records', async () => {
+  const w = world([eo(), dc('dc-one', 'dist-1')]);
+  const s = await w.signIn('eo', 'eo@new');
+  await w.access.addStaffMember(s, { name: 'Suma Shetty', login: 'suma' }, w.setPassword);
+  await w.access.addStaffMember(s, { name: 'Shiva', login: 'shiva' }, w.setPassword);
+  const certifier = await w.access.roster.propose(s, proposal('suma', 'works-certifier', [...roleTemplate('works-certifier')]));
+  const cleaner = await w.access.roster.propose(s, proposal('shiva', 'housekeeper', [...roleTemplate('housekeeper')]));
+  const dcOne = await w.signIn('dc-one', 'dc@dist-1');
+  await assert.rejects(w.access.roster.approve(dcOne, certifier.requestId, { orderReference: 'x' }), { status: 400, message: 'invalid_authority_order' });
+  await assert.rejects(w.access.roster.approve(dcOne, certifier.requestId, { orderReference: 'SYN WORKS ORDER 7', orderUntil: '2026-01-01' }), { status: 400, message: 'invalid_authority_order_end' });
+  await assert.rejects(w.access.roster.approve(dcOne, certifier.requestId, { orderReference: 'SYN WORKS ORDER 7', orderUntil: '2027-03-31', orderLimit: '-4' }), { status: 400, message: 'invalid_authority_order_limit' });
+  assert.equal((await w.access.roster.approve(dcOne, certifier.requestId, { orderReference: 'SYN WORKS ORDER 7', orderUntil: '2027-03-31', orderLimit: '25000' })).state, 'approved');
+  const granted = w.byId.get('suma')!.assignments[0];
+  assert.deepEqual(granted.authority?.map(a => [a.permission, a.reference, a.maximumAmountMinor]), [['work.order.certify', 'SYN WORKS ORDER 7', 2_500_000]]);
+  // A role with no decisions ignores order fields: nothing is attached to it.
+  await w.access.roster.approve(dcOne, cleaner.requestId, { orderReference: 'SYN WORKS ORDER 7', orderUntil: '2027-03-31' });
+  assert.equal(w.byId.get('shiva')!.assignments[0].authority, undefined);
+});
+
+test('at an EO-final temple the accountant prepares budgets and policies and the EO decides them', () => {
+  assert.ok(roleTemplate('accountant', true).includes('policy.propose'));
+  assert.ok(!roleTemplate('executive-officer', true).includes('policy.propose'));
+  assert.ok(roleTemplate('executive-officer', true).includes('policy.approve'));
+  assert.ok(!roleTemplate('accountant').includes('policy.propose'));
+});

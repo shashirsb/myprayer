@@ -161,6 +161,14 @@ export function enhanceInputs(root) {
         else if (chosen) c.checked = true;
       }
       for (const note of role.form.querySelectorAll('[data-role-note]')) note.hidden = note.dataset.roleNote !== role.value;
+      // Job-bound roles ask for the work or case reference they cover.
+      const needs = role.selectedOptions[0]?.dataset.needsRef || '';
+      for (const box of role.form.querySelectorAll('[data-work-ref]')) {
+        box.hidden = !needs;
+        const input = box.querySelector('input');
+        input.disabled = !needs; input.required = !!needs;
+        for (const hint of box.querySelectorAll('[data-ref-kind]')) hint.hidden = hint.dataset.refKind !== needs;
+      }
     }
     role.onchange = () => update(true);
     role.form.addEventListener('reset', () => queueMicrotask(() => update(false)));

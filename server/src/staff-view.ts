@@ -5,8 +5,9 @@ import { randomBytes } from 'node:crypto';
 import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
 import { chip, table } from './layout.ts';
 import { byKind, counterChecks } from './verification-rules.ts';
-import { allRoles, isMinistryRole, isPrivilegedPermission, roleTemplate } from './roles.ts';
+import { allRoles, isAuthorityPermission, isMinistryRole, isPrivilegedPermission, needsCase, needsWorkOrder, roleTemplate } from './roles.ts';
 import { roleLabel } from './module-milestones.ts';
+import { orderFieldset } from './authority-order.ts';
 
 type Recruit = { accountId: string; person: string; name: string; enrolled?: boolean; contractor?: { firm: string; duties: string[] }; addedBy?: string; addedAt?: Date; roles: string[] };
 type View = {
@@ -78,12 +79,15 @@ function proposeForm(view: View) {
   return `<form data-drawer-form data-form="roster-propose" action="/v1/roster/propose" method="post">${hidden('key', key())}` +
     `<label>Staff account <input name="account" required maxlength="160" list="staff-accounts" autocomplete="off" spellcheck="false"></label>` +
     `<datalist id="staff-accounts">${accounts.map(([id, person]) => `<option value="${escapeHtml(id)}">${escapeHtml(person)}</option>`).join('')}</datalist>` +
-    `<label>Role <select name="role">${counterRoles.map(r => `<option value="${r}"${r === 'cashier' ? ' selected' : ''}${[...roleTemplate(r,view.self.eoFinal)].some(isPrivilegedPermission) ? ' data-privileged' : ''}>${r === 'workflow-verifier' ? roleName(r) : escapeHtml(roleLabel(r))}</option>`).join('')}</select></label>` +
+    `<label>Role <select name="role">${counterRoles.map(r => `<option value="${r}"${r === 'cashier' ? ' selected' : ''}${[...roleTemplate(r,view.self.eoFinal)].some(isPrivilegedPermission) ? ' data-privileged' : ''}${needsWorkOrder(r) ? ' data-needs-ref="work"' : [...roleTemplate(r,view.self.eoFinal)].some(needsCase) ? ' data-needs-ref="case"' : ''}>${r === 'workflow-verifier' ? roleName(r) : escapeHtml(roleLabel(r))}</option>`).join('')}</select></label>` +
     (counterRoles.includes('workflow-verifier') ? '<p class="note" data-role-note="workflow-verifier" hidden>Choose the workflows this person can check and leave the station blank. Repeat for each verifier. If the maker of a request also holds this duty, their own requests skip verification and go straight to an independent approver.</p>' : '') +
     (view.caps.vendor ? '' : '<p class="hint">Choosing a role ticks all of its permissions. Untick any this person should not hold. A contractor cannot hold approvals, verification, staff or roster permissions.</p>') +
     `<fieldset><legend>Permissions (only ones the role can hold)</legend>${permissions.map(p =>
       `<label class="check"><input type="checkbox" name="permissions[]" data-roles="${counterRoles.filter(r => roleTemplate(r,view.self.eoFinal).includes(p)).join(' ')}" value="${p}"${cashier.has(p) ? ' checked' : ''}> ${escapeHtml(p==='verify.tariffs'?'Seva and darshan prices':counterChecks.find(rule=>rule.permission===p)?.workflow ?? byKind.get(p.slice(7))?.workflow ?? p.replaceAll('.', ' ').replaceAll('_', ' '))}</label>`).join('')}</fieldset>` +
     `<label>Counter or gate (station) <input name="station" maxlength="120" placeholder="counter-demo-02" autocomplete="off" spellcheck="false"></label>` +
+    `<div data-work-ref hidden><label>Work or case reference <input name="workReference" maxlength="40" disabled autocomplete="off" spellcheck="false"></label>` +
+    `<p class="hint" data-ref-kind="work">This role works only on jobs given to it. Enter the maintenance contract or work engagement it covers, for example MC-2026-01. The supervisor then assigns each work order to this person.</p>` +
+    `<p class="hint" data-ref-kind="case">This role works only on cases given to it. Enter the case or assignment reference, for example GRV-DESK-2026 or TND-PANEL-2026. The help desk or tender officer then gives each case to this person.</p></div>` +
     `<label>Assignment ends <input type="date" name="validUntil" required value="${nextYear}"></label>` +
     (view.caps.vendor ? `<fieldset><legend>Contract</legend><label>Roster reference <input name="contract.rosterRef" required maxlength="80"></label>` +
       `<label>Duties (comma separated) <input data-rows="contract.duties" name="contract.duties" data-split="," required maxlength="400"></label>` +
@@ -91,12 +95,22 @@ function proposeForm(view: View) {
     `<button type="submit">Propose assignment</button><p role="alert" data-form-error></p></form>`;
 }
 
+// A role that makes decisions (signing off works, closing audit objections, approvals) needs the department's order for them.
+// The approver records it here; without it the person gets the role but its decisions wait for an order.
+export function roleOrderFields(role: string, permissions: string[]) {
+  const decisions = permissions.filter(isAuthorityPermission);
+  if (!decisions.length) return '';
+  return `<details class="order-details"><summary>Department order for this role's decisions (${decisions.length})</summary>` +
+    orderFieldset('Department order', `The ${roleLabel(role)} role decides: ${decisions.map(p => p.replaceAll('.', ' ')).join(', ')}. ` +
+      'Enter the order that gives this person that authority. Leave it empty if there is none yet: the person gets the role, but these decisions stay unavailable.') + '</details>';
+}
+
 function requestActions(view: View, r: View['requests'][number]) {
   const out: string[] = [];
   if ([r.subject,r.proposedBy,r.confirmedBy].includes(view.self.person)) return '';
   if (view.caps.confirm && r.state === 'proposed' && r.proposedBy !== view.self.person) out.push(form('roster-confirm', '/v1/roster/confirm', hidden('request', r.id), 'Confirm'));
   if (view.caps.approve && (r.state === 'confirmed' || r.state === 'exception') && r.confirmedBy !== view.self.person && r.proposedBy !== view.self.person)
-    out.push(form('roster-approve', '/v1/roster/approve', hidden('request', r.id), 'Approve'));
+    out.push(form('roster-approve', '/v1/roster/approve', hidden('request', r.id) + roleOrderFields(r.role, r.permissions), 'Approve'));
   if ((view.caps.confirm && r.state === 'proposed') || (view.caps.approve && (r.state === 'confirmed' || r.state === 'exception')))
     out.push(form('roster-reject', '/v1/roster/reject', hidden('request', r.id), 'Reject'));
   if (view.caps.confirm && r.state === 'exception') out.push(form('roster-reroute', '/v1/roster/reroute', hidden('request', r.id), 'Re-route'));

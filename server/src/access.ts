@@ -1,7 +1,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
-import { assignmentWorkspace, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, policyVersion, roleDecision } from './roles.ts';
+import { assignmentWorkspace, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, needsCase, needsWorkOrder, policyVersion, roleDecision } from './roles.ts';
 import { redactText } from './evidence.ts';
+import { orderInstruments, readAuthorityOrder } from './authority-order.ts';
 import type { EvidenceLog } from './evidence.ts';
 import type { Assignment, Resource } from './roles.ts';
 export type { Assignment, Scope } from './roles.ts';
@@ -43,7 +44,7 @@ export type RosterRequest = {
   id: string; key: string; institution: string; jurisdiction?: string; station?: string;
   subjectAccountId: string; subjectPersonId: string; role: string; permissions: string[]; validUntil: Date;
   contract?: { vendor: string; rosterRef: string; duties: string[]; endsOn: Date };
-  eoFinal?: boolean; verificationSkipped?: string; renews?: string; proposedBy: string; state: RosterState; confirmedBy?: string; approvedBy?: string; rejectedBy?: string;
+  workOrderId?: string; caseId?: string; eoFinal?: boolean; verificationSkipped?: string; renews?: string; proposedBy: string; state: RosterState; confirmedBy?: string; approvedBy?: string; rejectedBy?: string;
   exceptionOwner?: string; assignmentId?: string; createdAt: Date;
   // Rule SA-1 (proposed, awaiting the department): the temple had no grant approver of its own, so the district Deputy Commissioner decides.
   firstHire?: boolean;
@@ -321,7 +322,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     return [...owners].sort()[0] ?? 'department-authority-register';
   }
   const roster = {
-    async propose(raw: string, input: { key: string; subjectAccountId: string; role: string; permissions: string[]; validUntil: Date; station?: string; renews?: string; contract?: { rosterRef: string; duties: string[]; endsOn: Date } }) {
+    async propose(raw: string, input: { key: string; subjectAccountId: string; role: string; permissions: string[]; validUntil: Date; station?: string; renews?: string; workReference?: string; contract?: { rosterRef: string; duties: string[]; endsOn: Date } }) {
       const ops = rosterOps();
       const { account, session, assignment, assignments } = await context(raw);
       const refuse = (status: number, reason: string) => deny(session.attemptId, 'roster_proposed', status, reason, account.personId, assignment ? snapshot(assignment) : {});
@@ -341,6 +342,13 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         if (permissions.some(isPrivilegedPermission)) return refuse(403, 'privileged_grant_not_proposable');
         if (!(input.contract.endsOn > now) || input.validUntil > input.contract.endsOn || !input.contract.rosterRef || !input.contract.duties?.length) return refuse(400, 'invalid_contract');
       }
+      // Roles that work only on assigned jobs (maintenance worker, works contractor) or cases (grievance officer, auditor, tender panel) carry
+      // the reference of the work or case engagement they cover; the job itself is attached when a supervisor or the help desk assigns it.
+      const workBound = needsWorkOrder(input.role), caseBound = permissions.some(needsCase);
+      const reference = input.workReference?.trim();
+      if (reference && !/^[A-Za-z0-9][A-Za-z0-9/._-]{2,39}$/.test(reference)) return refuse(400, 'invalid_work_reference');
+      if (workBound && !reference) return refuse(400, 'work_reference_required');
+      if (caseBound && !reference) return refuse(400, 'case_reference_required');
       const target = await store.account(input.subjectAccountId);
       if (!target?.enabled || target.personId === account.personId) return refuse(403, 'invalid_subject');
       // A contractor added by the temple never holds decisions, verification, staff administration or roster powers.
@@ -348,7 +356,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const contract = vendorSide ? { vendor: assignment.contract!.vendor, rosterRef: redactText(input.contract!.rosterRef), duties: input.contract!.duties.slice(0, 10).map(d => redactText(d)), endsOn: input.contract!.endsOn } : undefined;
       const proposed: RosterRequest = { id: 'roster:' + newId(), key: account.personId + ':' + input.key, institution: assignment.institution, jurisdiction: assignment.jurisdiction, ...(input.station ? { station: input.station } : {}),
         subjectAccountId: target.id, subjectPersonId: target.personId, role: input.role, permissions, validUntil: input.validUntil, ...(contract ? { contract } : {}),
-        ...(input.renews ? { renews: input.renews } : {}), proposedBy: account.personId, state: 'proposed', createdAt: now };
+        ...(input.renews ? { renews: input.renews } : {}), ...(workBound && reference ? { workOrderId: reference } : {}), ...(caseBound && reference ? { caseId: reference } : {}),
+        proposedBy: account.personId, state: 'proposed', createdAt: now };
       if (assignment.eoFinal) proposed.eoFinal = true;
       // Rule SA-1 (proposed, awaiting the department): at a temple with no grant approver of its own other than the proposer and the
       // new person, the request goes straight to the district Deputy Commissioner, who is the independent second person.
@@ -388,7 +397,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       return { requestId, state: moved.state, ...(owner ? { exceptionOwner: owner } : {}) };
     },
     // Authority decision. Needs the grant approver's current instrument (separation of duties, limits) and a person other than proposer and confirmer.
-    async approve(raw: string, requestId: string) {
+    // `order`: the department order the approver records for the role's decisions (authority instruments); see authority-order.ts.
+    async approve(raw: string, requestId: string, orderFields: { orderReference?: unknown; orderUntil?: unknown; orderLimit?: unknown } = {}) {
       const ops = rosterOps();
       const { account, session } = await context(raw);
       const request = await ops.get(requestId);
@@ -401,8 +411,12 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!store.addAssignment) return deny(session.attemptId, 'roster_approved', 503, 'lifecycle_unavailable', actor.actor);
       const now = clock();
       if (request.validUntil <= now) return deny(session.attemptId, 'roster_approved', 400, 'request_expired', actor.actor, snapshot(actor.assignment));
+      const decisions = request.permissions.filter(isAuthorityPermission);
+      const read = decisions.length ? readAuthorityOrder(orderFields, now) : {};
+      if (read.error) return deny(session.attemptId, 'roster_approved', 400, read.error, actor.actor, snapshot(actor.assignment));
       const granted: Assignment = { id: 'granted:' + requestId, ...(request.eoFinal ? {eoFinal:true} : {}), role: request.role, institution: request.institution, ...(request.jurisdiction ? { jurisdiction: request.jurisdiction } : {}),
-        ...(request.station ? { station: request.station } : {}), permissions: request.permissions, validFrom: now, validUntil: request.contract && request.contract.endsOn < request.validUntil ? request.contract.endsOn : request.validUntil,
+        ...(request.station ? { station: request.station } : {}), ...(request.workOrderId ? { workOrderId: request.workOrderId } : {}), ...(request.caseId ? { caseId: request.caseId } : {}),
+        permissions: request.permissions, ...(read.order ? { authority: orderInstruments(read.order, decisions, now) } : {}), validFrom: now, validUntil: request.contract && request.contract.endsOn < request.validUntil ? request.contract.endsOn : request.validUntil,
         ...(request.contract ? { contract: { ...request.contract, sponsorInstitution: request.institution, rosterActive: true } } : {}) };
       const moved = store.approveAndGrant ? await store.approveAndGrant(request,granted,actor.actor)
         : await ops.move(requestId, ['confirmed', 'exception'], { state: 'approved', approvedBy: actor.actor, assignmentId: granted.id });
