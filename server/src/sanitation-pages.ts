@@ -117,13 +117,14 @@ const photos = (list: Evidence, caption: string, attr: string) => list.length
 const evidenceUpload = (q: Record<string, string>) => '/v1/sanitation/evidence?' + new URLSearchParams(q).toString();
 
 type ShownRound = SanitationRound & { overdue: Overdue };
-const roundRows = (list: ShownRound[], showCleaner = true, P: SanitationPeople = noPeople) => list.map(r => [`${e(r.day)} ${e(r.start)}<br><small>due ${e(istTime(r.dueAt))}</small>`,
-  `<a data-opens-drawer href="${e(roundUrl(r.id))}" data-round="${e(r.number)}">${e(r.areaName)}</a><br><small>${e(r.number)} · ${e(r.checklistCode)} v${r.checklistVersion}</small>`,
+// Plain day and clock words ("today 6:00 am, finish by 7:00 am"); the round number and checklist version stay on the round's own screen.
+const roundRows = (list: ShownRound[], showCleaner = true, P: SanitationPeople = noPeople, today = '') => list.map(r => [`<span title="${e(r.day + ' ' + r.start)}">${e(today ? dayText(r.day, today) : r.day)} ${e(clockText(r.start))}</span><br><small>finish by ${e(istClock(r.dueAt))}</small>`,
+  `<a data-opens-drawer href="${e(roundUrl(r.id))}" data-round="${e(r.number)}" title="${e(r.number + ' · ' + r.checklistCode + ' v' + r.checklistVersion)}">${e(r.areaName)}</a>`,
   ...(showCleaner ? [r.assignee ? `<span data-round-cleaner="${e(r.number)}:${e(r.assignee.personId)}">${e(nameOf(P, r.assignee.personId))}</span>` : '<span class="muted">Not assigned</span>'] : []),
   `<span data-round-status="${e(r.number)}:${r.status}${r.overdue ? ':overdue-' + r.overdue.kind : ''}">${roundChip(r)}</span>${r.escalation?.level ? ' <small data-round-escalation="' + e(r.number) + ':' + r.escalation.level + '">escalated L' + r.escalation.level + '</small>' : ''}`]);
 type ShownAction = Overview['actions'][number];
-const actionRows = (list: ShownAction[], P: SanitationPeople = noPeople) => list.map(a => [`<a data-opens-drawer href="${e(actionUrl(a.id))}" data-action="${e(a.number)}">${e(a.number)}</a><br><small>${e(a.areaCode)} · ${e(a.roundNumber)}</small>`,
-  `${severityChip(a.severity)} ${e(a.itemText)}${a.kind === 'repair' ? `<br><small>Repair · ${e(a.workOrderNumber ?? '')}</small>` : ''}`, e(nameOf(P, a.owner.personId)), e(ist(a.dueAt)),
+const actionRows = (list: ShownAction[], P: SanitationPeople = noPeople) => list.map(a => [`<a data-opens-drawer href="${e(actionUrl(a.id))}" data-action="${e(a.number)}" title="${e(a.number + ' · ' + a.roundNumber)}">Fix at ${e(a.areaCode)}</a>`,
+  `${severityChip(a.severity)} ${e(a.itemText)}${a.kind === 'repair' ? `<br><small>Repair through a work order</small>` : ''}`, e(nameOf(P, a.owner.personId)), e(new Date(a.dueAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) + ', ' + istClock(a.dueAt)),
   `<span data-action-status="${e(a.number)}:${a.status}${a.overdue ? ':overdue' : ''}">${actionChip(a)}</span>`]);
 
 // The role paragraph, from what this person may actually do here (at an EO-decides temple the module supervisor drafts and the EO approves).
@@ -197,10 +198,10 @@ function templePage(v: Overview, templeName: string, P: SanitationPeople = noPeo
   const nav = scheduleNav(sanitationUrl, 'sanitation', v.from, v.to, prev, next);
   const inWindow = v.rounds.filter(r => r.day >= v.from);
   const attention = v.rounds.filter(r => r.overdue || (r.day < v.from && r.status !== 'closed' && r.status !== 'cancelled'));
-  const rounds = table({ caption: `Rounds ${v.from} to ${v.to}`, head: ['When (IST)', 'Area', ...(full ? ['Cleaner'] : []), 'Status'], attrs: 'data-sanitation-rounds',
-    rows: roundRows(inWindow, full, P), empty: full ? 'No rounds in these days.' : 'No rounds assigned to you in these days.' });
-  const overdue = attention.length ? section('Needs attention: overdue or still open from earlier days', table({ caption: 'Rounds needing attention', head: ['When (IST)', 'Area', ...(full ? ['Cleaner'] : []), 'Status'],
-    attrs: 'data-sanitation-attention', rows: roundRows(attention, full, P), empty: '' })) : '';
+  const rounds = table({ caption: `Rounds ${v.from} to ${v.to}`, head: ['When', 'Area', ...(full ? ['Cleaner'] : []), 'Status'], attrs: 'data-sanitation-rounds',
+    rows: roundRows(inWindow, full, P, v.today), empty: full ? 'No rounds in these days.' : 'No rounds assigned to you in these days.' });
+  const overdue = attention.length ? section('Needs attention: overdue or still open from earlier days', table({ caption: 'Rounds needing attention', head: ['When', 'Area', ...(full ? ['Cleaner'] : []), 'Status'],
+    attrs: 'data-sanitation-attention', rows: roundRows(attention, full, P, v.today), empty: '' })) : '';
   const actions = section(full ? 'Fixes not yet rechecked' : 'Your fixes', table({ caption: 'Corrective actions', head: ['Fix', 'Item', 'Who fixes it', 'Due', 'Status'], attrs: 'data-sanitation-actions',
     rows: actionRows(v.actions, P), empty: 'No open fixes.' }));
   const areas = full ? section('Areas', table({ caption: 'Cleaning areas', head: ['Code', 'Area', 'Category', 'Checklist', 'Links', 'Status'], attrs: 'data-sanitation-areas',
@@ -226,7 +227,9 @@ function templePage(v: Overview, templeName: string, P: SanitationPeople = noPeo
   return drawer({ id: 'page-title', title: 'Cleanliness and sanitation', subtitle: `${templeName} · today ${v.today} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
     body: `<p class="san-lead">${e(lead)}</p>` + module + (stops ? setupPath(stops) : todayCard(v, P)) +
       moreDetails(`<p class="note">${e(roleLine(v))}</p>` + rulesNote(v.sources, v.productionReady), 'How this works and the rules in effect') +
-      overdue + nav + section('Rounds', rounds, { id: 'rounds' }) + actions + areas });
+      // While nothing is scheduled yet the empty lists only add noise; they stay one click away.
+      (stops && !v.rounds.length && !v.actions.length ? moreDetails(overdue + nav + section('Rounds', rounds, { id: 'rounds' }) + actions + areas, 'Rounds, fixes and areas (empty until the first round)')
+        : overdue + nav + section('Rounds', rounds, { id: 'rounds' }) + actions + areas) });
 }
 
 function newAreaDrawer(v: Overview, c: Choices, P: SanitationPeople = noPeople) {
@@ -526,8 +529,8 @@ function ministryPage(v: MinistryView) {
       `<span class="san-words">${x.module !== 'active' ? 'Cleaning module not open' : x.missed || x.actionsOverdue || x.failedCritical ? [x.missed ? x.missed + ' missed round(s)' : '', x.actionsOverdue ? x.actionsOverdue + ' late fix(es)' : '', x.failedCritical ? x.failedCritical + ' serious failure(s)' : ''].filter(Boolean).join(' · ') : `${x.submitted} of ${x.rounds} rounds done, nothing late`}</span></a></li>`).join('')}</ul>`;
   const modulesSection = modules.replace('<section class="section"', '<section class="section" id="san-modules"');
   return drawer({ id: 'page-title', title: 'Temple cleanliness and sanitation', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${v.today} (IST)`, close: '/ministry',
-    actions: `<a class="button btn-secondary" data-opens-drawer href="${ministrySanitationRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-sanitation-rules>Rules SN-1 to SN-12</a>`,
-    body: `<p class="san-lead">How clean each temple in your area is kept: rounds done, rounds missed and fixes running late. ${worry.length ? 'Temples that need a look come first.' : ''}</p>` + top +
+    actions: `<a class="button btn-secondary" data-opens-drawer href="${ministrySanitationRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-sanitation-rules>Cleaning rules</a>`,
+    body: top +
       (toDecide.length ? modulesSection : '') +
       moreDetails(`<p class="note">Read only. Rounds, inspections, corrective actions and escalations for the temples in your scope (${w} days back and ahead). Cleaner and owner identities, photos and free-text findings stay with each temple; nothing can be scheduled or changed from here.</p>` +
       (() => { const missing = [...new Set(v.rows.flatMap(x => x.rulesMissing))].sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
@@ -601,7 +604,7 @@ export async function sanitationMinistryPage(h: { sanitation: Sanitation; rules:
   // Registry operators and approvers without oversight permission reach the rules only.
   const v = await h.sanitation.ministryView(session).catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; });
   const main = v ? ministryPage(v) : drawer({ id: 'page-title', title: 'Temple cleanliness and sanitation', subtitle: 'Sanitation rules', close: '/ministry',
-    actions: `<a class="button btn-secondary" data-opens-drawer href="${ministrySanitationRulesUrl}" data-ministry-sanitation-rules>Rules SN-1 to SN-12</a>`,
+    actions: `<a class="button btn-secondary" data-opens-drawer href="${ministrySanitationRulesUrl}" data-ministry-sanitation-rules>Cleaning rules</a>`,
     body: '<p class="note">Your assignment does not include oversight of temple sanitation; you can work on the sanitation rules.</p>' });
   if (!v && b === 'temples') return null;
   if (!b) return { main };

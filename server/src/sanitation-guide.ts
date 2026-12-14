@@ -33,6 +33,8 @@ export function holders(d: SanitationPeople, roles: string[], except: (string | 
     if (seen.has(key) || p.you || except.includes(p.id)) continue;
     seen.add(key); out.push({ ...p, role });
   }
+  // When the viewer is the only holder, say so ("You") rather than "Nobody yet".
+  if (!out.length) for (const role of roles) { const me = (d.byRole[role] ?? []).find(p => p.you && !except.includes(p.id)); if (me) return [{ ...me, name: me.name + ' (you)', role }]; }
   return out;
 }
 export function peopleCards(list: (Holder & { role: string })[], heading: string, emptyRole?: string) {
@@ -92,10 +94,11 @@ export function sanitationDeskStep(v: DeskOverview, d: SanitationPeople, urls: {
   const inspectors = (cleaner?: string) => holders(d, d.roles.inspect, [cleaner]);
   const step = (s: Omit<DeskStep, 'module' | 'waiting'> & { waiting?: boolean }): DeskStep => ({ module: 'Cleaning rounds', waiting: false, ...s });
   // Cleaners and crews: a fix first (most overdue first), then a round to clean, then what waits on the supervisor.
+  const placeOf = (a: DeskAction) => v.rounds.find(r => r.id === a.roundId)?.areaName ?? a.areaCode;
   const fixes = v.actions.filter(a => a.status === 'open' && a.owner.personId === me).sort((a, b) => Number(!!b.overdue) - Number(!!a.overdue) || a.dueAt.localeCompare(b.dueAt));
   if (fixes.length) {
     const a = fixes[0];
-    return step({ status: a.overdue ? 'Do this first' : 'Fix this', title: 'Fix: ' + a.itemText, detail: `Found at ${a.areaCode} during inspection. Fix it by ${dayText(new Date(Date.parse(a.dueAt) + 19_800_000).toISOString().slice(0, 10), v.today)} ${istClock(a.dueAt)}, then take a photo and mark it fixed.`,
+    return step({ status: a.overdue ? 'Do this first' : 'Fix this', title: 'Fix: ' + a.itemText, detail: `Found at ${placeOf(a)} during inspection. Fix it by ${dayText(new Date(Date.parse(a.dueAt) + 19_800_000).toISOString().slice(0, 10), v.today)} ${istClock(a.dueAt)}, then take a photo and mark it fixed.`,
       action: 'Open the fix', href: urls.action(a.id), person: deskPerson(inspectors()[0]), personHeading: 'Who rechecks it' });
   }
   const mineToClean = live.filter(r => r.assignee?.personId === me && r.status === 'scheduled').sort((a, b) => Number(!!b.overdue) - Number(!!a.overdue) || a.day.localeCompare(b.day) || a.start.localeCompare(b.start));
@@ -131,7 +134,7 @@ export function sanitationDeskStep(v: DeskOverview, d: SanitationPeople, urls: {
   const open = v.actions.filter(a => a.status === 'open');
   if (open.some(a => a.overdue) && v.can.schedule) {
     const a = open.find(x => x.overdue)!, owner = personOf(d, a.owner.personId);
-    return step({ status: 'Fix running late', title: 'Fix not done: ' + a.itemText, detail: `At ${a.areaCode}. It was due by ${istClock(a.dueAt)}.`, action: 'Open the fix', href: urls.action(a.id), person: deskPerson(owner), personHeading: 'Who has it' });
+    return step({ status: 'Fix running late', title: 'Fix not done: ' + a.itemText, detail: `At ${placeOf(a)}. It was due by ${istClock(a.dueAt)}.`, action: 'Open the fix', href: urls.action(a.id), person: deskPerson(owner), personHeading: 'Who has it' });
   }
   if ((v.can.schedule || v.can.configure) && (!v.approvedChecklists.length || !v.areas.length || !v.rounds.length)) {
     const pending = v.checklists.find(c => c.status === 'pending');
