@@ -2394,6 +2394,43 @@ body.app .decide-act form[data-form$="-approve"] button[type=submit],body.app .d
 body.app .decide-back form[data-form$="-decline"] button[type=submit]{background:#fff;color:#8a2f1f;border:1px solid #d9a99c}
 body.app .module-path .path-rules{margin:16px 0 0;font-size:14px;color:#5f6a64}
 body.app .module-path .path-rules b{color:#20211f;font-weight:600;margin-right:4px}
+/* E-ticketing guides on every page (src/eticket-pages.ts): the same open card as the path, without the stepper list; the page's own content under More details or in place. */
+body.app .guide-card{margin-bottom:22px}
+body.app .guide-card .path-top{margin-bottom:6px}
+body.app .guide-card .path-bar{margin-bottom:6px}
+body.app .guide-steps{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;list-style:none;margin:0 0 18px;padding:0;font-size:12px;color:#7b847e}
+body.app .guide-steps li[data-mark=done]{color:#1f6b4a}
+body.app .guide-steps li[data-mark=now]{color:#8a5a12;font-weight:650}
+body.app .guide-steps li[data-mark=waiting]{color:#8a5a12}
+body.app .guide-card .path-eyebrow[data-state=waiting]{background:#eef3f0;color:#2f5f4a}
+body.app .guide-card .path-eyebrow[data-state=done]{background:#e3f3ea;color:#1f6b4a}
+body.app .guide-card .path-eyebrow[data-state=blocked]{background:#f3e9e7;color:#8a2f1f}
+body.app .guide-card .path-act .tariff-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+body.app .guide-card .path-act form .page-actions{margin:0;display:flex;gap:10px}
+body.app .guide-card .path-act form .yes-no{display:grid;gap:6px}
+body.app .guide-card .decide-back{margin:0 0 12px}
+body.app .guide-more{max-width:780px;margin:0 auto 22px}
+body.app .guide-rest{max-width:780px;margin:0 auto}
+body.app .guide-rest>h2:first-child,body.app .guide-rest>h3:first-child{margin-top:0}
+body.app .page-body:has(> .guide-card)>:is(p,h2,h3,section,form,nav,div.table-wrap){max-width:780px;margin-inline:auto}
+body.app .guide-card :is(.approval-next,.journey,[data-journey],[data-live-progress],.approval-contact){display:none}
+body.app .page-body:has(> .guide-card) > .task-intro,body.app .page-body:has(> .guide-card) > .work-help{display:none}
+body.app .page-body:has(> .guide-card) .guide-more .offering-progress,body.app .page-body:has(> .guide-card) .guide-more [data-setup-progress]{margin-top:0}
+@media (max-width:600px){body.app .guide-steps{display:none}}
+/* Classic view on e-ticketing screens: the guide card already names the step, the people and the help, so the duplicate chrome goes
+   (module tab bar, breadcrumb trail, hero art, help pill row, journey trail, sidebar "How it works" links, keyboard footer). The sidebar, search and account stay. */
+body.app:has(#main :is(.guide-card,.eticket-path)) :is(.page-art,.topbar .crumbs,.page-help,.page-body>.journey,.page-body>[data-journey],.page-body>.journey-help,.footer-keys,.nav-list a[data-how]){display:none!important}
+body.app:has(#main :is(.guide-card,.eticket-path)) .page-head.has-art{min-height:0;background:none;border-bottom:0;padding-top:12px;margin-bottom:16px}
+body.app:has(#main :is(.guide-card,.eticket-path)) .page-head.has-art .page-title>div:first-child{max-width:none}
+body.app:has(#main .guide-card[data-guide^="item:"]) .page-status .chip-warn:first-child{display:none}
+body.app:has(#main :is(.guide-card,.eticket-path)) .admin-return{display:none}
+body.app .page-body:has(> :is(.guide-card,.eticket-path)) > :is(.approval-next,.journey,.journey-help){display:none}
+body.app .guide-card .path-act :is(.task-tip,.supervisor-instruction){display:none}
+body.app .guide-rest :is([data-live-progress],.journey-help,[data-journey]),body.app .guide-more :is([data-setup-progress],h2.sr-only+ol){display:none}
+body.app .guide-more .path-more-body>p.note:first-child{display:none}
+/* Secondary links under a guide card's action (e.g. add another item). */
+body.app .guide-card .path-links{margin:4px 0 0;font-size:15px}
+body.app .guide-card .path-links a{margin-right:16px}
 
 /* Cleaning rounds (src/sanitation-pages.ts, src/sanitation-guide.ts): plain leads, today's cards, facts, the inspection's
    "if failed" fields and the "More" action menu. Builds on the guided path classes above; additive. */
