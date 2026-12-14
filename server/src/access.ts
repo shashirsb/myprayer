@@ -25,6 +25,8 @@ export type Account = {
   // no access until a role is proposed and approved; homeInstitution only lists them on that temple's staff page.
   homeInstitution?: string;
   contractor?: { firm: string; duties: string[] };
+  // How colleagues reach this person (the desks' "call the next person" need). Fixture data only so far; nothing sends to it.
+  contact?: { mobile?: string; email?: string };
   addedBy?: string;
   addedAt?: Date;
 };
