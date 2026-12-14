@@ -3,7 +3,7 @@
 import type { Document } from 'mongodb';
 import type { Dbish } from '../src/fixture.ts';
 import type { Account } from '../src/access.ts';
-import { allRoles, isMinistryRole } from '../src/roles.ts';
+import { allRoles, assignableRoles, isMinistryRole, isRetiredRole } from '../src/roles.ts';
 import { registryCodeFor } from '../src/registry.ts';
 import type { TempleRecord } from '../src/registry.ts';
 import { assignmentFor, districts, fixtureId, state } from './roster.ts';
@@ -39,8 +39,9 @@ function person(p: { name: string; mobile: string; email: string }, roles: strin
 }
 
 export function cleanSlateRoster(now: Date) {
+  // Retired roles (the jurisdiction reviewer, roles-simplify RS-6) need nobody; a holder already seeded keeps working.
   const roles = allRoles().filter(isMinistryRole);
-  const missing = roles.filter(r => !ministry.some(p => p.role === r)), extra = ministry.filter(p => !roles.includes(p.role));
+  const missing = roles.filter(r => !isRetiredRole(r) && !ministry.some(p => p.role === r)), extra = ministry.filter(p => !roles.includes(p.role));
   if (missing.length || extra.length || new Set(ministry.map(p => p.role)).size !== ministry.length) throw Error('Ministry roster must name each Ministry role once: ' + [...missing, ...extra.map(p => p.role)].join(' '));
   const start = now.getTime();
   const users = [...ministry.map(p => person(p, [p.role], { institution: state }, start)), person(officer, [officer.role], { institution: temple.id, jurisdiction: temple.jurisdiction }, start, true)];
@@ -81,20 +82,20 @@ export async function seedCleanSlate(db: Dbish, roster: ReturnType<typeof cleanS
 // auditor, procurement officer vs evaluation panel vs procurement sanctioner, works contractor vs works certifier, cashier vs ticketing supervisor).
 export const templeStaff: { name: string; title: string; roles: string[] }[] = [
   { name: 'Sunil Acharya', title: 'Temple administrator', roles: ['appointed-administrator', 'grant-approver', 'procurement-sanctioner'] },
-  { name: 'Vidya Rao', title: 'Operations supervisor', roles: ['ticketing-supervisor', 'module-supervisor', 'temple-sponsor', 'accommodation-supervisor', 'maintenance-supervisor'] },
-  { name: 'Arun Poojary', title: 'Counter clerk', roles: ['cashier', 'donation-counter-worker', 'print-operator', 'helpdesk-operator'] },
+  { name: 'Vidya Rao', title: 'Operations supervisor', roles: ['ticketing-supervisor', 'module-supervisor', 'accommodation-supervisor', 'maintenance-supervisor'] },
+  { name: 'Arun Poojary', title: 'Counter clerk', roles: ['cashier', 'helpdesk-operator'] },
   { name: 'Venkataramana Bhatta', title: 'Chief priest', roles: ['ritual-lead', 'ritual-worker', 'volunteer', 'committee-chair'] },
   { name: 'Shwetha Hegde', title: 'Accountant', roles: ['accountant', 'hundi-counter', 'committee-member'] },
   { name: 'Prakash Naik', title: 'Storekeeper and purchase officer', roles: ['asset-custodian', 'procurement-officer', 'vendor-roster-sponsor'] },
   { name: 'Kavya Gowda', title: 'Guest house and kitchen lead', roles: ['accommodation-worker', 'housekeeper', 'kitchen-lead', 'meal-worker'] },
-  { name: 'Naveen Kamath', title: 'Staff, devices and grievances', roles: ['access-administrator', 'photo-enrollment-operator', 'device-support', 'crowd-worker', 'gate-verifier', 'grievance-officer', 'auditor'] },
+  { name: 'Naveen Kamath', title: 'Staff access and grievances', roles: ['access-administrator', 'crowd-worker', 'gate-verifier', 'grievance-officer', 'auditor'] },
   { name: 'Sowmya Joshi', title: 'Finance approver and trustee', roles: ['finance-approver', 'works-certifier', 'asset-valuer', 'evaluation-panel-member', 'trustee'] },
   { name: 'Manoj Rai', title: 'Maintenance and works', roles: ['maintenance-worker', 'works-contractor', 'hundi-counter', 'evaluation-panel-member', 'gate-verifier', 'volunteer'] },
 ];
 
 export function templeStaffRoster(now: Date): Account[] {
   const start = now.getTime(), place = { institution: temple.id, jurisdiction: temple.jurisdiction };
-  const templeRoles = allRoles().filter(r => !isMinistryRole(r));
+  const templeRoles = assignableRoles().filter(r => !isMinistryRole(r));
   const unknown = templeStaff.flatMap(p => p.roles).filter(r => !templeRoles.includes(r) || r === 'executive-officer');
   if (unknown.length) throw Error('Not a temple staff role: ' + unknown.join(' '));
   const held = new Set(['executive-officer', ...templeStaff.flatMap(p => p.roles)]);
@@ -134,4 +135,28 @@ export function moreStaffRoster(now: Date): Account[] {
     return p.ministry ? person(contact, p.roles, { institution: state }, start)
       : person(contact, p.roles, { institution: temple.id, jurisdiction: temple.jurisdiction }, start, true);
   });
+}
+
+// Roles and approvals simplification (Shashi, 2026-12-14): re-issues the temple assignments of the EO and every staff member above from the
+// current templates (retired roles dropped, moved powers added, synthetic authority instruments for the decisions each now holds). Grants
+// never widen by themselves, so a stack seeded before the change needs this once. Touches only this temple's assignments of these
+// logins; Ministry seats, credentials and other temples are unchanged. Existing sessions of these people are ended.
+export async function reissueTempleStaff(db: Dbish, now: Date): Promise<{ login: string; roles: string[] }[]> {
+  const place = { institution: temple.id, jurisdiction: temple.jurisdiction }, start = now.getTime();
+  const fresh = [person(officer, [officer.role], place, start, true), ...templeStaffRoster(now),
+    ...moreStaffRoster(now).filter(u => u.assignments.every(a => a.institution === temple.id))];
+  const accounts = db.collection('staff_accounts');
+  const out: { login: string; roles: string[] }[] = [];
+  for (const u of fresh) {
+    const [current] = (await accounts.find({ id: u.id }).toArray()) as unknown as Account[];
+    if (!current) throw Error(u.id + ' not found. Run add-temple-staff.command (and --second) first. Nothing else changed.');
+  }
+  for (const u of fresh) {
+    const [current] = (await accounts.find({ id: u.id }).toArray()) as unknown as Account[];
+    const assignments = [...current.assignments.filter(a => a.institution !== temple.id), ...u.assignments];
+    // Bumping the session epoch ends this person's existing sessions (as src/mongo.ts endSessions does).
+    await accounts.updateMany({ id: u.id }, { $set: { assignments }, $inc: { sessionEpoch: 1 } });
+    out.push({ login: u.staffLogin!, roles: [...new Set(u.assignments.map(a => a.role))] });
+  }
+  return out;
 }

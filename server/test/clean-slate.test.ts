@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeDb } from './fake-db.ts';
 import { cleanSlateRoster, seedCleanSlate, temple } from '../dev/clean-slate.ts';
-import { allRoles, isMinistryRole } from '../src/roles.ts';
+import { allRoles, assignableRoles, isMinistryRole, roleTemplate } from '../src/roles.ts';
 import { looksSynthetic } from '../src/fixture.ts';
 
 const now = new Date('2026-12-14T17:00:00Z');
@@ -57,7 +57,9 @@ test('templeStaffRoster adds ten people who, with the EO, hold every temple role
   assert.equal(staff.length, 10);
   assert.equal(new Set([...users, ...staff].map(u => u.staffLogin)).size, users.length + 10);
   const held = new Set(['executive-officer', ...staff.flatMap(u => u.assignments.map(a => a.role))]);
-  assert.deepEqual(allRoles().filter(r => !isMinistryRole(r) && !held.has(r)), []);
+  // Every role still offered has someone; the retired ones (roles-simplify) need nobody.
+  assert.deepEqual(assignableRoles().filter(r => !isMinistryRole(r) && !held.has(r)), []);
+  assert.ok(allRoles().length > assignableRoles().length);
   for (const [i, u] of staff.entries()) {
     assert.match(u.staffLogin!, /^syn-[a-z-]+$/);
     assert.ok(looksSynthetic(u) && u.contact?.mobile?.match(/^9000020\d{3}$/) && u.contact.email?.endsWith('@example.org'), u.id);
@@ -66,7 +68,7 @@ test('templeStaffRoster adds ten people who, with the EO, hold every temple role
     assert.ok(!u.assignments.some(a => a.role === 'executive-officer'));
   }
   const who = (role: string) => staff.filter(u => u.assignments.some(a => a.role === role)).map(u => u.id);
-  for (const [a, b] of [['access-administrator', 'temple-sponsor'], ['accountant', 'finance-approver'], ['accountant', 'auditor'], ['cashier', 'ticketing-supervisor'],
+  for (const [a, b] of [['accountant', 'finance-approver'], ['accountant', 'auditor'], ['cashier', 'ticketing-supervisor'],
     ['procurement-officer', 'evaluation-panel-member'], ['procurement-officer', 'procurement-sanctioner'], ['evaluation-panel-member', 'procurement-sanctioner'],
     ['works-contractor', 'works-certifier'], ['maintenance-worker', 'maintenance-supervisor'], ['accommodation-worker', 'accommodation-supervisor'],
     ['helpdesk-operator', 'grievance-officer'], ['committee-chair', 'committee-member'], ['committee-chair', 'trustee']])
@@ -105,4 +107,29 @@ test('moreStaffRoster adds a second auditor, custodian and help-desk operator, a
   await addTempleStaff(db, more, 'hash');
   assert.equal((await db.collection('staff_accounts').find({}).toArray()).length, all.length);
   await assert.rejects(addTempleStaff(db, more, 'hash'), /Already exists/);
+});
+
+test('reissueTempleStaff replaces this temple\'s grants with the current templates and needs every person to exist', async () => {
+  const { addTempleStaff, templeStaffRoster, moreStaffRoster, reissueTempleStaff } = await import('../dev/clean-slate.ts');
+  const db = fakeDb();
+  await seedCleanSlate(db, cleanSlateRoster(now), 'hash');
+  await addTempleStaff(db, templeStaffRoster(now), 'hash');
+  await assert.rejects(reissueTempleStaff(db, now), /not found/, 'the second batch is missing');
+  await addTempleStaff(db, moreStaffRoster(now), 'hash');
+  // Simulate a stack seeded before the change: Arun still holds the retired print operator role.
+  const accounts = db.collection('staff_accounts');
+  const [arun] = await accounts.find({ id: 'syn-arun-poojary' }).toArray() as unknown as { assignments: { role: string }[] }[];
+  await accounts.updateMany({ id: 'syn-arun-poojary' }, { $set: { assignments: [...arun.assignments, { ...arun.assignments[0], id: 'old', role: 'print-operator' }] } });
+  const done = await reissueTempleStaff(db, now);
+  assert.equal(done.length, 14);
+  const after = (id: string) => accounts.find({ id }).toArray().then(r => (r[0] as unknown as { assignments: { role: string; permissions: string[]; institution: string }[] }).assignments);
+  assert.deepEqual((await after('syn-arun-poojary')).map(a => a.role), ['cashier', 'helpdesk-operator']);
+  assert.ok((await after('syn-arun-poojary'))[0].permissions.includes('donation.receipt.issue'));
+  assert.ok((await after('syn-vidya-rao')).find(a => a.role === 'ticketing-supervisor')!.permissions.includes('device.register'));
+  assert.ok((await after('syn-naveen-kamath')).find(a => a.role === 'access-administrator')!.permissions.includes('roster.confirm'));
+  assert.ok((await after('syn-sunil-acharya')).find(a => a.role === 'procurement-sanctioner')!.permissions.includes('tender.award'));
+  assert.ok((await after('syn-sunil-acharya')).find(a => a.role === 'appointed-administrator')!.permissions.includes('verify.refunds'));
+  assert.deepEqual([...(await after('syn-rajesh-hebbar'))[0].permissions].sort(), [...roleTemplate('executive-officer', true)].sort());
+  // The Ministry parishat member of the second batch is not touched.
+  assert.ok((await after('syn-raghu-desai')).every(a => a.institution !== temple.id));
 });
