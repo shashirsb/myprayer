@@ -35,15 +35,36 @@ export const moduleRequestReason = (label: string) => `We are ready to start usi
 export const MODULE_FORWARD_NOTE = 'Checked the temple and its request. Forwarding for approval.';
 export const MODULE_APPROVE_REASON = 'Checked the temple and its request. Approved.';
 
+// Modules whose service refuses work until another module is open, beyond the registry's own dependency rules (src/heritage.ts re-checks the
+// fund module inside each write). The page shows these as a first stop; the services still decide.
+export const modulePrerequisites: Record<string, { module: string; label: string; href: string }[]> = {
+  heritage: [{ module: 'funds', label: 'Donations and hundi', href: '/temple/donations' }],
+};
+// A "must be open first" milestone for a prerequisite the registry does not list (display only).
+export function prerequisiteMilestone(prereqs: { label: string; href: string; open: boolean }[]): Milestone | null {
+  if (!prereqs.length) return null;
+  const missing = prereqs.filter(p => !p.open);
+  return { id: 'dependencies', title: 'Open the modules it needs first', who: 'Ministry registry operator', roles: ['registry-operator'], block: true, state: missing.length ? 'todo' : 'done',
+    status: missing.length ? 'Not open yet: ' + missing.map(p => p.label).join(', ') : prereqs.map(p => p.label).join(', ') + ' open', href: missing[0]?.href ?? prereqs[0].href, action: 'See ' + (missing[0] ?? prereqs[0]).label };
+}
+
 // Plain titles and one-line explanations for the readiness milestones, by milestone id. `label` is the module's name.
 function words(m: Milestone, r: Readiness, viewer: ModuleViewer) {
   const eo = viewer.role === 'executive-officer';
   switch (m.id) {
     case 'request': return { title: r.state === 'not_requested' ? 'Ask the Ministry to open it' : 'Ask the Ministry to open it again',
       detail: eo ? `Send a short request. It goes to the Ministry registry operator for your district.` : `The Executive Officer sends a short request to the Ministry.` };
-    case 'forward': return { title: 'Ministry checks the request', detail: 'A Ministry registry operator checks the temple and forwards the request for approval.' };
+    // Modules with no temple request (Donations and hundi): the Ministry starts it, so the stop says the Ministry switches it on.
+    case 'forward': return r.milestones.some(x => x.id === 'request') ? { title: 'Ministry checks the request', detail: 'A Ministry registry operator checks the temple and forwards the request for approval.' }
+      : { title: 'Ministry switches it on', detail: `A Ministry registry operator proposes opening ${r.label} for this temple. The temple does not send a request for this module.` };
     case 'approve': return { title: 'Ministry approves', detail: `A different Ministry officer, the registry approver, approves it. ${r.label} opens the moment it is approved.` };
-    case 'dependencies': return { title: 'Open the modules it needs first', detail: `${m.status}. Ask the Ministry for those first, the same way.` };
+    case 'dependencies': {
+      const names = m.status.replace(/^Not open yet: /, '');
+      if (m.state === 'done') return { title: 'Modules it needs are open', detail: m.status };
+      // Donations and hundi opens by the Ministry's own proposal (no temple request), so the stop names the Ministry, not a request.
+      return m.roles.includes('registry-operator') ? { title: `${names} must be open first`, detail: `${r.label} works only once ${names} is open. The Ministry switches it on for the temple; there is no request to send. Call the registry operator below.` }
+        : { title: `${names} must be open first`, detail: `${r.label} works only once ${names} is open. Ask the Ministry for it first, the same way.` };
+    }
     case 'setup': return { title: 'Set it up', detail: `Record the first ${m.status.replace(/ \d+/g, '').toLowerCase() || 'setup'} so work can start. Now: ${m.status}.` };
     case 'rates': return { title: 'Approve the prices', detail: `${m.status}. A paid item without an approved price cannot be sold.` };
     case 'staff': return { title: 'Put people on the roster', detail: `Add the people who will do the daily work. Now: ${m.status}.` };
@@ -61,7 +82,7 @@ export function readinessStops(r: Readiness, viewer: ModuleViewer, options: { se
   let first = true;
   return list.map((m, i) => {
     const w = words(m, r, viewer);
-    const ministry = m.id === 'forward' || m.id === 'approve';
+    const ministry = m.id === 'forward' || m.id === 'approve' || (m.id === 'dependencies' && m.roles.includes('registry-operator'));
     // The first unfinished stop is "now" (or "waiting" when the milestone itself is waiting); setup, rates and staff can be worked on in any
     // order once the module is open, so they are "now" too then.
     let state: StopState = m.state === 'done' ? 'done' : m.state === 'waiting' ? 'waiting' : 'later';
@@ -73,7 +94,7 @@ export function readinessStops(r: Readiness, viewer: ModuleViewer, options: { se
       status: m.state === 'done' ? (m.id === 'approve' ? m.status.replace(/^Active$/, 'Done') : 'Done') : m.state === 'waiting' ? m.status : undefined, soft: !m.block };
     if (m.id === 'request' && state === 'now' && viewer.role === 'executive-officer') stop.form = 'request';
     else if (href && m.action && state !== 'done' && state !== 'waiting' && (mine || m.id === 'dependencies')) stop.action = { label: m.id === 'setup' ? 'Start setting up' : m.id === 'staff' ? 'Open staff and roster' : m.action, href };
-    if (state === 'waiting' && ministry && viewer.role === 'executive-officer') {
+    if (state !== 'done' && state !== 'later' && ministry && viewer.role === 'executive-officer') {
       const setup = r.milestones.find(x => x.id === 'staff' && x.state !== 'done');
       stop.wait = setup ? { text: 'Get the people who will do this work onto the roster, so they can start the day it opens.', href: '/temple/staff', label: 'Open staff and roster' }
         : r.milestones.some(x => x.id === 'setup' && x.state !== 'done' && x.roles.length)
@@ -113,7 +134,7 @@ export function modulePathCard(stops: ModuleStop[], people: People, o: ModulePat
   const open = total > 0 && done === total;
   const lead = allDone ? `${o.label} is open and ready to use.`
     : open ? `${o.label} is open. ${stops.filter(s => s.state !== 'done').length === 1 ? 'One more thing' : 'A few things'} before daily work starts.`
-    : current.state === 'waiting' ? `Step ${current.n} of ${total} · with the ${current.ministry ? 'Ministry' : 'team'}`
+    : current.state === 'waiting' || current.ministry ? `Step ${current.n} of ${total} · with the ${current.ministry ? 'Ministry' : 'team'}`
     : `Step ${current.n} of ${total} · ${current.mine ? 'your turn' : 'your team’s turn'}`;
   const bar = `<div class="path-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-label="${done} of ${total} steps done">` +
     hard.map(s => `<span data-mark="${s.state}"></span>`).join('') + '</div>';
@@ -123,9 +144,9 @@ export function modulePathCard(stops: ModuleStop[], people: People, o: ModulePat
     const head = `<span class="path-mark" data-mark="${stop.state}" aria-hidden="true">${mark}</span>`;
     const whoLine = stop.who.map(r => roleLabel(r)).join(' or ');
     if (!here) return `<li data-stop="${e(stop.id)}:${stop.state}">${head}<div class="path-row"><b>${e(stop.title)}</b><small>${e(stop.status ?? (stop.state === 'done' ? 'Done' : whoLine))}</small></div></li>`;
-    const eyebrow = stop.state === 'waiting' ? (stop.ministry ? 'Waiting on the Ministry' : 'Waiting on your team') : stop.mine ? 'Your turn' : 'Your team’s turn';
+    const eyebrow = stop.ministry && !stop.mine ? 'Waiting on the Ministry' : stop.state === 'waiting' ? 'Waiting on your team' : stop.mine ? 'Your turn' : 'Your team’s turn';
     const body = [`<div class="path-head"><span class="path-eyebrow">${eyebrow}</span><h3>${e(stop.title)}</h3><p>${e(stop.detail)}</p></div>`];
-    if (stop.state === 'waiting') body.push(whoBlock(stop as unknown as TicketStop, people));
+    if (stop.state === 'waiting' || (stop.ministry && !stop.mine)) body.push(whoBlock(stop as unknown as TicketStop, people));
     else if (!stop.mine) body.push(whoBlock(stop as unknown as TicketStop, people, 'Whose turn'));
     else if (stop.who.some(r => r !== 'executive-officer')) body.push(whoBlock(stop as unknown as TicketStop, people, 'Who acts'));
     // The request names who receives it, so the Executive Officer knows whom to call later.
@@ -157,7 +178,7 @@ export function modulePathStep(stops: ModuleStop[], people: People, label: strin
   const holder = stop.who.map(r => ({ role: r, person: people[r]?.find(p => !p.you) })).find(h => h.person);
   const person = holder?.person ? { name: holder.person.name, role: roleLabel(holder.role), phone: holder.person.phone, phoneText: phoneText(holder.person.phone) } : undefined;
   const hard = hardStops(stops), done = hard.filter(s => s.state === 'done').length, total = hard.length;
-  const status = stop.state === 'waiting' ? (stop.ministry ? 'With the Ministry' : 'Waiting on your team') : stop.state === 'done' ? `${label} is open` : stop.mine ? 'Needs you to start' : 'Waiting on your team';
+  const status = stop.state === 'waiting' || (stop.ministry && !stop.mine && stop.state !== 'done') ? (stop.ministry ? 'With the Ministry' : 'Waiting on your team') : stop.state === 'done' ? `${label} is open` : stop.mine ? 'Needs you to start' : 'Waiting on your team';
   const title = stop.state === 'done' ? `${label} is open` : `Open ${label}: ${stop.title.charAt(0).toLowerCase() + stop.title.slice(1)}`;
   const detail = stop.state === 'waiting' ? `${stop.detail} Nothing for you to do until they answer${stop.status ? ' (' + stop.status.charAt(0).toLowerCase() + stop.status.slice(1) + ')' : ''}.` : stop.detail;
   const action = stop.state === 'waiting' ? 'See the steps' : stop.form === 'request' ? 'Send the request' : stop.action?.label ?? 'See the steps';

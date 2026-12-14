@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readinessStops, modulePathCard, modulePathStep, ministryRequestCard, ministryChangeCard, moduleRequestForm } from '../src/module-path.ts';
-import { activationMilestones } from '../src/module-milestones.ts';
+import { readinessStops, modulePathCard, modulePathStep, ministryRequestCard, ministryChangeCard, moduleRequestForm, prerequisiteMilestone } from '../src/module-path.ts';
+import { activationMilestones, fundsReadiness } from '../src/module-milestones.ts';
 import type { Readiness } from '../src/module-milestones.ts';
 
 const people = { 'registry-operator': [{ name: 'Latha Kulkarni', phone: '9000010012', login: 'syn-latha-kulkarni' }], 'registry-approver': [{ name: 'Mahesh Shenoy', phone: '9000010013', login: 'syn-mahesh-shenoy' }],
@@ -57,4 +57,25 @@ test('module path: Ministry cards post to the same endpoints and keep the two-pe
   const theirs = ministryChangeCard(change, { ...ctx, canDecide: true, personId: 'syn-mahesh-shenoy' });
   assert.match(theirs, /action="\/v1\/hospitality\/module\/decide"[\s\S]*name="decision" value="approve"/);
   assert.match(theirs, /“Checked\.”/);
+});
+
+test('module path: a module the Ministry switches on (no temple request) never says it is the temple team’s turn', () => {
+  const r = fundsReadiness('not_active', null, null, true);
+  const stops = readinessStops(r, { role: 'executive-officer' });
+  assert.equal(stops[0].title, 'Ministry switches it on');
+  const html = modulePathCard(stops, {}, { label: r.label });
+  assert.match(html, /Waiting on the Ministry/);
+  assert.doesNotMatch(html, /Your team’s turn/);
+  assert.match(html, /with the Ministry/);
+  assert.match(modulePathStep(stops, {}, r.label, '/temple/donations').status ?? '', /With the Ministry/);
+});
+
+test('module path: a module that needs Donations and hundi open first shows that as its first stop, with the Ministry to call', () => {
+  const r: Readiness = { module: 'heritage', label: 'Jewellery and heritage', state: 'not_requested', open: false, milestones: [prerequisiteMilestone([{ label: 'Donations and hundi', href: '/temple/donations', open: false }])!, ...activationMilestones('not_requested', null, null)] };
+  const stops = readinessStops(r, { role: 'executive-officer' });
+  assert.equal(stops[0].id, 'dependencies');
+  assert.equal(stops[0].title, 'Donations and hundi must be open first');
+  assert.equal(stops[0].ministry, true);
+  assert.match(modulePathCard(stops, {}, { label: r.label }), /Waiting on the Ministry/);
+  assert.equal(prerequisiteMilestone([{ label: 'Donations and hundi', href: '/temple/donations', open: true }])!.state, 'done');
 });
