@@ -1,10 +1,11 @@
-// Add a staff member and rule SA-1 (proposed, awaiting the department): a new temple's Executive Officer adds people with no access,
-// proposes their roles, and while the temple has no grant approver of its own the district Deputy Commissioner decides. Synthetic, in-memory.
+// Synthetic staff account and sequential approval tests.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { makeAccess } from '../src/access.ts';
 import type { Account, Assignment, Providers, RosterRequest, Session, Store } from '../src/access.ts';
 import { memoryEvidence } from '../src/evidence.ts';
+import { staffPage } from '../src/staff-view.ts';
+import { firstHiresPage } from '../src/first-hires.ts';
 import { roleTemplate } from '../src/roles.ts';
 
 const t0 = new Date('2026-12-13T10:00:00Z');
@@ -13,7 +14,7 @@ const instrument = (permission: string, extra = {}) => ({ reference: 'SYN-ORDER-
 const person = (id: string, ...assignments: Assignment[]): Account => ({ id, personId: id, enabled: true, enrollment: null, synthetic: true, assignments });
 const asg = (id: string, role: string, institution: string, permissions: string[], extra: Partial<Assignment> = {}): Assignment =>
   ({ id, role, institution, permissions, validFrom: new Date(t0.getTime() - day), ...extra });
-const eo = () => person('eo', asg('eo@new', 'executive-officer', 'temple-new', [...roleTemplate('executive-officer')], { jurisdiction: 'dist-1' }));
+const maker = () => person('admin', asg('admin@new', 'access-administrator', 'temple-new', [...roleTemplate('access-administrator')], { jurisdiction: 'dist-1' }));
 const dc = (id: string, district: string) => person(id, asg('dc@' + district, 'deputy-commissioner', 'state', ['oversight.jurisdiction.read', 'staff.assignment.approve'],
   { jurisdiction: district, authority: [instrument('staff.assignment.approve', { jurisdictions: [district] })] }));
 
@@ -36,7 +37,7 @@ function world(accounts: Account[]) {
     async staffAt(institution) { return [...byId.values()].filter(a => a.assignments.some(x => x.institution === institution)); },
     async createAccount(account) { if (byId.has(account.id) || [...byId.values()].some(a => a.personId === account.personId)) return false; byId.set(account.id, account); return true; },
     async recruitsAt(institution) { return [...byId.values()].filter(a => a.homeInstitution === institution); },
-    async firstHires(jurisdiction) { return [...requests.values()].filter(r => r.firstHire && r.jurisdiction === jurisdiction); },
+    async firstHires(jurisdiction) { return [...requests.values()].filter(r => r.ministryReview && r.eoApprovedBy && r.jurisdiction === jurisdiction); },
   };
   let n = 0;
   const access = makeAccess(store, {} as Providers, true, () => t0, memoryEvidence(), { devShortcut: true, newId: () => 'id' + (++n) });
@@ -50,9 +51,9 @@ function world(accounts: Account[]) {
 const proposal = (subjectAccountId: string, role: string, permissions: string[], extra = {}) =>
   ({ key: 'key-' + subjectAccountId + '-' + role, subjectAccountId, role, permissions, validUntil: new Date(t0.getTime() + 90 * day), ...extra });
 
-test('the Executive Officer of a new temple adds people with no access, and only valid, unused sign-in names', async () => {
-  const w = world([eo()]);
-  const s = await w.signIn('eo', 'eo@new');
+test('the Access Administrator of a new temple adds people with no access, and only valid, unused sign-in names', async () => {
+  const w = world([maker()]);
+  const s = await w.signIn('admin', 'admin@new');
   const added = await w.access.addStaffMember(s, { name: 'Ravi  Kumar', login: 'Ravi.Kumar' }, w.setPassword);
   assert.deepEqual(added, { accountId: 'ravi.kumar', person: 'ravi.kumar', name: 'Ravi Kumar', institution: 'temple-new' });
   assert.equal(w.byId.get('ravi.kumar')?.assignments.length, 0);
@@ -61,70 +62,122 @@ test('the Executive Officer of a new temple adds people with no access, and only
   await assert.rejects(w.access.addStaffMember(s, { name: 'Firm Worker', login: 'firm.w', contractor: { firm: 'Clean Co', duties: [] } }, w.setPassword), { status: 400, message: 'invalid_contractor' });
   const view = await w.access.rosterView(s);
   assert.equal(view.caps.add, true);
+  const html = staffPage('New temple', 'temple-new', view, [{id:'counter-3',name:'Counter 3'}]).options.body;
+  const create = html.match(/data-form="staff-add"[^]*?<\/form>/)?.[0];
+  const propose = html.match(/data-form="roster-propose"[^]*?<\/form>/)?.[0];
+  assert.ok(create && propose);
+  assert.match(create, /action="\/v1\/staff\/accounts"/);
+  assert.doesNotMatch(create, /name="(station|role|permissions\[\]|ministryReview|validUntil)"/);
+  assert.match(create, /Create account/);
+  assert.match(html, /data-propose-for="ravi.kumar"/);
+  assert.match(propose, /<option value="counter-3">/);
+  assert.match(propose, /name="ministryReview"/);
+  assert.ok(propose.indexOf('data-cashier-counter') < propose.indexOf('data-role-permissions'));
+  assert.match(propose, /<details data-role-permissions><summary>Review permissions/);
+  assert.match(propose, /data-review-path/);
+  assert.doesNotMatch(propose, /name="ministryReview"[^>]*checked/);
+  assert.equal(w.requests.size, 0);
   assert.deepEqual(view.recruits.map(r => [r.person, r.roles.length]), [['ravi.kumar', 0]]);
 });
 
 test('a temple role holder without staff administration cannot add people', async () => {
   const cashier = person('cash', asg('cash@new', 'cashier', 'temple-new', ['ticket.lookup'], { jurisdiction: 'dist-1' }));
-  const w = world([eo(), cashier]);
+  const w = world([maker(), cashier]);
   await assert.rejects(w.access.addStaffMember(await w.signIn('cash', 'cash@new'), { name: 'Some One', login: 'some.one' }, w.setPassword), { status: 403 });
 });
 
-test('first hires go to the district Deputy Commissioner (rule SA-1) and nobody else can decide them', async () => {
-  const w = world([eo(), dc('dc-one', 'dist-1'), dc('dc-two', 'dist-2')]);
-  const s = await w.signIn('eo', 'eo@new');
-  await w.access.addStaffMember(s, { name: 'Lakshmi Rao', login: 'lakshmi' }, w.setPassword);
-  const r = await w.access.roster.propose(s, proposal('lakshmi', 'grant-approver', ['staff.assignment.approve']));
-  assert.equal(r.state, 'exception');
-  assert.equal(w.requests.get(r.requestId)?.firstHire, true);
-  assert.equal(w.requests.get(r.requestId)?.exceptionOwner, 'district-deputy-commissioner');
-  // Not the proposer, and not another district.
-  await assert.rejects(w.access.roster.approve(s, r.requestId), { status: 403 });
-  await assert.rejects(w.access.roster.approve(await w.signIn('dc-two', 'dc@dist-2'), r.requestId), { status: 403 });
-  const dcOne = await w.signIn('dc-one', 'dc@dist-1');
-  assert.deepEqual((await w.access.firstHireView(dcOne)).requests.map(x => [x.subject, x.state]), [['lakshmi', 'exception']]);
-  assert.equal((await w.access.roster.approve(dcOne, r.requestId)).state, 'approved');
-  assert.equal(w.byId.get('lakshmi')?.assignments[0].role, 'grant-approver');
-  assert.deepEqual((await w.access.firstHireView(await w.signIn('dc-two', 'dc@dist-2'))).requests, []);
+const officer = () => person('eo',asg('eo','executive-officer','temple-new',['staff.assignment.approve'],{eoFinal:true,jurisdiction:'dist-1',authority:[instrument('staff.assignment.approve')]}));
+const verifier = () => person('sponsor',asg('sponsor','temple-sponsor','temple-new',['roster.confirm'],{jurisdiction:'dist-1'}));
+test('new accounts require EO approval, with optional district review only after EO, never a grant approver',async()=>{
+  for (const mode of ['default','ministry','reject','return','eo-escalates']) {
+    const w=world([maker(),officer(),verifier(),dc('dc-one','dist-1'),dc('dc-two','dist-2'),
+      person('ga',asg('ga','grant-approver','temple-new',['staff.assignment.approve'],{jurisdiction:'dist-1',authority:[instrument('staff.assignment.approve')]}))]);
+    const admin=await w.signIn('admin','admin@new'), eo=await w.signIn('eo','eo'), district=await w.signIn('dc-one','dc@dist-1');
+    const added=await w.access.addStaffMember(admin,{name:'Ravi Kumar',login:'ravi'},w.setPassword,
+      {key:'initial-01',role:'cashier',station:'counter-2',permissions:['ticket.issue'],validUntil:new Date(+t0+day),
+       ...(['ministry','reject'].includes(mode)?{ministryReview:true}:{})});
+    assert.ok('requestId' in added && typeof added.requestId==='string');
+    const id=added.requestId;
+    const blocked=()=>assert.rejects(w.signIn('ravi','granted:'+id),{status:403});
+    await blocked();
+    await w.access.roster.confirm(await w.signIn('sponsor','sponsor'),id);
+    await assert.rejects(w.access.roster.approve(await w.signIn('ga','ga'),id),{status:403});
+    await assert.rejects(w.access.roster.approve(district,id),{status:403});
+    assert.equal((await w.access.firstHireView(district)).requests.length,0);
+    if(mode==='return'){
+      assert.equal((await w.access.roster.reject(eo,id,'Check counter')).state,'returned');
+      await assert.rejects(w.access.roster.approve(eo,id),{status:409});
+      await blocked(); continue;
+    }
+    const page=staffPage('Test temple','temple-new',await w.access.rosterView(eo)).options.body;
+    const decision=page.match(/data-form="roster-approve"[^]*?<\/form>/)?.[0];
+    assert.ok(decision);
+    if(mode==='ministry'||mode==='reject'){
+      assert.match(decision,/Approve and send to Ministry/);
+      assert.doesNotMatch(decision,/name="ministryReview"/);
+    }else{
+      assert.match(decision,/<input type="checkbox" name="ministryReview" value="yes">/);
+    }
+    const result=await w.access.roster.approve(eo,id,{ministryReview:mode==='eo-escalates'});
+    if(mode==='default') assert.equal(result.state,'approved');
+    else {
+      assert.equal(result.state,'ministry');
+      await blocked();
+      const queue=await w.access.firstHireView(district);
+      assert.equal(queue.requests[0].eoApprovedBy,'eo');
+      const districtPage=firstHiresPage(queue,()=> 'Test temple').options.body;
+      assert.match(districtPage,/EO approved · eo/);
+      assert.match(districtPage,/data-form="first-hire-approve"/);
+      assert.doesNotMatch(staffPage('Test temple','temple-new',await w.access.rosterView(eo)).options.body,/data-form="roster-approve"/);
+      await assert.rejects(w.access.roster.approve(eo,id),{status:403});
+      await assert.rejects(w.access.roster.approve(await w.signIn('dc-two','dc@dist-2'),id),{status:403});
+      if(mode==='reject'){
+        assert.equal((await w.access.roster.reject(district,id)).state,'rejected');
+        await blocked();continue;
+      }
+      assert.equal((await w.access.roster.approve(district,id)).state,'approved');
+      await w.access.roster.approve(district,id);
+    }
+    assert.deepEqual(w.byId.get('ravi')!.assignments.map(x=>x.station),['counter-2']);
+    await w.signIn('ravi','granted:'+id);
+  }
 });
-
-test('once the temple has its own grant approver, its requests stay at the temple', async () => {
-  const approver = person('ga', asg('ga@new', 'grant-approver', 'temple-new', ['staff.assignment.approve'], { jurisdiction: 'dist-1', authority: [instrument('staff.assignment.approve')] }));
-  const w = world([eo(), approver, dc('dc-one', 'dist-1')]);
-  const s = await w.signIn('eo', 'eo@new');
-  await w.access.addStaffMember(s, { name: 'Suma Shetty', login: 'suma' }, w.setPassword);
-  const r = await w.access.roster.propose(s, proposal('suma', 'housekeeper', [...roleTemplate('housekeeper')]));
-  assert.equal(r.state, 'proposed');
-  assert.equal(w.requests.get(r.requestId)?.firstHire, undefined);
-  await assert.rejects(w.access.roster.approve(await w.signIn('dc-one', 'dc@dist-1'), r.requestId), { status: 403, message: 'temple_has_own_approver' });
+test('no EO at temple never grants a shortcut to the district',async()=>{
+  const w=world([maker(),verifier(),dc('dc-one','dist-1'),person('worker')]);
+  const r=await w.access.roster.propose(await w.signIn('admin','admin@new'),proposal('worker','housekeeper',[...roleTemplate('housekeeper')]));
+  assert.equal((await w.access.roster.confirm(await w.signIn('sponsor','sponsor'),r.requestId)).state,'exception');
+  await assert.rejects(w.access.roster.approve(await w.signIn('dc-one','dc@dist-1'),r.requestId),{status:403});
 });
 
 test('a contractor added by the temple can hold work roles but never approval, verification, staff or roster powers', async () => {
-  const w = world([eo(), dc('dc-one', 'dist-1')]);
-  const s = await w.signIn('eo', 'eo@new');
+  const w = world([maker(),officer(),verifier(), dc('dc-one', 'dist-1')]);
+  const s = await w.signIn('admin', 'admin@new');
   await w.access.addStaffMember(s, { name: 'Clean Crew One', login: 'crew.one', contractor: { firm: 'Shubha Cleaning', duties: ['Cleaning and sanitation'] } }, w.setPassword);
   assert.equal(w.byId.get('crew.one')?.contractor?.firm, 'Shubha Cleaning');
   await assert.rejects(w.access.roster.propose(s, proposal('crew.one', 'temple-sponsor', ['roster.confirm'])), { status: 403, message: 'contractor_privileged_grant' });
   const ok = await w.access.roster.propose(s, proposal('crew.one', 'housekeeper', [...roleTemplate('housekeeper')]));
-  assert.equal(ok.state, 'exception');
+  assert.equal(ok.state, 'proposed');
 });
 
 test('a decision-making role gets authority only from the department order its approver records', async () => {
-  const w = world([eo(), dc('dc-one', 'dist-1')]);
-  const s = await w.signIn('eo', 'eo@new');
+  const w = world([maker(),officer(),verifier(), dc('dc-one', 'dist-1')]);
+  const s = await w.signIn('admin', 'admin@new');
   await w.access.addStaffMember(s, { name: 'Suma Shetty', login: 'suma' }, w.setPassword);
   await w.access.addStaffMember(s, { name: 'Shiva', login: 'shiva' }, w.setPassword);
   const certifier = await w.access.roster.propose(s, proposal('suma', 'works-certifier', [...roleTemplate('works-certifier')]));
   const cleaner = await w.access.roster.propose(s, proposal('shiva', 'housekeeper', [...roleTemplate('housekeeper')]));
-  const dcOne = await w.signIn('dc-one', 'dc@dist-1');
-  await assert.rejects(w.access.roster.approve(dcOne, certifier.requestId, { orderReference: 'x' }), { status: 400, message: 'invalid_authority_order' });
-  await assert.rejects(w.access.roster.approve(dcOne, certifier.requestId, { orderReference: 'SYN WORKS ORDER 7', orderUntil: '2026-01-01' }), { status: 400, message: 'invalid_authority_order_end' });
-  await assert.rejects(w.access.roster.approve(dcOne, certifier.requestId, { orderReference: 'SYN WORKS ORDER 7', orderUntil: '2027-03-31', orderLimit: '-4' }), { status: 400, message: 'invalid_authority_order_limit' });
-  assert.equal((await w.access.roster.approve(dcOne, certifier.requestId, { orderReference: 'SYN WORKS ORDER 7', orderUntil: '2027-03-31', orderLimit: '25000' })).state, 'approved');
+  const sponsor = await w.signIn('sponsor','sponsor');
+  await w.access.roster.confirm(sponsor,certifier.requestId);
+  await w.access.roster.confirm(sponsor,cleaner.requestId);
+  const decider = await w.signIn('eo','eo');
+  await assert.rejects(w.access.roster.approve(decider, certifier.requestId, { orderReference: 'x' }), { status: 400, message: 'invalid_authority_order' });
+  await assert.rejects(w.access.roster.approve(decider, certifier.requestId, { orderReference: 'SYN WORKS ORDER 7', orderUntil: '2026-01-01' }), { status: 400, message: 'invalid_authority_order_end' });
+  await assert.rejects(w.access.roster.approve(decider, certifier.requestId, { orderReference: 'SYN WORKS ORDER 7', orderUntil: '2027-03-31', orderLimit: '-4' }), { status: 400, message: 'invalid_authority_order_limit' });
+  assert.equal((await w.access.roster.approve(decider, certifier.requestId, { orderReference: 'SYN WORKS ORDER 7', orderUntil: '2027-03-31', orderLimit: '25000' })).state, 'approved');
   const granted = w.byId.get('suma')!.assignments[0];
   assert.deepEqual(granted.authority?.map(a => [a.permission, a.reference, a.maximumAmountMinor]), [['work.order.certify', 'SYN WORKS ORDER 7', 2_500_000]]);
   // A role with no decisions ignores order fields: nothing is attached to it.
-  await w.access.roster.approve(dcOne, cleaner.requestId, { orderReference: 'SYN WORKS ORDER 7', orderUntil: '2027-03-31' });
+  await w.access.roster.approve(decider, cleaner.requestId, { orderReference: 'SYN WORKS ORDER 7', orderUntil: '2027-03-31' });
   assert.equal(w.byId.get('shiva')!.assignments[0].authority, undefined);
 });
 
@@ -133,4 +186,20 @@ test('at an EO-final temple the accountant prepares budgets and policies and the
   assert.ok(!roleTemplate('executive-officer', true).includes('policy.propose'));
   assert.ok(roleTemplate('executive-officer', true).includes('policy.approve'));
   assert.ok(!roleTemplate('accountant').includes('policy.propose'));
+});
+
+test('a staff account can wait without a counter until a separate cashier request is verified and approved', async () => {
+  const w = world([maker(), verifier(), officer()]);
+  const admin = await w.signIn('admin', 'admin@new');
+  const { accountId } = await w.access.addStaffMember(admin, {name:'Arjun Rao', login:'syn-nan-arjun-rao'}, w.setPassword);
+  const staff = w.byId.get(accountId)!;
+  assert.equal(staff.assignments.length, 0);
+  assert.equal(w.requests.size, 0);
+  await assert.rejects(w.signIn(accountId, 'cashier'), { message: 'no_active_assignment' });
+  const request = await w.access.roster.propose(admin, proposal(accountId, 'cashier', ['ticket.issue'], {station:'counter-3'}));
+  await w.access.roster.confirm(await w.signIn('sponsor', 'sponsor'), request.requestId);
+  assert.equal(staff.assignments.length, 0);
+  await w.access.roster.approve(await w.signIn('eo', 'eo'), request.requestId);
+  assert.deepEqual(staff.assignments.map(a => [a.role, a.station]), [['cashier', 'counter-3']]);
+  await w.signIn(accountId, staff.assignments[0].id);
 });

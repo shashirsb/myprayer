@@ -1,7 +1,9 @@
+import { approvalControl } from './section-tabs.js';
 import { reviewDirectory, reviewOptions, reviewPeople } from './journeys.js';
 
 // Load after the home page so a slow reporting service cannot hold up navigation.
 let current;
+let overviewRequest;
 function element(tag, text, className) {
   const el = document.createElement(tag);
   if (text) el.textContent = text;
@@ -52,6 +54,7 @@ function queueReview(link, row) {
 
 function mount() {
   current?.abort();
+  overviewRequest = null;
   const hero = document.querySelector('main#main :is(.temple-overview,.ministry-overview) > .hero, main#main .role-home > .role-hero');
   const scope = document.querySelector('meta[name=work-scope]')?.content;
   if (!hero || !scope || new URLSearchParams(location.search).get('q')?.trim()) return;
@@ -255,9 +258,10 @@ function mount() {
     refresh.setAttribute('aria-disabled', 'true');
     status.textContent = 'Checking…';
     try {
-      const res = await fetch('/' + path + '/workload', { headers: { 'X-Work-Scope': scope }, cache: 'no-store', signal: controller.signal });
-      if (!res.ok) throw new Error(String(res.status));
-      const data = await res.json();
+      // The home page already reads these queues. Share its in-flight request with the bell.
+      const job = overviewRequest = fetch('/' + path + '/workload', { headers: { 'X-Work-Scope': scope }, cache: 'no-store', signal: controller.signal })
+        .then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); });
+      const data = await job;
       if (!panel.isConnected || controller.signal.aborted) return;
       show(data);
       status.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -268,6 +272,7 @@ function mount() {
       filter.hidden = true;
       status.textContent = err.message === '409' ? 'Assignment changed. Reload this page.' : 'Counts unavailable. Try Refresh.';
     } finally {
+      if (current === controller) overviewRequest = null;
       if (!controller.signal.aborted) refresh.removeAttribute('aria-disabled');
     }
   }
@@ -277,3 +282,95 @@ function mount() {
 document.addEventListener('myp:main-updated', mount);
 window.addEventListener('pageshow', event => { if (event.persisted) mount(); });
 mount();
+
+// The server selects eligible decisions for this session and active assignment.
+// Keep the list in memory only. Opening the bell never changes a decision.
+function approvalCenter() {
+  const bell = document.querySelector('.approval-bell');
+  const panel = document.getElementById('approval-center');
+  const scope = document.querySelector('meta[name=work-scope]')?.content;
+  const workspace = document.body.dataset.workspace;
+  if (!bell || !panel || !scope || !['temple','ministry'].includes(workspace)) return;
+  const badge = bell.querySelector('span');
+  const status = panel.querySelector('[role=status]');
+  const list = panel.querySelector('.approval-items');
+  let pending;
+  function clear(message) {
+    list.replaceChildren();
+    badge.hidden = true;
+    status.textContent = message;
+    bell.setAttribute('aria-label', 'Pending approvals. ' + message);
+  }
+  async function refresh() {
+    if (document.hidden || pending) return;
+    const controller = pending = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const {approvals, incomplete} = await (overviewRequest || fetch('/' + workspace + '/workload?approvals=1', {
+        headers: {'X-Work-Scope': scope}, cache: 'no-store', signal: controller.signal,
+      }).then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); }));
+      if (pending !== controller || document.hidden) return;
+      const fragment = document.createDocumentFragment();
+      let count = 0;
+      for (const item of approvals) {
+        const url = new URL(item.href, location.origin);
+        if (url.origin !== location.origin || !url.pathname.startsWith('/' + workspace + '/')) continue;
+        const link = element('a');
+        link.href = url.href;
+        link.append(element('small', item.module), element('strong', item.label));
+        fragment.append(link);
+        count += item.count;
+      }
+      list.replaceChildren(fragment);
+      const message = count ? count + (count === 1 ? ' decision' : ' decisions') + ' for this assignment' : 'No approvals waiting for you.';
+      status.textContent = incomplete ? (count ? message + '. ' : '') + 'Some approvals could not be checked.' : message;
+      badge.textContent = count ? count > 99 ? '99+' : String(count) : '!';
+      badge.hidden = !count && !incomplete;
+      bell.setAttribute('aria-label', 'Pending approvals. ' + status.textContent);
+    } catch (error) {
+      if (pending === controller) clear(error.message === '409' ? 'Assignment changed. Reload this page.' : 'Approvals unavailable. Reopen to retry.');
+    } finally {
+      clearTimeout(timer);
+      if (pending === controller) pending = null;
+    }
+  }
+  function reset() {
+    pending?.abort();
+    pending = null;
+    clear('Checking your assignment…');
+    refresh();
+  }
+  panel.addEventListener('toggle', () => { if (panel.matches(':popover-open')) refresh(); });
+  list.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link) return;
+    panel.hidePopover();
+    if (link.href === location.href) requestAnimationFrame(focusApproval);
+  });
+  document.addEventListener('visibilitychange', reset);
+  document.addEventListener('myp:main-updated', reset);
+  window.addEventListener('pageshow', event => { if (event.persisted) reset(); });
+  window.setInterval(refresh, 60000);
+  refresh();
+}
+function focusApproval() {
+  document.querySelectorAll('[data-approval-focus]').forEach(el => el.removeAttribute('data-approval-focus'));
+  if (!location.hash.startsWith('#approval-')) return;
+  let id;
+  try { id = decodeURIComponent(location.hash.slice(10)); } catch { return; }
+  if (!id) return;
+  const root = document.querySelector('dialog.drawer[open]') || document.querySelector('main');
+  const input = approvalControl(root, id);
+  if (input?.tagName === 'OPTION' && !input.form?.hasAttribute('data-edited')) input.selected = true;
+  const target = input?.closest('tr,li') || input?.form;
+  if (!target) return;
+  for (let el = target; el; el = el.parentElement) if (el.matches('details')) el.open = true;
+  target.tabIndex = -1;
+  target.dataset.approvalFocus = '';
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'center'});
+}
+window.addEventListener('hashchange', () => requestAnimationFrame(focusApproval));
+document.addEventListener('myp:record-open', () => requestAnimationFrame(focusApproval));
+window.addEventListener('load', () => requestAnimationFrame(focusApproval));
+approvalCenter();

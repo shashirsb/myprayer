@@ -140,7 +140,10 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
       `<a href="${escapeHtml(x.href)}"><strong>${escapeHtml(x.label)}</strong><span>${escapeHtml(x.text)}</span></a>` +
       (x.done ? chip('Done', 'ok') : i === next ? chip('Next', 'warn') : '') + '</li>').join('')}</ol>`;
     const actions = (propose && !closed ? `<a class="btn" href="${catalogueUrl}/new">Add item</a>` : '') + (extras ? `<a class="btn btn-secondary" href="${catalogueUrl}/statewide">Statewide definitions</a>` : '');
-    const body = notice + progress + `<h2 id="items">Darshan and seva items</h2>` +
+    const assignment = permissions.includes('device.manage')
+      ? '<p class="note"><a href="/temple/counter/tickets">Assign tickets to a counter</a> · Choose which darshan and seva tickets appear in Sell tickets.</p>'
+      : '<p class="note">To limit a counter to specific tickets, ask the Ticketing Supervisor to open Counter → Assign tickets.</p>';
+    const body = notice + progress + assignment + `<h2 id="items">Darshan and seva items</h2>` +
       table({ caption: 'Darshan and seva items', head: ['Name', 'Type', 'Tariff in effect', 'Offering review', 'Public listing', ''], rows, numeric: [2], empty: 'No darshan or seva items yet.', attrs: 'data-catalogue-items' }) +
       `<nav class="catalogue-links" aria-label="Catalogue settings">${settingsLink}<p>${link('/temple/access/tariff', 'Assigned permissions')}</p></nav>`;
     return drawer({ id: 'ticketing-title', title: 'Darshan and seva catalogue', subtitle: institution, body, close, actions });

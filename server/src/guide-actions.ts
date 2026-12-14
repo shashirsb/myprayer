@@ -21,7 +21,8 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Add the person', kind: 'Create', anyOf: ['staff.account.create', 'registry.propose'] },
     { label: 'Propose', kind: 'Create', anyOf: ['roster.propose', 'staff.invite'] },
     { label: 'Confirm', kind: 'Modify', anyOf: ['roster.confirm'] },
-    { label: 'Decision', kind: 'Review', anyOf: ['staff.assignment.approve'] },
+    { label: 'EO approval', kind: 'Review', anyOf: ['staff.assignment.approve'] },
+    { label: 'Ministry if required', kind: 'Review', anyOf: ['staff.assignment.approve'] },
   ],
   'Access review': [
     { label: 'Start', kind: 'Create', anyOf: ['staff.assignment.approve', 'audit.read', 'oversight.export.request', 'oversight.export.approve'] },
@@ -1040,7 +1041,7 @@ const cashierView = (label:string): GuideAction => ({label,kind:'View',anyOf:cas
 guideActions['Open a cash till'] = [cash[0],cash[1],cashierView('Check till status')];
 guideActions['Close till'] = [cashierView('Find your till'),cash[2],cash[3]];
 guideActions['Assign tickets'] = [
-  { ...assignment,kind:'View',label:'Choose a counter' }, assignment, cashierView('Check Quick Print'),
+  { ...assignment,kind:'View',label:'Choose a counter' }, assignment, cashierView('Check the sales screen'),
 ];
 relatedActions['Open a cash till'] = relatedActions['Cash handover'];
 relatedActions['Close till'] = [cash[4]];

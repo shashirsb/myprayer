@@ -95,6 +95,15 @@ function refreshCount(entry) {
 
 let activeBoard;
 let recordBoard;
+// Decision lists use a hidden record key or a picker in a shared approval form.
+export function approvalControl(body, id) {
+  if (!body || !id) return;
+  for (const form of body.querySelectorAll('form[action]')) {
+    if (!/\/(approve|decide|authorise|review)$/.test(form.getAttribute('action'))) continue;
+    const input = [...form.querySelectorAll('input[type=hidden],select option')].find(el => el.value === id);
+    if (input) return input;
+  }
+}
 function build(body, drawer = false) {
   if (!body) return;
   let entries = panelsFor(body, drawer);
@@ -172,7 +181,9 @@ function build(body, drawer = false) {
     if (!hash) { select(entries[0]); return; }
     let id;
     try { id = decodeURIComponent(hash.slice(1)); } catch { id = ''; }
-    const anchor = document.getElementById(id);
+    const anchor = id.startsWith('approval-')
+      ? approvalControl(body, id.slice(9))
+      : document.getElementById(id);
     const match = entries.find(e => e.key === id || e.panel.contains(anchor));
     if (match) select(match);
     else if (!selected) select(entries[0]);

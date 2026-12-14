@@ -32,18 +32,15 @@ function button(label, action, selected) {
   return b;
 }
 
-export function openQuickPrint(refresh) {
-  if (document.querySelector('[data-quick]')) return;
-  const dialog = make('dialog', '', 'qp');
-  dialog.dataset.quick = '';
-  dialog.setAttribute('aria-labelledby','qp-title');
-  dialog.innerHTML = '<div class="qp-header"><div><h2 id="qp-title">Quick Print</h2><small></small></div><span></span><button type="button" aria-label="Close Quick Print">×</button></div><div class="qp-body"></div>';
-  const body = dialog.querySelector('.qp-body');
-  const busy = () => !!dialog.querySelector('[aria-busy=true]');
-  const close = () => { if (!busy()) dialog.close(); };
-  dialog.querySelector('button').onclick = close;
-  dialog.oncancel = e => { if (busy()) e.preventDefault(); };
-  let sale, changed = false, tender = 'cash', total, generation = 0, autoPrint = false;
+export function mountSales(desk) {
+  const workspace = desk.querySelector('[data-selling]');
+  if (!workspace || workspace.hasAttribute('data-quick')) return;
+  workspace.className = 'qp';
+  workspace.dataset.quick = '';
+  workspace.innerHTML = '<div class="qp-header"><div><small></small></div><span></span></div><div class="qp-body"></div>';
+  const body = workspace.querySelector('.qp-body');
+  const busy = () => !!workspace.querySelector('[aria-busy=true]');
+  let sale, tender = 'cash', total, generation = 0, autoPrint = false;
   let expiry, selection, orderRequested = false;
   function information(title, content) {
     const box = make('details','','qp-info');
@@ -55,14 +52,33 @@ export function openQuickPrint(refresh) {
     if (right) right.replaceChildren(...elements);
     else body.replaceChildren(...elements);
   }
-  dialog.onclose = () => {
-    clearTimeout(expiry);
-    generation++;
-    dialog.remove();
-    if (changed) refresh();
-  };
-  document.body.append(dialog);
-  dialog.showModal();
+  function remember(url) {
+    sale = url;
+    const current = new URL(location.href);
+    current.hash = '';
+    if (url) current.searchParams.set('sale',decodeURIComponent(url.split('/').pop()));
+    else current.searchParams.delete('sale');
+    history.replaceState(history.state,'',current);
+  }
+  function resume(id) {
+    if (!id || busy() || sale) return;
+    remember('/temple/counter/holds/'+encodeURIComponent(id));
+    orderRequested = autoPrint = false;
+    desk.querySelectorAll('details[open]').forEach(el=>el.open=false);
+    body.querySelector('.qp-left').inert = true;
+    load(sale);
+  }
+  desk.addEventListener('click',e=>{
+    const link=e.target.closest('a[data-hold],a[data-paid-sale]');
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    resume(link.dataset.hold || link.dataset.paidSale);
+  });
+  desk.addEventListener('submit',e=>{
+    if (!e.target.matches('[data-hold-lookup]')) return;
+    e.preventDefault();
+    resume(e.target.elements.hold.value.trim());
+  });
 
   async function load(url) {
     const request = ++generation;
@@ -70,36 +86,43 @@ export function openQuickPrint(refresh) {
     const list = body.querySelector('.qp-left');
     if (list) list.hidden = false;
     clearTimeout(expiry);
+    desk.querySelector('.sales-tools').hidden=true;
+    if (list) list.inert=true;
     showRight(make('p', 'Checking the counter…'));
     try {
       const res = await fetch(url, { cache: 'no-store', redirect: 'error' });
       if (!res.ok) throw Error();
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-      if (request !== generation || !dialog.open) return;
+      if (request !== generation || !workspace.isConnected) return;
       if (sale) showSale(doc);
-      else board(doc);
+      else {
+        board(doc);
+        desk.dataset.counterDay=doc.querySelector('[data-counter-day]').dataset.counterDay;
+        desk.querySelector('.sales-tools').replaceWith(doc.querySelector('.sales-tools'));
+      }
     } catch {
       if (request !== generation) return;
       orderRequested = false;
       autoPrint = false;
       showRight(make('p', 'Could not check the latest status. Do not take payment again. Check your sign-in and retry.'),
-        button('Check again', () => load(url)));
+        button('Check again', () => load(url)),button('Back to tickets',start));
     }
   }
   function start() {
-    sale = null;
+    remember(null);
+    selection = null;
     orderRequested = false;
     autoPrint = false;
     tender = 'cash';
     load('/temple/counter');
   }
   function board(doc) {
-    const launch = doc.querySelector('[data-quick-open]');
+    const launch = doc.querySelector('[data-sale-board]');
     if (!launch) throw Error();
     const { place, printer, cash } = launch.dataset;
-    dialog.querySelector('small').textContent = place;
-    dialog.querySelector('.qp-header span').textContent = cash + ' · ' + (printer === 'true' ? 'Printer assigned' : 'Printer needed');
-    const forms = [...doc.querySelectorAll('form[data-form=hold-create]')];
+    workspace.querySelector('small').textContent = place + ' · ' + doc.querySelector('[data-counter-day]').dataset.counterDay + ' IST';
+    workspace.querySelector('.qp-header span').textContent = cash + ' · ' + (printer === 'true' ? 'Printer assigned' : 'Printer needed');
+    const forms = [...doc.querySelectorAll('[data-sale-fallback] form[data-form=hold-create]')];
     const open = f => Date.parse(f.dataset.saleEnd) > Date.now();
     const choices = forms.filter(open).sort((a,b) => a.dataset.kind.localeCompare(b.dataset.kind));
     const left = make('div','','qp-left'), right = make('div','','qp-right');
@@ -109,14 +132,15 @@ export function openQuickPrint(refresh) {
     search.setAttribute('aria-label', search.placeholder);
     const filters = make('div','','qp-row');
     tools.append(search, filters);
-    left.append(tools, doc.querySelector('[data-quick-info]').content, grid);
+    left.append(tools, doc.querySelector('[data-quick-info]').content.cloneNode(true), grid);
     body.replaceChildren(left, right);
-    let selected = choices[0], qty = 1, filter = 'All';
+    desk.querySelector('.sales-tools').hidden = false;
+    let selected = choices.length===1 ? choices[0] : null, qty = 1, filter = 'All';
     const titles = ['All','Darshan','Seva'];
     function renderGrid() {
       const matching = kind => choices.filter(f => kind === 'All' || f.dataset.kind === kind.toLowerCase());
       filters.replaceChildren(...titles.map(kind => button(kind + ' · ' + matching(kind).length, () => {
-        filter = kind;
+        filter = kind; selected=null; summary();
         renderGrid();
       }, filter === kind)));
       grid.replaceChildren();
@@ -139,7 +163,7 @@ export function openQuickPrint(refresh) {
     function summary() {
       right.replaceChildren(make('h3','Current sale'));
       if (!selected) {
-        right.append(make('p','No tickets available right now.'),button('Refresh',start));
+        right.append(make('p',choices.length ? 'Choose a ticket to see the total and payment options.' : 'No tickets available right now.'),button('Refresh tickets',start));
         return;
       }
       const d = selected.dataset;
@@ -163,7 +187,9 @@ export function openQuickPrint(refresh) {
       if (blocked) {
         const help = doc.querySelector('[data-quick-cash]').content.cloneNode(true);
         const summary = help.querySelector('strong')?.textContent ?? 'Check the cash till before taking money.';
-        right.append(information(summary + ' How to fix this',help));
+        const why = information(summary + ' How to fix this',help);
+        why.open = true;
+        right.append(why);
       }
       const amount = make('div','','qp-row qp-total');
       amount.append(make('b','Total payable'),make('strong',money(total)));
@@ -176,7 +202,7 @@ export function openQuickPrint(refresh) {
       form.querySelector('label').replaceWith(quantity);
       form.querySelector('output').remove();
       submit.disabled = blocked || printer !== 'true' || !open(selected);
-      submit.textContent = submit.disabled ? 'Refresh status' : 'Reserve & pay ' + money(total);
+      submit.textContent = submit.disabled ? 'Refresh status' : 'Continue to payment · ' + money(total);
       if (submit.disabled) {
         const retry = button('Refresh status',start);
         retry.className = 'qp-primary';
@@ -186,14 +212,14 @@ export function openQuickPrint(refresh) {
       right.append(amount,make('small','Print follows confirmed payment and any required verification.'),form);
 
     }
-    search.oninput = renderGrid;
+    search.oninput = () => { selected=null; renderGrid(); summary(); };
     renderGrid();
     summary();
     // Keep a single request key and selection while a reservation is in flight.
     body.onbeforeinput = event => { if (busy()) event.preventDefault(); };
 
     if (choices.length) expiry = setTimeout(() => {
-      if (!busy()) start();
+      if (!busy() && !sale && workspace.isConnected) start();
     }, Math.min(...choices.map(f => Date.parse(f.dataset.saleEnd))) - Date.now() + 50);
   }
 
@@ -216,12 +242,17 @@ export function openQuickPrint(refresh) {
       if (error.textContent) verify.querySelector('[data-step-up-start]').textContent = 'Try camera again';
     }).observe(error, {childList:true});
     panel.append(make('h3','Cashier verification'),verify,back);
-    stage.append(make('strong','Payment received'),make('p','Verify your face here before printing. Do not collect payment again.'),open);
+    stage.append(make('p','Verify your face here before printing.'),open);
   }
 
   function showSale(doc) {
     const page = doc.querySelector('[data-page-body]'), split = page?.querySelector('.split');
     if (!split?.querySelector('[data-hold-status]')) throw Error();
+    const info=split.dataset;
+    total=Number(info.total);
+    selection={name:info.saleName, time:info.saleTime, qty:Number(info.quantity),rate:Number(info.unit)};
+    tender=split.querySelector('[data-order-tender]')?.dataset.orderTender || tender;
+    desk.querySelector('.sales-tools').hidden=true;
     const payment = split.querySelector('[data-form=order-create]');
     const print = split.querySelector('[data-form=ticket-print]');
     const receipt = split.querySelector('[data-receipt]');
@@ -234,13 +265,20 @@ export function openQuickPrint(refresh) {
     const refreshButton = button('Refresh status', () => load(sale));
     const saleDetails = information('Sale details',split.querySelector('dl'));
     const history = split.querySelector('.sale-reference');
-    if (history) saleDetails.append(history);
+    if (history) {
+      const reference = history.querySelector('code');
+      if (reference) saleDetails.append(make('p','Sale reference'),reference);
+      if (history.querySelector('.payment-events')) saleDetails.append(history);
+    }
     if (receipt) {
       saleDetails.append(receipt);
       stage.append(make('small','Receipt · ' + receipt.querySelector('[data-receipt-number]').textContent));
       const output = split.querySelector('#ticket-output');
       if (complete) {
         stage.append(make('strong','✓ All tickets printed'),make('p','Give the tickets to the visitor.'));
+        const review=make('a','Review receipt or request a reprint');
+        review.href=sale;
+        stage.append(review);
         const next = button('Next visitor →',start);
         next.className = 'qp-primary';
         stage.append(next);
@@ -249,6 +287,8 @@ export function openQuickPrint(refresh) {
         const blocked = output.querySelector('[data-print-blocked]');
         const verify = output.querySelector('[data-step-up]');
         const jobs = output.querySelector('.print-jobs');
+        stage.append(make('strong','Payment received · Do not take payment again.'));
+        if (job?.dataset.printJobStatus==='failed_no_paper') stage.append(make('p','Load paper, then retry printing the same tickets.'));
         if (image) stage.append(image);
         else if (blocked) stage.append(blocked);
         else if (print) stage.append(print);
@@ -261,7 +301,7 @@ export function openQuickPrint(refresh) {
     } else if (payment) {
       payment.elements.tender.value = tender;
       syncCash(payment);
-      payment.querySelector('button').textContent = 'Confirm payment order · ' + money(total);
+      payment.querySelector('button').textContent = 'Continue to payment · ' + money(total);
       stage.append(make('p','Review the reserved amount and payment method.'), payment);
     } else {
       const simulate = split.querySelector('[data-form=simulate-captured]');
@@ -272,7 +312,15 @@ export function openQuickPrint(refresh) {
       } else stage.append(make('p','Check payment status before taking money again.'));
       stage.append(refreshButton);
     }
-    if (!receipt && !paid) saleDetails.append(button('Leave sale & return to tickets',start));
+    if (!complete) {
+      if (receipt) stage.append(make('small','Keep the sale reference in Sale details to return to this receipt.'));
+      stage.append(button('Back to tickets',start));
+    }
+    if (receipt && !complete) {
+      const details=make('a','Review receipt');
+      details.href=sale;
+      saleDetails.append(details);
+    }
     showRight(make('h3',receipt ? 'Tickets' : 'Payment'),make('strong',selection.name),
       make('small',selection.time + ' IST · ' + selection.qty + ' × ' + money(selection.rate) + ' · ' + tender.toUpperCase()),
       breakdown,stage,saleDetails);
@@ -286,25 +334,29 @@ export function openQuickPrint(refresh) {
     autoPrint = false;
     if (send) print.requestSubmit();
   }
-  dialog.addEventListener('click', event => {
+  workspace.addEventListener('click', event => {
     if (busy()) { event.preventDefault(); event.stopPropagation(); }
   },true);
-  dialog.addEventListener('change',event => {
+  workspace.addEventListener('change',event => {
     if (event.target.name === 'tender') tender = event.target.value;
   });
-  dialog.addEventListener('qp-result', event => {
+  workspace.addEventListener('qp-result', event => {
     const result = event.detail;
     if (result?.hold?.id) {
-      sale = result.drawerUrl;
+      remember(result.drawerUrl);
       body.querySelector('.qp-left').inert = true;
       orderRequested = !result.replayed && result.hold.totalMinor === total &&
         result.hold.slotId === selection.slot && result.hold.quantity === selection.qty;
       selection.rate = result.hold.unitAmountMinor;
       total = result.hold.totalMinor;
     }
-    changed = true;
+
     autoPrint = !result || ['simulate-captured','order-create'].includes(event.target.dataset.form);
     if (sale) load(sale);
   });
-  start();
+  board(document);
+  desk.querySelector('[data-sale-fallback]').hidden = true;
+  if (location.hash==='#active-holds') desk.querySelector('[data-pending-sales]').open=true;
+  const previous=new URL(location.href).searchParams.get('sale');
+  if (previous) resume(previous);
 }

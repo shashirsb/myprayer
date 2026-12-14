@@ -37,7 +37,7 @@ export function memoryDevices(counters: Counter[], printers: Printer[], evidence
 // Synthetic fixture: per temple, counter 01 with printer 01, counter 02 with printer 02, counter 03 with no printer.
 export function syntheticDevices(institutions: string[], counterPrefix = 'syn-counter-', printerPrefix = 'syn-printer-') {
   const counters: Counter[] = [], printers: Printer[] = [];
-  for (const institution of institutions) {
+  for (const institution of new Set(institutions)) {
     for (const n of ['01', '02', '03']) counters.push({ institution, id: counterPrefix + n, name: 'Counter ' + Number(n), status: 'active' });
     for (const n of ['01', '02']) printers.push({ institution, id: printerPrefix + n, counterId: counterPrefix + n, name: 'Counter ' + Number(n) + ' test printer', status: 'active', adapter: 'local-test' });
   }

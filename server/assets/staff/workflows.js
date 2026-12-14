@@ -255,7 +255,7 @@ export function registerWorkflows(path) {
     ['Propose','/v1/ticketing/items/setting'], ['Decision','/v1/ticketing/items/setting/decide']);
   path('Statewide catalogue', 'Check the definition version, temple offering and review status before use.',
     ['Publish','/v1/catalogue/definitions /v1/catalogue/definitions/withdraw'], ['Adopt','/v1/catalogue/offerings/adopt']);
-  path('Ticket slot', 'Check booked places and active holds before changing capacity or closing a slot.',
+  path('Ticket slot', 'Check booked places and pending sales before changing capacity or closing a slot.',
     ['Capacity','slot-capacity'], ['Availability','slot-status']);
   path('Assisted booking', 'Check availability and whether the devotee already has a booking or waitlist entry.',
     ['Waitlist if full','waitlist-assisted'], ['Book available places','assisted-book']);
@@ -275,7 +275,7 @@ export function registerWorkflows(path) {
     ['Cancel or mark no-show','booking-cancel no-show'], ['Check availability and refund']);
   path('Coupon cancellation', 'Check the service date, portions already served and refund rules before cancelling.',
     ['Cancel coupon','coupon-cancel'], ['Check stock and refund']);
-  path('Release reservation', 'Check the hold reference and payment status before releasing reserved places.',
+  path('Release reservation', 'Check the sale reference and payment status before releasing reserved places.',
     ['Release','hold-release'], ['Check slot availability']);
   path('Publication media', 'Match the file to the publication and check the permission to display it.',
     ['Attach media','/v1/institutional/publications/media'], ['Review rights']);

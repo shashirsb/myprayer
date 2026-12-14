@@ -92,6 +92,10 @@ export function memoryBookings(evidence: EvidenceLog, serial: <T>(run: () => Pro
     }),
     async order(id) { const o = orders.get(id); return o ? copy(o) : null; },
     async orderForHold(holdId) { const o = [...orders.values()].find(x => x.holdId === holdId); return o ? copy(o) : null; },
+    async recentPaid(institution,counter,person,since) {
+      return [...orders.values()].filter(o=>o.institution===institution && o.counter===counter && o.createdBy===person &&
+        o.status==='paid' && !o.channel && o.createdAt>=since).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,25).map(copy);
+    },
     async ordersForSlot(slotId) { return [...orders.values()].filter(x => x.slotId === slotId).map(copy); },
     async booking(id) { const b = bookings.get(id); return b ? copy(b) : null; },
     async receipt(id) { const r = receipts.get(id); return r ? copy(r) : null; },

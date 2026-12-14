@@ -29,6 +29,12 @@ export function describeRoles(group: string, name: string, menus: MenuRoles, act
     // Some journeys cross module and workspace boundaries. Do not limit the
     // responsible roles to the menu from which the guide was opened.
     const eligible = roles.filter(role => {
+      if (name === 'Staff access') {
+        if (label === 'EO approval') return role === 'executive-officer';
+        if (label === 'Ministry if required') return role === 'deputy-commissioner';
+        if (label === 'Add the person') return role === 'access-administrator';
+        if (label === 'Propose') return role === 'access-administrator' || role === 'vendor-roster-sponsor';
+      }
       if (name==='Workflow verification' && kind==='View') return moduleRoles.includes(role);
       if (name === 'Review and follow up') return moduleRoles.includes(role) && assignmentWorkspace(role) === 'ministry';
       if (name === 'Find a user or role') return moduleRoles.includes(role);
@@ -43,6 +49,7 @@ export function describeRoles(group: string, name: string, menus: MenuRoles, act
       : 'The original delegator can also revoke their grant');
     if (name === 'Notifications' && kind === 'View') conditions.push('Only notices sent to you');
     if (name === 'Scholarship' && label === 'Verify') conditions.push('A separate person checks the documents when policy requires it. Otherwise a maker with verifier duties sends the application straight to the approver');
+    if (name === 'Staff access' && label === 'Ministry if required') conditions.push('Only after EO approval, for requests marked for Ministry review in your district');
     if (name === 'Staff access' && label === 'Confirm') conditions.push('When the internal maker also holds this verifier assignment, the request goes straight to an independent approver. Vendor requests still need confirmation');
     const check=active.eoFinal && kind==='Review' ? verificationFor(name,label) : undefined;
     return { label, kind, ...(check?{verifierPermission:check.permission}:{}), permissions:anyOf, responsibility:responsibility(name,label,kind,anyOf), roles: eligible, conditions, allRoles: anyOf.includes('*'),

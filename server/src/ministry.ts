@@ -35,7 +35,7 @@ export function ministryNav(a: MinistryAssignment, caps: { firstHires?: boolean;
   const allowed = allowedModules(a);
   const nav: NavGroup[] = [{ id: 'overview', label: 'Overview', icon: 'overview', href: '/ministry', exact: true }];
   if (caps.districts) nav.push({ id: 'districts', label: 'Districts', icon: 'districts', href: '/ministry/districts' });
-  if (caps.firstHires) nav.push({ id: 'first-hires', label: 'First hires', icon: 'people', href: '/ministry/first-hires' });
+  if (caps.firstHires) nav.push({ id: 'first-hires', label: 'Staff approvals', icon: 'people', href: '/ministry/first-hires' });
   if (caps.registry) nav.push({ id: 'registry', label: 'Temple registry', icon: 'registry', match: ['/ministry/registry'], links: [
     { label: 'Temples and changes', href: '/ministry/registry', match: ['/ministry/registry/temples', '/ministry/registry/changes'] },
     ...(caps.onboard ? [{ label: 'Onboard a temple', href: '/ministry/registry/onboard' }] : []),

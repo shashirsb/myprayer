@@ -232,7 +232,7 @@ function action(target, event, run, errorMessage) {
       // Opened at an address the portal does not serve (e.g. 127.0.0.1 or another port): say where to open it.
       status.textContent = error?.code === 'origin_denied' && typeof error.expectedOrigin === 'string' && /^https?:\/\/[^/\s]+$/.test(error.expectedOrigin)
         ? `This page was opened at ${location.origin}, but this server only accepts sign-in from ${error.expectedOrigin}. Open ${error.expectedOrigin}/staff/sign-in and try again.`
-        : errorMessage;
+        : (error?.code === 'no_active_assignment' || target === devForm ? devErrors[error?.code] : '') || errorMessage;
     }
     finally {
       busy = false;
@@ -259,8 +259,22 @@ function showPhoto({captureUrl}) {
 function openWorkspace(profile, choose = false) {
   if (profile.active && !choose) {
     if (profile.active.workspace === 'ministry') location.assign('/ministry');
-    else if (profile.active.workspace === 'temple') location.assign('/temple');
+    else if (profile.active.workspace === 'temple') {
+      const a = profile.active;
+      const target = a.role === 'cashier' && a.permissions?.includes('ticket.issue') ? '/temple/counter'
+        : a.role === 'print-operator' && a.permissions?.includes('ticket.lookup') ? '/temple/counter'
+        : a.role === 'gate-verifier' && a.permissions?.includes('admission.redeem') ? '/temple/gate'
+        : a.role === 'device-support' && a.permissions?.includes('device.register') ? '/temple/devices'
+        : '/temple';
+      location.assign(target);
+    }
     else throw new Error('Unknown workspace');
+    return;
+  }
+  // A previously issued session may have lost its last assignment.
+  if (!profile.assignments?.length) {
+    stage(firstFactor, devErrors.no_active_assignment);
+    document.querySelector('#logout').hidden = false;
     return;
   }
   // Grouped by workspace; temples show their registry display name next to the code when the server knows it.
@@ -309,10 +323,19 @@ action(otpSend, 'submit', async () => {
 }, 'The code could not be requested. Check your details and try again.');
 
 const devForm = document.querySelector('#dev-form');
+const devErrors = {
+  no_active_assignment: 'No active role yet. Ask the Access Administrator to check approvals and assignment dates.',
+  first_factor_rejected: 'Check the test username and password. New staff need their temporary password.',
+  password_required: 'Enter the temporary password that came with your staff account.',
+  development_operator_required: 'Development login is limited to test accounts.',
+  retry_later: 'Too many sign-in attempts. Wait a few minutes and try again.',
+};
 action(devForm, 'submit', async () => {
   const data = Object.fromEntries(new FormData(devForm));
-  devForm.reset();
+  data.login = data.login.trim().toLowerCase();
+  devForm.elements.namedItem('password').value = '';
   await request('/v1/dev/sign-in', data);
+  devForm.reset();
   openWorkspace(await request('/v1/session'));
 }, 'Development sign-in failed.');
 
@@ -390,10 +413,20 @@ request('/v1/staff-config').then(config => {
   document.querySelector('#otp-options').hidden = !config.otp || config.demoOtp;
   if (config.lotusUsernameLogin) {
     const password = devForm.elements.namedItem('password');
-    password.required = false;
-    password.disabled = true;
-    password.closest('label').hidden = true;
-    devForm.insertAdjacentText('afterbegin', 'Lotus laptop test mode. Enter a synthetic test username.');
+    const login = devForm.elements.namedItem('login');
+    const update = () => {
+      const name = login.value.trim().toLowerCase();
+      password.required = name !== 'tester' && !/^syn-[a-z0-9-]+$/.test(name);
+    };
+    login.addEventListener('input', update);
+    login.addEventListener('change', update);
+    devForm.addEventListener('reset', () => queueMicrotask(update));
+    update();
+    const hint = document.createElement('p');
+    hint.id = 'test-password-hint';
+    hint.textContent = 'Created in Staff and roster? Enter your temporary password, even for a syn- username. Only preconfigured test accounts can leave this blank.';
+    password.setAttribute('aria-describedby', hint.id);
+    password.closest('label').after(hint);
   }
   document.querySelector('#dev-options').hidden = !config.devShortcut;
 }).catch(() => {});
