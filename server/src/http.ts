@@ -103,6 +103,7 @@ import { oversightMinistryPage, oversightTemplePage } from './oversight-pages.ts
 import { flagQueryKeys } from './oversight-views.ts';
 import { tendersPolicy } from './tenders-policy.ts';
 import { tendersMinistryPage, tendersTemplePage } from './tenders-pages.ts';
+import { noDirectory, pathPermissions } from './tender-path.ts';
 import { procurementTemplePage, tenderMarketTemplePage } from './procurement-pages.ts';
 import { heritagePolicy } from './heritage-policy.ts';
 import { heritageMinistryPage, heritageTemplePage } from './heritage-pages.ts';
@@ -1425,7 +1426,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'tenders' && caps.tenders) {
-          const routed = await tendersTemplePage(hospitality, session, name, [b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)));
+          // Names and work mobiles of the temple's own staff for the guided tender and works screens (src/tender-path.ts); none for contract staff.
+          const dir = await access.staffDirectory(session, active.institution, pathPermissions).catch(() => noDirectory);
+          const routed = await tendersTemplePage(hospitality, session, name, [b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), dir);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
@@ -1866,7 +1869,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'tenders') {
           if (!hospitality || !caps.tenders) return notFound();
-          const routed = await tendersMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          // Registry operators and approvers by name and work mobile for the module switch rows (read-only roster lookup).
+          const people = await access.roleHolders(session, active.institution, ['registry-operator', 'registry-approver'], active.jurisdiction).catch(() => ({}));
+          const routed = await tendersMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, people);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }

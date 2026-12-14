@@ -962,6 +962,30 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       }
       return out;
     },
+    // The temple's own staff by name and work mobile, and who holds each of the given permissions there (an approval permission only with a
+    // current authority instrument), for the guided tender and works screens (src/tender-path.ts). Read-only: the same people the roster and
+    // review contacts already show. A temple viewer sees only its own temple; contract staff and outside teams are never listed, and a contract
+    // viewer gets nothing. Holders say which role seat gives them the permission; case and work-order bindings are not checked here (the service's
+    // own panel and sanctioner lists do that).
+    async staffDirectory(raw: string, institution: string, permissions: string[]): Promise<{ people: Record<string, { name: string; phone?: string; you?: boolean }>;
+      holders: Record<string, { personId: string; role: string }[]> }> {
+      const { account, assignment: a } = await context(raw);
+      const out = { people: {} as Record<string, { name: string; phone?: string; you?: boolean }>, holders: {} as Record<string, { personId: string; role: string }[]> };
+      if (!a || !store.staffAt || a.contract || assignmentWorkspace(a.role) !== 'temple' || a.institution !== institution) return out;
+      const now = clock();
+      const staff = (await store.staffAt(institution).catch(() => [])).filter(p => p.enabled && !p.developmentTester);
+      for (const p of staff) {
+        const seats = openAssignments(p, now).filter(x => x.institution === institution && !x.contract);
+        if (!seats.length) continue;
+        out.people[p.personId] = { name: p.displayName ?? p.staffLogin ?? p.personId, ...(p.contact?.mobile ? { phone: p.contact.mobile } : {}), ...(p.personId === account.personId ? { you: true } : {}) };
+        for (const permission of new Set(permissions)) {
+          const seat = seats.find(x => grantedPermissions(x).includes(permission) &&
+            (!isAuthorityPermission(permission) || x.authority?.some(g => g.permission === permission && g.reference && g.validFrom <= now && now < g.validUntil)));
+          if (seat) (out.holders[permission] ??= []).push({ personId: p.personId, role: seat.role });
+        }
+      }
+      return out;
+    },
     // A role label can have a name only within the current local scope.
     // Multiple holders, restricted grants and outside teams stay role-only.
     async roleNames(raw: string, id: string, roles: string[]) {
