@@ -1192,19 +1192,6 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
   .app .form-footer [data-edit-status]{flex-basis:100%;order:-1}
   .app :is(.modal-actions,.page-actions,.form-footer) :is(button,a.btn){white-space:normal;overflow-wrap:anywhere;max-width:100%}
 }
-/* ---- Role view (optional, per role; src/role-view.ts). Classic view is unchanged. ---- */
-.view-toggle{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:999px;background:var(--stone);padding:2px;margin-left:8px}
-.view-toggle form{margin:0;display:contents}
-.view-toggle .view-option{min-height:30px!important;padding:2px 12px!important;border:0!important;border-radius:999px!important;background:transparent!important;color:var(--ink-2)!important;font-size:var(--t-xs)!important;font-weight:400!important;white-space:nowrap;box-shadow:none!important}
-.view-toggle .view-option[aria-pressed=true]{background:var(--panel)!important;color:var(--ink)!important;font-weight:700!important;box-shadow:var(--shadow-1)!important}
-.view-toggle .view-option:hover{color:var(--ink)!important}
-/* Keep both workspace choices within reach. On the narrowest phones show the destination only. */
-@media(max-width:1099px){
-  .topbar:has(.view-toggle) .topbar-workspace{display:none}
-  .topbar:has(.view-toggle) .topbar-context{flex-shrink:1}
-  .app .topbar .view-toggle .view-option[aria-pressed]{min-height:40px!important;padding-inline:8px!important}
-}
-@media(max-width:389px){.view-toggle .view-option[aria-pressed=true]{display:none}}
 .role-home{max-width:1040px}
 .role-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,340px);gap:var(--s5);align-items:center;margin-bottom:var(--s4)}
 .role-hero .role-hero-art{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--radius);mix-blend-mode:multiply}
@@ -1216,11 +1203,6 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
 .role-strip dt{font-size:var(--t-xs);color:var(--ink-2)}
 .role-strip dd{margin:2px 0 0;font-weight:700}
 .role-strip [data-count=waiting]{color:var(--gold-ink)}
-.role-switch{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 var(--s5);font-size:var(--t-sm)}
-.role-switch ul{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
-.role-switch form{margin:0}
-.role-chip{display:inline-block;min-height:32px!important;padding:4px 12px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:var(--panel)!important;color:var(--ink)!important;font-size:var(--t-sm)!important;font-weight:400!important}
-.role-chip[aria-current]{background:var(--gold-soft)!important;border-color:var(--gold)!important;font-weight:700!important}
 .thread-group{margin:0 0 var(--s6)}
 .thread-group>h2{font-size:var(--t-h2);margin:0 0 var(--s3);display:flex;gap:8px;align-items:baseline}
 .thread-count{font-size:var(--t-sm);color:var(--ink-2);font-weight:400}
@@ -1276,9 +1258,6 @@ form[data-drawer-form] [data-edit-status]::before{content:"";width:6px;height:6p
 .thread-group[data-group=quiet] .thread{margin:0}
 .thread-group .empty{max-width:none}
 /* The home page top bar carries the view switch as one more column. */
-@media(min-width:1300px){.app .topbar:has(.crumbs):has(.view-toggle){grid-template-columns:auto auto auto minmax(0,1fr) min(22.6vw,360px) minmax(0,1fr) auto auto}}
-.app .topbar .view-toggle{margin-left:0;border-radius:6px;border-color:var(--line-strong)}
-.app .topbar .view-toggle .view-option{border-radius:4px!important;min-height:28px!important;font-size:12px!important}
 /* Module readiness milestones (src/module-milestones.ts): the page a module shows until it is open, and the one line once it is. */
 .milestones{display:flex;flex-direction:column;gap:var(--s3);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s5);box-shadow:var(--shadow-1)}
 .milestones-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s4);flex-wrap:wrap}
@@ -2073,3 +2052,236 @@ body.app .drawer-body>:is(h3,h4){margin-top:24px}
   .app .topbar .topbar-account:has(.approval-bell){display:flex}
   .app .topbar .topbar-account>a{display:none}
 }
+
+/* Cashier start page. Keep the full workspace reachable from the header. */
+body.app:has(.cashier-home){--surface:#fff;background:white}
+.app:has(.cashier-home) .frame{display:block}
+.app:has(.cashier-home) :is(.sidebar,.menu-button,.topbar-workspace,.search-trigger,.crumbs,.topbar-context,.footer){display:none}
+.app:has(.cashier-home) .topbar{padding-inline:5%;gap:22px;background:white}
+.app:has(.cashier-home) .topbar-account{margin-left:auto}
+.app .cw-services{font-size:14px;color:var(--ink-2)}
+.app .cashier-home{padding:clamp(14px,4vh,44px) 4%}
+.cw-desk{max-width:880px;margin:auto;text-align:center;color:#20211f;font-size:16px;line-height:1.5}
+.cw-desk>img{display:block;width:100%;aspect-ratio:952/237;object-fit:cover;mask-image:linear-gradient(transparent,#000 14%,#000 80%,transparent)}
+.cw-state{display:inline-flex;align-items:center;gap:10px;margin-top:18px;font-weight:550;font-size:15px}
+.cw-state::before{content:"";flex:none;width:8px;height:8px;background:#ae701c;border-radius:50%;box-shadow:0 0 0 4px #fff3dc}
+.cw-state[data-ready=true]::before{background:#26845e;box-shadow:0 0 0 4px #e5f4ec}
+.app .cw-desk h1{font:normal clamp(32px,4vw,50px)/1.1 Georgia,serif;letter-spacing:-.035em;margin:16px 0 10px;text-wrap:balance}
+.app .cw-desk p{font-size:16px;color:#595c54;max-width:480px;margin:0 auto 22px;text-wrap:balance}
+.app .cw-desk :is(.cw-action,.cw-help>summary,button){display:inline-flex;align-items:center;justify-content:center;gap:20px;width:fit-content;min-width:min(260px,100%);max-width:100%;line-height:1.35;font-size:17px;font-weight:600;color:white;background:#20211f;border:none;border-radius:10px;padding:15px 24px;text-decoration:none;cursor:pointer}
+.app .cw-desk :is(.cw-action,.cw-help>summary,button):hover{background:#393b37}
+.cw-desk .cw-action span{font-size:21px;line-height:1}
+.cw-desk details,.cw-desk summary{padding:0;margin:0;background:transparent;border:0;list-style:none;cursor:pointer}
+.cw-desk summary::-webkit-details-marker{display:none}
+.cw-desk .cw-help[open] summary{margin-bottom:20px}
+.cw-desk blockquote{margin:12px auto 20px;padding:16px;border-radius:10px;background:#f5f5f2;max-width:540px;user-select:all}
+.cw-desk .cw-check{display:block;width:fit-content;margin:16px auto;font-size:15px}
+.cw-desk nav{display:flex;border-top:1px solid #e6e6e2;margin-top:40px;padding:22px 0;justify-content:center;align-items:flex-start}
+.cw-desk nav>*{flex:1}
+.app .cw-desk nav>a,.app .cw-desk nav summary{display:flex;align-items:center;justify-content:center;gap:12px;color:#20211f;font-size:15px;font-weight:550;padding:12px 6px;text-decoration:none}
+.cw-desk nav>*+*{border-left:1px solid #e6e6e2}
+.cw-desk nav a:hover,.cw-desk nav summary:hover{text-decoration:underline}
+.cw-desk nav:has(details[open]){flex-wrap:wrap}
+.cw-desk nav details[open]{flex-basis:100%;margin-bottom:20px}
+.cw-desk nav ul{list-style:none;padding:0}
+.cw-desk nav li{padding:10px;border-bottom:1px solid #eee}
+.cw-desk .inline-form{display:flex;flex-direction:column;align-items:center;gap:12px;margin:auto}
+.cw-desk .denominations{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:100%;min-width:0}
+.cw-desk .denominations input{width:7em;max-width:100%}
+@media(max-width:650px){
+  .app:has(.cashier-home) .topbar{gap:12px;padding-inline:12px}
+  .app:has(.cashier-home) .topbar .topbar-account>a:last-child{display:inline-flex}
+  .cw-desk nav{flex-direction:column;align-items:stretch;margin-top:22px}
+  .cw-desk nav>*+*{border:0}
+  .cw-desk .denominations{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Cashier sales use the same live checkout in both layouts. */
+.sale-layout{display:flex;align-items:center;gap:18px;margin:0 0 14px}
+.sale-layout>a{font-size:15px;font-weight:550;color:var(--ink)}
+.sale-layout>span{display:none}
+.app .sale-layout [data-toggle-sales]{margin-left:auto;min-height:38px;background:#fff;color:#242521;border:1px solid #d8dad4;border-radius:9px;padding:8px 15px;font-size:14px;box-shadow:none}
+.app .sale-layout [data-toggle-sales]:hover{background:#f5f5f2}
+body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]){--surface:#fff;background:#fff}
+body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]) .frame{display:block}
+body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]) :is(.sidebar,.footer,.topbar .menu-button,.topbar .search-trigger,.topbar .topbar-workspace,.topbar .crumbs,.topbar .topbar-context),
+body.app:has(.cashier-home) .topbar .search-trigger{display:none!important}
+body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]) .topbar{padding-inline:3vw;background:white}
+body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]) .topbar-account{margin-left:auto}
+body.app main#main:has([data-sales-desk][data-focused]){width:100%;max-width:none;margin:0;padding:clamp(12px,2vh,22px) 3vw 24px}
+main#main:has([data-sales-desk][data-focused])>:not(.page-body,[role=alert],.notice),
+main#main .page-body:has([data-sales-desk][data-focused])>:is(.page-help,.task-intro,.work-help,.approval-help,.journey){display:none!important}
+main#main .page-body:has([data-sales-desk][data-focused]){max-width:none;margin:0;padding:0;border:0;background:white;box-shadow:none}
+[data-sales-desk][data-focused]{width:100%;margin:auto;display:grid;min-width:0;grid-template-columns:minmax(0,1fr)}
+[data-focused] .sale-layout{display:grid;grid-template-columns:1fr auto 1fr;margin:0 0 12px}
+[data-focused] .sale-layout>a{justify-self:start;text-decoration:none}
+[data-focused] .sale-layout>span{display:block;font:normal clamp(26px,2.4vw,38px)/1.15 Georgia,serif;letter-spacing:-.035em}
+[data-focused] .sales-tools{order:2;justify-content:center;gap:12px 32px;margin:14px 0 0;font-size:14px}
+[data-focused] .sales-tools details[open]{order:2}
+[data-focused] .sales-tools summary{padding:6px 0}
+.app [data-focused] .qp{border-radius:16px;border-color:#dedfd9}
+.app [data-focused] .qp-header{padding:10px 22px;background:#fff;position:static}
+.app [data-focused] .qp-header span[data-attention]{color:#774800;background:#fff1d7}
+[data-focused] .qp-body{height:max(500px,calc(100dvh - var(--header) - 210px));grid-template-columns:minmax(0,1fr) clamp(340px,30%,510px)}
+[data-focused] .qp-grid{grid-template-columns:repeat(auto-fill,minmax(min(225px,100%),1fr))}
+[data-focused] .qp-art{filter:grayscale(1);height:clamp(94px,15vh,165px)}
+.app [data-focused] .qp .qp-card[aria-pressed=true] .qp-art{filter:none}
+.app [data-focused] .qp-right{background:#f9f9f7;gap:14px}
+.app [data-focused] .qp-right h3{font:normal 26px Georgia,serif;letter-spacing:-.025em}
+.app [data-focused] .qp .qp-checkout button[type=submit],.app [data-focused] .qp button.qp-primary{background:#20211f;color:#fff;border-radius:10px}
+.app [data-focused] .qp .qp-checkout button[type=submit]:hover{background:#393b37}
+@container(max-width:860px){
+  [data-focused] .qp-body{height:auto;display:flex;flex-direction:column}
+  [data-focused] .qp-left,[data-focused] .qp-right{flex:none;overflow:visible;padding:14px;border-left:0}
+  [data-focused] .qp-grid{max-height:34dvh;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  [data-focused] .qp-art{height:82px}
+  [data-focused] .qp-left[inert]{display:none}
+  [data-focused] .qp-row input[type=search]{min-width:100%}
+}
+@media(max-width:620px){
+  [data-focused] .sale-layout{gap:8px;grid-template-columns:1fr 1fr}
+  [data-focused] .sale-layout>span{grid-row:2;grid-column:1/-1;text-align:center}
+  [data-focused] .sales-tools{justify-content:start;gap:4px 15px}
+  body.app:has(:is([data-sales-desk],[data-task-layout])[data-focused]) .topbar .topbar-account>a:last-child{display:inline-flex}
+}
+
+/* Keep the existing forms, record links and approval controls mounted in both views. */
+.app .task-layout:not([hidden]){display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.app .task-layout button{padding:8px 14px;min-height:38px;border:1px solid var(--line);border-radius:9px;background:white;color:var(--ink);font-size:14px;box-shadow:none}
+.app .task-layout button:hover,.app .task-layout button[aria-expanded=true]{background:#eef5f2}
+.app .task-layout [data-toggle-task]{margin-left:auto}
+.app .task-layout:not([data-focused])>:not([data-toggle-task]),
+.task-layout:not([data-focused])+#task-menu>:is(.module-tasks,.task-destinations),
+.task-layout[data-focused]:has([aria-expanded=false])+#task-menu,
+body.app #main .task-layout[data-focused]:has([aria-expanded=false])~.page-body>.page-help:not(:has(details[open])){display:none}
+#main .station-tickets small:empty{display:none}
+#main .task-layout[data-focused]~.page-body .station-tickets nav a:hover{background:#f5f8f6}
+.app .task-layout[data-focused]{display:grid;grid-template-columns:1fr auto 1fr}
+.task-layout [data-task-menu]{justify-self:start}
+.task-layout span{font-size:14px;color:var(--ink-2);text-align:center}
+.task-layout[data-focused]+#task-menu{padding:12px 16px;margin-bottom:14px;background:#f6f8f6;border-radius:12px}
+.task-layout[data-focused]+#task-menu :is(.ticket-tasks,.module-tasks){display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.task-layout[data-focused]+#task-menu :is(.ticket-tasks,.module-tasks) strong{display:none}
+.task-layout[data-focused]+#task-menu :is(.ticket-tasks,.module-tasks) a{padding:14px;font-size:15px;border:1px solid var(--line)}
+body.app main#main:has(>[data-task-layout][data-focused]){width:100%;max-width:none;margin:0;padding:clamp(12px,2vh,22px) 3vw 32px}
+body.app #main [data-task-layout][data-focused]~.page-head{padding:0;margin:0 0 16px;background:white;min-height:0;border:none;text-align:center;display:block}
+#main [data-task-layout][data-focused]~.page-head :is(.page-art,.subtitle:empty),
+#main [data-task-layout][data-focused]~.page-body :is(.classic-ticket-tip,[data-till-exceptions][data-clear]){display:none}
+#main [data-task-layout][data-focused]~.page-head .page-title{display:block}
+#main [data-task-layout][data-focused]~.page-head h1{font:normal clamp(27px,2.5vw,38px)/1.2 Georgia,serif;letter-spacing:-.035em}
+#main [data-task-layout][data-focused]~.page-head .crumb{text-align:left}
+#main [data-task-layout][data-focused]~.page-body{max-width:none;padding:0;border:0;background:white;box-shadow:none}
+#main [data-task-layout][data-focused]~.page-body>.task-intro{font-size:16px;line-height:1.5;max-width:72ch;margin:0 auto 20px;text-align:center;color:var(--ink)}
+#main [data-task-layout][data-focused]~.page-body>.page-help{justify-content:center}
+#main [data-task-layout][data-focused]~.page-body .station-tickets{max-width:1120px;margin:auto}
+#main [data-task-layout][data-focused]~.page-body .station-tickets nav a{text-decoration:none;gap:8px}
+#main [data-task-layout][data-focused]~.page-body .station-tickets nav a[aria-current]{background:#eef6f2}
+@media(max-width:700px){
+  .app .task-layout[data-focused]{grid-template-columns:1fr 1fr}
+  .task-layout span{grid-column:1/-1;grid-row:2}
+}
+#main [data-task-layout][data-focused]~.page-head .page-title>div:first-child{max-width:none;text-align:center}
+#main [data-task-layout][data-focused]:has([aria-expanded=false])~.page-body:has(>.task-intro)>section.journey[data-journey]:not(:has(form,[role=alert],details[open])){display:none}
+[data-sales-desk] .qp-attention{color:#6b4100;background:#fff4db;padding:10px 12px;border-radius:8px;line-height:1.4}
+
+/* The assignment's workspace switcher remains available in Classic view. */
+body.app:has([data-task-layout][data-focused]) .topbar{display:flex;gap:12px}
+#main .module-tasks{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:8px}
+#main .module-tasks a,#main .task-destinations a{color:var(--ink);text-decoration:none;border-radius:8px;overflow-wrap:anywhere}
+#main .module-tasks a:hover,#main .task-destinations a:hover{background:white;text-decoration:underline}
+#main .module-tasks a[aria-current]{background:#193932;color:white}
+#main .task-destinations{display:flex;flex-wrap:wrap;gap:4px 16px}
+#main .task-destinations a{padding:10px 12px;font-size:14px;font-weight:550}
+#main .module-disclosure{display:none}
+#main [data-task-layout][data-focused]~.overview>.module-disclosure{display:block;margin:20px auto;padding:10px 18px;border:1px solid var(--line);background:white;color:var(--ink);border-radius:10px;box-shadow:none}
+#main [data-task-layout][data-focused]~.overview>.module-disclosure[aria-expanded=false]+.section:not(:target,:has(:target,:focus-within)){display:none}
+#main [data-task-layout][data-focused]~:is(.overview,.role-home,.desk-directory){max-width:1280px;margin-inline:auto}
+#main [data-task-layout][data-focused]~.overview .hero{border-radius:16px;margin:12px 0 22px}
+#main [data-task-layout][data-focused]~.overview .home-action p{max-width:54ch}
+#main [data-task-layout][data-focused]~.overview .overview-actions{background:white;box-shadow:none;justify-content:center}
+#main [data-task-layout][data-focused]~.role-home>.role-note{display:none}
+#main .task-layout span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:700px){
+  .app .task-layout[data-focused]{grid-template-columns:auto minmax(0,1fr);gap:8px}
+  .app .task-layout button{padding-inline:10px;font-size:13px}
+  .app .task-layout span{font-size:13px}
+  #main .task-destinations{gap:4px}
+}
+@media print{#main .task-layout,#main #task-menu,#main .module-disclosure{display:none!important}}
+
+/* Focused shortcuts and the active assignment share the workspace sketch collection. */
+#main .task-layout[data-focused]+#task-menu .task-destinations{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:10px;margin-top:10px}
+#main .task-destinations a{display:grid;gap:8px;padding:0 0 10px;text-align:center;background:white;border:1px solid var(--line);overflow:hidden}
+#main .task-destinations img{width:100%;height:clamp(68px,9vw,112px);object-fit:cover}
+#main .task-destinations a:is(:hover,:focus-visible){border-color:currentColor}
+.app .topbar .assignment-trigger,#assignment-card>button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;box-shadow:none;cursor:pointer}
+.app .topbar .assignment-trigger:is(:hover,:has(+ :popover-open)){background:var(--stone)}
+#assignment-card{position:fixed;inset:calc(var(--header) + 6px) 12px auto auto;margin:0;width:min(346px,calc(100vw - 24px));max-height:calc(100dvh - var(--header) - 26px);overflow:auto;overscroll-behavior:contain;white-space:normal;overflow-wrap:anywhere;background:white;color:#18211e;border:1px solid var(--line);border-radius:15px;padding:0;box-shadow:0 12px 40px #17272222;text-align:left}
+#assignment-card>img{display:block;width:100%;height:112px;object-fit:cover}
+#assignment-card>button{position:absolute;right:8px;top:8px;width:36px;background:white;border-radius:50%;font-size:21px}
+#assignment-card>small,#assignment-card>strong{display:block;margin:14px 18px 0;color:#58645f;font-size:13px}
+#assignment-card>strong{margin-top:3px;color:inherit;font-size:19px}
+#assignment-card dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:14px 18px;font-size:14px}
+#assignment-card dt{color:#58645f}
+#assignment-card dd{margin:0;font-weight:550}
+#assignment-card a{display:block;border-top:1px solid var(--line);padding:14px 18px;font-size:14px;color:inherit}
+@media(max-width:850px){.assignment-trigger span{display:none}}
+@media print{#assignment-card{display:none!important}}
+
+/* A separate single-action desk. Original boards stay mounted for Classic and deep links. */
+#main .role-desk,#main .section-desk,#main .change-work{display:none}
+#main [data-task-layout][data-focused]~.role-desk{display:block;padding-top:2vh}
+#main [data-task-layout][data-focused]~.role-desk+:is(.overview,.role-home):not(:has(:target)){display:none}
+#main [data-task-layout][data-focused]~.role-desk+:is(.overview,.role-home) :is(.hero,.role-hero,.desk-intro){display:none}
+#main .role-desk .duty-holder{justify-content:center;margin:0 auto 16px}
+#main .role-desk nav{flex-wrap:wrap}
+#main .role-desk nav>*{flex:1 1 145px}
+#main .role-desk nav details[open]{flex-basis:100%}
+#main [data-task-layout][data-focused]~.section-desk[data-choosing]{display:block}
+#main [data-task-layout][data-focused]~.section-desk[data-choosing]~:is(.page-head,.page-actions,.page-body){display:none}
+#main [data-task-layout][data-focused]~.section-desk:not([data-choosing])+.change-work{display:inline-flex;background:white;color:inherit;border:1px solid var(--line);border-radius:9px;padding:10px 14px}
+#main [data-task-layout][data-focused]~.section-desk~.page-body .board-tabs{display:none}
+#main .section-desk .other-choice{background:white;color:inherit;font-size:15px;min-width:0;padding:12px}
+#main .section-desk .other-choice:hover{text-decoration:underline}
+#main .section-desk nav{flex-wrap:wrap}
+@media(max-width:650px){#main .role-desk nav>*{flex:auto}}
+#main .supervisor-home{display:none}
+#main [data-ticket-supervisor][data-focused]~.supervisor-home{display:inline-flex;font-size:15px;margin:6px auto 14px;color:inherit}
+#main .role-desk nav li p{font-size:14px;margin:4px auto}
+#main [data-ticket-supervisor][data-focused]~.page-body :is([data-register="printer"] [data-form="counter-register"],[data-register="counter"] [data-form="printer-register"]){display:none}
+#main [data-ticket-supervisor][data-focused]~.page-body:has([data-hold-lookup]) .note:has(a[href="/temple/counter/tickets"]){display:none}
+#main [data-ticket-supervisor][data-focused]~.page-body :is([data-hold-lookup],[data-form=till-issue],[data-form=counter-register],[data-form=printer-register]){display:grid;max-width:540px;gap:16px;margin:20px auto;padding:20px;background:#f6f8f6;border-radius:14px}
+#main [data-ticket-supervisor][data-focused]~.page-body :is([data-hold-lookup],[data-form=till-issue],[data-form=counter-register],[data-form=printer-register]) :is(input:not([type=hidden]),select,button[type=submit]){width:100%;min-height:44px;max-width:100%}
+#main [data-ticket-supervisor][data-focused]~.page-body:has([data-form=till-issue]):not(:has([data-till]))>:is(h2,.empty-actions,p.empty){display:none}
+#main [data-ticket-supervisor][data-focused]~.page-body:has([data-form=till-issue]):not(:has([data-till]))>.filters{display:flex;justify-content:center}
+#main .station-picker{display:none}
+#main [data-ticket-supervisor][data-focused]~.page-body .station-picker{display:grid;max-width:440px;margin:10px auto 18px;gap:6px;font-size:14px}
+#main [data-ticket-supervisor][data-focused]~.page-body .station-picker select{min-height:44px;width:100%}
+#main [data-ticket-supervisor][data-focused]~.page-body .device-counters{display:block;max-width:700px;margin:auto}
+#main [data-ticket-supervisor][data-focused]~.page-body [data-other-station]:not(:target):not(:has([role=alert]:not(:empty))){display:none}
+#main [data-ticket-supervisor][data-focused]~.page-body:has([data-form=till-issue]) .empty-actions button.btn-secondary{display:none}
+#main [data-ticket-supervisor][data-focused]~.page-body:has([data-hold-lookup])>.note{display:none}
+#main [data-ticket-supervisor][data-focused]~.page-body:has(.supervisor-instruction)>.task-intro{display:none}
+#main .supervisor-instruction{display:none}
+#main [data-ticket-supervisor][data-focused]~.page-body .supervisor-instruction{display:block;max-width:500px;margin:12px auto;text-align:center;font-size:16px}
+#main [data-ticket-supervisor][data-focused]~.page-body table[data-tills]{display:block;min-width:0;width:100%;white-space:normal}
+#main [data-ticket-supervisor][data-focused]~.page-body [data-tills] thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#main [data-ticket-supervisor][data-focused]~.page-body [data-tills] tbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+#main [data-ticket-supervisor][data-focused]~.page-body [data-tills] tbody tr{display:block;border:1px solid var(--line);border-radius:14px;padding:14px}
+#main [data-ticket-supervisor][data-focused]~.page-body [data-tills] td[data-till-label]{display:block;text-align:left;overflow-wrap:anywhere;white-space:normal;padding:10px;border:0}
+#main [data-ticket-supervisor][data-focused]~.page-body [data-tills] td[data-till-label]:empty{display:none}
+#main [data-ticket-supervisor][data-focused]~.page-body [data-tills] td[data-till-label]::before{content:attr(data-till-label);display:block;font-size:12px;font-weight:500;color:var(--ink-2)}
+#main .offering-details{display:none}
+#main [data-ticket-supervisor][data-focused]~.page-body .offering-details{display:block;background:white;color:inherit;margin:18px auto;padding:10px;border:1px solid var(--line);border-radius:9px}
+#main [data-ticket-supervisor][data-focused]~.page-body:has(.offering-details):not([data-offering-expanded]):not(:has(:target,[role=alert]:not(:empty))) :is(.offering-progress>strong,.offering-progress>ol,.offering-progress>small,.rate-policies,.tariff-toolbar,.task-intro){display:none}
+#main [data-ticket-supervisor][data-focused]~.page-body:has(.offering-details):not([data-offering-expanded]) .rate-review{grid-template-columns:minmax(0,1fr);max-width:650px;margin:auto}
+#main [data-ticket-supervisor][data-focused]~.page-body:has(.offering-details):not([data-offering-expanded]) .offering-progress{max-width:650px;margin:10px auto;border:none;padding:0}
+#main [data-ticket-supervisor][data-focused]~.page-body:has(.offering-details):not([data-offering-expanded]) .rate-review:has(.rate-decision) .rate-followup:not(:has([data-edited],[role=alert]:not(:empty))){display:none}
+#main [data-ticket-supervisor][data-focused]~.page-body:has(.offering-details):not([data-offering-expanded]):not(:has(.rate-summary)) .rate-followup>p{display:none}
+#assignment-card .assignment-options{border-top:1px solid var(--line);padding:12px 10px}
+#assignment-card .assignment-options p{margin:0 8px 8px;color:#58645f;font-size:13px}
+#assignment-card .assignment-options input{width:100%;min-height:36px;margin-bottom:8px}
+#assignment-card .assignment-options button:not([hidden]){display:grid;width:100%;gap:4px;padding:12px 24px 12px 8px;text-align:left;white-space:normal;position:relative;font:inherit;font-size:14px;color:inherit;background:white;border:0;border-radius:8px;box-shadow:none;cursor:pointer}
+#assignment-card .assignment-options button:is(:hover,:focus-visible){background:#f3f6f4}
+#assignment-card .assignment-option small{font-size:12px;color:#58645f;line-height:1.45}
+#assignment-card .assignment-option::after{position:absolute;right:8px;top:calc(50% - 10px);content:'→'}

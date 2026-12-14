@@ -57,7 +57,7 @@ export function ministryCatalogueDrawer(options: {
       catalogueForm('offerings/review', hidden('item', item.id) + hidden('submission', submission) + hidden('decision', decision) + reasonField, label, decision);
     return drawer({ id: 'catalogue-title', title: item.name, subtitle: `${temple.name} · ${identifier(temple)}`, close, back: ministryCatalogueUrl, backLabel: 'Catalogue',
       body: `<dl><dt>Temple</dt><dd>${escapeHtml(temple.name)} (${escapeHtml(identifier(temple))})</dd><dt>Jurisdiction</dt><dd>${escapeHtml(temple.jurisdiction)}</dd>` +
-        `<dt>Service type</dt><dd>${escapeHtml(item.kind)}</dd></dl>` + reviewHistory(item) +
+        `<dt>Service type</dt><dd>${escapeHtml(item.kind)}</dd><dt>Receipt photo</dt><dd>${item.imageAttachmentRequired ? 'Required before printing' : 'Not required'}</dd></dl>` + reviewHistory(item) +
         '<p class="note">This decision applies to this temple only. Its local prices are approved separately by the temple.</p>' +
         (reviewOf(item).status === 'submitted' ? decide('approve', 'Approve offering') + decide('reject', 'Reject offering') : '') });
   }

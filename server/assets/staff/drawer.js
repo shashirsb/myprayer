@@ -1953,6 +1953,10 @@ document.addEventListener('submit', async event => {
       const scope = new URLSearchParams(location.search);
       const stayAtTemple = location.pathname === '/ministry' && scope.has('manage') &&
         ['registry', 'modules', 'funds', 'hospitality', 'grievances'].includes(scope.get('task'));
+      if (form.closest('.cashier-home') && ['till-accept','till-close'].includes(form.dataset.form)) {
+        location.assign('/temple/counter/work');
+        return;
+      }
       const target = new URL(stayAtTemple ? location.href : result.drawerUrl ?? location.href, location.href);
       if (form.dataset.form === 'roster-propose' && result.requestId && target.pathname === '/temple/staff') {
         target.hash = 'roster-requests';
@@ -2152,3 +2156,34 @@ document.addEventListener('myp:record-open',syncDonationForms);
 document.addEventListener('myp:main-updated',syncDonationForms);
 window.addEventListener('pageshow',syncDonationForms);
 syncDonationForms();
+
+// Sharing a counter request is explicit. Never claim delivery on clipboard copy.
+document.addEventListener('click', async event => {
+  const button = event.target.closest?.('[data-share-counter]');
+  if (!button) return;
+  const panel = button.closest('.cw-help');
+  const status = panel.querySelector('[role=status]');
+  const text = panel.querySelector('blockquote').textContent;
+  if (navigator.share) {
+    try {
+      await navigator.share({ text });
+      status.textContent = 'Check again once the issue is resolved.';
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    status.textContent = 'Copied. Paste the message into your chat and send it.';
+  } catch {
+    status.textContent = 'Select the message above and share it directly.';
+  }
+});
+if (location.hash === '#find-sale') {
+  const lookup = document.querySelector('details[data-find-sale]');
+  if (lookup) {
+    lookup.open = true;
+    lookup.querySelector('input')?.focus();
+  }
+}

@@ -23,7 +23,7 @@ export function gateDrawer(station: string, scans: Scan[], institution = '') {
     `<section class="gate" data-gate data-station="${escapeHtml(station)}" data-institution="${escapeHtml(institution)}">` +
     // This browser as a gate device: enrolled with a one-time code from device support; it signs the offline batches it uploads.
     `<div data-gate-device-box><p data-gate-device-state>Checking this device…</p>` +
-    `<form data-gate-enroll hidden><label>Enrollment code <input name="code" autocomplete="off" spellcheck="false" required></label><button type="submit">Enroll this device for gate ${escapeHtml(station)}</button><p role="alert" data-form-error></p></form></div>` +
+    `<form data-gate-enroll hidden><p>Ask Device Support for a one-time code for this gate. It expires in 10 minutes. You can still check tickets online.</p><label>Enrollment code <input name="code" autocomplete="off" spellcheck="false" required></label><button type="submit">Enroll this device for gate ${escapeHtml(station)}</button><p role="alert" data-form-error></p></form></div>` +
     `<form data-gate-scan><label>Scan or enter the ticket QR <input name="qr" autocomplete="off" spellcheck="false" required></label><button type="submit">Check ticket</button></form>` +
     `<label class="gate-offline"><input type="checkbox" data-gate-offline> Connection lost (offline): record scans as pending; admit nobody until confirmed</label>` +
     `<div class="gate-result" data-gate-result aria-live="assertive" hidden></div>` +

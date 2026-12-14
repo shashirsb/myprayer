@@ -48,6 +48,10 @@ test('exception: a ticket refused only for its booked slot is requested with a r
   assert.equal((await w.scan(t1.qr)).json().reason, 'too_early', '04:02 IST, slot 06:00–07:00');
   assert.equal((await w.request(t1.qr, '')).json().error, 'reason_required');
   const requested = await w.request(t1.qr);
+  const queuePage = async (cookie:string) => (await w.h.request('/temple/gate/exceptions',cookie)).text;
+  assert.ok((await queuePage(w.approver.a)).includes('data-form="exception-approve"'));
+  assert.ok(!(await queuePage(w.otherGateApprover)).includes('data-form="exception-approve"'));
+  assert.ok(!(await queuePage(w.self)).includes('data-form="exception-approve"'));
   assert.equal(requested.status, 201, requested.text);
   const e = requested.json().exception;
   assert.deepEqual([e.status, e.windowState, e.gate, e.ticketNumber], ['pending', 'too_early', 'syn-counter-01', t1.number]);

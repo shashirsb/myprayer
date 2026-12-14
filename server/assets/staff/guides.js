@@ -1,13 +1,11 @@
 // Illustrated counter walkthrough. Examples are fictional and contain no live records.
 export const counterGuide = [
 ['ticket-6','Open the till','Supervisor + you','Get ready to take cash',[
-['Check the top right of your screen','Check the temple name and your cashier assignment. If either is wrong, open My assignment and choose the correct temple and role.'],
-['Open the Counter menu','Open Services, find Counter and select Cash tills. The page title is Counter cash tills.'],
-['Find your counter','Set Day to today and select Show. Look under Counter and cashier. Use only the row with your name and counter.'],
-['Check the Status column','Open means you can skip to Choose tickets. If the status is Closing, follow the handover instructions on the right before continuing.'],
-['Get your opening cash','Ask the Ticketing Supervisor to give you change for your shift. This is called a float. They select Issue float. Refresh Cash tills and find your issued float.'],
+['Start in My work','Check your temple and counter. If either is wrong, open My assignment. If you see Sell tickets, you can go straight to the sale.'],
+['Request opening cash','Select Request opening cash and share the message with the Ticketing Supervisor. If you copy it, paste and send it yourself.'],
+['Check again','After the supervisor issues your float, select Check again. You can also open Services › Counter › Cash tills to see the status of your own till.'],
 ['Count the notes and coins yourself','For example, two ₹100 notes and one ₹50 note add up to ₹250. Enter 250 in Float counted (₹) only if that is what you received.'],
-['Select Accept float once','Look at Status again. Do not take cash from a visitor until your own till says Open.']
+['Select Accept float once','My work shows the next step. If the count differs, review it with your supervisor. Take cash only once your till is Open.']
 ],'Why is cash paused?','Example: the previous till says Closing. The cashier has entered a count, but the supervisor has not recorded the handover yet.','Hand the cash to a Ticketing Supervisor other than yourself. They open Cash tills, find the previous shift, enter Cash received (₹) and select Receive cash. They can then issue your new float. Finance checks any difference separately.','Ticketing Supervisor','Your row says Open. You can now take cash at this counter.',[
 ['I cannot find my row','Check the day, your counter and My assignment. Ask the supervisor whether opening cash was issued to you at this counter.'],
 ['My count does not match','Count again with the supervisor. If the float is disputed, the supervisor must cancel it and issue a new one. Never change your count just to make it match.']]],
@@ -50,7 +48,7 @@ export const counterGuide = [
 ],'Scan refused?','The ticket could be for a different time, already used or replaced.','Check the printed time and whether this is the latest copy. If a review is needed, follow Gate exceptions. Do not override a refusal.','Gate supervisor','Each person admitted has a confirmed scan. The cashier does not need to open the gate screen.',[['The scanner is offline','Keep scans pending. When online, select Reconnect and confirm pending scans. Admit nobody until confirmed.'],['I cannot see Gate','This is expected for a cashier without gate access. Give the visitor their ticket and let the assigned gate staff scan it.']]],
 ['ticketing-6','Close the till','You + supervisor','Finish your shift',[
 ['Finish the last sale','Check any pending payments first. Stop taking new cash before counting.'],
-['Find your open till','Go to Counter, then select Cash tills. Check Day and select Show. Match your name and counter before continuing.'],
+['Find your open till','Select Close counter in My work. You can also open Counter › Cash tills and find your open till for today.'],
 ['Sort the notes and coins','Group each value separately. Keep the opening cash with the rest of the till money.'],
 ['Enter how many of each you have','Under Cash counted by denomination, enter 3 beside ₹100 if you have three ₹100 notes. Enter the number of notes, not 300.'],
 ['Check your counts and select Close shift','Closing means your count was submitted. You still need to hand over the money.'],
@@ -322,7 +320,7 @@ export const stories = {
 };
 
 export const examples = [
-  ['My assignment · Cashier', 'Counter → Cash tills', 'Counter 01 · Asha · Issued', 'Issued → Count opening cash', '₹100 + ₹100 + ₹50', 'Float counted (₹) · 250', 'Accept float → Open'],
+  ['My work · Counter 01', 'Request opening cash → Share or copy message', 'Check again → Count your opening cash', 'Float counted (₹) · 250', 'Accept float → Sell tickets'],
   ['Counter → Sell tickets → Continue to payment', 'Counter → Assign tickets', 'Morning Darshan · 2 visitors', 'Counter → Available tickets', '08:00–09:00 · 8 remaining', 'Quantity · 2', 'Choose tickets → Hold H-42', 'H-42 · 2 × ₹30 = ₹60'],
   ['Find a sale or reprint · H-42', 'H-42 · Active · Unpaid', '2 × ₹30 = ₹60', 'Payment · Cash', 'Counter 01 · Open', 'Continue to payment → Pending', 'Payment received · R-42'],
   ['H-42 · Paid', 'View tickets · R-42', 'Devices · Counter 1 → Printer P-01', 'Receipt photo · Attached', 'Number of tickets to print · 2', 'Printer · P-01', 'Print tickets → Print jobs', '2 tickets · 2 QR codes'],

@@ -13,17 +13,18 @@ const stateText = { too_early: 'Before its booked slot', too_late: 'After its bo
 const statusText: Record<GateException['status'], string> = { pending: 'Awaiting a separate approver', approved: 'Approved · admitted', rejected: 'Rejected',
   void: 'Void · ticket no longer eligible', expired: 'Expired (not decided within 30 minutes)' };
 
-export function exceptionsDrawer(q: { personId: string; canApprove: boolean; canRequest: boolean; exceptions: GateException[] }, quarantines: Quarantine[] | null) {
-  const item = (e: GateException) => {
+export function exceptionsDrawer(q: { personId: string; canApprove: boolean; canRequest: boolean; exceptions: (GateException & {waitingFor?:string})[] }, quarantines: Quarantine[] | null) {
+  const item = (e: typeof q.exceptions[number]) => {
     const own = e.requestedBy === q.personId;
-    const actions = e.status !== 'pending' || !q.canApprove ? '' : own ? '<p data-own-request>You requested this exception; a different authorized approver must decide it.</p>' :
+    const actions = e.status !== 'pending' ? '' : e.workflowCheck?.state === 'waiting' ? '<p>Waiting for the Workflow Verifier. Do not admit yet.</p>' :
+      !q.canApprove ? '' : e.waitingFor && !own ? '<p>'+escapeHtml(e.waitingFor)+'</p>' : own ? '<p data-own-request>You requested this exception; a different authorized approver must decide it.</p>' :
       form('/v1/admission/exceptions/decide', 'exception-approve', hidden('exception', e.id) + hidden('decision', 'approve') + '<label>Note (optional) <input type="text" name="note" maxlength="300"></label>', 'Approve and admit 1') +
       form('/v1/admission/exceptions/decide', 'exception-reject', hidden('exception', e.id) + hidden('decision', 'reject') + '<label>Reason for rejection <input type="text" name="note" minlength="5" maxlength="300" required></label>', 'Reject');
     return `<li data-exception="${escapeHtml(e.id)}" data-exception-status="${e.status}"><dl>` +
       `<dt>Ticket</dt><dd>${escapeHtml(e.ticketNumber)}${e.copy > 1 ? ' (copy ' + e.copy + ')' : ''}</dd>` +
       `<dt>Booked slot</dt><dd>${escapeHtml(ist(e.opensAt))} – ${escapeHtml(ist(e.closesAt))} · ${stateText[e.windowState]}</dd>` +
       `<dt>Gate</dt><dd>${escapeHtml(e.gate)}</dd><dt>Requested</dt><dd>${escapeHtml(e.requestedBy)} · ${escapeHtml(ist(e.requestedAt))}</dd>` +
-      `<dt>Reason</dt><dd>${escapeHtml(e.reason)}</dd><dt>Status</dt><dd>${escapeHtml(statusText[e.status])}${e.voidReason ? ' (' + escapeHtml(e.voidReason) + ')' : ''}` +
+      `${e.status === 'pending' ? '<dt>Decide before</dt><dd>'+escapeHtml(ist(e.expiresAt))+'</dd>' : ''}<dt>Reason</dt><dd>${escapeHtml(e.reason)}</dd><dt>Status</dt><dd>${escapeHtml(statusText[e.status])}${e.voidReason ? ' (' + escapeHtml(e.voidReason) + ')' : ''}` +
       `${e.decidedBy ? ' · by ' + escapeHtml(e.decidedBy) : ''}${e.note ? ' · ' + escapeHtml(e.note) : ''}</dd></dl>${actions}</li>`;
   };
   const pending = q.exceptions.filter(e => e.status === 'pending'), done = q.exceptions.filter(e => e.status !== 'pending');
@@ -36,7 +37,7 @@ export function exceptionsDrawer(q: { personId: string; canApprove: boolean; can
         : form('/v1/gate-devices/quarantine/resolve', 'quarantine-resolve', hidden('quarantine', r.id) + '<label>Resolution <input type="text" name="reason" minlength="5" maxlength="300" required></label>', 'Resolve (no admission)')) + '</li>').join('')}</ul>`
       : '<p data-no-quarantine>Nothing quarantined.</p>') + '</section>';
   const body = `<div data-exceptions data-can-approve="${q.canApprove}"><h3>Pending (${pending.length})</h3>${pending.length ? `<ul>${pending.map(item).join('')}</ul>` : '<p data-no-pending>No pending exceptions.</p>'}` +
-    (q.canRequest ? '<p>To request one, scan the ticket at the gate; a ticket refused only for its booked slot offers "Request supervised exception".</p>' : '') +
+    (q.canRequest ? '<p>To request one, <a href="/temple/gate">scan the ticket at the gate</a>; a ticket refused only for its booked slot offers "Request supervised exception".</p>' : '') +
     `<h3>Decided</h3>${done.length ? `<ul>${done.map(item).join('')}</ul>` : '<p>None yet.</p>'}${quarantine}</div>`;
   return drawer({ id: 'exceptions-title', title: 'Gate exceptions', subtitle: 'Outside the booked slot only; a separate authorized approver decides', close: '/temple', body });
 }

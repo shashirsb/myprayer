@@ -99,10 +99,7 @@ test('a module that is not open shows only its milestones until two Ministry off
 
 test('role view: a module that is not open shows its milestones as the thread, with the role\'s own step waiting on it', async () => {
   const w = await hospitalityWorld({ activate: { accommodation: [] } });
-  const on = await w.h.request('/v1/role-view', w.officer.a, { view: 'role' });
-  assert.ok(on.status < 400, on.text);
-  const cookie = `${w.officer.a}; __Host-myp_view=executive-officer`;
-  const home = await w.h.request('/temple', cookie);
+  const home = await w.h.request('/temple?desk=tasks', w.officer.a);
   assert.equal(home.status, 200, home.text);
   const thread = home.text.split('data-thread="accommodation"')[1]?.split('</article>')[0] ?? '';
   assert.match(thread, /Not open yet · \d+ of \d+ milestones met/);

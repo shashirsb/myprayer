@@ -35,6 +35,12 @@ function world(accounts: Account[]) {
     async holders(permission) { return [...byId.values()].filter(a => a.enabled && a.assignments.some(x => x.permissions.includes(permission))); },
     async requestsAt(institution) { return [...requests.values()].filter(r => r.institution === institution); },
     async staffAt(institution) { return [...byId.values()].filter(a => a.assignments.some(x => x.institution === institution)); },
+    async setEnrollment(id, reference) {
+      const account = byId.get(id);
+      if (!account || account.enrollment) return false;
+      account.enrollment = reference;
+      return true;
+    },
     async createAccount(account) { if (byId.has(account.id) || [...byId.values()].some(a => a.personId === account.personId)) return false; byId.set(account.id, account); return true; },
     async recruitsAt(institution) { return [...byId.values()].filter(a => a.homeInstitution === institution); },
     async firstHires(jurisdiction) { return [...requests.values()].filter(r => r.ministryReview && r.eoApprovedBy && r.jurisdiction === jurisdiction); },
@@ -202,4 +208,21 @@ test('a staff account can wait without a counter until a separate cashier reques
   await w.access.roster.approve(await w.signIn('eo', 'eo'), request.requestId);
   assert.deepEqual(staff.assignments.map(a => [a.role, a.station]), [['cashier', 'counter-3']]);
   await w.signIn(accountId, staff.assignments[0].id);
+});
+
+test('photo enrollment is one-time and temple scoped and cannot give access',async()=>{
+  const operator = person('photo',asg('photo@new','photo-enrollment-operator','temple-new',['photo.enroll']));
+  const other = person('another',asg('photo@other','photo-enrollment-operator','temple-other',['photo.enroll']));
+  const w=world([maker(),operator,other]);
+  const admin=await w.signIn('admin','admin@new');
+  const {accountId}=await w.access.addStaffMember(admin,{name:'Test Cashier',login:'test.cashier'},w.setPassword);
+  const photo=await w.signIn('photo','photo@new');
+  const foreign=await w.signIn('another','photo@other');
+  await assert.rejects(w.access.recordEnrollment(foreign,accountId,'test-ref'),{status:403});
+  await assert.rejects(w.access.recordEnrollment(photo,accountId,'short'),{status:400});
+  await assert.rejects(w.access.rosterView(photo),{status:403});
+  await w.access.recordEnrollment(photo,accountId,'test-ref');
+  await assert.rejects(w.access.recordEnrollment(photo,accountId,'replacement'),{status:409});
+  assert.equal(w.byId.get(accountId)?.enrollment,'test-ref');
+  assert.deepEqual(w.byId.get(accountId)?.assignments,[]);
 });

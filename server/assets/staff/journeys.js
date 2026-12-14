@@ -314,7 +314,11 @@ export function outcome(name, action, result) {
   if (name === 'roster-approve' && result.state === 'ministry') return 'Executive Officer approved. Access is pending the district Deputy Commissioner’s decision.';
   if (name === 'roster-approve' && result.state === 'approved') return 'Executive Officer approved. The role is now active.';
   if (name === 'roster-return' && result.state === 'returned') return 'Returned for correction. The role remains inactive.';
-  if (action === '/v1/ticketing/tariffs' && result.approverRole === 'executive-officer') return 'Price proposed. The Executive Officer reviews it. See Next step for the contact.';
+  if (action === '/v1/ticketing/tariffs') {
+    const tariff = result.tariff ?? result;
+    if (tariff.awaitingVerification) return 'Price proposed. The Workflow Verifier checks it before the Executive Officer decides.';
+    if (tariff.approverRole === 'executive-officer') return 'Price proposed. The Executive Officer reviews it. See Next step for the contact.';
+  }
   if (Object.hasOwn(results, action)) return results[action];
   if (Object.hasOwn(results, name)) return results[name];
   const step = routeFor(name, action);
@@ -872,4 +876,67 @@ export function focusRecordAction(form) {
   if (!form?.isConnected || form.closest('[hidden],[inert]')) return;
   for(let el=form.parentElement;el;el=el.parentElement) if(el.matches('details')) el.open=true;
   goTo(form);
+}
+
+// Layout is presentation only. Never remount the sale, re-request payment or restart printing.
+export function workLayout(desk, bar, toggle, scope, storage) {
+  const key = 'myprayer:sales-layout:' + scope;
+  function apply(focused) {
+    desk.toggleAttribute('data-focused', focused);
+    toggle.textContent = focused ? 'Classic view' : 'Focused view';
+  }
+  let focused = true;
+  try { if (scope) focused = storage()?.getItem(key) !== 'classic'; } catch {}
+  apply(focused);
+  bar.hidden = false;
+  toggle.addEventListener('click', () => {
+    focused = !focused;
+    apply(focused);
+    try { if (scope) storage()?.setItem(key, focused ? 'focused' : 'classic'); } catch {}
+  });
+}
+
+// Only rank destinations already returned for the active assignment.
+export function suggestedWork({ rows, reviews = [], approvals = [] }) {
+  const first = rows[0];
+  if (first?.priority === 'urgent') return first;
+  if (approvals.length) return { ...approvals[0], action: 'Review' };
+  if (!reviews.some(step => step.secondary)) return first;
+  const duties = reviews.filter(step => !step.secondary);
+  if (!duties.length) return first;
+  const next = rows.find(row => row.priority !== 'info' && duties.some(step => step.label === row.module));
+  const duty = duties[0];
+  return next ?? { module: duty.label, href: duty.href, action: 'Open ' + duty.label, detail: duty.start };
+}
+
+// Use only links granted to the current assignment. A queue may contain
+// unrelated services that are available to the same person.
+export function supervisorPlan(data, routes) {
+  const { rows = [], approvals = [], opening, setup = [] } = data;
+  const allowed = new Set(routes);
+  const tills = '/temple/counter/tills';
+  const tasks = [
+    [tills,'Cash handovers','Give starting cash or count a returned till.'],
+    ['/temple/catalogue','Darshan and seva','Check prices and open slots before assigning tickets.'],
+    ['/temple/devices','Counters and printers','Check that the counter has an active printer.'],
+    ['/temple/counter/tickets','Assign tickets','Choose which tickets the cashier can sell at each counter.'],
+    ['/temple/counter','Find a sale','Look up the receipt before starting a refund.'],
+    ['/temple/refunds','Refund requests','Check whether a request already exists before starting another.'],
+    ['/temple/reprints','Review reprints','Check the ticket and reason before authorising a replacement.'],
+    ['/temple/gate/exceptions','Gate exceptions','Check the ticket and scan history before allowing entry.'],
+  ].filter(([href])=>allowed.has(href)).map(([href,label,detail])=>({href,label,detail}));
+  const relevant = href => tasks.some(t => href.split(/[?#]/)[0] === t.href || href.startsWith(t.href+'/'));
+  const decision = approvals.find(a=>a.href.startsWith('/temple/gate/exceptions')) || approvals.find(a=>relevant(a.href));
+  const pending = rows.find(r=>r.priority!=='info' && relevant(r.href));
+  const blocked = setup.find(s=>relevant(s.href));
+  const first = tasks.find(t=>t.href!==tills) ?? tasks[0];
+  let step;
+  if (decision) step = {title:decision.label,detail:'Check the request and supporting details before you decide.',href:decision.href,action:'Review request'};
+  else if (pending) step = {title:pending.label,detail:pending.href===tills && pending.priority!=='urgent' ? 'Count the returned cash yourself before confirming the handover.' : pending.module+' · '+pending.count+' pending',
+    action:pending.action,href:pending.href};
+  else if (blocked) step = {title:blocked.label,detail:blocked.next,href:blocked.href,action:'Check setup',owner:blocked.owners?.[0]};
+  else if (opening && allowed.has(opening.href)) step = {...opening,action:'Check cash handover'};
+  else if (first) step = {title:first.label,detail:first.detail,href:first.href,action:'Open '+first.label.toLowerCase()};
+  else return null;
+  return {step, shortcuts:tasks.filter(t=>t.href!==step.href.split(/[?#]/)[0])};
 }

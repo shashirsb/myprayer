@@ -135,8 +135,8 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   ] });
   return nav;
 }
-export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role) });
-export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { registryCode?: string; drawer?: string; scripts?: string[]; viewToggle?: string; workScope?: string; roleView?: boolean } = {}) {
+export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', supervisor: active.role === 'ticketing-supervisor', assignment: { station: active.station, shift: active.shift, caseId: active.caseId, workOrderId: active.workOrderId, jurisdiction: active.jurisdiction }, issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role) });
+export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { mainClass?: string; registryCode?: string; drawer?: string; scripts?: string[]; workScope?: string; } = {}) {
   return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav({...caps,selling:active.permissions.includes('ticket.issue')}), current, main, staff: !!caps.staff, ...options });
 }
 
@@ -176,6 +176,14 @@ function overviewCard(card: Card, status?: CardStatus) {
 export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}, readiness = new Map<string, Readiness>(), focus?: HomeAction, person?: string) {
   const cards: Card[] = [];
   const steps: [string, string, string][] = [];
+  if (caps.staff && active.permissions.includes('photo.enroll'))
+    steps.push(['/temple/staff','Record photo enrollment','Match the staff sign-in name to the reference issued after photo capture.']);
+  if (caps.verification && active.role === 'workflow-verifier')
+    steps.push(['/temple/verification','Verify requests','Check the evidence before the Executive Officer makes a decision.']);
+  if (caps.staff && active.role === 'temple-sponsor')
+    steps.push(['/temple/staff#roster-requests','Verify staff assignments','Check the person, role and location before sending the request to the Executive Officer.']);
+  if (caps.staff && active.role === 'access-administrator')
+    steps.push(['/temple/staff','Manage staff access','Add the person first, then propose a role and location.']);
   if (caps.catalogue) {
     cards.push({ id: 'eticketing', href: '/temple/catalogue', title: 'E-ticketing', description: 'Darshan and seva catalogue, tariffs, slots and module setup.', art: art.eticketing, icon: 'ticketing' });
     steps.push(readiness.get('ticketing')?.open
@@ -198,8 +206,12 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   }
   if (caps.refunds || caps.finance) {
     cards.push({ id: 'refunds', href: caps.refunds ? '/temple/refunds' : '/temple/finance', title: 'Refunds and settlement', description: 'Independent refund decisions and the daily settlement statement.', art: art.refunds, icon: 'refunds' });
-    if (caps.refunds) steps.push(['/temple/refunds', 'Work the refund queue', 'Approve, reject or retry refunds for this temple.']);
-    if (caps.finance) steps.push(['/temple/finance', 'Reconcile today', 'Gross, refunds and net by day, counter, shift, cashier and service.']);
+    if (caps.finance) steps.push(['/temple/finance', 'Reconcile today', 'Compare payments and refunds for each counter against the daily total.']);
+    if (caps.refunds) steps.push(active.permissions.includes('refund.approve')
+      ? ['/temple/refunds', 'Review refunds', 'Check the original payment and reason before approving or rejecting a request.']
+      : active.permissions.includes('ticket.lookup')
+        ? ['/temple/refunds', 'Request a refund', 'Find the original payment and check for an existing request.']
+        : ['/temple/refunds', 'Track refunds', 'Check pending requests and payouts before reconciling collections.']);
   }
   if (caps.donations || caps.reconcile || caps.hundi) {
     cards.push({ id: 'funds', href: caps.donations ? '/temple/donations' : caps.reconcile ? '/temple/donations/reconcile' : '/temple/hundi', title: 'Donations and hundi',
@@ -318,7 +330,10 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     }
   }
   const todo = [...due.values()];
-  const preferred = issue ? ['/temple/counter', '/temple/counter/tills'] : ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
+  const preferred = issue ? ['/temple/counter', '/temple/counter/tills']
+    : active.role === 'accountant' ? ['/temple/finance','/temple/refunds']
+    : active.role === 'ticketing-supervisor' ? ['/temple/counter/tickets','/temple/counter/tills']
+    : ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
   const ordered = [...steps.filter(([url]) => preferred.includes(url)), ...steps.filter(([url]) => !preferred.includes(url))];
   const available = ordered.filter(([url]) => {
     const key = url === '/temple/catalogue' ? 'ticketing' : moduleForPath(url);

@@ -286,7 +286,7 @@ export function registerWorkflows(path) {
   path('Printer enrolment', 'Check the printer and counter. Enter the new code only on the intended print agent.',
     ['Issue code','data-agent-code-form'], ['Pair printer']);
   path('Workspace', 'Check the active role and location before opening the workspace.',
-    ['Select assignment','/v1/assignment'], ['Choose view','/v1/role-view']);
+    ['Select assignment','/v1/assignment']);
 }
 
 // Who to ask and what to verify when a step is missing. These are handoffs,

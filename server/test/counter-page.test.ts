@@ -5,6 +5,7 @@ import test from 'node:test';
 import { demoApprover, demoCatalogueReviewer, demoLogin, demoSecondCounter, demoTicketingSupervisor } from '../dev/demo.ts';
 import { currentSubmission } from '../src/offerings.ts';
 import { localDay } from '../src/ticketing.ts';
+import { cashierWork } from '../src/counter-view.ts';
 import { harness } from './demo-harness.ts';
 
 async function world() {
@@ -133,4 +134,28 @@ test('staff and roster page: shown to roster and lifecycle roles only; synthetic
   const cashier = await h.signIn(demoLogin, 'cashier@temple-a');
   assert.equal((await h.request('/temple/staff', cashier)).status, 404);
   assert.doesNotMatch((await h.request('/temple', cashier)).text, /href="\/temple\/staff"/);
+});
+
+test('cashier guidance distinguishes assignment, availability, printer, permission and pending-sale states', () => {
+  const board = { today:'2026-12-14', slots:[], holds:[], holdSeconds:300, printer:true };
+  const base = { temple:'A', station:'syn-counter-03', cashier:'Arjun Rao', refunds:false, tills:false, closing:false,
+    devices:'Anita & Co', scheduler:'Vijay', cash:{required:false,till:null} };
+  const view = (changes: Partial<NonNullable<Parameters<typeof cashierWork>[0]['board']>>) =>
+    cashierWork({...base,board:{...board,...changes}});
+  assert.match(view({}), /A · Counter 3/);
+  assert.doesNotMatch(view({}), /syn-counter-03/);
+  assert.match(view({needsPrintEnrollment:true}),/Staff photo needed to print.*Photo Enrollment Operator.*Print Operator/);
+  assert.doesNotMatch(view({needsPrintEnrollment:true}),/Ready to sell/);
+  assert.match(view({station:'East entrance'}), /A · East entrance/);
+  assert.match(view({issue:'tickets'}),/No tickets assigned.*Anita &amp; Co.*Request ticket access/);
+  assert.match(view({issue:'full'}),/slots are full.*Vijay/);
+  assert.match(view({counterDisabled:true}),/Counter disabled/);
+  assert.match(view({printer:false}),/Printer assignment needed.*Request printer help/);
+  assert.doesNotMatch(view({printer:false}),/Ready to sell|Printer offline|href="\/temple\/refunds"/);
+  assert.match(cashierWork({...base,station:undefined}),/No counter assigned/);
+  assert.match(cashierWork({...base,setup:true}),/View setup status/);
+  const hold = {id:'other',name:'Darshan',quantity:1,totalMinor:5000,expiresAt:'',expired:false,createdBy:'someone',slot:{date:'',start:'',end:''}};
+  const resume = view({holds:[hold,{...hold,id:'expired',mine:true,expired:true},{...hold,id:'my-sale',mine:true}]});
+  assert.match(resume,/holds\/my-sale.*Resume sale/);
+  assert.doesNotMatch(resume,/holds\/(other|expired)/);
 });

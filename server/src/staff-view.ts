@@ -58,6 +58,16 @@ function addForm() {
     `<button type="submit">Create account</button><p role="alert" data-form-error></p></form>`;
 }
 
+// Photo operators can record a reference without reading the staff roster.
+export function enrollmentPage(temple: string) {
+  return panel({id:'page-title',title:'Record staff photo enrollment',subtitle:temple,close:'/temple',
+    body:'<form id="added-people" data-drawer-form data-form="staff-enrollment" data-specific-hint action="/v1/staff/enrollment" method="post">' +
+      '<label>Staff sign-in name<input name="account" required autocomplete="off" spellcheck="false" maxlength="60"></label>' +
+      '<label>Photo enrollment reference<input name="enrollment" required pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>' +
+      '<p class="consequence">Only use a reference issued after photo capture. You cannot replace it here.</p>' +
+      '<button type="submit">Record enrollment</button><p role="alert" data-form-error></p></form>'});
+}
+
 function recruitsTable(view: View) {
   const enrol = (r: Recruit) => `<form class="inline-form" data-drawer-form data-form="staff-enrollment" action="/v1/staff/enrollment" method="post">${hidden('account', r.accountId)}` +
     `<label>Photo enrollment reference for ${escapeHtml(r.name)} <input name="enrollment" required pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>` +

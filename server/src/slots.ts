@@ -214,13 +214,13 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
         .map(h => ({ ...holdView(h), mine: h.createdBy === personId, name: h.offering.name, slot: h.slot, createdBy: h.createdBy, createdAt: h.createdAt, expired: h.expiresAt <= now, imageRequired: !!h.offering.imageRequired }))
         .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
       await store.record(event(op, 'allowed', { id: assignment.institution, jurisdiction: assignment.jurisdiction }, undefined, { slots: rows.length, activeHolds: holds.length }));
-      const reason = rows.length ? 'All slots for today are full. Ask the Executive Officer to check capacity.'
-        : counter?.status === 'disabled' ? 'Ask the Ticketing Supervisor to enable this counter in Devices → Counters.'
-        : counter?.offeringIds && (!counter.offeringIds.length || scheduled.some(s => s.status === 'open' && slotEnd(s) > now && !sellsAt(counter, s.itemId))) ? 'Ask the Ticketing Supervisor to check Counter → Assign tickets for this counter.'
-        : unavailable ? 'Ask the Executive Officer to check offering approval and today’s tariff.'
-        : scheduled.length && scheduled.every(s => slotEnd(s) <= now) ? 'Sales have ended for today. Ask the Executive Officer if another slot is needed today.'
-        : 'No slots are open for today. Ask the Executive Officer to check today’s schedule in E-ticketing.';
-      return { station: counter?.name ?? assignment.station, printer: counter?.status === 'active' && printers.some(p => p.status === 'active'), restricted: counter?.offeringIds != null, slots: rows, holds, holdSeconds, today, reason: rows.some(s => s.remaining > 0) ? undefined : reason };
+      const [issue, reason] = rows.length ? ['full', 'All slots for today are full. Ask the Executive Officer to check capacity.'] as const
+        : counter?.status === 'disabled' ? ['disabled', 'Ask the Ticketing Supervisor to enable this counter in Devices → Counters.'] as const
+        : counter?.offeringIds && (!counter.offeringIds.length || scheduled.some(s => s.status === 'open' && slotEnd(s) > now && !sellsAt(counter, s.itemId))) ? ['tickets', 'Ask the Ticketing Supervisor to check Counter → Assign tickets for this counter.'] as const
+        : unavailable ? ['tariff', 'Ask the Executive Officer to check offering approval and today’s tariff.'] as const
+        : scheduled.length && scheduled.every(s => slotEnd(s) <= now) ? ['ended', 'Sales have ended for today. Ask the Executive Officer if another slot is needed today.'] as const
+        : ['schedule', 'No slots are open for today. Ask the Executive Officer to check today’s schedule in E-ticketing.'] as const;
+      return { issue: rows.some(s => s.remaining > 0) ? undefined : issue, counterDisabled: counter?.status === 'disabled', station: counter?.name ?? assignment.station, printer: counter?.status === 'active' && printers.some(p => p.status === 'active'), restricted: counter?.offeringIds != null, slots: rows, holds, holdSeconds, today, reason: rows.some(s => s.remaining > 0) ? undefined : reason };
     },
 
     // Counter hold. Idempotent by request key: the same key and payload returns the same hold; a different payload is refused.
