@@ -2481,5 +2481,5 @@ body.app .access-change{margin:0 0 18px}
 body.app .access-change .path-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,340px));gap:10px}
 body.app .access-areas{columns:3 180px;max-width:760px}
 /* Identity and Access classic pass, lifecycle and registry list: one intro, no generic tip button, no colour legend. */
-body.app .page-body:has([data-successions]) > .task-intro,body.app .page-body:has([data-successions]) .task-tip,
-body.app .page-body:has([data-successions]) .tab-legend,body.app .page-body:has([data-registry-temples]) .tab-legend{display:none}
+body.app .page-body:has([data-lifecycle-start]) > .task-intro,body.app .page-body:has([data-lifecycle-start]) .task-tip,
+body.app .page-body:has([data-lifecycle-start]) .tab-legend,body.app .page-body:has([data-registry-temples]) .tab-legend{display:none}
