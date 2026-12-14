@@ -62,7 +62,7 @@ function trail(events: { seq: number; at: string | Date; action: string; actor: 
 const consentBox = (who: string) => `<label class="check" data-sms-consent><input type="checkbox" name="smsConsent" value="on"> The ${e(who)} agrees to receive SMS about this record (each message has a link to stop them)</label>`;
 const link = (href: string, text: string, attrs = '') => `<a data-opens-drawer href="${e(href)}" ${attrs}>${e(text)}</a>`;
 const button = (href: string, text: string, attrs = '', secondary = false) => `<a class="button${secondary ? ' btn-secondary' : ''}" data-opens-drawer href="${e(href)}" ${attrs}>${e(text)}</a>`;
-const shell = (id: string, title: string, subtitle: string, body: string, actions = '') => drawer({ id, title, subtitle, close: institutionsUrl, back: institutionsUrl, backLabel: 'Institutions', actions, body });
+const shell = (id: string, title: string, subtitle: string, body: string, actions = '') => drawer({ id, title, subtitle, close: institutionsUrl, back: institutionsUrl, backLabel: 'Temple institutions', actions, body });
 const sideDrawer = (id: string, title: string, subtitle: string, close: string, body: string) => drawer({ id, title, subtitle, close, body });
 const cardAction = (kind: string, source: string, ok: boolean) => ok ? button(instUrl('new-card', undefined, { kind, source }), 'Prepare public card', `data-new-card="${e(kind)}"`, true) : '';
 const cardsList = (cards: { id: string; number: string; revision: number; status: string; texts: { en?: { title: string } } }[]) => cards.length ? `<ul data-source-cards>${cards.map(c => `<li>${link(instUrl('card', c.id), c.number + ' r' + c.revision, `data-card="${e(c.number)}"`)} ${statusChip(c.status)} ${e(c.texts.en?.title ?? '')}</li>`).join('')}</ul>` : '<p>No public card yet.</p>';
@@ -99,7 +99,7 @@ function hubPage(v: Ov, templeName: string, work: ReturnType<typeof workFor> = {
   }).join('');
   const publicLink = `<a href="${e(publicInstitutionsUrl(v.temple.registryCode))}" data-public-page>Public page</a>`;
   const who = `<section class="inst-who"><h3 class="inst-sub">Who runs this at ${e(templeName)}</h3><div class="person-grid">${instRoles.filter(r => people[r]?.length).map(r => people[r]!.slice(0, 1).map(p => personCard(p, r, roleWords[r])).join('')).join('') || '<p>Nobody on the roster yet.</p>'}</div></section>`;
-  return drawer({ id: 'page-title', title: 'Temple institutions', subtitle: `${templeName} · hall bookings, books and media, classes, goshala, scholarships, partner hospitals`, close: '/temple', back: '/temple', backLabel: 'Overview',
+  return drawer({ id: 'page-title', title: 'Temple institutions', subtitle: templeName, close: '/temple', back: '/temple', backLabel: 'Overview',
     actions: button(instUrl('cards'), 'Public notices', 'data-public-cards', true) + ' ' + `<a class="button btn-secondary" href="${e(institutionalNoticesUrl)}" data-institutional-notices-link>Messages sent</a>` + ' ' + publicLink,
     body: workBlock(work, people) + `<h3 class="inst-sub">Services</h3><div class="cards inst-services" data-capabilities>${cards}</div>` + who + needHelp(people)
       + more('More details: how switching on works and the rules', '<p class="note">Opt-in capabilities for this temple. Each is switched on by two Ministry people; until then it records nothing and shows nothing publicly. Clinical records of affiliated hospitals stay in their own health systems. Everything on the public page is a public card that a second person approved.</p>'
@@ -176,7 +176,7 @@ function programmeDrawer(v: PV, people: People = {}) {
   const cards = p.kind === 'marriage' ? '<p data-marriage-private>A marriage is never listed publicly.</p>' : cardsList(v.cards) + cardAction('programme', p.id, c.list);
   const organiser = `<div class="inst-who-one"><span class="path-eyebrow">Family contact</span><p data-organiser>${callLink(p.organiser.name, p.organiser.phone)}</p></div>`;
   return sideDrawer('programme-title', p.title, `${e(p.hallName)} · ${e(p.day)}, ${e(p.start)} to ${e(p.end)}`, instUrl('mantapa'), turn + pay + refund + complete + organiser + payOther + resched + cancel
-    + `<dl class="inst-money"><dt>Price</dt><dd>${rs(p.tariffMinor)}</dd><dt>Advance</dt><dd>${rs(p.advanceDueMinor)}</dd><dt>Paid so far</dt><dd data-received>${rs(p.receivedMinor)}</dd><dt>Still to pay</dt><dd>${rs(v.balanceMinor)}</dd>${p.refundDueMinor ? `<dt>Owed back</dt><dd data-refund-due>${rs(p.refundDueMinor)} (paid back ${rs(p.refundedMinor)})</dd>` : ''}</dl>`
+    + `<div class="inst-money"><div><small>Price</small><b>${rs(p.tariffMinor)}</b></div><div><small>Advance</small><b>${rs(p.advanceDueMinor)}</b></div><div><small>Paid so far</small><b data-received>${rs(p.receivedMinor)}</b></div><div><small>Still to pay</small><b>${rs(v.balanceMinor)}</b></div>${p.refundDueMinor ? `<div><small>Owed back</small><b data-refund-due>${rs(p.refundDueMinor)} (paid back ${rs(p.refundedMinor)})</b></div>` : ''}</div>`
     + section('Public notice', cards)
     + facts(`<dl><dt>Status</dt><dd data-programme-state="${p.status}">${statusChip(p.status)}</dd><dt>Kind</dt><dd>${e(label(pairs([['marriage', 'Marriage'], ['cultural', 'Cultural programme'], ['discourse', 'Discourse'], ['community', 'Community function']]), p.kind))}</dd><dt>Guests</dt><dd>${p.expectedGuests}</dd><dt>Reference</dt><dd>${e(p.number)}</dd></dl>`
       + section('Payments', table({ caption: 'Payments', head: ['Receipt', 'Kind', 'Amount', 'Mode'], numeric: [2], attrs: 'data-payments', rows: p.payments.map(x => [e(x.number), e(x.kind), rs(x.amountMinor), e(x.mode)]), empty: 'None.' })) + historyList(p.history) + trail(v.events, 'data-programme-events')));
@@ -188,7 +188,7 @@ function publicationsPage(v: PubV, name: string, people: People = {}) {
   const rows = v.publications.map(p => [`${link(instUrl('publication', p.id), p.title, `data-publication="${e(p.number)}"`)}<br><small>${e(label(v.kinds, p.kind))} · ${e(p.language)} · ${e(p.author)}</small>`,
     p.rights ? `Until ${e(p.rights.expiresOn)}${p.rightsLapsed ? ' ' + chip('expired', 'danger') : ''}` : (p.media ? 'Not recorded yet' : '—'),
     `<span data-publication-status="${e(p.number)}:${p.status}">${statusChip(p.status)}</span>${p.card === 'published' ? ' <small>on the public page</small>' : ''}`]);
-  return drawer({ id: 'page-title', title: 'Temple books and media', subtitle: `Publications and permitted media · ${name}`, close: institutionsUrl, back: institutionsUrl, backLabel: 'Institutions', actions: v.can.create ? button(instUrl('new-publication'), 'Add a book or recording', 'data-new-publication') : '',
+  return drawer({ id: 'page-title', title: 'Temple books and media', subtitle: `Publications and permitted media · ${name}`, close: institutionsUrl, back: institutionsUrl, backLabel: 'Temple institutions', actions: v.can.create ? button(instUrl('new-publication'), 'Add a book or recording', 'data-new-publication') : '',
     body: page('publications', v, people, firstWork('publications', { me: v.personId, publications: v } as Parameters<typeof workFor>[0],
         v.can.create ? { mine: true, title: 'Add a book or recording', detail: 'Give its title and a short summary. Add the file and the permission to publish when you have them.', href: instUrl('new-publication'), label: 'Add a book or recording' } : null),
       'Media is published only with a recorded permission that a different person clears. A file is described by name, type, size and checksum; when uploaded (IN-16) it is kept only in private storage, and the public can download it only from a published card.')
@@ -225,7 +225,7 @@ type EV = Awaited<ReturnType<H['education']['overview']>>;
 function educationPage(v: EV, name: string, people: People = {}) {
   const rows = v.courses.map(c => [`${link(instUrl('course', c.id), c.title, `data-course="${e(c.code)}"`)}<br><small>${e(label(pairs(levelLabels), c.level))} · ${e(c.language)}</small>`, `${e(c.teacherName)}`,
     c.schedule.map(s => `${weekdayNames[s.weekday].slice(0, 3)} ${e(s.start)}`).join(', '), `${c.enrolled} of ${c.capacity}`, `<span data-course-status="${e(c.code)}:${c.status}">${statusChip(c.status)}</span>`]);
-  return drawer({ id: 'page-title', title: 'Classes', subtitle: `Religious education · ${name}`, close: institutionsUrl, back: institutionsUrl, backLabel: 'Institutions', actions: v.can.create ? button(instUrl('new-course'), 'New class', 'data-new-course') : '',
+  return drawer({ id: 'page-title', title: 'Classes', subtitle: `Religious education · ${name}`, close: institutionsUrl, back: institutionsUrl, backLabel: 'Temple institutions', actions: v.can.create ? button(instUrl('new-course'), 'New class', 'data-new-course') : '',
     body: page('education', v, people, firstWork('education', { me: v.personId, education: v } as Parameters<typeof workFor>[0],
         v.can.create ? { mine: true, title: 'Create a class', detail: 'Give the class a name, the teacher, the day of the week and the time. Then open it for enrolment.', href: instUrl('new-course'), label: 'New class' }
         : v.can.enrol && v.courses.some(c => c.status === 'open') ? { mine: true, title: 'Enrol a student', detail: 'Open the class below and fill in the student. A child needs a guardian’s name and mobile.', href: instUrl('course', v.courses.find(c => c.status === 'open')!.id), label: 'Open the class' } : null),
@@ -274,7 +274,7 @@ function goshalaPage(v: GV, name: string, people: People = {}) {
   const animals = v.animals.map(a => [`${link(instUrl('animal', a.id), a.tag, `data-animal="${e(a.tag)}"`)}${a.name ? '<br><small>' + e(a.name) + '</small>' : ''}`, e(label(pairs(v.species), a.species)) + ' · ' + a.sex, e(a.shed),
     `<span data-animal-status="${e(a.tag)}:${a.status}">${statusChip(a.status)}</span>${a.pendingEvent ? ' ' + chip('change waiting to be confirmed', 'warn') : ''}`]);
   const actions = (v.can.register ? button(instUrl('new-animal'), 'Register an animal', 'data-new-animal') + ' ' : '') + (v.can.operate ? button(instUrl('feed'), 'Feed and produce', 'data-goshala-feed', true) + ' ' : '') + (v.can.sponsor ? button(instUrl('sponsor'), 'Record sponsorship', 'data-goshala-sponsor', true) : '');
-  return drawer({ id: 'page-title', title: 'Goshala', subtitle: name, close: institutionsUrl, back: institutionsUrl, backLabel: 'Institutions', actions,
+  return drawer({ id: 'page-title', title: 'Goshala', subtitle: name, close: institutionsUrl, back: institutionsUrl, backLabel: 'Temple institutions', actions,
     body: page('goshala', v, people, firstWork('goshala', { me: v.personId, goshala: v } as Parameters<typeof workFor>[0],
         v.can.operate && v.animals.length ? { mine: true, title: 'Log today’s feed', detail: 'One line per shed: what was given and how many kilograms. Milk and other produce go in the same place.', href: instUrl('feed'), label: 'Feed and produce' }
         : v.can.register ? { mine: true, title: 'Register an animal', detail: 'Tag number, species, shed and the day it arrived.', href: instUrl('new-animal'), label: 'Register an animal' }
@@ -329,7 +329,7 @@ function scholarshipsPage(v: SV, name: string, people: People = {}) {
     `${x.received + x.verified + x.awarded}`, `<span data-scheme-status="${e(x.code)}:${x.status}">${statusChip(x.status)}</span>`]);
   const apps = v.applications.map(a => [`${link(instUrl('application', a.id), a.applicant.name, `data-application="${e(a.number)}"`)}<br><small>${e(a.className)} · ${e(v.schemes.find(x => x.code === a.schemeCode)?.name ?? a.schemeCode)}</small>`, `<span data-application-status="${e(a.number)}:${a.status}">${statusChip(a.status)}</span>`,
     a.award ? `${rs(a.award.amountMinor)}${a.disbursedMinor ? ` <small>(paid ${rs(a.disbursedMinor)})</small>` : ''}` : '—']);
-  return drawer({ id: 'page-title', title: 'Scholarships', subtitle: `${name}`, close: institutionsUrl, back: institutionsUrl, backLabel: 'Institutions', actions: v.can.propose ? button(instUrl('new-scheme'), 'New scheme', 'data-new-scheme') : '',
+  return drawer({ id: 'page-title', title: 'Scholarships', subtitle: `${name}`, close: institutionsUrl, back: institutionsUrl, backLabel: 'Temple institutions', actions: v.can.propose ? button(instUrl('new-scheme'), 'New scheme', 'data-new-scheme') : '',
     body: page('scholarships', v, people, firstWork('scholarships', { me: v.personId, scholarships: v } as Parameters<typeof workFor>[0],
         v.can.propose ? { mine: true, title: 'Set up a scholarship scheme', detail: 'Name, who can apply, the budget and the dates applications are open. It is approved before anyone can apply.', href: instUrl('new-scheme'), label: 'New scheme' }
         : v.can.apply && v.schemes.some(x => x.status === 'approved') ? { mine: true, title: 'Take an application', detail: 'Open the scheme and fill in the student, the school and two documents.', href: instUrl('scheme', v.schemes.find(x => x.status === 'approved')!.id), label: 'Open the scheme' } : null),
@@ -360,7 +360,7 @@ function schemeDrawer(v: SD, people: People = {}) {
     + nextHint('a different person checks the documents, then the Executive Officer decides the award.', ['module-supervisor', ...approvers], people) : '';
   const close = c.close ? otherAction('Close the scheme', form('/v1/institutional/schemes/close', 'scheme-close', hidden('scheme', x.id) + input('reason', 'Why it closes', 'minlength="5" maxlength="250" required'), 'Close scheme', true)) : '';
   return sideDrawer('scheme-title', x.name, `Window ${x.windowFrom} to ${x.windowTo} · up to ${rs(x.maxAwardMinor)} each`, instUrl('scholarships'), turn + decide + apply
-    + `<dl class="inst-money"><dt>Budget</dt><dd>${rs(x.budgetMinor)}</dd><dt>Promised</dt><dd data-committed>${rs(x.committedMinor)}</dd><dt>Left</dt><dd data-remaining>${rs(v.remainingMinor)}</dd><dt>Paid out</dt><dd>${rs(x.disbursedMinor)}</dd></dl>`
+    + `<div class="inst-money"><div><small>Budget</small><b>${rs(x.budgetMinor)}</b></div><div><small>Promised</small><b data-committed>${rs(x.committedMinor)}</b></div><div><small>Left</small><b data-remaining>${rs(v.remainingMinor)}</b></div><div><small>Paid out</small><b>${rs(x.disbursedMinor)}</b></div></div>`
     + section('Applications', table({ caption: 'Applications', head: ['Student', 'Status'], attrs: 'data-scheme-applications', rows: v.applications.map(a => [link(instUrl('application', a.id), a.applicant.name, `data-application="${e(a.number)}"`) + `<br><small>${e(a.number)}</small>`, statusChip(a.status)]), empty: 'None yet.' }))
     + section('Public notice', cardsList(v.cards) + cardAction('scheme', x.id, c.draftCard)) + close
     + facts(`<dl><dt>Status</dt><dd>${statusChip(x.status)}</dd><dt>Largest award</dt><dd>${rs(x.maxAwardMinor)}</dd><dt>Income ceiling</dt><dd>${rs(x.incomeCeilingMinor)}</dd><dt>Classes</dt><dd>${x.classes.map(e).join(', ')}</dd><dt>Reference</dt><dd>${e(x.number)} · ${e(x.code)}</dd></dl>` + trail(v.events, 'data-scheme-events')));
@@ -400,7 +400,7 @@ function affiliatesPage(v: AffV, name: string, people: People = {}) {
   const rows = v.affiliates.map(a => [`${link(instUrl('affiliate', a.id), a.name, `data-affiliate="${e(a.code)}"`)}<br><small>${e(label(v.kinds, a.kind))} · ${e(label(v.operators, a.operatedBy))}</small>`,
     a.reviewDue ? `${e(a.reviewDue)}${a.overdue ? ' ' + chip('overdue', 'danger') : ''}` : '—',
     `<span data-affiliate-status="${e(a.code)}:${a.status}">${statusChip(a.status)}</span>${a.linkCheck && a.linkCheck.result !== 'ok' ? ` <span data-link-check="${e(a.code)}:${a.linkCheck.result}">${chip('link not working', 'danger')}</span>` : a.linkCheck ? `<span data-link-check="${e(a.code)}:${a.linkCheck.result}" hidden></span>` : ''}${a.card === 'published' ? ' <small>on the public page</small>' : ''}`]);
-  return drawer({ id: 'page-title', title: 'Partner hospitals and charities', subtitle: `Affiliated institutions · ${name}`, close: institutionsUrl, back: institutionsUrl, backLabel: 'Institutions', actions: v.can.create ? button(instUrl('new-affiliate'), 'Add an institution', 'data-new-affiliate') : '',
+  return drawer({ id: 'page-title', title: 'Partner hospitals and charities', subtitle: `Affiliated institutions · ${name}`, close: institutionsUrl, back: institutionsUrl, backLabel: 'Temple institutions', actions: v.can.create ? button(instUrl('new-affiliate'), 'Add an institution', 'data-new-affiliate') : '',
     body: page('affiliates', v, people, firstWork('affiliates', { me: v.personId, affiliates: v } as Parameters<typeof workFor>[0],
         v.can.create ? { mine: true, title: 'Add a partner hospital or charity', detail: 'Its name, its own website (https) and what it offers. No patient details are ever entered here.', href: instUrl('new-affiliate'), label: 'Add an institution' } : null),
       'The public page only links out to the institution\'s own site. Clinical records stay in the designated health system: any clinical field is refused. A different person reviews each record, again every few months.')
@@ -435,7 +435,7 @@ type CardsV = Awaited<ReturnType<H['institutional']['cards']>>;
 function cardsPage(v: CardsV, name: string, people: People = {}) {
   const rows = v.cards.map(c => [`${link(instUrl('card', c.id), c.number + ' r' + c.revision, `data-card="${e(c.number)}"`)}<br><small>${e(c.sourceKind)} ${e(c.sourceNumber)}</small>`, e(c.texts.en?.title ?? c.texts.kn?.title ?? ''), `<span data-card-status="${e(c.number)}:${c.status}">${statusChip(c.status)}</span>`,
     c.withdrawn ? `<small>${e(c.withdrawn.reason)}</small>` : '']);
-  return drawer({ id: 'page-title', title: 'Public notices', subtitle: `Public cards · ${name}`, close: institutionsUrl, back: institutionsUrl, backLabel: 'Institutions',
+  return drawer({ id: 'page-title', title: 'Public notices', subtitle: `Public cards · ${name}`, close: institutionsUrl, back: institutionsUrl, backLabel: 'Temple institutions',
     body: `<p class="inst-lead">Short notices about programmes, books, classes, schemes and partner institutions, in Kannada and English. One person prepares a notice, another publishes it.</p>`
       + needHelp(people) + more('More details: how notices work', '<p class="note">The public page shows only published cards. A card is prepared by one person and published by another, in both languages. Changing or withdrawing what it describes withdraws the card until it is approved again.</p>')
       + section('Cards', table({ caption: 'Public cards', head: ['Notice', 'Title', 'Status', 'Note'], attrs: 'data-cards', rows, empty: 'No cards yet. Open a programme, publication, course, scheme or institution to prepare one.' })) });
@@ -466,7 +466,8 @@ const capOfRoute: Record<string, Capability | 'hub' | 'cards'> = { mantapa: 'man
   education: 'education', course: 'education', 'new-course': 'education', goshala: 'goshala', animal: 'goshala', 'new-animal': 'goshala', feed: 'goshala', sponsor: 'goshala', scholarships: 'scholarships', scheme: 'scholarships', application: 'scholarships', 'new-scheme': 'scholarships',
   affiliates: 'affiliates', affiliate: 'affiliates', 'new-affiliate': 'affiliates', cards: 'cards', card: 'cards', 'new-card': 'cards' };
 // The hub's work list reads the same overviews the service pages load (only for services that are open).
-async function homeWork(h: H, session: string, v: Ov) {
+// Exported for the staff desk (src/workload.ts): the same list as the institutions home.
+export async function homeWork(h: H, session: string, v: Ov) {
   const on = (c: Capability) => v.capabilities.some(x => x.id === c && x.state === 'active');
   const get = <T>(c: Capability | null, run: () => Promise<T>) => c && !on(c) ? Promise.resolve(undefined) : run().catch(() => undefined);
   const [mantapa, publications, education, goshala, scholarships, affiliates, cards] = await Promise.all([get('mantapa', () => h.mantapa.overview(session, {})), get('publications', () => h.content.publications(session)),

@@ -9,6 +9,8 @@ import { handoff, moduleForPath, nextMilestone } from './module-milestones.ts';
 import { moduleMeta } from './module-catalogue.ts';
 import type { Readiness } from './module-milestones.ts';
 import { newBookingUrl } from './hospitality-view.ts';
+import { homeWork as institutionalWork } from './institutional-pages.ts';
+import { serviceName as institutionName } from './institutional-guide.ts';
 
 export const approvalLink = (path: string, id: string) => path + '#approval-' + encodeURIComponent(id);
 // Verification stamps can be added by the storage adapter after a proposal.
@@ -305,17 +307,14 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     add(v.counts.open, 'Open flags', 'due', 'Review flags', '/temple/oversight#red-flags');
     add(v.visits.length, 'Scheduled visits', 'info');
   });
-  read('/temple/institutions', async add => {
+  read('/temple/institutions', async (add, notify) => {
     const v = await h.institutional.overview(session);
-    for (const c of v.capabilities) {
-      const fields = { mantapa: ['upcoming','Upcoming programmes'], publications: ['items','Publications'],
-        education: ['open','Open courses'], goshala: ['animals','Active animals'], scholarships: ['approved','Approved schemes'],
-        affiliates: ['active','Active affiliates'] } as const;
-      const [key, label] = fields[c.id];
-      if (c.state === 'active') add(c.counts[key], label, 'info', 'Open ' + c.label, '/temple/institutions/' + c.id);
-      else if (c.pending) add(1, c.label + ' change pending', 'info');
-    }
-    add(v.cards.draft, 'Draft public cards');
+    // Named work for this person (the same list as the institutions home): approvals, payments, attendance, checks.
+    const work = await institutionalWork(h, session, v).catch(() => ({ mine: [] as { cap: string; title: string; detail?: string; href: string; action: string }[] }));
+    for (const i of work.mine.filter(i => !/first|^Enrol a student$|^Take an application/.test(i.title)).slice(0, 6))
+      notify((i.cap === 'cards' ? 'Public notices' : institutionName(i.cap)) + ' · ' + i.title, i.href, 1, { action: i.action, detail: i.detail });
+    // Plain counts (animals, schemes, courses) are left to the institutions page; the desk lists only named work and Ministry changes in progress.
+    for (const c of v.capabilities) if (c.state !== 'active' && c.pending) add(1, institutionName(c.id) + ': the Ministry is deciding', 'info');
   });
 
   if (permissions.some(p => ['ticket.lookup','slot.configure','tariff.read'].includes(p))) {

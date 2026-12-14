@@ -55,7 +55,7 @@ type Lists = {
   education?: { courses: { id: string; title: string; status: string; teacherPersonId?: string; createdBy: string; enrolled: number }[]; can: { create: boolean; enrol: boolean; teach: boolean; certify: boolean }; moduleState: string };
   goshala?: { animals: { id: string; tag: string; name?: string; pendingEvent: string | null; registeredBy: string }[]; can: { register: boolean; confirm: boolean; sponsor: boolean }; moduleState: string };
   scholarships?: { schemes: { id: string; name: string; status: string; proposedBy: string; received: number; verified: number; budgetMinor: number }[];
-    applications: { id: string; number: string; status: string; schemeId: string; recordedBy: string; award?: { amountMinor: number } | null; disbursedMinor?: number }[];
+    applications: { id: string; number: string; status: string; schemeId: string; recordedBy: string; applicant?: { name: string }; award?: { amountMinor: number } | null; disbursedMinor?: number }[];
     can: { propose: boolean; decide: boolean; apply: boolean; verify: boolean; award: boolean; disburse: boolean }; moduleState: string };
   affiliates?: { affiliates: { id: string; name: string; status: string; reviewDue?: string; createdBy?: string }[]; can: { create: boolean; review: boolean }; moduleState: string };
   cards?: { cards: { id: string; number: string; status: string; authoredBy: string; texts: { en?: { title: string } } }[]; can: { author: boolean; publish: boolean } };
@@ -114,10 +114,10 @@ export function workFor(l: Lists): { mine: WorkItem[]; waiting: WorkItem[] } {
       if (x.status === 'approved' && s.can.apply && !s.can.propose) mine.push({ cap: 'scholarships', title: 'Take an application for ' + x.name, href: url('scheme', x.id), action: 'New application' });
     }
     for (const a of s.applications) {
-      if (a.status === 'received' && s.can.verify && a.recordedBy !== me) mine.push({ cap: 'scholarships', title: 'Check the documents of application ' + a.number, href: url('application', a.id), action: 'Open and check' });
-      if ((a.status === 'verified' || a.status === 'awaiting_approval') && s.can.award && a.recordedBy !== me) mine.push({ cap: 'scholarships', title: 'Decide the award for application ' + a.number, href: url('application', a.id), action: 'Open and decide' });
-      if (a.status === 'awarded' && s.can.disburse && (a.award?.amountMinor ?? 0) > (a.disbursedMinor ?? 0)) mine.push({ cap: 'scholarships', title: 'Pay ' + rupees((a.award?.amountMinor ?? 0) - (a.disbursedMinor ?? 0)) + ' for application ' + a.number, href: url('application', a.id), action: 'Record payment' });
-      if (a.status === 'received' && a.recordedBy === me) waiting.push({ cap: 'scholarships', title: 'Application ' + a.number, detail: 'Waiting for the document check', href: url('application', a.id), action: 'Open', waitingOn: preparerRoles });
+      if (a.status === 'received' && s.can.verify && a.recordedBy !== me) mine.push({ cap: 'scholarships', title: 'Check the documents of ' + (a.applicant?.name ?? a.number), href: url('application', a.id), action: 'Open and check' });
+      if ((a.status === 'verified' || a.status === 'awaiting_approval') && s.can.award && a.recordedBy !== me) mine.push({ cap: 'scholarships', title: 'Decide the award for ' + (a.applicant?.name ?? a.number), href: url('application', a.id), action: 'Open and decide' });
+      if (a.status === 'awarded' && s.can.disburse && (a.award?.amountMinor ?? 0) > (a.disbursedMinor ?? 0)) mine.push({ cap: 'scholarships', title: 'Pay ' + rupees((a.award?.amountMinor ?? 0) - (a.disbursedMinor ?? 0)) + ' to ' + (a.applicant?.name ?? a.number), href: url('application', a.id), action: 'Record payment' });
+      if (a.status === 'received' && a.recordedBy === me) waiting.push({ cap: 'scholarships', title: 'Application of ' + (a.applicant?.name ?? a.number), detail: 'Waiting for the document check', href: url('application', a.id), action: 'Open', waitingOn: preparerRoles });
     }
     if (s.can.propose && !s.schemes.length) mine.push({ cap: 'scholarships', title: 'Set up your first scholarship scheme', href: url('new-scheme'), action: 'New scheme' });
   }

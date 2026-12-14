@@ -381,15 +381,19 @@ body.app .inst-after>p{margin:0 0 10px;font-size:14px}
 body.app .inst-who-one{margin:12px 0}
 body.app .inst-who-one p{margin:0}
 body.app .inst-call{margin-left:6px}
-body.app dl.inst-money{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0}
-body.app dl.inst-money>dt{display:none}
-body.app dl.inst-money>dd{margin:0;padding:10px 12px;border:1px solid #e6e9e3;border-radius:10px;background:#fbfcfa;font-weight:600;font-variant-numeric:tabular-nums}
 body.app .inst-card-text{margin:10px 0;padding:12px 14px;border:1px solid #e6e9e3;border-radius:10px;background:#fff}
 body.app .inst-card-text p{margin:4px 0}
 body.app .inst-ministry-cards{display:grid;gap:12px;margin-top:12px}
 body.app .inst-ministry-card.ministry-card{margin:0;padding:18px 20px}
 body.app .inst-ministry-card h3{font:normal 22px/1.2 Georgia,serif;margin:0 0 6px}
 body.app :is(.inst-turn,.inst-guide,.inst-ministry-card)~* :is(.approval-next,.journey,[data-journey]),body.app .inst-ministry-card :is(.approval-next,.journey,[data-journey]){display:none}
+/* Inside institutions screens the guide already names the person and the next step, so the generic helpers (who approves, journey trail, blocked help, page help pills) would repeat it without names. */
+body.app :is(dialog,.page-body,main):has(.inst-turn,.inst-guide) :is(.page-help,.approval-help,.work-help,.journey,[data-journey],.journey-help,.approval-next,.task-intro,[data-live-progress]){display:none}
+body.app .inst-services.inst-services{max-width:none}
+body.app .inst-money{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
+body.app .inst-money>div{padding:10px 12px;border:1px solid #e6e9e3;border-radius:10px;background:#fbfcfa}
+body.app .inst-money small{display:block;font-size:12px;color:#5f6a64}
+body.app .inst-money b{font-variant-numeric:tabular-nums}
 @media (max-width:600px){body.app .inst-work>li{grid-template-columns:1fr}body.app .inst-work .button{justify-self:start}}
 .overview-module[data-card="rituals"] .overview-scene{background-position:100.000% 29.815%;background-size:400% 476.882%}
 .overview-module[data-card="festivals"] .overview-scene{background-position:0.000% 55.899%;background-size:400% 506.857%}
