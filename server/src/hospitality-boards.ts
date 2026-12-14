@@ -157,7 +157,7 @@ export function bookingSignpost(b: RoomBooking, today: string, can: { checkIn: b
   if (b.status === 'checked_in') return signpost(b.checkOut <= today ? 'next' : 'done', b.checkOut <= today ? 'Leaves today. Next: Check out' : 'Checked in. The guest is staying', b.checkOut <= today ? 'Press Check out when the guest returns the key.' : `They leave ${dayWords(b.checkOut, today)}. When they do, press Check out.`);
   if (b.status === 'checked_out') return signpost('done', 'Checked out', `The room now needs cleaning. Housekeeping cleans it and ${hk ? hk + ' (supervisor)' : 'the supervisor'} checks it before the next guest.`);
   if (b.status === 'awaiting_payment') return signpost('wait', 'Waiting for the guest’s online payment', 'The rooms are held until the payment window ends.');
-  if (b.status === 'cancelled') return signpost('stop', b.cancelled?.kind === 'no_show' ? 'Marked as a no-show' : 'Cancelled', b.cancelled?.refundDueMinor ? `${rupees(b.cancelled.refundDueMinor)} is due back to the guest; the accountant pays it.` : undefined);
+  if (b.status === 'cancelled') return signpost('stop', b.cancelled?.kind === 'no_show' ? 'Marked as a no-show' : 'Cancelled', b.cancelled?.refundDueMinor ? `${rupees(b.cancelled.refundDueMinor)} is due back to the guest. It goes through the temple's refund approval before it is paid.` : undefined);
   if (b.status === 'expired') return signpost('stop', 'Online payment did not arrive in time', 'The rooms were released.');
   return '';
 }
