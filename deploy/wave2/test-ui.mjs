@@ -14,6 +14,9 @@ async function showSection(page, selector) {
     await page.click('#' + tab);
     await page.waitForSelector(selector, {visible:true});
   }
+  // E-ticketing guide cards keep the rest of the page under a closed "More details"; open it as a person would.
+  const more = await page.$eval(selector, el => { const d = el.closest('details:not([open])'); if (d) d.open = true; return !!d; });
+  if (more) await page.waitForSelector(selector, {visible:true});
 }
 async function clickControl(page, selector, ...args) {
   await showSection(page, selector);
@@ -59,10 +62,16 @@ async function enrollGate(support, gate, gateId) {
 }
 const waitUntil = async ms => { const d = ms - Date.now(); if (d > 0) await wait(d + 1500); };
 // Full-page navigation by clicking a link (primary workflows are pages; see docs/design/LAYOUT.md).
+// The first match of a selector can be a link kept for Classic view or inside a closed "More details" (e-ticketing guide cards); click the
+// first one a person can see.
+async function visible(page, selector) {
+  for (const handle of await page.$$(selector)) if (await handle.evaluate(el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))) return handle;
+  return page.$(selector);
+}
 async function go(page, selector) {
   // A section switch changes the hash. Wait for the destination only after that.
   await showSection(page, selector);
-  return Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click(selector)]);
+  return Promise.all([page.waitForNavigation({ waitUntil: 'load' }), (await visible(page, selector)).click()]);
 }
 const main = '#main';
 
@@ -120,9 +129,10 @@ async function signIn(page, assignment, username = login) {
 }
 // Amount, state and effective date must belong to the same rendered tariff card.
 async function expectRate(page, amount, status, date) {
+  // textContent: on the e-ticketing item page the tariff cards sit under a closed "More details" (not rendered, so innerText is empty).
   await page.waitForFunction((amount, status, date) => [...document.querySelectorAll('#main .rate-summary')].some(card =>
-    card.querySelector('.chip')?.innerText.trim() === status &&
-    [...card.querySelectorAll('.rate')].some(rate => rate.querySelector('strong')?.innerText.trim() === '₹' + amount &&
+    card.querySelector('.chip')?.textContent.trim() === status &&
+    [...card.querySelectorAll('.rate')].some(rate => rate.querySelector('strong')?.textContent.trim() === '₹' + amount &&
       rate.querySelector('time')?.dateTime === date)), {}, amount, status, date);
 }
 for (const [label, viewport] of [['desktop', { width: 1280, height: 800 }], ['mobile', { width: 390, height: 780, isMobile: true }]]) {
@@ -240,7 +250,7 @@ await check('ticketing: temple officer proposes on the item page and an independ
     await clickControl(approver, dialog + ' form[action$="tariffs/approve"] button[type=submit]');
     await expectRate(approver, '125.50', 'Scheduled', effectiveOn);
     await approver.waitForSelector('#main .rate-decision .eyebrow');
-    assert.ok((await approver.$eval('#main .rate-decision', el => el.innerText)).includes('Approved for ' + effectiveOn));
+    assert.ok((await approver.$eval('#main .rate-decision', el => el.textContent)).includes('Approved for ' + effectiveOn));
     const approved = await approver.$eval(dialog, panel => panel.textContent);
     assert.match(approved, /Synthetic browser decision/);
     assert.ok(approved.includes(effectiveOn));
@@ -306,7 +316,7 @@ await check('registry: operator onboards and proposes activation on the registry
 
     // In-district approver: approves both; the drawer shows before/after and the new state.
     await signIn(approver, 'registry-approver@ka-state-demo@ka-dist-demo', apLogin);
-    for (const [url, after] of [[entryUrl, 'Configuring (staff drafts only) · seva'], [onboardingUrl, 'Approved']]) {
+    for (const [url, after] of [[entryUrl, 'Setup open (not selling yet)'], [onboardingUrl, 'Approved']]) {
       await approver.goto(url, { waitUntil: 'load' });
       await approver.waitForSelector(dialog + ' form[action$="changes/approve"] [name=reason]');
       await typeControl(approver, dialog + ' form[action$="changes/approve"] [name=reason]', 'Synthetic decision');
@@ -319,15 +329,16 @@ await check('registry: operator onboards and proposes activation on the registry
     assert.match(approved, /Approved by\s*demo-registry-approver/);
     await approver.goto(entryUrl, { waitUntil: 'load' });
     const entry = await textOf(approver);
-    assert.match(entry, /E-ticketing\s*Configuring \(staff drafts only\) · seva/);
-    assert.match(entry, /Before\s*Not requested\s*After\s*Configuring/);
+    assert.match(entry, /E-ticketing:?\s*Setup open \(not selling yet\)/);
+    assert.match(entry, /seva/);
+    assert.match(entry, /Before\s*Not requested\s*After\s*Setup open/);
 
     // Temple staff: settings drawer for their own temple only; ministry registry and registry API refused server-side.
     // The product throttles password sign-in to 5 per login per minute; earlier checks used the shared 'demo' login, so wait out the window once.
     await signIn(officer, 'temple-executive').catch(async () => { await wait(61000); await signIn(officer, 'temple-executive'); });
     await go(officer, 'a[data-card="eticketing"]');
     await go(officer, dialog + ' a[href="/temple/settings"]');
-    await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('Temple registry and modules'), {}, dialog);
+    await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('Open e-ticketing'), {}, dialog);   // the settings page leads with the "Open e-ticketing" path
     const own = await textOf(officer);
     assert.ok(own.includes('kabbalamma-demo') && !own.includes('sample-b-demo'));
     assert.equal((await officer.goto(base + '/ministry?module=registry&entry=sample-b-demo', { waitUntil: 'load' })).status(), 403);
