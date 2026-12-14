@@ -184,7 +184,7 @@ try {
   });
   await check('Batch-7 temple pages render for their roles; temple B is refused on A records; the evidence chain verifies', async () => {
     const pages = [['demo', 'executive-officer@temple-a', '/temple/identity-lifecycle', 'Identity lifecycle'], ['demo', 'accountant@temple-a', '/temple/governance-automation', 'Governance automation'],
-      ['demo-asset-custodian', 'asset-custodian@temple-a', '/temple/assets/lifecycle', 'Asset lifecycle'], ['demo-asset-custodian', 'asset-custodian@temple-a', '/temple/heritage-records', 'Heritage records']];
+      ['demo-asset-custodian', 'asset-custodian@temple-a', '/temple/assets/lifecycle', 'Values, moves and spares'], ['demo-asset-custodian', 'asset-custodian@temple-a', '/temple/heritage-records', 'Heritage records']];
     for (const [login, assignment, url, title] of pages) {
       const p = await person(login, assignment);
       const r = await p.goto(base + url, { waitUntil: 'load' });
