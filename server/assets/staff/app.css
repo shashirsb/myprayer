@@ -2394,3 +2394,48 @@ body.app .decide-act form[data-form$="-approve"] button[type=submit],body.app .d
 body.app .decide-back form[data-form$="-decline"] button[type=submit]{background:#fff;color:#8a2f1f;border:1px solid #d9a99c}
 body.app .module-path .path-rules{margin:16px 0 0;font-size:14px;color:#5f6a64}
 body.app .module-path .path-rules b{color:#20211f;font-weight:600;margin-right:4px}
+/* Pilgrim amenities, redesigned (src/amenities-desk.ts): "My counter", "People in your chair", "Waiting for you", counter cards. Additive. */
+body.app :is(.counter-home,.amen-board){max-width:920px;margin:0 auto;--path-ink:#20211f;--path-muted:#5f6a64;--path-line:#d9ded7;--path-gold:#b4741c;--path-gold-soft:#fff3dc;--path-green:#1f6b4a;--path-green-soft:#e3f3ea}
+body.app .page-body:has(> :is(.counter-home,.amen-board)) > .task-intro{display:none}
+body.app .amen-kicker{font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--path-gold);margin:0}
+body.app .amen-lead{font:normal 24px/1.25 Georgia,serif;letter-spacing:-.015em;color:var(--path-ink);margin:4px 0 18px;max-width:none}
+body.app .amen-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin:0 0 22px}
+body.app .amen-card{background:#fff;border:1px solid #e4d2a8;border-radius:16px;padding:20px 22px;box-shadow:0 8px 24px -18px rgba(60,45,10,.35);display:grid;gap:12px;align-content:start}
+body.app .amen-card header{display:grid;gap:2px}
+body.app .amen-kind{font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--path-muted)}
+body.app .amen-card h3{font:normal 24px/1.15 Georgia,serif;letter-spacing:-.02em;margin:2px 0 0;color:var(--path-ink)}
+body.app .amen-where{margin:0;color:var(--path-muted);font-size:14px}
+body.app .amen-line{margin:0;padding:10px 12px;border-radius:10px;font-size:15px;color:#2b2f29;background:var(--path-green-soft);border-left:4px solid var(--path-green)}
+body.app .amen-line[data-tone=wait],body.app .amen-line[data-tone=start]{background:#fffaf0;border-left-color:var(--path-gold)}
+body.app .amen-line[data-tone=stop]{background:#f6f1f0;border-left-color:#8a2f1f}
+body.app .amen-stats{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0;color:var(--path-muted);font-size:14px}
+body.app .amen-stat strong{font-size:20px;font-weight:600;color:var(--path-ink);font-variant-numeric:tabular-nums}
+body.app .amen-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+body.app .amen-actions>form{margin:0;display:block}
+body.app .amen-actions>form>button,body.app .amen-actions>.button:first-child{min-height:48px;padding:0 22px;font-size:16px;border-radius:10px}
+body.app .amen-actions>form [data-form-error]:empty{display:none}
+body.app .amen-actions .button.btn-secondary{min-height:40px}
+body.app .counter-home>.amen-who{margin:4px 0 14px}
+body.app .counter-home>.amen-help,body.app .amen-board .amen-help{margin:0 0 18px}
+body.app :is(.counter-home,.amen-board)>.path-more{margin-top:18px;padding-top:14px;border-top:1px solid var(--path-line)}
+body.app .amen-waiting{background:#fff;border:1px solid var(--path-line);border-radius:16px;padding:18px 20px;margin:0 0 20px}
+body.app .amen-waiting h3{font-size:18px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+body.app .amen-count{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:13px;background:var(--path-gold);color:#fff;font-size:14px;padding:0 6px}
+body.app .amen-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+body.app .amen-list>li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 14px;border-radius:12px;background:#f7f8f5}
+body.app .amen-list>li[data-urgent]{background:#fff6e8;box-shadow:inset 4px 0 0 var(--path-gold)}
+body.app .amen-list b{display:block;font-weight:600;color:var(--path-ink)}
+body.app .amen-list small{display:block;color:var(--path-muted);font-size:14px;margin-top:2px}
+body.app .amen-list .button{flex:none}
+body.app .amen-tiles h3{font-size:18px;margin:0 0 10px}
+body.app .amen-tile-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+body.app a.amen-tile{display:grid;gap:4px;padding:14px 16px;border:1px solid var(--path-line);border-radius:12px;background:#fff;color:inherit;text-decoration:none}
+body.app a.amen-tile:hover{border-color:var(--path-green)}
+body.app .amen-tile b{font-size:16px;font-weight:600;color:var(--path-ink)}
+body.app .amen-tile small{color:var(--path-muted);font-size:13px}
+body.app .amen-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9aa39d;margin-right:6px;vertical-align:1px}
+body.app .amen-dot[data-state=open]{background:var(--path-green)}
+body.app .amen-board>.amen-setup{margin:0 auto 22px}
+@media (max-width:640px){body.app .amen-list>li{flex-direction:column;align-items:stretch}body.app .amen-cards{grid-template-columns:1fr}}
+body.app .amen-actions>form>button:not(.btn-secondary),body.app .amen-actions>.button:not(.btn-secondary),body.app .amen-list .button:not(.btn-secondary){background:var(--path-green);border-color:var(--path-green);color:#fff}
+body.app :is(.amen-card,.amen-list) :is(.approval-next,.journey,[data-journey],[data-live-progress]){display:none}

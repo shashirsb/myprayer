@@ -505,6 +505,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       add('counter', (board?.slots ?? []).filter(r => r.remaining > 0).slice(0, 8).map(r => ({ state: 'next' as const, title: `Sell ${r.name} · ${r.start}–${r.end}`, href: '/temple/counter',
         detail: `${r.date} · ${r.remaining} of ${r.capacity} places left · ${money(r.unitAmountMinor)} each`, badges: r.remaining === 0 ? ['Full'] : r.remaining <= 5 ? ['Few left'] : [] })));
     }
+    // Amenity attendants (cashiers bound to an amenity counter): their open counters, for the home's main action.
+    if (hospitality && caps.amenities && has('ticket.issue')) {
+      const v = await quietly(() => hospitality.amenityOps.overview(session));
+      const open = v?.mode === 'counter' ? v.points.filter(p => p.status === 'open') : [];
+      if (open.length) add('amenities', [{ state: 'next', title: open.length === 1 ? 'Your counter: ' + open[0]!.name : `Your ${open.length} amenity counters are open`,
+        detail: open.length === 1 ? 'Take deposits against a token and check code, and return them on the same.' : open.map(p => p.name).join(' · '), href: '/temple/amenities' }]);
+    }
     return { waiting, personId, cashier };
   }
   async function templeRoleHome(session: string, t: Awaited<ReturnType<typeof templeFor>>) {
@@ -1430,7 +1437,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'amenities' && caps.amenities && !d) {
-          const routed = await amenityTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          // The people the amenity screens name (supervisors, the officer, attendants and barbers), read-only from the roster.
+          const amenityPeople = await access.roleHolders(session, active.institution, ['module-supervisor', 'executive-officer', 'appointed-administrator', 'cashier', 'ritual-worker', 'access-administrator']).catch(() => ({}));
+          const routed = await amenityTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, amenityPeople);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }

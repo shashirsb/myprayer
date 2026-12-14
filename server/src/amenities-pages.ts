@@ -17,6 +17,11 @@ import type { RuleSource } from './rituals-policy.ts';
 import { amenityDefaults, amenityKindLabels, amenityRules, audienceLabels, disposalLabels, facilityLabels, paymentModeLabels, routeKindLabels, vehicleClassLabels } from './amenities-policy.ts';
 import type { AmenitySettings } from './amenities-policy.ts';
 import type { AmenityDeposit, AmenityHandover, AmenityRoute, AmenityService } from './hospitality-store.ts';
+import { chairHome, counterCards, counterHome, setupBlock, setupStops, waitingBlock, waitingItems } from './amenities-desk.ts';
+import type { AmenityView } from './amenities-desk.ts';
+import type { People } from './eticket-path.ts';
+// "Tuesday 15 December" from an IST day (YYYY-MM-DD).
+const dayText = (day: string) => new Date(day + 'T12:00:00Z').toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 
 export const amenitiesUrl = '/temple/amenities';
 export const newAmenityPointUrl = amenitiesUrl + '/new';
@@ -81,26 +86,39 @@ function where(p: Sum) {
   if (p.kind === 'parking') return `<span data-point-parked="${e(p.code)}:${p.occupancy}">${Object.entries(p.classes ?? {}).map(([k, n]) => `${e(label(vehicleClassLabels, k))} ${p.classOccupancy?.[k] ?? 0}/${n}`).join(' · ')}</span>${p.overstays ? ' ' + chip(p.overstays + ' over time', 'warn') : ''}`;
   return `${p.offered ?? 0} service(s) offered`;
 }
-function boardPage(v: Overview, templeName: string) {
+function boardPage(v: Overview, templeName: string, people: People = {}, stations: Record<string, number> | null = null, showSetup = false) {
   const full = v.mode === 'temple';
   const rows = (v.points as Sum[]).map(p => [`<a data-opens-drawer href="${e(amenityPointUrl(p.id))}" data-point="${e(p.code)}">${e(p.name)}</a><br><small>${e(p.number)} · ${e(p.code)} · ${e(p.location)}</small>`,
     e(label(amenityKindLabels, p.kind)) + (p.accessible ? ' ' + chip('Accessible', 'ok') : '') + (p.audience !== 'all' ? '<br><small>' + e(label(audienceLabels, p.audience)) + '</small>' : ''),
     `<span data-point-status="${e(p.code)}:${p.status}">${statusChip(p.status, p.openNow)}</span><br><small>${e(p.opens)}–${e(p.closes)} · ${e(p.station)}</small>`, where(p),
     isDeposit(p.kind) ? (p.custodian ? `<span data-point-custodian="${e(p.code)}">${e(p.custodian.personId)}</span>` : chip('No custodian', 'warn')) + (p.handover ? '<br>' + chip('Handover ' + p.handover.status, 'warn') : '') : '—']);
   const b = (href: string, text: string, attr: string, secondary = true) => `<a class="button${secondary ? ' btn-secondary' : ''}" data-opens-drawer href="${e(href)}" ${attr}>${e(text)}</a> `;
-  const buttons = (v.can.configure ? b(newAmenityPointUrl, 'Register a point', 'data-new-point', false) : '') + (full ? b(amenityServicesUrl, 'Vehicle services', 'data-amenity-services') + b(amenityRoutesUrl, 'Routes and shuttles', 'data-amenity-routes') : '') +
-    (v.can.perform ? b(amenityWorkUrl, 'My work today', 'data-amenity-work', !v.can.configure) : '');
+  const buttons = (v.can.configure ? b(newAmenityPointUrl, 'Add a counter', 'data-new-point', false) : '') + (full ? b(amenityServicesUrl, 'Vehicle services', 'data-amenity-services') + b(amenityRoutesUrl, 'Routes and shuttles', 'data-amenity-routes') : '') +
+    (v.can.perform ? b(amenityWorkUrl, 'People in my chair', 'data-amenity-work', !v.can.configure) : '');
   const intro = full ? 'Amenity points of this temple. The executive officer registers points and proposes fees; a different approver approves fees, vehicle services and disposals; the supervisor opens points, rosters barbers and decides lost tokens and handover disputes; attendants work only at their own counter.'
     : v.mode === 'counter' ? 'Your counters. Take custody before the first deposit; return items only on the token and check code; hand custody over with a count before you leave.'
     : 'Your work today: people checked in to you at the tonsure hall and vehicle services booked for today.';
-  return drawer({ id: 'page-title', title: 'Pilgrim amenities', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
-    body: moduleNote(v.moduleState) + (full ? countLinks('Amenity services', [
+  const classic = boardBody(v, full, intro, rows);
+  const view = v as unknown as AmenityView;
+  // Counter attendants and barbers get one page for their own job; the classic board stays whole under "More details".
+  if (v.mode === 'counter') return drawer({ id: 'page-title', title: 'My counter', subtitle: `${templeName} · ${dayText(v.today)}`, close: '/temple', back: '/temple', backLabel: 'Home',
+    actions: v.can.perform ? b(amenityWorkUrl, 'People in my chair', 'data-amenity-work') : '', body: counterHome(view, people, classic) });
+  if (v.mode === 'performer') return drawer({ id: 'page-title', title: 'People in your chair', subtitle: `${templeName} · ${dayText(v.today)}`, close: '/temple', back: '/temple', backLabel: 'Home',
+    body: chairHome(view, people, v.points.length ? classic : '') });
+  // Readers (officer, supervisor, approver): what waits for them, the setup stops while any is open, the counters as cards; the classic board below.
+  const waits = v.can.supervise || v.can.fee || v.can.approve || v.can.publish ? waitingBlock(waitingItems(view, people)) : '';
+  const setup = showSetup ? setupBlock(setupStops(view, stations), people) : '';
+  return drawer({ id: 'page-title', title: 'Pilgrim amenities', subtitle: `${templeName} · ${dayText(v.today)}`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
+    body: `<div class="amen-board" data-amenity-board>${setup}${waits}${counterCards(view, people)}<details class="path-more amen-classic"><summary>More details: the full table, rules, routes and shuttles</summary><div class="path-more-body">${classic}</div></details></div>` });
+}
+function boardBody(v: Overview, full: boolean, intro: string, rows: string[][]) {
+  return (moduleNote(v.moduleState) + (full ? countLinks('Amenity services', [
       [rows.length, 'Amenity points', 'points'], [v.points.filter(p => p.openNow).length, 'Open now', 'points'],
       [v.routes.filter(r => r.current && r.status === 'published').length, 'Current published routes', 'routes']]) +
       `<details class="note"><summary>Responsibilities and approvals</summary><p>${e(intro)}</p></details>` : `<p class="note">${e(intro)}</p>`) + rulesNote(v.sources, v.productionReady) +
       (v.points.length || v.mode !== 'performer' ? section('Amenity points', table({ caption: 'Points', head: ['Point', 'Kind', 'Status and hours', 'Now', 'Custody'], attrs: 'data-amenity-points', rows, empty: 'No amenity points registered yet.' }), { id: 'points' }) : '') +
       (full ? section('Routes and shuttles', table({ caption: 'Routes', head: ['Route', 'Kind', 'Status'], attrs: 'data-amenity-route-list', rows: v.routes.map(r => [`${e(r.code)} r${r.revision}<br><small>${e(r.name)}</small>`, e(label(routeKindLabels, r.kind)), routeChip(r)]), empty: 'No routes yet.' })
-        + festivalTransport(v.festivalTransport), { id: 'routes' }) : '') });
+        + festivalTransport(v.festivalTransport), { id: 'routes' }) : ''));
 }
 const routeChip = (r: Pick<AmenityRoute, 'code' | 'revision' | 'status' | 'current'>) => `<span data-route="${e(r.code)}:${r.revision}:${r.status}${r.current ? ':current' : ''}">${r.status === 'published' ? chip('Published', 'ok') : r.status === 'draft' ? chip('Draft', 'warn') : chip(r.status, 'neutral')}</span>`;
 function festivalTransport(list: Overview['festivalTransport']) {
@@ -399,7 +417,7 @@ async function optionalRead<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export async function amenityTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams()): Promise<Routed> {
+export async function amenityTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), people: People = {}): Promise<Routed> {
   const v = await h.amenityOps.overview(session).catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; });
   if (!v) {
     // A counter cashier without an amenity point at their station (the board is refused by the service).
@@ -407,7 +425,10 @@ export async function amenityTemplePage(h: H, session: string, name: string, [b,
     return { main: drawer({ id: 'page-title', title: 'Pilgrim amenities', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview',
       body: '<p class="note" data-amenity-no-counter>No amenity point is assigned to your counter station. Ask the executive officer to register one for your station.</p>' }) };
   }
-  const main = boardPage(v, name);
+  // Attendants bound to each station (setup stop "Give each counter a person"); only the officer and the supervisor may read them.
+  const stations = v.mode === 'temple' && (v.can.configure || v.can.supervise) ? (await h.amenityOps.choices(session)).attendants.reduce<Record<string, number>>((m, a) => (m[a.station] = (m[a.station] ?? 0) + 1, m), {})
+    : null;
+  const main = boardPage(v, name, people, stations, v.mode === 'temple' && (v.can.configure || v.can.fee));
   if (!b) return { main };
   if (b === 'new' && !c) return { main, drawer: newPointDrawer(v) };
   if (b === 'services' && !c && v.mode === 'temple') return { main, drawer: servicesDrawer(v) };
