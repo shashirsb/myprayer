@@ -8,6 +8,7 @@ import test from 'node:test';
 import { bankDefaults, bankFamily } from '../src/bank-settlement-policy.ts';
 import type { HospitalityJournalEntry } from '../src/hospitality-store.ts';
 import { lifecycleWorld } from './estate-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 type J = 'journal' | 'amenityJournal' | 'procJournal' | 'instJournal';
 async function world() {
@@ -32,7 +33,7 @@ test('SH-01: one statement is matched across module journals; duplicates, differ
   // Real money: a UPI rent receipt in the estate journal.
   const { l } = await x.lease({ startMonth: '2027-01', termMonths: '6' });
   const d = await x.demand(l.id, '2027-01');
-  const receipt = (await w.ok(x.post('/v1/estate/receipts', x.accountant, { demand: d.id, amount: '4500', mode: 'upi', reference: 'UPI-SYN-77', receivedOn: w.today }))).receipt;
+  const receipt = (await w.ok(x.post('/v1/estate/receipts', x.accountant, { demand: d.id, amount: '4500', mode: 'upi', reference: await upiPaid(x.h, x.accountant, '4500'), receivedOn: w.today }))).receipt;
   // Synthetic fixture movements in other journals.
   const deposit = await x.book('journal', '2027-01-08', ['HSP-1200', 120_000], { reference: 'DEP-001' }, 'Bank deposit DEP-001');
   const supplier = await x.book('procJournal', '2027-01-09', ['1110-DEMO', -50_000], { reference: 'NEFT-PO-7' }, 'Supplier payment');

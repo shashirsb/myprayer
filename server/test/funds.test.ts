@@ -10,6 +10,7 @@ import { istDay } from '../src/settlement.ts';
 import { harness } from './demo-harness.ts';
 
 import { fundWorld } from './fund-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 test('policy: rupees parse to integer paise, fixtures merge over the defaults, invalid fixtures fail closed, and open rules are listed', () => {
   assert.deepEqual(['1001', '1001.5', '1001.50', '0.01', '1,00,001'].map(toPaise), [100100, 100150, 100150, 1, 10000100]);
@@ -52,7 +53,7 @@ test('donation: named and anonymous receipts are numbered per temple and year, i
   assert.equal(r.number, `${w.code('a')}/DON-${w.today.slice(0, 4)}/000001`);
   assert.deepEqual([r.amountMinor, r.fund.kind, r.admission, r.donorDisplay, r.mode, r.paymentSource], [100150, 'designated', 'none', 'L••• D••• R•••', 'cash', 'recorded_offline']);
   assert.equal('qr' in r, false, 'a donation receipt carries no QR');
-  const anon = await w.donate('a', { donorKind: 'anonymous', donor: undefined, mode: 'upi', reference: 'UPI-SYN-0001' });
+  const anon = await w.donate('a', { donorKind: 'anonymous', donor: undefined, mode: 'upi', reference: await upiPaid(w.h, w.counter.a, '501') });
   assert.equal(anon.status, 201, anon.text);
   assert.deepEqual([anon.json().receipt.seq, anon.json().receipt.donorDisplay, anon.json().receipt.donorId], [2, 'Anonymous', undefined]);
   assert.equal((await w.donate('b')).json().receipt.seq, 1, 'temple B numbers on its own');
@@ -126,7 +127,7 @@ test('donor details: only counter and finance staff of the temple, only with a s
 test('reconciliation: receipts link to one remittance by reference; a variance needs an independent reviewer; rejection releases the receipts', async () => {
   const w = await fundWorld();
   const cash = [(await w.donate('a', { amount: '500' })).json().receipt, (await w.donate('a', { amount: '250.25' })).json().receipt];
-  const upi = (await w.donate('a', { amount: '1000', mode: 'upi', reference: 'UPI-SYN-7788' })).json().receipt;
+  const upi = (await w.donate('a', { amount: '1000', mode: 'upi', reference: await upiPaid(w.h, w.counter.a, '1000') })).json().receipt;
   assert.equal((await w.remit('a', [upi.id], '1000')).json().error, 'mode_not_in_remittance_kind');
   assert.equal((await w.remit('a', [cash[0].id], '500', {}, w.counter.a)).status, 403, 'the counter cannot reconcile');
   assert.equal((await w.remit('a', [cash[0].id], '500', {}, w.accountant.b)).json().error, 'receipt_not_found', 'another temple cannot reconcile: the receipt does not exist for it');

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fundWorld } from './fund-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 test('fund ledger export: finance only, idempotent, failure retried, rejection not retried under its key, every entry sent once, temple scoped', async () => {
   const w = await fundWorld();
@@ -13,7 +14,7 @@ test('fund ledger export: finance only, idempotent, failure retried, rejection n
   const sandbox = (h as unknown as { accountsSandbox: { received: Map<string, { batch: { journal?: string; institution: string; entries: { sourceKey: string }[] } }>; reject(n?: number): void; fail(n?: number): void } }).accountsSandbox;
   const fundBatches = () => [...sandbox.received.values()].filter(r => r.batch.journal === 'funds');
   assert.equal((await w.donate('a', { amount: '501' })).status, 201);
-  assert.equal((await w.donate('a', { amount: '251', mode: 'upi', reference: 'SYNUPI7701' })).status, 201);
+  assert.equal((await w.donate('a', { amount: '251', mode: 'upi', reference: await upiPaid(w.h, w.counter.a, '251') })).status, 201);
   assert.equal((await w.donate('b', { amount: '101' })).status, 201);
   // The counter worker and the gate role cannot export; nothing is sent.
   assert.equal((await exp('fle-key-000001', w.counter.a)).status, 403);

@@ -84,6 +84,7 @@ import { razorpayGateway } from '../src/upi-gateway.ts';
 import { makeUpiPayments, memoryUpiLinks, merchantsFromFile } from '../src/upi-payments.ts';
 import { makeUpiSetup, maskKeyId, memoryUpiSettings, memoryVault } from '../src/upi-setup.ts';
 import type { UpiMerchants, UpiPayments } from '../src/upi-payments.ts';
+import { makeUpiCollect, memoryUpiCollections } from '../src/upi-collect.ts';
 import type { RefundProvider } from '../src/refund-provider.ts';
 import { fakeRazorpay } from './fake-razorpay.ts';
 
@@ -599,6 +600,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     tenderPortal: simulatedPortal(),
     // Pre-GCP batch 6: public and assisted ticket booking over the same slot inventory, orders and receipts (synthetic payments only).
     catalogueWrite: ticketingStore,
+    upiCollect: () => upiCollect,
     giving: { funds: id => funds.donations.core.policy(id)?.funds ?? [], moduleActive: async id => (await funds.donations.module(id)).state === 'active',
       issue: (input, evidence) => funds.donations.issueSystemDonation(input, evidence) },
     tickets: { slots: slotStore, expireDue: filter => slots.expireDue(filter), items: ticketingStore, definition: id => offeringStore.definition(id), bookings, bookingStore, refunds, upi: () => upi },
@@ -743,16 +745,20 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     } }
   const upiMerchants: UpiMerchants = env.MYPRAYER_UPI_MERCHANTS ? merchantsFromFile(env.MYPRAYER_UPI_MERCHANTS, false) : upiSetup.merchants;
   const upiLinks = memoryUpiLinks();
+  const upiCollections = memoryUpiCollections();
+  const upiCollect = makeUpiCollect({ store: upiCollections, upi: () => upi, clock, record: e => evidence.append(e).then(() => undefined) });
+  upiCollect.onPaid('online-donation', c => hospitality.onlineGiving.settleUpi(c.target!, c.reference!));
   upi = makeUpiPayments({ gateway: upiGateway, merchants: upiMerchants, links: upiLinks, clock,
     ...(realGateway ? {} : { simulatePay: async (link, m) => fakeGateway.pay(m, link.qrId) }),
     record: e => evidence.append(e).then(() => undefined),
     targets: {
       ticketing: { order: id => bookings.order(id), registryCode: async i => registryStore.temples.get(i)?.registryCode ?? null, service: async id => (await bookings.order(id))?.service ?? '',
         applyVerified: (raw, e, source) => bookings.applyVerified(raw, e, source) },
+      collect: upiCollect.target,
       ...(hospitality.payments ? { hospitality: { order: id => hospitalityStore.get('payments', id), applyVerified: (raw, e) => hospitality.payments!.applyVerified(raw, e) } } : {}),
     } });
-  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds, hospitality, upi, upiSetup);
-  return { upi, upiSetup, upiSettings, upiVault, upiLinks, fakeGateway, upiMerchants, useDirectory, grievanceSeed, ritualDelivery, smsProvider, payoutProvider, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, guestDocObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
+  const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds, hospitality, upi, upiSetup, upiCollect);
+  return { upi, upiSetup, upiCollect, upiCollections, upiSettings, upiVault, upiLinks, fakeGateway, upiMerchants, useDirectory, grievanceSeed, ritualDelivery, smsProvider, payoutProvider, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, guestDocObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { verifyChain } from '../src/evidence.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 let n = 0;
 const rk = () => 'stayops-' + (++n) + '-' + Date.now();
@@ -19,7 +20,7 @@ test('deposits and linen: taken at check-in, full refund without loss, deduction
   // RBAC and isolation: housekeeper and temple B's desk cannot take a deposit for temple A.
   assert.equal((await collect(one.id, w.housekeeper)).status, 403);
   assert.equal((await collect(one.id, w.desk.b)).status, 403);
-  assert.equal((await collect(one.id, w.desk.a, { mode: 'upi' })).json().error, 'payment_reference_required');
+  assert.equal((await collect(one.id, w.desk.a, { mode: 'upi' })).json().error, 'upi_payment_required');
   const key = rk();
   const d1 = await w.ok(h.request('/v1/accommodation/deposits/collect', w.desk.a, { booking: one.id, mode: 'cash', requestKey: key }));
   assert.deepEqual([d1.deposit.amountMinor, d1.deposit.linenIssued, d1.deposit.status], [50000, 2, 'held']);

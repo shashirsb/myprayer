@@ -75,6 +75,7 @@ export async function devoteePublicPost(h: HospitalityServices, path: string, bo
   if (area === 'giving') {
     if (verb === 'give') { const r = await h.onlineGiving.give(code, body); return ok(r.replayed ? 200 : 201, r); }
     if (verb === 'pay') return ok(200, await h.onlineGiving.pay(code, body));
+    if (verb === 'upi') return ok(200, await h.onlineGiving.upi(code, body));
     if (verb === 'status') return ok(200, await h.onlineGiving.status(code, body));
     if (verb === 'pledge') { const r = await h.onlineGiving.pledge(code, body); return ok(r.replayed ? 200 : 201, r); }
     if (verb === 'pledge-pay') { const r = await h.onlineGiving.pledgePay(code, body); return ok(r.replayed ? 200 : 201, r); }
@@ -84,6 +85,7 @@ export async function devoteePublicPost(h: HospitalityServices, path: string, bo
     if (verb === 'book-room') { const r = await h.publicStays.bookRoom(code, body); return ok(r.replayed ? 200 : 201, r); }
     if (verb === 'book-meal') { const r = await h.publicStays.bookMeal(code, body); return ok(r.replayed ? 200 : 201, r); }
     if (verb === 'pay') return ok(200, await h.publicStays.pay(code, body));
+    if (verb === 'upi') return ok(200, await h.publicStays.upi(code, body));
     if (verb === 'status') return ok(200, await h.publicStays.status(code, body));
     if (verb === 'late') return ok(200, await h.publicStays.lateNotice(code, body));
   }

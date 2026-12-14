@@ -26,6 +26,7 @@ import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import { istDay, shiftOf } from './settlement.ts';
 import { post, postings, reverse } from './fund-ledger.ts';
 import { pendingExternal } from './fund-policy.ts';
+import { upiAmountCheck } from './upi-collect.ts';
 
 export const donorPurposes = ['receipt_print', 'reconciliation_query', 'donor_request', 'statutory_certificate'] as const;
 export type DonorPurpose = typeof donorPurposes[number];
@@ -53,11 +54,11 @@ export function parseDonation(policy: FundPolicy, body: Record<string, unknown>)
   const invalid = !fund ? 'invalid_fund' : amountMinor === null ? 'invalid_amount'
     : amountMinor < policy.donation.minAmountMinor || amountMinor > policy.donation.maxAmountMinor ? 'amount_out_of_range'
     : !mode ? 'invalid_payment_mode' : policy.donation.referenceRequired.includes(mode) && !(reference && refPattern.test(reference)) ? 'payment_reference_required'
-    : mode === 'cash' && reference ? 'reference_not_expected_for_cash' : !donorKind ? 'invalid_donor_kind'
+    : mode === 'cash' && reference ? 'reference_not_expected_for_cash' : upiAmountCheck(body, amountMinor!) ?? (!donorKind ? 'invalid_donor_kind'
     : donorKind === 'anonymous' && (donor.name || donor.phone || donor.address) ? 'anonymous_with_donor_details'
     : donorKind === 'named' && !name ? 'donor_name_required'
     : donorKind === 'named' && (phone ? !/^\+?\d{10,13}$/.test(phone) : policy.donation.donorPhoneRequired) ? 'invalid_donor_phone'
-    : donorKind === 'named' && address === null ? 'invalid_donor_address' : null;
+    : donorKind === 'named' && address === null ? 'invalid_donor_address' : null);
   if (invalid) return { invalid };
   return { fund: { ...fund! }, amountMinor: amountMinor!, mode: mode!, reference, donorKind: donorKind!, name: donorKind === 'named' ? name! : undefined,
     phone: donorKind === 'named' ? phone : undefined, address: donorKind === 'named' ? address ?? undefined : undefined };
@@ -195,7 +196,7 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
     // instalment, endowment corpus, sponsorship). No session: the caller (src/online-giving.ts) has already authorized the act and supplies
     // the evidence. Same numbering, fund policy, module gate, donor-detail separation and ledger posting as a counter receipt; mode 'upi',
     // paymentSource 'simulated', counter 'online'. Idempotent by request key (same key and content returns the same receipt). ----
-    async issueSystemDonation(input: { institution: string; fund: string; amountMinor: number; reference: string; donorKind: 'named' | 'anonymous'; name?: string; phone?: string;
+    async issueSystemDonation(input: { institution: string; fund: string; amountMinor: number; reference: string; source?: 'simulated' | 'gateway'; donorKind: 'named' | 'anonymous'; name?: string; phone?: string;
       by: string; requestKey: string; synthetic?: boolean }, evidence: (receipt: DonationReceipt) => EvidenceInput): Promise<{ receipt: DonationReceipt; replayed: boolean } | { error: string }> {
       const temple = await options.registry.temple(input.institution);
       const policy = temple ? core.policy(temple.id) : null;
@@ -219,7 +220,7 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
           const receipt: DonationReceipt = {
             id, institution: temple.id, jurisdiction: temple.jurisdiction, registryCode: temple.registryCode, templeName: temple.name, series, seq,
             number: `${temple.registryCode}/${series}/${String(seq).padStart(6, '0')}`, requestKey: input.requestKey, fingerprint: print, fund: { ...fund }, amountMinor: input.amountMinor,
-            currency: 'INR', mode: 'upi', paymentReference: input.reference, paymentSource: 'simulated', donorKind: input.donorKind,
+            currency: 'INR', mode: 'upi', paymentReference: input.reference, paymentSource: input.source ?? 'simulated', donorKind: input.donorKind,
             donorDisplay: input.donorKind === 'named' && input.name ? maskName(input.name) : 'Anonymous', ...(donorId ? { donorId } : {}),
             counter: 'online', cashier: input.by, shift: 'online', businessDay: istDay(now), issuedAt: at, admission: 'none', status: 'issued',
             policy: { version: policy.version, source: policy.source }, ...(input.synthetic ? { synthetic: true } : {}),

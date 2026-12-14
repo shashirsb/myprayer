@@ -19,6 +19,7 @@ import type { Ctx } from './institutional.ts';
 import { institutionalConsent } from './institutional-consent.ts';
 import { maskName, maskPhone } from './fund-core.ts';
 import { istDay } from './settlement.ts';
+import { upiAmountCheck } from './upi-collect.ts';
 
 const codePattern = /^[A-Z0-9][A-Z0-9-]{1,15}$/;
 export const paymentModes = ['cash', 'upi', 'bank-transfer', 'cheque'];
@@ -287,7 +288,7 @@ export function makeMantapa(ctx: Ctx) {
       const mode = typeof body.mode === 'string' && paymentModes.includes(body.mode) ? body.mode : null;
       const reference = typeof body.reference === 'string' && body.reference.trim() ? body.reference.trim() : undefined;
       const invalid = !kind ? 'invalid_payment_kind' : amount === null || amount <= 0 ? 'invalid_amount' : !mode ? 'payment_mode_required' : mode === 'cash' && reference ? 'reference_not_expected_for_cash'
-        : mode !== 'cash' && !(reference && refPattern.test(reference)) ? 'payment_reference_required' : p0.status === 'cancelled' ? 'programme_cancelled' : null;
+        : mode !== 'cash' && !(reference && refPattern.test(reference)) ? 'payment_reference_required' : p0.status === 'cancelled' ? 'programme_cancelled' : upiAmountCheck(body, amount);
       if (invalid) return refuse(op, invalid, 400, place, p0.id, { ...prgFacts(p0), field: invalid });
       return guarded(op, place, p0.id, async tx => {
         await activeIn(tx, p0.institution, 'mantapa');

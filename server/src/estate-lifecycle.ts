@@ -21,6 +21,7 @@ import { Refusal, Retry, hospitalityCore, keyPattern, refPattern, text, uuidPatt
 import type { EstateRecord, HospitalityStore, HospitalityTx, Lease, LeasePeriod, RentDemand, RentReceipt } from './hospitality-store.ts';
 import { istDay } from './settlement.ts';
 import { estateHold } from './court-holds.ts';
+import { upiAmountCheck } from './upi-collect.ts';
 
 const P = estatePolicy.permissions;
 const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
@@ -274,6 +275,7 @@ export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess,
       if (same) { await tx.append(event(op, 'allowed', place, fresh.id, { ...recFacts(fresh), replayed: true })); return { deposit: fresh, replayed: true }; }
       if (fresh.status !== 'demanded') throw new Refusal('deposit_not_due', 409, { ...recFacts(fresh), status: fresh.status });
       const at = op.at.toISOString(), amountMinor = fresh.data.amountMinor as number;
+      if (upiAmountCheck(body, amountMinor)) throw new Refusal('upi_amount_mismatch', 409, { ...recFacts(fresh), amountMinor });
       const posted = await postEstateEntry(tx, { institution: d.institution, jurisdiction: d.jurisdiction, sourceKey: 'deposit-receipt|' + d.id, kind: 'deposit_receipt', by: me, at: op.at,
         refs: { deposit: d.id, number: d.number ?? '', lease: fresh.data.leaseNumber, mode: pay.mode }, memo: `Security deposit ${d.number} received`, synthetic: !!op.actor.synthetic },
         [[money(pay.mode), amountMinor], ['depositLiability', -amountMinor]]);
@@ -527,7 +529,7 @@ export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess,
     await require(op, [P.receipt], doc && doc.type === 'charge' ? placeOf(doc) : null, ref);
     const c = doc!, place = placeOf(c), me = op.actor.personId;
     const requestKey = keyOf(body.requestKey), pay = payment(body), amountMinor = toPaise(body.amount);
-    const invalid = !requestKey ? 'request_key_required' : amountMinor === null || amountMinor <= 0 ? 'invalid_amount' : pay.invalid;
+    const invalid = !requestKey ? 'request_key_required' : amountMinor === null || amountMinor <= 0 ? 'invalid_amount' : pay.invalid ?? upiAmountCheck(body, amountMinor);
     if (invalid) return refuse(op, invalid, 400, place, c.id, { ...recFacts(c), field: invalid });
     return guarded(op, place, c.id, async tx => {
       await core.activeIn(tx, c.institution, 'estate', ['suspended']);

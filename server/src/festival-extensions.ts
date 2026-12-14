@@ -19,6 +19,7 @@ import type { FestivalExtensionSettings } from './festival-extensions-policy.ts'
 import type { DevoteeNotices } from './devotee-notices.ts';
 import { devoteePhone } from './devotee-notices.ts';
 import { istDay } from './settlement.ts';
+import { upiAmountCheck } from './upi-collect.ts';
 
 const MIN = 60_000;
 export const festivalExtensionsVersion = 'festival-extensions-b9-v1';
@@ -372,15 +373,18 @@ export function makeFestivalExtensions(x: ExtensionCtx) {
       const f = doc!, temple = await templeOf(f.institution), { x: xs } = await gates(op, temple, place!);
       const requestKey = keyOf(body.requestKey), mode = typeof body.mode === 'string' && xs.paymentModes.includes(body.mode) && paymentModeLabels.some(([k]) => k === body.mode) ? body.mode as FestivalSale['mode'] : null;
       const c = f.counters.find(z => z.code === counter), open = sessionOf(f, counter);
+      const upiRef = typeof body.reference === 'string' && /^[A-Za-z0-9][A-Za-z0-9/._:-]{2,63}$/.test(body.reference.trim()) ? body.reference.trim() : null;
       const wanted = (Array.isArray(body.lines) ? body.lines : [{ code: body.item, quantity: body.quantity }]) as Record<string, unknown>[];
       const [current] = (await store.find('festivalPriceLists', { festivalId: f.id, status: 'approved' }, 50)).filter(p => p.currentKey);
       const lines = wanted.slice(0, 20).map(l => { const item = current?.items.find(i => i.code === String(l.code ?? '').toUpperCase()); const q = intIn(l.quantity, 1, xs.maxQuantity);
         return item && q ? { code: item.code, name: item.name, quantity: q, priceMinor: item.priceMinor, amountMinor: item.priceMinor * q, kind: item.counterKind } : null; });
       const invalid = !requestKey ? 'request_key_required' : !live(f) ? 'festival_not_live' : !c ? 'counter_not_found' : !xs.saleCounterKinds.includes(c.kind) ? 'counter_does_not_sell' : !open ? 'counter_not_open'
-        : !current ? 'price_list_not_approved' : !mode ? 'invalid_payment_mode' : !lines.length || lines.some(l => !l) ? 'invalid_item' : lines.some(l => l!.kind !== c.kind) ? 'item_not_for_counter' : null;
+        : !current ? 'price_list_not_approved' : !mode ? 'invalid_payment_mode' : mode === 'upi' && !upiRef ? 'payment_reference_required' : !lines.length || lines.some(l => !l) ? 'invalid_item' : lines.some(l => l!.kind !== c.kind) ? 'item_not_for_counter' : null;
       if (invalid) return refuse(op, invalid, ['festival_not_live', 'counter_not_open', 'price_list_not_approved', 'counter_does_not_sell'].includes(invalid) ? 409 : invalid === 'counter_not_found' ? 404 : 400, place!, f.id, { field: invalid });
       const saleLines = lines.map(l => ({ code: l!.code, name: l!.name, quantity: l!.quantity, priceMinor: l!.priceMinor, amountMinor: l!.amountMinor }));
       const totalMinor = saleLines.reduce((n, l) => n + l.amountMinor, 0);
+      const upiWrong = upiAmountCheck(body, totalMinor);
+      if (upiWrong) return refuse(op, upiWrong, 409, place!, f.id);
       const print = fingerprint({ f: f.id, counter, lines: saleLines, mode });
       return guarded(op, place!, f.id, async tx => {
         await activeIn(tx, f.institution, 'festivals');
@@ -399,7 +403,7 @@ export function makeFestivalExtensions(x: ExtensionCtx) {
         const at = op.at.toISOString(), seq = await tx.nextNumber(f.institution, 'FESTIVAL-FRC');
         const sale: FestivalSale = { id: randomUUID(), institution: f.institution, jurisdiction: f.jurisdiction, festivalId: f.id, number: `${temple.registryCode ?? f.institution}/FRC/${String(seq).padStart(7, '0')}`, seq,
           requestKey: requestKey!, fingerprint: print, counter, counterKind: c!.kind, sessionKey: sess.key, day: istDay(op.at), priceListId: pl.id, priceRevision: pl.revision, lines: saleLines, totalMinor, mode: mode!,
-          ...(mode === 'upi-sim' ? { paymentRef: 'SIMUPI-' + randomBytes(5).toString('hex').toUpperCase() } : {}), by: op.actor.personId, role: op.actor.assignment!.role, at, status: 'completed', version: 1,
+          ...(mode === 'upi-sim' ? { paymentRef: 'SIMUPI-' + randomBytes(5).toString('hex').toUpperCase() } : mode === 'upi' ? { paymentRef: upiRef! } : {}), by: op.actor.personId, role: op.actor.assignment!.role, at, status: 'completed', version: 1,
           history: [entry(op.actor.personId, at, 'sold', { totalMinor })], ...synthetic(op) };
         if (await tx.insert('festivalSales', sale) === 'duplicate') throw new Retry();
         const j = await post(tx, sale, 'festival-sale|' + sale.id, 'festival_counter_sale', mode === 'cash' ? 'cash' : 'upi', c!.kind as Account, totalMinor, op.actor.personId, op.at, { counter, mode: mode! });

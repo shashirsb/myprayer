@@ -151,6 +151,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   tillPolicies?: TillOptions['policies']; ticketLedger?: TillOptions['ledger'];
   // Pre-GCP batch 6 (M03-01, M03-03, M03-04): the ticketing stores and services behind public booking, closures and waitlists.
   tickets?: TicketLink;
+  // UPI for online giving (src/upi-collect.ts): resolved at use, since the UPI layer is built after these services.
+  upiCollect?: () => import('./upi-collect.ts').UpiCollect | undefined;
   // M03-02: catalogue writes for approved offering revisions (the ticketing store's compare-and-set settings write).
   catalogueWrite?: CatalogueWrite;
   // Pre-GCP batch 9 (M13-01, M13-03): the public-address and agency referral adapters (development and tests: built-in simulators; none in production).
@@ -257,8 +259,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const queueTokens = makeQueueTokens(store, access, devoteeBase);
   const receiptTemplates = makeReceiptTemplates(store, access, devoteeBase);
   const donationPrints = makeDonationPrints(store, access, { ...devoteeBase, funds: options.heritageFunds, devices: options.devices, adapter: options.adapter, printVerification: options.printVerification, templates: receiptTemplates });
-  const onlineGiving = makeOnlineGiving(store, access, { ...devoteeBase, giving: options.giving, simulator: options.simulator });
-  const publicStays = makePublicStays(store, access, { ...devoteeBase, accommodation, prasada, notices: options.ritualDelivery ? notices : undefined,
+  const onlineGiving = makeOnlineGiving(store, access, { ...devoteeBase, giving: options.giving, simulator: options.simulator, upi: options.upiCollect });
+  const publicStays = makePublicStays(store, access, { ...devoteeBase, accommodation, prasada, notices: options.ritualDelivery ? notices : undefined, upi: options.tickets?.upi,
     simulate: payments && options.simulator && !options.production ? (orderId, outcome) => payments.simulateOrder(orderId, outcome) : undefined });
   const guestDocuments = makeGuestDocuments(store, access, { ...devoteeBase, guestIds, objects: options.guestDocs ?? options.images });
   const stayOperations = makeStayOperations(store, access, devoteeBase);

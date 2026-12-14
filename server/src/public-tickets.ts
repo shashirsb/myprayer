@@ -51,7 +51,7 @@ export type TicketLink = {
   // M03-03: the refund workflow, for full refunds of paid bookings on slots an emergency closure closes (DS-4).
   refunds?: { requestForTempleCancellation(input: { orderId: string; institution: string; reason: string; requestedBy: string; requestedRole: string; assignmentId?: string; synthetic?: boolean; source: string; origin?: 'ritual.cancellation' | 'devotee.closure' }): Promise<{ refundId: string; created: boolean } | { error: string }> };
   // UPI on the devotee's page: the temple's own Razorpay QR for the booking's order (src/upi-payments.ts; development and tests only so far).
-  upi?: () => Pick<import('./upi-payments.ts').UpiPayments, 'startQr' | 'checkOne' | 'link' | 'available'> | undefined;
+  upi?: () => Pick<import('./upi-payments.ts').UpiPayments, 'startQr' | 'checkOne' | 'link' | 'available' | 'qrImage'> | undefined;
   // SH-03: SMS consent for service updates (number kept only in the consent record).
   notices?: { recordConsentNow(c: { institution: string; jurisdiction?: string; phone: string; purposes: 'service-updates'[]; by: string; at: string; source: string; synthetic?: boolean }): Promise<string> };
 };

@@ -24,6 +24,7 @@ import type { RegistryScope, TempleRecord } from './registry.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import { istDay } from './settlement.ts';
 import { estateHold } from './court-holds.ts';
+import { upiAmountCheck } from './upi-collect.ts';
 
 export type EstateOptions = HospitalityOptions & { evidenceLog?: { all(): Promise<EvidenceEvent[]> } };
 type AccountKey = keyof typeof estatePolicy.accounts;
@@ -452,7 +453,7 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
       const receivedOn = body.receivedOn === undefined || body.receivedOn === '' ? today : validDay(body.receivedOn) ? body.receivedOn : null;
       const invalid = !requestKey ? 'request_key_required' : amountMinor === null || amountMinor <= 0 ? 'invalid_amount' : !mode ? 'invalid_mode'
         : mode === 'cash' && reference ? 'reference_not_expected_for_cash' : mode !== 'cash' && !(reference && refPattern.test(reference)) ? 'payment_reference_required'
-        : !receivedOn || receivedOn > today ? 'invalid_received_date' : null;
+        : !receivedOn || receivedOn > today ? 'invalid_received_date' : upiAmountCheck(body, amountMinor);
       if (invalid) return refuse(op, invalid, 400, place, d.id, { ...demandFacts(d), field: invalid });
       const print = fingerprint({ demand: d.id, amountMinor, mode, reference: reference ?? null, receivedOn });
       return guarded(op, place, d.id, async tx => {

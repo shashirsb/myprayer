@@ -140,8 +140,8 @@ function updateServiceActions(box, result) {
   const panel = box.closest('.service-result');
   if (panel) {
     panel.hidden = false;
-    const pay = panel.querySelector('[data-form="giving-pay"],[data-form^="stays-pay-"]');
-    if (pay) pay.hidden = result.status !== 'awaiting_payment';
+    for (const pay of panel.querySelectorAll('[data-form="giving-pay"],[data-form^="stays-pay-"],[data-form="giving-upi"],[data-form^="stays-upi-"]'))
+      pay.hidden = result.status !== 'awaiting_payment' || (!!result.upi && /upi/.test(pay.dataset.form));
     const late = panel.querySelector('[data-form="stays-late"]');
     if (late) late.hidden = result.status !== 'confirmed' || result.checkIn !== services.dataset.today;
   }

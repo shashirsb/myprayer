@@ -8,6 +8,7 @@ import { demoLogin, demoSanitationAccountant } from '../dev/demo.ts';
 import { verifyChain } from '../src/evidence.ts';
 import { trialBalance } from '../src/hospitality-accounts.ts';
 import { amenitiesWorld } from './amenities-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 async function world() {
   const x = await amenitiesWorld();
@@ -18,7 +19,7 @@ async function world() {
   await ok(req('/v1/amenities/services/decide', p.approver.a, { service: sv.id, decision: 'approve', note: 'Synthetic approval' }), 200);
   let n = 0;
   const book = async (mode = 'upi') => (await ok(req('/v1/amenities/services/bookings', p.parking.a, { service: sv.id, requestKey: x.w.next('avb'), day: x.w.today, vehicleClass: 'car',
-    plate: 'KA0' + (++n) + 'AB12' + (10 + n), devoteeName: 'Synthetic Devotee', payment: mode === 'cash' ? { mode: 'cash' } : { mode: 'upi', reference: 'SYNUPI' + String(1000 + n) } }))).booking;
+    plate: 'KA0' + (++n) + 'AB12' + (10 + n), devoteeName: 'Synthetic Devotee', payment: mode === 'cash' ? { mode: 'cash' } : { mode: 'upi', reference: await upiPaid(h, p.parking.a, '101') } }))).booking;
   const cancel = (id: string, who = p.parking.a) => ok(req('/v1/amenities/services/bookings/cancel', who, { booking: id, reason: 'Devotee could not come' }), 200);
   const accountant = await h.signIn(demoLogin, 'accountant@temple-a');
   const pay = (booking: string, via: string, who = accountant, extra: Record<string, unknown> = {}) => req('/v1/amenities/services/bookings/refund', who, { booking, via, ...extra });

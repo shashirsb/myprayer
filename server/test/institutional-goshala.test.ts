@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { institutionalWorld } from './institutional-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 type F = Awaited<ReturnType<typeof institutionalWorld>>;
 const animal = async (f: F, fields: Record<string, unknown> = {}, who = f.p.supervisor.a) => (await f.ok(f.req('/v1/institutional/animals', who, { requestKey: f.key('ani'), tag: 'COW-' + f.key('t').slice(-4), species: 'cow', sex: 'female',
@@ -60,7 +61,7 @@ test('sponsorship is recorded by the accountant, masked, never shown to the Mini
   const again = await ok(req('/v1/institutional/sponsorships', p.accountant.a, body), 200);
   assert.equal(again.sponsorship.id, first.sponsorship.id, 'replay');
   assert.equal((await req('/v1/institutional/sponsorships', p.accountant.a, { ...body, amount: 3500 })).status, 409);
-  assert.equal((await req('/v1/institutional/sponsorships', p.accountant.a, { ...body, requestKey: f.key('spn'), mode: 'upi' })).json().error, 'payment_reference_required');
+  assert.equal((await req('/v1/institutional/sponsorships', p.accountant.a, { ...body, requestKey: f.key('spn'), mode: 'upi' })).json().error, 'upi_payment_required');
   // The temple's own supervisor and accountant see sponsors in full; the help desk (read only) sees them masked; the Ministry gets counts and amounts only.
   assert.ok(JSON.stringify(await ok(req('/v1/institutional/animals?id=' + a.id, p.accountant.a), 200)).includes('Synthetic Donor'));
   const detail = await ok(req('/v1/institutional/animals?id=' + a.id, p.helpdesk.a), 200);

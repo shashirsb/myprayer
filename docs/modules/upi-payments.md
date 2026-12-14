@@ -38,13 +38,21 @@ Decided (Shashi, 2026-12-14): each temple brings its own Razorpay account and ke
 
 - **Counter** (hold drawer, order with payment UPI): *Show UPI QR code* creates a single-use QR for exactly the order amount on the temple's own Razorpay account. The picture is fetched by the server (`/temple/counter/upi-qr/{order}`) because pages load images only from MyPrayer; only Razorpay image hosts over https are fetched. *Check payment* asks the gateway once (`/v1/upi/check`), so a missed webhook does not hold up the receipt. A temple with no approved set-up sees a note instead of a QR.
 - **Devotee page** (online tickets): *Pay by UPI* shows the QR (`/v1/public/temples/{code}/tickets/upi`, picture at `/public/temples/{code}/tickets/upi-qr/{booking}` while the booking waits for payment). *Refresh status* also asks the gateway, then the booking is confirmed.
-- Not yet: rooms and meals, donations and the other modules; production wiring (main.ts) and live keys. The real Razorpay image URL redirect was not checked from here (the cloud workspace cannot reach razorpay.com).
+- The real Razorpay image URL redirect was not checked from here (the cloud workspace cannot reach razorpay.com).
+
+## Step 4: UPI in every other module (src/upi-collect.ts)
+
+Every other place where the temple takes money used to record "UPI" with a reference typed by staff. A **UPI collection** turns that into a payment the gateway confirmed:
+
+- **Counter forms**: donations, front-desk room bookings, meal coupons, room deposits, amenity fees (cloak room, bathing and rest, tonsure, parking, vehicle services), lease and licence receipts, lease deposits and charges, hall payments, goshala sponsorships and festival counter sales. When UPI is chosen, the form shows *Show UPI QR code* for the amount (`POST /v1/upi/collect`); the QR is on the temple's own merchant (kind `collect`), the picture at `/temple/upi-collect/{id}/qr`. The page checks every 5 seconds and on *Check payment*; when the gateway confirms, the reference `UPI-<gateway payment id>` fills the form.
+- **Server check** (`guard` in `src/http.ts`, before the endpoint): at a temple whose UPI set-up is active, a UPI payment on these endpoints must name a paid collection of the same temple, not used before. It is claimed for that record; if the save fails, the claim is released. Each module refuses `upi_amount_mismatch` when the collection's amount is not the charge. Temples with no active set-up keep the typed reference as before.
+- **Devotee pages**: rooms and meals (*Pay by UPI* on the stays page, the booking's own payment order, kind `hospitality`) and online giving, pledge parts and sponsorships (*Pay by UPI* on the giving page: a collection for the request; when paid, the request is settled and the receipt carries the gateway reference with payment source `gateway`; the collection is then used and cannot be recorded again at a counter).
+- Corrections, refunds and the ticket counter (which has its own order QR) are not affected.
 
 ## Not yet built (next steps)
 
-- QR on the counter and devotee pages (the API exists; the screens do not show it yet).
-- Mongo store for UPI links is written (`mongoUpiLinks`) but `main.ts` does not wire UPI; production stays off.
-- Donations, amenities, festival counter, estate, institutional and tenders wiring.
+- Mongo stores for UPI links and collections are written (`mongoUpiLinks`, `mongoUpiCollections`) but `main.ts` does not wire UPI; production stays off.
+- Live keys and a production secret store (the set-up page accepts only test keys).
 - Settlement report import into bank reconciliation (SH-01), gateway fee and GST journal lines (needs FX-1 codes).
 - Refund failure webhooks raise only evidence today, not a finance exception.
 

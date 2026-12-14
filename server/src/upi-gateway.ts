@@ -13,7 +13,7 @@ export type UpiMerchant = { institution: string; registryCode: string; provider:
 
 // What MyPrayer puts on a gateway object so a signed webhook names the MyPrayer order it pays (notes are echoed back by the gateway).
 export type UpiNotes = { mp_order: string; mp_kind: UpiOrderKind; mp_temple: string };
-export type UpiOrderKind = 'ticketing' | 'hospitality';
+export type UpiOrderKind = 'ticketing' | 'hospitality' | 'collect';
 
 export type UpiQr = { qrId: string; imageUrl: string; amountMinor: number; closeBy: string; status: 'active' | 'closed' };
 export type UpiPayment = { paymentId: string; amountMinor: number; currency: string; status: 'captured' | 'authorized' | 'failed' | 'refunded' | 'created'; method?: string; notes: Partial<UpiNotes> };
@@ -57,7 +57,7 @@ export const signRazorpayWebhook = (secret: string, raw: string) => createHmac('
 
 function notesOf(v: unknown): Partial<UpiNotes> {
   const n = obj(v) ?? {};
-  const kind = n.mp_kind === 'ticketing' || n.mp_kind === 'hospitality' ? n.mp_kind : undefined;
+  const kind = n.mp_kind === 'ticketing' || n.mp_kind === 'hospitality' || n.mp_kind === 'collect' ? n.mp_kind : undefined;
   return { ...(str(n.mp_order, 64) ? { mp_order: n.mp_order as string } : {}), ...(kind ? { mp_kind: kind } : {}), ...(str(n.mp_temple, 64) ? { mp_temple: n.mp_temple as string } : {}) };
 }
 function paymentOf(v: unknown): UpiPayment | null {

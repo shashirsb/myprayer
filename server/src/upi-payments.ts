@@ -45,6 +45,9 @@ export type UpiTargets = {
     applyVerified(raw: string, e: { eventId: string; orderId: string; temple: string; amountMinor: number; currency: string; status: 'captured' | 'failed' }, source?: string): Promise<Applied> };
   hospitality?: { order(id: string): Promise<OrderView & { number?: string } | null>;
     applyVerified(raw: string, e: { eventId: string; orderId: string; amountMinor: number; status: 'captured' | 'failed'; providerRef?: string }): Promise<Applied> };
+  // A counter or online collection for any other module (src/upi-collect.ts): the paid QR becomes a verified payment reference.
+  collect?: { order(id: string): Promise<OrderView & { number?: string } | null>;
+    applyVerified(e: { eventId: string; orderId: string; amountMinor: number; paymentId: string }): Promise<Applied> };
 };
 export class UpiRefusal extends Error {
   readonly status: number;
@@ -112,7 +115,7 @@ export function makeUpiPayments(o: { gateway: UpiGateway; merchants: UpiMerchant
     throw new UpiRefusal(code, status);
   }
   async function orderOf(kind: UpiOrderKind, id: string): Promise<OrderView | null> {
-    const t = kind === 'ticketing' ? o.targets.ticketing : o.targets.hospitality;
+    const t = kind === 'ticketing' ? o.targets.ticketing : kind === 'collect' ? o.targets.collect : o.targets.hospitality;
     return t ? t.order(id) : null;
   }
   // Canonical body for one captured payment: the webhook, its retries and the poll all apply exactly this, under one event id.
@@ -123,6 +126,7 @@ export function makeUpiPayments(o: { gateway: UpiGateway; merchants: UpiMerchant
     const raw = canonical(p, link.orderId);
     const result = link.kind === 'ticketing'
       ? await o.targets.ticketing!.applyVerified(raw, { eventId, orderId: link.orderId, temple: link.registryCode, amountMinor: p.amountMinor, currency: p.currency, status: 'captured' }, source)
+      : link.kind === 'collect' ? await o.targets.collect!.applyVerified({ eventId, orderId: link.orderId, amountMinor: p.amountMinor, paymentId: p.paymentId })
       : await o.targets.hospitality!.applyVerified(raw, { eventId, orderId: link.orderId, amountMinor: p.amountMinor, status: 'captured', providerRef: p.paymentId.slice(0, 64) });
     const outcome = String(result.body.outcome ?? result.body.error ?? result.status);
     await o.links.markPaid(link.orderId, { paymentId: p.paymentId, paidAt: clock().toISOString(), outcome });
@@ -154,7 +158,8 @@ export function makeUpiPayments(o: { gateway: UpiGateway; merchants: UpiMerchant
       const closeBy = new Date(Math.min(Date.parse(order.expiresAt), now.getTime() + MAX_QR_MS));
       if (closeBy.getTime() - now.getTime() < MIN_QR_MS) return refuse('order_expiring', 409, placed);
       const registryCode = merchant.registryCode;
-      const description = r.kind === 'ticketing' ? 'Temple ticket ' + (await o.targets.ticketing!.service(order.id)) : 'Temple booking ' + ((order as { number?: string }).number ?? '');
+      const description = r.kind === 'ticketing' ? 'Temple ticket ' + (await o.targets.ticketing!.service(order.id))
+        : r.kind === 'collect' ? 'Temple payment ' + ((order as { number?: string }).number ?? '') : 'Temple booking ' + ((order as { number?: string }).number ?? '');
       let qr;
       try { qr = await o.gateway.createQr(merchant, { amountMinor: order.amountMinor, closeBy, description, notes: { mp_order: order.id, mp_kind: r.kind, mp_temple: registryCode } }); }
       catch (error) { return refuse(error instanceof GatewayError ? error.code : 'gateway_error', 502, placed); }

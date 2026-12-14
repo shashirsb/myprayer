@@ -134,7 +134,7 @@ export function queueDisplayPage(d: Display) {
 
 // M05-01: the temple's public giving page: e-hundi and designated funds, pledges and sponsorships, paid through the local simulator.
 type GivingInfo = { temple: { registryCode: string; name: string }; open: boolean; funds: { id: string; name: string; kind: string }[];
-  rules: { minRupees: number; maxRupees: number; pledgeMaxInstalments: number; policy: string }; sponsorshipKinds: { kind: string; label: string }[]; taken: { kind: string; on: string }[]; simulator: boolean };
+  rules: { minRupees: number; maxRupees: number; pledgeMaxInstalments: number; policy: string }; sponsorshipKinds: { kind: string; label: string }[]; taken: { kind: string; on: string }[]; simulator: boolean; upiPay?: boolean };
 function serviceDate(name: 'day' | 'from', day: string, today: string, lastDay?: string) {
   return `<div class="service-date"><label>Visit date (IST) <input type="date" data-service-date="${name}" required value="${e(day)}" min="${e(today)}"${lastDay ? ' max="' + e(lastDay) + '"' : ''}></label><button type="button" data-show-day>Check availability</button><p role="status" data-date-note hidden>Check availability to load the selected date, or restore the previous date to keep these options.</p></div>`;
 }
@@ -152,7 +152,8 @@ export function givingPage(g: GivingInfo, today = '') {
     `<label>Sponsorship <select name="kind">${g.sponsorshipKinds.map(k => `<option value="${e(k.kind)}">${e(k.label)}</option>`).join('')}</select></label>` +
     field('Date', 'on', `type="date" ${today ? `min="${addDays(today, 1)}" max="${addDays(today, 366)}"` : ''} required`) + amount('Amount in rupees') + phone + donor, 'Book the sponsorship') +
     (g.taken.length ? `<p class="hint" data-taken>Dates already taken: ${g.taken.map(t => e(t.kind + ' ' + t.on)).join(', ')}</p>` : '') : '';
-  const pay = g.simulator ? publicForm('giving-pay', base + '/pay', hiddenField('intent') + '<p class="hint">Local payment simulator (no money moves).</p>', 'Pay (simulated)') : '';
+  const pay = (g.upiPay ? publicForm('giving-upi', base + '/upi', hiddenField('intent') + '<p class="hint">Pay with any UPI app. The money goes to the temple\'s own bank account.</p>', 'Pay by UPI') : '') +
+    (g.simulator ? publicForm('giving-pay', base + '/pay', hiddenField('intent') + '<p class="hint">Local payment simulator (no money moves).</p>', 'Pay (simulated)') : '');
   const status = publicForm('giving-status', base + '/status', hiddenField('intent'), 'Refresh status');
   const pilotNote = g.rules.policy === 'approved' ? '' : '<p class="note" data-policy-note>Pilot version: the amounts and kinds shown are proposals awaiting departmental approval (rule DS-7). Payments are simulated; no money moves.</p>';
   const donation = g.funds.length ? `<section id="fund"><h2>Give to a fund</h2>${give}</section>` : '';
@@ -168,7 +169,7 @@ export function givingPage(g: GivingInfo, today = '') {
 type StaysInfo = { temple: { registryCode: string; name: string };
   rooms: { from: string; roomTypes: { id: string; name: string; facility: string; maxGuests: number; charge: string; rateMinor: number | null; nights: { date: string; available: number }[] }[] } | null;
   meals: { date: string; slots: { slot: string; offering: string; unit: string; charge: string; priceMinor: number | null; window: string; remaining: number; perCouponLimit: number }[] } | null;
-  rules: { maxNights: number; maxRooms: number; maxCoupons: number; notices: boolean; policy: string }; simulator: boolean };
+  rules: { maxNights: number; maxRooms: number; maxCoupons: number; notices: boolean; policy: string }; simulator: boolean; upiPay?: boolean };
 
 // M06-01: the temple's public stay and prasada page: room availability for seven nights, room booking, prasada coupons for a day, simulated
 // payment and status (booking id kept in the page; status needs the same mobile number).
@@ -176,7 +177,7 @@ export function staysPage(s: StaysInfo, today = '') {
   const base = `/v1/public/temples/${encodeURIComponent(s.temple.registryCode)}/stays`;
   const phone = field('Mobile number', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"');
   const consent = s.rules.notices ? '<p class="check"><label><input type="checkbox" name="consent"> Send me an SMS when it is confirmed (you can unsubscribe any time)</label></p>' : '';
-  const pay = (kind: 'booking' | 'coupon', result: string) => (s.simulator ? publicForm('stays-pay-' + kind, base + '/pay', hiddenField(kind) + phone + '<p class="hint">Local payment simulator (no money moves).</p>', 'Pay (simulated)', result) : '') +
+  const pay = (kind: 'booking' | 'coupon', result: string) => (s.upiPay ? publicForm('stays-upi-' + kind, base + '/upi', hiddenField(kind) + phone + '<p class="hint">Pay with any UPI app. The money goes to the temple\'s own bank account.</p>', 'Pay by UPI', result) : '') + (s.simulator ? publicForm('stays-pay-' + kind, base + '/pay', hiddenField(kind) + phone + '<p class="hint">Local payment simulator (no money moves).</p>', 'Pay (simulated)', result) : '') +
     publicForm('stays-status-' + kind, base + '/status', hiddenField(kind) + phone, 'Refresh status', result) +
     (kind === 'booking' ? publicForm('stays-late', base + '/late', hiddenField(kind) + phone + field('Arriving late today, by (HH:MM)', 'arrivalBy', 'type="time" required'), 'Tell the temple', result) : '');
   let rooms = '<p class="banner" data-rooms-closed>Online room booking is not open at this temple. Please book at the front desk.</p>';
