@@ -114,7 +114,7 @@ async function signIn(page, assignment, username = login) {
     await page.evaluate(() => Promise.all([...document.images].map(image => { image.loading = 'eager'; return image.decode(); })));
     await page.click('[data-task-menu]');
   }
-  if (assignment.startsWith('ticketing-supervisor@')) await page.waitForSelector('.role-desk h1',{visible:true});
+  if (assignment.startsWith('ticketing-supervisor@')) await page.waitForSelector('.role-desk .cw-title',{visible:true});
   await page.click('[data-toggle-task]');
   await page.waitForSelector('[data-task-layout]:not([data-focused])', {visible:true});
 }

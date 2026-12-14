@@ -262,9 +262,6 @@ function openWorkspace(profile, choose = false) {
     else if (profile.active.workspace === 'temple') {
       const a = profile.active;
       const target = a.role === 'cashier' && a.permissions?.includes('ticket.issue') ? '/temple/counter/work'
-        : a.role === 'print-operator' && a.permissions?.includes('ticket.lookup') ? '/temple/counter'
-        : a.role === 'gate-verifier' && a.permissions?.includes('admission.redeem') ? '/temple/gate'
-        : a.role === 'device-support' && a.permissions?.includes('device.register') ? '/temple/devices'
         : '/temple';
       location.assign(target);
     }
