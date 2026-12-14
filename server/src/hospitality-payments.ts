@@ -23,6 +23,7 @@ import type { RefundProvider } from './refund-provider.ts';
 import type { Workforce } from './assets.ts';
 import { policyVersion } from './roles.ts';
 import { istDay } from './settlement.ts';
+import { eoFinalTemple } from './workflow-verification.ts';
 
 const hmac = (secret: string, value: string) => createHmac('sha256', secret).update(value).digest();
 export const signHospitalityCallback = (secret: string, raw: string) => hmac(secret, raw).toString('hex');
@@ -74,7 +75,7 @@ export function makeHospitalityPayments(store: HospitalityStore, access: FundAcc
 
   // Every refund at an EO-final temple waits for two approvals (Shashi, 2026-12-14): finance check, then the Executive Officer.
   const twoLevel = async (institution: string) => !!options.workforce &&
-    (await options.workforce(institution)).some(p => p.assignments.some(a => a.eoFinal && a.institution === institution && !a.revoked));
+    eoFinalTemple(await options.workforce(institution) as never, institution);
   async function holdForApproval(order: PaymentOrder, kind: 'cancellation' | 'late_capture', amountMinor: number, by: string) {
     return store.transact(async tx => {
       const fresh = (await tx.get('payments', order.id))!;

@@ -206,7 +206,13 @@ export function counterWait(r: {requestedBy:string;workflowCheck?:Stamp}, person
   return '';
 }
 
-// mandatory: at a temple where the Executive Officer decides (any eoFinal assignment there), the check is always required and is
+// A temple where the Executive Officer decides: an eoFinal assignment there and no active appointed administrator (a legacy
+// appointed-administrator temple keeps its single independent approval until the owner decides otherwise).
+export function eoFinalTemple(people:{assignments:{eoFinal?:boolean;institution:string;role:string;revoked?:string|boolean;validUntil?:string}[]}[],institution:string) {
+  const here=people.flatMap(p=>p.assignments).filter(a=>a.institution===institution && !a.revoked);
+  return here.some(a=>a.eoFinal) && !here.some(a=>a.role==='appointed-administrator');
+}
+// mandatory: at a temple where the Executive Officer decides (eoFinalTemple), the check is always required and is
 // never combined with the request, even when no verifier is assigned yet (the record then waits until one is).
 export function counterReview(kind:string,store:ReviewStore,access:FundAccess & {verificationStaff?:Workforce},clock:()=>Date,opts:{mandatory?:boolean}={}) {
   const rule=counterChecks.find(x=>x.kind===kind)!;
@@ -218,7 +224,7 @@ export function counterReview(kind:string,store:ReviewStore,access:FundAccess & 
         const maker=row(r)[rule.maker];
         if (typeof maker!=='string' || !maker || r.status!==rule.status) return;
         const people=await access.verificationStaff(r.institution);
-        if (people.some(p=>p.assignments.some(a=>a.eoFinal && a.institution===r.institution && !a.revoked))) {
+        if (eoFinalTemple(people as never,r.institution)) {
           r.workflowCheck={id:randomUUID(),state:'waiting',maker,at:clock().toISOString()};
           return;
         }

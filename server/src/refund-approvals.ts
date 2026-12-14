@@ -12,6 +12,7 @@ import { Refusal, Retry, hospitalityCore, text, uuidPattern } from './hospitalit
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { HospitalityStore, HospitalityTx, RefundApproval } from './hospitality-store.ts';
 import type { Workforce } from './assets.ts';
+import { eoFinalTemple } from './workflow-verification.ts';
 
 export type RefundSource = { module: RefundApproval['module']; targetId: string; number: string; institution: string; jurisdiction?: string; amountMinor: number };
 export type GateResult = { proceed: true; approval?: RefundApproval } | { proceed: false; approval: RefundApproval };
@@ -21,7 +22,7 @@ export function makeRefundApprovals(store: HospitalityStore, access: FundAccess,
   const core = hospitalityCore(store, access, options);
   const { operation, event, refuse, require, placeOf } = core;
   const required = async (institution: string) => !!options.workforce &&
-    (await options.workforce(institution)).some(p => p.assignments.some(a => a.eoFinal && a.institution === institution && !a.revoked));
+    eoFinalTemple(await options.workforce(institution) as never, institution);
 
   // Inside the paying transaction: pay only against an approved request for the same refund and amount, then mark it used.
   // With none, record a request (by the person paying) and pay nothing.
