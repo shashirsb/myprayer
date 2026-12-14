@@ -88,6 +88,7 @@ function refreshCount(entry) {
     const value = totals[tone];
     const badge = node('span','tab-total tab-' + tone, value.toLocaleString('en-IN'));
     badge.title = value + ' ' + meaning;
+    if (!value) badge.dataset.zero = '';
     badge.append(node('span','sr-only',' ' + meaning));
     entry.button.append(badge);
   }

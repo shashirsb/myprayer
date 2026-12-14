@@ -2420,3 +2420,6 @@ body.app .heritage-path :is(.approval-next,.journey,[data-journey],[data-live-pr
 body.app .hx-lead{margin:0 0 14px;color:#3b3f38;font-size:16px;max-width:64ch}
 body.app .hx-wait .person-grid{margin-top:4px}
 body.app .hx-fold{margin:6px 0}
+/* Jewellery & Heritage, classic and focused: tabs show only counts that need attention; each register row opens its own path, so the generic row "Progress" link is dropped. */
+body.app :is(.page-body,main):has(.hx-today,.hx-work) :is(.tab-legend,.tab-total.tab-green,.tab-total[data-zero]){display:none}
+body.app :is(.page-body,main):has(.hx-today,.hx-work) table [data-live-progress]{display:none}
