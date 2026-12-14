@@ -21,8 +21,12 @@ export function devicesDrawer(o: Overview, g: GateOverview | null = null, agents
     const a = agents?.find(x => x.printerId === p.id);
     return ` · ESC/POS ${p.dots ?? 576} dots via print agent · <span data-agent-status="${a ? 'enrolled' : 'none'}">${a ? `agent enrolled ${escapeHtml(ist(a.enrolledAt))}` +
       (a.lastSeenAt ? `, last seen ${escapeHtml(ist(a.lastSeenAt))}` : ', not seen yet') : 'no agent enrolled: printing fails before paper'}</span>` +
-      (o.canRegister && agents ? `<form data-agent-code-form><input type="hidden" name="printer" value="${escapeHtml(p.id)}"><button type="submit">${a ? 'Replace agent (new code)' : 'Issue agent enrollment code'}</button>` +
-        '<output data-agent-code></output><p role="alert" data-form-error></p></form>' : '');
+      (o.canRegister && agents ? `<details class="pair-guide"><summary>${a ? 'Check or replace connection' : 'Pair printer'}</summary>
+        <ol><li>Turn on the printer and load paper.</li><li>On the counter computer, download the private pairing file below. It expires in 10 minutes.</li>
+        <li>Use the reference print agent to check the printer and pair it. Refresh Devices to check the connection.</li></ol>
+        ${a ? '<p>Pairing again disconnects the previous agent. Only continue when replacing it.</p>' : ''}
+        <form data-agent-code-form><input type="hidden" name="printer" value="${escapeHtml(p.id)}"><button type="submit">${a ? 'Replace agent (new code)' : 'Create pairing file'}</button>` +
+        '<output data-agent-code></output><p role="alert" data-form-error></p></form></details>' : '');
   };
   const active = o.counters.filter(c => c.status === 'active');
   const toggle = (kind: 'counter' | 'printer', d: { id: string; status: string; version: number }) => !o.canManage ? '' :
@@ -37,19 +41,11 @@ export function devicesDrawer(o: Overview, g: GateOverview | null = null, agents
   const responsible = (i:number) => '<strong>'+['Device Support','Ticketing Supervisor'][i]+'</strong> <small>'+escapeHtml(contacts[i] ?? '')+'</small>';
   const unassigned = o.unassigned.some(p=>p.status==='active');
   const assignments = (c: Overview['counters'][number]) => {
-    const summary = c.offeringIds == null ? 'All tickets' : c.offeringIds.length ? c.offeringIds.length + ' selected' : 'No tickets · sales paused';
-    if (!o.canManage || !o.catalogue) return '<p>Tickets · ' + summary + '</p>';
-    return '<details data-ticket-assign><summary>Assign tickets · ' + summary + '</summary>' +
-      form('/v1/devices/counters/offerings', 'counter-offerings', hidden('counter', c.id) + hidden('version', c.version) +
-        '<label>Tickets available here <select name="mode"><option value="all">All current and future tickets</option>' +
-        '<option value="selected"' + (c.offeringIds != null ? ' selected' : '') + '>Selected tickets only</option></select></label>' +
-        '<fieldset' + (c.offeringIds == null ? ' hidden' : '') + '><legend>Select tickets for this counter</legend>' +
-        '<p>Clearing every ticket pauses new sales here. Paid tickets can still be printed.</p>' +
-        o.catalogue.map(i => '<label><input type="checkbox" name="offerings[]" value="' + escapeHtml(i.id) + '"' +
-          (c.offeringIds == null || c.offeringIds.includes(i.id) ? ' checked' : '') + '> ' + escapeHtml(i.name) + ' · ' + i.kind + '</label>').join('') +
-        '</fieldset>' + reasonField('Reason for assignment'), 'Save ticket assignments') + '</details>';
+    const summary = ticketSummary(o,c);
+    return '<p>Tickets · '+summary+'</p>'+(o.canManage && o.catalogue
+      ? '<a href="'+ticketUrl(c.id)+'">Assign tickets</a>' : '<p>Ask '+responsible(1)+' to open Counter → Assign tickets.</p>');
   };
-  const counters = o.counters.map(c => `<section class="device-counter" data-counter="${escapeHtml(c.id)}" data-counter-status="${c.status}">` +
+  const counters = o.counters.map(c => `<section class="device-counter" id="station-${escapeHtml(c.id)}" data-counter="${escapeHtml(c.id)}" data-counter-status="${c.status}">` +
     `<h3>${escapeHtml(c.name)} <small>(${escapeHtml(c.id)})</small></h3><p>${state(c.status, c.disabledReason)}</p>` +
     assignments(c) + `<h4>Printers</h4>${c.printers.length ? `<ul>${c.printers.map(printer).join('')}</ul>` : '<p data-no-printer>No printer assigned: cashiers here cannot print.</p>'}` +
     (!c.printers.some(p=>p.status==='active') && c.status==='active' ?
@@ -84,4 +80,44 @@ export function devicesDrawer(o: Overview, g: GateOverview | null = null, agents
     (o.unassigned.length ? `<section data-unassigned><h3>Printers not assigned to a counter</h3><ul>${o.unassigned.map(printer).join('')}</ul></section>` : '') +
     `<h3>Counters (${o.counters.length})</h3>${counters ? `<div class="device-counters">${counters}</div>` : '<p>No counters registered.</p>'}</div>`;
   return drawer({ id: 'devices-title', title: 'Counters and printers', subtitle: 'Register, assign and disable for this temple; every change is audited', close: '/temple', body });
+}
+
+const ticketUrl = (id:string) => '/temple/counter/tickets?counter='+encodeURIComponent(id);
+function ticketSummary(o:Overview,c:Overview['counters'][number]) {
+  if (c.offeringIds == null) return 'All current and future tickets';
+  if (!c.offeringIds.length) return 'Sales paused';
+  const selected = c.offeringIds;
+  if (selected.length === 1) return escapeHtml(o.catalogue?.find(i=>i.id===selected[0])?.name ?? '1 selected');
+  return selected.length+' tickets selected';
+}
+
+export function ticketAssignments(o:Overview, id:string|null) {
+  const c = o.counters.find(x=>x.id===id) ?? (!id && o.counters.length===1 ? o.counters[0] : undefined);
+  const counterName = (name:string) => escapeHtml(name.replace(/^syn-counter-0*(\d+)$/i,'Counter $1'));
+  const stations = o.counters.map(x=>'<a href="'+ticketUrl(x.id)+'"'+(c===x?' aria-current="page"':'')+'><strong>'+
+    counterName(x.name)+'</strong><small>'+(x.id===x.name?'':escapeHtml(x.id))+(x.status==='disabled'?' · Disabled':'')+'</small><span>'+ticketSummary(o,x)+'</span></a>').join('');
+  let editor = id ? '<p>That counter is unavailable. Choose another counter or ask Device Support to check registration.</p>' :
+    '<p>Select a counter to see and change its tickets.</p>';
+  if (c) {
+    const selected = c.offeringIds;
+    editor = '<h3>'+counterName(c.name)+'</h3><p>Currently assigned · <strong>'+ticketSummary(o,c)+'</strong></p>'+
+      (c.status==='disabled' || !c.printers.some(p=>p.status==='active') ?
+        '<p>'+(c.status==='disabled'?'This counter is disabled. Changing its tickets will not enable sales.':'This counter has no active printer.')+
+        ' <a href="/temple/devices#station-'+encodeURIComponent(c.id)+'">Check counter and printer</a></p>' :
+        !c.staff.some(s=>s.role==='cashier') ? '<p>Ask the staff administrator to assign a cashier to this counter.</p>' : '')+
+      (o.catalogue ? form('/v1/devices/counters/offerings','counter-offerings',hidden('counter',c.id)+hidden('version',c.version)+
+        '<label>Tickets available here<select name="mode"><option value="all">All current and future tickets</option>'+
+        '<option value="selected"'+(selected?.length?' selected':'')+'>Selected tickets only</option>'+
+        '<option value="paused"'+(selected?.length===0?' selected':'')+'>Pause sales</option></select></label>'+
+        '<fieldset'+(selected?.length?'':' hidden')+'><legend>Choose one or more tickets</legend>'+
+        (o.catalogue.map(i=>'<label><input type="checkbox" name="offerings[]" value="'+escapeHtml(i.id)+'"'+
+          (selected?.includes(i.id)?' checked':'')+'> '+escapeHtml(i.name)+' · '+escapeHtml(i.kind)+'</label>').join('') ||
+          '<p>No tickets yet. Ask the catalogue team to add a darshan or seva.</p>')+
+        '</fieldset><p>Only this counter changes. Refresh Sell tickets after saving. A ticket appears for sale only after approval, with a valid price and an open slot today. Paid tickets can still be printed.</p>'+
+        reasonField('Reason for assignment (at least 5 characters)'), 'Save ticket assignments') : '<p>Ticket catalogue unavailable.</p>');
+  }
+  return drawer({id:'page-title',title:'Assign tickets',subtitle:'Counter',close:'/temple',body:stations ?
+    '<p class="classic-ticket-tip">To sell just one ticket, choose a counter, select <strong>Selected tickets only</strong> and tick that ticket.</p>'+
+    '<div class="station-tickets"><nav aria-label="Choose a counter">'+stations+'</nav><div data-ticket-assign>'+editor+'</div></div>' :
+    '<p>Ask Device Support to register a counter in Services → Devices → Register counter.</p>'});
 }

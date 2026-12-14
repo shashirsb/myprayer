@@ -28,7 +28,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   ritualOccurrences: 'ritual_occurrences', ritualSeries: 'ritual_series', ritualDays: 'ritual_calendar_days', ritualPriestDays: 'ritual_priest_days',
   ritualSources: 'ritual_calendar_sources', ritualAdoptions: 'ritual_calendar_adoptions', ritualQualifications: 'ritual_qualifications', ritualSevaProfiles: 'ritual_seva_profiles',
   ritualNotifications: 'ritual_notifications',
-  noticeConsents: 'notice_consents', counterTills: 'ticket_counter_tills', storeMovements: 'stores_movements',
+  noticeConsents: 'notice_consents', floatRequests: 'ticket_float_requests', counterTills: 'ticket_counter_tills', storeMovements: 'stores_movements',
   procBudgets: 'procurement_budgets', procIndents: 'procurement_indents', procQuotes: 'procurement_quotes', procOrders: 'procurement_orders', procInvoices: 'procurement_invoices',
   procJournal: 'procurement_journal', procOnboarding: 'procurement_onboarding', rateContracts: 'tender_rate_contracts', concessions: 'tender_concessions',
   tenderClarifications: 'tender_clarifications', tenderChallenges: 'tender_challenges', tenderSecurities: 'tender_securities', worksDefects: 'works_defects',
@@ -78,6 +78,7 @@ export async function mongoHospitality(db: Db, evidence: Awaited<ReturnType<type
     Object.fromEntries(fields.map(f => [f, 1])), { unique: true, name: 'unique_' + fields.join('_'), ...(fields.length > 1 || fields[0] !== keyField[kind]
       ? { partialFilterExpression: Object.fromEntries(fields.map(f => [f, { $exists: true }])) } : {}) }))));
   await Promise.all([
+    coll('floatRequests').createIndex({ institution: 1, day: 1, pending: 1 }),
     coll('bookings').createIndex({ institution: 1, checkIn: 1 }), coll('bookings').createIndex({ institution: 1, status: 1, checkOut: 1 }),
     coll('bookings').createIndex({ institution: 1, 'guest.phone': 1 }), coll('nights').createIndex({ institution: 1, date: 1 }),
     coll('slots').createIndex({ institution: 1, date: 1 }), coll('coupons').createIndex({ institution: 1, date: 1 }), coll('coupons').createIndex({ slotId: 1 }),

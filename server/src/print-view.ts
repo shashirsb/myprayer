@@ -114,7 +114,7 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
   const pendingFor = (t: Ticket) => printing.reprints.find(r => r.ticketId === t.id && r.status === 'pending');
   const rows = printing.tickets.map(t => {
     const pending = pendingFor(t);
-    const action = pending ? `<span data-reprint-status="pending">Reprint requested · awaiting approval</span>`
+    const action = pending ? `<span data-reprint-status="pending">${pending.workflowCheck?.state === 'waiting' ? 'Reprint requested · awaiting verification' : 'Reprint requested · awaiting approval'}</span>`
       : printing.can.request ? `<details><summary>Request reprint</summary>${form('/v1/ticketing/reprints', 'reprint-request', hidden('ticket', t.id) +
         '<label>Reason <input type="text" name="reason" minlength="5" maxlength="300" required></label>', 'Request reprint')}</details>` : '';
     return `<tr data-ticket="${escapeHtml(t.number)}" data-ticket-copy="${t.copy}"><td>${escapeHtml(t.number)}</td><td>${t.index} of ${t.of}</td>` +
@@ -130,14 +130,14 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
 }
 
 // Ticketing supervisor: pending reprint requests of the own temple; approve (optional note) or reject (reason required).
-export function reprintsDrawer(queue: { pending: ReprintRequest[]; decided: ReprintRequest[]; personId: string }) {
+export function reprintsDrawer(queue: { pending: (ReprintRequest & {waitingFor?:string})[]; decided: ReprintRequest[]; personId: string }) {
   const pending = queue.pending.map(r => `<li data-reprint-request="${escapeHtml(r.id)}"><dl><dt>Ticket</dt><dd>${escapeHtml(r.ticketNumber)} (copy ${r.fromCopy} now valid)</dd>` +
     `<dt>Reason</dt><dd>${escapeHtml(r.reason)}</dd><dt>Requested</dt><dd>${escapeHtml(ist(r.requestedAt))}</dd></dl>` +
-    (r.requestedBy === queue.personId ? '<p data-own-request>You requested this reprint; a different authorized person must decide it.</p>' : '') +
+    (r.waitingFor || r.requestedBy === queue.personId ? '<p data-own-request>'+escapeHtml(r.waitingFor || 'Another authorized person must decide your reprint.')+'</p>' :
     form('/v1/ticketing/reprints/decide', 'reprint-approve', hidden('request', r.id) + hidden('decision', 'approve') +
       '<label>Note (optional) <input type="text" name="note" maxlength="300"></label>', 'Approve reprint (invalidates earlier QRs)') +
     form('/v1/ticketing/reprints/decide', 'reprint-reject', hidden('request', r.id) + hidden('decision', 'reject') +
-      '<label>Reason for rejection <input type="text" name="note" minlength="5" maxlength="300" required></label>', 'Reject') + '</li>').join('');
+      '<label>Reason for rejection <input type="text" name="note" minlength="5" maxlength="300" required></label>', 'Reject')) + '</li>').join('');
   const decided = queue.decided.map(r => `<li data-reprint-decided="${r.status}">${escapeHtml(r.ticketNumber)} · ${r.status}${r.toCopy ? ' · copy ' + r.toCopy : ''} · ${escapeHtml(ist(r.decidedAt ?? r.requestedAt))}</li>`).join('');
   return drawer({ id: 'reprints-title', title: 'Reprint requests', subtitle: 'Approve or reject replacements for issued tickets', close: '/temple',
     body: (pending ? `<ul class="reprint-requests">${pending}</ul>` : '<p data-reprints-empty>No pending reprint requests.</p>') + (decided ? `<h3>Recent decisions</h3><ul>${decided}</ul>` : '') });

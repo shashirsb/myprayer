@@ -1296,6 +1296,7 @@ export type Kinds = {
   instHalls: InstHall; instHallDays: InstHallDay; instProgrammes: InstProgramme; instPublications: InstPublication; instCourses: InstCourse; instEnrolments: InstEnrolment; instSessions: InstSession;
   instAnimals: InstAnimal; instFeed: InstFeed; instProduce: InstProduce; instSponsorships: InstSponsorship; instSchemes: InstScheme; instApplications: InstApplication; instAffiliates: InstAffiliate;
   instCards: InstCard; instJournal: HospitalityJournalEntry;
+  floatRequests: { id:string; institution:string; day:string; counter:string; person:string; pending:boolean };
   counterTills: CounterTill; storeMovements: StoreMovement;
   procBudgets: ProcBudget; procIndents: ProcIndent; procQuotes: ProcQuote; procOrders: ProcOrder; procInvoices: ProcInvoice; procJournal: HospitalityJournalEntry; procOnboarding: ProcOnboarding;
   rateContracts: RateContract; concessions: Concession; tenderClarifications: TenderClarification; tenderChallenges: TenderChallenge; tenderSecurities: TenderSecurity; worksDefects: WorksDefect;
@@ -1341,7 +1342,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id', refundApprovals: 'id',
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
-  counterTills: 'id', storeMovements: 'id',
+  floatRequests: 'id', counterTills: 'id', storeMovements: 'id',
   procBudgets: 'id', procIndents: 'id', procQuotes: 'id', procOrders: 'id', procInvoices: 'id', procJournal: 'id', procOnboarding: 'id', rateContracts: 'id', concessions: 'id',
   tenderClarifications: 'id', tenderChallenges: 'id', tenderSecurities: 'id', worksDefects: 'id', maintBills: 'id', maintReworks: 'id',
   ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id', publicAmenityBookings: 'id',
@@ -1517,7 +1518,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   instCards: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['sourceId', 'current'], ['sourceId', 'draftOpen']],
   instJournal: [['id'], ['institution', 'sourceKey']],
   // M04-02: till numbers and request keys per temple; one live till per counter and one per cashier.
-  counterTills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'counter', 'open'], ['institution', 'cashierLive']],
+  floatRequests: [['id']], counterTills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'counter', 'open'], ['institution', 'cashierLive']],
   // M07-02: movement numbers and request keys per temple; one pending count per stores lot.
   storeMovements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['storesLotId', 'pending']],
   // Pre-GCP batch 4: numbers and request keys per temple; one head per year; one quote per vendor per indent; one live order per indent; one invoice

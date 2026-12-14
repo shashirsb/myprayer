@@ -22,6 +22,14 @@ export const newRequestUrl = storesUrl + '/requests/new';
 const expiry = (d?: string) => !d || d === storesPolicy.noExpirySentinel ? 'No expiry' : d;
 const statusChip = (s: PurchaseRequest['status'] | 'approved' | 'rejected') => s === 'pending' ? chip('Awaiting decision', 'warn') : s === 'approved' ? chip('Approved', 'ok')
   : s === 'partially_received' ? chip('Partially received', 'warn') : s === 'received' ? chip('Received in full', 'ok') : chip('Rejected', 'danger');
+function kitchenStatus(i: StoresView['issues'][number]) {
+  const ack = i.ack;
+  const state = !ack ? 'awaiting_kitchen_confirmation' : ack.matches && ack.receivedQty === i.quantity ? 'closed_successfully' : 'discrepancy';
+  const badge = !ack ? chip('Awaiting kitchen confirmation', 'warn') : state === 'closed_successfully'
+    ? chip('Closed — Successfully', 'ok') : chip('Discrepancy — Review required', 'danger');
+  const details = ack ? `<br><small data-issue-ack="${e(i.number)}:${ack.matches}">Received ${ack.receivedQty} of ${i.quantity} ${e(i.unit)} · ${e(ack.by)} · ${e(ist(ack.at))}${ack.note ? ' · ' + e(ack.note) : ''}</small>` : '';
+  return `<span data-kitchen-issue-status="${e(i.number)}:${state}">${badge}${details}</span>`;
+}
 const okChip = (ok: boolean) => ok ? chip('Reconciled', 'ok') : chip('Does not reconcile', 'danger');
 const pendingNote = (pending: { id: string; rule: string }[]) => `<details class="note" data-stores-pending><summary>Demo defaults awaiting departmental confirmation (${pending.map(p => p.id).join(', ')})</summary><ul>${
   pending.map(p => `<li><strong>${e(p.id)}</strong> ${e(p.rule)}</li>`).join('')}</ul></details>`;
@@ -35,9 +43,9 @@ function storesPage(v: StoresView, templeName: string) {
     rows: v.recon.map(r => [`<a data-opens-drawer href="${e(storesLotUrl(r.lot.id))}" data-stores-lot="${e(r.lot.supplierLot)}">${e(r.lot.supplierLot)}</a>`, e(r.lot.ingredientName),
       `${r.accepted} ${e(r.unit)}`, `${r.issued} ${e(r.unit)}`, `<span data-on-hand="${e(r.lot.supplierLot)}:${r.onHand}">${r.onHand} ${e(r.unit)}</span>`, e(expiry(r.lot.expiresOn)),
       `<span data-lot-reconciled="${e(r.lot.supplierLot)}:${r.ok}">${okChip(r.ok)}</span>`]), empty: 'Nothing received into stores yet.' });
-  const ackCell = (i: StoresView['issues'][number]) => i.ack ? `<span data-issue-ack="${e(i.number)}:${i.ack.matches}">${i.ack.matches ? chip('Received in full', 'ok') : chip(`Received ${i.ack.receivedQty} of ${i.quantity}`, 'danger')}</span><br><small>${e(i.ack.by)}</small>`
-    : v.can.acknowledge && i.issuedBy !== v.personId ? form('/v1/stores/issues/acknowledge', 'issue-acknowledge', hidden('issue', i.id) + input('receivedQty', `Received (${i.unit})`, `type="number" min="0" max="${i.quantity}" value="${i.quantity}" required`) +
-      input('note', 'Note (needed when short)', 'minlength="5" maxlength="200"'), 'Acknowledge') : chip('Awaiting the kitchen', 'warn');
+  const ackCell = (i: StoresView['issues'][number]) => kitchenStatus(i) +
+    (!i.ack && v.can.acknowledge && i.issuedBy !== v.personId ? form('/v1/stores/issues/acknowledge', 'issue-acknowledge', hidden('issue', i.id) + input('receivedQty', `Received (${i.unit})`, `type="number" min="0" max="${i.quantity}" value="${i.quantity}" required`) +
+      input('note', 'Note (needed when short)', 'minlength="5" maxlength="200"'), 'Acknowledge') : '');
   const issues = table({ caption: 'Issues to the kitchen', head: ['Number', 'Supplier lot', 'Ingredient', 'Quantity', 'Issued', 'Kitchen acknowledgement'], numeric: [3], attrs: 'data-issues',
     rows: v.issues.slice(0, 50).map(i => [`<a data-opens-drawer href="${e(storesLineageUrl(i.number))}" data-issue="${e(i.number)}">${e(i.number)}</a>`, e(i.supplierLot), e(i.ingredientName),
       `${i.quantity} ${e(i.unit)}${i.location ? `<br><small>from ${e(i.location)}</small>` : ''}`, e(ist(i.issuedAt)), ackCell(i)]), empty: 'No issues yet.' });
@@ -141,8 +149,8 @@ function lineageBody(l: Lineage, link: (ref: string) => string) {
   const lots = l.storesLots.length ? l.storesLots.map(r => `<dl data-lineage-lots><dt>Supplier lot</dt><dd>${a(r.lot.supplierLot, 'data-lineage-lot')} · ${e(r.lot.supplier)} · expiry ${e(expiry(r.lot.expiresOn))}</dd>` +
     `<dt>Stores</dt><dd>accepted ${r.accepted}${r.countAdjustment ? ` ${r.countAdjustment < 0 ? "−" : "+"} count adjustment ${Math.abs(r.countAdjustment)}` : ""} = on hand ${r.onHand} + issued ${r.issued}${r.ritualIssued ? ` + issued to rituals ${r.ritualIssued}` : ""}${r.returned ? ` + returned to supplier ${r.returned}` : ""} ${e(r.unit)}</dd><dt>Kitchen</dt><dd>received ${r.kitchenReceived} = remaining ${r.kitchenRemaining} + used by batches ${r.batchConsumption}${r.discarded ? ` + discarded ${r.discarded}` : ''}</dd>` +
     `<dt>Check</dt><dd><span data-lineage-reconciled="${e(r.lot.supplierLot)}:${r.ok}">${okChip(r.ok)}</span></dd></dl>`).join('') : '<p>None.</p>';
-  const issues = table({ caption: 'Issues to the kitchen', head: ['Issue', 'Quantity', 'When'], numeric: [1], attrs: 'data-lineage-issues',
-    rows: l.issues.map(i => [a(i.number, 'data-lineage-issue'), `${i.quantity} ${e(i.unit)}`, e(ist(i.issuedAt))]), empty: 'None.' });
+  const issues = table({ caption: 'Issues to the kitchen', head: ['Issue', 'Quantity', 'When', 'Kitchen acknowledgement'], numeric: [1], attrs: 'data-lineage-issues',
+    rows: l.issues.map(i => [a(i.number, 'data-lineage-issue'), `${i.quantity} ${e(i.unit)}`, e(ist(i.issuedAt)), kitchenStatus(i)]), empty: 'None.' });
   const batches = table({ caption: 'Production batches', head: ['Batch', 'Offering', 'From this lineage'], numeric: [2], attrs: 'data-lineage-batches',
     rows: l.batches.map(b => [a(b.batch.batchCode, 'data-lineage-batch'), `${e(b.offering)} · ${e(b.serviceDate)} · produced ${b.batch.producedQty}${b.otherLots.length ? ` · also ${e(b.otherLots.join(', '))}` : ''}`,
       `<span data-batch-consumed="${e(b.batch.batchCode)}:${b.fromTheseLots}">${b.fromTheseLots}</span>`]), empty: 'Not consumed yet.' });

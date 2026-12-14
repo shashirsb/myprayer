@@ -302,6 +302,7 @@ export function demoPersonas(env: Record<string, string | undefined>, clock: () 
   const accessAdmin = persona(demoAccessAdmin, 'access-administrator');
   const templeSponsor = persona(demoTempleSponsor, 'temple-sponsor');
   const grantApprover = persona(demoGrantApprover, 'grant-approver');
+  for (const {institution,jurisdiction} of approvalPlaces) grantApprover.assignments.push(rosterAssignment('executive-officer',{institution,jurisdiction},now,true));
   const assetCustodian = persona(demoAssetCustodian, 'asset-custodian');
   const assetValuer = persona(demoAssetValuer, 'asset-valuer');
   const secondCustodian = persona(demoSecondCustodian, 'asset-custodian');
@@ -412,7 +413,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
     },
     async setEnrollment(accountId, enrollment) { const a = accounts.get(accountId); if (!a || a.enrollment) return false; a.enrollment = enrollment; return true; },
     async recruitsAt(institution) { return [...accounts.values()].filter(a => a.homeInstitution === institution).slice(0, 200); },
-    async firstHires(jurisdiction) { return [...rosterRequests.values()].filter(r => r.firstHire && r.jurisdiction === jurisdiction).map(r => structuredClone(r)); },
+    async firstHires(jurisdiction) { return [...rosterRequests.values()].filter(r => r.ministryReview && r.eoApprovedBy && r.jurisdiction === jurisdiction).map(r => structuredClone(r)); },
     account: async id => accounts.get(id) ?? null,
     async newAttempt(attempt) { if ([...attempts.values()].some(item => item.primaryReceipt === attempt.primaryReceipt)) return false; attempts.set(attempt.key, attempt); return true; },
     async consumeAttempt(key, now) { const value = attempts.get(key); if (!value || value.expiresAt <= now || used.has(key)) return null; used.add(key); return value; },

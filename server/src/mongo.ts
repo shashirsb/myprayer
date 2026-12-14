@@ -19,7 +19,7 @@ export async function mongoStore(db: Db): Promise<Store> {
     requests.createIndex({ id: 1 }, { unique: true }),
     requests.createIndex({ key: 1 }, { unique: true }),
     accounts.createIndex({ homeInstitution: 1 }, { sparse: true }),
-    requests.createIndex({ jurisdiction: 1, firstHire: 1 }, { sparse: true }),
+    requests.createIndex({ jurisdiction: 1, ministryReview: 1 }, { sparse: true }),
   ]);
   return {
     account: id => accounts.findOne({ id }),
@@ -68,7 +68,7 @@ export async function mongoStore(db: Db): Promise<Store> {
     async approveAndGrant(request, granted, actor) {
       // A competing rejection must never leave a usable assignment behind.
       return db.client.withSession(session => session.withTransaction(async () => {
-        const moved = await requests.findOneAndUpdate({id:request.id,state:{$in:['confirmed','exception']}},
+        const moved = await requests.findOneAndUpdate({id:request.id,state:request.state},
           {$set:{state:'approved',approvedBy:actor,assignmentId:granted.id}}, {session,returnDocument:'after'});
         if (!moved) return null;
         const result = await accounts.updateOne({id:request.subjectAccountId,personId:request.subjectPersonId,enabled:true,
@@ -88,7 +88,7 @@ export async function mongoStore(db: Db): Promise<Store> {
     },
     async setEnrollment(accountId, enrollment) { return (await accounts.updateOne({ id: accountId, enrollment: null }, { $set: { enrollment } })).modifiedCount === 1; },
     recruitsAt: institution => accounts.find({ homeInstitution: institution }).limit(200).toArray(),
-    firstHires: jurisdiction => requests.find({ jurisdiction, firstHire: true }).sort({ createdAt: -1 }).limit(200).toArray(),
+    firstHires: jurisdiction => requests.find({ jurisdiction, ministryReview: true, eoApprovedBy:{$exists:true} }).sort({ createdAt: -1 }).limit(200).toArray(),
     async revokeAssignment(accountId, assignmentId) {
       return (await accounts.updateOne({ id: accountId }, { $set: { 'assignments.$[a].revoked': true } }, { arrayFilters: [{ 'a.id': assignmentId }] })).modifiedCount === 1;
     },

@@ -55,6 +55,9 @@ test('end to end: a paid booking is refunded by an independent approver; its tic
   assert.equal(requested.status, 201, requested.text);
   const refund = requested.json().refund;
   assert.deepEqual([refund.status, refund.kind, refund.amountMinor], ['pending', 'booking', order.amountMinor]);
+  const selfPage = await w.h.request('/temple/refunds',w.selfApprover);
+  assert.ok(selfPage.text.includes('Another authorized person') && !selfPage.text.includes('data-form="refund-approve"'));
+  assert.ok((await w.h.request('/temple/refunds',w.approver.a)).text.includes('data-form="refund-approve"'));
   // Not independent, wrong temple, or no approval power: refused and audited.
   assert.deepEqual([(await w.decide(refund.id, w.selfApprover)).json().error], ['self_approval_refused']);
   assert.equal((await w.decide(refund.id, w.approver.b)).status, 403);
@@ -157,7 +160,11 @@ test('captured but unfulfilled: the payment is a collection and an exception unt
   assert.deepEqual(w.ledger(order.id).map(e => e.kind + ':' + e.fulfilment), ['collection:unfulfilled']);
   let report = await w.settle('a');
   assert.deepEqual([report.totals.gross, report.exceptions.unfulfilledNotRefunded.map(o => o.orderId)], [order.amountMinor, [order.id]]);
-  const refund = (await w.request(order.id, 'Payment arrived after the hold expired')).json().refund;
+  const settlement = async () => (await w.h.request('/temple/finance',w.accountant.a)).text;
+  const before = await settlement();
+  assert.ok(before.includes('data-form="refund-request"') && before.includes(order.id));
+  const refund = (await w.request(order.id, 'Payment arrived after the hold expired',w.accountant.a)).json().refund;
+  assert.ok(!(await settlement()).includes('data-form="refund-request"'));
   assert.deepEqual([refund.kind, refund.amountMinor, refund.receiptId], ['unfulfilled', order.amountMinor, undefined]);
   assert.equal((await w.decide(refund.id)).json().refund.status, 'refunded');
   assert.equal(w.h.bookingStore.orders.get(order.id)!.status, 'refunded');
@@ -243,4 +250,24 @@ test('refusals are audited: another temple, an order not yet paid, a pending ref
   await w.h.enable('syn-temple-a', 'suspended', ['darshan', 'seva']);
   assert.equal((await w.decide(refund.id, w.selfApprover)).json().error, 'self_approval_refused');
   assert.equal((await w.decide(refund.id)).json().refund.status, 'refunded');
+});
+
+test('cashier refund page links to own paid sale and keeps other temples and approvers separate', async () => {
+  const w = await refundWorld();
+  const {h} = w;
+  const page = (cookie:string) => h.request('/temple/refunds',cookie);
+  assert.ok((await page(w.cashier.a)).text.includes('Choose the original payment'));
+  const a = await w.paid('a'), b = await w.paid('b');
+  // Supply both institutions to verify that recentPaid enforces the active assignment.
+  Object.assign(h.bookingStore,{recentPaid:async () => Array.from(h.bookingStore.orders.values())});
+  const mine = h.bookingStore.orders.get(a.order.id)!;
+  const other = h.bookingStore.orders.get(b.order.id)!;
+  const html = (await page(w.cashier.a)).text;
+  const url = '/temple/counter/holds/'+mine.holdId;
+  assert.ok(html.includes(url+'#request-refund'));
+  assert.ok(!html.includes(other.holdId));
+  assert.ok(!(await page(w.approver.a)).text.includes('Choose the original payment'));
+  const sale = await h.request(url,w.cashier.a);
+  assert.ok(sale.text.includes('id="request-refund"') && sale.text.includes('Request refund'));
+  assert.ok((await h.request('/temple/counter?hold='+mine.holdId,w.cashier.a)).text.includes('Request refund'));
 });

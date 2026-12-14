@@ -27,6 +27,9 @@ test('confirmations distinguish handoff, replay and uncertain outcomes', () => {
   assert.match(outcome('request-create', '', {}), /different approver/);
   assert.match(outcome('request-create', '', { replayed: true }), /already recorded/);
   assert.match(outcome('request-create', '', { ok: false }), /before trying again/);
+  assert.match(outcome('issue-acknowledge', '', { issue: { quantity: 10, ack: { matches: true, receivedQty: 10 } } }), /Closed — Successfully/);
+  assert.match(outcome('issue-acknowledge', '', { issue: { quantity: 10, ack: { matches: false, receivedQty: 8 } } }), /Review required/);
+  assert.doesNotMatch(outcome('issue-acknowledge', '', {}), /Closed/);
   assert.match(outcome('unknown', '', {}), /updated record/);
   assert.match(recovery(403, 'self_approval'), /different authorised person/);
   assert.match(recovery(403), /assignment/);
@@ -115,13 +118,22 @@ test('all workflows expose available steps without assuming the earlier steps ha
   for(const [name,state,count,next] of [
     ['Counter setup','registered',1,'Register printer'],['Counter setup','unassigned',2,'Assign printer'],
     ['Ticket sale','paid',2,'Print paid tickets'],['Ticket sale','check_jobs',2,undefined],
-    ['Cash handover','closed',4,undefined],['Stay','checked_in',2,'Check out'],
+    ['Cash handover','closed',5,undefined],['Stay','checked_in',2,'Check out'],
     ['Hundi','awaiting_witness',2,'Witness'],['Repair','repaired',3,'Sign off'],
     ['Tender','awarded',6,undefined],['Supplies','approved',2,'Delivery'],
+    ['Supplies','received',3,'Kitchen issue'],['Supplies','awaiting_kitchen_confirmation',4,'Confirm'],
+    ['Supplies','closed_successfully',5,undefined],['Supplies','discrepancy',4,undefined],
     ['Heritage custody','issued',4,'Return'],['Refund','rejected',3,undefined],
   ]) {
     const plan=liveStages(name,state);
     assert.equal(plan.filter((s:{done:boolean})=>s.done).length,count,String(name));
     assert.equal(plan.find((s:{next:boolean})=>s.next)?.label,next,String(name));
   }
+});
+
+test('price confirmation follows the nested tariff response and any verification step', () => {
+  const saved = (tariff: object) => outcome('tariffs','/v1/ticketing/tariffs',{tariff});
+  assert.match(saved({id:'test'}),/Appointed Administrator/);
+  assert.match(saved({approverRole:'executive-officer'}),/Executive Officer/);
+  assert.match(saved({approverRole:'executive-officer',awaitingVerification:true}),/Workflow Verifier.*Executive Officer/);
 });

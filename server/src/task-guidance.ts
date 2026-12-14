@@ -20,7 +20,8 @@ const topics: Record<string, string> = {
   catalogue: 'Start with a darshan or seva. Check its approval, price and available times.',
   settings: 'Check which services are enabled before changing the catalogue.',
   slots: 'Check the date, start time and number of places for each offering.',
-  counter: 'Use the hold reference to find the sale and check its payment and ticket status.',
+  counter: 'Use the sale reference to find the sale and check its payment and ticket status.',
+  'counter/tickets': 'Choose a counter and save the tickets its cashier can sell. Other counters stay unchanged.',
   'counter/tills': 'Check the counter and shift. The opening float is the cash handed to the cashier before sales.',
   reprints: 'Match the original ticket to the request and check why a replacement is needed.',
   gate: 'Check the ticket and time slot. Wait for the admission result before admitting anyone.',
@@ -65,14 +66,14 @@ const topics: Record<string, string> = {
   'hospitality-accounts': 'Match a booking or coupon to its payments, deposits and refunds.',
   modules: 'Check the requested change, dependencies and outstanding approvals for the temple.',
   access: 'Check the selected role, scope and permissions. Use My assignment to change roles.',
-  staff: 'Check the current assignment and its dates before requesting a change.',
+  staff: 'Use People added to propose a role. Track verification and approvals in Roster requests.',
   audit: 'Search by reference and follow events in time order to see who did what.',
   'audit/lineage': 'Start with one reference and follow related transactions back to their source.',
   'audit/funds': 'Trace a receipt or count to its deposit, adjustment or review.',
   'audit/hospitality': 'Trace a booking or meal coupon to its payment and service.',
   registry: 'Find the temple and check the proposed changes against its current registration.',
   districts: 'Choose a district and temple to review inspections and outstanding issues.',
-  'first-hires': 'Check the temple, the person and the role proposed by its Executive Officer, then approve or reject (rule SA-1, proposed).',
+  'first-hires': 'Check the Executive Officer’s approval, the temple and the role before deciding requests in your district.',
   funds: 'Compare receipts, counts and deposits for the selected temple and date.',
   hospitality: 'Choose a temple to review room bookings, meals and exceptions.',
   'modules/inspections': 'Check the assigned inspection and outstanding follow-up.',
@@ -100,12 +101,30 @@ export function orientation(path: string, active: { role: string; permissions: s
       if (active.permissions.includes('registry.propose')) return 'Check the temple request and dependencies. A different registry officer reviews your proposal.';
     }
     if (parts[0] === 'catalogue') {
-      if (active.permissions.includes('catalogue.offering.review')) return 'Open a submitted offering and compare its service details and price before deciding.';
+      if (active.permissions.includes('catalogue.offering.review')) return 'Check the temple, service type and submission history. The temple approves its own prices.';
       return 'Check the statewide definition and its current version before publishing changes.';
     }
     if (Object.hasOwn(ministryTopics, key)) return ministryTopics[key];
   }
   if (area === 'temple') {
+    const can = (p:string) => active.permissions.includes(p);
+    if (active.role === 'ticketing-supervisor' && key === 'counter' && !can('ticket.issue'))
+      return 'Ask the cashier for the full sale reference. Check the payment before requesting a refund or reprint.';
+    if (key === 'catalogue') {
+      if (can('tariff.approve') && !can('catalogue.offering.submit')) return 'Review prices proposed by another person. The Executive Officer submits approved offerings for Ministry review.';
+      if (can('tariff.propose') && !can('device.manage')) return 'Propose a price for each offering. After approval, submit it for Ministry review and open slots. The Ticketing Supervisor assigns tickets to counters.';
+      if (can('tariff.propose')) return 'Propose a price. After approval and listing, open a slot and assign the ticket to a counter.';
+    }
+    if (key === 'verification') return can('tariff.approve')
+      ? 'Check who needs to verify each request before you can decide it.'
+      : 'Check the evidence before forwarding the request to the Executive Officer for a decision.';
+    if (key === 'staff') {
+      if (can('photo.enroll')) return 'Match the staff sign-in name to the photo enrollment reference before saving. The staff member must sign in again to verify their face.';
+      if (can('roster.confirm')) return 'Verify the person, role and counter. Confirm the request to send it to the Executive Officer.';
+      if (can('staff.assignment.approve')) return 'Check the person, role and location before approving access. Review the request history for any further approvals.';
+      if (can('staff.account.create')) return 'Create the sign-in first. Then propose a role and counter so the new cashier can start after approval.';
+    }
+    if (key === 'refunds' && can('finance.reconcile') && !can('ticket.lookup')) return 'Review refund progress here. Open Reconcile collections for captured payments without a booking.';
     const advice = duties[key]?.find(([permission]) => active.permissions.includes(permission));
     if (advice) return advice[1];
   }
@@ -118,6 +137,12 @@ export function orientation(path: string, active: { role: string; permissions: s
 
 // The same module has different work on the Ministry side.
 const ministryTopics: Record<string, string> = {
+  flags: 'Check who owns each open flag and when a response is due.',
+  case: 'Check for an existing case before recording a new one. Include the reference and next review date.',
+  order: 'Confirm the order reference and deadline so the temple can track compliance.',
+  inspection: 'Confirm the temple and inspection date. Record findings that need follow-up.',
+  funds: 'Check collections and outstanding reconciliation alerts for the selected temple.',
+  hospitality: 'Review room availability and meal service issues for the selected temple.',
   stores: 'Compare pending requests and deliveries by temple. Check lots with unreconciled balances.',
   rituals: 'Compare upcoming services, unassigned priests and overdue rituals by temple.',
   governance: 'Check cases awaiting review or decision and follow up overdue findings.',
@@ -136,6 +161,31 @@ const ministryTopics: Record<string, string> = {
 // Prefer the current assignment's capabilities over job titles. These cues
 // explain the entry point only. The module decides which actions are allowed.
 const duties: Record<string, [string, string][]> = {
+  donations: [
+    ['donation.receipt.issue','Choose the fund and confirm the amount. Check for an existing receipt before collecting the donation.'],
+    ['finance.reconcile','Match receipts to the day’s deposits. Review differences before closing the collection.'],
+  ],
+  hundi: [['hundi.count.record','Check the seal and opening record before counting. Record the witnessed total against the correct box.']],
+  kitchen: [
+    ['meal.stock.record','Check today’s meal plan and available ingredients. Record what you prepare so the counter knows how many portions it can serve.'],
+    ['meal.fulfil','Check the meal and remaining portions before serving a valid coupon.'],
+  ],
+  estate: [
+    ['estate.rent.collect','Match the property and tenant to the outstanding rent. Check earlier receipts before collecting payment.'],
+    ['estate.lease.record','Check the property, tenant and lease dates before recording the terms for review.'],
+  ],
+  sanitation: [
+    ['contract.payment.approve','Compare the invoice to the completed rounds and evidence before deciding payment.'],
+    ['contract.invoice.record','Match the contractor’s invoice to completed work before sending it for approval.'],
+  ],
+  heritage: [
+    ['asset.valuation.record','Confirm the item and its register number before recording the appraisal and supporting evidence.'],
+    ['asset.custody.record','Match the register entry to the item and its current custodian before recording a handover.'],
+  ],
+  governance: [['governance.case.sign','Check the case reference, decision and supporting records before signing.']],
+  oversight: [['oversight.flag.respond','Open the outstanding flag and check its deadline. Record the corrective action and evidence for the reviewer.']],
+  'accommodation/setup': [['room.block.approve','Check the room and affected dates before deciding whether to take it out of service.']],
+  'prasada/setup': [['meal.stock.record','Check existing allocations before changing stock so the counter sees the correct availability.']],
   accommodation: [
     ['room.checkin', 'Open Arrivals to check in a confirmed booking. For a guest leaving today, open Departures.'],
     ['room.ready.release', 'Check room blocks and open Housekeeping to inspect rooms before releasing them.'],
@@ -146,20 +196,40 @@ const duties: Record<string, [string, string][]> = {
     ['stores.receipt.record', 'Open an approved purchase request. Match the delivery, supplier lot and accepted quantity.'],
   ],
   refunds: [
-    ['refund.approve', 'Open pending refunds and check who requested each one. Another approver must decide your own requests.'],
+    ['refund.approve', 'Match the amount and reason to the payment. Approval cancels the booked tickets and starts the payout.'],
     ['refund.request', 'Find the original payment. Check existing refund requests before submitting another.'],
   ],
-  counter: [
-    ['ticket.issue', 'Resume an existing sale or choose an available slot. Check payment status before collecting money.'],
-    ['ticket.print', 'Find the paid booking and check its print history before printing.'],
+  devices: [
+    ['device.register','Register the counter and printer. The Ticketing Supervisor can then connect them and assign tickets.'],
+    ['device.manage','Choose a counter and assign its printer and tickets. Device Support registers missing equipment.'],
   ],
-  'gate/exceptions': [['admission.exception.record','Find the scan and check its timing. Record the reason for an independent review.']],
+  catalogue: [
+    ['tariff.approve','Review proposed prices. Once a local offering is ready, submit it for Ministry review.'],
+
+  ],
+  'counter/tills': [
+    ['ticket.issue','Count the opening cash from your supervisor and accept it before collecting cash. At shift end, count and hand back the cash.'],
+    ['staff.session.end','Choose the cashier and counter, issue opening cash and wait for the cashier to accept. Receive the cash at shift end.'],
+    ['finance.reconcile','Review closed tills and reconcile collections against payments.'],
+    ['adjustment.approve','Review differences between the cash counted and the expected balance before deciding.'],
+  ],
+  counter: [
+    ['ticket.issue', 'Choose a ticket, quantity and payment method. Resume pending sales before collecting money again.'],
+    ['ticket.print', 'Find the paid sale and check its print history before printing or requesting a replacement.'],
+    ['device.manage','Use Assign tickets to choose what each counter sells. In Devices, assign a printer. In Cash tills, issue opening cash.'],
+  ],
+  'gate/exceptions': [
+    ['admission.exception.record','Select the scan and give the reason. Wait for admission approval before letting the visitor through.'],
+    ['admission.exception.approve','Check the ticket time and reason. Approval admits one visitor immediately.'],
+  ],
   rituals: [
     ['ritual.schedule.propose','Check the service date and priest availability before scheduling a ritual.'],
     ['ritual.fulfil','Open your assigned service for the day. Record fulfilment after it takes place.'],
   ],
   assets: [
     ['work.order.assign','Review open faults and assign work to an available maintenance worker.'],
+    ['work.order.certify','Compare the submitted work with the order and evidence before certifying completion.'],
+    ['work.order.submit','Choose the assigned order and attach evidence of completed work for certification.'],
     ['work.order.complete','Open your assigned work order. Record the repair and supporting evidence for review.'],
   ],
   tenders: [

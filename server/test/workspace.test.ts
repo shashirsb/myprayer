@@ -63,3 +63,25 @@ test('task switch rechecks the source session, same temple and exact destination
   assert.equal((await h.once(path,cookie,task,headers)).status,401);
   assert.equal((await h.once('/v1/assignment-tasks',switched.cookie,undefined,headers)).status,409);
 });
+
+test('header assignment picker lists all active seats, rejects stale pages and rotates the session',async()=>{
+  const {demoLogin}=await import('../dev/demo.ts');
+  const h=await harness();
+  const cookie=await h.signIn(demoLogin,'cashier@temple-a');
+  const page=await h.request('/temple',cookie);
+  const scope=page.text.match(/name="work-scope" content="([^"]+)"/)?.[1];
+  assert.ok(scope);
+  const headers={'x-work-scope':scope};
+  const response=await h.once('/v1/session',cookie,undefined,headers);
+  const seats=response.json().assignments;
+  assert.ok(seats.some((a:{id:string})=>a.id==='trustee@temple-a'));
+  assert.ok(seats.some((a:{workspace:string})=>a.workspace==='ministry'));
+  const selection={assignment:'trustee@temple-a'};
+  assert.equal((await h.once('/v1/assignment',cookie,selection,{'x-work-scope':'stale'})).status,409);
+  const next=await h.once('/v1/assignment',cookie,selection,headers);
+  assert.equal(next.status,200);
+  assert.equal(next.json().active.id,selection.assignment);
+  assert.notEqual(next.cookie,cookie);
+  assert.equal((await h.once('/v1/session',next.cookie,undefined,headers)).status,409);
+  assert.equal((await h.request('/temple',next.cookie)).status,200);
+});

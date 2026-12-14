@@ -21,7 +21,8 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Add the person', kind: 'Create', anyOf: ['staff.account.create', 'registry.propose'] },
     { label: 'Propose', kind: 'Create', anyOf: ['roster.propose', 'staff.invite'] },
     { label: 'Confirm', kind: 'Modify', anyOf: ['roster.confirm'] },
-    { label: 'Decision', kind: 'Review', anyOf: ['staff.assignment.approve'] },
+    { label: 'EO approval', kind: 'Review', anyOf: ['staff.assignment.approve'] },
+    { label: 'Ministry if required', kind: 'Review', anyOf: ['staff.assignment.approve'] },
   ],
   'Access review': [
     { label: 'Start', kind: 'Create', anyOf: ['staff.assignment.approve', 'audit.read', 'oversight.export.request', 'oversight.export.approve'] },
@@ -60,6 +61,7 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Time slots', kind: 'Modify', anyOf: ['slot.configure'] },
   ],
   'Cash handover': [
+    { label: 'Request opening cash', kind: 'Create', anyOf: ['ticket.issue'] },
     { label: 'Issue or cancel float', kind: 'Create', anyOf: ['staff.session.end'] },
     { label: 'Count', kind: 'Modify', anyOf: ['ticket.issue'] },
     { label: 'Close shift', kind: 'Modify', anyOf: ['ticket.issue'] },
@@ -1000,7 +1002,6 @@ export const guideActions: Record<string, GuideAction[]> = {
   ],
   'Workspace': [
     { label: 'Select assignment', kind: 'View', anyOf: ['*'] },
-    { label: 'Choose view', kind: 'View', anyOf: ['*'] },
   ],
   'Module change': [
     { label: 'Proposal', kind: 'Create', anyOf: ['registry.propose'] },
@@ -1040,14 +1041,14 @@ export const relatedActions: Record<string, GuideAction[]> = {
 };
 
 // Focused walkthroughs reuse the same permission gates as their record journeys.
-const cash = guideActions['Cash handover'];
+const [requestFloat, issueFloat, countFloat, closeShift, receiveCash, reviewVariance] = guideActions['Cash handover'];
 const assignment = guideActions['Counter setup'][3];
-const cashierView = (label:string): GuideAction => ({label,kind:'View',anyOf:cash[1].anyOf});
-guideActions['Open a cash till'] = [cash[0],cash[1],cashierView('Check till status')];
-guideActions['Close till'] = [cashierView('Find your till'),cash[2],cash[3]];
+const cashierView = (label:string): GuideAction => ({label,kind:'View',anyOf:countFloat.anyOf});
+guideActions['Open a cash till'] = [requestFloat,issueFloat,countFloat,cashierView('Check till status')];
+guideActions['Close till'] = [cashierView('Find your till'),closeShift,receiveCash];
 guideActions['Assign tickets'] = [
-  { ...assignment,kind:'View',label:'Choose a counter' }, assignment, cashierView('Check Quick Print'),
+  { ...assignment,kind:'View',label:'Choose a counter' }, assignment, cashierView('Check the sales screen'),
 ];
 relatedActions['Open a cash till'] = relatedActions['Cash handover'];
-relatedActions['Close till'] = [cash[4]];
+relatedActions['Close till'] = [reviewVariance];
 relatedActions['Ticketing activation'] = [guideActions['Registry change'][1]];

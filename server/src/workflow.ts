@@ -12,6 +12,7 @@ const tasks: Record<string, string> = {
   '/ministry/oversight': 'inspect red flag visit',
   '/temple/catalogue': 'set up darshan seva offerings prices rates slots tariffs',
   '/temple/counter': 'find booking hold reference receipt ticket',
+  '/temple/counter/tickets': 'assign tickets counter restrict offerings darshan seva quick print sales pause',
   '/temple/counter/tills': 'open close cash till opening float balance change money handover hand over start finish shift drawer supervisor collect accept payments',
   '/temple/reprints': 'review reprint requests duplicate tickets',
   '/temple/gate': 'scan admit verify tickets QR',

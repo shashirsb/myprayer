@@ -40,9 +40,10 @@ test('an EO can open governance without being the court order recorder',()=>{
 });
 test('cash handover separates float, cashier count and variance approval',()=>{
   const {steps}=guide('Cash handover','cashier');
-  assert.deepEqual(steps.map(s=>s.current),[false,true,true,false,false,false]);
-  assert.deepEqual(steps[0].roles,['access-administrator','ticketing-supervisor']);
-  assert.deepEqual(steps[4].roles,['finance-approver']);
+  assert.deepEqual(steps.map(s=>s.current),[true,false,true,true,false,false,false]);
+  assert.equal(steps[0].label,'Request opening cash');
+  assert.deepEqual(steps[1].roles,['access-administrator','ticketing-supervisor']);
+  assert.deepEqual(steps[5].roles,['finance-approver']);
 });
 test('removing plan items differs from cancelling a booking',()=>{
   assert.equal(guide('Booking cancellation','accommodation-worker').steps.some(s=>s.kind==='Delete'),false);
@@ -96,4 +97,12 @@ test('EO-final guides resolve every workflow, separate the five duties and prese
     assert.deepEqual(allRoles().filter(role=>!isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),['executive-officer'],permission);
     assert.deepEqual(allRoles().filter(role=>isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),permission==='staff.assignment.approve'?['deputy-commissioner']:[],permission);
   }
+});
+
+test('staff guide assigns each approval only to the responsible role',()=>{
+  const steps=guide('Staff access','deputy-commissioner').steps;
+  assert.deepEqual(steps[3].roles,['executive-officer']);
+  assert.deepEqual(steps[4].roles,['deputy-commissioner']);
+  assert.equal(steps[3].current,false);
+  assert.equal(steps[4].current,true);
 });

@@ -47,3 +47,13 @@ test('a counter without a working printer needs attention even if it is active',
   const devices=[true,false].map(blocked=>({dataset:{counterStatus:'active'},closest:()=>null,querySelector:(s:string)=>blocked && s==='[data-print-setup]'}));
   assert.deepEqual(counts({matches:()=>false,querySelector:()=>null,querySelectorAll:(s:string)=>s.includes('counter-status')?devices:[]}),{green:1,red:1});
 });
+
+test('approval links locate the matching decision even when a different action mentions the same record', async () => {
+  const { approvalControl } = await import(script.href);
+  const form = (action:string, value:string) => ({getAttribute:()=>action, querySelectorAll:()=>[{value,action}]});
+  const body = {querySelectorAll:()=>[form('/v1/roster/return','roster:1'),form('/v1/roster/approve','roster:2'),
+    form('/v1/roster/approve','roster:1'),form('/v1/procurement/orders/decide','order:1')]};
+  assert.equal(approvalControl(body,'roster:1').action,'/v1/roster/approve');
+  assert.equal(approvalControl(body,'order:1').action,'/v1/procurement/orders/decide');
+  assert.equal(approvalControl(body,'missing'),undefined);
+});

@@ -19,7 +19,7 @@ function path(name, hint, ...parts) {
 path('Module activation', 'Check the temple, requested service and dependencies. A different Ministry officer reviews the change.', ['Request or withdraw','module-request module-request-withdraw'], ['Ministry review','module-request-handle module-impact'], ['Decision','module-decision module-decide']);
 path('Temple profile', 'Check the official names, temple identifier and location before publishing or restoring a profile.', ['Draft','identity-draft'], ['Submit','identity-submit'], ['Publication review','identity-decide identity-rollback']);
 path('Workflow verification','If you hold both duties, submission goes directly to the Executive Officer. Mandatory checks still apply.', ['Find the request',''],['Check details','workflow-verify'],['Decide','']);
-path('Staff access', 'Add the person first, then propose a role. Check the worker, role, location and dates. Each reviewer must use their own assignment.', ['Add the person','staff-add officer-person-add staff-enrollment'], ['Propose','roster-propose'], ['Confirm','roster-confirm roster-reroute'], ['Decision','roster-approve roster-reject first-hire-approve first-hire-reject']);
+path('Staff access', 'Staff and roster → Add a staff member → Create account. In People added, choose Propose a role. Select the counter when proposing a cashier assignment. Leave Ministry review off unless required. After verification the Executive Officer approves. If selected, the district Deputy Commissioner then decides under Ministry → Staff approvals.', ['Add the person','staff-add officer-person-add staff-enrollment'], ['Propose','roster-propose'], ['Confirm','roster-confirm roster-reroute'], ['EO approval','roster-approve roster-reject roster-return'], ['Ministry if required','first-hire-approve first-hire-reject']);
 path('Access review', 'Compare the current assignment with the duties the worker still needs.', ['Start','access-review-start review-start'], ['Review','access-review-decide review-decide']);
 path('Registry change', 'Check the temple and proposed values. The proposer cannot make the independent decision.', ['Propose','/v1/registry/changes /v1/registry/changes/withdraw'], ['Decision','/v1/registry/changes/approve /v1/registry/changes/reject']);
 path('Department rules', 'Match the rule, effective date and authority reference to the issued order.', ['Proposal','rule-propose fv-rule-propose'], ['Review','rule-review fv-rule-review'], ['Decision','rule-decide fv-rule-decide']);
@@ -27,7 +27,7 @@ path('UPI payment set-up', 'Use the temple’s own Razorpay account. The Executi
 path('Temple policy', 'Compare the current policy with the proposed version and its effective date.', ['Propose','policy-propose-refund policy-propose-exception policy-propose-till'], ['Decision','policy-approve policy-reject']);
 path('Counter setup', 'Check the station and printer identifiers. Test the assigned printer before issuing tickets.', ['Register counter','counter-register'], ['Register printer','printer-register'], ['Assign printer','printer-assign'], ['Assign tickets','counter-offerings']);
 path('Offering', 'Check the offering, effective price and approvals before opening slots.', ['Item','/v1/ticketing/items'], ['Price','/v1/ticketing/tariffs'], ['Rate review','/v1/ticketing/tariffs/approve'], ['Submit offering','/v1/catalogue/offerings/submit'], ['Ministry decision','/v1/catalogue/offerings/review'], ['Time slots','/v1/ticketing/slots']);
-path('Cash handover', 'Count the cash at your assigned counter. Record any difference before the handover is accepted.', ['Issue or cancel float','till-issue till-cancel'], ['Count','till-accept'], ['Close shift','till-close'], ['Receive','till-receive'], ['Variance review if needed','till-decide']);
+path('Cash handover', 'Count the cash at your assigned counter. Record any difference before the handover is accepted.', ['Request opening cash','till-request'], ['Issue or cancel float','till-issue till-cancel'], ['Count','till-accept'], ['Close shift','till-close'], ['Receive','till-receive'], ['Variance review if needed','till-decide']);
 path('Reprint', 'Find the paid receipt and check the last print result. A reprint replaces the original ticket code.', ['Request','reprint-request slip-reprint-request'], ['Decision','reprint-approve reprint-reject slip-reprint-approve slip-reprint-reject'], ['Print if approved','reprint-print slip-reprint-print']);
 path('Refund', 'Match the payment and refund amount. Every refund needs a finance check and then the Executive Officer’s final approval. Check the last provider response before retrying.', ['Request','refund-request'], ['Finance check','hospitality-refund-check refund-approval-check'], ['Decision','refund-approve refund-reject hospitality-refund-approve hospitality-refund-reject refund-approval-approve refund-approval-reject'], ['Payment if approved','refund-retry refund-pay amenity-refund-pay']);
 path('Admission exception', 'Compare the scan time with the booked window. A held scan still needs a decision.', ['Review scan','exception-approve exception-reject'], ['Resolve held scan if needed','quarantine-resolve']);
@@ -264,17 +264,18 @@ export function guideWork(root) {
 
 const results = {
   'staff-enrollment': 'Photo enrollment recorded. The person can now sign in once a role is approved.',
-  'staff-add': 'Person added with no access yet. Next: propose their role under Propose an assignment.',
+  'staff-add': 'Account created without access. Choose Propose a role under People added when ready.',
   'officer-person-add': 'Person added. Next: enter their sign-in name as the nominee and submit the nomination.',
-  'first-hire-approve': 'First hire approved. The role is active for that person now.',
-  'first-hire-reject': 'First hire rejected. The temple can propose again.',
+  'first-hire-approve': 'Ministry approved. The role is active for that person now.',
+  'first-hire-reject': 'Ministry declined. The temple can propose again.',
   'module-request': 'Request sent. The Ministry registry operator reviews it next.',
   'request-create': 'Purchase request recorded. A different approver reviews it next.',
   'indent-raise': 'Purchase request recorded. Check its approval status before gathering quotations.',
   'order-prepare': 'Order prepared. Check its approval before receiving goods.',
   'booking-checkout': 'Checkout recorded. Check room readiness before the next stay.',
   'task-complete': 'Cleaning recorded. The room still needs inspection.',
-  'order-create': 'Order created. Wait for the payment result before issuing tickets.',
+  'order-create': 'Waiting for payment. Issue tickets only after payment is confirmed.',
+  'till-request': 'Opening cash requested. The Ticketing Supervisor can now review it. Count the change when you receive it.',
   'till-accept': 'Opening count recorded. Check that the till says Open before taking cash.',
   'till-receive': 'Handover recorded. Check the result. Finance reviews any dispute separately.',
   'till-issue': 'Opening cash issued. The cashier must count and accept it.',
@@ -301,7 +302,25 @@ export function outcome(name, action, result) {
   if (result.replayed) return 'This action was already recorded. Check the existing record.';
   if (result.error || result.ok === false || result.success === false || result.status === 'failed')
     return 'Check the result on the record before trying again.';
-  if (action === '/v1/ticketing/tariffs' && result.approverRole === 'executive-officer') return 'Price proposed. The Executive Officer reviews it. See Next step for the contact.';
+  if (name === 'issue-acknowledge' && result.issue?.ack) {
+    const {ack, quantity} = result.issue;
+    if (ack.matches === true && Number.isFinite(quantity) && ack.receivedQty === quantity)
+      return 'Closed — Successfully. The kitchen received the full quantity. No further action is needed.';
+    if (ack.matches === false) return 'Discrepancy — Review required. Check the shortage with Stores.';
+  }
+  if (['roster-propose', 'roster-confirm', 'roster-reroute'].includes(name)) {
+    if (result.state === 'proposed') return 'Assignment proposed. A Temple Sponsor verifies it in Roster requests.';
+    if (result.state === 'confirmed') return 'Ready for the Executive Officer. Open Roster requests to track the decision.';
+    if (result.state === 'exception') return 'No eligible Executive Officer is available. Check the approval assignment before re-routing.';
+  }
+  if (name === 'roster-approve' && result.state === 'ministry') return 'Executive Officer approved. Access is pending the district Deputy Commissioner’s decision.';
+  if (name === 'roster-approve' && result.state === 'approved') return 'Executive Officer approved. The role is now active.';
+  if (name === 'roster-return' && result.state === 'returned') return 'Returned for correction. The role remains inactive.';
+  if (action === '/v1/ticketing/tariffs') {
+    const tariff = result.tariff ?? result;
+    if (tariff.awaitingVerification) return 'Price proposed. The Workflow Verifier checks it before the Executive Officer decides.';
+    if (tariff.approverRole === 'executive-officer') return 'Price proposed. The Executive Officer reviews it. See Next step for the contact.';
+  }
   if (Object.hasOwn(results, action)) return results[action];
   if (Object.hasOwn(results, name)) return results[name];
   const step = routeFor(name, action);
@@ -738,10 +757,11 @@ async function approvalHelp(body) {
 // Ordered stages are a guide, not an audit log. Only persisted facts for this
 // record may mark a stage complete. A visible action is an option, never proof.
 const states = {
-  'Cash handover': { issued:[1,1], open:[2,2], closing:[3,3], closed:[4,null], variance_review:[4,4], variance_accepted:[5,null], float_disputed:[0,0], handover_disputed:[3,null] },
+  'Staff access': { proposed:[2,2], confirmed:[3,3], exception:[3,3], ministry:[4,4], approved:[4,null], ministry_approved:[5,null], returned:[1,1] },
+  'Cash handover': { issued:[2,2], open:[3,3], closing:[4,4], closed:[5,null], variance_review:[5,5], variance_accepted:[6,null], float_disputed:[1,1], handover_disputed:[4,null] },
   Stay: { confirmed:[1,1], checked_in:[2,2], checked_out:[3,null] },
   Housekeeping: { open:[0,0], assigned:[1,1], in_progress:[2,2], cleaned:[3,3], passed:[4,null] },
-  Supplies: { pending:[1,1], approved:[2,2], partially_received:[2,2], received:[3,3] },
+  Supplies: { pending:[1,1], approved:[2,2], partially_received:[2,2], received:[3,3], awaiting_kitchen_confirmation:[4,4], closed_successfully:[5,null], discrepancy:[4,null] },
   Payroll: { proposed:[1,1], issued:[2,2], rejected:[2,null] },
   Shift: { draft:[1,null] },
   'Government case': { draft:[1,1], routed:[2,2], reviewed:[3,null], decided:[4,null] },
@@ -772,8 +792,9 @@ export function liveStages(name,status,available=[]) {
 // Each attribute is already rendered on the authorised row or detail view.
 // Match by module and attribute together (e.g. orders also exist in ticketing).
 const statusFields = {
+  'Staff access':'request-state first-hire',
   'Court order':'court-order-status', 'Government case':'case-status', Payroll:'payroll-status', Shift:'shift-status',
-  'Cash handover':'till-status', Stay:'booking-status', Housekeeping:'task-status', Supplies:'request-detail request-status',
+  'Cash handover':'till-status', Stay:'booking-status', Housekeeping:'task-status', Supplies:'request-detail request-status kitchen-issue-status',
   'Ticket sale':'printing', 'Counter setup':'counter-status', 'Meal service':'coupon-status', Kitchen:'plan-status',
   'Temple policy':'policy-status', 'Receipt correction':'correction-status', 'Donation certificate':'certificate-status',
   Donation:'remittance-status', Hundi:'opening-status', Valuables:'valuable-status', 'Fund alerts':'alert-status',
@@ -800,6 +821,11 @@ export function recordProgress(body,names) {
       const parts=el.getAttribute('data-'+key).split(':');
       let status=parts[1] || parts[0];
       let reference=row?.querySelector('[data-till]')?.textContent || el.dataset.bookingNumber || (parts.length>1 ? parts[0] : '');
+      if(name==='Staff access') {
+        status=parts.at(-1);
+        reference=el.dataset.staffPerson || el.dataset.request || parts.slice(0,-1).join(':');
+        if (status==='approved' && el.hasAttribute('data-ministry-approved')) status='ministry_approved';
+      }
       if(key==='printing') {
         const count=el.querySelector('[data-originals-printed]')?.dataset;
         status=body.querySelector('[data-sale-complete]') ? 'printed' :
@@ -852,4 +878,279 @@ export function focusRecordAction(form) {
   if (!form?.isConnected || form.closest('[hidden],[inert]')) return;
   for(let el=form.parentElement;el;el=el.parentElement) if(el.matches('details')) el.open=true;
   goTo(form);
+}
+
+// Layout is presentation only. Never remount the sale, re-request payment or restart printing.
+export function workLayout(desk, bar, toggle, scope, storage) {
+  const key = 'myprayer:sales-layout:' + scope;
+  function apply(focused) {
+    desk.toggleAttribute('data-focused', focused);
+    toggle.textContent = focused ? 'Classic view' : 'Focused view';
+  }
+  let focused = true;
+  try { if (scope) focused = storage()?.getItem(key) !== 'classic'; } catch {}
+  apply(focused);
+  bar.hidden = false;
+  toggle.addEventListener('click', () => {
+    focused = !focused;
+    apply(focused);
+    try { if (scope) storage()?.setItem(key, focused ? 'focused' : 'classic'); } catch {}
+  });
+}
+
+// "My work" for frontline roles: one state at a time, the same shape as the cashier desk.
+// Each role names its main job (the Ready state) and its other tasks; links not granted to
+// the assignment are dropped, so a desk never offers a page the person cannot open.
+export const roleDesks = {
+  'gate-verifier': { name: 'Gate verifier', art: 'ticketing-4', ready: ['Scan tickets', 'Scan each visitor’s ticket before letting them in. If a scan is refused, do not let them in.', 'Open scanner'],
+    tasks: [['/temple/gate','Scan tickets','Check each ticket at the gate.'],['/temple/gate/exceptions','Gate exceptions','Tickets the supervisor needs to review.']] },
+  'print-operator': { name: 'Print operator', art: 'print-counter', ready: ['Print tickets', 'Find the sale by its reference, then print or reprint its tickets.', 'Find a sale'],
+    tasks: [['/temple/counter','Find a sale','Look up a sale to print or reprint it.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
+  housekeeper: { name: 'Housekeeper', art: 'scene-housekeeping', core: 2, ready: ['Clean your rooms and areas', 'Open the rooms and cleaning rounds given to you. Mark each one done when it is finished.', 'Start cleaning'],
+    tasks: [['/temple/accommodation/housekeeping','Rooms to clean','Rooms to clean after guests leave.'],['/temple/sanitation','Cleaning rounds','Areas given to you today.']] },
+  'accommodation-worker': { name: 'Accommodation desk', art: 'scene-accommodation', ready: ['Check guests in and out', 'Find the booking, check the guest’s identity, then check them in or out.', 'Open front desk'],
+    tasks: [['/temple/accommodation','Front desk','Bookings, check-in and check-out.'],['/temple/accommodation/housekeeping','Room status','Which rooms are clean and ready.'],
+      ['/temple/accommodation/setup','Rooms and rates','Rooms and prices set up for this temple.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
+  'kitchen-lead': { name: 'Kitchen lead', art: 'scene-kitchen', core: 2, ready: ['Prepare today’s meals', 'Check the planned meals and stock, then record what the kitchen makes.', 'Open kitchen'],
+    tasks: [['/temple/kitchen','Kitchen production','Today’s meals and what was made.'],['/temple/prasada','Serving counter','Serving times and portions.'],
+      ['/temple/prasada/setup','Stock','Ingredients and stock levels.'],['/temple/stores','Stores requests','Items you asked for from stores.'],['/temple/assets','Equipment repairs','Kitchen equipment that needs work.']] },
+  'meal-worker': { name: 'Meal worker', art: 'scene-prasada', core: 2, ready: ['Serve prasada and meals', 'Check the serving time, then record each portion you hand out.', 'Open serving counter'],
+    tasks: [['/temple/prasada','Serving counter','Serving times and portions.'],['/temple/kitchen','Kitchen production','What the kitchen is making today.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
+  'donation-counter-worker': { name: 'Donation counter', art: 'scene-funds', ready: ['Record donations', 'Give a receipt for every donation you accept. Check the fund before you record it.', 'Record a donation'],
+    tasks: [['/temple/donations','Donations','Record a donation and give a receipt.'],['/temple/donations/corrections','Corrections','Ask to fix a receipt that is wrong.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
+  'hundi-counter': { name: 'Hundi counter', art: 'scene-funds', ready: ['Count the hundi', 'Check the box and its seal with the witnesses, then record the count.', 'Open hundi'],
+    tasks: [['/temple/hundi','Hundi','Boxes, seals and counts.'],['/temple/hundi/valuables','Valuables register','Gold, silver and other valuables found.'],['/temple/donations/corrections','Corrections','Ask to fix a count that is wrong.']] },
+  // Wave 2: floor roles.
+  'ritual-lead': { name: 'Ritual lead', art: 'scene-rituals', ready: ['Run today’s rituals', 'Check who performs each ritual today, then make sure each one is recorded when it is done.', 'Open ritual calendar'],
+    tasks: [['/temple/rituals','Ritual calendar','Today’s rituals and who performs them.'],['/temple/heritage','Jewellery for rituals','Jewellery issued for rituals and its return.']] },
+  'ritual-worker': { name: 'Ritual worker', art: 'scene-rituals', ready: ['Perform today’s rituals', 'Open the rituals given to you and record each one when it is done.', 'Open my rituals'],
+    tasks: [['/temple/rituals','Ritual calendar','Today’s rituals and who performs them.'],['/temple/heritage','Jewellery for rituals','Jewellery issued for rituals and its return.']] },
+  'helpdesk-operator': { name: 'Helpdesk', art: 'scene-grievances', ready: ['Help devotees', 'Record each devotee’s request or complaint and send it to the right officer.', 'Open grievances'],
+    tasks: [['/temple/grievances','Devotee grievances','Complaints and requests from devotees.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
+  'grievance-officer': { name: 'Grievance officer', art: 'scene-grievances', ready: ['Resolve grievances', 'Open each complaint given to you, act on it and record the outcome.', 'Open grievances'],
+    tasks: [['/temple/grievances','Devotee grievances','Complaints and requests from devotees.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
+  'crowd-worker': { name: 'Crowd worker', art: 'scene-festivals', quiet: /^Live festivals$/, ready: ['Manage the crowd', 'Check your post and queue for today’s festival. Report any incident at once.', 'Open festival control'],
+    tasks: [['/temple/festivals','Festival control','Today’s posts, queues and incidents.']] },
+  volunteer: { name: 'Volunteer', art: 'scene-festivals', quiet: /^Live festivals$/, ready: ['Guide visitors', 'Check where you are posted today and help visitors find their way.', 'Open festival control'],
+    tasks: [['/temple/festivals','Festival control','Today’s posts and visitor directions.']] },
+  'maintenance-supervisor': { name: 'Maintenance supervisor', art: 'scene-assets', ready: ['Assign repairs', 'Give each open work order to a worker and check finished work.', 'Open work orders'],
+    tasks: [['/temple/assets','Work orders','Repairs open at this temple.'],['/temple/tenders','Tenders and works','Contracted works and their progress.'],['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.']] },
+  'maintenance-worker': { name: 'Maintenance worker', art: 'scene-assets', ready: ['Finish your work order', 'Open the repair given to you, do the work, then mark it complete.', 'Open my work order'],
+    tasks: [['/temple/assets','Work order','The repair given to you.']] },
+  'works-contractor': { name: 'Works contractor', art: 'scene-tenders', core: 2, ready: ['Do your contracted work', 'Open the work given to you and submit it when it is done.', 'Open work orders'],
+    tasks: [['/temple/assets','Work orders','Work given to your firm.'],['/temple/sanitation','Cleaning rounds','Areas your crew cleans.']] },
+  'accommodation-supervisor': { name: 'Accommodation supervisor', art: 'scene-accommodation', core: 2, ready: ['Run the rooms today', 'Approve room blocks, assign cleaning and release clean rooms for guests.', 'Open front desk'],
+    tasks: [['/temple/accommodation','Front desk','Bookings, check-in and check-out.'],['/temple/accommodation/housekeeping','Housekeeping','Assign cleaning and release clean rooms.'],
+      ['/temple/accommodation/setup','Rooms and rates','Rooms and prices set up for this temple.'],['/temple/assets','Room repairs','Repairs open at this temple.'],['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.']] },
+  'asset-custodian': { name: 'Asset custodian', art: 'scene-stores', ready: ['Look after temple property', 'Record what comes into and goes out of stores, and keep custody records up to date.', 'Open assets'],
+    tasks: [['/temple/assets','Assets and custody','Temple property and who holds it.'],['/temple/stores','Stores','Goods received and issued.'],['/temple/heritage','Jewellery and heritage','Jewellery, valuations and insurance.'],
+      ['/temple/hundi/valuables','Valuables register','Valuables found in the hundi.'],['/temple/estate','Property and leases','Leases and rent due.'],['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.']] },
+  // Wave 3: temple office.
+  accountant: { name: 'Accountant', art: 'scene-funds', ready: ['Reconcile today’s money', 'Match counter, donation and hundi cash with what reached the bank.', 'Open reconciliation'],
+    tasks: [['/temple/donations/reconcile','Donation reconciliation','Donations not yet sent to the bank.'],['/temple/counter/tills','Cash tills','Counter cash handed over today.'],
+      ['/temple/finance','Finance','Accounts and bank statements.'],['/temple/refunds','Refunds','Refunds you asked for.'],['/temple/estate','Rent and leases','Rent due from temple property.'],
+      ['/temple/hospitality-accounts','Room accounts','Room charges and payments.'],['/temple/donations/corrections','Corrections','Receipts that need fixing.']] },
+  'finance-approver': { name: 'Finance approver', art: 'scene-funds', ready: ['Decide money requests', 'Check each refund, correction and payment waiting for an independent decision.', 'Open refunds'],
+    tasks: [['/temple/refunds','Refunds','Refunds waiting for a decision.'],['/temple/donations/corrections','Corrections','Corrections waiting for a decision.'],
+      ['/temple/donations/reconcile','Donation reconciliation','Donations not yet sent to the bank.'],['/temple/counter/tills','Cash tills','Disputed till counts.'],['/temple/hospitality-accounts','Room accounts','Disputed room charges.']] },
+  'procurement-officer': { name: 'Procurement officer', art: 'scene-tenders', ready: ['Run tenders', 'Draft each tender, send it for approval and follow it to award.', 'Open tenders'],
+    tasks: [['/temple/tenders','Tenders and works','Tenders and their current stage.']] },
+  'evaluation-panel-member': { name: 'Tender panel', art: 'scene-tenders', ready: ['Evaluate bids', 'Score each bid given to your panel. Keep scores within the panel.', 'Open tenders'],
+    tasks: [['/temple/tenders','Tenders and works','Tenders waiting for your panel.']] },
+  'procurement-sanctioner': { name: 'Sanctioning officer', art: 'scene-tenders', ready: ['Award tenders', 'Check the panel’s evaluation, then award the tender or send it back.', 'Open tenders'],
+    tasks: [['/temple/tenders','Tenders and works','Tenders waiting for award.']] },
+  'works-certifier': { name: 'Works certifier', art: 'scene-tenders', ready: ['Certify finished works', 'Inspect completed work, then certify it or send it back.', 'Open work orders'],
+    tasks: [['/temple/assets','Work orders','Finished work waiting for your check.'],['/temple/tenders','Contracted works','Works under contract.']] },
+  'asset-valuer': { name: 'Asset valuer', art: 'scene-heritage', ready: ['Value temple property', 'Record the value of jewellery and valuables waiting for valuation.', 'Open heritage register'],
+    tasks: [['/temple/heritage','Jewellery and heritage','Jewellery, valuations and insurance.'],['/temple/hundi/valuables','Hundi valuables','Valuables found in the hundi.'],['/temple/assets','Assets','Temple property register.']] },
+  'access-administrator': { name: 'Access administrator', art: 'scene-staffing', quiet: /^Published shifts today$/, ready: ['Keep staff access right', 'Add new staff, give them their roles and end access for people who have left.', 'Open staff'],
+    tasks: [['/temple/staff','Staff and roles','Who works here and what they can do.'],['/temple/users','Active users','People signed in at this temple.'],['/temple/staffing','Shifts','Today’s shifts.']] },
+  'grant-approver': { name: 'Grant approver', art: 'scene-staffing', quiet: /^Published shifts today$/, ready: ['Approve staff access', 'Check each role request and approve it only if the person should have it.', 'Open staff requests'],
+    tasks: [['/temple/staff','Staff requests','Role requests waiting for your approval.'],['/temple/users','Active users','People signed in at this temple.'],['/temple/staffing','Shifts','Today’s shifts.']] },
+  'photo-enrollment-operator': { name: 'Photo enrolment', art: 'scene-staffing', ready: ['Enrol staff photos', 'Take each new staff member’s photo so they can sign in at their counter.', 'Open photo enrolment'],
+    tasks: [['/temple/staff','Photo enrolment','Staff waiting for a photo.']] },
+  'device-support': { name: 'Device support', art: 'print-counter', ready: ['Keep devices working', 'Register new counters, printers and gate devices, and fix reported problems.', 'Open devices'],
+    tasks: [['/temple/devices','Devices','Counters, printers and gate devices.']] },
+  'module-supervisor': { name: 'Module supervisor', art: 'scene-staffing', quiet: /^(Published shifts today|Live festivals)$/, ready: ['Plan today’s shifts', 'Put people on today’s shifts and check that everyone has arrived.', 'Open staffing'],
+    tasks: [['/temple/staffing','Staffing','Today’s shifts and attendance.'],['/temple/festivals','Festival control','Festival posts and queues.'],['/temple/amenities','Pilgrim amenities','Service points open now.'],
+      ['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.'],['/temple/institutions','Temple institutions','Programmes, goshala and schemes.']] },
+  'vendor-roster-sponsor': { name: 'Vendor roster', art: 'scene-staffing', ready: ['Propose contract staff', 'Propose your vendor’s workers for the temple roster.', 'Open staff'],
+    tasks: [['/temple/staff','Staff','Contract workers on the roster.']] },
+  'temple-sponsor': { name: 'Roster confirmation', art: 'scene-staffing', ready: ['Confirm contract staff', 'Check each proposed vendor worker and confirm them for the roster.', 'Open staff'],
+    tasks: [['/temple/staff','Staff','Contract workers waiting for confirmation.']] },
+  // Wave 4: temple leadership. Leaders cover many modules, so their tasks are today's open items (leader: true).
+  'executive-officer': { name: 'Executive Officer', art: 'scene-governance', leader: true, quiet: /^(Published shifts today|Live festivals)$/,
+    ready: ['Nothing needs you right now', 'Every queue you can see is on time. Check again later or look over the temple.', 'Open temple overview'],
+    tasks: [['/temple/policies','Policies','Rules waiting for review.'],['/temple/staffing','Staff and budgets','Shifts, staffing and budgets.']] },
+  'appointed-administrator': { name: 'Appointed administrator', art: 'scene-governance', leader: true, quiet: /^(Published shifts today|Live festivals)$/,
+    ready: ['Nothing needs your decision', 'No prices, policies, leases or purchases are waiting for you. Check again later.', 'Open temple overview'],
+    tasks: [['/temple/policies','Policies','Rules waiting for approval.'],['/temple/governance','Governance','Cases waiting for your signature.']] },
+  'committee-member': { name: 'Committee member', art: 'scene-governance', ready: ['Review committee cases', 'Read each case on the agenda, then cast your vote.', 'Open governance'],
+    tasks: [['/temple/governance','Governance','Cases on the committee’s agenda.']] },
+  'committee-chair': { name: 'Committee chair', art: 'scene-governance', ready: ['Lead committee cases', 'Check each case on the agenda, record the vote and sign the decision.', 'Open governance'],
+    tasks: [['/temple/governance','Governance','Cases on the committee’s agenda.']] },
+  trustee: { name: 'Trustee', art: 'scene-governance', ready: ['Review trust decisions', 'Read each case waiting for the trustees, then vote or sign.', 'Open governance'],
+    tasks: [['/temple/governance','Governance','Cases waiting for the trustees.']] },
+  auditor: { name: 'Auditor', art: 'scene-oversight', ready: ['Check the records in your scope', 'Look through the records you are auditing and record any finding.', 'Open audit trail'],
+    tasks: [['/audit','Audit trail','Records and findings in your scope.',true],['/temple/stores','Stores','Goods received and issued.'],['/temple/assets','Assets','Temple property and repairs.'],
+      ['/temple/grievances','Devotee grievances','Complaints and how they were handled.'],['/temple/governance','Governance','Committee cases and decisions.']] },
+  // Wave 5: Ministry. District and state officers are leaders over many temples; `scope` keeps a role to the
+  // queues that are its own job, and `watch` marks read-only roles (they follow up, they do not act).
+  'registry-operator': { name: 'Registry operator', art: 'temple-feature', leader: true, scope: ['/ministry/registry','/ministry/modules'], readyHref: '/ministry/modules',
+    ready: ['Keep the temple registry up to date', 'Add new temples and forward each temple’s module requests for approval.', 'Open module requests'],
+    tasks: [['/ministry/modules','Module requests','Temples asking to open a module.',true],['/ministry/registry/onboard','Add a temple','Register a new temple.'],['/ministry/registry','Temple registry','Temples and their officers.']] },
+  'registry-approver': { name: 'Registry approver', art: 'temple-feature', leader: true, scope: ['/ministry/registry','/ministry/modules'], readyHref: '/ministry/modules',
+    ready: ['Approve registry changes', 'Check each forwarded temple or module request, then approve it or send it back.', 'Open module requests'],
+    tasks: [['/ministry/modules','Module requests','Requests forwarded for approval.',true],['/ministry/registry','Temple registry','Temples and their officers.']] },
+  'catalogue-publisher': { name: 'Catalogue publisher', art: 'ticketing-2', ready: ['Publish darshan and seva types', 'Publish the statewide types temples can offer, after review.', 'Open publishing'],
+    tasks: [['/ministry/catalogue/publish','Publish','Statewide darshan and seva types.'],['/ministry/catalogue','Catalogue','Everything temples offer.']] },
+  'catalogue-reviewer': { name: 'Catalogue reviewer', art: 'ticketing-2', ready: ['Review temple offerings', 'Check each darshan or seva a temple submitted, then approve it or send it back.', 'Open catalogue'],
+    tasks: [['/ministry/catalogue','Catalogue','Offerings waiting for review.'],['/ministry/devotee/revisions','Booking rule changes','Changes to booking rules.'],['/ministry/rituals','Rituals','Temple ritual calendars.']] },
+  'deputy-commissioner': { name: 'Deputy Commissioner', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',
+    ready: ['Nothing needs you right now', 'Every queue in your district is on time. Check again later.', 'Open district overview'],
+    tasks: [['/ministry/first-hires','First hires','First staff at temples without an approver.'],['/ministry/districts','Temples','Temples in your district.']] },
+  'assistant-commissioner': { name: 'Assistant Commissioner', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',
+    ready: ['Nothing needs you right now', 'Every queue in your district is on time. Check again later.', 'Open district overview'],
+    tasks: [['/ministry/districts','Temples','Temples in your district.']] },
+  'jurisdiction-reviewer': { name: 'Jurisdiction reviewer', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',
+    ready: ['Nothing needs your review', 'No flags or cases in your area are waiting. Check again later.', 'Open district overview'],
+    tasks: [['/ministry/oversight/flags','Flags','Red flags in your area.'],['/ministry/districts','Temples','Temples in your district.']] },
+  sanctioner: { name: 'Sanctioner', art: 'scene-governance', ready: ['Decide government cases', 'Read each case sent to you, then sanction it or send it back with reasons.', 'Open governance'],
+    tasks: [['/ministry/governance','Governance','Cases and inspections.'],['/ministry/modules/inspections','Inspections','Inspection reports.']] },
+  inspector: { name: 'Inspector', art: 'scene-oversight', ready: ['Inspect temples', 'Visit the temples due for inspection and record what you find.', 'Open inspection schedule'],
+    tasks: [['/ministry/governance','Inspection schedule','Temples due for inspection.'],['/ministry/oversight/visits','Visits','Visits you have recorded.'],['/ministry/modules/inspections','Inspection reports','Reports and recommendations.']] },
+  'district-parishat-member': { name: 'District parishat', art: 'scene-governance', ready: ['Review governance matters', 'Read the cases before the parishat and give your view.', 'Open governance'],
+    tasks: [['/ministry/governance','Governance','Cases before the parishat.']] },
+  'state-parishat-member': { name: 'State parishat', art: 'scene-governance', ready: ['Review governance matters', 'Read the cases before the parishat and give your view.', 'Open governance'],
+    tasks: [['/ministry/governance','Governance','Cases before the parishat.']] },
+  'hrice-commissioner': { name: 'Commissioner', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',
+    ready: ['Nothing needs you right now', 'Every queue in the state is on time. Check again later.', 'Open state overview'],
+    tasks: [['/ministry/districts','Temples','Temples across the state.']] },
+  'department-secretariat': { name: 'Department secretariat', art: 'scene-oversight', leader: true, readyHref: '/ministry?desk=services',
+    ready: ['Nothing needs you right now', 'Every queue in the state is on time. Check again later.', 'Open state overview'],
+    tasks: [['/ministry/devotee/rules','Rules awaiting a decision','Rules sent to the department.'],['/ministry/districts','Temples','Temples across the state.']] },
+  'ministry-finance-reviewer': { name: 'Finance reviewer', art: 'scene-funds', leader: true, scope: ['/ministry/funds','/ministry/estate','/ministry/stores','/ministry/modules/finance','/ministry/hospitality'], readyHref: '/ministry/modules/finance',
+    ready: ['Review temple finances', 'Check money not yet banked, rent due and purchases across temples.', 'Open finance'],
+    tasks: [['/ministry/modules/finance','Finance','Money across temples.'],['/ministry/funds','Donations and hundi','Donations not yet banked.']] },
+  'ministry-auditor': { name: 'Ministry auditor', art: 'scene-oversight', ready: ['Review the audit trail', 'Look through records in your scope and note any finding.', 'Open audit trail'],
+    tasks: [['/audit','Audit trail','Records in your scope.'],['/ministry/oversight/exports','Evidence exports','Exports for review.'],['/ministry/governance','Governance','Cases and inspections.']] },
+  'state-oversight-reader': { name: 'Oversight reader', art: 'scene-oversight', leader: true, watch: true, readyHref: '/ministry?desk=services',
+    ready: ['Nothing to follow up', 'No temple in the state has overdue work. Check again later.', 'Open state overview'],
+    tasks: [['/ministry/districts','Temples','Temples across the state.']] },
+};
+
+// Leaders: the main step is the most pressing item anywhere in their temple; the shortcuts are the
+// other open items, each with its count, so "what is pending" is the desk itself.
+function leaderPlan(desk, data, allowed, fixed) {
+  const { rows = [], approvals = [], setup = [] } = data;
+  const path = href => href.split(/[?#]/)[0];
+  const reachable = href => [...allowed].some(r => path(href) === r || path(href).startsWith(r + '/'));
+  const inScope = href => !desk.scope || desk.scope.some(p => path(href) === p || path(href).startsWith(p + '/'));
+  const open = rows.filter(r => r.priority !== 'info' && !/notices/i.test(r.label) && !desk.quiet?.test(r.label) && reachable(r.href) && inScope(r.href));
+  const mine = setup.filter(s => s.owners?.includes(data.role) && reachable(s.href));
+  const items = [...open.filter(r => r.priority === 'urgent'), ...open.filter(r => r.priority === 'due')]
+    .map(r => ({href:r.href, label:r.label, detail:r.module, note:(r.count ?? 1) + (r.priority === 'urgent' ? ' overdue' : ' waiting'), row:r}));
+  const starts = mine.map(s => ({href:s.href, label:'Open ' + s.label, detail:s.next, note:'Needs you', setup:s}));
+  const greeting = desk.name;
+  let step, used;
+  const decision = approvals.find(a => inScope(a.href));
+  const urgent = items.find(i => i.row.priority === 'urgent');
+  if (decision) step = {status:'Needs your decision', title:decision.label, detail:'Check the request and its details before you decide.', href:decision.href, action:'Review request'};
+  else if (urgent) { used = urgent; step = {status:desk.watch ? 'To follow up' : 'Do this first', title:urgent.label, detail:urgent.detail + ' · ' + urgent.note, href:urgent.href, action:desk.watch ? 'View' : urgent.row.action ?? 'Open'}; }
+  else if (starts.length) { used = starts[0]; step = {status:'Needs you to start', title:starts[0].setup.label + ' is not open yet', detail:starts[0].setup.next, href:starts[0].href, action:'Open setup steps'}; }
+  else if (items.length) { used = items[0]; step = {status:'Work waiting', title:items[0].label, detail:items[0].detail + ' · ' + items[0].note, href:items[0].href, action:items[0].row.action ?? 'Open'}; }
+  else { const [title, detail, action] = desk.ready; step = {status:greeting, ready:true, title, detail, href:desk.readyHref ?? '/temple?desk=services', action}; }
+  const shortcuts = [...items, ...starts, ...fixed.filter(f => !items.some(i => path(i.href) === f.href))].filter(t => t !== used);
+  return {name:desk.name, art:desk.art, step, shortcuts};
+}
+
+export function rolePlan(data, routes) {
+  const desk = roleDesks[data.role];
+  if (!desk) return null;
+  const { rows = [], approvals = [], setup = [] } = data;
+  const allowed = new Set(routes);
+  const path = href => href.split(/[?#]/)[0];
+  const owns = (task, href) => path(href) === task.href || path(href).startsWith(task.href + '/');
+  const tasks = desk.tasks.filter(([href,,,always]) => always || allowed.has(href)).map(([href,label,detail]) => ({href,label,detail}));
+  if (desk.leader) return leaderPlan(desk, data, allowed, tasks);
+  if (!tasks.length) return null;
+  const taskOf = href => tasks.filter(t => owns(t, href)).sort((a,b) => b.href.length - a.href.length)[0];
+  // A module that is not open blocks every task inside it, not only the page the setup entry points to.
+  const blockOf = task => setup.find(s => taskOf(s.href) === task || task.href.startsWith(path(s.href) + '/'));
+  for (const task of tasks) {
+    const block = blockOf(task);
+    if (block) { task.blocked = block; task.note = 'Not open yet'; }
+    const due = rows.filter(r => r.priority !== 'info' && !desk.quiet?.test(r.label) && taskOf(r.href) === task).reduce((n,r) => n + (r.count ?? 1), 0);
+    if (due) task.note = due + ' waiting';
+  }
+  // Only the role's core jobs can become the main step. A side page (devotee services, corrections) never
+  // stands in for a job that cannot start, so a blocked core job is shown as blocked.
+  const core = tasks.filter(t => desk.tasks.slice(0, desk.core ?? 1).some(([href]) => href === t.href));
+  const main = core.find(t => !t.blocked);
+  const greeting = name => name ? 'Welcome, ' + name.split(/\s+/)[0] : desk.name;
+  const decision = approvals.find(a => taskOf(a.href));
+  // Reading notices is never the day's job; it stays a count on the shortcut.
+  const work = rows.filter(r => !/notices/i.test(r.label) && !desk.quiet?.test(r.label));
+  const urgent = work.find(r => r.priority === 'urgent' && core.includes(taskOf(r.href))) ?? work.find(r => r.priority === 'urgent' && taskOf(r.href));
+  const due = work.find(r => r.priority === 'due' && taskOf(r.href) && taskOf(r.href) === main);
+  let step;
+  if (decision) step = {status:'Needs your decision', title:decision.label, detail:'Check the request and its details before you decide.', href:decision.href, action:'Review request'};
+  else if (urgent) step = {status:'Do this first', title:urgent.label, detail:urgent.module + ' · ' + urgent.count + ' waiting', href:urgent.href, action:urgent.action};
+  else if (!main && (core[0] ?? tasks[0]).blocked) {
+    const block = (core[0] ?? tasks[0]).blocked;
+    step = {status:'You cannot start yet', title:block.label + ' is not open yet', detail:block.next, href:block.href, action:'View setup status',
+      owner:block.owners?.[0], waiting:true, help:block.label + ' is not open yet. ' + block.next};
+  } else if (due) step = {status:'Work waiting', title:due.label, detail:main.label + ' · ' + due.count + ' waiting', href:due.href, action:due.action};
+  else if (!main) return null;
+  else {
+    const [title, detail, action] = desk.ready;
+    step = main === tasks[0] ? {status:greeting(data.names?.[data.role]), ready:true, title, detail, href:main.href, action}
+      : {status:greeting(data.names?.[data.role]), ready:true, title:main.label, detail:main.detail, href:main.href, action:'Open ' + main.label.toLowerCase()};
+  }
+  return {name:desk.name, art:desk.art, step, shortcuts:tasks.filter(t => t !== taskOf(step.href) || step.waiting)};
+}
+
+// Only rank destinations already returned for the active assignment.
+export function suggestedWork({ rows, reviews = [], approvals = [] }) {
+  const first = rows[0];
+  if (first?.priority === 'urgent') return first;
+  if (approvals.length) return { ...approvals[0], action: 'Review' };
+  if (!reviews.some(step => step.secondary)) return first;
+  const duties = reviews.filter(step => !step.secondary);
+  if (!duties.length) return first;
+  const next = rows.find(row => row.priority !== 'info' && duties.some(step => step.label === row.module));
+  const duty = duties[0];
+  return next ?? { module: duty.label, href: duty.href, action: 'Open ' + duty.label, detail: duty.start };
+}
+
+// Use only links granted to the current assignment. A queue may contain
+// unrelated services that are available to the same person.
+export function supervisorPlan(data, routes) {
+  const { rows = [], approvals = [], opening, setup = [] } = data;
+  const allowed = new Set(routes);
+  const tills = '/temple/counter/tills';
+  const tasks = [
+    [tills,'Cash handovers','Give starting cash or count a returned till.'],
+    ['/temple/catalogue','Darshan and seva','Check prices and open slots before assigning tickets.'],
+    ['/temple/devices','Counters and printers','Check that the counter has an active printer.'],
+    ['/temple/counter/tickets','Assign tickets','Choose which tickets the cashier can sell at each counter.'],
+    ['/temple/counter','Find a sale','Look up the receipt before starting a refund.'],
+    ['/temple/refunds','Refund requests','Check whether a request already exists before starting another.'],
+    ['/temple/reprints','Review reprints','Check the ticket and reason before authorising a replacement.'],
+    ['/temple/gate/exceptions','Gate exceptions','Check the ticket and scan history before allowing entry.'],
+  ].filter(([href])=>allowed.has(href)).map(([href,label,detail])=>({href,label,detail}));
+  const relevant = href => tasks.some(t => href.split(/[?#]/)[0] === t.href || href.startsWith(t.href+'/'));
+  const decision = approvals.find(a=>a.href.startsWith('/temple/gate/exceptions')) || approvals.find(a=>relevant(a.href));
+  const pending = rows.find(r=>r.priority!=='info' && relevant(r.href));
+  const blocked = setup.find(s=>relevant(s.href));
+  const first = tasks.find(t=>t.href!==tills) ?? tasks[0];
+  let step;
+  if (decision) step = {title:decision.label,detail:'Check the request and supporting details before you decide.',href:decision.href,action:'Review request'};
+  else if (pending) step = {title:pending.label,detail:pending.href===tills && pending.priority!=='urgent' ? 'Count the returned cash yourself before confirming the handover.' : pending.module+' · '+pending.count+' pending',
+    action:pending.action,href:pending.href};
+  else if (blocked) step = {title:blocked.label,detail:blocked.next,href:blocked.href,action:'Check setup',owner:blocked.owners?.[0]};
+  else if (opening && allowed.has(opening.href)) step = {...opening,action:'Check cash handover'};
+  else if (first) step = {title:first.label,detail:first.detail,href:first.href,action:'Open '+first.label.toLowerCase()};
+  else return null;
+  return {step, shortcuts:tasks.filter(t=>t.href!==step.href.split(/[?#]/)[0])};
 }

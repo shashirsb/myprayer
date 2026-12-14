@@ -32,7 +32,7 @@ export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^.
 
 // What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
 export type TempleCaps = { verification?:boolean; catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
-  exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean; users?: boolean; staff?: boolean; policies?: boolean; upi?: boolean;
+  exceptions: boolean; refunds: boolean; finance: boolean; selling?: boolean; assignTickets?: boolean; devices: boolean; audit: boolean; users?: boolean; staff?: boolean; policies?: boolean; upi?: boolean;
   // Fund collection (donations counter, reconciliation, hundi).
   donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean;
   // Accommodation and food/prasada (module 6).
@@ -75,8 +75,9 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
     ...(caps.statewide ? [{ label: 'Statewide definitions', href: '/temple/catalogue/statewide' }] : []),
     ...(caps.registry ? [{ label: 'Registry and modules', href: '/temple/settings' }] : []),
   ] });
-  if (caps.counter || caps.reprints || caps.tills) nav.push({ id: 'counter', label: 'Counter', icon: 'counter', links: [
-    ...(caps.counter ? [{ label: 'Counter', href: '/temple/counter', match: [] }] : []),
+  if (caps.counter || caps.reprints || caps.tills || caps.assignTickets) nav.push({ id: 'counter', label: 'Counter', icon: 'counter', links: [
+    ...(caps.counter ? [{ label: caps.selling ? 'Sell tickets' : 'Find a sale', href: '/temple/counter', match: [] }] : []),
+    ...(caps.assignTickets ? [{ label: 'Assign tickets', href: '/temple/counter/tickets' }] : []),
     ...(caps.tills ? [{ label: 'Cash tills', href: '/temple/counter/tills' }] : []),
     ...(caps.reprints ? [{ label: 'Reprint approvals', href: '/temple/reprints' }] : []),
   ] });
@@ -135,9 +136,14 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   ] });
   return nav;
 }
-export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role) });
-export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { registryCode?: string; drawer?: string; scripts?: string[]; viewToggle?: string; workScope?: string; roleView?: boolean } = {}) {
-  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav(caps), current, main, staff: !!caps.staff, ...options });
+// Frontline roles whose home is a single "My work" desk (assets/staff/journeys.js roleDesks). Classic view stays available.
+export const roleDeskRoles = new Set(['gate-verifier', 'print-operator', 'housekeeper', 'accommodation-worker', 'kitchen-lead', 'meal-worker', 'donation-counter-worker', 'hundi-counter',
+  'ritual-lead', 'ritual-worker', 'helpdesk-operator', 'grievance-officer', 'crowd-worker', 'volunteer', 'maintenance-supervisor', 'maintenance-worker', 'works-contractor', 'accommodation-supervisor', 'asset-custodian',
+  'accountant', 'finance-approver', 'procurement-officer', 'evaluation-panel-member', 'procurement-sanctioner', 'works-certifier', 'asset-valuer', 'access-administrator', 'grant-approver', 'photo-enrollment-operator', 'device-support', 'module-supervisor', 'vendor-roster-sponsor', 'temple-sponsor',
+  'executive-officer', 'appointed-administrator', 'committee-member', 'committee-chair', 'trustee', 'auditor']);
+export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', supervisor: active.role === 'ticketing-supervisor', roleDesk: roleDeskRoles.has(active.role), assignment: { station: active.station, shift: active.shift, caseId: active.caseId, workOrderId: active.workOrderId, jurisdiction: active.jurisdiction }, issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role) });
+export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { mainClass?: string; registryCode?: string; drawer?: string; scripts?: string[]; workScope?: string; } = {}) {
+  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav({...caps,selling:active.permissions.includes('ticket.issue')}), current, main, staff: !!caps.staff, ...options });
 }
 
 function scopeLine(active: Active) {
@@ -176,6 +182,14 @@ function overviewCard(card: Card, status?: CardStatus) {
 export function templeOverview(active: Active, caps: TempleCaps, displayName: string, search = '', status: Record<string, CardStatus> = {}, readiness = new Map<string, Readiness>(), focus?: HomeAction, person?: string) {
   const cards: Card[] = [];
   const steps: [string, string, string][] = [];
+  if (caps.staff && active.permissions.includes('photo.enroll'))
+    steps.push(['/temple/staff','Record photo enrollment','Match the staff sign-in name to the reference issued after photo capture.']);
+  if (caps.verification && active.role === 'workflow-verifier')
+    steps.push(['/temple/verification','Verify requests','Check the evidence before the Executive Officer makes a decision.']);
+  if (caps.staff && active.role === 'temple-sponsor')
+    steps.push(['/temple/staff#roster-requests','Verify staff assignments','Check the person, role and location before sending the request to the Executive Officer.']);
+  if (caps.staff && active.role === 'access-administrator')
+    steps.push(['/temple/staff','Manage staff access','Add the person first, then propose a role and location.']);
   if (caps.catalogue) {
     cards.push({ id: 'eticketing', href: '/temple/catalogue', title: 'E-ticketing', description: 'Darshan and seva catalogue, tariffs, slots and module setup.', art: art.eticketing, icon: 'ticketing' });
     steps.push(readiness.get('ticketing')?.open
@@ -183,11 +197,12 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
       : ['/temple/catalogue', 'Continue e-ticketing setup', 'See which step is next: module approval, tariffs, Ministry review or slots.']);
   }
   const issue = active.permissions.includes('ticket.issue');
-  if (caps.counter || caps.reprints || caps.tills) {
-    cards.push({ id: 'counter', href: caps.counter ? '/temple/counter' : caps.reprints ? '/temple/reprints' : '/temple/counter/tills', title: 'Counter', description: 'Payment orders, receipts, printing and reprints.', art: art.counter, icon: 'counter' });
+  if (caps.counter || caps.reprints || caps.tills || caps.assignTickets) {
+    cards.push({ id: 'counter', href: caps.assignTickets ? '/temple/counter/tickets' : caps.counter ? '/temple/counter' : caps.reprints ? '/temple/reprints' : '/temple/counter/tills', title: issue ? 'Sell tickets' : 'Counter', description: 'Find sales, check payments and print tickets.', art: art.counter, icon: 'counter' });
     if (caps.reprints) steps.push(['/temple/reprints', 'Review reprint requests', 'Approve or reject duplicates requested at the counters.']);
-    if (caps.counter) steps.push(issue ? ['/temple/counter', 'Sell tickets', 'Choose a slot or resume a hold to take payment.'] :
-      ['/temple/counter', 'Find a booking', 'Open a hold using its reference.']);
+    if (caps.counter) steps.push(issue ? ['/temple/counter', 'Sell tickets', 'Choose a ticket or resume a pending sale.'] :
+      ['/temple/counter', 'Find a booking', 'Enter a sale reference to see payment and ticket status.']);
+    if (caps.assignTickets) steps.push(['/temple/counter/tickets', 'Assign tickets', 'Choose which darshan and seva tickets each counter can sell.']);
     if (caps.tills) steps.push(['/temple/counter/tills', 'Cash tills', 'Check the opening float and till status.']);
   }
   if (caps.gate || caps.exceptions) {
@@ -197,8 +212,12 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
   }
   if (caps.refunds || caps.finance) {
     cards.push({ id: 'refunds', href: caps.refunds ? '/temple/refunds' : '/temple/finance', title: 'Refunds and settlement', description: 'Independent refund decisions and the daily settlement statement.', art: art.refunds, icon: 'refunds' });
-    if (caps.refunds) steps.push(['/temple/refunds', 'Work the refund queue', 'Approve, reject or retry refunds for this temple.']);
-    if (caps.finance) steps.push(['/temple/finance', 'Reconcile today', 'Gross, refunds and net by day, counter, shift, cashier and service.']);
+    if (caps.finance) steps.push(['/temple/finance', 'Reconcile today', 'Compare payments and refunds for each counter against the daily total.']);
+    if (caps.refunds) steps.push(active.permissions.includes('refund.approve')
+      ? ['/temple/refunds', 'Review refunds', 'Check the original payment and reason before approving or rejecting a request.']
+      : active.permissions.includes('ticket.lookup')
+        ? ['/temple/refunds', 'Request a refund', 'Find the original payment and check for an existing request.']
+        : ['/temple/refunds', 'Track refunds', 'Check pending requests and payouts before reconciling collections.']);
   }
   if (caps.donations || caps.reconcile || caps.hundi) {
     cards.push({ id: 'funds', href: caps.donations ? '/temple/donations' : caps.reconcile ? '/temple/donations/reconcile' : '/temple/hundi', title: 'Donations and hundi',
@@ -317,7 +336,10 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     }
   }
   const todo = [...due.values()];
-  const preferred = issue ? ['/temple/counter', '/temple/counter/tills'] : ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
+  const preferred = issue ? ['/temple/counter', '/temple/counter/tills']
+    : active.role === 'accountant' ? ['/temple/finance','/temple/refunds']
+    : active.role === 'ticketing-supervisor' ? ['/temple/counter/tickets','/temple/counter/tills']
+    : ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
   const ordered = [...steps.filter(([url]) => preferred.includes(url)), ...steps.filter(([url]) => !preferred.includes(url))];
   const available = ordered.filter(([url]) => {
     const key = url === '/temple/catalogue' ? 'ticketing' : moduleForPath(url);
@@ -348,7 +370,7 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
 function shiftPlan(action?: HomeAction) {
   const steps = [
     ['Cash till', 'Check your till status. If opening cash is issued, count it and accept the amount before taking cash.', '/temple/counter/tills'],
-    ['Sell tickets', 'Choose a slot, hold the places and check payment before printing. Resume an existing sale first.', '/temple/counter'],
+    ['Sell tickets', 'Choose tickets and confirm payment before printing. Resume an existing sale first.', '/temple/counter'],
     ['Finish your shift', 'Count all the cash, close the till and hand it to the supervisor for a separate count.', '/temple/counter/tills'],
   ];
   if (action?.href.startsWith('/temple/counter/holds/')) steps[1] = ['Resume sale', 'Check the payment status before collecting any money.', action.href];
@@ -366,7 +388,7 @@ export function accessPanel(active: Active, displayName: string, workspace: 'tem
     .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v!)}</dd>`).join('');
   return drawer({ id: 'page-title', title: 'Your access', subtitle: title(active.role), close: '/' + workspace, back: '/' + workspace, backLabel: 'Overview',
     body: section('Assigned scope', `<dl>${scope}</dl>`) + section('Permissions by area', table({ caption: 'Permissions by area', head: ['Area', 'Permissions'], rows, empty: 'No permissions.' })) +
-      '<p class="note">Role changes and staff lifecycle actions are handled by the Identity &amp; Access administrators; they have no screens here yet.</p>' });
+      '<p class="note">For role changes, ask the Access Administrator to open Identity &amp; Access → Staff and roster.</p>' });
 }
 export function areaPanel(active: Active, area: string, displayName: string, workspace: 'temple' | 'ministry' = 'temple'): Panel | null {
   const permissions = groupsOf(active).get(area);

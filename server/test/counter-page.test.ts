@@ -5,6 +5,7 @@ import test from 'node:test';
 import { demoApprover, demoCatalogueReviewer, demoLogin, demoSecondCounter, demoTicketingSupervisor } from '../dev/demo.ts';
 import { currentSubmission } from '../src/offerings.ts';
 import { localDay } from '../src/ticketing.ts';
+import { cashierWork } from '../src/counter-view.ts';
 import { harness } from './demo-harness.ts';
 
 async function world() {
@@ -84,7 +85,7 @@ test('counter page: a hold from the page form opens the hold; a retried submissi
   const changed = await h.request('/v1/ticketing/holds', cashier, { slot: slotA, quantity: '1', requestKey: key });
   assert.equal(changed.json().error, 'request_key_reused');
   assert.match((await h.request('/temple/counter', cashier)).text, /<span data-remaining>1<\/span> of 3/);
-  assert.match((await h.request(first.json().drawerUrl, cashier)).text, /<h1[^>]*>Hold /);
+  assert.match((await h.request(first.json().drawerUrl, cashier)).text, /<h1[^>]*>Sale /);
 
   // Five cashiers' forms race for the single remaining place: exactly one succeeds; the rest are refused and evidenced.
   const raced = await Promise.all(Array.from({ length: 5 }, (_, i) => h.request('/v1/ticketing/holds', cashier, { slot: slotA, quantity: '1', requestKey: 'race-key-000' + i })));
@@ -133,4 +134,67 @@ test('staff and roster page: shown to roster and lifecycle roles only; synthetic
   const cashier = await h.signIn(demoLogin, 'cashier@temple-a');
   assert.equal((await h.request('/temple/staff', cashier)).status, 404);
   assert.doesNotMatch((await h.request('/temple', cashier)).text, /href="\/temple\/staff"/);
+});
+
+test('cashier guidance distinguishes assignment, availability, printer, permission and pending-sale states', () => {
+  const board = { today:'2026-12-14', slots:[], holds:[], holdSeconds:300, printer:true };
+  const base = { temple:'A', station:'syn-counter-03', cashier:'Arjun Rao', refunds:false, tills:false, closing:false,
+    devices:'Anita & Co', scheduler:'Vijay', cash:{required:false,till:null} };
+  const view = (changes: Partial<NonNullable<Parameters<typeof cashierWork>[0]['board']>>) =>
+    cashierWork({...base,board:{...board,...changes}});
+  assert.match(view({}), /A · Counter 3/);
+  assert.doesNotMatch(view({}), /syn-counter-03/);
+  assert.match(view({needsPrintEnrollment:true}),/Staff photo needed to print.*Photo Enrollment Operator.*Print Operator/);
+  assert.doesNotMatch(view({needsPrintEnrollment:true}),/Ready to sell/);
+  assert.match(view({station:'East entrance'}), /A · East entrance/);
+  assert.match(view({issue:'tickets'}),/No tickets assigned.*Anita &amp; Co.*Request ticket access/);
+  assert.match(view({issue:'full'}),/slots are full.*Vijay/);
+  assert.match(view({counterDisabled:true}),/Counter disabled/);
+  assert.match(view({printer:false}),/Printer assignment needed.*Request printer help/);
+  assert.doesNotMatch(view({printer:false}),/Ready to sell|Printer offline|href="\/temple\/refunds"/);
+  assert.match(cashierWork({...base,station:undefined}),/No counter assigned/);
+  assert.match(cashierWork({...base,setup:true}),/View setup status/);
+  const hold = {id:'other',name:'Darshan',quantity:1,totalMinor:5000,expiresAt:'',expired:false,createdBy:'someone',slot:{date:'',start:'',end:''}};
+  const resume = view({holds:[hold,{...hold,id:'expired',mine:true,expired:true},{...hold,id:'my-sale',mine:true}]});
+  assert.match(resume,/holds\/my-sale.*Resume sale/);
+  assert.doesNotMatch(resume,/holds\/(other|expired)/);
+});
+
+test('Open counter guides one action, names the approver and explains missing tickets', () => {
+  const base = { temple:'A', station:'syn-counter-03', cashier:'Arjun Rao', refunds:false, tills:false, closing:false,
+    support:'Support & Team', cash:{required:false,till:null} };
+  const board = { today:'2026-12-14', slots:[{slot:'1',name:'Special Darshan',kind:'darshan',date:'2026-12-14',
+    start:'06:00',end:'08:00',capacity:10,remaining:4,unitAmountMinor:5000}], holds:[], holdSeconds:300, printer:true };
+  const pending = cashierWork({...base,setup:true,setupState:'awaiting_approval',approver:'A & B'});
+  assert.match(pending,/Step 1 of 5.*Pending Ministry approval.*A &amp; B/);
+  assert.doesNotMatch(pending,/Sell tickets|Request opening cash/);
+  const offline = cashierWork({...base,board:{...board,printerState:'offline'}});
+  assert.match(offline,/Step 4 of 5.*Print agent has not checked in.*Support &amp; Team/);
+  assert.doesNotMatch(offline,/Ready to sell|Sell by UPI/);
+  const ready = cashierWork({...base,board:{...board,printerState:'online',missing:['Other <seva> — no approved price is in effect today.']}});
+  assert.match(ready,/Ready to sell.*Counter 3 — Special Darshan.*Sell tickets/);
+  assert.match(ready,/Why are some tickets missing.*Other &lt;seva&gt;.*approved price/);
+  assert.doesNotMatch(ready,/syn-counter|Step [1-5] of 5/);
+});
+
+test('a restricted counter reports a missing price even with an unrelated open slot', async () => {
+  const {h,offering,slot} = await world();
+  const first = await offering('a','Morning Archana','40');
+  const second = await offering('a','Other Darshan','50');
+  await slot('a',first,8);
+  await slot('a',second,8,'07:00');
+  const counter = await h.devices.counter('syn-temple-a','syn-counter-01');
+  assert.ok(counter);
+  counter.offeringIds = [first];
+  const prices = h.ticketingStore.revisions.bind(h.ticketingStore);
+  h.ticketingStore.revisions = async item => item.id === first ? [] : prices(item);
+  const cashier = await h.signIn(demoLogin,'cashier@temple-a');
+  const work = async () => (await h.request('/temple/counter/work',cashier)).text;
+  const blocked = await work();
+  assert.match(blocked,/Morning Archana — no approved price is in effect today/);
+  assert.doesNotMatch(blocked,/No tickets assigned|Other Darshan/);
+  counter.offeringIds = [first,second];
+  const partial = await work();
+  assert.match(partial,/Other Darshan/);
+  assert.match(partial,/Why are some tickets missing.*Morning Archana/);
 });

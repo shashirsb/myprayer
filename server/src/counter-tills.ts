@@ -15,7 +15,7 @@
 // engineering proposal; production applies only a signed-off version and otherwise refuses every till write (policy_not_signed_off).
 // Not built (departmental decisions): posting shortages and excesses to the journal (chart of accounts, FX-1), who bears a shortage, cash refunds
 // at the ticket counter (refunds go back through the refund provider), bank deposit of the day's cash for tickets.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { FundAccess, Operation, Place } from './fund-core.ts';
 import { toPaise } from './fund-policy.ts';
 import { Refusal, hospitalityCore, keyPattern, text, uuidPattern } from './hospitality-core.ts';
@@ -108,6 +108,30 @@ export function makeCounterTills(store: HospitalityStore, access: FundAccess, op
       return { required, till, ...(blocker ? { blocker } : {}), applied: p?.applied ?? null };
     },
 
+    // A request conveys no authority to issue money. Derive both parties' scope on the server.
+    async requestFloat(session: string) {
+      const op = await core.operation(session, 'ticketing.till.request');
+      const { temple, place } = await core.ownTemple(op, [CASH]);
+      const a = op.actor.assignment, counter = a?.station, person = op.actor.personId;
+      if (!counter || a.role !== 'cashier' || !can(op, CASH, place, { station:counter }))
+        return refuse(op, 'station_required', 403, place, temple.id);
+      if (temple.ticketing.state !== 'active') return refuse(op, 'module_not_active', 409, place, temple.id);
+      const pol = await policyFor(op, place);
+      if (!pol.parameters.requireOpenTillForCash) return refuse(op, 'till_not_required', 409, place, temple.id);
+      return guarded(op, place, temple.id, async tx => {
+        const institution = temple.id, day = istDay(tx.now());
+        if ((await tx.find('counterTills', { institution, open:true })).some(t => t.counter === counter || t.cashier.personId === person))
+          throw new Refusal('till_already_live', 409);
+        const shifts = (await tx.find('counterTills', { institution, businessDay:day, counter })).filter(t => t.cashier.personId === person).length;
+        const id = createHash('sha256').update(JSON.stringify([institution,day,counter,person,shifts])).digest('hex');
+        if (!(await tx.find('floatRequests', { id })).length) {
+          await tx.insert('floatRequests', { id, institution, day, counter, person, pending:true });
+          await tx.append(event(op, 'allowed', place, id, { counter, day }));
+        }
+        return { requested:true };
+      });
+    },
+
     // ---- Supervisor issues an opening float to a cashier at a counter. ----
     async issue(session: string, body: Record<string, unknown>) {
       const op = await core.operation(session, 'ticketing.till.issue');
@@ -136,6 +160,8 @@ export function makeCounterTills(store: HospitalityStore, access: FundAccess, op
           if ((await tx.find('counterTills', { institution: temple.id, requestKey })).length) throw new Refusal('request_key_reused', 409);
           throw new Refusal('till_already_live', 409, { counter });
         }
+        for (const r of await tx.find('floatRequests', { institution:temple.id, day:till.businessDay, counter, person:cashier, pending:true }))
+          await tx.update('floatRequests', r.id, { pending:true }, { pending:false });
         await tx.append(event(op, 'allowed', place, till.id, { till: till.number, counter, cashier, floatMinor, policyVersion: pol.applied.version, policySource: pol.applied.source }));
         return { till, replayed: false };
       });
@@ -270,13 +296,21 @@ export function makeCounterTills(store: HospitalityStore, access: FundAccess, op
         const hideFloat = cashierOnly && t.status === 'issued' && t.policy.blindCount;
         const hideClose = !cashierOnly && t.status === 'closing' && t.policy.blindCount;
         const { close, ...rest } = t;
-        return { ...rest, floatMinor: hideFloat ? null : t.floatMinor, close: close && !hideClose ? close : close ? { at: close.at } : undefined, lateCashMinor,
+        const difference = Math.max(Math.abs(t.close?.varianceMinor ?? 0), Math.abs((t.receipt?.countedMinor ?? 0) - (t.close?.countedMinor ?? 0)));
+        const canReview = (t.status === 'variance_review' || t.status === 'handover_disputed') &&
+          t.receipt?.by !== op.actor.personId && t.cashier.personId !== op.actor.personId &&
+          !!core.decide(op, FIN, place, { initiatorPersonId:t.cashier.personId, amountMinor:difference });
+        return { ...rest, canReview, floatMinor: hideFloat ? null : t.floatMinor, close: close && !hideClose ? close : close ? { at: close.at } : undefined, lateCashMinor,
           stale: t.businessDay < day, canReceive: full && can(op, SUP, place) && t.status === 'closing' && t.cashier.personId !== op.actor.personId };
       }));
       const unattributedCash = full ? ledger.filter(e => e.kind === 'collection' && e.tender === 'cash' && !e.till).map(e => ({ orderId: e.orderId, amountMinor: e.amountMinor, counter: e.counter, cashier: e.cashier })) : [];
       const sum = (f: (t: typeof tills[number]) => number) => tills.reduce((s, t) => s + f(t), 0);
       await store.record(event(op, 'allowed', place, temple.id, { day, tills: tills.length, stale: stale.length, unattributedCash: unattributedCash.length }));
       return {
+        requests: day !== today || !(cashierOnly || can(op, SUP, place)) ? [] :
+          (await store.find('floatRequests', { institution:temple.id, day, pending:true })).filter(r =>
+            (cashierOnly ? r.person === op.actor.personId && r.counter === a?.station : r.person !== op.actor.personId) &&
+            ![...ofDay,...stale].some(t => t.open && (t.counter === r.counter || t.cashier.personId === r.person))),
         institution: temple.id, day, today, tills: tills.sort((x, y) => x.number.localeCompare(y.number)), unattributedCash,
         totals: full ? { floatMinor: sum(t => t.floatMinor ?? 0), varianceMinor: sum(t => t.close && 'varianceMinor' in t.close ? (t.close.varianceMinor as number) : 0), lateCashMinor: sum(t => t.lateCashMinor) } : null,
         exceptions: full ? { stale: stale.length, lateCash: tills.filter(t => t.lateCashMinor).length, inReview: tills.filter(t => t.status === 'variance_review' || t.status === 'handover_disputed').length,

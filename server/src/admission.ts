@@ -1,4 +1,4 @@
-import { counterReview, type Stamp, type ReviewStore } from './workflow-verification.ts';
+import { counterWait, counterReview, type Stamp, type ReviewStore } from './workflow-verification.ts';
 // Gate redemption: admits one person per printed ticket, once (docs/modules/admission.md). Authority rules are illustrative.
 //
 // Only an individual ticket QR (MPT1, current copy) is an admission credential. Each scan is one transaction: the scan record, the
@@ -358,7 +358,11 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
       }
       const now = op.at.toISOString();
       const list = (await store.exceptions(assignment.institution, 50)).map(e => e.status === 'pending' && e.expiresAt <= now ? { ...e, status: 'expired' as const } : e);
-      return { personId: op.actor.personId, canApprove: perms.includes('admission.exception.approve'), canRequest: perms.includes('admission.exception.record'), station: assignment.station, exceptions: list };
+      return { personId: op.actor.personId, canApprove: perms.includes('admission.exception.approve'), canRequest: perms.includes('admission.exception.record'), station: assignment.station, exceptions: list.map(e => ({
+        ...e, waitingFor:counterWait(e,op.actor.personId,!!roleDecision(assignment,'admission.exception.approve',{
+          institution:e.institution,jurisdiction:e.jurisdiction,station:e.gate,initiatorPersonId:e.requestedBy,amountMinor:e.amountMinor
+        },op.actor.personId,op.at))
+      })) };
     },
     // Unsigned offline replay is no longer accepted: offline scans arrive as signed batches from an enrolled gate device
     // (src/gate-devices.ts). The attempt is audited and decides nothing.

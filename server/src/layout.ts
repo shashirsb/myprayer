@@ -65,7 +65,8 @@ export type NavGroup = { id: string; label: string; icon: string; href?: string;
 const matches = (current: string, prefixes: string[]) => prefixes.some(p => current === p || current.startsWith(p + '/') || current.startsWith(p + '?'));
 function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context: ShellContext) {
   const route = workspaceRoute(current, context.workspace);
-  const shortcuts = route.pages.map(p=>'<li class="nav-single"><a href="'+escapeHtml(p.href)+'"'+(p.active?' aria-current="page"':'')+'>'+icon(p.icon)+'<span>'+p.label+'</span></a></li>').join('');
+  const shortcuts = (context.workspace === 'temple' && context.role === 'Cashier' && context.issueTickets ?
+    '<li class="nav-single"><a href="/temple/counter/work">'+icon('counter')+'<span>My work</span></a></li>' : '') + route.pages.map(p=>'<li class="nav-single"><a href="'+escapeHtml(p.href)+'"'+(p.active?' aria-current="page"':'')+'>'+icon(p.icon)+'<span>'+p.label+'</span></a></li>').join('');
   const menu = groups.filter(g => g.id !== 'overview' || route.selected);
   // A link is current on its own path, or under its match prefixes (its own path's prefix when it lists none).
   const linkHere = (l: NavLink) => l.href.startsWith('/ministry?manage=') ? current === l.href : current.split('?')[0] === l.href.split('?')[0] || matches(current, l.match ?? [l.href.split('?')[0]]);
@@ -90,7 +91,8 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context:
     `<ul class="nav-list nav-footer">${group(footer)}</ul></nav>`;
 }
 
-export type ShellContext = { issueTickets?: boolean; workspace: 'temple' | 'ministry'; workspaceLabel: string; place: string; role: string };
+type AssignmentDetails = { station?: string; shift?: string; jurisdiction?: string; caseId?: string; workOrderId?: string };
+export type ShellContext = { supervisor?: boolean; roleDesk?: boolean; assignment?: AssignmentDetails; issueTickets?: boolean; workspace: 'temple' | 'ministry'; workspaceLabel: string; place: string; role: string };
 export function identityGroup(workspace: 'temple' | 'ministry', staff = false): NavGroup {
   return { id: 'identity', label: 'Identity & Access', icon: 'identity', links: [
     { label: 'Your access', href: '/' + workspace + '/access' },
@@ -148,9 +150,7 @@ function illustrate(main: string, scene: string | null) {
 
 // ---- Breadcrumbs from the navigation tree: workspace › module › page › record (the page title when it is deeper than the nav link).
 type Crumb = { label: string; href?: string };
-function crumbsFor(nav: NavGroup[], current: string, context: ShellContext, title: string): Crumb[] {
-  const home = '/' + context.workspace;
-  const trail: Crumb[] = [{ label: context.workspaceLabel, href: home }];
+function activeDestination(nav: NavGroup[], current: string) {
   const path = current.split('?')[0];
   const here = (href: string, match?: string[]) => href.startsWith('/ministry?manage=') ? current === href : path === href.split('?')[0] || matches(current, match ?? [href.split('?')[0]]);
   const scored: { group: NavGroup; link?: NavLink; len: number }[] = [];
@@ -160,7 +160,14 @@ function crumbsFor(nav: NavGroup[], current: string, context: ShellContext, titl
     if (!g.links && g.href && here(g.href, g.match)) scored.push({ group: g, len: g.href.length });
     else if (g.links && matches(current, g.match ?? [])) scored.push({ group: g, len: 0 });
   }
-  const best = scored.sort((a, b) => b.len - a.len)[0];
+  return scored.sort((a,b)=>b.len-a.len)[0];
+}
+
+function crumbsFor(nav: NavGroup[], current: string, context: ShellContext, title: string): Crumb[] {
+  const home = '/' + context.workspace;
+  const trail: Crumb[] = [{ label: context.workspaceLabel, href: home }];
+  const path = current.split('?')[0];
+  const best = activeDestination(nav,current);
   if (best) {
     const groupHref = best.group.href ?? best.group.links?.[0]?.href;
     trail.push({ label: best.group.label, href: groupHref });
@@ -188,11 +195,90 @@ function commands(nav: NavGroup[], footer: NavGroup, context: ShellContext, curr
   return JSON.stringify(list.map(r => ({ ...r, keywords: taskWords(r.href, context.issueTickets) }))).replaceAll('<', '\\u003c');
 }
 
+function assignmentMenu(context: ShellContext) {
+  const { station, shift, jurisdiction, caseId, workOrderId } = context.assignment ?? {};
+  const ministry = context.workspace === 'ministry';
+  const role = context.role.split(' · ')[0];
+  const scene = /cashier|print|counter/i.test(role) ? art.counter :
+    /ticket|catalogue/i.test(role) ? art.eticketing :
+    /kitchen|meal|prasada/i.test(role) ? 'scene-kitchen' :
+    /store|procurement/i.test(role) ? 'scene-stores' :
+    /donation|hundi|finance/i.test(role) ? 'scene-funds' :
+    /executive|governance/i.test(role) ? 'scene-governance' :
+    /audit/i.test(role) ? art.audit :
+    ministry ? 'scene-oversight' : 'scene-staffing';
+  const fields = [
+    [ministry ? 'Office' : 'Temple', context.place], ['Jurisdiction', jurisdiction],
+    [/cashier|counter/i.test(role) ? 'Counter' : 'Station', station],
+    ['Shift', shift], ['Case', caseId], ['Work order', workOrderId],
+  ].map(([name, value]) => value ? '<dt>'+name+'</dt><dd>'+escapeHtml(value)+'</dd>' : '').join('');
+  return `<button type="button" class="assignment-trigger" popovertarget="assignment-card" aria-label="My assignment">${icon('identity',16)}<span>My assignment</span> ▾</button>
+<section id="assignment-card" popover aria-label="Current assignment">
+<img src="/staff/art/${scene}" loading="lazy" alt="">
+<button type="button" popovertarget="assignment-card" popovertargetaction="hide" aria-label="Close assignment">×</button>
+<small>Current assignment</small><strong>${escapeHtml(ministry && jurisdiction ? role : context.role)}</strong>
+<dl>${fields}</dl>
+<div class="assignment-options"><p role="status">Loading assignments…</p>
+<input type="search" aria-label="Filter assignments" placeholder="Find a role or location" hidden>
+<div data-assignment-list></div></div></section>`;
+}
+
+// Only link to tasks already granted in this assignment's navigation.
+function workspaceTasks(nav:NavGroup[],current:string,context:ShellContext, route:ReturnType<typeof workspaceRoute>, dedicatedSale:boolean) {
+  const path=current.split('?')[0];
+  const labels:Record<string,string>={
+    '/temple/catalogue':'Offerings and prices', '/temple/catalogue/new':'Add an offering',
+    '/temple/catalogue/statewide':'Statewide offerings','/temple/settings':'Module setup',
+    '/temple/counter':context.issueTickets?'Sell tickets':'Find a sale',
+    '/temple/counter/tickets':'Assign tickets','/temple/counter/tills':context.issueTickets?'My cash till':'Cash tills',
+    '/temple/devices':'Counters and printers','/temple/reprints':'Review reprints',
+    '/temple/gate':'Scan tickets','/temple/gate/exceptions':'Gate exceptions',
+    '/temple/refunds':'Refunds','/temple/finance':'Reconcile collections',
+    '/temple/verification':'Verification queue','/temple/policies':'Ticket policies','/ministry/catalogue':'Review offerings',
+    '/ministry/catalogue/publish':'Publish a definition','/ministry/registry':'Temple requests'
+  };
+  const entries=nav.flatMap(g=>g.links ?? (g.href?[{href:g.href,label:g.label}]:[]))
+    .filter(l=>Object.hasOwn(labels,l.href));
+  const active=entries.filter(l=>matches(path,[l.href]) || l.href==='/temple/catalogue' && path.startsWith('/temple/slots'))
+    .sort((a,b)=>b.href.length-a.href.length)[0];
+  const links=entries.map(l=>'<a href="'+escapeHtml(l.href)+'"'+(l===active?' aria-current="page"':'')+'>'+
+    escapeHtml(l.href==='/ministry/catalogue' ? l.label : labels[l.href])+'</a>');
+  if (context.role === 'Cashier' && context.issueTickets && context.workspace === 'temple')
+    links.unshift('<a href="/temple/counter/work">My work</a>');
+  const classic = '<nav class="ticket-tasks" aria-label="E-ticketing tasks"><strong>E-ticketing</strong>'+links.join('')+'</nav>';
+  if (dedicatedSale) return classic;
+  const ticketBar = active && entries.length > 1 && !path.startsWith('/ministry/registry') ? classic : '';
+  const here = activeDestination(nav,current);
+  const group = here?.group;
+  const related = group?.links ?? (group?.href ? [{href:group.href,label:group.label}] : []);
+  const moduleMenu = !ticketBar && group && related.length
+    ? '<nav class="module-tasks" aria-label="'+escapeHtml(group.label)+'"><strong>'+escapeHtml(group.label)+'</strong>'+
+      related.map(link=>'<a href="'+escapeHtml(link.href)+'"'+(here.link===link || current===link.href?' aria-current="page"':'')+'>'+escapeHtml(link.label)+'</a>').join('')+'</nav>'
+    : '';
+  const shortcutArt: Record<string,string> = {
+    '': context.workspace === 'ministry' ? art.ministryHero : 'overview-hero',
+    tasks: 'scene-staffing', services: 'temple-feature', guides: 'scene-institutions',
+  };
+  const destinations = route.pages.filter(page=>!page.active).map(page=>
+    '<a href="'+escapeHtml(page.href)+'"><img loading="lazy" alt="" src="/staff/art/'+shortcutArt[page.id]+'">'+escapeHtml(page.id==='services'?'All services':page.label)+'</a>').join('');
+  const toolbar = '<div class="task-layout" data-task-layout'+(context.supervisor?' data-ticket-supervisor':'')+(context.roleDesk?' data-role-desk':'')+' hidden>' +
+    '<button type="button" data-task-menu aria-expanded="false" aria-controls="task-menu">My work &amp; help ▾</button>' +
+    '<span>'+escapeHtml(context.place)+' · '+escapeHtml(context.role)+'</span>' +
+    '<button type="button" data-toggle-task>Classic view</button></div>';
+  const menu = '<div id="task-menu">'+ticketBar+moduleMenu+
+    '<nav class="task-destinations" aria-label="Workspace shortcuts">'+destinations+'</nav></div>';
+  return toolbar + menu;
+}
+
 // The page frame. `main` is already-rendered content; `drawer` an optional aside rendered after it (deep link).
-export function shell(options: { registryCode?: string; title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; viewToggle?: string; workScope?: string; roleView?: boolean }) {
-  const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false, viewToggle = '', roleView = false } = options;
+export function shell(options: { registryCode?: string; title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; workScope?: string; }) {
+  const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false } = options;
   const home = '/' + context.workspace;
   const footer = identityGroup(context.workspace, staff);
+  if (context.role.toLowerCase() === 'photo enrollment operator') {
+    const photo = footer.links?.find(link => link.href === '/temple/staff');
+    if (photo) photo.label = 'Photo enrollment';
+  }
   const scene = sceneFor(current);
   const route = workspaceRoute(current, context.workspace);
   const listing = directory(current, context, [...nav, footer], sceneFor);
@@ -203,15 +289,20 @@ ${context.workspace === 'temple' && options.registryCode ? '<meta name="temple-r
 ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
 <title>${escapeHtml(deskTitle ?? title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
 <link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/section-tabs.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
-<body class="app" data-workspace="${context.workspace}"${roleView ? ' data-view="role"' : ''}${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
+<body class="app" data-workspace="${context.workspace}"${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
-<a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a><span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
+<a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a>${mainClass === 'cashier-home' ? '<a class="cw-services" href="/temple?desk=services">All services</a>' : ''}<span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
 ${crumbHtml(deskTitle ? [{label:context.workspaceLabel, href:route.home},{label:deskTitle}] : crumbsFor(nav, current, context, title))}
 <button type="button" class="search-trigger" data-palette-open aria-label="Search or jump to…" aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search tasks and help</span><kbd data-mod-key>Ctrl K</kbd></button>
-<p class="topbar-context"><span class="topbar-place">${escapeHtml(context.place)}</span><span class="topbar-role">${escapeHtml(context.role)}</span></p>${viewToggle}
-<nav class="topbar-account" aria-label="Account">${main.includes('id="pending-tariff"') ? `<a class="pending-link" href="#pending-tariff" aria-label="Jump to pending tariff" title="Pending tariff">${icon('bell', 15)}</a>` : ''}<a href="/staff/sign-in?manage">${icon('identity', 16)}My assignment</a><a href="/staff/sign-in?signout">Sign out</a></nav></header>
+<p class="topbar-context"><span class="topbar-place">${escapeHtml(context.place)}</span><span class="topbar-role">${escapeHtml(context.role)}</span></p>
+<nav class="topbar-account" aria-label="Account">${assignmentMenu(context)}${options.workScope ? `
+<button type="button" class="approval-bell" popovertarget="approval-center" aria-label="Pending approvals" title="Pending approvals">${icon('bell', 19)}<span hidden></span></button>
+<div id="approval-center" role="region" popover aria-label="Pending approvals">
+<div class="approval-heading"><strong>Pending approvals</strong><button type="button" aria-label="Close approvals" popovertarget="approval-center" popovertargetaction="hide">×</button></div>
+<p role="status">Checking your assignment…</p><div class="approval-items"></div>
+</div>` : ''}<a href="/staff/sign-in?signout">Sign out</a></nav></header>
 <div class="frame">${sidebar(nav, current, footer, context)}<div class="scrim" data-scrim hidden></div>
-<main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${illustrate(content, scene)}</main></div>
+<main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${mainClass === 'cashier-home' ? '' : workspaceTasks(nav,current,context,route,content.includes('data-sale-layout'))}${illustrate(content, scene)}</main></div>
 <footer class="footer"><p>MyPrayer · Karnataka HRI&amp;CE · local synthetic build</p><p class="footer-keys"><kbd data-mod-key>Ctrl K</kbd> search · <kbd>?</kbd> shortcuts</p></footer>
 <div class="toasts" data-toasts role="status" aria-live="polite"></div>
 <script type="application/json" id="app-commands">${commands(nav, footer, context, current)}</script>

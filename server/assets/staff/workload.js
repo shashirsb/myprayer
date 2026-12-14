@@ -1,7 +1,9 @@
-import { reviewDirectory, reviewOptions, reviewPeople } from './journeys.js';
+import { approvalControl } from './section-tabs.js';
+import { supervisorPlan, rolePlan, suggestedWork, reviewDirectory, reviewOptions, reviewPeople } from './journeys.js';
 
 // Load after the home page so a slow reporting service cannot hold up navigation.
 let current;
+let overviewRequest;
 function element(tag, text, className) {
   const el = document.createElement(tag);
   if (text) el.textContent = text;
@@ -50,8 +52,85 @@ function queueReview(link, row) {
   });
 }
 
+function renderDesk(hero, data) {
+  const routes = [...document.querySelectorAll('#sidebar [data-nav-group] a[href^="/"]')].map(a=>a.pathname);
+  const supervisor = data.role === 'ticketing-supervisor';
+  const plan = supervisor ? supervisorPlan(data,routes) : rolePlan(data,routes);
+  if (!plan) return;
+  const {step, shortcuts} = plan;
+  const name = plan.name ?? 'Ticketing supervisor';
+  const root = hero.parentElement;
+  const desk = element('section','','cw-desk role-desk');
+  desk.dataset.roleDesk = data.role;
+  let image = document.querySelector('#assignment-card img')?.cloneNode();
+  if (plan.art) {
+    image = element('img');
+    image.alt = '';
+    image.src = '/staff/art/' + plan.art;
+  }
+  if (image) desk.append(image);
+  const greeting = root.querySelector('.desk-intro strong')?.textContent;
+  const state = element('div',step.status ?? (greeting?.startsWith('Welcome') ? greeting : name),'cw-state');
+  if (step.ready) state.dataset.ready = 'true';
+  // The page keeps its single h1 (the overview's, used by Classic view); the desk title is styled to match.
+  desk.append(state,element('h2',step.title,'cw-title'),element('p',step.detail));
+  if (step.owner && step.owner !== data.role) desk.append(duty(data,step.owner));
+  function link(text,href,cls) {
+    const a = element('a',text,cls);
+    a.href = href;
+    return a;
+  }
+  if (step.waiting) {
+    // Blocked: name who acts next and give a message to send them, as the cashier desk does.
+    const who = data.names?.[step.owner] ?? ('your ' + (step.owner ?? '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '));
+    const help = element('details','','cw-help');
+    const me = data.names?.[data.role];
+    const place = document.querySelector('.topbar-place')?.textContent;
+    help.append(element('summary','Request help'),element('p','Share this with '+who+'.'),
+      element('blockquote',[me, place, name, step.help].filter(Boolean).join(' · ')));
+    const share = element('button','Share or copy message');
+    share.type = 'button';
+    share.dataset.shareCounter = '';
+    const status = element('p');
+    status.setAttribute('role','status');
+    help.append(share,status);
+    const again = link('Check again',location.pathname,'cw-check');
+    desk.append(help,again,link(step.action,step.href,'cw-check'));
+  } else desk.append(link(step.action+' →',step.href,'cw-action'));
+  if (data.incomplete || data.unavailable?.length) desk.append(element('p','Some queues are unavailable. Refresh to check again.'));
+  const nav = element('nav');
+  nav.setAttribute('aria-label',name+' tasks');
+  function shortcut(item) {
+    const a = link(item.label,item.href);
+    if (item.note) {
+      const note = element('small',item.note);
+      if (item.blocked) note.dataset.blocked = '';
+      a.append(note);
+    }
+    return a;
+  }
+  for (const item of shortcuts.slice(0,3)) nav.append(shortcut(item));
+  // Ministry: the temple chooser is hidden behind the desk; keep one way to reach it.
+  if (document.querySelector('#main .ministry-scope')) nav.append(link('Choose a temple','/ministry?desk=services#administration'));
+  if (shortcuts.length>3) {
+    const more = element('details');
+    more.append(element('summary','More tasks ▾'));
+    const list = element('ul');
+    for (const item of shortcuts.slice(3)) {
+      const li = element('li');
+      li.append(shortcut(item),element('p',item.detail));
+      list.append(li);
+    }
+    more.append(list);
+    nav.append(more);
+  }
+  if (nav.childElementCount) desk.append(nav);
+  root.before(desk);
+}
 function mount() {
+  document.querySelector("main#main > .role-desk")?.remove();
   current?.abort();
+  overviewRequest = null;
   const hero = document.querySelector('main#main :is(.temple-overview,.ministry-overview) > .hero, main#main .role-home > .role-hero');
   const scope = document.querySelector('meta[name=work-scope]')?.content;
   if (!hero || !scope || new URLSearchParams(location.search).get('q')?.trim()) return;
@@ -85,9 +164,17 @@ function mount() {
     const link = element('a', row.action === 'View' ? 'Open ' + row.module : row.action, 'button');
     link.href = row.href;
     syncGuide(row.href);
-    fallback.replaceChildren(element('strong', row.module), element('p', row.label + ' · ' + row.count.toLocaleString('en-IN')), link);
+    fallback.replaceChildren(element('strong', row.module), element('p', row.detail ?? (row.label + ' · ' + row.count.toLocaleString('en-IN'))), link);
   }
   const ending = new URLSearchParams(location.search).get('plan') === 'end';
+  const focusedHome = !ending && !location.hash && !new URLSearchParams(location.search).has('desk') &&
+    document.querySelector('main#main :is([data-ticket-supervisor],[data-role-desk])');
+  if (focusedHome) {
+    const loading = element('section','','cw-desk role-desk');
+    loading.append(element('p','Checking your work…'));
+    loading.setAttribute('role','status');
+    hero.parentElement.before(loading);
+  }
   const panel = element('section', '', 'workload');
   panel.dataset.plan = ending ? 'end' : 'start';
   const modes = element('nav', '', 'day-modes');
@@ -117,7 +204,8 @@ function mount() {
   hero.after(panel);
 
   function show(data) {
-    if (!ending) suggest(data.rows[0]);
+    if (!ending) suggest(suggestedWork(data));
+    if (focusedHome) renderDesk(hero,data);
     const reviews = data.reviews ?? [];
     const work = ending ? [...data.rows.filter(r => r.priority !== 'info'), ...(data.closing ?? [])] : data.rows;
     const selected = filter.value;
@@ -255,19 +343,23 @@ function mount() {
     refresh.setAttribute('aria-disabled', 'true');
     status.textContent = 'Checking…';
     try {
-      const res = await fetch('/' + path + '/workload', { headers: { 'X-Work-Scope': scope }, cache: 'no-store', signal: controller.signal });
-      if (!res.ok) throw new Error(String(res.status));
-      const data = await res.json();
+      // The home page already reads these queues. Share its in-flight request with the bell.
+      const job = overviewRequest = fetch('/' + path + '/workload', { headers: { 'X-Work-Scope': scope }, cache: 'no-store', signal: controller.signal })
+        .then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); });
+      const data = await job;
       if (!panel.isConnected || controller.signal.aborted) return;
+      document.querySelector('main#main > .role-desk')?.remove();
       show(data);
       status.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     } catch (err) {
       if (controller.signal.aborted) return;
       body.replaceChildren();
+      document.querySelector('main#main > .role-desk')?.remove();
       if (!ending) suggest();
       filter.hidden = true;
       status.textContent = err.message === '409' ? 'Assignment changed. Reload this page.' : 'Counts unavailable. Try Refresh.';
     } finally {
+      if (current === controller) overviewRequest = null;
       if (!controller.signal.aborted) refresh.removeAttribute('aria-disabled');
     }
   }
@@ -277,3 +369,202 @@ function mount() {
 document.addEventListener('myp:main-updated', mount);
 window.addEventListener('pageshow', event => { if (event.persisted) mount(); });
 mount();
+
+// The server selects eligible decisions for this session and active assignment.
+// Keep the list in memory only. Opening the bell never changes a decision.
+function approvalCenter() {
+  const bell = document.querySelector('.approval-bell');
+  const panel = document.getElementById('approval-center');
+  const scope = document.querySelector('meta[name=work-scope]')?.content;
+  const workspace = document.body.dataset.workspace;
+  if (!bell || !panel || !scope || !['temple','ministry'].includes(workspace)) return;
+  const badge = bell.querySelector('span');
+  const status = panel.querySelector('[role=status]');
+  const list = panel.querySelector('.approval-items');
+  let pending;
+  function clear(message) {
+    list.replaceChildren();
+    badge.hidden = true;
+    status.textContent = message;
+    bell.setAttribute('aria-label', 'Pending approvals. ' + message);
+  }
+  async function refresh() {
+    if (document.hidden || pending) return;
+    const controller = pending = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const {approvals, incomplete} = await (overviewRequest || fetch('/' + workspace + '/workload?approvals=1', {
+        headers: {'X-Work-Scope': scope}, cache: 'no-store', signal: controller.signal,
+      }).then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); }));
+      if (pending !== controller || document.hidden) return;
+      const fragment = document.createDocumentFragment();
+      let count = 0;
+      for (const item of approvals) {
+        const url = new URL(item.href, location.origin);
+        if (url.origin !== location.origin || !url.pathname.startsWith('/' + workspace + '/')) continue;
+        const link = element('a');
+        link.href = url.href;
+        link.append(element('small', item.module), element('strong', item.label));
+        fragment.append(link);
+        count += item.count;
+      }
+      list.replaceChildren(fragment);
+      const message = count ? count + (count === 1 ? ' decision' : ' decisions') + ' for this assignment' : 'No approvals waiting for you.';
+      status.textContent = incomplete ? (count ? message + '. ' : '') + 'Some approvals could not be checked.' : message;
+      badge.textContent = count ? count > 99 ? '99+' : String(count) : '!';
+      badge.hidden = !count && !incomplete;
+      bell.setAttribute('aria-label', 'Pending approvals. ' + status.textContent);
+    } catch (error) {
+      if (pending === controller) clear(error.message === '409' ? 'Assignment changed. Reload this page.' : 'Approvals unavailable. Reopen to retry.');
+    } finally {
+      clearTimeout(timer);
+      if (pending === controller) pending = null;
+    }
+  }
+  function reset() {
+    pending?.abort();
+    pending = null;
+    clear('Checking your assignment…');
+    refresh();
+  }
+  panel.addEventListener('toggle', () => { if (panel.matches(':popover-open')) refresh(); });
+  list.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link) return;
+    panel.hidePopover();
+    if (link.href === location.href) requestAnimationFrame(focusApproval);
+  });
+  document.addEventListener('visibilitychange', reset);
+  document.addEventListener('myp:main-updated', reset);
+  window.addEventListener('pageshow', event => { if (event.persisted) reset(); });
+  window.setInterval(refresh, 60000);
+  refresh();
+}
+function focusApproval() {
+  document.querySelectorAll('[data-approval-focus]').forEach(el => el.removeAttribute('data-approval-focus'));
+  if (!location.hash.startsWith('#approval-')) return;
+  let id;
+  try { id = decodeURIComponent(location.hash.slice(10)); } catch { return; }
+  if (!id) return;
+  const root = document.querySelector('dialog.drawer[open]') || document.querySelector('main');
+  const input = approvalControl(root, id);
+  if (input?.tagName === 'OPTION' && !input.form?.hasAttribute('data-edited')) input.selected = true;
+  const target = input?.closest('tr,li') || input?.form;
+  if (!target) return;
+  for (let el = target; el; el = el.parentElement) if (el.matches('details')) el.open = true;
+  target.tabIndex = -1;
+  target.dataset.approvalFocus = '';
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'center'});
+}
+window.addEventListener('hashchange', () => requestAnimationFrame(focusApproval));
+document.addEventListener('myp:record-open', () => requestAnimationFrame(focusApproval));
+window.addEventListener('load', () => requestAnimationFrame(focusApproval));
+approvalCenter();
+
+// Re-read the active seats on every open. A successful switch rotates the
+// session, so all page controls and approval counts must be rendered again.
+function assignmentPicker(card) {
+  const scope = document.querySelector('meta[name=work-scope]')?.content;
+  if (!card || !scope) return;
+  document.addEventListener('click',event=>{
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+        !event.target.closest('a[href="/staff/sign-in?manage"]') || document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    card.showPopover();
+    card.querySelector('button')?.focus();
+  });
+  const list = card.querySelector('[data-assignment-list]');
+  const status = card.querySelector('[role=status]');
+  const search = card.querySelector('input[type=search]');
+  const headers = {'X-Work-Scope':scope};
+  let reading, switching = false;
+  const label = role => role.replace(/[._-]/g,' ').replace(/^./,c=>c.toUpperCase());
+  const refresh = message => {
+    status.textContent = message;
+    search.hidden = true;
+    const retry = element('button','Reload workspace');
+    retry.type = 'button';
+    retry.onclick = () => location.reload();
+    list.replaceChildren(retry);
+  };
+  async function switchTo(previous, seat) {
+    if (switching) return;
+    if (document.querySelector('form[data-edited],form [aria-busy=true]')) {
+      status.textContent = 'Save or discard your changes before switching assignments.';
+      return;
+    }
+    switching = true;
+    search.hidden = true;
+    list.replaceChildren();
+    status.textContent = 'Switching to '+label(seat.role)+'…';
+    try {
+      const res = await fetch('/v1/assignment',{method:'POST',headers:{...headers,'Content-Type':'application/json'},
+        body:JSON.stringify({assignment:seat.id})});
+      if (!res.ok) throw new Error();
+      const {active} = await res.json();
+      if (active?.id !== seat.id) throw new Error();
+      const home = active.workspace === 'ministry' ? '/ministry' :
+        active.role === 'cashier' && active.permissions.includes('ticket.issue') ? '/temple/counter/work' :
+        '/temple';
+      let destination = home;
+      if (previous.workspace === active.workspace && previous.institution === active.institution &&
+          /^\/(temple|ministry|audit)(\/|$)/.test(location.pathname)) {
+        // Check access as the newly selected role before retaining a record or filter.
+        const page = await fetch(location.href,{cache:'no-store',redirect:'manual'});
+        if (page.ok && page.headers.get('content-type')?.includes('text/html')) destination = location.href;
+        await page.body?.cancel();
+      }
+      location.replace(destination);
+    } catch {
+      refresh('Could not confirm the switch. Reload to check your active assignment.');
+    }
+  }
+  card.addEventListener('toggle', async event => {
+    reading?.abort();
+    if (event.newState !== 'open' || switching) return;
+    const request = reading = new AbortController();
+    card.scrollTop = 0;
+    list.replaceChildren();
+    search.hidden = true;
+    search.value = '';
+    status.textContent = 'Loading assignments…';
+    try {
+      const res = await fetch('/v1/session',{headers,cache:'no-store',signal:request.signal});
+      if (!res.ok) throw new Error();
+      const {active,assignments} = await res.json();
+      if (request.signal.aborted) return;
+      const others = assignments.filter(a=>a.id!==active.id);
+      if (!others.length) {
+        status.textContent = 'This is your only active assignment.';
+        return;
+      }
+      const buttons = others.map(seat=>{
+        const button = element('button','','assignment-option');
+        button.type = 'button';
+        const title = element('b',label(seat.role));
+        const place = seat.displayName || seat.institution;
+        const detail = [seat.workspace === 'ministry' ? 'Ministry' : 'Temple',place,seat.jurisdiction,
+          seat.station?.replace(/^syn-counter-0*(\d+)$/i,'Counter $1'),seat.shift,seat.caseId,seat.workOrderId].filter(Boolean).join(' · ');
+        button.append(title,element('small',detail));
+        button.onclick = () => switchTo(active,seat);
+        return button;
+      });
+      list.append(...buttons);
+      search.hidden = buttons.length < 6;
+      search.oninput = () => {
+        const query = search.value.trim().toLowerCase();
+        let count = 0;
+        for (const button of buttons) {
+          button.hidden = !button.textContent.toLowerCase().includes(query);
+          if (!button.hidden) count++;
+        }
+        status.textContent = count ? 'Switch assignment ('+count+')' : 'No matching assignments.';
+      };
+      search.oninput();
+    } catch {
+      if (!request.signal.aborted) refresh('Assignments could not be loaded. Check your session.');
+    }
+  });
+}
+assignmentPicker(document.getElementById('assignment-card'));

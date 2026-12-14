@@ -137,13 +137,13 @@ export async function startLocalStack(env: Env = process.env) {
   const offeringStore = await mongoOfferings(db, evidence);
   const offerings = makeOfferings(offeringStore, ticketingStore, registryStore, access);
   const slotStore = await mongoSlots(db, evidence);
-  const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, {});
+  const devices = await mongoDevices(db, evidence);
+  const slots = makeSlots(slotStore, ticketingStore, registryStore, offeringStore, access, { devices });
   // Per-start secrets: QR codes and payment callbacks from an earlier start no longer verify (a restart is a new demo day).
   const secrets = { qrSecret: env.MYPRAYER_QR_SECRET ?? randomBytes(32).toString('hex'), paymentSecret: env.MYPRAYER_PAYMENT_SECRET ?? randomBytes(32).toString('hex') };
   const bookingStore = await mongoBookings(db, evidence);
-  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { ...secrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
+  const bookings = makeBookings(bookingStore, slotStore, registryStore, access, { devices, ...secrets, simulator: true, notices: { recordConsentNow: c => hospitality.notices.recordConsentNow(c) },
     tills: { cashTill: (institution, counter, personId, at) => hospitality.tills.cashTill(institution, counter, personId, at) } });
-  const devices = await mongoDevices(db, evidence);
   const testPrinter = localTestPrinter();
   const printAgents = makePrintAgents(await mongoPrintAgents(db, evidence), devices, access);
   // Receipt images: private S3-compatible object storage (MYPRAYER_OBJECT_STORE_*; local MinIO in development). Without it, attaching a
@@ -166,7 +166,7 @@ export async function startLocalStack(env: Env = process.env) {
     return holders.flatMap(a => a.assignments.filter(x => x.institution === institution && x.station && !x.revoked && (!x.validUntil || x.validUntil > now))
       .map(x => ({ personId: a.personId, role: x.role, station: x.station! })));
   };
-  const deviceAdmin = makeDeviceAdmin(devices, access, { staffAt });
+  const deviceAdmin = makeDeviceAdmin(devices, access, { catalogue: ticketingStore, staffAt });
 
   const sink = clickhouseSink(chUrl, chUser, chPassword, fetch, true);
   const forwarder = makeForwarder({ source: evidence, store: await mongoForwarderState(db), sink,

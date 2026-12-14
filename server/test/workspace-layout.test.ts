@@ -112,10 +112,10 @@ test('counter excludes sold-out slots and expired holds from actionable totals',
     { ...slot, slot: 'a', remaining: 0 }, { ...slot, slot: 'b', remaining: 12 }],
     holds: [{ id: 'expired', quantity: 1, totalMinor: 50000, createdBy: 'staff', name: 'Archana',
       slot, expired: true, expiresAt: '2026-12-13T00:00:00Z' }] }, true).page();
-  assert.match(html, /<strong>1<\/strong> Slots with places/);
-  assert.match(html, /<strong>12<\/strong> Places remaining/);
-  assert.match(html, /<strong>0<\/strong> Active holds/);
-  assert.match(html, /data-field="Hold places"/);
+  assert.equal(html.match(/data-form="hold-create"/g)?.length,1);
+  assert.match(html, /data-remaining="12"/);
+  assert.match(html, /Pending sales \(0\)/);
+  assert.match(html, /data-field="Quantity"/);
   assert.doesNotMatch(html, /hold-release|option value="11"/);
   assert.ok(html.indexOf('data-hold-lookup') < html.indexOf('data-counter-slots'));
 });

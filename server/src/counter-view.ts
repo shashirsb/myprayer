@@ -1,22 +1,32 @@
-import { cashSteps } from './till-view.ts';
+import { cashierCount, cashSteps } from './till-view.ts';
 import type { CashCheck } from './counter-tills.ts';
-import { guide } from './workflow.ts';
+
 // Counter page: open slots of the cashier's own temple with remaining places, a hold form per slot, and the temple's active holds.
 // Every rule (scope, ticket.issue, capacity, slot end, eligibility, expiry, idempotency) is enforced by slots.ts; this only renders.
 // Each hold form carries a request key minted for this page load, so a retried submission (double click, network error) returns the same
 // hold instead of holding places twice; a reload mints new keys.
 import { randomBytes } from 'node:crypto';
 import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
-import { chip, countLinks, table } from './layout.ts';
+import { chip, icon, table } from './layout.ts';
 
 type Board = {
+  missing?: string[]; counterMissing?: boolean; simulated?: boolean;
+  printerState?: 'online'|'offline'|'unknown'|'unpaired';
+  needsPrintEnrollment?: boolean;
   station?: string; cashier?: string; printer?: boolean; restricted?: boolean;
   today: string;
   slots: { ongoing?: boolean; endsAt?: string; slot: string; name: string; kind: string; date: string; start: string; end: string; capacity: number; remaining: number; unitAmountMinor: number; imageRequired?: boolean }[];
   holds: { id: string; mine?: boolean; name: string; quantity: number; totalMinor: number; expiresAt: string; expired: boolean; createdBy: string; slot: { date: string; start: string; end: string }; imageRequired?: boolean }[];
+  paid?: {id:string;service:string;amount:number;at:string}[];
   holdSeconds: number;
   reason?: string;
 };
+const stationName = (value?: string) => value?.replace(/^(?:syn-)?counter[- ]0*(\d+)$/i,'Counter $1');
+function counterLabel(board?: Board, station?: string) {
+  const name = stationName(board?.station ?? station);
+  const names = new Set(board?.slots.map(s => s.name));
+  return name && /^Counter \d+$/.test(name) && names.size === 1 ? name+' — '+[...names][0] : name;
+}
 const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
 const istTime = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 export const counterUrl = '/temple/counter';
@@ -32,56 +42,165 @@ function holdForm(slot: Board['slots'][number]) {
     `<input type="hidden" name="slot" value="${escapeHtml(slot.slot)}"><input type="hidden" name="requestKey" value="${key()}">` +
     `<label><span class="sr-only">Places for ${escapeHtml(slot.name)} ${escapeHtml(slot.date)} ${escapeHtml(slot.start)}</span><select name="quantity">${options}</select></label>` +
     `<output data-unit-minor="${slot.unitAmountMinor}" aria-label="Total for selected quantity">${money(slot.unitAmountMinor)}</output>` +
-    `<button type="submit">Reserve places</button><p role="alert" data-form-error></p></form>`;
+    `<button type="submit">Continue</button><p role="alert" data-form-error></p></form>`;
 }
 
-export function counterPage(templeName: string, board: Board, canRelease: boolean, tills = false, contact?: string, cash?: CashCheck | null, quick = false): Panel {
+export function counterPage(templeName: string, board: Board, canRelease: boolean, tills = false, contact?: string, cash?: CashCheck | null, quick = false, cashierLayout = false): Panel {
   const slots = table({
     caption: 'Open slots with remaining places', attrs: 'data-counter-slots', stackActions: true,
-    head: ['Date', 'Time (IST)', 'Offering', 'Price', 'Remaining', 'Hold places'], numeric: [3, 4],
+    head: ['Date', 'Time (IST)', 'Offering', 'Price', 'Remaining', 'Quantity'], numeric: [3, 4],
     rows: board.slots.map(s => [escapeHtml(s.date), `${escapeHtml(s.start)}–${escapeHtml(s.end)}${s.ongoing ? ' ' + chip('In progress', 'ok') : ''}`, `${escapeHtml(s.name)} <span class="muted">${escapeHtml(s.kind)}</span>${photoChip(s.imageRequired)}`,
       money(s.unitAmountMinor), `<span data-remaining>${s.remaining}</span> of ${s.capacity}`, holdForm(s)]),
     empty: 'No more slots available today.',
   });
   const holds = table({
-    caption: 'Active holds of this temple', attrs: 'data-counter-holds', stackActions: true,
-    head: ['Hold', 'Offering and slot', 'Places', 'Total', 'Expires (IST)', 'Release'], numeric: [2, 3],
+    caption: 'Pending sales at this temple', attrs: 'data-counter-holds', stackActions: true,
+    head: ['Sale', 'Offering and slot', 'Places', 'Total', 'Expires (IST)', 'Cancel sale'], numeric: [2, 3],
     rows: board.holds.map(h => [
-      `<a href="/temple/counter/holds/${encodeURIComponent(h.id)}" data-hold="${escapeHtml(h.id)}" title="${escapeHtml(h.id)}">Open · ${escapeHtml(h.id.slice(0,8))}</a>`,
+      h.expired ? 'Expired' : `<a href="/temple/counter/holds/${encodeURIComponent(h.id)}" data-hold="${escapeHtml(h.id)}" title="${escapeHtml(h.id)}">Resume · ${escapeHtml(h.id.slice(0,8))}</a>`,
       `${escapeHtml(h.name)}${photoChip(h.imageRequired)}<br><span class="muted">${escapeHtml(h.slot.date)} ${escapeHtml(h.slot.start)}–${escapeHtml(h.slot.end)}</span>`,
       String(h.quantity), money(h.totalMinor),
       h.expired ? chip('Expired, places return at the next sweep', 'warn') : escapeHtml(istTime(h.expiresAt)),
       canRelease && !h.expired ? `<form class="inline-form" data-drawer-form data-form="hold-release" action="/v1/ticketing/holds/release" method="post">` +
-        `<input type="hidden" name="hold" value="${escapeHtml(h.id)}"><label><span class="sr-only">Reason for releasing hold ${escapeHtml(h.id)}</span>` +
-        `<input name="reason" required maxlength="250" placeholder="Reason" autocomplete="off"></label><button type="submit">Release</button><p role="alert" data-form-error></p></form>` : '',
+        `<input type="hidden" name="hold" value="${escapeHtml(h.id)}"><label><span class="sr-only">Reason for cancelling sale ${escapeHtml(h.id)}</span>` +
+        `<input name="reason" required maxlength="250" placeholder="Reason" autocomplete="off"></label><button type="submit">Cancel reservation</button><p role="alert" data-form-error></p></form>` : '',
     ]),
-    empty: 'No active holds.',
+    empty: 'No pending sales.',
   });
   const minutes = Math.round(board.holdSeconds / 60);
-  const mine = board.holds.filter(h => h.mine && !h.expired);
+  const pending = board.holds.filter(h => !h.expired).length;
   const available = board.slots.some(s => s.remaining > 0);
-  const launcher = quick ? `<div class="qp-launch"><button type="button" data-quick-open data-place="${escapeHtml(templeName + ' · ' + (board.station ?? 'Counter') + (board.cashier ? ' · ' + board.cashier : ''))}" data-printer="${!!board.printer}" data-cash="${cash === null ? 'Check till' : cash?.blocker ? 'Cash paused' : cash?.till ? 'Till open' : 'Cash available'}">Quick Print</button>` +
-    '<span>Choose a ticket, take payment and print here.' + (board.restricted ? ' Only assigned tickets appear. Ask the Ticketing Supervisor to change Devices → Counters → Assign tickets.' : '') + '</span>' +
-    '<template data-quick-info>' + (!available ? '<p>' + escapeHtml(board.reason ?? 'No available places.') + '</p>' : '') +
+  const launcher = quick ? `<div data-sale-board hidden data-place="${escapeHtml(templeName + ' · ' + (counterLabel(board) ?? 'Counter') + (board.cashier ? ' · ' + board.cashier : ''))}" data-printer="${!!board.printer}" data-cash="${cash === null ? 'Check till' : cash?.blocker ? 'Cash paused' : cash?.till ? 'Till open' : 'Cash available'}">` +
+    '<template data-quick-info>' + (board.restricted ? '<small>Only assigned tickets appear. For changes, ask the Ticketing Supervisor to open Counter → Assign tickets.</small>' : '') + (!available ? '<p>' + escapeHtml(board.reason ?? 'No available places.') + '</p>' : '') +
     (!board.printer ? '<p>Ask the Ticketing Supervisor to assign an active printer under Devices → Counters before taking payment.</p>' : '') +
     (contact && (!board.printer || !available) ? '<p>Contact ' + escapeHtml(contact) + '</p>' : '') +
     '</template><template data-quick-cash>' + (cash?.blocker ? cashSteps({ ...cash.blocker, counter: board.station ?? cash.blocker.counter }, contact) : cash === null ? '<p>Till status unavailable. Check Cash tills before accepting cash.</p>' : '') + '</template></div>' : '';
-  const start = available ? guide('Sell tickets', 'Choose a time and quantity, then select Reserve places. This holds the places without taking payment.',
-    ['Places', 'Payment', 'Tickets'], 0, tills ? ['/temple/counter/tills', 'Check cash till'] : undefined)
-    : guide('No places available', (contact ? 'Contact ' + contact + ' first. ' : '') + (board.reason ?? 'Ask the Executive Officer to check availability.'));
-  const resume = mine.length ? '<nav class="resume-sale" aria-label="Your unfinished sales"><strong>Resume a sale</strong>' +
-    mine.slice(0, 3).map(h => `<a href="/temple/counter/holds/${encodeURIComponent(h.id)}">${escapeHtml(h.name)} × ${h.quantity} · ${money(h.totalMinor)} · expires ${istTime(h.expiresAt)} IST</a>`).join('') +
-    (mine.length > 3 ? '<a href="#active-holds">See all holds</a>' : '') + '</nav>' : '';
-  const summary = countLinks('Counter availability', [
-    [board.slots.filter(s => s.remaining > 0).length, 'Slots with places', 'open-slots'],
-    [board.slots.reduce((sum, s) => sum + s.remaining, 0), 'Places remaining', 'open-slots'],
-    [board.holds.filter(h => !h.expired).length, 'Active holds', 'active-holds'],
-  ]);
-  return panel({ id: 'page-title', title: 'Counter', subtitle: templeName, close: '/temple', back: '/temple', backLabel: 'Overview',
-    body: launcher + start + resume + '<div class="day-tools counter-tools"><form class="filters filters-inline" method="get" action="/temple/counter" data-hold-lookup role="search" aria-label="Open a hold by reference">' +
-      '<label>Resume by reference <input name="hold" required maxlength="64" spellcheck="false" autocomplete="off" placeholder="Enter the hold reference"></label>' +
-      '<button type="submit">Find sale</button></form>' +
-      `<p>Holds last up to <strong>${minutes} ${minutes === 1 ? 'minute' : 'minutes'}</strong> and expire by the slot end. Unpaid places then return to sale.</p></div>` +
-      summary + `<h3 id="open-slots" data-counter-day="${escapeHtml(board.today)}">Choose a time · Today, ${escapeHtml(board.today)} (IST)</h3>${slots}<h3 id="active-holds">Active holds</h3>` +
-      '<p class="counter-help">Open a hold to take payment, issue the receipt and print tickets.</p>' + holds });
+  const paid = board.paid?.length ? '<details data-recent-sales><summary>My paid sales today</summary>'+
+    '<p>Latest 25 paid sales started at this counter today. Open a sale to check printing or request a reprint.</p><ul>'+
+    board.paid.map(r=>'<li><a href="/temple/counter/holds/'+encodeURIComponent(r.id)+'" data-paid-sale="'+escapeHtml(r.id)+'">'+
+      escapeHtml(istTime(r.at))+' · '+escapeHtml(r.service)+' · '+money(r.amount)+' · '+escapeHtml(r.id.slice(0,8))+'</a></li>').join('')+
+    '</ul></details>' : '';
+  const lookup = '<form class="filters" method="get" action="/temple/counter" data-hold-lookup role="search" aria-label="Find a sale">'+
+    '<label>Sale reference <input name="hold" required maxlength="64" spellcheck="false" autocomplete="off" placeholder="Enter the full reference"></label>'+
+    '<button type="submit">Find sale</button></form>';
+  return panel({ id:'page-title', title:'Sell tickets', subtitle:templeName, close:'/temple',back:'/temple',backLabel:'Overview',
+    body: launcher + '<div data-sales-desk '+(board.needsPrintEnrollment ? 'data-needs-print-enrollment ' : '')+'data-counter-day="'+escapeHtml(board.today)+'">'+
+      (cashierLayout && quick ? '<div class="sale-layout" data-sale-layout hidden><a href="/temple/counter/work">← My work</a>'+
+        '<span role="heading" aria-level="1">Sell tickets</span><button type="button" data-toggle-sales>Classic view</button></div>' : '') +
+      '<div class="sales-tools"><details data-pending-sales id="active-holds"><summary>Pending sales ('+pending+')</summary>'+
+      '<p>Unpaid reservations expire after up to '+minutes+' minutes or when the slot ends. Check payment before cancelling.</p>'+holds+'</details>'+paid+
+      '<details data-find-sale id="find-sale"><summary>Find a sale or reprint</summary>'+lookup+'</details>'+
+      '</div>'+
+      '<div id="open-slots" data-selling></div><div data-sale-fallback>'+
+      (available ? '<p>Choose a ticket and quantity to continue to payment.</p>' : '<p>'+escapeHtml(board.reason ?? 'No tickets available today.')+'</p>')+
+      slots+'</div></div>' });
+}
+
+type CashierDay = Awaited<ReturnType<import('./counter-tills.ts').CounterTills['day']>>;
+type CashierWork = {
+  temple: string; station?: string; cashier?: string; board?: Board & {
+    issue?: 'full' | 'disabled' | 'tickets' | 'tariff' | 'ended' | 'schedule'; counterDisabled?: boolean;
+  };
+  day?: CashierDay | null; cash?: CashCheck | null; supervisor?: string; devices?: string; scheduler?: string; eoFinal?: boolean;
+  refunds: boolean; tills: boolean; closing: boolean; setup?: boolean; setupState?: string; support?: string; approver?: string; operator?: string;
+};
+export function cashierWork(w: CashierWork) {
+  const { board, day, cash } = w;
+  const home = '/temple/counter/work';
+  const counter = counterLabel(board,w.station);
+  const place = [w.temple, counter].filter(Boolean).join(' · ');
+  const own = day?.tills.filter(t => t.cashier.personId === day.personId && t.counter === w.station) ?? [];
+  const live = own.find(t => t.open);
+  const pending = board?.holds.find(h => h.mine && !h.expired);
+  const link = (url: string, label: string) => '<a class="cw-action" href="'+escapeHtml(url)+'">'+escapeHtml(label)+' <span aria-hidden="true">→</span></a>';
+  const supervisor = w.supervisor ? w.supervisor + ' · Ticketing Supervisor' : 'your Ticketing Supervisor';
+  const devices = w.devices ? w.devices + ' · Ticketing Supervisor' : 'your Ticketing Supervisor';
+  const schedulerRole = w.eoFinal ? 'Ticketing Supervisor' : 'Executive Officer';
+  const scheduler = w.scheduler ? w.scheduler + ' · ' + schedulerRole : 'your '+schedulerRole;
+  const request = (person: string, task: string, label: string) =>
+    '<details class="cw-help"><summary>'+escapeHtml(label)+'</summary><p>Share this with '+escapeHtml(person)+'.</p><blockquote>'+
+    escapeHtml([w.cashier, place, task].filter(Boolean).join(' · '))+'</blockquote><button type="button" data-share-counter>Share or copy message</button>'+
+    '<p role="status"></p></details><a class="cw-check" href="'+home+'">Check again</a>';
+  const show = (status: string, title: string, detail: string, action: string, digital = false) =>
+    '<div class="cw-state" data-ready="'+(status === 'Ready to sell')+'">'+escapeHtml(status)+'</div><h1>'+escapeHtml(title)+'</h1>'+
+    '<p>'+escapeHtml(detail)+'</p>'+action+(digital ? '<a class="cw-check" href="/temple/counter">Sell by UPI or card</a>' : '');
+  const printerProblem = board?.printerState === 'unpaired' ? 'Printer pairing needed' :
+    board?.printerState === 'offline' ? 'Print agent has not checked in' : board?.printerState === 'unknown' ? 'Printer status unavailable' : '';
+  function requestCash() {
+    return w.tills ? '<form class="inline-form" data-drawer-form data-form="till-request" action="/v1/ticketing/tills/request" method="post"><button class="cw-action" type="submit">Request opening cash</button><p role="alert" data-form-error></p></form>' :
+      request(supervisor,'Please issue my opening cash for today.','Request opening cash');
+  }
+  function step() {
+    if (w.setup) {
+      const state = w.setupState;
+      const approver = w.approver ? w.approver+' · Ministry registry approver' : 'The Ministry registry approver';
+      const operator = w.operator ? w.operator+' · Ministry registry operator' : 'The Ministry registry operator';
+      const [title, detail] = state === 'awaiting_approval' ? ['Pending Ministry approval',approver+' must approve activation before you can sell.'] :
+        state === 'configuring' ? ['Ticketing setup in progress','Ask '+scheduler+' to finish the catalogue, prices and slots.'] :
+        state === 'suspended' || state === 'retired' ? ['Ticketing is '+state,'Ask '+supervisor+' to check the Ministry decision.'] :
+        ['Ticketing needs setup',operator+' must arrange activation with the registry approver.'];
+      return show('Sales paused',title,detail,link(counterUrl,'View setup status'));
+    }
+    if (!w.station) return show('Assignment needed','No counter assigned','Ask your staff administrator to assign you a counter.',link('/staff/sign-in?manage','Check my assignment'));
+    if (w.closing && live?.status === 'open') return show(place,'Close your counter','Count the cash before handing it to '+supervisor+'.',
+      cashierCount(live.id,'open')+'<a class="cw-check" href="'+home+'">Cancel</a>');
+    if (live?.status === 'closing') return show('Handover pending','Hand over your cash','Ask '+supervisor+' to count and receive it.',link('/temple/counter/tills','Check handover'));
+    if (live?.stale || (live && !['issued','open'].includes(live.status))) return show('Cash paused', live.stale ? 'Finish your previous shift' : 'Check the cash difference',
+      'Ask '+supervisor+' to review this till before taking cash.', link('/temple/counter/tills','Review till'));
+    if (pending) return show('Unfinished sale','Resume your sale',pending.name+' × '+pending.quantity+' · Check payment before collecting money.',
+      link(counterUrl+'/holds/'+encodeURIComponent(pending.id),'Resume sale'));
+    if (!live && own.some(t => ['handover_disputed','variance_review'].includes(t.status)) && cash?.blocker?.status === 'missing')
+      return show(place,'Handover under review','Finance must review the cash difference.',link('/temple/counter/tills','Check handover'));
+    if (!live && !day?.requests?.length && own.some(t => ['closed','variance_accepted'].includes(t.status)) && cash?.blocker?.status === 'missing')
+      return show(place,'Your shift is closed','For another shift, ask '+supervisor+' for opening cash.',requestCash());
+    if (board?.counterMissing) return show(place,'Counter not registered','Ask '+devices+' to check your assigned counter.',request(devices,'Please check the counter on my assignment.','Request help'));
+    if (board?.counterDisabled || board?.issue === 'disabled') return show(place,'Counter disabled','Ask '+devices+' to enable this counter.',request(devices,'Please enable this counter.','Request help'));
+    if (board?.issue === 'tickets') return show(place,'No tickets assigned','Ask '+devices+' to check ticket assignments.',request(devices,'Please check which tickets I can sell today.','Request ticket access'));
+    if (board?.issue) {
+      const title = {full:'Today’s slots are full',ended:'Sales have ended for today',tariff:'Ticket prices need review',schedule:'No slots open today'}[board.issue];
+      return show(place,title,(board.issue === 'tariff' && board.reason ? board.reason+' ' : '')+'Ask '+scheduler+' to check '+(board.issue === 'tariff' ? 'approval and prices.' : 'today’s schedule.'),request(scheduler,title+'. Please review ticket availability.','Request help'));
+    }
+    if (!board?.printer) return show(place,'Printer assignment needed','Ask '+devices+' to assign an active printer before taking payment.',request(devices,'Please check the printer assigned to my counter.','Request printer help'));
+    if (printerProblem) return show(place,printerProblem,'Ask '+(w.support ? w.support+' · Device Support' : 'Device Support')+' to '+(board.printerState === 'unpaired' ?
+      'pair the printer in Devices.' : 'check the counter computer and restart the print agent.'),link(home,'Check again'));
+    if (live?.status === 'issued') return show(place,'Count your opening cash','Enter the amount you received. If it differs, contact '+supervisor+'.',cashierCount(live.id,'issued'),true);
+    if (!cash || (w.tills && !day)) return show(place,'Check your till','Cash status is unavailable. Check again before accepting cash.',link(home,'Check again'),true);
+    if (cash.blocker?.status === 'missing') {
+      if (day?.requests?.length) return show(place,'Opening cash requested','Waiting for '+supervisor+' to issue your change. Count it here when you receive it.',link(home,'Check again'),true);
+      return show(place,'Opening cash needed','Ask '+supervisor+' for change before taking cash.',requestCash(),true);
+    }
+    if (cash.blocker) return show(place,'Check your cash till', (cash.blocker.status === 'occupied' ? 'Another cashier has this till. ' : cash.blocker.status === 'other_counter' ? 'Your till is at another counter. ' : '')+'Check with '+supervisor+'.',link(w.tills ? '/temple/counter/tills' : home,'Check till'),true);
+    if (board?.needsPrintEnrollment) return show(place, 'Staff photo needed to print',
+      'Ask the Photo Enrollment Operator to register your photo before taking payment, or arrange printing with a Print Operator.',link(counterUrl,'Sell tickets'));
+    return show('Ready to sell',w.cashier ? 'Welcome, '+w.cashier.split(/\s+/)[0] : 'Welcome',place,link(counterUrl,'Sell tickets'));
+  }
+  const sales = board?.paid?.map(r => '<li><a href="/temple/counter/holds/'+encodeURIComponent(r.id)+'">'+
+    escapeHtml(istTime(r.at)+' · '+r.service+' · '+money(r.amount)+' · '+r.id.slice(0,8))+'</a></li>').join('');
+  const checks = [
+    ['E-ticketing', w.setup ? 'Setup required' : w.setupState === 'active' ? 'Active' : 'Status unavailable'],
+    ['Counter', !w.station ? 'Assignment needed' : board?.counterMissing ? 'Not registered' : board?.counterDisabled ? 'Disabled' : counter || 'Check assignment'],
+    ['Tickets and prices', !board ? 'Not checked' : board.issue ? board.reason || 'Check availability' : 'Available'],
+    ['Printer', !board ? 'Not checked' : !board.printer ? 'Assignment needed' : printerProblem || (board.printerState === 'online' ? 'Agent connected' : board.simulated ? 'Test printer' : 'Assigned')],
+    ['Opening cash', !cash ? 'Not checked' : !cash.required ? 'Optional' : live?.status === 'issued' ? 'Count cash' :
+      day?.requests?.length ? 'Requested' : cash.till ? 'Open' : cash.blocker?.status === 'missing' ? 'Needed' : 'Review till'],
+  ];
+  // Advance from live checks on each visit, without asking the cashier to confirm completed work.
+  const stage = w.setup ? 1 : !w.station || board?.counterMissing || board?.counterDisabled ? 2 :
+    board?.issue ? 3 : !board?.printer || printerProblem ? 4 : cash?.blocker || !cash || live?.status === 'issued' ? 5 : 0;
+  const opening = stage && !pending && !live?.stale && (!live || live.status === 'issued') &&
+    (!own.length || live || day?.requests?.length);
+  const heading = opening ? '<div class="cw-progress" aria-label="Open counter">'+
+    '<strong>Open counter</strong> · Step '+stage+' of 5 · '+checks[stage-1][0]+
+    '<progress max="5" value="'+(stage-1)+'" aria-label="Completed setup steps"></progress></div>' : '';
+  const progress = w.closing || pending || live?.status === 'closing' ? '' :
+    '<details class="cw-checklist"><summary>Check counter setup</summary><dl>'+
+    checks.map(([label,value])=>'<div><dt>'+escapeHtml(label)+'</dt><dd>'+escapeHtml(value)+'</dd></div>').join('')+
+    '</dl></details>';
+  const omitted = !board?.issue && board?.missing?.length ? '<details class="cw-checklist"><summary>Why are some tickets missing?</summary><p>'+
+    escapeHtml(board.missing.join(' ')+' Ask '+scheduler+' to review.')+'</p></details>' : '';
+  return '<section class="cw-desk"><img src="/staff/art/print-counter" alt="">'+heading+step()+progress+omitted+
+    (w.setup || !w.station || (w.closing && live?.status === 'open') ? '' : '<nav aria-label="Counter actions"><details><summary>'+icon('registry')+'Today’s sales</summary><small>Latest 25 paid sales at this counter</small><ul>'+
+      (sales || '<li>No paid sales yet.</li>')+'</ul><a href="/temple/counter#find-sale">Find a sale or reprint</a></details>'+
+      (w.refunds ? '<a href="/temple/refunds">'+icon('refunds')+'Refunds</a>' : '')+
+      (live?.status === 'open' ? '<a href="'+home+'?close=1">'+icon('counter')+'Close counter</a>' : w.tills ? '<a href="/temple/counter/tills">'+icon('counter')+'Cash till</a>' : '')+'</nav>')+'</section>';
 }

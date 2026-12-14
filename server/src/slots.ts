@@ -192,16 +192,28 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       const scheduled = (await store.slots(assignment.institution)).filter(s => s.date === today);
       const counter = assignment.station && options.devices ? await options.devices.counter(assignment.institution, assignment.station) : null;
       const printers = assignment.station && options.devices ? await options.devices.printersFor(assignment.institution, assignment.station) : [];
-      let unavailable = false;
-      const eligible = new Map<string, Promise<{ eligible: boolean; tariff?: { amountMinor: number } | null }>>();
+      const missing = new Map<string,string>();
+      const eligible = new Map<string, ReturnType<typeof eligibilityOn>>();
+      const reasons: Record<string,string> = {
+        offering_not_approved:'offering approval is missing', no_effective_tariff:'no approved price is in effect today',
+        kind_not_enabled:'this service type is disabled', definition_not_applicable:'the statewide offering is unavailable',
+        module_not_active:'ticketing is not active',
+      };
       const rows = [];
       for (const slot of scheduled.filter(s => s.status === 'open' && slotEnd(s) > now)) {
         if (!sellsAt(counter, slot.itemId)) continue;
         const key = slot.itemId + '|' + slot.date;
-        if (!eligible.has(key)) eligible.set(key, items.item(slot.itemId).then(async item => item ? eligibilityOn(item, slot.date) : { eligible: false }));
-        const e = await eligible.get(key)!;
-        if (!e.eligible) { unavailable = true; continue; }
         const item = await items.item(slot.itemId);
+        if (!item || item.institution !== assignment.institution) {
+          missing.set(key, 'A scheduled ticket has no matching catalogue entry.');
+          continue;
+        }
+        if (!eligible.has(key)) eligible.set(key, eligibilityOn(item, slot.date));
+        const e = await eligible.get(key)!;
+        if (!e.eligible) {
+          missing.set(key, item.name + ' — ' + e.reasons.map(r => reasons[r] ?? 'check the catalogue entry').join(', ') + '.');
+          continue;
+        }
         // Same rule as public availability: places in holds past their expiry but not yet swept are already available (the next hold
         // on this slot sweeps them first). Without this the counter showed fewer places than the public page until the 30 s sweep.
         const lapsed = (await store.dueHolds(now, 1000, slot.id)).reduce((sum, h) => sum + h.quantity, 0);
@@ -214,13 +226,16 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
         .map(h => ({ ...holdView(h), mine: h.createdBy === personId, name: h.offering.name, slot: h.slot, createdBy: h.createdBy, createdAt: h.createdAt, expired: h.expiresAt <= now, imageRequired: !!h.offering.imageRequired }))
         .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
       await store.record(event(op, 'allowed', { id: assignment.institution, jurisdiction: assignment.jurisdiction }, undefined, { slots: rows.length, activeHolds: holds.length }));
-      const reason = rows.length ? 'All slots for today are full. Ask the Executive Officer to check capacity.'
-        : counter?.status === 'disabled' ? 'Ask the Ticketing Supervisor to enable this counter in Devices → Counters.'
-        : counter?.offeringIds && (!counter.offeringIds.length || scheduled.some(s => s.status === 'open' && slotEnd(s) > now && !sellsAt(counter, s.itemId))) ? 'Ask the Ticketing Supervisor to check Devices → Counters → Assign tickets for this counter.'
-        : unavailable ? 'Ask the Executive Officer to check offering approval and today’s tariff.'
-        : scheduled.length && scheduled.every(s => slotEnd(s) <= now) ? 'Sales have ended for today. Ask the Executive Officer if another slot is needed today.'
-        : 'No slots are open for today. Ask the Executive Officer to check today’s schedule in E-ticketing.';
-      return { station: counter?.name ?? assignment.station, printer: counter?.status === 'active' && printers.some(p => p.status === 'active'), restricted: counter?.offeringIds != null, slots: rows, holds, holdSeconds, today, reason: rows.some(s => s.remaining > 0) ? undefined : reason };
+      const [issue, reason] = rows.length ? ['full', 'All slots for today are full. Ask the Executive Officer to check capacity.'] as const
+        : counter?.status === 'disabled' ? ['disabled', 'Ask the Ticketing Supervisor to enable this counter in Devices → Counters.'] as const
+        : missing.size ? ['tariff', [...missing.values()].join(' ')] as const
+        : counter?.offeringIds && (!counter.offeringIds.length || scheduled.some(s => s.status === 'open' && slotEnd(s) > now && !sellsAt(counter, s.itemId))) ? ['tickets', 'Ask the Ticketing Supervisor to check Counter → Assign tickets for this counter.'] as const
+        : scheduled.length && scheduled.every(s => slotEnd(s) <= now) ? ['ended', 'Sales have ended for today. Ask the Executive Officer if another slot is needed today.'] as const
+        : ['schedule', 'No slots are open for today. Ask the Executive Officer to check today’s schedule in E-ticketing.'] as const;
+      const activePrinters = printers.filter(p => p.status === 'active');
+      return { missing:[...missing.values()], agentIds:activePrinters.filter(p => p.adapter === 'escpos-agent').map(p => p.id),
+        simulated: activePrinters.some(p => p.adapter === 'local-test'), counterMissing:!!options.devices && !counter,
+        issue: rows.some(s => s.remaining > 0) ? undefined : issue, counterDisabled: counter?.status === 'disabled', station: counter?.name ?? assignment.station, printer: counter?.status === 'active' && printers.some(p => p.status === 'active'), restricted: counter?.offeringIds != null, slots: rows, holds, holdSeconds, today, reason: rows.some(s => s.remaining > 0) ? undefined : reason };
     },
 
     // Counter hold. Idempotent by request key: the same key and payload returns the same hold; a different payload is refused.

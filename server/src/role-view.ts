@@ -1,43 +1,18 @@
 import { homeAction } from './home-action.ts';
 import type { HomeAction } from './home-action.ts';
-// Role view (optional, per role): the same modules, permissions and server checks as the classic view, arranged as the person's work.
+// My tasks: the same modules, permissions and server checks as the classic view, arranged as the person's work.
 // The home page shows one thread per module this assignment can reach. A thread's lineage is built from records only:
 //   - "waiting on you": live queues the person can decide (refunds, reprints, gate exceptions), the counter board for cashiers, and,
 //     for Ministry officers, temples in their scope with open exceptions or an inspection due;
 //   - "moving" and "closed": the evidence chain of this temple, limited to the person's own actions and later actions by others on
 //     the same records (others are named by role, never by person);
 //   - "your part": the next step this role takes in the module (a link; nothing is decided on this page).
-// Classic view stays the default and is unchanged. The choice is remembered per role in a first-party cookie, not on the account.
 import { escapeHtml } from './drawer.ts';
 import type { EvidenceEvent } from './evidence.ts';
 import { icon } from './layout.ts';
 import type { NavGroup } from './layout.ts';
 import { handoff, nextMilestone, moduleHome, readinessLine } from './module-milestones.ts';
 import type { Readiness } from './module-milestones.ts';
-
-export const viewCookie = '__Host-myp_view';
-const roleId = /^[a-z0-9-]{1,60}$/;
-
-// Roles with role view switched on (cookie value: role ids joined by '.').
-export function viewRoles(header: string | undefined): Set<string> {
-  const entries = (header ?? '').split(';').map(v => v.trim()).filter(v => v.startsWith(viewCookie + '='));
-  if (entries.length !== 1) return new Set();
-  return new Set(entries[0].slice(viewCookie.length + 1).split('.').filter(r => roleId.test(r)).slice(0, 80));
-}
-export function viewCookieHeader(roles: Set<string>) {
-  const value = [...roles].filter(r => roleId.test(r)).slice(0, 80).join('.');
-  return `${viewCookie}=${value}; Path=/; Max-Age=${value ? 31536000 : 0}; HttpOnly; Secure; SameSite=Strict`;
-}
-
-// The Classic / Role view switch in the top bar (two small forms; drawer.js posts them and opens the home page).
-export function viewToggle(on: boolean) {
-  const option = (view: 'classic' | 'role', label: string) => {
-    const current = (view === 'role') === on;
-    return `<form method="post" action="/v1/role-view" data-drawer-form data-form="role-view-${view}"><input type="hidden" name="view" value="${view}">` +
-      `<button type="submit" class="view-option" aria-pressed="${current}"${current ? ' data-current' : ''}>${label}</button><span class="sr-only" data-form-error role="alert"></span></form>`;
-  };
-  return `<div class="view-toggle" role="group" aria-label="Page view" data-view-toggle="${on ? 'role' : 'classic'}">${option('classic', 'Classic view')}${option('role', 'Role view')}</div>`;
-}
 
 // ---- Threads -------------------------------------------------------------------------------------------------------------------------
 export type StepState = 'waiting' | 'done' | 'refused' | 'next' | 'later' | 'others';
@@ -179,7 +154,7 @@ function threadHtml(t: Thread, used: Set<string>, open: boolean) {
 
 export type RoleHome = {
   focus?: HomeAction; heading: string; eyebrow: string; roleLabel: string; place: string; scope: string; hero: string;
-  threads: Thread[]; switcher: { id: string; label: string; current: boolean; samePlace: boolean }[]; canSeeAudit: boolean; now: Date;
+  threads: Thread[]; canSeeAudit: boolean; now: Date;
 };
 export function roleHome(h: RoleHome) {
   const first = h.threads.find(t => !t.milestones && t.href !== '#');
@@ -194,18 +169,12 @@ export function roleHome(h: RoleHome) {
     (h.scope ? `<div><dt>Scope</dt><dd>${h.scope}</dd></div>` : '') + `<div><dt>Today</dt><dd>${escapeHtml(today)}</dd></div>` +
     `<div><dt>Your assigned steps</dt><dd data-count="waiting">${groups.waiting.reduce((n, t) => n + t.steps.filter(s => s.state === 'waiting').length, 0)}</dd></div>` +
     `<div><dt>Moving</dt><dd data-count="moving">${groups.moving.length}</dd></div></dl>`;
-  // Roles at the same place first (at most six chips); every role stays one step away on the assignment page.
-  const chips = [...h.switcher.filter(r => r.current), ...h.switcher.filter(r => !r.current && r.samePlace)].slice(0, 6);
-  const more = h.switcher.length - chips.length;
-  const switcher = h.switcher.length > 1 ? `<nav class="role-switch" aria-label="Your roles"><strong>Your roles here</strong><ul>${chips.map(r => r.current
-    ? `<li><span class="role-chip" aria-current="true">${escapeHtml(r.label)}</span></li>`
-    : `<li><form method="post" action="/v1/assignment" data-drawer-form data-form="role-switch"><input type="hidden" name="assignment" value="${escapeHtml(r.id)}"><button type="submit" class="role-chip">${escapeHtml(r.label)}</button><span class="sr-only" data-form-error role="alert"></span></form></li>`).join('')}</ul>${more > 0 ? `<a href="/staff/sign-in?manage">All your roles (${h.switcher.length})</a>` : ''}</nav>` : '';
   const section = (key: keyof typeof groups, title: string, empty: string) => `<section class="thread-group" data-group="${key}"><h2>${title} <span class="thread-count">${groups[key].length}</span></h2>` +
     (groups[key].length ? groups[key].map(t => threadHtml(t, used, key !== 'quiet')).join('') : `<p class="empty">${empty}</p>`) + '</section>';
   return `<div class="role-home" data-role-home>` +
     `<section class="role-hero"><div class="hero-copy"><p class="eyebrow">${escapeHtml(h.eyebrow)}</p><h1 id="page-title" tabindex="-1">${escapeHtml(h.heading)}</h1>` +
     `<p class="hero-line">Your work as ${escapeHtml(h.roleLabel)}, at ${escapeHtml(h.place)}.</p>${homeAction(focus)}</div>` +
-    `<img class="role-hero-art" data-art="${h.hero}" src="/staff/art/${h.hero}" alt=""></section>` + strip + switcher +
+    `<img class="role-hero-art" data-art="${h.hero}" src="/staff/art/${h.hero}" alt=""></section>` + strip +
     section('waiting', 'Your assigned steps', 'No individual steps listed. Check the module queues above for team work.') +
     section('moving', 'Recent activity', 'No recent steps by you in the last 14 days.') +
     section('quiet', 'Your other modules', 'Every module you can reach has recent work above.') +

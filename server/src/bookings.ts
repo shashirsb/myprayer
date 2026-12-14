@@ -93,6 +93,7 @@ export interface BookingStore {
   order(id: string): Promise<Order | null>;
   orderForHold(holdId: string): Promise<Order | null>;
   // Orders of one slot (calendar cancellations find the paid bookings of a cancelled ritual's slot; module 11).
+  recentPaid?(institution:string, counter:string, person:string, since:string): Promise<Order[]>;
   ordersForSlot?(slotId: string): Promise<Order[]>;
   booking(id: string): Promise<Booking | null>;
   receipt(id: string): Promise<Receipt | null>;
@@ -377,6 +378,20 @@ export function makeBookings(store: BookingStore, slots: Pick<SlotStore, 'hold' 
         ...(assignment.station ? { station: assignment.station } : {}) }, personId, op.at) ? order.holdId : null;
     },
 
+    // Retrieve only this cashier’s recent sales at this station. Never show the expected till balance.
+    async recentPaid(session:string) {
+      const op = await operation(session,'ticketing.sales.recent');
+      const {assignment:a,personId}=op.actor;
+      if (!a?.station || !store.recentPaid || !['ticket.lookup','ticket.issue'].every(permission =>
+        roleDecision(a,permission,{institution:a.institution,jurisdiction:a.jurisdiction,station:a.station},personId,op.at))) return [];
+      const since=new Date(istDay(op.at)+'T00:00:00+05:30').toISOString();
+      const rows=await store.recentPaid(a.institution,a.station,personId,since);
+      return rows.filter(r=>r.institution===a.institution && (!a.jurisdiction || a.jurisdiction===r.jurisdiction) &&
+        r.counter===a.station && r.createdBy===personId && r.status==='paid' && !r.channel &&
+        r.createdAt>=since && r.createdAt<=op.at.toISOString()).map(r=>({
+          id:r.holdId,service:r.service ?? 'Ticket',amount:r.amountMinor,at:r.createdAt
+        }));
+    },
     // ---- Staff views (own temple) ----
     async holdView(session: string, holdId: string) {
       const op = await operation(session, 'ticketing.hold.read');
