@@ -1913,7 +1913,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'stores' && !c) {
           if (!hospitality || !caps.stores) return notFound();
-          const routed = await storesMinistryPage(hospitality, session, [b], query);
+          const routed = await storesMinistryPage(hospitality, session, [b], query, undefined, id => access.roleHolders(session, id, ['executive-officer']));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }

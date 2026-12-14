@@ -2394,7 +2394,6 @@ body.app .decide-act form[data-form$="-approve"] button[type=submit],body.app .d
 body.app .decide-back form[data-form$="-decline"] button[type=submit]{background:#fff;color:#8a2f1f;border:1px solid #d9a99c}
 body.app .module-path .path-rules{margin:16px 0 0;font-size:14px;color:#5f6a64}
 body.app .module-path .path-rules b{color:#20211f;font-weight:600;margin-right:4px}
-=======
 /* Work paths beyond e-ticketing (src/work-path.ts, module 7 stores and procurement): "Your work" cards, "Moving now" rows, grouped forms. Additive. */
 body.app .work-path{margin:0 auto 18px}
 body.app .work-path .path-open h3{font:normal 24px/1.2 Georgia,serif;letter-spacing:-.015em;margin:0 0 8px;color:var(--path-ink)}
@@ -2440,3 +2439,17 @@ body.app .lot-others,body.app [data-drawer] .work-path+.path-more{margin-top:12p
 /* On screens led by a work path, the path names the next person itself: the generic route trail and per-form route hints stay out of the way. */
 body.app :is([data-drawer],.page-body):has(.work-path,.work-now) :is(section.journey,[data-journey],.approval-next){display:none}
 body.app .page-body:has(.work-now) > .task-intro{display:none}
+/* Procurement & Stores: Ministry temple cards (additive) */
+body.app .ministry-stores-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+body.app .stores-temple-card{border:1px solid #dfe3dc;border-radius:12px;padding:16px 18px;background:#fff;display:flex;flex-direction:column;gap:10px}
+body.app .stores-temple-card[data-tone=urgent]{border-color:#e0b25b;background:#fffaf0}
+body.app .stores-temple-card h3{margin:0;font-size:1.15rem}
+body.app .stores-temple-card p{margin:0}
+body.app .stores-temple-card form.filters-inline{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+body.app .stores-temple-card form.filters-inline label{flex-basis:100%;font-size:.9rem;color:#4b5563}
+body.app [data-lineage-verdict]{font-weight:600}
+/* Procurement & Stores, classic view clean-up (additive): the path already names who approves, so the generic
+   "Who can approve or review?" pill is dropped on path screens; card spacing holds against older page rules. */
+body.app main:has(.work-now,.work-path) details.approval-help{display:none}
+body.app .work-card.work-card > :is(h3,p){margin:0}
+body.app .work-card.work-card > p:empty{display:none}

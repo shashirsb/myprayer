@@ -158,27 +158,28 @@ function lotDrawer(v: StoresView, r: StoresView['recon'][number], people: People
       `<details class="path-more"><summary>More details: quantities, where it is kept, quality and records</summary><div class="path-more-body">${facts}</div></details>` });
 }
 // Lineage body as numbered steps that fit the drawer; links re-root the trace at another record (forward from a request, backward from a batch).
-function lineageBody(l: Lineage, link: (ref: string) => string) {
+function lineageBody(l: Lineage, link: (ref: string) => string, who: (login: string) => string = x => x) {
   const a = (ref: string, attr: string) => `<a data-opens-drawer href="${e(link(ref))}" ${attr}="${e(ref)}">${e(ref)}</a>`;
   const step = (n: number, title: string, body: string) => `<section class="lineage-step"><h3>${n}. ${e(title)}</h3>${body}</section>`;
   const requests = l.requests.length ? l.requests.map(r => `<dl data-lineage-requests><dt>Request</dt><dd>${a(r.number, 'data-lineage-request')}</dd><dt>Ingredient</dt><dd>${e(r.ingredientName)} · approved ${r.quantity} · received ${r.receivedQty} · accepted ${r.acceptedQty} ${e(r.unit)}</dd>` +
-    `<dt>Raised</dt><dd>${e(r.requestedBy)} · ${e(ist(r.requestedAt))}</dd><dt>Decision</dt><dd>${r.decision ? `<span data-lineage-decision="${e(r.number)}:${e(r.decision.outcome)}">${statusChip(r.decision.outcome)} by ${e(r.decision.by)} · ${e(ist(r.decision.at))} · “${e(r.decision.reason)}”${r.decision.authorityReference ? ` · authority ${e(r.decision.authorityReference)}` : ''}</span>` : 'awaiting decision'}</dd></dl>`).join('') : '<p>No request in this lineage.</p>';
-  const receipts = table({ caption: 'Goods receipts', head: ['Receipt', 'Supplier lot', 'Received / accepted / rejected'], attrs: 'data-lineage-receipts',
+    `<dt>Asked by</dt><dd>${e(who(r.requestedBy))} · ${e(ist(r.requestedAt))}</dd><dt>Decision</dt><dd>${r.decision ? `<span data-lineage-decision="${e(r.number)}:${e(r.decision.outcome)}">${statusChip(r.decision.outcome)} by ${e(who(r.decision.by))} · ${e(ist(r.decision.at))} · “${e(r.decision.reason)}”${r.decision.authorityReference ? ` · authority ${e(r.decision.authorityReference)}` : ''}</span>` : 'waiting for a decision'}</dd></dl>`).join('') : '<p>This stock did not come from a kitchen request.</p>';
+  const receipts = table({ caption: 'Deliveries', head: ['Delivery', 'Supplier batch', 'Received / accepted / sent back'], attrs: 'data-lineage-receipts',
     rows: l.receipts.map(g => [a(g.number, 'data-lineage-receipt'), e(g.supplierLot), `${g.receivedQty} / ${g.acceptedQty} / ${g.rejectedQty} ${e(g.unit)}`]), empty: 'None.' });
-  const lots = l.storesLots.length ? l.storesLots.map(r => `<dl data-lineage-lots><dt>Supplier lot</dt><dd>${a(r.lot.supplierLot, 'data-lineage-lot')} · ${e(r.lot.supplier)} · expiry ${e(expiry(r.lot.expiresOn))}</dd>` +
+  const lots = l.storesLots.length ? l.storesLots.map(r => `<dl data-lineage-lots><dt>Supplier batch</dt><dd>${a(r.lot.supplierLot, 'data-lineage-lot')} · ${e(r.lot.supplier)} · expiry ${e(expiry(r.lot.expiresOn))}</dd>` +
     `<dt>Stores</dt><dd>accepted ${r.accepted}${r.countAdjustment ? ` ${r.countAdjustment < 0 ? "−" : "+"} count adjustment ${Math.abs(r.countAdjustment)}` : ""} = on hand ${r.onHand} + issued ${r.issued}${r.ritualIssued ? ` + issued to rituals ${r.ritualIssued}` : ""}${r.returned ? ` + returned to supplier ${r.returned}` : ""} ${e(r.unit)}</dd><dt>Kitchen</dt><dd>received ${r.kitchenReceived} = remaining ${r.kitchenRemaining} + used by batches ${r.batchConsumption}${r.discarded ? ` + discarded ${r.discarded}` : ''}</dd>` +
-    `<dt>Check</dt><dd><span data-lineage-reconciled="${e(r.lot.supplierLot)}:${r.ok}">${okChip(r.ok)}</span></dd></dl>`).join('') : '<p>None.</p>';
-  const issues = table({ caption: 'Issues to the kitchen', head: ['Issue', 'Quantity', 'When', 'Kitchen acknowledgement'], numeric: [1], attrs: 'data-lineage-issues',
-    rows: l.issues.map(i => [a(i.number, 'data-lineage-issue'), `${i.quantity} ${e(i.unit)}`, e(ist(i.issuedAt)), kitchenStatus(i)]), empty: 'None.' });
-  const batches = table({ caption: 'Production batches', head: ['Batch', 'Offering', 'From this lineage'], numeric: [2], attrs: 'data-lineage-batches',
+    `<dt>Adds up?</dt><dd><span data-lineage-reconciled="${e(r.lot.supplierLot)}:${r.ok}">${okChip(r.ok)}</span></dd></dl>`).join('') : '<p>None.</p>';
+  const issues = table({ caption: 'Sent to the kitchen', head: ['Sent', 'Quantity', 'When', 'Kitchen confirmed'], numeric: [1], attrs: 'data-lineage-issues',
+    rows: l.issues.map(i => [a(i.number, 'data-lineage-issue'), `${i.quantity} ${e(i.unit)}`, e(ist(i.issuedAt)), kitchenStatus(i, who)]), empty: 'Nothing sent yet.' });
+  const batches = table({ caption: 'Cooked batches', head: ['Batch', 'Offering', 'Used from this stock'], numeric: [2], attrs: 'data-lineage-batches',
     rows: l.batches.map(b => [a(b.batch.batchCode, 'data-lineage-batch'), `${e(b.offering)} · ${e(b.serviceDate)} · produced ${b.batch.producedQty}${b.otherLots.length ? ` · also ${e(b.otherLots.join(', '))}` : ''}`,
       `<span data-batch-consumed="${e(b.batch.batchCode)}:${b.fromTheseLots}">${b.fromTheseLots}</span>`]), empty: 'Not consumed yet.' });
-  const events = l.events ? step(6, 'Evidence (allowed and refused)', table({ caption: 'Evidence', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-lineage-events',
-    rows: l.events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(x.actor)} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`,
+  const events = l.events ? step(6, 'Every recorded step (allowed and refused)', table({ caption: 'Evidence', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-lineage-events',
+    rows: l.events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(who(x.actor))} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`,
       x.outcome === 'allowed' ? chip('allowed', 'ok') : chip('refused: ' + (x.reason ?? ''), 'danger')]), empty: '' })) : '';
-  return `<p data-lineage-root="${e(l.root.kind)}:${e(l.root.label)}">Traced from <strong>${e(l.root.label)}</strong> (${e(l.root.kind.replace(/([A-Z])/g, ' $1').toLowerCase())}): upstream to the request and decision, downstream to the batches. ` +
-    `${okChip(l.reconciled)}</p>` + step(1, 'Purchase request and decision', requests) + step(2, 'Goods receipts', receipts) + step(3, 'Stores lot', lots) +
-    step(4, 'Issues to the kitchen', issues) + step(5, 'Production batches that consumed it', batches) + events;
+  const verdict = l.reconciled ? 'Every gram is accounted for, from the request to the cooked batches.' : 'Something does not add up. Look at step 3 for the batch that is off, and call the storekeeper.';
+  return `<p class="drawer-lead" data-lineage-root="${e(l.root.kind)}:${e(l.root.label)}">Where <strong>${e(l.root.label)}</strong> came from and where it went. ${okChip(l.reconciled)}</p><p data-lineage-verdict>${verdict}</p>` +
+    step(1, 'Who asked and who approved', requests) + step(2, 'Deliveries', receipts) + step(3, 'In stores', lots) +
+    step(4, 'Sent to the kitchen', issues) + step(5, 'Cooked batches that used it', batches) + events;
 }
 
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
@@ -194,26 +195,42 @@ export async function storesTemplePage(h: HospitalityServices, session: string, 
   if (b === 'lineage' && !c) {
     const ref = query.get('ref') ?? '';
     const l = await optional(() => h.stores.lineage(session, { ref }));
-    return { main, drawer: drawer({ id: 'lineage-title', title: 'Lineage ' + ref, subtitle: 'Request → decision → receipt → stores lot → issue → kitchen lot → batch', close: storesUrl,
-      body: l ? lineageBody(l, storesLineageUrl) : '<p data-lineage-missing>No purchase request, receipt, issue, supplier lot or batch with this reference at this temple.</p>' }) };
+    return { main, drawer: drawer({ id: 'lineage-title', title: 'Trace ' + ref, subtitle: 'From the request to the cooked batch', close: storesUrl,
+      body: l ? lineageBody(l, storesLineageUrl, login => personName(people, login)) : '<p data-lineage-missing>No purchase request, receipt, issue, supplier lot or batch with this reference at this temple.</p>' }) };
   }
   return null;
 }
 
-function ministryPage(v: MinistryView) {
+function ministryCard(r: MinistryView['rows'][number], people: People) {
+  const offLots = r.lots - r.reconciledLots, waiting = r.requests.pending;
+  const look = offLots > 0 ? `${offLots} stock batch${offLots === 1 ? ' does' : 'es do'} not add up` : waiting > 0 ? `${waiting} request${waiting === 1 ? '' : 's'} waiting for the temple's decision` : '';
+  const eo = people['executive-officer']?.[0];
+  const trace = `<form method="get" action="${ministryStoresUrl}/lineage" class="filters-inline"><input type="hidden" name="temple" value="${e(r.temple.id)}"><label for="mref-${e(r.temple.id)}">Trace a request, batch or delivery</label><input id="mref-${e(r.temple.id)}" name="ref" required maxlength="80" placeholder="For example SR/000001"><button type="submit" class="btn-secondary">Trace</button></form>`;
+  return `<article class="ministry-card stores-temple-card" data-ministry-stores-card="${e(r.temple.id)}" data-tone="${look ? 'urgent' : 'calm'}">
+    <p class="path-eyebrow">${look ? 'Needs a look' : 'All in order'}</p><h3>${e(r.temple.name)}</h3>
+    <p>${look ? e(look) + '.' : 'Every stock batch adds up and nothing is waiting.'} ${r.requests.received} delivered, ${r.issues} sent to the kitchen, ${r.reconciledLots} of ${r.lots} batches add up.</p>
+    ${eo ? personCard(eo, 'executive-officer', 'Temple contact') : roleEmptyCard('executive-officer', 'Temple contact')}${trace}</article>`;
+}
+function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
+  const cards = v.rows.length ? `<div class="work-cards ministry-stores-cards" data-ministry-stores-cards>${v.rows.map(r => ministryCard(r, people[r.temple.id] ?? {})).join('')}</div>` : '<p class="work-empty">No temples in your scope.</p>';
   const rows = v.rows.map(r => [`<span data-ministry-stores="${e(r.temple.id)}">${e(r.temple.name)}</span>`, e(r.temple.jurisdiction), String(r.requests.pending), String(r.requests.approved + r.requests.partial),
     String(r.requests.received), String(r.requests.rejected), String(r.receipts), String(r.issues), `${r.reconciledLots}/${r.lots}`,
     `<form method="get" action="${ministryStoresUrl}/lineage" class="filters-inline"><input type="hidden" name="temple" value="${e(r.temple.id)}"><label class="sr-only" for="ref-${e(r.temple.id)}">Reference</label><input id="ref-${e(r.temple.id)}" name="ref" required maxlength="80" placeholder="Request, lot or batch"><button type="submit" class="btn-secondary">Trace</button></form>`]);
-  return drawer({ id: 'page-title', title: 'Procurement and stores', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''}`, close: '/ministry',
-    body: `<p class="note">Counts and lot reconciliation for the temples in your scope only. Trace a request number, supplier lot or batch code to see its full lineage.</p>` + pendingNote(v.pending) +
+  return drawer({ id: 'page-title', title: 'Kitchen stores in your temples', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · temples that need a look come first`, close: '/ministry',
+    body: cards + `<details class="path-more work-more" data-ministry-stores-more><summary>More details: counts for every temple</summary><div class="path-more-body"><p class="note">Counts and lot reconciliation for the temples in your scope only. Trace a request number, supplier lot or batch code to see its full lineage.</p>` + pendingNote(v.pending) +
       section('Temples', table({ caption: 'Stores by temple', head: ['Temple', 'District', 'Awaiting decision', 'Open', 'Received', 'Rejected', 'Receipts', 'Issues', 'Lots reconciled', 'Trace'],
-        numeric: [2, 3, 4, 5, 6, 7], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-stores-table' })) });
+        numeric: [2, 3, 4, 5, 6, 7], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-stores-table' })) + '</div></details>' });
 }
-export async function storesMinistryPage(h: HospitalityServices, session: string, [b]: (string | undefined)[], query: URLSearchParams, onlyTemple?: string): Promise<Routed> {
+export async function storesMinistryPage(h: HospitalityServices, session: string, [b]: (string | undefined)[], query: URLSearchParams, onlyTemple?: string,
+  lookup?: (temple: string) => Promise<People>): Promise<Routed> {
   const all = await h.stores.ministryView(session);
-  const v = onlyTemple ? { ...all, rows: all.rows.filter(r=>r.temple.id===onlyTemple) } : all;
-  if (onlyTemple && !v.rows.length) return null;
-  const main = ministryPage(v);
+  const v0 = onlyTemple ? { ...all, rows: all.rows.filter(r=>r.temple.id===onlyTemple) } : all;
+  if (onlyTemple && !v0.rows.length) return null;
+  const needs = (r: MinistryView['rows'][number]) => (r.lots - r.reconciledLots > 0 ? 2 : 0) + (r.requests.pending > 0 ? 1 : 0);
+  const v = { ...v0, rows: [...v0.rows].sort((x, y) => needs(y) - needs(x)) };
+  const people: Record<string, People> = {};
+  if (lookup && !b) for (const r of v.rows.slice(0, 50)) people[r.temple.id] = await lookup(r.temple.id).catch(() => ({}));
+  const main = ministryPage(v, people);
   if (!b) return { main };
   if (b === 'lineage') {
     const temple = query.get('temple') ?? '', ref = query.get('ref') ?? '';
