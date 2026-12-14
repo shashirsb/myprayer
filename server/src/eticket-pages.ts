@@ -23,7 +23,7 @@ export type Guide = {
   // Forms lifted into the card: by data-form name (string) or by a regular expression on the <form> open tag. `back` forms sit behind
   // "Send it back instead". `sections` lifts whole <section class="…"> blocks (no nested sections) when a form alone would lose its words.
   forms?: (string | RegExp)[]; back?: (string | RegExp)[]; sections?: string[];
-  action?: { href: string; label: string }; wait?: { text: string; href?: string; label?: string }; help?: string;
+  action?: { href: string; label: string }; links?: { href: string; label: string }[]; wait?: { text: string; href?: string; label?: string }; help?: string;
   // Headings or notes that only introduced a lifted form; they would hang in the air without it.
   strip?: RegExp[];
   // What remains of the page: under a closed "More details" (default), an open one, or left in place as it was (queues, tables with forms).
@@ -78,6 +78,7 @@ export function guideCard(guide: Guide, people: People, forms: string[] = [], ba
   if (forms.length) body.push(`<div class="path-act">${forms.join('')}</div>`);
   if (back.length) body.push(`<details class="decide-back"><summary>Send it back instead</summary>${back.join('')}</details>`);
   if (guide.action) body.push(`<div class="path-act"><a class="button path-action" href="${e(guide.action.href)}">${e(guide.action.label)} →</a></div>`);
+  if (guide.links?.length) body.push(`<p class="path-links">${guide.links.map(l => `<a href="${e(l.href)}">${e(l.label)} ›</a>`).join('')}</p>`);
   if (guide.wait) body.push(`<p class="path-wait"><b>While you wait</b> ${e(guide.wait.text)}${guide.wait.href ? ` <a href="${e(guide.wait.href)}">${e(guide.wait.label ?? 'Open')}</a>` : ''}</p>`);
   body.push(helpBlock(guide, people));
   return `<section class="eticket-path guide-card" data-guide="${e(guide.id)}:${guide.state}">` +
@@ -168,6 +169,11 @@ export function itemGuide(s: ItemState, v: CatalogueViewer, open: boolean, submi
 
 // The catalogue list: the next thing to do across all items.
 export function catalogueGuide(states: ItemState[], v: CatalogueViewer, moduleOpen: boolean): Guide {
+  const g = catalogueState(states, v, moduleOpen);
+  // A proposer can always add another item; the Classic module bar is the only other way there.
+  return v.propose && moduleOpen && states.length && g.action?.href !== '/temple/catalogue/new' ? { ...g, links: [{ href: '/temple/catalogue/new', label: 'Add another darshan or seva' }] } : g;
+}
+function catalogueState(states: ItemState[], v: CatalogueViewer, moduleOpen: boolean): Guide {
   const base = { id: 'catalogue', kicker: KICKER, more: 'open' as const, moreLabel: 'All darshan and seva items' };
   if (!moduleOpen) return { ...base, state: 'blocked', title: 'E-ticketing setup is not open yet', lead: 'Items and prices can be set up once the Ministry opens setup.', action: { href: '/temple/settings', label: 'Open e-ticketing' }, who: [{ heading: 'Who asks the Ministry', roles: ['executive-officer'] }] };
   if (!states.length) return v.propose
@@ -263,7 +269,8 @@ export function devicesGuide(o: { counters: number; activePrinters: number; unas
     : { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'Device support registers counters and printers.', who: [{ heading: 'Who registers them', roles: ['device-support'] }] };
   if (!o.activePrinters && !o.unassignedActive) return o.canRegister ? { ...base, state: 'now', title: 'Register a printer', lead: 'Cashiers cannot print tickets until a printer is registered and assigned to their counter.', forms: ['printer-register'], who: [{ heading: 'Who assigns it to a counter', roles: ['ticketing-supervisor'] }] }
     : { ...base, state: 'waiting', title: 'No printer registered yet', lead: 'Device support registers the printer; you assign it to a counter.', who: [{ heading: 'Who registers it', roles: ['device-support'] }] };
-  if (o.unassignedActive) return o.canManage ? { ...base, state: 'now', title: 'Assign the printer to a counter', lead: 'Choose the counter and give a reason. Cashiers there can print right after.', forms: ['printer-assign'], who: [{ heading: 'Device problems', roles: ['device-support'] }] }
+  // The assign form stays beside its printer in the list below (several printers can wait at once), so the list is shown open.
+  if (o.unassignedActive) return o.canManage ? { ...base, state: 'now', title: o.unassignedActive === 1 ? 'Assign the printer to a counter' : `Assign ${o.unassignedActive} printers to counters`, lead: 'Under "Unassigned printers" below, choose the counter and give a reason. Cashiers there can print right after.', more: 'open', who: [{ heading: 'Device problems', roles: ['device-support'] }] }
     : { ...base, state: 'waiting', title: 'A printer waits to be assigned', lead: 'The ticketing supervisor assigns printers to counters.', who: [{ heading: 'Who assigns it', roles: ['ticketing-supervisor'] }] };
   if (o.countersWithoutPrinter.length) return { ...base, state: o.canRegister ? 'now' : 'waiting', title: `${o.countersWithoutPrinter.join(', ')} ${o.countersWithoutPrinter.length === 1 ? 'has' : 'have'} no printer`, lead: 'Register another printer or move one, so that counter can print tickets.', forms: o.canRegister ? ['printer-register'] : [], who: [{ heading: o.canRegister ? 'Who assigns it' : 'Who registers it', roles: [o.canRegister ? 'ticketing-supervisor' : 'device-support'] }] };
   return { ...base, state: 'done', title: 'Counters and printers are ready', lead: `${o.counters} counter${o.counters === 1 ? '' : 's'}, each with an active printer.`, action: o.canManage ? { href: '/temple/counter/tickets', label: 'Choose what each counter sells' } : undefined, who: [{ heading: 'Device problems', roles: ['device-support'] }] };

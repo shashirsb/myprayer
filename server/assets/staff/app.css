@@ -2470,7 +2470,7 @@ body.app .page-body:has(> .guide-card) .guide-more .offering-progress,body.app .
 @media (max-width:600px){body.app .guide-steps{display:none}}
 /* Classic view on e-ticketing screens: the guide card already names the step, the people and the help, so the duplicate chrome goes
    (module tab bar, breadcrumb trail, hero art, help pill row, journey trail, sidebar "How it works" links, keyboard footer). The sidebar, search and account stay. */
-body.app:has(#main :is(.guide-card,.eticket-path)) :is(.ticket-tasks,.module-tasks,.page-art,.topbar .crumbs,.page-help,.page-body>.journey,.page-body>[data-journey],.page-body>.journey-help,.footer-keys,.nav-list a[data-how]){display:none!important}
+body.app:has(#main :is(.guide-card,.eticket-path)) :is(.page-art,.topbar .crumbs,.page-help,.page-body>.journey,.page-body>[data-journey],.page-body>.journey-help,.footer-keys,.nav-list a[data-how]){display:none!important}
 body.app:has(#main :is(.guide-card,.eticket-path)) .page-head.has-art{min-height:0;background:none;border-bottom:0;padding-top:12px;margin-bottom:16px}
 body.app:has(#main :is(.guide-card,.eticket-path)) .page-head.has-art .page-title>div:first-child{max-width:none}
 body.app:has(#main .guide-card[data-guide^="item:"]) .page-status .chip-warn:first-child{display:none}
@@ -2479,3 +2479,6 @@ body.app .page-body:has(> :is(.guide-card,.eticket-path)) > :is(.approval-next,.
 body.app .guide-card .path-act :is(.task-tip,.supervisor-instruction){display:none}
 body.app .guide-rest :is([data-live-progress],.journey-help,[data-journey]),body.app .guide-more :is([data-setup-progress],h2.sr-only+ol){display:none}
 body.app .guide-more .path-more-body>p.note:first-child{display:none}
+/* Secondary links under a guide card's action (e.g. add another item). */
+body.app .guide-card .path-links{margin:4px 0 0;font-size:15px}
+body.app .guide-card .path-links a{margin-right:16px}
