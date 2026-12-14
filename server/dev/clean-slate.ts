@@ -23,24 +23,27 @@ const officer: Person = { name: 'Rajesh Hebbar', role: 'executive-officer', mobi
 const jurisdictional = (a: { role: string; permissions: string[] }) => a.permissions.includes('oversight.jurisdiction.read') ||
   ['registry-approver', 'catalogue-reviewer', 'jurisdiction-reviewer', 'district-parishat-member', 'sanctioner', 'inspector'].includes(a.role);
 
+const login = (p: { name: string }) => 'syn-' + p.name.toLowerCase().replace(/[^a-z]+/g, '-');
+function person(p: { name: string; mobile: string; email: string }, roles: string[], place: { institution: string; jurisdiction?: string }, start: number, eoFinal = false): Account {
+  const staffLogin = login(p);
+  const assignments = roles.flatMap(role => {
+    const base = assignmentFor(role, place, start + 86_400_000, eoFinal);
+    return jurisdictional(base) && place.institution === state
+      // Rule SA-1 (proposed, awaiting the department): a district officer's synthetic first-hire instrument covers its own district only.
+      ? districts.map(jurisdiction => ({ ...base, jurisdiction, id: base.id + '@' + jurisdiction,
+          ...(base.authority ? { authority: base.authority.map(g => g.permission === 'staff.assignment.approve' ? { ...g, jurisdictions: [jurisdiction] } : g) } : {}) }))
+      : [base];
+  });
+  return { id: staffLogin, personId: staffLogin, staffLogin, displayName: p.name, enabled: true, synthetic: true, fixtureId, enrollment: null,
+    contact: { mobile: p.mobile, email: p.email }, assignments: assignments.map(a => ({ ...a, validFrom: new Date(start) })) } as Account;
+}
+
 export function cleanSlateRoster(now: Date) {
   const roles = allRoles().filter(isMinistryRole);
   const missing = roles.filter(r => !ministry.some(p => p.role === r)), extra = ministry.filter(p => !roles.includes(p.role));
   if (missing.length || extra.length || new Set(ministry.map(p => p.role)).size !== ministry.length) throw Error('Ministry roster must name each Ministry role once: ' + [...missing, ...extra.map(p => p.role)].join(' '));
   const start = now.getTime();
-  const login = (p: Person) => 'syn-' + p.name.toLowerCase().replace(/[^a-z]+/g, '-');
-  const person = (p: Person, place: { institution: string; jurisdiction?: string }, eoFinal = false): Account => {
-    const staffLogin = login(p);
-    const base = assignmentFor(p.role, place, start + 86_400_000, eoFinal);
-    const assignments = jurisdictional(base) && place.institution === state
-      // Rule SA-1 (proposed, awaiting the department): a district officer's synthetic first-hire instrument covers its own district only.
-      ? districts.map(jurisdiction => ({ ...base, jurisdiction, id: base.id + '@' + jurisdiction,
-          ...(base.authority ? { authority: base.authority.map(g => g.permission === 'staff.assignment.approve' ? { ...g, jurisdictions: [jurisdiction] } : g) } : {}) }))
-      : [base];
-    return { id: staffLogin, personId: staffLogin, staffLogin, displayName: p.name, enabled: true, synthetic: true, fixtureId, enrollment: null,
-      contact: { mobile: p.mobile, email: p.email }, assignments: assignments.map(a => ({ ...a, validFrom: new Date(start) })) } as Account;
-  };
-  const users = [...ministry.map(p => person(p, { institution: state })), person(officer, { institution: temple.id, jurisdiction: temple.jurisdiction }, true)];
+  const users = [...ministry.map(p => person(p, [p.role], { institution: state }, start)), person(officer, [officer.role], { institution: temple.id, jurisdiction: temple.jurisdiction }, start, true)];
   if (new Set(users.map(u => u.id)).size !== users.length) throw Error('Duplicate login');
   const at = now.toISOString();
   const record = (seq: number): TempleRecord => ({
@@ -70,4 +73,45 @@ export async function seedCleanSlate(db: Dbish, roster: ReturnType<typeof cleanS
   await db.collection('staff_accounts').insertMany(roster.users.map(u => ({ ...u })));
   await db.collection('staff_credentials').insertMany(roster.users.map(u => ({ accountId: u.id, login: u.staffLogin, passwordHash, synthetic: true })));
   return { temple: record, users: roster.users };
+}
+
+// Ten temple staff for Sri Vishnuvardhana Temple, added after the clean slate (Shashi, 2026-12-14). Together with the Executive Officer they
+// hold every temple role, so each module has its people. Every grant is EO-final like the officer's: the EO decides, the others prepare.
+// Requester and approver are always different people (access administrator vs EO and temple sponsor, accountant vs finance approver and
+// auditor, procurement officer vs evaluation panel vs procurement sanctioner, works contractor vs works certifier, cashier vs ticketing supervisor).
+export const templeStaff: { name: string; title: string; roles: string[] }[] = [
+  { name: 'Sunil Acharya', title: 'Temple administrator', roles: ['appointed-administrator', 'grant-approver', 'procurement-sanctioner'] },
+  { name: 'Vidya Rao', title: 'Operations supervisor', roles: ['ticketing-supervisor', 'module-supervisor', 'temple-sponsor', 'accommodation-supervisor', 'maintenance-supervisor'] },
+  { name: 'Arun Poojary', title: 'Counter clerk', roles: ['cashier', 'donation-counter-worker', 'print-operator', 'helpdesk-operator'] },
+  { name: 'Venkataramana Bhatta', title: 'Chief priest', roles: ['ritual-lead', 'ritual-worker', 'volunteer', 'committee-chair'] },
+  { name: 'Shwetha Hegde', title: 'Accountant', roles: ['accountant', 'hundi-counter', 'committee-member'] },
+  { name: 'Prakash Naik', title: 'Storekeeper and purchase officer', roles: ['asset-custodian', 'procurement-officer', 'vendor-roster-sponsor'] },
+  { name: 'Kavya Gowda', title: 'Guest house and kitchen lead', roles: ['accommodation-worker', 'housekeeper', 'kitchen-lead', 'meal-worker'] },
+  { name: 'Naveen Kamath', title: 'Staff, devices and grievances', roles: ['access-administrator', 'photo-enrollment-operator', 'device-support', 'crowd-worker', 'gate-verifier', 'grievance-officer', 'auditor'] },
+  { name: 'Sowmya Joshi', title: 'Finance approver and trustee', roles: ['finance-approver', 'works-certifier', 'asset-valuer', 'evaluation-panel-member', 'trustee'] },
+  { name: 'Manoj Rai', title: 'Maintenance and works', roles: ['maintenance-worker', 'works-contractor', 'hundi-counter', 'evaluation-panel-member', 'gate-verifier', 'volunteer'] },
+];
+
+export function templeStaffRoster(now: Date): Account[] {
+  const start = now.getTime(), place = { institution: temple.id, jurisdiction: temple.jurisdiction };
+  const templeRoles = allRoles().filter(r => !isMinistryRole(r));
+  const unknown = templeStaff.flatMap(p => p.roles).filter(r => !templeRoles.includes(r) || r === 'executive-officer');
+  if (unknown.length) throw Error('Not a temple staff role: ' + unknown.join(' '));
+  const held = new Set(['executive-officer', ...templeStaff.flatMap(p => p.roles)]);
+  const missing = templeRoles.filter(r => !held.has(r));
+  if (missing.length) throw Error('Temple roles with nobody: ' + missing.join(' '));
+  return templeStaff.map((p, i) => person({ name: p.name, mobile: '90000' + String(20002 + i), email: p.name.toLowerCase().replace(/[^a-z]+/g, '.') + '@example.org' },
+    p.roles, place, start, true));
+}
+
+// Adds the staff to the seeded temple. Refuses unless the temple and its Executive Officer exist and none of these logins does.
+export async function addTempleStaff(db: Dbish, users: Account[], passwordHash: string): Promise<Account[]> {
+  if (!(await db.collection('temple_registry').find({ id: temple.id }).toArray()).length) throw Error('Temple ' + temple.id + ' not found. Nothing added.');
+  const officers = (await db.collection('staff_accounts').find({}).toArray()) as unknown as Account[];
+  if (!officers.some(a => a.assignments?.some(x => x.institution === temple.id && x.role === 'executive-officer'))) throw Error('Temple has no Executive Officer. Nothing added.');
+  const taken = officers.filter(a => users.some(u => u.id === a.id || u.staffLogin === a.staffLogin));
+  if (taken.length) throw Error('Already exists: ' + taken.map(a => a.id).join(' ') + '. Nothing added.');
+  await db.collection('staff_accounts').insertMany(users.map(u => ({ ...u })));
+  await db.collection('staff_credentials').insertMany(users.map(u => ({ accountId: u.id, login: u.staffLogin, passwordHash, synthetic: true })));
+  return users;
 }
