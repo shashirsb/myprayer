@@ -14,6 +14,14 @@ type Overview = Awaited<ReturnType<Estate['overview']>>;
 type Lease = Overview['leases'][number];
 type Demand = Overview['demands'][number];
 
+// A drawer section that stays visible under the drawer's tabs (the tab bar only gathers <section class="section">): used for the
+// audit trail, which every reader of a record should see without hunting for a tab.
+export const alwaysShown = (html: string) => html.replace(/^<section /, '<div ').replace(/<\/section>$/, '</div>');
+// An audit action in words: "estate.lease.propose" → "Lease proposed", "estate.demand.raise" → "Rent raised".
+const nouns: Record<string, string> = { demand: 'Rent', receipt: 'Payment', lease: 'Lease', property: 'Property' };
+const verbs: Record<string, string> = { register: 'registered', propose: 'proposed', approve: 'approved', reject: 'sent back', decide: 'decided', read: 'opened', raise: 'raised', record: 'recorded', print: 'printed' };
+export const actionWords = (action: string) => { const [, noun = '', ...rest] = action.split('.'); const verb = rest.join(' ');
+  const n = nouns[noun] ?? (noun.charAt(0).toUpperCase() + noun.slice(1)); return verb ? `${n} ${verbs[verb] ?? verb.replace(/_/g, ' ')}` : action; };
 export const LEASE_APPROVE_NOTE = 'Checked the property, the tenant and the rent. Approved.';
 // The roles that do the module's work, for "Who does what here" and the waiting cards. Lease approval is held by the appointed
 // administrator, or by the Executive Officer where the EO holds final authority; both are looked up and only holders are shown.
@@ -46,10 +54,11 @@ type Viewer = { personId: string };
 const holders = (people: People, roles: readonly string[]) => roles.flatMap(r => (people[r] ?? []).map(p => ({ p, role: r })));
 // A person by login among everyone looked up; a login nobody resolves stays a role, never a raw login.
 export const personByLogin = (people: People, login: string) => Object.entries(people).flatMap(([role, list]) => list.map(p => ({ p, role }))).find(x => x.p.login === login);
-const card = (p: Person, role: string, heading?: string) => personCard(p, role, heading).replace(/<small>[^<]*<\/small>/, `<small>${e(estateRoleLabel[role] ?? '')}</small>`);
-export function peopleCards(people: People, roles: readonly string[], heading: string, exceptLogin?: string) {
+const card = (p: Person, role: string, heading?: string, labels: Record<string, string> = estateRoleLabel) => personCard(p, role, heading).replace(/<small>[^<]*<\/small>/, `<small>${e(labels[role] ?? '')}</small>`);
+// `labels` names the roles in the reader's words (the Ministry calls the EO "Executive Officer", not "Lease approver").
+export function peopleCards(people: People, roles: readonly string[], heading: string, exceptLogin?: string, labels: Record<string, string> = estateRoleLabel) {
   const list = holders(people, roles).filter(x => x.p.login !== exceptLogin);
-  return list.length ? list.slice(0, 3).map(x => card(x.p, x.role, heading)).join('') : roleEmptyCard(roles[0]!, heading).replace(/<small>[^<]*<\/small>/, `<small>${e(estateRoleLabel[roles[0]!] ?? '')} · not on the roster</small>`);
+  return list.length ? list.slice(0, 3).map(x => card(x.p, x.role, heading, labels)).join('') : roleEmptyCard(roles[0]!, heading).replace(/<small>[^<]*<\/small>/, `<small>${e(labels[roles[0]!] ?? '')} · not on the roster</small>`);
 }
 
 function row(attrs: string, main: string, sub: string, amount: string, note: string, late: boolean, action: string) {

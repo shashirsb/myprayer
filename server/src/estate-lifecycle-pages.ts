@@ -13,10 +13,13 @@ import { form, hidden, historyList, input, ist, key, select } from './hospitalit
 import type { EstateRecord, Lease, EstateProperty } from './hospitality-store.ts';
 import { chip, section, table } from './layout.ts';
 import { qrSvg } from './qr-image.ts';
-import { estateRoles, nameOf, peopleCards } from './estate-desk.ts';
+import { actionWords, alwaysShown, estateRoles, nameOf, peopleCards } from './estate-desk.ts';
 import type { People } from './eticket-path.ts';
 
 const e = escapeHtml;
+// Drawer sections stay in one scroll, summary first, rather than behind the drawer tab bar (which would hide the form the
+// summary points to). Same markup and data attributes; only the wrapper element differs.
+const sec = (title: string, body: string, options?: Parameters<typeof section>[2]) => alwaysShown(section(title, body, options));
 const r = (minor: number | undefined) => rupees(minor ?? 0);
 const recordUrl = (id: string) => '/temple/estate/records/' + encodeURIComponent(id);
 const receiptLink = (id: string) => '/temple/estate/receipts/' + encodeURIComponent(id);
@@ -27,8 +30,8 @@ const typeLabel: Record<string, string> = { auction: 'Auction', bid: 'Bid', deed
 const tone = (s: string) => /^(awarded|approved|held|recorded|paid|refunded|settled|resolved|acknowledged|reconciled|sent|converted)$/.test(s) ? 'ok' as const
   : /^(failed|rejected|returned_undelivered|cancelled|exceptions)$/.test(s) ? 'danger' as const : /^(open|proposed|requested|demanded|refund_due|issued|dispatched|reported|notice_issued|part_paid)$/.test(s) ? 'warn' as const : 'neutral' as const;
 // Audit trail of one record (allowed and refused), same markup as the property and lease drawers.
-const recordTrail = (events: RecordView['events']) => !events ? '' : section('Audit trail (allowed and refused)', table({ caption: 'Evidence events', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-estate-events',
-  rows: events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(x.actor)} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`,
+const recordTrail = (events: RecordView['events'], people: People = {}) => !events ? '' : sec('Audit trail: who did what, including refused attempts', table({ caption: 'Evidence events', head: ['#', 'What happened', 'Outcome'], numeric: [0], attrs: 'data-estate-events',
+  rows: events.map(x => [String(x.seq), `${e(actionWords(x.action))}<br><small>${e(nameOf(people, x.actor))} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`,
     x.outcome === 'allowed' ? `<span data-event-outcome="${e(x.action)}:allowed">${chip('allowed', 'ok')}</span>` : `<span data-event-outcome="${e(x.action)}:refused:${e(x.reason ?? '')}">${chip('refused: ' + (x.reason ?? ''), 'danger')}</span>`]), empty: 'No events.' }));
 // Field names to plain labels: "reserveMinor" → "Reserve", "propertyNumber" → "Property number".
 const factLabel = (k: string) => { const t = k.replace(/Minor$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -67,7 +70,7 @@ export function propertyLifecycleSection(p: EstateProperty, records: EstateRecor
   const encroachForm = can.clerk ? task('Report someone using the land without a lease', form('/v1/estate/encroachments', 'encroachment-report', hidden('property', p.id) + hidden('requestKey', key('enc')) +
       input('location', 'Where on the property', 'required minlength="3" maxlength="160"') + input('description', 'What was found', 'required minlength="5" maxlength="400"') +
       input('extentSqm', 'Approximate extent in m² (optional)', 'inputmode="numeric" pattern="\\d{1,6}"') + input('observedOn', 'Observed on', 'type="date"'), 'Report encroachment', true), 'encroachment') : '';
-  return section('Auctions and encroachments', recordsTable('Lifecycle records of this property', 'data-property-lifecycle', records.filter(x => x.type === 'auction' || x.type === 'encroachment')) + auctionForm + encroachForm);
+  return sec('Auctions and encroachments', recordsTable('Lifecycle records of this property', 'data-property-lifecycle', records.filter(x => x.type === 'auction' || x.type === 'encroachment')) + auctionForm + encroachForm);
 }
 
 export function leaseLifecycleSection(l: Lease, records: EstateRecord[], can: { clerk: boolean }) {
@@ -96,7 +99,7 @@ export function leaseLifecycleSection(l: Lease, records: EstateRecord[], can: { 
   }
   const deed = l.deed ? `<p data-lease-deed="${e(l.deed.number)}">Deed ${e(l.deed.number)} executed ${e(l.deed.executedOn)}</p>` : '';
   const closure = l.closure ? `<p data-lease-closure="${e(l.closure.kind)}">${statusChip('closed')} ${e(l.closure.kind)} on ${e(l.closure.closedOn)}</p>` : '';
-  return section('Other things to do with this lease', deed + closure + (forms.length ? `<div class="estate-tasks" data-estate-tasks>${forms.join('')}</div>` : '') +
+  return sec('Other things to do with this lease', deed + closure + (forms.length ? `<div class="estate-tasks" data-estate-tasks>${forms.join('')}</div>` : '') +
     recordsTable('Deed, deposit, renewals, rent changes, closure, charges and notices so far', 'data-lease-lifecycle', records));
 }
 
@@ -129,35 +132,35 @@ function recordSummary(x: EstateRecord, c: RecordView['can'], people: People) {
 export function recordDrawer(v: RecordView, back: string, people: People = {}) {
   const x = v.record, d = x.data as Record<string, any>, c = v.can, id = x.id;
   // The approve note is prefilled (helper tweak C); the person can change it. Rejecting still needs their own reason.
-  const decideForms = (path: string, field: string, yes: [string, string], no: [string, string]) => c.decide ? section('Decision',
+  const decideForms = (path: string, field: string, yes: [string, string], no: [string, string]) => c.decide ? sec('Decision',
     form(path, field + '-approve', hidden(field, id) + hidden('decision', yes[0]) + input('reason', 'Note (you can change it)', `required minlength="5" maxlength="250" value="${e(APPROVE_NOTE[x.type] ?? 'Checked and approved.')}"`), yes[1]) +
     form(path, field + '-reject', hidden(field, id) + hidden('decision', no[0]) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), no[1], true))
-    : c.decideHeld ? section('Decision', '<p data-decide-blocked>You started this; a different authorised approver must decide it.</p>') : '';
+    : c.decideHeld ? sec('Decision', '<p data-decide-blocked>You started this; a different authorised approver must decide it.</p>') : '';
   const actions: string[] = [];
   if (x.type === 'auction') {
     const bids = table({ caption: 'Bids', head: ['#', 'Bidder', 'Monthly rent', 'Recorded'], numeric: [2], attrs: 'data-auction-bids',
       rows: (d.bids ?? []).map((b: { bidder: string; phone?: string; amountMinor: number; by: string; at: string }, i: number) => [String(i + 1), `${e(b.bidder)}${b.phone ? ' · ' + e(b.phone) : ''}`, r(b.amountMinor), `${e(b.by)} · ${e(ist(b.at))}`]), empty: 'No bids yet.' });
-    actions.push(section('Bids', bids + (c.bid ? `<h3>Record a bid</h3>` + form('/v1/estate/auctions/bids', 'bid-record', hidden('auction', id) + hidden('requestKey', key('bid')) +
+    actions.push(sec('Bids', bids + (c.bid ? `<h3>Record a bid</h3>` + form('/v1/estate/auctions/bids', 'bid-record', hidden('auction', id) + hidden('requestKey', key('bid')) +
       input('bidderName', 'Bidder name', 'required minlength="3" maxlength="100"') + input('bidderPhone', 'Bidder mobile (optional)', 'inputmode="numeric" pattern="[6-9]\\d{9}"') +
       input('amount', 'Offered monthly rent (₹)', 'required inputmode="decimal" pattern="\\d{1,10}(\\.\\d{1,2})?"'), 'Record bid') : '')));
     if (x.status === 'open') actions.push(decideForms('/v1/estate/auctions/close', 'auction', ['close', 'Close and award'], ['cancel', 'Cancel auction']));
   }
   if ((x.type === 'renewal' || x.type === 'revision') && x.status === 'proposed') actions.push(decideForms(`/v1/estate/${x.type}s/decide`, x.type, ['approve', 'Approve'], ['reject', 'Reject']));
   if (x.type === 'closure' && x.status === 'requested') actions.push(decideForms('/v1/estate/closures/decide', 'closure', ['approve', 'Approve closure'], ['reject', 'Reject']));
-  if (x.type === 'deposit' && c.accountant && x.status === 'demanded') actions.push(section('Receive', form('/v1/estate/deposits/receive', 'deposit-receive', hidden('deposit', id) + hidden('requestKey', key('dpr')) + payFields() +
+  if (x.type === 'deposit' && c.accountant && x.status === 'demanded') actions.push(sec('Receive', form('/v1/estate/deposits/receive', 'deposit-receive', hidden('deposit', id) + hidden('requestKey', key('dpr')) + payFields() +
     '<p class="consequence">Posted as a deposit liability (demo code), not as income.</p>', 'Record deposit received')));
-  if (x.type === 'deposit' && c.accountant && x.status === 'refund_due') actions.push(section('Refund', form('/v1/estate/deposits/refund', 'deposit-refund', hidden('deposit', id) + hidden('requestKey', key('dpf')) + payFields() +
+  if (x.type === 'deposit' && c.accountant && x.status === 'refund_due') actions.push(sec('Refund', form('/v1/estate/deposits/refund', 'deposit-refund', hidden('deposit', id) + hidden('requestKey', key('dpf')) + payFields() +
     `<p class="consequence">Refunds ${r(d.refundDueMinor)}. The person who requested the closure cannot pay the refund (LR-11).</p>`, 'Record refund paid')));
-  if (x.type === 'charge' && c.accountant && x.status !== 'paid') actions.push(section('Payment', form('/v1/estate/charges/pay', 'charge-pay', hidden('charge', id) + hidden('requestKey', key('chp')) +
+  if (x.type === 'charge' && c.accountant && x.status !== 'paid') actions.push(sec('Payment', form('/v1/estate/charges/pay', 'charge-pay', hidden('charge', id) + hidden('requestKey', key('chp')) +
     input('amount', `Amount (₹, up to ${r(d.amountMinor - d.receivedMinor)})`, `required inputmode="decimal" pattern="\\d{1,10}(\\.\\d{1,2})?" value="${((d.amountMinor - d.receivedMinor) / 100).toFixed(2)}"`) + payFields(), 'Record payment')));
-  if (x.type === 'notice' && c.clerk && (x.status === 'issued' || x.status === 'dispatched')) actions.push(section('Delivery (simulated)', x.status === 'issued'
+  if (x.type === 'notice' && c.clerk && (x.status === 'issued' || x.status === 'dispatched')) actions.push(sec('Delivery (simulated)', x.status === 'issued'
     ? form('/v1/estate/notices/delivery', 'notice-dispatch', hidden('notice', id) + hidden('step', 'dispatch') + select('mode', 'Dispatched by', dispatchModes) + input('reference', 'Dispatch reference', 'required maxlength="40" spellcheck="false"'), 'Record dispatch')
     : form('/v1/estate/notices/delivery', 'notice-ack', hidden('notice', id) + hidden('step', 'acknowledge'), 'Acknowledged') + form('/v1/estate/notices/delivery', 'notice-returned', hidden('notice', id) + hidden('step', 'returned'), 'Returned undelivered', true)));
   if (x.type === 'encroachment' && x.status !== 'resolved') {
-    if (c.clerk) actions.push(section('Eviction or recovery case', form('/v1/estate/cases/link', 'case-link', hidden('record', id) + hidden('requestKey', key('lnk')) +
+    if (c.clerk) actions.push(sec('Eviction or recovery case', form('/v1/estate/cases/link', 'case-link', hidden('record', id) + hidden('requestKey', key('lnk')) +
       input('caseNumber', 'Case number in the Staff and Governance case register', 'required maxlength="60" spellcheck="false"'), 'Link case', true)));
     if (c.clerk) actions.push(form('/v1/estate/notices', 'encroachment-notice', hidden('encroachment', id) + hidden('kind', 'encroachment') + hidden('requestKey', key('ntc')), 'Issue removal notice', true));
-    if (c.decide) actions.push(section('Resolve', form('/v1/estate/encroachments/resolve', 'encroachment-resolve', hidden('encroachment', id) + select('outcome', 'Outcome', encroachmentOutcomes) +
+    if (c.decide) actions.push(sec('Resolve', form('/v1/estate/encroachments/resolve', 'encroachment-resolve', hidden('encroachment', id) + select('outcome', 'Outcome', encroachmentOutcomes) +
       input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Resolve')));
   }
   const facts = Object.entries(d).filter(([k, v]) => !['bids', 'payments', 'history'].includes(k) && v !== null && v !== undefined && typeof v !== 'object')
@@ -165,7 +168,7 @@ export function recordDrawer(v: RecordView, back: string, people: People = {}) {
   return drawer({ id: 'estate-record-title', title: `${typeLabel[x.type] ?? x.type} ${x.number ?? ''}`, subtitle: `${x.status.replace(/_/g, ' ')}${x.synthetic ? ' · synthetic' : ''}`, close: back,
     body: recordSummary(x, c, people) + `<dl data-estate-record-detail="${e(x.number ?? x.id)}:${e(x.type)}:${e(x.status)}"><dt>Status</dt><dd>${statusChip(x.status)}</dd><dt>Started</dt><dd>${e(nameOf(people, x.by))} · ${e(ist(x.at))}</dd>${facts}${d.winner ? `<dt>Winner</dt><dd data-auction-winner>${e(d.winner.name)} at ${r(d.winner.amountMinor)} a month</dd>` : ''}</dl>` +
       (x.leaseId ? `<p><a data-opens-drawer href="/temple/estate/leases/${e(encodeURIComponent(x.leaseId))}">Open the lease</a></p>` : x.propertyId ? `<p><a data-opens-drawer href="/temple/estate/properties/${e(encodeURIComponent(x.propertyId))}">Open the property</a></p>` : '') +
-      actions.join('') + recordTrail(v.events) + `<h3>History</h3>${historyList(x.history)}` });
+      actions.join('') + recordTrail(v.events, people) + `<h3>History</h3>${historyList(x.history)}` });
 }
 
 // ---- Rent receipt: QR verification code and simulated prints ----
@@ -182,9 +185,9 @@ export function receiptDrawer(v: ReceiptView, people: People = {}) {
   const qr = v.qr ? `<section data-receipt-qr><figure class="qr-image">${qrSvg(v.qr, 'QR code for rent receipt ' + x.number)}<figcaption>Scan to verify</figcaption></figure>` +
     `<p>Verification link</p><code class="qr-token" data-qr>${e(v.qr)}</code></section>` : '<p>QR verification is off for this temple (LR-18).</p>';
   return drawer({ id: 'receipt-title', title: 'Rent receipt ' + x.number, subtitle: `${x.demandNumber} · ${rupees(x.amountMinor)}`, close: '/temple/estate',
-    body: lead + (printForm ? section('Print the slip', printForm) : '') + `<dl data-receipt-detail="${e(x.number)}:${x.amountMinor}"><dt>Demand</dt><dd><a data-opens-drawer href="/temple/estate/demands/${e(encodeURIComponent(x.demandId))}">${e(x.demandNumber)}</a></dd>` +
+    body: lead + (printForm ? sec('Print the slip', printForm) : '') + `<dl data-receipt-detail="${e(x.number)}:${x.amountMinor}"><dt>Demand</dt><dd><a data-opens-drawer href="/temple/estate/demands/${e(encodeURIComponent(x.demandId))}">${e(x.demandNumber)}</a></dd>` +
       `<dt>Amount</dt><dd>${rupees(x.amountMinor)}</dd><dt>Mode</dt><dd>${e(x.mode)}${x.reference ? ' · ' + e(x.reference) : ''}</dd><dt>Received on</dt><dd>${e(x.receivedOn)}</dd></dl>` +
-      qr + section('Printed copies', prints) });
+      qr + sec('Printed copies', prints) });
 }
 
 // ---- Bank reconciliation (mock statements) and journal export ----
@@ -206,7 +209,7 @@ export function bankDrawer(v: BankView, people: People = {}) {
     `<p class="consequence">${v.unexported} unexported entr${v.unexported === 1 ? 'y' : 'ies'} go to ${e(v.destination)} (demo codes, FX-1). Each entry is sent once; a failed send can be retried.</p>`, 'Export journal')) : '';
   return drawer({ id: 'estate-bank-title', title: 'Bank reconciliation and journal export', subtitle: `${v.today} (IST) · mock bank, local sandbox`, close: '/temple/estate',
     body: bankSteps(v, people) + `<p class="note">Mock statements only. Nothing here talks to a bank or an accounting system.</p><dl data-bank-summary="${v.statements.length}|${v.exports.length}|${v.unexported}"><dt>Unexported journal entries</dt><dd>${v.unexported}</dd></dl>` +
-      section('Statements', statements + importForm) + section('Exports', exports + exportForm) });
+      sec('Statements', statements + importForm) + sec('Exports', exports + exportForm) });
 }
 // The month-end bank work as three numbered steps, each with where it stands; the forms below are unchanged.
 function bankSteps(v: BankView, people: People) {
