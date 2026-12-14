@@ -16,7 +16,7 @@ import type { Step } from './role-view.ts';
 import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, ticketingReadiness } from './module-milestones.ts';
 import { pathCard, pathStep, phoneText, ticketingStops } from './eticket-path.ts';
 import type { People } from './eticket-path.ts';
-import { assignTicketsGuide, catalogueGuide, devicesGuide, gateGuide, guided, itemGuide, itemState, newItemGuide, policiesGuide, queueGuide, reviewGuide, reviewQueueGuide, settlementGuide, slotsGuide, tillsGuide, verificationGuide } from './eticket-pages.ts';
+import { assignTicketsGuide, catalogueGuide, devicesGuide, escalatedNote, gateGuide, guided, itemGuide, itemState, newItemGuide, policiesGuide, queueGuide, reviewGuide, reviewQueueGuide, settlementGuide, slotsGuide, tillsGuide, verificationGuide } from './eticket-pages.ts';
 import type { CatalogueViewer } from './eticket-pages.ts';
 import type { Readiness } from './module-milestones.ts';
 import type { TempleCaps } from './temple.ts';
@@ -575,8 +575,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   async function ticketingPeople(session: string, temple: { id: string; stateScope: string; jurisdiction: string }): Promise<People> {
     const [ministry, local] = await Promise.all([
       access.roleHolders(session, temple.stateScope, ['registry-operator', 'registry-approver', 'catalogue-reviewer'], temple.jurisdiction).catch(() => ({})),
-      access.roleHolders(session, temple.id, ['executive-officer', 'ticketing-supervisor', 'access-administrator', 'cashier', 'gate-verifier', 'print-operator', 'workflow-verifier',
-        'finance-approver', 'device-support', 'accountant', 'appointed-administrator']).catch(() => ({})),
+      access.roleHolders(session, temple.id, ['executive-officer', 'ticketing-supervisor', 'access-administrator', 'cashier', 'gate-verifier', 'workflow-verifier',
+        'finance-approver', 'accountant', 'appointed-administrator']).catch(() => ({})),
     ]);
     return { ...ministry, ...local };
   }
@@ -1339,7 +1339,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!printing || !t.groups.has('ticket')) return notFound();
           const rq = await printing.reprintQueue(session);
           return page(guided(reprintsDrawer(rq), queueGuide({ id: 'reprints', kicker: 'E-ticketing · Reprints', pending: rq.pending.length, canDecide: rq.pending.some(r => !r.waitingFor && r.requestedBy !== rq.personId) || !rq.pending.length,
-            what: 'reprint request', whats: 'reprint requests', decider: active.eoFinal ? 'executive-officer' : 'ticketing-supervisor', asker: ['print-operator', 'cashier'], moreLabel: 'Recent decisions' }), await ticketPeople()));
+            what: 'reprint request', whats: 'reprint requests', decider: 'ticketing-supervisor', asker: ['cashier'], moreLabel: 'Recent decisions',
+            note: active.eoFinal ? (active.role === 'executive-officer' ? 'Reprints are the ticketing supervisor’s; only one raised by someone who also approves reprints comes to you.' : escalatedNote(rq.pending)) : undefined }), await ticketPeople()));
         }
         if (a === 'gate' && !b) {
           if (!admission || !t.groups.has('admission')) return notFound();
@@ -1348,7 +1349,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             return notFound();
           }
           const gate = await admission.gateView(session);
-          return page(guided(gateDrawer(gate.station, gate.scans, gate.institution), { ...gateGuide(gate.station.replace(/^syn-(?:gate|counter)-0*(\d+)$/i, '$1'), gate.scans.length), who: [{ heading: 'Who decides exceptions', roles: [active.eoFinal ? 'executive-officer' : 'ticketing-supervisor'] }, { heading: 'Device problems', roles: ['device-support'] }] }, await ticketPeople()), undefined, ['/staff/gate.js']);
+          return page(guided(gateDrawer(gate.station, gate.scans, gate.institution), { ...gateGuide(gate.station.replace(/^syn-(?:gate|counter)-0*(\d+)$/i, '$1'), gate.scans.length), who: [{ heading: 'Who decides exceptions', roles: ['ticketing-supervisor'] }, { heading: 'Scanner or device problems', roles: ['ticketing-supervisor'] }] }, await ticketPeople()), undefined, ['/staff/gate.js']);
         }
         if (a === 'gate' && b === 'exceptions' && !c) {
           if (!admission || !caps.exceptions) return notFound();
@@ -1356,7 +1357,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const pendingEx = q.exceptions.filter(x => x.status === 'pending');
           return page(guided(exceptionsDrawer(q, q.canApprove && gateDevices ? await gateDevices.quarantineQueue(session) : null),
             queueGuide({ id: 'exceptions', kicker: 'E-ticketing · Gate exceptions', pending: pendingEx.length, canDecide: q.canApprove && pendingEx.some(x => x.requestedBy !== q.personId && !x.waitingFor) || (q.canApprove && !pendingEx.length),
-              what: 'gate exception', whats: 'gate exceptions', decider: active.eoFinal ? 'executive-officer' : 'ticketing-supervisor', asker: ['gate-verifier'], emptyAction: q.canRequest ? { href: '/temple/gate', label: 'Back to the gate' } : undefined }), await ticketPeople()), undefined, ['/staff/gate.js']);
+              what: 'gate exception', whats: 'gate exceptions', decider: 'ticketing-supervisor', asker: ['gate-verifier'], emptyAction: q.canRequest ? { href: '/temple/gate', label: 'Back to the gate' } : undefined,
+              note: active.eoFinal ? (active.role === 'executive-officer' ? 'Gate exceptions are the ticketing supervisor’s; only one raised by someone who also approves exceptions comes to you.' : escalatedNote(pendingEx)) : undefined }), await ticketPeople()), undefined, ['/staff/gate.js']);
         }
         if (a === 'refunds' && !b) {
           if (!refunds || !caps.refunds) return notFound();
@@ -1366,7 +1368,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (sales && (await access.profile(session)).active?.id !== active.id) throw new AccessError(409,'assignment_changed');
           const openRefunds = queue.refunds.filter(r => r.status === 'pending');
           return page(guided(refundsDrawer(queue, sales), queueGuide({ id: 'refunds', kicker: 'E-ticketing · Refunds', pending: openRefunds.length, canDecide: queue.canApprove && (openRefunds.some(r => r.requestedBy !== queue.personId && !r.waitingFor) || !openRefunds.length),
-            what: 'refund request', whats: 'refund requests', decider: active.eoFinal ? 'executive-officer' : 'finance-approver', asker: ['cashier', 'ticketing-supervisor'], emptyAction: sales ? { href: '/temple/counter#find-sale', label: 'Find a sale to refund' } : undefined }), await ticketPeople()));
+            what: 'refund request', whats: 'refund requests', decider: active.eoFinal ? 'executive-officer' : 'finance-approver', asker: ['cashier', 'ticketing-supervisor'], emptyAction: sales ? { href: '/temple/counter#find-sale', label: 'Find a sale to refund' } : undefined,
+            checker: active.eoFinal ? ['finance-approver', 'appointed-administrator'] : undefined,
+            note: active.eoFinal ? 'Two steps: the finance approver or appointed administrator checks it first, then the Executive Officer approves. With nobody else to check, it goes straight to the Executive Officer.' : undefined }), await ticketPeople()));
         }
         if (a === 'finance' && !b) {
           if (!refunds || !caps.finance) return notFound();
