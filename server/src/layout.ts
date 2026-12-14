@@ -63,6 +63,8 @@ export const icon = (name: string, size = 20) => `<svg class="icon" width="${siz
 export type NavLink = { label: string; href: string; match?: string[] };
 export type NavGroup = { id: string; label: string; icon: string; href?: string; links?: NavLink[]; match?: string[]; exact?: boolean };
 const matches = (current: string, prefixes: string[]) => prefixes.some(p => current === p || current.startsWith(p + '/') || current.startsWith(p + '?'));
+// Frontline roles do one job at a counter or gate: the page hides platform chrome (other services, approval maps, milestones).
+const frontline = new Set(['Cashier', 'Gate verifier', 'Print operator']);
 function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context: ShellContext) {
   const route = workspaceRoute(current, context.workspace);
   const shortcuts = route.pages.map(p=>'<li class="nav-single"><a href="'+escapeHtml(p.href)+'"'+(p.active?' aria-current="page"':'')+'>'+icon(p.icon)+'<span>'+p.label+'</span></a></li>').join('');
@@ -86,7 +88,7 @@ function sidebar(groups: NavGroup[], current: string, footer: NavGroup, context:
     <div class="mobile-menu-head"><div><strong>Workspace</strong><button type="button" data-nav-close aria-label="Close menu">${icon('close')}</button></div>
     <label>${icon('search', 16)}<input type="search" autocomplete="off" data-nav-filter aria-label="Find a destination" placeholder="Find a destination" enterkeyhint="go"></label>
     <span role="status" data-nav-status></span></div><ul class="nav-list desk-nav">${shortcuts}</ul>
-    <details class="desk-all"${current.split('?')[0] !== '/'+context.workspace || route.selected ? ' open' : ''}><summary>All destinations</summary><ul class="nav-list">${menu.map(group).join('')}</ul></details>` +
+    <details class="desk-all"${!frontline.has(context.role) && (current.split('?')[0] !== '/'+context.workspace || route.selected) ? ' open' : ''}><summary>All destinations</summary><ul class="nav-list">${menu.map(group).join('')}</ul></details>` +
     `<ul class="nav-list nav-footer">${group(footer)}</ul></nav>`;
 }
 
@@ -227,7 +229,7 @@ ${context.workspace === 'temple' && options.registryCode ? '<meta name="temple-r
 ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.workScope) + '">' : ''}
 <title>${escapeHtml(deskTitle ?? title)} · ${escapeHtml(context.workspaceLabel)} · MyPrayer</title>
 <link rel="stylesheet" href="/staff/tokens.css"><link rel="stylesheet" href="/staff/app.css"><script type="module" src="/staff/drawer.js"></script><script type="module" src="/staff/palette.js"></script><script type="module" src="/staff/section-tabs.js"></script><script type="module" src="/staff/workload.js"></script><script type="module" src="/staff/how.js"></script>${scripts.map(s => `<script type="module" src="${s}"></script>`).join('')}</head>
-<body class="app" data-workspace="${context.workspace}"${roleView ? ' data-view="role"' : ''}${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
+<body class="app" data-workspace="${context.workspace}"${frontline.has(context.role) ? ' data-focus="frontline"' : ''}${roleView ? ' data-view="role"' : ''}${scene ? ` data-scene="${scene}"` : ''}><a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><button type="button" class="menu-button" data-menu-button aria-controls="sidebar" aria-expanded="false" title="Toggle sidebar ( [ )">${icon('menu')}<span class="sr-only">Menu</span></button>
 <a class="brand" href="${home}">pray<span class="brand-mark" aria-hidden="true"></span></a><span class="topbar-workspace">${escapeHtml(context.workspaceLabel)}</span>
 ${crumbHtml(deskTitle ? [{label:context.workspaceLabel, href:route.home},{label:deskTitle}] : crumbsFor(nav, current, context, title))}

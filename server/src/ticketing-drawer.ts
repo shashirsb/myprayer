@@ -6,6 +6,7 @@ import { catalogueForm, eligibilityBlock, reviewHistory } from './catalogue-draw
 import { reviewOf } from './offerings.ts';
 import { reviewLabel } from './catalogue-drawer.ts';
 import { chip, icon, table } from './layout.ts';
+import { readyCheck, type ReadyRow } from './ready-check.ts';
 import { stateLabel } from './registry-drawer.ts';
 import type { Definition, Eligibility } from './offerings.ts';
 
@@ -143,7 +144,21 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     const assignment = permissions.includes('device.manage')
       ? '<p class="note"><a href="/temple/counter/tickets">Assign tickets to a counter</a> · Choose which darshan and seva tickets appear in Sell tickets.</p>'
       : '<p class="note">To limit a counter to specific tickets, ask the Ticketing Supervisor to open Counter → Assign tickets.</p>';
-    const body = notice + progress + assignment + `<h2 id="items">Darshan and seva items</h2>` +
+    // One line per offering: can the counters sell it today, and if not, the single next step and who takes it.
+    const sellable = (item: CatalogueEntry) => { const r = reviewOf(item).status; return !!inEffect(item) && (r === 'approved' || r === 'not_required' || !extras); };
+    const readyRows: ReadyRow[] = state !== 'active' ? [{ ok: false, title: 'E-ticketing is not switched on for this temple', detail: stateLabel[state] ?? state, link: [settingsUrl, 'See module setup'] }]
+      : entries.map(item => {
+        const r = reviewOf(item).status;
+        if (sellable(item)) return { ok: true, title: item.name, detail: 'Can be sold at ' + amountOf(item) + '. Make sure it has a slot today.' };
+        if (!inEffect(item)) return { ok: false, title: item.name + ': no approved price for today', detail: 'Propose a price. A second person approves it before counters can sell.', who: propose ? 'You' : 'Executive Officer', link: [itemUrl(item.id), 'Set the price'] };
+        if (r === 'submitted') return { ok: false, soft: true, title: item.name + ': waiting for the Ministry', detail: 'The Ministry is reviewing this offering. Nothing to do until they decide.', who: 'Ministry catalogue reviewer' };
+        if (r === 'rejected') return { ok: false, title: item.name + ': the Ministry sent it back', detail: 'Read their reason, fix it and send it again.', who: 'You', link: [itemUrl(item.id), 'See why'] };
+        return { ok: false, title: item.name + ': not sent to the Ministry yet', detail: 'The Ministry approves each offering once before it can be sold.', who: 'You', link: [itemUrl(item.id), 'Send for review'] };
+      });
+    const canSell = entries.filter(sellable).length;
+    const ready = entries.length ? readyCheck({ id: 'catalogue', title: 'Can the counters sell today?', readyText: 'Every offering can be sold', doneHint: 'Check each has a slot today.',
+      head: state !== 'active' ? 'Not yet' : canSell + ' of ' + entries.length + (entries.length === 1 ? ' offering' : ' offerings') + ' can be sold today', rows: readyRows }) : '';
+    const body = notice + ready + progress + assignment + `<h2 id="items">Darshan and seva items</h2>` +
       table({ caption: 'Darshan and seva items', head: ['Name', 'Type', 'Tariff in effect', 'Offering review', 'Public listing', ''], rows, numeric: [2], empty: 'No darshan or seva items yet.', attrs: 'data-catalogue-items' }) +
       `<nav class="catalogue-links" aria-label="Catalogue settings">${settingsLink}<p>${link('/temple/access/tariff', 'Assigned permissions')}</p></nav>`;
     return drawer({ id: 'ticketing-title', title: 'Darshan and seva catalogue', subtitle: institution, body, close, actions });

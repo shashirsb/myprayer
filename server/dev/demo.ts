@@ -405,6 +405,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       return true;
     },
     async setEnrollment(accountId, enrollment) { const a = accounts.get(accountId); if (!a || a.enrollment) return false; a.enrollment = enrollment; return true; },
+    async setWorkPhone(accountId, phone) { const a = accounts.get(accountId); if (!a) return false; if (phone) a.workPhone = phone; else delete a.workPhone; return true; },
     async recruitsAt(institution) { return [...accounts.values()].filter(a => a.homeInstitution === institution).slice(0, 200); },
     async firstHires(jurisdiction) { return [...rosterRequests.values()].filter(r => r.ministryReview && r.eoApprovedBy && r.jurisdiction === jurisdiction).map(r => structuredClone(r)); },
     account: async id => accounts.get(id) ?? null,
@@ -712,7 +713,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
       { operator: demoRegistryOperator, approver: demoRegistryApprover, requester: demoPerson, decider: demoApprover, keeper: demoAssetCustodian });
   }
   const server = accessServer(access, origin, oversight, credentialService(credentials, randomBytes(32).toString('hex'), true, clock), true, evidence, undefined, ticketing, registry, offerings, slots, bookings, printing, admission, refunds, reporting, deviceAdmin, gateDevices, () => forwarder.status(), policies, printAgents, funds, hospitality);
-  return { useDirectory, grievanceSeed, ritualDelivery, smsProvider, payoutProvider, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, guestDocObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
+  return { accounts, useDirectory, grievanceSeed, ritualDelivery, smsProvider, payoutProvider, hospitalityStore, hospitality, hospitalityRefunds, hospitalityPaymentSecret, accountsSandbox, fundStore, funds, fundAlertLog, server, audit, origin, password, evidence, mart, registryStore, ticketingStore, slotStore, slots, bookingStore, bookings, bookingSecrets, printStore, printing, imageObjects, guestDocObjects, devices, testPrinter, access, admissionStore, admission, refundStore, refundProvider, refunds, reporting, deviceAdmin, gateDeviceStore, gateDevices, forwarder, forwarderState, policyStore, policies, printAgentStore, printAgents };
 }
 
 export async function startDemo(env: Record<string, string | undefined> = process.env, port = Number(env.PORT ?? 8090)) {

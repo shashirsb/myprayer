@@ -1,4 +1,4 @@
-import { cashSteps } from './till-view.ts';
+import { cashSteps, tillsUrl } from './till-view.ts';
 import type { CashCheck } from './counter-tills.ts';
 
 // Counter page: open slots of the cashier's own temple with remaining places, a hold form per slot, and the temple's active holds.
@@ -8,7 +8,9 @@ import type { CashCheck } from './counter-tills.ts';
 import { randomBytes } from 'node:crypto';
 import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
 import { chip, table } from './layout.ts';
+import { readyCheck, askFrom, type ReadyRow } from './ready-check.ts';
 
+export type People = Record<string, { name: string; phone?: string; caller?: string } | undefined>;
 type Board = {
   station?: string; cashier?: string; printer?: boolean; restricted?: boolean;
   today: string;
@@ -36,7 +38,7 @@ function holdForm(slot: Board['slots'][number]) {
     `<button type="submit">Continue</button><p role="alert" data-form-error></p></form>`;
 }
 
-export function counterPage(templeName: string, board: Board, canRelease: boolean, tills = false, contact?: string, cash?: CashCheck | null, quick = false): Panel {
+export function counterPage(templeName: string, board: Board, canRelease: boolean, tills = false, contact?: string, cash?: CashCheck | null, quick = false, people: People = {}): Panel {
   const slots = table({
     caption: 'Open slots with remaining places', attrs: 'data-counter-slots', stackActions: true,
     head: ['Date', 'Time (IST)', 'Offering', 'Price', 'Remaining', 'Quantity'], numeric: [3, 4],
@@ -62,10 +64,7 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
   const pending = board.holds.filter(h => !h.expired).length;
   const available = board.slots.some(s => s.remaining > 0);
   const launcher = quick ? `<div data-sale-board hidden data-place="${escapeHtml(templeName + ' · ' + (board.station ?? 'Counter') + (board.cashier ? ' · ' + board.cashier : ''))}" data-printer="${!!board.printer}" data-cash="${cash === null ? 'Check till' : cash?.blocker ? 'Cash paused' : cash?.till ? 'Till open' : 'Cash available'}">` +
-    '<template data-quick-info>' + (board.restricted ? '<small>Only assigned tickets appear. For changes, ask the Ticketing Supervisor to open Counter → Assign tickets.</small>' : '') + (!available ? '<p>' + escapeHtml(board.reason ?? 'No available places.') + '</p>' : '') +
-    (!board.printer ? '<p>Ask the Ticketing Supervisor to assign an active printer under Devices → Counters before taking payment.</p>' : '') +
-    (contact && (!board.printer || !available) ? '<p>Contact ' + escapeHtml(contact) + '</p>' : '') +
-    '</template><template data-quick-cash>' + (cash?.blocker ? cashSteps({ ...cash.blocker, counter: board.station ?? cash.blocker.counter }, contact) : cash === null ? '<p>Till status unavailable. Check Cash tills before accepting cash.</p>' : '') + '</template></div>' : '';
+    '<template data-quick-info>' + (board.restricted ? '<small>Only assigned tickets appear. For changes, ask the Ticketing Supervisor to open Counter → Assign tickets.</small>' : '') +     '</template><template data-quick-cash>' + (cash?.blocker ? cashSteps({ ...cash.blocker, counter: board.station ?? cash.blocker.counter }, contact) : cash === null ? '<p>Till status unavailable. Check Cash tills before accepting cash.</p>' : '') + '</template></div>' : '';
   const paid = board.paid?.length ? '<details data-recent-sales><summary>My paid sales today</summary>'+
     '<p>Latest 25 paid sales started at this counter today. Open a sale to check printing or request a reprint.</p><ul>'+
     board.paid.map(r=>'<li><a href="/temple/counter/holds/'+encodeURIComponent(r.id)+'" data-paid-sale="'+escapeHtml(r.id)+'">'+
@@ -75,7 +74,7 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
     '<label>Sale reference <input name="hold" required maxlength="64" spellcheck="false" autocomplete="off" placeholder="Enter the full reference"></label>'+
     '<button type="submit">Find sale</button></form>';
   return panel({ id:'page-title', title:'Sell tickets', subtitle:templeName, close:'/temple',back:'/temple',backLabel:'Overview',
-    body: launcher + '<div data-sales-desk data-counter-day="'+escapeHtml(board.today)+'">'+
+    body: cashierReady(templeName, board, cash, contact, people) + launcher + '<div data-sales-desk'+(!available && !pending ? ' data-nothing-to-sell' : '')+' data-counter-day="'+escapeHtml(board.today)+'">'+
       '<div class="sales-tools"><details data-pending-sales id="active-holds"><summary>Pending sales ('+pending+')</summary>'+
       '<p>Unpaid reservations expire after up to '+minutes+' minutes or when the slot ends. Check payment before cancelling.</p>'+holds+'</details>'+paid+
       '<details data-find-sale><summary>Find a sale or reprint</summary>'+lookup+'</details>'+
@@ -83,4 +82,40 @@ export function counterPage(templeName: string, board: Board, canRelease: boolea
       '<div id="open-slots" data-selling></div><div data-sale-fallback>'+
       (available ? '<p>Choose a ticket and quantity to continue to payment.</p>' : '<p>'+escapeHtml(board.reason ?? 'No tickets available today.')+'</p>')+
       slots+'</div></div>' });
+}
+
+// One checklist of what must be true before this cashier's first sale, who fixes each item and a message to send them.
+export function cashierReady(templeName: string, board: Board, cash?: CashCheck | null, contact?: string, people: People = {}) {
+  // "Ticketing Supervisor" → "Ravi Kumar (Ticketing Supervisor)" when the roster names someone; the greeting uses the same name.
+  const whoIs = (role?: string) => role && people[role] ? people[role]!.name + ' (' + role + ')' : role;
+  const hello = (role?: string) => 'Hello' + (role && people[role] ? ' ' + people[role]!.name.split(' or ')[0].split(' ')[0] : '') + '. ';
+  const call = (role?: string) => role && people[role]?.phone ? { call: { name: people[role]!.caller ?? people[role]!.name, phone: people[role]!.phone! } } : {};
+  const counter = board.station ?? 'this counter';
+  const where = counter + ' at ' + templeName;
+  const open = board.slots.filter(s => s.remaining > 0).length;
+  const rows: ReadyRow[] = [];
+  if (open) rows.push({ ok: true, title: 'Tickets on sale today', detail: open + (open === 1 ? ' ticket' : ' tickets') + ' to choose from' + (board.restricted ? ', as assigned to this counter.' : '.') });
+  else {
+    const { who, said, ask } = askFrom(board.reason ?? 'No tickets available today.');
+    rows.push({ ok: false, title: 'No tickets to sell yet', detail: said || 'Nothing is open for sale at this counter today.', who: whoIs(who), ...call(who),
+      message: who ? hello(who) + where + ' has no tickets to sell today. ' + ask : undefined });
+  }
+  rows.push(board.printer ? { ok: true, title: 'Printer ready' } : { ok: false, title: 'No printer for this counter',
+    detail: 'Tickets cannot be printed until an active printer is assigned to this counter.', who: whoIs('Ticketing Supervisor'), ...call('Ticketing Supervisor'),
+    message: hello('Ticketing Supervisor') + 'Please assign an active printer to ' + where + ' in Devices → Counters.' });
+  if (cash === null) rows.push({ ok: false, soft: true, title: 'Cash till status unknown', detail: 'Check your cash till before taking cash. UPI and card still work.', link: [tillsUrl, 'Open my cash till'] });
+  else if (cash && (cash.required || cash.till)) {
+    const status = cash.blocker?.status;
+    rows.push(cash.till ? { ok: true, title: 'Opening cash counted', detail: 'You can take cash.' }
+      : status === 'issued' ? { ok: false, soft: true, who: 'You', title: 'Count your opening cash', detail: 'Your supervisor has given you opening cash. Count it and accept it, then you can take cash. UPI and card work now.', link: [tillsUrl, 'Count my opening cash'] }
+      : status === 'closing' ? { ok: false, soft: true, who: whoIs('Ticketing Supervisor'), ...call('Ticketing Supervisor'), title: 'Cash handover not finished', detail: 'Your shift cash is waiting to be received. Take no cash until a new till is open. UPI and card still work.', link: [tillsUrl, 'Open my cash till'] }
+      : status === 'float_disputed' ? { ok: false, soft: true, who: whoIs('Ticketing Supervisor'), ...call('Ticketing Supervisor'), title: 'Opening cash did not match', detail: 'Recount it together with your supervisor. UPI and card still work.', link: [tillsUrl, 'Open my cash till'] }
+      : status === 'occupied' || status === 'other_counter' ? { ok: false, soft: true, who: whoIs('Ticketing Supervisor'), ...call('Ticketing Supervisor'), title: 'Till is on another counter', detail: 'Ask your supervisor to sort out the existing till first. UPI and card still work.', link: [tillsUrl, 'Open my cash till'] }
+      : { ok: false, soft: true, who: whoIs('Ticketing Supervisor'), ...call('Ticketing Supervisor'), title: 'No opening cash yet', detail: 'You need opening cash (change) before taking cash. UPI and card work now.',
+          message: hello('Ticketing Supervisor') + 'Please give me opening cash for ' + where + ' today (Counter → Cash tills → Give a cashier starting cash).' });
+  }
+  const sold = board.paid?.length ?? 0;
+  const work = 'Your work today: sell tickets. ' + open + (open === 1 ? ' ticket' : ' tickets') + ' on sale' + (sold ? ' · ' + (sold >= 25 ? '25+' : sold) + ' sold by you so far' : '') + '. Choose a ticket below.';
+  return readyCheck({ id: 'sell', title: 'Ready to sell?', readyText: 'You are ready to sell', doneHint: work, rows }) +
+    (contact && rows.some(r => !r.ok) ? '<p class="ready-contact">Not sure? Your reporting contact is ' + escapeHtml(contact) + '.</p>' : '');
 }

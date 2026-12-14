@@ -21,13 +21,15 @@ export function gateDrawer(station: string, scans: Scan[], institution = '') {
     ` · ${escapeHtml(ist(s.receivedAt))} · gate ${escapeHtml(s.gate)}${s.flags.length ? ` · <span data-scan-flags>${s.flags.map(escapeHtml).join(', ')}</span>` : ''}</li>`).join('');
   return drawer({ id: 'gate-title', title: 'Gate', subtitle: 'Admit one person per ticket, once', close: '/temple', body:
     `<section class="gate" data-gate data-station="${escapeHtml(station)}" data-institution="${escapeHtml(institution)}">` +
-    // This browser as a gate device: enrolled with a one-time code from device support; it signs the offline batches it uploads.
-    `<div data-gate-device-box><p data-gate-device-state>Checking this device…</p>` +
-    `<form data-gate-enroll hidden><label>Enrollment code <input name="code" autocomplete="off" spellcheck="false" required></label><button type="submit">Enroll this device for gate ${escapeHtml(station)}</button><p role="alert" data-form-error></p></form></div>` +
-    `<form data-gate-scan><label>Scan or enter the ticket QR <input name="qr" autocomplete="off" spellcheck="false" required></label><button type="submit">Check ticket</button></form>` +
-    `<label class="gate-offline"><input type="checkbox" data-gate-offline> Connection lost (offline): record scans as pending; admit nobody until confirmed</label>` +
+    // The one job comes first: scan, then the answer in large type. Everything else sits below it.
+    `<form data-gate-scan class="gate-scan"><label>Scan the ticket, or type its code <input name="qr" autocomplete="off" spellcheck="false" required autofocus placeholder="Point the scanner here"></label><button type="submit">Check ticket</button></form>` +
     `<div class="gate-result" data-gate-result aria-live="assertive" hidden></div>` +
-    `<p><a href="/temple/gate/exceptions">Gate exceptions</a></p>` +
     `<div data-gate-pending hidden><h3>Pending verification</h3><ul data-gate-queue></ul><button type="button" data-gate-replay>Reconnect and confirm pending scans</button></div>` +
-    `<h3>Recent scans at this temple</h3>${rows ? `<ul class="gate-scans">${rows}</ul>` : '<p data-gate-empty>No scans yet.</p>'}</section>` });
+    `<details class="gate-more"><summary>Internet down? Record scans offline</summary>` +
+    `<label class="gate-offline"><input type="checkbox" data-gate-offline> Connection lost (offline): record scans as pending; admit nobody until confirmed</label></details>` +
+    // This browser as a gate device: enrolled once with a one-time code from device support; it signs the offline batches it uploads.
+    `<details class="gate-more"><summary>Set up this device (once, for offline scans)</summary><div data-gate-device-box><p data-gate-device-state>Checking this device…</p>` +
+    `<form data-gate-enroll hidden><label>Enrollment code from device support <input name="code" autocomplete="off" spellcheck="false" required></label><button type="submit">Enroll this device</button><p role="alert" data-form-error></p></form></div></details>` +
+    `<h3>Recent scans</h3>${rows ? `<ul class="gate-scans">${rows}</ul>` : '<p data-gate-empty>No scans yet.</p>'}` +
+    `<p class="gate-exceptions-link"><a href="/temple/gate/exceptions">Someone has a problem ticket? Gate exceptions</a></p></section>` });
 }

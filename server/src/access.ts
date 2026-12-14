@@ -26,7 +26,16 @@ export type Account = {
   contractor?: { firm: string; duties: string[] };
   addedBy?: string;
   addedAt?: Date;
+  // Optional number colleagues may call ("who fixes this" cards). Separate from the private sign-in OTP phone, which is never shown.
+  workPhone?: string;
 };
+// Work phone as typed by the temple: digits with an optional leading +, 8 to 15 digits after removing spaces, dashes and brackets.
+// A bare 10-digit Indian mobile gets +91. Returns null for anything else.
+export function workPhoneOf(input: string) {
+  const raw = input.trim().replace(/[\s()-]/g, '');
+  if (!/^\+?\d{8,15}$/.test(raw)) return null;
+  return /^[6-9]\d{9}$/.test(raw) ? '+91' + raw : raw;
+}
 export type Entry = 'username-password' | 'username-otp' | 'phone-otp';
 export type PrimaryProof = { accountId: string; receipt: string; method: 'password' | 'otp'; authenticatedAt: Date; entry?: Entry };
 export type Attempt = {
@@ -114,6 +123,8 @@ export interface Store {
   recruitsAt?(institution: string): Promise<Account[]>;
   // Records the photo service's enrollment reference once (only while the account has none). False when already set or unknown.
   setEnrollment?(accountId: string, enrollment: string): Promise<boolean>;
+  // Sets or clears the work phone shown to colleagues. False when the account is unknown.
+  setWorkPhone?(accountId: string, phone: string | null): Promise<boolean>;
   // First hires (rule SA-1) awaiting a district decision, across that district's temples.
   firstHires?(jurisdiction: string): Promise<RosterRequest[]>;
   audit(event: Audit): Promise<void>;
@@ -581,7 +592,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         ...(x.contract && (caps.read || x.contract.vendor === vendor) ? { contract: { vendor: x.contract.vendor, rosterRef: x.contract.rosterRef, endsOn: x.contract.endsOn } } : {}) })))
       .sort((a, b) => (a.station ?? '~').localeCompare(b.station ?? '~') || a.person.localeCompare(b.person) || a.role.localeCompare(b.role));
     const recruits = (caps.propose || caps.approve) && !caps.vendor && store.recruitsAt ? (await store.recruitsAt(assignment.institution)).filter(a => a.enabled && a.id !== account.id).map(a => ({
-      accountId: a.id, person: a.personId, name: a.displayName ?? a.personId, contractor: a.contractor, addedBy: a.addedBy, addedAt: a.addedAt, enrolled: !!a.enrollment,
+      accountId: a.id, person: a.personId, name: a.displayName ?? a.personId, workPhone: a.workPhone, contractor: a.contractor, addedBy: a.addedBy, addedAt: a.addedAt, enrolled: !!a.enrollment,
       roles: a.assignments.filter(x => x.institution === assignment.institution && !x.revoked && (!x.validUntil || x.validUntil > now)).map(x => x.role) }))
       .sort((a, b) => a.name.localeCompare(b.name)) : [];
     const canAdd = assignment.role!=='executive-officer' && !!roleDecision(assignment, 'staff.account.create', place, account.personId, now) && !!store.createAccount;
@@ -593,7 +604,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   // operator adds the person it will nominate as a new temple's first executive officer (the caller checks that temple is in scope).
   // The account starts with no role, so it opens nothing until a role is proposed and approved. setPassword stores the first-factor
   // credential; when it fails the account is disabled again so no half-made person can sign in.
-  async function addStaffMember(raw: string, input: { name: string; login: string; contractor?: { firm: string; duties: string[] }; temple?: string; enrollment?: string },
+  async function addStaffMember(raw: string, input: { name: string; login: string; contractor?: { firm: string; duties: string[] }; temple?: string; enrollment?: string; workPhone?: string },
       setPassword: (accountId: string, login: string) => Promise<boolean>, initial?:Omit<Proposal,'subjectAccountId'>) {
     const { account, session, assignment } = await context(raw);
     const refuse = (status: number, reason: string, field?: string) => deny(session.attemptId, 'staff_account_added', status, reason, account.personId,
@@ -613,8 +624,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const institution = input.temple ?? assignment.institution;
     const enrollment = input.enrollment?.trim() || null;
     if (enrollment && !/^[a-zA-Z0-9_-]{6,120}$/.test(enrollment)) return refuse(400, 'invalid_enrollment', 'enrollment');
+    const workPhone = input.workPhone?.trim() ? workPhoneOf(input.workPhone) : undefined;
+    if (workPhone === null) return refuse(400, 'invalid_work_phone', 'workPhone');
     const added: Account = { id: login, personId: login, staffLogin: login, displayName: name, enabled: true, enrollment, assignments: [],
-      homeInstitution: institution, ...(contractor ? { contractor } : {}), addedBy: account.personId, addedAt: now,
+      homeInstitution: institution, ...(contractor ? { contractor } : {}), ...(workPhone ? { workPhone } : {}), addedBy: account.personId, addedAt: now,
       // Isolated development only: people added there can use the development test login (no camera over plain HTTP). Never elsewhere.
       ...(development ? { synthetic: true } : {}) };
     const create = store.createAccount;
@@ -650,6 +663,25 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     if (target.enrollment || !await store.setEnrollment(target.id, enrollment)) return refuse(409, 'enrollment_already_recorded');
     await record({ attemptId: session.attemptId, actor: account.personId, event: 'photo_enrollment_recorded', outcome: 'allowed', subject: target.personId, ...snapshot(assignment) });
     return { accountId: target.id, enrolled: true };
+  }
+
+  // Work phone shown to colleagues: the person themselves, or whoever can add staff at the person's temple. Empty clears it.
+  async function setWorkPhone(raw: string, accountId: string, input: string) {
+    const { account, session, assignment } = await context(raw);
+    const refuse = (status: number, reason: string) => deny(session.attemptId, 'staff_work_phone_set', status, reason, account.personId, assignment ? snapshot(assignment) : {});
+    if (!assignment) return refuse(403, 'assignment_required');
+    const now = clock(), place = { institution: assignment.institution, jurisdiction: assignment.jurisdiction };
+    const target = accountId === account.id ? account : await store.account(accountId);
+    if (!target) return refuse(403, 'invalid_subject');
+    const self = target.id === account.id;
+    const staffHere = target.homeInstitution === assignment.institution || target.assignments.some(a => a.institution === assignment.institution);
+    if (!self && !(staffHere && roleDecision(assignment, 'staff.account.create', place, account.personId, now))) return refuse(403, 'permission_denied');
+    const phone = input.trim() ? workPhoneOf(input) : null;
+    if (input.trim() && !phone) return refuse(400, 'invalid_work_phone');
+    if (!store.setWorkPhone) return refuse(503, 'lifecycle_unavailable');
+    if (!await store.setWorkPhone(target.id, phone)) return refuse(404, 'not_found');
+    await record({ attemptId: session.attemptId, actor: account.personId, event: 'staff_work_phone_set', outcome: 'allowed', subject: target.personId, reason: phone ? 'set' : 'cleared', ...snapshot(assignment) });
+    return { accountId: target.id, workPhone: phone };
   }
 
   // Rule SA-1 queue for a district Deputy Commissioner: first hires at temples in the active assignment's district.
@@ -920,7 +952,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
           stage.permissions.some(permission => grantedPermissions(x).includes(permission) &&
             (!isAuthorityPermission(permission) || x.authority?.some(g => g.permission === permission &&
               g.reference && g.validFrom <= now && now < g.validUntil)))))
-          .map(({p}) => ({name:p.displayName, login:p.staffLogin, you:p.personId === account.personId}))
+          .map(({p}) => ({name:p.displayName, login:p.staffLogin, phone:p.workPhone, you:p.personId === account.personId}))
           .filter(p => p.name || p.login);
         return {role, ministry, contacts};
       }));
@@ -1035,7 +1067,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     ...lifecycle,
     sweepExpired,
     roster,
-    tillCashiers, housekeepingWorkers, rosterView, usersAndRoles, addStaffMember, recordEnrollment, firstHireView,
+    tillCashiers, housekeepingWorkers, rosterView, usersAndRoles, addStaffMember, recordEnrollment, setWorkPhone, firstHireView,
     roleCounts,
     // The policy values actually in force, for the audit pack. Unset values mean the behaviour is off or unbounded, not defaulted.
     policy: () => ({ idleSeconds: options.idleSeconds, maxDelegationDays: options.maxDelegationDays, exceptionOwnerPermission: ownerPermission }),

@@ -2104,9 +2104,9 @@ document.addEventListener('click', async event => {
   const status = request.querySelector('[role=status]');
   try {
     await navigator.clipboard.writeText(request.querySelector('blockquote').textContent);
-    status.textContent = 'Copied. Send the message to your ticketing supervisor, then refresh this page after they issue the cash.';
+    status.textContent = button.dataset.copied ?? 'Copied. Send the message to your ticketing supervisor, then refresh this page after they issue the cash.';
   } catch {
-    status.textContent = 'Select and copy the message above, then share it with your ticketing supervisor.';
+    status.textContent = button.dataset.copied ? 'Select and copy the message above, then send it.' : 'Select and copy the message above, then share it with your ticketing supervisor.';
   }
 });
 

@@ -37,6 +37,7 @@ function world(accounts: Account[]) {
     async staffAt(institution) { return [...byId.values()].filter(a => a.assignments.some(x => x.institution === institution)); },
     async createAccount(account) { if (byId.has(account.id) || [...byId.values()].some(a => a.personId === account.personId)) return false; byId.set(account.id, account); return true; },
     async recruitsAt(institution) { return [...byId.values()].filter(a => a.homeInstitution === institution); },
+    async setWorkPhone(id, phone) { const a = byId.get(id); if (!a) return false; if (phone) a.workPhone = phone; else delete a.workPhone; return true; },
     async firstHires(jurisdiction) { return [...requests.values()].filter(r => r.ministryReview && r.eoApprovedBy && r.jurisdiction === jurisdiction); },
   };
   let n = 0;
@@ -202,4 +203,18 @@ test('a staff account can wait without a counter until a separate cashier reques
   await w.access.roster.approve(await w.signIn('eo', 'eo'), request.requestId);
   assert.deepEqual(staff.assignments.map(a => [a.role, a.station]), [['cashier', 'counter-3']]);
   await w.signIn(accountId, staff.assignments[0].id);
+});
+
+test('a work phone colleagues can call is optional, validated, and kept apart from the sign-in phone', async () => {
+  const w = world([maker(), person('outsider', asg('o@other', 'access-administrator', 'temple-other', [...roleTemplate('access-administrator')], { jurisdiction: 'dist-1' }))]);
+  const s = await w.signIn('admin', 'admin@new');
+  await w.access.addStaffMember(s, { name: 'Ravi Kumar', login: 'ravi.kumar', workPhone: '98450 12345' }, w.setPassword);
+  assert.equal(w.byId.get('ravi.kumar')?.workPhone, '+919845012345');
+  await assert.rejects(w.access.addStaffMember(s, { name: 'Asha Rao', login: 'asha.rao', workPhone: 'call me' }, w.setPassword), { status: 400, message: 'invalid_work_phone' });
+  assert.deepEqual(await w.access.setWorkPhone(s, 'ravi.kumar', '+91 90000 11111'), { accountId: 'ravi.kumar', workPhone: '+919000011111' });
+  assert.deepEqual(await w.access.setWorkPhone(s, 'ravi.kumar', ''), { accountId: 'ravi.kumar', workPhone: null });
+  assert.equal(w.byId.get('ravi.kumar')?.workPhone, undefined);
+  // Another temple's administrator cannot change it.
+  const o = await w.signIn('outsider', 'o@other');
+  await assert.rejects(w.access.setWorkPhone(o, 'ravi.kumar', '9845012345'), { status: 403, message: 'permission_denied' });
 });

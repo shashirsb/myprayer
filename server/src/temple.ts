@@ -189,7 +189,8 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     if (caps.counter) steps.push(issue ? ['/temple/counter', 'Sell tickets', 'Choose a ticket or resume a pending sale.'] :
       ['/temple/counter', 'Find a booking', 'Enter a sale reference to see payment and ticket status.']);
     if (caps.assignTickets) steps.push(['/temple/counter/tickets', 'Assign tickets', 'Choose which darshan and seva tickets each counter can sell.']);
-    if (caps.tills) steps.push(['/temple/counter/tills', 'Cash tills', 'Check the opening float and till status.']);
+    if (caps.tills) steps.push(issue ? ['/temple/counter/tills', 'Cash tills', 'Check the opening float and till status.']
+      : ['/temple/counter/tills', 'Get counters ready', 'See which counters can sell today, and give each cashier their opening cash.']);
   }
   if (caps.gate || caps.exceptions) {
     cards.push({ id: 'gate', href: caps.gate ? '/temple/gate' : '/temple/gate/exceptions', title: 'Gate and admission', description: 'Scan tickets, confirm offline scans and decide exceptions.', art: art.gate, icon: 'gate' });
@@ -318,7 +319,7 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     }
   }
   const todo = [...due.values()];
-  const preferred = issue ? ['/temple/counter', '/temple/counter/tills'] : ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
+  const preferred = issue ? ['/temple/counter', '/temple/counter/tills'] : caps.tills && !caps.catalogue ? ['/temple/counter/tills'] : ['/temple/catalogue', '/temple/donations', '/temple/accommodation'];
   const ordered = [...steps.filter(([url]) => preferred.includes(url)), ...steps.filter(([url]) => !preferred.includes(url))];
   const available = ordered.filter(([url]) => {
     const key = url === '/temple/catalogue' ? 'ticketing' : moduleForPath(url);

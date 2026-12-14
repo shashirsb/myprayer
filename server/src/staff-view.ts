@@ -9,7 +9,7 @@ import { allRoles, isAuthorityPermission, isMinistryRole, isPrivilegedPermission
 import { roleLabel } from './module-milestones.ts';
 import { orderFieldset } from './authority-order.ts';
 
-type Recruit = { accountId: string; person: string; name: string; enrolled?: boolean; contractor?: { firm: string; duties: string[] }; addedBy?: string; addedAt?: Date; roles: string[] };
+type Recruit = { accountId: string; person: string; name: string; workPhone?: string; enrolled?: boolean; contractor?: { firm: string; duties: string[] }; addedBy?: string; addedAt?: Date; roles: string[] };
 type View = {
   caps: { read: boolean; propose: boolean; vendor: boolean; confirm: boolean; approve: boolean; endSessions: boolean; offboard: boolean; add?: boolean };
   recruits?: Recruit[];
@@ -50,6 +50,8 @@ function addForm() {
     `<fieldset data-contractor-fields><legend>Contractor details (only for a contractor's worker)</legend>` +
     `<label>Contractor firm <input name="contractor.firm" maxlength="80" autocomplete="off"></label>` +
     contractorDuties.map(d => `<label class="check"><input type="checkbox" name="contractor.duties[]" value="${escapeHtml(d)}"> ${escapeHtml(d)}</label>`).join('') + `</fieldset>` +
+    `<label>Work phone (optional) <input name="workPhone" type="tel" inputmode="tel" maxlength="24" autocomplete="off" pattern="[+0-9 ()-]{8,24}" aria-describedby="staff-phone-help"></label>` +
+    `<p class="hint" id="staff-phone-help">Colleagues see this number when they need this person, for example +91 98450 12345. It is not used for sign-in.</p>` +
     `<label>Temporary password <input type="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password" aria-describedby="staff-password-help"></label>` +
     `<p class="hint" id="staff-password-help">Use at least 15 characters. Share the password privately.</p>` +
     `<label>Photo enrollment reference (optional) <input name="enrollment" pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="staff-enrollment-help"></label>` +
@@ -62,8 +64,12 @@ function recruitsTable(view: View) {
   const enrol = (r: Recruit) => `<form class="inline-form" data-drawer-form data-form="staff-enrollment" action="/v1/staff/enrollment" method="post">${hidden('account', r.accountId)}` +
     `<label>Photo enrollment reference for ${escapeHtml(r.name)} <input name="enrollment" required pattern="[A-Za-z0-9_-]{6,120}" maxlength="120" autocomplete="off" spellcheck="false"></label>` +
     `<button type="submit">Record enrollment</button><p role="alert" data-form-error></p></form>`;
-  return table({ caption: 'People added at this temple', attrs: 'data-recruits', head: ['Name', 'Sign-in name', 'Type', 'Photo enrollment', 'Roles now', 'Next step'],
-    rows: (view.recruits ?? []).map(r => [escapeHtml(r.name), `<code>${escapeHtml(r.person)}</code>`,
+  const phone = (r: Recruit) => `<details><summary>${r.workPhone ? escapeHtml(r.workPhone) : 'Add work phone'}</summary>` +
+    `<form class="inline-form" data-drawer-form data-form="staff-work-phone" action="/v1/staff/work-phone" method="post">${hidden('account', r.accountId)}` +
+    `<label><span class="sr-only">Work phone for ${escapeHtml(r.name)}</span><input name="workPhone" type="tel" inputmode="tel" maxlength="24" value="${escapeHtml(r.workPhone ?? '')}" placeholder="+91 98450 12345" autocomplete="off"></label>` +
+    `<button type="submit">Save</button><p role="alert" data-form-error></p></form></details>`;
+  return table({ caption: 'People added at this temple', attrs: 'data-recruits', head: ['Name', 'Sign-in name', 'Work phone', 'Type', 'Photo enrollment', 'Roles now', 'Next step'],
+    rows: (view.recruits ?? []).map(r => [escapeHtml(r.name), `<code>${escapeHtml(r.person)}</code>`, phone(r),
       r.contractor ? chip('Contractor', 'warn') + `<br><span class="muted">${escapeHtml(r.contractor.firm)} · ${escapeHtml(r.contractor.duties.join(', '))}</span>` : chip('Staff', 'neutral'),
       r.enrolled ? chip('Enrolled', 'ok') : '<details><summary>Record photo enrollment</summary>' + enrol(r) + '</details>',
       r.roles.length ? escapeHtml(r.roles.map(roleLabel).join(', ')) : '<span class="muted">No role yet</span>',

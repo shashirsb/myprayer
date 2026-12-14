@@ -1102,7 +1102,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const board = { ...await slots.counterBoard(session), cashier: t.identity?.name,
               paid: bookings ? await bookings.recentPaid(session) : undefined };
             const cash = bookings ? await bookings.counterCash(session) : undefined;
-            return page(counterPage(name, board, true, caps.tills, contact, cash, !!bookings && !!printing));
+            // Name the people next in line (supervisor for cash, printer and counter tickets; officer for slots and prices).
+            const [sup, eo] = await access.reviewContacts(session, active.id, [
+              { roles: ['ticketing-supervisor'], permissions: ['staff.session.end', 'device.manage'] },
+              { roles: ['executive-officer'], permissions: ['slot.configure', 'ticket.slot.configure', 'tariff.propose', 'registry.module.request'] }], t.templeScope).catch(() => []);
+            const named = (r?: { contacts: { name?: string; login?: string; phone?: string; you?: boolean }[] }[]) => {
+              const people = (r ?? []).flatMap(x => x.contacts).filter(c => !c.you).slice(0, 2);
+              return people.length ? { name: people.map(c => c.name ?? c.login!).join(' or '), phone: people.find(c => c.phone)?.phone, caller: people.find(c => c.phone)?.name } : undefined;
+            };
+            return page(counterPage(name, board, true, caps.tills, contact, cash, !!bookings && !!printing, { 'Ticketing Supervisor': named(sup), 'Executive Officer': named(eo) }));
           }
           return page(counterPanel(name,caps.assignTickets));
         }
@@ -1117,7 +1125,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!hospitality || !caps.tills) return notFound();
           const view = await hospitality.tills.day(session, { day: query.get('day') });
           const pairs = view.canIssue && view.today === view.day ? await access.tillCashiers(session) : null;
-          return page(tillsPage(name, view, active.permissions.includes('ticket.issue') ? active.station : undefined, contact, pairs));
+          const devices = pairs && deviceAdmin ? await deviceAdmin.overview(session).catch(() => null) : null;
+          const counters = devices?.counters.map(c => ({ id: c.id, name: c.name, status: c.status, printer: c.status === 'active' && c.printers.some(p => p.status === 'active'),
+            tickets: c.offeringIds == null ? 'all' as const : c.offeringIds.length }));
+          return page(tillsPage(name, view, active.permissions.includes('ticket.issue') ? active.station : undefined, contact, pairs, counters));
         }
         if (a === 'counter' && b === 'holds' && c && !d) {
           if (!bookings) return notFound();
@@ -2377,10 +2388,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           const duties = contractorBody && Array.isArray(contractorBody.duties) ? contractorBody.duties.slice(0, 5).map(d => field(d, 80)) : [];
           const enrollment = typeof body.enrollment === 'string' && body.enrollment.trim() ? field(body.enrollment, 120) : undefined;
-          const added = await access.addStaffMember(session, { name: field(body.name, 80), login: field(body.login, 60), ...(enrollment ? { enrollment } : {}),
+          const workPhone = typeof body.workPhone === 'string' && body.workPhone.trim() ? field(body.workPhone, 24) : undefined;
+          const added = await access.addStaffMember(session, { name: field(body.name, 80), login: field(body.login, 60), ...(enrollment ? { enrollment } : {}), ...(workPhone ? { workPhone } : {}),
             ...(kind === 'contractor' ? { contractor: { firm: contractorBody ? field(contractorBody.firm, 80) : '', duties } } : {}), ...(temple ? { temple } : {}) },
             (accountId, login) => credentials.register(accountId, login, password));
           return respond(res, 201, { ...added, ...(temple ? { drawerUrl: '/ministry/registry/temples/' + encodeURIComponent(temple) } : { drawerUrl: '/temple/staff#added-people' }) });
+        }
+        case '/v1/staff/work-phone': {
+          const body = await json(req);
+          return respond(res, 200, { ...await access.setWorkPhone(session, field(body.account, 60), typeof body.workPhone === 'string' ? field(body.workPhone, 24) : ''), drawerUrl: '/temple/staff#added-people' });
         }
         case '/v1/staff/enrollment': {
           const body = await json(req);

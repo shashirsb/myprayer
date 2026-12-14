@@ -41,7 +41,34 @@ export function cashSteps(block: Blocker, contact?: string, atTill = false) {
   return resolution(reason, steps, contact, atTill ? undefined : [tillsUrl, 'Open Cash tills']);
 }
 
-export function tillsPage(templeName: string, view: View, station?: string, contact?: string, pairs?: { station: string; person: string }[] | null): Panel {
+// Supervisor's morning view: one row per counter with everything a cashier needs before the first sale (cashier, printer, tickets, opening cash).
+export type CounterReadiness = { id: string; name: string; status: string; printer: boolean; tickets: 'all' | number }[];
+function countersToday(view: View, pairs: { station: string; person: string }[], counters: CounterReadiness, issue: string) {
+  const ids = [...new Set([...counters.filter(c => c.status === 'active').map(c => c.id), ...pairs.filter(p => /counter/.test(p.station) || counters.some(c => c.id === p.station)).map(p => p.station)])];
+  if (!ids.length) return '';
+  const tick = (ok: boolean, yes: string, no: string, link?: string) => ok ? '<span class="ready-yes">✓ ' + yes + '</span>' : '<span class="ready-no">✕ ' + no + '</span>' + (link ?? '');
+  let ready = 0;
+  const rows = ids.map(id => {
+    const c = counters.find(x => x.id === id);
+    const till = view.tills.find(t => t.counter === id && t.open);
+    const cashiers = [...new Set([...(till ? [till.cashier.personId] : []), ...pairs.filter(p => p.station === id).map(p => p.person)])];
+    const cash = !till ? tick(false, '', 'Not given', cashiers.length ? ' <a href="#give-cash">Give opening cash</a>' : '')
+      : till.status === 'open' ? tick(true, 'Counted and open', '') : till.status === 'issued' ? '<span class="ready-wait">… Given, cashier to count</span>'
+      : '<span class="ready-wait">… ' + escapeHtml(till.status.replace(/_/g, ' ')) + '</span>';
+    const printer = !c ? '<span class="muted">Not registered</span>' : tick(c.printer, 'Printer ready', 'No printer', ' <a href="/temple/devices">Assign</a>');
+    const tickets = !c ? '<span class="muted">—</span>' : c.tickets === 'all' ? tick(true, 'All tickets', '') : tick(c.tickets > 0, c.tickets + ' selected', 'None', ' <a href="/temple/counter/tickets?counter=' + encodeURIComponent(id) + '">Assign</a>');
+    const ok = !!c && c.printer && c.tickets !== 0 && cashiers.length > 0 && till?.status === 'open';
+    if (ok) ready++;
+    return [(ok ? '<span class="ready-yes">✓</span> ' : '') + '<strong>' + escapeHtml(c?.name ?? id) + '</strong>',
+      cashiers.length ? cashiers.map(escapeHtml).join('<br>') : '<span class="ready-no">✕ No cashier</span>', printer, tickets, cash];
+  });
+  return '<section class="counters-today" data-counters-today><h2>Counters ready for today</h2><p class="ready-head">' + ready + ' of ' + ids.length + ' counters ready to sell. ' +
+    (ready < ids.length ? 'Fix each ✕ from left to right.' : 'Every counter can sell.') + '</p>' +
+    table({ caption: 'Counters ready for today', attrs: 'data-counter-readiness', head: ['Counter', 'Cashier', 'Printer', 'Tickets it sells', 'Opening cash'], rows, empty: 'No counters registered.' }) +
+    (issue ? '<div class="give-cash">' + issue + '</div>' : '') + '</section>';
+}
+
+export function tillsPage(templeName: string, view: View, station?: string, contact?: string, pairs?: { station: string; person: string }[] | null, counters?: CounterReadiness): Panel {
   const ownTill = view.tills.find(t => t.cashier.personId === view.personId && t.counter === station && t.open);
   const counterLabel = station?.replace(/^syn-counter-0*/, 'Counter ');
   const request = station && view.today === view.day && !ownTill && !view.tills.some(t => t.open && (t.counter === station || t.cashier.personId === view.personId))
@@ -106,19 +133,20 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
   const issue = !view.canIssue ? '' : view.day !== view.today ? '<a href="/temple/counter/tills">Go to today to give a cashier starting cash</a>'
     : !available?.length ? '<p>' + (pairs?.length ? 'All assigned cashiers or counters have an open till. Check the tills below before starting another shift.'
       : 'No cashier and counter available. Ask the temple administrator to check the cashier’s active counter assignment, then refresh this page.') + '</p>'
-    : '<h3>Give a cashier starting cash</h3><p>Count the money you give the cashier for change. This is the opening float. The cashier must count and accept it before taking cash.</p>' + form('till-issue', '/v1/ticketing/tills/issue', hidden('requestKey', 'till-' + randomBytes(12).toString('base64url')) +
+    : '<h3 id="give-cash">Give a cashier starting cash</h3><p>Count the money you give the cashier for change. This is the opening float. The cashier must count and accept it before taking cash.</p>' + form('till-issue', '/v1/ticketing/tills/issue', hidden('requestKey', 'till-' + randomBytes(12).toString('base64url')) +
     '<label>Counter and cashier <select required data-till-pair><option value="">Choose an assigned cashier</option>' +
-    available.map((p,i) => `<option value="${i}" data-counter="${escapeHtml(p.station)}" data-cashier="${escapeHtml(p.person)}">${escapeHtml(p.station)} · ${escapeHtml(p.person)}</option>`).join('') +
+    available.map((p,i) => `<option value="${i}" data-counter="${escapeHtml(p.station)}" data-cashier="${escapeHtml(p.person)}">${escapeHtml(counters?.find(c => c.id === p.station)?.name ?? p.station)} · ${escapeHtml(p.person)}</option>`).join('') +
     '</select></label>' +
     '<label>Starting cash (₹) <input name="float" required inputmode="decimal" pattern="\\d{1,7}(\\.\\d{1,2})?"></label>', 'Issue float');
+  const supervisorFirst = view.canIssue && view.day === view.today && !station;
   const exceptions = view.exceptions ? `<p data-till-exceptions>${view.exceptions.inReview} awaiting a finance approver · ${view.exceptions.stale} left open from earlier days · ` +
     `${view.exceptions.lateCash} with cash captured after the close · ${view.exceptions.unattributedCash} cash collections without a till</p>` : '';
   return panel({ id: 'page-title', title: 'Counter cash tills', subtitle: templeName, close: '/temple',
-    body: (request || start) + handoverHelp + (!request && station && !(ownHandover && view.canIssue) && view.day === view.today && ownTill?.status !== 'open'
+    body: (supervisorFirst ? countersToday(view, pairs ?? [], counters ?? [], issue) : '') + (request || start) + handoverHelp + (!request && station && !(ownHandover && view.canIssue) && view.day === view.today && ownTill?.status !== 'open'
       ? cashSteps({ status: ownTill?.status ?? (view.tills.some(t => t.open && t.cashier.personId === view.personId) ? 'other_counter' : view.tills.some(t => t.open && t.counter === station) ? 'occupied' : 'missing'), counter: counterLabel ?? station, day: ownTill?.businessDay }, contact, true) : '') +
       '<details><summary>How the count and handover work</summary><p class="note">A supervisor issues the float. The cashier counts it and the till opens only when the count matches. Cash orders need the cashier\'s open till. ' +
       'At the end of the shift the cashier counts and closes; another supervisor receives the cash and counts it again. A variance over the tolerance, or a count that differs, ' +
       'waits for a finance approver. Policy values are proposals until the temple approves a counter till policy (Policies page).</p></details>' +
       `<form class="filters" method="get" action="${tillsUrl}"><label>Day <input type="date" name="day" value="${escapeHtml(view.day)}"></label><button type="submit">Show</button></form>` +
-      exceptions + tills + issue });
+      exceptions + tills + (supervisorFirst ? '' : issue) });
 }

@@ -2073,3 +2073,64 @@ body.app .drawer-body>:is(h3,h4){margin-top:24px}
   .app .topbar .topbar-account:has(.approval-bell){display:flex}
   .app .topbar .topbar-account>a{display:none}
 }
+
+/* ---- Ready check (simple ticketing): one checklist of what must be true before the main task, and who fixes each item. */
+body.app .ready-check{background:var(--panel);border:1px solid var(--line);border-inline-start:5px solid var(--red);border-radius:var(--radius);padding:18px 22px;margin:0 0 20px;max-width:none}
+body.app .ready-check.partly{border-inline-start-color:var(--gold)}
+body.app .ready-check h2{font-size:var(--t-h2);margin:0}
+body.app .ready-check .ready-head{margin:2px 0 12px;color:var(--ink-2);font-weight:600}
+body.app .ready-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+body.app .ready-list>li{display:grid;grid-template-columns:30px 1fr;gap:12px;align-items:start;padding:12px 14px;border-radius:var(--radius-s);background:var(--stone)}
+body.app .ready-list>li.ok{background:transparent;padding-block:4px}
+body.app .ready-list>li.todo{background:var(--danger-bg)}
+body.app .ready-list>li.soft{background:var(--warn-bg)}
+body.app .ready-mark{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--red)}
+body.app .ready-list li.ok .ready-mark{background:var(--ok)}
+body.app .ready-list li.soft .ready-mark{background:var(--gold-ink)}
+body.app .ready-list b{display:block;font-size:var(--t-lg)}
+body.app .ready-list small{display:block;color:var(--ink-2)}
+body.app .ready-list p{margin:4px 0 0}
+body.app .ready-list .ready-who{font-size:var(--t-sm);color:var(--ink-2)}
+body.app .ready-list .ready-who strong{color:var(--ink)}
+body.app .ready-list .ready-message{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+body.app .ready-list .ready-message blockquote{flex:1 0 100%;margin:0;background:#fff;border:1px dashed var(--line-strong);border-radius:var(--radius-s);padding:8px 12px;font-size:var(--t-sm)}
+body.app .ready-list .ready-message [role=status]{font-size:var(--t-sm);color:var(--ok)}
+body.app .ready-list a.button{margin-top:8px;display:inline-flex}
+body.app .ready-check.ready{border-inline-start-color:var(--ok);background:var(--ok-bg);padding:12px 18px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+body.app .ready-check.ready p{margin:0;color:var(--ok)}
+body.app .ready-check.ready p span{color:var(--ink)}
+body.app .ready-ticks{display:flex;flex-wrap:wrap;gap:6px}
+body.app .ready-tick{font-size:var(--t-sm);padding:2px 10px;border-radius:99px;background:#fff;color:var(--ok);border:1px solid #bfe1cf}
+body.app .ready-contact{font-size:var(--t-sm);color:var(--ink-2);margin:-12px 0 20px}
+
+/* ---- Focus mode: frontline roles (cashier, gate, print) see their own task, not the platform. */
+body.app[data-focus] .desk-all:not([open])>summary{font-size:0}
+body.app[data-focus] .desk-all:not([open])>summary::after{content:"Other services";font-size:var(--t-sm)}
+body.app[data-focus] .module-line[data-module-readiness$=":open"],
+body.app[data-focus] .approval-help,
+body.app[data-focus] section.journey{display:none!important}
+
+/* ---- Gate: the scan box is the page. */
+body.app .gate .gate-scan{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+body.app .gate .gate-scan label{flex:1 1 320px;font-size:var(--t-h3);font-weight:700;display:grid;gap:8px}
+body.app .gate .gate-scan input{height:56px;font-size:20px}
+body.app .gate .gate-scan button{height:56px;padding-inline:28px;font-size:var(--t-h3)}
+body.app .gate details.gate-more{margin:8px 0;border:1px solid var(--line);border-radius:var(--radius-s);padding:8px 14px;background:var(--panel)}
+body.app .gate details.gate-more>summary{cursor:pointer;font-weight:600;color:var(--ink-2)}
+body.app .gate details.gate-more[open]>summary{margin-bottom:8px}
+body.app[data-focus] .live-link[data-live-progress],body.app[data-focus] .journey-path{display:none!important}
+
+/* ---- Supervisor: counters ready for today. */
+body.app .counters-today{background:var(--panel);border:1px solid var(--line);border-inline-start:5px solid var(--gold);border-radius:var(--radius);padding:18px 22px;margin:0 0 20px}
+body.app .counters-today h2{font-size:var(--t-h2);margin:0}
+body.app .counters-today .ready-head{margin:2px 0 12px;color:var(--ink-2);font-weight:600}
+body.app .ready-yes{color:var(--ok);font-weight:700}
+body.app .ready-no{color:var(--red);font-weight:700}
+body.app .ready-wait{color:var(--gold-ink);font-weight:700}
+body.app .give-cash{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+body.app .give-cash:empty{display:none}
+body.app .give-cash h3{margin-top:0}
+body.app .ready-list .ready-message{border:0;padding:0;background:none;box-shadow:none}
+body.app [data-sales-desk][data-nothing-to-sell] [data-selling]{display:none}
+body.app .ready-list a.ready-call{background:var(--ok);border-color:var(--ok);color:#fff;margin:8px 8px 0 0}
+body.app .ready-list a.ready-call::before{content:"☎ ";}

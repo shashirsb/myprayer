@@ -35,6 +35,10 @@ export async function preview(live = false) {
     const auth = await request('/v1/dev/sign-in', '', { login, password });
     return (await request('/v1/assignment', auth.cookie, { assignment })).cookie;
   }
+  // Synthetic names so "who fixes this" cards show a person, as they would for staff added through Add a staff member.
+  for (const [id, name, phone] of [['demo-ticketing-supervisor', 'Ravi Kumar', '+910000000001'], ['demo-grant-approver', 'Lakshmi Rao', '+910000000002']]) {
+    const a = demo.accounts.get(id); if (a && !a.displayName) Object.assign(a, { displayName: name, workPhone: phone });
+  }
   const temple = demo.registryStore.temples.get('syn-temple-a');
   demo.registryStore.temples.set(temple.id, { ...temple, name: 'Lotus' });
   const operator = await signIn('registry-operator@syn-state', demoRegistryOperator);
