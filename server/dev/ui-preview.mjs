@@ -12,7 +12,7 @@ export async function preview(live = false) {
     env['MYPRAYER_DEMO_' + module + '_SEED'] = 'local';
   }
   env.MYPRAYER_DEMO_INSTITUTIONS = 'local';
-  const demo = live ? await startDemo(env, 8090) : await createDemo(env, 'http://localhost:8090');
+  const demo = live ? await startDemo(env, Number(process.env.PORT ?? 8090)) : await createDemo(env, 'http://localhost:' + (process.env.PORT ?? 8090));
   const { server, origin, password } = demo;
   const request = (url, cookie = '', data) => new Promise((resolve, reject) => {
     const req = Object.assign(Readable.from(data ? [Buffer.from(JSON.stringify(data))] : []), {
