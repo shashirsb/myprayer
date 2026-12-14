@@ -123,7 +123,7 @@ test('all workflows expose available steps without assuming the earlier steps ha
     ['Tender','awarded',6,undefined],['Supplies','approved',2,'Delivery'],
     ['Supplies','received',3,'Kitchen issue'],['Supplies','awaiting_kitchen_confirmation',4,'Confirm'],
     ['Supplies','closed_successfully',5,undefined],['Supplies','discrepancy',4,undefined],
-    ['Heritage custody','issued',4,'Return'],['Refund','rejected',2,undefined],
+    ['Heritage custody','issued',4,'Return'],['Refund','rejected',3,undefined],
   ]) {
     const plan=liveStages(name,state);
     assert.equal(plan.filter((s:{done:boolean})=>s.done).length,count,String(name));

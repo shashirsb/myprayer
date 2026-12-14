@@ -105,6 +105,8 @@ test('Nanjungudu EO-final roster: each ticketing route is focused or denied for 
     cashier:'policies counter counter/work counter/tills refunds',
     'print-operator':'counter',accountant:'policies counter/tills refunds finance',
     'device-support':'devices','gate-verifier':'gate gate/exceptions','workflow-verifier':'verification',
+    // First-level refund check (two approvals, the EO final; owner's decision 2026-12-14).
+    'finance-approver':'verification',
     'access-administrator':'counter/tills staff','photo-enrollment-operator':'staff',
     'grant-approver':'staff','temple-sponsor':'staff','vendor-roster-sponsor':'staff',
     'deputy-commissioner':'registry first-hires','registry-operator':'registry','registry-approver':'registry',

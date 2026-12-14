@@ -116,6 +116,8 @@ export const topics = {
   'hospitality-accounts': ['Hospitality accounts', 'Account mapping'],
   'devices': ['Counter setup', 'Device availability', 'Gate enrolment', 'Printer enrolment', 'Gate access'],
   'policies': ['Temple policy', 'Department rules'],
+  'upi-setup': ['UPI payment set-up'],
+  'upi-readiness': ['UPI payment set-up'],
   'audit': ['Evidence export', 'Evidence pack', 'Evidence disclosure'],
   'identity': ['Staff access', 'Access review', 'Organisation structure', 'Delegation', 'Worker induction', 'Officer succession', 'Staff departure', 'Temporary access', 'Workspace'],
   'districts': ['Temple profile', 'Registry change'],
@@ -303,6 +305,10 @@ export const stories = {
     ['Device Support enters a unique printer ID and name. Choose Local test printer (no device) to simulate. Choose ESC/POS only for a connected printer with a print agent.', 'syn-printer-01 · Local test printer'],
     ['The Ticketing Supervisor selects the cashier’s counter, enters the reason and selects Assign printer. The cashier refreshes the paid receipt, prints once and opens Test printer output for a simulation.', 'Counter 01 → P-01'],
     ['The Ticketing Supervisor opens Counter → Assign tickets. Choose All current and future tickets or Selected tickets only, tick each allowed ticket, enter a reason and save. Choose Pause sales to stop new sales here.', 'Counter 01 → Selected tickets only → Darshan']],
+  'UPI payment set-up': [
+    ['Create the temple’s own Razorpay account, linked to the temple bank account. Enter its test key ID, key secret and a separate webhook secret.', 'rzp_test_…A1 · Proposed'],
+    ['Select Test connection. A ₹1 test QR is created and closed at once; no money moves.', 'Test connection · Passed'],
+    ['A different authorised person checks the test result and approves. UPI QR payments then settle to the temple’s own bank account.', 'Set-up · Active']],
   'Temple policy': [
     ['Check the current version and propose the required change with an effective date.', 'Cash till policy · Proposed version 2'],
     ['A different authorised reviewer compares the change and records a decision. Check the effective date.', 'Version 2 · Approved']],
@@ -315,7 +321,8 @@ export const stories = {
     ['Open the original module to approve or reject the verified request. The maker and verifier cannot decide it.','Executive Officer · Decision recorded']],
   Refund: [
     ['Find the original paid booking. Check eligibility and record the reason.', 'Booking B-04 · ₹50 requested'],
-    ['A different authorised person reviews the request and amount.', 'B-04 · Approved'],
+    ['A finance approver who did not request it checks the payment and amount (Verification queue or Hospitality accounts).', 'B-04 · Finance check done'],
+    ['The Executive Officer gives the final approval. No money is sent before it.', 'B-04 · Approved'],
     ['Check the payment outcome before making another attempt.', '₹50 refunded · Reference RF-08']],
 };
 
@@ -329,7 +336,7 @@ export const examples = [
 
 export const artwork = {
   eticketing:'ticketing-1', counter:'print-counter', gate:'ticketing-4', refunds:'ticketing-5',
-  'hospitality-accounts':'ticketing-6', devices:'ticketing-3', policies:'ministry-governance',
+  'hospitality-accounts':'ticketing-6', devices:'ticketing-3', policies:'ministry-governance', 'upi-setup':'stay-4', 'upi-readiness':'ministry-audit',
   verification:'scene-staffing', users:'scene-staffing',
   audit:'ministry-audit', identity:'scene-staffing', districts:'ministry-hero', 'first-hires':'scene-staffing', registry:'ministry-registry',
   catalogue:'ticket-1', hospitality:'scene-accommodation', modules:'ministry-inspections', devotee:'ticketing-2',

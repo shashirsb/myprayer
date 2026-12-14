@@ -22,6 +22,8 @@ import type { TempleRecord } from './registry.ts';
 import { addDays } from './hospitality-core.ts';
 
 export type StaysOptions = DevoteeOptions & { accommodation: Accommodation; prasada: Prasada; notices?: DevoteeNotices;
+  // UPI on the temple's own merchant for the online payment order (src/upi-payments.ts kind 'hospitality').
+  upi?: () => Pick<import('./upi-payments.ts').UpiPayments, 'startQr' | 'checkOne' | 'link' | 'available' | 'qrImage'> | undefined;
   // Development only: deliver a synthetic provider callback for an order (signed with the local secret).
   simulate?: (orderId: string, outcome: 'captured' | 'failed') => Promise<{ status: number; body: Record<string, unknown> }> };
 const rupees = (minor: number) => 'Rs ' + (minor / 100).toFixed(2);
@@ -51,6 +53,10 @@ export function makePublicStays(store: HospitalityStore, access: FundAccess, opt
       createdAt: dc.clock().toISOString(), ...(temple.id.startsWith('syn-') ? { synthetic: true } : {}) };
     await store.transact(async tx => { if (!(await tx.find('publicStays', { targetId: target.id })).length) await tx.insert('publicStays', doc); });
   }
+  const upiPort = () => options.production ? undefined : options.upi?.();
+  const upiShown = (code: string, id: string) => ({
+    upi: 'Scan the QR with any UPI app and pay. Then select Refresh status. The money goes to the temple\'s own bank account.',
+    qrSvg: `<img src="/public/temples/${encodeURIComponent(code)}/stays/upi-qr/${id}" alt="UPI QR code for this payment" width="240" height="240">` });
   const roomView = (b: RoomBooking) => ({ kind: 'booking' as const, id: b.id, booking: b.id, number: b.number, status: b.status, roomType: b.roomTypeName, facility: b.facilityName, checkIn: b.checkIn, checkOut: b.checkOut,
     rooms: b.rooms, guests: b.guests, amountMinor: b.amountMinor, ...(b.paymentExpiresAt && b.status === 'awaiting_payment' ? { expiresAt: b.paymentExpiresAt } : {}) });
   const couponView = (c: Coupon) => ({ kind: 'coupon' as const, id: c.id, coupon: c.id, number: c.number, status: c.status, offering: c.offeringName, date: c.date, window: c.window, quantity: c.quantity, amountMinor: c.amountMinor,
@@ -91,7 +97,8 @@ export function makePublicStays(store: HospitalityStore, access: FundAccess, opt
       const rooms = s.settings.publicRooms ? await options.accommodation.publicAvailability(code, from, temple) : null;
       const meals = s.settings.publicMeals ? await options.prasada.publicAvailability(code, from, temple) : null;
       return { temple: { registryCode: temple.registryCode, name: temple.name }, rooms, meals, rules: { maxNights: s.settings.publicMaxNights, maxRooms: s.settings.publicMaxRooms, maxCoupons: s.settings.publicMaxCoupons,
-        notices: s.settings.publicNotices && !!options.notices, policy: s.policy.source }, simulator: !!options.simulate && !options.production };
+        notices: s.settings.publicNotices && !!options.notices, policy: s.policy.source }, simulator: !!options.simulate && !options.production,
+        upiPay: !!await upiPort()?.available(temple.id) };
     },
     async bookRoom(code: string, body: Record<string, unknown>) {
       const action = 'accommodation.public.book';
@@ -142,10 +149,41 @@ export function makePublicStays(store: HospitalityStore, access: FundAccess, opt
     async status(code: string, body: Record<string, unknown>) {
       const action = 'hospitality.public.status';
       const temple = await templeOf(code, action);
-      const { kind, target, marker } = await own(temple, body, action);
+      const { kind, target: t0, marker } = await own(temple, body, action);
+      // A UPI QR still open for this booking or coupon: ask the gateway first (a paid QR confirms it through the payment core).
+      const upi = upiPort();
+      const link = upi && t0.status === 'awaiting_payment' && t0.payment?.mode === 'online' ? await upi.link(t0.payment.orderId) : null;
+      if (link?.status === 'open') await upi!.checkOne(link.orderId);
+      const target = link ? (kind === 'booking' ? (await store.get('bookings', t0.id))! : (await store.get('coupons', t0.id))!) : t0;
       await notify(marker);
       await store.record(dc.publicEvent(action, 'allowed', temple, target.id, { number: target.number }));
-      return kind === 'booking' ? roomView(target as RoomBooking) : couponView(target as Coupon);
+      const v = kind === 'booking' ? roomView(target as RoomBooking) : couponView(target as Coupon);
+      return { ...v, ...(link?.status === 'open' && target.status === 'awaiting_payment' ? upiShown(code, target.id) : {}) };
+    },
+    // UPI: the temple's own QR for this booking's or coupon's payment order (the payment core confirms it when the gateway says it is paid).
+    async upi(code: string, body: Record<string, unknown>) {
+      const action = 'hospitality.public.upi';
+      const temple = await templeOf(code, action);
+      const { kind, target } = await own(temple, body, action);
+      const upi = upiPort();
+      if (!upi) return dc.publicRefuse(action, 'upi_not_available', 404, temple, target.id);
+      const v = kind === 'booking' ? roomView(target as RoomBooking) : couponView(target as Coupon);
+      if (target.status !== 'awaiting_payment' || target.payment?.mode !== 'online') return v;
+      if (!await upi.available(temple.id)) return dc.publicRefuse(action, 'upi_not_set_up', 409, temple, target.id);
+      try { await upi.startQr({ kind: 'hospitality', orderId: target.payment.orderId, by: PUBLIC_ACTOR, ...(target.synthetic ? { synthetic: true } : {}) }); }
+      catch (error) { return dc.publicRefuse(action, error instanceof Error && 'status' in error ? error.message : 'upi_not_available', 409, temple, target.id); }
+      await store.record(dc.publicEvent(action, 'allowed', temple, target.id, { number: target.number }));
+      return { ...v, ...upiShown(code, target.id) };
+    },
+    async upiAvailable(institution: string) { return !!await upiPort()?.available(institution); },
+    // The QR picture for one booking or coupon of this temple (its id is the bearer, as on the devotee's page).
+    async upiImage(code: string, id: string) {
+      const upi = upiPort();
+      const temple = upi && uuidPattern.test(id) ? await dc.byCode(code) : null;
+      const [marker] = temple ? await store.find('publicStays', { targetId: id }, 1) : [];
+      if (!marker || marker.institution !== temple!.id) return null;
+      const target = marker.kind === 'booking' ? await store.get('bookings', id) : await store.get('coupons', id);
+      return target?.payment?.mode === 'online' ? upi!.qrImage(target.payment.orderId) : null;
     },
     // M06-03: the devotee tells the temple they will arrive late on the arrival day (shown on the desk's arrivals board).
     async lateNotice(code: string, body: Record<string, unknown>) {

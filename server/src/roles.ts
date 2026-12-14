@@ -155,7 +155,8 @@ const preparation: Record<string,string[]> = {
   // resolutions for the EO's decision; the accountant does, so the EO never approves their own proposal.
   accountant: ['policy.propose'],
   'procurement-officer': ['purchase.request.raise'],
-  'finance-approver': ['finance.review'],
+  // verify.refunds: first-level refund check; the Executive Officer gives the final approval (two levels for every refund).
+  'finance-approver': ['finance.review','verify.refunds'],
   'procurement-sanctioner': ['procurement.review'],
 };
 function template(role: string, eoFinal = false): readonly string[] {

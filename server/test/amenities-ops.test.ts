@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { amenitiesWorld } from './amenities-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 const HOUR = 3_600_000, MIN = 60_000;
 
@@ -157,8 +158,8 @@ test('vehicle services: proposed by the officer, approved by a different person,
     vehicleClasses: 'car,two-wheeler', durationMinutes: 20, dailyCapacity: 2, amount: '101', reason: 'Requested by devotees' }));
   assert.equal(proposed.service.status, 'pending');
   const sv = proposed.service;
-  const book = (fields: Record<string, unknown> = {}) => req('/v1/amenities/services/bookings', p.parking.a, { service: sv.id, requestKey: x.w.next('avb'), day: x.w.today, vehicleClass: 'car', plate: 'KA01AB1234',
-    devoteeName: 'Synthetic Devotee', payment: { mode: 'upi', reference: 'SYNUPI' + x.w.next('r').slice(-6) }, ...fields });
+  const book = async (fields: Record<string, unknown> = {}) => req('/v1/amenities/services/bookings', p.parking.a, { service: sv.id, requestKey: x.w.next('avb'), day: x.w.today, vehicleClass: 'car', plate: 'KA01AB1234',
+    devoteeName: 'Synthetic Devotee', payment: { mode: 'upi', reference: await upiPaid(x.h, p.parking.a, '101') }, ...fields });
   assert.equal((await book()).json().error, 'service_not_offered');
   assert.equal((await req('/v1/amenities/services/decide', p.self, { service: sv.id, decision: 'approve', note: 'Own proposal' })).json().error, 'self_review_refused');
   const approved = await ok(req('/v1/amenities/services/decide', p.approver.a, { service: sv.id, decision: 'approve', note: 'Synthetic approval' }), 200);

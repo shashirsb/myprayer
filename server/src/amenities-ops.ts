@@ -545,6 +545,10 @@ export function makeAmenityOps(ctx: AmenityCtx) {
     if (s.refundSeparatePayer && b0.cancelled?.by === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, b0.id);
     if (via === 'provider' && !options.refunds) return refuse(op, 'refund_provider_not_configured', 409, place, b0.id);
     const me = op.actor.personId;
+    // Two approvals (finance check, then the Executive Officer) before the first payout attempt at an EO-final temple.
+    const gate = options.refundApprovals, twoLevel = !!gate && await gate.required(b0.institution);
+    const approve = async (tx: Parameters<Parameters<typeof guarded>[3]>[0], b: AmenityServiceBooking) => !gate || b.refund!.status !== 'due' ? { proceed: true as const }
+      : gate.take(tx, me, { module: 'amenity', targetId: b.id, number: b.number, institution: b.institution, jurisdiction: b.jurisdiction, amountMinor: b.refund!.amountMinor }, twoLevel);
     const paidSet = (b: AmenityServiceBooking, at: string, extra: Partial<NonNullable<AmenityServiceBooking['refund']>>) =>
       ({ refund: { ...b.refund!, status: 'paid' as const, via: via as 'cash' | 'provider' | 'bank', paidBy: me, paidAt: at, ...extra }, version: b.version + 1, history: [...b.history, entry(me, at, 'refund paid', { via: via! })] });
     if (via !== 'provider') {
@@ -552,6 +556,8 @@ export function makeAmenityOps(ctx: AmenityCtx) {
         const b = (await tx.get('amenityServiceBookings', b0.id))!;
         if (b.refund?.status === 'paid') throw new Refusal('refund_already_paid', 409);
         if (!b.refund || !['due', 'failed'].includes(b.refund.status)) throw new Refusal('refund_in_progress', 409, { status: b.refund?.status ?? 'none' });
+        const g = await approve(tx, b);
+        if (!g.proceed) { await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, stage: 'approval_requested', amountMinor: b.refund.amountMinor })); return { booking: b, awaitingApproval: true }; }
         const at = op.at.toISOString(), set = paidSet(b, at, { ...(reference ? { reference } : {}) });
         if (!await tx.update('amenityServiceBookings', b.id, { version: b.version }, set)) throw new Retry();
         await postAmenityEntry(tx, b, 'amenity-refund-paid|' + b.id, 'refund_paid', 'refundsPayable', via === 'cash' ? 'cash' : 'bank', b.refund.amountMinor, me, op.at, { via: via! });
@@ -565,12 +571,15 @@ export function makeAmenityOps(ctx: AmenityCtx) {
       const b = (await tx.get('amenityServiceBookings', b0.id))!;
       if (b.refund?.status === 'paid') throw new Refusal('refund_already_paid', 409);
       if (!b.refund || !['due', 'failed', 'unknown'].includes(b.refund.status)) throw new Refusal('refund_in_progress', 409, { status: b.refund?.status ?? 'none' });
+      const g = await approve(tx, b);
+      if (!g.proceed) { await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, stage: 'approval_requested', amountMinor: b.refund.amountMinor })); return null; }
       const at = op.at.toISOString();
       const set = { refund: { ...b.refund, status: 'requested' as const, requestedBy: me, attempts: b.refund.attempts + 1 }, version: b.version + 1, history: [...b.history, entry(me, at, 'refund requested')] };
       if (!await tx.update('amenityServiceBookings', b.id, { version: b.version }, set)) throw new Retry();
       await tx.append(event(op, 'allowed', place, b.id, { booking: b.id, bookingNumber: b.number, via: 'provider', stage: 'requested', attempt: set.refund.attempts, amountMinor: b.refund.amountMinor }));
       return { ...b, ...set };
     });
+    if (!claimed) return { booking: (await store.get('amenityServiceBookings', b0.id))!, awaitingApproval: true };
     let outcome: { status: 'refunded'; providerRef: string } | { status: 'declined'; error: string } | { status: 'unknown' };
     try { outcome = await options.refunds!.refund({ key: 'amenity-refund|' + claimed.id, orderId: claimed.id, institution: claimed.institution, amountMinor: claimed.refund!.amountMinor, currency: 'INR' }); }
     catch { outcome = { status: 'unknown' }; }

@@ -1633,6 +1633,12 @@ const formErrors = {
   invalid_amount: 'Enter the amount in rupees, with at most two decimals (for example 1001 or 1001.50).',
   amount_out_of_range: 'The amount is outside the limits set for this temple.',
   payment_reference_required: 'Enter the UPI, card, cheque, DD or transfer reference for this payment.',
+  // UPI through the temple's own QR (src/upi-collect.ts).
+  upi_payment_required: 'Show the UPI QR code and wait until the payment is received before saving.',
+  upi_payment_not_found: 'This UPI payment was not received at this temple. Show the UPI QR code again and wait for the payment.',
+  upi_payment_already_used: 'This UPI payment is already recorded against another entry. Take a new UPI payment for this one.',
+  upi_amount_mismatch: 'The UPI payment received is for a different amount than this charge. Take a new UPI payment for the exact amount.',
+  upi_merchant_not_configured: 'UPI is not set up for this temple yet. The Executive Officer sets it up on the UPI payments page.',
   reference_not_expected_for_cash: 'Cash donations take no payment reference. Clear the reference field.',
   anonymous_with_donor_details: 'Anonymous donations keep no donor details. Clear the name, phone and address, or choose a named donor.',
   donor_name_required: 'Enter the donor’s name, or choose anonymous.',
@@ -2157,6 +2163,112 @@ document.addEventListener('myp:record-open',syncDonationForms);
 document.addEventListener('myp:main-updated',syncDonationForms);
 window.addEventListener('pageshow',syncDonationForms);
 syncDonationForms();
+
+// ---------------- UPI at any counter form (src/upi-collect.ts) ----------------
+// A form with a payment mode of UPI gets "Show UPI QR code": a QR for the amount on the temple's own UPI account. When the gateway confirms the
+// payment, its reference fills the form and the form can be saved. Temples without an approved UPI set-up type the reference as before.
+let upiReady;
+const upiModeSelector = 'select[name="mode"], select[name="payment.mode"]';
+const upiRupees = minor => '₹' + (minor / 100).toLocaleString('en-IN', { minimumFractionDigits: minor % 100 ? 2 : 0 });
+async function upiPost(path, body) {
+  const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(formErrors[result.error] ?? 'Could not reach UPI. Try again.');
+  return result;
+}
+function upiField(form, select) {
+  const name = select.name === 'payment.mode' ? 'payment.reference' : 'reference';
+  let input = form.querySelector(`[name="${name}"]`);
+  if (!input) {
+    input = document.createElement('input');
+    input.type = 'hidden'; input.name = name; input.dataset.upiAdded = '';
+    form.append(input);
+  }
+  return input;
+}
+function upiAmountOf(form, select) {
+  const field = form.querySelector(select.name === 'payment.mode' ? '[name="payment.amount"]' : '[name="amount"]');
+  if (field?.value) return field.value;
+  return form.dataset.upiAmount ?? '';
+}
+async function upiChange(select) {
+  const form = select.form;
+  if (!form || !select.querySelector('option[value=upi]')) return;
+  upiReady ??= upiPost('/v1/upi/collect/ready', {}).catch(() => ({ available: false, forms: [] }));
+  const ready = await upiReady;
+  // Only the counter forms whose UPI payments the server verifies (not corrections or refunds).
+  if (!(ready.forms ?? []).includes(form.getAttribute('action'))) return;
+  form.querySelector('.upi-collect')?.remove();
+  const input = upiField(form, select);
+  const label = input.closest('label');
+  if (select.value !== 'upi') {
+    if (input.dataset.upiLocked !== undefined) { input.readOnly = false; input.value = ''; delete input.dataset.upiLocked; }
+    if (label) label.hidden = false;
+    return;
+  }
+  const box = document.createElement('div');
+  box.className = 'upi-collect';
+  box.dataset.upiCollect = ready.available ? 'start' : 'not_set_up';
+  (select.closest('label') ?? select).after(box);
+  if (!ready.available) {
+    if (input.type === 'hidden' && input.dataset.upiAdded !== undefined) { input.type = 'text'; input.placeholder = 'UPI reference'; input.setAttribute('aria-label', 'UPI reference'); }
+    box.innerHTML = '<p class="note">UPI is not set up for this temple yet, so type the UPI reference from the payment.</p>';
+    return;
+  }
+  if (label) label.hidden = true;
+  input.readOnly = true; input.value = ''; input.dataset.upiLocked = '';
+  const amount = document.createElement('input');
+  amount.inputMode = 'decimal'; amount.value = upiAmountOf(form, select); amount.setAttribute('aria-label', 'Amount for the UPI QR (₹)');
+  amount.placeholder = 'Amount in ₹';
+  const start = document.createElement('button');
+  start.type = 'button'; start.textContent = 'Show UPI QR code';
+  const error = document.createElement('p');
+  error.className = 'form-error'; error.setAttribute('role', 'alert');
+  const row = document.createElement('div'); row.className = 'upi-collect-row';
+  row.append(Object.assign(document.createElement('label'), { textContent: 'UPI amount (₹)' }), amount, start);
+  box.append(Object.assign(document.createElement('strong'), { textContent: 'Pay by UPI' }), row, error);
+  let timer;
+  const stop = () => clearTimeout(timer);
+  const show = c => {
+    box.dataset.upiCollect = c.status;
+    if (c.status === 'paid' || c.status === 'claimed') {
+      stop();
+      input.value = c.reference;
+      const amountField = form.querySelector(select.name === 'payment.mode' ? '[name="payment.amount"]' : '[name="amount"]');
+      if (amountField && !amountField.value) amountField.value = (c.amountMinor / 100).toFixed(2);
+      box.replaceChildren(Object.assign(document.createElement('p'), { className: 'upi-paid', textContent: `✓ ${upiRupees(c.amountMinor)} received by UPI · ${c.reference}. Now save this form.` }));
+      return;
+    }
+    if (c.status === 'expired') { stop(); error.textContent = 'This QR code has expired. Show a new UPI QR code.'; return; }
+    const until = new Date(c.expiresAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+    const figure = document.createElement('figure');
+    figure.className = 'qr-image';
+    figure.innerHTML = `<img src="/temple/upi-collect/${encodeURIComponent(c.id)}/qr" alt="UPI QR code for ${upiRupees(c.amountMinor)}" width="220" height="220"><figcaption>Any UPI app · valid until ${until} IST</figcaption>`;
+    const check = document.createElement('button');
+    check.type = 'button'; check.textContent = 'Check payment';
+    check.onclick = () => upiPost('/v1/upi/collect/check', { collection: c.id }).then(r => show(r.collection), e => { error.textContent = e.message; });
+    const parts = [Object.assign(document.createElement('strong'), { textContent: 'Scan to pay ' + upiRupees(c.amountMinor) }), figure,
+      Object.assign(document.createElement('p'), { className: 'note', textContent: 'Ask the devotee to scan and pay. The form fills in by itself when the payment arrives. Do not take cash as well.' }), check];
+    if (ready.simulator) {
+      const sim = document.createElement('button');
+      sim.type = 'button'; sim.className = 'btn-secondary'; sim.textContent = 'Simulate: devotee pays by UPI';
+      sim.onclick = () => upiPost('/v1/upi/collect/simulate', { collection: c.id }).then(r => show(r.collection), e => { error.textContent = e.message; });
+      parts.push(Object.assign(document.createElement('p'), { className: 'note', textContent: 'Test gateway (development only): no real UPI app can pay this QR.' }), sim);
+    }
+    box.replaceChildren(...parts, error);
+    stop();
+    timer = setTimeout(function poll() {
+      if (!box.isConnected) return;
+      upiPost('/v1/upi/collect/check', { collection: c.id }).then(r => r.collection.status === 'open' ? (timer = setTimeout(poll, 5000)) : show(r.collection), () => { timer = setTimeout(poll, 10000); });
+    }, 5000);
+  };
+  start.onclick = () => {
+    error.textContent = '';
+    start.disabled = true;
+    upiPost('/v1/upi/collect', { amount: amount.value.trim(), for: form.getAttribute('action') ?? '' }).then(r => show(r.collection), e => { error.textContent = e.message; start.disabled = false; });
+  };
+}
+document.addEventListener('change', event => { if (event.target.matches?.(upiModeSelector)) upiChange(event.target); });
 
 // Sharing a counter request is explicit. Never claim delivery on clipboard copy.
 document.addEventListener('click', async event => {

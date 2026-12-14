@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { amenitiesWorld } from './amenities-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 const HOUR = 3_600_000;
 
@@ -249,8 +250,9 @@ test('fees: proposed by the officer, approved by a different person, charged on 
   const paid = await ok(x.deposit(pt, p.attendant.a, { items: 2, payment: { mode: 'cash', amount: '20' } }));
   assert.equal(paid.deposit.fee.amountMinor, 2000);
   assert.equal(paid.deposit.fee.mode, 'cash');
-  const upi = await ok(x.deposit(pt, p.attendant.a, { items: 1, payment: { mode: 'upi', reference: 'SYNUPI0001' } }));
-  assert.equal(upi.deposit.fee.reference, 'SYNUPI0001');
+  const upiRef = await upiPaid(x.h, p.attendant.a, '10');
+  const upi = await ok(x.deposit(pt, p.attendant.a, { items: 1, payment: { mode: 'upi', reference: upiRef } }));
+  assert.equal(upi.deposit.fee.reference, upiRef);
   const v = await x.view(pt);
   assert.equal(v.collections.cash.amountMinor, 2000);
   assert.equal(v.collections.upi.amountMinor, 1000);

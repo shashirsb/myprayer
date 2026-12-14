@@ -10,7 +10,7 @@ const { choices } = await load('how');
 const { topics } = await load('guides');
 
 test('every guide choice and every named stage has a role mapping backed by the catalogue', () => {
-  const permissions = new Set(allRoles().flatMap(role=>roleTemplate(role)));
+  const permissions = new Set(allRoles().flatMap(role=>[...roleTemplate(role),...roleTemplate(role,true)]));
   for (const group of Object.keys(topics)) for (const ministry of [false,true]) {
     for (const name of choices(group,ministry,[])) assert.ok(guideActions[name]?.length,name);
   }

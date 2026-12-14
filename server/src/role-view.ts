@@ -25,7 +25,7 @@ const moduleArt: Record<string, string> = {
   housekeeping: 'scene-housekeeping', prasada: 'scene-prasada', kitchen: 'scene-kitchen', stores: 'scene-stores', assets: 'scene-assets', estate: 'scene-estate',
   grievances: 'scene-grievances', rituals: 'scene-rituals', governance: 'scene-governance', staffing: 'scene-staffing', sanitation: 'scene-sanitation',
   festivals: 'scene-festivals', oversight: 'scene-oversight', tenders: 'scene-tenders', heritage: 'scene-heritage', amenities: 'scene-amenities',
-  institutions: 'scene-institutions', devotee: 'stay-2', devices: 'ticket-2', policies: 'ticketing-3', audit: 'ministry-audit', 'hospitality-accounts': 'stay-4',
+  institutions: 'scene-institutions', devotee: 'stay-2', devices: 'ticket-2', policies: 'ticketing-3', 'upi-setup': 'stay-4', audit: 'ministry-audit', 'hospitality-accounts': 'stay-4',
   // Ministry surfaces.
   districts: 'ministry-inspections', registry: 'ministry-registry', catalogue: 'ticketing-2', hospitality: 'stay-3', modules: 'ministry-performance',
 };
@@ -43,7 +43,7 @@ const duty: Record<string, string> = {
   oversight: 'Answer each red flag with what was done and a remediation plan.', tenders: 'Draft, sanction and publish tenders, evaluate bids and follow the works.',
   heritage: 'Value items, issue them for rituals with independent authorisation and keep them insured.', amenities: 'Staff the counters, take deposits against claim tokens and hand custody over.',
   institutions: 'Run the capabilities the Ministry has activated and publish approved cards.', devotee: 'Devotee bookings, entitlements, closures, waitlists and giving.',
-  devices: 'Register, assign, disable and enroll devices.', policies: 'Propose and approve temple policy values.', audit: 'Filter evidence, open an event or trace a receipt.',
+  devices: 'Register, assign, disable and enroll devices.', policies: 'Propose and approve temple policy values.', 'upi-setup': 'Connect the temple\'s own Razorpay account for UPI, approve it and test it.', audit: 'Filter evidence, open an event or trace a receipt.',
   'hospitality-accounts': 'Payments, refunds, deposits and settlements; exceptions and exports.',
   districts: 'Temples in your scope: inspection status and open exceptions.', registry: 'Review institutions and registry changes.',
   catalogue: 'Publish statewide definitions or review temple offerings.',

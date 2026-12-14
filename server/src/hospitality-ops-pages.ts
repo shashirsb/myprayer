@@ -10,6 +10,7 @@ import { housekeepingUrl, hospitalityAccountsUrl, kitchenStockUrl, kitchenUrl, n
 import type { HospitalityServices } from './hospitality-services.ts';
 import type { Coupon, HousekeepingTask, Room, RoomBooking } from './hospitality-store.ts';
 import { form, hidden, historyList, input, ist, key, money, reason, select } from './hospitality-view.ts';
+import { refundModuleLabel } from './refund-approvals.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { chip, section, table } from './layout.ts';
@@ -178,9 +179,33 @@ function accountsPage(v: AccountsView, templeName: string, retry: boolean) {
       : v.can.record ? form('/v1/hospitality/accounts/maps', 'map-propose', Object.entries(v.accounts).map(([k, c]) => input('accounts.' + k, k, `required maxlength="32" value="${e(c)}"`)).join('') +
         select('destination', 'Destination', [['local-sandbox', 'Local sandbox (development)'], ['departmental', 'Departmental (not configured)']]) + reason(), 'Propose map', true) : ''));
   const refundsDue = v.entries.filter(x => x.kind === 'refund_due');
+  // Two approvals before an online refund is sent: a finance check (not the requester), then the Executive Officer's final decision.
+  const gateRows = v.gateApprovals.map(a => {
+    const step = a.status === 'checking' ? 1 : a.status === 'awaiting_eo' ? 2 : 3;
+    const action = step === 3 ? 'Approved. The person who pays can now pay it once.'
+      : step === 1 ? (!v.can.checkRefund ? 'Waiting for the finance check.' : a.requestedBy === v.personId ? 'You asked for this refund; another person checks it.'
+        : form('/v1/refund-approvals/check', 'refund-approval-check', hidden('approval', a.id), 'Checked: amount and payment match', true))
+      : (!v.can.decideRefund ? 'Waiting for the Executive Officer.' : a.requestedBy === v.personId || a.check?.by === v.personId ? 'A different person gives the final approval.'
+        : form('/v1/refund-approvals/decide', 'refund-approval-approve', hidden('approval', a.id) + hidden('decision', 'approve'), 'Approve refund', true) +
+          form('/v1/refund-approvals/decide', 'refund-approval-reject', hidden('approval', a.id) + hidden('decision', 'reject') + reason('Reason for rejection'), 'Reject', true));
+    return [e(a.number), rupees(a.amountMinor), e(refundModuleLabel[a.module]),
+      `<span data-refund-step="${e(a.number)}:${step}">${step === 1 ? 'Step 1 of 2: finance check' : step === 2 ? 'Step 2 of 2: Executive Officer' : 'Approved, waiting to be paid'}</span>`, action];
+  });
+  const approvals = v.refundApprovals.length || v.gateApprovals.length || v.can.checkRefund || v.can.decideRefund ? section('Refunds waiting for approval (2 levels)', table({ caption: 'Refunds waiting for approval',
+    head: ['Order', 'Amount', 'Why', 'Step', 'Action'], numeric: [1], attrs: 'data-refund-approvals',
+    rows: v.refundApprovals.map(o => { const a = o.approval!; const step = a.check ? 2 : 1;
+      const action = step === 1
+        ? (!v.can.checkRefund ? 'Waiting for the finance check.' : a.requestedBy === v.personId ? 'You caused this refund; another person checks it.'
+          : form('/v1/hospitality/payments/refund-check', 'hospitality-refund-check', hidden('order', o.id), 'Checked: amount and payment match', true))
+        : (!v.can.decideRefund ? 'Waiting for the Executive Officer.' : a.requestedBy === v.personId || a.check!.by === v.personId ? 'A different person gives the final approval.'
+          : form('/v1/hospitality/payments/refund-decide', 'hospitality-refund-approve', hidden('order', o.id) + hidden('decision', 'approve'), 'Approve and send refund', true) +
+            form('/v1/hospitality/payments/refund-decide', 'hospitality-refund-reject', hidden('order', o.id) + hidden('decision', 'reject') + reason('Reason for rejection'), 'Reject', true));
+      return [e(o.number), rupees(a.amountMinor), a.kind === 'late_capture' ? 'Payment arrived after the order expired' : 'Cancelled online booking or coupon',
+        `<span data-refund-step="${e(o.number)}:${step}">${step === 1 ? 'Step 1 of 2: finance check' : 'Step 2 of 2: Executive Officer'}</span>`, action]; }).concat(gateRows),
+    empty: 'No refunds are waiting.' }) + '<p class="note">No money is sent before the Executive Officer approves.</p>') : '';
   return drawer({ id: 'page-title', title: 'Hospitality accounts', subtitle: `${templeName} · ${v.from} → ${v.to} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
     body: `<p class="note">Every payment, refund, deposit and settlement of accommodation and prasada posts one balanced entry, idempotent by its source. Nothing is posted to a live ledger from here.</p>` +
-      filter + section('Trial balance (period)', tb(v.period)) + section('Exceptions', exceptions) + record + map +
+      filter + approvals + section('Trial balance (period)', tb(v.period)) + section('Exceptions', exceptions) + record + map +
       (refundsDue.length && v.can.record ? section('Pay a counter refund', form('/v1/hospitality/accounts/refunds/pay', 'refund-pay', select('kind', 'For', [['booking', 'Booking'], ['coupon', 'Coupon']]) +
         input('target', 'Printed booking or coupon number (or ID)', 'required maxlength="64"') + select('via', 'Paid by', [['cash', 'Cash at the counter'], ['bank', 'Bank transfer']]), 'Record refund paid', true)) : '') +
       section('Journal', entries) +

@@ -31,11 +31,12 @@ const roleTitle = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, 
 export const allowedModules = (a: MinistryAssignment) => modules.filter(m => a.permissions.some(p => m.permission.test(p)));
 export const scopeOf = (a: MinistryAssignment) => a.jurisdiction ?? a.institution;
 
-export function ministryNav(a: MinistryAssignment, caps: { firstHires?: boolean; institutions?: boolean; oversight?: boolean; heritage?: boolean; tenders?: boolean; amenities?: boolean; festivals?: boolean; governance?: boolean; districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean; stores?: boolean; assets?: boolean; estate?: boolean; grievances?: boolean; rituals?: boolean; sanitation?: boolean; devotee?: boolean }): NavGroup[] {
+export function ministryNav(a: MinistryAssignment, caps: { upiReadiness?: boolean; firstHires?: boolean; institutions?: boolean; oversight?: boolean; heritage?: boolean; tenders?: boolean; amenities?: boolean; festivals?: boolean; governance?: boolean; districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean; stores?: boolean; assets?: boolean; estate?: boolean; grievances?: boolean; rituals?: boolean; sanitation?: boolean; devotee?: boolean }): NavGroup[] {
   const allowed = allowedModules(a);
   const nav: NavGroup[] = [{ id: 'overview', label: 'Overview', icon: 'overview', href: '/ministry', exact: true }];
   if (caps.districts) nav.push({ id: 'districts', label: 'Districts', icon: 'districts', href: '/ministry/districts' });
   if (caps.firstHires) nav.push({ id: 'first-hires', label: 'Staff approvals', icon: 'people', href: '/ministry/first-hires' });
+  if (caps.upiReadiness) nav.push({ id: 'upi-readiness', label: 'UPI readiness', icon: 'finance', href: '/ministry/upi-readiness' });
   if (caps.registry) nav.push({ id: 'registry', label: 'Temple registry', icon: 'registry', match: ['/ministry/registry'], links: [
     { label: 'Temples and changes', href: '/ministry/registry', match: ['/ministry/registry/temples', '/ministry/registry/changes'] },
     ...(caps.onboard ? [{ label: 'Onboard a temple', href: '/ministry/registry/onboard' }] : []),

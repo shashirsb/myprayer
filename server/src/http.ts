@@ -33,6 +33,12 @@ import type { makeRegistry } from './registry.ts';
 import { reviewOf, type makeOfferings } from './offerings.ts';
 import type { makeSlots } from './slots.ts';
 import type { makeBookings } from './bookings.ts';
+import type { UpiPayments } from './upi-payments.ts';
+import { UpiRefusal } from './upi-payments.ts';
+import type { UpiSetup } from './upi-setup.ts';
+import type { UpiCollect } from './upi-collect.ts';
+import { UpiCollectRefusal, collectPaths } from './upi-collect.ts';
+import { upiReadinessPage, upiSetupPage, upiSetupUrl } from './upi-setup-pages.ts';
 import type { makePrinting } from './printing.ts';
 import type { makeAdmission } from './admission.ts';
 import type { makeRefunds } from './refunds.ts';
@@ -138,7 +144,11 @@ function readCookie(req: IncomingMessage, name: string) {
   return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : '';
 }
 
+// A UPI payment claimed for this request (src/upi-collect.ts guard) is released again when the request does not succeed.
+const upiClaims = new WeakMap<ServerResponse, () => Promise<void>>();
 function respond(res: ServerResponse, status: number, body: object, cookies: string[] = []) {
+  const release = upiClaims.get(res);
+  if (release) { upiClaims.delete(res); if (status >= 300) release().catch(() => undefined); }
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
@@ -149,7 +159,16 @@ function respond(res: ServerResponse, status: number, body: object, cookies: str
   res.end(JSON.stringify(body));
 }
 
+// The body is read once per request: the UPI guard reads it before the endpoint does (same object, so the guard's verified amount reaches it).
+const parsedBodies = new WeakMap<IncomingMessage, Record<string, unknown>>();
 async function json(req: IncomingMessage, limit = 16384) {
+  const seen = parsedBodies.get(req);
+  if (seen) return seen;
+  const body = await readJson(req, limit);
+  parsedBodies.set(req, body);
+  return body;
+}
+async function readJson(req: IncomingMessage, limit: number) {
   if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
     throw new AccessError(415, 'json_required');
   }
@@ -235,7 +254,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     // Local demo only: show how to start with seeded sample data, and allow tests to run the alert sweep on demand.
     demoSeedHint?: boolean; devAlertSweep?: boolean },
   // Accommodation and food/prasada (docs/modules/accommodation-prasada.md). Off when not wired.
-  hospitality?: HospitalityServices) {
+  hospitality?: HospitalityServices,
+  // Shared UPI layer (src/upi-payments.ts): per-temple merchant QR, gateway webhook. Off when not wired; refused in production.
+  upi?: UpiPayments,
+  // Per-temple UPI set-up (src/upi-setup.ts): keys of the temple's own Razorpay account, second-person approval, connection test.
+  upiSetup?: UpiSetup,
+  // UPI for every other counter and online payment (src/upi-collect.ts): QR for an amount, verified payment reference.
+  upiCollect?: UpiCollect) {
   const entryNote = 'Identity & Access';
   const pageCsp = "default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; media-src mediastream: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
   const html = (res: ServerResponse, content: string, status = 200) => {
@@ -268,6 +293,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       staff: has('photo.enroll', 'staff.roster.read', 'roster.propose', 'roster.confirm', 'staff.session.end', 'staff.offboard') ||
         (active.role === 'executive-officer' ? has('staff.assignment.approve') : has('staff.invite')),
       policies: !!policies && has('policy.propose', 'policy.approve', 'refund.approve', 'refund.request', 'admission.exception.approve', 'temple.operations.read', 'finance.reconcile'),
+      // UPI set-up (src/upi-setup.ts): the temple's own Razorpay account; the service scopes what each one can do.
+      upi: !!upiSetup && has('policy.propose', 'policy.approve', 'temple.operations.read', 'finance.reconcile'),
       // Fund collection: each flag mirrors the service check behind its page (src/funds.ts, src/hundi.ts).
       donations: !!funds && has('donation.receipt.issue', 'finance.reconcile', 'adjustment.approve', 'temple.operations.read'),
       reconcile: !!funds && has('finance.reconcile', 'adjustment.approve'),
@@ -341,6 +368,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   function ministryMenu(active: Seat) {
     const caps = {
       firstHires: active.role === 'deputy-commissioner' && active.permissions.includes('staff.assignment.approve') && !!active.jurisdiction,
+      upiReadiness: !!upiSetup && active.permissions.some(p => p === 'oversight.state.read' || p === 'oversight.jurisdiction.read'),
       districts: !!oversight, registry: !!registry && active.permissions.some(p => /^(registry\.|oversight\.jurisdiction\.read$)/.test(p)), onboard: active.permissions.includes('registry.propose'),
       catalogue: !!offerings && active.permissions.some(p => p.startsWith('catalogue.')), publish: active.permissions.includes('catalogue.definition.publish'),
       review: active.permissions.includes('catalogue.offering.review'),
@@ -686,6 +714,26 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           + 'Your number will be removed from our records for these messages.</p><button type="button" data-unsubscribe>Stop messages</button><p role="status" data-unsubscribe-status></p></main>'
           + '<script src="/public/unsubscribe.js"></script></body></html>');
       }
+      // The UPI QR picture for a devotee's online booking still waiting for payment (served from MyPrayer: the page loads images only from here).
+      const upiQr = req.method === 'GET' && hospitality && upi?.enabled ? /^\/public\/temples\/([^/]+)\/tickets\/upi-qr\/([0-9a-f-]{36})$/.exec(path ?? '') : null;
+      if (upiQr) {
+        const orderId = await hospitality!.publicTickets.upiOrder(decodeURIComponent(upiQr[1] ?? ''), upiQr[2] ?? '');
+        const image = orderId ? await upi!.qrImage(orderId) : null;
+        if (!image) return respond(res, 404, { error: 'not_found' });
+        res.writeHead(200, { 'content-type': image.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
+        return res.end(image.body);
+      }
+      // UPI QR pictures for the devotee's own online room/meal booking or giving request (the record id is the bearer, as on the page).
+      const otherQr = req.method === 'GET' && hospitality && upi?.enabled ? /^\/public\/temples\/([^/]+)\/(stays|giving)\/upi-qr\/([0-9a-f-]{36})$/.exec(path ?? '') : null;
+      if (otherQr) {
+        const code = decodeURIComponent(otherQr[1] ?? ''), id = otherQr[3] ?? '';
+        let image: { type: string; body: Buffer } | null = null;
+        if (otherQr[2] === 'stays') image = await hospitality!.publicStays.upiImage(code, id).catch(() => null);
+        else image = await hospitality!.onlineGiving.upiImage(code, id).catch(() => null);
+        if (!image) return respond(res, 404, { error: 'not_found' });
+        res.writeHead(200, { 'content-type': image.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
+        return res.end(image.body);
+      }
       // Pre-GCP batch 6: public devotee pages (tickets, giving, stays and meals, amenity pre-booking, call-out display) and their JSON reads.
       if (req.method === 'GET' && hospitality && (path?.startsWith('/temples/') || path?.startsWith('/v1/public/temples/'))) {
         const r = await devoteePublicGet(hospitality, path!, new URLSearchParams(req.url?.split('?')[1]));
@@ -981,6 +1029,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             add(rows.filter(r=>r.canVerify).length,'Shared requests to verify','due','Verify requests');
             add(rows.filter(r=>!r.canVerify).length,'Awaiting verification','info','Track requests');
           });
+          if (upiSetup) read('/temple/upi-setup', async add => {
+            const v = await upiSetup.view(session);
+            if (v.pending && v.can.approve && v.pending.proposedBy !== v.me) add(1, 'UPI set-up awaiting your approval', 'due', 'Review UPI set-up', '/temple/upi-setup');
+            if (!v.active && !v.pending && v.can.propose && !v.production) add(1, 'UPI payments are not set up for this temple', 'info', 'Set up UPI', '/temple/upi-setup');
+            if (v.active && !v.active.test?.ok && (v.can.propose || v.can.approve)) add(1, 'UPI account approved but not tested', 'info', 'Test connection', '/temple/upi-setup');
+          });
           if (!has('photo.enroll')) read('/temple/staff', async (add, notify) => {
             const v = await access.rosterView(session);
             const others = v.requests.filter(r => r.proposedBy !== v.self.person);
@@ -1167,6 +1221,24 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const pairs = view.canIssue && view.today === view.day ? await access.tillCashiers(session) : null;
           return page(tillsPage(name, view, active.permissions.includes('ticket.issue') ? active.station : undefined, contact, pairs, query.get('request')));
         }
+        // The UPI QR picture for an open counter order of this temple (served from MyPrayer: pages load images only from here).
+        // The QR picture of a UPI collection taken by staff of this temple (any module's counter form).
+        if (a === 'upi-collect' && b && c === 'qr' && !d && upiCollect) {
+          const actor = await access.activeActor(session);
+          const institution = actor.assignment?.institution;
+          const image = institution ? await upiCollect.qrImage({ personId: actor.personId, institution }, decodeURIComponent(b)).catch(() => null) : null;
+          if (!image) return notFound();
+          res.writeHead(200, { 'content-type': image.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
+          return res.end(image.body);
+        }
+        if (a === 'counter' && b === 'upi-qr' && c && !d) {
+          const orderId = decodeURIComponent(c);
+          if (!bookings || !upi?.enabled || !await bookings.holdForOrder(session, orderId)) return notFound();
+          const image = await upi.qrImage(orderId);
+          if (!image) return notFound();
+          res.writeHead(200, { 'content-type': image.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
+          return res.end(image.body);
+        }
         if (a === 'counter' && b === 'holds' && c && !d) {
           if (!bookings) return notFound();
           const { hold, order, receipt, events, expired, cash } = await bookings.holdView(session, decodeURIComponent(c));
@@ -1178,9 +1250,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           ],t.templeScope) : [];
           const contacts = support.map(stage => stage[0].contacts.map(p=>[p.name,p.login].filter(Boolean).join(' · ')).join(', '));
           const refundInfo = order && refunds ? await refunds.forOrder(session, order) : null;
+          const upiInfo = order?.tender === 'upi' && upi?.enabled ? { available: await upi.available(order.institution), link: await upi.link(order.id), simulator: upi.simulator } : null;
           return page(holdDrawer(hold, order, receipt, events, active.permissions, bookings.simulatorEnabled,
             receipt && printed ? printingSection(receipt, printed, 'print-' + printKey().replaceAll('-', '').slice(0, 24),active.station,contacts) : '',
-            order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : '', expired, caps.tills, contact, cash), undefined, ['/staff/step-up.js', '/staff/receipt-image.js']);
+            order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : '', expired, caps.tills, contact, cash, upiInfo), undefined, ['/staff/step-up.js', '/staff/receipt-image.js']);
         }
         if (a === 'reprints' && !b) {
           if (!printing || !t.groups.has('ticket')) return notFound();
@@ -1383,6 +1456,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
+        if (upiSetup && a === 'upi-setup' && !b) return page((await upiSetupPage(upiSetup, session)).main);
         // Pre-GCP batch 7 temple pages (src/extra-http.ts).
         if (hospitality) {
           const file = await extraTempleFile(hospitality, session, path, query);
@@ -1521,6 +1595,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
                 notify('Registry change · ' + c.templeId, changeUrl(c.id));
             }
           }, active.permissions.includes('registry.approve'));
+          if (upiSetup && caps.upiReadiness) read('/ministry/upi-readiness', async add => add((await upiSetup.readiness(session)).rows.filter(r => r.state !== 'ready').length,
+            'Temples without a tested UPI set-up', undefined, 'Check UPI readiness', '/ministry/upi-readiness'));
           if (caps.firstHires) read(firstHiresUrl, async (add, notify) => {
             const v = await access.firstHireView(session);
             const pending = v.requests.filter(r => r.state === 'ministry' && ![r.subject,r.proposedBy,r.confirmedBy,r.eoApprovedBy].includes(v.me));
@@ -1657,6 +1733,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return html(res, ministryShell(active, nav, current, 'Overview', bar + ministryOverview(active, caps.districts, nav, search, focus), view));
         }
         // Pre-GCP batch 7 Ministry pages (src/extra-http.ts; each service authorizes).
+        if (upiSetup && a === 'upi-readiness' && !b) return page((await upiReadinessPage(upiSetup, session)).main);
         if (hospitality) { const routed = await extraMinistryPage(hospitality, session, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query); if (routed !== undefined) return routed ? page(routed.main, routed.drawer) : notFound(); }
         if (a === 'districts' && !c) {
           if (!oversight) return notFound();
@@ -2143,6 +2220,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         return respond(res, 200, { ...profile, assignments: profile.assignments.map(a => names.has(a.institution) ? { ...a, displayName: names.get(a.institution) } : a) });
       }
       if (req.method !== 'POST') return respond(res, 404, { error: 'not_found' });
+      // UPI gateway webhook for one temple's own merchant (server to server). Verified with that temple's webhook secret (src/upi-payments.ts).
+      const upiHook = /^\/v1\/upi\/razorpay\/webhook\/(TR-[A-Z0-9-]+-\d{6})$/.exec(path ?? "");
+      if (upiHook && upi?.enabled) {
+        if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
+        const chunks: Buffer[] = [];
+        let length = 0;
+        for await (const chunk of req) { length += chunk.length; if (length > 65536) throw new AccessError(413, 'request_too_large'); chunks.push(chunk); }
+        const result = await upi.webhook(upiHook[1], Buffer.concat(chunks).toString('utf8'), req.headers as Record<string, string | string[] | undefined>);
+        return respond(res, result.status, result.body);
+      }
       // Payment provider callback (server to server, no staff session or browser origin). Authenticated by an HMAC over the raw body.
       if (path === '/v1/payments/simulator/callback' && bookings?.simulatorEnabled) {
         if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new AccessError(415, 'json_required');
@@ -2221,6 +2308,30 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (r) return respond(res, r.status, r.body);
       }
       if (path !== '/v1/sign-out') access.assertAvailable();
+      // UPI at the counters (src/upi-collect.ts): with the temple's UPI set-up active, a UPI payment must be one the gateway confirmed.
+      if (upiCollect && req.method === 'POST' && path && Object.hasOwn(collectPaths, path)) {
+        const actor = await access.activeActor(session).catch(() => null);
+        const institution = actor?.assignment?.institution;
+        if (actor && institution) {
+          try {
+            const claimed = await upiCollect.guard({ personId: actor.personId, institution, jurisdiction: actor.assignment?.jurisdiction, synthetic: actor.synthetic }, path, await json(req));
+            if (claimed) upiClaims.set(res, claimed.release);
+          } catch (error) { if (error instanceof UpiCollectRefusal) throw new AccessError(error.status, error.message); throw error; }
+        }
+      }
+      if (upiCollect && path?.startsWith('/v1/upi/collect')) {
+        const actor = await access.activeActor(session);
+        const institution = actor.assignment?.institution;
+        if (!institution) throw new AccessError(403, 'permission_denied');
+        const who = { personId: actor.personId, institution, jurisdiction: actor.assignment?.jurisdiction, synthetic: actor.synthetic };
+        try {
+          if (path === '/v1/upi/collect/ready') return respond(res, 200, await upiCollect.ready(who));
+          if (req.method === 'POST' && path === '/v1/upi/collect') return respond(res, 201, { collection: await upiCollect.start(who, await json(req)) });
+          if (req.method === 'POST' && path === '/v1/upi/collect/check') return respond(res, 200, { collection: await upiCollect.check(who, await json(req)) });
+          if (req.method === 'POST' && path === '/v1/upi/collect/simulate') return respond(res, 200, { collection: await upiCollect.simulate(who, await json(req)) });
+        } catch (error) { if (error instanceof UpiCollectRefusal) throw new AccessError(error.status, error.message); throw error; }
+        return respond(res, 404, { error: 'not_found' });
+      }
       // Local development only: script the SMS and payout simulators and deliver a provider receipt. Absent from production.
       if (hospitality?.sanitationSimulators && path === '/v1/dev/sanitation-simulator') {
         const body = await json(req);
@@ -2830,6 +2941,37 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const hold = await bookings.holdForOrder(session, orderId);
           // A print job that reached the printer but failed is still a recorded job (2xx); the body carries its status.
           return respond(res, 'batch' in result && result.replayed ? 200 : 201, { ...result, ...(hold ? { drawerUrl: holdUrl(hold) } : {}) });
+        }
+        case '/v1/upi/setup/propose':
+        case '/v1/upi/setup/decide':
+        case '/v1/upi/setup/test': {
+          if (!upiSetup) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const result = path === '/v1/upi/setup/propose' ? await upiSetup.propose(session, body) : path === '/v1/upi/setup/decide' ? await upiSetup.decide(session, body) : await upiSetup.test(session, body);
+          return respond(res, path === '/v1/upi/setup/propose' ? 201 : 200, { ...result, drawerUrl: upiSetupUrl });
+        }
+        case '/v1/upi/check':
+        case '/v1/upi/simulate':
+        case '/v1/upi/qr': {
+          // Start (or show again) the UPI QR for an open order of the caller's temple: a ticketing order (ticket lookup at that temple) or an
+          // accommodation/prasada payment order (the hospitality payment read rule).
+          if (!upi?.enabled) throw new AccessError(404, 'not_found');
+          const body = await json(req);
+          const kind = body.kind === 'ticketing' || body.kind === 'hospitality' ? body.kind : null;
+          const orderId = typeof body.order === 'string' ? body.order : '';
+          if (!kind || !orderId) throw new AccessError(400, 'invalid_request');
+          let holdId: string | null = null;
+          if (kind === 'ticketing') { holdId = bookings ? await bookings.holdForOrder(session, orderId) : null; if (!holdId) throw new AccessError(403, 'permission_denied'); }
+          else if (!hospitality?.payments) throw new AccessError(404, 'not_found');
+          else await hospitality.payments.order(session, orderId);
+          const drawer = holdId ? { drawerUrl: holdUrl(holdId) } : {};
+          if (path === '/v1/upi/check') return respond(res, 200, { ...(await upi.checkOne(orderId)), ...drawer });
+          if (path === '/v1/upi/simulate') { if (!upi.simulator) throw new AccessError(404, 'not_found'); return respond(res, 200, { ...(await upi.simulate(orderId)), ...drawer }); }
+          const actor = await access.activeActor(session);
+          try {
+            const link = await upi.startQr({ kind, orderId, by: actor.personId, ...(actor.synthetic ? { synthetic: true } : {}) });
+            return respond(res, 200, { qr: { id: link.qrId, imageUrl: link.imageUrl, amountMinor: link.amountMinor, closeBy: link.closeBy, status: link.status }, ...drawer });
+          } catch (error) { if (error instanceof UpiRefusal) throw new AccessError(error.status, error.message); throw error; }
         }
         case '/v1/ticketing/orders':
         case '/v1/dev/payment-simulator': {

@@ -8,6 +8,7 @@ import test from 'node:test';
 import { demoApprover, demoAssetCustodian, demoLogin } from '../dev/demo.ts';
 import { reconcile } from '../src/estate.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 async function estateWorld() {
   const w = await hospitalityWorld({ activate: { accommodation: [], prasada: [], estate: ['a', 'b'] } });
@@ -97,10 +98,10 @@ test('lease journey: property, lease proposal, independent activation, one deman
   assert.equal((await x.receipt(d1.demand.id, '2100', { requestKey: 'rrc-fixed-key-0001' })).json().error, 'request_key_reused');
   const over = await x.receipt(d1.demand.id, '3000');
   assert.equal(over.status, 409); assert.equal(over.json().error, 'over_allocation');
-  assert.equal((await x.receipt(d1.demand.id, '100', { mode: 'upi' })).json().error, 'payment_reference_required');
+  assert.equal((await x.receipt(d1.demand.id, '100', { mode: 'upi' })).json().error, 'upi_payment_required');
   assert.equal((await x.receipt(d1.demand.id, '100', { receivedOn: '2027-01-11' })).json().error, 'invalid_received_date');
   assert.equal((await x.receipt(d1.demand.id, '100', {}, x.clerk.a)).status, 403, 'the clerk does not record receipts');
-  const settle = await w.ok(x.receipt(d1.demand.id, '2500', { mode: 'upi', reference: 'SYN-UPI-77881' }));
+  const settle = await w.ok(x.receipt(d1.demand.id, '2500', { mode: 'upi', reference: await upiPaid(x.h, x.accountant.a, '2500') }));
   assert.equal(settle.demand.status, 'paid'); assert.equal(settle.demand.receivedMinor, 450000);
   assert.equal((await x.receipt(d1.demand.id, '1')).json().error, 'demand_already_paid');
   await w.ok(x.receipt(d2.id, '1000'));
@@ -126,7 +127,7 @@ test('lease journey: property, lease proposal, independent activation, one deman
   assert.equal(on('estate.lease.approve', lease.id)[0].detail?.proposedBy, demoAssetCustodian);
   assert.equal(on('estate.lease.decide', own.id, 'denied')[0].reason, 'self_review_refused');
   assert.equal(on('estate.demand.raise', lease.id, 'denied').map(e => e.reason).sort().join(','), 'demand_already_raised,lease_not_active,period_not_started,period_outside_term,permission_denied', 'the accountant\'s refused demand included');
-  assert.equal(on('estate.receipt.record', d1.demand.id, 'denied').map(e => e.reason).sort().join(','), 'demand_already_paid,invalid_received_date,over_allocation,payment_reference_required,permission_denied,request_key_reused', 'the clerk\'s refused receipt included');
+  assert.equal(on('estate.receipt.record', d1.demand.id, 'denied').map(e => e.reason).sort().join(','), 'demand_already_paid,invalid_received_date,over_allocation,permission_denied,request_key_reused', '(a UPI receipt without a confirmed payment is refused before the module, as upi.collect.claim); the clerk\'s refused receipt included');
   assert.equal(on('estate.receipt.record', part.receipt.id).length, 2, 'the receipt and its replay');
   const drawer = await w.ok(h.request('/v1/estate/lease?id=' + lease.id, x.clerk.a), 200);
   const actions = new Set(drawer.events.map((e: { action: string }) => e.action));

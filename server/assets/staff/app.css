@@ -2014,6 +2014,7 @@ body.app .drawer-body>:is(.approval-help,.work-help)>summary::-webkit-details-ma
 body.app .drawer-body>:is(.approval-help,.work-help)[open]>summary{margin-bottom:8px;background:var(--ink);color:#fff;border-color:var(--ink)}
 body.app .drawer-body>:is(h3,h4){margin-top:24px}
 @media(max-width:699px){body.app .page-head.has-art{padding-top:132px}}
+.upi-collect{display:grid;gap:8px;padding:12px;border:1px solid var(--line,#ddd);border-radius:8px;margin:8px 0}.upi-collect-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.upi-collect-row input{max-width:10em}.upi-collect .qr-image img{display:block;max-width:100%;height:auto}.upi-paid{color:#086352;font-weight:600;margin:0}
 
 .station-tickets{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,2fr);gap:20px;align-items:start}
 .station-tickets nav{display:grid;gap:8px;max-height:60vh;overflow:auto}

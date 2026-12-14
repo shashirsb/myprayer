@@ -12,7 +12,7 @@ export async function preview(live = false) {
     env['MYPRAYER_DEMO_' + module + '_SEED'] = 'local';
   }
   env.MYPRAYER_DEMO_INSTITUTIONS = 'local';
-  const demo = live ? await startDemo(env, 8090) : await createDemo(env, 'http://localhost:8090');
+  const demo = live ? await startDemo(env, Number(process.env.PORT ?? 8090)) : await createDemo(env, 'http://localhost:' + (process.env.PORT ?? 8090));
   const { server, origin, password } = demo;
   const request = (url, cookie = '', data) => new Promise((resolve, reject) => {
     const req = Object.assign(Readable.from(data ? [Buffer.from(JSON.stringify(data))] : []), {
@@ -57,6 +57,10 @@ export async function preview(live = false) {
   const current = await proposal('500.00', 0, 'Test the Lotus administrator’s ₹500 inclusive approval limit for Archana.');
   await request('/v1/ticketing/tariffs/approve', reviewer, { tariff: current.id, reason: 'Approve the ₹500 Lotus Archana tariff at the appointed limit.' });
   await request('/v1/ticketing/slots', officer, { item: item.id, date: localDay(new Date(now + 86400000)), start: '09:00', end: '10:00', capacity: '50' });
+  // A slot still open today, so the counter has something to sell whenever the preview starts (until 23:30 IST).
+  const ist = new Date(now + 330 * 60000), minutes = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  const start = Math.ceil((minutes + 1) / 5) * 5, hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  if (start <= 23 * 60 + 30) await request('/v1/ticketing/slots', officer, { item: item.id, date: localDay(new Date(now)), start: hhmm(start), end: '23:59', capacity: '50' }).catch(() => undefined);
   await proposal('501.00', 1, 'Lotus Archana pilot. Verify the ₹500 per-ticket approval limit.');
   return { demo, request, signIn, officer, reviewer, drawerUrl };
 }

@@ -77,7 +77,9 @@ const explicit = new Set(['self_approval_refused']);
 
 export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof makeAccess>, 'activeActor'>, provider: RefundProvider, options: { policies?: Pick<ReturnType<typeof makePolicies>, 'resolve' | 'recorded'>; registry?: { temple(id: string): Promise<{ ticketing: { state: string } } | null> }; clock?: () => Date } = {}) {
   const clock = options.clock ?? (() => new Date());
-  const workflowReview=counterReview('refunds',store,access,clock);
+  // Two levels for every refund at an EO-final temple (Shashi, 2026-12-14): a finance check by someone other than the requester,
+  // then the Executive Officer's final decision. No refund is sent before the final approval.
+  const workflowReview=counterReview('refunds',store,access,clock,{mandatory:true});
   async function operation(session: string, action: string): Promise<Operation> {
     return { actor: await access.activeActor(session), at: clock(), action, correlation: randomUUID() };
   }

@@ -37,6 +37,11 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Review', kind: 'Review', anyOf: ['registry.approve'] },
     { label: 'Decision', kind: 'Review', anyOf: ['registry.approve'] },
   ],
+  'UPI payment set-up': [
+    { label: 'Propose', kind: 'Create', anyOf: ['policy.propose'] },
+    { label: 'Test connection', kind: 'Review', anyOf: ['policy.propose', 'policy.approve'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['policy.approve'] },
+  ],
   'Temple policy': [
     { label: 'Propose', kind: 'Create', anyOf: ['policy.propose'] },
     { label: 'Decision', kind: 'Review', anyOf: ['policy.approve'] },
@@ -70,6 +75,7 @@ export const guideActions: Record<string, GuideAction[]> = {
   ],
   'Refund': [
     { label: 'Request', kind: 'Create', anyOf: ['refund.request'] },
+    { label: 'Finance check', kind: 'Review', anyOf: ['verify.refunds'] },
     { label: 'Decision', kind: 'Review', anyOf: ['refund.approve'] },
     { label: 'Payment if approved', kind: 'Modify', anyOf: ['finance.reconcile'] },
   ],

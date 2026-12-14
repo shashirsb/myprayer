@@ -21,6 +21,7 @@ import type { FundAccess, Operation } from './fund-core.ts';
 import { Refusal, keyPattern, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { HospitalityStore, RoomBooking } from './hospitality-store.ts';
 import { istDay } from './settlement.ts';
+import { upiAmountCheck } from './upi-collect.ts';
 
 const refPattern = /^[A-Za-z0-9/-]{4,40}$/;
 const pointPattern = /^[A-Za-z0-9][A-Za-z0-9 .,'()/-]{1,59}$/;
@@ -65,6 +66,7 @@ export function makeStayOperations(store: HospitalityStore, access: FundAccess, 
         if (current.status !== 'confirmed' && current.status !== 'checked_in') throw new Refusal('booking_not_open', 409, { number: current.number, status: current.status });
         const amountMinor = s.settings.roomDepositRupees * 100 * current.rooms;
         if (!amountMinor) throw new Refusal('deposit_not_required', 409, { rule: 'DS-10' });
+        if (upiAmountCheck(body, amountMinor)) throw new Refusal('upi_amount_mismatch', 409, { number: current.number, amountMinor });
         const d: RoomDeposit = { id: randomUUID(), institution: current.institution, ...(current.jurisdiction ? { jurisdiction: current.jurisdiction } : {}), bookingId: current.id, bookingNumber: current.number,
           requestKey: requestKey!, amountMinor, mode: mode!, ...(reference ? { reference } : {}), collectedBy: op.actor.personId, collectedAt: tx.now().toISOString(),
           linenIssued: s.settings.linenSetsPerRoom * current.rooms, status: 'held', version: 1, policy: { version: s.policy.version, source: s.policy.source }, ...synthetic(op) };

@@ -8,7 +8,7 @@ import type { FamilyRule } from './rule-family.ts';
 
 export const paLanguageLabels: [string, string][] = [['kn', 'Kannada'], ['en', 'English']];
 export const saleCounterKindLabels: [string, string][] = [['ticket', 'Darshan and seva tickets'], ['prasada', 'Prasada'], ['donation', 'Donations']];
-export const paymentModeLabels: [string, string][] = [['cash', 'Cash'], ['upi-sim', 'UPI (simulated; no live payment rail)']];
+export const paymentModeLabels: [string, string][] = [['cash', 'Cash'], ['upi', "UPI (temple's own UPI QR)"], ['upi-sim', 'UPI (simulated; no live payment rail)']];
 export const agencyLabels: [string, string][] = [['ambulance', 'Ambulance and hospital'], ['police', 'Police'], ['fire', 'Fire and emergency services'],
   ['child-welfare', 'Child welfare and missing persons desk'], ['district-control', 'District control room']];
 export const referralCategoryLabels: [string, string][] = [['medical', 'Medical'], ['lost-person', 'Lost or found person'], ['crowd-pressure', 'Crowd pressure or crush risk'],
@@ -29,7 +29,7 @@ export type FestivalExtensionSettings = {
 export const festivalExtensionDefaults: FestivalExtensionSettings = {
   devoteeBroadcasts: true, maxBroadcastsPerDay: 6, broadcastIndependent: true,
   paLanguages: ['kn', 'en'], paRoutineApproval: true, paMaxRepeats: 3, paMaxAttempts: 3, paRetrySeconds: 60,
-  saleCounterKinds: saleCounterKindLabels.map(([k]) => k), paymentModes: ['cash', 'upi-sim'], maxPriceMinor: 100_000, maxQuantity: 50, voidIndependent: true, voidWindowMinutes: 30, varianceToleranceMinor: 0,
+  saleCounterKinds: saleCounterKindLabels.map(([k]) => k), paymentModes: ['cash', 'upi', 'upi-sim'], maxPriceMinor: 100_000, maxQuantity: 50, voidIndependent: true, voidWindowMinutes: 30, varianceToleranceMinor: 0,
   feedMaxLagMinutes: 30, feedFutureSkewMinutes: 2, feedMaxBatch: 200, feedStaleMinutes: 10,
   calendarReviewBlocksLive: true, keepNeedsConfirmation: true, maxRealignDays: 7,
   growthPercent: 10, defaultLoadPercent: 60, peoplePerMarshal: 150, historyFestivals: 3, forecastRequiredForLive: false,

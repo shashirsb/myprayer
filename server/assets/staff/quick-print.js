@@ -314,12 +314,22 @@ export function mountSales(desk) {
       stage.append(make('p','Review the reserved amount and payment method.'), payment);
     } else {
       const simulate = split.querySelector('[data-form=simulate-captured]');
-      stage.append(make('strong',page.querySelector('.work-guide strong')?.textContent || 'Check payment status'));
-      if (simulate) {
-        stage.append(make('small','Test payment only · no real funds'),simulate);
-        saleDetails.append(split.querySelector('[data-form=simulate-failed]'));
-      } else stage.append(make('p','Check payment status before taking money again.'));
-      stage.append(refreshButton);
+      // UPI: show the temple's own QR (or the step to create it) in place of the generic payment simulator.
+      const upi = split.querySelector('[data-upi-pay]');
+      const upiShown = upi && (tender === 'upi' || upi.dataset.upiPay === 'open');
+      if (upiShown) {
+        upi.querySelector('h3')?.replaceWith(make('strong',upi.querySelector('h3').textContent));
+        stage.append(upi);
+        if (simulate) saleDetails.append(simulate,split.querySelector('[data-form=simulate-failed]'));
+        if (upi.dataset.upiPay !== 'not_set_up') stage.append(refreshButton);
+      } else {
+        stage.append(make('strong',page.querySelector('.work-guide strong')?.textContent || 'Check payment status'));
+        if (simulate) {
+          stage.append(make('small','Test payment only · no real funds'),simulate);
+          saleDetails.append(split.querySelector('[data-form=simulate-failed]'));
+        } else stage.append(make('p','Check payment status before taking money again.'));
+        stage.append(refreshButton);
+      }
     }
     if (!complete) {
       if (receipt) stage.append(make('small','Keep the sale reference in Sale details to return to this receipt.'));
@@ -359,8 +369,7 @@ export function mountSales(desk) {
       selection.rate = result.hold.unitAmountMinor;
       total = result.hold.totalMinor;
     }
-
-    autoPrint = !result || ['simulate-captured','order-create'].includes(event.target.dataset.form);
+    autoPrint = !result || ['simulate-captured','order-create','upi-check','upi-simulate'].includes(event.target.dataset.form);
     if (sale) load(sale);
   });
   board(document);

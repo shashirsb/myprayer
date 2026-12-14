@@ -26,7 +26,7 @@ export type FestivalPriceList = Base & {
 export type FestivalSaleLine = { code: string; name: string; quantity: number; priceMinor: number; amountMinor: number };
 export type FestivalSale = Base & {
   number: string; seq: number; requestKey: string; fingerprint: string; counter: string; counterKind: string; sessionKey: string; day: string; priceListId: string; priceRevision: number;
-  lines: FestivalSaleLine[]; totalMinor: number; mode: 'cash' | 'upi-sim'; paymentRef?: string; by: string; role: string; at: string; status: 'completed' | 'void-requested' | 'voided';
+  lines: FestivalSaleLine[]; totalMinor: number; mode: 'cash' | 'upi' | 'upi-sim'; paymentRef?: string; by: string; role: string; at: string; status: 'completed' | 'void-requested' | 'voided';
   void?: { requestedBy: string; requestedAt: string; reason: string; approvedBy?: string; approvedAt?: string; rejectedBy?: string; rejectedAt?: string }; version: number; history: HistoryEntry[];
 };
 export type FestivalCounterClose = Base & {

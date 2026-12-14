@@ -19,6 +19,7 @@ import type { Ctx } from './institutional.ts';
 import { institutionalConsent } from './institutional-consent.ts';
 import { maskName, maskPhone } from './fund-core.ts';
 import { istDay } from './settlement.ts';
+import { upiAmountCheck } from './upi-collect.ts';
 
 const codePattern = /^[A-Z0-9][A-Z0-9-]{1,15}$/;
 export const paymentModes = ['cash', 'upi', 'bank-transfer', 'cheque'];
@@ -287,7 +288,7 @@ export function makeMantapa(ctx: Ctx) {
       const mode = typeof body.mode === 'string' && paymentModes.includes(body.mode) ? body.mode : null;
       const reference = typeof body.reference === 'string' && body.reference.trim() ? body.reference.trim() : undefined;
       const invalid = !kind ? 'invalid_payment_kind' : amount === null || amount <= 0 ? 'invalid_amount' : !mode ? 'payment_mode_required' : mode === 'cash' && reference ? 'reference_not_expected_for_cash'
-        : mode !== 'cash' && !(reference && refPattern.test(reference)) ? 'payment_reference_required' : p0.status === 'cancelled' ? 'programme_cancelled' : null;
+        : mode !== 'cash' && !(reference && refPattern.test(reference)) ? 'payment_reference_required' : p0.status === 'cancelled' ? 'programme_cancelled' : upiAmountCheck(body, amount);
       if (invalid) return refuse(op, invalid, 400, place, p0.id, { ...prgFacts(p0), field: invalid });
       return guarded(op, place, p0.id, async tx => {
         await activeIn(tx, p0.institution, 'mantapa');
@@ -313,10 +314,14 @@ export function makeMantapa(ctx: Ctx) {
       const reference = typeof body.reference === 'string' && body.reference.trim() ? body.reference.trim() : undefined;
       const invalid = amount === null || amount <= 0 ? 'invalid_amount' : !mode ? 'payment_mode_required' : mode !== 'cash' && !(reference && refPattern.test(reference)) ? 'payment_reference_required' : null;
       if (invalid) return refuse(op, invalid, 400, place, p0.id, { ...prgFacts(p0), field: invalid });
+      const gate = options.refundApprovals, twoLevel = !!gate && await gate.required(p0.institution);
       return guarded(op, place, p0.id, async tx => {
         await activeIn(tx, p0.institution, 'mantapa', ['suspended']);
         const p = await tx.get('instProgrammes', p0.id);
         if (!p || p.refundDueMinor - p.refundedMinor < amount!) throw new Refusal('refund_exceeds_due', 409, { ...prgFacts(p0), outstandingMinor: (p?.refundDueMinor ?? 0) - (p?.refundedMinor ?? 0) });
+        // Two approvals (finance check, then the Executive Officer) before a hall refund is paid at an EO-final temple.
+        const g = gate ? await gate.take(tx, op.actor.personId, { module: 'hall', targetId: p.id, number: p.number, institution: p.institution, jurisdiction: p.jurisdiction, amountMinor: amount! }, twoLevel) : { proceed: true as const };
+        if (!g.proceed) { await tx.append({ ...event(op, 'allowed', place, p.id, { ...prgFacts(p), amountMinor: amount!, stage: 'approval_requested' }), action: 'institutional.programme.refund' }); return { programme: masked(p, true), payment: null, awaitingApproval: true }; }
         const at = op.at.toISOString(), { number } = await numberFor(tx, p.institution, 'RCP');
         const pay: InstPayment = { id: randomUUID(), number, kind: 'refund', amountMinor: amount!, mode: mode!, ...(reference ? { reference } : {}), by: op.actor.personId, at };
         const set = { refundedMinor: p.refundedMinor + amount!, payments: [...p.payments, pay], version: p.version + 1, history: [...p.history, entry(op.actor.personId, at, 'refund_recorded', { amountMinor: amount! })] };
