@@ -71,7 +71,9 @@ export async function templeModulesPage(cat: ModuleCatalogue, id: TempleIdentity
 // `ticketing`: temples that asked to open e-ticketing (the registry path, src/registry.ts), listed with the other requests so the Ministry
 // operator finds them where the desk sends them. Each row links to the temple's registry page, where the forward form is.
 export async function ministryModulesPage(cat: ModuleCatalogue, id: TempleIdentity, session: string, query: URLSearchParams,
-  ticketing: { templeId: string; name: string; href: string; state: string; kinds: string[]; since: string }[] = []): Promise<{ main: Panel; drawer?: Panel }> {
+  ticketing: { templeId: string; name: string; href: string; state: string; kinds: string[]; since: string }[] = [],
+  // Optional guided cards above the tables, one per open request or pending change (src/module-path.ts), built from the same queue.
+  cards?: (queue: Awaited<ReturnType<ModuleCatalogue['ministryQueue']>>) => Promise<string>): Promise<{ main: Panel; drawer?: Panel }> {
   const all = await cat.ministryQueue(session);
   const focus = query.get('temple');
   const q = focus ? { ...all, changes: all.changes.filter(c=>c.templeId===focus), requests: all.requests.filter(r=>r.institution===focus) } : all;
@@ -81,7 +83,10 @@ export async function ministryModulesPage(cat: ModuleCatalogue, id: TempleIdenti
     (c.proposedBy !== q.personId ? form('/v1/hospitality/module/decide', 'module-decide', hidden('change', c.id) + select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Decide', true) : '')]), empty: 'No pending changes.' });
   const eticket = ticketing.filter(t => !focus || t.templeId === focus).map(t => [`<a href="${e(t.href)}">E-ticketing</a>`, e(t.name), 'E-ticketing', e(t.state), e(`${t.kinds.join(', ') || 'darshan, seva'} · asked ${t.since}`)]);
   const requests = table({ caption: 'Executive officer requests', attrs: 'data-ministry-requests', head: ['Number', 'Temple', 'Module', 'Asked for', 'Reason'], rows: [...eticket, ...q.requests.map(r => [`<a href="${ministryModulesUrl}?temple=${e(r.institution)}">${e(r.number)}</a>`, e(r.institution), e(r.module), e(r.to), e(r.reason)])], empty: 'No open requests.' });
-  const main = drawer({ id: 'page-title', title: 'Temple modules', subtitle: 'Requests, pending changes and their impact', close: '/ministry', body: section('Requests', requests) + section('Pending changes', queue) });
+  const top = cards ? await cards(q).catch(() => '') : '';
+  const tables = section('Requests', requests) + section('Pending changes', queue);
+  const main = drawer({ id: 'page-title', title: 'Temple modules', subtitle: 'Requests, pending changes and their impact', close: '/ministry',
+    body: top ? top + `<details class="path-more" data-module-tables><summary>More details: every request and change as a table</summary><div class="path-more-body">${tables}</div></details>` : tables });
   const temple = query.get('temple');
   if (!temple) return { main };
   const v = await cat.catalogue(session, temple);

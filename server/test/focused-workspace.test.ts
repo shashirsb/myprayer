@@ -191,3 +191,15 @@ test('wave 5 Ministry desks: each role sees only its own queues, read-only roles
   assert.equal(reader.step.action,'View');
   assert.equal(rolePlan({role:'ministry-finance-reviewer',rows},routes).step.title,'Overdue rent demands');
 });
+
+test('a closed module never stands ahead of work in an open one; a side page with nothing waiting never stands in', async () => {
+  const {rolePlan} = await import(new URL('../assets/staff/journeys.js', import.meta.url).href);
+  const staffing = {label:'Staff and budgets',href:'/temple/staffing',next:'The Executive Officer needs to request activation.',owners:['executive-officer']};
+  const sup = rolePlan({role:'module-supervisor',setup:[staffing]},['/temple/staffing','/temple/festivals']);
+  assert.equal(sup.step.href,'/temple/festivals');
+  assert.ok(!sup.step.waiting);
+  assert.equal(sup.shortcuts.find((s:{href:string})=>s.href==='/temple/staffing').note,'Not open yet');
+  const funds = {label:'Donations and hundi',href:'/temple/hundi',next:'The Executive Officer needs to request activation.',owners:['executive-officer']};
+  const counter = rolePlan({role:'hundi-counter',setup:[funds],rows:[{href:'/temple/hundi',label:'Openings to count',priority:'urgent',count:1,action:'Count'}]},['/temple/hundi']);
+  assert.ok(counter.step.waiting);
+});
