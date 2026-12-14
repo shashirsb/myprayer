@@ -13,7 +13,8 @@ import { procurementPermissions } from './procurement.ts';
 import { accessPanel, areaPanel, cardModules, groupsOf, permissionPanel, staffImage, templeNav, templeOverview, templeShell, title as roleTitle } from './temple.ts';
 import { activityByModule, orderThreads, roleHome, threadModule, threadsFromNav, withReadiness } from './role-view.ts';
 import type { Step } from './role-view.ts';
-import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, ticketingReadiness } from './module-milestones.ts';
+import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, templeRolesWith, ticketingReadiness } from './module-milestones.ts';
+import { directoryOf } from './festival-ux.ts';
 import { pathCard, pathStep, ticketingStops } from './eticket-path.ts';
 import type { People } from './eticket-path.ts';
 import { ministryChangeCard, ministryRequestCard, moduleRequestForm, modulePathCard, readinessStops, rulesLine } from './module-path.ts';
@@ -1440,7 +1441,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'festivals' && caps.festivals && !d) {
-          const routed = await festivalTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          // Festival Control UX: the temple's people by name and work mobile for the role cards (read-only roster lookup; none on failure).
+          const fRoles = { approve: templeRolesWith('policy.approve', active.eoFinal), control: templeRolesWith('module.tasks.assign', active.eoFinal), configure: templeRolesWith('slot.configure', active.eoFinal) };
+          const fPeople = b ? await access.roleHolders(session, active.institution, [...new Set(['executive-officer', 'module-supervisor', 'crowd-worker', 'volunteer', ...fRoles.approve, ...fRoles.control, ...fRoles.configure])]).catch(() => ({})) : {};
+          const routed = await festivalTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, directoryOf(fPeople, fRoles));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }

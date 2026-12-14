@@ -2394,3 +2394,34 @@ body.app .decide-act form[data-form$="-approve"] button[type=submit],body.app .d
 body.app .decide-back form[data-form$="-decline"] button[type=submit]{background:#fff;color:#8a2f1f;border:1px solid #d9a99c}
 body.app .module-path .path-rules{margin:16px 0 0;font-size:14px;color:#5f6a64}
 body.app .module-path .path-rules b{color:#20211f;font-weight:600;margin-right:4px}
+
+/* Festival Control role cards (src/festival-ux.ts). Additive; builds on the .eticket-path card. */
+body.app .fx-card .fx-now{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+body.app .fx-level{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:3px 10px;font-weight:650;font-size:13px;background:var(--stone);color:var(--ink-2)}
+body.app .fx-level::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+body.app .fx-level[data-level=green]{background:var(--ok-bg);color:var(--ok)}
+body.app .fx-level[data-level=amber]{background:var(--warn-bg);color:var(--gold-ink)}
+body.app .fx-level[data-level=red]{background:var(--danger-bg);color:var(--red)}
+body.app .fx-zones{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:14px 0 4px}
+body.app .fx-zone{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius-s);padding:10px 12px;background:var(--panel);border-left:5px solid var(--line-strong)}
+body.app .fx-zone[data-level=green]{border-left-color:var(--ok)}body.app .fx-zone[data-level=amber]{border-left-color:var(--gold)}body.app .fx-zone[data-level=red]{border-left-color:var(--red);background:#fff8f7}
+body.app .fx-zone small,body.app .fx-zone span{color:var(--ink-2);font-size:13px}
+body.app .fx-list{list-style:none;margin:10px 0;padding:0;display:grid;gap:10px}
+body.app .fx-item{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:var(--radius-s);padding:12px 14px;background:var(--panel)}
+body.app .fx-item[data-need=incident]{border-left:5px solid var(--red)}body.app .fx-item[data-need=zone]{border-left:5px solid var(--gold)}
+body.app .fx-item>div:first-child{flex:1 1 280px;min-width:0}
+body.app .fx-item small{display:block;color:var(--ink-2)}body.app .fx-item p{margin:6px 0 0}
+body.app .fx-item-act{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+body.app .fx-item-act form,body.app .fx-attend form{margin:0}
+body.app .fx-checks{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+body.app .fx-checks li{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:var(--radius-s);padding:10px 12px;background:var(--panel)}
+body.app .fx-checks li>div{flex:1;min-width:0}body.app .fx-checks small{display:block;color:var(--ink-2)}
+body.app .fx-checks li[data-check$=":done"]{background:#f7fbf8}
+body.app .fx-optional{color:var(--ink-2);font-size:14px}
+body.app .fx-desks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:8px 0}
+body.app .fx-desk{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius-s);padding:8px 12px;text-decoration:none;color:var(--ink);background:var(--panel)}
+body.app .fx-desk span{color:var(--ok);font-weight:600}body.app .fx-desk small{color:var(--ink-2)}
+body.app .fx-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}body.app .fx-row small{color:var(--ink-2);flex:1 1 220px}
+body.app .fx-card .path-hint{color:var(--ink-2);font-size:13px;margin:4px 0}
+body.app .fx-more{margin-top:18px}
+body.app .fx-owners{margin:8px 0;font-size:14px}body.app .fx-owners code{font-size:12px}
