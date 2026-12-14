@@ -2456,3 +2456,18 @@ body.app .page-body:has(> .access-path) > .task-intro{display:none}
 body.app .ap-roles{list-style:none;padding:0;display:grid;gap:8px}
 body.app .ap-roles>li{padding:8px 0;border-bottom:1px solid #eef0ec}
 body.app .ap-roles [data-staff-actions]:not(:empty){margin-top:6px;display:flex;flex-wrap:wrap;gap:8px}
+/* Identity and Access Phase 3: onboard a temple in three steps (additive). */
+body.app .onboard-step{border:1px solid #d9ded7;border-radius:12px;padding:14px 16px 6px;margin:0 0 14px;background:#fff;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 16px}
+body.app .onboard-step>legend,body.app .onboard-step>summary{font:600 16px/1.3 var(--font);color:#20211f;padding:0 6px;display:flex;align-items:center;gap:8px}
+body.app details.onboard-step{display:block}
+body.app details.onboard-step>summary{cursor:pointer;padding:4px 0 10px}
+body.app details.onboard-step[open]>label{display:block;margin-bottom:8px}
+body.app .ap-num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#20211f;color:#fff;font-size:13px;font-weight:600}
+body.app .field-hint{display:block;margin-top:3px;font-size:12px;color:#5f6a64;font-weight:400}
+body.app .task-start{margin:0 0 14px;padding:10px 14px;border-radius:10px;background:#eef4ef;color:#24402f}
+body.app .onboard-next{margin-top:18px;border-top:1px solid #e3e6e1;padding-top:12px}
+body.app .onboard-next .path-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+/* Identity and Access classic pass: on the redesigned pages the step headings and the start note already say what to do, so the
+   generic tip button and the repeated intro line are dropped there only. */
+body.app .page-body:has(.onboard-step) > .task-intro,body.app .page-body:has(.onboard-step) .task-tip,
+body.app .page-body:has(.access-path) .task-tip,body.app .page-body:has([data-first-hires-waiting]) > .task-intro{display:none}

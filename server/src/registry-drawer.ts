@@ -4,7 +4,7 @@ import { drawer, escapeHtml } from './drawer.ts';
 import { serviceKinds } from './registry.ts';
 import type { ModuleState, RegistryChange, TempleRecord, TicketingSettings } from './registry.ts';
 import { chip, table } from './layout.ts';
-import { ministryTicketingCard, pathCard, REQUEST_REASON, SUBMIT_REASON, ticketingStops } from './eticket-path.ts';
+import { ministryTicketingCard, pathCard, personCard, roleEmptyCard, REQUEST_REASON, SUBMIT_REASON, ticketingStops } from './eticket-path.ts';
 import type { People } from './eticket-path.ts';
 
 export const registryUrl = '/ministry/registry';
@@ -157,16 +157,36 @@ export function ministryRegistryDrawer(options: {
   }
   if (view === 'onboard') {
     if (!propose) return null;
+    // Same fields, names and rules as before; grouped into three steps on one page, with an example under each hard field and the
+    // optional ones folded away. The registry approver who decides next is named with a phone (read-only roster lookup).
     const choices = jurisdictions.map(j => `<option value="${escapeHtml(j)}">${escapeHtml(j)}</option>`).join('');
-    const body = form('temples', '<label>Internal temple ID (optional; defaults to the state and ITMS code) <input name="id" maxlength="64" pattern="[a-z0-9][a-z0-9-]{1,62}[a-z0-9]"></label>' +
-      '<label>Official English name <input name="name" maxlength="120" required></label>' +
-      '<label>State code <input name="state" value="KAR" readonly></label><label>ITMS code <input name="itms" placeholder="TM000020" pattern="TM[0-9]{6}" required></label>' +
-      [['internal_tid','ITMS internal TID'],['muzrai_grade','Muzrai grade'],['source_url','ITMS source URL'],['official_kn','Official Kannada name'],['main_swamy_en','Main swamy name in English'],['main_deity_normalized','Normalized deity name'],['district','District'],['taluk','Taluk'],['revenue_village','Revenue village'],['address_verified','Verified postal address'],['address_raw_itms','Address as recorded in ITMS'],['pincode','PIN code']].map(([key,label]) => `<label>${label} <input name="${key}" required></label>`).join('') +
-      '<label>Darshan hours (IST, optional; one session | opening HH:MM | closing HH:MM per line)<textarea data-rows="timings" name="timings"></textarea></label><label>Aliases (comma-separated, optional) <input data-rows="aliases" name="aliases"></label><label>Landline (optional) <input name="landline" type="tel"></label>' +
+    const field = (key: string, label: string, hint: string, extra = '') => `<label>${label} <input name="${key}" required${extra}><small class="field-hint">${hint}</small></label>`;
+    const fields = '<fieldset class="onboard-step"><legend><span class="ap-num">1</span> The temple</legend>' +
+      '<label>Official English name <input name="name" maxlength="120" required><small class="field-hint">As written in ITMS, for example Sri Vishnuvardhana Temple</small></label>' +
+      field('official_kn', 'Official Kannada name', 'As written in ITMS') +
+      '<label>ITMS code <input name="itms" placeholder="TM000020" pattern="TM[0-9]{6}" required><small class="field-hint">TM and six digits, for example TM000020</small></label>' +
+      field('internal_tid', 'ITMS internal TID', 'Numbers only, from the ITMS page address') +
+      field('source_url', 'ITMS source URL', 'The ITMS page for this temple, starting https://itms.kar.nic.in/') +
+      field('muzrai_grade', 'Muzrai grade', 'For example A, B or C') +
+      field('main_deity_normalized', 'Normalized deity name', 'For example Vishnu') +
+      field('main_swamy_en', 'Main swamy name in English', 'As written in ITMS') + '</fieldset>' +
+      '<fieldset class="onboard-step"><legend><span class="ap-num">2</span> Where it is</legend>' +
+      `<label>District office (jurisdiction) <select name="jurisdiction">${choices}</select><small class="field-hint">The district that will look after this temple</small></label>` +
+      field('district', 'District', 'District name') + field('taluk', 'Taluk', 'Taluk name') + field('revenue_village', 'Revenue village', 'Village name') +
+      field('address_verified', 'Verified postal address', 'The address you checked') + field('address_raw_itms', 'Address as recorded in ITMS', 'Copy it exactly from ITMS') +
+      field('pincode', 'PIN code', 'Six digits') + '</fieldset>' +
+      '<details class="onboard-step onboard-optional"><summary><span class="ap-num">3</span> Other details (optional)</summary>' +
+      '<label>Darshan hours (IST, optional; one session | opening HH:MM | closing HH:MM per line)<textarea data-rows="timings" name="timings"></textarea><small class="field-hint">For example: Morning | 06:00 | 12:00</small></label>' +
+      '<label>Other names (aliases, comma-separated, optional) <input data-rows="aliases" name="aliases"></label><label>Landline (optional) <input name="landline" type="tel"></label>' +
       '<label>Existing government code (optional) <input name="governmentCode" maxlength="40"></label>' +
-      `<label>Jurisdiction <select name="jurisdiction">${choices}</select></label>` + reasonField, 'Submit onboarding', 'onboard');
-    return drawer({ id: 'registry-title', title: 'Onboard a temple', subtitle: scopeLabel, close, back: registryUrl, backLabel: 'Temple registry',
-      body: '<p class="note">The public registry code is issued when the onboarding is approved.</p>' + body });
+      '<label>Internal temple ID (optional; defaults to the state and ITMS code) <input name="id" maxlength="64" pattern="[a-z0-9][a-z0-9-]{1,62}[a-z0-9]"></label>' +
+      '<label>State code <input name="state" value="KAR" readonly></label></details>' + reasonField;
+    const body = form('temples', fields, 'Send for approval', 'onboard');
+    const approvers = people?.['registry-approver'] ?? [];
+    const next = '<div class="onboard-next"><h3>What happens next</h3><p>The registry approver checks the details and approves. The temple then gets its public registry code and appears in the registry. You cannot approve your own onboarding.</p>' +
+      `<div class="path-people">${approvers.length ? approvers.slice(0, 2).map(p => personCard(p, 'registry-approver', 'Goes to')).join('') : roleEmptyCard('registry-approver', 'Goes to')}</div></div>`;
+    return drawer({ id: 'registry-title', title: 'Onboard a temple', subtitle: 'Add a new temple to the Ministry registry', close, back: registryUrl, backLabel: 'Temple registry',
+      body: '<p class="task-start">Keep the temple\'s ITMS page open. Fill the two steps below; step 3 is optional.</p>' + body + (people ? next : '') });
   }
   if (view) return null;
   const stateTone = (state: string) => state === 'active' ? 'ok' as const : state === 'suspended' || state === 'retired' ? 'danger' as const : state === 'awaiting_approval' ? 'warn' as const : 'neutral' as const;

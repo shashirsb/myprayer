@@ -1787,7 +1787,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const found = registry ? await registry.temple(session, id).catch(() => null) : null;
             names.set(id, found?.temple.name ?? id);
           }
-          return page(firstHiresPage(view, id => names.get(id) ?? id));
+          // The temple people on each card (asked, checked, EO), by name and work mobile: read-only role-holder lookups.
+          const people: Record<string, People> = {};
+          for (const id of new Set(view.requests.filter(r => r.state === 'ministry').map(r => r.institution)))
+            people[id] = await access.roleHolders(session, id, ['access-administrator', 'temple-sponsor', 'executive-officer']).catch(() => ({}));
+          return page(firstHiresPage(view, id => names.get(id) ?? id, people));
         }
         if (a === 'registry' && !d) {
           if (!registry || !caps.registry) return notFound();
@@ -1802,7 +1806,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               'Content-Disposition': `attachment; filename="${encodeURIComponent(temple.temple.id)}-officer-handoff.txt"` });
             return res.end(note);
           }
-          const people = temple ? await ticketingPeople(session, temple.temple) : undefined;
+          const people = temple ? await ticketingPeople(session, temple.temple)
+            : view === 'onboard' ? await access.roleHolders(session, overview.scope.stateScope, ['registry-approver'], overview.scope.jurisdiction ?? undefined).catch(() => ({})) : undefined;
           const personId = temple ? (await access.activeActor(session)).personId : undefined;
           const rendered = ministryRegistryDrawer({
             permissions: active.permissions, view, temples: overview.temples, pending: overview.pending, jurisdictions: overview.jurisdictions,
