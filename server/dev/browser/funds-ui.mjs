@@ -52,7 +52,7 @@ const formError = (page, scope, formName) => page.$eval(`${scope} form[data-form
 const text = page => page.evaluate(() => document.body.innerText);
 const api = (page, path, body) => page.evaluate(async (p, b) => { const r = await fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, path, body);
 // Forms inside a table row (Ministry page): scope by the row of a temple.
-const rowScope = temple => `tr:has([data-funds-temple="${temple}"])`;
+const rowScope = temple => `section:has([data-funds-temple="${temple}"])`;
 
 let receipt = {}, opening = {};
 try {
@@ -69,7 +69,7 @@ try {
     await shot(operator, '01-ministry-before');
     await operator.type(`${rowScope('syn-temple-a')} form[data-form="funds-module-propose"] [name=reason]`, 'Pilot activation for temple A');
     await submitIn(operator, rowScope('syn-temple-a'), 'funds-module-propose');
-    assert.match(await operator.$eval(rowScope('syn-temple-a'), el => el.textContent), /Pending: not_requested → active/);
+    assert.match(await operator.$eval(rowScope('syn-temple-a'), el => el.textContent), /Proposed: Not switched on → On/);
     assert.equal(await operator.$(`${rowScope('syn-temple-a')} form[data-form="funds-module-approve"]`), null, 'the proposer gets no approve button');
     await approver.goto(base + '/ministry/funds', { waitUntil: 'load' });
     await approver.type(`${rowScope('syn-temple-a')} form[data-form="funds-module-approve"] [name=reason]`, 'Approved for the local pilot');
@@ -142,7 +142,7 @@ try {
     await setValue(demo1, 'form[data-form="remittance-record"] [name=depositedOn]', today);
     await demo1.type('form[data-form="remittance-record"] [name=amount]', '1000');
     await submitIn(demo1, 'main', 'remittance-record');
-    assert.match(await demo1.$eval('[data-remittances]', el => el.textContent), /DEP-SYN-0001.*Variance in review/s);
+    assert.match(await demo1.$eval('[data-remittances]', el => el.textContent), /DEP-SYN-0001.*Difference being checked/s);
     await shot(demo1, '08-reconcile-variance');
     // The same person under the finance-approver role cannot review their own remittance.
     await switchTo(demo1, 'finance-approver@temple-a');
@@ -160,7 +160,7 @@ try {
     await finance.type('dialog[open] form[data-form="remittance-accept"] [name=reason]', 'Bank deposit short by 1.50; counter note attached');
     await submitIn(finance, 'dialog[open]', 'remittance-accept');
     await finance.goto(base + '/temple/donations/reconcile', { waitUntil: 'load' });
-    assert.match(await finance.$eval('[data-remittances]', el => el.textContent), /Variance accepted/);
+    assert.match(await finance.$eval('[data-remittances]', el => el.textContent), /Difference accepted/);
     assert.equal(await finance.$eval('[data-reconcile-totals]', el => el.dataset.reconciled), '100150');
     await shot(finance, '10-reconcile-accepted');
   });

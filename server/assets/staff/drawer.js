@@ -2158,6 +2158,26 @@ document.addEventListener('myp:main-updated',syncDonationForms);
 window.addEventListener('pageshow',syncDonationForms);
 syncDonationForms();
 
+// Hundi count: a running total while pieces are typed (browser only; the server computes the count it records).
+function syncCountTotals() {
+  document.querySelectorAll('form[data-form="hundi-count"]').forEach(form => {
+    const out = form.querySelector('[data-count-running] strong');
+    if (!out || form.dataset.countReady) return;
+    form.dataset.countReady = '1';
+    const update = () => {
+      let paise = 0;
+      form.querySelectorAll('input[data-paise]').forEach(input => { const n = Number(input.value); if (Number.isInteger(n) && n > 0) paise += n * Number(input.dataset.paise); });
+      out.textContent = (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
+    };
+    form.addEventListener('input', update);
+    update();
+  });
+}
+document.addEventListener('myp:record-open', syncCountTotals);
+document.addEventListener('myp:main-updated', syncCountTotals);
+window.addEventListener('pageshow', syncCountTotals);
+syncCountTotals();
+
 // Sharing a counter request is explicit. Never claim delivery on clipboard copy.
 document.addEventListener('click', async event => {
   const button = event.target.closest?.('[data-share-counter]');

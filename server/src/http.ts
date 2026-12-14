@@ -19,6 +19,7 @@ import type { People } from './eticket-path.ts';
 import { ministryChangeCard, ministryRequestCard, moduleRequestForm, modulePathCard, readinessStops, rulesLine } from './module-path.ts';
 import { moduleMeta } from './module-catalogue.ts';
 import { key as requestKeyFor } from './hospitality-view.ts';
+import { fundTempleRoles } from './fund-ux.ts';
 import type { Readiness } from './module-milestones.ts';
 import type { TempleCaps } from './temple.ts';
 import type { Panel } from './drawer.ts';
@@ -579,6 +580,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     for (const r of q.requests) cards.push(ministryRequestCard(r, await ctx(r.institution, r.module)));
     for (const c of q.changes) cards.push(ministryChangeCard(c, await ctx(c.templeId, c.module)));
     return cards.join('');
+  }
+  // The people named on the Donations and hundi screens (src/fund-ux.ts): the temple's fund roles and its Ministry registry officers.
+  async function fundPeople(session: string, temple: { id: string; stateScope: string; jurisdiction: string }, eoFinal = false): Promise<People> {
+    const [ministry, local] = await Promise.all([
+      temple.stateScope ? access.roleHolders(session, temple.stateScope, ['registry-operator', 'registry-approver'], temple.jurisdiction).catch(() => ({})) : {},
+      access.roleHolders(session, temple.id, fundTempleRoles).catch(() => ({})),
+    ]);
+    // Under EO-final decisions the finance approver only reviews: they neither decide nor witness, so no fund screen names them.
+    const people: People = { ...ministry, ...local };
+    if (eoFinal) delete people['finance-approver'];
+    return people;
   }
   // Temples in the Ministry viewer's scope that asked to open e-ticketing and are not forwarded yet (for the modules page and the desk).
   async function eticketRequests(session: string) {
@@ -1292,14 +1304,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         // ---- Fund collection pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
         if (a === 'donations' && funds) {
           const f = funds.donations;
-          const guidanceFor = (state: string) => moduleGuidance(state, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint);
+          const guidanceFor = (state: string, people?: People) => moduleGuidance(state, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint, people);
           const has = (...p: string[]) => p.some(x => active.permissions.includes(x));
-          const links = `<nav aria-label="Donation tools" data-fund-links>${[caps.reconcile ? '<a href="/temple/donations/reconcile">Reconciliation</a>' : '', caps.corrections ? '<a href="/temple/donations/corrections">Corrections</a>' : '',
-            caps.certificates ? '<a href="/temple/donations/certificates">Certificates (sample)</a>' : '', t.visible.ledger ? '<a href="/temple/donations/ledger">Journal</a>' : ''].filter(Boolean).join('')}</nav>`;
+          const links = `<nav aria-label="Donation tools" data-fund-links>${[caps.reconcile ? '<a href="/temple/donations/reconcile">Bank deposits</a>' : '', caps.corrections ? '<a href="/temple/donations/corrections">Corrections</a>' : '',
+            caps.certificates ? '<a href="/temple/donations/certificates">Donor certificates</a>' : '', t.visible.ledger ? '<a href="/temple/donations/ledger">Journal</a>' : ''].filter(Boolean).join('')}</nav>`;
           if ((!b || b === 'new' || b === 'receipts') && caps.donations) {
             if (!b || (b === 'new' && !c)) {
               const view = await f.counterView(session, query.get('day'));
-              return page(donationsPage(view, name, guidanceFor(view.module.state) + links), b === 'new' ? newDonationDrawer(view) : undefined);
+              const people = await fundPeople(session, view.temple, !!active.eoFinal);
+              return page(donationsPage(view, name, guidanceFor(view.module.state, people) + links, people), b === 'new' ? newDonationDrawer(view) : undefined);
             }
             if (b === 'receipts' && c && !d) {
               const purpose = query.get('purpose');
@@ -1311,7 +1324,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
                 (funds.corrections ? donationCorrectionSection(r, policy, await funds.corrections.forTarget(r.id), policy.corrections.requestPermissions.filter(x => x !== 'hundi.count.record').some(x => has(x)), (await access.activeActor(session)).personId, donor?.donor) : '') +
                 (funds.certificates ? certificateSection(r, await funds.certificates.forReceipt(r.id), certificateBlocker(r, policy), has(policy.taxCertificate.requesterPermission)) : '') : '';
               const view = await f.counterView(session, r.businessDay);
-              return page(donationsPage(view, name, guidanceFor(view.module.state) + links), receiptDrawer(detail, donor, extra), ['/staff/receipt-image.js']);
+              const people = await fundPeople(session, view.temple, !!active.eoFinal);
+              return page(donationsPage(view, name, guidanceFor(view.module.state, people) + links, people), receiptDrawer(detail, donor, extra, people), ['/staff/receipt-image.js']);
             }
             if (b === 'receipts' && c && d === 'print' && !e) {
               const { receipt, donor } = await f.donorDetail(session, { receipt: decodeURIComponent(c), purpose: 'receipt_print' });
@@ -1323,7 +1337,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           if (b === 'certificates' && !c) {
             if (!caps.certificates || !funds.certificates) return notFound();
-            return page(certificatesPage(await funds.certificates.list(session), name));
+            return page(certificatesPage(await funds.certificates.list(session), name, await fundPeople(session, { id: active.institution, stateScope: '', jurisdiction: active.jurisdiction ?? '' }, !!active.eoFinal)));
           }
           if (b === 'ledger' && !c) {
             if (!caps.ledger || !funds.books) return notFound();
@@ -1331,7 +1345,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           if (b === 'corrections' && !c) {
             if (!caps.corrections || !funds.corrections) return notFound();
-            return page(correctionsPage(await funds.corrections.list(session), name));
+            return page(correctionsPage(await funds.corrections.list(session), name, await fundPeople(session, { id: active.institution, stateScope: '', jurisdiction: active.jurisdiction ?? '' }, !!active.eoFinal)));
           }
           if ((b === 'reconcile' && !c) || (b === 'remittances' && c && !d)) {
             if (!caps.reconcile) return notFound();
@@ -1339,23 +1353,25 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const summary = await funds.hundi.summary(active.institution, report.from, report.to);
             const alerts = funds.alerts ? await funds.alerts.forTemple(session) : null;
             const extra = links + (alerts ? alertsSection(alerts.alerts, alerts.canAcknowledge) : '');
-            if (b === 'reconcile') return page(reconcilePage(report, summary, name, extra));
+            const people = await fundPeople(session, report.temple, !!active.eoFinal);
+            if (b === 'reconcile') return page(reconcilePage(report, summary, name, extra, people));
             const r = await f.remittanceView(session, decodeURIComponent(c));
-            return page(reconcilePage(report, summary, name, extra), remittanceDrawer(r.remittance, r.receipts, r.canReview, r.personId));
+            return page(reconcilePage(report, summary, name, extra, people), remittanceDrawer(r.remittance, r.receipts, r.canReview, r.personId, people));
           }
           return notFound();
         }
         if (a === 'hundi' && funds) {
           if (b === 'valuables' && (!c || !d)) {
             if (!caps.valuables || !funds.valuables) return notFound();
-            const register = valuablesPage(await funds.valuables.register(session), name);
+            const register = valuablesPage(await funds.valuables.register(session), name, await fundPeople(session, { id: active.institution, stateScope: '', jurisdiction: active.jurisdiction ?? '' }, !!active.eoFinal));
             return c ? page(register, valuableDrawer(await funds.valuables.item(session, decodeURIComponent(c)))) : page(register);
           }
           if (!caps.hundi) return notFound();
           const h = funds.hundi;
           const view = await h.overview(session);
           const alerts = funds.alerts ? await funds.alerts.forTemple(session) : null;
-          const main = hundiPage(view, name, alerts ? alertsSection(alerts.alerts, alerts.canAcknowledge) : '', moduleGuidance(view.moduleState, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint));
+          const people = await fundPeople(session, view.temple, !!active.eoFinal);
+          const main = hundiPage(view, name, alerts ? alertsSection(alerts.alerts, alerts.canAcknowledge) : '', moduleGuidance(view.moduleState, active.role, abilitiesFor(active.permissions), !!funds.demoSeedHint, people), people);
           if (!b) return page(main);
           if (b === 'boxes' && c === 'new' && !d) return page(main, newBoxDrawer(view.policy));
           if (b === 'boxes' && c && d === 'open' && !e) {
@@ -1374,7 +1390,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const extra = imageSection({ kind: 'hundi', id: o.id, number: o.number, image: o.image, canAttach: detail.can.count, canView: true,
                 locked: ['finalized', 'remitted'].includes(o.status) ? 'locked' : null, enabled: detail.policy.images.hundi !== 'off' && !!funds.images?.enabled() }) +
               (funds.corrections ? adjustmentSection(o, await funds.corrections.forTarget(o.id), detail.policy.corrections.requestPermissions.filter(x => x !== 'donation.receipt.issue').some(x => has(x)), (await access.activeActor(session)).personId) : '');
-            return page(main, openingDrawer(detail, stepUp, extra), ['/staff/step-up.js', '/staff/receipt-image.js']);
+            return page(main, openingDrawer(detail, stepUp, extra, people), ['/staff/step-up.js', '/staff/receipt-image.js']);
           }
           return notFound();
         }
@@ -1826,7 +1842,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!funds || !caps.funds) return notFound();
           const view = await funds.donations.ministryView(session, institution => funds.hundi.openingsFor(institution));
           const escalated = funds.alerts ? await Promise.all(view.rows.map(async r => ({ temple: r.temple.name, alerts: await funds.alerts!.escalated(r.temple.id) }))) : [];
-          return page(ministryFundsPage(view, escalated, active.permissions.includes('finance.oversight.read')));
+          const peopleFor = Object.fromEntries(await Promise.all(view.rows.slice(0, 50).map(async r => [r.temple.id, await fundPeople(session, { id: r.temple.id, stateScope: view.scope.stateScope, jurisdiction: r.temple.jurisdiction })] as const)));
+          return page(ministryFundsPage(view, escalated, active.permissions.includes('finance.oversight.read'), peopleFor));
         }
         if (a === 'hospitality' && b === 'rules') {
           if (!hospitality || !caps.hospitality) return notFound();
