@@ -135,3 +135,16 @@ test('frontline My work desks: ready state names the job, a closed module names 
   const urgent = rolePlan({role:'kitchen-lead',rows:[{href:'/temple/stores#issues',module:'Stores',label:'Stock ran out',priority:'urgent',count:1,action:'View'}]},['/temple/kitchen','/temple/stores']);
   assert.equal(urgent.step.title,'Stock ran out');
 });
+
+test('wave 2 desks: urgent core work comes first, notices and live-festival counts never become the job', async () => {
+  const {rolePlan} = await import(new URL('../assets/staff/journeys.js', import.meta.url).href);
+  const lead = rolePlan({role:'ritual-lead',rows:[
+    {href:'/temple/heritage#register',module:'Heritage',label:'Underinsured items',priority:'urgent',count:1,action:'Check cover'},
+    {href:'/temple/rituals#overdue',module:'Rituals',label:'Overdue rituals',priority:'urgent',count:1,action:'Review rituals'}]},['/temple/rituals','/temple/heritage']);
+  assert.equal(lead.step.title,'Overdue rituals');
+  const worker = rolePlan({role:'ritual-worker',rows:[{href:'/temple/rituals',label:'Unread notices',priority:'due',count:17}]},['/temple/rituals']);
+  assert.equal(worker.step.title,'Perform today’s rituals');
+  assert.equal(worker.art,'scene-rituals');
+  const crowd = rolePlan({role:'crowd-worker',rows:[{href:'/temple/festivals#plans',label:'Live festivals',priority:'due',count:1}]},['/temple/festivals']);
+  assert.equal(crowd.step.title,'Manage the crowd');
+});

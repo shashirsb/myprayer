@@ -136,7 +136,8 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   return nav;
 }
 // Frontline roles whose home is a single "My work" desk (assets/staff/journeys.js roleDesks). Classic view stays available.
-export const roleDeskRoles = new Set(['gate-verifier', 'print-operator', 'housekeeper', 'accommodation-worker', 'kitchen-lead', 'meal-worker', 'donation-counter-worker', 'hundi-counter']);
+export const roleDeskRoles = new Set(['gate-verifier', 'print-operator', 'housekeeper', 'accommodation-worker', 'kitchen-lead', 'meal-worker', 'donation-counter-worker', 'hundi-counter',
+  'ritual-lead', 'ritual-worker', 'helpdesk-operator', 'grievance-officer', 'crowd-worker', 'volunteer', 'maintenance-supervisor', 'maintenance-worker', 'works-contractor', 'accommodation-supervisor', 'asset-custodian']);
 export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', supervisor: active.role === 'ticketing-supervisor', roleDesk: roleDeskRoles.has(active.role), assignment: { station: active.station, shift: active.shift, caseId: active.caseId, workOrderId: active.workOrderId, jurisdiction: active.jurisdiction }, issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role) });
 export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { mainClass?: string; registryCode?: string; drawer?: string; scripts?: string[]; workScope?: string; } = {}) {
   return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav({...caps,selling:active.permissions.includes('ticket.issue')}), current, main, staff: !!caps.staff, ...options });

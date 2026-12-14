@@ -62,7 +62,12 @@ function renderDesk(hero, data) {
   const root = hero.parentElement;
   const desk = element('section','','cw-desk role-desk');
   desk.dataset.roleDesk = data.role;
-  const image = document.querySelector('#assignment-card img')?.cloneNode();
+  let image = document.querySelector('#assignment-card img')?.cloneNode();
+  if (plan.art) {
+    image = element('img');
+    image.alt = '';
+    image.src = '/staff/art/' + plan.art;
+  }
   if (image) desk.append(image);
   const greeting = root.querySelector('.desk-intro strong')?.textContent;
   const state = element('div',step.status ?? (greeting?.startsWith('Welcome') ? greeting : name),'cw-state');

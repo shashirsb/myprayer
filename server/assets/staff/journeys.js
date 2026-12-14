@@ -900,24 +900,49 @@ export function workLayout(desk, bar, toggle, scope, storage) {
 // Each role names its main job (the Ready state) and its other tasks; links not granted to
 // the assignment are dropped, so a desk never offers a page the person cannot open.
 export const roleDesks = {
-  'gate-verifier': { name: 'Gate verifier', ready: ['Scan tickets', 'Scan each visitor’s ticket before letting them in. If a scan is refused, do not let them in.', 'Open scanner'],
+  'gate-verifier': { name: 'Gate verifier', art: 'ticketing-4', ready: ['Scan tickets', 'Scan each visitor’s ticket before letting them in. If a scan is refused, do not let them in.', 'Open scanner'],
     tasks: [['/temple/gate','Scan tickets','Check each ticket at the gate.'],['/temple/gate/exceptions','Gate exceptions','Tickets the supervisor needs to review.']] },
-  'print-operator': { name: 'Print operator', ready: ['Print tickets', 'Find the sale by its reference, then print or reprint its tickets.', 'Find a sale'],
+  'print-operator': { name: 'Print operator', art: 'print-counter', ready: ['Print tickets', 'Find the sale by its reference, then print or reprint its tickets.', 'Find a sale'],
     tasks: [['/temple/counter','Find a sale','Look up a sale to print or reprint it.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
-  housekeeper: { name: 'Housekeeper', core: 2, ready: ['Clean your rooms and areas', 'Open the rooms and cleaning rounds given to you. Mark each one done when it is finished.', 'Start cleaning'],
+  housekeeper: { name: 'Housekeeper', art: 'scene-housekeeping', core: 2, ready: ['Clean your rooms and areas', 'Open the rooms and cleaning rounds given to you. Mark each one done when it is finished.', 'Start cleaning'],
     tasks: [['/temple/accommodation/housekeeping','Rooms to clean','Rooms to clean after guests leave.'],['/temple/sanitation','Cleaning rounds','Areas given to you today.']] },
-  'accommodation-worker': { name: 'Accommodation desk', ready: ['Check guests in and out', 'Find the booking, check the guest’s identity, then check them in or out.', 'Open front desk'],
+  'accommodation-worker': { name: 'Accommodation desk', art: 'scene-accommodation', ready: ['Check guests in and out', 'Find the booking, check the guest’s identity, then check them in or out.', 'Open front desk'],
     tasks: [['/temple/accommodation','Front desk','Bookings, check-in and check-out.'],['/temple/accommodation/housekeeping','Room status','Which rooms are clean and ready.'],
       ['/temple/accommodation/setup','Rooms and rates','Rooms and prices set up for this temple.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
-  'kitchen-lead': { name: 'Kitchen lead', core: 2, ready: ['Prepare today’s meals', 'Check the planned meals and stock, then record what the kitchen makes.', 'Open kitchen'],
+  'kitchen-lead': { name: 'Kitchen lead', art: 'scene-kitchen', core: 2, ready: ['Prepare today’s meals', 'Check the planned meals and stock, then record what the kitchen makes.', 'Open kitchen'],
     tasks: [['/temple/kitchen','Kitchen production','Today’s meals and what was made.'],['/temple/prasada','Serving counter','Serving times and portions.'],
       ['/temple/prasada/setup','Stock','Ingredients and stock levels.'],['/temple/stores','Stores requests','Items you asked for from stores.'],['/temple/assets','Equipment repairs','Kitchen equipment that needs work.']] },
-  'meal-worker': { name: 'Meal worker', core: 2, ready: ['Serve prasada and meals', 'Check the serving time, then record each portion you hand out.', 'Open serving counter'],
+  'meal-worker': { name: 'Meal worker', art: 'scene-prasada', core: 2, ready: ['Serve prasada and meals', 'Check the serving time, then record each portion you hand out.', 'Open serving counter'],
     tasks: [['/temple/prasada','Serving counter','Serving times and portions.'],['/temple/kitchen','Kitchen production','What the kitchen is making today.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
-  'donation-counter-worker': { name: 'Donation counter', ready: ['Record donations', 'Give a receipt for every donation you accept. Check the fund before you record it.', 'Record a donation'],
+  'donation-counter-worker': { name: 'Donation counter', art: 'scene-funds', ready: ['Record donations', 'Give a receipt for every donation you accept. Check the fund before you record it.', 'Record a donation'],
     tasks: [['/temple/donations','Donations','Record a donation and give a receipt.'],['/temple/donations/corrections','Corrections','Ask to fix a receipt that is wrong.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
-  'hundi-counter': { name: 'Hundi counter', ready: ['Count the hundi', 'Check the box and its seal with the witnesses, then record the count.', 'Open hundi'],
+  'hundi-counter': { name: 'Hundi counter', art: 'scene-funds', ready: ['Count the hundi', 'Check the box and its seal with the witnesses, then record the count.', 'Open hundi'],
     tasks: [['/temple/hundi','Hundi','Boxes, seals and counts.'],['/temple/hundi/valuables','Valuables register','Gold, silver and other valuables found.'],['/temple/donations/corrections','Corrections','Ask to fix a count that is wrong.']] },
+  // Wave 2: floor roles.
+  'ritual-lead': { name: 'Ritual lead', art: 'scene-rituals', ready: ['Run today’s rituals', 'Check who performs each ritual today, then make sure each one is recorded when it is done.', 'Open ritual calendar'],
+    tasks: [['/temple/rituals','Ritual calendar','Today’s rituals and who performs them.'],['/temple/heritage','Jewellery for rituals','Jewellery issued for rituals and its return.']] },
+  'ritual-worker': { name: 'Ritual worker', art: 'scene-rituals', ready: ['Perform today’s rituals', 'Open the rituals given to you and record each one when it is done.', 'Open my rituals'],
+    tasks: [['/temple/rituals','Ritual calendar','Today’s rituals and who performs them.'],['/temple/heritage','Jewellery for rituals','Jewellery issued for rituals and its return.']] },
+  'helpdesk-operator': { name: 'Helpdesk', art: 'scene-grievances', ready: ['Help devotees', 'Record each devotee’s request or complaint and send it to the right officer.', 'Open grievances'],
+    tasks: [['/temple/grievances','Devotee grievances','Complaints and requests from devotees.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
+  'grievance-officer': { name: 'Grievance officer', art: 'scene-grievances', ready: ['Resolve grievances', 'Open each complaint given to you, act on it and record the outcome.', 'Open grievances'],
+    tasks: [['/temple/grievances','Devotee grievances','Complaints and requests from devotees.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
+  'crowd-worker': { name: 'Crowd worker', art: 'scene-festivals', quiet: /^Live festivals$/, ready: ['Manage the crowd', 'Check your post and queue for today’s festival. Report any incident at once.', 'Open festival control'],
+    tasks: [['/temple/festivals','Festival control','Today’s posts, queues and incidents.']] },
+  volunteer: { name: 'Volunteer', art: 'scene-festivals', quiet: /^Live festivals$/, ready: ['Guide visitors', 'Check where you are posted today and help visitors find their way.', 'Open festival control'],
+    tasks: [['/temple/festivals','Festival control','Today’s posts and visitor directions.']] },
+  'maintenance-supervisor': { name: 'Maintenance supervisor', art: 'scene-assets', ready: ['Assign repairs', 'Give each open work order to a worker and check finished work.', 'Open work orders'],
+    tasks: [['/temple/assets','Work orders','Repairs open at this temple.'],['/temple/tenders','Tenders and works','Contracted works and their progress.'],['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.']] },
+  'maintenance-worker': { name: 'Maintenance worker', art: 'scene-assets', ready: ['Finish your work order', 'Open the repair given to you, do the work, then mark it complete.', 'Open my work order'],
+    tasks: [['/temple/assets','Work order','The repair given to you.']] },
+  'works-contractor': { name: 'Works contractor', art: 'scene-tenders', core: 2, ready: ['Do your contracted work', 'Open the work given to you and submit it when it is done.', 'Open work orders'],
+    tasks: [['/temple/assets','Work orders','Work given to your firm.'],['/temple/sanitation','Cleaning rounds','Areas your crew cleans.']] },
+  'accommodation-supervisor': { name: 'Accommodation supervisor', art: 'scene-accommodation', core: 2, ready: ['Run the rooms today', 'Approve room blocks, assign cleaning and release clean rooms for guests.', 'Open front desk'],
+    tasks: [['/temple/accommodation','Front desk','Bookings, check-in and check-out.'],['/temple/accommodation/housekeeping','Housekeeping','Assign cleaning and release clean rooms.'],
+      ['/temple/accommodation/setup','Rooms and rates','Rooms and prices set up for this temple.'],['/temple/assets','Room repairs','Repairs open at this temple.'],['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.']] },
+  'asset-custodian': { name: 'Asset custodian', art: 'scene-stores', ready: ['Look after temple property', 'Record what comes into and goes out of stores, and keep custody records up to date.', 'Open assets'],
+    tasks: [['/temple/assets','Assets and custody','Temple property and who holds it.'],['/temple/stores','Stores','Goods received and issued.'],['/temple/heritage','Jewellery and heritage','Jewellery, valuations and insurance.'],
+      ['/temple/hundi/valuables','Valuables register','Valuables found in the hundi.'],['/temple/estate','Property and leases','Leases and rent due.'],['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.']] },
 };
 
 export function rolePlan(data, routes) {
@@ -944,8 +969,10 @@ export function rolePlan(data, routes) {
   const main = core.find(t => !t.blocked);
   const greeting = name => name ? 'Welcome, ' + name.split(/\s+/)[0] : desk.name;
   const decision = approvals.find(a => taskOf(a.href));
-  const urgent = rows.find(r => r.priority === 'urgent' && taskOf(r.href));
-  const due = rows.find(r => r.priority === 'due' && taskOf(r.href) && taskOf(r.href) === main);
+  // Reading notices is never the day's job; it stays a count on the shortcut.
+  const work = rows.filter(r => !/notices/i.test(r.label) && !desk.quiet?.test(r.label));
+  const urgent = work.find(r => r.priority === 'urgent' && core.includes(taskOf(r.href))) ?? work.find(r => r.priority === 'urgent' && taskOf(r.href));
+  const due = work.find(r => r.priority === 'due' && taskOf(r.href) && taskOf(r.href) === main);
   let step;
   if (decision) step = {status:'Needs your decision', title:decision.label, detail:'Check the request and its details before you decide.', href:decision.href, action:'Review request'};
   else if (urgent) step = {status:'Do this first', title:urgent.label, detail:urgent.module + ' · ' + urgent.count + ' waiting', href:urgent.href, action:urgent.action};
@@ -960,7 +987,7 @@ export function rolePlan(data, routes) {
     step = main === tasks[0] ? {status:greeting(data.names?.[data.role]), ready:true, title, detail, href:main.href, action}
       : {status:greeting(data.names?.[data.role]), ready:true, title:main.label, detail:main.detail, href:main.href, action:'Open ' + main.label.toLowerCase()};
   }
-  return {name:desk.name, step, shortcuts:tasks.filter(t => t !== taskOf(step.href) || step.waiting)};
+  return {name:desk.name, art:desk.art, step, shortcuts:tasks.filter(t => t !== taskOf(step.href) || step.waiting)};
 }
 
 // Only rank destinations already returned for the active assignment.
