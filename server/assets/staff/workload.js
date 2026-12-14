@@ -503,7 +503,7 @@ function assignmentPicker(card) {
       if (active?.id !== seat.id) throw new Error();
       const home = active.workspace === 'ministry' ? '/ministry' :
         active.role === 'cashier' && active.permissions.includes('ticket.issue') ? '/temple/counter/work' :
-        active.role === 'device-support' && active.permissions.includes('device.register') ? '/temple/devices' : '/temple';
+        '/temple';
       let destination = home;
       if (previous.workspace === active.workspace && previous.institution === active.institution &&
           /^\/(temple|ministry|audit)(\/|$)/.test(location.pathname)) {

@@ -943,6 +943,39 @@ export const roleDesks = {
   'asset-custodian': { name: 'Asset custodian', art: 'scene-stores', ready: ['Look after temple property', 'Record what comes into and goes out of stores, and keep custody records up to date.', 'Open assets'],
     tasks: [['/temple/assets','Assets and custody','Temple property and who holds it.'],['/temple/stores','Stores','Goods received and issued.'],['/temple/heritage','Jewellery and heritage','Jewellery, valuations and insurance.'],
       ['/temple/hundi/valuables','Valuables register','Valuables found in the hundi.'],['/temple/estate','Property and leases','Leases and rent due.'],['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.']] },
+  // Wave 3: temple office.
+  accountant: { name: 'Accountant', art: 'scene-funds', ready: ['Reconcile today’s money', 'Match counter, donation and hundi cash with what reached the bank.', 'Open reconciliation'],
+    tasks: [['/temple/donations/reconcile','Donation reconciliation','Donations not yet sent to the bank.'],['/temple/counter/tills','Cash tills','Counter cash handed over today.'],
+      ['/temple/finance','Finance','Accounts and bank statements.'],['/temple/refunds','Refunds','Refunds you asked for.'],['/temple/estate','Rent and leases','Rent due from temple property.'],
+      ['/temple/hospitality-accounts','Room accounts','Room charges and payments.'],['/temple/donations/corrections','Corrections','Receipts that need fixing.']] },
+  'finance-approver': { name: 'Finance approver', art: 'scene-funds', ready: ['Decide money requests', 'Check each refund, correction and payment waiting for an independent decision.', 'Open refunds'],
+    tasks: [['/temple/refunds','Refunds','Refunds waiting for a decision.'],['/temple/donations/corrections','Corrections','Corrections waiting for a decision.'],
+      ['/temple/donations/reconcile','Donation reconciliation','Donations not yet sent to the bank.'],['/temple/counter/tills','Cash tills','Disputed till counts.'],['/temple/hospitality-accounts','Room accounts','Disputed room charges.']] },
+  'procurement-officer': { name: 'Procurement officer', art: 'scene-tenders', ready: ['Run tenders', 'Draft each tender, send it for approval and follow it to award.', 'Open tenders'],
+    tasks: [['/temple/tenders','Tenders and works','Tenders and their current stage.']] },
+  'evaluation-panel-member': { name: 'Tender panel', art: 'scene-tenders', ready: ['Evaluate bids', 'Score each bid given to your panel. Keep scores within the panel.', 'Open tenders'],
+    tasks: [['/temple/tenders','Tenders and works','Tenders waiting for your panel.']] },
+  'procurement-sanctioner': { name: 'Sanctioning officer', art: 'scene-tenders', ready: ['Award tenders', 'Check the panel’s evaluation, then award the tender or send it back.', 'Open tenders'],
+    tasks: [['/temple/tenders','Tenders and works','Tenders waiting for award.']] },
+  'works-certifier': { name: 'Works certifier', art: 'scene-tenders', ready: ['Certify finished works', 'Inspect completed work, then certify it or send it back.', 'Open work orders'],
+    tasks: [['/temple/assets','Work orders','Finished work waiting for your check.'],['/temple/tenders','Contracted works','Works under contract.']] },
+  'asset-valuer': { name: 'Asset valuer', art: 'scene-heritage', ready: ['Value temple property', 'Record the value of jewellery and valuables waiting for valuation.', 'Open heritage register'],
+    tasks: [['/temple/heritage','Jewellery and heritage','Jewellery, valuations and insurance.'],['/temple/hundi/valuables','Hundi valuables','Valuables found in the hundi.'],['/temple/assets','Assets','Temple property register.']] },
+  'access-administrator': { name: 'Access administrator', art: 'scene-staffing', quiet: /^Published shifts today$/, ready: ['Keep staff access right', 'Add new staff, give them their roles and end access for people who have left.', 'Open staff'],
+    tasks: [['/temple/staff','Staff and roles','Who works here and what they can do.'],['/temple/users','Active users','People signed in at this temple.'],['/temple/staffing','Shifts','Today’s shifts.']] },
+  'grant-approver': { name: 'Grant approver', art: 'scene-staffing', quiet: /^Published shifts today$/, ready: ['Approve staff access', 'Check each role request and approve it only if the person should have it.', 'Open staff requests'],
+    tasks: [['/temple/staff','Staff requests','Role requests waiting for your approval.'],['/temple/users','Active users','People signed in at this temple.'],['/temple/staffing','Shifts','Today’s shifts.']] },
+  'photo-enrollment-operator': { name: 'Photo enrolment', art: 'scene-staffing', ready: ['Enrol staff photos', 'Take each new staff member’s photo so they can sign in at their counter.', 'Open photo enrolment'],
+    tasks: [['/temple/staff','Photo enrolment','Staff waiting for a photo.']] },
+  'device-support': { name: 'Device support', art: 'print-counter', ready: ['Keep devices working', 'Register new counters, printers and gate devices, and fix reported problems.', 'Open devices'],
+    tasks: [['/temple/devices','Devices','Counters, printers and gate devices.']] },
+  'module-supervisor': { name: 'Module supervisor', art: 'scene-staffing', quiet: /^(Published shifts today|Live festivals)$/, ready: ['Plan today’s shifts', 'Put people on today’s shifts and check that everyone has arrived.', 'Open staffing'],
+    tasks: [['/temple/staffing','Staffing','Today’s shifts and attendance.'],['/temple/festivals','Festival control','Festival posts and queues.'],['/temple/amenities','Pilgrim amenities','Service points open now.'],
+      ['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.'],['/temple/institutions','Temple institutions','Programmes, goshala and schemes.']] },
+  'vendor-roster-sponsor': { name: 'Vendor roster', art: 'scene-staffing', ready: ['Propose contract staff', 'Propose your vendor’s workers for the temple roster.', 'Open staff'],
+    tasks: [['/temple/staff','Staff','Contract workers on the roster.']] },
+  'temple-sponsor': { name: 'Roster confirmation', art: 'scene-staffing', ready: ['Confirm contract staff', 'Check each proposed vendor worker and confirm them for the roster.', 'Open staff'],
+    tasks: [['/temple/staff','Staff','Contract workers waiting for confirmation.']] },
 };
 
 export function rolePlan(data, routes) {
@@ -960,7 +993,7 @@ export function rolePlan(data, routes) {
   for (const task of tasks) {
     const block = blockOf(task);
     if (block) { task.blocked = block; task.note = 'Not open yet'; }
-    const due = rows.filter(r => r.priority !== 'info' && taskOf(r.href) === task).reduce((n,r) => n + (r.count ?? 1), 0);
+    const due = rows.filter(r => r.priority !== 'info' && !desk.quiet?.test(r.label) && taskOf(r.href) === task).reduce((n,r) => n + (r.count ?? 1), 0);
     if (due) task.note = due + ' waiting';
   }
   // Only the role's core jobs can become the main step. A side page (devotee services, corrections) never

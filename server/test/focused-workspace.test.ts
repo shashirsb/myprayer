@@ -148,3 +148,14 @@ test('wave 2 desks: urgent core work comes first, notices and live-festival coun
   const crowd = rolePlan({role:'crowd-worker',rows:[{href:'/temple/festivals#plans',label:'Live festivals',priority:'due',count:1}]},['/temple/festivals']);
   assert.equal(crowd.step.title,'Manage the crowd');
 });
+
+test('wave 3 office desks: approvals lead, and status counts such as published shifts are not shown as waiting work', async () => {
+  const {rolePlan} = await import(new URL('../assets/staff/journeys.js', import.meta.url).href);
+  const shifts = {href:'/temple/staffing',label:'Published shifts today',priority:'due',count:1};
+  const admin = rolePlan({role:'access-administrator',rows:[shifts]},['/temple/staff','/temple/staffing']);
+  assert.equal(admin.step.title,'Keep staff access right');
+  assert.equal(admin.shortcuts.find((s:{href:string})=>s.href==='/temple/staffing').note,undefined);
+  const approver = rolePlan({role:'finance-approver',approvals:[{href:'/temple/refunds#r1',label:'Refund ₹200'}]},['/temple/refunds']);
+  assert.equal(approver.step.title,'Refund ₹200');
+  assert.equal(approver.step.action,'Review request');
+});
