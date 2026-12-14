@@ -616,7 +616,18 @@ export function makeProcurement(ctx: ProcurementCtx) {
       await store.record(event(op, 'allowed', place, temple.id, { indents: indents.length, orders: orders.length, invoices: invoices.length }));
       const desc = <T extends { seq: number }>(l: T[]) => l.sort((a, b) => b.seq - a.seq);
       const debit = journal.reduce((n, e) => n + e.lines.reduce((m, l) => m + l.debitMinor, 0), 0), credit = journal.reduce((n, e) => n + e.lines.reduce((m, l) => m + l.creditMinor, 0), 0);
-      return { temple, today: istDay(op.at), personId: op.actor.personId, settings: eff.settings, sources: eff.sources, policy: eff.policy, pending: procurementPending,
+      const approvals: {id:string; page:string; label:string}[] = [];
+      const pending = (record: {id:string}, page:string, label:string, initiatorPersonId:string, amountMinor:number, permission:string = P.approve) => {
+        const stamp = (record as {workflowCheck?: {state:string; by?:string}}).workflowCheck;
+        if (stamp?.state === 'waiting' || stamp?.by === op.actor.personId || initiatorPersonId === op.actor.personId) return;
+        if (can(op,permission,place,{initiatorPersonId,amountMinor})) approvals.push({id:record.id,page,label});
+      };
+      for (const b of budgets) if (b.status === 'pending') pending(b,'budgets','Budget · ' + b.head,b.recordedBy,b.allottedMinor);
+      for (const i of indents) if (i.status === 'pending') pending(i,'indents','Indent · ' + i.number,i.raisedBy,i.estimateMinor);
+      for (const o of orders) if (o.status === 'pending') pending(o,'indents','Purchase order · ' + o.number,o.preparedBy,o.grossMinor);
+      for (const i of invoices) if (i.status === 'matched') pending(i,'invoices','Invoice · ' + i.number,i.recordedBy,i.payableMinor,P.invoiceApprove);
+      for (const o of onboarding) if (o.status === 'pending') pending(o,'onboarding','Vendor onboarding · ' + o.number,o.recordedBy,0);
+      return { approvals, temple, today: istDay(op.at), personId: op.actor.personId, settings: eff.settings, sources: eff.sources, policy: eff.policy, pending: procurementPending,
         moduleState: (await moduleOf(temple.id, 'procurement')).state, budgets: desc(budgets), indents: desc(indents), quotes: desc(quotes), orders: desc(orders), invoices: desc(invoices),
         journal: journal.sort((a, b) => b.postedAt.localeCompare(a.postedAt)), journalBalanced: debit === credit, onboarding: desc(onboarding),
         vendors: vendors.filter(v => v.status === 'verified'), ingredients: ingredients.filter(i => i.status === 'active'), consumables: items.filter(i => i.status === 'active'), rateContracts, awarded,

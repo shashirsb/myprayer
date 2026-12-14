@@ -97,3 +97,11 @@ test('EO-final guides resolve every workflow, separate the five duties and prese
     assert.deepEqual(allRoles().filter(role=>isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),permission==='staff.assignment.approve'?['deputy-commissioner']:[],permission);
   }
 });
+
+test('staff guide assigns each approval only to the responsible role',()=>{
+  const steps=guide('Staff access','deputy-commissioner').steps;
+  assert.deepEqual(steps[3].roles,['executive-officer']);
+  assert.deepEqual(steps[4].roles,['deputy-commissioner']);
+  assert.equal(steps[3].current,false);
+  assert.equal(steps[4].current,true);
+});

@@ -134,3 +134,27 @@ test('close till preserves all seven examples, independent receipt and condition
   assert.deepEqual(walkthrough('accommodation','Housekeeping',[]).at(-1).buttons,['Release as ready']);
   assert.equal(walkthrough('counter','Ticketing activation',links).at(-1).trail[0],'Ministry');
 });
+
+test('staff walkthrough separates account, counter, verification, EO and optional district review', async () => {
+  const temple = {label:'Staff and roster',href:'/temple/staff'};
+  const ministry = {label:'Staff approvals',href:'/ministry/first-hires'};
+  const steps = walkthrough('identity','Staff access',[temple]);
+  assert.equal(steps.length,5);
+  assert.equal(steps[0].section,'add-staff');
+  assert.match(steps[0].done,/No role yet/);
+  assert.match(steps[1].items[0][1],/Propose a role.*counter/);
+  assert.equal(steps[2].actor,'Temple Sponsor');
+  assert.match(steps[3].items[1][1],/Approve and send to Ministry/);
+  assert.equal(steps[4].link,undefined);
+  const district = walkthrough('first-hires','Staff access',[ministry]);
+  assert.equal(district[3].link,undefined);
+  assert.equal(district[4].link,ministry);
+  assert.equal(district[4].actor,'Deputy Commissioner');
+  const {liveStages}=await load('journeys');
+  for(const [status,index] of [['proposed',2],['confirmed',3],['ministry',4],['approved',undefined],['ministry_approved',undefined]]) {
+    const plan=liveStages('Staff access',status);
+    assert.equal(plan.find((s:{next:boolean})=>s.next)?.index,index);
+    assert.equal(plan[4].optional,true);
+    assert.equal(plan[4].done,status==='ministry_approved');
+  }
+});

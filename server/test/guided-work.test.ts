@@ -14,17 +14,19 @@ test('cashier can find a sale by task, resume it and see completion only after a
   const url = home.match(/href="([^"]+)">Sell tickets/)?.[1];
   assert.equal(url, '/temple/counter');
   const board = await get(url);
-  assert.match(board, /Reserve places/);
-  assert.doesNotMatch(board, /class="resume-sale"/);
+  assert.match(board, /data-sales-desk/);
+  assert.doesNotMatch(board, /data-hold="/);
   const held = await w.hold('a', 2);
-  const resume = (await get(url)).match(/class="resume-sale"[^]*?<a href="([^"]+)"/)?.[1];
+  const resume = (await get(url)).match(/<a href="([^"]+)" data-hold=/)?.[1];
   assert.equal(resume, '/temple/counter/holds/' + held.id);
   assert.match(await get(resume), /Choose how to pay/);
   const order = await w.order('a', held.id);
   assert.match(await get(resume), /Waiting for payment/);
   await w.capture('a', order);
   assert.match(await get(resume), /Payment received/);
-  assert.doesNotMatch(await get(url), /class="resume-sale"/);
+  assert.doesNotMatch(await get(url), /data-hold="/);
+  assert.ok((await get(url)).includes('data-paid-sale="'+held.id+'"'));
+  assert.ok(!(await h.request(url,w.cashier.b)).text.includes(held.id));
   const receipt = w.receipts('a')[0];
   await h.stepUp(w.cashier.a, 'print:syn-counter-01');
   for (const n of [1, 2]) {
@@ -42,7 +44,7 @@ test('expired reservations do not invite a cashier to collect money', async () =
   const page = await w.h.request('/temple/counter/holds/' + held.id, w.cashier.a);
   assert.match(page.text, /Reservation expired/);
   assert.doesNotMatch(page.text, /data-form="order-create"/);
-  assert.doesNotMatch((await w.h.request('/temple/counter', w.cashier.a)).text, /class="resume-sale"/);
+  assert.doesNotMatch((await w.h.request('/temple/counter', w.cashier.a)).text, /data-hold="/);
 });
 
 test('nearest active contact follows the exact assignment, skips vacancies, never crosses temples or reveals identifiers', () => {
@@ -140,4 +142,27 @@ test('cashier sees the next cash handover action before and after accepting the 
   assert.equal(closed.status, 200, closed.text);
   assert.equal((await daily(w.cashier.a)).closing[0].action, 'Check handover');
   assert.ok((await daily(supervisor)).rows.some((r: {action:string}) => r.action === 'Review handovers'));
+});
+
+test('ticketing tasks follow the active role and keep sales separate from approvals',async()=>{
+  const w=await bookingWorld({gate:true});
+  const supervisor=await w.h.signIn(demoTicketingSupervisor,'ticketing-supervisor@temple-a');
+  const tasks=async(cookie:string,url:string)=>{
+    const response=await w.h.request(url,cookie);
+    assert.equal(response.status,200);
+    const bar=response.text.match(/<nav class="ticket-tasks"[^]*?<\/nav>/)?.[0];
+    assert.ok(bar);
+    return bar;
+  };
+  const cashier=await tasks(w.cashier.a,'/temple/counter');
+  assert.match(cashier,/Sell tickets/);
+  assert.match(cashier,/My cash till/);
+  assert.doesNotMatch(cashier,/Assign tickets|Review reprints|Counters and printers/);
+  const manager=await tasks(supervisor,'/temple/counter/tickets');
+  assert.match(manager,/Assign tickets/);
+  assert.match(manager,/Counters and printers/);
+  assert.doesNotMatch(manager,/Sell tickets/);
+  const officer=await tasks(w.officer.a,'/temple/catalogue');
+  assert.match(officer,/Offerings and prices/);
+  assert.doesNotMatch(officer,/Sell tickets/);
 });

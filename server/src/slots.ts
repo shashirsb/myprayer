@@ -216,7 +216,7 @@ export function makeSlots(store: SlotStore, items: Pick<TicketingStore, 'item' |
       await store.record(event(op, 'allowed', { id: assignment.institution, jurisdiction: assignment.jurisdiction }, undefined, { slots: rows.length, activeHolds: holds.length }));
       const reason = rows.length ? 'All slots for today are full. Ask the Executive Officer to check capacity.'
         : counter?.status === 'disabled' ? 'Ask the Ticketing Supervisor to enable this counter in Devices → Counters.'
-        : counter?.offeringIds && (!counter.offeringIds.length || scheduled.some(s => s.status === 'open' && slotEnd(s) > now && !sellsAt(counter, s.itemId))) ? 'Ask the Ticketing Supervisor to check Devices → Counters → Assign tickets for this counter.'
+        : counter?.offeringIds && (!counter.offeringIds.length || scheduled.some(s => s.status === 'open' && slotEnd(s) > now && !sellsAt(counter, s.itemId))) ? 'Ask the Ticketing Supervisor to check Counter → Assign tickets for this counter.'
         : unavailable ? 'Ask the Executive Officer to check offering approval and today’s tariff.'
         : scheduled.length && scheduled.every(s => slotEnd(s) <= now) ? 'Sales have ended for today. Ask the Executive Officer if another slot is needed today.'
         : 'No slots are open for today. Ask the Executive Officer to check today’s schedule in E-ticketing.';

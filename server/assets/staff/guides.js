@@ -4,34 +4,34 @@ export const counterGuide = [
 ['Check the top right of your screen','Check the temple name and your cashier assignment. If either is wrong, open My assignment and choose the correct temple and role.'],
 ['Open the Counter menu','Open Services, find Counter and select Cash tills. The page title is Counter cash tills.'],
 ['Find your counter','Set Day to today and select Show. Look under Counter and cashier. Use only the row with your name and counter.'],
-['Check the Status column','Open means you can skip to Reserve places. If the status is Closing, follow the handover instructions on the right before continuing.'],
+['Check the Status column','Open means you can skip to Choose tickets. If the status is Closing, follow the handover instructions on the right before continuing.'],
 ['Get your opening cash','Ask the Ticketing Supervisor to give you change for your shift. This is called a float. They select Issue float. Refresh Cash tills and find your issued float.'],
 ['Count the notes and coins yourself','For example, two ₹100 notes and one ₹50 note add up to ₹250. Enter 250 in Float counted (₹) only if that is what you received.'],
 ['Select Accept float once','Look at Status again. Do not take cash from a visitor until your own till says Open.']
 ],'Why is cash paused?','Example: the previous till says Closing. The cashier has entered a count, but the supervisor has not recorded the handover yet.','Hand the cash to a Ticketing Supervisor other than yourself. They open Cash tills, find the previous shift, enter Cash received (₹) and select Receive cash. They can then issue your new float. Finance checks any difference separately.','Ticketing Supervisor','Your row says Open. You can now take cash at this counter.',[
 ['I cannot find my row','Check the day, your counter and My assignment. Ask the supervisor whether opening cash was issued to you at this counter.'],
 ['My count does not match','Count again with the supervisor. If the float is disputed, the supervisor must cancel it and issue a new one. Never change your count just to make it match.']]],
-['ticket-1','Reserve places','You','Choose a time and quantity',[
-['Quick Print · Services → Counter → Quick Print','Choose a ticket, quantity and payment method. Select Reserve & pay once. Check payment, attach a photo or verify your face if required, and choose a printer if asked. Wait for All tickets printed before selecting Next visitor.'],
-['Missing a ticket?','Ask the Ticketing Supervisor to open Services → Devices → Counters → Assign tickets. Also check today’s slot and remaining places.'],
+['ticket-1','Choose tickets','You','Choose a time and quantity',[
+['Services → Counter → Sell tickets','Choose a ticket, quantity and payment method. Select Continue to payment once. Check payment, attach a photo or verify your face if required, and choose a printer if asked. Wait for All tickets printed before selecting Next visitor.'],
+['Missing a ticket?','Ask the Ticketing Supervisor to open Services → Counter → Assign tickets. Also check today’s slot and remaining places.'],
 ['Ask what the visitor wants','Confirm the darshan or seva, date, time and number of people.'],
-['Open the sales page','Open Services, find Counter and select the Counter link. Find Open slots with remaining places. Only today’s slots are shown, using Indian Standard Time (IST).'],
-['Find the right row','Read Date, Time (IST), Offering and Price back to the visitor. Check Remaining is enough for everyone.'],
-['Choose the number of places','In Hold places, choose the number of visitors. For example, choose 2 for two people.'],
-['Select Reserve places once','A hold is a temporary reservation. It keeps these places aside while the visitor pays.'],
-['Keep the hold reference','Copy the reference from the Hold heading. Check the quantity, total and expiry time before you take money.']
-],'No suitable time?','The slot may have ended, sold out or not been published.','Check the offering and date. Offer another available time. If the expected slot is missing, ask the supervisor to check the published schedule.','Ticketing Supervisor','The Hold page shows the right offering, quantity and price. The hold is active.',[['I lost the reservation','Go to Counter. Paste the reference into Resume by reference and select Find sale. Check the payment status before starting another sale.']]],
+['Open the sales page','Open Services → Counter → Sell tickets. Only today’s slots are shown, using Indian Standard Time (IST).'],
+['Choose a ticket card','Read Date, Time (IST), Offering and Price back to the visitor. Check Remaining is enough for everyone.'],
+['Choose the number of places','Use + and − to set the quantity. For example, choose 2 for two people.'],
+['Select Continue to payment once','The system reserves your places while the visitor pays.'],
+['Keep the sale reference','Open Sale details and copy the sale reference. Check the quantity, total and expiry time before you take money.']
+],'No suitable time?','The slot may have ended, sold out or not been published.','Check the offering and date. Offer another available time. If the expected slot is missing, ask the supervisor to check the published schedule.','Ticketing Supervisor','The sale shows the right offering, quantity and price.',[['I lost the reservation','Go to Counter. Paste the reference into Find a sale or reprint and select Find sale. Check the payment status before starting another sale.']]],
 ['ticket-2','Take payment','You','Collect the correct amount',[
-['Open the visitor’s hold','After Reserve places the hold opens automatically. To return, open Counter, enter the hold reference under Resume by reference and select Find sale.'],
-['Check the booking before taking money','Check the hold is active. If you see Payment received or a receipt, do not take payment again.'],
+['Resume a pending sale','Payment opens automatically. To return, open Sell tickets → Pending sales and choose Resume.'],
+['Check the booking before taking money','Check the reservation is active. If you see Payment received or a receipt, do not take payment again.'],
 ['Read the total aloud','For example, two places at ₹30 each cost ₹60. Ask how the visitor wants to pay.'],
 ['Open the Payment list','Select Cash, UPI or Card. Never use Not recorded to get around a blocked cash sale.'],
 ['For cash, check the till first','If cash is paused, do not accept money. Follow Open the till. When it is open, count the cash and confirm any change due.'],
-['Select Create payment order once','Wait for the result. Creating an order alone does not confirm payment. For UPI or card, check the result in MyPrayer.'],
+['Select Continue to payment once','Wait for the result. Creating an order alone does not confirm payment. For UPI or card, check the result in MyPrayer.'],
 ['Check for a receipt','Only move to Print tickets when you see Payment received and the receipt for this booking.']
-],'Payment still pending?','MyPrayer has not confirmed the payment yet.','Keep the hold reference. Reopen the same sale with Find sale. If the visitor has paid but there is no receipt, give the supervisor the reference, time and amount. Do not collect twice.','Ticketing Supervisor','Payment received and a receipt appear for the same booking.',[['How do I use the development simulator?','For a simulated sale only, find Local payment simulator and select Simulate successful payment. This does not collect real money.'],['Cash is unavailable','Return to step 1. If the visitor chooses to pay by UPI or card instead, select that method before creating the order.']]],
+],'Payment still pending?','MyPrayer has not confirmed the payment yet.','Keep the sale reference. Reopen the same sale with Find sale. If the visitor has paid but there is no receipt, give the supervisor the reference, time and amount. Do not collect twice.','Ticketing Supervisor','Payment received and a receipt appear for the same booking.',[['How do I use the development simulator?','For a simulated sale only, find Local payment simulator and select Simulate successful payment. This does not collect real money.'],['Cash is unavailable','Return to step 1. If the visitor chooses to pay by UPI or card instead, select that method before creating the order.']]],
 ['ticketing-3','Print tickets','You','Print and hand over the tickets',[
-['Open the paid sale','Use the same Hold page. If you left it, go to Counter, enter the reference and select Find sale.'],
+['Open the paid sale','In Sell tickets, open My paid sales today and select the payment. For older sales, use Find a sale or reprint.'],
 ['Find the receipt','Check Payment received. Select View tickets if shown. Look for the printing section beside or below the receipt.'],
 ['If the till is open but printing is blocked','Do not take payment again. Device Support checks the counter ID and printer under Services › Devices › Register. The Ticketing Supervisor enables the devices and assigns the printer to your counter under Services › Devices. Refresh the same receipt.'],
 ['Complete any required checks','A receipt attachment and your staff photo are separate. Attach the receipt photo if asked. If your staff photo is missing, follow the enrollment instructions on the receipt and sign in again. Select Verify face to print. Preview sample ticket only shows the layout and cannot be used for entry.'],
@@ -60,7 +60,7 @@ export const counterGuide = [
 ];
 const badge=(text,wait=false)=>'<span class="status '+(wait?'wait':'')+'">'+text+'</span>';
 export const shiftScreens=[
-['Hold · Payment','Cashier',
+['Sale · Payment','Cashier',
 '<div class="row"><div><b>Morning Darshan</b><em>1 ticket · Cash · ₹50</em></div>'+badge('✓ Payment received')+'</div><div class="row"><span>Receipt</span><b>R-0142</b></div>',
 'Look for Payment received and a receipt. If payment is pending, check the same sale before closing.'],
 ['Counter cash tills','Cashier',
@@ -180,7 +180,7 @@ export const stories = {
     ['Check the room type and maximum number of guests.', 'Double room · 2 guests'],
     ['Register a unique room number under that room type. Check readiness before booking.', 'East block · Room 12']],
   'Ticket slot': [
-    ['Check the approved offering, date, time and number of places. Include existing bookings and active holds.', 'Morning Darshan · 50 places'],
+    ['Check the approved offering, date, time and number of places. Include existing bookings and pending sales.', 'Morning Darshan · 50 places'],
     ['Check remaining places and the end time before changing availability.', '40 booked · 2 held · 8 remaining']],
   Purchase: [
     ['Enter the item, unit, quantity and reason for the purchase.', 'Kitchen · Rice · 25 kg'],
@@ -226,7 +226,7 @@ export const stories = {
     ['The reviewer checks the need and budget. Wait for a decision before receiving goods.', 'Request R-12 · 25 kg approved'],
     ['Match the delivery to the approved request. Record the lot and accepted quantity after checking quality.', 'Lot A7 · 25 kg received'],
     ['Choose released stock and enter the amount leaving the store. Keep the issue slip.', 'Lot A7 · 10 kg issued'],
-    ['Kitchen staff compare the delivery to the slip and acknowledge the actual amount received.', '10 kg received · 15 kg left']],
+    ['The Kitchen Lead checks the slip and confirms the actual quantity. A full match closes the issue automatically. Record a note for any shortage so Stores can review it.', '10 kg received · 15 kg left']],
   Asset: [
     ['Give the item a unique number and record where it is kept.', 'Pump P-09 · East tank'],
     ['Identify the worker receiving the item and record the handover.', 'P-09 · Facilities team'],
@@ -304,7 +304,7 @@ export const stories = {
     ['Check Counters first. If the cashier’s station is missing, Device Support registers the exact station ID from the cashier assignment. Opening the cash till is separate.', 'Counter 01'],
     ['Device Support enters a unique printer ID and name. Choose Local test printer (no device) to simulate. Choose ESC/POS only for a connected printer with a print agent.', 'syn-printer-01 · Local test printer'],
     ['The Ticketing Supervisor selects the cashier’s counter, enters the reason and selects Assign printer. The cashier refreshes the paid receipt, prints once and opens Test printer output for a simulation.', 'Counter 01 → P-01'],
-    ['The Ticketing Supervisor opens Devices → Counters → Assign tickets. Choose All current and future tickets or Selected tickets only, tick each allowed ticket, enter a reason and save. An empty selection pauses sales here.', 'Counter 01 → Selected tickets only → Darshan']],
+    ['The Ticketing Supervisor opens Counter → Assign tickets. Choose All current and future tickets or Selected tickets only, tick each allowed ticket, enter a reason and save. Choose Pause sales to stop new sales here.', 'Counter 01 → Selected tickets only → Darshan']],
   'Temple policy': [
     ['Check the current version and propose the required change with an effective date.', 'Cash till policy · Proposed version 2'],
     ['A different authorised reviewer compares the change and records a decision. Check the effective date.', 'Version 2 · Approved']],
@@ -315,11 +315,6 @@ export const stories = {
     ['Open Services → Verification queue. Find the reference and compare the details with the original document.','Purchase request · Rice · 25 kg'],
     ['Select I checked this request once. A colleague may already have checked it. Refresh the queue if the record changed.','Checked · Waiting for the Executive Officer'],
     ['Open the original module to approve or reject the verified request. The maker and verifier cannot decide it.','Executive Officer · Decision recorded']],
-  'Staff access': [
-    ['Open Staff access → Add a staff member. Enter the full name, a sign-in name and a temporary password. Contractors get no approval or staff powers.', 'Asha Rao · asha.rao · No role yet'],
-    ['Match the worker to the correct temple, role and effective dates.', 'Asha · Cashier · Counter 01'],
-    ['Check the proposed assignment and any required confirmation.', 'Counter 01 · Confirmed'],
-    ['The authorised reviewer checks the request. Verify the assignment after approval.', 'Cashier · Active']],
   Refund: [
     ['Find the original paid booking. Check eligibility and record the reason.', 'Booking B-04 · ₹50 requested'],
     ['A different authorised person reviews the request and amount.', 'B-04 · Approved'],
@@ -328,8 +323,8 @@ export const stories = {
 
 export const examples = [
   ['My assignment · Cashier', 'Counter → Cash tills', 'Counter 01 · Asha · Issued', 'Issued → Count opening cash', '₹100 + ₹100 + ₹50', 'Float counted (₹) · 250', 'Accept float → Open'],
-  ['Counter → Quick Print → Reserve & pay', 'Devices → Counters → Assign tickets', 'Morning Darshan · 2 visitors', 'Counter → Open slots with remaining places', '08:00–09:00 · 8 remaining', 'Hold places · 2', 'Reserve places → Hold H-42', 'H-42 · 2 × ₹30 = ₹60'],
-  ['Resume by reference · H-42', 'H-42 · Active · Unpaid', '2 × ₹30 = ₹60', 'Payment · Cash', 'Counter 01 · Open', 'Create payment order → Pending', 'Payment received · R-42'],
+  ['Counter → Sell tickets → Continue to payment', 'Counter → Assign tickets', 'Morning Darshan · 2 visitors', 'Counter → Available tickets', '08:00–09:00 · 8 remaining', 'Quantity · 2', 'Choose tickets → Hold H-42', 'H-42 · 2 × ₹30 = ₹60'],
+  ['Find a sale or reprint · H-42', 'H-42 · Active · Unpaid', '2 × ₹30 = ₹60', 'Payment · Cash', 'Counter 01 · Open', 'Continue to payment → Pending', 'Payment received · R-42'],
   ['H-42 · Paid', 'View tickets · R-42', 'Devices · Counter 1 → Printer P-01', 'Receipt photo · Attached', 'Number of tickets to print · 2', 'Printer · P-01', 'Print tickets → Print jobs', '2 tickets · 2 QR codes'],
   ['Entry time · 08:00–09:00', 'Gate → Gate scanner', 'Ticket 01 · Scan QR', 'Check ticket → Wait for result', 'Admission confirmed · 1 visitor', 'Ticket 02 · Scan separately'],
 ];
@@ -351,13 +346,20 @@ export const guideExtras = {
 };
 export const taskLabels = {
   'Ticketing activation':'Get module approved', 'Module activation':'Module activation', Offering:'Create a ticket type',
-  'Counter setup':'Set up a counter', 'Ticket sale':'Sell & print',
+  'Staff access':'Create an account and approve a role', 'Counter setup':'Set up a counter', 'Ticket sale':'Sell & print',
   'Cash handover':'Full cash handover', 'Counter sale and shift':'Full shift',
 };
 
 // Only the current navigation supplies clickable destinations. These paths also
 // explain handoffs to users who cannot open the other person's screen.
 export const taskCards = {
+  'Staff access':[
+    ['Create an account','scene-staffing','Services / Staff and roster / Add a staff member','As Access Administrator, enter the person’s name, sign-in name and a temporary password of at least 15 characters.','Choose Temple staff or contractor. Select Create account. You can add a photo reference later.','People added shows No role yet. The account has no access. You can assign duties later.'],
+    ['Propose a role','print-counter','Services / Staff and roster / People added','Choose Propose a role beside the person. For a cashier, choose the counter here. Check the end date and review the permissions.','Leave Ministry approval unchecked unless a district decision is needed. Select Propose assignment.','Track the request in Roster requests. A Temple Sponsor verifies it unless the internal requester also holds the verifier duty.'],
+    ['Verify the request','scene-staffing','Services / Staff and roster / Roster requests','As Temple Sponsor, match the person, temple, role and dates. For a cashier, also check the counter.','Select Confirm if the details match. Reject an incorrect request.','Awaiting Executive Officer means verification is complete. The person still has no access to this role.'],
+    ['Executive Officer approval','temple-hero','Services / Staff and roster / Roster requests','Review the person, permissions, counter and expiry. Return for correction with a reason, reject, or approve.','Approve activates the role. To require district review, select the Ministry checkbox and choose Approve and send to Ministry. A requested review cannot be removed.','If the status is Approved, the person can use the role. Only requests marked Awaiting Ministry need the next step.'],
+    ['Ministry review if requested','ministry-hero','Ministry / Staff approvals / Waiting for you','As Deputy Commissioner, choose the temple’s district. Check the Executive Officer’s approval and the requested role.','Select Approve or Reject. Find the outcome in Decided.','After approval, the user signs in and selects the role. For a cashier, follow Assign tickets and Open a cash till under Counter.'],
+  ],
   'Ticketing activation':[
     ['Request e-ticketing','temple-feature','Services / E-ticketing / Registry and modules / Request e-ticketing','Select the service types this temple will offer.','Enter the reason and select Request module.','Look for Module setup under the same temple.'],
     ['Save setup','ticket-2','Services / E-ticketing / Registry and modules / Module setup','Check the service types against the request.','Complete the reason and choose Save setup.','The Submit for Ministry approval section appears.'],
@@ -370,19 +372,19 @@ export const taskCards = {
     ['Approve or reject','ministry-governance','Ministry / Temple modules / Requests','Match the proposal to the temple and requested service.','Check the impact and record the decision with a reason.','Ask the temple to check that the module is active and its dependencies are ready.'],
   ],
   'Assign tickets':[
-    ['Choose a counter','print-counter','Services / Devices / Counters','Match the station to the cashier’s assignment.','Check the counter name and assigned printer.','Open Assign tickets for this counter.'],
-    ['Select ticket types','ticket-2','Services / Devices / Counters / Assign tickets','Choose Selected tickets only and tick each offering to sell.','To allow everything, choose All current and future tickets. An empty selection pauses new sales.','Enter a reason and select Save ticket assignments.'],
-    ['Check Quick Print','ticket-4','Services / Counter / Quick Print','Open Quick Print at the assigned station.','Check the offerings against today’s open slots and remaining seats.','If a ticket is missing, ask the supervisor to check the assignment. Paid tickets can still be printed.'],
+    ['Choose a counter','print-counter','Services / Counter / Assign tickets','Use your Ticketing Supervisor assignment.','Check the approved cashier assignment and match the counter ID. Device Support assigns the printer.','Select that counter to see its current tickets.'],
+    ['Select ticket types','ticket-2','Services / Counter / Assign tickets','Choose Selected tickets only and tick each offering to sell.','To allow everything, choose All current and future tickets. To stop new sales, choose Pause sales.','Enter a reason and select Save ticket assignments.'],
+    ['Check the sales screen','ticket-4','Services / Counter / Sell tickets','Open Sell tickets at the assigned station.','Check that the printer is assigned. Only approved tickets with a valid price, an open slot today and remaining places can be sold.','If a ticket is missing, ask the supervisor to check the assignment. Paid tickets can still be printed.'],
   ],
   'Open a cash till':[
-    ['Give starting cash','ticket-1','Services / Counter / Cash tills / Give a cashier starting cash','Choose the counter and a cashier other than yourself.','Count the starting money for change, called the float. For example, two ₹100 notes and one ₹50 note make ₹250.','Enter the actual amount, select Issue float and hand the money to the cashier.'],
-    ['Count and accept','ticket-3','Services / Counter / Cash tills / Accept float','Check your name, counter and day.','Count the money yourself. Enter the actual amount in Float counted (₹).','Select Accept float. If the counts differ, ask the supervisor to cancel and reissue the float.'],
+    ['Give starting cash','ticket-1','Services / Counter / Cash tills / Give a cashier starting cash','As Ticketing Supervisor, select the approved cashier and counter. Finish any earlier cash handover first.','Count the starting money for change, called the float. For example, two ₹100 notes and one ₹50 note make ₹250.','Enter the actual amount, select Issue float and hand the money to the cashier.'],
+    ['Count and accept','ticket-3','Services / Counter / Cash tills / Accept float','As Cashier, check your name, counter and day.','Count the money yourself. Enter the actual amount in Float counted (₹).','Select Accept float. If the counts differ, ask the supervisor to cancel and reissue the float.'],
     ['Check the till is open','ticket-4','Services / Counter / Cash tills','Find today’s till under your name.','Check that your counter says Open before taking cash.','If it says Closing, follow Close till to finish the previous handover.'],
   ],
   'Ticket sale':[
-    ['Choose tickets','ticket-2','Services / Counter / Quick Print','Choose an assigned ticket with an open slot and available seats.','Enter the quantity and check the total.','Choose Cash, UPI or Card. Cash needs an open till.'],
-    ['Confirm payment','ticket-3','Services / Counter / Quick Print / Reserve & pay','Select Reserve & pay once.','Complete the payment and wait for confirmation.','If payment is pending, check the existing sale before trying again.'],
-    ['Verify and print','ticket-4','Services / Counter / Quick Print / Print tickets','Attach the visitor photo or verify your face when required.','Check the assigned printer and select Print tickets once.','Wait for All tickets printed before selecting Next visitor.'],
+    ['Choose tickets','ticket-2','Services / Counter / Sell tickets','Choose an assigned ticket with an open slot and available seats.','Enter the quantity and check the total.','Choose Cash, UPI or Card. Cash needs an open till.'],
+    ['Confirm payment','ticket-3','Services / Counter / Sell tickets / Continue to payment','Select Continue to payment once.','Complete the payment and wait for confirmation.','If payment is pending, check the existing sale before trying again.'],
+    ['Verify and print','ticket-4','Services / Counter / Sell tickets / Print tickets','Attach the visitor photo or verify your face when required.','Check the assigned printer and select Print tickets once.','Wait for All tickets printed before selecting Next visitor.'],
   ],
   'Close till':[
     ['Find your open till','ticket-4','Services / Counter / Cash tills',0,2,'If the till already says Closing, skip to Receive cash.'],
@@ -555,7 +557,7 @@ export const stageButtons = {
   "Service recovery": {"Close callback": ["Close callback"], "Appeal": ["Lodge appeal for the devotee"], "Record remedy": ["Send a code to recover the access code"], "Verify remedy": ["Verify and resend access code"]},
   "Shift": {"Schedule": ["Create shift"], "Attendance": ["Correct", "Record"], "Assign": ["Assign"], "Publish": ["Publish the shift"]},
   "Spare parts": {"Register part": ["Register spare part"], "Record movement": ["Record movement"]},
-  "Staff access": {"Confirm": ["Confirm", "Re-route"], "Decision": ["Approve", "Reject"]},
+  "Staff access": {"Confirm": ["Confirm", "Re-route"], "EO approval": ["Approve", "Approve and send to Ministry", "Return for correction", "Reject"], "Ministry if required": ["Approve", "Reject"]},
   "Staff departure": {"Approve departure": ["Record"], "End sessions": ["End sessions"], "Revoke access": ["End assignment", "Withdraw from roster"]},
   "Statewide catalogue": {"Publish": ["Publish version", "Withdraw definition", "Publish definition"], "Adopt": ["Adopt for this temple"]},
   "Stay": {"Booking": ["Confirm booking"], "Check in": ["Check in"], "Check out": ["Check out"]},
@@ -573,7 +575,7 @@ export const stageButtons = {
   "Tender clarification": {"Ask": ["Ask"], "Answer": ["Publish answer"]},
   "Tender security": {"Bid deposit": ["Release", "Forfeit"], "Performance security": ["Record security"], "Release": ["Release after closure"]},
   "Test payment": {"Simulate outcome": ["Simulate successful payment", "Simulate failed payment"]},
-  "Ticket sale": {"Payment": ["Create payment order", "Simulate successful payment", "Simulate failed payment"], "Print paid tickets": ["Retry print (same tickets and QRs)"]},
+  "Ticket sale": {"Payment": ["Continue to payment", "Simulate successful payment", "Simulate failed payment"], "Print paid tickets": ["Retry print (same tickets and QRs)"]},
   "Ticket slot": {"Capacity": ["Save capacity"]},
   "Ticketing activation": {"Request": ["Request module"], "Configure": ["Save setup"], "Submit": ["Submit for approval"]},
   "Tonsure": {"Booking or walk-in": ["Book", "Add walk-in to the current slot", "Cancel"], "Check in": ["Check in"], "Roster": ["Save roster"], "Complete": ["Mark completed"]},

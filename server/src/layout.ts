@@ -188,6 +188,30 @@ function commands(nav: NavGroup[], footer: NavGroup, context: ShellContext, curr
   return JSON.stringify(list.map(r => ({ ...r, keywords: taskWords(r.href, context.issueTickets) }))).replaceAll('<', '\\u003c');
 }
 
+// Only link to tasks already granted in this assignment's navigation.
+function ticketTasks(nav:NavGroup[],current:string,context:ShellContext) {
+  const path=current.split('?')[0];
+  const labels:Record<string,string>={
+    '/temple/catalogue':'Offerings and prices', '/temple/catalogue/new':'Add an offering',
+    '/temple/catalogue/statewide':'Statewide offerings','/temple/settings':'Module setup',
+    '/temple/counter':context.issueTickets?'Sell tickets':'Find a sale',
+    '/temple/counter/tickets':'Assign tickets','/temple/counter/tills':context.issueTickets?'My cash till':'Cash tills',
+    '/temple/devices':'Counters and printers','/temple/reprints':'Review reprints',
+    '/temple/gate':'Scan tickets','/temple/gate/exceptions':'Gate exceptions',
+    '/temple/refunds':'Refunds','/temple/finance':'Reconcile collections',
+    '/temple/policies':'Ticket policies','/ministry/catalogue':'Review offerings',
+    '/ministry/catalogue/publish':'Publish a definition','/ministry/registry':'Temple requests'
+  };
+  const entries=nav.flatMap(g=>g.links ?? (g.href?[{href:g.href,label:g.label}]:[]))
+    .filter(l=>Object.hasOwn(labels,l.href));
+  const active=entries.filter(l=>matches(path,[l.href]) || l.href==='/temple/catalogue' && path.startsWith('/temple/slots'))
+    .sort((a,b)=>b.href.length-a.href.length)[0];
+  if (!active || entries.length<2 || path.startsWith('/ministry/registry')) return '';
+  const links=entries.map(l=>'<a href="'+escapeHtml(l.href)+'"'+(l===active?' aria-current="page"':'')+'>'+
+    escapeHtml(l.href==='/ministry/catalogue' ? l.label : labels[l.href])+'</a>');
+  return '<nav class="ticket-tasks" aria-label="E-ticketing tasks"><strong>E-ticketing</strong>'+links.join('')+'</nav>';
+}
+
 // The page frame. `main` is already-rendered content; `drawer` an optional aside rendered after it (deep link).
 export function shell(options: { registryCode?: string; title: string; context: ShellContext; nav: NavGroup[]; current: string; main: string; drawer?: string; scripts?: string[]; mainClass?: string; staff?: boolean; viewToggle?: string; workScope?: string; roleView?: boolean }) {
   const { title, context, nav, current, main, drawer, scripts = [], mainClass, staff = false, viewToggle = '', roleView = false } = options;
@@ -209,9 +233,14 @@ ${options.workScope ? '<meta name="work-scope" content="' + escapeHtml(options.w
 ${crumbHtml(deskTitle ? [{label:context.workspaceLabel, href:route.home},{label:deskTitle}] : crumbsFor(nav, current, context, title))}
 <button type="button" class="search-trigger" data-palette-open aria-label="Search or jump to…" aria-keyshortcuts="Control+K Meta+K">${icon('search', 18)}<span class="search-label">Search tasks and help</span><kbd data-mod-key>Ctrl K</kbd></button>
 <p class="topbar-context"><span class="topbar-place">${escapeHtml(context.place)}</span><span class="topbar-role">${escapeHtml(context.role)}</span></p>${viewToggle}
-<nav class="topbar-account" aria-label="Account">${main.includes('id="pending-tariff"') ? `<a class="pending-link" href="#pending-tariff" aria-label="Jump to pending tariff" title="Pending tariff">${icon('bell', 15)}</a>` : ''}<a href="/staff/sign-in?manage">${icon('identity', 16)}My assignment</a><a href="/staff/sign-in?signout">Sign out</a></nav></header>
+<nav class="topbar-account" aria-label="Account"><a href="/staff/sign-in?manage">${icon('identity', 16)}My assignment</a>${options.workScope ? `
+<button type="button" class="approval-bell" popovertarget="approval-center" aria-label="Pending approvals" title="Pending approvals">${icon('bell', 19)}<span hidden></span></button>
+<div id="approval-center" role="region" popover aria-label="Pending approvals">
+<div class="approval-heading"><strong>Pending approvals</strong><button type="button" aria-label="Close approvals" popovertarget="approval-center" popovertargetaction="hide">×</button></div>
+<p role="status">Checking your assignment…</p><div class="approval-items"></div>
+</div>` : ''}<a href="/staff/sign-in?signout">Sign out</a></nav></header>
 <div class="frame">${sidebar(nav, current, footer, context)}<div class="scrim" data-scrim hidden></div>
-<main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${illustrate(content, scene)}</main></div>
+<main id="main" class="workspace${mainClass ? ' ' + mainClass : ''}" tabindex="-1">${ticketTasks(nav,current,context)}${illustrate(content, scene)}</main></div>
 <footer class="footer"><p>MyPrayer · Karnataka HRI&amp;CE · local synthetic build</p><p class="footer-keys"><kbd data-mod-key>Ctrl K</kbd> search · <kbd>?</kbd> shortcuts</p></footer>
 <div class="toasts" data-toasts role="status" aria-live="polite"></div>
 <script type="application/json" id="app-commands">${commands(nav, footer, context, current)}</script>

@@ -48,9 +48,12 @@ async function build(opts: { development?: boolean; fullAuth?: boolean; devShort
   const access = makeAccess(store, providers, development, () => new Date(), evidence, { fullAuth: opts.fullAuth, devShortcut: opts.devShortcut, newId: opts.newId });
   const credential = { accountId: 'staff', login: 'asha', passwordHash: await hashStaffPassword('correct horse battery staple'), phone, phoneDigest: createHmac('sha256', key).update('phone:' + phone).digest('hex') };
   const tester = { accountId: 'tester', login: 'tester', passwordHash: await hashStaffPassword('shared dev test password') };
+  const ravi = { accountId: 'ravi.kumar', login: 'syn-nan-ravi-kumar', passwordHash: tester.passwordHash };
+  if (development) accounts[ravi.accountId] = { id: ravi.accountId, personId: ravi.accountId, staffLogin: ravi.login, synthetic: true,
+    homeInstitution: 'syn-temple-a', enabled: true, enrollment: null, assignments: [] };
   const codes = new Map<string, { id: string; accountId: string; digest: string; expiresAt: Date; entry?: import('../src/access.ts').Entry }>();
   const credStore: CredentialStore = {
-    find: async (field, value) => [credential, tester].find(c => (c as Record<string, unknown>)[field] === value) ?? null,
+    find: async (field, value) => [credential, tester, ...(development ? [ravi] : [])].find(c => (c as Record<string, unknown>)[field] === value) ?? null,
     async limit() { return true; },
     async issue(o) { codes.set(o.id, o); },
     async consume(id, digest, d) { const o = codes.get(id); if (!o || o.digest !== digest || o.expiresAt <= d) return null; codes.delete(id); return o; },
@@ -156,6 +159,26 @@ test('release activation: outside development nothing works until full authentic
   const on = await build({ development: false, fullAuth: true });
   const h2 = await serve(t, on, false);
   assert.equal((await h2.post('/v1/password', { login: 'asha', password: 'correct horse battery staple' })).status, 200);
+});
+
+test('Nanjungudu synthetic login keeps the original account and requires an active role', async t => {
+  const ctx = await build({ development: true, devShortcut: true });
+  const http = await serve(t, ctx, true);
+  const person = ctx.accounts['ravi.kumar'];
+  const login = (password: string) => http.post('/v1/dev/sign-in', { login: 'syn-nan-ravi-kumar', password });
+  assert.equal((await http.post('/v1/dev/sign-in', { login: 'ravi.kumar', password: 'shared dev test password' })).status, 401);
+  assert.equal((await login('incorrect password')).status, 401);
+  const pending = await login('shared dev test password');
+  assert.equal(pending.status, 403);
+  assert.deepEqual(await pending.json(), { error: 'no_active_assignment' });
+  assert.equal(ctx.sessions.size, 0);
+  person.assignments = [{ ...ctx.accounts.staff.assignments[0], institution: 'syn-temple-a' }];
+  const approved = await login('shared dev test password');
+  assert.equal(approved.status, 200);
+  assert.equal([...ctx.sessions.values()][0].accountId, 'ravi.kumar');
+  const session = http.cookieOf(approved, '__Host-myp_session');
+  assert.equal((await http.post('/v1/assignment', { assignment: 'other' }, session)).status, 403);
+  assert.equal((await http.post('/v1/assignment', { assignment: 'cashier' }, session)).status, 200);
 });
 
 test('the development shortcut: shared test login only, no OTP or camera, explicit role selection, never outside development', async t => {

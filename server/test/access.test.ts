@@ -387,7 +387,8 @@ test('the Temple workspace uses the shared shell: role-aware sidebar, approved a
   assert.doesNotMatch(overview, /assigned permission|staff\/art\/support/);
   const page = templeShell(active, caps, 'Kabbalamma Temple', '/temple/counter', 'Counter', '<h1>Counter</h1>');
   assert.match(page, /href="\/temple\/counter" aria-current="page"/);
-  assert.doesNotMatch(page, /E-ticketing|\binert\b/);
+  assert.match(page, /aria-label="E-ticketing tasks"/);
+  assert.doesNotMatch(page, /href="\/temple\/(catalogue|counter\/tickets)"|\binert\b/);
   const area = areaPanel(active, 'ticket', 'Kabbalamma Temple')!;
   assert.match(area.page(), /data-opens-drawer href="\/temple\/access\/ticket\?permission=ticket\.issue"/);
   assert.match(permissionPanel(active, 'ticket', 'ticket.issue')!.drawer(), /role="dialog" aria-modal="true" aria-labelledby="permission-title"[\s\S]+data-drawer-close href="\/temple\/access\/ticket"/);

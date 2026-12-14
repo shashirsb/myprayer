@@ -10,7 +10,7 @@ const submenus = {
   prasada: { 'Counter and slots':'Meal service|Coupon cancellation|Meal availability', 'Kitchen production':'Kitchen|Kitchen stock|Meal dispatch' },
   oversight: { 'Red flags':'Oversight|Oversight escalation', 'Follow-up visits':'Visit', 'Evidence exports':'Evidence export' },
   eticketing: { 'Setup and catalogue':'Offering|Ticket slot|Offering revision|Offering settings', 'Registry and modules':'Temple profile|Module activation|Module change', 'Statewide definitions':'Statewide catalogue' },
-  counter: { Counter:'Ticket sale|Release reservation', 'Cash tills':'Cash handover', 'Reprint approvals':'Reprint' },
+  counter: { 'Sell tickets':'Ticket sale|Release reservation', 'Find a sale':'Ticket sale|Reprint', Counter:'Ticket sale|Release reservation', 'Cash tills':'Cash handover', 'Reprint approvals':'Reprint' },
   refunds: { Refunds:'Refund', Settlement:'Bank settlement' },
   identity: { 'Staff and roster':'Staff access|Worker induction|Staff departure|Temporary access|Organisation structure|Officer succession|Delegation', 'Your access':'Access review', 'My assignment':'Workspace' },
   registry: { 'Onboard a temple':'New temple', 'Temples and changes':'Registry change|Temple profile|Module activation|Module change' },
@@ -55,7 +55,7 @@ export function choices(id, ministry, links) {
   if (id === 'users') names.unshift('Find a user or role');
   if (id==='catalogue' && links.some(l=>l.label==='Review queue')) names.unshift(...names.splice(names.indexOf('Offering'),1));
   if (id === 'counter' || id === 'gate') {
-    if (links.some(l=>['Counter','Cash tills','Gate scanner'].includes(l.label))) names.unshift(mainGuide);
+    if (links.some(l=>['Sell tickets','Find a sale','Counter','Cash tills','Gate scanner'].includes(l.label))) names.unshift(mainGuide);
     else names.push(mainGuide);
   }
   if (ministry && !ministryOperations.has(id)) names.unshift(oversight);
@@ -135,8 +135,24 @@ function offeringSteps(links) {
 export function walkthrough(id, name, links, contact) {
   if (taskCards[name]) return taskCards[name].map(([title,art,path,first,second,done],i)=>{
     const trail=path.split(' / ');
-    const target=trail[1]==='E-ticketing' || trail[2]==='Cash tills' ? trail[2] : trail[1];
-    const link=links.find(l=>l.label===target && l.href.startsWith(trail[0]==='Ministry'?'/ministry/':'/temple/'));
+    const target=trail[1]==='E-ticketing' || ['Cash tills','Assign tickets'].includes(trail[2]) ? trail[2] : trail[1];
+    const link=links.find(l=>(l.label===target || target==='Counter' && l.href==='/temple/counter') && l.href.startsWith(trail[0]==='Ministry'?'/ministry/':'/temple/'));
+    if (name==='Staff access') {
+      const [problem,why,fix]=[
+        ['Already registered?', 'An account can hold more than one role.', 'Check People added or Staff before creating another account.'],
+        ['Counter missing?', 'Cashiers can only use active counters at this temple.', 'Ask Device Support to register or enable the counter.'],
+        ['No Confirm button?', 'The person requesting access cannot confirm their own request.', 'Check the status. If it is already awaiting the Executive Officer, no further confirmation is needed.'],
+        ['Which approval is final?', 'Every assignment needs an independent Executive Officer.', 'If district review is required, wait for the Deputy Commissioner before asking the person to sign in.'],
+        ['Request missing?', 'Only requests sent by the Executive Officer appear in the selected district.', 'Check My assignment and the temple district. Check Decided for completed requests.'],
+      ][i];
+      const section=['add-staff','added-people','roster-requests','roster-requests'][i];
+      return {title,heading:title,art,trail,link,section,
+        items:[['Start here',first],['Then',second]],done,actor:['Access Administrator','Access Administrator','Temple Sponsor','Executive Officer','Deputy Commissioner'][i],
+        direct:true,samples:[null,null],problem,why,fix,faq:i===0 || i===4 ? [
+          ['Why can’t the new user sign in?', 'Check Roster requests for an approved role and valid dates. For normal sign-in, also check photo enrollment.'],
+          ['Testing with Development test login?', 'Staff created here need the temporary password, even with a syn- username. Choose the approved role and check the temple and counter.']
+        ]:[]};
+    }
     const shift=name==='Close till';
     const items=shift ? counterGuide[5][4].slice(first,second) : [['Start here',first],['Then',second]];
     const help=shift ? counterGuide[5] : name==='Open a cash till' ? counterGuide[0] :
@@ -161,11 +177,11 @@ export function walkthrough(id, name, links, contact) {
     who:'Temple access administrator',link:links[0],faq:[],trail:['Users & Roles',title],
   }));
   if (name === mainGuide) return counterGuide.map(([art,title,actor,heading,items,problem,why,fix,who,done,faq],i) => {
-    const target = ['Cash tills','Counter','Counter','Counter','Gate scanner','Cash tills'][i];
+    const target = ['Cash tills','Sell tickets','Sell tickets','Sell tickets','Gate scanner','Cash tills'][i];
     const link = links.find(l => l.label === target);
     const job = i === 4 ? 'Gate staff' : [0,5].includes(i) ? 'Cashier + supervisor' : 'Cashier';
     return { art,title,actor:job,heading,items,problem,why,fix,who,done,faq,link,
-      trail:['E-ticket', i === 4 ? 'Gate' : 'Counter', ...['Cash tills','Open slots with remaining places','Hold → Payment','Hold → View tickets','Gate scanner','Cash tills → Close shift'][i].split(' → ')],
+      trail:['E-ticket', i === 4 ? 'Gate' : 'Counter', ...['Cash tills','Sell tickets','Sell tickets → Payment','Sell tickets → Print tickets','Gate scanner','Cash tills → Close shift'][i].split(' → ')],
       samples:examples[i],closing:i===5 };
   });
   const link = name === oversight ? links[0] : name==='Counter setup' ? links.find(l=>l.label==='Devices') :
@@ -193,9 +209,10 @@ export function walkthrough(id, name, links, contact) {
     ];
     const section=name==='Counter setup' ? ['Register › Register counter','Register › Register printer','Printers not assigned to a counter › Assign printer','Counters › Assign tickets'][i] : '';
     const art = name==='Counter setup' ? ['print-counter','ticket-4','ticketing-4','ticket-2'][i] : i===0 ? artwork[id] || 'scene-'+id : stageArt[(i-1)%stageArt.length];
-    return { art,title,actor:part,heading,items,problem:'Unable to continue?',why:hint,fix,link,faq:[],
+    const assigning = name==='Counter setup' && i===3;
+    return { art,title,actor:part,heading,items,problem:'Unable to continue?',why:hint,fix,link:assigning ? links.find(l=>l.label==='Assign tickets') : link,faq:[],
       samples:[null,example?.[1],null],buttons,
-      trail:section ? ['Services','Devices',...section.split(' › ')] :
+      trail:assigning ? ['Services','Counter','Assign tickets'] : section ? ['Services','Devices',...section.split(' › ')] :
         id==='users' ? ['Services','Staff and roster'] : [link?.label || submenu].filter(Boolean),
       done:next ? 'Check that the record shows the result of “'+title+'” before handing it over.' :
         'Check the recorded outcome for “'+title+'” against the original request.' };
@@ -308,6 +325,10 @@ function recordsFor(body,id) {
       if (logs.length===1) r.history=[...logs[0].children].slice(-3).map(li=>li.textContent.trim());
     }
     r.plan=liveStages(r.name,r.status,r.actions.map(a=>a.index));
+    if (r.name==='Staff access' && r.row?.querySelector('[data-verification-skipped]')) {
+      r.plan[2].done=false;
+      r.plan[2].skipped=true;
+    }
     if(r.name==='Court order' && r.status) {
       // The illustrated guide combines later orders and hearings under follow-up.
       r.plan=[{},{done:true},{index:2,available:true,label:'Check directions'}];
@@ -366,8 +387,16 @@ function liveSummary(panel,record,dialog) {
   panel.replaceChildren();
   panel.hidden=!record;
   if (!record) return;
-  const status=record.status.replaceAll('_',' ') || record.display;
+  const status=(record.name==='Staff access' || record.el?.hasAttribute('data-kitchen-issue-status')) && record.status
+    ? record.el?.querySelector('.chip')?.textContent || record.status.replaceAll('_',' ')
+    : record.status.replaceAll('_',' ') || record.display;
   panel.append(node('b',[record.name,record.reference,status && 'Status · '+status].filter(Boolean).join(' / ')));
+  if(record.el?.hasAttribute('data-kitchen-issue-status')) {
+    const ack=record.el.querySelector('[data-issue-ack]');
+    if(ack) panel.append(node('p',ack.textContent));
+    if(record.status==='closed_successfully') panel.append(node('p','Received in full. No further action is needed for this issue.'));
+    if(record.status==='discrepancy') panel.append(node('p','Review the shortage with Stores. Keep the original acknowledgement.'));
+  }
   if(record.history.length) {
     const log=node('details');
     log.append(node('summary','Recent activity · '+record.history.at(-1).slice(0,120)));
@@ -432,7 +461,7 @@ function openGuide(trigger, opener = trigger) {
   const order=ticketDesk ? [...new Set([...ticketTasks,...names])] : names;
   for(const name of order) select.add(new Option(taskLabels[name] || name,name));
   select.value=ticketDesk && !ministry ? (current==='Cash tills'?'Open a cash till':
-    current==='Reprint approvals'?'Reprint':id==='counter'?'Ticket sale':task || 'Offering') : names[0];
+    current==='Assign tickets'?'Assign tickets':current==='Reprint approvals'?'Reprint':id==='counter'?'Ticket sale':task || 'Offering') : names[0];
   if(selected && names.includes(selected.name)) select.value=selected.name;
   if(source?.saved && names.includes(source.saved.name)) select.value=source.saved.name;
   const live=node('section',null,'live-summary');
@@ -527,7 +556,7 @@ function openGuide(trigger, opener = trigger) {
       const next=steps[activeIndex+1];
       const index=actionIndex(activeIndex+1);
       const follow=loaded?.steps[index];
-      if (next && loaded) {
+      if (next && loaded && !(workflow==='Staff access' && record?.status==='approved' && index===4)) {
         const check=loaded.verification?.[index] ?? [];
         if(check.length) {
           handoff.append(node('strong','Before approval · Workflow Verifier'));
@@ -573,7 +602,7 @@ function openGuide(trigger, opener = trigger) {
       });
       if(s.link && !templeProcess && !court) {
         const a=node('a','Open '+s.link.label+' ↗');
-        a.href=s.link.href;
+        a.href=s.section ? s.link.href.split('#')[0]+'#'+s.section : s.link.href;
         trail.append(a);
       }
       [...cards.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
@@ -637,7 +666,7 @@ function openGuide(trigger, opener = trigger) {
       if(saved && (court ? 1 : saved.index)===i) button.append(node('small','Last recorded action','guide-current'));
       const state=record?.plan[i];
       if (state && !offering) {
-        const badge=state.done ? '✓ Completed' : state.next ? 'Next step' : state.available ? 'Available here' : state.optional ? 'If needed' : '';
+        const badge=record.name==='Supplies' && record.status==='discrepancy' && i===4 ? 'Review required' : state.skipped ? 'Skipped' : state.done ? '✓ Completed' : state.next ? 'Next step' : state.available ? 'Available here' : state.optional ? 'If needed' : '';
         if(badge) button.append(node('small',badge,state.done?'live-done':'guide-current'));
       }
       cards.append(button);
@@ -675,7 +704,9 @@ function openGuide(trigger, opener = trigger) {
       if (offering) show(activeIndex,false); else updateDuty();
     });
     const follow=court && saved ? 1 : saved?.index;
-    show(saved && steps[follow] ? follow : offering ? (progress ? Number(progress.dataset.offeringStep) : ministry ? 4 : 0) : gateStart ? 4 : (record?.start < steps.length ? record.start : 0));
+    const staffStart = workflow==='Staff access' ? (id==='first-hires' ? 4 :
+      ({'#add-staff':0,'#added-people':1,'#propose-assignment':1})[location.hash]) : undefined;
+    show(saved && steps[follow] ? follow : staffStart!==undefined && !source ? staffStart : offering ? (progress ? Number(progress.dataset.offeringStep) : ministry ? 4 : 0) : gateStart ? 4 : (record?.start < steps.length ? record.start : 0));
   }
   select.onchange=render;
   dialog.addEventListener('keydown',event=>event.stopPropagation());

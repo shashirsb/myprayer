@@ -28,8 +28,8 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
   const facts = `<dl><dt>Offering</dt><dd>${escapeHtml(hold.offering.name)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(hold.slot.date)} ${escapeHtml(hold.slot.start)}–${escapeHtml(hold.slot.end)}</dd>` +
     (hold.offering.imageRequired ? `<dt>Receipt photo</dt><dd data-photo-required-hold>Required: attach one photo after payment, before tickets are printed</dd>` : '') +
     `<dt>Quantity</dt><dd>${hold.quantity}</dd><dt>Price</dt><dd>${hold.quantity} × ${money(hold.unit.amountMinor)} = ${money(hold.totalMinor)} (tariff from ${escapeHtml(hold.unit.effectiveOn)})</dd>` +
-    `<dt>Hold</dt><dd data-hold-status="${hold.status}">${hold.status} · expires ${escapeHtml(hold.expiresAt)}</dd>` +
-    (order ? `<dt>Payment order</dt><dd data-order-status="${order.status}">${order.status}${order.reason ? ' · ' + escapeHtml(order.reason) : ''}</dd>` : '') +
+    `<dt>Reservation</dt><dd data-hold-status="${hold.status}">${hold.status} · expires ${escapeHtml(hold.expiresAt)}</dd>` +
+    (order ? `<dt>Payment status</dt><dd data-order-status="${order.status}">${order.status}${order.reason ? ' · ' + escapeHtml(order.reason) : ''}</dd>` : '') +
     (order?.tender ? `<dt>Payment</dt><dd data-order-tender="${order.tender}">${order.tender === 'cash' ? 'Cash' : order.tender.toUpperCase()}${order.till ? ' · till ' + escapeHtml(order.till.slice(0, 8)) : ''}</dd>` : '') + '</dl>';
   const active = hold.status === 'active' && !expired;
   const stages = ['Places', 'Payment', 'Tickets'];
@@ -40,23 +40,23 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
         printing ? ['#ticket-output', 'View tickets'] : undefined)
     : order?.status === 'paid' ? guide('Payment received', 'Check the receipt status before taking any further payment.')
     : !active ? guide(expired ? 'Reservation expired' : 'Reservation closed', 'Check any outstanding payment before reserving places again.', [], 0, ['/temple/counter', 'Back to counter'])
-    : !issue ? guide('Awaiting payment', 'A cashier can continue this sale using the hold reference.', stages, 1)
+    : !issue ? guide('Awaiting payment', 'A cashier can continue this sale using the sale reference.', stages, 1)
     : order ? guide(order.status === 'failed' ? 'Payment failed' : 'Waiting for payment', simulator ? 'Use the simulator below to test a payment result.' : 'Check the payment result before collecting money again.', stages, 1)
-    : guide('Choose how to pay', 'Confirm the quantity and amount, then create the payment order. ' +
+    : guide('Choose how to pay', 'Confirm the quantity and amount, then continue to payment. ' +
         (cash?.blocker ? 'Cash is paused. Select Cash to see how to reopen it, or choose UPI or card if that is how the visitor will pay.' :
           cash?.till ? 'Your till is open for cash.' : cash === null ? 'Check your till before collecting cash. Its status is unavailable.' : 'Choose the payment method the visitor is using.'), stages, 1,
         tills ? ['/temple/counter/tills', 'Check cash till'] : undefined);
   const cashHelp = cash?.blocker && tills ? '<div data-cash-block role="status" hidden>' + cashSteps(cash.blocker, contact) + '</div>' : '';
   const create = !order && issue && active ? form('/v1/ticketing/orders', 'order-create', hidden('hold', hold.id) +
     // M04-02: how the devotee pays; cash goes into the cashier's open till (Counter cash tills).
-    `<label>Payment <select name="tender"><option value="">Not recorded</option><option value="cash">Cash${cashHelp ? ' (till needed)' : cash?.till ? ' (into my open till)' : ''}</option><option value="upi">UPI</option><option value="card">Card</option></select></label>` + cashHelp, 'Create payment order') : '';
+    `<label>Payment <select name="tender"><option value="">Not recorded</option><option value="cash">Cash${cashHelp ? ' (till needed)' : cash?.till ? ' (into my open till)' : ''}</option><option value="upi">UPI</option><option value="card">Card</option></select></label>` + cashHelp, 'Continue to payment') : '';
   const pay = active && order && simulator && issue && (order.status === 'pending' || order.status === 'failed')
     ? '<h3>Local payment simulator (synthetic, development only)</h3>' +
       form('/v1/dev/payment-simulator', 'simulate-captured', hidden('order', order.id) + hidden('outcome', 'captured'), 'Simulate successful payment') +
       form('/v1/dev/payment-simulator', 'simulate-failed', hidden('order', order.id) + hidden('outcome', 'failed'), 'Simulate failed payment') : '';
   const log = events.length ? '<h3>Payment callbacks</h3><ul class="payment-events">' +
     events.map(e => `<li data-callback-outcome="${e.outcome}">${escapeHtml(e.receivedAt)} · ${escapeHtml(e.status ?? '')} · ${e.outcome}${e.reason ? ' · ' + escapeHtml(e.reason) : ''}</li>`).join('') + '</ul>' : '';
-  return drawer({ id: 'booking-title', title: 'Hold · ' + hold.offering.name, subtitle: hold.slot.date + ' · ' + hold.slot.start + '–' + hold.slot.end + ' IST', close: '/temple/counter', back: '/temple/counter', backLabel: 'Counter',
+  return drawer({ id: 'booking-title', title: 'Sale · ' + hold.offering.name, subtitle: hold.slot.date + ' · ' + hold.slot.start + '–' + hold.slot.end + ' IST', close: '/temple/counter', back: '/temple/counter', backLabel: 'Counter',
     // Two columns on a wide page: the order and its payment on the left, the receipt and printing on the right.
-    body: guidance + `<div class="split"><div>${facts + create + pay + refund}<details class="sale-reference"><summary>Full reservation reference and payment history</summary><p><code>${escapeHtml(hold.id)}</code></p>${log}</details></div>${receipt ? `<div id="ticket-output">${receiptSection(receipt) + printing}</div>` : ''}</div>` });
+    body: guidance + `<div class="split" data-sale-name="${escapeHtml(hold.offering.name)}" data-sale-time="${hold.slot.date} · ${hold.slot.start}–${hold.slot.end}" data-quantity="${hold.quantity}" data-unit="${hold.unit.amountMinor}" data-total="${hold.totalMinor}"><div>${facts + create + pay + refund}<details class="sale-reference"><summary>Sale reference and payment history</summary><p><code>${escapeHtml(hold.id)}</code></p>${log}</details></div>${receipt ? `<div id="ticket-output">${receiptSection(receipt) + printing}</div>` : ''}</div>` });
 }

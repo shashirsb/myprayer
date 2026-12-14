@@ -84,7 +84,7 @@ test('counter page: a hold from the page form opens the hold; a retried submissi
   const changed = await h.request('/v1/ticketing/holds', cashier, { slot: slotA, quantity: '1', requestKey: key });
   assert.equal(changed.json().error, 'request_key_reused');
   assert.match((await h.request('/temple/counter', cashier)).text, /<span data-remaining>1<\/span> of 3/);
-  assert.match((await h.request(first.json().drawerUrl, cashier)).text, /<h1[^>]*>Hold /);
+  assert.match((await h.request(first.json().drawerUrl, cashier)).text, /<h1[^>]*>Sale /);
 
   // Five cashiers' forms race for the single remaining place: exactly one succeeds; the rest are refused and evidenced.
   const raced = await Promise.all(Array.from({ length: 5 }, (_, i) => h.request('/v1/ticketing/holds', cashier, { slot: slotA, quantity: '1', requestKey: 'race-key-000' + i })));

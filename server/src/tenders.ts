@@ -702,6 +702,8 @@ function makeTenderReads(ctx: TenderCtx) {
       return { mode, temple: { id: temple.id, name: temple.name, registryCode: temple.registryCode }, today, moduleState: module.state, settings: eff.settings, sources: eff.sources,
         productionReady: eff.productionReady, policy: policyRef(eff), pending: tendersPending, can: canFor(op, place), personId: op.actor.personId,
         vendors: mode === 'temple' ? vendors.sort((a, b) => a.seq - b.seq).map(v => ({ ...v, debarred: debarredOn(v, today) })) : [],
+        pendingSanctions: visible.filter(t => t.status === 'routed' && t.routedBy !== op.actor.personId &&
+          t.draftedBy !== op.actor.personId && can(op, P.sanction, place, {caseId:t.code, initiatorPersonId:t.draftedBy, amountMinor:t.estimateMinor})).map(t => t.id),
         tenders: visible.sort((a, b) => b.seq - a.seq).map(t => ({ ...t, bids: bids.filter(b => b.tenderId === t.id && b.status === 'received').length })),
         contracts: myContracts.sort((a, b) => b.seq - a.seq) };
     },

@@ -27,6 +27,9 @@ test('confirmations distinguish handoff, replay and uncertain outcomes', () => {
   assert.match(outcome('request-create', '', {}), /different approver/);
   assert.match(outcome('request-create', '', { replayed: true }), /already recorded/);
   assert.match(outcome('request-create', '', { ok: false }), /before trying again/);
+  assert.match(outcome('issue-acknowledge', '', { issue: { quantity: 10, ack: { matches: true, receivedQty: 10 } } }), /Closed — Successfully/);
+  assert.match(outcome('issue-acknowledge', '', { issue: { quantity: 10, ack: { matches: false, receivedQty: 8 } } }), /Review required/);
+  assert.doesNotMatch(outcome('issue-acknowledge', '', {}), /Closed/);
   assert.match(outcome('unknown', '', {}), /updated record/);
   assert.match(recovery(403, 'self_approval'), /different authorised person/);
   assert.match(recovery(403), /assignment/);
@@ -118,6 +121,8 @@ test('all workflows expose available steps without assuming the earlier steps ha
     ['Cash handover','closed',4,undefined],['Stay','checked_in',2,'Check out'],
     ['Hundi','awaiting_witness',2,'Witness'],['Repair','repaired',3,'Sign off'],
     ['Tender','awarded',6,undefined],['Supplies','approved',2,'Delivery'],
+    ['Supplies','received',3,'Kitchen issue'],['Supplies','awaiting_kitchen_confirmation',4,'Confirm'],
+    ['Supplies','closed_successfully',5,undefined],['Supplies','discrepancy',4,undefined],
     ['Heritage custody','issued',4,'Return'],['Refund','rejected',2,undefined],
   ]) {
     const plan=liveStages(name,state);

@@ -178,10 +178,22 @@ test('counter ticket assignments are scoped, versioned and checked again before 
   const { h, cashier, item, slot } = w;
   h.advance(61000);
   const supervisor = await h.signIn(demoTicketingSupervisor, 'ticketing-supervisor@temple-a');
+  const editor = '/temple/counter/tickets?counter=syn-counter-01';
+  const assignments = async () => (await h.request(editor, supervisor)).text;
+  assert.equal((await h.request(editor,cashier.a)).status,404);
+  assert.match((await h.request('/temple/counter',supervisor)).text,/href="\/temple\/counter\/tickets">Assign tickets/);
+  const initial = await assignments();
+  assert.equal(initial.match(/href="\/temple\/counter\/tickets\?counter=syn-counter-01"/g)?.length,1,
+    'the station appears only once even if two demo rosters include the same temple');
+  assert.match(initial,/data-form="counter-offerings"/);
+  assert.match(initial,/name="offerings\[\]"/);
+  assert.doesNotMatch(initial,/name="offerings\[\]" value="[^"]+" checked/);
+  assert.match(initial,/Pause sales/);
   const url = '/v1/devices/counters/offerings';
   const data = { mode: 'selected', counter: 'syn-counter-01', version: 0, reason: 'Darshan counter test', offerings: [] as string[] };
   const page = async () => (await h.request('/temple/counter', cashier.a)).text;
-  assert.match(await page(), /data-quick-open/);
+  assert.match(await page(), /data-selling/);
+  assert.doesNotMatch(await page(),/data-quick-open|Quick Print/);
   assert.match(await page(), /data-form="hold-create"/);
   const hold = await w.hold('a');
   assert.equal((await h.request(url, cashier.a, data)).status, 403);
@@ -193,7 +205,11 @@ test('counter ticket assignments are scoped, versioned and checked again before 
   assert.equal((await h.request('/v1/ticketing/holds', cashier.a, { slot:slot.a, quantity:1, requestKey:'qp-test-hold' })).json().error, 'counter_ticket_unavailable');
   assert.equal((await h.request('/v1/ticketing/orders', cashier.a, { hold:hold.id, tender:'upi' })).json().error, 'counter_ticket_unavailable');
   assert.match((await h.request('/temple/counter', cashier.b)).text, /data-form="hold-create"/);
-  assert.equal((await h.request(url, supervisor, { ...data, version:1, offerings:[item.a] })).status, 200);
+  const save = await h.request(url, supervisor, { ...data, version:1, offerings:[item.a] });
+  assert.equal(save.status,200);
+  assert.equal(save.json().drawerUrl,editor);
+  const checks = [...(await assignments()).matchAll(/name="offerings\[\]" value="([^"]+)" checked/g)];
+  assert.deepEqual(checks.map(m=>m[1]),[item.a]);
   assert.match(await page(), /data-form="hold-create"/);
   await w.order('a',hold.id);
   assert.equal((await h.request(url, supervisor, { ...data, version:2, mode:'all' })).status, 200);

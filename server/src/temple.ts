@@ -32,7 +32,7 @@ export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^.
 
 // What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
 export type TempleCaps = { verification?:boolean; catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
-  exceptions: boolean; refunds: boolean; finance: boolean; devices: boolean; audit: boolean; users?: boolean; staff?: boolean; policies?: boolean;
+  exceptions: boolean; refunds: boolean; finance: boolean; selling?: boolean; assignTickets?: boolean; devices: boolean; audit: boolean; users?: boolean; staff?: boolean; policies?: boolean;
   // Fund collection (donations counter, reconciliation, hundi).
   donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean;
   // Accommodation and food/prasada (module 6).
@@ -75,8 +75,9 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
     ...(caps.statewide ? [{ label: 'Statewide definitions', href: '/temple/catalogue/statewide' }] : []),
     ...(caps.registry ? [{ label: 'Registry and modules', href: '/temple/settings' }] : []),
   ] });
-  if (caps.counter || caps.reprints || caps.tills) nav.push({ id: 'counter', label: 'Counter', icon: 'counter', links: [
-    ...(caps.counter ? [{ label: 'Counter', href: '/temple/counter', match: [] }] : []),
+  if (caps.counter || caps.reprints || caps.tills || caps.assignTickets) nav.push({ id: 'counter', label: 'Counter', icon: 'counter', links: [
+    ...(caps.counter ? [{ label: caps.selling ? 'Sell tickets' : 'Find a sale', href: '/temple/counter', match: [] }] : []),
+    ...(caps.assignTickets ? [{ label: 'Assign tickets', href: '/temple/counter/tickets' }] : []),
     ...(caps.tills ? [{ label: 'Cash tills', href: '/temple/counter/tills' }] : []),
     ...(caps.reprints ? [{ label: 'Reprint approvals', href: '/temple/reprints' }] : []),
   ] });
@@ -136,7 +137,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
 }
 export const templeContext = (active: Active, displayName: string): ShellContext => ({ workspace: 'temple', workspaceLabel: 'Temple workspace', issueTickets: active.permissions.includes('ticket.issue'), place: displayName, role: title(active.role) });
 export function templeShell(active: Active, caps: TempleCaps, displayName: string, current: string, pageTitle: string, main: string, options: { registryCode?: string; drawer?: string; scripts?: string[]; viewToggle?: string; workScope?: string; roleView?: boolean } = {}) {
-  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav(caps), current, main, staff: !!caps.staff, ...options });
+  return shell({ title: pageTitle, context: templeContext(active, displayName), nav: templeNav({...caps,selling:active.permissions.includes('ticket.issue')}), current, main, staff: !!caps.staff, ...options });
 }
 
 function scopeLine(active: Active) {
@@ -182,11 +183,12 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
       : ['/temple/catalogue', 'Continue e-ticketing setup', 'See which step is next: module approval, tariffs, Ministry review or slots.']);
   }
   const issue = active.permissions.includes('ticket.issue');
-  if (caps.counter || caps.reprints || caps.tills) {
-    cards.push({ id: 'counter', href: caps.counter ? '/temple/counter' : caps.reprints ? '/temple/reprints' : '/temple/counter/tills', title: 'Counter', description: 'Payment orders, receipts, printing and reprints.', art: art.counter, icon: 'counter' });
+  if (caps.counter || caps.reprints || caps.tills || caps.assignTickets) {
+    cards.push({ id: 'counter', href: caps.assignTickets ? '/temple/counter/tickets' : caps.counter ? '/temple/counter' : caps.reprints ? '/temple/reprints' : '/temple/counter/tills', title: issue ? 'Sell tickets' : 'Counter', description: 'Find sales, check payments and print tickets.', art: art.counter, icon: 'counter' });
     if (caps.reprints) steps.push(['/temple/reprints', 'Review reprint requests', 'Approve or reject duplicates requested at the counters.']);
-    if (caps.counter) steps.push(issue ? ['/temple/counter', 'Sell tickets', 'Choose a slot or resume a hold to take payment.'] :
-      ['/temple/counter', 'Find a booking', 'Open a hold using its reference.']);
+    if (caps.counter) steps.push(issue ? ['/temple/counter', 'Sell tickets', 'Choose a ticket or resume a pending sale.'] :
+      ['/temple/counter', 'Find a booking', 'Enter a sale reference to see payment and ticket status.']);
+    if (caps.assignTickets) steps.push(['/temple/counter/tickets', 'Assign tickets', 'Choose which darshan and seva tickets each counter can sell.']);
     if (caps.tills) steps.push(['/temple/counter/tills', 'Cash tills', 'Check the opening float and till status.']);
   }
   if (caps.gate || caps.exceptions) {
@@ -347,7 +349,7 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
 function shiftPlan(action?: HomeAction) {
   const steps = [
     ['Cash till', 'Check your till status. If opening cash is issued, count it and accept the amount before taking cash.', '/temple/counter/tills'],
-    ['Sell tickets', 'Choose a slot, hold the places and check payment before printing. Resume an existing sale first.', '/temple/counter'],
+    ['Sell tickets', 'Choose tickets and confirm payment before printing. Resume an existing sale first.', '/temple/counter'],
     ['Finish your shift', 'Count all the cash, close the till and hand it to the supervisor for a separate count.', '/temple/counter/tills'],
   ];
   if (action?.href.startsWith('/temple/counter/holds/')) steps[1] = ['Resume sale', 'Check the payment status before collecting any money.', action.href];
@@ -365,7 +367,7 @@ export function accessPanel(active: Active, displayName: string, workspace: 'tem
     .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v!)}</dd>`).join('');
   return drawer({ id: 'page-title', title: 'Your access', subtitle: title(active.role), close: '/' + workspace, back: '/' + workspace, backLabel: 'Overview',
     body: section('Assigned scope', `<dl>${scope}</dl>`) + section('Permissions by area', table({ caption: 'Permissions by area', head: ['Area', 'Permissions'], rows, empty: 'No permissions.' })) +
-      '<p class="note">Role changes and staff lifecycle actions are handled by the Identity &amp; Access administrators; they have no screens here yet.</p>' });
+      '<p class="note">For role changes, ask the Access Administrator to open Identity &amp; Access → Staff and roster.</p>' });
 }
 export function areaPanel(active: Active, area: string, displayName: string, workspace: 'temple' | 'ministry' = 'temple'): Panel | null {
   const permissions = groupsOf(active).get(area);

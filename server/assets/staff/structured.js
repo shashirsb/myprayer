@@ -143,8 +143,23 @@ function rowEditor(source) {
   reset(source.value);
 }
 
+function updateApprovalRoute(event) {
+  const check = event.currentTarget;
+  const form = check.form;
+  form.querySelector('button[type="submit"]').textContent = check.checked ? 'Approve and send to Ministry' : 'Approve';
+  const order = form.querySelector('[data-authority-order]');
+  if (order) {
+    order.disabled = check.checked;
+    order.closest('details').hidden = check.checked;
+  }
+}
+
 export function enhanceInputs(root) {
   if (!root) return;
+  for (const check of root.querySelectorAll('[data-form="roster-approve"] input[name="ministryReview"]')) {
+    check.addEventListener('change', updateApprovalRoute);
+    updateApprovalRoute({ currentTarget: check });
+  }
   for (const form of root.querySelectorAll("form[data-form]")) dependentChoices(form);
   for (const form of root.querySelectorAll('form:has([data-pricing-lines])')) pricingForm(form);
   for (const c of root.querySelectorAll('[data-rows]')) if (!c.closest('[hidden]')) rowEditor(c);
@@ -152,6 +167,17 @@ export function enhanceInputs(root) {
     if (c.pattern === String.raw`\d{4}-\d{2}-\d{2}` && (!c.value || /^\d{4}-\d{2}-\d{2}$/.test(c.value))) c.type = 'date';
   }
   for (const role of root.querySelectorAll('[data-form="roster-propose"] select[name="role"]')) {
+    const count = role.form.querySelector('[data-permission-count]');
+    const review = role.form.querySelector('[name="ministryReview"]');
+    function summary() {
+      const eligible = [...role.form.querySelectorAll('[data-roles]:enabled')];
+      if (count) count.textContent = '(' + eligible.filter(c => c.checked).length + ' of ' + eligible.length + ' selected)';
+      const hint = role.form.querySelector('[data-review-path]');
+      if (hint) hint.textContent = review?.checked
+        ? 'After verification, the Executive Officer reviews first. Access waits for the district Deputy Commissioner.'
+        : 'After verification, the Executive Officer decides unless they request Ministry review.';
+    }
+    role.form.addEventListener('change', summary);
     // Choosing another role ticks every permission it can hold (the officer unticks what the person should not hold).
     function update(chosen) {
       for (const c of role.form.querySelectorAll('[data-roles]')) {
@@ -162,6 +188,16 @@ export function enhanceInputs(root) {
       }
       for (const note of role.form.querySelectorAll('[data-role-note]')) note.hidden = note.dataset.roleNote !== role.value;
       // Job-bound roles ask for the work or case reference they cover.
+      const counter = role.form.querySelector('[data-cashier-counter]');
+      const station = role.form.querySelector('[data-station]');
+      if (station) {
+        const cashier = role.value==='cashier';
+        if (counter) counter.hidden = counter.querySelector('select').disabled = !cashier;
+        const manual = role.selectedOptions[0]?.hasAttribute('data-needs-station') && !(cashier && counter);
+        station.hidden = station.querySelector('input').disabled = !manual;
+        station.querySelector('input').required = !!manual && cashier;
+      }
+      summary();
       const needs = role.selectedOptions[0]?.dataset.needsRef || '';
       for (const box of role.form.querySelectorAll('[data-work-ref]')) {
         box.hidden = !needs;
@@ -186,7 +222,7 @@ export function enhanceInputs(root) {
     for (const r of form.querySelectorAll('[name=kind]')) r.addEventListener('change', sync);
     sync();
   }
-  // "Propose a role" beside a person just added fills the propose form with their sign-in name.
+  // "Propose a role" beside a person just added fills the propose form with their account ID.
   for (const link of root.querySelectorAll('[data-propose-for]')) {
     link.addEventListener('click', () => {
       const field = root.querySelector('form[data-form="roster-propose"] [name=account]');

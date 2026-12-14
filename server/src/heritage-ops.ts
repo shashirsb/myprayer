@@ -625,7 +625,22 @@ export function makeHeritageOps(ctx: HeritageContext) {
       await store.record(event(op, 'allowed', place, temple.id, { items: items.length, mode: full ? 'register' : 'recipient' }));
       const s = eff.settings;
       const mineIssues = issues.filter(i => i.recipient === me);
+      const pendingDecisions = new Set<string>();
+      if (full && state === 'active') {
+        const byId = new Map(items.map(item => [item.id,item]));
+        for (const i of issues) {
+          const item = byId.get(i.valuableId);
+          if (!item || i.status !== 'requested' || [i.requestedBy,i.recipient,item.custodian].includes(me)) continue;
+          const value = valueOf(item);
+          if (can(op,P.authorise,place,{initiatorPersonId:i.requestedBy,amountMinor:value >= s.issueValueLimitRupees * 100 ? value : 0})) pendingDecisions.add(i.id);
+        }
+        for (const c of coverages) if (c.status === 'proposed' && c.proposedBy !== me &&
+          can(op,P.approve,place,{initiatorPersonId:c.proposedBy,amountMinor:c.sumInsuredMinor})) pendingDecisions.add(c.id);
+        for (const d of discrepancies) if (d.status === 'responded' && ![d.owner,d.response?.by].includes(me) &&
+          can(op,P.approve,place,{initiatorPersonId:d.response?.by ?? d.owner,amountMinor:d.valueMinor ?? 0})) pendingDecisions.add(d.id);
+      }
       const view = {
+        pendingDecisions: [...pendingDecisions],
         temple, today, mode: full ? 'register' as const : 'recipient' as const, personId: me, moduleState: state, settings: s, sources: eff.sources, missing: eff.missing, policy: eff.policy, productionReady: eff.productionReady,
         can: { intake: can(op, P.custody, place), inspect: P.inspect.some(p => can(op, p, place)), insure: can(op, P.insure, place), report: P.report.some(p => can(op, p, place)), requestIssue: P.requestIssue.some(p => can(op, p, place)) },
         crew, kinds: { insurers: options.insurer?.insurers ?? [], simulated: !!options.insurer?.simulated },

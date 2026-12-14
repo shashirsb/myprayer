@@ -52,7 +52,7 @@ function world(accounts: Account[], options: { idleSeconds?: number } = {}, evid
 const cast = () => ({
   vendor: person('vendor-sponsor', asg('vs@a', 'vendor-roster-sponsor', 'temple-a', ['roster.propose'], { contract: vendorContract() })),
   sponsor: person('temple-sponsor', asg('ts@a', 'temple-sponsor', 'temple-a', ['roster.confirm'])),
-  approver: person('approver', asg('ga@a', 'grant-approver', 'temple-a', ['staff.assignment.approve'], { authority: [instrument('staff.assignment.approve')] })),
+  approver: person('approver', asg('ga@a', 'executive-officer', 'temple-a', ['staff.assignment.approve'], { eoFinal:true, authority: [instrument('staff.assignment.approve')] })),
   worker: person('worker'),
   admin: person('admin', asg('aa@a', 'access-administrator', 'temple-a', ['staff.invite', 'staff.offboard'])),
   head: person('eo', asg('eo@a', 'executive-officer', 'temple-a', ['temple.operations.read'])),
@@ -105,7 +105,7 @@ test('roster workflow: vendor proposes on its own contract, a different temple s
 
 test('independence: the same person cannot confirm and approve, and an approver cannot approve what they proposed', async () => {
   const c = cast();
-  const both = person('both', asg('ts@a', 'temple-sponsor', 'temple-a', ['roster.confirm']), asg('ga@a', 'grant-approver', 'temple-a', ['staff.assignment.approve'], { authority: [instrument('staff.assignment.approve')] }));
+  const both = person('both', asg('ts@a', 'temple-sponsor', 'temple-a', ['roster.confirm']), asg('ga@a', 'executive-officer', 'temple-a', ['staff.assignment.approve'], { eoFinal:true, authority: [instrument('staff.assignment.approve')] }));
   const w = world([c.vendor, c.sponsor, both, c.approver, c.worker, c.head]);
   const vs = await w.signIn('vendor-sponsor', 'vs@a');
   const { requestId } = await w.access.roster.propose(vs, proposal());
@@ -285,7 +285,7 @@ test('roster workflow with jurisdiction-bound assignments and amount-limited ins
   const j = { jurisdiction: 'dist-1' };
   const admin = person('admin-j', asg('aa@a', 'access-administrator', 'temple-a', ['staff.invite', 'staff.session.end', 'staff.roster.read'], j));
   const sponsor = person('sponsor-j', asg('ts@a', 'temple-sponsor', 'temple-a', ['roster.confirm'], j));
-  const approver = person('approver-j', asg('ga@a', 'grant-approver', 'temple-a', ['staff.assignment.approve'], { ...j, authority: [instrument('staff.assignment.approve', { maximumAmountMinor: 5_000_000 })] }));
+  const approver = person('approver-j', asg('ga@a', 'executive-officer', 'temple-a', ['staff.assignment.approve'], { eoFinal:true, ...j, authority: [instrument('staff.assignment.approve', { maximumAmountMinor: 5_000_000 })] }));
   const elsewhere = person('sponsor-other', asg('ts@a2', 'temple-sponsor', 'temple-a', ['roster.confirm'], { jurisdiction: 'dist-2' }));
   const worker = person('worker-j', asg('w@a', 'cashier', 'temple-a', ['ticket.lookup'], { ...j, station: 'counter-1' }));
   const w = world([admin, sponsor, approver, elsewhere, worker]);

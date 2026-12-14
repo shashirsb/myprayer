@@ -474,7 +474,7 @@ const taskHints = new Map(Object.entries({
   'grievance-resolve': 'Record how the complaint was addressed and check the response before closing.',
   'closure-propose': 'Check which bookings and services would be affected during the closure.',
   'waitlist-assisted': 'Check the service date and party size. A waiting list entry does not guarantee a booking.',
-  'counter-offerings': 'Only checked tickets can be sold at this counter in selected mode. Clear every ticket to pause sales.',
+  'counter-offerings': 'Only checked tickets can be sold at this counter in selected mode. Choose Pause sales to stop new sales.',
   'printer-assign': 'Match the printer to the correct counter before saving the assignment.',
   'policy-approve': 'Check the proposed values and the date they take effect before approving.',
 }));
@@ -1367,7 +1367,7 @@ const formErrors = {
   not_case_assignee: 'Only the assigned grievance officer can respond to or resolve this case.',
   assignee_not_eligible: 'That officer cannot take cases at this temple now. Choose another grievance officer.',
   invalid_ticket_selection: 'Refresh Devices and choose tickets from this temple.',
-  counter_ticket_unavailable: 'This ticket is unavailable here. Ask the Ticketing Supervisor to check Devices → Counters → Assign tickets.',
+  counter_ticket_unavailable: 'This ticket is unavailable here. Ask the Ticketing Supervisor to check Counter → Assign tickets.',
   request_key_reused: 'This form was already used for a different entry. Reopen the case and try again.',
   note_required: 'Write a note of at least 3 characters.',
   // Cleanliness and sanitation (module 12).
@@ -1747,6 +1747,9 @@ const formErrors = {
   invalid_name: 'Enter the full name (3 to 80 characters).',
   invalid_contractor: 'For a contractor, enter the firm and tick at least one duty.',
   invalid_temporary_password: 'The temporary password needs at least 15 characters.',
+  counter_required: 'Choose an active counter at this temple. Ask Device Support to register one if it is missing.',
+  district_required: 'Ministry review needs the temple district. Ask the Access Administrator to check your assignment.',
+  independent_proposer_required: 'Ask an Access Administrator to submit this request for the Executive Officer.',
   contractor_privileged_grant: 'A contractor cannot hold approval, verification, staff or roster permissions. Untick those permissions or choose another role.',
   temple_has_own_approver: 'This temple now has its own grant approver, so the decision stays at the temple.',
   request_key_required: 'This form is out of date. Reload the page and try again.',
@@ -1819,7 +1822,7 @@ const formErrors = {
   invalid_offering_decision: 'Enter a reason for the decision.',
   offering_not_submitted: 'This offering is not awaiting review.',
   offering_review_changed: 'The offering changed since it was opened. Reopen it and try again.',
-  hold_not_active: 'This hold is no longer active.',
+  hold_not_active: 'This reservation has expired or closed. Check payment before starting another sale.',
   invalid_slot: 'Enter a date from today, a start before the end (IST) and a capacity from 1 to 10000.',
   slot_already_exists: 'A slot already starts at that time for this offering.',
   invalid_slot_change: 'Enter a capacity or a status change, and a reason.',
@@ -1846,7 +1849,7 @@ function formBody(form) {
     body.cashier = pair.dataset.cashier;
   }
   for (const el of form.elements) {
-    if (!el.name || el.disabled || el.type === 'submit' || el.type === 'button') continue;
+    if (!el.name || el.matches(':disabled') || el.type === 'submit' || el.type === 'button') continue;
     const many = el.name.endsWith('[]');
     const path = el.name.replace(/\[\]$/, '').split('.');
     let target = body;
@@ -1858,6 +1861,10 @@ function formBody(form) {
     if (many) target[last].push(value); else target[last] = value;
   }
   const action = form.dataset.form;
+  if (action === 'counter-offerings' && body.mode === 'paused') {
+    body.mode = 'selected';
+    body.offerings = [];
+  }
   const field = action === 'coupon-serve' ? 'coupon'
     : action === 'refund-pay' || action?.startsWith('line-clear-') ? 'target' : null;
   if (field && typeof body[field] === 'string' && form.elements.namedItem(field)?.type === 'text') {
@@ -1878,7 +1885,7 @@ document.addEventListener('input', event => {
 });
 
 document.addEventListener('change', event => {
-  if (event.target.matches('[data-ticket-assign] select[name=mode]')) event.target.form.querySelector('fieldset').hidden = event.target.value === 'all';
+  if (event.target.matches('[data-ticket-assign] select[name=mode]')) event.target.form.querySelector('fieldset').hidden = event.target.value !== 'selected';
 });
 document.addEventListener('submit', async event => {
   const form = event.target;
@@ -1888,6 +1895,11 @@ document.addEventListener('submit', async event => {
   const error = form.querySelector('[data-form-error]');
   const inDrawer = !!dialog?.contains(form);
   const current = stack.at(-1);
+  if (form.dataset.form === 'counter-offerings' && form.elements.namedItem('mode').value === 'selected' &&
+      !form.querySelector('input[type=checkbox]:checked')) {
+    error.textContent = 'Select at least one ticket. To stop new sales, choose Pause sales.';
+    return;
+  }
   if (syncCash(form)) return;
   if ((inDrawer && !current) || submit.disabled || submit.getAttribute('aria-busy') === 'true') return;
   if (inDrawer) {
@@ -1942,6 +1954,9 @@ document.addEventListener('submit', async event => {
       const stayAtTemple = location.pathname === '/ministry' && scope.has('manage') &&
         ['registry', 'modules', 'funds', 'hospitality', 'grievances'].includes(scope.get('task'));
       const target = new URL(stayAtTemple ? location.href : result.drawerUrl ?? location.href, location.href);
+      if (form.dataset.form === 'roster-propose' && result.requestId && target.pathname === '/temple/staff') {
+        target.hash = 'roster-requests';
+      }
       if (form.dataset.form === 'schedules-generate' && target.pathname + target.search === location.pathname + location.search) {
         const reasons = {
           work_order_open: 'Close the existing work order before generating another.',
@@ -2016,17 +2031,18 @@ document.addEventListener('change', event => {
 
 // Keep an idle counter from offering an expired reservation. The server rechecks
 // its own clock in the capacity transaction, including after a suspended tab resumes.
-document.addEventListener('click', async event => {
-  const button = event.target.closest('[data-quick-open]');
-  if (!button || button.disabled) return;
-  button.disabled = true;
+async function mountCounter() {
+  const desk = document.querySelector('[data-sales-desk]');
+  if (!desk || !document.querySelector('[data-sale-board]')) return;
   try {
-    const { openQuickPrint } = await import('./quick-print.js');
-    openQuickPrint(() => refreshMain());
+    const { mountSales } = await import('./quick-print.js');
+    if (desk.isConnected) mountSales(desk);
   } catch {
-    toast('Quick Print failed to load. Reload the counter or use Reserve places.', { tone: 'error' });
-  } finally { button.disabled = false; }
-});
+    toast('Use the ticket list below while the sales screen reloads.', {tone:'error'});
+  }
+}
+document.addEventListener('myp:main-updated',mountCounter);
+mountCounter();
 let counterEndTimer;
 let counterRefreshing = false;
 
@@ -2050,7 +2066,7 @@ function scheduleCounterEnd() {
     if (midnight > now) next = Math.min(next, midnight);
     else if (Number.isFinite(midnight)) {
       next = now + 30000;
-      if (!counterRefreshing && !document.hidden && location.pathname === '/temple/counter' &&
+      if (!counterRefreshing && !document.hidden && location.pathname === '/temple/counter' && !new URL(location.href).searchParams.has('sale') &&
           !document.querySelector('dialog[open], form[data-edited], [aria-busy=true]')) {
         counterRefreshing = true;
         refreshMain().finally(() => { counterRefreshing = false; });

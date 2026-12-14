@@ -82,7 +82,7 @@ test('M07-02: QC hold and pass, return, transfer, count with approval, issue ack
 
   // A count whose book moves before approval is stale and must be counted again.
   const cnt2 = await post('counts', keeper2, { location: 'main', counted: 5400, reason: 'Short on the shelf' });
-  await post('issues', keeper, { quantity: 100 });
+  const secondIssue = (await post('issues', keeper, { quantity: 100 })).json().issue;
   const stale = await w.h.request('/v1/stores/counts/decide', w.rateApprover.a, { movement: cnt2.json().movement.id, decision: 'approve', reason: 'Synthetic count decision' });
   assert.equal(stale.json().error, 'count_stale');
   assert.equal((await w.h.request('/v1/stores/counts/decide', w.rateApprover.a, { movement: cnt2.json().movement.id, decision: 'reject', reason: 'Book moved, recount ordered' })).status, 200);
@@ -104,6 +104,21 @@ test('M07-02: QC hold and pass, return, transfer, count with approval, issue ack
   assert.deepEqual([v.exceptions.short, v.exceptions.unacknowledged, v.exceptions.qcBlocked], [1, 1, 1]);
   const page = await w.h.request('/temple/stores', keeper);
   assert.match(page.text, /data-movements/);
+  assert.ok(page.text.includes(secondIssue.number + ':awaiting_kitchen_confirmation'));
+  assert.ok(page.text.includes(iss.json().issue.number + ':discrepancy'));
+  assert.match(page.text, /Received 900 of 1000 g/);
+  assert.doesNotMatch(page.text, /Closed — Successfully/);
+  const full = await w.h.request('/v1/stores/issues/acknowledge', w.kitchen, { issue: secondIssue.id, receivedQty: 100 });
+  assert.equal(full.status, 200, full.text);
+  const updated = await w.h.request('/temple/stores', keeper);
+  assert.ok(updated.text.includes(secondIssue.number + ':closed_successfully'));
+  assert.match(updated.text, /Closed — Successfully/);
+  assert.ok(updated.text.includes('Received 100 of 100 g · ' + full.json().issue.ack.by));
+  assert.ok(updated.text.includes(iss.json().issue.number + ':discrepancy'));
+  assert.equal((await overview()).exceptions.unacknowledged, 0);
+  const history = await w.h.request('/temple/stores/lineage?ref=' + encodeURIComponent(secondIssue.number), keeper);
+  assert.ok(history.text.includes(secondIssue.number + ':closed_successfully'));
+  assert.match(history.text, /Closed — Successfully/);
   const lotPage = await w.h.request('/temple/stores/lots/' + lotId, keeper);
   assert.match(lotPage.text, /data-lot-qc="failed"/);
   const actions = (await w.h.events()).filter(e => e.action.startsWith('stores.')).map(e => e.action + ':' + e.outcome);

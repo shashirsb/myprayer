@@ -103,6 +103,12 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
         return { ...current, ...patch, version: version + 1 };
       });
     },
+    async staffCounters(session:string) {
+      const op = await operation(session,'ticketing.device.read');
+      const {assignment, personId} = op.actor;
+      if (!assignment || !roleDecision(assignment,'staff.invite',{institution:assignment.institution,jurisdiction:assignment.jurisdiction},personId,op.at)) return [];
+      return (await store.listCounters(assignment.institution)).filter(c=>c.status==='active').map(({id,name})=>({id,name}));
+    },
     // Counters with their printers and the staff stationed at each, plus printers not yet assigned. Either permission may read.
     async overview(session: string) {
       const op = await operation(session, 'ticketing.device.read');

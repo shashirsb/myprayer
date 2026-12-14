@@ -19,7 +19,7 @@ function path(name, hint, ...parts) {
 path('Module activation', 'Check the temple, requested service and dependencies. A different Ministry officer reviews the change.', ['Request or withdraw','module-request module-request-withdraw'], ['Ministry review','module-request-handle module-impact'], ['Decision','module-decision module-decide']);
 path('Temple profile', 'Check the official names, temple identifier and location before publishing or restoring a profile.', ['Draft','identity-draft'], ['Submit','identity-submit'], ['Publication review','identity-decide identity-rollback']);
 path('Workflow verification','If you hold both duties, submission goes directly to the Executive Officer. Mandatory checks still apply.', ['Find the request',''],['Check details','workflow-verify'],['Decide','']);
-path('Staff access', 'Add the person first, then propose a role. Check the worker, role, location and dates. Each reviewer must use their own assignment.', ['Add the person','staff-add officer-person-add staff-enrollment'], ['Propose','roster-propose'], ['Confirm','roster-confirm roster-reroute'], ['Decision','roster-approve roster-reject first-hire-approve first-hire-reject']);
+path('Staff access', 'Staff and roster → Add a staff member → Create account. In People added, choose Propose a role. Select the counter when proposing a cashier assignment. Leave Ministry review off unless required. After verification the Executive Officer approves. If selected, the district Deputy Commissioner then decides under Ministry → Staff approvals.', ['Add the person','staff-add officer-person-add staff-enrollment'], ['Propose','roster-propose'], ['Confirm','roster-confirm roster-reroute'], ['EO approval','roster-approve roster-reject roster-return'], ['Ministry if required','first-hire-approve first-hire-reject']);
 path('Access review', 'Compare the current assignment with the duties the worker still needs.', ['Start','access-review-start review-start'], ['Review','access-review-decide review-decide']);
 path('Registry change', 'Check the temple and proposed values. The proposer cannot make the independent decision.', ['Propose','/v1/registry/changes /v1/registry/changes/withdraw'], ['Decision','/v1/registry/changes/approve /v1/registry/changes/reject']);
 path('Department rules', 'Match the rule, effective date and authority reference to the issued order.', ['Proposal','rule-propose fv-rule-propose'], ['Review','rule-review fv-rule-review'], ['Decision','rule-decide fv-rule-decide']);
@@ -263,17 +263,17 @@ export function guideWork(root) {
 
 const results = {
   'staff-enrollment': 'Photo enrollment recorded. The person can now sign in once a role is approved.',
-  'staff-add': 'Person added with no access yet. Next: propose their role under Propose an assignment.',
+  'staff-add': 'Account created without access. Choose Propose a role under People added when ready.',
   'officer-person-add': 'Person added. Next: enter their sign-in name as the nominee and submit the nomination.',
-  'first-hire-approve': 'First hire approved. The role is active for that person now.',
-  'first-hire-reject': 'First hire rejected. The temple can propose again.',
+  'first-hire-approve': 'Ministry approved. The role is active for that person now.',
+  'first-hire-reject': 'Ministry declined. The temple can propose again.',
   'module-request': 'Request sent. The Ministry registry operator reviews it next.',
   'request-create': 'Purchase request recorded. A different approver reviews it next.',
   'indent-raise': 'Purchase request recorded. Check its approval status before gathering quotations.',
   'order-prepare': 'Order prepared. Check its approval before receiving goods.',
   'booking-checkout': 'Checkout recorded. Check room readiness before the next stay.',
   'task-complete': 'Cleaning recorded. The room still needs inspection.',
-  'order-create': 'Order created. Wait for the payment result before issuing tickets.',
+  'order-create': 'Waiting for payment. Issue tickets only after payment is confirmed.',
   'till-accept': 'Opening count recorded. Check that the till says Open before taking cash.',
   'till-receive': 'Handover recorded. Check the result. Finance reviews any dispute separately.',
   'till-issue': 'Opening cash issued. The cashier must count and accept it.',
@@ -300,6 +300,20 @@ export function outcome(name, action, result) {
   if (result.replayed) return 'This action was already recorded. Check the existing record.';
   if (result.error || result.ok === false || result.success === false || result.status === 'failed')
     return 'Check the result on the record before trying again.';
+  if (name === 'issue-acknowledge' && result.issue?.ack) {
+    const {ack, quantity} = result.issue;
+    if (ack.matches === true && Number.isFinite(quantity) && ack.receivedQty === quantity)
+      return 'Closed — Successfully. The kitchen received the full quantity. No further action is needed.';
+    if (ack.matches === false) return 'Discrepancy — Review required. Check the shortage with Stores.';
+  }
+  if (['roster-propose', 'roster-confirm', 'roster-reroute'].includes(name)) {
+    if (result.state === 'proposed') return 'Assignment proposed. A Temple Sponsor verifies it in Roster requests.';
+    if (result.state === 'confirmed') return 'Ready for the Executive Officer. Open Roster requests to track the decision.';
+    if (result.state === 'exception') return 'No eligible Executive Officer is available. Check the approval assignment before re-routing.';
+  }
+  if (name === 'roster-approve' && result.state === 'ministry') return 'Executive Officer approved. Access is pending the district Deputy Commissioner’s decision.';
+  if (name === 'roster-approve' && result.state === 'approved') return 'Executive Officer approved. The role is now active.';
+  if (name === 'roster-return' && result.state === 'returned') return 'Returned for correction. The role remains inactive.';
   if (action === '/v1/ticketing/tariffs' && result.approverRole === 'executive-officer') return 'Price proposed. The Executive Officer reviews it. See Next step for the contact.';
   if (Object.hasOwn(results, action)) return results[action];
   if (Object.hasOwn(results, name)) return results[name];
@@ -737,10 +751,11 @@ async function approvalHelp(body) {
 // Ordered stages are a guide, not an audit log. Only persisted facts for this
 // record may mark a stage complete. A visible action is an option, never proof.
 const states = {
+  'Staff access': { proposed:[2,2], confirmed:[3,3], exception:[3,3], ministry:[4,4], approved:[4,null], ministry_approved:[5,null], returned:[1,1] },
   'Cash handover': { issued:[1,1], open:[2,2], closing:[3,3], closed:[4,null], variance_review:[4,4], variance_accepted:[5,null], float_disputed:[0,0], handover_disputed:[3,null] },
   Stay: { confirmed:[1,1], checked_in:[2,2], checked_out:[3,null] },
   Housekeeping: { open:[0,0], assigned:[1,1], in_progress:[2,2], cleaned:[3,3], passed:[4,null] },
-  Supplies: { pending:[1,1], approved:[2,2], partially_received:[2,2], received:[3,3] },
+  Supplies: { pending:[1,1], approved:[2,2], partially_received:[2,2], received:[3,3], awaiting_kitchen_confirmation:[4,4], closed_successfully:[5,null], discrepancy:[4,null] },
   Payroll: { proposed:[1,1], issued:[2,2], rejected:[2,null] },
   Shift: { draft:[1,null] },
   'Government case': { draft:[1,1], routed:[2,2], reviewed:[3,null], decided:[4,null] },
@@ -771,8 +786,9 @@ export function liveStages(name,status,available=[]) {
 // Each attribute is already rendered on the authorised row or detail view.
 // Match by module and attribute together (e.g. orders also exist in ticketing).
 const statusFields = {
+  'Staff access':'request-state first-hire',
   'Court order':'court-order-status', 'Government case':'case-status', Payroll:'payroll-status', Shift:'shift-status',
-  'Cash handover':'till-status', Stay:'booking-status', Housekeeping:'task-status', Supplies:'request-detail request-status',
+  'Cash handover':'till-status', Stay:'booking-status', Housekeeping:'task-status', Supplies:'request-detail request-status kitchen-issue-status',
   'Ticket sale':'printing', 'Counter setup':'counter-status', 'Meal service':'coupon-status', Kitchen:'plan-status',
   'Temple policy':'policy-status', 'Receipt correction':'correction-status', 'Donation certificate':'certificate-status',
   Donation:'remittance-status', Hundi:'opening-status', Valuables:'valuable-status', 'Fund alerts':'alert-status',
@@ -799,6 +815,11 @@ export function recordProgress(body,names) {
       const parts=el.getAttribute('data-'+key).split(':');
       let status=parts[1] || parts[0];
       let reference=row?.querySelector('[data-till]')?.textContent || el.dataset.bookingNumber || (parts.length>1 ? parts[0] : '');
+      if(name==='Staff access') {
+        status=parts.at(-1);
+        reference=el.dataset.staffPerson || el.dataset.request || parts.slice(0,-1).join(':');
+        if (status==='approved' && el.hasAttribute('data-ministry-approved')) status='ministry_approved';
+      }
       if(key==='printing') {
         const count=el.querySelector('[data-originals-printed]')?.dataset;
         status=body.querySelector('[data-sale-complete]') ? 'printed' :

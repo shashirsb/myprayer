@@ -208,6 +208,8 @@ export function makeEstate(store: HospitalityStore, access: FundAccess, options:
       return { temple, place, today, personId: op.actor.personId, module: module.state, rules: { sources: rules.sources, productionReady: rules.productionReady, source: rules.policy.source },
         properties: r.properties.sort((a, b) => a.seq - b.seq),
         leases: r.leases.sort((a, b) => b.seq - a.seq).map(masked),
+        pendingDecisions: r.leases.filter(l => l.status === 'proposed' && l.proposedBy !== op.actor.personId &&
+          can(op, P.approve, place, approveExtra(l))).map(l => l.id),
         demands: r.demands.sort((a, b) => b.seq - a.seq).map(d => ({ ...d, ...demandState(d, today) })),
         reconciliation: rec,
         can: { register: can(op, P.register, place), propose: can(op, P.propose, place), demand: can(op, P.demand, place), receipt: can(op, P.receipt, place),
