@@ -61,12 +61,20 @@ This module only moves one job attempt to one physical printer, reusing:
 ## Local setup (simulator)
 1. **Simulator.** Unzip `MyPrayer-Thermal-Printer-Simulator.zip`, then run `node simulator.js` (RAW `127.0.0.1:9100`, panel `http://127.0.0.1:9180/`).
 2. **Register the printer.** In the local stack, sign in as device support → Devices → Register printer: adapter "80 mm ESC/POS thermal printer via print agent", 576 dots. Then, as the ticketing supervisor, assign it to the counter.
-3. **Enroll the agent.** As device support, use "Issue agent enrollment code" next to the printer, then on the counter PC:
+3. **Pair the printer.** As Device Support, open Devices, choose the printer, then select **Pair printer → Create pairing file**. Download the private file on the counter computer. It expires in 10 minutes. Use your own portal origin and the downloaded path in the command below.
+
+   ```sh
+   node agent/print-agent.mjs pair --server http://127.0.0.1:8090 --pairing ./pair-counter1.json --state ./counter1-agent.json
    ```
-   node agent/print-agent.mjs enroll --server http://127.0.0.1:8090 --institution <temple id> --code <CODE> --state ./counter1-agent.json
+
+   Pairing checks the local simulator on port 9100 for power, paper, cover and cutter faults before exchanging the one-time credential. For a network printer, add `--printer HOST:PORT`. The agent starts polling after successful pairing. Delete the downloaded file and keep the state file private. To restart the same agent, run the following command with the same target and state path.
+
+   ```sh
    node agent/print-agent.mjs run --printer 127.0.0.1:9100 --state ./counter1-agent.json
    ```
-   The state file holds the token (mode 0600); keep it off shared drives.
+
+   **Agent connected** on the cashier desk means that the agent contacted the portal within the last minute. Hardware is checked again when printing. For legacy agents open **Use an older agent** and enter the one-time code at enrollment. Windows USB pilot setup is separate.
+
 4. **Print.** Print from the hold page as usual, choosing the thermal printer. Use the simulator panel's Power, Lid, Paper and Fault controls to exercise the paths above.
 
 ## Physical printer setup (when a device is available)

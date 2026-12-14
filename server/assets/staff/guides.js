@@ -145,6 +145,7 @@ export const stories = {
   Workspace: [
     ['Open My assignment and select your role and location. Check the active assignment before starting work.', 'Lotus Temple · Cashier · Counter 01']],
   'Cash handover': [
+    ['Select Request opening cash. Your Ticketing Supervisor can open the request from the approval bell.', 'Counter 1 · Opening cash requested'],
     ['The supervisor selects the counter and cashier. Check the amount and select Issue float.', 'Counter 01 · ₹250 issued'],
     ['Count the cash yourself. Enter your count and select Accept float.', '₹250 counted · Open'],
     ['Count the money by denomination. Enter the number of notes and select Close shift.', '3 × ₹100 + 2 × ₹50 + 1 × ₹10'],
@@ -374,6 +375,7 @@ export const taskCards = {
     ['Check the sales screen','ticket-4','Services / Counter / Sell tickets','Open Sell tickets at the assigned station.','Check that the printer is assigned. Only approved tickets with a valid price, an open slot today and remaining places can be sold.','If a ticket is missing, ask the supervisor to check the assignment. Paid tickets can still be printed.'],
   ],
   'Open a cash till':[
+    ['Request opening cash','ticket-1','My work / Open counter','Check the counter name and ticket availability.','Select Request opening cash if you need change. The supervisor receives a notification.','When the supervisor hands you the cash, select Check again.'],
     ['Give starting cash','ticket-1','Services / Counter / Cash tills / Give a cashier starting cash','As Ticketing Supervisor, select the approved cashier and counter. Finish any earlier cash handover first.','Count the starting money for change, called the float. For example, two ₹100 notes and one ₹50 note make ₹250.','Enter the actual amount, select Issue float and hand the money to the cashier.'],
     ['Count and accept','ticket-3','Services / Counter / Cash tills / Accept float','As Cashier, check your name, counter and day.','Count the money yourself. Enter the actual amount in Float counted (₹).','Select Accept float. If the counts differ, ask the supervisor to cancel and reissue the float.'],
     ['Check the till is open','ticket-4','Services / Counter / Cash tills','Find today’s till under your name.','Check that your counter says Open before taking cash.','If it says Closing, follow Close till to finish the previous handover.'],
@@ -417,7 +419,7 @@ export const stageButtons = {
   "Budget": {"Propose": ["Propose", "Record budget"], "Decision": ["Record decision"], "Actuals": ["Record"]},
   "Budget reconciliation": {"Map accounts": ["Save mapping"], "Collect actuals": ["Collect actuals now"], "Reconcile": ["Reconcile with the mart"]},
   "Calendar source": {"Propose": ["Submit for approval", "Propose edition"], "Decide": ["Record decision"]},
-  "Cash handover": {"Count": ["Accept float"], "Issue or cancel float": ["Cancel float", "Issue float"], "Close shift": ["Close shift"], "Receive": ["Receive cash"], "Variance review if needed": ["Accept variance"]},
+  "Cash handover": {"Request opening cash": ["Request opening cash"], "Count": ["Accept float"], "Issue or cancel float": ["Cancel float", "Issue float"], "Close shift": ["Close shift"], "Receive": ["Receive cash"], "Variance review if needed": ["Accept variance"]},
   "Cleaning contract": {"Review": ["Record decision"], "Update status": ["Change"], "Draft": ["Draft engagement"]},
   "Cleaning follow-up": {"Complete": ["Mark done"], "Assign": ["Reassign"]},
   "Cleaning invoice": {"Record": ["Record invoice"], "Decision": ["Record decision"]},

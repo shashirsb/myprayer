@@ -66,6 +66,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   // Pre-GCP batch 6: devotee services (src/devotee-http.ts).
   ...devoteeRoutes,
   // M04-02: ticket-counter cash tills (src/counter-tills.ts).
+  '/v1/ticketing/tills/request': async (h, s) => ok(200, { ...await h.tills.requestFloat(s), drawerUrl: '/temple/counter/work' }),
   '/v1/ticketing/tills/issue': async (h, s, b) => { const r = await h.tills.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tillsPageUrl }); },
   '/v1/ticketing/tills/accept': async (h, s, b) => ok(200, { ...await h.tills.accept(s, b), drawerUrl: tillsPageUrl }),
   '/v1/ticketing/tills/cancel': async (h, s, b) => ok(200, { ...await h.tills.cancel(s, b), drawerUrl: tillsPageUrl }),

@@ -290,3 +290,29 @@ test('cashier work follows the live till, keeps blind counts private and separat
   await w.post('accept',w.cashier.a,{till:again.json().till.id,count:'1200'});
   assert.ok((await work()).text.includes('Check the cash difference'));
 });
+
+test('opening requests are scoped, deduplicated and cleared only by issuance', async () => {
+  const w = await tillWorld();
+  const request = () => w.post('request', w.cashier.a, {counter:'syn-counter-02', cashier:'other'});
+  assert.equal((await w.post('request', w.sup.a, {})).status, 403);
+  const result = await request();
+  assert.equal(result.status, 200, result.text);
+  assert.equal((await request()).status, 200);
+  const [r,...others] = (await w.day(w.sup.a)).requests;
+  assert.equal(others.length,0);
+  assert.equal(r.counter,'syn-counter-01');
+  assert.equal(r.person,'demo-operator');
+  for (const who of [w.selfSup,w.counter2,w.sup.b,w.fin]) assert.deepEqual((await w.day(who)).requests,[]);
+  const inbox = async () => {
+    const scope = (await w.h.request('/temple',w.sup.a)).text.match(/name="work-scope" content="([^"]+)"/)?.[1];
+    assert.ok(scope);
+    return (await w.h.once('/temple/workload?approvals=1',w.sup.a,undefined,{'x-work-scope':scope})).json().approvals;
+  };
+  const href = '/temple/counter/tills?request='+r.id+'#opening-cash';
+  assert.ok((await inbox()).some((x:{href:string})=>x.href===href));
+  assert.match((await w.h.request(href.split('#')[0], w.sup.a)).text,/selected data-counter="syn-counter-01" data-cashier="demo-operator"/);
+  assert.equal((await w.issue(w.sup.a,r.counter,r.person,'100')).status,201);
+  assert.deepEqual((await w.day(w.sup.a)).requests,[]);
+  assert.equal((await request()).status,409);
+  assert.ok(!(await inbox()).some((x:{href:string})=>x.href===href));
+});

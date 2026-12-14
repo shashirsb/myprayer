@@ -118,7 +118,7 @@ test('all workflows expose available steps without assuming the earlier steps ha
   for(const [name,state,count,next] of [
     ['Counter setup','registered',1,'Register printer'],['Counter setup','unassigned',2,'Assign printer'],
     ['Ticket sale','paid',2,'Print paid tickets'],['Ticket sale','check_jobs',2,undefined],
-    ['Cash handover','closed',4,undefined],['Stay','checked_in',2,'Check out'],
+    ['Cash handover','closed',5,undefined],['Stay','checked_in',2,'Check out'],
     ['Hundi','awaiting_witness',2,'Witness'],['Repair','repaired',3,'Sign off'],
     ['Tender','awarded',6,undefined],['Supplies','approved',2,'Delivery'],
     ['Supplies','received',3,'Kitchen issue'],['Supplies','awaiting_kitchen_confirmation',4,'Confirm'],

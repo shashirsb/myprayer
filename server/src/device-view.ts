@@ -21,8 +21,12 @@ export function devicesDrawer(o: Overview, g: GateOverview | null = null, agents
     const a = agents?.find(x => x.printerId === p.id);
     return ` · ESC/POS ${p.dots ?? 576} dots via print agent · <span data-agent-status="${a ? 'enrolled' : 'none'}">${a ? `agent enrolled ${escapeHtml(ist(a.enrolledAt))}` +
       (a.lastSeenAt ? `, last seen ${escapeHtml(ist(a.lastSeenAt))}` : ', not seen yet') : 'no agent enrolled: printing fails before paper'}</span>` +
-      (o.canRegister && agents ? `<form data-agent-code-form><input type="hidden" name="printer" value="${escapeHtml(p.id)}"><button type="submit">${a ? 'Replace agent (new code)' : 'Issue agent enrollment code'}</button>` +
-        '<output data-agent-code></output><p role="alert" data-form-error></p></form>' : '');
+      (o.canRegister && agents ? `<details class="pair-guide"><summary>${a ? 'Check or replace connection' : 'Pair printer'}</summary>
+        <ol><li>Turn on the printer and load paper.</li><li>On the counter computer, download the private pairing file below. It expires in 10 minutes.</li>
+        <li>Use the reference print agent to check the printer and pair it. Refresh Devices to check the connection.</li></ol>
+        ${a ? '<p>Pairing again disconnects the previous agent. Only continue when replacing it.</p>' : ''}
+        <form data-agent-code-form><input type="hidden" name="printer" value="${escapeHtml(p.id)}"><button type="submit">${a ? 'Replace agent (new code)' : 'Create pairing file'}</button>` +
+        '<output data-agent-code></output><p role="alert" data-form-error></p></form></details>' : '');
   };
   const active = o.counters.filter(c => c.status === 'active');
   const toggle = (kind: 'counter' | 'printer', d: { id: string; status: string; version: number }) => !o.canManage ? '' :
