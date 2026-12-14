@@ -462,12 +462,16 @@ export function makeEstateLifecycle(store: HospitalityStore, access: FundAccess,
     const invalid = !requestKey ? 'request_key_required' : pay.invalid;
     if (invalid) return refuse(op, invalid, 400, place, d.id, { ...recFacts(d), field: invalid });
     if (S.depositRefundSeparateApprover && d.data.closureRequestedBy === me) return refuse(op, 'refund_by_closure_requester', 409, place, d.id, recFacts(d));
+    const gate = options.refundApprovals, twoLevel = !!gate && await gate.required(d.institution);
     return guarded(op, place, d.id, async tx => {
       const fresh = (await tx.get('estateRecords', d.id))!;
       const same = (fresh.data.payments as { requestKey: string }[]).find(x => x.requestKey === requestKey);
       if (same) { await tx.append(event(op, 'allowed', place, fresh.id, { ...recFacts(fresh), replayed: true })); return { deposit: fresh, replayed: true }; }
       if (fresh.status !== 'refund_due') throw new Refusal('no_refund_due', 409, { ...recFacts(fresh), status: fresh.status });
       const amountMinor = fresh.data.refundDueMinor as number, at = op.at.toISOString();
+      // Two approvals (finance check, then the Executive Officer) before the deposit is paid back at an EO-final temple.
+      const g = gate ? await gate.take(tx, me, { module: 'estate', targetId: d.id, number: d.number ?? d.id, institution: d.institution, jurisdiction: d.jurisdiction, amountMinor }, twoLevel) : { proceed: true as const };
+      if (!g.proceed) { await tx.append(event(op, 'allowed', place, d.id, { ...recFacts(d), amountMinor, stage: 'approval_requested' })); return { deposit: fresh, replayed: false, awaitingApproval: true }; }
       const posted = await postEstateEntry(tx, { institution: d.institution, jurisdiction: d.jurisdiction, sourceKey: 'deposit-refund|' + d.id, kind: 'deposit_refund', by: me, at: op.at,
         refs: { deposit: d.id, number: d.number ?? '', lease: fresh.data.leaseNumber, mode: pay.mode }, memo: `Security deposit ${d.number} refunded`, synthetic: !!op.actor.synthetic },
         [['depositLiability', amountMinor], [money(pay.mode), -amountMinor]]);

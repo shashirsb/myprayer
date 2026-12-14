@@ -11,6 +11,7 @@ import { makeHospitalityAccounts } from './hospitality-accounts.ts';
 import type { AccountsDestination } from './hospitality-accounts.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import { makeHospitalityPayments } from './hospitality-payments.ts';
+import { makeRefundApprovals } from './refund-approvals.ts';
 import { makeHospitalitySlips } from './hospitality-slips.ts';
 import type { HospitalityStore } from './hospitality-store.ts';
 import { makeHousekeeping } from './housekeeping.ts';
@@ -162,7 +163,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   if (options.workforce) store=routedStore(store,options.workforce);
   const online = !!(options.onlinePayments && options.paymentSecret && options.refunds);
   // M02-01/M02-03 (pre-GCP batch 7): module dependency and commitment checks inside every approving module decision.
-  const base: HospitalityServicesOptions = { ...options, onlinePayments: online, moduleGuard: makeModuleGuard(options) };
+  const refundApprovals = makeRefundApprovals(store, access, options);
+  const base: HospitalityServicesOptions = { ...options, onlinePayments: online, moduleGuard: makeModuleGuard(options), refundApprovals };
   const payments = options.paymentSecret && options.refunds
     ? makeHospitalityPayments(store, access, { ...base, paymentSecret: options.paymentSecret, refunds: options.refunds, workforce: options.workforce, online, simulator: !!options.simulator && !options.production })
     : undefined;
@@ -302,7 +304,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.
-    festival, festivalOps, festivalReview, amenities, amenityOps, notices,
+    festival, festivalOps, festivalReview, amenities, amenityOps, notices, refundApprovals,
     // Pre-GCP batch 9: Festival Control extensions and their local simulators.
     festivalExtensions, festivalPlanning, festivalPaSim, festivalAgencySim,
     // M04-02: ticket-counter cash tills (float, close, handover, variance).

@@ -84,3 +84,35 @@ test('online room and meal refunds at an EO-final temple are held until a financ
   const done = await h.payments!.decideRefund('eo', { order: id, decision: 'approve' });
   assert.deepEqual([done.status, sent], ['refunded', 1]);
 });
+
+test('counter, amenity, deposit and hall refunds: pay is held until a finance check and the EO approve, then paid once', async () => {
+  const { hospitalityWorld } = await import('./hospitality-world.ts');
+  const { makeRefundApprovals } = await import('../src/refund-approvals.ts');
+  const w = await hospitalityWorld();
+  const t = w.h.registryStore.temples.get(w.temple('a'))!;
+  const at = w.h.clock();
+  const where = { institution: t.id, jurisdiction: t.jurisdiction };
+  const people: Record<string, ReturnType<typeof assignmentFor>> = {
+    eo: assignmentFor('executive-officer', where, at.getTime(), true), fin: assignmentFor('finance-approver', where, at.getTime(), true),
+    acc: assignmentFor('accountant', where, at.getTime(), true) };
+  const access = { activeActor: async (id: string) => ({ personId: id, synthetic: true, assignment: people[id] }) };
+  const workforce = async () => Object.entries(people).map(([personId, a]) => ({ personId, enabled: true, assignments: [a] }));
+  const gate = makeRefundApprovals(w.h.hospitalityStore, access as never, { clock: w.h.clock, registry: w.h.registryStore, workforce });
+  const src = { module: 'estate' as const, targetId: 'dep-1', number: 'DEP-1', ...where, amountMinor: 20000 };
+  const two = await gate.required(t.id);
+  assert.equal(two, true);
+  const pay = () => w.h.hospitalityStore.transact(tx => gate.take(tx, 'acc', src, two));
+  const first = await pay();
+  assert.equal(first.proceed, false);
+  await assert.rejects(pay(), /refund_awaiting_approval/);
+  const id = first.approval!.id;
+  await assert.rejects(gate.decide('eo', { approval: id, decision: 'approve' }), /workflow_verification_required/);
+  await assert.rejects(gate.check('acc', { approval: id }), /permission_denied|independent_checker_required/);
+  await gate.check('fin', { approval: id });
+  await assert.rejects(gate.decide('fin', { approval: id, decision: 'approve' }), /permission_denied/);
+  await gate.decide('eo', { approval: id, decision: 'approve' });
+  assert.equal((await pay()).proceed, true);
+  const again = await pay();
+  assert.equal(again.proceed, false, 'an approval pays once; a second payment needs a new request');
+  assert.equal((await gate.required('no-such-temple')), false);
+});

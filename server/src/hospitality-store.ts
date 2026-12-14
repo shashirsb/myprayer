@@ -1258,7 +1258,14 @@ export type Offboarding = {
   source?: { reviewId: string; item: string }; openKey?: string; version: number; synthetic?: boolean;
 };
 
+// Two approvals before a counter, amenity, lease-deposit or hall refund is paid at an EO-final temple (src/refund-approvals.ts).
+export type RefundApproval = {
+  id: string; institution: string; jurisdiction?: string; module: 'accommodation' | 'prasada' | 'amenity' | 'estate' | 'hall'; targetId: string; number: string;
+  amountMinor: number; requestedBy: string; requestedAt: string; status: 'checking' | 'awaiting_eo' | 'approved' | 'rejected' | 'used';
+  check?: { by: string; at: string }; decided?: { by: string; at: string; decision: 'approve' | 'reject'; reason: string }; usedAt?: string; version: number;
+};
 export type Kinds = {
+  refundApprovals: RefundApproval;
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
   offerings: Offering; slots: ServiceSlot; coupons: Coupon;
@@ -1331,7 +1338,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   ovFlags: 'id', ovRemediations: 'id', ovVisits: 'id', ovExports: 'id',
   tenderVendors: 'id', tenders: 'id', tenderBids: 'id', worksContracts: 'id', worksAmendments: 'id', worksMeasurements: 'id', worksBills: 'id',
   amenityPoints: 'id', amenityDeposits: 'id', amenityHandovers: 'id', amenityVisits: 'id', amenitySlots: 'key', amenityAppointments: 'id', amenityVehicles: 'id', amenityServices: 'id',
-  amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id',
+  amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id', refundApprovals: 'id',
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
   counterTills: 'id', storeMovements: 'id',
@@ -1486,6 +1493,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   amenityServices: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
   amenityServiceDays: [['key']],
   amenityServiceBookings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  refundApprovals: [['id']],
   amenityRoutes: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'code', 'current'], ['institution', 'code', 'revision']],
   // One journal entry per amenity fee (pre-GCP batch 1): unique per temple and source key, so a retried charge never posts twice.
   amenityJournal: [['id'], ['institution', 'sourceKey']],

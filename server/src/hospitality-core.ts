@@ -30,6 +30,8 @@ import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import { istDay } from './settlement.ts';
 
 export type HospitalityOptions = {
+  // Two approvals (finance check, then the Executive Officer) before a counter, amenity, deposit or hall refund is paid.
+  refundApprovals?: import('./refund-approvals.ts').RefundApprovals;
   clock?: () => Date;
   registry: { temple(id: string): Promise<TempleRecord | null>; list?(scope: RegistryScope): Promise<TempleRecord[]>; byCode?(code: string): Promise<TempleRecord | null> };
   policy?: HospitalityPolicy;

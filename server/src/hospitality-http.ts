@@ -111,6 +111,8 @@ export const hospitalityRoutes: Record<string, Handler> = {
     if (!h.payments) throw new AccessError(404, 'not_found');
     return ok(200, { order: await h.payments.decideRefund(s, b), drawerUrl: hospitalityAccountsUrl });
   },
+  '/v1/refund-approvals/check': async (h, s, b) => ok(200, { approval: await h.refundApprovals.check(s, b), drawerUrl: hospitalityAccountsUrl }),
+  '/v1/refund-approvals/decide': async (h, s, b) => ok(200, { approval: await h.refundApprovals.decide(s, b), drawerUrl: hospitalityAccountsUrl }),
   '/v1/hospitality/payments/refund-retry': async (h, s, b) => {
     if (!h.payments) throw new AccessError(404, 'not_found');
     return ok(200, { order: await h.payments.retryRefund(s, b), drawerUrl: hospitalityAccountsUrl });
