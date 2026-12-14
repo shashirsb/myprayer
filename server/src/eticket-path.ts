@@ -7,7 +7,7 @@ import { legacyStates, serviceKinds } from './registry.ts';
 import type { RegistryChange, TempleRecord } from './registry.ts';
 import { roleLabel } from './module-milestones.ts';
 
-export type Person = { name: string; phone?: string; login?: string; you?: boolean };
+export type Person = { name: string; phone?: string; login?: string; personId?: string; you?: boolean };
 export type People = Record<string, Person[]>;
 export type StopState = 'done' | 'now' | 'waiting' | 'later';
 export type Stop = {
@@ -21,7 +21,7 @@ type Viewer = { role: string; eoFinal?: boolean };
 const e = escapeHtml;
 const day = (iso?: string) => iso ? new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : '';
 export const phoneText = (phone?: string) => phone ? phone.replace(/^(\+91)?(\d{5})(\d{5})$/, '$2 $3') : '';
-const phoneHref = (phone: string) => 'tel:' + (phone.startsWith('+') ? phone : '+91' + phone.replace(/\D/g, ''));
+export const phoneHref = (phone: string) => 'tel:' + (phone.startsWith('+') ? phone : '+91' + phone.replace(/\D/g, ''));
 export const REQUEST_REASON = 'We want to sell darshan and seva tickets at the counter and gate.';
 export const SUBMIT_REASON = 'Darshan and seva, prices and time slots are set up. Please switch e-ticketing on.';
 export const FORWARD_REASON = 'Forwarding the temple’s request to open e-ticketing setup.';

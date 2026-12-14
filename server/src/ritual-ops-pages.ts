@@ -7,6 +7,11 @@ import type { Panel } from './drawer.ts';
 import { form, hidden, input, ist, key, select } from './hospitality-view.ts';
 import { chip, section, table } from './layout.ts';
 import type { RitualOps } from './ritual-ops.ts';
+import { helpBox, moreDetails, nameOf, noPeople } from './rituals-ux.ts';
+import type { RitualPeople } from './rituals-ux.ts';
+// The roster names for this render (set per request in ritualOpsPage; pages render synchronously after it is set).
+let names: RitualPeople = noPeople;
+const who = (id: string) => e(nameOf(names, id));
 import { blackoutCategoryLabels, cancelCategoryLabels } from './rituals-policy.ts';
 
 const e = escapeHtml;
@@ -27,7 +32,7 @@ function rules(v: { productionReady: boolean; missing: string[]; rules: Record<s
 }
 function statementsTable(v: View) {
   return table({ caption: 'Remuneration statements', head: ['Number', 'Priest', 'Month', 'Rituals', 'Amount', 'Status', ''], numeric: [3, 4], attrs: 'data-statements',
-    rows: v.statements.map(s => [`<a data-opens-drawer href="${e(ritualOpsStatementUrl(s.id))}">${e(s.number)}</a>`, e(s.priestId), e(s.month), String(s.lines.length), rupees(s.amountMinor),
+    rows: v.statements.map(s => [`<a data-opens-drawer href="${e(ritualOpsStatementUrl(s.id))}">${e(s.number)}</a>`, who(s.priestId), e(s.month), String(s.lines.length), rupees(s.amountMinor),
       `<span data-statement="${e(s.number)}:${e(s.status)}">${tone(s.status)}</span>${s.payout?.reference ? ' <small data-payout-ref>' + e(s.payout.reference) + '</small>' : ''}`,
       s.status === 'prepared' && v.can.rateApprove && s.preparedBy !== v.me && s.priestId !== v.me ? form('/v1/ritual-ops/statements/decide', 'statement-decide', hidden('statement', s.id) + select('outcome', 'Decision', [['approved', 'Approve'], ['rejected', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="250"'), 'Record decision', true)
         : (s.status === 'approved' && !s.payout || s.status === 'payout_failed') && v.can.release && s.priestId !== v.me ? form('/v1/ritual-ops/statements/release', 'statement-release', hidden('statement', s.id) + '<p class="consequence">Pays through the simulated payout rail (no real money moves) and posts one journal entry.</p>', s.status === 'payout_failed' ? 'Release again' : 'Release payout', true) : '']),
@@ -37,7 +42,8 @@ function statementsTable(v: View) {
 function page(v: View): Panel {
   const sevaOptions = v.sevas.map(s => [s.id, s.name] as [string, string]);
   if (!v.full) return drawer({ id: 'page-title', title: 'My remuneration', subtitle: `${v.temple.name} · ${v.today} (IST)`, close: '/temple/rituals', back: '/temple/rituals', backLabel: 'Ritual calendar',
-    body: '<p class="note">Statements for the rituals you fulfilled, as prepared by the temple accountant. Payouts here are simulated: no real money moves in this environment.</p>' + rules(v) + statementsTable(v) });
+    body: '<div class="ritual-summary"><p class="ritual-sentence">What you are paid for the rituals you performed. The accountant prepares a statement each month; a finance approver approves it.</p></div>' + statementsTable(v) +
+      helpBox(names, ['accountant', 'ritual-lead'], 'if a ritual you performed is missing from a statement.') + moreDetails('More details: rules and payouts', '<p class="note">Payouts here are simulated: no real money moves in this environment.</p>' + rules(v)) });
   const windows = section('Partial-day blackouts', table({ caption: 'Windows', head: ['Day', 'From', 'To', 'Category', 'Reason', 'State', ''], attrs: 'data-windows',
     rows: v.windows.flatMap(d => d.windows.map(w => [e(d.day), e(w.from), e(w.to), e(label(blackoutCategoryLabels, w.category)), e(w.reason),
       `<span data-window="${e(d.day)}:${e(w.from)}-${e(w.to)}:${w.lifted ? 'lifted' : 'active'}">${w.lifted ? chip('lifted', 'neutral') : chip('active', 'warn')}</span>`,
@@ -51,7 +57,7 @@ function page(v: View): Panel {
     empty: 'No rates proposed yet.' }) + (v.can.rateDraft && v.settings.remunerationEnabled && sevaOptions.length ? form('/v1/ritual-ops/rates', 'rate-propose', hidden('requestKey', key('rrt')) + select('seva', 'Seva', sevaOptions) +
       input('amount', 'Rupees per performance', `required inputmode="decimal" pattern="[0-9]+(\\.[0-9]{1,2})?" max="${v.settings.maxRateRupees}"`) + input('effectiveFrom', 'From', 'type="date" required') + textarea('reason', 'Reason', 'required minlength="5" maxlength="250"') +
       '<p class="consequence">A finance approver other than you decides. Remuneration uses the approved rate in force on the ritual day.</p>', 'Propose rate', true) : ''));
-  const prepare = v.can.prepare && v.settings.remunerationEnabled ? form('/v1/ritual-ops/statements', 'statement-prepare', hidden('requestKey', key('prm')) + select('priest', 'Priest', v.priests.map(p => [p, p])) +
+  const prepare = v.can.prepare && v.settings.remunerationEnabled ? form('/v1/ritual-ops/statements', 'statement-prepare', hidden('requestKey', key('prm')) + select('priest', 'Priest', v.priests.map(p => [p, nameOf(names, p)])) +
     input('month', 'Month', `type="month" required max="${e(v.today.slice(0, 7))}"`) + '<p class="consequence">Takes every ritual the priest fulfilled in the month that is not already on a statement, at the rate in force on its day. A finance approver who is neither you nor the priest approves.</p>', 'Prepare statement', true) : '';
   const remuneration = section('Priest remuneration', statementsTable(v) + prepare + (v.journal.length ? table({ caption: 'Journal (synthetic account mapping)', head: ['Posted', 'Entry', 'Debit', 'Credit', 'Amount'], numeric: [4], attrs: 'data-ritual-journal',
     rows: v.journal.map(j => [e(ist(j.postedAt)), e(j.memo), e(j.lines[0].account + ' ' + j.lines[0].name), e(j.lines[1].account + ' ' + j.lines[1].name), rupees(j.totalMinor)]), empty: '' }) : '') +
@@ -80,13 +86,13 @@ function page(v: View): Panel {
       rows: v.issues.map(i => [e(i.number), e(i.occurrenceNumber), e(i.name), e(i.supplierLot), `${i.quantity} ${e(i.unit)}`, String(i.standardQty), i.overStandard ? `<span data-over-standard="${e(i.number)}">${chip('above standard', 'warn')}</span>` : '']), empty: 'No materials issued yet.' }));
   return drawer({ id: 'page-title', title: 'Ritual operations', subtitle: `${v.temple.name} · ${v.today} (IST)`, close: '/temple/rituals', back: '/temple/rituals', backLabel: 'Ritual calendar',
     actions: `<a class="button btn-secondary" href="${ritualOpsReportUrl}" data-promised-report>Promised versus performed</a>`,
-    body: '<p class="note">Partial-day blackouts, priest remuneration (simulated payouts only), endowment sevas and seva materials. Every action and refusal is recorded on the evidence chain.</p>' +
-      rules(v) + windows + rates + remuneration + endowments + materials });
+    body: '<div class="ritual-summary"><p class="ritual-sentence">The less frequent work around rituals. Pick a tab: part-day closures, seva rates, priest pay, endowment sevas or materials.</p></div>' +
+      windows + rates + remuneration + endowments + materials + moreDetails('More details: rules RX-1 to RX-5 and the evidence chain', '<p class="note">Partial-day blackouts, priest remuneration (simulated payouts only), endowment sevas and seva materials. Every action and refusal is recorded on the evidence chain.</p>' + rules(v)) });
 }
 function statementDrawer(r: Awaited<ReturnType<RitualOps['statement']>>): Panel {
   const s = r.statement;
-  return drawer({ id: 'statement-title', title: `Statement ${s.number}`, subtitle: `${s.priestId} · ${s.month} · ${rupees(s.amountMinor)}`, close: ritualOpsUrl,
-    body: `<p data-statement-detail="${e(s.number)}:${e(s.status)}">${tone(s.status)} prepared by ${e(s.preparedBy)} on ${e(ist(s.preparedAt))}${s.decision ? `; ${e(s.decision.outcome)} by ${e(s.decision.by)} (${e(s.decision.note)})` : ''}</p>` +
+  return drawer({ id: 'statement-title', title: `Statement ${s.number}`, subtitle: `${nameOf(names, s.priestId)} · ${s.month} · ${rupees(s.amountMinor)}`, close: ritualOpsUrl,
+    body: `<p data-statement-detail="${e(s.number)}:${e(s.status)}">${tone(s.status)} prepared by ${who(s.preparedBy)} on ${e(ist(s.preparedAt))}${s.decision ? `; ${e(s.decision.outcome)} by ${who(s.decision.by)} (${e(s.decision.note)})` : ''}</p>` +
       table({ caption: 'Rituals paid', head: ['Ritual', 'Seva', 'Day', 'On behalf', 'Rate', 'Amount'], numeric: [5], attrs: 'data-statement-lines',
         rows: s.lines.map(l => [e(l.number), e(l.itemName), e(l.day), l.onBehalf ? 'yes' : 'no', e(l.rateNumber), rupees(l.amountMinor)]), empty: '' }) +
       (s.excluded.length ? table({ caption: 'Not included', head: ['Ritual', 'Why'], attrs: 'data-statement-excluded', rows: s.excluded.map(x => [e(x.number), e(x.reason.replace(/_/g, ' '))]), empty: '' }) : '') +
@@ -111,11 +117,14 @@ export function reportPanel(r: Report): Panel {
       `<p data-report-totals="${t.promised}:${t.fulfilled}:${t.cancelled}:${t.overdue}:${t.missed}:${t.upcoming}:${t.endowmentDues}:${t.endowmentMissed}">${t.promised} rituals promised: ${t.fulfilled} performed (${pct(t.rate)} of those due), ${t.cancelled} cancelled, ${t.overdue} overdue, ${t.missed} missed, ${t.upcoming} still ahead. Endowment obligation days: ${t.endowmentDues}, ${t.endowmentFulfilled} performed, ${t.endowmentMissed} missed or not scheduled${t.unlinkedEndowments ? `; ${t.unlinkedEndowments} funded endowment(s) not linked to a seva (${t.unlinkedDues} due days)` : ''}.</p>` +
       rules(r) + section('Sevas', sevas) + section('Endowment sevas', endow || '<p class="muted">No endowment is linked to a seva.</p>') + unlinked });
 }
-export async function ritualOpsPage(svc: RitualOps, session: string, [b, c]: (string | undefined)[], query: URLSearchParams): Promise<{ main: Panel; drawer?: Panel } | null> {
-  if (b === 'report' && !c) return { main: reportPanel(await svc.report(session, { from: query.get('from'), to: query.get('to') })) };
-  const main = page(await svc.overview(session));
+export async function ritualOpsPage(svc: RitualOps, session: string, [b, c]: (string | undefined)[], query: URLSearchParams, people: RitualPeople = noPeople): Promise<{ main: Panel; drawer?: Panel } | null> {
+  // `names` is set only after the last await, right before rendering, so concurrent requests never see each other's roster.
+  if (b === 'report' && !c) { const r = await svc.report(session, { from: query.get('from'), to: query.get('to') }); names = people; return { main: reportPanel(r) }; }
+  const overview = await svc.overview(session);
+  if (b === 'statements' && c) { const st = await svc.statement(session, c); names = people; return { main: page(overview), drawer: statementDrawer(st) }; }
+  names = people;
+  const main = page(overview);
   if (!b) return { main };
-  if (b === 'statements' && c) return { main, drawer: statementDrawer(await svc.statement(session, c)) };
   return null;
 }
 export function ministryRitualOpsPanel(v: Awaited<ReturnType<RitualOps['ministry']>>): Panel {

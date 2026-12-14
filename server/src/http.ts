@@ -86,6 +86,7 @@ import { estateReads } from './estate-http.ts';
 import { batch5PublicPage, supportPublicPath, supportPublicPost, supportReads } from './grievance-support-http.ts';
 import { ritualsPolicy } from './rituals-policy.ts';
 import { ritualsMinistryPage, ritualsTemplePage } from './rituals-pages.ts';
+import { ritualMinistryRoles, ritualPeople, ritualRoles } from './rituals-ux.ts';
 import { sanitationPolicy } from './sanitation-policy.ts';
 import { governancePolicy } from './governance-policy.ts';
 import { assignmentWorkspace, allRoles, roleTemplate, needsWorkOrder } from './roles.ts';
@@ -1388,7 +1389,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         // reach the priest qualifications.
         if (hospitality && a === 'rituals' && (caps.rituals || (b === 'notifications' && !c && active.permissions.includes(ritualsPolicy.permissions.refundApprove))
           || (b === 'qualifications' && !c && [ritualsPolicy.permissions.qualifyRecord, ritualsPolicy.permissions.qualifyVerify].some(p => active.permissions.includes(p)))) && !d) {
-          const routed = await ritualsTemplePage(hospitality.rituals, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          // Names and work mobiles of the temple's ritual people (read-only roster lookup) so priests show as people, not logins.
+          const ritualRoster = ritualPeople({ ...(t.templeScope ? await access.roleHolders(session, t.templeScope.stateScope, ritualMinistryRoles, t.templeScope.jurisdiction).catch(() => ({})) : {}),
+            ...await access.roleHolders(session, active.institution, ritualRoles).catch(() => ({})) });
+          const routed = await ritualsTemplePage(hospitality.rituals, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, ritualRoster);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
@@ -1463,7 +1467,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (hospitality) {
           const file = await extraTempleFile(hospitality, session, path, query);
           if (file) { res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff', 'content-disposition': file.disposition ?? (file.filename ? `attachment; filename="${file.filename.replace(/[^A-Za-z0-9._-]/g, '-')}"` : 'inline'), 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }); return res.end(file.body); }
-          const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          const extraPeople = a === 'ritual-operations' ? ritualPeople(await access.roleHolders(session, active.institution, ritualRoles).catch(() => ({}))) : undefined;
+          const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query, extraPeople);
           if (routed !== undefined) { if (!routed) return notFound(); return page(routed.main, routed.drawer, routed.scripts); }
         }
         if (hospitality && a === 'assets' && caps.assets && !d) {
@@ -1842,7 +1847,11 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'rituals' && !d) {
           if (!hospitality || !caps.rituals) return notFound();
-          const routed = await ritualsMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          // Names on the Ministry ritual screens: the temple's Executive Officer (never priests) and the registry officers who act on the panchanga.
+          const routed = await ritualsMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, {
+            eo: async id => (await access.roleHolders(session, id, ['executive-officer']).catch(() => ({} as Record<string, never[]>)))['executive-officer']?.[0],
+            roster: ritualPeople(await access.roleHolders(session, active.institution, ritualMinistryRoles, active.jurisdiction ?? undefined).catch(() => ({}))),
+            districts: registry ? async () => (await registry.overview(session)).jurisdictions : undefined });
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
