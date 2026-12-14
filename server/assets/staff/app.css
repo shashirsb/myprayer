@@ -2440,8 +2440,8 @@ body.app .amen-board>.amen-setup{margin:0 auto 22px}
 body.app .amen-actions>form>button:not(.btn-secondary),body.app .amen-actions>.button:not(.btn-secondary),body.app .amen-list .button:not(.btn-secondary){background:var(--path-green);border-color:var(--path-green);color:#fff}
 body.app :is(.amen-card,.amen-list) :is(.approval-next,.journey,[data-journey],[data-live-progress]){display:none}
 /* Amenity drawers and pages name the person to call themselves (Need help?), so the generic route trail and "Who can help me?" note are left out there. */
-body.app [data-drawer]:has(h2[id^="amenity-"]) :is(.journey,[data-journey],.work-help,.journey-help),
-body.app .page-body:has(:is(.counter-home,.amen-board,.amen-facts)) > :is(.journey,[data-journey],.work-help){display:none}
+body.app :is([data-drawer],dialog.drawer):has(h2[id^="amenity-"]) :is(.journey,[data-journey],.work-help,.journey-help,.approval-next),
+body.app .page-body:has(:is(.counter-home,.amen-board,.amen-facts)) :is(.journey,[data-journey],.work-help){display:none}
 body.app .amen-facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:0 0 18px;font-size:15px}
 body.app .amen-facts dt{color:var(--ink-2,#5f6a64)}
 body.app .consequence.amen-warn{font-size:16px;color:#5a3a06;background:#fff3dc;border-radius:10px;padding:10px 12px}

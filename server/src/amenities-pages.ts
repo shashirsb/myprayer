@@ -306,22 +306,25 @@ function tonsureDrawer(d: View) {
   const p = d.point as Sum, s = d.settings, raw = d.raw;
   const barbers = raw.barbers?.[d.day] ?? [];
   const counter = d.mode === 'counter';
-  const book = counter ? section('Book an appointment', form('/v1/amenities/tonsure', 'amenity-tonsure-book', hidden('point', p.id) + hidden('requestKey', key('atn')) +
+  const book = counter ? `<details class="path-more"${d.day !== d.today ? ' open' : ''}><summary>Book for a later time or day</summary>` + form('/v1/amenities/tonsure', 'amenity-tonsure-book', hidden('point', p.id) + hidden('requestKey', key('atn')) +
     input('day', `Day (up to ${s.bookingWindowDays} days ahead)`, `required type="date" value="${e(d.day)}"`) + select('start', 'Slot', d.slots.map(x => [x.start, `${x.start} (${x.booked}/${x.appointments} booked)`] as [string, string])) +
     input('persons', `Persons (up to ${s.maxPersonsPerAppointment})`, 'required inputmode="numeric" pattern="\\d{1,2}" value="1"') + input('devoteeName', 'Name for the call-out', 'required minlength="2" maxlength="80"') +
-    input('phone', 'Mobile (optional, erased after ' + s.contactRetentionDays + ' days)', 'pattern="[6-9]\\d{9}" inputmode="numeric"'), 'Book') +
-    form('/v1/amenities/tonsure', 'amenity-tonsure-walkin', hidden('point', p.id) + hidden('requestKey', key('atn')) + hidden('walkIn', 'true') +
-      input('persons', 'Walk-in persons', 'required inputmode="numeric" pattern="\\d{1,2}" value="1"') + input('devoteeName', 'Name for the call-out', 'required minlength="2" maxlength="80"'), 'Add walk-in to the current slot', true)) : '';
+    input('phone', 'Mobile (optional, erased after ' + s.contactRetentionDays + ' days)', 'pattern="[6-9]\\d{9}" inputmode="numeric"'), 'Book') + '</details>' : '';
+  const walkIn = counter ? section('Someone is here now', form('/v1/amenities/tonsure', 'amenity-tonsure-walkin', hidden('point', p.id) + hidden('requestKey', key('atn')) + hidden('walkIn', 'true') +
+      input('devoteeName', 'Name to call out', 'required minlength="2" maxlength="80"') + input('persons', 'How many people', 'required inputmode="numeric" pattern="\\d{1,2}" value="1"'), 'Add to the queue now') +
+      '<p class="consequence">They join the current half-hour slot. Then check them in to a barber below.</p>') : '';
   const rows = d.appointments.map(a => [`<span data-appointment="${e(a.number)}:${a.status}">${e(a.start)}</span><br><small>${e(a.number)}${a.walkIn ? ' · walk-in' : ''}</small>`, `${e(a.devoteeName)} · ${a.persons}${a.phoneMasked ? '<br><small>' + e(a.phoneMasked) + '</small>' : ''}`,
-    apptChip(a.status) + (a.barber ? '<br><small>' + e(a.barber) + '</small>' : ''),
-    (counter && a.status === 'booked' ? form('/v1/amenities/tonsure/check-in', 'amenity-tonsure-checkin', hidden('appointment', a.id) + select('barber', 'Barber', barbers.map(b => [b, b] as [string, string])) +
+    apptChip(a.status) + (a.barber ? '<br><small>' + e(who(d as unknown as Named, a.barber)) + '</small>' : ''),
+    (counter && a.status === 'booked' ? form('/v1/amenities/tonsure/check-in', 'amenity-tonsure-checkin', hidden('appointment', a.id) + select('barber', 'Barber', barbers.map(b => [b, who(d as unknown as Named, b)] as [string, string])) +
       (p.fees.some(f => f.unit === 'person' && f.amountMinor) ? payment(s.paymentModes, feeText(p, 'person') + ' × ' + a.persons) : ''), 'Check in') : '') +
     ((counter || d.can.supervise) && a.status === 'booked' ? form('/v1/amenities/tonsure/cancel', 'amenity-tonsure-cancel', hidden('appointment', a.id) + input('reason', 'Reason', 'required minlength="5" maxlength="200"'), 'Cancel', true) : '')]);
   const days = [0, 1, 2].map(n => new Date(Date.parse(d.today + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10));
-  return drawer({ id: 'amenity-tonsure-title', title: 'Tonsure appointments', subtitle: `${p.code} · ${d.day} · ${barbers.length} barber(s) on duty`, close: close(p.id),
+  const onDuty = barbers.length ? barbers.map(b => who(d as unknown as Named, b)).join(', ') : 'no barber on duty';
+  return drawer({ id: 'amenity-tonsure-title', title: 'Tonsure', subtitle: `${p.name} · ${d.day} · ${onDuty}`, close: close(p.id),
     body: `<p class="calendar-nav">${days.map(x => x === d.day ? `<strong>${e(x)}</strong>` : `<a data-opens-drawer href="${e(amenityPanelUrl(p.id, 'tonsure', { day: x }))}" data-tonsure-day="${e(x)}">${e(x)}</a>`).join(' · ')}</p>` +
-      `<p class="note">One place per barber on duty and slot; ${s.walkInPercent}% kept for walk-ins (AM-8). Check-in from 30 minutes before the slot to ${s.noShowGraceMinutes} minutes after; later it becomes a no-show.</p>` +
-      section('Slots', slotTable(d)) + book + section('Appointments', table({ caption: 'Appointments', head: ['Slot', 'Devotee', 'Status', ''], attrs: 'data-amenity-appointments', rows, empty: 'No appointments.' })) });
+      walkIn + section('Check in to a barber', table({ caption: 'Appointments', head: ['Time', 'Pilgrim', 'Status', ''], attrs: 'data-amenity-appointments', rows, empty: 'Nobody is booked for this day yet.' })) + book +
+      `<details class="path-more"><summary>More details: every slot and the booking rules</summary><p class="note">One place per barber on duty in each half-hour slot; ${s.walkInPercent}% of places are kept for walk-ins. Check in from 30 minutes before the slot until ${s.noShowGraceMinutes} minutes after; after that the booking is marked as not come.</p>` +
+      section('Slots', slotTable(d)) + '</details>' });
 }
 function barbersDrawer(d: View, c: Choices, day: string) {
   const p = d.point as Sum, raw = d.raw;
