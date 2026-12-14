@@ -69,8 +69,8 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'committee-member': ['governance.case.read', 'governance.case.vote'],
   'committee-chair': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   // estate.lease.approve: lease activation (module 9, pilot mapping LR-3); estate.rent.collect on the accountant records rent receipts (LR-5).
-  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve'],
-  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.assignment.propose', 'staff.invite', 'staff.account.create', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise'],
+  'appointed-administrator': ['temple.operations.read', 'governance.case.read', 'governance.case.sign', 'tariff.read', 'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve', 'verify.refunds'],
+  'executive-officer': ['temple.operations.read', 'oversight.flag.respond', 'staff.assignment.propose', 'staff.invite', 'staff.account.create', 'tariff.read', 'tariff.propose', 'temple.publish', 'registry.module.request', 'catalogue.offering.submit', 'slot.configure', 'policy.propose', 'purchase.request.raise', 'refund.approve'],
   'trustee': ['governance.case.read', 'governance.case.vote', 'governance.case.sign'],
   'auditor': ['audit.read', 'audit.export', 'audit.finding.record', 'audit.finding.close'],
   'project-core': [],
@@ -94,7 +94,9 @@ const roles: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'crowd-worker': ['queue.task.read', 'incident.report'],
   // contract.invoice.record / contract.payment.release: contractor invoices and simulated payouts for sanitation crews (module 12, SN-14).
   'accountant': ['finance.reconcile', 'refund.request', 'adjustment.request', 'estate.rent.collect', 'contract.invoice.record', 'contract.payment.release'],
-  'finance-approver': ['refund.approve', 'adjustment.approve', 'contract.payment.approve'],
+  // Every refund ends with the Executive Officer, at every temple (Shashi, 2026-12-14): the finance approver gives the first-level
+  // check (verify.refunds) and the EO holds refund.approve.
+  'finance-approver': ['verify.refunds', 'adjustment.approve', 'contract.payment.approve'],
   'donation-counter-worker': ['donation.receipt.issue'],
   'hundi-counter': ['hundi.count.record'],
   'accommodation-worker': ['room.booking.read', 'room.booking.write', 'room.checkin', 'room.checkout'],

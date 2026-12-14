@@ -13,8 +13,11 @@ import { drawer, escapeHtml as e } from './drawer.ts';
 export type Stamp = { id:string; state:'waiting'|'combined'|'verified'; maker:string; by?:string; at:string; reason?:'checker_is_eo'|'no_independent_checker' };
 type Row = Record<string,unknown> & {id:string; institution:string; jurisdiction?:string; status:string; workflowCheck?:Stamp};
 const row = (r:object) => r as Row;
+// Refunds end with the Executive Officer at every temple that has one (Shashi, 2026-12-14), so their first-level check is given
+// under either template; every other check belongs to temples where the EO decides.
+const everyTemple = (rule:Check) => rule.kind==='refunds';
 export function eligible(a:Assignment,rule:Check,r:Row,person:string,now:Date) {
-  return !!a.eoFinal && !a.contract && !a.delegation && !a.revoked && a.validFrom<=now && (!a.validUntil || a.validUntil>now)
+  return (!!a.eoFinal || everyTemple(rule)) && !a.contract && !a.delegation && !a.revoked && a.validFrom<=now && (!a.validUntil || a.validUntil>now)
     // A case binding (an appointed administrator's governance cases) limits case actions only; checks are not case actions.
     && !a.workOrderId && !a.station && !a.shift &&
     !!roleDecision(a,rule.permission,{institution:r.institution,jurisdiction:r.jurisdiction},person,now);
@@ -228,7 +231,12 @@ export function eoFinalTemple(people:{assignments:{eoFinal?:boolean;institution:
   // EO, so only a non-EO-final appointed administrator makes the temple one where the administrator decides.
   return here.some(a=>a.eoFinal) && !here.some(a=>a.role==='appointed-administrator' && !a.eoFinal);
 }
-// mandatory: at a temple where the Executive Officer decides (eoFinalTemple), the check is always required and is
+// Refunds: two levels ending with the Executive Officer wherever the temple has a current EO, whichever template it uses.
+export function refundsEndWithEo(people:{assignments:{institution:string;role:string;revoked?:string|boolean;validUntil?:string}[]}[],institution:string,at=new Date()) {
+  return people.flatMap(p=>p.assignments).some(a=>a.institution===institution && a.role==='executive-officer' && !a.revoked &&
+    (!a.validUntil || a.validUntil>at.toISOString()));
+}
+// mandatory (refunds): at a temple with an Executive Officer (refundsEndWithEo), the check is always required and is
 // never combined with the request, even when no verifier is assigned yet (the record then waits until one is).
 export function counterReview(kind:string,store:ReviewStore,access:FundAccess & {verificationStaff?:Workforce},clock:()=>Date,opts:{mandatory?:boolean}={}) {
   const rule=counterChecks.find(x=>x.kind===kind)!;
@@ -240,7 +248,7 @@ export function counterReview(kind:string,store:ReviewStore,access:FundAccess & 
         const maker=row(r)[rule.maker];
         if (typeof maker!=='string' || !maker || r.status!==rule.status) return;
         const people=await access.verificationStaff(r.institution);
-        if (eoFinalTemple(people as never,r.institution)) {
+        if (refundsEndWithEo(people as never,r.institution,clock())) {
           // Two levels when someone other than the requester and the EO can check (a finance approver or an appointed administrator);
           // otherwise (a small temple, or the EO also holds the checking role) it passes straight to the EO, recorded as such.
           const others=await independentCheckers(rule as Check,r.institution,r.jurisdiction,maker,access.verificationStaff,clock());
@@ -259,7 +267,7 @@ export function counterReview(kind:string,store:ReviewStore,access:FundAccess & 
     },
     async list(session:string) {
       const {assignment:a,personId}=await access.activeActor(session);
-      if(!a?.eoFinal || !store.pendingChecks || a.contract || a.delegation ||
+      if(!(a?.eoFinal || a && everyTemple(rule)) || !store.pendingChecks || a.contract || a.delegation ||
         !(a.permissions.includes(rule.permission) || a.role==='executive-officer' && a.permissions.includes(rule.decision))) return [];
       const records=await store.pendingChecks(a.institution,rule.status);
       return records.flatMap(r=>{

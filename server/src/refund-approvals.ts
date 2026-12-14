@@ -1,6 +1,6 @@
 // Two approvals before any counter, amenity, lease-deposit or hall refund is paid (Shashi, 2026-12-14: every refund needs two
-// levels, the final one by the Executive Officer). Applies at an EO-final temple (any eoFinal assignment there); other temples keep
-// their existing rules.
+// levels, the final one by the Executive Officer). Applies at every temple with an Executive Officer, whichever template it uses
+// (refundsEndWithEo): any refund ends with the EO.
 //
 //   person who pays (or causes) the refund ─► request recorded, nothing paid
 //   finance approver or workflow verifier (verify.refunds, not the requester) ─► step 1: finance check
@@ -12,7 +12,7 @@ import { Refusal, Retry, hospitalityCore, text, uuidPattern } from './hospitalit
 import type { HospitalityOptions } from './hospitality-core.ts';
 import type { HospitalityStore, HospitalityTx, RefundApproval } from './hospitality-store.ts';
 import type { Workforce } from './assets.ts';
-import { eoFinalTemple, independentCheckers } from './workflow-verification.ts';
+import { refundsEndWithEo, independentCheckers } from './workflow-verification.ts';
 import { counterChecks } from './verification-rules.ts';
 
 export type RefundSource = { module: RefundApproval['module']; targetId: string; number: string; institution: string; jurisdiction?: string; amountMinor: number };
@@ -22,10 +22,10 @@ const open: RefundApproval['status'][] = ['checking', 'awaiting_eo', 'approved']
 export function makeRefundApprovals(store: HospitalityStore, access: FundAccess, options: HospitalityOptions & { workforce?: Workforce }) {
   const core = hospitalityCore(store, access, options);
   const { operation, event, refuse, require, placeOf } = core;
-  // Wherever the EO decides (eoFinalTemple: EO-final grants, any appointed administrator only preparing and checking). With nobody but the requester or the EO able to give the
+  // At every temple with an Executive Officer (refundsEndWithEo), whichever template it uses. With nobody but the requester or the EO able to give the
   // first-level check, the request passes straight to the EO (same-person rule, src/escalation.ts), recorded on the approval.
   const required = async (institution: string) => !!options.workforce &&
-    eoFinalTemple(await options.workforce(institution) as never, institution);
+    refundsEndWithEo(await options.workforce(institution) as never, institution);
   const refundRule = counterChecks.find(c => c.kind === 'refunds')!;
 
   // Inside the paying transaction: pay only against an approved request for the same refund and amount, then mark it used.

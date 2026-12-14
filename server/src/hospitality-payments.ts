@@ -23,7 +23,7 @@ import type { RefundProvider } from './refund-provider.ts';
 import type { Workforce } from './assets.ts';
 import { policyVersion } from './roles.ts';
 import { istDay } from './settlement.ts';
-import { eoFinalTemple, independentCheckers } from './workflow-verification.ts';
+import { refundsEndWithEo, independentCheckers } from './workflow-verification.ts';
 import { counterChecks } from './verification-rules.ts';
 
 const hmac = (secret: string, value: string) => createHmac('sha256', secret).update(value).digest();
@@ -74,11 +74,11 @@ export function makeHospitalityPayments(store: HospitalityStore, access: FundAcc
     record: order?.id, correlation: randomUUID(), detail, ...(reason ? { reason } : {}) });
   const sourceOf = async (order: PaymentOrder) => order.target === 'booking' ? await store.get('bookings', order.targetId) : await store.get('coupons', order.targetId);
 
-  // Every refund at an EO-final temple waits for two approvals (Shashi, 2026-12-14): finance check, then the Executive Officer.
-  // Applies wherever the EO decides (eoFinalTemple: EO-final grants, any appointed administrator only preparing and checking). With nobody but the requester or the EO able to
+  // Every refund waits for two approvals (Shashi, 2026-12-14): finance check, then the Executive Officer.
+  // Applies at every temple with an Executive Officer (refundsEndWithEo), whichever template it uses. With nobody but the requester or the EO able to
   // check, the first level passes straight to the EO (same-person rule), recorded on the approval.
   const twoLevel = async (institution: string) => !!options.workforce &&
-    eoFinalTemple(await options.workforce(institution) as never, institution);
+    refundsEndWithEo(await options.workforce(institution) as never, institution);
   const refundRule = counterChecks.find(c => c.kind === 'refunds')!;
   const passUp = async (order: PaymentOrder, by: string, at: string) => !options.workforce ||
     (await independentCheckers(refundRule, order.institution, order.jurisdiction, by, options.workforce, new Date(at))).length
@@ -275,7 +275,7 @@ export function makeHospitalityPayments(store: HospitalityStore, access: FundAcc
         return { ...fresh, ...set } as PaymentOrder;
       });
     },
-    // Level 2: the Executive Officer's final decision (refund.approve at an EO-final temple), never the requester or the checker.
+    // Level 2: the Executive Officer's final decision (refund.approve, at every temple), never the requester or the checker.
     async decideRefund(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'hospitality.payment.refund.decide');
       const order = typeof body.order === 'string' && uuidPattern.test(body.order) ? await store.get('payments', body.order) : null;

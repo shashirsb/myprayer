@@ -16,7 +16,7 @@ export const temples = [
 
 // Roles that start the action another role approves; used to give each approver a distinct requester persona.
 const requesterRole: Record<string, string> = {
-  'finance-approver': 'accountant', 'ticketing-supervisor': 'print-operator', 'grant-approver': 'access-administrator',
+  'finance-approver': 'accountant', 'executive-officer': 'accountant', 'ticketing-supervisor': 'print-operator', 'grant-approver': 'access-administrator',
   'registry-approver': 'registry-operator', 'catalogue-reviewer': 'executive-officer', 'accommodation-supervisor': 'accommodation-worker', 'works-certifier': 'works-contractor',
   'procurement-sanctioner': 'procurement-officer', 'auditor': 'auditor', 'ministry-auditor': 'ministry-auditor',
   'hrice-commissioner': 'department-secretariat', 'deputy-commissioner': 'jurisdiction-reviewer', 'assistant-commissioner': 'jurisdiction-reviewer',
