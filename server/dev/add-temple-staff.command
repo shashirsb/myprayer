@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Add the ten Sri Vishnuvardhana Temple staff (dev/clean-slate.ts templeStaffRoster) to the laptop stack seeded by
-# dev/seed-clean-slate.command. Refuses unless the temple and its EO exist, and if any of the ten logins already exists.
+# dev/seed-clean-slate.command (pass --second for the second batch of four). Refuses unless the temple and its EO exist, and if any of the ten logins already exists.
 # All logins start with syn- and use the development password in $runtime/login-password (the sign-in page fills it for syn- logins).
 set -euo pipefail
 repo=${0:A:h:h:h}
@@ -20,5 +20,5 @@ docker cp "$repo/server/dev/add-temple-staff-laptop.ts" "$staff:/app/dev/add-tem
 docker cp "$repo/server/dev/roster.ts" "$staff:/app/dev/roster.ts"
 docker cp "$repo/server/src/access.ts" "$staff:/app/src/access.ts"
 docker exec -i "$staff" sh -ec 'umask 077 && cat > /tmp/myprayer-lotus-username-login' < login-password
-docker exec "$staff" node dev/add-temple-staff-laptop.ts
+docker exec "$staff" node dev/add-temple-staff-laptop.ts "$@"
 print "Sign in at https://localhost:9443/staff/sign-in with any login above; the password is in $runtime/login-password"
