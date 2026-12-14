@@ -16,7 +16,7 @@ import type { Step } from './role-view.ts';
 import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, ticketingReadiness } from './module-milestones.ts';
 import { pathCard, pathStep, ticketingStops } from './eticket-path.ts';
 import type { People } from './eticket-path.ts';
-import { ministryChangeCard, ministryRequestCard, moduleRequestForm, modulePathCard, readinessStops, rulesLine } from './module-path.ts';
+import { ministryChangeCard, ministryRequestCard, modulePrerequisites, moduleRequestForm, modulePathCard, prerequisiteMilestone, readinessStops, rulesLine } from './module-path.ts';
 import { moduleMeta } from './module-catalogue.ts';
 import { key as requestKeyFor } from './hospitality-view.ts';
 import type { Readiness } from './module-milestones.ts';
@@ -602,6 +602,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
       }
       const temple = registry && modules.includes('ticketing') ? await registry.settings(institution).catch(() => null) : null;
       if (temple) out.set('ticketing', ticketingReadiness(legacyStates[temple.ticketing.state] ?? temple.ticketing.state, staff,eoFinal));
+      // Prerequisites a service checks itself (Jewellery and heritage needs Donations and hundi open): a first stop on the path, display only.
+      for (const [module, r] of out) {
+        const pre = modulePrerequisites[module];
+        if (!pre || r.milestones.some(m => m.id === 'dependencies')) continue;
+        const states = await Promise.all(pre.map(async p => ({ ...p, open: p.module === 'funds' && funds ? (await funds.donations.module(institution).catch(() => null))?.state === 'active' : true })));
+        const m = prerequisiteMilestone(states);
+        if (m) r.milestones.unshift(m);
+      }
     } catch { /* the page renders without its milestone frame */ }
     if (includeContact && hospitality && [...out.values()].some(r => r.milestones.some(m => m.state !== 'done'))) {
       const contact = await hospitality.staffing.myReportingContact(session).catch(() => undefined) ??
