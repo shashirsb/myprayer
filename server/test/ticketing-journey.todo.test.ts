@@ -8,6 +8,7 @@ import { forwardOutbox, reconcileMart, verifyChain } from '../src/evidence.ts';
 import { signCallback } from '../src/bookings.ts';
 import { bookingWorld } from './booking-world.ts';
 import { signedReplay } from './signed-replay.ts';
+import { checkTicketRefund } from './refund-steps.ts';
 
 const todo = (name: string, trace: string) => test.todo(name + ' [' + trace + ']');
 
@@ -374,11 +375,11 @@ test('refund/settlement: a refund is approved independently and reconciles to th
   const { h } = w;
   const order = [...h.bookingStore.orders.values()].find(o => o.receiptId === receipt.id)!;
   h.advance(61_000);
-  const self = await h.signIn(demoLogin, 'finance-approver@temple-a');
-  const approver = await h.signIn(demoFinanceApprover, 'finance-approver@temple-a');
+  const self = await h.signIn(demoLogin, 'executive-officer@temple-a');   // the same person as the requesting cashier
   const accountant = await h.signIn(demoLogin, 'accountant@temple-a');
   const gate = await h.signIn(demoLogin, 'gate-verifier@temple-a');
   const refund = (await h.request('/v1/refunds/request', w.cashier.a, { order: order.id, reason: 'Devotee cannot attend' })).json().refund;
+  const approver = await checkTicketRefund(h, refund.id);   // the finance approver checks; the EO (a different person) decides
   assert.equal((await h.request('/v1/refunds/decide', self, { refund: refund.id, decision: 'approve' })).json().error, 'self_approval_refused');
   assert.equal((await h.request('/v1/refunds/decide', approver, { refund: refund.id, decision: 'approve' })).json().refund.status, 'refunded');
   assert.equal((await h.request('/v1/admission/scan', gate, { qr: t1.qr, deviceId: 'journey-refund-gate' })).json().reason, 'refunded');
@@ -406,9 +407,9 @@ test('lineage: every step above is reconstructable by an auditor from the eviden
   const scan = async (qr: string) => (await h.request('/v1/admission/scan', gate, { qr, deviceId: 'journey-lineage-gate' })).json();
   assert.equal((await scan(t1.qr)).reason, 'superseded');
   h.advance(61_000);
-  const self = await h.signIn(demoLogin, 'finance-approver@temple-a');
-  const approver = await h.signIn(demoFinanceApprover, 'finance-approver@temple-a');
+  const self = await h.signIn(demoLogin, 'executive-officer@temple-a');   // the same person as the requesting cashier
   const refund = (await h.request('/v1/refunds/request', w.cashier.a, { order: order.id, reason: 'Devotee cannot attend' })).json().refund;
+  const approver = await checkTicketRefund(h, refund.id);   // the finance approver checks; the EO (a different person) decides
   assert.equal((await h.request('/v1/refunds/decide', self, { refund: refund.id, decision: 'approve' })).json().error, 'self_approval_refused');
   assert.equal((await h.request('/v1/refunds/decide', approver, { refund: refund.id, decision: 'approve' })).json().refund.status, 'refunded');
   assert.equal((await scan(h.printStore.ticketsById.get(t1.id)!.qr)).reason, 'refunded');

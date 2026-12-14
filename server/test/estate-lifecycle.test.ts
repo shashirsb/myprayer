@@ -9,6 +9,7 @@ import { demoAssetCustodian, demoLogin, demoSanitationAccountant } from '../dev/
 import { estateDefaults, estateFamily, estateRuleIds } from '../src/estate-rules.ts';
 import { lifecycleWorld } from './estate-world.ts';
 import { upiPaid } from './upi-helper.ts';
+import { payApproved } from './refund-steps.ts';
 
 test('M09-01 auctions: reserve and increment, independent close, failed auctions, the lease goes to the winner at no less than the winning bid', async () => {
   const x = await lifecycleWorld();
@@ -101,7 +102,8 @@ test('M09-01 deeds, deposits, renewal and closure: deposit settles arrears, the 
   const refused = await x.post('/v1/estate/deposits/refund', x.accountant, { deposit: dep.id, mode: 'cash' });
   assert.equal(refused.json().error, 'refund_by_closure_requester');
   const refundKey = w.next('ref');
-  const refunded = (await w.ok(h.request('/v1/estate/deposits/refund', x.accountant2, { deposit: dep.id, requestKey: refundKey, mode: 'bank-transfer', reference: 'SYN-NEFT-REF-1' }))).deposit;
+  // Every refund ends with the EO: the first attempt records the request; the finance approver checks and the EO approves; then it is paid.
+  const refunded = (await w.ok(payApproved(h, () => h.request('/v1/estate/deposits/refund', x.accountant2, { deposit: dep.id, requestKey: refundKey, mode: 'bank-transfer', reference: 'SYN-NEFT-REF-1' })))).deposit;
   assert.equal(refunded.status, 'refunded'); assert.equal(refunded.data.refundedMinor, 450000);
   assert.equal((await h.request('/v1/estate/deposits/refund', x.accountant2, { deposit: dep.id, requestKey: refundKey, mode: 'bank-transfer', reference: 'SYN-NEFT-REF-1' })).json().replayed, true);
   rec = await x.recon();

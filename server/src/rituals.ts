@@ -229,10 +229,11 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
     return created;
   }
   const when = (o: Pick<RitualOccurrence, 'day' | 'start' | 'end'>) => `${o.day} ${o.start}–${o.end} IST`;
-  // Temple refund approvers (CR-12 refund_review recipients).
+  // Temple refund approvers (CR-12 refund_review recipients): the people who check refunds (first level) and the EO who approves them.
   async function refundApprovers(temple: TempleRecord, at: Date) {
     const staff = options.workforce ? await options.workforce(temple.id) : [];
-    return staff.filter(a => a.enabled && a.assignments.some(x => x.institution === temple.id && current(x, at) && grantedPermissions(x).includes(P.refundApprove))).map(a => a.personId).sort();
+    return staff.filter(a => a.enabled && a.assignments.some(x => x.institution === temple.id && current(x, at) &&
+      grantedPermissions(x).some(p => p === P.refundApprove || p === P.refundCheck))).map(a => a.personId).sort();
   }
   const systemEvent = (action: string, institution: string, jurisdiction: string | undefined, record: string, at: Date, detail: EvidenceInput['detail'], outcome: 'allowed' | 'denied' = 'allowed'): EvidenceInput =>
     ({ actor: systemActor, actorType: 'service', action, outcome, institution, jurisdiction, record, correlation: randomUUID(), at, policyVersion, detail } as EvidenceInput);
@@ -900,7 +901,7 @@ export function makeRituals(store: HospitalityStore, access: FundAccess, options
     // ---- Notifications: the person's own in-app inbox at the active temple; calendar readers also see the temple's delivery log. ----
     async notifications(session: string) {
       const op = await operation(session, 'ritual.notification.list');
-      const { temple, place } = await core.ownTemple(op, [...P.read, ...P.assigned, P.refundApprove], true);
+      const { temple, place } = await core.ownTemple(op, [...P.read, ...P.assigned, P.refundApprove, P.refundCheck], true);
       const me = op.actor.personId;
       // Sanitation notifications (module 12) share the store; they have their own inbox (module: null keeps ritual ones only).
       const mine = (await store.find('ritualNotifications', { institution: temple.id, recipient: me, channel: 'in-app', module: null }, 500)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));

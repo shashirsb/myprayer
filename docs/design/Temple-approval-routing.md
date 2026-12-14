@@ -47,7 +47,9 @@ Separation of duties is never relaxed: the requester never decides, and every de
 
 ## Refunds: two levels where there are enough people (Shashi, 2026-12-14)
 
-Every refund at a temple where the EO decides (`eoFinalTemple`) ends with the Executive Officer, because it pays money out. Before that, a first-level check is given by an appointed administrator (EO-final template, `verify.refunds`) or a finance approver, never the requester. With nobody else able to check (a small temple, or the EO also holds the appointed-administrator role), the refund passes straight to the EO under the rule above. An appointed administrator under the EO-final template only prepares and checks, so it no longer turns a temple into one where the administrator decides.
+Every refund ends with the Executive Officer, because it pays money out. This holds at every temple that has an EO (`refundsEndWithEo`), whichever approval template its grants use: older-style temples, where an appointed administrator decides other matters, are included. Before the EO decides, a first-level check (`verify.refunds`) is given by a finance approver or an appointed administrator, never the requester. With nobody else able to check (a small temple, or the EO also holds the checking role), the refund passes straight to the EO under the rule above. `refund.approve` sits only with the EO: the finance approver's base template carries `verify.refunds` instead.
+
+This covers ticket refunds (`src/refunds.ts`), held online room and meal refunds (`src/hospitality-payments.ts`), and counter, amenity, deposit and hall refunds (`src/refund-approvals.ts`). The checker sees the refund in the refunds queue and the verification queue, and the ritual cancellation notice (`refund_review`) goes to both levels. Existing grants keep their stored permission lists; a finance approver's old `refund.approve` grant no longer decides, because grants never widen past the role template. Reissue temple grants to give finance approvers `verify.refunds` and EOs `refund.approve`.
 
 
 ### Existing local Karnataka data
@@ -146,7 +148,7 @@ The last column is a design proposal. Validate mixed-purpose steps against their
 | institutions | Scholarship | Decision | appointed administrator | EO decides. Retain required specialist checks. |
 | policies | Temple policy | Decision | appointed administrator | EO decides. Retain required specialist checks. |
 | refunds | Bank settlement | Confirm | accountant, finance approver | EO decides. Retain required specialist checks. |
-| refunds | Refund | Decision | finance approver | EO decides. Retain required specialist checks. |
+| refunds | Refund | Decision | finance approver (checks) | EO decides at every temple. Retain required specialist checks. |
 | rituals | Priest qualification | Verify | grant approver | Keep independent check. EO owns any final temple approval. |
 | rituals | Ritual statement | Decision | finance approver | EO decides. Retain required specialist checks. |
 | rituals | Service closure | Confirm | appointed administrator | EO decides. Retain required specialist checks. |

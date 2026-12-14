@@ -9,6 +9,7 @@ import { makeHospitalityServices } from '../src/hospitality-services.ts';
 import { signHospitalityCallback } from '../src/hospitality-payments.ts';
 import { trialBalance } from '../src/hospitality-accounts.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
+import { approveRefunds } from './refund-steps.ts';
 
 const tokenOf = (cookie: string) => cookie.split('=')[1];
 async function moneyWorld() {
@@ -75,6 +76,8 @@ test('online payment failure and expiry release the held rooms or places exactly
   // The guest's bank captures anyway: recorded as late capture, refunded automatically through the provider.
   const late = await callback({ eventId: 'evt-late-0001', orderId: coupon.payment.orderId, amountMinor: 10000, status: 'captured' });
   assert.equal(late.json().outcome, 'late_capture');
+  // Every refund ends with the EO: held until the finance approver checks and the EO approves, then sent.
+  assert.equal(await approveRefunds(w.h, w.temple('a')), 1);
   const order = (await w.h.hospitalityStore.get('payments', coupon.payment.orderId))!;
   assert.deepEqual([order.status, order.refund?.status], ['refunded', 'refunded']);
   assert.equal(w.h.hospitalityRefunds.payouts.size, 1);
@@ -91,6 +94,7 @@ test('cancellation of online-paid items refunds through the provider; a declined
   w.h.hospitalityRefunds.script('decline');
   const cancelled = await w.ok(w.h.request('/v1/accommodation/bookings/cancel', w.desk.a, { booking: b.id, reason: 'Guest changed plans' }), 200);
   assert.equal(cancelled.booking.cancelled.refundDueMinor, 50000);
+  assert.equal(await approveRefunds(w.h, w.temple('a')), 1);
   let order = (await w.h.hospitalityStore.get('payments', b.payment.orderId))!;
   assert.deepEqual([order.status, order.refund?.status], ['refund_failed', 'failed']);
   const [ex] = await w.h.hospitalityStore.find('exceptions', { sourceId: order.id });
@@ -108,6 +112,7 @@ test('cancellation of online-paid items refunds through the provider; a declined
   await w.ok(w.fulfil(c.id, 1), 200);
   const cc = await w.ok(w.h.request('/v1/prasada/coupons/cancel', w.cashier, { coupon: c.id, reason: 'Guest left early' }), 200);
   assert.equal(cc.coupon.cancelled.refundDueMinor, 5000);
+  assert.equal(await approveRefunds(w.h, w.temple('a')), 1);
   assert.equal((await w.h.hospitalityStore.get('payments', c.payment.orderId))!.refund?.amountMinor, 5000);
   const tb = trialBalance(await journal());
   assert.equal(tb.balanced, true);

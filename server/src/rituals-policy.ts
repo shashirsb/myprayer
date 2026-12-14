@@ -215,6 +215,7 @@ export const ritualsPolicy = {
     assigned: ['ritual.work.read'],
     // Refund approvers of the temple are notified when a cancellation opens refunds.
     refundApprove: 'refund.approve',
+    refundCheck: 'verify.refunds',
     ministry: ['oversight.state.read', 'oversight.jurisdiction.read'],
   },
 };

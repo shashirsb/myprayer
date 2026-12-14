@@ -848,14 +848,21 @@ await check('gate: one admission per ticket; reused, receipt, superseded and inv
   }
 });
 await check('refunds: a paid booking refunded by an independent approver is refused at the gate; a declined payout is retried once; a captured payment without a booking is refunded; the settlement statement balances; an auditor traces it through the mart', async () => {
-  const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
-  const [counter, approver, gate, accounts] = await Promise.all(contexts.map(c => c.newPage()));
-  for (const p of [counter, approver, gate, accounts]) await p.setViewport({ width: 1280, height: 900 });
+  const contexts = await Promise.all([1, 2, 3, 4, 5].map(() => browser.createBrowserContext()));
+  const [counter, approver, gate, accounts, checker] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, approver, gate, accounts, checker]) await p.setViewport({ width: 1280, height: 900 });
   const dialog = main;
   const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
   const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
   const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
   const focus = async (page, selector) => page.$eval(selector, el => el.scrollIntoView({ block: 'start' }));
+  // Every refund ends with the Executive Officer: the finance approver checks it first in the verification queue.
+  const refundCheck = id => `${dialog} form[data-form="workflow-verify"]:has(input[name=kind][value="refunds"])` + (id ? `:has(input[name=id][value="${id}"])` : '');
+  const checkRefund = async id => {
+    await checker.goto(base + '/temple/verification', { waitUntil: 'load' });
+    const check = await checker.$eval(refundCheck(id) + ' input[name=check]', el => [el.form.querySelector('input[name=id]').value, el.value]);
+    assert.equal((await post(checker, '/v1/workflow/verify', { kind: 'refunds', id: check[0], check: check[1] })).status, 200);
+  };
   try {
     await patient(counter, 'counter');
     const officerCtx = await browser.createBrowserContext(); const officer = await officerCtx.newPage();
@@ -890,11 +897,17 @@ await check('refunds: a paid booking refunded by an independent approver is refu
     await shot(counter, 'r1-refund-request', 'Refund step 1: cashier requests a full refund of a paid booking (2 tickets) with a reason');
     await clickControl(counter, dialog + ' form[data-form="refund-request"] button[type=submit]');
     await counter.waitForSelector(dialog + ' [data-refund-status="pending"]');
-    // Independent approval by the finance approver (a different person) in the refund queue.
-    await patient(approver, 'finance-approver@kabbalamma-demo', 'demo-finance-approver');
+    // Level 1: the finance approver (a different person) checks it in the verification queue.
+    await patient(checker, 'finance-approver@kabbalamma-demo', 'demo-finance-approver');
+    await checker.goto(base + '/temple/verification', { waitUntil: 'load' });
+    await checker.waitForSelector(refundCheck());
+    await shot(checker, 'r2a-finance-check', 'Refund step 2a: the finance approver checks the request against the payment');
+    await Promise.all([checker.waitForNavigation({ waitUntil: 'load' }).catch(() => {}), clickControl(checker, refundCheck() + ' button[type=submit]')]);
+    // Level 2: the Executive Officer approves in the refund queue.
+    await patient(approver, 'executive-officer@kabbalamma-demo', 'demo-grant-approver');
     await approver.goto(base + '/temple?area=refund', { waitUntil: 'load' });
     await approver.waitForSelector(dialog + ' [data-refund-status="pending"] form[data-form="refund-approve"]');
-    await shot(approver, 'r2-approver-queue', 'Refund step 2: finance approver (independent) sees the request, amount and reason');
+    await shot(approver, 'r2-approver-queue', 'Refund step 2: the Executive Officer sees the checked request, amount and reason');
     await clickControl(approver, dialog + ' [data-refund-status="pending"] form[data-form="refund-approve"] button[type=submit]');
     await approver.waitForSelector(dialog + ' [data-refund-status="refunded"]');
     await shot(approver, 'r3-refunded', 'Refund step 3: approved; tickets cancelled in the same step and the synthetic payout completed');
@@ -910,6 +923,7 @@ await check('refunds: a paid booking refunded by an independent approver is refu
     const two = await paidHold(1, 'browser-refund-hold-02');
     await post(counter, '/v1/dev/payment-simulator', { order: two.order.id, outcome: 'captured' });
     const req2 = await post(counter, '/v1/refunds/request', { order: two.order.id, reason: 'Booked twice by mistake' });
+    await checkRefund(req2.body.refund.id);
     await post(approver, '/v1/dev/refund-provider/next', { outcome: 'decline' });
     await approver.goto(base + '/temple?area=refund', { waitUntil: 'load' });
     await clickControl(approver, `${dialog} [data-refund-item="${req2.body.refund.id}"] form[data-form="refund-approve"] button[type=submit]`);
@@ -936,6 +950,7 @@ await check('refunds: a paid booking refunded by an independent approver is refu
     await accounts.goto(base + '/temple?area=finance', { waitUntil: 'load' });
     await accounts.waitForSelector(dialog + ' [data-settlement-totals]');
     assert.ok((await accounts.$$eval(dialog + ' [data-exceptions="unfulfilled"] li', els => els.length)) >= 1);
+    await checkRefund();
     await approver.reload({ waitUntil: 'load' });
     await clickControl(approver, `${dialog} [data-refund-status="pending"] form[data-form="refund-approve"] button[type=submit]`);
     await approver.waitForFunction(s => !document.querySelector(s), {}, `${dialog} [data-refund-status="pending"]`);

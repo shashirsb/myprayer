@@ -7,6 +7,7 @@ import test from 'node:test';
 import { demoLogin } from '../dev/demo.ts';
 import { verifyChain } from '../src/evidence.ts';
 import { amenitiesWorld } from './amenities-world.ts';
+import { payApproved } from './refund-steps.ts';
 
 type Sms = { messages: Map<string, { recipient: string; body: string; institution: string }>; calls: number; script: (...s: string[]) => void };
 
@@ -23,7 +24,8 @@ async function world() {
   const book = async (extra: Record<string, unknown> = {}) => (await ok(bookRaw(extra))).booking;
   const cancel = (id: string) => ok(req('/v1/amenities/services/bookings/cancel', p.parking.a, { booking: id, reason: 'Devotee could not come' }), 200);
   const accountant = await h.signIn(demoLogin, 'accountant@temple-a');
-  const pay = (booking: string) => ok(req('/v1/amenities/services/bookings/refund', accountant, { booking, via: 'cash' }), 200);
+  // Every refund ends with the EO: the finance approver checks and the EO approves before the cash is paid.
+  const pay = async (booking: string) => { const r = await payApproved(h, () => req('/v1/amenities/services/bookings/refund', accountant, { booking, via: 'cash' })); assert.equal(r.status, 200, r.text); return r.json(); };
   const sms = (h as unknown as { ritualDelivery: Sms }).ritualDelivery;
   const deliver = () => (h as unknown as { hospitality: { rituals: { deliver: () => Promise<{ sent: number; failed: number; retried: number }> } } }).hospitality.rituals.deliver();
   const notices = () => h.hospitalityStore.find('ritualNotifications', { module: 'amenities' }, 1000);
