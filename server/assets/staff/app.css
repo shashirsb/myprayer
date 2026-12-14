@@ -2471,3 +2471,15 @@ body.app .onboard-next .path-people{display:grid;grid-template-columns:repeat(au
    generic tip button and the repeated intro line are dropped there only. */
 body.app .page-body:has(.onboard-step) > .task-intro,body.app .page-body:has(.onboard-step) .task-tip,
 body.app .page-body:has(.access-path) .task-tip,body.app .page-body:has([data-first-hires-waiting]) > .task-intro{display:none}
+/* Identity and Access classic pass: inside a person-first request card the card already says whose turn it is, so the generic
+   progress link and the tab colour legend are not repeated on these pages. */
+body.app .ap-card .live-link,body.app .page-body:has(.ap-card) .tab-legend,body.app .page-body:has(.ap-card) .tab-total,
+body.app .page-body:has(.onboard-step) > .live-link{display:none}
+body.app .page-body:has(.access-you) > .task-intro,body.app .page-body:has([data-users-roles]) > .task-intro,
+body.app .page-body:has([data-first-hires-waiting]) .tab-legend{display:none}
+body.app .access-change{margin:0 0 18px}
+body.app .access-change .path-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,340px));gap:10px}
+body.app .access-areas{columns:3 180px;max-width:760px}
+/* Identity and Access classic pass, lifecycle and registry list: one intro, no generic tip button, no colour legend. */
+body.app .page-body:has([data-successions]) > .task-intro,body.app .page-body:has([data-successions]) .task-tip,
+body.app .page-body:has([data-successions]) .tab-legend,body.app .page-body:has([data-registry-temples]) .tab-legend{display:none}

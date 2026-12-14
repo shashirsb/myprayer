@@ -197,9 +197,9 @@ export function ministryRegistryDrawer(options: {
   const decisions = pending.filter(c => c.kind !== 'onboard');
   const waiting = '<section class="section"><div class="section-head"><h2>Awaiting a decision</h2></div>' +
     table({ caption: 'Registry changes awaiting a decision', head: ['Change', 'Temple', 'Proposed', 'Proposed by'], empty: 'Nothing is awaiting a decision.', attrs: 'data-registry-pending',
-      rows: [...onboarding.map(c => [`<a href="${escapeHtml(changeUrl(c.id))}">Onboarding</a>`, `${escapeHtml(c.proposed.name ?? '')} (${escapeHtml(c.templeId)})`, escapeHtml(describeSettings(c.proposed.ticketing)), escapeHtml(c.proposedBy)]),
-        ...decisions.map(c => [`<a href="${escapeHtml(entryUrl(c.templeId))}">${escapeHtml(kindLabel[c.kind])}</a>`, escapeHtml(c.templeId), escapeHtml(c.proposed.nominee ?? describeSettings(c.proposed.ticketing)), escapeHtml(c.proposedBy)])] }) + '</section>';
-  return drawer({ id: 'registry-title', title: 'Temple registry', subtitle: scopeLabel, close: '/ministry',
+      rows: [...onboarding.map(c => [`<a href="${escapeHtml(changeUrl(c.id))}">Onboarding</a>`, escapeHtml(c.proposed.name ?? c.templeId), escapeHtml(describeSettings(c.proposed.ticketing)), escapeHtml(c.proposedBy)]),
+        ...decisions.map(c => [`<a href="${escapeHtml(entryUrl(c.templeId))}">${escapeHtml(kindLabel[c.kind])}</a>`, escapeHtml(temples.find(t => t.id === c.templeId)?.name ?? c.templeId), escapeHtml(c.proposed.nominee ?? describeSettings(c.proposed.ticketing)), escapeHtml(c.proposedBy)])] }) + '</section>';
+  return drawer({ id: 'registry-title', title: 'Temple registry', subtitle: 'Temples the Ministry looks after', close: '/ministry',
     actions: propose ? `<a class="btn" href="${registryUrl}/onboard">Onboard a temple</a>` : '',
     body: '<section class="section"><div class="section-head"><h2>Temples</h2></div>' + list + '</section>' + waiting });
 }

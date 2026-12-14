@@ -1473,7 +1473,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (hospitality) {
           const file = await extraTempleFile(hospitality, session, path, query);
           if (file) { res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff', 'content-disposition': file.disposition ?? (file.filename ? `attachment; filename="${file.filename.replace(/[^A-Za-z0-9._-]/g, '-')}"` : 'inline'), 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }); return res.end(file.body); }
-          const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query,
+            a === 'identity-lifecycle' && !b ? await staffPeople(session, active.institution) : undefined);
           if (routed !== undefined) { if (!routed) return notFound(); return page(routed.main, routed.drawer, routed.scripts); }
         }
         if (hospitality && a === 'assets' && caps.assets && !d) {
@@ -1541,7 +1542,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'users' && !b) {
           if (!caps.users) return notFound();
-          return page(usersPage(name, await access.usersAndRoles(session), !!caps.staff, query.get('role') ?? '', query.get('q') ?? ''));
+          return page(usersPage(name, await access.usersAndRoles(session), !!caps.staff, query.get('role') ?? '', query.get('q') ?? '',
+            await staffPeople(session, active.institution)));
         }
         if (a === 'staff' && !b) {
           if (!caps.staff) return notFound();
@@ -1554,7 +1556,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             'caps' in view ? await staffPeople(session, active.institution, t.templeScope ?? undefined) : {}));
         }
         if (a === 'access' && !c) {
-          if (!b) return page(accessPanel(active, name));
+          if (!b) return page(accessPanel(active, name, 'temple', (await access.roleHolders(session, active.institution, ['access-administrator']).catch(() => ({} as People)))['access-administrator'] ?? []));
           const area = decodeURIComponent(b);
           const areaPage = areaPanel(active, area, name);
           if (!areaPage) return notFound();
