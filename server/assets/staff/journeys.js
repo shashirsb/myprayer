@@ -23,12 +23,13 @@ path('Staff access', 'Staff and roster → Add a staff member → Create account
 path('Access review', 'Compare the current assignment with the duties the worker still needs.', ['Start','access-review-start review-start'], ['Review','access-review-decide review-decide']);
 path('Registry change', 'Check the temple and proposed values. The proposer cannot make the independent decision.', ['Propose','/v1/registry/changes /v1/registry/changes/withdraw'], ['Decision','/v1/registry/changes/approve /v1/registry/changes/reject']);
 path('Department rules', 'Match the rule, effective date and authority reference to the issued order.', ['Proposal','rule-propose fv-rule-propose'], ['Review','rule-review fv-rule-review'], ['Decision','rule-decide fv-rule-decide']);
+path('UPI payment set-up', 'Use the temple’s own Razorpay account. The Executive Officer enters test keys and a different authorised person approves; secrets are never shown again.', ['Propose','upi-propose'], ['Test connection','upi-test-pending upi-test-active'], ['Decision','upi-decide']);
 path('Temple policy', 'Compare the current policy with the proposed version and its effective date.', ['Propose','policy-propose-refund policy-propose-exception policy-propose-till'], ['Decision','policy-approve policy-reject']);
 path('Counter setup', 'Check the station and printer identifiers. Test the assigned printer before issuing tickets.', ['Register counter','counter-register'], ['Register printer','printer-register'], ['Assign printer','printer-assign'], ['Assign tickets','counter-offerings']);
 path('Offering', 'Check the offering, effective price and approvals before opening slots.', ['Item','/v1/ticketing/items'], ['Price','/v1/ticketing/tariffs'], ['Rate review','/v1/ticketing/tariffs/approve'], ['Submit offering','/v1/catalogue/offerings/submit'], ['Ministry decision','/v1/catalogue/offerings/review'], ['Time slots','/v1/ticketing/slots']);
-path('Cash handover', 'Count the cash at your assigned counter. Record any difference before the handover is accepted.', ['Issue or cancel float','till-issue till-cancel'], ['Count','till-accept'], ['Close shift','till-close'], ['Receive','till-receive'], ['Variance review if needed','till-decide']);
+path('Cash handover', 'Count the cash at your assigned counter. Record any difference before the handover is accepted.', ['Request opening cash','till-request'], ['Issue or cancel float','till-issue till-cancel'], ['Count','till-accept'], ['Close shift','till-close'], ['Receive','till-receive'], ['Variance review if needed','till-decide']);
 path('Reprint', 'Find the paid receipt and check the last print result. A reprint replaces the original ticket code.', ['Request','reprint-request slip-reprint-request'], ['Decision','reprint-approve reprint-reject slip-reprint-approve slip-reprint-reject'], ['Print if approved','reprint-print slip-reprint-print']);
-path('Refund', 'Match the payment and refund amount. Check the last provider response before retrying.', ['Request','refund-request'], ['Decision','refund-approve refund-reject'], ['Payment if approved','refund-retry refund-pay amenity-refund-pay']);
+path('Refund', 'Match the payment and refund amount. Every refund needs a finance check and then the Executive Officer’s final approval. Check the last provider response before retrying.', ['Request','refund-request'], ['Finance check','hospitality-refund-check refund-approval-check'], ['Decision','refund-approve refund-reject hospitality-refund-approve hospitality-refund-reject refund-approval-approve refund-approval-reject'], ['Payment if approved','refund-retry refund-pay amenity-refund-pay']);
 path('Admission exception', 'Compare the scan time with the booked window. A held scan still needs a decision.', ['Review scan','exception-approve exception-reject'], ['Resolve held scan if needed','quarantine-resolve']);
 path('Bank settlement', 'Compare the statement reference and amount with the movement before confirming or excluding a line.', ['Import','bank-import'], ['Match','bank-match bank-rematch bank-exclude'], ['Confirm','bank-confirm bank-reject']);
 path('Donation', 'Match the receipt, fund and deposit reference. Check the remittance decision before closing the collection.', ['Receipt','donation-issue donation-print'], ['Deposit','remittance-record'], ['Review','remittance-accept remittance-reject']);
@@ -274,6 +275,7 @@ const results = {
   'booking-checkout': 'Checkout recorded. Check room readiness before the next stay.',
   'task-complete': 'Cleaning recorded. The room still needs inspection.',
   'order-create': 'Waiting for payment. Issue tickets only after payment is confirmed.',
+  'till-request': 'Opening cash requested. The Ticketing Supervisor can now review it. Count the change when you receive it.',
   'till-accept': 'Opening count recorded. Check that the till says Open before taking cash.',
   'till-receive': 'Handover recorded. Check the result. Finance reviews any dispute separately.',
   'till-issue': 'Opening cash issued. The cashier must count and accept it.',
@@ -756,7 +758,7 @@ async function approvalHelp(body) {
 // record may mark a stage complete. A visible action is an option, never proof.
 const states = {
   'Staff access': { proposed:[2,2], confirmed:[3,3], exception:[3,3], ministry:[4,4], approved:[4,null], ministry_approved:[5,null], returned:[1,1] },
-  'Cash handover': { issued:[1,1], open:[2,2], closing:[3,3], closed:[4,null], variance_review:[4,4], variance_accepted:[5,null], float_disputed:[0,0], handover_disputed:[3,null] },
+  'Cash handover': { issued:[2,2], open:[3,3], closing:[4,4], closed:[5,null], variance_review:[5,5], variance_accepted:[6,null], float_disputed:[1,1], handover_disputed:[4,null] },
   Stay: { confirmed:[1,1], checked_in:[2,2], checked_out:[3,null] },
   Housekeeping: { open:[0,0], assigned:[1,1], in_progress:[2,2], cleaned:[3,3], passed:[4,null] },
   Supplies: { pending:[1,1], approved:[2,2], partially_received:[2,2], received:[3,3], awaiting_kitchen_confirmation:[4,4], closed_successfully:[5,null], discrepancy:[4,null] },
@@ -771,7 +773,7 @@ const states = {
   'Receipt correction': { pending:[1,1], approved:[2,null], rejected:[2,null] },
   'Temple policy': { pending:[1,1], approved:[2,null], rejected:[2,null] },
   Reprint: { pending:[1,1], approved:[2,2], rejected:[2,null] },
-  Refund: { pending:[1,1], processing:[2,null], refunded:[3,null], rejected:[2,null] },
+  Refund: { pending:[1,1], processing:[3,null], refunded:[4,null], rejected:[3,null] },
   Repair: { reported:[1,1], assigned:[2,2], repaired:[3,3], closed:[4,null] },
   Complaint: { new:[1,1], assigned:[2,2], responded:[3,3], resolved:[4,null] },
   Tender: { draft:[1,1], routed:[2,2], sanctioned:[3,3], published:[4,4], opened:[5,null], evaluated:[5,5], awarded:[6,null] },

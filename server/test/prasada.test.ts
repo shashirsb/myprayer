@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hospitalityWorld } from './hospitality-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 test('module enablement is per temple and per module: prasada stays off while accommodation is active', async () => {
   const w = await hospitalityWorld({ activate: { accommodation: ['a'], prasada: [] } });
@@ -49,7 +50,7 @@ test('coupons: free and paid states, approved prices, payment rules, quantity li
   // Paid: a cashier at a counter takes the payment (recorded offline).
   assert.equal((await w.issue(k.paidSlot.id, 4, {}, w.cashier)).json().error, 'payment_mode_required');
   assert.equal((await w.issue(k.paidSlot.id, 4, { payment: { mode: 'card' } }, w.cashier)).json().error, 'payment_reference_required');
-  const paid = await w.ok(w.issue(k.paidSlot.id, 4, { payment: { mode: 'upi', reference: 'UPI-SYN-7001', amount: '100' } }, w.cashier));
+  const paid = await w.ok(w.issue(k.paidSlot.id, 4, { payment: { mode: 'upi', reference: await upiPaid(w.h, w.cashier, '100'), amount: '100' } }, w.cashier));
   assert.deepEqual([paid.coupon.unitAmountMinor, paid.coupon.amountMinor, paid.coupon.payment.mode, paid.coupon.counter], [2500, 10000, 'upi', 'syn-counter-01']);
   assert.equal((await w.issue(k.paidSlot.id, 1, { payment: { mode: 'cash', amount: '20' } }, w.cashier)).json().error, 'charge_changed');
   // Limits: per coupon (offering limit 5 for the free meal) and slot capacity (10).

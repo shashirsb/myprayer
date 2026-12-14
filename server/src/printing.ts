@@ -12,6 +12,7 @@ import { counterWait, counterReview, type Stamp, type ReviewStore } from './work
 // the same numbers and QRs, an unknown outcome may not (a replacement needs a reprint). Every allowed and refused action is evidenced.
 // Ticketing suspension does not stop printing or reprints of already-paid tickets (owner decision 2026-12-04); new bookings stay blocked.
 // No gate redemption or refunds here.
+import { decidesHere, escalationRefusal, withEscalation, type Escalation } from './escalation.ts';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AccessError } from './access.ts';
 import { admissionTicketNumber } from './bookings.ts';
@@ -53,6 +54,8 @@ export type ReprintRequest = {
   workflowCheck?:Stamp;
   id: string; institution: string; jurisdiction?: string; ticketId: string; ticketNumber: string; receiptId: string; orderId: string; fromCopy: number; amountMinor: number;
   reason: string; requestedBy: string; requestedAt: string; status: ReprintStatus; decidedBy?: string; decidedAt?: string; note?: string;
+  // Same-person rule: the requester also approves reprints, so the EO decides (src/escalation.ts).
+  escalation?: Escalation;
   toCopy?: number; dispatched: boolean; dispatchedAt?: string; jobId?: string;
 };
 
@@ -362,10 +365,12 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         if ((current as { admittedAt?: string }).admittedAt) throw new Refusal('ticket_already_admitted', 409, { ticketNumber: ticket.number });
         if ((current as { status?: string }).status === 'refunded') throw new Refusal('ticket_refunded', 409, { ticketNumber: ticket.number });
         const request: ReprintRequest = { id: randomUUID(), institution: ticket.institution, jurisdiction: ticket.jurisdiction, ticketId: ticket.id, ticketNumber: ticket.number,
-          receiptId: ticket.receiptId, orderId: ticket.orderId, fromCopy: current.copy, amountMinor: ticket.unitAmountMinor, reason, requestedBy: op.actor.personId, requestedAt: at, status: 'pending', dispatched: false };
+          receiptId: ticket.receiptId, orderId: ticket.orderId, fromCopy: current.copy, amountMinor: ticket.unitAmountMinor, reason, requestedBy: op.actor.personId, requestedAt: at, status: 'pending', dispatched: false,
+          ...withEscalation(op.actor, 'ticket.reprint.approve', at) };
         await workflowReview.prepare(request);
         if (await tx.insertReprint(request) === 'pending_exists') throw new Refusal('reprint_pending', 409, { ticketNumber: ticket.number });
-        await tx.append(event(op, 'allowed', place, request.id, { ticketId: ticket.id, ticketNumber: ticket.number, fromCopy: current.copy, reason }));
+        await tx.append(event(op, 'allowed', place, request.id, { ticketId: ticket.id, ticketNumber: ticket.number, fromCopy: current.copy, reason,
+          ...(request.escalation ? { escalatedTo: request.escalation.to, escalation: request.escalation.reason } : {}) }));
         return request;
       });
     },
@@ -382,6 +387,8 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
         return refuse(op, 'self_approval_refused', 403, { id: found.institution, jurisdiction: found.jurisdiction }, found.id, { ticketNumber: found.ticketNumber });
       }
       const authority = scope(found?.requestedBy ?? '');
+      const escalated = found && authority ? escalationRefusal(assignment, found) : null;
+      if (escalated) return refuse(op, escalated, 403, { id: found!.institution, jurisdiction: found!.jurisdiction }, found!.id, { ticketNumber: found!.ticketNumber });
       if (!authority || !found) {
         const reason = !assignment ? 'assignment_required' : !grantedPermissions(assignment).includes('ticket.reprint.approve') ? 'permission_denied' : found ? 'temple_scope_mismatch' : 'permission_denied';
         return refuse(op, reason, 403, found ? { id: found.institution, jurisdiction: found.jurisdiction } : undefined, found ? found.id : undefined);
@@ -562,7 +569,8 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
       // The same scope rule as a decision (own temple, authority instrument, amount within its bound); own requests are listed but cannot be decided.
       const inScope = (r: ReprintRequest) => !!roleDecision(assignment, 'ticket.reprint.approve', { institution: r.institution, jurisdiction: r.jurisdiction,
         initiatorPersonId: r.requestedBy + ':queue', amountMinor: r.amountMinor, ...(assignment.station ? { station: assignment.station } : {}) }, op.actor.personId, op.at);
-      const list = (await store.reprints({ institution: assignment.institution })).filter(inScope);
+      // Escalated requests are the EO's; the others the supervisor's (src/escalation.ts).
+      const list = (await store.reprints({ institution: assignment.institution })).filter(r => inScope(r) && (!assignment.eoFinal || decidesHere(assignment, r)));
       return { pending: list.filter(r => r.status === 'pending').map(r => ({...r, waitingFor:counterWait(r,op.actor.personId)})), decided: list.filter(r => r.status !== 'pending').slice(-20), personId: op.actor.personId };
     },
 

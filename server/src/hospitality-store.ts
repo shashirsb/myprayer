@@ -69,6 +69,8 @@ export type RoomBooking = {
 export type RoomBlock = {
   id: string; institution: string; jurisdiction?: string; roomTypeId: string; roomTypeName: string; from: string; to: string; nights: string[]; units: number; reason: string;
   status: 'pending' | 'active' | 'rejected' | 'released'; requestedBy: string; requestedAt: string; decidedBy?: string; decidedAt?: string; decisionReason?: string;
+  // Same-person rule: the requester also approves room blocks, so the EO decides (src/escalation.ts).
+  escalation?: import('./escalation.ts').Escalation;
   authorityReference?: string; releasedBy?: string; releasedAt?: string; synthetic?: boolean;
 };
 
@@ -142,6 +144,9 @@ export type PaymentOrder = {
   amountMinor: number; currency: 'INR'; status: PaymentOrderStatus; createdBy: string; createdAt: string; expiresAt: string; updatedAt: string; version: number;
   providerRef?: string; capturedAt?: string; reason?: string; settlementId?: string;
   refund?: { key: string; amountMinor: number; status: 'pending' | 'refunded' | 'failed'; providerRef?: string; requestedBy: string; at: string; error?: string };
+  // Two approvals before an online refund is sent at an EO-final temple: a finance check (not the requester), then the Executive Officer.
+  approval?: { kind: 'cancellation' | 'late_capture'; amountMinor: number; requestedBy: string; requestedAt: string; returnTo: 'captured' | 'captured_late';
+    check?: { by: string; at: string }; decided?: { by: string; at: string; decision: 'approve' | 'reject'; reason: string } };
   history: HistoryEntry[]; synthetic?: boolean;
 };
 export type HospitalityPaymentEvent = { eventId: string; digest: string; orderId?: string; institution?: string; status?: 'captured' | 'failed'; amountMinor?: number;
@@ -1255,7 +1260,14 @@ export type Offboarding = {
   source?: { reviewId: string; item: string }; openKey?: string; version: number; synthetic?: boolean;
 };
 
+// Two approvals before a counter, amenity, lease-deposit or hall refund is paid at an EO-final temple (src/refund-approvals.ts).
+export type RefundApproval = {
+  id: string; institution: string; jurisdiction?: string; module: 'accommodation' | 'prasada' | 'amenity' | 'estate' | 'hall'; targetId: string; number: string;
+  amountMinor: number; requestedBy: string; requestedAt: string; status: 'checking' | 'awaiting_eo' | 'approved' | 'rejected' | 'used';
+  check?: { by: string; at: string }; decided?: { by: string; at: string; decision: 'approve' | 'reject'; reason: string }; usedAt?: string; version: number;
+};
 export type Kinds = {
+  refundApprovals: RefundApproval;
   modules: ModuleSetting; changes: ModuleChange; rates: RateRevision;
   facilities: Facility; roomTypes: RoomType; nights: RoomNight; bookings: RoomBooking; blocks: RoomBlock;
   offerings: Offering; slots: ServiceSlot; coupons: Coupon;
@@ -1286,6 +1298,7 @@ export type Kinds = {
   instHalls: InstHall; instHallDays: InstHallDay; instProgrammes: InstProgramme; instPublications: InstPublication; instCourses: InstCourse; instEnrolments: InstEnrolment; instSessions: InstSession;
   instAnimals: InstAnimal; instFeed: InstFeed; instProduce: InstProduce; instSponsorships: InstSponsorship; instSchemes: InstScheme; instApplications: InstApplication; instAffiliates: InstAffiliate;
   instCards: InstCard; instJournal: HospitalityJournalEntry;
+  floatRequests: { id:string; institution:string; day:string; counter:string; person:string; pending:boolean };
   counterTills: CounterTill; storeMovements: StoreMovement;
   procBudgets: ProcBudget; procIndents: ProcIndent; procQuotes: ProcQuote; procOrders: ProcOrder; procInvoices: ProcInvoice; procJournal: HospitalityJournalEntry; procOnboarding: ProcOnboarding;
   rateContracts: RateContract; concessions: Concession; tenderClarifications: TenderClarification; tenderChallenges: TenderChallenge; tenderSecurities: TenderSecurity; worksDefects: WorksDefect;
@@ -1328,10 +1341,10 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   ovFlags: 'id', ovRemediations: 'id', ovVisits: 'id', ovExports: 'id',
   tenderVendors: 'id', tenders: 'id', tenderBids: 'id', worksContracts: 'id', worksAmendments: 'id', worksMeasurements: 'id', worksBills: 'id',
   amenityPoints: 'id', amenityDeposits: 'id', amenityHandovers: 'id', amenityVisits: 'id', amenitySlots: 'key', amenityAppointments: 'id', amenityVehicles: 'id', amenityServices: 'id',
-  amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id',
+  amenityServiceDays: 'key', amenityServiceBookings: 'id', amenityRoutes: 'id', amenityJournal: 'id', refundApprovals: 'id',
   instHalls: 'id', instHallDays: 'key', instProgrammes: 'id', instPublications: 'id', instCourses: 'id', instEnrolments: 'id', instSessions: 'key', instAnimals: 'id', instFeed: 'key', instProduce: 'key',
   instSponsorships: 'id', instSchemes: 'id', instApplications: 'id', instAffiliates: 'id', instCards: 'id', instJournal: 'id',
-  counterTills: 'id', storeMovements: 'id',
+  floatRequests: 'id', counterTills: 'id', storeMovements: 'id',
   procBudgets: 'id', procIndents: 'id', procQuotes: 'id', procOrders: 'id', procInvoices: 'id', procJournal: 'id', procOnboarding: 'id', rateContracts: 'id', concessions: 'id',
   tenderClarifications: 'id', tenderChallenges: 'id', tenderSecurities: 'id', worksDefects: 'id', maintBills: 'id', maintReworks: 'id',
   ticketBookings: 'id', ticketQuotas: 'key', offeringRevisions: 'id', offeringReReviews: 'id', ticketClosures: 'id', ticketWaitlist: 'id', queueTokens: 'id', receiptTemplates: 'id', givingIntents: 'id', givingPledges: 'id', endowments: 'id', sponsorships: 'id', donationPrints: 'id', publicStays: 'id', guestDocuments: 'id', roomDeposits: 'id', mealDispatches: 'id', publicAmenityBookings: 'id',
@@ -1483,6 +1496,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   amenityServices: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],
   amenityServiceDays: [['key']],
   amenityServiceBookings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  refundApprovals: [['id']],
   amenityRoutes: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'code', 'current'], ['institution', 'code', 'revision']],
   // One journal entry per amenity fee (pre-GCP batch 1): unique per temple and source key, so a retried charge never posts twice.
   amenityJournal: [['id'], ['institution', 'sourceKey']],
@@ -1506,7 +1520,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   instCards: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['sourceId', 'current'], ['sourceId', 'draftOpen']],
   instJournal: [['id'], ['institution', 'sourceKey']],
   // M04-02: till numbers and request keys per temple; one live till per counter and one per cashier.
-  counterTills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'counter', 'open'], ['institution', 'cashierLive']],
+  floatRequests: [['id']], counterTills: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['institution', 'counter', 'open'], ['institution', 'cashierLive']],
   // M07-02: movement numbers and request keys per temple; one pending count per stores lot.
   storeMovements: [['id'], ['institution', 'number'], ['institution', 'requestKey'], ['storesLotId', 'pending']],
   // Pre-GCP batch 4: numbers and request keys per temple; one head per year; one quote per vendor per indent; one live order per indent; one invoice

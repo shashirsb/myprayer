@@ -29,10 +29,12 @@ import { istDay } from './settlement.ts';
 export type GivingLink = {
   funds(institution: string): { id: string; name: string; kind: 'general' | 'designated' }[];
   moduleActive(institution: string): Promise<boolean>;
-  issue(input: { institution: string; fund: string; amountMinor: number; reference: string; donorKind: 'named' | 'anonymous'; name?: string; phone?: string; by: string; requestKey: string; synthetic?: boolean },
+  issue(input: { institution: string; fund: string; amountMinor: number; reference: string; source?: 'simulated' | 'gateway'; donorKind: 'named' | 'anonymous'; name?: string; phone?: string; by: string; requestKey: string; synthetic?: boolean },
     evidence: (receipt: DonationReceipt) => EvidenceInput): Promise<{ receipt: DonationReceipt; replayed: boolean } | { error: string }>;
 };
-export type GivingOptions = DevoteeOptions & { giving?: GivingLink; simulator?: boolean };
+export type GivingOptions = DevoteeOptions & { giving?: GivingLink; simulator?: boolean;
+  // UPI on the temple's own merchant (src/upi-collect.ts): the devotee pays a QR for the request; the paid QR settles it.
+  upi?: () => import('./upi-collect.ts').UpiCollect | undefined };
 // Provisional sponsorship-kind → fund mapping (FC-1): a kind whose fund the temple does not have goes to the general fund.
 export const sponsorshipFund: Record<string, string> = { annadana: 'annadana', seva: 'general', goshala: 'goshala', lamp: 'general' };
 const fingerprint = (v: object) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 32);
@@ -82,12 +84,12 @@ export function makeOnlineGiving(store: HospitalityStore, access: FundAccess, op
   }
 
   // Settle a paid intent: issue the receipt, then mark the intent and its pledge, endowment or sponsorship. Idempotent (request key).
-  async function settle(g: GivingIntent) {
+  async function settle(g: GivingIntent, upiReference?: string) {
     const place = { id: g.institution, jurisdiction: g.jurisdiction };
-    const r = await link().issue({ institution: g.institution, fund: g.fund, amountMinor: g.amountMinor, reference: g.number, donorKind: g.donorKind, ...(g.donorName ? { name: g.donorName } : {}),
+    const r = await link().issue({ institution: g.institution, fund: g.fund, amountMinor: g.amountMinor, reference: upiReference ?? g.number, ...(upiReference ? { source: 'gateway' as const } : {}), donorKind: g.donorKind, ...(g.donorName ? { name: g.donorName } : {}),
       by: g.createdBy, requestKey: 'giv-' + g.id.replaceAll('-', '').slice(0, 40), ...(g.synthetic ? { synthetic: true } : {}) },
       receipt => ({ ...dc.publicEvent('funds.donation.online', 'allowed', place, receipt.id, { number: receipt.number, fund: receipt.fund.id, amountMinor: receipt.amountMinor, mode: 'upi',
-        paymentSource: 'simulated', paymentReference: g.number, purpose: g.purpose, donorKind: receipt.donorKind, admission: 'none' }), ...(g.createdBy !== PUBLIC_ACTOR ? { actor: g.createdBy, actorType: 'person' } : {}) }) as EvidenceInput);
+        paymentSource: upiReference ? 'gateway' : 'simulated', paymentReference: upiReference ?? g.number, purpose: g.purpose, donorKind: receipt.donorKind, admission: 'none' }), ...(g.createdBy !== PUBLIC_ACTOR ? { actor: g.createdBy, actorType: 'person' } : {}) }) as EvidenceInput);
     const at = dc.clock().toISOString();
     return store.transact(async tx => {
       const cur = (await tx.get('givingIntents', g.id))!;
@@ -138,6 +140,9 @@ export function makeOnlineGiving(store: HospitalityStore, access: FundAccess, op
     if (!g || g.institution !== temple.id) return dc.publicRefuse(action, 'intent_not_found', 404, temple);
     return g;
   };
+  const upiShown = (code: string, intent: string) => ({
+    upi: 'Scan the QR with any UPI app and pay. Then select Refresh status. The money goes to the temple\'s own bank account.',
+    qrSvg: `<img src="/public/temples/${encodeURIComponent(code)}/giving/upi-qr/${intent}" alt="UPI QR code for this payment" width="240" height="240">` });
   const amountIn = (s: Awaited<ReturnType<typeof dc.templeSettings>>['settings'], minor: number) => minor >= s.givingMinRupees * 100 && minor <= s.givingMaxRupees * 100;
 
   return {
@@ -149,7 +154,8 @@ export function makeOnlineGiving(store: HospitalityStore, access: FundAccess, op
       const taken = (await store.find('sponsorships', { institution: temple.id, live: true }, 2000)).map(x => ({ kind: x.kind, on: x.on }));
       return { temple: { registryCode: temple.registryCode, name: temple.name }, open: s.settings.eHundi && await link().moduleActive(temple.id) && (!options.production || s.productionReady),
         funds: link().funds(temple.id), rules: { minRupees: s.settings.givingMinRupees, maxRupees: s.settings.givingMaxRupees, pledgeMaxInstalments: s.settings.pledgeMaxInstalments, policy: s.policy.source },
-        sponsorshipKinds: sponsorshipKindLabels.filter(([k]) => s.settings.sponsorshipKinds.includes(k)).map(([k, label]) => ({ kind: k, label })), taken, simulator: !!options.simulator && !options.production };
+        sponsorshipKinds: sponsorshipKindLabels.filter(([k]) => s.settings.sponsorshipKinds.includes(k)).map(([k, label]) => ({ kind: k, label })), taken, simulator: !!options.simulator && !options.production,
+        upiPay: !options.production && !!(await options.upi?.()?.ready({ personId: PUBLIC_ACTOR, institution: temple.id }))?.available };
     },
     // ---- Public: e-hundi / designated giving ----
     async give(code: string, body: Record<string, unknown>) {
@@ -195,8 +201,39 @@ export function makeOnlineGiving(store: HospitalityStore, access: FundAccess, op
     async status(code: string, body: Record<string, unknown>) {
       const action = 'giving.online.status';
       const temple = await templeOf(code, action);
+      const g0 = await intentOf(temple, body.intent, action);
+      // A UPI QR still open for this request: ask the gateway first (a paid QR settles the request through onPaid).
+      const upi = options.production ? undefined : options.upi?.();
+      const c = upi && g0.status === 'awaiting_payment' ? await upi.forTarget(g0.id) : null;
+      const g = await expire((await store.get('givingIntents', g0.id))!);
+      return { ...view(g), ...(c?.status === 'open' && g.status === 'awaiting_payment' ? upiShown(code, g.id) : {}) };
+    },
+    // UPI: a QR on the temple's own merchant for exactly this request (the intent id is the bearer, as for the simulator).
+    async upi(code: string, body: Record<string, unknown>) {
+      const action = 'giving.online.upi';
+      const temple = await templeOf(code, action);
       const g = await expire(await intentOf(temple, body.intent, action));
-      return view(g);
+      const upi = options.production ? undefined : options.upi?.();
+      if (!upi) return dc.publicRefuse(action, 'upi_not_available', 404, temple, g.id);
+      if (g.status !== 'awaiting_payment') return view(g);
+      try {
+        await upi.startFor({ institution: g.institution, jurisdiction: g.jurisdiction, purpose: 'online-donation', target: g.id, amountMinor: g.amountMinor, expiresAt: g.expiresAt, by: PUBLIC_ACTOR,
+          ...(g.synthetic ? { synthetic: true } : {}) });
+      } catch (error) { return dc.publicRefuse(action, error instanceof Error && error.message === 'upi_not_set_up' ? 'upi_not_set_up' : 'upi_not_available', 409, temple, g.id); }
+      await store.record(dc.publicEvent(action, 'allowed', temple, g.id, { number: g.number, amountMinor: g.amountMinor }));
+      return { ...view(g), ...upiShown(code, g.id) };
+    },
+    // The gateway confirmed the devotee's UPI payment for a request: settle it with the gateway reference.
+    async settleUpi(intentId: string, reference: string) {
+      const g = await store.get('givingIntents', intentId);
+      if (g && g.status === 'awaiting_payment') await settle(g, reference);
+    },
+    async upiAvailable(institution: string) { return !options.production && !!(await options.upi?.()?.ready({ personId: PUBLIC_ACTOR, institution }))?.available; },
+    async upiImage(code: string, intentId: string) {
+      const upi = options.production ? undefined : options.upi?.();
+      const temple = upi && uuidPattern.test(intentId) ? await dc.byCode(code) : null;
+      const g = temple ? await store.get('givingIntents', intentId) : null;
+      return g && g.institution === temple!.id ? upi!.targetImage(intentId) : null;
     },
 
     // ---- Public: pledges ----

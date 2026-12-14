@@ -53,7 +53,6 @@ test('refusals: wrong role, invalid input, duplicates, disabled devices, missing
   const cases: [string, string, object, number, string][] = [
     ['/v1/devices/counters', w.cashier.a, { id: 'syn-counter-09', name: 'Cashier counter' }, 403, 'permission_denied'],
     ['/v1/devices/printers/assign', support.a, { printer: 'syn-printer-01', counter: 'syn-counter-03', reason: 'Support tries' }, 403, 'permission_denied'],
-    ['/v1/devices/counters', supervisor.a, { id: 'syn-counter-09', name: 'Supervisor counter' }, 403, 'permission_denied'],
     ['/v1/devices/counters', support.a, { id: 'Bad ID!', name: 'Bad' }, 400, 'invalid_id'],
     ['/v1/devices/counters', support.a, { id: 'syn-counter-01', name: 'Again' }, 409, 'device_exists'],
     ['/v1/devices/printers', support.a, { id: 'syn-printer-77', name: 'Thermal', adapter: 'escpos-usb' }, 400, 'adapter_not_supported'],
@@ -158,13 +157,14 @@ test('print workflow on the local test adapter follows administration: new print
 });
 
 test('drawer: device support and the supervisor see the counters drawer; a cashier does not', async () => {
+  // The ticketing supervisor registers devices too (the retired device support role, roles-simplify RS-1).
   const { w, h, support, supervisor } = await world();
   const page = (await h.request('/temple?area=device', supervisor.a)).text;
-  assert.match(page, /data-devices data-can-register="false" data-can-manage="true"/);
+  assert.match(page, /data-devices data-can-register="true" data-can-manage="true"/);
   assert.match(page, /data-counter="syn-counter-01" data-counter-status="active"/);
   assert.match(page, /data-form="printer-assign"/);
   assert.match(page, /data-no-printer/, 'counter 3 has no printer');
-  assert.match(page, /data-print-setup.*Printing is blocked.*Device Support.*Ticketing Supervisor/);
+  assert.match(page, /data-print-setup.*Printing is blocked.*Registers devices · Ticketing Supervisor.*Assigns printers · Ticketing Supervisor/);
   const reg = (await h.request('/temple?area=device', support.a)).text;
   assert.match(reg, /data-can-register="true" data-can-manage="false"/);
   assert.match(reg, /data-form="counter-register"/);

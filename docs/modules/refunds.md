@@ -85,3 +85,18 @@ Every refused action is evidenced with its reason: under the actor's own temple,
 - The journey TODO "refund approved independently and reconciles to the counter, shift and day statements".
 - Replica-set checks: forced interleavings both ways, idempotency, unique indexes, rollback, unfulfilled, statement recomputed from the database, ledger invariants.
 - Chrome walkthrough.
+
+## Two approvals for every refund (decided by Shashi, 2026-12-14)
+
+At a temple where the Executive Officer decides (any EO-final assignment there), every refund needs two approvals before money moves:
+
+1. **Finance check**: a finance approver or workflow verifier (`verify.refunds`), never the person who asked for the refund.
+2. **Final decision**: the Executive Officer (`refund.approve`), never the requester or the checker.
+
+Where it applies:
+
+- Ticket, seva and ritual refunds (`/v1/refunds/*`, including gateway UPI refunds): the request always waits for the check (Services → Verification queue), even when no checker is assigned yet; it is never combined with the request.
+- Online room and meal refunds (cancellations and late captures): held as `refund_pending` and decided on Hospitality accounts (`/v1/hospitality/payments/refund-check|refund-decide`); nothing is sent to the provider before the EO approves.
+- Counter cash refunds for rooms and meals, pilgrim vehicle service refunds, lease security deposits and hall hire refunds: the first Pay records a request and pays nothing; after the check and the EO's approval the same Pay pays exactly the approved amount once (`src/refund-approvals.ts`, `/v1/refund-approvals/check|decide`, queue on Hospitality accounts).
+
+Temples without an EO-final assignment keep their earlier single independent approval. This is a product decision; the department has not confirmed it.

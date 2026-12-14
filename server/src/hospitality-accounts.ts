@@ -156,7 +156,11 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
       return { temple, from, to, entries: period, period: trialBalance(period), cumulative: trialBalance(journal.filter(e => e.businessDay <= to)), accounts, mapVersion,
         exceptions: exceptions.sort((a, b) => b.raisedAt.localeCompare(a.raisedAt)), deposits, settlements, maps: maps.sort((a, b) => b.version - a.version),
         exports: exports.sort((a, b) => b.at.localeCompare(a.at)), unexported: journal.filter(e => !e.exportId).length, unsettled, destination: options.destination?.name ?? null,
-        otherJournals, amenityRefunds, personId: op.actor.personId, can: { record: can(op, P.record, place), approve: can(op, P.approve, place, readAs(op)) } };
+        otherJournals, amenityRefunds, personId: op.actor.personId,
+        gateApprovals: options.refundApprovals ? await options.refundApprovals.list(temple.id) : [],
+        refundApprovals: orders.filter(o => o.approval && !o.approval.decided).sort((a, b) => a.approval!.requestedAt.localeCompare(b.approval!.requestedAt)),
+        can: { record: can(op, P.record, place), approve: can(op, P.approve, place, readAs(op)),
+          checkRefund: can(op, 'verify.refunds', place), decideRefund: can(op, 'refund.approve', place, readAs(op)) } };
     },
     // Counter cash (or card/UPI slips) deposited to the bank: never more than the holding balance.
     async recordDeposit(session: string, body: Record<string, unknown>) {
@@ -265,7 +269,14 @@ export function makeHospitalityAccounts(store: HospitalityStore, access: FundAcc
       const via = body.via === 'bank' ? 'bank' as const : 'cash' as const;
       const due = target!.cancelled?.refundDueMinor ?? 0;
       if (!due || target!.payment?.mode === 'online') return refuse(op, 'no_offline_refund_due', 409, place!, target!.id);
+      const gate = options.refundApprovals, twoLevel = !!gate && await gate.required(target!.institution);
       return guarded(op, place!, target!.id, async tx => {
+        const g = gate ? await gate.take(tx, op.actor.personId, { module: kind === 'bookings' ? 'accommodation' : 'prasada', targetId: target!.id, number: target!.number,
+          institution: target!.institution, jurisdiction: target!.jurisdiction, amountMinor: due }, twoLevel) : { proceed: true as const };
+        if (!g.proceed) {
+          await tx.append(event(op, 'allowed', place!, target!.id, { number: target!.number, amountMinor: due, stage: 'approval_requested' }));
+          return { number: target!.number, amountMinor: due, via, awaitingApproval: true };
+        }
         const posted = await postRefundPaid(tx, kind === 'bookings' ? 'accommodation' : 'prasada', target!, due, via, op.actor.personId, tx.now());
         if (posted === 'duplicate') throw new Refusal('refund_already_paid', 409);
         await tx.append(event(op, 'allowed', place!, target!.id, { number: target!.number, amountMinor: due, via }));

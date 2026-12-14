@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays } from '../src/hospitality-core.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 const avail = async (w: Awaited<ReturnType<typeof hospitalityWorld>>, roomType: string, date: string, t: 'a' | 'b' = 'a') => {
   const nights = await w.h.hospitalityStore.find('nights', { roomTypeId: roomType, date });
@@ -63,7 +64,7 @@ test('setup and rates: only the officer configures; a rate needs a different app
   // A higher rate from day 2: a three-night stay is priced night by night across the boundary.
   const later = (await w.ok(w.proposeRate('a', 'accommodation', type.id, '1000', w.day(2)))).rate;
   await w.ok(w.approveRate('a', later.id), 200);
-  const stay = await w.ok(w.book('a', type.id, { checkIn: w.day(1), checkOut: w.day(4), payment: { mode: 'upi', reference: 'UPI-SYN-1001', amount: '2750.50' } }));
+  const stay = await w.ok(w.book('a', type.id, { checkIn: w.day(1), checkOut: w.day(4), payment: { mode: 'upi', reference: await upiPaid(w.h, w.desk.a, '2750.50'), amount: '2750.50' } }));
   assert.deepEqual(stay.booking.nightlyRates.map((n: { amountMinor: number }) => n.amountMinor), [75050, 100000, 100000]);
   assert.equal(stay.booking.amountMinor, 275050);
   // The quoted amount must match what the server charges (the price changed in between).
@@ -88,7 +89,7 @@ test('booking: per-temple numbers, nightly charges, payment rules, free rooms, v
     [{ checkIn: w.day(-1) }, 'arrival_in_past'], [{ checkIn: w.day(2), checkOut: w.day(2) }, 'invalid_dates'], [{ checkIn: w.day(1), checkOut: w.day(9) }, 'too_many_nights'],
     [{ checkIn: w.day(91), checkOut: w.day(92) }, 'beyond_booking_window'], [{ guests: 4 }, 'guests_exceed_capacity'], [{ rooms: 5 }, 'invalid_rooms'],
     [{ guest: { name: 'X', phone: '9000012345' } }, 'guest_name_required'], [{ guest: { name: 'Synthetic Guest', phone: '12' } }, 'invalid_guest_phone'],
-    [{ payment: undefined }, 'payment_mode_required'], [{ payment: { mode: 'upi' } }, 'payment_reference_required'], [{ payment: { mode: 'cash', reference: 'UPI-1' } }, 'reference_not_expected_for_cash'],
+    [{ payment: undefined }, 'payment_mode_required'], [{ payment: { mode: 'upi' } }, 'upi_payment_required'], [{ payment: { mode: 'cash', reference: 'UPI-1' } }, 'reference_not_expected_for_cash'],
     [{ checkIn: '2027-02-30', checkOut: '2027-03-01' }, 'invalid_dates'],
   ];
   for (const [fields, error] of cases) assert.equal((await w.book('a', paid.id, fields)).json().error, error, error);

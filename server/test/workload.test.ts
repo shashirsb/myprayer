@@ -191,13 +191,13 @@ test('demo roster work moves between independent staff at the same temple', asyn
     return res.json().approvals.filter((x:{href:string}) => x.href.startsWith('/temple/staff#'));
   };
   assert.equal((await h.once('/temple/workload?approvals=1',approver)).status,409);
+  // The access administrator confirms their own internal proposal (roles-simplify RS-5): it goes straight to the EO, and a holder of the
+  // retired temple sponsor role has nothing left to confirm.
+  assert.equal(response.json().state, 'confirmed');
   assert.deepEqual(await inbox(sponsor),[]);
-  assert.deepEqual(await inbox(approver),[]);
   const count = (cookie: string, label: string) => h.workCount(cookie, label, '/temple');
-  assert.equal(await count(sponsor, 'Roster requests to confirm'), 1);
-  assert.equal(await count(other, 'Roster requests to confirm'), 0);
-  assert.equal((await h.request('/v1/roster/confirm', sponsor, { request })).json().state, 'confirmed');
   assert.equal(await count(sponsor, 'Roster requests to confirm'), 0);
+  assert.equal(await count(other, 'Roster requests to confirm'), 0);
   assert.deepEqual(await inbox(admin),[]);
   assert.deepEqual(await inbox(other),[]);
   const alerts = await inbox(approver);

@@ -1,5 +1,5 @@
 // Counter and printer administration for one temple (docs/modules/devices.md). Uses the existing temple-scoped roles:
-//   device-support       device.register  register counters and printers (local test adapter, or an ESC/POS print agent) and issue agent codes
+//   ticketing-supervisor device.register  (also the retired device-support role) register counters and printers (local test adapter, or an ESC/POS print agent) and issue agent codes
 //   ticketing-supervisor device.manage    assign a printer to a counter (or move it), disable and re-enable counters and printers
 // Everything is looked up by the actor's own temple, so another temple's counter or printer answers exactly like a missing one.
 // Every allowed and refused action is evidenced; refusals are filed under the actor's own temple. Changes are conditional on the

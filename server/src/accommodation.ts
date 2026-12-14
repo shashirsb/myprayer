@@ -7,6 +7,7 @@
 // change of the same room type conflicts and is retried on fresh data. Nights are released exactly once (cancellation, early departure,
 // block release). Create is idempotent by request key; check-in, check-out and cancel are conditional state transitions whose retry by the
 // same person returns the recorded result.
+import { decidesHere, escalationRefusal, withEscalation } from './escalation.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import { Refusal, Retry, addDays, codePattern, daysBetween, hospitalityCore, keyPattern, maskName, maskPhone, text, uuidPattern, validDay } from './hospitality-core.ts';
@@ -176,6 +177,8 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       return { temple, date, today, module, facilities, roomTypes, grid, rates, blocks: blocks.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)), currentRates: current,
         arrivals: live.filter(b => b.checkIn === date), inHouse: bookings.filter(b => b.status === 'checked_in'), departures: live.filter(b => b.checkOut === date && b.status !== 'checked_out'),
         recent: bookings.sort((a, b) => b.bookedAt.localeCompare(a.bookedAt)).slice(0, 25), personId: op.actor.personId,
+        // Which pending blocks this person decides (same-person rule): escalated ones for the EO, the rest for the supervisor.
+        decidesBlock: Object.fromEntries(blocks.filter(b => b.status === 'pending').map(b => [b.id, !op.actor.assignment?.eoFinal || decidesHere(op.actor.assignment, b)])),
         can: { configure: can(op, P.configure, place), book: can(op, P.booking.write, place), checkIn: can(op, P.booking.checkIn, place), checkOut: can(op, P.booking.checkOut, place),
           proposeRate: can(op, op.actor.assignment?.eoFinal ? 'hospitality.rate.propose' : P.rates.propose, place), decideRate: can(op, P.rates.approve, place, readAs(op)), approveBlock: can(op, P.booking.blockApprove, place, readAs(op)),
           guestDetails: P.booking.read.some(p => can(op, p, place)) } };
@@ -370,11 +373,13 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const invalid = !from || !to || to <= from || from < istDay(op.at) || daysBetween(from, to) > 31 ? 'invalid_dates' : !Number.isInteger(units) || units < 1 || units > roomType!.units ? 'invalid_units' : !reason ? 'reason_required' : null;
       if (invalid) return refuse(op, invalid, 400, place!, roomType!.id, { field: invalid });
       const block: RoomBlock = { id: randomUUID(), institution: roomType!.institution, jurisdiction: roomType!.jurisdiction, roomTypeId: roomType!.id, roomTypeName: roomType!.name,
-        from: from!, to: to!, nights: nightsOf(from!, to!), units, reason: reason!, status: 'pending', requestedBy: op.actor.personId, requestedAt: op.at.toISOString(), ...synthetic(op) };
+        from: from!, to: to!, nights: nightsOf(from!, to!), units, reason: reason!, status: 'pending', requestedBy: op.actor.personId, requestedAt: op.at.toISOString(), ...synthetic(op),
+        ...withEscalation(op.actor, 'room.block.approve', op.at.toISOString()) };
       return guarded(op, place!, block.id, async tx => {
         await activeIn(tx, block.institution, 'accommodation', ['suspended']);
         await tx.insert('blocks', block);
-        await tx.append(event(op, 'allowed', place!, block.id, { roomType: block.roomTypeId, from: block.from, to: block.to, units, reason: redactText(reason!) }));
+        await tx.append(event(op, 'allowed', place!, block.id, { roomType: block.roomTypeId, from: block.from, to: block.to, units, reason: redactText(reason!),
+          ...(block.escalation ? { escalatedTo: block.escalation.to, escalation: block.escalation.reason } : {}) }));
         return block;
       });
     },
@@ -385,6 +390,9 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const permission = P.booking.blockApprove, extra = { initiatorPersonId: block?.requestedBy, amountMinor: 0 };
       if (block && block.requestedBy === op.actor.personId && can(op, permission, place!, { ...extra, initiatorPersonId: block.requestedBy + ':other' })) return refuse(op, 'self_review_refused', 403, place!, block.id);
       await require(op, [permission], place, block?.id, extra);
+      // Same-person rule: an escalated block is the EO's to decide, the others the supervisor's (src/escalation.ts).
+      const escalated = op.actor.assignment?.eoFinal ? escalationRefusal(op.actor.assignment, block!) : null;
+      if (escalated) return refuse(op, escalated, 403, place!, block!.id);
       const authority = core.decide(op, permission, place!, extra);
       const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
       const reason = text(body.reason, 5, 250);

@@ -28,8 +28,11 @@ import { moduleStates } from './registry.ts';
 import type { ModuleState, RegistryScope, TempleRecord } from './registry.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import { istDay } from './settlement.ts';
+import { upiAmountCheck } from './upi-collect.ts';
 
 export type HospitalityOptions = {
+  // Two approvals (finance check, then the Executive Officer) before a counter, amenity, deposit or hall refund is paid.
+  refundApprovals?: import('./refund-approvals.ts').RefundApprovals;
   clock?: () => Date;
   registry: { temple(id: string): Promise<TempleRecord | null>; list?(scope: RegistryScope): Promise<TempleRecord[]>; byCode?(code: string): Promise<TempleRecord | null> };
   policy?: HospitalityPolicy;
@@ -98,6 +101,8 @@ export function hospitalityCore(store: HospitalityStore, access: FundAccess, opt
     if (!mode) return { invalid: 'payment_mode_required' };
     if (mode === 'cash' && reference) return { invalid: 'reference_not_expected_for_cash' };
     if (mode !== 'cash' && !(reference && refPattern.test(reference))) return { invalid: 'payment_reference_required' };
+    const upi = upiAmountCheck(body, amountMinor);
+    if (upi) return { invalid: upi };
     return { mode, ...(reference ? { reference } : {}), source: 'recorded_offline', amountMinor };
   }
   // The approved rate in force on an IST date: the latest approved revision whose start date has arrived (pending ones never apply).

@@ -19,7 +19,7 @@ export type DonationReceipt = {
   id: string; institution: string; jurisdiction?: string; registryCode: string; templeName: string; series: string; seq: number; number: string;
   requestKey: string; fingerprint: string;
   fund: { id: string; name: string; kind: 'general' | 'designated' };
-  amountMinor: number; currency: 'INR'; mode: PaymentMode; paymentReference?: string; paymentSource: 'recorded_offline' | 'simulated';
+  amountMinor: number; currency: 'INR'; mode: PaymentMode; paymentReference?: string; paymentSource: 'recorded_offline' | 'simulated' | 'gateway';
   donorKind: 'named' | 'anonymous'; donorDisplay: string; donorId?: string;
   counter: string; cashier: string; shift: string; businessDay: string; issuedAt: string;
   // A donation receipt never admits anyone: there is no QR and no ticket; the gate refuses anything that is not a ticket QR.

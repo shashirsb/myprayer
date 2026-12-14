@@ -8,6 +8,7 @@ import { demoLogin } from '../dev/demo.ts';
 import { amenityAccounts } from '../src/amenities.ts';
 import { verifyChain } from '../src/evidence.ts';
 import { amenitiesWorld } from './amenities-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 test('amenity fees post one balanced journal entry each, in the same transaction; retries and concurrent duplicates post once', async () => {
   const x = await amenitiesWorld();
@@ -27,7 +28,7 @@ test('amenity fees post one balanced journal entry each, in the same transaction
   const retries = await Promise.all(Array.from({ length: 4 }, () => x.deposit(room, p.attendant.a, { items: 2, requestKey: 'adp-journal-cash-0001', payment: { mode: 'cash', amount: '20' } })));
   assert.ok(retries.every(r => r.status === 200 && r.json().replayed), retries.map(r => r.status).join(','));
   // UPI: debit bank/UPI clearing.
-  const upi = await ok(x.deposit(room, p.attendant.a, { items: 1, payment: { mode: 'upi', reference: 'SYNUPI0042' } }));
+  const upi = await ok(x.deposit(room, p.attendant.a, { items: 1, payment: { mode: 'upi', reference: await upiPaid(x.h, p.attendant.a, '10') } }));
   let entries = await journal();
   assert.equal(entries.length, 2);
   const byNumber = new Map(entries.map(e => [e.refs.number, e]));

@@ -118,7 +118,8 @@ test('catalog: every blueprint role template exists, project-core and unknown ro
   assert.equal(reconciled.filter(item => item.class === 'future-module').length, 4);
   // The one Wave 2 alias really is the same permission set the blueprint lists for the duty.
   // staff.account.create: "Add a staff member" (a person with no access until a role is proposed and approved).
-  assert.deepEqual([...roleTemplate('access-administrator')].sort(), ['staff.account.create', 'staff.assignment.propose', 'staff.invite', 'staff.offboard', 'staff.roster.read', 'staff.session.end']);
+  // roster.confirm: the access administrator also confirms (the retired temple sponsor role, roles-simplify RS-5).
+  assert.deepEqual([...roleTemplate('access-administrator')].sort(), ['roster.confirm', 'staff.account.create', 'staff.assignment.propose', 'staff.invite', 'staff.offboard', 'staff.roster.read', 'staff.session.end']);
   // Wave 2 (Identity & Access) roles the blueprint enumerates are all present: administration, grant approval, enrolment, vendor and temple sponsors, module supervisor, device support.
   for (const role of ['access-administrator', 'grant-approver', 'photo-enrollment-operator', 'vendor-roster-sponsor', 'temple-sponsor', 'module-supervisor', 'device-support']) assert.ok(roles.includes(role), role);
   notes.push(...reconciled.map(item => 'Blueprint position "' + item.position + '" (' + item.section + '): ' + (item.class === 'alias-to-confirm' ? 'alias of ' + item.coveredBy + ' pending owner confirmation of the name' : 'future module, no grant') + '. ' + item.basis));

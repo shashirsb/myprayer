@@ -4,13 +4,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { lifecycleWorld } from './estate-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 test('M09-03 QR receipts: a verification code per receipt; the public page confirms number, amount and period, never the lessee; forged codes fail', async () => {
   const x = await lifecycleWorld();
   const { w, h } = x;
   const { l } = await x.lease();
   const d = await x.demand(l.id, '2026-11');
-  const r = (await w.ok(x.post('/v1/estate/receipts', x.accountant, { demand: d.id, amount: '4500', mode: 'upi', reference: 'SYN-UPI-0001' }))).receipt;
+  const r = (await w.ok(x.post('/v1/estate/receipts', x.accountant, { demand: d.id, amount: '4500', mode: 'upi', reference: await upiPaid(x.h, x.accountant, '4500') }))).receipt;
   const view = await w.ok(h.request('/v1/estate/receipt?id=' + r.id, x.clerk.a), 200);
   assert.match(view.qr, /^\/verify\/rent-receipt\?r=.+&t=[A-Za-z0-9_-]{16}$/);
   assert.equal((await h.request('/v1/estate/receipt?id=' + r.id, x.clerk.b)).status, 403, 'temple B cannot read temple A receipts');
@@ -91,7 +92,7 @@ test('M09 screens: lifecycle sections in the lease and property drawers, record,
   const { w, h } = x;
   const { p, l } = await x.lease({ startMonth: '2026-03', termMonths: '12' });
   const d = await x.demand(l.id, '2026-11');
-  const rc = (await w.ok(x.post('/v1/estate/receipts', x.accountant, { demand: d.id, amount: '4500', mode: 'upi', reference: 'SYN-UPI-0009' }))).receipt;
+  const rc = (await w.ok(x.post('/v1/estate/receipts', x.accountant, { demand: d.id, amount: '4500', mode: 'upi', reference: await upiPaid(x.h, x.accountant, '4500') }))).receipt;
   const dep = (await w.ok(x.post('/v1/estate/deposits', x.clerk.a, { lease: l.id }))).deposit;
   const rev = (await w.ok(x.post('/v1/estate/renewals', x.clerk.a, { lease: l.id, rent: '4800', months: '12', reason: 'Renewal on request (synthetic)' }))).record;
   const leasePage = (await h.request('/temple/estate/leases/' + l.id, x.clerk.a)).text;

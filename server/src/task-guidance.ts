@@ -60,6 +60,8 @@ const topics: Record<string, string> = {
   grievances: 'Find a complaint by reference. Check who owns it, the latest response and the due date.',
   devotee: 'Find the booking or service. Review the latest change before assisting the devotee.',
   devices: 'Choose the counter and check its assigned printer or gate device.',
+  'upi-setup': 'Check the active set-up and its last connection test. Only test keys from the temple’s own Razorpay account are accepted.',
+  'upi-readiness': 'Find temples with no active UPI set-up or a failed connection test, and follow up with their Executive Officer.',
   policies: 'Check which version is in force and when the next approved change takes effect.',
   'hospitality-accounts': 'Match a booking or coupon to its payments, deposits and refunds.',
   modules: 'Check the requested change, dependencies and outstanding approvals for the temple.',
@@ -198,8 +200,8 @@ const duties: Record<string, [string, string][]> = {
     ['refund.request', 'Find the original payment. Check existing refund requests before submitting another.'],
   ],
   devices: [
-    ['device.register','Register the counter and printer. The Ticketing Supervisor can then connect them and assign tickets.'],
-    ['device.manage','Choose a counter and assign its printer and tickets. Device Support registers missing equipment.'],
+    ['device.register','Register the counter, printer or gate device, then assign the printer to its counter. The cashier sees the printer status on their own desk.'],
+    ['device.manage','Choose a counter and assign its printer and tickets. Register any missing counter or printer first.'],
   ],
   catalogue: [
     ['tariff.approve','Review proposed prices. Once a local offering is ready, submit it for Ministry review.'],

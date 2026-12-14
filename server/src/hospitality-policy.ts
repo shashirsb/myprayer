@@ -71,7 +71,7 @@ export const hospitalityPolicy: HospitalityPolicy = {
     coupon: { issue: ['meal.fulfil', 'ticket.issue'], fulfil: 'meal.fulfil', cancel: ['meal.fulfil', 'ticket.issue'] },
     housekeeping: { read: ['room.task.read', 'room.task.assign', 'room.ready.release', 'room.booking.read', 'slot.configure'], work: 'room.task.complete', supervise: 'room.task.assign', release: 'room.ready.release' },
     kitchen: { read: ['meal.shift.read', 'meal.stock.record', 'slot.configure'], stock: 'meal.stock.record', plan: ['meal.stock.record', 'slot.configure'], wastage: 'meal.hygiene.record' },
-    accounts: { read: ['finance.reconcile', 'adjustment.approve', 'audit.read'], record: 'finance.reconcile', approve: 'adjustment.approve' },
+    accounts: { read: ['finance.reconcile', 'adjustment.approve', 'audit.read', 'verify.refunds', 'refund.approve'], record: 'finance.reconcile', approve: 'adjustment.approve' },
     guestId: { capture: 'room.checkin', reveal: 'room.guest.id.reveal' },
     slips: { booking: ['room.booking.write', 'room.checkin'], coupon: ['meal.fulfil', 'ticket.issue'], approveBooking: 'room.block.approve', approveCoupon: 'ticket.reprint.approve' },
     rules: { propose: 'registry.propose', review: 'registry.approve', decide: 'registry.approve' },

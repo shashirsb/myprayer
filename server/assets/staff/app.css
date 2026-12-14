@@ -356,8 +356,7 @@ fieldset.yes-no .note { flex-basis: 100%; margin: 4px 0 0; }
 .overview-module[data-card="housekeeping"] .overview-scene{background-position:100.000% 99.730%;background-size:400% 603.401%}
 
 
-/* =====================================================================================================================================
-   Modern shell (2026-12 modernisation; docs/design/LAYOUT.md §10): rail sidebar, breadcrumbs, command palette, slide-over tiers,
+/* ==============================================================================================================================   Modern shell (2026-12 modernisation; docs/design/LAYOUT.md §10): rail sidebar, breadcrumbs, command palette, slide-over tiers,
    confirm modal, toasts, skeletons, data tables, illustrated empty states. Illustration is the main pillar: every page carries its
    own pencil sketch in its head, and no sketch repeats on a page.
    ===================================================================================================================================== */
@@ -2014,6 +2013,7 @@ body.app .drawer-body>:is(.approval-help,.work-help)>summary::-webkit-details-ma
 body.app .drawer-body>:is(.approval-help,.work-help)[open]>summary{margin-bottom:8px;background:var(--ink);color:#fff;border-color:var(--ink)}
 body.app .drawer-body>:is(h3,h4){margin-top:24px}
 @media(max-width:699px){body.app .page-head.has-art{padding-top:132px}}
+.upi-collect{display:grid;gap:8px;padding:12px;border:1px solid var(--line,#ddd);border-radius:8px;margin:8px 0}.upi-collect-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.upi-collect-row input{max-width:10em}.upi-collect .qr-image img{display:block;max-width:100%;height:auto}.upi-paid{color:#086352;font-weight:600;margin:0}
 
 .station-tickets{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,2fr);gap:20px;align-items:start}
 .station-tickets nav{display:grid;gap:8px;max-height:60vh;overflow:auto}
@@ -2425,3 +2425,20 @@ body.app .guide-more .path-more-body>p.note:first-child{display:none}
 /* Secondary links under a guide card's action (e.g. add another item). */
 body.app .guide-card .path-links{margin:4px 0 0;font-size:15px}
 body.app .guide-card .path-links a{margin-right:16px}
+/* Cashier desk keeps setup details out of the primary decision. */
+.cw-checklist{max-width:520px;margin:18px auto;text-align:left;font-size:15px}
+.cw-checklist summary{cursor:pointer;text-align:center;font-weight:600;padding:8px}
+.cw-checklist dl{padding:4px 18px;border:1px solid #dedfd9;border-radius:16px}
+.cw-checklist dl div{display:flex;gap:16px;justify-content:space-between;padding:11px 0}
+.cw-checklist dl div+div{border-top:1px solid #ebebe6}
+.cw-checklist dd{margin:0;text-align:right;overflow-wrap:anywhere;font-weight:600;max-width:60%}
+.cw-desk [data-form="till-request"]{display:grid;justify-content:center}
+.cw-desk [data-form="till-request"] p:empty{display:none}
+.pair-guide output{display:block;overflow-wrap:anywhere}
+.pair-guide pre{white-space:pre-wrap}
+#opening-cash{scroll-margin-top:90px}
+.cw-progress{font-size:14px;margin:16px auto 0;max-width:360px}
+.cw-progress progress{display:block;margin:8px auto;width:100%;height:6px;accent-color:#252824}
+.cw-desk details.cw-checklist{margin:14px auto}
+.cw-desk .cw-checklist summary::after{content:' ＋'}
+.cw-desk .cw-checklist[open] summary::after{content:' −'}

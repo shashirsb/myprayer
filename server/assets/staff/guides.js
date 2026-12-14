@@ -31,7 +31,7 @@ export const counterGuide = [
 ['ticketing-3','Print tickets','You','Print and hand over the tickets',[
 ['Open the paid sale','In Sell tickets, open My paid sales today and select the payment. For older sales, use Find a sale or reprint.'],
 ['Find the receipt','Check Payment received. Select View tickets if shown. Look for the printing section beside or below the receipt.'],
-['If the till is open but printing is blocked','Do not take payment again. Device Support checks the counter ID and printer under Services › Devices › Register. The Ticketing Supervisor enables the devices and assigns the printer to your counter under Services › Devices. Refresh the same receipt.'],
+['If the till is open but printing is blocked','Do not take payment again. The Ticketing Supervisor checks the counter ID and printer under Services › Devices › Register. The Ticketing Supervisor enables the devices and assigns the printer to your counter under Services › Devices. Refresh the same receipt.'],
 ['Complete any required checks','A receipt attachment and your staff photo are separate. Attach the receipt photo if asked. If your staff photo is missing, follow the enrollment instructions on the receipt and sign in again. Select Verify face to print. Preview sample ticket only shows the layout and cannot be used for entry.'],
 ['Check Number of tickets to print','For two paid places with no tickets printed yet, enter 2. If some are already printed, check how many remain.'],
 ['Check the printer','Read the printer name. If there is a Printer list, choose the printer at your counter.'],
@@ -116,6 +116,8 @@ export const topics = {
   'hospitality-accounts': ['Hospitality accounts', 'Account mapping'],
   'devices': ['Counter setup', 'Device availability', 'Gate enrolment', 'Printer enrolment', 'Gate access'],
   'policies': ['Temple policy', 'Department rules'],
+  'upi-setup': ['UPI payment set-up'],
+  'upi-readiness': ['UPI payment set-up'],
   'audit': ['Evidence export', 'Evidence pack', 'Evidence disclosure'],
   'identity': ['Staff access', 'Access review', 'Organisation structure', 'Delegation', 'Worker induction', 'Officer succession', 'Staff departure', 'Temporary access', 'Workspace'],
   'districts': ['Temple profile', 'Registry change'],
@@ -145,6 +147,7 @@ export const stories = {
   Workspace: [
     ['Open My assignment and select your role and location. Check the active assignment before starting work.', 'Lotus Temple · Cashier · Counter 01']],
   'Cash handover': [
+    ['Select Request opening cash. Your Ticketing Supervisor can open the request from the approval bell.', 'Counter 1 · Opening cash requested'],
     ['The supervisor selects the counter and cashier. Check the amount and select Issue float.', 'Counter 01 · ₹250 issued'],
     ['Count the cash yourself. Enter your count and select Accept float.', '₹250 counted · Open'],
     ['Count the money by denomination. Enter the number of notes and select Close shift.', '3 × ₹100 + 2 × ₹50 + 1 × ₹10'],
@@ -298,10 +301,14 @@ export const stories = {
     ['Investigate missing or mismatched entries and record their resolution.', 'D-24 · Difference ₹0'],
     ['Confirm the period and review the totals before exporting.', 'December · ₹800 reconciled']],
   'Counter setup': [
-    ['Check Counters first. If the cashier’s station is missing, Device Support registers the exact station ID from the cashier assignment. Opening the cash till is separate.', 'Counter 01'],
+    ['Check Counters first. If the cashier’s station is missing, the Ticketing Supervisor registers the exact station ID from the cashier assignment. Opening the cash till is separate.', 'Counter 01'],
     ['Device Support enters a unique printer ID and name. Choose Local test printer (no device) to simulate. Choose ESC/POS only for a connected printer with a print agent.', 'syn-printer-01 · Local test printer'],
     ['The Ticketing Supervisor selects the cashier’s counter, enters the reason and selects Assign printer. The cashier refreshes the paid receipt, prints once and opens Test printer output for a simulation.', 'Counter 01 → P-01'],
     ['The Ticketing Supervisor opens Counter → Assign tickets. Choose All current and future tickets or Selected tickets only, tick each allowed ticket, enter a reason and save. Choose Pause sales to stop new sales here.', 'Counter 01 → Selected tickets only → Darshan']],
+  'UPI payment set-up': [
+    ['Create the temple’s own Razorpay account, linked to the temple bank account. Enter its test key ID, key secret and a separate webhook secret.', 'rzp_test_…A1 · Proposed'],
+    ['Select Test connection. A ₹1 test QR is created and closed at once; no money moves.', 'Test connection · Passed'],
+    ['A different authorised person checks the test result and approves. UPI QR payments then settle to the temple’s own bank account.', 'Set-up · Active']],
   'Temple policy': [
     ['Check the current version and propose the required change with an effective date.', 'Cash till policy · Proposed version 2'],
     ['A different authorised reviewer compares the change and records a decision. Check the effective date.', 'Version 2 · Approved']],
@@ -314,7 +321,8 @@ export const stories = {
     ['Open the original module to approve or reject the verified request. The maker and verifier cannot decide it.','Executive Officer · Decision recorded']],
   Refund: [
     ['Find the original paid booking. Check eligibility and record the reason.', 'Booking B-04 · ₹50 requested'],
-    ['A different authorised person reviews the request and amount.', 'B-04 · Approved'],
+    ['A finance approver who did not request it checks the payment and amount (Verification queue or Hospitality accounts).', 'B-04 · Finance check done'],
+    ['The Executive Officer gives the final approval. No money is sent before it.', 'B-04 · Approved'],
     ['Check the payment outcome before making another attempt.', '₹50 refunded · Reference RF-08']],
 };
 
@@ -328,7 +336,7 @@ export const examples = [
 
 export const artwork = {
   eticketing:'ticketing-1', counter:'print-counter', gate:'ticketing-4', refunds:'ticketing-5',
-  'hospitality-accounts':'ticketing-6', devices:'ticketing-3', policies:'ministry-governance',
+  'hospitality-accounts':'ticketing-6', devices:'ticketing-3', policies:'ministry-governance', 'upi-setup':'stay-4', 'upi-readiness':'ministry-audit',
   verification:'scene-staffing', users:'scene-staffing',
   audit:'ministry-audit', identity:'scene-staffing', districts:'ministry-hero', 'first-hires':'scene-staffing', registry:'ministry-registry',
   catalogue:'ticket-1', hospitality:'scene-accommodation', modules:'ministry-inspections', devotee:'ticketing-2',
@@ -374,6 +382,7 @@ export const taskCards = {
     ['Check the sales screen','ticket-4','Services / Counter / Sell tickets','Open Sell tickets at the assigned station.','Check that the printer is assigned. Only approved tickets with a valid price, an open slot today and remaining places can be sold.','If a ticket is missing, ask the supervisor to check the assignment. Paid tickets can still be printed.'],
   ],
   'Open a cash till':[
+    ['Request opening cash','ticket-1','My work / Open counter','Check the counter name and ticket availability.','Select Request opening cash if you need change. The supervisor receives a notification.','When the supervisor hands you the cash, select Check again.'],
     ['Give starting cash','ticket-1','Services / Counter / Cash tills / Give a cashier starting cash','As Ticketing Supervisor, select the approved cashier and counter. Finish any earlier cash handover first.','Count the starting money for change, called the float. For example, two ₹100 notes and one ₹50 note make ₹250.','Enter the actual amount, select Issue float and hand the money to the cashier.'],
     ['Count and accept','ticket-3','Services / Counter / Cash tills / Accept float','As Cashier, check your name, counter and day.','Count the money yourself. Enter the actual amount in Float counted (₹).','Select Accept float. If the counts differ, ask the supervisor to cancel and reissue the float.'],
     ['Check the till is open','ticket-4','Services / Counter / Cash tills','Find today’s till under your name.','Check that your counter says Open before taking cash.','If it says Closing, follow Close till to finish the previous handover.'],
@@ -417,7 +426,7 @@ export const stageButtons = {
   "Budget": {"Propose": ["Propose", "Record budget"], "Decision": ["Record decision"], "Actuals": ["Record"]},
   "Budget reconciliation": {"Map accounts": ["Save mapping"], "Collect actuals": ["Collect actuals now"], "Reconcile": ["Reconcile with the mart"]},
   "Calendar source": {"Propose": ["Submit for approval", "Propose edition"], "Decide": ["Record decision"]},
-  "Cash handover": {"Count": ["Accept float"], "Issue or cancel float": ["Cancel float", "Issue float"], "Close shift": ["Close shift"], "Receive": ["Receive cash"], "Variance review if needed": ["Accept variance"]},
+  "Cash handover": {"Request opening cash": ["Request opening cash"], "Count": ["Accept float"], "Issue or cancel float": ["Cancel float", "Issue float"], "Close shift": ["Close shift"], "Receive": ["Receive cash"], "Variance review if needed": ["Accept variance"]},
   "Cleaning contract": {"Review": ["Record decision"], "Update status": ["Change"], "Draft": ["Draft engagement"]},
   "Cleaning follow-up": {"Complete": ["Mark done"], "Assign": ["Reassign"]},
   "Cleaning invoice": {"Record": ["Record invoice"], "Decision": ["Record decision"]},

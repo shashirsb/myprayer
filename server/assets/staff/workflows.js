@@ -36,7 +36,7 @@ export function registerWorkflows(path) {
   path('Assisted review', 'Compare the suggestion with the original record. Choose the outcome yourself.',
     ['Check case or duplicates','assist-triage assist-duplicates'], ['Review suggestion','assist-accept assist-override assist-dismiss']);
   path('Ticket sale', 'Check the slot and quantity. Confirm the payment result before printing. Never collect twice.',
-    ['Reserve','hold-create'], ['Payment','order-create simulate-captured simulate-failed'], ['Print paid tickets','ticket-print print-retry']);
+    ['Reserve','hold-create'], ['Payment','order-create simulate-captured simulate-failed upi-qr-start upi-check upi-simulate'], ['Print paid tickets','ticket-print print-retry']);
   path('Gate enrolment', 'Check the gate and device identity. Cancelling a code and revoking an enrolled device have different effects.',
     ['Unused code','gate-code-cancel'], ['Enrolled device','gate-device-revoke']);
   path('Device availability', 'Confirm the counter and affected printer before changing status.',
@@ -297,6 +297,7 @@ function assign(names, instruction) {
 }
 assign('Module activation|Module change|Registry change|Temple profile|New temple|Ticketing activation', 'Ask the Executive Officer for the request reference. The Ministry registry team can check pending changes and the independent decision.');
 assign('Workflow verification|Staff access|Access review|Organisation structure|Delegation|Worker induction|Officer succession|Staff departure|Temporary access|Workspace', 'Ask the access administrator to check the assignment, its effective dates and any pending approval.');
+assign('UPI payment set-up', 'Ask the Executive Officer to check the temple’s own Razorpay test account, its keys and webhook. A different authorised person approves the set-up.');
 assign('Department rules|Temple policy', 'Ask the policy reviewer to confirm which approved version and effective date apply.');
 assign('Offering|Offering revision|Offering settings|Statewide catalogue|Ticket slot', 'Ask the Executive Officer to check the approved offering, effective tariff and available slot times for the selected day.');
 assign('Counter setup|Device availability|Printer enrolment|Reprint', 'Ask device support to check the counter and printer assignment. The Ticketing Supervisor can check a pending reprint request.');

@@ -11,6 +11,7 @@ import { makeHospitalityAccounts } from './hospitality-accounts.ts';
 import type { AccountsDestination } from './hospitality-accounts.ts';
 import type { HospitalityOptions } from './hospitality-core.ts';
 import { makeHospitalityPayments } from './hospitality-payments.ts';
+import { makeRefundApprovals } from './refund-approvals.ts';
 import { makeHospitalitySlips } from './hospitality-slips.ts';
 import type { HospitalityStore } from './hospitality-store.ts';
 import { makeHousekeeping } from './housekeeping.ts';
@@ -150,6 +151,8 @@ export type HospitalityServicesOptions = HospitalityOptions & {
   tillPolicies?: TillOptions['policies']; ticketLedger?: TillOptions['ledger'];
   // Pre-GCP batch 6 (M03-01, M03-03, M03-04): the ticketing stores and services behind public booking, closures and waitlists.
   tickets?: TicketLink;
+  // UPI for online giving (src/upi-collect.ts): resolved at use, since the UPI layer is built after these services.
+  upiCollect?: () => import('./upi-collect.ts').UpiCollect | undefined;
   // M03-02: catalogue writes for approved offering revisions (the ticketing store's compare-and-set settings write).
   catalogueWrite?: CatalogueWrite;
   // Pre-GCP batch 9 (M13-01, M13-03): the public-address and agency referral adapters (development and tests: built-in simulators; none in production).
@@ -162,9 +165,10 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   if (options.workforce) store=routedStore(store,options.workforce);
   const online = !!(options.onlinePayments && options.paymentSecret && options.refunds);
   // M02-01/M02-03 (pre-GCP batch 7): module dependency and commitment checks inside every approving module decision.
-  const base: HospitalityServicesOptions = { ...options, onlinePayments: online, moduleGuard: makeModuleGuard(options) };
+  const refundApprovals = makeRefundApprovals(store, access, options);
+  const base: HospitalityServicesOptions = { ...options, onlinePayments: online, moduleGuard: makeModuleGuard(options), refundApprovals };
   const payments = options.paymentSecret && options.refunds
-    ? makeHospitalityPayments(store, access, { ...base, paymentSecret: options.paymentSecret, refunds: options.refunds, online, simulator: !!options.simulator && !options.production })
+    ? makeHospitalityPayments(store, access, { ...base, paymentSecret: options.paymentSecret, refunds: options.refunds, workforce: options.workforce, online, simulator: !!options.simulator && !options.production })
     : undefined;
   const guestIds = makeGuestIds(store, access, base);
   const accommodation = makeAccommodation(store, access, base, {
@@ -255,8 +259,8 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
   const queueTokens = makeQueueTokens(store, access, devoteeBase);
   const receiptTemplates = makeReceiptTemplates(store, access, devoteeBase);
   const donationPrints = makeDonationPrints(store, access, { ...devoteeBase, funds: options.heritageFunds, devices: options.devices, adapter: options.adapter, printVerification: options.printVerification, templates: receiptTemplates });
-  const onlineGiving = makeOnlineGiving(store, access, { ...devoteeBase, giving: options.giving, simulator: options.simulator });
-  const publicStays = makePublicStays(store, access, { ...devoteeBase, accommodation, prasada, notices: options.ritualDelivery ? notices : undefined,
+  const onlineGiving = makeOnlineGiving(store, access, { ...devoteeBase, giving: options.giving, simulator: options.simulator, upi: options.upiCollect });
+  const publicStays = makePublicStays(store, access, { ...devoteeBase, accommodation, prasada, notices: options.ritualDelivery ? notices : undefined, upi: options.tickets?.upi,
     simulate: payments && options.simulator && !options.production ? (orderId, outcome) => payments.simulateOrder(orderId, outcome) : undefined });
   const guestDocuments = makeGuestDocuments(store, access, { ...devoteeBase, guestIds, objects: options.guestDocs ?? options.images });
   const stayOperations = makeStayOperations(store, access, devoteeBase);
@@ -302,7 +306,7 @@ export function makeHospitalityServices(store: HospitalityStore, access: FundAcc
     // Module 17: Staff & Governance (cases, court orders, committees, resolutions, inspections, audit findings).
     governance, staffing,
     // Module 13: Festival Control.
-    festival, festivalOps, festivalReview, amenities, amenityOps, notices,
+    festival, festivalOps, festivalReview, amenities, amenityOps, notices, refundApprovals,
     // Pre-GCP batch 9: Festival Control extensions and their local simulators.
     festivalExtensions, festivalPlanning, festivalPaSim, festivalAgencySim,
     // M04-02: ticket-counter cash tills (float, close, handover, variance).

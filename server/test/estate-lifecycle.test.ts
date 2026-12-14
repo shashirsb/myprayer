@@ -8,6 +8,7 @@ import test from 'node:test';
 import { demoAssetCustodian, demoLogin, demoSanitationAccountant } from '../dev/demo.ts';
 import { estateDefaults, estateFamily, estateRuleIds } from '../src/estate-rules.ts';
 import { lifecycleWorld } from './estate-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 test('M09-01 auctions: reserve and increment, independent close, failed auctions, the lease goes to the winner at no less than the winning bid', async () => {
   const x = await lifecycleWorld();
@@ -150,7 +151,7 @@ test('M09-02 revisions, SAMPLE late fees and taxes, notices, encroachment and th
   assert.equal(rec.books.taxPayableMinor, 81000); assert.equal(rec.books.lateFeeIncomeMinor, 9000); assert.equal(rec.reconciled, true, JSON.stringify(rec.exceptions));
   await w.ok(x.post('/v1/estate/charges/pay', x.accountant, { charge: tax.id, amount: '500', mode: 'cash' }));
   assert.equal((await x.post('/v1/estate/charges/pay', x.accountant, { charge: tax.id, amount: '400', mode: 'cash' })).json().error, 'over_allocation');
-  const paid = (await w.ok(x.post('/v1/estate/charges/pay', x.accountant, { charge: tax.id, amount: '310', mode: 'upi', reference: 'SYN-UPI-TAX-1' }))).charge;
+  const paid = (await w.ok(x.post('/v1/estate/charges/pay', x.accountant, { charge: tax.id, amount: '310', mode: 'upi', reference: await upiPaid(x.h, x.accountant, '310') }))).charge;
   assert.equal(paid.status, 'paid');
   rec = await x.recon();
   assert.equal(rec.reconciled, true, JSON.stringify(rec.exceptions));

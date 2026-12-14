@@ -66,6 +66,7 @@ export const hospitalityRoutes: Record<string, Handler> = {
   // Pre-GCP batch 6: devotee services (src/devotee-http.ts).
   ...devoteeRoutes,
   // M04-02: ticket-counter cash tills (src/counter-tills.ts).
+  '/v1/ticketing/tills/request': async (h, s) => ok(200, { ...await h.tills.requestFloat(s), drawerUrl: '/temple/counter/work' }),
   '/v1/ticketing/tills/issue': async (h, s, b) => { const r = await h.tills.issue(s, b); return ok(r.replayed ? 200 : 201, { ...r, drawerUrl: tillsPageUrl }); },
   '/v1/ticketing/tills/accept': async (h, s, b) => ok(200, { ...await h.tills.accept(s, b), drawerUrl: tillsPageUrl }),
   '/v1/ticketing/tills/cancel': async (h, s, b) => ok(200, { ...await h.tills.cancel(s, b), drawerUrl: tillsPageUrl }),
@@ -103,6 +104,16 @@ export const hospitalityRoutes: Record<string, Handler> = {
     const order = typeof b.order === 'string' ? await h.payments.order(s, b.order) : null;
     return ok(result.status, { ...result.body, ...(order ? { drawerUrl: targetUrl(order.target, order.targetId) } : {}) });
   },
+  '/v1/hospitality/payments/refund-check': async (h, s, b) => {
+    if (!h.payments) throw new AccessError(404, 'not_found');
+    return ok(200, { order: await h.payments.checkRefund(s, b), drawerUrl: hospitalityAccountsUrl });
+  },
+  '/v1/hospitality/payments/refund-decide': async (h, s, b) => {
+    if (!h.payments) throw new AccessError(404, 'not_found');
+    return ok(200, { order: await h.payments.decideRefund(s, b), drawerUrl: hospitalityAccountsUrl });
+  },
+  '/v1/refund-approvals/check': async (h, s, b) => ok(200, { approval: await h.refundApprovals.check(s, b), drawerUrl: hospitalityAccountsUrl }),
+  '/v1/refund-approvals/decide': async (h, s, b) => ok(200, { approval: await h.refundApprovals.decide(s, b), drawerUrl: hospitalityAccountsUrl }),
   '/v1/hospitality/payments/refund-retry': async (h, s, b) => {
     if (!h.payments) throw new AccessError(404, 'not_found');
     return ok(200, { order: await h.payments.retryRefund(s, b), drawerUrl: hospitalityAccountsUrl });

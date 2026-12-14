@@ -1,5 +1,6 @@
 // Gate exceptions drawer (temple workspace, area "admission", view "exceptions"): supervised exceptions for tickets outside their booked
 // window (request at the gate, decide here), and quarantined batches of revoked gate devices (resolve with a reason; never admits).
+import { escalationNote } from './escalation.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { GateException } from './admission.ts';
 import type { Quarantine } from './gate-devices.ts';
@@ -17,7 +18,8 @@ export function exceptionsDrawer(q: { personId: string; canApprove: boolean; can
   const item = (e: typeof q.exceptions[number]) => {
     const own = e.requestedBy === q.personId;
     const actions = e.status !== 'pending' ? '' : e.workflowCheck?.state === 'waiting' ? '<p>Waiting for the Workflow Verifier. Do not admit yet.</p>' :
-      !q.canApprove ? '' : e.waitingFor && !own ? '<p>'+escapeHtml(e.waitingFor)+'</p>' : own ? '<p data-own-request>You requested this exception; a different authorized approver must decide it.</p>' :
+      !q.canApprove ? '' : e.waitingFor && !own ? '<p>'+escapeHtml(e.waitingFor)+'</p>' : own ? '<p data-own-request>'+(e.escalation ? 'You also approve gate exceptions, so the Executive Officer decides this one.' : 'You requested this exception; a different authorized approver must decide it.')+'</p>' :
+      (e.escalation ? '<p data-escalated>'+escapeHtml(escalationNote)+'</p>' : '') +
       form('/v1/admission/exceptions/decide', 'exception-approve', hidden('exception', e.id) + hidden('decision', 'approve') + '<label>Note (optional) <input type="text" name="note" maxlength="300"></label>', 'Approve and admit 1') +
       form('/v1/admission/exceptions/decide', 'exception-reject', hidden('exception', e.id) + hidden('decision', 'reject') + '<label>Reason for rejection <input type="text" name="note" minlength="5" maxlength="300" required></label>', 'Reject');
     return `<li data-exception="${escapeHtml(e.id)}" data-exception-status="${e.status}"><dl>` +

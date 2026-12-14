@@ -159,3 +159,42 @@ test('cashier guidance distinguishes assignment, availability, printer, permissi
   assert.match(resume,/holds\/my-sale.*Resume sale/);
   assert.doesNotMatch(resume,/holds\/(other|expired)/);
 });
+
+test('Open counter guides one action, names the approver and explains missing tickets', () => {
+  const base = { temple:'A', station:'syn-counter-03', cashier:'Arjun Rao', refunds:false, tills:false, closing:false,
+    support:'Support & Team', cash:{required:false,till:null} };
+  const board = { today:'2026-12-14', slots:[{slot:'1',name:'Special Darshan',kind:'darshan',date:'2026-12-14',
+    start:'06:00',end:'08:00',capacity:10,remaining:4,unitAmountMinor:5000}], holds:[], holdSeconds:300, printer:true };
+  const pending = cashierWork({...base,setup:true,setupState:'awaiting_approval',approver:'A & B'});
+  assert.match(pending,/Step 1 of 5.*Pending Ministry approval.*A &amp; B/);
+  assert.doesNotMatch(pending,/Sell tickets|Request opening cash/);
+  const offline = cashierWork({...base,board:{...board,printerState:'offline'}});
+  assert.match(offline,/Step 4 of 5.*Print agent has not checked in.*Support &amp; Team/);
+  assert.doesNotMatch(offline,/Ready to sell|Sell by UPI/);
+  const ready = cashierWork({...base,board:{...board,printerState:'online',missing:['Other <seva> — no approved price is in effect today.']}});
+  assert.match(ready,/Ready to sell.*Counter 3 — Special Darshan.*Sell tickets/);
+  assert.match(ready,/Why are some tickets missing.*Other &lt;seva&gt;.*approved price/);
+  assert.doesNotMatch(ready,/syn-counter|Step [1-5] of 5/);
+});
+
+test('a restricted counter reports a missing price even with an unrelated open slot', async () => {
+  const {h,offering,slot} = await world();
+  const first = await offering('a','Morning Archana','40');
+  const second = await offering('a','Other Darshan','50');
+  await slot('a',first,8);
+  await slot('a',second,8,'07:00');
+  const counter = await h.devices.counter('syn-temple-a','syn-counter-01');
+  assert.ok(counter);
+  counter.offeringIds = [first];
+  const prices = h.ticketingStore.revisions.bind(h.ticketingStore);
+  h.ticketingStore.revisions = async item => item.id === first ? [] : prices(item);
+  const cashier = await h.signIn(demoLogin,'cashier@temple-a');
+  const work = async () => (await h.request('/temple/counter/work',cashier)).text;
+  const blocked = await work();
+  assert.match(blocked,/Morning Archana — no approved price is in effect today/);
+  assert.doesNotMatch(blocked,/No tickets assigned|Other Darshan/);
+  counter.offeringIds = [first,second];
+  const partial = await work();
+  assert.match(partial,/Other Darshan/);
+  assert.match(partial,/Why are some tickets missing.*Morning Archana/);
+});

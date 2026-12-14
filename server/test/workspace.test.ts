@@ -37,7 +37,8 @@ test('Ministry service directory preserves the selected temple and never offers 
 test('task switch rechecks the source session, same temple and exact destination, then rotates the session', async () => {
   const { demoLogin } = await import('../dev/demo.ts');
   const h = await harness();
-  const cookie = await h.signIn(demoLogin, 'cashier@temple-a');
+  // From the gate seat: the cashier seat records donations itself now (roles-simplify RS-3), so it would need no switch.
+  const cookie = await h.signIn(demoLogin, 'gate-verifier@temple-a');
   const home = await h.request('/temple', cookie);
   const scope = home.text.match(/name="work-scope" content="([^"]+)"/)?.[1];
   assert.ok(scope);
@@ -46,9 +47,9 @@ test('task switch rechecks the source session, same temple and exact destination
   assert.equal(choices.status, 200);
   assert.doesNotMatch(choices.text, /permissions|@temple-b|@syn-state/);
   const { tasks } = choices.json();
-  assert.equal(tasks.length, 1);
-  const task = tasks[0];
-  assert.equal(task.assignment, 'donation-counter-worker@temple-a');
+  // The counter clerk (cashier) records donations; the demo still holds a grant of the retired donation counter role.
+  assert.deepEqual(tasks.map((t:{assignment:string}) => t.assignment).sort(), ['cashier@temple-a', 'donation-counter-worker@temple-a']);
+  const task = tasks.find((t:{assignment:string}) => t.assignment === 'cashier@temple-a');
   assert.equal(task.href, '/temple/donations');
   const path = '/v1/assignment-task';
   assert.equal((await h.once(path,cookie,task,{'x-work-scope':'old'})).status,409);

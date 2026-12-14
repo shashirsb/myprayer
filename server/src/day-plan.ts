@@ -49,7 +49,7 @@ const prompts: Record<string, [string, string]> = {
 // Rank reminders only. Live work and access always come from the assignment.
 const focus: Record<string, string[]> = {
   'executive-officer': ['staffing','rituals','sanitation','counter','eticketing','activation'],
-  cashier: ['counter'], 'ticketing-supervisor': ['counter','eticketing'], 'print-operator': ['counter'],
+  cashier: ['counter','funds'], 'ticketing-supervisor': ['counter','eticketing','devices'], 'print-operator': ['counter'],
   'gate-verifier': ['gate'], 'donation-counter-worker': ['funds'], 'hundi-counter': ['funds'],
   'accommodation-worker': ['accommodation'], 'accommodation-supervisor': ['accommodation','housekeeping'],
   housekeeper: ['housekeeping','accommodation'], 'meal-worker': ['prasada'], 'kitchen-lead': ['kitchen','prasada'],

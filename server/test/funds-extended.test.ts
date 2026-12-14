@@ -14,6 +14,7 @@ import { balanced, trialBalance } from '../src/fund-ledger.ts';
 import { defaultFundPolicy, financialYear, pendingConfirmation, pendingExternal } from '../src/fund-policy.ts';
 import { encodeJpeg } from '../src/receipt-image-process.ts';
 import { fundWorld } from './fund-world.ts';
+import { upiPaid } from './upi-helper.ts';
 
 const photo = readFileSync(new URL('./fixtures/receipt-photo-exif.jpg', import.meta.url));
 // A second, different synthetic photo (a gradient, encoded here; the progressive fixture is refused by design).
@@ -31,7 +32,7 @@ test('journal: every posting balances, duplicates post once, the policy codes ar
   assert.equal(financialYear('2027-04-01', 4), '2027-28');
   const w = await fundWorld();
   const cash = (await w.donate('a', { amount: '501' })).json().receipt;
-  const upi = (await w.donate('a', { amount: '1116', fund: 'annadana', mode: 'upi', reference: 'UPI-SYN-LEDGER-1' })).json().receipt;
+  const upi = (await w.donate('a', { amount: '1116', fund: 'annadana', mode: 'upi', reference: await upiPaid(w.h, w.counter.a, '1116') })).json().receipt;
   const entries = journal(w);
   assert.equal(entries.length, 2);
   assert.ok(entries.every(e => e.lines.reduce((s, l) => s + l.debitMinor - l.creditMinor, 0) === 0));
@@ -286,7 +287,8 @@ test('hundi acknowledgement: a stable number at finalization; print and download
 
 test('sample tax certificate: only for reconciled named receipts, issued by an independent approver, numbered per financial year, marked SAMPLE; revoking unblocks a correction', async () => {
   const w = await fundWorld();
-  const r = (await w.donate('a', { amount: '2500', mode: 'upi', reference: 'UPI-SYN-CERT-1', donor: { name: 'Certificate Donor Synthetic' } })).json().receipt;
+  const certRef = await upiPaid(w.h, w.counter.a, '2500');
+  const r = (await w.donate('a', { amount: '2500', mode: 'upi', reference: certRef, donor: { name: 'Certificate Donor Synthetic' } })).json().receipt;
   const ask = (receipt: string, who = w.accountant.a) => w.h.request('/v1/funds/certificates', who, { receipt });
   assert.equal((await ask(r.id)).json().error, 'receipt_not_reconciled');
   const anon = (await w.donate('a', { donorKind: 'anonymous', donor: undefined })).json().receipt;
@@ -316,7 +318,7 @@ test('sample tax certificate: only for reconciled named receipts, issued by an i
   assert.equal((await w.h.raw('/temple/donations/certificates/' + cert.id + '/print', w.accountant.b)).status, 403);
   assert.ok((await w.funds()).some(e => e.action === 'funds.donor.read' && e.detail?.purpose === 'statutory_certificate'));
   // A certified receipt cannot be corrected until the certificate is revoked.
-  assert.equal((await correction(w, w.accountant.a, { receipt: r.id, action: 'reissue', reason: 'Fix donor name spelling', fund: 'general', amount: '2500', mode: 'upi', reference: 'UPI-SYN-CERT-1', donorKind: 'named', donor: { name: 'Certificate Donor Corrected' } })).json().error, 'certificate_issued');
+  assert.equal((await correction(w, w.accountant.a, { receipt: r.id, action: 'reissue', reason: 'Fix donor name spelling', fund: 'general', amount: '2500', mode: 'upi', reference: certRef, donorKind: 'named', donor: { name: 'Certificate Donor Corrected' } })).json().error, 'certificate_issued');
   assert.equal((await w.h.request('/v1/funds/certificates/revoke', w.reviewer.a, { certificate: cert.id, reason: 'short' })).json().error, 'correction_reason_required');
   const revoked = await w.h.request('/v1/funds/certificates/revoke', w.reviewer.a, { certificate: cert.id, reason: 'Donor name to be corrected first' });
   assert.equal(revoked.json().certificate.status, 'revoked', revoked.text);
@@ -324,7 +326,7 @@ test('sample tax certificate: only for reconciled named receipts, issued by an i
   assert.equal(withdrawnPrint.status, 409);
   assert.match(withdrawnPrint.text, /Back to certificates/);
   assert.doesNotMatch(withdrawnPrint.text, /Certificate Donor Synthetic/);
-  const fix = await correction(w, w.accountant.a, { receipt: r.id, action: 'reissue', reason: 'Fix donor name spelling', fund: 'general', amount: '2500', mode: 'upi', reference: 'UPI-SYN-CERT-1', donorKind: 'named', donor: { name: 'Certificate Donor Corrected' } });
+  const fix = await correction(w, w.accountant.a, { receipt: r.id, action: 'reissue', reason: 'Fix donor name spelling', fund: 'general', amount: '2500', mode: 'upi', reference: certRef, donorKind: 'named', donor: { name: 'Certificate Donor Corrected' } });
   assert.equal(fix.status, 201, fix.text);
   const page = await w.h.request('/temple/donations/certificates', w.accountant.a);
   assert.match(page.text, /sample/i);

@@ -13,6 +13,7 @@ import { speciesLabels, sponsorModeLabels } from './institutional-policy.ts';
 import { P, addMonthsToDay, entry, fingerprint, intOf, phonePattern } from './institutional.ts';
 import type { Ctx } from './institutional.ts';
 import { istDay } from './settlement.ts';
+import { upiAmountCheck } from './upi-collect.ts';
 
 const tagPattern = /^[A-Z0-9][A-Z0-9-]{1,19}$/, shedPattern = /^[A-Z0-9][A-Z0-9-]{0,11}$/, vetPattern = /^[A-Za-z0-9][A-Za-z0-9/._-]{3,39}$/;
 export const sourceLabels: [string, string][] = [['born', 'Born in the goshala'], ['donated', 'Donated'], ['purchased', 'Purchased'], ['rescued', 'Rescued']];
@@ -184,7 +185,7 @@ export function makeGoshala(ctx: Ctx) {
       const animal = typeof body.animal === 'string' && body.animal !== '' ? (uuidPattern.test(body.animal) ? await store.get('instAnimals', body.animal) : false) : undefined;
       const invalid = !requestKey ? 'request_key_required' : !name ? 'sponsor_name_required' : !phone ? 'invalid_phone' : amount === null || amount < s.sponsorMinMinor || amount > 100_000_000 ? 'invalid_amount' : !mode ? 'payment_mode_required'
         : mode === 'cash' && reference ? 'reference_not_expected_for_cash' : mode !== 'cash' && !(reference && refPattern.test(reference)) ? 'payment_reference_required' : months === null || months < 1 || months > 36 ? 'invalid_period'
-        : animal === false || (animal && (animal.institution !== temple.id || animal.status !== 'active')) ? 'animal_not_found' : null;
+        : animal === false || (animal && (animal.institution !== temple.id || animal.status !== 'active')) ? 'animal_not_found' : upiAmountCheck(body, amount!);
       if (invalid) return refuse(op, invalid, invalid === 'animal_not_found' ? 404 : 400, place, undefined, { field: invalid });
       const print = fingerprint({ name, phone, amount, mode, reference: reference ?? null, months, animal: animal ? animal.id : null });
       return guarded(op, place, requestKey!, async tx => {
