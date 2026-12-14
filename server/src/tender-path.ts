@@ -101,9 +101,9 @@ export function tenderStops(d: TenderView, dir: Directory, now: Date): PathStop[
     { n: 1, key: 'prepare', title: 'Prepare the tender', who: officers, mine: d.can.draft || d.can.route, state: at('routed') ? 'done' : 'now',
       detail: 'Write what the work is, list the quantities with estimated rates, and set the closing date for bids. When it is ready, send it for sanction.',
       status: at('routed') ? 'Done by ' + nameOf(dir, t.draftedBy) : undefined, action: { label: 'Send for sanction', href: tenderDrawer(t.id, 'lifecycle') } },
-    { n: 2, key: 'sanction', title: 'Sanction the estimate', who: orRole(holders(dir, 'purchase.request.approve', [t.draftedBy, t.routedBy]), 'appointed-administrator'),
+    { n: 2, key: 'sanction', title: 'Sanction the estimate', who: orRole(holders(dir, 'purchase.request.approve', [t.draftedBy, t.routedBy]), 'executive-officer'),
       mine: d.can.sanction && !preparers.slice(0, 2).includes(me), state: at('sanctioned') ? 'done' : t.status === 'routed' ? (d.can.sanction && !preparers.slice(0, 2).includes(me) ? 'now' : 'waiting') : 'later',
-      detail: `Someone with sanction power, never the person who prepared it, checks the estimate of ${rupees(t.estimateMinor)} and sanctions it or sends it back to draft.`,
+      detail: `The Executive Officer, never the person who prepared it, checks the estimate of ${rupees(t.estimateMinor)} and sanctions it or sends it back to draft.`,
       status: t.sanction ? 'Sanctioned by ' + nameOf(dir, t.sanction.by) : undefined, action: { label: 'Sanction the estimate', href: tenderDrawer(t.id, 'lifecycle') },
       wait: t.status === 'routed' && !d.can.sanction ? 'Nothing to do until it is sanctioned. You will see it here the moment it is.' : undefined },
     { n: 3, key: 'publish', title: 'Publish the notice', who: routers, mine: d.can.route, state: at('published') ? 'done' : t.status === 'sanctioned' ? (d.can.route ? 'now' : 'waiting') : 'later',
@@ -124,13 +124,13 @@ export function tenderStops(d: TenderView, dir: Directory, now: Date): PathStop[
       action: { label: 'Check the bids', href: tenderDrawer(t.id, 'evaluation') } },
     { n: 7, key: 'award', title: 'Sign the award', who: orRole(signers, 'procurement-sanctioner'), mine: d.can.award && signers.some(s => s.personId === me),
       state: t.status === 'awarded' ? 'done' : t.status === 'evaluated' ? (d.can.award && signers.some(s => s.personId === me) ? 'now' : 'waiting') : 'later',
-      detail: t.report?.recommended ? `Recommended: ${t.report.recommended.vendorName} at ${rupees(t.report.recommended.totalMinor)}. An award signer for this tender, who did not prepare, sanction, open or check it, signs or rejects.`
-        : 'An award signer for this tender, who did not prepare, sanction, open or check it, signs the award or rejects it.',
+      detail: t.report?.recommended ? `Recommended: ${t.report.recommended.vendorName} at ${rupees(t.report.recommended.totalMinor)}. The procurement sanctioner for this tender, who did not prepare, sanction, open or check it, signs or rejects.`
+        : 'The procurement sanctioner for this tender, who did not prepare, sanction, open or check it, signs the award or rejects it.',
       status: t.award?.status === 'approved' ? `Awarded to ${t.award.vendorName}, ${rupees(t.award.valueMinor)}` : t.award ? `${t.award.signatures.length} of ${t.award.required} signatures` : undefined,
       action: { label: 'Sign the award', href: tenderDrawer(t.id, 'award') },
-      block: t.status === 'evaluated' && !signers.length ? `Nobody can sign: the award signers for tender ${e(t.code)} either prepared, sanctioned, opened or checked it, or none is bound to it. Ask ${e(accessName)} to add a procurement sanctioner for tender ${e(t.code)}.` : undefined },
+      block: t.status === 'evaluated' && !signers.length ? `Nobody can sign: the procurement sanctioners for tender ${e(t.code)} either prepared, sanctioned, opened or checked it, or none is bound to it. Ask ${e(accessName)} to add a procurement sanctioner for tender ${e(t.code)}.` : undefined },
     { n: 8, key: 'contract', title: 'Draft the works contract', who: officers, mine: d.can.draft, state: t.contractId ? 'done' : t.status === 'awarded' ? (d.can.draft ? 'now' : 'waiting') : 'later',
-      detail: 'Set the start and end dates, the performance security and the milestones. The contractor then accepts it and an award signer signs it.',
+      detail: 'Set the start and end dates, the performance security and the milestones. The contractor then accepts it and the procurement sanctioner signs it.',
       status: t.contractId ? 'Contract drafted' : undefined,
       action: t.contractId ? { label: 'Open the contract', href: '/temple/tenders/contracts/' + encodeURIComponent(t.contractId) } : { label: 'Draft the works contract', href: tenderDrawer(t.id, 'award') } },
   ];
@@ -165,7 +165,7 @@ export function contractRows(v: ContractView, dir: Directory): WaitRow[] {
   const officers = orRole(holders(dir, 'tender.draft'), 'procurement-officer');
   const item = (code: string) => c.items.find(i => i.code === code)?.description ?? code;
   if (c.status === 'draft' && !c.acceptance) rows.push({ key: 'accept', title: 'Contractor accepts the contract', detail: `${c.vendorName} signs the contract (simulated e-sign).`, who: [vendor], mine: !!v.can.contractor, href: contractDrawer(c.id, 'lifecycle'), action: 'Accept the contract' });
-  if (c.status === 'draft' && c.acceptance) rows.push({ key: 'execute', title: 'Sign the contract for the temple', detail: `Accepted by ${c.acceptance.signatory}. An award signer who did not draft it now signs it; work can start once it is signed.`, who: signers,
+  if (c.status === 'draft' && c.acceptance) rows.push({ key: 'execute', title: 'Sign the contract for the temple', detail: `Accepted by ${c.acceptance.signatory}. The procurement sanctioner, who did not draft it, now signs it; work can start once it is signed.`, who: signers,
     mine: !!v.can.award && c.draftedBy !== me, href: contractDrawer(c.id, 'lifecycle'), action: 'Sign the contract' });
   if (c.status === 'active') {
     for (const m of v.measurements) {
@@ -191,7 +191,7 @@ export function contractRows(v: ContractView, dir: Directory): WaitRow[] {
     if (b.status === 'approved' || b.status === 'payout_failed') rows.push({ key: 'release:' + b.number, title: `Bill ${b.number} approved: ${rupees(b.netMinor)}`, detail: b.status === 'payout_failed' ? 'The last payment attempt failed. The accountant tries again.' : 'The accountant releases the payment (simulated).',
       who: releasers, mine: !!v.can.billRelease, href: contractDrawer(c.id, 'bills'), action: b.status === 'payout_failed' ? 'Try the payment again' : 'Release the payment' });
   }
-  for (const a of v.amendments.filter(x => x.status === 'pending')) rows.push({ key: 'amend:' + a.number, title: `Change ${a.number} proposed`, detail: `“${a.reason}” Proposed by ${nameOf(dir, a.proposedBy)}. An award signer who did not propose it approves or rejects it.`,
+  for (const a of v.amendments.filter(x => x.status === 'pending')) rows.push({ key: 'amend:' + a.number, title: `Change ${a.number} proposed`, detail: `“${a.reason}” Proposed by ${nameOf(dir, a.proposedBy)}. The procurement sanctioner, if they did not propose it, approves or rejects it.`,
     who: orRole(holders(dir, 'tender.award', [a.proposedBy]), 'procurement-sanctioner'), mine: !!v.can.award && a.proposedBy !== me, href: contractDrawer(c.id, 'amendments'), action: 'Decide the change' });
   if (c.status === 'completed') rows.push({ key: 'close', title: 'Close the contract', detail: `After the defect liability period (until ${c.completion?.dlpUntil ?? ''}) a works certifier closes the contract and the final bill releases the retention.`,
     who: certifiers(), mine: !!v.can.certify && (c.completion?.dlpUntil ?? '9999') <= v.today, href: contractDrawer(c.id, 'lifecycle'), action: 'Close the contract' });
@@ -229,7 +229,7 @@ export function tenderLine(t: BoardTender, dir: Directory, now: Date, pendingSan
     sanctioned: ['Sanctioned, ready to publish', who('tender.route'), !!can.route],
     published: closed ? ['Bids closed, ready to open', who('tender.route'), !!can.route] : [`Open for bids until ${dayTime(t.bidDueAt)} · ${t.bids} so far`, who('tender.route'), false],
     opened: ['Panel is checking the bids', 'the evaluation panel', !!can.evaluate],
-    evaluated: ['Waiting for the award signature', 'the award signer', !!can.award],
+    evaluated: ['Waiting for the award signature', 'the procurement sanctioner', !!can.award],
     awarded: [t.contractId ? 'Awarded and contracted' : 'Awarded, contract to draft', t.contractId ? '' : who('tender.draft'), !t.contractId && !!can.draft],
     cancelled: ['Cancelled', '', false],
   };
