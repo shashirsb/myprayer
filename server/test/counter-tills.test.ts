@@ -257,3 +257,36 @@ test('the till picker offers eligible counter pairs only and removes occupied as
   assert.equal((await w.issue(w.sup.a, 'syn-counter-01', 'demo-operator', '100')).status, 201);
   assert.doesNotMatch(await page(w.sup.a), pair);
 });
+
+test('cashier work follows the live till, keeps blind counts private and separates other assignments', async () => {
+  const w = await tillWorld(Date.parse('2026-12-14T04:00:00+05:30'));
+  const work = (query = '') => w.h.request('/temple/counter/work'+query,w.cashier.a);
+  assert.equal((await w.h.request('/temple/counter/work',w.sup.a)).status,404);
+  assert.ok((await work()).text.includes('No slots open today'));
+  assert.equal((await w.h.request('/v1/ticketing/slots',w.officer.a,{
+    item:w.item.a,date:'2026-12-14',start:'06:00',end:'07:00',capacity:'30'
+  })).status,201);
+  const start = await work();
+  assert.equal(start.status,200);
+  assert.ok(start.text.includes('Request opening cash'),start.text.match(/cw-state.{0,330}/)?.[0] ?? start.text.slice(0,200));
+  assert.ok(start.text.includes('Sell by UPI or card'));
+  const issued = await w.issue(w.sup.a,'syn-counter-01','demo-operator','1976');
+  assert.equal(issued.status,201);
+  const count = await work();
+  assert.ok(count.text.includes('data-form="till-accept"'));
+  assert.ok(!count.text.includes('1,976') && !count.text.includes('197600'));
+  const till = issued.json().till.id;
+  assert.equal((await w.post('accept',w.cashier.a,{till,count:'1976'})).status,200);
+  const ready = await work();
+  assert.ok(ready.text.includes('Ready to sell') && ready.text.includes('Close counter'));
+  assert.ok((await work('?close=1')).text.includes('data-form="till-close"'));
+  assert.equal((await w.post('close',w.cashier.a,{till,denominations:{'1':1976}})).status,200);
+  assert.ok((await work()).text.includes('Handover pending'));
+  assert.equal((await w.post('receive',w.sup.a,{till,count:'1976'})).status,200);
+  assert.ok((await work()).text.includes('Your shift is closed'));
+  const again = await w.issue(w.sup.a,'syn-counter-01','demo-operator','1250');
+  assert.equal(again.status,201);
+  assert.ok((await work()).text.includes('Count your opening cash'));
+  await w.post('accept',w.cashier.a,{till:again.json().till.id,count:'1200'});
+  assert.ok((await work()).text.includes('Check the cash difference'));
+});

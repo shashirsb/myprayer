@@ -144,6 +144,9 @@ test('duplicate path: an approved reprint prints once on the counter printer aft
   const [t1] = w.tickets(receipt.id);
   const request = (await w.reprint('a', t1.id)).json().request;
   assert.equal((await w.printDuplicate(request.id)).json().error, 'reprint_not_approved');
+  const ownPage = await w.h.request('/temple/reprints',w.selfApprover);
+  assert.ok(ownPage.text.includes('data-own-request') && !ownPage.text.includes('data-form="reprint-approve"'));
+  assert.ok((await w.h.request('/temple/reprints',w.supervisor.a)).text.includes('data-form="reprint-approve"'));
   assert.deepEqual([(await w.decide(w.selfApprover, request.id)).json().error], ['self_approval_refused']);
   assert.equal((await w.decide(w.supervisor.a, request.id)).status, 200);
   assert.equal((await w.check(t1.qr, 'a')).reason, 'superseded', 'earlier QR void at approval');

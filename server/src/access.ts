@@ -501,13 +501,13 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const now = clock();
     if (!assignment || !store.staffAt || !roleDecision(assignment, 'staff.session.end',
       { institution: assignment.institution, jurisdiction: assignment.jurisdiction }, account.personId, now)) return null;
-    const pairs = new Map<string, { station: string; person: string }>();
+    const pairs = new Map<string, { station: string; person: string; name?: string }>();
     for (const a of await store.staffAt(assignment.institution)) {
       if (!a.enabled || a.personId === account.personId) continue;
       for (const x of openAssignments(a, now)) {
         if (x.institution !== assignment.institution || !x.station || !roleDecision(x, 'ticket.issue',
           { institution: x.institution, jurisdiction: assignment.jurisdiction, station: x.station }, a.personId, now)) continue;
-        pairs.set(JSON.stringify([x.station, a.personId]), { station: x.station, person: a.personId });
+        pairs.set(JSON.stringify([x.station, a.personId]), { station: x.station, person: a.personId, name: a.displayName || a.staffLogin });
       }
     }
     return [...pairs.values()].sort((a,b) => a.station.localeCompare(b.station) || a.person.localeCompare(b.person));
@@ -962,10 +962,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     },
     // A duty contact is not a reporting relationship. Return only the display name of
     // one unambiguous, current, local duty holder, never a directory or login details.
-    async workspaceIdentity(raw: string): Promise<{ name?: string; contracted?: boolean; contact?: string }> {
+    async workspaceIdentity(raw: string): Promise<{ name?: string; contracted?: boolean; contact?: string; needsPrintEnrollment?: boolean }> {
       const { account, assignment: a } = await context(raw);
       const name = account.displayName;
-      const info = { name, contracted: !!a?.contract };
+      const info = { name, contracted: !!a?.contract, needsPrintEnrollment: a?.role === 'cashier' && !account.enrollment };
       if (!a || !store.staffAt || assignmentWorkspace(a.role) !== 'temple') return info;
       const duty = a.role === 'cashier' ? ['ticketing-supervisor','staff.session.end'] :
         ['accommodation-worker','housekeeper'].includes(a.role) ? ['accommodation-supervisor','room.task.assign'] :

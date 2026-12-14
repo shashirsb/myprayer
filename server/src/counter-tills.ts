@@ -270,7 +270,11 @@ export function makeCounterTills(store: HospitalityStore, access: FundAccess, op
         const hideFloat = cashierOnly && t.status === 'issued' && t.policy.blindCount;
         const hideClose = !cashierOnly && t.status === 'closing' && t.policy.blindCount;
         const { close, ...rest } = t;
-        return { ...rest, floatMinor: hideFloat ? null : t.floatMinor, close: close && !hideClose ? close : close ? { at: close.at } : undefined, lateCashMinor,
+        const difference = Math.max(Math.abs(t.close?.varianceMinor ?? 0), Math.abs((t.receipt?.countedMinor ?? 0) - (t.close?.countedMinor ?? 0)));
+        const canReview = (t.status === 'variance_review' || t.status === 'handover_disputed') &&
+          t.receipt?.by !== op.actor.personId && t.cashier.personId !== op.actor.personId &&
+          !!core.decide(op, FIN, place, { initiatorPersonId:t.cashier.personId, amountMinor:difference });
+        return { ...rest, canReview, floatMinor: hideFloat ? null : t.floatMinor, close: close && !hideClose ? close : close ? { at: close.at } : undefined, lateCashMinor,
           stale: t.businessDay < day, canReceive: full && can(op, SUP, place) && t.status === 'closing' && t.cashier.personId !== op.actor.personId };
       }));
       const unattributedCash = full ? ledger.filter(e => e.kind === 'collection' && e.tender === 'cash' && !e.till).map(e => ({ orderId: e.orderId, amountMinor: e.amountMinor, counter: e.counter, cashier: e.cashier })) : [];

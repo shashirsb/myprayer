@@ -97,6 +97,26 @@ async function signIn(page, assignment, username = login) {
   await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.keyboard.press('Enter')]);
   assert.match(new URL(page.url()).pathname, /^\/(temple|ministry|audit)(\/|$)/, 'chosen assignment opened');
   await wait(500);
+  // Verify the new landing view, then exercise the existing sidebar and drawer journeys in Classic.
+  if (await page.$('.cashier-home')) {
+    assert.equal(new URL(page.url()).pathname, '/temple/counter/work');
+    await page.waitForSelector('.cw-desk h1', {visible:true});
+    return;
+  }
+  await page.waitForSelector('[data-task-layout][data-focused]', {visible:true});
+  assert.equal(await page.$('[data-view-toggle]'), null);
+  if (assignment === 'temple-executive' || assignment === 'ministry-district') {
+    await page.click('.assignment-trigger');
+    await page.waitForSelector('#assignment-card:popover-open [data-assignment-list] button', {visible:true});
+    await page.click('#assignment-card [aria-label="Close assignment"]');
+    await page.click('[data-task-menu]');
+    await page.waitForSelector('.task-destinations img', {visible:true});
+    await page.evaluate(() => Promise.all([...document.images].map(image => { image.loading = 'eager'; return image.decode(); })));
+    await page.click('[data-task-menu]');
+  }
+  if (assignment.startsWith('ticketing-supervisor@')) await page.waitForSelector('.role-desk h1',{visible:true});
+  await page.click('[data-toggle-task]');
+  await page.waitForSelector('[data-task-layout]:not([data-focused])', {visible:true});
 }
 // Amount, state and effective date must belong to the same rendered tariff card.
 async function expectRate(page, amount, status, date) {
@@ -242,9 +262,9 @@ await check('registry: operator onboards and proposes activation on the registry
     await signIn(operator, 'registry-operator@ka-state-demo', opLogin);
     await operator.goto(base + '/ministry', { waitUntil: 'load' });
     await go(operator, 'a.card[href="/ministry/registry"]');
-    await operator.waitForSelector(dialog + ' a[href="/ministry/registry/onboard"]');
+    await operator.waitForSelector(dialog + ' .page-actions a[href="/ministry/registry/onboard"]');
     // Onboarding: a taken identifier is refused by the server and explained in the form; a new one waits for approval.
-    await go(operator, dialog + ' a[href="/ministry/registry/onboard"]');
+    await go(operator, dialog + ' .page-actions a[href="/ministry/registry/onboard"]');
     await operator.waitForSelector(dialog + ' form[data-form="onboard"] [name=id]');
     await typeControl(operator, dialog + ' form[data-form="onboard"] [name=id]', 'kabbalamma-demo');
     await typeControl(operator, dialog + ' form[data-form="onboard"] [name=name]', 'Duplicate probe');

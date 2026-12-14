@@ -1,6 +1,6 @@
 import './step-up.js';
 import './receipt-image.js';
-import { syncCash } from './journeys.js';
+import { syncCash, workLayout } from './journeys.js';
 
 function art(i){
 const [bg,ink] = [['#f7ead6','#9c5c25'],['#e2efeb','#23655e'],['#f9e5df','#ab4d38'],
@@ -30,6 +30,11 @@ function button(label, action, selected) {
   if (selected !== undefined) b.setAttribute('aria-pressed', String(selected));
   b.onclick = action;
   return b;
+}
+
+export function salesLayout(desk, scope, storage) {
+  const bar = desk.querySelector('[data-sale-layout]');
+  if (bar) workLayout(desk, bar, bar.querySelector('[data-toggle-sales]'), scope, storage);
 }
 
 export function mountSales(desk) {
@@ -121,6 +126,7 @@ export function mountSales(desk) {
     if (!launch) throw Error();
     const { place, printer, cash } = launch.dataset;
     workspace.querySelector('small').textContent = place + ' · ' + doc.querySelector('[data-counter-day]').dataset.counterDay + ' IST';
+    workspace.querySelector('.qp-header span').toggleAttribute('data-attention',printer !== 'true' || ['Cash paused','Check till'].includes(cash));
     workspace.querySelector('.qp-header span').textContent = cash + ' · ' + (printer === 'true' ? 'Printer assigned' : 'Printer needed');
     const forms = [...doc.querySelectorAll('[data-sale-fallback] form[data-form=hold-create]')];
     const open = f => Date.parse(f.dataset.saleEnd) > Date.now();
@@ -209,7 +215,10 @@ export function mountSales(desk) {
         right.append(amount,retry);
         return;
       }
-      right.append(amount,make('small','Print follows confirmed payment and any required verification.'),form);
+      const needsPhoto = desk.hasAttribute('data-needs-print-enrollment');
+      right.append(amount,make('small', needsPhoto
+        ? 'You cannot print yet. Before taking payment, arrange a Print Operator or ask the Photo Enrollment Operator to register your staff photo.'
+        : 'Print follows confirmed payment and any required verification.', needsPhoto ? 'qp-attention' : ''),form);
 
     }
     search.oninput = () => { selected=null; renderGrid(); summary(); };
@@ -355,6 +364,7 @@ export function mountSales(desk) {
     if (sale) load(sale);
   });
   board(document);
+  salesLayout(desk, document.querySelector('meta[name="work-scope"]')?.content, () => sessionStorage);
   desk.querySelector('[data-sale-fallback]').hidden = true;
   if (location.hash==='#active-holds') desk.querySelector('[data-pending-sales]').open=true;
   const previous=new URL(location.href).searchParams.get('sale');

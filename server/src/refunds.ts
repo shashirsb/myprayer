@@ -1,4 +1,4 @@
-import { counterReview, type Stamp, type ReviewStore } from './workflow-verification.ts';
+import { counterWait, counterReview, type Stamp, type ReviewStore } from './workflow-verification.ts';
 // Refunds and settlement reconciliation (docs/modules/refunds.md). Synthetic payments only. Authority rules are illustrative.
 //
 // A refund is requested with a reason for a whole paid order (a booking) or a captured-but-unfulfilled payment, and decided by an
@@ -319,7 +319,9 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
       const permissions = assignment ? grantedPermissions(assignment) : [];
       if (!assignment || !permissions.some(p => p === 'refund.approve' || p === 'refund.request')) return refuse(op, 'permission_denied', 403);
       const list = await store.refunds({ institution: assignment.institution });
-      return { refunds: list, canApprove: permissions.includes('refund.approve'), personId: op.actor.personId };
+      const refunds = list.map(r => ({ ...r, waitingFor:counterWait(r,op.actor.personId,
+        !!scope(op,'refund.approve',r,{initiatorPersonId:r.requestedBy,amountMinor:r.amountMinor})) }));
+      return { refunds, canApprove: permissions.includes('refund.approve'), personId: op.actor.personId };
     },
 
     // ---- Settlement reconciliation for the own temple: gross collections, refunds and net by IST day, counter, shift, cashier and service,
@@ -350,7 +352,7 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
         byDayCounterShift: group(e => `${e.businessDay}|${e.counter}|${e.shift}`), byCashier: group(e => e.cashier), byService: group(e => e.service),
         checks: { collectionsMatchPayments: capturedTotal === totals.gross, capturedTotal, refundsMatchPayouts: refundedTotal === totals.refunds, refundedTotal },
         exceptions: {
-          unfulfilledNotRefunded: unfulfilled.filter(o => o.status === 'captured_unfulfilled' || o.status === 'refunding').map(o => ({ orderId: o.id, amountMinor: o.amountMinor, reason: o.reason, status: o.status })),
+          unfulfilledNotRefunded: unfulfilled.filter(o => o.status === 'captured_unfulfilled' || o.status === 'refunding').map(o => ({ hasRequest: refunds.some(r => r.orderId === o.id && r.open), orderId: o.id, amountMinor: o.amountMinor, reason: o.reason, status: o.status })),
           refundsOpen: refunds.filter(r => r.status === 'pending' || r.status === 'processing' || r.status === 'failed').map(r => ({ id: r.id, status: r.status, amountMinor: r.amountMinor, kind: r.kind })),
           refundsCompleted: refunds.filter(r => r.status === 'refunded' && inRange(r.refundedAt)).map(r => ({ id: r.id, amountMinor: r.amountMinor, kind: r.kind, receiptNumber: r.receiptNumber, reason: r.reason })),
           refundsRejected: refunds.filter(r => r.status === 'rejected' && inRange(r.decidedAt)).map(r => ({ id: r.id, amountMinor: r.amountMinor, reason: r.reason, note: r.note })),

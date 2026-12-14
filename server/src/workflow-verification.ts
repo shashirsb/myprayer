@@ -197,6 +197,15 @@ export interface ReviewStore {
   pendingChecks?(institution:string,status:string):Promise<Proposal[]>;
   markChecked?(r:Proposal,check:Stamp,event:EvidenceInput):Promise<boolean>;
 }
+// The same handoff is displayed on a work card, a queue and an individual decision.
+export function counterWait(r: {requestedBy:string;workflowCheck?:Stamp}, person:string, authorized=true) {
+  if (r.workflowCheck?.state === 'waiting') return 'Waiting for the Workflow Verifier. The Executive Officer decides next.';
+  if (r.requestedBy === person) return 'You requested this. Another authorized person must decide.';
+  if (r.workflowCheck?.by === person || r.workflowCheck?.maker === person) return 'An independent approver must decide after verification.';
+  if (!authorized) return 'Waiting for an approver with authority for this request.';
+  return '';
+}
+
 export function counterReview(kind:string,store:ReviewStore,access:FundAccess & {verificationStaff?:Workforce},clock:()=>Date) {
   const rule=counterChecks.find(x=>x.kind===kind)!;
   return {

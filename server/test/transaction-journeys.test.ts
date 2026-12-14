@@ -130,3 +130,10 @@ test('all workflows expose available steps without assuming the earlier steps ha
     assert.equal(plan.find((s:{next:boolean})=>s.next)?.label,next,String(name));
   }
 });
+
+test('price confirmation follows the nested tariff response and any verification step', () => {
+  const saved = (tariff: object) => outcome('tariffs','/v1/ticketing/tariffs',{tariff});
+  assert.match(saved({id:'test'}),/Appointed Administrator/);
+  assert.match(saved({approverRole:'executive-officer'}),/Executive Officer/);
+  assert.match(saved({approverRole:'executive-officer',awaitingVerification:true}),/Workflow Verifier.*Executive Officer/);
+});

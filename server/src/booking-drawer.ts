@@ -28,7 +28,7 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
   const facts = `<dl><dt>Offering</dt><dd>${escapeHtml(hold.offering.name)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(hold.slot.date)} ${escapeHtml(hold.slot.start)}–${escapeHtml(hold.slot.end)}</dd>` +
     (hold.offering.imageRequired ? `<dt>Receipt photo</dt><dd data-photo-required-hold>Required: attach one photo after payment, before tickets are printed</dd>` : '') +
     `<dt>Quantity</dt><dd>${hold.quantity}</dd><dt>Price</dt><dd>${hold.quantity} × ${money(hold.unit.amountMinor)} = ${money(hold.totalMinor)} (tariff from ${escapeHtml(hold.unit.effectiveOn)})</dd>` +
-    `<dt>Reservation</dt><dd data-hold-status="${hold.status}">${hold.status} · expires ${escapeHtml(hold.expiresAt)}</dd>` +
+    `<dt>Reservation</dt><dd data-hold-status="${hold.status}">${hold.status === 'active' && expired ? 'Expired' : hold.status}${hold.status === 'active' && !expired ? ' · expires '+escapeHtml(new Date(hold.expiresAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}))+' IST' : ''}</dd>` +
     (order ? `<dt>Payment status</dt><dd data-order-status="${order.status}">${order.status}${order.reason ? ' · ' + escapeHtml(order.reason) : ''}</dd>` : '') +
     (order?.tender ? `<dt>Payment</dt><dd data-order-tender="${order.tender}">${order.tender === 'cash' ? 'Cash' : order.tender.toUpperCase()}${order.till ? ' · till ' + escapeHtml(order.till.slice(0, 8)) : ''}</dd>` : '') + '</dl>';
   const active = hold.status === 'active' && !expired;
@@ -54,8 +54,8 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
     ? '<h3>Local payment simulator (synthetic, development only)</h3>' +
       form('/v1/dev/payment-simulator', 'simulate-captured', hidden('order', order.id) + hidden('outcome', 'captured'), 'Simulate successful payment') +
       form('/v1/dev/payment-simulator', 'simulate-failed', hidden('order', order.id) + hidden('outcome', 'failed'), 'Simulate failed payment') : '';
-  const log = events.length ? '<h3>Payment callbacks</h3><ul class="payment-events">' +
-    events.map(e => `<li data-callback-outcome="${e.outcome}">${escapeHtml(e.receivedAt)} · ${escapeHtml(e.status ?? '')} · ${e.outcome}${e.reason ? ' · ' + escapeHtml(e.reason) : ''}</li>`).join('') + '</ul>' : '';
+  const log = events.length ? '<details><summary>Payment history</summary><ul class="payment-events">' +
+    events.map(e => `<li data-callback-outcome="${e.outcome}">${escapeHtml(e.receivedAt)} · ${escapeHtml(e.status ?? '')} · ${e.outcome}${e.reason ? ' · ' + escapeHtml(e.reason) : ''}</li>`).join('') + '</ul></details>' : '';
   return drawer({ id: 'booking-title', title: 'Sale · ' + hold.offering.name, subtitle: hold.slot.date + ' · ' + hold.slot.start + '–' + hold.slot.end + ' IST', close: '/temple/counter', back: '/temple/counter', backLabel: 'Counter',
     // Two columns on a wide page: the order and its payment on the left, the receipt and printing on the right.
     body: guidance + `<div class="split" data-sale-name="${escapeHtml(hold.offering.name)}" data-sale-time="${hold.slot.date} · ${hold.slot.start}–${hold.slot.end}" data-quantity="${hold.quantity}" data-unit="${hold.unit.amountMinor}" data-total="${hold.totalMinor}"><div>${facts + create + pay + refund}<details class="sale-reference"><summary>Sale reference and payment history</summary><p><code>${escapeHtml(hold.id)}</code></p>${log}</details></div>${receipt ? `<div id="ticket-output">${receiptSection(receipt) + printing}</div>` : ''}</div>` });

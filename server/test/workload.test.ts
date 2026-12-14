@@ -132,9 +132,8 @@ test('cashier sees unexpired holds at their own counter and gets the same queue 
   assert.equal(rows[0]?.count, 1);
   assert.equal(rows[0].priority, 'urgent');
   assert.deepEqual(await read(w.cashier.b), []);
-  const { viewCookieHeader } = await import('../src/role-view.ts');
-  const role = w.cashier.a + '; ' + viewCookieHeader(new Set(['cashier'])).split(';')[0];
-  assert.match((await w.h.request('/temple', role)).text, /data-role-home/);
+  const role = w.cashier.a + '; __Host-myp_view=cashier';
+  assert.match((await w.h.request('/temple?desk=tasks', role)).text, /data-role-home/);
   assert.deepEqual(await read(role), rows);
   w.h.advance(Date.parse(hold.expiresAt) - w.h.clock().getTime() + 1);
   assert.deepEqual(await read(w.cashier.a), []);

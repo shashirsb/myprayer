@@ -1,4 +1,4 @@
-import { counterReview, type Stamp, type ReviewStore } from './workflow-verification.ts';
+import { counterWait, counterReview, type Stamp, type ReviewStore } from './workflow-verification.ts';
 // Ticket printing: original prints capped at the paid quantity, one ticket number and QR per printed ticket, and an approved reprint
 // workflow (docs/modules/printing.md). Authority rules are illustrative.
 //
@@ -563,7 +563,7 @@ export function makePrinting(store: PrintStore, registry: Pick<RegistryStore, 'b
       const inScope = (r: ReprintRequest) => !!roleDecision(assignment, 'ticket.reprint.approve', { institution: r.institution, jurisdiction: r.jurisdiction,
         initiatorPersonId: r.requestedBy + ':queue', amountMinor: r.amountMinor, ...(assignment.station ? { station: assignment.station } : {}) }, op.actor.personId, op.at);
       const list = (await store.reprints({ institution: assignment.institution })).filter(inScope);
-      return { pending: list.filter(r => r.status === 'pending'), decided: list.filter(r => r.status !== 'pending').slice(-20), personId: op.actor.personId };
+      return { pending: list.filter(r => r.status === 'pending').map(r => ({...r, waitingFor:counterWait(r,op.actor.personId)})), decided: list.filter(r => r.status !== 'pending').slice(-20), personId: op.actor.personId };
     },
 
     // ---- Public verification of a ticket QR: valid only for the ticket's current copy; safe fields only. ----

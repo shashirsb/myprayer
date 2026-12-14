@@ -29,7 +29,12 @@ export function slotsDrawer(item: CatalogueItem, slots: Slot[], permissions: str
     '<label>Date <input name="date" type="date" required></label><label>Start <input name="start" type="time" required></label>' +
     '<label>End <input name="end" type="time" required></label><label>Capacity <input name="capacity" inputmode="numeric" pattern="[0-9]{1,5}" required></label>', 'Add slot') : '';
   return drawer({ id: 'slots-title', title: 'Slots: ' + item.name, subtitle: item.kind + ' · times in IST', close: '/temple', back: itemUrl(item.id), backLabel: item.name,
-    body: table({ caption: 'Slots', head: ['Date and time (IST)', 'Capacity', 'Reserved', 'Booked', 'Remaining', 'Status'], rows, numeric: [1, 2, 3, 4], empty: 'No slots yet.', attrs: 'data-slots' }) + create });
+    body: (!writable ? '<p>Slot changes are paused. Check the offering and ticketing status.</p>' :
+      !create ? '<p>Ask the person responsible for scheduling to open or change a slot for this offering.</p>' :
+      !slots.length ? '<p>Enter the first date, time and capacity below. Times use IST.</p>' :
+      permissions.includes('device.manage') ? '<p>After opening a slot, <a href="/temple/counter/tickets">check counter assignments</a>.</p>' :
+      '<p>After opening a slot, ask the Ticketing Supervisor to check counter assignments.</p>') +
+      table({ caption: 'Slots', head: ['Date and time (IST)', 'Capacity', 'Reserved', 'Booked', 'Remaining', 'Status'], rows, numeric: [1, 2, 3, 4], empty: 'No slots yet.', attrs: 'data-slots' }) + create });
 }
 
 export function slotDrawer(slot: Slot, holds: Hold[], permissions: string[], writable: boolean, now: string, through: string) {

@@ -1,5 +1,5 @@
 import { approvalControl } from './section-tabs.js';
-import { reviewDirectory, reviewOptions, reviewPeople } from './journeys.js';
+import { supervisorPlan, suggestedWork, reviewDirectory, reviewOptions, reviewPeople } from './journeys.js';
 
 // Load after the home page so a slow reporting service cannot hold up navigation.
 let current;
@@ -52,7 +52,46 @@ function queueReview(link, row) {
   });
 }
 
+function renderDesk(hero, data) {
+  const routes = [...document.querySelectorAll('#sidebar [data-nav-group] a[href^="/temple/"]')].map(a=>a.pathname);
+  const plan = supervisorPlan(data,routes);
+  if (!plan) return;
+  const {step, shortcuts} = plan;
+  const root = hero.parentElement;
+  const desk = element('section','','cw-desk role-desk');
+  const image = document.querySelector('#assignment-card img')?.cloneNode();
+  if (image) desk.append(image);
+  const greeting = root.querySelector('.desk-intro strong')?.textContent;
+  desk.append(element('div',greeting?.startsWith('Welcome') ? greeting : 'Ticketing supervisor','cw-state'),
+    element('h1',step.title),element('p',step.detail));
+  if (step.owner && step.owner !== data.role) desk.append(duty(data,step.owner));
+  function link(text,href,cls) {
+    const a = element('a',text,cls);
+    a.href = href;
+    return a;
+  }
+  desk.append(link(step.action+' →',step.href,'cw-action'));
+  if (data.incomplete || data.unavailable?.length) desk.append(element('p','Some queues are unavailable. Refresh to check again.'));
+  const nav = element('nav');
+  nav.setAttribute('aria-label','Ticketing supervisor tasks');
+  for (const item of shortcuts.slice(0,3)) nav.append(link(item.label,item.href));
+  if (shortcuts.length>3) {
+    const more = element('details');
+    more.append(element('summary','More tasks ▾'));
+    const list = element('ul');
+    for (const item of shortcuts.slice(3)) {
+      const li = element('li');
+      li.append(link(item.label,item.href),element('p',item.detail));
+      list.append(li);
+    }
+    more.append(list);
+    nav.append(more);
+  }
+  desk.append(nav);
+  root.before(desk);
+}
 function mount() {
+  document.querySelector("main#main > .role-desk")?.remove();
   current?.abort();
   overviewRequest = null;
   const hero = document.querySelector('main#main :is(.temple-overview,.ministry-overview) > .hero, main#main .role-home > .role-hero');
@@ -88,9 +127,17 @@ function mount() {
     const link = element('a', row.action === 'View' ? 'Open ' + row.module : row.action, 'button');
     link.href = row.href;
     syncGuide(row.href);
-    fallback.replaceChildren(element('strong', row.module), element('p', row.label + ' · ' + row.count.toLocaleString('en-IN')), link);
+    fallback.replaceChildren(element('strong', row.module), element('p', row.detail ?? (row.label + ' · ' + row.count.toLocaleString('en-IN'))), link);
   }
   const ending = new URLSearchParams(location.search).get('plan') === 'end';
+  const focusedHome = !ending && !location.hash && !new URLSearchParams(location.search).has('desk') &&
+    document.querySelector('main#main [data-ticket-supervisor]');
+  if (focusedHome) {
+    const loading = element('section','','cw-desk role-desk');
+    loading.append(element('p','Checking your counters and approvals…'));
+    loading.setAttribute('role','status');
+    hero.parentElement.before(loading);
+  }
   const panel = element('section', '', 'workload');
   panel.dataset.plan = ending ? 'end' : 'start';
   const modes = element('nav', '', 'day-modes');
@@ -120,7 +167,8 @@ function mount() {
   hero.after(panel);
 
   function show(data) {
-    if (!ending) suggest(data.rows[0]);
+    if (!ending) suggest(suggestedWork(data));
+    if (focusedHome && data.role === 'ticketing-supervisor') renderDesk(hero,data);
     const reviews = data.reviews ?? [];
     const work = ending ? [...data.rows.filter(r => r.priority !== 'info'), ...(data.closing ?? [])] : data.rows;
     const selected = filter.value;
@@ -263,11 +311,13 @@ function mount() {
         .then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); });
       const data = await job;
       if (!panel.isConnected || controller.signal.aborted) return;
+      document.querySelector('main#main > .role-desk')?.remove();
       show(data);
       status.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     } catch (err) {
       if (controller.signal.aborted) return;
       body.replaceChildren();
+      document.querySelector('main#main > .role-desk')?.remove();
       if (!ending) suggest();
       filter.hidden = true;
       status.textContent = err.message === '409' ? 'Assignment changed. Reload this page.' : 'Counts unavailable. Try Refresh.';
@@ -374,3 +424,112 @@ window.addEventListener('hashchange', () => requestAnimationFrame(focusApproval)
 document.addEventListener('myp:record-open', () => requestAnimationFrame(focusApproval));
 window.addEventListener('load', () => requestAnimationFrame(focusApproval));
 approvalCenter();
+
+// Re-read the active seats on every open. A successful switch rotates the
+// session, so all page controls and approval counts must be rendered again.
+function assignmentPicker(card) {
+  const scope = document.querySelector('meta[name=work-scope]')?.content;
+  if (!card || !scope) return;
+  document.addEventListener('click',event=>{
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+        !event.target.closest('a[href="/staff/sign-in?manage"]') || document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    card.showPopover();
+    card.querySelector('button')?.focus();
+  });
+  const list = card.querySelector('[data-assignment-list]');
+  const status = card.querySelector('[role=status]');
+  const search = card.querySelector('input[type=search]');
+  const headers = {'X-Work-Scope':scope};
+  let reading, switching = false;
+  const label = role => role.replace(/[._-]/g,' ').replace(/^./,c=>c.toUpperCase());
+  const refresh = message => {
+    status.textContent = message;
+    search.hidden = true;
+    const retry = element('button','Reload workspace');
+    retry.type = 'button';
+    retry.onclick = () => location.reload();
+    list.replaceChildren(retry);
+  };
+  async function switchTo(previous, seat) {
+    if (switching) return;
+    if (document.querySelector('form[data-edited],form [aria-busy=true]')) {
+      status.textContent = 'Save or discard your changes before switching assignments.';
+      return;
+    }
+    switching = true;
+    search.hidden = true;
+    list.replaceChildren();
+    status.textContent = 'Switching to '+label(seat.role)+'…';
+    try {
+      const res = await fetch('/v1/assignment',{method:'POST',headers:{...headers,'Content-Type':'application/json'},
+        body:JSON.stringify({assignment:seat.id})});
+      if (!res.ok) throw new Error();
+      const {active} = await res.json();
+      if (active?.id !== seat.id) throw new Error();
+      const home = active.workspace === 'ministry' ? '/ministry' :
+        active.role === 'cashier' && active.permissions.includes('ticket.issue') ? '/temple/counter/work' :
+        active.role === 'gate-verifier' && active.permissions.includes('admission.redeem') ? '/temple/gate' :
+        active.role === 'device-support' && active.permissions.includes('device.register') ? '/temple/devices' :
+        active.role === 'print-operator' && active.permissions.includes('ticket.lookup') ? '/temple/counter' : '/temple';
+      let destination = home;
+      if (previous.workspace === active.workspace && previous.institution === active.institution &&
+          /^\/(temple|ministry|audit)(\/|$)/.test(location.pathname)) {
+        // Check access as the newly selected role before retaining a record or filter.
+        const page = await fetch(location.href,{cache:'no-store',redirect:'manual'});
+        if (page.ok && page.headers.get('content-type')?.includes('text/html')) destination = location.href;
+        await page.body?.cancel();
+      }
+      location.replace(destination);
+    } catch {
+      refresh('Could not confirm the switch. Reload to check your active assignment.');
+    }
+  }
+  card.addEventListener('toggle', async event => {
+    reading?.abort();
+    if (event.newState !== 'open' || switching) return;
+    const request = reading = new AbortController();
+    card.scrollTop = 0;
+    list.replaceChildren();
+    search.hidden = true;
+    search.value = '';
+    status.textContent = 'Loading assignments…';
+    try {
+      const res = await fetch('/v1/session',{headers,cache:'no-store',signal:request.signal});
+      if (!res.ok) throw new Error();
+      const {active,assignments} = await res.json();
+      if (request.signal.aborted) return;
+      const others = assignments.filter(a=>a.id!==active.id);
+      if (!others.length) {
+        status.textContent = 'This is your only active assignment.';
+        return;
+      }
+      const buttons = others.map(seat=>{
+        const button = element('button','','assignment-option');
+        button.type = 'button';
+        const title = element('b',label(seat.role));
+        const place = seat.displayName || seat.institution;
+        const detail = [seat.workspace === 'ministry' ? 'Ministry' : 'Temple',place,seat.jurisdiction,
+          seat.station?.replace(/^syn-counter-0*(\d+)$/i,'Counter $1'),seat.shift,seat.caseId,seat.workOrderId].filter(Boolean).join(' · ');
+        button.append(title,element('small',detail));
+        button.onclick = () => switchTo(active,seat);
+        return button;
+      });
+      list.append(...buttons);
+      search.hidden = buttons.length < 6;
+      search.oninput = () => {
+        const query = search.value.trim().toLowerCase();
+        let count = 0;
+        for (const button of buttons) {
+          button.hidden = !button.textContent.toLowerCase().includes(query);
+          if (!button.hidden) count++;
+        }
+        status.textContent = count ? 'Switch assignment ('+count+')' : 'No matching assignments.';
+      };
+      search.oninput();
+    } catch {
+      if (!request.signal.aborted) refresh('Assignments could not be loaded. Check your session.');
+    }
+  });
+}
+assignmentPicker(document.getElementById('assignment-card'));

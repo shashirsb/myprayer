@@ -5,33 +5,28 @@ import test from 'node:test';
 import { demoApprover, demoCatalogueReviewer, demoLogin } from '../dev/demo.ts';
 import type { EvidenceEvent } from '../src/evidence.ts';
 import { currentSubmission } from '../src/offerings.ts';
-import { activityByModule, moduleOf, viewCookieHeader, viewRoles } from '../src/role-view.ts';
+import { activityByModule, moduleOf } from '../src/role-view.ts';
 import { localDay } from '../src/ticketing.ts';
 import { harness } from './demo-harness.ts';
 
 const withView = (cookie: string, roles: string) => `${cookie}; __Host-myp_view=${roles}`;
 
-test('role view: classic is the default; the toggle switches it on per role, and the home lists one thread per reachable module', async () => {
+test('My tasks keeps one thread per module without a role toggle', async () => {
   const h = await harness();
   const officer = await h.signIn(demoLogin, 'executive-officer@temple-a');
   const classic = await h.request('/temple', officer);
   assert.equal(classic.status, 200);
-  assert.match(classic.text, /data-view-toggle="classic"/);
+  assert.doesNotMatch(classic.text, /data-view-toggle|Role view/);
   assert.match(classic.text, /<h1 id="page-title" tabindex="-1">Temple workspace<\/h1>/, 'the classic overview is unchanged');
   assert.doesNotMatch(classic.text, /data-role-home/);
 
-  const on = await h.request('/v1/role-view', officer, { view: 'role' });
-  assert.equal(on.status, 200, on.text);
-  assert.deepEqual(on.json(), { view: 'role', drawerUrl: '/temple?view=role' });
-  assert.equal((await h.request('/v1/role-view', officer, { view: 'other' })).status, 400);
-  assert.equal((await h.request('/v1/role-view', '', { view: 'role' })).status, 401);
-
-  const home = await h.request('/temple?view=role', withView(officer, 'executive-officer'));
+  const saved = await h.request('/temple?view=role', withView(officer,'executive-officer'));
+  assert.doesNotMatch(saved.text,/data-view-toggle|data-role-home/);
+  const home = await h.request('/temple?desk=tasks',officer);
   assert.equal(home.status, 200);
   assert.match(home.text, /data-role-home/);
   assert.match(home.text, /My temple today/);
-  assert.match(home.text, /<body class="app" data-workspace="temple" data-view="role"/);
-  assert.match(home.text, /data-view-toggle="role"/);
+  assert.doesNotMatch(home.text,/data-view-toggle/);
   // Every module of the sidebar is a thread, and no picture repeats on the page.
   const sidebar = classic.text.split('<ul class="nav-list">')[1].split('nav-footer')[0];
   // Today and the other workspace shortcuts now sit outside the module list.
@@ -50,7 +45,7 @@ test('role view: classic is the default; the toggle switches it on per role, and
   assert.doesNotMatch(access.text, /data-role-home|data-view-toggle|\/v1\/role-view/);
   const trustee = await h.signIn(demoLogin, 'trustee@temple-a');
   const other = await h.request('/temple', withView(trustee, 'executive-officer'));
-  assert.match(other.text, /data-view-toggle="classic"/);
+  assert.doesNotMatch(other.text, /data-view-toggle/);
   assert.doesNotMatch(other.text, /data-role-home/);
 });
 
@@ -72,7 +67,7 @@ test('role view: a cashier\'s counter thread starts with their open holds and li
   const hold = await h.request('/v1/ticketing/holds', cashier, { slot, quantity: 1, requestKey: 'role-view-key-0001' });
   assert.ok(hold.status === 200 || hold.status === 201, hold.text);
 
-  const home = await h.request('/temple', withView(cashier, 'cashier'));
+  const home = await h.request('/temple?desk=tasks', withView(cashier, 'cashier'));
   assert.equal(home.status, 200);
   assert.match(home.text, /My counter today/);
   const counter = home.text.split('data-thread="counter"')[1]?.split('</article>')[0] ?? '';
@@ -85,12 +80,14 @@ test('role view: a cashier\'s counter thread starts with their open holds and li
 test('role view: Ministry officers get their jurisdiction home; the role switcher opens another assignment', async () => {
   const h = await harness();
   const dc = await h.signIn(demoLogin, 'deputy-commissioner@state@dist-1');
-  const home = await h.request('/ministry', withView(dc, 'deputy-commissioner'));
+  const home = await h.request('/ministry?desk=tasks', withView(dc, 'deputy-commissioner'));
   assert.equal(home.status, 200);
   assert.match(home.text, /My jurisdiction today/);
   assert.match(home.text, /data-thread="districts"/);
-  assert.match(home.text, /data-form="role-switch"/);
-  const id = home.text.match(/name="assignment" value="([^"]+)"/)![1];
+  assert.match(home.text, /data-assignment-list/);
+  assert.doesNotMatch(home.text, /data-form="role-switch"/);
+  const profile = (await h.request('/v1/session', dc)).json();
+  const id = profile.assignments.find((a:{id:string})=>a.id!==profile.active.id).id;
   const switched = await h.request('/v1/assignment', dc, { assignment: id });
   assert.equal(switched.status, 200);
   assert.match(switched.json().drawerUrl, /^\/(temple|ministry)\?switched=1$/);
@@ -113,11 +110,4 @@ test('role view: activity shows the person\'s own steps and later steps on the s
   assert.equal(moduleOf('ticketing.admission.scan'), 'gate');
   assert.equal(moduleOf('ticketing.tariff.approve'), 'eticketing');
   assert.equal(moduleOf('ticketing.receipt.issue'), 'counter');
-});
-
-test('role view cookie: only valid role ids, remembered per role, cleared when empty', () => {
-  assert.deepEqual([...viewRoles('a=1; __Host-myp_view=cashier.executive-officer.BAD!; b=2')], ['cashier', 'executive-officer']);
-  assert.equal(viewRoles('__Host-myp_view=a; __Host-myp_view=b').size, 0, 'duplicated cookies are ignored');
-  assert.match(viewCookieHeader(new Set(['cashier'])), /^__Host-myp_view=cashier; Path=\/; Max-Age=31536000; HttpOnly; Secure; SameSite=Strict$/);
-  assert.match(viewCookieHeader(new Set()), /Max-Age=0/);
 });

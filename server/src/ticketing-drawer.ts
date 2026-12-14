@@ -39,7 +39,7 @@ const yesNoLabel = (v?: boolean) => v ? 'Yes' : 'No';
 type Contact = {name?:string; login?:string};
 type OfferingTeam = { eoFinal?:boolean; supervisor?:Contact[]; officer: Contact[]; ministry: Contact[]; openSlots?:number };
 function offeringProgress(item: CatalogueEntry, team: OfferingTeam, eligibility: Eligibility | undefined, current: Tariff | undefined,
-  pending: Tariff | undefined, submit: string, open: boolean) {
+  pending: Tariff | undefined, submit: string, open: boolean, canReview: boolean, canPropose: boolean) {
   const review = reviewOf(item);
   const scheduled = !current && item.tariffs.filter(t=>t.approval).at(-1);
   const local = item.source !== 'statewide';
@@ -66,7 +66,11 @@ function offeringProgress(item: CatalogueEntry, team: OfferingTeam, eligibility:
   const ministry = contacts('Catalogue Reviewer · Ministry',team.ministry);
   let action = '';
   if (!open) action = '<strong>Check E-ticketing setup before continuing.</strong>';
-  else if (initial) action = pending ? '<strong>Review the proposed price below.</strong> Approving a tariff does not submit the offering.' :
+  else if (initial) action = pending?.workflowCheck?.state === 'waiting'
+    ? '<strong>Waiting for the Workflow Verifier.</strong> The Executive Officer reviews the price next.'
+    : pending && !canReview ? '<strong>Price submitted.</strong> Waiting for an independent price decision. See the reviewer below.'
+    : pending ? '<strong>Review the proposed price below.</strong> Approving a tariff does not submit the offering.'
+    : !canPropose ? '<strong>Waiting for a price proposal.</strong> Ask the '+(team.eoFinal?'Ticketing Supervisor':'Executive Officer')+' to propose a tariff.'+maker :
     '<strong>Propose a tariff.</strong> Enter a price and effective date below. The '+(team.eoFinal?'Executive Officer':'Appointed Administrator')+' reviews the price.'+maker;
   else if (draft) action = '<strong>'+(refused ? 'Check the rejection reason and resubmit.' : 'Tariff approved. The offering has not been submitted.')+'</strong>'+
     (refused ? '<p>'+escapeHtml(review.history.at(-1)?.reason ?? '')+'</p>' : '')+
@@ -134,7 +138,8 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     steps.push({ label: 'Active tariffs', done: priced > 0 && priced === entries.length, text: `${priced} of ${entries.length} items`, href: '#items' });
     if (extras) steps.push({ label: 'Public listings', done: visible > 0 && visible === entries.length, text: `${visible} of ${entries.length} listed`, href: '#items' });
     steps.push({ label: 'Booking slots', text: entries.length ? 'Choose an item' : 'No items yet', href: '#items' });
-    const next = steps.findIndex(x => x.done === false);
+    const unfinished = steps.findIndex(x => x.done === false);
+    const next = unfinished < 0 && entries.length ? steps.length - 1 : unfinished;
     const progress = `<h2 class="sr-only">Setup progress</h2><ol class="steps" data-setup-progress>${steps.map((x, i) =>
       `<li${i === next ? ' data-step-next' : ''}${x.done === undefined ? '' : ` data-step-done="${x.done}"`}>` +
       `<a href="${escapeHtml(x.href)}"><strong>${escapeHtml(x.label)}</strong><span>${escapeHtml(x.text)}</span></a>` +
@@ -173,15 +178,15 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
     const review = reviewers?.get(t.id);
     const waiting=t.workflowCheck?.state==='waiting';
     const canApprove = !waiting && !t.approval && open && (review?.canApprove ?? permissions.includes('tariff.approve'));
-    const contact = waiting ? '<p class="note">A Workflow Verifier must check this price first. Open Services → Verification queue. The Executive Officer decides next.</p>' : !open || t.approval || canApprove ? '' :
+    const contact = waiting ? '<p class="note">The Workflow Verifier checks this price in the verification queue. The Executive Officer decides next.</p>' : !open || t.approval || canApprove ? '' :
       '<div class="approval-contact" data-tariff-review><strong>'+(extras?.team?.eoFinal?'Executive Officer':'Appointed Administrator')+'</strong>' +
       (review?.contacts.length ? review.contacts.map(p =>
         '<small>' + [p.name,p.login].filter(Boolean).map(v => escapeHtml(v!)).join(' · ') + '</small>').join('') +
         '<p>Ask them to open E-ticketing → Setup and catalogue → ' + escapeHtml(item.name) + ' → Approve tariff.</p>'
         : '<p>No eligible local reviewer could be confirmed. Ask the Access Administrator to check tariff approval authority and the amount limit.</p>') + '</div>';
     const date = escapeHtml(t.effectiveOn);
-    const next = t.approval ? 'Scheduled rate' : canApprove ? 'Review the new rate' : 'Awaiting a decision';
-    const instruction = t.approval ? `Approved for ${date} (IST).` : canApprove
+    const next = waiting ? 'Awaiting verification' : t.approval ? 'Scheduled rate' : canApprove ? 'Review the new rate' : 'Awaiting a decision';
+    const instruction = waiting ? 'The price cannot take effect before approval.' : t.approval ? `Approved for ${date} (IST).` : canApprove
       ? `Approval sets the rate to ${amount(t.amountMinor)} from ${date} (IST). Existing orders keep their original price.`
       : !open ? 'Rate changes are paused. Check the module status before requesting approval.'
       : 'A different person must approve this rate by ' + date + ' (IST).';
@@ -235,7 +240,8 @@ export function ticketingDrawer(institution: string, permissions: string[], entr
   const status = reviewOf(item).status;
   const submit = permissions.includes('catalogue.offering.submit') && (!extras?.team?.eoFinal || item.tariffs.some(t=>t.approval)) && open && item.source !== 'statewide' && ['draft', 'rejected', 'unreviewed'].includes(status)
     ? catalogueForm('offerings/submit', `<input type="hidden" name="item" value="${escapeHtml(item.id)}">` + reasonField, 'Submit for Ministry review', 'submit') : '';
-  const progress = extras?.team ? offeringProgress(item,extras.team,extras.eligibility.get(item.id),current,firstPending,submit,open) : '';
+  const progress = extras?.team ? offeringProgress(item,extras.team,extras.eligibility.get(item.id),current,firstPending,submit,open,
+    !!firstPending && (reviewers?.get(firstPending.id)?.canApprove ?? permissions.includes('tariff.approve')),propose) : '';
   const offering = extras ? `<section class="offering"><h3>Offering &amp; Audit Status</h3><dl><dt>Category</dt><dd>${kindLabel(item.kind)}</dd></dl>${item.source === 'statewide' ? `<p>Adopted statewide definition (v${item.definitionVersion})</p>` : ''}` +
     reviewHistory(item, true) + (progress ? '' : submit) + eligibilityBlock(extras.eligibility.get(item.id)) + '</section>' : '';
   const badges = chip(institution, 'warn') + chip(kindLabel(item.kind)) +

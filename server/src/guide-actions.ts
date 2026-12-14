@@ -995,7 +995,6 @@ export const guideActions: Record<string, GuideAction[]> = {
   ],
   'Workspace': [
     { label: 'Select assignment', kind: 'View', anyOf: ['*'] },
-    { label: 'Choose view', kind: 'View', anyOf: ['*'] },
   ],
   'Module change': [
     { label: 'Proposal', kind: 'Create', anyOf: ['registry.propose'] },

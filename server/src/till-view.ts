@@ -41,8 +41,10 @@ export function cashSteps(block: Blocker, contact?: string, atTill = false) {
   return resolution(reason, steps, contact, atTill ? undefined : [tillsUrl, 'Open Cash tills']);
 }
 
-export function tillsPage(templeName: string, view: View, station?: string, contact?: string, pairs?: { station: string; person: string }[] | null): Panel {
+export function tillsPage(templeName: string, view: View, station?: string, contact?: string, pairs?: { station: string; person: string; name?: string }[] | null): Panel {
   const ownTill = view.tills.find(t => t.cashier.personId === view.personId && t.counter === station && t.open);
+  const counterName = (value:string) => value.replace(/^syn-counter-0*(\d+)$/i,'Counter $1');
+  const cashierName = (station:string,person:string) => pairs?.find(p=>p.station===station && p.person===person)?.name || person;
   const counterLabel = station?.replace(/^syn-counter-0*/, 'Counter ');
   const request = station && view.today === view.day && !ownTill && !view.tills.some(t => t.open && (t.counter === station || t.cashier.personId === view.personId))
     ? '<section class="desk-request"><h3>Opening cash needed</h3><p>Opening cash is the change you start with. It is also called a float.</p>' +
@@ -76,20 +78,19 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
       t.status === 'closing' && !t.canReceive ? '<span class="till-handoff-note" data-awaiting-receiver>' +
         (own ? 'You cannot receive your own handover. Ask another Ticketing Supervisor to receive the cash.' :
           'Waiting for a Ticketing Supervisor other than the cashier to receive the cash.') + '</span>' : '',
-      t.status === 'issued' && own ? form('till-accept', '/v1/ticketing/tills/accept', hidden('till', t.id) + countField('Float counted'), 'Accept float') : '',
+      t.status === 'issued' && own ? cashierCount(t.id, 'issued') : '',
       (t.status === 'issued' || t.status === 'float_disputed') && view.canIssue ? form('till-cancel', '/v1/ticketing/tills/cancel', hidden('till', t.id) +
         '<label><span class="sr-only">Reason</span><input name="reason" required minlength="5" maxlength="250" placeholder="Reason"></label>', 'Cancel float') : '',
-      t.status === 'open' && own ? form('till-close', '/v1/ticketing/tills/close', hidden('till', t.id) +
-        `<fieldset class="denominations"><legend>Cash counted by denomination</legend>${notes.map(n => `<label>₹${n} × <input name="denominations.${n}" type="number" min="0" max="99999" value="0"></label>`).join('')}</fieldset>`,
-        'Close shift') : '',
+      t.status === 'open' && own ? cashierCount(t.id, 'open') : '',
       t.canReceive ? form('till-receive', '/v1/ticketing/tills/receive', hidden('till', t.id) + countField('Cash received'), 'Receive cash') : '',
-      (t.status === 'variance_review' || t.status === 'handover_disputed') && view.canDecide ? form('till-decide', '/v1/ticketing/tills/decide', hidden('till', t.id) +
+      !t.canReview && (t.status === 'variance_review' || t.status === 'handover_disputed') ? '<span>Waiting for an independent finance decision.</span>' : '',
+      t.canReview && view.canDecide ? form('till-decide', '/v1/ticketing/tills/decide', hidden('till', t.id) +
         '<label><span class="sr-only">Reason</span><input name="reason" required minlength="5" maxlength="250" placeholder="Reason for accepting"></label>', 'Accept variance') : '',
     ].join('');
     const close = t.close && 'countedMinor' in t.close ? t.close as Required<NonNullable<typeof t.close>> : null;
     return [
       `<span data-till="${escapeHtml(t.id)}">${escapeHtml(t.number)}</span>${t.stale ? ' ' + chip('From ' + t.businessDay, 'danger') : ''}`,
-      escapeHtml(t.counter) + '<br><span class="muted">' + escapeHtml(t.cashier.personId) + '</span>',
+      escapeHtml(counterName(t.counter)) + '<br><span class="muted">' + escapeHtml(cashierName(t.counter,t.cashier.personId)) + '</span>',
       t.floatMinor === null ? '<span class="muted">count blind</span>' : money(t.floatMinor),
       close ? `${money(close.cashCollectionsMinor)} <span class="muted">(${close.cashCollections})</span>` : t.close ? '<span class="muted">count blind</span>' : '',
       close ? `${money(close.countedMinor)} of ${money(close.expectedMinor)}` : '',
@@ -108,10 +109,10 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
       : 'No cashier and counter available. Ask the temple administrator to check the cashier’s active counter assignment, then refresh this page.') + '</p>'
     : '<h3>Give a cashier starting cash</h3><p>Count the money you give the cashier for change. This is the opening float. The cashier must count and accept it before taking cash.</p>' + form('till-issue', '/v1/ticketing/tills/issue', hidden('requestKey', 'till-' + randomBytes(12).toString('base64url')) +
     '<label>Counter and cashier <select required data-till-pair><option value="">Choose an assigned cashier</option>' +
-    available.map((p,i) => `<option value="${i}" data-counter="${escapeHtml(p.station)}" data-cashier="${escapeHtml(p.person)}">${escapeHtml(p.station)} · ${escapeHtml(p.person)}</option>`).join('') +
+    available.map((p,i) => `<option value="${i}" data-counter="${escapeHtml(p.station)}" data-cashier="${escapeHtml(p.person)}">${escapeHtml(counterName(p.station))} · ${escapeHtml(p.name || p.person)}</option>`).join('') +
     '</select></label>' +
     '<label>Starting cash (₹) <input name="float" required inputmode="decimal" pattern="\\d{1,7}(\\.\\d{1,2})?"></label>', 'Issue float');
-  const exceptions = view.exceptions ? `<p data-till-exceptions>${view.exceptions.inReview} awaiting a finance approver · ${view.exceptions.stale} left open from earlier days · ` +
+  const exceptions = view.exceptions ? `<p data-till-exceptions${view.exceptions.inReview || view.exceptions.stale || view.exceptions.lateCash || view.exceptions.unattributedCash ? '' : ' data-clear'}>${view.exceptions.inReview} awaiting a finance approver · ${view.exceptions.stale} left open from earlier days · ` +
     `${view.exceptions.lateCash} with cash captured after the close · ${view.exceptions.unattributedCash} cash collections without a till</p>` : '';
   return panel({ id: 'page-title', title: 'Counter cash tills', subtitle: templeName, close: '/temple',
     body: (request || start) + handoverHelp + (!request && station && !(ownHandover && view.canIssue) && view.day === view.today && ownTill?.status !== 'open'
@@ -120,5 +121,12 @@ export function tillsPage(templeName: string, view: View, station?: string, cont
       'At the end of the shift the cashier counts and closes; another supervisor receives the cash and counts it again. A variance over the tolerance, or a count that differs, ' +
       'waits for a finance approver. Policy values are proposals until the temple approves a counter till policy (Policies page).</p></details>' +
       `<form class="filters" method="get" action="${tillsUrl}"><label>Day <input type="date" name="day" value="${escapeHtml(view.day)}"></label><button type="submit">Show</button></form>` +
-      exceptions + tills + issue });
+      exceptions + (view.canIssue && !waiting.length ? issue + tills : tills + issue) });
+}
+
+export function cashierCount(id: string, status: 'issued' | 'open') {
+  return status === 'issued' ? form('till-accept', '/v1/ticketing/tills/accept', hidden('till', id) + countField('Float counted'), 'Accept float')
+    : form('till-close', '/v1/ticketing/tills/close', hidden('till', id) +
+        `<fieldset class="denominations"><legend>Cash counted by denomination</legend>${notes.map(n => `<label>₹${n} × <input name="denominations.${n}" type="number" min="0" max="99999" value="0"></label>`).join('')}</fieldset>`,
+        'Close shift');
 }

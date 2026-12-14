@@ -19,7 +19,9 @@ test('Ministry administration defaults to all authorized temples and keeps templ
     for(const id of ['a','b']){
       const result=await h.request(adminUrl('syn-temple-'+id,task),user);
       assert.equal(result.status,200,task);
-      const body=result.text.split('</section>').slice(1).join('');
+      const scope=result.text.match(/<section class="ministry-scope" id="administration"[^]*?<\/section>/);
+      assert.ok(scope,task);
+      const body=result.text.slice(scope.index!+scope[0].length);
       assert.doesNotMatch(body,id==='a'?/Synthetic Temple B/:/Synthetic Temple A/);
       assert.doesNotMatch(body,/value="syn-temple-c"/);
     }
