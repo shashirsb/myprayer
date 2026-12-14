@@ -976,7 +976,47 @@ export const roleDesks = {
     tasks: [['/temple/staff','Staff','Contract workers on the roster.']] },
   'temple-sponsor': { name: 'Roster confirmation', art: 'scene-staffing', ready: ['Confirm contract staff', 'Check each proposed vendor worker and confirm them for the roster.', 'Open staff'],
     tasks: [['/temple/staff','Staff','Contract workers waiting for confirmation.']] },
+  // Wave 4: temple leadership. Leaders cover many modules, so their tasks are today's open items (leader: true).
+  'executive-officer': { name: 'Executive Officer', art: 'scene-governance', leader: true, quiet: /^(Published shifts today|Live festivals)$/,
+    ready: ['Nothing needs you right now', 'Every queue you can see is on time. Check again later or look over the temple.', 'Open temple overview'],
+    tasks: [['/temple/policies','Policies','Rules waiting for review.'],['/temple/staffing','Staff and budgets','Shifts, staffing and budgets.']] },
+  'appointed-administrator': { name: 'Appointed administrator', art: 'scene-governance', leader: true, quiet: /^(Published shifts today|Live festivals)$/,
+    ready: ['Nothing needs your decision', 'No prices, policies, leases or purchases are waiting for you. Check again later.', 'Open temple overview'],
+    tasks: [['/temple/policies','Policies','Rules waiting for approval.'],['/temple/governance','Governance','Cases waiting for your signature.']] },
+  'committee-member': { name: 'Committee member', art: 'scene-governance', ready: ['Review committee cases', 'Read each case on the agenda, then cast your vote.', 'Open governance'],
+    tasks: [['/temple/governance','Governance','Cases on the committee’s agenda.']] },
+  'committee-chair': { name: 'Committee chair', art: 'scene-governance', ready: ['Lead committee cases', 'Check each case on the agenda, record the vote and sign the decision.', 'Open governance'],
+    tasks: [['/temple/governance','Governance','Cases on the committee’s agenda.']] },
+  trustee: { name: 'Trustee', art: 'scene-governance', ready: ['Review trust decisions', 'Read each case waiting for the trustees, then vote or sign.', 'Open governance'],
+    tasks: [['/temple/governance','Governance','Cases waiting for the trustees.']] },
+  auditor: { name: 'Auditor', art: 'scene-oversight', ready: ['Check the records in your scope', 'Look through the records you are auditing and record any finding.', 'Open audit trail'],
+    tasks: [['/audit','Audit trail','Records and findings in your scope.',true],['/temple/stores','Stores','Goods received and issued.'],['/temple/assets','Assets','Temple property and repairs.'],
+      ['/temple/grievances','Devotee grievances','Complaints and how they were handled.'],['/temple/governance','Governance','Committee cases and decisions.']] },
 };
+
+// Leaders: the main step is the most pressing item anywhere in their temple; the shortcuts are the
+// other open items, each with its count, so "what is pending" is the desk itself.
+function leaderPlan(desk, data, allowed, fixed) {
+  const { rows = [], approvals = [], setup = [] } = data;
+  const path = href => href.split(/[?#]/)[0];
+  const reachable = href => [...allowed].some(r => path(href) === r || path(href).startsWith(r + '/'));
+  const open = rows.filter(r => r.priority !== 'info' && !/notices/i.test(r.label) && !desk.quiet?.test(r.label) && reachable(r.href));
+  const mine = setup.filter(s => s.owners?.includes(data.role) && reachable(s.href));
+  const items = [...open.filter(r => r.priority === 'urgent'), ...open.filter(r => r.priority === 'due')]
+    .map(r => ({href:r.href, label:r.label, detail:r.module, note:(r.count ?? 1) + (r.priority === 'urgent' ? ' overdue' : ' waiting'), row:r}));
+  const starts = mine.map(s => ({href:s.href, label:'Open ' + s.label, detail:s.next, note:'Needs you', setup:s}));
+  const greeting = desk.name;
+  let step, used;
+  const decision = approvals[0];
+  const urgent = items.find(i => i.row.priority === 'urgent');
+  if (decision) step = {status:'Needs your decision', title:decision.label, detail:'Check the request and its details before you decide.', href:decision.href, action:'Review request'};
+  else if (urgent) { used = urgent; step = {status:'Do this first', title:urgent.label, detail:urgent.detail + ' · ' + urgent.note, href:urgent.href, action:urgent.row.action ?? 'Open'}; }
+  else if (starts.length) { used = starts[0]; step = {status:'Needs you to start', title:starts[0].setup.label + ' is not open yet', detail:starts[0].setup.next, href:starts[0].href, action:'Open setup steps'}; }
+  else if (items.length) { used = items[0]; step = {status:'Work waiting', title:items[0].label, detail:items[0].detail + ' · ' + items[0].note, href:items[0].href, action:items[0].row.action ?? 'Open'}; }
+  else { const [title, detail, action] = desk.ready; step = {status:greeting, ready:true, title, detail, href:'/temple?desk=services', action}; }
+  const shortcuts = [...items, ...starts, ...fixed.filter(f => !items.some(i => path(i.href) === f.href))].filter(t => t !== used);
+  return {name:desk.name, art:desk.art, step, shortcuts};
+}
 
 export function rolePlan(data, routes) {
   const desk = roleDesks[data.role];
@@ -985,7 +1025,8 @@ export function rolePlan(data, routes) {
   const allowed = new Set(routes);
   const path = href => href.split(/[?#]/)[0];
   const owns = (task, href) => path(href) === task.href || path(href).startsWith(task.href + '/');
-  const tasks = desk.tasks.filter(([href]) => allowed.has(href)).map(([href,label,detail]) => ({href,label,detail}));
+  const tasks = desk.tasks.filter(([href,,,always]) => always || allowed.has(href)).map(([href,label,detail]) => ({href,label,detail}));
+  if (desk.leader) return leaderPlan(desk, data, allowed, tasks);
   if (!tasks.length) return null;
   const taskOf = href => tasks.filter(t => owns(t, href)).sort((a,b) => b.href.length - a.href.length)[0];
   // A module that is not open blocks every task inside it, not only the page the setup entry points to.

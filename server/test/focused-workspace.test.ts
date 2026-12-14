@@ -159,3 +159,20 @@ test('wave 3 office desks: approvals lead, and status counts such as published s
   assert.equal(approver.step.title,'Refund ₹200');
   assert.equal(approver.step.action,'Review request');
 });
+
+test('wave 4 leader desks: decisions, then overdue work anywhere, then setup the leader must start; the rest is listed with counts', async () => {
+  const {rolePlan} = await import(new URL('../assets/staff/journeys.js', import.meta.url).href);
+  const routes = ['/temple/grievances','/temple/estate','/temple/accommodation','/temple/policies'];
+  const rows = [{href:'/temple/grievances#open-cases',module:'Devotee grievances',label:'Overdue grievances',priority:'urgent',count:2,action:'Review cases'},
+    {href:'/temple/estate#demands',module:'Property and leases',label:'Overdue rent demands',priority:'urgent',count:6,action:'Review demands'},
+    {href:'/temple/rituals',module:'Rituals',label:'Unread notices',priority:'due',count:18}];
+  const setup = [{label:'Accommodation',href:'/temple/accommodation',next:'The Executive Officer needs to request activation.',owners:['executive-officer']}];
+  const eo = rolePlan({role:'executive-officer',rows,setup},routes);
+  assert.equal(eo.step.title,'Overdue grievances');
+  assert.deepEqual(eo.shortcuts.slice(0,2).map((s:{label:string;note:string})=>s.label+' '+s.note),['Overdue rent demands 6 overdue','Open Accommodation Needs you']);
+  assert.equal(rolePlan({role:'executive-officer',setup},routes).step.title,'Accommodation is not open yet');
+  const lease = {href:'/temple/estate/leases/1',label:'Lease 2'};
+  assert.equal(rolePlan({role:'appointed-administrator',rows,approvals:[lease]},routes).step.href,lease.href);
+  assert.equal(rolePlan({role:'executive-officer'},routes).step.title,'Nothing needs you right now');
+  assert.equal(rolePlan({role:'auditor'},[]).step.href,'/audit');
+});
