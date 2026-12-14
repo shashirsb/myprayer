@@ -99,9 +99,10 @@ test('Nanjungudu EO-final roster: each ticketing route is focused or denied for 
   h.useDirectory(users,temples.map(t=>({id:t.id,institution:t.id,name:t.name,jurisdiction:t.jurisdiction,stateScope:t.stateScope,inspection:'Current',exceptions:0})));
   // Requests follow redirects. The EO's gate link goes to exception review, never the scanner.
   const allow:Record<string,string>={
-    'executive-officer':'catalogue catalogue/statewide settings policies counter counter/tills reprints gate gate/exceptions refunds verification staff',
+    // Reprints and gate exceptions are decided by the ticketing supervisor, not the EO (roles-simplify, owner's decision 2026-12-14).
+    'executive-officer':'catalogue catalogue/statewide settings policies counter/tills refunds verification staff',
     'appointed-administrator':'catalogue catalogue/statewide settings policies',
-    'ticketing-supervisor':'catalogue catalogue/new catalogue/statewide settings policies counter counter/tickets counter/tills devices refunds staff',
+    'ticketing-supervisor':'catalogue catalogue/new catalogue/statewide settings policies counter counter/tickets counter/tills reprints devices gate gate/exceptions refunds staff',
     cashier:'policies counter counter/work counter/tills refunds',
     'print-operator':'counter',accountant:'policies counter/tills refunds finance',
     'device-support':'devices','gate-verifier':'gate gate/exceptions','workflow-verifier':'verification',
@@ -129,7 +130,7 @@ test('Nanjungudu EO-final roster: each ticketing route is focused or denied for 
         assert.ok([403,404].includes(r.status),label+' must be denied, got '+r.status);
         continue;
       }
-      assert.equal(r.status,200,label);
+      assert.equal(r.status,200,label+' must be allowed');
       assert.match(r.text,/data-toggle-task|data-toggle-sales|cashier-home/,label);
       if(a.role==='photo-enrollment-operator'){
         assert.match(r.text,/data-form="staff-enrollment"/);

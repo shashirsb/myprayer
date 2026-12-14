@@ -186,8 +186,8 @@ export function templeOverview(active: Active, caps: TempleCaps, displayName: st
     steps.push(['/temple/staff','Record photo enrollment','Match the staff sign-in name to the reference issued after photo capture.']);
   if (caps.verification && active.role === 'workflow-verifier')
     steps.push(['/temple/verification','Verify requests','Check the evidence before the Executive Officer makes a decision.']);
-  if (caps.staff && active.role === 'temple-sponsor')
-    steps.push(['/temple/staff#roster-requests','Verify staff assignments','Check the person, role and location before sending the request to the Executive Officer.']);
+  if (caps.staff && (active.role === 'temple-sponsor' || active.role === 'access-administrator' && active.permissions.includes('roster.confirm')))
+    steps.push(['/temple/staff#roster-requests','Confirm contract workers','Check the contractor\'s worker, role and location before sending the request to the Executive Officer.']);
   if (caps.staff && active.role === 'access-administrator')
     steps.push(['/temple/staff','Manage staff access','Add the person first, then propose a role and location.']);
   if (caps.catalogue) {

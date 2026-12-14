@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { escapeHtml, Panel, drawer as panel } from './drawer.ts';
 import { chip, table } from './layout.ts';
 import { byKind, counterChecks } from './verification-rules.ts';
-import { allRoles, isAuthorityPermission, isMinistryRole, isPrivilegedPermission, needsCase, needsStation, needsWorkOrder, roleTemplate } from './roles.ts';
+import { assignableRoles, isAuthorityPermission, isMinistryRole, isPrivilegedPermission, needsCase, needsStation, needsWorkOrder, roleTemplate } from './roles.ts';
 import { roleLabel } from './module-milestones.ts';
 import { orderFieldset } from './authority-order.ts';
 
@@ -21,7 +21,7 @@ type View = {
 };
 export const staffUrl = '/temple/staff';
 // Counter and gate roles offered in the propose form (the roster this page manages). Vendors may only propose non-privileged roles.
-const baseRoles = ['cashier', 'print-operator', 'gate-verifier', 'ticketing-supervisor', 'accountant'];
+const baseRoles = ['cashier', 'gate-verifier', 'ticketing-supervisor', 'accountant'];
 const roleName = (r: string) => r === 'workflow-verifier' ? 'Workflow Verifier' : r[0].toUpperCase() + r.slice(1).replaceAll('-', ' ');
 const day = (d?: Date) => d ? new Date(d).toISOString().slice(0, 10) : '—';
 const key = () => 'ros-' + randomBytes(12).toString('base64url');
@@ -35,7 +35,7 @@ const reasonSelect = (label: string, options: string[]) => `<label><span class="
 // Contractor duties offered when adding a contractor (the temple's maintenance and cleaning contracts in the first instance).
 const contractorDuties = ['Maintenance', 'Cleaning and sanitation', 'Electrical', 'Plumbing', 'Gardening'];
 // Roles the temple's executive officer or access administrator may propose: every temple role. A vendor sponsor keeps the counter list.
-const templeRoles = () => allRoles().filter(r => !isMinistryRole(r) && r !== 'executive-officer');
+const templeRoles = () => assignableRoles().filter(r => !isMinistryRole(r) && r !== 'executive-officer');
 
 type Counters = {id:string;name:string}[];
 const ministryCheck = '<label class="check"><input type="checkbox" name="ministryReview" value="yes"> Require Ministry approval after the Executive Officer</label>' +

@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
-import { assignmentWorkspace, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, needsCase, needsWorkOrder, policyVersion, roleDecision } from './roles.ts';
+import { assignmentWorkspace, isRetiredRole, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, needsCase, needsWorkOrder, policyVersion, roleDecision } from './roles.ts';
 import { redactText } from './evidence.ts';
 import { orderInstruments, readAuthorityOrder } from './authority-order.ts';
 import type { EvidenceLog } from './evidence.ts';
@@ -39,7 +39,8 @@ export type Attempt = {
   expiresAt: Date;
 };
 export type RosterState = 'proposed' | 'confirmed' | 'exception' | 'ministry' | 'returned' | 'approved' | 'rejected';
-// Blueprint s.2/s.3: vendor sponsor or clerk proposes, temple sponsor confirms duties, designated grant approver authorises.
+// Blueprint s.2/s.3: vendor sponsor or clerk proposes, the access administrator confirms duties (an internal hire by the access
+// administrator needs no separate confirmation), designated grant approver authorises.
 export type RosterRequest = {
   id: string; key: string; institution: string; jurisdiction?: string; station?: string;
   subjectAccountId: string; subjectPersonId: string; role: string; permissions: string[]; validUntil: Date;
@@ -336,6 +337,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const refuse = (status: number, reason: string) => deny(session.attemptId, 'roster_proposed', status, reason, account.personId, assignment ? snapshot(assignment) : {});
       if (!assignment) return refuse(403, 'assignment_required');
       if (input.ministryReview && !assignment.jurisdiction) return refuse(400,'district_required');
+      // Retired roles are not granted again (roles-simplify): propose the role their powers moved to instead.
+      if (isRetiredRole(input.role)) return refuse(400, 'role_retired');
       if (input.role==='workflow-verifier' && (!assignment.eoFinal || input.station || assignment.contract || assignment.delegation)) return refuse(403,'permission_denied');
       const own = grantedPermissions(assignment);
       const vendorSide = own.includes('roster.propose');

@@ -11,7 +11,26 @@ The guide labels each action as Maker, Verifier, Approver, Executor or Reconcile
 - For internal staff invitations, a maker with an active local temple sponsor assignment skips confirmation. The request records the skipped step without inventing a verifier. Vendor requests still need local confirmation.
 - For scholarships, a combined assignment skips verification only if the applicable policy permits it. Required documents, award limits and the budget check still apply.
 - Multiple temple sponsors see the same request. Only one confirmation can move it forward. The EO decides independently. A missing eligible approver puts the request into an exception state.
-- The approval template covers tariff, policy, purchase, lease, refund, adjustment, contract payment, room block, reprint, admission exception, staff assignment and tender award permissions. A workflow with its own votes, evidence checks or Ministry reviews retains those checks.
+- The approval template covers tariff, policy, purchase, lease, refund, adjustment, contract payment and staff assignment permissions. A workflow with its own votes, evidence checks or Ministry reviews retains those checks.
+- Since the roles and approvals simplification (owner's decision 2026-12-14, below), room block, reprint and admission exception decisions stay with the accommodation or ticketing supervisor, and the procurement sanctioner signs tender awards.
+
+## Roles and approvals simplification (2026-12-14)
+
+Pilot mapping, not confirmed by the department and not production policy. Proposal: <https://claude.ai/artifact/VaXLFhgkCb9TQZHKXGvHtS>.
+
+| Id | Change | Holder now | Why |
+| --- | --- | --- | --- |
+| RS-1 | Device support retired | Ticketing supervisor registers counters, printers and gate devices | The counter staff and their supervisor look after their own devices. |
+| RS-2 | Print operator retired | Cashier | The cashier already prints and requests reprints. |
+| RS-3 | Donation counter worker retired | Cashier, at their own counter | One counter clerk takes tickets and donations. |
+| RS-4 | Photo enrolment operator retired | Access administrator (staff.account.create already records the reference) | One small task. |
+| RS-5 | Temple sponsor retired | Access administrator confirms; an internal hire needs the access administrator and the EO | The sponsor's check repeated the EO's. |
+| RS-6 | Jurisdiction reviewer retired (Ministry) | Assistant commissioner | Its powers were a subset of the assistant commissioner's. |
+| RS-7 | Ticket reprint and gate admission exception | Ticketing supervisor, not the EO | A devotee waits at the counter or gate. |
+| RS-8 | Room block | Accommodation supervisor, not the EO | Day-to-day room operation. |
+| RS-9 | Tender award signature | Procurement sanctioner, not the EO | The EO sanctions the estimate and a preparer may never sign the award, so an EO-only award could never be made. |
+
+Retired roles are hidden from new grants and refused (`role_retired`); grants already issued keep working until they end. A grant never widens by itself, so people who gain a power get a fresh grant through propose and approve. The requester never decides, and every decision still needs a current authority instrument.
 
 ### Existing local Karnataka data
 
