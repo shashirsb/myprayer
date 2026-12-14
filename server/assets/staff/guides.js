@@ -143,8 +143,7 @@ export const stories = {
     ['Match the person and active assignment with the review period.', 'Asha · Counter 01 · Cashier'],
     ['Check which permissions are still required. Record and verify the review outcome.', 'Cashier access · Reviewed']],
   Workspace: [
-    ['Open My assignment. Select the role and location where you are working today.', 'Lotus Temple · Cashier'],
-    ['Check the role at the top of the workspace before starting a task.', 'Cashier · Counter 01']],
+    ['Open My assignment and select your role and location. Check the active assignment before starting work.', 'Lotus Temple · Cashier · Counter 01']],
   'Cash handover': [
     ['The supervisor selects the counter and cashier. Check the amount and select Issue float.', 'Counter 01 · ₹250 issued'],
     ['Count the cash yourself. Enter your count and select Accept float.', '₹250 counted · Open'],
