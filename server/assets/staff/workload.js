@@ -72,7 +72,8 @@ function renderDesk(hero, data) {
   const greeting = root.querySelector('.desk-intro strong')?.textContent;
   const state = element('div',step.status ?? (greeting?.startsWith('Welcome') ? greeting : name),'cw-state');
   if (step.ready) state.dataset.ready = 'true';
-  desk.append(state,element('h1',step.title),element('p',step.detail));
+  // The page keeps its single h1 (the overview's, used by Classic view); the desk title is styled to match.
+  desk.append(state,element('h2',step.title,'cw-title'),element('p',step.detail));
   if (step.owner && step.owner !== data.role) desk.append(duty(data,step.owner));
   function link(text,href,cls) {
     const a = element('a',text,cls);

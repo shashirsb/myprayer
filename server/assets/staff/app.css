@@ -2066,7 +2066,7 @@ body.app:has(.cashier-home){--surface:#fff;background:white}
 .cw-state{display:inline-flex;align-items:center;gap:10px;margin-top:18px;font-weight:550;font-size:15px}
 .cw-state::before{content:"";flex:none;width:8px;height:8px;background:#ae701c;border-radius:50%;box-shadow:0 0 0 4px #fff3dc}
 .cw-state[data-ready=true]::before{background:#26845e;box-shadow:0 0 0 4px #e5f4ec}
-.app .cw-desk h1{font:normal clamp(32px,4vw,50px)/1.1 Georgia,serif;letter-spacing:-.035em;margin:16px 0 10px;text-wrap:balance}
+.app .cw-desk :is(h1,.cw-title){font:normal clamp(32px,4vw,50px)/1.1 Georgia,serif;letter-spacing:-.035em;margin:16px 0 10px;text-wrap:balance}
 .app .cw-desk p{font-size:16px;color:#595c54;max-width:480px;margin:0 auto 22px;text-wrap:balance}
 .app .cw-desk :is(.cw-action,.cw-help>summary,button){display:inline-flex;align-items:center;justify-content:center;gap:20px;width:fit-content;min-width:min(260px,100%);max-width:100%;line-height:1.35;font-size:17px;font-weight:600;color:white;background:#20211f;border:none;border-radius:10px;padding:15px 24px;text-decoration:none;cursor:pointer}
 .app .cw-desk :is(.cw-action,.cw-help>summary,button):hover{background:#393b37}
