@@ -1403,7 +1403,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'institutions' && caps.institutions && !d) {
-          const routed = await institutionalTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          const routed = await institutionalTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query,
+            roles => access.roleHolders(session, active.institution, roles).catch(() => ({})));
           if (!routed) return notFound();
           // Pre-GCP batch 10: the media upload script on every institutions page (publication drawers also open client-side).
           return page(routed.main, routed.drawer, routed.scripts ?? ['/staff/media-upload.js']);
@@ -1854,7 +1855,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'institutions' && !d) {
           if (!hospitality || !caps.institutions) return notFound();
-          const routed = await institutionalMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          const routed = await institutionalMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query,
+            roles => access.roleHolders(session, active.institution, roles, active.jurisdiction).catch(() => ({})));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
