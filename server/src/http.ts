@@ -877,8 +877,13 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               const stale = v.tills.some(t => t.cashier.personId === v.personId && t.open && t.stale);
               board.setOpening(counterOpening(check, stale, active.station));
             }
+            const pairs = v.canIssue ? await access.tillCashiers(session) : null;
+            for (const r of v.requests) {
+              const p = pairs?.find(x => x.station === r.counter && x.person === r.person);
+              if (p) notify('Review opening cash · ' + (p.name || 'Cashier') + ' · ' + r.counter.replace(/^syn-counter-0*(\d+)$/i,'Counter $1'),
+                '/temple/counter/tills?request=' + r.id + '#opening-cash');
+            }
             if (active.role === 'ticketing-supervisor' && v.canIssue && !query.has('approvals')) {
-              const pairs = await access.tillCashiers(session);
               const available = pairs?.filter(p => !v.tills.some(t => t.open && (t.counter === p.station || t.cashier.personId === p.person)));
               const disputed = v.tills.some(t => t.status === 'float_disputed');
               const issued = v.tills.some(t => t.status === 'issued');
@@ -900,7 +905,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             add(v.tills.filter(t => t.canReceive).length, 'Cash handovers awaiting your count', 'due', 'Review handovers');
             add(v.tills.filter(t => t.open && t.stale).length, 'Overdue tills', 'urgent');
             add(v.tills.filter(t => t.open && !t.stale).length, 'Open tills', 'info');
-          }, has('adjustment.approve'));
+          }, has('adjustment.approve') || has('staff.session.end'));
           if (printing) read('/temple/reprints', async (add, notify) => {
             const v = await printing.reprintQueue(session);
             if (has('ticket.reprint.approve')) for (const r of v.pending) if (!r.waitingFor)
@@ -1108,15 +1113,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               {roles:['ticketing-supervisor'], permissions:['device.manage']},
               {roles:[active.eoFinal ? 'ticketing-supervisor' : 'executive-officer'],
                 permissions:[active.eoFinal ? 'ticket.slot.configure' : 'slot.configure']},
+              {roles:['device-support'], permissions:['device.register']},
+              ...(setup ? [{roles:['registry-approver'],permissions:['registry.approve']},
+                {roles:['registry-operator'],permissions:['registry.propose']}] : []),
             ],t.templeScope),
           ]);
           const person = (i: number) => {
             const c = contacts[i][0].contacts.find(p => !p.you);
             return c?.name || c?.login;
           };
+          const agents = board?.agentIds.length && printAgents ? await quietly(() => printAgents.status(active.institution)) : null;
+          const paired = agents?.filter(a => board?.agentIds.includes(a.printerId));
+          const printerState = !board?.agentIds.length ? undefined : !paired ? 'unknown' as const :
+            paired.some(a => a.lastSeenAt && Date.parse(a.lastSeenAt) >= Date.now()-60000) ? 'online' as const :
+            paired.length ? 'offline' as const : 'unpaired' as const;
           if ((await access.profile(session)).active?.id !== active.id) throw new AccessError(409,'assignment_changed');
-          const main = cashierWork({ temple:name, station:active.station, cashier:t.identity?.name,
-            board:board && {...board,paid,needsPrintEnrollment:t.identity?.needsPrintEnrollment}, cash, day, setup, closing:query.get('close') === '1',
+          const main = cashierWork({ setupState:readiness?.state, support:person(3), approver:setup ? person(4) : undefined, operator:setup ? person(5) : undefined, temple:name, station:active.station, cashier:t.identity?.name,
+            board:board && {...board,printerState,paid,needsPrintEnrollment:t.identity?.needsPrintEnrollment}, cash, day, setup, closing:query.get('close') === '1',
             supervisor:person(0), devices:person(1), scheduler:person(2), eoFinal:active.eoFinal, refunds:!!t.visible.refunds, tills:!!caps.tills });
           return html(res, templeShell(active,t.visible,name,current,'My work',main,{
             registryCode:t.registryCode, workScope:view.workScope, mainClass:'cashier-home',
@@ -1152,7 +1165,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (!hospitality || !caps.tills) return notFound();
           const view = await hospitality.tills.day(session, { day: query.get('day') });
           const pairs = view.canIssue && view.today === view.day ? await access.tillCashiers(session) : null;
-          return page(tillsPage(name, view, active.permissions.includes('ticket.issue') ? active.station : undefined, contact, pairs));
+          return page(tillsPage(name, view, active.permissions.includes('ticket.issue') ? active.station : undefined, contact, pairs, query.get('request')));
         }
         if (a === 'counter' && b === 'holds' && c && !d) {
           if (!bookings) return notFound();

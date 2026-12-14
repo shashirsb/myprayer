@@ -345,9 +345,24 @@ document.addEventListener('submit', async event => {
   error.textContent = ''; out.textContent = '';
   try {
     const r = await post('/v1/devices/printers/agent-code', { printer: form.querySelector('[name=printer]').value });
-    out.dataset.code = r.code;
-    out.textContent = `Agent code for printer ${r.printer}: ${r.code} (temple ${r.institution}, expires ${new Date(r.expiresAt).toLocaleTimeString()}). It is shown only once. ` +
-      'Enter it in the print agent on the counter PC (docs/modules/printer-agent.md).';
+    const file = new Blob([JSON.stringify({server:location.origin, ...r})], {type:'application/json'});
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'pair-'+r.printer+'.json';
+    link.textContent = 'Download private pairing file';
+    const command = document.createElement('pre');
+    command.textContent = 'node agent/print-agent.mjs pair --server '+location.origin+' --pairing '+link.download;
+    const fallback = document.createElement('details');
+    const label = document.createElement('summary');
+    label.textContent = 'Use an older agent';
+    fallback.append(label, 'Temple '+r.institution+' · One-time code '+r.code);
+    out.replaceChildren(link, ' · Expires '+new Date(r.expiresAt).toLocaleTimeString()+
+      '. Keep this file private. From the project folder, use the downloaded file path in this command. For a network printer add --printer HOST:PORT. The default is the local simulator on port 9100.', command, fallback);
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+      if (out.contains(link)) out.textContent = 'Pairing file expired. Check the connection before generating another.';
+    }, Math.max(0,Date.parse(r.expiresAt)-Date.now()));
   } catch (e) { error.textContent = e.message === 'adapter_not_agent' ? 'This printer uses the local test adapter.' : 'The code could not be issued.'; }
 });
 

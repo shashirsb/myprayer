@@ -420,6 +420,7 @@ const taskHints = new Map(Object.entries({
   'module-request': 'Check the module name and requested change. Explain why the temple needs it. The Ministry reviews the request.',
   'module-request-handle': 'Check the dependencies. Forwarding creates a proposal for a different officer to review.',
   'module-decision': 'Check the proposed change and its impact on existing commitments before deciding.',
+  'till-request': 'Ask the Ticketing Supervisor for change at your assigned counter.',
   'till-accept': 'Count the opening cash and enter the amount you actually received.',
   'till-issue': 'Confirm the counter and cashier before handing over the opening cash.',
   'till-close': 'Count the notes and coins by denomination. A different person will check the handover.',
@@ -1953,7 +1954,7 @@ document.addEventListener('submit', async event => {
       const scope = new URLSearchParams(location.search);
       const stayAtTemple = location.pathname === '/ministry' && scope.has('manage') &&
         ['registry', 'modules', 'funds', 'hospitality', 'grievances'].includes(scope.get('task'));
-      if (form.closest('.cashier-home') && ['till-accept','till-close'].includes(form.dataset.form)) {
+      if (form.closest('.cashier-home') && ['till-accept','till-close','till-request'].includes(form.dataset.form)) {
         location.assign('/temple/counter/work');
         return;
       }

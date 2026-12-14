@@ -40,9 +40,10 @@ test('an EO can open governance without being the court order recorder',()=>{
 });
 test('cash handover separates float, cashier count and variance approval',()=>{
   const {steps}=guide('Cash handover','cashier');
-  assert.deepEqual(steps.map(s=>s.current),[false,true,true,false,false,false]);
-  assert.deepEqual(steps[0].roles,['access-administrator','ticketing-supervisor']);
-  assert.deepEqual(steps[4].roles,['finance-approver']);
+  assert.deepEqual(steps.map(s=>s.current),[true,false,true,true,false,false,false]);
+  assert.equal(steps[0].label,'Request opening cash');
+  assert.deepEqual(steps[1].roles,['access-administrator','ticketing-supervisor']);
+  assert.deepEqual(steps[5].roles,['finance-approver']);
 });
 test('removing plan items differs from cancelling a booking',()=>{
   assert.equal(guide('Booking cancellation','accommodation-worker').steps.some(s=>s.kind==='Delete'),false);
