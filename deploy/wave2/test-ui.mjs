@@ -262,9 +262,9 @@ await check('registry: operator onboards and proposes activation on the registry
     await signIn(operator, 'registry-operator@ka-state-demo', opLogin);
     await operator.goto(base + '/ministry', { waitUntil: 'load' });
     await go(operator, 'a.card[href="/ministry/registry"]');
-    await operator.waitForSelector(dialog + ' a[href="/ministry/registry/onboard"]');
+    await operator.waitForSelector(dialog + ' .page-actions a[href="/ministry/registry/onboard"]');
     // Onboarding: a taken identifier is refused by the server and explained in the form; a new one waits for approval.
-    await go(operator, dialog + ' a[href="/ministry/registry/onboard"]');
+    await go(operator, dialog + ' .page-actions a[href="/ministry/registry/onboard"]');
     await operator.waitForSelector(dialog + ' form[data-form="onboard"] [name=id]');
     await typeControl(operator, dialog + ' form[data-form="onboard"] [name=id]', 'kabbalamma-demo');
     await typeControl(operator, dialog + ' form[data-form="onboard"] [name=name]', 'Duplicate probe');
