@@ -1136,7 +1136,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           ],t.templeScope) : [];
           const contacts = support.map(stage => stage[0].contacts.map(p=>[p.name,p.login].filter(Boolean).join(' · ')).join(', '));
           const refundInfo = order && refunds ? await refunds.forOrder(session, order) : null;
-          const upiInfo = order?.tender === 'upi' && upi?.enabled ? { available: await upi.available(order.institution), link: await upi.link(order.id) } : null;
+          const upiInfo = order?.tender === 'upi' && upi?.enabled ? { available: await upi.available(order.institution), link: await upi.link(order.id), simulator: upi.simulator } : null;
           return page(holdDrawer(hold, order, receipt, events, active.permissions, bookings.simulatorEnabled,
             receipt && printed ? printingSection(receipt, printed, 'print-' + printKey().replaceAll('-', '').slice(0, 24),active.station,contacts) : '',
             order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : '', expired, caps.tills, contact, cash, upiInfo), undefined, ['/staff/step-up.js', '/staff/receipt-image.js']);
@@ -2778,6 +2778,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return respond(res, path === '/v1/upi/setup/propose' ? 201 : 200, { ...result, drawerUrl: upiSetupUrl });
         }
         case '/v1/upi/check':
+        case '/v1/upi/simulate':
         case '/v1/upi/qr': {
           // Start (or show again) the UPI QR for an open order of the caller's temple: a ticketing order (ticket lookup at that temple) or an
           // accommodation/prasada payment order (the hospitality payment read rule).
@@ -2792,6 +2793,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           else await hospitality.payments.order(session, orderId);
           const drawer = holdId ? { drawerUrl: holdUrl(holdId) } : {};
           if (path === '/v1/upi/check') return respond(res, 200, { ...(await upi.checkOne(orderId)), ...drawer });
+          if (path === '/v1/upi/simulate') { if (!upi.simulator) throw new AccessError(404, 'not_found'); return respond(res, 200, { ...(await upi.simulate(orderId)), ...drawer }); }
           const actor = await access.activeActor(session);
           try {
             const link = await upi.startQr({ kind, orderId, by: actor.personId, ...(actor.synthetic ? { synthetic: true } : {}) });

@@ -36,7 +36,7 @@ export function registerWorkflows(path) {
   path('Assisted review', 'Compare the suggestion with the original record. Choose the outcome yourself.',
     ['Check case or duplicates','assist-triage assist-duplicates'], ['Review suggestion','assist-accept assist-override assist-dismiss']);
   path('Ticket sale', 'Check the slot and quantity. Confirm the payment result before printing. Never collect twice.',
-    ['Reserve','hold-create'], ['Payment','order-create simulate-captured simulate-failed upi-qr-start upi-check'], ['Print paid tickets','ticket-print print-retry']);
+    ['Reserve','hold-create'], ['Payment','order-create simulate-captured simulate-failed upi-qr-start upi-check upi-simulate'], ['Print paid tickets','ticket-print print-retry']);
   path('Gate enrolment', 'Check the gate and device identity. Cancelling a code and revoking an enrolled device have different effects.',
     ['Unused code','gate-code-cancel'], ['Enrolled device','gate-device-revoke']);
   path('Device availability', 'Confirm the counter and affected printer before changing status.',

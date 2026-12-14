@@ -296,3 +296,17 @@ test('devotee page: Pay by UPI shows the temple\'s QR; Refresh status asks the g
   assert.equal(after.status, 'confirmed');
   assert.equal((await h.request(`/public/temples/${code}/tickets/upi-qr/${booked.booking}`, '')).status, 404, 'no QR once paid');
 });
+
+test('development only: the counter can simulate the devotee paying the test QR; the payment arrives through the signed webhook', async () => {
+  const w = await ticketWorld();
+  const { h } = w;
+  const order = await w.counterOrder('a', 1);
+  const holdId = h.bookingStore.orders.get(order.id)!.holdId;
+  await w.qr(w.cashier.a, order.id);
+  assert.match((await h.request('/temple/counter/holds/' + holdId, w.cashier.a)).text, /data-form="upi-simulate"/);
+  assert.equal((await h.request('/v1/upi/simulate', w.cashier.b, { kind: 'ticketing', order: order.id })).status, 403);
+  const r = await h.request('/v1/upi/simulate', w.cashier.a, { kind: 'ticketing', order: order.id });
+  assert.equal(r.json().status, 'paid');
+  assert.equal(h.bookingStore.orders.get(order.id)!.status, 'paid');
+  assert.ok((await h.events()).some(e => e.action === 'upi.webhook' || e.action === 'upi.payment.apply'));
+});

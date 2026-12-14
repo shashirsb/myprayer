@@ -24,7 +24,7 @@ export function receiptSection(receipt: Receipt) {
 
 // Counter view of one hold of the caller's own temple: payment order, local simulator (development only) and the issued receipt.
 export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean, printing = '', refund = '', expired = false, tills = false, contact?: string, cash?: CashCheck | null,
-  upi?: { available: boolean; link: { status: 'open' | 'paid'; amountMinor: number; closeBy: string } | null } | null) {
+  upi?: { available: boolean; simulator?: boolean; link: { status: 'open' | 'paid'; amountMinor: number; closeBy: string } | null } | null) {
   const issue = permissions.includes('ticket.issue');
   const facts = `<dl><dt>Offering</dt><dd>${escapeHtml(hold.offering.name)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(hold.slot.date)} ${escapeHtml(hold.slot.start)}–${escapeHtml(hold.slot.end)}</dd>` +
     (hold.offering.imageRequired ? `<dt>Receipt photo</dt><dd data-photo-required-hold>Required: attach one photo after payment, before tickets are printed</dd>` : '') +
@@ -60,7 +60,8 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
     : upi.link.status === 'open' ? `<section class="upi-pay" data-upi-pay="open"><h3>Scan to pay ${money(upi.link.amountMinor)}</h3>` +
         `<figure class="qr-image"><img src="/temple/counter/upi-qr/${encodeURIComponent(order.id)}" alt="UPI QR code for ${money(upi.link.amountMinor)}" width="240" height="240"><figcaption>Any UPI app · valid until ${escapeHtml(ist(upi.link.closeBy))} IST · one payment only</figcaption></figure>` +
         '<p class="note">Ask the devotee to scan and pay, then select Check payment. Do not take cash for this order as well.</p>' +
-        form('/v1/upi/check', 'upi-check', hidden('kind', 'ticketing') + hidden('order', order.id), 'Check payment') + '</section>'
+        form('/v1/upi/check', 'upi-check', hidden('kind', 'ticketing') + hidden('order', order.id), 'Check payment') +
+        (upi.simulator ? '<p class="note">Test gateway (development only): no real UPI app can pay this QR.</p>' + form('/v1/upi/simulate', 'upi-simulate', hidden('kind', 'ticketing') + hidden('order', order.id), 'Simulate: devotee pays by UPI') : '') + '</section>'
     : '';
   const pay = active && order && simulator && issue && (order.status === 'pending' || order.status === 'failed')
     ? '<h3>Local payment simulator (synthetic, development only)</h3>' +

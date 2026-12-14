@@ -98,7 +98,9 @@ export function staticMerchants(list: UpiMerchant[]): UpiMerchants {
 const MIN_QR_MS = 3 * 60_000, MAX_QR_MS = 2 * 60 * 60_000;   // gateway: close_by at least 2 minutes ahead, at most 2 hours
 
 export function makeUpiPayments(o: { gateway: UpiGateway; merchants: UpiMerchants; links: UpiLinkStore; targets: UpiTargets; record(e: EvidenceInput): Promise<void>;
-  clock?: () => Date; production?: boolean }) {
+  clock?: () => Date; production?: boolean;
+  // Development only: pays an open QR on the test stand-in gateway and returns the signed webhook it would send (dev/demo.ts).
+  simulatePay?: (link: UpiLink, merchant: UpiMerchant) => Promise<{ raw: string; headers: Record<string, string> }> }) {
   const clock = o.clock ?? (() => new Date());
   const source = 'payment:' + o.gateway.provider;
   const ev = (action: string, outcome: EvidenceInput['outcome'], place: { institution?: string; jurisdiction?: string } | null, record: string | undefined,
@@ -186,6 +188,18 @@ export function makeUpiPayments(o: { gateway: UpiGateway; merchants: UpiMerchant
       if (!paid) return { status: 'open' };
       await applyCapture(link, paid, 'poll');
       return { status: 'paid' };
+    },
+    simulator: !!o.simulatePay && !o.production,
+    // Development only: "the devotee pays" on the stand-in gateway; the payment then arrives through the normal signed webhook.
+    async simulate(orderId: string) {
+      if (!o.simulatePay || o.production) return { status: 'not_available' };
+      const link = await o.links.get(orderId);
+      if (!link || link.status !== 'open') return { status: link?.status ?? 'none' };
+      const merchant = await o.merchants.forTemple(link.institution);
+      if (!merchant) return { status: 'open' };
+      const w = await o.simulatePay(link, merchant);
+      const r = await this.webhook(link.registryCode, w.raw, w.headers);
+      return { status: r.status === 200 ? 'paid' : 'open' };
     },
     // Whether this temple can take UPI now (an approved set-up exists).
     async available(institution: string) { return !o.production && !!await o.merchants.forTemple(institution); },

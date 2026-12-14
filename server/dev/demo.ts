@@ -744,6 +744,7 @@ export async function createDemo(env: Record<string, string | undefined>, origin
   const upiMerchants: UpiMerchants = env.MYPRAYER_UPI_MERCHANTS ? merchantsFromFile(env.MYPRAYER_UPI_MERCHANTS, false) : upiSetup.merchants;
   const upiLinks = memoryUpiLinks();
   upi = makeUpiPayments({ gateway: upiGateway, merchants: upiMerchants, links: upiLinks, clock,
+    ...(realGateway ? {} : { simulatePay: async (link, m) => fakeGateway.pay(m, link.qrId) }),
     record: e => evidence.append(e).then(() => undefined),
     targets: {
       ticketing: { order: id => bookings.order(id), registryCode: async i => registryStore.temples.get(i)?.registryCode ?? null, service: async id => (await bookings.order(id))?.service ?? '',
