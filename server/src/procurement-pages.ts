@@ -12,6 +12,10 @@ import type { HospitalityServices } from './hospitality-services.ts';
 import { form, hidden, input, ist, key, select } from './hospitality-view.ts';
 import { chip, section, table } from './layout.ts';
 import { procurementRules } from './procurement-policy.ts';
+import type { People } from './eticket-path.ts';
+import { indentStops, procurementMoving, procurementWork, trailOfIndent } from './procurement-path.ts';
+import { personName, workPath } from './work-path.ts';
+import { personCard, roleEmptyCard } from './eticket-path.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel } | null;
@@ -25,7 +29,7 @@ export const procurementBoardUrl = '/temple/procurement';
 export const tenderMarketBoardUrl = '/temple/tender-market';
 const money = (minor: number | null | undefined) => minor === null || minor === undefined ? '—' : rupees(minor);
 const textarea = (name: string, text: string, attrs = '', value = '') => `<label>${e(text)} <textarea name="${e(name)}" ${attrs}>${e(value)}</textarea></label>`;
-const reason = input('reason', 'Reason', 'required minlength="5" maxlength="300"');
+const reason = `<label>Reason (you can change it) <input name="reason" value="Checked the details against the budget and the request." required minlength="5" maxlength="300" autocomplete="off"></label>`;
 const decision = select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]);
 const link = (href: string, text: string, attr = '') => `<a class="button btn-secondary" data-opens-drawer href="${e(href)}" ${attr}>${e(text)}</a> `;
 const statusChip = (s: string) => chip(s.replace(/_/g, ' '), ['approved', 'matched', 'paid', 'active', 'awarded', 'closed', 'released', 'verified', 'answered'].includes(s) ? 'ok'
@@ -40,7 +44,7 @@ function rulesNote(sources: Board['sources']) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Procurement board
-function boardPage(v: Board, name: string) {
+function boardPage(v: Board, name: string, people: People = {}) {
   const module = v.moduleState === 'active' ? '' : `<p class="note" data-procurement-module="${e(v.moduleState)}">Procurement is <strong>${e(v.moduleState.replace('_', ' '))}</strong> for this temple: nothing can be ordered or paid until the Ministry activates it.</p>`;
   const budgets = v.budgets.map(b => [`<span data-budget="${e(b.head)}">${e(b.head)} · ${e(b.name)}</span><br><small>${e(b.number)} · FY ${e(b.fiscalYear)}</small>`, money(b.allottedMinor), money(b.committedMinor), money(b.spentMinor), statusChip(b.status)]);
   const indents = v.indents.map(i => [`<span data-indent="${e(i.number)}:${i.status}">${e(i.number)}</span><br><small>${e(i.purpose)}</small>`, e(i.budgetHead), String(i.lines.length), money(i.estimateMinor), statusChip(i.status)]);
@@ -50,39 +54,48 @@ function boardPage(v: Board, name: string) {
     statusChip(i.status) + (i.exceptions.length ? `<br><small data-invoice-exceptions>${e(i.exceptions.join(', '))}</small>` : '')]);
   const journal = v.journal.slice(0, 50).map(j => [e(ist(j.postedAt)), e(j.kind), j.lines.map(l => `${e(l.account)} ${l.debitMinor ? 'Dr ' + money(l.debitMinor) : 'Cr ' + money(l.creditMinor)}`).join('<br>')]);
   const onboarding = v.onboarding.map(o => [`<span data-onboarding="${e(o.vendorRef)}:${o.status}">${e(o.vendorName)}</span><br><small>${e(o.number)} · bank ••${e(o.bank.accountLast4)}</small>`, e(o.labourLicenceUntil), e(o.insuranceUntil), statusChip(o.status)]);
-  const actions = link(procurementBoardUrl + '/budgets', 'Budgets', 'data-open-budgets') + link(procurementBoardUrl + '/indents', 'Indents and quotations', 'data-open-indents') +
-    link(procurementBoardUrl + '/invoices', 'Invoices and payment', 'data-open-invoices') + link(procurementBoardUrl + '/onboarding', 'Contractor onboarding', 'data-open-onboarding') +
+  const actions = link(procurementBoardUrl + '/budgets', 'Budgets', 'data-open-budgets') + link(procurementBoardUrl + '/indents', 'Purchase requests and quotes', 'data-open-indents') +
+    link(procurementBoardUrl + '/invoices', 'Supplier bills and payment', 'data-open-invoices') + link(procurementBoardUrl + '/onboarding', 'Contractor papers', 'data-open-onboarding') +
     `<a class="button btn-secondary" href="${procurementBoardUrl}/maintenance" data-open-maintenance>Maintenance bills</a> `;
-  return drawer({ id: 'page-title', title: 'Procurement', subtitle: `${name} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: (v.moduleState === 'active' && v.can.raise ? v.budgets.some(b => b.status === 'approved') ?
+  const work = v.moduleState === 'active' ? procurementWork(v, people) : [];
+  const mine = `<div class="work-now" data-your-work="${work.length}"><h2>Your work</h2>${work.length ? `<div class="work-cards">${work.join('')}</div>` : '<p class="work-empty">Nothing is waiting for you right now.</p>'}</div>`;
+  const moving = `<div class="work-moving" data-moving-now><h2>Moving now</h2>${procurementMoving(v, people)}</div>`;
+  const old = (v.moduleState === 'active' && v.can.raise ? v.budgets.some(b => b.status === 'approved') ?
       guide('Request a purchase', 'Open Indents and quotations to request items against an approved budget.', [], 0, [procurementBoardUrl + '/indents', 'Start a request']) :
       guide('An approved budget is needed', v.can.budget ? 'Open Budgets to record a budget head for approval.' : 'Ask the budget officer to confirm the approved budget head.') : '') +
       `<p class="note">Indents are raised against an approved budget head; quotations or an awarded tender or rate contract price the order; an approver within their authority approves it; receipts, the supplier invoice and the order are matched line by line before finance approves and the accountant releases a simulated payment. Synthetic data only.</p>` +
-      module + rulesNote(v.sources) +
+      rulesNote(v.sources) +
       `<p data-procurement-exceptions="${v.exceptions.invoiceExceptions}:${v.exceptions.payoutFailed}:${v.exceptions.ordersAwaiting}">Invoice exceptions ${v.exceptions.invoiceExceptions} · failed payouts ${v.exceptions.payoutFailed} · orders awaiting approval ${v.exceptions.ordersAwaiting}</p>` +
       section('Budget heads', table({ caption: 'Budgets', head: ['Head', 'Allotted', 'Committed', 'Spent', 'Status'], numeric: [1, 2, 3], attrs: 'data-budget-list', rows: budgets, empty: 'No budget heads yet.' })) +
       section('Indents', table({ caption: 'Indents', head: ['Indent', 'Budget', 'Lines', 'Estimate', 'Status'], numeric: [2, 3], attrs: 'data-indent-list', rows: indents, empty: 'No indents yet.' })) +
       section('Purchase orders', table({ caption: 'Orders', head: ['Order', 'Gross', 'Invoiced', 'Paid', 'Status'], numeric: [1, 2, 3], attrs: 'data-order-list', rows: orders, empty: 'No orders yet.' })) +
       section('Supplier invoices', table({ caption: 'Invoices', head: ['Invoice', 'Gross', 'TDS', 'Payable', 'Status'], numeric: [1, 2, 3], attrs: 'data-invoice-list', rows: invoices, empty: 'No invoices yet.' })) +
       section('Contractor onboarding', table({ caption: 'Onboarding', head: ['Contractor', 'Labour permit until', 'Insurance until', 'Status'], attrs: 'data-onboarding-list', rows: onboarding, empty: 'No onboarding records.' })) +
-      section(`Procurement journal (${v.journalBalanced ? 'balanced' : 'NOT balanced'}, demo account codes)`, table({ caption: 'Journal', head: ['Posted', 'Kind', 'Lines'], attrs: `data-procurement-journal="${v.journalBalanced}"`, rows: journal, empty: 'No postings yet.' })) });
+      section(`Procurement journal (${v.journalBalanced ? 'balanced' : 'NOT balanced'}, demo account codes)`, table({ caption: 'Journal', head: ['Posted', 'Kind', 'Lines'], attrs: `data-procurement-journal="${v.journalBalanced}"`, rows: journal, empty: 'No postings yet.' }));
+  return drawer({ id: 'page-title', title: 'Procurement', subtitle: `${name} · ask, approve, order, receive and pay the supplier, against a budget`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
+    body: module + mine + moving + `<details class="path-more work-more" data-procurement-more><summary>More details: rules, counts and every record</summary><div class="path-more-body">${old}</div></details>` });
 }
 const back = procurementBoardUrl;
-function budgetsDrawer(v: Board) {
-  const record = v.can.budget ? section('Record a budget head', form('/v1/procurement/budgets', 'budget-record', hidden('requestKey', key('bud')) + input('head', 'Head code', 'required maxlength="16" placeholder="KIT-PROV"') +
-    input('name', 'Name', 'required minlength="3" maxlength="80"') + input('fiscalYear', 'Financial year', 'required placeholder="2026-27"') + input('amount', 'Allotment (₹)', 'required inputmode="decimal"'), 'Record budget')) : '';
+// The people who act on this drawer's step, by name with Call and Copy (read-only roster lookup).
+function goesTo(v: Board, people: People, role: string, heading: string) {
+  const found = (people[role] ?? []).filter(p => p.login !== v.personId).slice(0, 2);
+  return `<div class="path-who drawer-who"><b>${e(heading)}</b><div class="person-grid">${found.length ? found.map(p => personCard(p, role)).join('') : roleEmptyCard(role)}</div></div>`;
+}
+function budgetsDrawer(v: Board, people: People = {}) {
+  const record = v.can.budget ? section('Record a budget head (for example KITCHEN · Kitchen provisions)', form('/v1/procurement/budgets', 'budget-record', hidden('requestKey', key('bud')) + input('head', 'Head code', 'required maxlength="16" placeholder="KIT-PROV"') +
+    input('name', 'Name', 'required minlength="3" maxlength="80"') + input('fiscalYear', 'Financial year', 'required placeholder="2026-27"') + input('amount', 'Allotment (₹)', 'required inputmode="decimal"'), 'Send for approval')) : '';
   const pending = v.budgets.filter(b => b.status === 'pending');
   const decide = v.can.approve && pending.length ? section('Approve a budget head', form('/v1/procurement/budgets/decide', 'budget-decide', select('budget', 'Budget', pending.map(b => [b.id, `${b.head} · ${money(b.allottedMinor)}`])) + decision + reason, 'Record decision')) : '';
-  return drawer({ id: 'proc-budgets-title', title: 'Budgets', subtitle: 'Hard stop on the approved allotment (PX-2)', close: back, body: (record + decide) || '<p>Nothing to do for you here.</p>' });
+  return drawer({ id: 'proc-budgets-title', title: 'Budgets', subtitle: 'Money set aside for the year. No order can go over it (rule PX-2).', close: back, body: '<p class="drawer-lead">The accountant records each budget head; a different person approves it.</p>' + goesTo(v, people, 'appointed-administrator', 'Approved by') + ((record + decide) || '<p>Nothing to do for you here.</p>') });
 }
-function indentsDrawer(v: Board) {
+function indentsDrawer(v: Board, people: People = {}) {
   const items = [...v.ingredients.map(i => ['ingredient:' + i.id, i.name + ' (ingredient)']), ...v.consumables.map(i => ['consumable:' + i.id, i.name + ' (consumable)'])];
   const budgets = v.budgets.filter(b => b.status === 'approved');
-  const raise = v.can.raise && budgets.length ? section('Raise an indent', form('/v1/procurement/indents', 'indent-raise', hidden('requestKey', key('ind')) + select('budget', 'Budget head', budgets.map(b => [b.id, `${b.head} · ${b.name}`])) +
-    input('purpose', 'Purpose', 'required minlength="5" maxlength="200"') + input('requiredBy', 'Required by', 'required type="date"') +
-    textarea('lines', `Lines, one per line: item; quantity; estimated rate (₹). Items: ${items.map(i => i.join(' ')).join(', ') || 'none'}`, `data-rows="indent" required rows="4" data-options="${e(JSON.stringify(items))}"`), 'Raise indent')) : '';
+  const raise = v.can.raise && budgets.length ? section('Ask to buy (purchase request)', form('/v1/procurement/indents', 'indent-raise', hidden('requestKey', key('ind')) + select('budget', 'Budget head', budgets.map(b => [b.id, `${b.head} · ${b.name}`])) +
+    input('purpose', 'What it is for (for example: rice for the month)', 'required minlength="5" maxlength="200"') + input('requiredBy', 'Needed by', 'required type="date"') +
+    textarea('lines', `Lines, one per line: item; quantity; estimated rate (₹). Items: ${items.map(i => i.join(' ')).join(', ') || 'none'}`, `data-rows="indent" required rows="4" data-options="${e(JSON.stringify(items))}"`), 'Send for approval')) : '';
   const pending = v.indents.filter(i => i.status === 'pending'), approved = v.indents.filter(i => i.status === 'approved');
-  const decide = v.can.approve && pending.length ? section('Approve an indent', form('/v1/procurement/indents/decide', 'indent-decide', select('indent', 'Indent', pending.map(i => [i.id, `${i.number} · ${money(i.estimateMinor)}`])) + decision + reason, 'Record decision')) : '';
+  const decide = v.can.approve && pending.length ? section('Approve a purchase request', form('/v1/procurement/indents/decide', 'indent-decide', select('indent', 'Indent', pending.map(i => [i.id, `${i.number} · ${money(i.estimateMinor)}`])) + decision + reason, 'Record decision')) : '';
   const indentPicker = () => '<label>Approved request (indent) <select name="indent" required><option value="">Choose a request</option>' +
     approved.map(i => {
       const lines = i.lines.map(l => [l.n, l.name + ' · ' + l.quantity + ' ' + l.unit]);
@@ -115,10 +128,12 @@ function indentsDrawer(v: Board) {
   const awaiting = v.orders.filter(o => o.status === 'pending');
   const decideOrder = v.can.approve && awaiting.length ? section('Approve a purchase order', form('/v1/procurement/orders/decide', 'order-decide', select('order', 'Order', awaiting.map(o => [o.id, `${o.number} · ${o.vendorName} · ${money(o.grossMinor)}`])) + decision + reason, 'Record decision')) : '';
   const quotes = table({ caption: 'Quotations', head: ['Quotation', 'Indent', 'Vendor', 'Net'], numeric: [3], attrs: 'data-quote-list', rows: v.quotes.map(q => [e(q.number), e(q.indentNumber), e(q.vendorName), money(q.netMinor)]), empty: 'No quotations.' });
-  return drawer({ id: 'proc-indents-title', title: 'Indents, quotations and orders', subtitle: `At least ${v.settings.minQuotes} quotations above ${money(v.settings.singleQuoteBelowMinor)} (PX-3)`, close: back, body: raise + decide + quote + quotes + order + decideOrder });
+  return drawer({ id: 'proc-indents-title', title: 'Purchase requests, quotes and orders', subtitle: 'Ask to buy, approve, get quotations, then prepare and approve the order', close: back,
+    body: `<p class="drawer-lead">Above ${money(v.settings.singleQuoteBelowMinor)} you need at least ${v.settings.minQuotes} quotations (rule PX-3). Each step is done by a different person.</p>` + goesTo(v, people, 'appointed-administrator', 'Approves requests and orders') + goesTo(v, people, 'procurement-officer', 'Gets quotations and prepares orders') + raise + decide + quote + quotes + order + decideOrder });
 }
-function orderDrawer(v: Board, o: Awaited<ReturnType<H['procurement']['order']>>) {
+function orderDrawer(v: Board, o: Awaited<ReturnType<H['procurement']['order']>>, people: People = {}) {
   const ord = o.order;
+  const indent = v.indents.find(i => i.id === ord.indentId);
   const consumable = ord.lines.some(l => l.kind === 'consumable');
   const receive = v.can.receive && ord.status === 'approved' && consumable ? section('Receive consumables (sanitation store)', form('/v1/procurement/consumables/receive', 'consumables-receive', hidden('order', ord.id) + hidden('requestKey', key('rcv')) +
     input('line', 'Order line n', 'required inputmode="numeric"') + input('receivedQty', 'Received', 'required inputmode="numeric"') + input('acceptedQty', 'Accepted', 'required inputmode="numeric"') +
@@ -126,17 +141,22 @@ function orderDrawer(v: Board, o: Awaited<ReturnType<H['procurement']['order']>>
   const lines = table({ caption: 'Lines', head: ['n', 'Item', 'Qty', 'Rate', 'Received', 'Invoiced'], numeric: [0, 2, 3, 4, 5], attrs: 'data-order-lines',
     rows: ord.lines.map(l => [String(l.n), e(l.name), String(l.quantity), money(l.rateMinor), String(l.acceptedQty), String(l.invoicedQty)]), empty: '' });
   const trail = table({ caption: 'Lineage', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-order-events', rows: (o.events ?? []).map(x => [String(x.seq), e(x.action), e(x.outcome)]), empty: 'No events.' });
-  return drawer({ id: 'proc-order-title', title: ord.number, subtitle: `${ord.vendorName} · ${ord.source.kind.replace('_', ' ')} · ${ord.status}`, close: back, body: lines + receive + section('Audit trail (allowed and refused)', trail) });
+  const sourceWords: Record<string, string> = { quotes: 'prices from quotations', tender: 'prices from an awarded tender', rate_contract: 'prices from a rate contract' };
+  const path = indent ? workPath(indentStops(v, indent, people), people, { kicker: `Buying for: ${indent.purpose}`, viewer: v.personId, attr: `data-indent-path="${e(indent.number)}"` }) : '';
+  const facts = lines + receive + section('Audit trail (allowed and refused)', trail);
+  return drawer({ id: 'proc-order-title', title: `Order from ${ord.vendorName}`, subtitle: `${sourceWords[ord.source.kind] ?? ord.source.kind} · ${ord.status.replace('_', ' ')} · ${ord.number}`, close: back,
+    body: path ? path + `<details class="path-more work-more" data-order-more${receive ? ' open' : ''}><summary>Order lines and history</summary><div class="path-more-body">${facts}</div></details>` : facts });
 }
-function invoicesDrawer(v: Board) {
+function invoicesDrawer(v: Board, people: People = {}) {
   const open = v.orders.filter(o => o.status === 'approved');
-  const record = v.can.invoice && open.length ? section('Record a supplier invoice (three-way match)', form('/v1/procurement/invoices', 'invoice-record', hidden('requestKey', key('inv')) + select('order', 'Order', open.map(o => [o.id, `${o.number} · ${o.vendorName}`])) +
-    input('vendorInvoiceRef', 'Supplier invoice number', 'required maxlength="40"') + input('invoiceDay', 'Invoice date', 'required type="date"') + textarea('lines', 'Invoice lines (one per line). Enter line number=quantity@unit rate+line tax, for example 1=100@1+5. Amounts in ₹.', 'data-rows="invoice" required rows="3"'), 'Record invoice')) : '';
+  const record = v.can.invoice && open.length ? section('Record a supplier bill (checked against the order and the delivery)', form('/v1/procurement/invoices', 'invoice-record', hidden('requestKey', key('inv')) + select('order', 'Order', open.map(o => [o.id, `${o.number} · ${o.vendorName}`])) +
+    input('vendorInvoiceRef', 'Supplier invoice number', 'required maxlength="40"') + input('invoiceDay', 'Invoice date', 'required type="date"') + textarea('lines', 'Invoice lines (one per line). Enter line number=quantity@unit rate+line tax, for example 1=100@1+5. Amounts in ₹.', 'data-rows="invoice" required rows="3"'), 'Record the bill')) : '';
   const matched = v.invoices.filter(i => i.status === 'matched');
-  const decide = v.can.pay && matched.length ? section('Approve a matched invoice', form('/v1/procurement/invoices/decide', 'invoice-decide', select('invoice', 'Invoice', matched.map(i => [i.id, `${i.number} · ${money(i.payableMinor)}`])) + decision + reason, 'Record decision')) : '';
+  const decide = v.can.pay && matched.length ? section('Approve a bill that matches', form('/v1/procurement/invoices/decide', 'invoice-decide', select('invoice', 'Invoice', matched.map(i => [i.id, `${i.number} · ${money(i.payableMinor)}`])) + decision + reason, 'Record decision')) : '';
   const payable = v.invoices.filter(i => i.status === 'approved' || i.status === 'payout_failed');
-  const release = v.can.release && payable.length ? section('Release payment (simulated payout)', form('/v1/procurement/invoices/release', 'invoice-release', select('invoice', 'Invoice', payable.map(i => [i.id, `${i.number} · ${money(i.payableMinor)} · ${i.status}`])), 'Release payment')) : '';
-  return drawer({ id: 'proc-invoices-title', title: 'Invoices and payment', subtitle: 'Rate, quantity and tax tolerances PX-4 (provisional)', close: back, body: (record + decide + release) || '<p>Nothing to do for you here.</p>' });
+  const release = v.can.release && payable.length ? section('Pay the supplier (simulated payment)', form('/v1/procurement/invoices/release', 'invoice-release', select('invoice', 'Invoice', payable.map(i => [i.id, `${i.number} · ${money(i.payableMinor)} · ${i.status}`])), 'Release payment')) : '';
+  return drawer({ id: 'proc-invoices-title', title: 'Supplier bills and payment', subtitle: 'Record the bill, finance approves it, then the supplier is paid', close: back,
+    body: '<p class="drawer-lead">A bill that does not match the order rate, the accepted quantity or the tax cannot be approved (rule PX-4, provisional). Ask the supplier for a corrected bill.</p>' + goesTo(v, people, 'finance-approver', 'Approves bills') + ((record + decide + release) || '<p>Nothing to do for you here.</p>') });
 }
 function onboardingDrawer(v: Board) {
   const record = v.can.buyer ? section('Onboard a contractor (synthetic documents, simulated bank check)', form('/v1/procurement/onboarding', 'onboarding-record', hidden('requestKey', key('onb')) + select('vendor', 'Vendor', v.vendors.map(x => [x.id, `${x.name} (${x.registrationRef})`])) +
@@ -144,7 +164,7 @@ function onboardingDrawer(v: Board) {
     input('insuranceRef', 'Insurance policy reference', 'required maxlength="40"') + input('insuranceUntil', 'Insurance valid until', 'required type="date"') + input('bankAccount', 'Bank account (synthetic)', 'required maxlength="18"') + input('ifsc', 'IFSC (synthetic)', 'required maxlength="11"'), 'Record onboarding')) : '';
   const pending = v.onboarding.filter(o => o.status === 'pending');
   const decide = v.can.approve && pending.length ? section('Approve onboarding', form('/v1/procurement/onboarding/decide', 'onboarding-decide', select('onboarding', 'Contractor', pending.map(o => [o.id, `${o.vendorName} · ${o.number}`])) + decision + reason, 'Record decision')) : '';
-  return drawer({ id: 'proc-onboarding-title', title: 'Contractor onboarding', subtitle: 'Required before a sanitation or maintenance contract (PX-13, provisional)', close: back, body: (record + decide) || '<p>Nothing to do for you here.</p>' });
+  return drawer({ id: 'proc-onboarding-title', title: 'Contractor papers', subtitle: 'Needed before a cleaning or maintenance contract (rule PX-13, provisional)', close: back, body: (record + decide) || '<p>Nothing to do for you here.</p>' });
 }
 // Maintenance contractor bills (M08-03): its own page, so contractors reach it without the procurement board.
 function maintenancePage(v: Maint, name: string) {
@@ -163,7 +183,7 @@ function maintenancePage(v: Maint, name: string) {
   const verified = v.bills.filter(b => b.status === 'verified');
   if (v.can.approve && verified.length) blocks.push(section('Approve a bill', form('/v1/maintenance/bills/decide', 'maint-bill-decide', select('bill', 'Bill', verified.map(b => [b.id, `${b.number} · ${money(b.payableMinor)}${b.held ? ' (held)' : ''}`])) + decision + reason, 'Record decision')));
   const payable = v.bills.filter(b => b.status === 'approved' || b.status === 'payout_failed');
-  if (v.can.release && payable.length) blocks.push(section('Release payment (simulated payout)', form('/v1/maintenance/bills/release', 'maint-bill-release', select('bill', 'Bill', payable.map(b => [b.id, `${b.number} · ${money(b.payableMinor)} · ${b.status}`])), 'Release payment')));
+  if (v.can.release && payable.length) blocks.push(section('Pay the supplier (simulated payment)', form('/v1/maintenance/bills/release', 'maint-bill-release', select('bill', 'Bill', payable.map(b => [b.id, `${b.number} · ${money(b.payableMinor)} · ${b.status}`])), 'Release payment')));
   if (v.can.verify && v.billable.length) blocks.push(section('Raise a warranty rework', form('/v1/maintenance/reworks', 'maint-rework-raise', hidden('requestKey', key('rw')) + select('workOrder', 'Work order', v.billable.map(w => [w.id, `${w.number} · ${w.vendor}`])) +
     textarea('description', 'What failed again', 'required minlength="10" maxlength="400"'), 'Raise rework')));
   for (const r of v.reworks) {
@@ -176,16 +196,16 @@ function maintenancePage(v: Maint, name: string) {
       section('Bills', table({ caption: 'Bills', head: ['Bill', 'Net', 'GST', 'TDS', 'Payable', 'Status'], numeric: [1, 2, 3, 4], attrs: 'data-maint-bills', rows: bills, empty: 'No bills yet.' })) +
       section('Warranty reworks', table({ caption: 'Reworks', head: ['Rework', 'Description', 'Status'], attrs: 'data-reworks', rows: reworks, empty: 'No reworks.' })) + blocks.join('') });
 }
-export async function procurementTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[]): Promise<Routed> {
+export async function procurementTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[], people: People = {}): Promise<Routed> {
   if (b === 'maintenance' && !c) return { main: maintenancePage(await h.maintenanceBills.view(session), name) };
   const v = await h.procurement.overview(session);
-  const main = boardPage(v, name);
+  const main = boardPage(v, name, people);
   if (!b) return { main };
-  if (b === 'budgets' && !c) return { main, drawer: budgetsDrawer(v) };
-  if (b === 'indents' && !c) return { main, drawer: indentsDrawer(v) };
-  if (b === 'invoices' && !c) return { main, drawer: invoicesDrawer(v) };
+  if (b === 'budgets' && !c) return { main, drawer: budgetsDrawer(v, people) };
+  if (b === 'indents' && !c) return { main, drawer: indentsDrawer(v, people) };
+  if (b === 'invoices' && !c) return { main, drawer: invoicesDrawer(v, people) };
   if (b === 'onboarding' && !c) return { main, drawer: onboardingDrawer(v) };
-  if (b === 'orders' && c) { const o = await optional(() => h.procurement.order(session, c)); return o ? { main, drawer: orderDrawer(v, o) } : null; }
+  if (b === 'orders' && c) { const o = await optional(() => h.procurement.order(session, c)); return o ? { main, drawer: orderDrawer(v, o, people) } : null; }
   return null;
 }
 

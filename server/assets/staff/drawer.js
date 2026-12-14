@@ -2190,6 +2190,18 @@ document.addEventListener('click', async event => {
   catch { button.textContent = 'Select and copy: ' + button.dataset.copyText; }
   setTimeout(() => { button.textContent = label; }, 2500);
 });
+// Delivery form: show "accepted + rejected = received" as the storekeeper types (a hint only; the server still checks it).
+document.addEventListener('input', event => {
+  const group = event.target.closest?.('[data-receipt-sum]');
+  if (!group) return;
+  const value = name => Number(group.querySelector(`[name="${name}"]`)?.value || 0);
+  const out = group.querySelector('[data-sum-check]');
+  if (!out) return;
+  const received = value('receivedQty'), accepted = value('acceptedQty'), rejected = value('rejectedQty');
+  const ok = accepted + rejected === received;
+  out.textContent = ok ? `${accepted} accepted + ${rejected} rejected = ${received} received. Adds up.` : `${accepted} accepted + ${rejected} rejected = ${accepted + rejected}, but received is ${received}. Change one of them.`;
+  out.toggleAttribute('data-off', !ok);
+});
 if (location.hash === '#find-sale') {
   const lookup = document.querySelector('details[data-find-sale]');
   if (lookup) {

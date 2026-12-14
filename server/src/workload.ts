@@ -187,9 +187,9 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     }
     if (v.can.approve) add(pending.filter(r => r.requestedBy !== v.personId).length, 'Purchase requests for review', 'due', 'Review requests');
     add(pending.filter(r => !v.can.approve || r.requestedBy === v.personId).length, 'Requests awaiting another approver', 'info');
-    if (v.can.receive) add(v.requests.filter(r => ['approved','partially_received'].includes(r.status)).length, 'Requests awaiting goods', 'due', 'View receipts');
+    if (v.can.receive) add(v.requests.filter(r => ['approved','partially_received'].includes(r.status)).length, 'Deliveries to receive', 'due', 'Record a delivery');
     add(v.exceptions.qcBlocked, 'Lots blocked by quality checks', 'urgent', 'View lots', '/temple/stores#lots');
-    add(v.exceptions.unacknowledged, 'Issues awaiting acknowledgement', 'due', 'View issues', '/temple/stores#issues');
+    add(v.exceptions.unacknowledged, 'Deliveries for the kitchen to confirm', 'due', 'Confirm what arrived', '/temple/stores');
   }, has('purchase.request.approve'));
   if (permissions.some(p => p === 'purchase.request.approve' || p === 'contract.payment.approve'))
     read('/temple/procurement', async (_add, notify) => {

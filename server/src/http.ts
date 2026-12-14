@@ -74,6 +74,8 @@ import { extraJson, extraMinistryPage, extraPublicPage, extraPublicRead, extraTe
 import { hospitalityTemplePage, hospitalityMinistryPage, bookingExtras, couponExtras } from './hospitality-ops-pages.ts';
 import { traceHospitality } from './prasada.ts';
 import { storesMinistryPage, storesTemplePage } from './stores-pages.ts';
+import { storesRoles } from './stores-path.ts';
+import { procurementRoles } from './procurement-path.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { assetsPolicy } from './assets-policy.ts';
 import { assetsMinistryPage, assetsTemplePage, assetUrl, workOrderUrl } from './assets-pages.ts';
@@ -1415,7 +1417,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         // Pre-GCP batch 4: procurement board, tender market and e-procurement controls (src/procurement-pages.ts).
         if (hospitality && a === 'procurement' && (caps.stores || caps.tenders) && !d) {
-          const routed = await procurementTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          const people = t.templeScope ? await access.roleHolders(session, t.templeScope.id, procurementRoles).catch(() => ({})) : {};
+          const routed = await procurementTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), people);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
@@ -1472,7 +1475,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer, routed.scripts);
         }
         if (hospitality && a === 'stores' && caps.stores && !d) {
-          const routed = await storesTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          // UX: the stores loop names the people who act next (read-only roster lookup, src/stores-path.ts).
+          const people = t.templeScope ? await access.roleHolders(session, t.templeScope.id, storesRoles).catch(() => ({})) : {};
+          const routed = await storesTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, people);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
