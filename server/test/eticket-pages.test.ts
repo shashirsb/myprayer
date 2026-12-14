@@ -73,7 +73,8 @@ test('queues, tills, devices and the Ministry review say whose turn it is', () =
   assert.equal(tillsGuide({ canIssue: false, canDecide: false, ownStatus: 'issued', openCount: 0, issueAvailable: false, waitingReceive: 0, waitingReview: 0 }, 'syn-counter-01').title, 'Count your opening cash');
   assert.deepEqual(tillsGuide({ canIssue: true, canDecide: false, openCount: 0, issueAvailable: true, waitingReceive: 0, waitingReview: 0 }).forms, ['till-issue']);
   assert.deepEqual(devicesGuide({ counters: 0, activePrinters: 0, unassignedActive: 0, countersWithoutPrinter: [], canRegister: true, canManage: false }).forms, ['counter-register']);
-  assert.deepEqual(devicesGuide({ counters: 1, activePrinters: 0, unassignedActive: 1, countersWithoutPrinter: ['Counter 1'], canRegister: false, canManage: true }).forms, ['printer-assign']);
+  const assign = devicesGuide({ counters: 1, activePrinters: 0, unassignedActive: 1, countersWithoutPrinter: ['Counter 1'], canRegister: false, canManage: true });
+  assert.equal(assign.state, 'now'); assert.equal(assign.more, 'open'); assert.equal(assign.forms, undefined);   // the assign form stays beside its printer
   assert.equal(devicesGuide({ counters: 1, activePrinters: 1, unassignedActive: 0, countersWithoutPrinter: [], canRegister: true, canManage: true }).state, 'done');
   const review = reviewGuide('Special darshan', 'Sri Vishnuvardhana Temple', true, 'Submitted');
   assert.deepEqual([review.forms, review.back], [['approve'], ['reject']]);
