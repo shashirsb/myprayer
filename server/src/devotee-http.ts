@@ -68,6 +68,7 @@ export async function devoteePublicPost(h: HospitalityServices, path: string, bo
   if (area === 'tickets') {
     if (verb === 'book') { const r = await h.publicTickets.publicBook(code, body); return ok(r.replayed ? 200 : 201, r); }
     if (verb === 'pay') return ok(200, await h.publicTickets.publicPay(code, body));
+    if (verb === 'upi') return ok(200, await h.publicTickets.publicUpi(code, body));
     if (verb === 'status') return ok(200, await h.publicTickets.publicStatus(code, body));
     if (verb === 'recover') return ok(200, await h.publicTickets.recover(code, body));
   }

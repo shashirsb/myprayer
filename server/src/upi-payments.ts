@@ -168,6 +168,27 @@ export function makeUpiPayments(o: { gateway: UpiGateway; merchants: UpiMerchant
       return link;
     },
     link: (orderId: string) => o.links.get(orderId),
+    // The QR picture of an open link (the caller has already checked the order belongs to the person's temple).
+    async qrImage(orderId: string) {
+      const link = await o.links.get(orderId);
+      if (!link || link.status !== 'open') return null;
+      return o.gateway.qrImage(link.imageUrl).catch(() => null);
+    },
+    // Ask the gateway now whether this one QR was paid (the counter's "Check payment"; webhooks and the sweep do the same).
+    async checkOne(orderId: string) {
+      const link = await o.links.get(orderId);
+      if (!link || link.status !== 'open') return { status: link?.status ?? 'none' };
+      const merchant = await o.merchants.forTemple(link.institution);
+      if (!merchant) return { status: 'open' };
+      let payments: UpiPayment[];
+      try { payments = await o.gateway.qrPayments(merchant, link.qrId); } catch { return { status: 'open', error: 'gateway_unreachable' }; }
+      const paid = payments.find(p => p.status === 'captured');
+      if (!paid) return { status: 'open' };
+      await applyCapture(link, paid, 'poll');
+      return { status: 'paid' };
+    },
+    // Whether this temple can take UPI now (an approved set-up exists).
+    async available(institution: string) { return !o.production && !!await o.merchants.forTemple(institution); },
 
     // Gateway webhook for one temple (server to server). Always answers 2xx for an authentic event it has recorded, so the gateway stops retrying.
     async webhook(registryCode: string, raw: string, headers: Record<string, string | string[] | undefined>): Promise<{ status: number; body: Record<string, unknown> }> {

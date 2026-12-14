@@ -50,6 +50,8 @@ export type TicketLink = {
   bookingStore?: Pick<BookingStore, 'ordersForSlot'>;
   // M03-03: the refund workflow, for full refunds of paid bookings on slots an emergency closure closes (DS-4).
   refunds?: { requestForTempleCancellation(input: { orderId: string; institution: string; reason: string; requestedBy: string; requestedRole: string; assignmentId?: string; synthetic?: boolean; source: string; origin?: 'ritual.cancellation' | 'devotee.closure' }): Promise<{ refundId: string; created: boolean } | { error: string }> };
+  // UPI on the devotee's page: the temple's own Razorpay QR for the booking's order (src/upi-payments.ts; development and tests only so far).
+  upi?: () => Pick<import('./upi-payments.ts').UpiPayments, 'startQr' | 'checkOne' | 'link' | 'available'> | undefined;
   // SH-03: SMS consent for service updates (number kept only in the consent record).
   notices?: { recordConsentNow(c: { institution: string; jurisdiction?: string; phone: string; purposes: 'service-updates'[]; by: string; at: string; source: string; synthetic?: boolean }): Promise<string> };
 };
@@ -66,6 +68,9 @@ const intIn = (v: unknown, min: number, max: number) => {
 const LOCK_MS = 60 * 60_000;
 
 export function makePublicTickets(store: HospitalityStore, access: FundAccess, options: PublicTicketOptions) {
+  const upiShown = (code: string, booking: string) => ({
+    upi: 'Scan the QR with any UPI app and pay. Then select Refresh status. The money goes to the temple\'s own bank account.',
+    qrSvg: `<img src="/public/temples/${encodeURIComponent(code)}/tickets/upi-qr/${booking}" alt="UPI QR code for this booking" width="240" height="240">` });
   const dc = devoteeCore(store, access, options);
   const link = () => { if (!options.tickets) throw new AccessError(404, 'not_found'); return options.tickets; };
 
@@ -321,7 +326,8 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
           out.push({ slot: slot.id, name: item.name, kind: item.kind, date: slot.date, start: slot.start, end: slot.end, remaining, onlineRemaining: online, amountMinor: pe.tariff.amountMinor });
         }
       }
-      return { temple: { registryCode: temple.registryCode, name: temple.name }, date, open: s.settings.publicBooking && (!options.production || s.productionReady),
+      const upiPay = !options.production && !!(await options.tickets.upi?.()?.available(temple.id));
+      return { temple: { registryCode: temple.registryCode, name: temple.name }, date, upiPay, open: s.settings.publicBooking && (!options.production || s.productionReady),
         rules: { maxPerBooking: s.settings.maxPerBooking, groupMax: s.settings.groupMax, freeCategories: s.settings.freeCategories, maxFreePerBooking: s.settings.maxFreePerBooking,
           holdMinutes: s.settings.publicHoldMinutes, childAgeLimit: s.settings.childAgeLimit, proofAtGate: s.settings.proofAtGate, policy: s.policy.source },
         ...(calendar ? { scheduled: calendar.filter(day => scheduled.has(day)) } : {}),
@@ -342,7 +348,34 @@ export function makePublicTickets(store: HospitalityStore, access: FundAccess, o
     },
     async publicStatus(code: string, body: Record<string, unknown>) {
       const temple = await templeOf(code, 'ticketing.online.status');
-      return view(await refresh(await ownBooking(temple, body.booking, 'ticketing.online.status')));
+      const b = await ownBooking(temple, body.booking, 'ticketing.online.status');
+      // A UPI QR still open: ask the gateway once (a missed webhook), then show the QR again if it is still unpaid.
+      const upi = options.production ? undefined : options.tickets?.upi?.();
+      const open = upi && b.status === 'awaiting_payment' && b.orderId ? await upi.link(b.orderId) : null;
+      if (open?.status === 'open') await upi!.checkOne(b.orderId!);
+      const now = await refresh((await store.get('ticketBookings', b.id))!);
+      return { ...await view(now), ...(open?.status === 'open' && now.status === 'awaiting_payment' ? upiShown(code, now.id) : {}) };
+    },
+    // Pay by UPI: a single-use QR for exactly the booking's amount, on the temple's own Razorpay account. The booking is confirmed when the
+    // gateway reports the payment (webhook, the sweep, or Refresh status).
+    async publicUpi(code: string, body: Record<string, unknown>) {
+      const action = 'ticketing.online.upi';
+      const temple = await templeOf(code, action);
+      const b = await ownBooking(temple, body.booking, action);
+      const upi = options.production ? undefined : options.tickets?.upi?.();
+      if (!upi) return dc.publicRefuse(action, 'upi_not_available', 404, temple, b.id);
+      if (b.status !== 'awaiting_payment' || !b.orderId) return view(await refresh(b));
+      if (!await upi.available(temple.id)) return dc.publicRefuse(action, 'upi_not_set_up', 409, temple, b.id);
+      try { await upi.startQr({ kind: 'ticketing', orderId: b.orderId, by: PUBLIC_ACTOR, ...(b.synthetic ? { synthetic: true } : {}) }); }
+      catch (error) { const x = error as { message: string; status?: number }; return dc.publicRefuse(action, x.message, x.status ?? 502, temple, b.id); }
+      return { ...await view(b), ...upiShown(code, b.id) };
+    },
+    // The QR picture's order for a booking of this temple that is still waiting for payment (the booking id is the devotee's bearer).
+    async upiOrder(code: string, bookingId: string) {
+      const temple = await dc.byCode(code);
+      if (!temple || !/^[0-9a-f-]{36}$/.test(bookingId)) return null;
+      const b = await store.get('ticketBookings', bookingId);
+      return b && b.institution === temple.id && b.status === 'awaiting_payment' && b.orderId ? b.orderId : null;
     },
     // Ticket recovery: booking number + the mobile number given at booking.
     async recover(code: string, body: Record<string, unknown>) {

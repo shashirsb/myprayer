@@ -240,3 +240,59 @@ test('Ministry UPI readiness lists temples in scope by state, never keys', async
   assert.match(page.text, /href="\/ministry\/upi-readiness"/);
   assert.equal((await h.request('/ministry/upi-readiness', w.cashier.a)).status >= 300, true);
 });
+
+test('counter screen: a UPI order shows the temple\'s QR picture; Check payment confirms it without a webhook and the receipt follows', async () => {
+  const w = await ticketWorld();
+  const { h } = w;
+  const order = await w.counterOrder('a', 1);
+  const holdId = h.bookingStore.orders.get(order.id)!.holdId;
+  const before = await h.request('/temple/counter/holds/' + holdId, w.cashier.a);
+  assert.match(before.text, /data-upi-pay="start"/);
+  assert.match(before.text, /Show UPI QR code/);
+  const started = await w.qr(w.cashier.a, order.id);
+  assert.equal(started.json().drawerUrl, '/temple/counter/holds/' + holdId);
+  const shown = await h.request('/temple/counter/holds/' + holdId, w.cashier.a);
+  assert.match(shown.text, /data-upi-pay="open"/);
+  assert.match(shown.text, new RegExp('src="/temple/counter/upi-qr/' + order.id + '"'));
+  const image = await h.request('/temple/counter/upi-qr/' + order.id, w.cashier.a);
+  assert.equal(image.status, 200);
+  assert.match(image.text, /^<svg /);
+  assert.equal((await h.request('/temple/counter/upi-qr/' + order.id, w.cashier.b)).status, 404, 'another temple cannot see the QR');
+  assert.equal((await h.request('/v1/upi/check', w.cashier.a, { kind: 'ticketing', order: order.id })).json().status, 'open');
+  h.fakeGateway.pay(await merchantA(h), started.json().qr.id);   // paid; the webhook is lost
+  const checked = await h.request('/v1/upi/check', w.cashier.a, { kind: 'ticketing', order: order.id });
+  assert.deepEqual([checked.json().status, checked.json().drawerUrl], ['paid', '/temple/counter/holds/' + holdId]);
+  assert.equal(h.bookingStore.orders.get(order.id)!.status, 'paid');
+  const after = await h.request('/temple/counter/holds/' + holdId, w.cashier.a);
+  assert.doesNotMatch(after.text, /data-upi-pay=/);
+  assert.match(after.text, /data-receipt-number/);
+  // Temple B has no approved set-up: its counter says so instead of offering a QR.
+  const orderB = await w.counterOrder('b', 1);
+  assert.match((await h.request('/temple/counter/holds/' + h.bookingStore.orders.get(orderB.id)!.holdId, w.cashier.b)).text, /data-upi-pay="not_set_up"/);
+});
+
+test('devotee page: Pay by UPI shows the temple\'s QR; Refresh status asks the gateway and confirms the booking; temple B offers no UPI', async () => {
+  const w = await bookingWorld({ capacity: 20 });
+  const { h } = w;
+  const code = w.code('a');
+  const date = w.slotOf(w.slot.a).date;
+  const page = await h.request(`/temples/${encodeURIComponent(code)}/tickets?date=${date}`, '');
+  assert.match(page.text, /data-form="pay-upi"/);
+  assert.doesNotMatch((await h.request(`/temples/${encodeURIComponent(w.code('b'))}/tickets?date=${date}`, '')).text, /data-form="pay-upi"/);
+  const booked = (await h.request(`/v1/public/temples/${code}/tickets/book`, '', { slot: w.slot.a, paid: 1, phone: '9876500012', requestKey: 'upi-dev-' + Date.now() })).json();
+  assert.equal(booked.status, 'awaiting_payment');
+  const shown = await h.request(`/v1/public/temples/${code}/tickets/upi`, '', { booking: booked.booking });
+  assert.equal(shown.status, 200, shown.text);
+  assert.match(shown.json().qrSvg, new RegExp(`src="/public/temples/${code}/tickets/upi-qr/${booked.booking}"`));
+  const image = await h.request(`/public/temples/${code}/tickets/upi-qr/${booked.booking}`, '');
+  assert.equal(image.status, 200);
+  assert.match(image.text, /^<svg /);
+  assert.equal((await h.request(`/public/temples/${w.code('b')}/tickets/upi-qr/${booked.booking}`, '')).status, 404, 'not under another temple');
+  const orderId = h.fakeGateway.qrs.size ? [...h.fakeGateway.qrs.values()][0]!.notes.mp_order : '';
+  const link = (await h.upi.link(orderId))!;
+  assert.equal((await h.request(`/v1/public/temples/${code}/tickets/status`, '', { booking: booked.booking })).json().status, 'awaiting_payment');
+  h.fakeGateway.pay(await merchantA(h), link.qrId);   // paid; webhook not delivered
+  const after = (await h.request(`/v1/public/temples/${code}/tickets/status`, '', { booking: booked.booking })).json();
+  assert.equal(after.status, 'confirmed');
+  assert.equal((await h.request(`/public/temples/${code}/tickets/upi-qr/${booked.booking}`, '')).status, 404, 'no QR once paid');
+});

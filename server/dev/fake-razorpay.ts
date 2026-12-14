@@ -4,6 +4,7 @@
 // after the refund was made, gateway down. It is not a conformance claim: the real sandbox check is dev/upi-sandbox-check.ts.
 import { randomBytes } from 'node:crypto';
 import { signRazorpayWebhook } from '../src/upi-gateway.ts';
+import { qrSvg } from '../src/qr-image.ts';
 import type { UpiMerchant } from '../src/upi-gateway.ts';
 
 const id = (prefix: string) => prefix + '_' + randomBytes(7).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x').slice(0, 14);
@@ -24,6 +25,13 @@ export function fakeRazorpay(clock: () => Date = () => new Date()) {
     const method = init.method ?? 'GET';
     calls.push(method + ' ' + url.pathname);
     if (faults[0] === 'down') { faults.shift(); throw new TypeError('fetch failed'); }
+    // The QR picture: a synthetic UPI intent that names no real payee (scanning it pays nobody).
+    if (url.hostname === 'rzp.io' && method === 'GET') {
+      const qr = qrs.get('qr_' + url.pathname.replace(/^\/i\//, ''));
+      if (!qr) return new Response('not found', { status: 404 });
+      const svg = qrSvg('upi://pay?pa=synthetic-test@invalid&pn=SYNTHETIC%20TEST%20ONLY&am=' + (qr.amount / 100).toFixed(2) + '&cu=INR&tn=' + qr.id, 'Synthetic test QR');
+      return new Response(svg, { status: 200, headers: { 'content-type': 'image/svg+xml' } });
+    }
     if (!key.startsWith('rzp_test_')) return error(401, 'The api key provided is invalid');
     const body = init.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {};
     let m: RegExpMatchArray | null;

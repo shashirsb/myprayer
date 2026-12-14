@@ -23,7 +23,8 @@ export function receiptSection(receipt: Receipt) {
 }
 
 // Counter view of one hold of the caller's own temple: payment order, local simulator (development only) and the issued receipt.
-export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean, printing = '', refund = '', expired = false, tills = false, contact?: string, cash?: CashCheck | null) {
+export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | null, events: PaymentEvent[], permissions: string[], simulator: boolean, printing = '', refund = '', expired = false, tills = false, contact?: string, cash?: CashCheck | null,
+  upi?: { available: boolean; link: { status: 'open' | 'paid'; amountMinor: number; closeBy: string } | null } | null) {
   const issue = permissions.includes('ticket.issue');
   const facts = `<dl><dt>Offering</dt><dd>${escapeHtml(hold.offering.name)}</dd><dt>Slot (IST)</dt><dd>${escapeHtml(hold.slot.date)} ${escapeHtml(hold.slot.start)}–${escapeHtml(hold.slot.end)}</dd>` +
     (hold.offering.imageRequired ? `<dt>Receipt photo</dt><dd data-photo-required-hold>Required: attach one photo after payment, before tickets are printed</dd>` : '') +
@@ -50,6 +51,17 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
   const create = !order && issue && active ? form('/v1/ticketing/orders', 'order-create', hidden('hold', hold.id) +
     // M04-02: how the devotee pays; cash goes into the cashier's open till (Counter cash tills).
     `<label>Payment <select name="tender"><option value="">Not recorded</option><option value="cash">Cash${cashHelp ? ' (till needed)' : cash?.till ? ' (into my open till)' : ''}</option><option value="upi">UPI</option><option value="card">Card</option></select></label>` + cashHelp, 'Create payment order') : '';
+  // UPI: a single-use QR for exactly this amount on the temple's own Razorpay account; the receipt is issued when the gateway confirms.
+  const ist = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+  const upiPay = !upi || !order || !issue || !active || order.status !== 'pending' ? ''
+    : !upi.available ? '<section class="upi-pay" data-upi-pay="not_set_up"><h3>Pay by UPI</h3><p class="note">UPI is not set up for this temple yet. The Executive Officer sets it up on the UPI payments page. Take cash or card instead.</p></section>'
+    : !upi.link ? '<section class="upi-pay" data-upi-pay="start"><h3>Pay by UPI</h3>' + form('/v1/upi/qr', 'upi-qr-start', hidden('kind', 'ticketing') + hidden('order', order.id) +
+        `<p>Shows a QR code for exactly ${money(order.amountMinor)}. The money goes to this temple's own bank account.</p>`, 'Show UPI QR code') + '</section>'
+    : upi.link.status === 'open' ? `<section class="upi-pay" data-upi-pay="open"><h3>Scan to pay ${money(upi.link.amountMinor)}</h3>` +
+        `<figure class="qr-image"><img src="/temple/counter/upi-qr/${encodeURIComponent(order.id)}" alt="UPI QR code for ${money(upi.link.amountMinor)}" width="240" height="240"><figcaption>Any UPI app · valid until ${escapeHtml(ist(upi.link.closeBy))} IST · one payment only</figcaption></figure>` +
+        '<p class="note">Ask the devotee to scan and pay, then select Check payment. Do not take cash for this order as well.</p>' +
+        form('/v1/upi/check', 'upi-check', hidden('kind', 'ticketing') + hidden('order', order.id), 'Check payment') + '</section>'
+    : '';
   const pay = active && order && simulator && issue && (order.status === 'pending' || order.status === 'failed')
     ? '<h3>Local payment simulator (synthetic, development only)</h3>' +
       form('/v1/dev/payment-simulator', 'simulate-captured', hidden('order', order.id) + hidden('outcome', 'captured'), 'Simulate successful payment') +
@@ -58,5 +70,5 @@ export function holdDrawer(hold: Hold, order: Order | null, receipt: Receipt | n
     events.map(e => `<li data-callback-outcome="${e.outcome}">${escapeHtml(e.receivedAt)} · ${escapeHtml(e.status ?? '')} · ${e.outcome}${e.reason ? ' · ' + escapeHtml(e.reason) : ''}</li>`).join('') + '</ul>' : '';
   return drawer({ id: 'booking-title', title: 'Hold · ' + hold.offering.name, subtitle: hold.slot.date + ' · ' + hold.slot.start + '–' + hold.slot.end + ' IST', close: '/temple/counter', back: '/temple/counter', backLabel: 'Counter',
     // Two columns on a wide page: the order and its payment on the left, the receipt and printing on the right.
-    body: guidance + `<div class="split"><div>${facts + create + pay + refund}<details class="sale-reference"><summary>Full reservation reference and payment history</summary><p><code>${escapeHtml(hold.id)}</code></p>${log}</details></div>${receipt ? `<div id="ticket-output">${receiptSection(receipt) + printing}</div>` : ''}</div>` });
+    body: guidance + `<div class="split"><div>${facts + create + upiPay + pay + refund}<details class="sale-reference"><summary>Full reservation reference and payment history</summary><p><code>${escapeHtml(hold.id)}</code></p>${log}</details></div>${receipt ? `<div id="ticket-output">${receiptSection(receipt) + printing}</div>` : ''}</div>` });
 }

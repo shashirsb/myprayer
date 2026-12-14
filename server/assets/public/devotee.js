@@ -26,7 +26,7 @@ function body(form) {
 const labels = { persons: 'Persons', vehicleClass: 'Vehicle class', sponsorship: 'Sponsorship', instalment: 'Instalment', offerExpiresAt: 'Accept before', number: 'Booking number', status: 'Status', offering: 'Offering', date: 'Date', start: 'Starts', end: 'Ends', quantity: 'Places', paidCount: 'Paid places',
   amountMinor: 'Amount', expiresAt: 'Pay before', receiptNumber: 'Ticket number', reason: 'Reason', position: 'Place in the waitlist', token: 'Token', fund: 'Fund',
   nights: 'Nights', rooms: 'Rooms', coupons: 'Coupons', from: 'From', to: 'To', service: 'Service', callback: 'Payment', receipt: 'Receipt', instalments: 'Instalments', kind: 'Kind',
-  roomType: 'Room type', facility: 'Guest house', checkIn: 'Check-in', checkOut: 'Check-out', guests: 'Guests', window: 'Time', paid: 'Paid', lateBy: 'Arriving by' };
+  roomType: 'Room type', facility: 'Guest house', checkIn: 'Check-in', checkOut: 'Check-out', guests: 'Guests', window: 'Time', paid: 'Paid', lateBy: 'Arriving by', upi: 'Pay by UPI' };
 function render(box, result) {
   const dl = el('dl');
   const numberLabel = result.entry ? 'Waitlist number' : result.intent ? 'Payment reference' :
@@ -78,8 +78,7 @@ function updateTicketActions(form, box, result) {
     ticketPage.querySelector('[data-waitlisted]').hidden = true;
   }
   if (box.matches('[data-result]')) {
-    const pay = ticketPage.querySelector('[data-form="pay"]');
-    if (pay) pay.hidden = result.status !== 'awaiting_payment';
+    for (const pay of ticketPage.querySelectorAll('[data-form="pay"],[data-form="pay-upi"]')) pay.hidden = result.status !== 'awaiting_payment' || (!!result.upi && pay.dataset.form === 'pay-upi');
   }
 }
 // Keep local defaults and limits in sync with the selected service.

@@ -696,6 +696,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           + 'Your number will be removed from our records for these messages.</p><button type="button" data-unsubscribe>Stop messages</button><p role="status" data-unsubscribe-status></p></main>'
           + '<script src="/public/unsubscribe.js"></script></body></html>');
       }
+      // The UPI QR picture for a devotee's online booking still waiting for payment (served from MyPrayer: the page loads images only from here).
+      const upiQr = req.method === 'GET' && hospitality && upi?.enabled ? /^\/public\/temples\/([^/]+)\/tickets\/upi-qr\/([0-9a-f-]{36})$/.exec(path ?? '') : null;
+      if (upiQr) {
+        const orderId = await hospitality!.publicTickets.upiOrder(decodeURIComponent(upiQr[1] ?? ''), upiQr[2] ?? '');
+        const image = orderId ? await upi!.qrImage(orderId) : null;
+        if (!image) return respond(res, 404, { error: 'not_found' });
+        res.writeHead(200, { 'content-type': image.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
+        return res.end(image.body);
+      }
       // Pre-GCP batch 6: public devotee pages (tickets, giving, stays and meals, amenity pre-booking, call-out display) and their JSON reads.
       if (req.method === 'GET' && hospitality && (path?.startsWith('/temples/') || path?.startsWith('/v1/public/temples/'))) {
         const r = await devoteePublicGet(hospitality, path!, new URLSearchParams(req.url?.split('?')[1]));
@@ -1107,6 +1116,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const pairs = view.canIssue && view.today === view.day ? await access.tillCashiers(session) : null;
           return page(tillsPage(name, view, active.permissions.includes('ticket.issue') ? active.station : undefined, contact, pairs));
         }
+        // The UPI QR picture for an open counter order of this temple (served from MyPrayer: pages load images only from here).
+        if (a === 'counter' && b === 'upi-qr' && c && !d) {
+          const orderId = decodeURIComponent(c);
+          if (!bookings || !upi?.enabled || !await bookings.holdForOrder(session, orderId)) return notFound();
+          const image = await upi.qrImage(orderId);
+          if (!image) return notFound();
+          res.writeHead(200, { 'content-type': image.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
+          return res.end(image.body);
+        }
         if (a === 'counter' && b === 'holds' && c && !d) {
           if (!bookings) return notFound();
           const { hold, order, receipt, events, expired, cash } = await bookings.holdView(session, decodeURIComponent(c));
@@ -1118,9 +1136,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           ],t.templeScope) : [];
           const contacts = support.map(stage => stage[0].contacts.map(p=>[p.name,p.login].filter(Boolean).join(' · ')).join(', '));
           const refundInfo = order && refunds ? await refunds.forOrder(session, order) : null;
+          const upiInfo = order?.tender === 'upi' && upi?.enabled ? { available: await upi.available(order.institution), link: await upi.link(order.id) } : null;
           return page(holdDrawer(hold, order, receipt, events, active.permissions, bookings.simulatorEnabled,
             receipt && printed ? printingSection(receipt, printed, 'print-' + printKey().replaceAll('-', '').slice(0, 24),active.station,contacts) : '',
-            order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : '', expired, caps.tills, contact, cash), undefined, ['/staff/step-up.js', '/staff/receipt-image.js']);
+            order && refundInfo ? refundSection(order, refundInfo.refunds, refundInfo.canRequest) : '', expired, caps.tills, contact, cash, upiInfo), undefined, ['/staff/step-up.js', '/staff/receipt-image.js']);
         }
         if (a === 'reprints' && !b) {
           if (!printing || !t.groups.has('ticket')) return notFound();
@@ -2758,6 +2777,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const result = path === '/v1/upi/setup/propose' ? await upiSetup.propose(session, body) : path === '/v1/upi/setup/decide' ? await upiSetup.decide(session, body) : await upiSetup.test(session, body);
           return respond(res, path === '/v1/upi/setup/propose' ? 201 : 200, { ...result, drawerUrl: upiSetupUrl });
         }
+        case '/v1/upi/check':
         case '/v1/upi/qr': {
           // Start (or show again) the UPI QR for an open order of the caller's temple: a ticketing order (ticket lookup at that temple) or an
           // accommodation/prasada payment order (the hospitality payment read rule).
@@ -2766,13 +2786,16 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const kind = body.kind === 'ticketing' || body.kind === 'hospitality' ? body.kind : null;
           const orderId = typeof body.order === 'string' ? body.order : '';
           if (!kind || !orderId) throw new AccessError(400, 'invalid_request');
-          if (kind === 'ticketing') { if (!bookings || !await bookings.holdForOrder(session, orderId)) throw new AccessError(403, 'permission_denied'); }
+          let holdId: string | null = null;
+          if (kind === 'ticketing') { holdId = bookings ? await bookings.holdForOrder(session, orderId) : null; if (!holdId) throw new AccessError(403, 'permission_denied'); }
           else if (!hospitality?.payments) throw new AccessError(404, 'not_found');
           else await hospitality.payments.order(session, orderId);
+          const drawer = holdId ? { drawerUrl: holdUrl(holdId) } : {};
+          if (path === '/v1/upi/check') return respond(res, 200, { ...(await upi.checkOne(orderId)), ...drawer });
           const actor = await access.activeActor(session);
           try {
             const link = await upi.startQr({ kind, orderId, by: actor.personId, ...(actor.synthetic ? { synthetic: true } : {}) });
-            return respond(res, 200, { qr: { id: link.qrId, imageUrl: link.imageUrl, amountMinor: link.amountMinor, closeBy: link.closeBy, status: link.status } });
+            return respond(res, 200, { qr: { id: link.qrId, imageUrl: link.imageUrl, amountMinor: link.amountMinor, closeBy: link.closeBy, status: link.status }, ...drawer });
           } catch (error) { if (error instanceof UpiRefusal) throw new AccessError(error.status, error.message); throw error; }
         }
         case '/v1/ticketing/orders':

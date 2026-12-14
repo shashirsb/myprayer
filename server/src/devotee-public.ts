@@ -35,7 +35,7 @@ export const field = (label: string, name: string, attrs = '') => `<label>${e(la
 export const hiddenField = (name: string, value = '') => `<input type="hidden" name="${e(name)}" value="${e(value)}">`;
 const pilot = (source: string) => source === 'approved' ? '' : '<p class="note" data-policy-note>Pilot version: the booking limits and entitlements shown are proposals awaiting departmental approval (DS rules). Payments are simulated; no money moves.</p>';
 
-type Availability = { scheduled?: string[]; temple: { registryCode: string; name: string }; date: string; open: boolean; closures?: { cause: string; reason: string; from: string; to: string; offerings?: string }[];
+type Availability = { scheduled?: string[]; upiPay?: boolean; temple: { registryCode: string; name: string }; date: string; open: boolean; closures?: { cause: string; reason: string; from: string; to: string; offerings?: string }[];
   prices?: { name: string; kind: string; description?: string; durationMinutes?: number; amountMinor: number; effectiveOn: string; upcoming: { effectiveOn: string; amountMinor: number }[] }[];
   rules: { maxPerBooking: number; groupMax: number; freeCategories: string[]; maxFreePerBooking: number; holdMinutes: number; childAgeLimit: number; proofAtGate: boolean; policy: string };
   slots: { slot: string; name: string; kind: string; start: string; end: string; remaining: number; onlineRemaining: number; amountMinor: number; waitlist?: boolean }[] };
@@ -73,6 +73,8 @@ export function ticketsPage(a: Availability, dates: string[], simulator: boolean
     '<output data-estimate aria-live="polite">Select a slot to see the estimated total.</output>' +
     `<button type="submit">Book</button><p role="alert" data-form-error></p></form>`;
   const pay = simulator ? publicForm('pay', base + '/pay', hiddenField('booking') + '<p class="hint">Local payment simulator (no money moves).</p>', 'Pay (simulated)') : '';
+  // UPI: only where the temple has an approved set-up (its own Razorpay account).
+  const upiPay = a.upiPay ? publicForm('pay-upi', base + '/upi', hiddenField('booking') + '<p class="hint">Pay with any UPI app. The money goes to the temple\'s own bank account.</p>', 'Pay by UPI') : '';
   const status = publicForm('status', base + '/status', hiddenField('booking'), 'Refresh status');
   const recover = publicForm('recover', base + '/recover', field('Booking number', 'number', 'required autocomplete="off" placeholder="TR-…/WEB/000001"') +
     field('Mobile number used', 'phone', 'inputmode="numeric" pattern="[6-9][0-9]{9}" required autocomplete="tel"'), 'Find my ticket', '[data-recovered]');
@@ -106,7 +108,7 @@ export function ticketsPage(a: Availability, dates: string[], simulator: boolean
     `<section id="slots"><h2>Slots on ${dateLabel(a.date)}</h2>${a.open ? table : '<p class="banner" data-closed>Online booking is not open at this temple right now. Please book at the counter.</p>'}</section>` +
     (canBook ? `<section><h2>Book</h2>${book}</section>` : '') +
     (canWait ? `<section><h2>Waitlist for a full slot</h2>${waitlist}<div data-waitlisted hidden></div>${waitFollow}</section>` : '') +
-    (canBook || canWait ? `<section class="ticket-result"><h2>Booking and payment</h2><div data-result hidden></div>${pay}${status}</section>` : '') +
+    (canBook || canWait ? `<section class="ticket-result"><h2>Booking and payment</h2><div data-result hidden></div>${upiPay}${pay}${status}</section>` : '') +
     prices + `<p class="queue-link"><a href="/temples/${e(encodeURIComponent(code))}/queue?area=tickets">Ticket counter queue</a></p></div><section id="recover"><h2>Find my ticket</h2>${recover}<div data-recovered hidden></div></section></div></div>`, [code, 'tickets']);
 
 }

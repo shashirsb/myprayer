@@ -41,7 +41,11 @@ export interface UpiGateway {
   // Refund with our own idempotency key as the gateway receipt; looks for an earlier refund with that receipt first.
   refund(m: UpiMerchant, r: { paymentId: string; amountMinor: number; key: string }): Promise<UpiRefund>;
   verifyWebhook(m: UpiMerchant, raw: string, headers: Record<string, string | string[] | undefined>): UpiWebhook | { invalid: 'signature_invalid' | 'invalid_webhook' };
+  // The QR picture for the counter or devotee screen, fetched by the server (pages only load images from MyPrayer itself).
+  qrImage(imageUrl: string): Promise<{ type: string; body: Buffer }>;
 }
+// Only the gateway's own image hosts, over https (the URL comes from the gateway, never from a user).
+const imageHost = (u: URL) => u.protocol === 'https:' && (u.hostname === 'rzp.io' || u.hostname === 'razorpay.com' || u.hostname.endsWith('.razorpay.com'));
 
 const header = (h: Record<string, string | string[] | undefined>, name: string) => { const v = h[name]; return typeof v === 'string' ? v : undefined; };
 const obj = (v: unknown): Record<string, unknown> | null => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null;
@@ -95,6 +99,20 @@ export function razorpayGateway(options: { fetch?: typeof fetch; timeoutMs?: num
 
   return {
     provider: 'razorpay',
+    async qrImage(imageUrl) {
+      let u: URL;
+      try { u = new URL(imageUrl); } catch { throw new GatewayError('gateway_image_url_invalid'); }
+      if (!imageHost(u)) throw new GatewayError('gateway_image_url_invalid');
+      let response: Response;
+      try { response = await doFetch(u, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(options.timeoutMs ?? 10_000) }); }
+      catch { throw new GatewayError('gateway_unreachable'); }
+      if (response.url && !imageHost(new URL(response.url))) throw new GatewayError('gateway_image_url_invalid');
+      const type = (response.headers.get('content-type') ?? '').split(';')[0]!.trim();
+      if (!response.ok || !['image/png', 'image/jpeg', 'image/svg+xml'].includes(type)) throw new GatewayError('gateway_image_unavailable', response.status);
+      const body = Buffer.from(await response.arrayBuffer());
+      if (body.length > 1_000_000) throw new GatewayError('gateway_image_unavailable');
+      return { type, body };
+    },
     async createQr(m, r) {
       // Razorpay: single_use needs fixed_amount; close_by at least 2 minutes ahead (capped at 2 hours by the gateway).
       const closeBy = Math.floor(r.closeBy.getTime() / 1000);

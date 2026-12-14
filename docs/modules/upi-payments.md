@@ -34,6 +34,12 @@ Decided (Shashi, 2026-12-14): each temple brings its own Razorpay account and ke
 - The demo seeds one approved SYNTHETIC set-up for temple A against the fake gateway. This is a development fixture, not departmental approval.
 - Production refuses set-up writes until a real secret store is wired (`memoryVault` is development only).
 
+## Step 3: QR on the counter and devotee screens
+
+- **Counter** (hold drawer, order with payment UPI): *Show UPI QR code* creates a single-use QR for exactly the order amount on the temple's own Razorpay account. The picture is fetched by the server (`/temple/counter/upi-qr/{order}`) because pages load images only from MyPrayer; only Razorpay image hosts over https are fetched. *Check payment* asks the gateway once (`/v1/upi/check`), so a missed webhook does not hold up the receipt. A temple with no approved set-up sees a note instead of a QR.
+- **Devotee page** (online tickets): *Pay by UPI* shows the QR (`/v1/public/temples/{code}/tickets/upi`, picture at `/public/temples/{code}/tickets/upi-qr/{booking}` while the booking waits for payment). *Refresh status* also asks the gateway, then the booking is confirmed.
+- Not yet: rooms and meals, donations and the other modules; production wiring (main.ts) and live keys. The real Razorpay image URL redirect was not checked from here (the cloud workspace cannot reach razorpay.com).
+
 ## Not yet built (next steps)
 
 - QR on the counter and devotee pages (the API exists; the screens do not show it yet).
