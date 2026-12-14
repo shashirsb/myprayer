@@ -17,7 +17,7 @@ import type { RuleSource } from './rituals-policy.ts';
 import { amenityDefaults, amenityKindLabels, amenityRules, audienceLabels, disposalLabels, facilityLabels, paymentModeLabels, routeKindLabels, vehicleClassLabels } from './amenities-policy.ts';
 import type { AmenitySettings } from './amenities-policy.ts';
 import type { AmenityDeposit, AmenityHandover, AmenityRoute, AmenityService } from './hospitality-store.ts';
-import { chairHome, counterCards, counterHome, setupBlock, setupStops, waitingBlock, waitingItems } from './amenities-desk.ts';
+import { chairHome, counterCards, counterHome, hoursText, nameOf, needHelp, setupBlock, setupStops, waitingBlock, waitingItems } from './amenities-desk.ts';
 import type { AmenityView } from './amenities-desk.ts';
 import type { People } from './eticket-path.ts';
 // "Tuesday 15 December" from an IST day (YYYY-MM-DD).
@@ -48,6 +48,9 @@ type RulesView = Awaited<ReturnType<PilotRules['overview']>>;
 type Sum = Overview['points'][number] & { [k: string]: any };
 
 const label = (pairs: [string, string][], v: string) => pairs.find(([x]) => x === v)?.[1] ?? v;
+// A person's name for a person id on these pages (the roster names the page was given, src/http.ts); the id when nobody matches.
+type Named = { people?: People };
+const who = (x: Named, id?: string | null) => (id && nameOf(x.people ?? {}, id)) || id || '';
 const rupees = (minor: number) => '₹' + (minor / 100).toFixed(minor % 100 ? 2 : 0);
 const isDeposit = (k: string) => k === 'footwear' || k === 'baggage' || k === 'phone';
 const isVisit = (k: string) => k === 'bathing' || k === 'rest';
@@ -57,7 +60,7 @@ const fullness = (occupancy: number, capacity: number) => { const pc = capacity 
 const ruleChip = (s?: RuleSource) => !s || s.state === 'demo-default' ? chip('Demo default (not approved)', 'warn')
   : s.state === 'approved-synthetic-fixture' ? chip(`Approved synthetic fixture v${s.version} (local only)`, 'neutral') : chip(`Approved v${s.version} · ${s.orderReference ?? ''}`, 'ok');
 function rulesNote(rules: Record<string, RuleSource>, productionReady: boolean) {
-  return `<details class="note" data-amenity-pending><summary>Rules in effect (AM-1 to AM-12): ${productionReady ? 'all decided by the department' : 'not all decided by the department; production use is blocked'}</summary><ul>${
+  return `<details class="note" data-amenity-pending><summary>${productionReady ? 'Rules: decided by the department' : 'Rules: demo values for now, not yet decided by the department'}</summary><ul>${
     amenityRules.map(r => `<li data-rule-state="${e(r.id)}:${e(rules[r.id]?.state ?? 'demo-default')}"><strong>${e(r.id)} ${e(r.title)}</strong> ${ruleChip(rules[r.id])}<br>${e(r.rule)}</li>`).join('')}</ul></details>`;
 }
 const textarea = (name: string, text: string, attrs = '', value = '') => `<label>${e(text)} <textarea name="${e(name)}" ${attrs}>${e(value)}</textarea></label>`;
@@ -148,32 +151,36 @@ function pointButtons(d: View) {
   const b = (panel: string, text: string, attr: string, secondary = true) => `<a class="button${secondary ? ' btn-secondary' : ''}" data-opens-drawer href="${e(amenityPanelUrl(p.id, panel))}" ${attr}>${e(text)}</a> `;
   const out: string[] = [];
   if (isDeposit(k)) {
-    if (counter) out.push(b('deposit', 'New deposit', 'data-amenity-deposit', false), b('return', 'Return', 'data-amenity-return'), b('lost', 'Lost token', 'data-amenity-lost'));
-    out.push(b('custody', 'Custody and handover', 'data-amenity-custody'));
-    if (full) out.push(b('lost', 'Lost-token claims', 'data-amenity-lost'), b('unclaimed', 'Unclaimed items', 'data-amenity-unclaimed'));
+    if (counter) out.push(b('deposit', 'New deposit', 'data-amenity-deposit', false), b('return', 'Return items', 'data-amenity-return'), b('lost', 'Pilgrim lost the token', 'data-amenity-lost'));
+    out.push(b('custody', counter ? 'Take charge or hand over' : 'Who is in charge', 'data-amenity-custody'));
+    if (full) out.push(b('lost', 'Lost-token claims', 'data-amenity-lost'), b('unclaimed', 'Not collected', 'data-amenity-unclaimed'));
   }
-  if (isVisit(k)) out.push(b('visits', counter ? 'Entries and exits' : 'Inside now', 'data-amenity-visits', !counter));
-  if (k === 'tonsure') { out.push(b('tonsure', 'Appointments', 'data-amenity-tonsure', !counter)); if (d.can.supervise) out.push(b('barbers', 'Barbers on duty', 'data-amenity-barbers')); }
+  if (isVisit(k)) out.push(b('visits', counter ? 'Let people in or out' : 'Inside now', 'data-amenity-visits', !counter));
+  if (k === 'tonsure') { out.push(b('tonsure', counter ? 'Walk-ins and check-in' : 'Appointments', 'data-amenity-tonsure', !counter)); if (d.can.supervise) out.push(b('barbers', 'Barbers on duty', 'data-amenity-barbers')); }
   if (k === 'parking') out.push(b('parking', counter ? 'Vehicles in and out' : 'Vehicles', 'data-amenity-parking', !counter));
   if (k === 'vehicle') out.push(b('vehicle', 'Service bookings', 'data-amenity-vehicle', !counter));
-  if (full || d.can.fee) out.push(b('fees', 'Fees', 'data-amenity-fees'));
-  if (d.can.configure || d.can.supervise) out.push(b('settings', 'Details and opening', 'data-amenity-settings'));
+  if (full || d.can.fee) out.push(b('fees', 'Prices', 'data-amenity-fees'));
+  if (d.can.configure || d.can.supervise) out.push(b('settings', 'Open, close or edit', 'data-amenity-settings'));
   return out.join('');
 }
 function pointPage(d: View, name: string) {
   const p = d.point as Sum, raw = d.raw;
   const units = Object.keys(raw.classes ?? {}).length ? Object.keys(raw.classes ?? {}) : raw.kind === 'footwear' ? ['token'] : isDeposit(raw.kind) ? ['item'] : raw.kind === 'vehicle' ? [] : ['person'];
-  const summary = `<dl data-point-summary="${e(p.code)}:${p.status}"><dt>Status</dt><dd>${statusChip(p.status, p.openNow)} · ${e(p.opens)}–${e(p.closes)}</dd><dt>Counter station</dt><dd>${e(p.station)}</dd><dt>Now</dt><dd>${where(p)}</dd>` +
-    (units.length ? `<dt>Fees</dt><dd data-point-fees="${e(p.code)}">${units.map(u => e(feeText(p, u))).join(' · ')}${p.feeProposal ? ' ' + chip('Fee proposal awaiting approval', 'warn') : ''}</dd>` : '') +
-    (isDeposit(p.kind) ? `<dt>Custodian</dt><dd data-custodian="${e(p.custodian?.personId ?? 'none')}">${p.custodian ? e(p.custodian.personId) + ' since ' + e(ist(p.custodian.since)) + ' (' + e(p.custodian.via) + ')' : 'Nobody has taken custody'}${d.custodian ? ' ' + chip('You', 'ok') : ''}</dd>` : '') + '</dl>';
+  const n = d as unknown as Named;
+  const summary = `<dl class="amen-facts" data-point-summary="${e(p.code)}:${p.status}"><dt>Status</dt><dd>${statusChip(p.status, p.openNow)} · ${e(hoursText(p))}</dd><dt>Now</dt><dd>${where(p)}</dd>` +
+    (units.length ? `<dt>Price</dt><dd data-point-fees="${e(p.code)}">${units.map(u => e(feeText(p, u))).join(' · ')}${p.feeProposal ? ' ' + chip('New price waiting for approval', 'warn') : ''}</dd>` : '') +
+    (isDeposit(p.kind) ? `<dt>In charge</dt><dd data-custodian="${e(p.custodian?.personId ?? 'none')}">${p.custodian ? e(who(n, p.custodian.personId)) + ' since ' + e(ist(p.custodian.since)) : 'Nobody is in charge'}${d.custodian ? ' ' + chip('You', 'ok') : ''}</dd>` : '') + '</dl>';
   const collections = Object.entries(d.collections);
   const coll = collections.length ? section('Collected today', table({ caption: 'Collections by mode', head: ['Mode', 'Count', 'Amount'], numeric: [1, 2], attrs: 'data-amenity-collections',
     rows: collections.map(([m, c]) => [e(label(paymentModeLabels, m)), String(c.count), rupees(c.amountMinor)]), empty: '' })) : '';
-  const records = isDeposit(p.kind) ? (d.blind ? '<p class="note" data-amenity-blind>The deposit list is hidden until you accept custody (blind count, AM-6).</p>'
+  const records = isDeposit(p.kind) ? (d.blind ? '<p class="note" data-amenity-blind>The list of deposits stays hidden until you take charge: count the racks yourself first.</p>'
     : section('Deposits', depositTable(d.deposits, 'data-amenity-deposits'))) : isVisit(p.kind) ? section('Inside now and recent', visitTable(d)) : p.kind === 'tonsure' ? section('Today\'s slots', slotTable(d))
     : p.kind === 'parking' ? section('Vehicles', vehicleTable(d)) : section('Services and bookings', serviceTable(d.services) + bookingTable(d));
-  return drawer({ id: 'page-title', title: p.name, subtitle: `${name} · ${p.number} · ${label(amenityKindLabels, p.kind)}`, close: amenitiesUrl, back: amenitiesUrl, backLabel: 'Amenities', actions: pointButtons(d),
-    body: summary + rulesNote(d.sources, false) + records + coll + trail(d.events) + (d.mode === 'temple' ? `<h3>History</h3>${historyList(raw.history)}` : '') });
+  // Counter code, station, rules, the day's collections, the audit trail and the history: kept whole, one click away.
+  const facts = `<dl><dt>Counter code</dt><dd>${e(p.code)} · ${e(p.number)}</dd><dt>Counter station</dt><dd>${e(p.station)}</dd></dl>`;
+  const extra = facts + rulesNote(d.sources, false) + coll + trail(d.events) + (d.mode === 'temple' ? `<h3>History</h3>${historyList(raw.history)}` : '');
+  return drawer({ id: 'page-title', title: p.name, subtitle: `${label(amenityKindLabels, p.kind)} · ${p.location} · ${name}`, close: amenitiesUrl, back: amenitiesUrl, backLabel: d.mode === 'counter' ? 'My counter' : 'Amenities', actions: pointButtons(d),
+    body: summary + records + needHelp(n.people ?? {}, 'if something here looks wrong or a pilgrim disputes a record.') + `<details class="path-more amen-classic"><summary>More details: codes, rules, collections and the audit trail</summary><div class="path-more-body">${extra}</div></details>` });
 }
 const depositChip = (x: Pick<AmenityDeposit, 'status' | 'locked' | 'lostClaim' | 'disposal' | 'sealBroken'>) => x.locked ? chip('Locked (wrong codes)', 'danger')
   : x.lostClaim?.status === 'pending' ? chip('Lost-token claim', 'warn') : x.disposal?.status === 'proposed' ? chip('Disposal proposed', 'warn')
@@ -205,13 +212,13 @@ const close = (id: string) => amenityPointUrl(id);
 function depositDrawer(d: View) {
   const p = d.point as Sum, s = d.settings, unit = p.kind === 'footwear' ? 'token' : 'item';
   const can = d.mode === 'counter' && (d.custodian || !s.custodyRequired);
-  const body = !can ? `<p class="note" data-amenity-need-custody>Take custody of this counter first (Custody and handover).</p>`
+  const body = !can ? `<p class="note" data-amenity-need-custody>Take charge of this counter first: go back to My counter and press “Take charge of this counter”.</p>`
     : form('/v1/amenities/deposits', 'amenity-deposit', hidden('point', p.id) + hidden('requestKey', key('adp')) +
-      input('items', `Items (1 to ${s.maxItemsPerToken}; ${p.kind === 'footwear' ? 'pairs of footwear' : 'pieces'})`, 'required inputmode="numeric" pattern="\\d{1,2}" value="1"') +
-      input('description', 'Description (no names or phone numbers)', 'required minlength="3" maxlength="160"') +
+      input('items', `How many ${p.kind === 'footwear' ? 'pairs' : 'pieces'}? (1 to ${s.maxItemsPerToken})`, 'required inputmode="numeric" pattern="\\d{1,2}" value="1"') +
+      input('description', 'What is it? Never write names or phone numbers', 'required minlength="3" maxlength="160" placeholder="' + (p.kind === 'footwear' ? 'Two pairs, brown sandals' : p.kind === 'phone' ? 'Black phone in a red cover' : 'Blue cloth bag') + '"') +
       (p.kind === 'phone' ? input('seal', 'Seal number on the pouch', (s.phoneSealRequired ? 'required ' : '') + 'pattern="[A-Za-z0-9-]{4,24}"') : '') +
       (p.fees.some(f => f.unit === unit && f.amountMinor) ? payment(s.paymentModes, feeText(p, unit)) : '') +
-      `<p class="consequence">A token and a ${s.checkCodeDigits}-digit check code are issued. Give both to the pilgrim; the check code is shown only for ${s.issuedViewMinutes} minutes and is never stored.</p>`, 'Take deposit');
+      `<p class="consequence">Next you see a token and a ${s.checkCodeDigits}-digit check code. Write both on the pilgrim’s slip. The code is shown only once.</p>`, 'Take deposit and show the code');
   return drawer({ id: 'amenity-deposit-title', title: 'New deposit', subtitle: `${p.code} · ${fullness(p.occupancy, p.capacity).replace(/<[^>]+>/g, '')}`, close: close(p.id), body });
 }
 function issuedDrawer(d: View) {
@@ -219,44 +226,44 @@ function issuedDrawer(d: View) {
   const body = !x ? '<p class="note" data-amenity-issued="expired">The check code is shown only to the attendant who issued it, for a few minutes. Use the token and the code written on the slip.</p>'
     : `<div class="claim-slip" data-claim-slip="${e(x.token)}"><p>Token</p><p class="claim-token" data-claim-token>${e(x.token)}</p><p>Check code</p><p class="claim-code" data-claim-code>${e(x.checkCode)}</p>` +
       `<p><small>${e(p.name)} · ${e(p.location)} · open ${e(p.opens)}–${e(p.closes)}. Items not collected within ${d.settings.unclaimedAfterHours} hours move to the unclaimed store.</small></p></div>` +
-      '<p class="consequence">Write the check code on the pilgrim\'s slip now. It cannot be shown again.</p>';
-  return drawer({ id: 'amenity-issued-title', title: 'Claim slip', subtitle: p.code, close: close(p.id), actions: `<a class="button" data-opens-drawer href="${e(amenityPanelUrl(p.id, 'deposit'))}" data-amenity-deposit>Next deposit</a>`, body });
+      '<p class="consequence amen-warn"><strong>Write the check code on the pilgrim’s slip now.</strong> It cannot be shown again. Without it the items come back only through a lost-token claim.</p>';
+  return drawer({ id: 'amenity-issued-title', title: 'Claim slip', subtitle: p.code, close: close(p.id), actions: `<a class="button" data-opens-drawer href="${e(amenityPanelUrl(p.id, 'deposit'))}" data-amenity-deposit>Next deposit</a> <a class="button btn-secondary" href="${amenitiesUrl}">Back to my counter</a>`, body });
 }
 function returnDrawer(d: View) {
   const p = d.point as Sum;
   const can = d.mode === 'counter' && (d.custodian || !d.settings.custodyRequired);
   const body = !can ? '<p class="note" data-amenity-need-custody>Only the attendant holding custody of this counter returns items.</p>'
-    : form('/v1/amenities/deposits/return', 'amenity-return', input('token', 'Token', 'required pattern="[A-Za-z0-9-]{3,24}" spellcheck="false"') + input('checkCode', 'Check code', 'required inputmode="numeric" pattern="\\d{4,8}" autocomplete="off"') +
+    : form('/v1/amenities/deposits/return', 'amenity-return', input('token', 'Token number on the slip', 'required pattern="[A-Za-z0-9-]{3,24}" spellcheck="false" placeholder="' + e(p.code) + '-0001"') + input('checkCode', 'Check code on the slip', 'required inputmode="numeric" pattern="\\d{4,8}" autocomplete="off"') +
       (p.kind === 'phone' ? select('sealIntact', 'Seal on the pouch', [['yes', 'Intact'], ['no', 'Broken or tampered']]) + input('note', 'Note (required when the seal is broken)', 'maxlength="250"') : '') +
-      `<p class="consequence">After ${d.settings.maxCheckFailures} wrong check codes the deposit locks; only a supervisor can then release it as a lost token.</p>`, 'Return items') +
-      section('Held now', depositTable(d.deposits.filter(x => x.status === 'held' || x.status === 'unclaimed'), 'data-amenity-held'));
-  return drawer({ id: 'amenity-return-title', title: 'Return on token and check code', subtitle: p.code, close: close(p.id), body });
+      `<p class="consequence">Hand the items back only when this says they are returned. After ${d.settings.maxCheckFailures} wrong codes the deposit locks and only the supervisor can release it.</p>`, 'Check and return items') +
+      `<details class="path-more"><summary>Everything held now</summary>${depositTable(d.deposits.filter(x => x.status === 'held' || x.status === 'unclaimed'), 'data-amenity-held')}</details>`;
+  return drawer({ id: 'amenity-return-title', title: 'Return items', subtitle: p.name + ' · match the token and the check code', close: close(p.id), body });
 }
 function lostDrawer(d: View, depositId: string | null) {
   const p = d.point as Sum, s = d.settings;
   const pending = d.deposits.filter(x => x.lostClaim?.status === 'pending');
   const chosen = depositId ? d.deposits.find(x => x.id === depositId) : undefined;
-  const claim = d.mode === 'counter' ? section('Record a lost-token claim', form('/v1/amenities/deposits/lost', 'amenity-lost-claim', select('deposit', 'Deposit (as described by the pilgrim)',
+  const claim = d.mode === 'counter' ? section('Record a lost-token claim', form('/v1/amenities/deposits/lost', 'amenity-lost-claim', select('deposit', 'Which deposit is it? Match what the pilgrim describes',
     d.deposits.filter(x => (x.status === 'held' || x.status === 'unclaimed') && x.lostClaim?.status !== 'pending').map(x => [x.id, `${x.token} · rack ${x.held ? x.rack : '—'} · ${x.description}`] as [string, string])) +
-    input('description', 'What the pilgrim describes', 'required minlength="5" maxlength="200"') + input('idNote', 'Identity seen (type only, never the number)', (s.lostTokenIdNoteRequired ? 'required ' : '') + 'minlength="5" maxlength="200"') +
-    `<p class="consequence">${s.lostTokenApproval ? 'A supervisor who did not record the claim releases the items.' : 'AM-4 allows release at once; the claim is recorded.'}</p>`, 'Record claim')) : '';
+    input('description', 'What the pilgrim says they left', 'required minlength="5" maxlength="200" placeholder="Brown sandals, size 8, left at 7 am"') + input('idNote', 'Identity card seen: its type only, never its number', (s.lostTokenIdNoteRequired ? 'required ' : '') + 'minlength="5" maxlength="200" placeholder="Aadhaar card seen"') +
+    `<p class="consequence">${s.lostTokenApproval ? 'Ask the pilgrim to wait. The supervisor checks the claim and releases the items; you do not hand anything over yet.' : 'The items can be released at once; the claim is recorded.'}</p>`, 'Send the claim to the supervisor')) : '';
   const decide = d.can.supervise ? section('Claims awaiting a decision', pending.length ? pending.map(x => `<div data-lost-claim="${e(x.token)}"><p><strong>${e(x.token)}</strong> · ${e(x.description)}<br><small>Claim: ${e(x.lostClaim!.description)} · recorded by ${e(x.lostClaim!.by)} · ${e(ist(x.lostClaim!.at))}</small></p>` +
     (x.lostClaim!.by === d.personId ? '<p class="note">You recorded this claim; another supervisor decides.</p>' : form('/v1/amenities/deposits/lost/decide', 'amenity-lost-decide', hidden('deposit', x.id) + select('decision', 'Decision', [['approve', 'Release the items'], ['reject', 'Reject the claim']]) +
       input('note', 'Note', 'required minlength="5" maxlength="250"'), 'Record decision')) + '</div>').join('') : '<p>No pending claims.</p>') : '';
   const shown = chosen ? `<p data-lost-result="${e(chosen.token)}:${chosen.status}:${chosen.lostClaim?.status ?? ''}">${e(chosen.token)}: ${depositChip(chosen)}${chosen.lostClaim ? ' · claim ' + e(chosen.lostClaim.status) : ''}</p>` : '';
-  return drawer({ id: 'amenity-lost-title', title: 'Lost tokens', subtitle: p.code, close: close(p.id), body: shown + claim + decide });
+  return drawer({ id: 'amenity-lost-title', title: 'Pilgrim lost the token', subtitle: p.name, close: close(p.id), body: shown + claim + decide });
 }
 function custodyDrawer(d: View, c: Choices) {
   const p = d.point as Sum, raw = d.raw;
   const pending = d.handovers.find(h => h.status === 'pending'), disputed = d.handovers.filter(h => h.status === 'disputed');
-  const parts: string[] = [`<p data-custody="${e(raw.custodian?.personId ?? 'none')}">${raw.custodian ? `Custodian: <strong>${e(raw.custodian.personId)}</strong> since ${e(ist(raw.custodian.since))}` : 'Nobody holds custody.'}</p>`];
-  if (d.mode === 'counter' && !raw.custodian && !pending) parts.push(section('Take custody', form('/v1/amenities/custody', 'amenity-take-custody', hidden('point', p.id), 'Take custody') + '<p class="consequence">Only an empty counter can be taken without a handover.</p>'));
-  if (d.custodian && !pending) parts.push(section('Hand over custody', form('/v1/amenities/handovers', 'amenity-handover', hidden('point', p.id) + hidden('requestKey', key('aho')) +
-    input('count', 'Deposits on the racks now (your count)', 'required inputmode="numeric" pattern="\\d{1,5}"') + '<p class="consequence">Deposits and returns stop until the incoming attendant counts and accepts.</p>', 'Offer handover')));
+  const parts: string[] = [`<p data-custody="${e(raw.custodian?.personId ?? 'none')}">${raw.custodian ? `In charge: <strong>${e(who(d as unknown as Named, raw.custodian.personId))}</strong> since ${e(ist(raw.custodian.since))}` : 'Nobody is in charge of this counter.'}</p>`];
+  if (d.mode === 'counter' && !raw.custodian && !pending) parts.push(section('Take charge', form('/v1/amenities/custody', 'amenity-take-custody', hidden('point', p.id), 'Take charge of this counter') + '<p class="consequence">Only an empty counter can be taken over this way. A counter with deposits is handed over with a count.</p>'));
+  if (d.custodian && !pending) parts.push(section('Hand over at the end of your shift', form('/v1/amenities/handovers', 'amenity-handover', hidden('point', p.id) + hidden('requestKey', key('aho')) +
+    input('count', 'Count the deposits on the racks yourself. How many?', 'required inputmode="numeric" pattern="\\d{1,5}"') + '<p class="consequence">Deposits and returns stop until the next attendant counts the racks and accepts.</p>', 'Hand over with this count')));
   if (pending && pending.from.personId === d.personId) parts.push(section('Your handover', `<p data-handover="${e(pending.number)}:pending">${e(pending.number)} awaiting the incoming attendant.</p>` + form('/v1/amenities/handovers/cancel', 'amenity-handover-cancel', hidden('handover', pending.id), 'Withdraw handover', true)));
-  if (pending && pending.from.personId !== d.personId && d.mode === 'counter') parts.push(section('Accept custody', `<p data-handover="${e(pending.number)}:pending">${e(pending.number)} offered by ${e(pending.from.personId)}.</p>` +
-    form('/v1/amenities/handovers/accept', 'amenity-handover-accept', hidden('handover', pending.id) + input('count', 'Your own count of deposits on the racks', 'required inputmode="numeric" pattern="\\d{1,5}"') +
-      '<p class="consequence">Count the racks yourself before you look at any list (blind count). A mismatch is recorded as disputed and a supervisor resolves it.</p>', 'Accept custody')));
+  if (pending && pending.from.personId !== d.personId && d.mode === 'counter') parts.push(section('Accept custody', `<p data-handover="${e(pending.number)}:pending">${e(who(d as unknown as Named, pending.from.personId))} is handing this counter over to you.</p>` +
+    form('/v1/amenities/handovers/accept', 'amenity-handover-accept', hidden('handover', pending.id) + input('count', 'Count the deposits on the racks yourself. How many?', 'required inputmode="numeric" pattern="\\d{1,5}"') +
+      '<p class="consequence">Do not ask for the number; count the racks. If the counts differ, the supervisor recounts with you both.</p>', 'Accept with my count')));
   if (d.can.supervise) {
     const here = c.attendants.filter(a => a.station === raw.station);
     parts.push(section('Supervisor takeover (custodian absent)', here.length ? form('/v1/amenities/handovers/takeover', 'amenity-takeover', hidden('point', p.id) + hidden('requestKey', key('aho')) +
@@ -269,7 +276,7 @@ function custodyDrawer(d: View, c: Choices) {
   const rows = d.handovers.map((h: AmenityHandover) => [`<span data-handover-row="${e(h.number)}:${h.status}">${e(h.number)}</span><br><small>${e(h.kind)}</small>`, `${e(h.from.personId)} → ${e(h.to?.personId ?? '…')}`,
     h.expected < 0 ? 'hidden' : `${h.expected} / ${h.outgoingCount} / ${h.incomingCount ?? '—'}`, e(h.status) + (h.resolution ? '<br><small>' + e(h.resolution.note) + '</small>' : '')]);
   parts.push(section('Handovers', table({ caption: 'Custody handovers', head: ['Handover', 'From → to', 'Expected / out / in', 'Status'], attrs: 'data-amenity-handovers', rows, empty: 'No handovers yet.' })));
-  return drawer({ id: 'amenity-custody-title', title: 'Custody and handover', subtitle: p.code, close: close(p.id), body: parts.join('') });
+  return drawer({ id: 'amenity-custody-title', title: 'Who is in charge', subtitle: p.name, close: close(p.id), body: parts.join('') });
 }
 function unclaimedDrawer(d: View) {
   const p = d.point as Sum, s = d.settings;
@@ -429,6 +436,7 @@ export async function amenityTemplePage(h: H, session: string, name: string, [b,
   const stations = v.mode === 'temple' && (v.can.configure || v.can.supervise) ? (await h.amenityOps.choices(session)).attendants.reduce<Record<string, number>>((m, a) => (m[a.station] = (m[a.station] ?? 0) + 1, m), {})
     : null;
   const main = boardPage(v, name, people, stations, v.mode === 'temple' && (v.can.configure || v.can.fee));
+  Object.assign(v, { people });
   if (!b) return { main };
   if (b === 'new' && !c) return { main, drawer: newPointDrawer(v) };
   if (b === 'services' && !c && v.mode === 'temple') return { main, drawer: servicesDrawer(v) };
@@ -438,6 +446,7 @@ export async function amenityTemplePage(h: H, session: string, name: string, [b,
   const panelDay = query.get('day');
   const d = await optionalRead(() => h.amenityOps.point(session, b, { issued: c === 'issued' ? query.get('deposit') : null, day: c === 'tonsure' ? panelDay : null }));
   if (!d) return null;
+  Object.assign(d, { people });
   const page = pointPage(d, name);
   if (!c) return { main: page };
   const k = d.raw.kind;
