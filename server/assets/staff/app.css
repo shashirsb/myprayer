@@ -356,8 +356,7 @@ fieldset.yes-no .note { flex-basis: 100%; margin: 4px 0 0; }
 .overview-module[data-card="housekeeping"] .overview-scene{background-position:100.000% 99.730%;background-size:400% 603.401%}
 
 
-/* =====================================================================================================================================
-   Modern shell (2026-12 modernisation; docs/design/LAYOUT.md §10): rail sidebar, breadcrumbs, command palette, slide-over tiers,
+/* ==============================================================================================================================   Modern shell (2026-12 modernisation; docs/design/LAYOUT.md §10): rail sidebar, breadcrumbs, command palette, slide-over tiers,
    confirm modal, toasts, skeletons, data tables, illustrated empty states. Illustration is the main pillar: every page carries its
    own pencil sketch in its head, and no sketch repeats on a page.
    ===================================================================================================================================== */
@@ -2394,3 +2393,64 @@ body.app .decide-act form[data-form$="-approve"] button[type=submit],body.app .d
 body.app .decide-back form[data-form$="-decline"] button[type=submit]{background:#fff;color:#8a2f1f;border:1px solid #d9a99c}
 body.app .module-path .path-rules{margin:16px 0 0;font-size:14px;color:#5f6a64}
 body.app .module-path .path-rules b{color:#20211f;font-weight:600;margin-right:4px}
+
+/* Today boards (src/work-board.ts): the top of a module page for frontline staff. Reuses the e-ticketing path's tokens, person cards and help. */
+body.app .work-board{max-width:880px;margin:0 auto 22px;padding:22px 24px 18px;border:1px solid #e4d2a8;border-radius:16px;background:#fff;box-shadow:0 8px 24px -16px rgba(60,45,10,.35);--path-ink:#20211f;--path-muted:#5f6a64;--path-line:#d9ded7;--path-gold:#b4741c;--path-gold-soft:#fff3dc;--path-green:#1f6b4a}
+body.app .work-board+.work-board{margin-top:-6px}
+body.app .work-top{margin:0 0 14px}
+body.app .work-lead{font:normal 24px/1.25 Georgia,serif;letter-spacing:-.015em;color:var(--path-ink);margin:4px 0 12px;max-width:none}
+body.app .work-primary{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+body.app .work-primary .work-button{min-height:48px;padding:0 24px;font-size:17px;border-radius:12px;display:inline-flex;align-items:center}
+body.app .work-find{display:flex;gap:8px;align-items:flex-end;flex:1 1 320px;margin:0}
+body.app .work-find label{flex:1;display:grid;gap:4px;font-weight:550;color:var(--path-ink)}
+body.app .work-find input{min-height:44px}
+body.app .work-facts{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:0}
+body.app .work-facts li{padding:6px 12px;border-radius:999px;background:#f3f5f1;color:#2f3b35;font-size:14px}
+body.app .work-facts li[data-tone=ok]{background:#e3f3ea;color:#1f5a3f}
+body.app .work-facts li[data-tone=warn]{background:#fff3dc;color:#7a4e10}
+body.app .work-group{margin:16px 0 6px}
+body.app .work-group h3{font-size:13px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;color:var(--path-muted);margin:0 0 6px;display:flex;align-items:center;gap:8px}
+body.app .work-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#eef1ec;color:#2f3b35;font-size:12px;letter-spacing:0}
+body.app .work-hint{margin:0 0 8px;font-size:14px;color:#4a524d}
+body.app .work-empty{margin:0;padding:12px 14px;border:1px dashed var(--path-line);border-radius:12px;color:var(--path-muted);font-size:14px}
+body.app .work-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+body.app .work-item{display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center;padding:12px 14px;border:1px solid var(--path-line);border-radius:12px;background:#fbfcfa}
+body.app .work-item-main b{display:block;font-size:16px;font-weight:600;color:var(--path-ink)}
+body.app .work-item-main small{display:block;font-size:13px;color:var(--path-muted);margin-top:2px}
+body.app .work-item-main .work-note{font-style:italic;color:#3b3f38}
+body.app .work-status{justify-self:end;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:#eef1ec;color:#2f3b35;white-space:nowrap}
+body.app .work-status[data-tone=ok]{background:#e3f3ea;color:#1f5a3f}
+body.app .work-status[data-tone=warn]{background:#fff3dc;color:#7a4e10}
+body.app .work-status[data-tone=wait]{background:repeating-linear-gradient(135deg,#fff3dc 0 6px,#fdebc8 6px 12px);color:#7a4e10}
+body.app .work-status[data-tone=danger]{background:#fde8e4;color:#8a2f1f}
+body.app .work-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+body.app .work-actions form{margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+body.app .work-actions form label{display:grid;gap:4px;font-size:13px;color:#3b3f38}
+body.app .work-actions form p[role=alert]:empty{display:none}
+body.app .work-actions button[type=submit],body.app .work-actions .work-button{min-height:42px;padding:0 18px;border-radius:10px;font-size:15px}
+body.app .work-decide{display:grid;gap:8px;width:100%}
+body.app .work-decide form[data-form$=approve] button[type=submit]{background:#1f6b4a;border-color:#1f6b4a}
+body.app .work-decide .decide-back summary{cursor:pointer;color:#8a2f1f;font-weight:550}
+body.app .work-wait{font-size:14px;color:#3b3f38;margin:0 0 12px;padding:10px 12px;border-left:3px solid var(--path-gold);background:#fffaf0;border-radius:0 8px 8px 0}
+body.app .work-wait b{font-weight:650;margin-right:4px}
+body.app .work-people{margin:18px 0 10px}
+body.app .work-help{margin-top:8px}
+body.app .work-act{margin:0 0 14px;padding:16px 18px;background:#f7f8f5;border-radius:12px}
+body.app .work-act h3{margin:0 0 10px;font-size:18px}
+body.app .work-act form{margin:0 0 10px;display:grid;gap:10px}
+body.app .work-act form button[type=submit]{justify-self:start;min-height:46px;padding:0 24px;font-size:16px;border-radius:10px}
+body.app .work-more{max-width:880px;margin:8px auto 0}
+body.app .work-more>.path-more-body{padding:12px 14px}
+body.app .work-signpost{margin:0 0 16px;padding:12px 14px;border-radius:12px;border-left:4px solid #b4741c;background:#fffaf0}
+body.app .work-signpost b{display:block;font-size:17px;color:#20211f}
+body.app .work-signpost p{margin:4px 0 0;font-size:14px;color:#3b3f38}
+body.app .work-signpost[data-signpost=done]{border-color:#1f6b4a;background:#eef7f1}
+body.app .work-signpost[data-signpost=wait]{border-color:#b4741c;background:repeating-linear-gradient(135deg,#fffaf0 0 8px,#fff4e0 8px 16px)}
+body.app .work-signpost[data-signpost=stop]{border-color:#8a2f1f;background:#fdf1ee}
+body.app .work-other{margin:10px 0 14px}
+body.app .work-other>summary{cursor:pointer;color:#4a524d;font-weight:550}
+body.app .work-fields{border:1px solid #e4e7e1;border-radius:12px;padding:12px 14px 14px;margin:0 0 12px;display:grid;gap:10px}
+body.app .work-fields legend{font-weight:650;color:#20211f;padding:0 6px}
+body.app .page-body:has(> .work-board) > .task-intro{display:none}
+body.app .work-board :is(.approval-next,.journey,[data-journey],[data-live-progress]){display:none}
+@media (max-width:600px){body.app .work-board{padding:16px 14px;border-radius:12px}body.app .work-lead{font-size:20px}body.app .work-item{grid-template-columns:1fr}body.app .work-status{justify-self:start}body.app .work-primary .work-button{width:100%;justify-content:center}}

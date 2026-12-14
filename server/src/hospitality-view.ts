@@ -11,6 +11,10 @@ import type { HospitalityCore } from './hospitality-core.ts';
 import type { Coupon, RateRevision, RoomBlock, RoomBooking } from './hospitality-store.ts';
 import { chip, countLinks, section, table } from './layout.ts';
 import type { Prasada, traceHospitality } from './prasada.ts';
+import { bookingSignpost, couponSignpost, decisionsBoard, frontDeskBoard, servingBoard, waitingOnOthers } from './hospitality-boards.ts';
+import type { Crew } from './hospitality-boards.ts';
+import { moreDetails, nameOf } from './work-board.ts';
+const housekeepingUrl = '/temple/accommodation/housekeeping';
 
 export const accommodationUrl = '/temple/accommodation';
 export const accommodationSetupUrl = '/temple/accommodation/setup';
@@ -58,11 +62,19 @@ function ratesSection(rates: RateRevision[], canDecide: boolean, personId: strin
     table({ caption: 'Rate revisions', head: ['Item', 'Rate', 'From (IST)', 'Status', 'Proposed → decided', 'Decision'], rows, numeric: [1], empty: 'No rate revisions yet.', attrs: 'data-rates' }));
 }
 
+// The approve and send-back forms of a price or a room hold, as they stand on the decision card (same endpoints and fields as the tables).
+const okReason = (text: string) => `<label>Reason (you can change it) <input name="reason" minlength="5" maxlength="250" required value="${e(text)}"></label>`;
+export const rateDecisionForms = (r: RateRevision) => `<div class="work-decide">${form('/v1/hospitality/rates/decide', 'rate-approve', hidden('rate', r.id) + hidden('decision', 'approve') + okReason('Checked the price. Approved.'), 'Approve price')}` +
+  `<details class="decide-back"><summary>Send it back</summary>${form('/v1/hospitality/rates/decide', 'rate-reject', hidden('rate', r.id) + hidden('decision', 'reject') + '<label>What should change <input name="reason" minlength="5" maxlength="250" required></label>', 'Send back', true)}</details></div>`;
+export const blockDecisionForms = (b: RoomBlock) => `<div class="work-decide">${form('/v1/accommodation/blocks/decide', 'block-approve', hidden('block', b.id) + hidden('decision', 'approve') + okReason('Checked the dates and the reason. Approved.'), 'Approve hold')}` +
+  `<details class="decide-back"><summary>Send it back</summary>${form('/v1/accommodation/blocks/decide', 'block-reject', hidden('block', b.id) + hidden('decision', 'reject') + '<label>Why not <input name="reason" minlength="5" maxlength="250" required></label>', 'Send back', true)}</details></div>`;
+
 // ---------------- Accommodation ----------------
 type AccommodationView = Awaited<ReturnType<Accommodation['overview']>>;
-export function accommodationPage(v: AccommodationView, templeName: string) {
+export function accommodationPage(v: AccommodationView, templeName: string, crew?: Crew) {
   const active = v.module.state === 'active';
-  const actions = [v.can.book && active ? `<a class="button" data-opens-drawer href="${newBookingUrl()}">New booking</a>` : '', v.can.configure ? `<a class="button btn-secondary" data-opens-drawer href="${accommodationSetupUrl}">Setup</a>` : ''].join('');
+  // With the board shown, "Book a room" lives on the board, so the header keeps only setup (same drawer, plainer words).
+  const actions = [v.can.book && active && !crew ? `<a class="button" data-opens-drawer href="${newBookingUrl()}">New booking</a>` : '', v.can.configure ? `<a class="button btn-secondary" data-opens-drawer href="${accommodationSetupUrl}">${crew ? 'Set up rooms and prices' : 'Setup'}</a>` : ''].join('');
   const filter = `<form class="filters filters-inline" method="get" action="${accommodationUrl}"><label>From (IST) <input type="date" name="day" value="${e(v.date)}"></label><button type="submit" class="btn-secondary">Show</button></form>` +
     (v.can.guestDetails ? `<form class="filters filters-inline" method="get" action="${accommodationUrl}/lookup" role="search"><label>Booking number or last 4+ phone digits <input name="q" maxlength="40" required spellcheck="false"></label><button type="submit" class="btn-secondary">Find booking</button></form>` : '');
   const dates = v.grid[0]?.nights.map(n => n.date) ?? [];
@@ -81,8 +93,25 @@ export function accommodationPage(v: AccommodationView, templeName: string) {
     b.status === 'pending' && v.can.approveBlock ? (b.requestedBy === v.personId ? 'You requested this; another approver decides.' :
       form('/v1/accommodation/blocks/decide', 'block-approve', hidden('block', b.id) + hidden('decision', 'approve') + reason(), 'Approve block') + form('/v1/accommodation/blocks/decide', 'block-reject', hidden('block', b.id) + hidden('decision', 'reject') + reason(), 'Reject', true))
       : b.status === 'active' && (v.can.configure || v.can.approveBlock) ? form('/v1/accommodation/blocks/release', 'block-release', hidden('block', b.id), 'Release', true) : '']);
-  return drawer({ id: 'page-title', title: 'Accommodation', subtitle: `${templeName} · front desk`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
-    body: moduleBanner('Accommodation', v.module.state) +
+  const page = (body: string) => drawer({ id: 'page-title', title: 'Accommodation', subtitle: `${templeName} · front desk`, close: '/temple', back: '/temple', backLabel: 'Overview', actions, body });
+  const details = () => `<div class="day-tools">${filter}</div>` +
+      countLinks('Front desk bookings', [[v.arrivals.length, 'Arrivals', 'arrivals'], [v.inHouse.length, 'In house now', 'in-house'],
+        [v.departures.length, 'Departures', 'departures'], [blocks.length, 'Pending or active blocks', 'room-blocks']]) +
+      `<p class="note">Rooms are held nightly until checkout. Cancellations and early departures release rooms immediately. Guest details are masked.</p>` +
+      section('Availability (available / rooms)', grid, { id: 'availability' }) + list('Arrivals', v.arrivals, 'data-arrivals') + list('In house', v.inHouse, 'data-in-house') + list('Departures', v.departures, 'data-departures') +
+      list('Recent bookings', v.recent, 'data-recent-bookings') +
+      section('Room blocks', table({ caption: 'Room blocks', head: ['Room type', 'Nights', 'Rooms', 'Reason', 'Status', 'Action'], rows: blockRows, numeric: [2], empty: 'No pending or active blocks.', attrs: 'data-blocks' }), { id: 'room-blocks' }) +
+      ratesSection(v.rates, v.can.decideRate, v.personId);
+  if (crew) {
+    // The today board for the viewer's job; the page as it was stays under More details.
+    const decide = decisionsBoard({ rates: v.rates, blocks: v.blocks, canRate: v.can.decideRate, canBlock: v.can.approveBlock, personId: v.personId, crew, today: v.today,
+      rateForms: rateDecisionForms, blockForms: blockDecisionForms, module: 'accommodation' });
+    const waiting = waitingOnOthers({ rates: v.rates, blocks: v.blocks, personId: v.personId, crew, today: v.today, module: 'accommodation' });
+    const desk = v.can.book || v.can.checkIn || v.can.checkOut || (!decide && !v.can.configure) ? frontDeskBoard(v, crew, { booking: bookingUrl, newBooking: newBookingUrl(), lookup: accommodationUrl + '/lookup', housekeeping: housekeepingUrl, setup: accommodationSetupUrl }) : '';
+    return page(moduleBanner('Accommodation', v.module.state) + decide + desk + waiting +
+      moreDetails(v.date === v.today ? 'More details: 7-night availability, all bookings, room holds and prices' : 'Details for ' + v.date, details(), v.date !== v.today ? 'open' : ''));
+  }
+  return page(moduleBanner('Accommodation', v.module.state) +
       (active && v.can.book ? v.grid.length ? guide('Book a room', 'Check availability for each night, then choose Book beside a room type. For check-in, open the booking number under Arrivals. For check-out, use Departures.') :
         guide('No room types yet', v.can.configure ? 'Open Setup to add a facility and room type.' : 'Ask the Executive Officer to set up rooms before booking.') : '') + `<div class="day-tools">${filter}</div>` +
       countLinks('Front desk bookings', [[v.arrivals.length, 'Arrivals', 'arrivals'], [v.inHouse.length, 'In house now', 'in-house'],
@@ -91,7 +120,7 @@ export function accommodationPage(v: AccommodationView, templeName: string) {
       section('Availability (available / rooms)', grid, { id: 'availability' }) + list('Arrivals', v.arrivals, 'data-arrivals') + list('In house', v.inHouse, 'data-in-house') + list('Departures', v.departures, 'data-departures') +
       list('Recent bookings', v.recent, 'data-recent-bookings') +
       section('Room blocks', table({ caption: 'Room blocks', head: ['Room type', 'Nights', 'Rooms', 'Reason', 'Status', 'Action'], rows: blockRows, numeric: [2], empty: 'No pending or active blocks.', attrs: 'data-blocks' }), { id: 'room-blocks' }) +
-      ratesSection(v.rates, v.can.decideRate, v.personId) });
+      ratesSection(v.rates, v.can.decideRate, v.personId));
 }
 export function accommodationSetupDrawer(v: AccommodationView) {
   const facilities = v.facilities.filter(f => f.status === 'active').map(f => [f.id, f.name] as [string, string]);
@@ -111,34 +140,57 @@ export function accommodationSetupDrawer(v: AccommodationView) {
       input('amount', 'Rate per room per night (₹)', 'inputmode="decimal" required') + input('effectiveFrom', 'Effective from (IST)', 'type="date" required') + reason(), 'Propose rate')) : '');
   return drawer({ id: 'accommodation-setup-title', title: 'Accommodation setup', subtitle: 'Facilities, room types, rates and blocks', close: accommodationUrl, body });
 }
-export function newBookingDrawer(v: AccommodationView, roomType: string | null, modes: string[]) {
+// The redesigned booking form: the same fields and checks, grouped in the order the guest answers them, departure starting at the next day,
+// and the payment reference and amount check under "More payment details".
+function guidedBookingForm(v: AccommodationView, roomType: string | null, modes: string[], label: (t: AccommodationView['roomTypes'][number]) => string) {
+  const types = v.roomTypes.filter(t => t.status === 'active');
+  const next = new Date(Date.parse(v.today + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
+  const chosen = types.find(t => t.id === roomType) ?? types[0];
+  return form('/v1/accommodation/bookings', 'booking-create', hidden('requestKey', key('acm')) +
+    `<fieldset class="work-fields"><legend>1. Who is staying</legend>${input('guest.name', 'Guest name (as on their ID)', 'required minlength="2" maxlength="80"')}` +
+    `${input('guest.phone', 'Guest mobile number', 'required inputmode="tel" maxlength="16" placeholder="10 digits, e.g. 98450 12345"')}${input('guests', 'How many people', 'type="number" min="1" value="1" required')}</fieldset>` +
+    `<fieldset class="work-fields"><legend>2. When</legend>${input('checkIn', 'Arrives (IST)', `type="date" required value="${e(v.today)}"`)}${input('checkOut', 'Leaves (IST)', `type="date" required value="${e(next)}"`)}</fieldset>` +
+    `<fieldset class="work-fields"><legend>3. Which room</legend>${select('roomType', 'Room type', types.map(t => [t.id, label(t)]), chosen?.id)}${input('rooms', 'How many rooms', 'type="number" min="1" max="4" value="1" required')}</fieldset>` +
+    `<fieldset class="work-fields"><legend>4. Payment</legend><label>How the guest pays <select name="payment.mode"><option value=""${chosen?.charge === 'free' ? ' selected' : ''}>Nothing to pay (free room)</option>` +
+    `${modes.map(m => `<option value="${m}"${chosen?.charge === 'paid' && m === 'cash' ? ' selected' : ''}>${m === 'online' ? 'Online (the guest pays on their phone)' : modeLabel(m)}</option>`).join('')}</select></label>` +
+    `<details class="work-other"><summary>More payment details (UPI or card)</summary>${input('payment.reference', 'UPI or card transaction reference (not for cash)', 'maxlength="64" spellcheck="false"')}` +
+    `${input('payment.amount', 'Amount you told the guest (₹, optional check)', 'inputmode="decimal" pattern="\\d{1,10}(\\.\\d{1,2})?"')}</details></fieldset>` +
+    `<p class="consequence">All nights are held at once, or none. If the network fails, press again: it never books twice.</p>`, 'Confirm booking');
+}
+export function newBookingDrawer(v: AccommodationView, roomType: string | null, modes: string[], crew?: Crew) {
   const types = v.roomTypes.filter(t => t.status === 'active');
   const rate = (id: string) => v.currentRates.find(r => r.roomType === id)?.rate;
   const label = (t: typeof types[number]) => `${t.name} · ${t.charge === 'free' ? 'free' : rate(t.id) ? rupees(rate(t.id)!.amountMinor) + '/night' : 'no approved rate'} · up to ${t.maxGuests} guests`;
-  const body = v.can.book && v.module.state === 'active' && types.length ? form('/v1/accommodation/bookings', 'booking-create', hidden('requestKey', key('acm')) +
+  const body = crew && v.can.book && v.module.state === 'active' && types.length ? guidedBookingForm(v, roomType, modes, label) : v.can.book && v.module.state === 'active' && types.length ? form('/v1/accommodation/bookings', 'booking-create', hidden('requestKey', key('acm')) +
     select('roomType', 'Room type', types.map(t => [t.id, label(t)]), roomType ?? undefined) +
     input('checkIn', 'Arrival (IST)', `type="date" required value="${e(v.today)}"`) + input('checkOut', 'Departure (IST)', 'type="date" required') +
     input('rooms', 'Rooms', 'type="number" min="1" max="4" value="1" required') + input('guests', 'Guests', 'type="number" min="1" value="1" required') +
     input('guest.name', 'Guest name', 'required minlength="2" maxlength="80"') + input('guest.phone', 'Guest phone', 'required inputmode="tel" maxlength="16"') + paymentFields(modes) +
     `<p class="consequence">Rooms are held on every night of the stay at once, or not at all. Retrying after a network error returns the same booking; it never books twice.</p>`, 'Confirm booking')
     : '<p data-cannot-book>Booking needs the accommodation front-desk role at this temple, an active module and at least one room type.</p>';
-  return drawer({ id: 'booking-new-title', title: 'New booking', subtitle: 'Front desk', close: accommodationUrl, body });
+  return drawer({ id: 'booking-new-title', title: crew ? 'Book a room' : 'New booking', subtitle: 'Front desk', close: accommodationUrl, body });
 }
 type BookingView = Awaited<ReturnType<Accommodation['booking']>>;
 const paymentText = (p: RoomBooking['payment'] | Coupon['payment']) => !p ? '' : p.mode === 'online'
   ? ` · online (test provider)${'capturedAt' in p && p.capturedAt ? ' captured ' + e(ist(p.capturedAt)) : ' not yet captured'}`
   : ` · ${e(p.mode)}${p.reference ? ' ref ' + e(p.reference) : ''} (recorded offline)`;
-export function bookingDrawer(v: BookingView, extra = '') {
+export function bookingDrawer(v: BookingView, extra = '', crew?: Crew) {
   const b = v.booking;
   const nights = b.nightlyRates.length ? `<h3>Charges</h3><ul data-nightly>${b.nightlyRates.map(n => `<li>${e(n.date)} · ${rupees(n.amountMinor)}</li>`).join('')}</ul>` : '';
-  const actions = (v.can.checkIn ? form('/v1/accommodation/bookings/check-in', 'booking-checkin', hidden('booking', b.id) + input('roomLabels', 'Room numbers (optional, comma separated)', 'data-rows="roomLabels" maxlength="80"'), 'Check in') : '') +
+  const checkIn = v.can.checkIn ? form('/v1/accommodation/bookings/check-in', 'booking-checkin', hidden('booking', b.id) + input('roomLabels', crew ? 'Room numbers you give (optional, e.g. 101, 102)' : 'Room numbers (optional, comma separated)', 'data-rows="roomLabels" maxlength="80"'), 'Check in') : '';
+  const cancel = v.can.cancel ? form('/v1/accommodation/bookings/cancel', 'booking-cancel', hidden('booking', b.id) + `<p class="consequence">${v.today < b.checkIn ? (b.payment ? `Before arrival: ${rupees(b.amountMinor)} becomes refundable.` : 'Before arrival.') : 'On or after the arrival date this is recorded as a no-show; nothing is refunded.'}</p>` + reason(), 'Cancel booking', true) : '';
+  const checkOut = v.can.checkOut ? form('/v1/accommodation/bookings/check-out', 'booking-checkout', hidden('booking', b.id) + `<p class="consequence">${v.today < b.checkOut ? 'Early departure: nights from today are released for sale; no partial refund (pilot rule).' : 'Rooms are released.'}</p>`, 'Check out') : '';
+  // With the crew known (the redesigned front desk): the result and next step on top, the one main action, cancelling under "Other actions".
+  const guided = crew ? bookingSignpost(b, v.today, { checkIn: v.can.checkIn, checkOut: v.can.checkOut }, crew) + (checkIn || checkOut ? `<div class="work-act">${checkIn}${checkOut}</div>` : '') +
+    (cancel ? `<details class="work-other"><summary>Other actions: cancel or no-show</summary>${cancel}</details>` : '') : '';
+  const actions = crew ? '' : (v.can.checkIn ? form('/v1/accommodation/bookings/check-in', 'booking-checkin', hidden('booking', b.id) + input('roomLabels', 'Room numbers (optional, comma separated)', 'data-rows="roomLabels" maxlength="80"'), 'Check in') : '') +
     (v.can.checkOut ? form('/v1/accommodation/bookings/check-out', 'booking-checkout', hidden('booking', b.id) + `<p class="consequence">${v.today < b.checkOut ? 'Early departure: nights from today are released for sale; no partial refund (pilot rule).' : 'Rooms are released.'}</p>`, 'Check out') : '') +
     (v.can.cancel ? form('/v1/accommodation/bookings/cancel', 'booking-cancel', hidden('booking', b.id) + `<p class="consequence">${v.today < b.checkIn ? (b.payment ? `Before arrival: ${rupees(b.amountMinor)} becomes refundable.` : 'Before arrival.') : 'On or after the arrival date this is recorded as a no-show; nothing is refunded.'}</p>` + reason(), 'Cancel booking', true) : '');
-  return drawer({ id: 'booking-title', title: 'Booking', subtitle: b.number, close: accommodationUrl,
-    body: `<dl data-booking-number="${e(b.number)}" data-booking-status="${e(b.status)}"><dt>Status</dt><dd>${bookingState(b)}</dd><dt>Guest</dt><dd>${e(b.guest.name)}${v.guestDetails ? ' · ' + e(b.guest.phone) : ''}</dd>` +
+  return drawer({ id: 'booking-title', title: crew ? `Booking for ${b.guest.name}` : 'Booking', subtitle: crew ? `Booking number ${b.number}` : b.number, close: accommodationUrl,
+    body: guided + `<dl data-booking-number="${e(b.number)}" data-booking-status="${e(b.status)}"><dt>Status</dt><dd>${bookingState(b)}</dd><dt>Guest</dt><dd>${e(b.guest.name)}${v.guestDetails ? ' · ' + e(b.guest.phone) : ''}</dd>` +
       `<dt>Stay</dt><dd>${e(b.facilityName)} · ${e(b.roomTypeName)} · ${b.rooms} room(s) · ${b.guests} guest(s)</dd><dt>Nights</dt><dd>${e(b.checkIn)} → ${e(b.checkOut)} (${b.nights.length})</dd>` +
       `<dt>Amount</dt><dd><strong>${money(b.amountMinor)}</strong>${paymentText(b.payment)}</dd>` +
-      `<dt>Booked</dt><dd>${e(ist(b.bookedAt))} by ${e(b.bookedBy)}${b.counter ? ' at ' + e(b.counter) : ''}</dd>` +
+      `<dt>Booked</dt><dd>${e(ist(b.bookedAt))} by ${e(crew ? nameOf(crew.people, b.bookedBy) : b.bookedBy)}${b.counter ? ' at ' + e(b.counter) : ''}</dd>` +
       (b.checkedIn ? `<dt>Checked in</dt><dd>${e(ist(b.checkedIn.at))}${b.checkedIn.roomLabels.length ? ' · rooms ' + e(b.checkedIn.roomLabels.join(', ')) : ''}</dd>` : '') +
       (b.checkedOut ? `<dt>Checked out</dt><dd>${e(ist(b.checkedOut.at))}${b.checkedOut.early ? ` · early (${b.checkedOut.released.length} night(s) released)` : ''}${b.checkedOut.late ? ' · late' : ''}</dd>` : '') +
       (b.cancelled ? `<dt>Cancelled</dt><dd data-refund-due="${b.cancelled.refundDueMinor}">${e(ist(b.cancelled.at))} · ${e(b.cancelled.kind.replace('_', '-'))} · ${e(b.cancelled.reason)} · refund due ${rupees(b.cancelled.refundDueMinor)}</dd>` : '') +
@@ -153,7 +205,7 @@ export function lookupPage(results: RoomBooking[], query: string, templeName: st
 
 // ---------------- Food / prasada ----------------
 type PrasadaView = Awaited<ReturnType<Prasada['overview']>>;
-export function prasadaPage(v: PrasadaView, templeName: string) {
+export function prasadaPage(v: PrasadaView, templeName: string, crew?: Crew) {
   const active = v.module.state === 'active';
   const price = (offering: string) => v.prices.find(p => p.offering === offering)?.rate;
   const offering = (id: string) => v.offerings.find(o => o.id === id);
@@ -171,6 +223,20 @@ export function prasadaPage(v: PrasadaView, templeName: string) {
   const coupons = table({ caption: 'Coupons', head: ['Coupon', 'Offering', 'Window', 'Qty', 'Served', 'Amount', 'Status'], numeric: [3, 4, 5], attrs: 'data-coupons',
     rows: v.coupons.map(c => [`<a data-opens-drawer href="${e(couponUrl(c.id))}" data-coupon="${e(c.number)}">${e(c.number)}</a>`, e(c.offeringName), e(c.window), String(c.quantity), String(c.fulfilledQuantity), money(c.amountMinor), couponState(c)]),
     empty: 'No coupons for this date.' });
+  if (crew) {
+    // The serving counter first: the Serve box, today's services as cards, coupons still to serve; the page as it was under More details.
+    const serveForm = v.can.fulfil && active ? form('/v1/prasada/fulfil', 'coupon-serve', hidden('requestKey', key('srv')) +
+      input('coupon', 'Coupon number (printed on the coupon)', 'required maxlength="64" spellcheck="false" autofocus') + input('quantity', 'Portions to serve (leave empty to serve all that are left)', 'type="number" min="1"') +
+      '<p class="consequence">The counter never serves more than the coupon says; a coupon already fully served is refused.</p>', 'Serve') : '';
+    const decide = decisionsBoard({ rates: v.rates, blocks: [], canRate: v.can.decideRate, canBlock: false, personId: v.personId, crew, today: v.today,
+      rateForms: rateDecisionForms, blockForms: blockDecisionForms, module: 'prasada' });
+    const waiting = waitingOnOthers({ rates: v.rates, blocks: [], personId: v.personId, crew, today: v.today, module: 'prasada' });
+    const board = active ? servingBoard(v, crew, { serveForm, issueUrl: (slot: string) => issueCouponUrl(slot, v.date), couponUrl }) : '';
+    return drawer({ id: 'page-title', title: 'Prasada and meals', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
+      body: moduleBanner('Food and prasada service', v.module.state) + decide + board + waiting + moreDetails('More details: other dates, all serving times, coupons and prices', filter +
+        countLinks('Service for the selected date', [[v.slots.length, 'Service slots', 'service-slots'], [v.slots.filter(s => s.status === 'open' && s.capacity > s.allocated).length, 'Open slots with capacity', 'service-slots'], [v.coupons.length, 'Coupons', 'coupons']]) +
+        section('Service slots', slots, { id: 'service-slots' }) + section('Coupons', coupons, { id: 'coupons' }) + ratesSection(v.rates, v.can.decideRate, v.personId), v.date !== v.today ? 'open' : '') });
+  }
   return drawer({ id: 'page-title', title: 'Prasada and meals', subtitle: `${templeName} · ${v.date} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions,
     body: moduleBanner('Food and prasada service', v.module.state) + filter +
       countLinks('Service for the selected date', [[v.slots.length, 'Service slots', 'service-slots'],
@@ -204,17 +270,17 @@ export function issueCouponDrawer(v: PrasadaView, slotId: string, modes: string[
   return drawer({ id: 'coupon-new-title', title: 'Issue coupon', subtitle: slot ? slot.offeringName : '', close: prasadaUrl, body });
 }
 type CouponView = Awaited<ReturnType<Prasada['coupon']>>;
-export function couponDrawer(v: CouponView, extra = '') {
+export function couponDrawer(v: CouponView, extra = '', crew?: Crew) {
   const c = v.coupon, remaining = c.quantity - c.fulfilledQuantity;
-  const actions = (v.can.fulfil ? form('/v1/prasada/fulfil', 'coupon-fulfil', hidden('coupon', c.id) + hidden('requestKey', key('srv')) + input('quantity', `Quantity to serve (remaining ${remaining})`, `type="number" min="1" max="${remaining}" value="${remaining}" required`), 'Serve') : '') +
+  const actions = (v.can.fulfil ? form('/v1/prasada/fulfil', 'coupon-fulfil', hidden('coupon', c.id) + hidden('requestKey', key('srv')) + input('quantity', crew ? `Portions to serve now (${remaining} left)` : `Quantity to serve (remaining ${remaining})`, `type="number" min="1" max="${remaining}" value="${remaining}" required`), 'Serve') : '') +
     (v.can.cancel ? form('/v1/prasada/coupons/cancel', 'coupon-cancel', hidden('coupon', c.id) + `<p class="consequence">Releases the ${remaining} unserved ${e(c.unit)}(s)${c.payment ? '; before the window ends their price becomes refundable' : ''}.</p>` + reason(), 'Cancel coupon', true) : '');
-  return drawer({ id: 'coupon-title', title: 'Coupon', subtitle: c.number, close: prasadaUrl,
-    body: `<dl data-coupon-number="${e(c.number)}" data-coupon-status="${e(c.status)}" data-served="${c.fulfilledQuantity}"><dt>Status</dt><dd>${couponState(c)}</dd><dt>Offering</dt><dd>${e(c.offeringName)} (${e(c.kind)})</dd>` +
+  return drawer({ id: 'coupon-title', title: crew ? `Coupon for ${c.offeringName}` : 'Coupon', subtitle: crew ? `Coupon number ${c.number}` : c.number, close: prasadaUrl,
+    body: (crew ? couponSignpost(c) : '') + `<dl data-coupon-number="${e(c.number)}" data-coupon-status="${e(c.status)}" data-served="${c.fulfilledQuantity}"><dt>Status</dt><dd>${couponState(c)}</dd><dt>Offering</dt><dd>${e(c.offeringName)} (${e(c.kind)})</dd>` +
       `<dt>Service</dt><dd>${e(c.date)} · ${e(c.window)}</dd><dt>Quantity</dt><dd>${c.quantity} ${e(c.unit)}(s) · served ${c.fulfilledQuantity}</dd>` +
       `<dt>Amount</dt><dd>${money(c.amountMinor)}${paymentText(c.payment)}</dd>` +
-      `<dt>Issued</dt><dd>${e(ist(c.issuedAt))} by ${e(c.issuedBy)}${c.counter ? ' at ' + e(c.counter) : ''}</dd>` +
+      `<dt>Issued</dt><dd>${e(ist(c.issuedAt))} by ${e(crew ? nameOf(crew.people, c.issuedBy) : c.issuedBy)}${c.counter ? ' at ' + e(c.counter) : ''}</dd>` +
       (c.cancelled ? `<dt>Cancelled</dt><dd data-refund-due="${c.cancelled.refundDueMinor}">${e(ist(c.cancelled.at))} · ${e(c.cancelled.reason)} · released ${c.cancelled.releasedQuantity} · refund due ${rupees(c.cancelled.refundDueMinor)}</dd>` : '') +
-      `</dl>${c.fulfilments.length ? `<h3>Served</h3><ul data-fulfilments>${c.fulfilments.map(f => `<li>${e(ist(f.at))} · ${f.quantity} · ${e(f.by)}${f.counter ? ' at ' + e(f.counter) : ''}${f.batches?.length ? ' · batch ' + e(f.batches.map(x => x.batchCode).join(', ')) : ''}</li>`).join('')}</ul>` : ''}` +
+      `</dl>${c.fulfilments.length ? `<h3>Served</h3><ul data-fulfilments>${c.fulfilments.map(f => `<li>${e(ist(f.at))} · ${f.quantity} · ${e(crew ? nameOf(crew.people, f.by) : f.by)}${f.counter ? ' at ' + e(f.counter) : ''}${f.batches?.length ? ' · batch ' + e(f.batches.map(x => x.batchCode).join(', ')) : ''}</li>`).join('')}</ul>` : ''}` +
       (!v.can.fulfil && (c.status === 'reserved' || c.status === 'partially_fulfilled') && v.today !== c.date ? `<p class="note">Served only on ${e(c.date)} (IST).</p>` : '') + actions + extra + `<h3>History</h3>${historyList(c.history)}` });
 }
 
