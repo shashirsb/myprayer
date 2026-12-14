@@ -242,12 +242,17 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     add(v.low.length, 'Cleaning supplies low in stock', 'due', 'Review supplies', '/temple/sanitation/stock');
     add(v.items.length, 'Cleaning supply items', 'info', 'View stock', '/temple/sanitation/stock');
   });
-  if ([...sanitation.read, ...sanitation.assigned].some(has)) read('/temple/sanitation', async add => {
+  if ([...sanitation.read, ...sanitation.assigned].some(has)) read('/temple/sanitation', async (add, notify) => {
     const v = await h.sanitation.overview(session);
+    // A checklist version waiting for this approver (never its own writer) is a decision on the desk, in plain words.
+    if (v.can.approve) for (const c of v.checklists) if (c.status === 'pending' && c.draftedBy !== v.personId)
+      notify('Cleaning checklist · ' + c.title, '/temple/sanitation/checklists/' + encodeURIComponent(c.id), 1,
+        { status: 'Needs your decision', action: 'Check and approve', detail: 'A new cleaning checklist is waiting for you. Cleaning rounds cannot start until you approve it.' });
     add(v.rounds.filter(r => r.overdue).length, 'Overdue rounds', 'urgent');
-    add(v.rounds.filter(r => ['submitted','reinspection_due'].includes(r.status)).length, 'Rounds awaiting inspection', 'due', 'View rounds', '/temple/sanitation#rounds');
+    // Cleaners see their recorded rounds as waiting on the supervisor, not as their own work.
+    add(v.rounds.filter(r => ['submitted','reinspection_due'].includes(r.status)).length, 'Rounds awaiting inspection', v.mode === 'assigned' ? 'info' : 'due', 'View rounds', '/temple/sanitation#rounds');
     add(v.rounds.filter(r => r.day === v.today && r.status === 'scheduled').length, 'Scheduled rounds today', 'due', 'View rounds', '/temple/sanitation#rounds');
-  });
+  }, has(sanitation.approveChecklist));
   read('/temple/governance', async add => {
     const v = await h.governance.overview(session);
     add(v.findings.filter(f => f.overdue).length, 'Overdue findings', 'urgent', 'Review findings', '/temple/governance#findings');

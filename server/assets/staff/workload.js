@@ -92,7 +92,7 @@ function renderDesk(hero, data) {
   }
   if (step.person) {
     const card = element('div','','person-card cw-person');
-    card.append(element('b', step.waiting ? 'Who has this now' : 'Who acts next','person-heading'));
+    card.append(element('b', step.personHeading || (step.waiting ? 'Who has this now' : 'Who acts next'),'person-heading'));
     const row = element('div','','person-row');
     const avatar = element('span', step.person.name.split(/\s+/).filter(Boolean).slice(0,2).map(w => w[0].toUpperCase()).join(''),'person-avatar');
     avatar.setAttribute('aria-hidden','true');
