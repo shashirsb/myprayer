@@ -2430,7 +2430,7 @@ body.app .board-clear{max-width:780px;margin:0 auto 12px;color:#3b3f38}
 body.app .page-body>.board-more,body.app .page-body>.eticket-path>.path-more{max-width:none}
 @media (max-width:640px){body.app .board-line{grid-template-columns:1fr}body.app .board-stage{text-align:left}}
 /* Inside tender and contract drawers the signpost names the next person; the generic review/help pills and progress crumbs repeat it without names. */
-body.app .drawer-body:has(.tender-signpost) :is(.approval-help,.journey,.work-help,[data-live-progress]){display:none}
+body.app .drawer-body:has(.tender-signpost) :is(.approval-help,.approval-next,.approval-inline,.approval-link,.journey,.work-help,[data-live-progress]){display:none}
 body.app .page-body:has(.board-guide)>.task-intro{display:none}
 body.app .page-body>.board-more{max-width:780px;margin:8px auto 0}
 body.app .ministry-lead{max-width:780px;font-size:16px;color:#3b3f38;margin:0 0 12px}

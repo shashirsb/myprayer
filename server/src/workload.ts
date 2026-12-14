@@ -306,7 +306,7 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
       add(live.length, 'Works contracts in progress', 'info', 'Open the contract', live.length === 1 ? '/temple/tenders/contracts/' + encodeURIComponent(live[0]!.id) : '/temple/tenders');
     }
     add(v.tenders.filter(t => t.status === 'routed').length, 'Tenders awaiting sanction', 'due', 'Review tenders', one(at('routed'), 'lifecycle', '/temple/tenders#tenders'));
-    add(v.tenders.filter(t => ['opened','evaluated'].includes(t.status)).length, 'Tenders under evaluation', 'due', 'Review tenders', '/temple/tenders#tenders');
+    if (v.mode !== 'case') add(v.tenders.filter(t => ['opened','evaluated'].includes(t.status)).length, 'Tenders under evaluation', 'due', 'Review tenders', '/temple/tenders#tenders');
     add(v.tenders.filter(t => t.status === 'published').length, 'Published tenders', 'info', 'Review tenders', '/temple/tenders#tenders');
   }, has('purchase.request.approve'));
   read('/temple/heritage', async (add, notify) => {
