@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { MongoClient } from 'mongodb';
 import { hashStaffPassword } from '../src/credentials.ts';
 import { mongoDbish } from '../src/fixture.ts';
-import { addTempleStaff, templeStaff, templeStaffRoster } from './clean-slate.ts';
+import { addTempleStaff, moreStaff, moreStaffRoster, templeStaff, templeStaffRoster } from './clean-slate.ts';
 
 const env = process.env;
 const uri = 'mongodb://myprayer-laptop-mongo:27017/?directConnection=true';
@@ -18,8 +18,10 @@ const client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
 try {
   await client.connect();
   const db = mongoDbish(client.db('myprayer_laptop'));
-  const added = await addTempleStaff(db, templeStaffRoster(new Date()), await hashStaffPassword(password));
-  console.log('Added ' + added.length + ' people to Sri Vishnuvardhana Temple.');
-  console.log(JSON.stringify(added.map((u, i) => ({ login: u.staffLogin, name: u.displayName, title: templeStaff[i].title,
+  // --second adds the second batch (moreStaff); without it, the first ten.
+  const second = process.argv.includes('--second'), list = second ? moreStaff : templeStaff;
+  const added = await addTempleStaff(db, (second ? moreStaffRoster : templeStaffRoster)(new Date()), await hashStaffPassword(password));
+  console.log('Added ' + added.length + ' people for Sri Vishnuvardhana Temple.');
+  console.log(JSON.stringify(added.map((u, i) => ({ login: u.staffLogin, name: u.displayName, title: list[i].title,
     roles: [...new Set(u.assignments.map(a => a.role))], ...u.contact })), null, 1));
 } finally { await client.close(); }

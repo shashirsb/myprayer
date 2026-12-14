@@ -115,3 +115,23 @@ export async function addTempleStaff(db: Dbish, users: Account[], passwordHash: 
   await db.collection('staff_credentials').insertMany(users.map(u => ({ accountId: u.id, login: u.staffLogin, passwordHash, synthetic: true })));
   return users;
 }
+
+// Second batch (Shashi, 2026-12-15: "add 5 more workers if that helps the testing"): people whose absence blocked a second-person step.
+// A second auditor (one auditor's own objections are closed by another), a second asset custodian (heritage custody after intake),
+// a second help-desk operator (lost-and-found second-person steps) and a third parishat member at the Ministry (advice quorum of 3).
+export const moreStaff: { name: string; title: string; roles: string[]; ministry?: true; mobile: string }[] = [
+  { name: 'Meera Kini', title: 'Internal auditor', roles: ['auditor', 'volunteer'], mobile: '9000020012' },
+  { name: 'Ganesh Shanbhag', title: 'Assistant storekeeper', roles: ['asset-custodian', 'crowd-worker'], mobile: '9000020013' },
+  { name: 'Usha Karanth', title: 'Help desk and lost-and-found', roles: ['helpdesk-operator', 'grievance-officer'], mobile: '9000020014' },
+  { name: 'Raghu Desai', title: 'District parishat member (dist-1, dist-2)', roles: ['district-parishat-member'], ministry: true, mobile: '9000010017' },
+];
+
+export function moreStaffRoster(now: Date): Account[] {
+  const start = now.getTime();
+  return moreStaff.map(p => {
+    if (p.roles.some(r => !allRoles().includes(r) || isMinistryRole(r) !== !!p.ministry || r === 'executive-officer')) throw Error('Wrong workspace for ' + p.name);
+    const contact = { name: p.name, mobile: p.mobile, email: p.name.toLowerCase().replace(/[^a-z]+/g, '.') + '@example.org' };
+    return p.ministry ? person(contact, p.roles, { institution: state }, start)
+      : person(contact, p.roles, { institution: temple.id, jurisdiction: temple.jurisdiction }, start, true);
+  });
+}

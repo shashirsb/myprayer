@@ -87,3 +87,22 @@ test('addTempleStaff needs the seeded temple and its EO, and refuses a second ru
   await assert.rejects(addTempleStaff(db, templeStaffRoster(now), 'hash'), /Already exists/);
   assert.equal((await db.collection('staff_accounts').find({}).toArray()).length, before + 10);
 });
+
+test('moreStaffRoster adds a second auditor, custodian and help-desk operator, and a third parishat member', async () => {
+  const { moreStaffRoster, templeStaffRoster, addTempleStaff } = await import('../dev/clean-slate.ts');
+  const first = templeStaffRoster(now), more = moreStaffRoster(now), { users } = cleanSlateRoster(now);
+  const all = [...users, ...first, ...more];
+  assert.equal(new Set(all.map(u => u.staffLogin)).size, all.length);
+  const count = (role: string) => all.filter(u => u.assignments.some(a => a.role === role)).length;
+  for (const role of ['auditor', 'asset-custodian', 'helpdesk-operator']) assert.ok(count(role) >= 2, role);
+  assert.equal(count('state-parishat-member') + count('district-parishat-member'), 3);
+  const desai = more.find(u => u.staffLogin === 'syn-raghu-desai')!;
+  assert.deepEqual(desai.assignments.map(a => [a.institution, a.jurisdiction, a.eoFinal]), [['syn-state', 'syn-dist-1', undefined], ['syn-state', 'syn-dist-2', undefined]]);
+  for (const u of more.filter(u => u !== desai)) assert.ok(u.assignments.every(a => a.institution === temple.id && a.eoFinal === true), u.id);
+  const db = fakeDb();
+  await seedCleanSlate(db, cleanSlateRoster(now), 'hash');
+  await addTempleStaff(db, first, 'hash');
+  await addTempleStaff(db, more, 'hash');
+  assert.equal((await db.collection('staff_accounts').find({}).toArray()).length, all.length);
+  await assert.rejects(addTempleStaff(db, more, 'hash'), /Already exists/);
+});
