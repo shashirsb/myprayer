@@ -99,9 +99,10 @@ test('Nanjungudu EO-final roster: each ticketing route is focused or denied for 
   h.useDirectory(users,temples.map(t=>({id:t.id,institution:t.id,name:t.name,jurisdiction:t.jurisdiction,stateScope:t.stateScope,inspection:'Current',exceptions:0})));
   // Requests follow redirects. The EO's gate link goes to exception review, never the scanner.
   const allow:Record<string,string>={
-    // Reprints and gate exceptions are decided by the ticketing supervisor, not the EO (roles-simplify, owner's decision 2026-12-14).
-    'executive-officer':'catalogue catalogue/statewide settings policies counter/tills refunds verification staff',
-    'appointed-administrator':'catalogue catalogue/statewide settings policies',
+    // Reprints and gate exceptions: the ticketing supervisor decides; the EO only those escalated by the same-person rule.
+    'executive-officer':'catalogue catalogue/statewide settings policies counter counter/tills reprints gate gate/exceptions refunds verification staff',
+    // First-level refund check (verify.refunds) under the EO-final template.
+    'appointed-administrator':'catalogue catalogue/statewide settings policies verification',
     'ticketing-supervisor':'catalogue catalogue/new catalogue/statewide settings policies counter counter/tickets counter/tills reprints devices gate gate/exceptions refunds staff',
     cashier:'policies counter counter/work counter/tills refunds',
     'print-operator':'counter',accountant:'policies counter/tills refunds finance',

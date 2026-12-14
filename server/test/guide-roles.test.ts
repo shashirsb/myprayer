@@ -96,10 +96,11 @@ test('EO-final guides resolve every workflow, separate the five duties and prese
     assert.deepEqual(allRoles().filter(role=>!isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),['executive-officer'],permission);
     assert.deepEqual(allRoles().filter(role=>isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),permission==='staff.assignment.approve'?['deputy-commissioner']:[],permission);
   }
-  // Day-to-day decisions stay with the supervisor on the spot, and the procurement sanctioner signs tender awards, so the EO who
-  // sanctions the estimate is never also the award signer (roles-simplify RS-7..RS-9). Never the requester's own role.
-  for (const [permission, holders] of Object.entries({'room.block.approve':['accommodation-supervisor'],'ticket.reprint.approve':['ticketing-supervisor'],
-    'admission.exception.approve':['ticketing-supervisor'],'tender.award':['procurement-sanctioner']}))
+  // Day-to-day decisions stay with the supervisor on the spot; the EO holds them only for requests escalated by the same-person rule
+  // (src/escalation.ts checks the record). The procurement sanctioner signs tender awards, so the EO who sanctions the estimate is never
+  // also the award signer (roles-simplify RS-7..RS-9).
+  for (const [permission, holders] of Object.entries({'room.block.approve':['executive-officer','accommodation-supervisor'],'ticket.reprint.approve':['executive-officer','ticketing-supervisor'],
+    'admission.exception.approve':['executive-officer','ticketing-supervisor'],'tender.award':['procurement-sanctioner']}))
     assert.deepEqual(allRoles().filter(role=>!isMinistryRole(role)&&roleTemplate(role,true).includes(permission)),holders,permission);
 });
 

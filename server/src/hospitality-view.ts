@@ -2,6 +2,7 @@ import { guide } from './workflow.ts';
 // Accommodation and food/prasada screens: the accommodation front-desk page (availability, arrivals, in-house, departures, rates and blocks)
 // with setup, new-booking and booking drawers; the prasada counter page (slots, coupons, counter fulfilment) with setup, issue and coupon
 // drawers; the Ministry oversight page and the auditor's lineage page. Forms submit through drawer.js (JSON, server-authorized).
+import { escalationNote } from './escalation.ts';
 import { randomBytes } from 'node:crypto';
 import type { Accommodation } from './accommodation.ts';
 import { drawer, escapeHtml } from './drawer.ts';
@@ -78,6 +79,8 @@ export function accommodationPage(v: AccommodationView, templeName: string) {
     numeric: [4, 5], empty: 'None.' }), { id: attr.slice(5) });
   const blocks = v.blocks.filter(b => b.status === 'pending' || b.status === 'active');
   const blockRows = blocks.map((b: RoomBlock) => [e(b.roomTypeName), `${e(b.from)} → ${e(b.to)}`, String(b.units), e(b.reason), b.status === 'pending' ? chip('Awaiting approval', 'warn') : chip('Active', 'ok'),
+    b.status === 'pending' && b.escalation && b.requestedBy === v.personId ? escalationNote :
+    b.status === 'pending' && v.can.approveBlock && v.decidesBlock?.[b.id] === false ? (b.escalation ? escalationNote : 'Your supervisor decides this block.') :
     b.status === 'pending' && v.can.approveBlock ? (b.requestedBy === v.personId ? 'You requested this; another approver decides.' :
       form('/v1/accommodation/blocks/decide', 'block-approve', hidden('block', b.id) + hidden('decision', 'approve') + reason(), 'Approve block') + form('/v1/accommodation/blocks/decide', 'block-reject', hidden('block', b.id) + hidden('decision', 'reject') + reason(), 'Reject', true))
       : b.status === 'active' && (v.can.configure || v.can.approveBlock) ? form('/v1/accommodation/blocks/release', 'block-release', hidden('block', b.id), 'Release', true) : '']);

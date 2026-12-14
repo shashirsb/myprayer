@@ -48,3 +48,26 @@ test('EO-final day-to-day decisions stay with the supervisor on the spot, never 
   assert.ok(grantedPermissions(ticketing).includes('device.register'));
   assert.ok(roleTemplate('cashier', true).includes('donation.receipt.issue'));
 });
+
+test('same-person rule: a requester who also holds the supervisor decision escalates to the EO, who decides only escalated requests', async () => {
+  const { selfApprovals, escalationFor, escalationRefusal, supervisorDecisions } = await import('../src/escalation.ts');
+  const cashier = seat('cashier', { station: 'syn-counter-01' }), supervisor = seat('ticketing-supervisor'), eo = seat('executive-officer');
+  const rooms = seat('module-supervisor'), roomsBoss = seat('accommodation-supervisor');
+  // Small temple: one person is cashier and ticketing supervisor; another is both module and accommodation supervisor.
+  assert.deepEqual(selfApprovals([cashier, supervisor], cashier, now), ['ticket.reprint.approve', 'admission.exception.approve']);
+  assert.deepEqual(selfApprovals([rooms, roomsBoss], rooms, now), ['room.block.approve']);
+  assert.deepEqual(selfApprovals([cashier], cashier, now), [], 'a plain cashier goes to the supervisor');
+  assert.deepEqual(selfApprovals([cashier, { ...supervisor, revoked: true }], cashier, now), [], 'only current grants count');
+  assert.deepEqual(selfApprovals([cashier, { ...supervisor, institution: 'temple-b' }], cashier, now), [], 'only the same temple');
+  assert.deepEqual(selfApprovals([{ ...cashier, eoFinal: false }, { ...supervisor, eoFinal: false }], { ...cashier, eoFinal: false }, now), [], 'EO-final temples only');
+  const at = now.toISOString();
+  const escalated = { escalation: escalationFor({ selfApprovals: ['ticket.reprint.approve'] }, 'ticket.reprint.approve', at) };
+  assert.equal(escalated.escalation?.to, 'executive-officer');
+  assert.equal(escalationFor({}, 'ticket.reprint.approve', at), undefined);
+  assert.equal(escalationRefusal(supervisor, escalated), 'escalated_to_eo', 'the supervisor does not decide an escalated request');
+  assert.equal(escalationRefusal(eo, escalated), null);
+  assert.equal(escalationRefusal(eo, {}), 'supervisor_decides', 'the EO does not take the supervisor\'s ordinary work');
+  assert.equal(escalationRefusal(supervisor, {}), null);
+  // The EO can decide the escalated ones (the record check above decides which).
+  for (const p of supervisorDecisions) assert.ok(roleTemplate('executive-officer', true).includes(p), p);
+});

@@ -32,6 +32,24 @@ Pilot mapping, not confirmed by the department and not production policy. Propos
 
 Retired roles are hidden from new grants and refused (`role_retired`); grants already issued keep working until they end. A grant never widens by itself, so people who gain a power get a fresh grant through propose and approve. The requester never decides, and every decision still needs a current authority instrument.
 
+## Standing rule: the same person never approves their own work; it goes up to the EO (Shashi, 2026-12-14)
+
+Applies to every module, now and in future. When the person who raises a request also holds the role that would check or approve it (a small temple where the counter clerk is also the ticketing supervisor, or the EO also holds the appointed-administrator role), the request skips their level and goes straight to the Executive Officer. Nothing is approved on their behalf: the record and the evidence log say it was passed up and why. Shashi accepted either an automatic approval at that level or direct routing; direct routing was chosen because it keeps the trail honest (no approval that nobody gave).
+
+| Where | How it is applied | Record |
+| --- | --- | --- |
+| Supervisor decisions on staff work: ticket reprint, gate admission exception, room block (`src/escalation.ts`, `supervisorDecisions`) | The requester's own seats are checked when the request is made (`selfApprovals`). If they hold the decision, the request is stamped `escalation` and only the EO may decide it; otherwise only the supervisor may (the EO gets `supervisor_decides`, the supervisor gets `escalated_to_eo`). Pages tell the requester and the EO that it was passed up. | `escalation: {to: 'executive-officer', reason: 'requester_holds_approval'}`; the request event carries `escalatedTo`. |
+| Workflow checks before an EO decision (`src/workflow-verification.ts`): every `verify.*` check, refunds included | A check whose only possible givers are the requester or the EO is not waited for: it is recorded as passed up and the EO decides. | `workflowCheck.state: 'combined'` with `reason: 'checker_is_eo'` or `'no_independent_checker'`; evidence `workflow.verification.combined`. |
+| Online and counter refunds outside ticketing (`src/hospitality-payments.ts`, `src/refund-approvals.ts`) | Same as workflow checks. | The approval's `check.by` is `escalation:no_independent_checker`. |
+| Roster confirmation (`src/access.ts`) | An access administrator who also confirms skips the confirmation for internal hires. | `verificationSkipped`, evidence reason `verification_skipped_combined_roles`. |
+
+Separation of duties is never relaxed: the requester never decides, and every decision still needs a current authority instrument. Development testers (one login holding every role) are excluded so that tests exercise the normal path.
+
+## Refunds: two levels where there are enough people (Shashi, 2026-12-14)
+
+Every refund at a temple where the EO decides (`eoFinalTemple`) ends with the Executive Officer, because it pays money out. Before that, a first-level check is given by an appointed administrator (EO-final template, `verify.refunds`) or a finance approver, never the requester. With nobody else able to check (a small temple, or the EO also holds the appointed-administrator role), the refund passes straight to the EO under the rule above. An appointed administrator under the EO-final template only prepares and checks, so it no longer turns a temple into one where the administrator decides.
+
+
 ### Existing local Karnataka data
 
 Run `node dev/migrate-karnataka-responsibilities.ts` inside the dedicated development staff container with the updated source available. The default run checks the existing synthetic accounts without writing. Add `--apply` to update the expected fixture assignments in a transaction and expire their sessions. Custom temple grants stop the migration for review. Credentials and transaction history stay unchanged. Production onboarding and legacy authority instruments require a separate cutover.

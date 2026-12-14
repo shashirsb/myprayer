@@ -5,6 +5,7 @@ import { redactText } from './evidence.ts';
 import { orderInstruments, readAuthorityOrder } from './authority-order.ts';
 import type { EvidenceLog } from './evidence.ts';
 import type { Assignment, Resource } from './roles.ts';
+import { selfApprovals } from './escalation.ts';
 export type { Assignment, Scope } from './roles.ts';
 
 export type Account = {
@@ -1033,7 +1034,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     async activeActor(raw: string) {
       const { account, assignment, assignments } = await context(raw);
       const verifier = assignment && !account.developmentTester && verifierSeat(assignments,assignment,'module.tasks.assign',account.personId,clock());
-      return { personId: account.personId, assignment, ...(verifier ? {scholarshipVerifier: verifier.id} : {}), synthetic: !!(account.synthetic || account.developmentTester) };
+      // Supervisor decisions this person also holds: their own requests escalate to the EO (src/escalation.ts).
+      const own = account.developmentTester ? [] : selfApprovals(assignments, assignment, clock());
+      return { personId: account.personId, assignment, ...(verifier ? {scholarshipVerifier: verifier.id} : {}), ...(own.length ? { selfApprovals: own } : {}), synthetic: !!(account.synthetic || account.developmentTester) };
     },
     ...lifecycle,
     sweepExpired,

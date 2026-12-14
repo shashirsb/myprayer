@@ -23,7 +23,8 @@ import type { RefundProvider } from './refund-provider.ts';
 import type { Workforce } from './assets.ts';
 import { policyVersion } from './roles.ts';
 import { istDay } from './settlement.ts';
-import { eoFinalTemple } from './workflow-verification.ts';
+import { eoFinalTemple, independentCheckers } from './workflow-verification.ts';
+import { counterChecks } from './verification-rules.ts';
 
 const hmac = (secret: string, value: string) => createHmac('sha256', secret).update(value).digest();
 export const signHospitalityCallback = (secret: string, raw: string) => hmac(secret, raw).toString('hex');
@@ -74,14 +75,20 @@ export function makeHospitalityPayments(store: HospitalityStore, access: FundAcc
   const sourceOf = async (order: PaymentOrder) => order.target === 'booking' ? await store.get('bookings', order.targetId) : await store.get('coupons', order.targetId);
 
   // Every refund at an EO-final temple waits for two approvals (Shashi, 2026-12-14): finance check, then the Executive Officer.
+  // Applies wherever the EO decides (eoFinalTemple: EO-final grants, any appointed administrator only preparing and checking). With nobody but the requester or the EO able to
+  // check, the first level passes straight to the EO (same-person rule), recorded on the approval.
   const twoLevel = async (institution: string) => !!options.workforce &&
     eoFinalTemple(await options.workforce(institution) as never, institution);
+  const refundRule = counterChecks.find(c => c.kind === 'refunds')!;
+  const passUp = async (order: PaymentOrder, by: string, at: string) => !options.workforce ||
+    (await independentCheckers(refundRule, order.institution, order.jurisdiction, by, options.workforce, new Date(at))).length
+    ? {} : { check: { by: 'escalation:no_independent_checker', at } };
   async function holdForApproval(order: PaymentOrder, kind: 'cancellation' | 'late_capture', amountMinor: number, by: string) {
     return store.transact(async tx => {
       const fresh = (await tx.get('payments', order.id))!;
       if (fresh.approval && !fresh.approval.decided) return fresh;
       const at = tx.now().toISOString();
-      const approval = { kind, amountMinor, requestedBy: by, requestedAt: at, returnTo: kind === 'late_capture' ? 'captured_late' as const : 'captured' as const };
+      const approval = { kind, amountMinor, requestedBy: by, requestedAt: at, returnTo: kind === 'late_capture' ? 'captured_late' as const : 'captured' as const, ...await passUp(fresh, by, at) };
       const set = { approval, status: 'refund_pending' as const, version: fresh.version + 1, updatedAt: at, history: [...fresh.history, { at, by, action: 'refund_awaiting_approval' }] };
       if (!await tx.update('payments', fresh.id, { version: fresh.version }, set)) throw new Retry();
       await tx.append(providerEvent('hospitality.payment.refund.hold', 'allowed', fresh, { number: fresh.number, amountMinor, kind, levels: 2 }));

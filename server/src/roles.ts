@@ -167,10 +167,14 @@ const templeDecisions = new Set([
   'tariff.approve', 'policy.approve', 'purchase.request.approve', 'estate.lease.approve',
   'refund.approve', 'adjustment.approve', 'contract.payment.approve', 'staff.assignment.approve',
 ]);
+// Decided by the supervisor; the EO decides them only when escalated (same list as supervisorDecisions in src/escalation.ts).
+const escalatedDecisions = ['ticket.reprint.approve', 'admission.exception.approve', 'room.block.approve'];
 const preparation: Record<string,string[]> = {
   'ticketing-supervisor': ['tariff.read','tariff.propose','ticket.slot.configure'],
   'module-supervisor': ['slot.configure','hospitality.rate.propose'],
-  'appointed-administrator': ['policy.propose'],
+  // verify.refunds: the appointed administrator gives the first-level refund check (Shashi, 2026-12-14); an EO who also holds this
+  // role, or a temple with no other checker, passes the refund straight to the EO (same-person rule).
+  'appointed-administrator': ['policy.propose','verify.refunds'],
   // With no appointed administrator, someone on the temple staff must prepare budgets, policies, receipt templates and
   // resolutions for the EO's decision; the accountant does, so the EO never approves their own proposal.
   accountant: ['policy.propose'],
@@ -182,8 +186,9 @@ const preparation: Record<string,string[]> = {
 function template(role: string, eoFinal = false): readonly string[] {
   if (eoFinal && role==='workflow-verifier') return [...checks,tariffCheck,...counterChecks].map(rule=>rule.permission);
   if (eoFinal && Object.hasOwn(roles,role) && !isMinistryRole(role)) {
+    // The supervisor decisions are the EO's only for requests escalated by the same-person rule (src/escalation.ts checks the record).
     if (role === 'executive-officer') return ['temple.operations.read','staff.roster.read','staff.invite','staff.account.create','oversight.flag.respond',
-      'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions];
+      'tariff.read','temple.publish','registry.module.request','catalogue.offering.submit', ...templeDecisions, ...escalatedDecisions];
     return [...roles[role].filter(p => !templeDecisions.has(p)), ...(preparation[role] ?? [])];
   }
   return Object.hasOwn(roles, role) ? roles[role] : [];
@@ -262,7 +267,7 @@ export const assignableRoles = (): string[] => allRoles().filter(role => !isReti
 export const roleTemplate = (role: string, eoFinal = false): readonly string[] => template(role,eoFinal);
 export const isAuthorityPermission = (permission: string) => authorityActions.has(permission);
 // The decisions an EO-final executive officer holds (PR 48). Those that are authority actions need the department's order on the appointment.
-export const eoDecisions = (): string[] => [...templeDecisions];
+export const eoDecisions = (): string[] => [...templeDecisions, ...escalatedDecisions];
 export const needsStation = (permission: string) => stationActions.has(permission);
 export const needsCase = (permission: string) => caseActions.has(permission);
 export const needsWorkOrder = (role: string) => assignedWorkRoles.has(role);
