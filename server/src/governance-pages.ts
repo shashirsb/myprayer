@@ -9,7 +9,7 @@ import type { Panel } from './drawer.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { form, hidden, input, ist, key, select } from './hospitality-view.ts';
 import { chip, section, table } from './layout.ts';
-import { caseHolders, cardList, currentStop, directory, nameOf, needHelp, peopleCards, permissionWords, personInline, personOptions, personPicker, roleName, setupCard, setupStops, statusText, taskCard } from './governance-path.ts';
+import { caseHolders, cardList, rolesWith, currentStop, directory, nameOf, needHelp, peopleCards, permissionWords, personInline, personOptions, personPicker, roleName, setupCard, setupStops, statusText, taskCard } from './governance-path.ts';
 import type { Directory, SetupInput } from './governance-path.ts';
 import type { People } from './eticket-path.ts';
 import { caseKindLabels, courtKindLabels, findingCategoryLabels, outcomeLabels, resolutionKindLabels, severityLabels, workerCategoryLabels } from './governance-policy.ts';
@@ -32,19 +32,19 @@ const panel = (id: string, title: string, subtitle: string, close: string, body:
 const history = (rows: { at: string; by: string; action: string }[], ui: Ui = {}) => table({ caption: 'History', head: ['When', 'By', 'What'], rows: rows.map(h => [e(ist(h.at)), e(nameOf(ui.dir, h.by)), e(h.action.replaceAll('_', ' '))]), empty: '' });
 // What the page knows about the viewer and the people around them (read-only roster lookups made by src/http.ts). Without it every
 // screen renders as before: ids in place of names, text boxes in place of person pickers.
-export type Ui = { dir?: Directory; role?: string; permissions?: string[]; templePeople?: (institution: string) => Promise<People> };
+export type Ui = { dir?: Directory; role?: string; permissions?: string[]; eoFinal?: boolean; templePeople?: (institution: string) => Promise<People> };
 export { directory };
 type StaffLite = { org: { kind: string }[]; workers: { status: string }[]; shifts: { status: string }[]; budgets: { status: string }[] } | null;
 function setupInput(gov: { committee: { live?: boolean; number: string; members: { personId: string; seat: string }[] } | null; appointment: { personId: string } | null; cases: { kind: string; status: string; number: string; subject: string }[] }, staff: StaffLite): SetupInput {
   return { committee: gov.committee, appointment: gov.appointment, cases: gov.cases,
-    staff: staff ? { positions: staff.org.filter(o => o.kind === 'position').length, workers: staff.workers.filter(w => w.status === 'active').length,
+    staff: staff ? { positions: staff.org.filter(o => o.kind === 'position').length, workers: Math.max(staff.workers.filter(w => w.status === 'active').length, staff.org.filter(o => o.kind === 'position' && (o as { holder?: unknown }).holder).length),
       shiftsPublished: staff.shifts.filter(x => x.status !== 'draft' && x.status !== 'cancelled').length, shiftsDraft: staff.shifts.filter(x => x.status === 'draft').length,
       budgetApproved: staff.budgets.some(x => x.status === 'approved'), budgetProposed: staff.budgets.some(x => x.status === 'proposed') } : null };
 }
 // The "Set up governance and staff" path leads the page until every stop is done; the page as it was stays under "More details".
 function withSetup(body: string, input: SetupInput, ui: Ui) {
   if (!ui.role || !input.staff) return { body, done: true };
-  const stops = setupStops(input, { role: ui.role });
+  const stops = setupStops(input, { role: ui.role, permissions: ui.permissions ?? [], eoFinal: !!ui.eoFinal }, ui.dir?.people ?? {});
   if (stops.every(x => x.state === 'done')) return { body, done: true };
   return { body: setupCard(stops, ui.dir?.people ?? {}, { kicker: 'Set up governance and staff', doneLead: 'Governance and staff are set up.', more: body, moreLabel: 'More details: everything recorded so far' }), done: false };
 }
@@ -55,15 +55,21 @@ export async function governanceTemplePage(h: HospitalityServices, session: stri
   const { place: _place, ...v } = await g.overview(session);
   const staff = ui.role ? await h.staffing.overview(session).catch(() => null) : null;
   const board = boardBody(v, contact, ui);
-  const setup = withSetup(board.body, setupInput(v, staff), ui);
-  const main = drawer({ id: 'page-title', title: 'Governance', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', actions: board.actions, body: setup.body });
+  let body = withSetup(board.body, setupInput(v, staff), ui).body, actions = board.actions;
+  if (ui.dir) {   // person-first: set-up path (while open), the work cards, then the full board under More details
+    const setup = withSetup('', setupInput(v, staff), ui);
+    body = (setup.done ? '' : setup.body) + await governanceCards(g, session, v, ui) +
+      `<details class="gov-more" data-gov-records><summary>More details: every record and other actions</summary><div class="gov-other-actions">${board.actions}</div>${board.body}</details>`;
+    actions = button(staffingUrl, 'Staff and budgets').replace(' data-opens-drawer', '');
+  }
+  const main = drawer({ id: 'page-title', title: 'Governance', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', actions, body });
   if (!b) return { main };
   if (b === 'resolutions' && c === 'new') return { main, drawer: panel('drawer-title', 'Propose a resolution', name, governanceUrl, form('/v1/governance/resolutions', 'governance-resolution-new', k('res') +
-    select('kind', 'Kind', resolutionKindLabels) + input('title', 'Title', 'required minlength="5" maxlength="160"') + area('text', 'Resolution text', 'What the committee resolves') + input('meetingOn', 'Meeting date (YYYY-MM-DD, optional)', 'pattern="\\d{4}-\\d{2}-\\d{2}"'), 'Propose')) };
+    select('kind', 'Kind', resolutionKindLabels) + input('title', 'Title', 'required minlength="5" maxlength="160"') + area('text', 'Resolution text', 'What the committee resolves') + dateField('meetingOn', 'Meeting date (optional)', '', false), 'Propose')) };
   if (b === 'meetings' && c === 'new') return { main, drawer: panel('drawer-title', 'Schedule a committee meeting', name, governanceUrl, form('/v1/governance/meetings', 'governance-meeting-new', k('mtg') +
-    input('date', 'Date (YYYY-MM-DD)', 'required pattern="\\d{4}-\\d{2}-\\d{2}"') + input('venue', 'Venue', 'required minlength="2" maxlength="120"') + area('agenda', 'Agenda (one item a line; "item|resolution number" links a resolution)', 'One item per line'), 'Schedule')) };
-  if (b === 'meetings' && c) { const d = await optional(() => g.meeting(session, c)); return d ? { main, drawer: meetingDrawer(d, name) } : null; }
-  if (b === 'resolutions' && c) { const d = await optional(() => g.resolution(session, c)); return d ? { main, drawer: resolutionDrawer(d, name) } : null; }
+    dateField('date', 'Date') + input('venue', 'Venue', 'required minlength="2" maxlength="120"') + area('agenda', 'Agenda (one item a line; "item|resolution number" links a resolution)', 'One item per line'), 'Schedule')) };
+  if (b === 'meetings' && c) { const d = await optional(() => g.meeting(session, c)); return d ? { main, drawer: meetingDrawer(d, name, ui) } : null; }
+  if (b === 'resolutions' && c) { const d = await optional(() => g.resolution(session, c)); return d ? { main, drawer: resolutionDrawer(d, name, ui) } : null; }
   if (b === 'findings' && c === 'new') return { main, drawer: panel('drawer-title', 'Record an audit objection', name, governanceUrl, form('/v1/governance/findings', 'governance-finding-new', k('fnd') +
     select('category', 'Category', findingCategoryLabels) + select('severity', 'Severity', severityLabels) + area('text', 'Objection', 'What was found') + input('amount', 'Amount involved (₹, optional)', 'inputmode="decimal"') +
     input('responseDays', 'Days allowed to answer (optional)', 'inputmode="numeric"') + select('linkKind', 'Rests on an existing record (optional)', [['', 'None'], ['sanitation-action', 'Sanitation corrective action'], ['maintenance-work-order', 'Maintenance work order']]) + input('linkNumber', 'Record number (when linked)', 'maxlength="64"'), 'Record objection')) };
@@ -93,31 +99,117 @@ function boardBody(v: Board, contact?: string, _ui: Ui = {}) {
     e(f.source), e(f.severity), e(f.dueOn), f.overdue ? chip('Overdue', 'danger') : status(f.status)]), empty: 'No findings.' });
   const meetings = table({ caption: 'Committee meetings', head: ['Number', 'Date', 'Status', 'Open follow-ups'], attrs: 'data-governance-meetings', rows: v.meetings.map(m => [link(`${governanceUrl}/meetings/${m.id}`, m.number, `data-meeting="${e(m.number)}"`), e(m.date), status(m.status), String(m.followUps.filter(f => f.status === 'open').length)]), empty: 'No meetings yet.' });
   const buttons = (v.can.propose ? button(`${governanceUrl}/resolutions/new`, 'Propose a resolution', 'data-new-resolution', false) + button(`${governanceUrl}/meetings/new`, 'Schedule a meeting', 'data-new-meeting') : '') + (v.can.auditRecord ? button(`${governanceUrl}/findings/new`, 'Record an audit objection', 'data-new-finding') : '') +
-    button(staffingUrl, 'Staff and budgets', 'data-staffing-link').replace(' data-opens-drawer', '') + button('/temple/governance-automation', 'Actuals, payroll receiver and holds', 'data-automation-link').replace(' data-opens-drawer', '');
+    button(staffingUrl, 'Staff and budgets', 'data-staffing-link').replace(' data-opens-drawer', '') + button('/temple/governance-automation', 'Money checks and payroll sending', 'data-automation-link').replace(' data-opens-drawer', '');
   const pending = v.pending.length && v.policy.source !== 'approved' ? `<p class="note" data-governance-policy>Rules GV-1 to GV-16: ${e(v.policy.source)}. Departmental decisions are pending; synthetic fixtures are for local use only.</p>` : '';
   return { actions: buttons, body: `${pending}${section('Governing body', body)}${section('Committee meetings', meetings)}${section('Resolutions', resolutions)}${section('Directions and compliance', directions, { id: 'directions-and-compliance' })}${section('Court orders', handoff + orders, { id: 'court-orders' })}${section('Government cases', cases, { id: 'cases' })}${section('Audit objections and inspection findings', findings, { id: 'findings' })}` };
 }
-const resolutionDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']['resolution']>>, name: string) => {
+// ---------------------------------------------------------------- Committee and compliance work as cards (UI only)
+// The board's open items, each as one card for the person who can act on it now; the details come from the same read calls the drawers use.
+type G = HospitalityServices['governance'];
+async function governanceCards(g: G, session: string, v: Board, ui: Ui) {
+  const dir = ui.dir, people = dir?.people ?? {}, me = v.personId;
+  const one = async <T>(f: () => Promise<T>) => { try { return await f(); } catch { return null; } };
+  const [res, mtg, fnd, drc] = await Promise.all([
+    Promise.all(v.resolutions.filter(r => r.status === 'voting' || r.status === 'passed').slice(0, 6).map(r => one(() => g.resolution(session, r.id)))),
+    Promise.all(v.meetings.filter(m => m.status === 'scheduled' || (m.status === 'held' && !(m as { minutesSigned?: boolean }).minutesSigned)).slice(0, 4).map(m => one(() => g.meeting(session, m.id)))),
+    Promise.all(v.findings.filter(f => f.status === 'open' || f.status === 'answered').slice(0, 6).map(f => one(() => g.finding(session, f.id)))),
+    Promise.all(v.directions.filter(d => d.status === 'open').slice(0, 6).map(d => one(() => g.direction(session, d.id)))),
+  ]);
+  const cards: string[] = [], waiting: string[] = [];
+  const members = v.committee?.members ?? [];
+  const chair = members.find(m => m.seat === 'chair')?.personId;
+  const memberLabel = (id: string) => { const m = members.find(x => x.personId === id); return nameOf(dir, id) + (m ? ` (${m.seat === 'chair' ? 'chairperson' : m.seat})` : ''); };
+  const proposer = rolesWith('policy.propose', people, !!ui.eoFinal, ['executive-officer']).sort((a, b) => Number(b === 'appointed-administrator') - Number(a === 'appointed-administrator'))[0];
+  for (const d of res) {
+    if (!d) continue;
+    const r = d.resolution, t = d.tally;
+    const tallyText = t ? `${t.for} for, ${t.against} against, ${t.abstain} abstained · ${t.quorum} votes needed` : '';
+    const voted = new Set(r.votes.map(x => x.personId));
+    const notYet = members.filter(m => !voted.has(m.personId)).map(m => memberLabel(m.personId));
+    if (d.can?.vote) cards.push(taskCard({ kind: 'vote', eyebrow: 'Your vote', title: r.title, text: e(r.text) + (tallyText ? `<br><small>${e(tallyText)}</small>` : ''),
+      action: form('/v1/governance/resolutions/vote', 'governance-vote', hidden('resolution', r.id) + select('vote', 'Your vote', [['for', 'For'], ['against', 'Against'], ['abstain', 'Abstain'], ['recused', 'I have an interest (recuse)']]) +
+        input('interest', 'Your interest (only if you recuse)', 'maxlength="300"'), 'Cast my vote'), after: 'When enough members have voted, the proposer closes voting and the chairperson signs.',
+      help: needHelp(['committee-chair', 'executive-officer'], people, 'resolution') }));
+    if (d.can?.close) cards.push(taskCard({ kind: 'close-voting', eyebrow: 'Voting open', title: r.title, text: e(tallyText) + (notYet.length ? `<br>Not voted yet: ${e(notYet.join(', '))}.` : '<br>Everyone has voted.'),
+      people: peopleCards(dir, members.filter(m => !voted.has(m.personId)).slice(0, 2).map(m => ({ id: m.personId, heading: 'Still to vote' }))),
+      action: form('/v1/governance/resolutions/close', 'governance-close', hidden('resolution', r.id), 'Close voting', true), after: 'Closing counts the votes. A passed resolution goes to the chairperson to sign.' }));
+    else if (r.status === 'voting' && !d.can?.vote) waiting.push(taskCard({ kind: 'voting-wait', eyebrow: 'Voting open', title: r.title, tone: 'wait', text: e(tallyText) + (notYet.length ? `<br>Not voted yet: ${e(notYet.join(', '))}.` : ''),
+      people: peopleCards(dir, [{ role: proposer, heading: 'Closes the voting' }]) }));
+    if (d.can?.sign) cards.push(taskCard({ kind: 'sign-resolution', eyebrow: 'Your signature', title: r.title, text: `Passed: ${e(tallyText)}. Your signature puts it into effect.`,
+      action: form('/v1/governance/resolutions/sign', 'governance-sign', hidden('resolution', r.id), 'Sign the resolution') }));
+    else if (r.status === 'passed') waiting.push(taskCard({ kind: 'sign-wait', eyebrow: 'Passed, to be signed', title: r.title, tone: 'wait', text: 'The chairperson signs it to put it into effect.',
+      people: peopleCards(dir, chair ? [{ id: chair, heading: 'Signs next' }] : [{ role: 'committee-chair', heading: 'Signs next' }]), help: needHelp(['committee-chair'], people, 'resolution') }));
+  }
+  for (const d of mtg) {
+    if (!d) continue;
+    const m = d.meeting, cm = d.committee?.members ?? [];
+    const when = `${niceDate(m.date)}, ${m.venue}`;
+    if (d.can.hold) cards.push(taskCard({ kind: 'hold-meeting', eyebrow: 'Meeting today', title: `Committee meeting, ${when}`, text: `Agenda: ${e(m.agenda.map(a => a.title).join('; '))}.`,
+      action: form('/v1/governance/meetings/hold', 'governance-meeting-hold', hidden('meeting', m.id) + k('mth') + `<fieldset class="gp-actions"><legend>Who came</legend>${cm.map(x => `<label class="gp-check"><input type="checkbox" name="present[]" value="${e(x.personId)}"> ${e(memberLabel(x.personId))}</label>`).join('')}</fieldset>` +
+        area('minutes', 'Minutes', 'What was discussed and decided', false), 'Record the meeting'), after: 'The chairperson then signs the minutes.' }));
+    else if (m.status === 'scheduled') waiting.push(taskCard({ kind: 'meeting-next', eyebrow: 'Next meeting', title: when, tone: 'wait', text: `Agenda: ${e(m.agenda.map(a => a.title).join('; '))}.`,
+      people: peopleCards(dir, chair ? [{ id: chair, heading: 'Chairperson' }] : []) }));
+    if (d.can.sign && m.minutes.length) cards.push(taskCard({ kind: 'sign-minutes', eyebrow: 'Your signature', title: `Minutes of ${when}`, text: e(m.minutes[m.minutes.length - 1].text),
+      action: form('/v1/governance/meetings/sign', 'governance-meeting-sign', hidden('meeting', m.id), 'Sign the minutes') }));
+    if (d.can.followUp) cards.push(taskCard({ kind: 'followup-new', eyebrow: 'After the meeting', title: `Add a follow-up from ${niceDate(m.date)}`, text: 'Name who does it and by when.',
+      action: form('/v1/governance/meetings/followups', 'governance-followup-new', hidden('meeting', m.id) + input('text', 'What needs doing', 'required minlength="5" maxlength="300"') +
+        select('owner', 'Who does it', [['', 'Choose a member'], ...cm.map((x): [string, string] => [x.personId, memberLabel(x.personId)])]) + dateField('dueOn', 'By when'), 'Add follow-up') }));
+  }
+  for (const m of v.meetings) for (const f of m.followUps.filter(f => f.status === 'open' && (f as { ownerId?: string }).ownerId === me))
+    cards.push(taskCard({ kind: 'followup-done', eyebrow: 'Your follow-up', title: f.text, text: `Due ${e(niceDate(f.dueOn))}.`,
+      action: form('/v1/governance/meetings/followups/done', 'governance-followup-done', hidden('meeting', m.id) + hidden('followUp', f.id) + input('note', 'What you did', 'required minlength="3" maxlength="300"'), 'Mark done') }));
+  for (const d of drc) {
+    if (!d) continue;
+    const x = d.direction;
+    if (d.can?.report) cards.push(taskCard({ kind: 'direction', eyebrow: x.overdue ? 'Overdue direction' : 'Direction to follow', title: x.text, text: `Due ${e(niceDate(x.effectiveDue))}.`,
+      action: form('/v1/governance/directions/report', 'governance-direction-report', hidden('direction', x.id) + area('text', 'What was done', 'What the temple did, with dates') + input('references', 'Letter or record numbers (optional)', 'maxlength="300"'), 'Report what was done'),
+      after: 'The Ministry checks the report and closes the direction or sends it back.', tone: 'now' }));
+  }
+  for (const d of fnd) {
+    if (!d) continue;
+    const f = d.finding;
+    if (d.can?.respond) cards.push(taskCard({ kind: 'finding', eyebrow: f.overdue ? 'Overdue objection' : 'Objection to answer', title: f.text, text: `${e(lbl(findingCategoryLabels, f.category))} · answer by ${e(niceDate(f.dueOn))}.`,
+      people: peopleCards(dir, f.raisedBy ? [{ id: f.raisedBy, heading: 'Raised by' }] : []),
+      action: form('/v1/governance/findings/respond', 'governance-finding-respond', hidden('finding', f.id) + area('text', 'What was done', 'What was done about it'), 'Send answer'),
+      after: 'The auditor reads the answer and closes the objection or asks for more.' }));
+    if (d.can?.close) cards.push(taskCard({ kind: 'finding-close', eyebrow: 'Answer to check', title: f.text, text: `Answer: ${e(f.responses.at(-1)?.text ?? '')}`,
+      action: form('/v1/governance/findings/close', 'governance-finding-close', hidden('finding', f.id) + select('outcome', 'Your decision', [['close', 'Close it'], ['return', 'Ask for a better answer']]) + input('note', 'Note', 'required minlength="5" maxlength="500"'), 'Record') }));
+    else if (f.status === 'answered') {
+      const closers = (people['auditor'] ?? []).filter(p => p.login !== f.raisedBy);
+      waiting.push(taskCard({ kind: 'finding-wait', eyebrow: 'Answer sent', title: f.text, tone: 'wait', text: `Answer: ${e(f.responses.at(-1)?.text ?? '')}<br>An auditor other than the one who raised it checks the answer and closes it.`,
+        people: closers.length ? peopleCards(dir, closers.slice(0, 2).map(p => ({ id: p.login, role: 'auditor', heading: 'Checks next' }))) : '<p class="gov-text"><b>No second auditor yet.</b> Ask the Executive Officer to add one, or call the Ministry office.</p>',
+        help: needHelp(['executive-officer', 'deputy-commissioner'], people, 'audit objection') }));
+    }
+  }
+  if (v.can.propose && (v.committee?.live || v.appointment)) cards.push(taskCard({ kind: 'board-new', eyebrow: 'Committee business', title: 'Put something to the committee', text: 'Schedule a meeting, or propose a resolution for the members to vote on.',
+    action: `<a class="button path-action" data-opens-drawer href="${governanceUrl}/meetings/new">Schedule a meeting →</a> <a class="button btn-secondary" data-opens-drawer href="${governanceUrl}/resolutions/new">Propose a resolution</a>` }));
+  if (v.can.auditRecord) cards.push(taskCard({ kind: 'finding-new', eyebrow: 'Audit', title: 'Record an audit objection', text: 'Write what you found; the temple answers it here.',
+    action: `<a class="button path-action" data-opens-drawer href="${governanceUrl}/findings/new">Record an objection →</a>` }));
+  const committee = members.length ? `<section class="gov-cards" data-gov-committee><header><h2>Your committee</h2><p>${e(v.committee!.number)} · until ${e(niceDate(v.committee!.termTo))}</p></header>${peopleCards(dir, members.map(m => ({ id: m.personId, heading: m.seat === 'chair' ? 'Chairperson' : m.seat === 'trustee' ? 'Trustee' : 'Member' })))}</section>` : '';
+  return cardList('Your work today', 'One card for each thing you can do now. Everything else is under More details.', cards, 'Nothing needs you right now.') +
+    cardList('Waiting on others', 'Open items, with the person who has them now.', waiting) + committee;
+}
+const resolutionDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']['resolution']>>, name: string, ui: Ui = {}) => {
   const r = d.resolution;
   const votes = d.can?.vote ? section('Your vote', form('/v1/governance/resolutions/vote', 'governance-vote', hidden('resolution', r.id) + select('vote', 'Vote', [['for', 'For'], ['against', 'Against'], ['abstain', 'Abstain'], ['recused', 'Recuse (I have an interest)']]) +
     input('interest', 'Interest declared (needed to recuse)', 'maxlength="300"'), 'Cast vote')) : '';
   const close = d.can?.close ? form('/v1/governance/resolutions/close', 'governance-close', hidden('resolution', r.id), 'Close voting', true) : '';
   const sign = d.can?.sign ? section('Sign', form('/v1/governance/resolutions/sign', 'governance-sign', hidden('resolution', r.id), 'Sign the resolution')) : '';
   const tally = r.tally ? `<p data-tally>For ${r.tally.for} · against ${r.tally.against} · abstain ${r.tally.abstain} · recused ${r.tally.recused} · quorum ${r.tally.quorum} ${r.tally.quorate ? chip('Quorate', 'ok') : chip('No quorum', 'danger')}</p>` : '';
-  return panel('drawer-title', r.number, name, governanceUrl, `${kvs([['Title', e(r.title)], ['Kind', e(lbl(resolutionKindLabels, r.kind))], ['Status', status(r.status)], ['Meeting', e(r.meetingOn)], ['Text', e(r.text)]])}${tally}${votes}${close}${sign}${history(r.history)}`);
+  return panel('drawer-title', r.number, name, governanceUrl, `${kvs([['Title', e(r.title)], ['Kind', e(lbl(resolutionKindLabels, r.kind))], ['Status', status(r.status)], ['Meeting', e(r.meetingOn)], ['Text', e(r.text)]])}${tally}${votes}${close}${sign}${history(r.history, ui)}`);
 };
-const meetingDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']['meeting']>>, name: string) => {
+const meetingDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']['meeting']>>, name: string, ui: Ui = {}) => {
   const m = d.meeting;
-  const hold = d.can.hold ? section('Record the meeting', form('/v1/governance/meetings/hold', 'governance-meeting-hold', hidden('meeting', m.id) + k('mth') + `<fieldset><legend>Present</legend>${(d.committee?.members ?? []).map(x => `<label><input type="checkbox" name="present[]" value="${e(x.personId)}"> ${e(x.personId)} (${e(x.seat)})</label>`).join('')}</fieldset>` +
+  const hold = d.can.hold ? section('Record the meeting', form('/v1/governance/meetings/hold', 'governance-meeting-hold', hidden('meeting', m.id) + k('mth') + `<fieldset><legend>Present</legend>${(d.committee?.members ?? []).map(x => `<label><input type="checkbox" name="present[]" value="${e(x.personId)}"> ${e(nameOf(ui.dir, x.personId))} (${e(x.seat)})</label>`).join('')}</fieldset>` +
     area('minutes', 'Minutes', 'What was discussed and resolved', false), 'Record meeting')) : '';
   const revise = d.can.revise ? section('Revise minutes', form('/v1/governance/meetings/minutes', 'governance-meeting-minutes', hidden('meeting', m.id) + area('minutes', 'New version of the minutes', ''), 'Save new version')) : '';
   const sign = d.can.sign && m.minutes.length ? section('Sign the minutes', form('/v1/governance/meetings/sign', 'governance-meeting-sign', hidden('meeting', m.id), 'Sign version ' + m.minutes.length)) : '';
-  const add = d.can.followUp ? section('Add a follow-up', form('/v1/governance/meetings/followups', 'governance-followup-new', hidden('meeting', m.id) + input('text', 'Action', 'required minlength="5" maxlength="300"') + select('owner', 'Responsible committee member', [['', 'Choose a member'], ...(d.committee?.members ?? []).map((x): [string,string] => [x.personId, x.personId + ' · ' + x.seat])]) + input('dueOn', 'Due (YYYY-MM-DD)', 'required pattern="\\d{4}-\\d{2}-\\d{2}"'), 'Add')) : '';
-  const followUps = table({ caption: 'Follow-up actions', head: ['Action', 'Owner', 'Due', 'Status'], attrs: 'data-meeting-followups', rows: m.followUps.map(f => [e(f.text), e(f.ownerId), e(f.dueOn), f.status === 'done' ? status('done') : f.overdue ? status('overdue') : status('open')]), empty: 'No follow-up actions.' });
+  const add = d.can.followUp ? section('Add a follow-up', form('/v1/governance/meetings/followups', 'governance-followup-new', hidden('meeting', m.id) + input('text', 'Action', 'required minlength="5" maxlength="300"') + select('owner', 'Responsible committee member', [['', 'Choose a member'], ...(d.committee?.members ?? []).map((x): [string,string] => [x.personId, nameOf(ui.dir, x.personId) + ' · ' + x.seat])]) + dateField('dueOn', 'Due'), 'Add')) : '';
+  const followUps = table({ caption: 'Follow-up actions', head: ['Action', 'Owner', 'Due', 'Status'], attrs: 'data-meeting-followups', rows: m.followUps.map(f => [e(f.text), e(nameOf(ui.dir, f.ownerId)), e(f.dueOn), f.status === 'done' ? status('done') : f.overdue ? status('overdue') : status('open')]), empty: 'No follow-up actions.' });
   const done = m.followUps.filter(f => f.status === 'open').map(f => form('/v1/governance/meetings/followups/done', 'governance-followup-done', hidden('meeting', m.id) + hidden('followUp', f.id) + input('note', 'Done: ' + f.text, 'required minlength="3" maxlength="300"'), 'Mark done')).join('');
   const quorum = m.quorum ? `<p data-quorum>${m.quorum.present} of ${m.quorum.members} present · quorum ${m.quorum.required} ${m.quorum.quorate ? chip('Quorate', 'ok') : chip('No quorum', 'danger')}</p>` : '';
   const minutes = m.minutes.length ? section('Minutes', `<p data-minutes-version="${m.minutes.length}">Version ${m.minutes.length}${m.minutesSigned ? ' ' + chip('Signed', 'ok') : ' (unsigned)'}</p><p>${e(m.minutes[m.minutes.length - 1].text)}</p>`) : '';
-  return panel('drawer-title', m.number, name, governanceUrl, `${kvs([['Date', e(m.date)], ['Venue', e(m.venue)], ['Status', status(m.status)], ['Agenda', m.agenda.map(a => e(a.title) + (a.resolutionNumber ? ' (' + e(a.resolutionNumber) + ')' : '')).join('<br>')]])}${quorum}${hold}${minutes}${revise}${sign}${followUps}${done}${add}${history(m.history)}`);
+  return panel('drawer-title', m.number, name, governanceUrl, `${kvs([['Date', e(m.date)], ['Venue', e(m.venue)], ['Status', status(m.status)], ['Agenda', m.agenda.map(a => e(a.title) + (a.resolutionNumber ? ' (' + e(a.resolutionNumber) + ')' : '')).join('<br>')]])}${quorum}${hold}${minutes}${revise}${sign}${followUps}${done}${add}${history(m.history, ui)}`);
 };
 const findingDrawer = (d: Awaited<ReturnType<HospitalityServices['governance']['finding']>>, name: string, _me: string) => {
   const f = d.finding;
@@ -190,41 +282,46 @@ export async function staffingTemplePage(h: HospitalityServices, session: string
   const { place: _place, ...v } = await h.staffing.overview(session);
   const gov = ui.role ? await h.governance.overview(session).catch(() => null) : null;
   const sb = staffBody(v, ui);
-  const setup = gov ? withSetup(sb.body, setupInput(gov, v), ui) : { body: sb.body, done: true };
-  const main = drawer({ id: 'page-title', title: 'Staff and budgets', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', actions: sb.actions, body: setup.body });
+  let body = gov ? withSetup(sb.body, setupInput(gov, v), ui).body : sb.body;
+  if (ui.dir) {   // person-first: set-up path (while open), the work cards, then every record under More details
+    const setup = gov ? withSetup('', setupInput(gov, v), ui) : { body: '', done: true };
+    body = (setup.done ? '' : setup.body) + staffCards(v, ui, setup.done ? [] : ['budget-new']) +
+      `<details class="gov-more" data-gov-records><summary>More details: all staff records and other actions</summary>${sb.actions ? `<div class="gov-other-actions">${sb.actions}</div>` : ''}${sb.body}</details>`;
+  }
+  const main = drawer({ id: 'page-title', title: 'Staff and budgets', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', actions: ui.dir ? '' : sb.actions, body });
   if (!b) return { main };
   const close = staffingUrl;
   if (b === 'org' && c === 'new') return { main, drawer: panel('drawer-title', 'Add a unit or position', name, close,
     form('/v1/staffing/org/units', 'staffing-unit-new', k('unit') + input('code', 'Code', 'required maxlength="32"') + input('name', 'Unit name', 'required maxlength="80"') + select('parent', 'Parent unit (optional)', [['', 'None'], ...v.org.filter(o => o.kind === 'unit').map(o => [o.id, o.name] as [string, string])]).replace(' required', ''), 'Add unit') +
     section('Position', form('/v1/staffing/org/positions', 'staffing-position-new', k('pos') + input('code', 'Code', 'required maxlength="32"') + input('name', 'Title', 'required maxlength="80"') + select('parent', 'Unit', v.org.filter(o => o.kind === 'unit').map(o => [o.id, o.name] as [string, string])) +
       select('reportsTo', 'Reports to', [['', 'Nobody'], ...v.org.filter(o => o.kind === 'position').map(o => [o.id, o.name] as [string, string])]).replace(' required', ''), 'Add position'))) };
-  if (b === 'org' && c) { const o = v.org.find(x => x.id === c); return o ? { main, drawer: panel('drawer-title', `${o.code} ${o.name}`, name, close, kvs([['Kind', e(o.kind)], ['Status', status(o.status)], ['Holder', e(o.holder?.personId ?? 'Vacant')]]) +
-    (o.kind === 'position' && v.can.org ? section('Holder', form('/v1/staffing/org/hold', 'staffing-hold', hidden('position', o.id) + input('person', 'Person id (empty to vacate)', 'maxlength="64"'), 'Set holder')) : '')) } : null; }
-  if (b === 'delegations' && c === 'new') return { main, drawer: panel('drawer-title', 'Propose a delegation', name, close, form('/v1/staffing/delegations', 'staffing-delegation-new', k('del') + input('delegate', 'Delegate (person id)', 'required') +
-    input('actions', 'Actions (permissions, separated by spaces)', 'required') + input('from', 'From (YYYY-MM-DD)', 'required pattern="\\d{4}-\\d{2}-\\d{2}"') + input('to', 'To (YYYY-MM-DD)', 'required pattern="\\d{4}-\\d{2}-\\d{2}"') +
+  if (b === 'org' && c) { const o = v.org.find(x => x.id === c); return o ? { main, drawer: panel('drawer-title', `${o.code} ${o.name}`, name, close, kvs([['Kind', e(o.kind)], ['Status', status(o.status)], ['Holder', o.holder ? personInline(ui.dir, o.holder.personId) : 'Vacant']]) +
+    (o.kind === 'position' && v.can.org ? section('Holder', form('/v1/staffing/org/hold', 'staffing-hold', hidden('position', o.id) + personPicker('person', 'Person (leave empty to vacate)', personOptions(ui.dir), input('person', 'Person id (empty to vacate)', 'maxlength="64"'), { required: false, empty: 'Nobody (vacate)' }), 'Set holder')) : '')) } : null; }
+  if (b === 'delegations' && c === 'new') return { main, drawer: panel('drawer-title', 'Propose a delegation', name, close, form('/v1/staffing/delegations', 'staffing-delegation-new', k('del') + personPicker('delegate', 'Who will act', personOptions(ui.dir, undefined, [v.personId]), input('delegate', 'Delegate (person id)', 'required')) +
+    delegableActions(ui) + dateField('from', 'From', v.today) + dateField('to', 'To') +
     select('instrumentKind', 'Instrument', [['order', 'Temple order'], ['letter', 'Letter'], ['court-order', 'Court order'], ['government-order', 'Government order']]) + input('instrumentReference', 'Instrument reference', 'required') +
-    input('instrumentDate', 'Instrument date (YYYY-MM-DD)', 'required pattern="\\d{4}-\\d{2}-\\d{2}"') + input('courtOrder', 'Court order id (court appointments)', '') + input('reason', 'Reason', 'required minlength="10" maxlength="500"'), 'Propose')) };
-  if (b === 'delegations' && c) { const x = v.delegations.find(d => d.id === c); return x ? { main, drawer: panel('drawer-title', x.number, name, close, kvs([['Delegate', e(x.delegate.personId)], ['Actions', e(x.actions.join(', '))], ['Period', `${e(x.from)} to ${e(x.to)}`], ['Instrument', e(`${x.instrument.kind} ${x.instrument.reference}`)], ['Status', status(x.status)], ['Reason', e(x.reason)]]) +
+    dateField('instrumentDate', 'Date of the order or letter', v.today) + input('courtOrder', 'Court order id (court appointments)', '') + input('reason', 'Reason', 'required minlength="10" maxlength="500"'), 'Propose')) };
+  if (b === 'delegations' && c) { const x = v.delegations.find(d => d.id === c); return x ? { main, drawer: panel('drawer-title', x.number, name, close, kvs([['Delegate', personInline(ui.dir, x.delegate.personId)], ['Actions', e(x.actions.map(permissionWords).join(', '))], ['Period', `${e(x.from)} to ${e(x.to)}`], ['Instrument', e(`${x.instrument.kind} ${x.instrument.reference}`)], ['Status', status(x.status)], ['Reason', e(x.reason)]]) +
     (x.status === 'proposed' && v.can.delegationApprove ? section('Decide', form('/v1/staffing/delegations/decide', 'staffing-delegation-decide', hidden('delegation', x.id) + select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="500"'), 'Record decision')) : '') +
     (x.status === 'active' && !x.granted && x.delegator?.personId === v.personId ? section('Activate', '<p>Creates the acting assignment for the delegate under your own authority, for the days that remain.</p>' + form('/v1/staffing/delegations/activate', 'staffing-delegation-activate', hidden('delegation', x.id), 'Activate the acting assignment')) : '') +
     (x.granted ? `<p data-delegation-granted>${chip('Acting assignment in force', 'ok')}</p>` : '') +
-    (x.status === 'active' || x.status === 'proposed' ? section('Revoke', form('/v1/staffing/delegations/revoke', 'staffing-delegation-revoke', hidden('delegation', x.id) + input('reason', 'Reason', 'required minlength="5" maxlength="500"'), 'Revoke', true)) : '') + history(x.history)) } : null; }
+    (x.status === 'active' || x.status === 'proposed' ? section('Revoke', form('/v1/staffing/delegations/revoke', 'staffing-delegation-revoke', hidden('delegation', x.id) + input('reason', 'Reason', 'required minlength="5" maxlength="500"'), 'Revoke', true)) : '') + history(x.history, ui)) } : null; }
   if (b === 'workers' && c === 'new') return { main, drawer: panel('drawer-title', 'Register a worker', name, close, form('/v1/staffing/workers', 'staffing-worker-new', k('wrk') + input('code', 'Code', 'required maxlength="32"') + input('name', 'Name', 'required maxlength="80"') +
-    select('category', 'Category', workerCategoryLabels) + input('person', 'Person id (all but volunteers)', '') + select('position', 'Position (optional)', [['', 'None'], ...v.org.filter(o => o.kind === 'position').map(o => [o.id, o.name] as [string, string])]).replace(' required', ''), 'Register')) };
+    select('category', 'Category', workerCategoryLabels) + personPicker('person', 'Person (not needed for volunteers)', personOptions(ui.dir), input('person', 'Person id (all but volunteers)', ''), { required: false, empty: 'Volunteer (no login)' }) + select('position', 'Position (optional)', [['', 'None'], ...v.org.filter(o => o.kind === 'position').map(o => [o.id, o.name] as [string, string])]).replace(' required', ''), 'Register')) };
   if (b === 'workers' && c) { const w = v.workers.find(x => x.id === c); return w ? { main, drawer: panel('drawer-title', `${w.code} ${w.name}`, name, close, kvs([['Category', e(lbl(workerCategoryLabels, w.category))], ['Status', status(w.status)], ['Based on', e(`${w.basis.kind} ${w.basis.reference}`)],
     ['Induction', w.induction ? e(`${w.induction.completedOn} (valid to ${w.induction.validUntil})`) : 'None']]) +
-    (w.category === 'volunteer' && v.can.roster ? section('Record induction', form('/v1/staffing/workers/induct', 'staffing-induct', hidden('worker', w.id) + input('topics', 'Topics covered', 'required minlength="5"') + input('completedOn', 'Completed on (YYYY-MM-DD, default today)', 'pattern="\\d{4}-\\d{2}-\\d{2}"'), 'Record induction')) : '') +
-    (v.can.org ? form('/v1/staffing/workers/status', 'staffing-worker-status', hidden('worker', w.id) + hidden('status', w.status === 'active' ? 'inactive' : 'active'), w.status === 'active' ? 'Take off the roster' : 'Return to the roster', true) : '') + history(w.history)) } : null; }
-  if (b === 'shifts' && c === 'new') return { main, drawer: panel('drawer-title', 'Create a shift', name, close, form('/v1/staffing/shifts', 'staffing-shift-new', k('shf') + input('date', 'Date (YYYY-MM-DD)', 'required pattern="\\d{4}-\\d{2}-\\d{2}"') + input('start', 'Start (HH:MM)', 'required pattern="\\d{2}:\\d{2}"') +
-    input('end', 'End (HH:MM)', 'required pattern="\\d{2}:\\d{2}"') + input('post', 'Post', 'required maxlength="80"') + input('capacity', 'Places', 'required inputmode="numeric" value="1"') + `<label><input type="checkbox" name="needsInduction" value="true"> Volunteers need a valid induction</label>`, 'Create shift')) };
+    (w.category === 'volunteer' && v.can.roster ? section('Record induction', form('/v1/staffing/workers/induct', 'staffing-induct', hidden('worker', w.id) + input('topics', 'Topics covered', 'required minlength="5"') + dateField('completedOn', 'Done on', v.today, false), 'Record induction')) : '') +
+    (v.can.org ? form('/v1/staffing/workers/status', 'staffing-worker-status', hidden('worker', w.id) + hidden('status', w.status === 'active' ? 'inactive' : 'active'), w.status === 'active' ? 'Take off the roster' : 'Return to the roster', true) : '') + history(w.history, ui)) } : null; }
+  if (b === 'shifts' && c === 'new') return { main, drawer: panel('drawer-title', 'Create a shift', name, close, form('/v1/staffing/shifts', 'staffing-shift-new', k('shf') + dateField('date', 'Day', v.today) + timeField('start', 'Starts', '06:00') +
+    timeField('end', 'Ends', '14:00') + input('post', 'Post', 'required maxlength="80"') + input('capacity', 'Places', 'required inputmode="numeric" value="1"') + `<label><input type="checkbox" name="needsInduction" value="true"> Volunteers need a valid induction</label>`, 'Create shift')) };
   if (b === 'shifts' && c) { const s = v.shifts.find(x => x.id === c); return s ? { main, drawer: shiftDrawer(s, v, name) } : null; }
-  if (b === 'payroll' && c === 'new') return { main, drawer: panel('drawer-title', 'Propose a payroll export', name, close, form('/v1/staffing/payroll', 'staffing-payroll-new', k('pay') + input('from', 'From (YYYY-MM-DD)', 'required pattern="\\d{4}-\\d{2}-\\d{2}"') + input('to', 'To (YYYY-MM-DD)', 'required pattern="\\d{4}-\\d{2}-\\d{2}"'), 'Propose')) };
+  if (b === 'payroll' && c === 'new') return { main, drawer: panel('drawer-title', 'Propose a payroll export', name, close, form('/v1/staffing/payroll', 'staffing-payroll-new', k('pay') + dateField('from', 'From', lastMonth(v.today)[0]) + dateField('to', 'To', lastMonth(v.today)[1]), 'Prepare payroll')) };
   if (b === 'payroll' && c) { const p = v.payroll.find(x => x.id === c); return p ? { main, drawer: panel('drawer-title', p.number, name, close, kvs([['Period', `${e(p.periodFrom)} to ${e(p.periodTo)}`], ['Status', status(p.status)], ['Format', 'Synthetic demonstration (no live payroll)'],
     ['Totals', `${p.totals.workers} workers · ${p.totals.shifts} shifts · ${p.totals.minutes} minutes`]]) + table({ caption: 'Rows', head: ['Code', 'Category', 'Shifts', 'Present', 'Late', 'Absent', 'Minutes'], rows: p.rows.map(r => [e(r.code), e(r.category), String(r.shifts), String(r.present), String(r.late), String(r.absent), String(r.minutes)]), empty: '' }) +
     (p.status === 'proposed' && v.can.payrollApprove ? section('Decide', form('/v1/staffing/payroll/decide', 'staffing-payroll-decide', hidden('payroll', p.id) + select('decision', 'Decision', [['approve', 'Approve and issue'], ['reject', 'Reject']]) + input('note', 'Note', 'required minlength="5"'), 'Record decision')) : '') +
     (p.status === 'issued' && v.can.payrollPropose ? `<p><a class="button" data-payroll-download href="/v1/staffing/payroll/file?id=${e(p.id)}">Download export</a></p>` : '')) } : null; }
-  if (b === 'budgets' && c === 'new') return { main, drawer: panel('drawer-title', 'Propose a budget or revision', name, close, form('/v1/staffing/budgets', 'staffing-budget-new', k('bud') + input('period', 'Period label (e.g. FY2026-27)', 'required maxlength="20"') + input('from', 'From (YYYY-MM-DD)', 'required pattern="\\d{4}-\\d{2}-\\d{2}"') +
-    input('to', 'To (YYYY-MM-DD)', 'required pattern="\\d{4}-\\d{2}-\\d{2}"') + area('lines', 'Lines (one per line: code | head | amount in ₹)', 'SAL | Salaries | 120000') + input('reason', 'Reason', 'required minlength="5"'), 'Propose')) };
+  if (b === 'budgets' && c === 'new') return { main, drawer: panel('drawer-title', 'Propose a budget or revision', name, close, form('/v1/staffing/budgets', 'staffing-budget-new', k('bud') + input('period', 'Period label (e.g. FY2026-27)', 'required maxlength="20"') + dateField('from', 'From') +
+    dateField('to', 'To') + area('lines', 'Lines (one per line: code | head | amount in ₹)', 'SAL | Salaries | 120000') + input('reason', 'Reason', 'required minlength="5"'), 'Propose')) };
   if (b === 'budgets' && c) { const bd = await optional(() => h.staffing.budgetView(session, c)); if (!bd) return null; const x = bd.budget;
     return { main, drawer: panel('drawer-title', `${x.number} (revision ${x.revision})`, name, close, kvs([['Period', `${e(x.period)}: ${e(x.periodFrom)} to ${e(x.periodTo)}`], ['Status', status(x.status)], ['Total', rupees(x.totalMinor)], ['Committee resolution', x.needsCommittee ? 'Needed (provisional threshold)' : 'Not needed']]) +
       table({ caption: 'Lines', head: ['Code', 'Head', 'Budget', 'Actual', 'Remaining'], rows: bd.lines.map(l => [e(l.code), e(l.head), rupees(l.amountMinor), rupees(l.actualMinor), rupees(l.remainingMinor)]), empty: '' }) +
@@ -248,6 +345,123 @@ function staffBody(v: StaffView, _ui: Ui = {}) {
     (v.can.roster ? button(`${staffingUrl}/shifts/new`, 'Create a shift', 'data-new-shift') : '') + (v.can.payrollPropose ? button(`${staffingUrl}/payroll/new`, 'Propose payroll export', 'data-new-payroll') : '') + (v.can.budgetPropose ? button(`${staffingUrl}/budgets/new`, 'Propose a budget', 'data-new-budget') : '');
   return { actions: buttons, body: `${section('Organization', org)}${section('Delegations (acting arrangements)', dels)}${section('Workforce', workers)}${section('Shifts and attendance', shifts)}${payroll}${budgets}` };
 }
+// ---------------------------------------------------------------- Staff work as cards (UI only)
+// Each card is one thing a person can do now (or is waiting on), with the same form, fields and endpoint as the drawer it lifts.
+const dateField = (name: string, label: string, value = '', required = true) => `<label>${e(label)} <input type="date" name="${e(name)}" value="${e(value)}"${required ? ' required' : ''}></label>`;
+const timeField = (name: string, label: string, value = '') => `<label>${e(label)} <input type="time" name="${e(name)}" value="${e(value)}" required></label>`;
+const attendanceChoices: [string, string][] = [['present', 'Present'], ['late', 'Late'], ['absent', 'Absent'], ['excused', 'On leave (excused)']];
+function lastMonth(day: string): [string, string] {
+  const [y, m] = day.split('-').map(Number);
+  const from = new Date(Date.UTC(y, m - 2, 1)), to = new Date(Date.UTC(y, m - 1, 0));
+  return [from.toISOString().slice(0, 10), to.toISOString().slice(0, 10)];
+}
+const niceDate = (d: string) => { const t = new Date(d + 'T00:00:00Z'); return Number.isNaN(+t) ? d : t.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC', ...(t.getUTCFullYear() !== new Date().getUTCFullYear() ? { year: 'numeric' } : {}) }); };
+function delegableActions(ui: Ui) {
+  const own = (ui.permissions ?? []).filter(p => p.includes('.') && !p.startsWith('staff.') && !p.startsWith('roster.')).sort();
+  if (!own.length) return input('actions', 'Actions (permissions, separated by spaces)', 'required');
+  return `<fieldset class="gp-actions"><legend>What they may do for you</legend>${own.map(p => `<label class="gp-check"><input type="checkbox" name="actions[]" value="${e(p)}"> ${e(permissionWords(p))}</label>`).join('')}</fieldset>`;
+}
+export function staffCards(v: StaffView, ui: Ui = {}, skip: string[] = []) {
+  const dir = ui.dir, people = dir?.people ?? {}, me = v.personId;
+  const cards: string[] = [], waiting: string[] = [];
+  const workerName = (id: string) => { const w = v.workers.find(x => x.id === id); return w ? w.name : id; };
+  const help = (roles: string[], what: string) => needHelp(roles, people, what);
+  const approver = rolesWith('policy.approve', people, !!ui.eoFinal, ['appointed-administrator'])[0];
+  const grantApprover = rolesWith('staff.assignment.approve', people, !!ui.eoFinal, ['grant-approver'])[0];
+  const supervisorLead = rolesWith('staff.assignment.propose', people, !!ui.eoFinal, ['executive-officer'])[0];
+  // Shift and attendance work (staff and shift supervisor).
+  if (v.can.roster) {
+    for (const s of v.shifts.filter(s => s.status === 'draft' && s.date >= v.today).slice(0, 4)) {
+      const free = v.workers.filter(w => w.status === 'active' && !s.assigned.some(a => a.workerId === w.id));
+      const names = s.assigned.map(a => workerName(a.workerId));
+      const assign = s.assigned.length < s.capacity && free.length ? form('/v1/staffing/shifts/assign', 'staffing-assign', hidden('shift', s.id) +
+        select('worker', 'Add a worker', free.map(w => [w.id, `${w.name} · ${lbl(workerCategoryLabels, w.category)}`] as [string, string])), 'Add to the shift') : '';
+      const publish = s.assigned.length ? form('/v1/staffing/shifts/publish', 'staffing-publish', hidden('shift', s.id), 'Publish the shift', true) : '';
+      cards.push(taskCard({ kind: 'shift-draft', eyebrow: 'Shift to fill', title: `${s.post}, ${niceDate(s.date)} ${s.start}–${s.end}`,
+        text: `${s.assigned.length} of ${s.capacity} places filled${names.length ? ': ' + e(names.join(', ')) : ''}. Add the workers, then publish so they can see it.`,
+        action: assign + publish, after: 'Published shifts appear for attendance on the day.', help: help([supervisorLead, 'executive-officer'], 'shift'),
+        more: `<a data-opens-drawer href="${e(`${staffingUrl}/shifts/${s.id}`)}">Open shift ${e(s.number)}</a>` }));
+    }
+    for (const s of v.shifts.filter(s => s.status === 'published' && s.date <= v.today).slice(0, 4)) {
+      const open = s.assigned.filter(a => !v.attendance.some(t => t.shiftId === s.id && t.workerId === a.workerId));
+      if (!open.length) continue;
+      const rows = open.map(a => `<div class="gov-att-row"><b>${e(workerName(a.workerId))}</b>` + form('/v1/staffing/attendance', 'staffing-attendance', k('att') + hidden('shift', s.id) + hidden('worker', a.workerId) +
+        select('status', 'Attendance', attendanceChoices) + input('minutes', 'Minutes late (only if late)', 'inputmode="numeric"'), 'Save') + '</div>').join('');
+      cards.push(taskCard({ kind: 'attendance', eyebrow: 'Mark attendance', title: `${s.post}, ${niceDate(s.date)} ${s.start}–${s.end}`,
+        text: `${open.length} worker${open.length > 1 ? 's' : ''} still to mark. One line per person.`, action: rows, after: 'Attendance feeds the monthly payroll the accountant prepares.',
+        help: help([supervisorLead, 'executive-officer'], 'shift'), more: `<a data-opens-drawer href="${e(`${staffingUrl}/shifts/${s.id}`)}">Open shift ${e(s.number)}</a>` }));
+    }
+    for (const w of v.workers.filter(w => w.category === 'volunteer' && w.status === 'active' && !w.inductionValid).slice(0, 3))
+      cards.push(taskCard({ kind: 'induction', eyebrow: 'Volunteer induction', title: `Record ${w.name}’s induction`, text: 'Volunteers need a valid induction before shifts that ask for one.',
+        action: form('/v1/staffing/workers/induct', 'staffing-induct', hidden('worker', w.id) + input('topics', 'What you covered', 'required minlength="5" value="Safety, crowd handling, temple conduct"') + dateField('completedOn', 'Done on', v.today, false), 'Record induction') }));
+    cards.push(taskCard({ kind: 'shift-new', eyebrow: 'Plan a shift', title: 'Create a shift', text: 'Pick the day, time and post. You add the workers next.',
+      action: form('/v1/staffing/shifts', 'staffing-shift-new', k('shf') + dateField('date', 'Day', v.today) + timeField('start', 'Starts', '06:00') + timeField('end', 'Ends', '14:00') +
+        input('post', 'Post (where they work)', 'required maxlength="80" placeholder="Main gate"') + input('capacity', 'How many people', 'required inputmode="numeric" value="1"') +
+        `<label class="gp-check"><input type="checkbox" name="needsInduction" value="true"> Volunteers need a valid induction</label>`, 'Create shift'), tone: 'now' }));
+  }
+  // Office set-up (Executive Officer, staff records officer).
+  if (v.can.org) {
+    const vacant = v.org.filter(o => o.kind === 'position' && o.status === 'active' && !o.holder).slice(0, 3);
+    const pick = personOptions(dir);
+    for (const o of vacant) cards.push(taskCard({ kind: 'vacant', eyebrow: 'Position empty', title: `Who is the ${o.name}?`, text: 'Pick the person who holds this position.',
+      action: form('/v1/staffing/org/hold', 'staffing-hold', hidden('position', o.id) + personPicker('person', 'Person', pick, input('person', 'Person id', 'maxlength="64"')), 'Set holder') }));
+    if (v.org.some(o => o.kind === 'position')) {
+      const registered = new Set(v.workers.map(w => (w as { personId?: string }).personId).filter(Boolean));
+      const notYet = personOptions(dir, undefined, [...registered] as string[]);
+      if (notYet.length) cards.push(taskCard({ kind: 'worker-new', eyebrow: 'Register staff', title: 'Add a worker to the roster', text: 'Only registered workers can be put on shifts and paid.',
+        action: `<a class="button path-action" data-opens-drawer href="${e(`${staffingUrl}/workers/new`)}">Register a worker →</a>`, tone: 'now' }));
+    }
+  }
+  // Delegations.
+  for (const d of v.delegations.filter(d => d.status === 'proposed')) {
+    const text = `${e(nameOf(dir, d.delegate.personId))} would act for ${e(nameOf(dir, d.delegator?.personId ?? (d as { proposedBy?: string }).proposedBy))} from ${e(niceDate(d.from))} to ${e(niceDate(d.to))}: ${e(d.actions.map(permissionWords).join(', '))}.`;
+    if (v.can.delegationApprove) cards.push(taskCard({ kind: 'delegation-decide', eyebrow: 'Needs your decision', title: `Acting arrangement ${d.number}`, text,
+      people: peopleCards(dir, [{ id: d.delegate.personId, heading: 'Would act' }]),
+      action: form('/v1/staffing/delegations/decide', 'staffing-delegation-decide', hidden('delegation', d.id) + select('decision', 'Your decision', [['approve', 'Approve'], ['reject', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="500" value="Checked the order and the dates."'), 'Record decision'),
+      after: 'Once approved, the person who delegates switches the acting assignment on.' }));
+    else if ((d as { proposedBy?: string }).proposedBy === me) waiting.push(taskCard({ kind: 'delegation-wait', eyebrow: 'Waiting for approval', title: `Acting arrangement ${d.number}`, text, tone: 'wait',
+      people: peopleCards(dir, [{ role: grantApprover, heading: 'Approves next' }]), help: help([grantApprover], 'acting arrangement') }));
+  }
+  for (const d of v.delegations.filter(d => d.status === 'active' && !d.granted && d.delegator?.personId === me))
+    cards.push(taskCard({ kind: 'delegation-activate', eyebrow: 'Approved: switch it on', title: `Let ${nameOf(dir, d.delegate.personId)} act for you`, text: `From ${e(niceDate(d.from))} to ${e(niceDate(d.to))}.`,
+      action: form('/v1/staffing/delegations/activate', 'staffing-delegation-activate', hidden('delegation', d.id), 'Switch on the acting assignment') }));
+  // Payroll.
+  const proposedPay = v.payroll.filter(p => p.status === 'proposed');
+  for (const p of proposedPay) {
+    const text = `${e(niceDate(p.periodFrom))} to ${e(niceDate(p.periodTo))}: ${p.totals.workers} workers, ${p.totals.shifts} shifts, ${Math.round(p.totals.minutes / 60)} hours.`;
+    if (v.can.payrollApprove) cards.push(taskCard({ kind: 'payroll-decide', eyebrow: 'Needs your decision', title: `Payroll ${p.number}`, text,
+      action: form('/v1/staffing/payroll/decide', 'staffing-payroll-decide', hidden('payroll', p.id) + select('decision', 'Your decision', [['approve', 'Approve and issue'], ['reject', 'Send back']]) + input('note', 'Note', 'required minlength="5" value="Checked the hours against attendance."'), 'Record decision'),
+      after: 'When approved, the accountant downloads the file for the pay run.', more: `<a data-opens-drawer href="${e(`${staffingUrl}/payroll/${p.id}`)}">See every worker’s hours</a>` }));
+    else if (v.can.payrollPropose) waiting.push(taskCard({ kind: 'payroll-wait', eyebrow: 'Waiting for approval', title: `Payroll ${p.number}`, text, tone: 'wait',
+      people: peopleCards(dir, [{ role: approver, heading: 'Approves next' }]), help: help([approver], 'payroll') }));
+  }
+  if (v.can.payrollPropose) {
+    for (const p of v.payroll.filter(p => p.status === 'issued').slice(0, 1)) cards.push(taskCard({ kind: 'payroll-download', eyebrow: 'Ready', title: `Payroll ${p.number} is approved`, tone: 'done',
+      text: `${e(niceDate(p.periodFrom))} to ${e(niceDate(p.periodTo))}.`, action: `<a class="button" data-payroll-download href="/v1/staffing/payroll/file?id=${e(p.id)}">Download the payroll file</a>` }));
+    if (!proposedPay.length) { const [from, to] = lastMonth(v.today);
+      cards.push(taskCard({ kind: 'payroll-new', eyebrow: 'Monthly', title: 'Prepare payroll', text: 'Adds up attendance for the dates you choose. Last month is filled in.',
+        action: form('/v1/staffing/payroll', 'staffing-payroll-new', k('pay') + dateField('from', 'From', from) + dateField('to', 'To', to), 'Prepare payroll'),
+        after: `${e(roleName(approver))} approves it; then you download the file.`, people: peopleCards(dir, [{ role: approver, heading: 'Approves next' }]) })); }
+  }
+  // Budgets.
+  for (const b of v.budgets.filter(b => b.status === 'proposed')) {
+    const text = `${e(b.period)}, revision ${b.revision}: ${rupees(b.totalMinor)} in total.`;
+    if (v.can.budgetApprove) cards.push(taskCard({ kind: 'budget-decide', eyebrow: 'Needs your decision', title: `Budget ${b.number}`, text,
+      action: `<a class="button path-action" data-opens-drawer href="${e(`${staffingUrl}/budgets/${b.id}`)}">Check the lines and decide →</a>` }));
+    else if (v.can.budgetPropose) waiting.push(taskCard({ kind: 'budget-wait', eyebrow: 'Waiting for approval', title: `Budget ${b.number}`, text, tone: 'wait',
+      people: peopleCards(dir, [{ role: approver, heading: 'Approves next' }]), help: help([approver], 'budget') }));
+  }
+  if (v.can.budgetPropose && !v.budgets.some(b => b.status === 'proposed' || b.status === 'approved'))
+    cards.push(taskCard({ kind: 'budget-new', eyebrow: 'Once a year', title: 'Propose the budget', text: 'List each budget line with its amount. You can revise it later.',
+      action: `<a class="button path-action" data-opens-drawer href="${e(`${staffingUrl}/budgets/new`)}">Propose a budget →</a>`, people: peopleCards(dir, [{ role: approver, heading: 'Approves next' }]) }));
+  if (v.can.actuals) for (const b of v.budgets.filter(b => b.status === 'approved').slice(0, 1))
+    cards.push(taskCard({ kind: 'budget-actual', eyebrow: 'When money is spent', title: `Record spending against ${b.period}`, text: 'Add each payment against its budget line so the remaining amount stays right.',
+      action: `<a class="button path-action" data-opens-drawer href="${e(`${staffingUrl}/budgets/${b.id}`)}">Record spending →</a>` }));
+  const keep = (c: string) => !skip.some(kind => c.includes(`data-gov-card="${kind}"`));
+  return cardList('Your work today', 'One card for each thing you can do now. Everything else is under More details.', cards.filter(keep), 'Nothing needs you right now.') +
+    cardList('Waiting on others', 'Things you sent, with the person who has them now.', waiting);
+}
+
 function shiftDrawer(s: StaffView['shifts'][number], v: StaffView, name: string) {
   const workerOf = (id: string) => v.workers.find(w => w.id === id);
   const assigned = table({ caption: 'Assigned workers', head: ['Worker', 'Attendance'], attrs: 'data-shift-assigned', rows: s.assigned.map(a => {

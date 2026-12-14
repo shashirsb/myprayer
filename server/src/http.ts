@@ -594,12 +594,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   const ministryGovRoles = ['department-secretariat', 'jurisdiction-reviewer', 'state-parishat-member', 'district-parishat-member', 'hrice-commissioner',
     'deputy-commissioner', 'assistant-commissioner', 'sanctioner', 'inspector', 'ministry-auditor'];
   const templeRoleList = () => allRoles().filter(r => assignmentWorkspace(r) === 'temple');
-  async function governanceUi(session: string, active: { role: string; permissions: string[]; institution: string }, temple?: { id: string; stateScope: string; jurisdiction: string } | null): Promise<GovernanceUi> {
+  async function governanceUi(session: string, active: { role: string; permissions: string[]; institution: string; eoFinal?: boolean }, temple?: { id: string; stateScope: string; jurisdiction: string } | null): Promise<GovernanceUi> {
     const [ministry, local] = await Promise.all([
       access.roleHolders(session, temple?.stateScope ?? active.institution, ministryGovRoles, temple?.jurisdiction).catch(() => ({})),
       temple ? access.roleHolders(session, temple.id, templeRoleList()).catch(() => ({})) : Promise.resolve({}),
     ]);
-    return { dir: governanceDirectory(local, ministry), role: active.role, permissions: active.permissions,
+    return { dir: governanceDirectory(local, ministry), role: active.role, permissions: active.permissions, eoFinal: !!active.eoFinal,
       templePeople: temple ? undefined : (institution: string) => access.roleHolders(session, institution, templeRoleList()).catch(() => ({})) };
   }
   async function readinessFor(session: string, institution: string, modules: string[], includeContact = true) {

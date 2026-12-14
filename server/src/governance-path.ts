@@ -5,6 +5,7 @@ import { escapeHtml } from './drawer.ts';
 import { personCard, phoneText, roleEmptyCard } from './eticket-path.ts';
 import type { People, Person } from './eticket-path.ts';
 import { roleLabel as baseRoleLabel } from './module-milestones.ts';
+import { roleTemplate } from './roles.ts';
 
 const e = escapeHtml;
 const labels: Record<string, string> = {
@@ -90,7 +91,19 @@ export function caseHolders(status: string): string[] {
 const caseStage = (status: string) => status === 'draft' ? 'Drafted by the Department secretariat' : status === 'routed' ? 'With the reviewer'
   : status === 'advice' ? 'With the parishat for advice' : status === 'reviewed' ? 'Waiting for the decision' : status === 'decided' ? 'Decided' : status;
 
-export function setupStops(v: SetupInput, viewer: { role: string }): Stop[] {
+// Who can do a step comes from the role templates (read-only), so an EO-final temple shows the accountant and the access administrator
+// where they prepare and the Executive Officer where they decide. Roles nobody holds at this temple are left out when someone else can.
+export type SetupViewer = { role: string; permissions: string[]; eoFinal: boolean };
+export function rolesWith(permission: string, people: People, eoFinal: boolean, fallback: string[]) {
+  const all = Object.keys(people).filter(r => roleTemplate(r, eoFinal).includes(permission));
+  const held = all.filter(r => (people[r] ?? []).length);
+  return held.length ? held : all.length ? all : fallback;
+}
+export function setupStops(v: SetupInput, viewer: SetupViewer, people: People = {}): Stop[] {
+  const can = (p: string) => viewer.permissions.includes(p);
+  const orgWho = rolesWith('staff.assignment.propose', people, viewer.eoFinal, ['access-administrator']);
+  const budgetWho = rolesWith('policy.propose', people, viewer.eoFinal, ['executive-officer']);
+  const approveWho = rolesWith('policy.approve', people, viewer.eoFinal, ['appointed-administrator']);
   const governed = !!v.committee?.live || !!v.appointment;
   const open = v.cases.find(c => bodyCase(c) && c.status !== 'decided');
   const asked = governed || !!open;
@@ -107,20 +120,22 @@ export function setupStops(v: SetupInput, viewer: { role: string }): Stop[] {
     wait: open && eo ? { text: 'Nothing for you to do on the case. Set up the office and staff meanwhile.', href: '/temple/staffing', label: 'Open staff and budgets' } : undefined };
   const s = v.staff;
   const officeDone = !!s && s.positions > 0 && s.workers > 0;
-  const office: Stop = { id: 'office', n: 3, title: 'Set up the office: positions and workers', who: ['executive-officer', 'access-administrator'], mine: eo || viewer.role === 'access-administrator',
+  const office: Stop = { id: 'office', n: 3, title: 'Set up the office: positions and workers', who: orgWho, mine: can('staff.assignment.propose'),
     state: officeDone ? 'done' : 'now', detail: 'Add the positions your temple has (for example Superintendent, Clerk), then register each worker, picked by name and phone from your staff list.',
     status: s ? `${s.positions} position${s.positions === 1 ? '' : 's'} · ${s.workers} worker${s.workers === 1 ? '' : 's'}` : undefined,
-    action: { label: s && s.positions ? 'Register a worker' : 'Add a position', href: s && s.positions ? '/temple/staffing/workers/new' : '/temple/staffing/org/new' } };
+    action: can('staff.assignment.propose') ? { label: s && s.positions ? 'Register a worker' : 'Add a position', href: s && s.positions ? '/temple/staffing/workers/new' : '/temple/staffing/org/new' } : undefined };
   const shift: Stop = { id: 'shift', n: 4, title: 'Publish the first shift', who: ['module-supervisor'], mine: viewer.role === 'module-supervisor',
     state: s?.shiftsPublished ? 'done' : officeDone ? 'now' : 'later', detail: 'The staff and shift supervisor creates a shift, assigns workers and publishes it. Attendance is marked on published shifts.',
     status: s ? (s.shiftsPublished ? `${s.shiftsPublished} published` : s.shiftsDraft ? `${s.shiftsDraft} draft, not published` : undefined) : undefined,
     action: officeDone && viewer.role === 'module-supervisor' ? { label: 'Create a shift', href: '/temple/staffing/shifts/new' } : undefined };
-  const budget: Stop = { id: 'budget', n: 5, title: 'Get the first budget approved', who: s?.budgetProposed ? ['appointed-administrator'] : ['executive-officer', 'appointed-administrator'],
-    mine: s?.budgetProposed ? viewer.role === 'appointed-administrator' : eo, state: s?.budgetApproved ? 'done' : s?.budgetProposed ? 'waiting' : 'now',
-    detail: s?.budgetProposed ? 'The budget is proposed. The temple administrator approves it; a large budget also needs a committee resolution.'
-      : 'The Executive Officer proposes the year’s budget, line by line. The temple administrator approves it.',
+  const budget: Stop = { id: 'budget', n: 5, title: 'Get the first budget approved', who: s?.budgetProposed ? approveWho : budgetWho,
+    mine: s?.budgetProposed ? can('policy.approve') : can('policy.propose'), state: s?.budgetApproved ? 'done' : s?.budgetProposed && !can('policy.approve') ? 'waiting' : 'now',
+    detail: s?.budgetProposed ? `The budget is proposed. ${approveWho.map(roleName).join(' or ')} approves it; a large budget also needs a committee resolution.`
+      : `${budgetWho.map(roleName).join(' or ')} proposes the year’s budget, line by line. ${approveWho.map(roleName).join(' or ')} approves it.`,
     status: s?.budgetApproved ? 'Approved' : s?.budgetProposed ? 'Proposed, waiting for approval' : undefined,
-    action: !s?.budgetApproved && !s?.budgetProposed && eo ? { label: 'Propose a budget', href: '/temple/staffing/budgets/new' } : undefined };
+    action: !s?.budgetApproved && !s?.budgetProposed && can('policy.propose') ? { label: 'Propose a budget', href: '/temple/staffing/budgets/new' }
+      : undefined,
+    wait: s?.budgetProposed && can('policy.approve') ? { text: 'It is waiting for you: open it from Your work today on Staff and budgets.' } : undefined };
   return [ask, constitute, office, shift, budget];
 }
 export const currentStop = (stops: Stop[]) => stops.find(s => s.state === 'now' && s.mine) ?? stops.find(s => s.state === 'now' || s.state === 'waiting') ?? stops[stops.length - 1];
@@ -143,7 +158,7 @@ export function needHelp(roles: string[], people: People, what = 'step') {
 export function setupCard(stops: Stop[], people: People, options: { kicker: string; doneLead: string; more?: string; moreLabel?: string }) {
   const current = currentStop(stops);
   const total = stops.length, done = stops.filter(s => s.state === 'done').length, allDone = done === total;
-  const lead = allDone ? options.doneLead : current.state === 'waiting' ? `Step ${current.n} of ${total} · with the Ministry` : `Step ${current.n} of ${total} · ${current.mine ? 'your turn' : 'your team’s turn'}`;
+  const lead = allDone ? options.doneLead : current.state === 'waiting' ? `Step ${current.n} of ${total} · ${current.id === 'constitute' ? 'with the Ministry' : 'waiting on ' + roleName(current.who[0])}` : `Step ${current.n} of ${total} · ${current.mine ? 'your turn' : 'your team’s turn'}`;
   const bar = `<div class="path-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-label="${done} of ${total} steps done">` +
     stops.map(s => `<span data-mark="${s.state}"></span>`).join('') + '</div>';
   const items = stops.map(stop => {
@@ -151,7 +166,7 @@ export function setupCard(stops: Stop[], people: People, options: { kicker: stri
     const mark = stop.state === 'done' ? '✓' : stop.state === 'waiting' ? '◷' : String(stop.n);
     const head = `<span class="path-mark" data-mark="${stop.state}" aria-hidden="true">${mark}</span>`;
     if (!here || allDone) return `<li data-stop="${e(stop.id)}:${stop.state}">${head}<div class="path-row"><b>${e(stop.title)}</b><small>${e(stop.status ?? (stop.state === 'later' ? stop.who.map(roleName).join(' or ') : stop.state === 'now' ? (stop.mine ? 'You can do this now' : roleName(stop.who[0]) + ' can do this now') : ''))}</small></div></li>`;
-    const eyebrow = stop.state === 'waiting' ? 'Waiting on the Ministry' : stop.mine ? 'Your turn' : 'Your team’s turn';
+    const eyebrow = stop.state === 'waiting' ? (stop.id === 'constitute' ? 'Waiting on the Ministry' : 'Waiting on ' + roleName(stop.who[0])) : stop.mine ? 'Your turn' : 'Your team’s turn';
     const body = [`<div class="path-head"><span class="path-eyebrow">${eyebrow}</span><h3>${e(stop.title)}</h3><p>${e(stop.detail)}</p></div>`];
     if (stop.person) body.push(holderCards([stop.person], people, 'Who to call'));
     else if (stop.state === 'waiting') body.push(holderCards(stop.who, people, 'Who has this now'));
