@@ -126,6 +126,7 @@ await check('devotee support flows present with labels (code status, recovery, a
 await check('one-time code status journey (SMS simulator) and access-code recovery by keyboard', async () => {
   const p = await page('en');
   if (!(await p.$('#support-code-form'))) { gap('page en', 'missing-flow', 'support-code-form (journey skipped)'); await p.close(); return; }
+  await p.$eval('#no-code', el => { el.open = true; }); // the SMS-code paths sit behind one question on the redesigned page
   await p.type('#code-reference', reference);
   await p.click('#support-code-form button[type=submit]');
   await wait(900);

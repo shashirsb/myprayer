@@ -14,7 +14,8 @@ import { caseSupportSection, knNote, label, supportDrawer, supportRecordDrawer, 
 import type { StaffLang } from './grievance-support-pages.ts';
 import { casePathCard, caseStops, dayTime, dueWords, nameOf, personOf, statusWords, workCard, workGroups } from './grievance-path.ts';
 import type { People } from './eticket-path.ts';
-import { phoneText } from './eticket-path.ts';
+import { personCard, phoneText } from './eticket-path.ts';
+import { roleLabel } from './module-milestones.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel } | null;
@@ -197,42 +198,76 @@ export async function grievanceTemplePage(h: { grievances: Grievances; support: 
 }
 
 // ---------------- Ministry ----------------
-function ministryPage(v: MinistryView) {
-  const rows = v.rows.map(x => [e(x.temple.name), e(x.temple.jurisdiction), `<span data-ministry-grievance-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Active', 'ok') : chip(x.module.replace('_', ' '), 'neutral')}</span>`,
+// Plain module states for the Ministry (never "not_requested → active").
+const moduleWords: Record<string, string> = { active: 'Open', not_requested: 'Not asked for', requested: 'Asked for', suspended: 'Paused', retired: 'Closed for good', configuring: 'Being set up' };
+const moduleWord = (s: string) => moduleWords[s] ?? s.replace(/_/g, ' ');
+const callLine = (p?: { name: string; phone?: string }, role = 'EO') => p ? `${e(p.name)} (${e(role)})${p.phone ? ` · <a href="tel:+91${e(p.phone.replace(/\D/g, '').slice(-10))}">Call ${e(phoneText(p.phone))}</a>` : ''}` : '';
+// The Ministry's page: late complaints first, each with the temple and the person to call there; then one card per temple; the numbers
+// and the module change forms stay, under "More details". Restricted fields only, exactly as before.
+function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
+  const rows = v.rows.map(x => [e(x.temple.name), e(x.temple.jurisdiction), `<span data-ministry-grievance-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Open', 'ok') : chip(moduleWord(x.module), 'neutral')}</span>`,
     String(x.counts.open), `<span data-ministry-grievance-overdue="${e(x.temple.id)}:${x.counts.overdue}">${x.counts.overdue ? chip(String(x.counts.overdue), 'danger') : '0'}</span>`, String(x.counts.escalated),
     `${x.counts.respondedInTime} of ${x.counts.responded}`, String(x.counts.resolved)]);
   const overdue = v.rows.flatMap(x => x.overdue.map(c => [`<a data-opens-drawer href="${e(ministryGrievanceUrl(c.id))}" data-ministry-grievance="${e(c.number)}">${e(c.number)}</a>`, e(x.temple.name),
     e(categoryLabel(c.category)), priorityChip(c.priority), e(ist(c.receivedAt)), `${e(ist(c.responseDueAt))}<br>${due(c)}`, e(c.assigneeRole ?? 'not assigned'), statusChip(c.status)]));
-  const modules = v.canPropose || v.canDecide ? section('Module enablement (two Ministry people)', table({ caption: 'Grievance module per temple', head: ['Temple', 'State', 'Change'], attrs: 'data-ministry-grievance-modules',
+  const late = v.rows.flatMap(x => x.overdue.map(c => ({ x, c })));
+  const lateCards = late.length ? `<div class="grv-group" data-grv-group="late:${late.length}"><h3 class="grv-h" id="grv-late">Late complaints <span class="grv-group-count">${late.length}</span></h3><p class="grv-hint">Past the answer deadline. Call the temple’s EO if one stays late.</p><div class="grv-cards">` +
+    late.map(({ x, c }) => {
+      const holder = c.assigneeRole ? (people[x.temple.id]?.[c.assigneeRole] ?? []) : [];
+      const who = c.assigneeRole ? (holder.length === 1 ? `With ${holder[0].name}` : `With the ${roleLabel(c.assigneeRole).toLowerCase()}`) : 'Nobody has it yet';
+      return `<a class="grv-card" data-opens-drawer href="${e(ministryGrievanceUrl(c.id))}" data-ministry-grievance="${e(c.number)}"><span class="grv-card-main"><b>${e(x.temple.name)} · ${e(categoryLabel(c.category))}</b>` +
+        `<small>${e(c.number.split('/').slice(-2).join('/'))} · received ${e(dayTime(c.receivedAt))}</small></span><span class="grv-card-who">${e(who)}</span>` +
+        `<span class="grv-card-due" data-tone="late">${e(dueWords(c as never))}</span><span class="grv-card-go" aria-hidden="true">›</span></a>`;
+    }).join('') + '</div></div>' : `<p class="grv-empty" data-grv-empty>No late complaints in your scope. Every temple is answering on time.</p>`;
+  const temples = v.rows.length ? `<div class="grv-group"><h3 class="grv-h">Temples</h3><div class="grv-temples">` + v.rows.map(x => {
+    const eo = people[x.temple.id]?.['executive-officer']?.[0];
+    return `<div class="grv-temple" data-grv-temple="${e(x.temple.id)}"><b>${e(x.temple.name)}</b><small>${x.module === 'active' ? '' : `Complaints module: ${e(moduleWord(x.module))} · `}${x.counts.open} open · ` +
+      `<span${x.counts.overdue ? ' class="grv-bad"' : ''}>${x.counts.overdue} late</span>${x.counts.responded ? ` · ${x.counts.respondedInTime} of ${x.counts.responded} answered in time` : ''}</small>` +
+      (eo ? `<span class="grv-temple-eo">${callLine(eo)}</span>` : '') + '</div>';
+  }).join('') + '</div></div>' : '<p class="grv-empty">No temples in your scope.</p>';
+  const modules = v.canPropose || v.canDecide ? section('Open, pause or close the complaints module', table({ caption: 'Complaints module per temple', head: ['Temple', 'Now', 'Change'], attrs: 'data-ministry-grievance-modules',
     rows: v.rows.map(x => {
       const ch = x.pendingChange;
-      const next = x.module === 'active' ? [['suspended', 'Suspend'], ['retired', 'Retire']] : [['active', 'Activate']];
-      const action = ch ? (v.canDecide && ch.proposedBy !== v.personId ? form('/v1/hospitality/module/decide', 'grievance-module-approve', hidden('change', ch.id) + hidden('decision', 'approve') + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), `Approve: ${ch.from} → ${ch.to}`)
-          : `<span data-module-pending>${e(ch.from)} → ${e(ch.to)} proposed by ${e(ch.proposedBy)}; a different approver with jurisdiction decides</span>`)
+      const next = x.module === 'active' ? [['suspended', 'Pause'], ['retired', 'Close for good']] : [['active', 'Open']];
+      const asked = ch ? `${moduleWord(ch.from)} → ${moduleWord(ch.to)}` : '';
+      const action = ch ? (v.canDecide && ch.proposedBy !== v.personId ? form('/v1/hospitality/module/decide', 'grievance-module-approve', hidden('change', ch.id) + hidden('decision', 'approve') + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), `Approve: ${asked}`)
+          : `<span data-module-pending>${e(asked)} asked for; a different Ministry approver decides</span>`)
         : v.canPropose ? form('/v1/hospitality/module/propose', 'grievance-module-propose', hidden('temple', x.temple.id) + hidden('module', 'grievances') + select('state', 'Change to', next as [string, string][]) + input('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Propose') : '—';
-      return [e(x.temple.name), e(x.module), action];
+      return [e(x.temple.name), e(moduleWord(x.module)), action];
     }), empty: 'No temples in your scope.' })) : '';
-  return drawer({ id: 'page-title', title: 'Devotee grievances', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${ist(v.now)}`, close: '/ministry',
-    body: `<p class="note">Open, overdue and escalated devotee complaints for the temples in your scope only. Complaint text, devotee names and contact details, internal notes and responses stay with each temple; you see references, categories, dates, roles and the audit history.</p>` + pendingNote(v.pending) +
-      section('Temples', table({ caption: 'Grievances by temple', head: ['Temple', 'District', 'Module', 'Open', 'Overdue', 'Escalated', 'Answered in time', 'Resolved'], numeric: [3, 4, 5, 7], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-grievance-table' })) +
-      section('Overdue cases', table({ caption: 'Overdue cases', head: ['Reference', 'Temple', 'Category', 'Priority', 'Received', 'Deadline', 'Assigned role', 'Status'], rows: overdue, empty: 'No overdue cases in your scope.', attrs: 'data-ministry-grievance-overdue-list' })) + modules });
+  const lead = late.length ? `${late.length} late complaint${late.length === 1 ? '' : 's'} across ${new Set(late.map(l => l.x.temple.id)).size} temple${new Set(late.map(l => l.x.temple.id)).size === 1 ? '' : 's'} in your scope.` : 'Devotee complaints at the temples in your scope.';
+  return drawer({ id: 'page-title', title: 'Devotee complaints', subtitle: `${v.rows.length} temple${v.rows.length === 1 ? '' : 's'} in your scope · ${ist(v.now)}`, close: '/ministry',
+    body: `<p class="grv-lead" data-grv-lead>${e(lead)}</p><div class="grv-ministry grv-work">` + lateCards + temples + '</div>' +
+      `<details class="path-more grv-all"><summary>All numbers (tables)${modules ? ' and module changes' : ''}</summary><div class="path-more-body">` +
+      section('Temples', table({ caption: 'Complaints by temple', head: ['Temple', 'District', 'Module', 'Open', 'Late', 'Told the EO', 'Answered in time', 'Closed'], numeric: [3, 4, 5, 7], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-grievance-table' })) +
+      section('Late complaints', table({ caption: 'Late complaints', head: ['Reference', 'Temple', 'Category', 'Priority', 'Received', 'Deadline', 'Who has it', 'Status'], rows: overdue, empty: 'No late complaints in your scope.', attrs: 'data-ministry-grievance-overdue-list' })) + modules + '</div></details>' +
+      `<details class="path-more grv-about"><summary>What you can see here</summary><div class="path-more-body"><p class="note">Complaint text, devotee names and contact details, internal notes and responses stay with each temple; you see references, categories, dates, roles and the audit history.</p>${pendingNote(v.pending)}</div></details>` });
 }
-function ministryCaseDrawer(m: MinistryCase) {
+function ministryCaseDrawer(m: MinistryCase, people: People = {}) {
   const c = m.case;
-  return drawer({ id: 'ministry-grievance-title', title: 'Complaint ' + c.number, subtitle: `${m.temple.name} · ${m.temple.jurisdiction}`, close: ministryGrievancesUrl,
-    body: `<dl data-ministry-grievance-detail="${e(c.number)}:${c.status}:${c.overdue ? 'overdue' : 'late'}"><dt>Category</dt><dd>${e(categoryLabel(c.category))}</dd><dt>Priority</dt><dd>${priorityChip(c.priority)}</dd>` +
-      `<dt>Received</dt><dd>${e(ist(c.receivedAt))} · ${e(channelLabel(c.channel))} · ${lang(c.language)}</dd><dt>Response deadline</dt><dd>${e(ist(c.responseDueAt))} · ${due(c)}</dd>` +
-      `<dt>Assigned</dt><dd>${c.assigneeRole ? `${e(c.assigneeRole)} (by ${e(c.assignedByRole ?? '')})` : 'Not assigned'}</dd><dt>Status</dt><dd>${statusChip(c.status)}</dd></dl>` +
+  const eo = people['executive-officer']?.[0];
+  const holder = c.assigneeRole ? (people[c.assigneeRole] ?? []) : [];
+  const cards = [...(holder.length ? holder.slice(0, 2).map(p => personCard(p, c.assigneeRole!)) : []), ...(eo ? [personCard(eo, 'executive-officer')] : [])].join('');
+  return drawer({ id: 'ministry-grievance-title', title: `${categoryLabel(c.category)} complaint`, subtitle: `${m.temple.name} · ${c.number}`, close: ministryGrievancesUrl, back: ministryGrievancesUrl, backLabel: 'Devotee complaints',
+    body: `<p class="grv-lead" data-grv-lead>${e(dueWords(c as never))}. ${e(c.assigneeRole ? `It is with the ${roleLabel(c.assigneeRole).toLowerCase()}.` : 'Nobody at the temple has it yet.')}</p>` +
+      (cards ? `<div class="path-who"><b>Who to call at the temple</b><div class="person-grid">${cards}</div></div>` : '') +
+      `<p class="path-wait"><b>What you can do</b> Call the temple. You cannot answer or close the complaint here: the temple does.</p>` +
+      `<details class="path-more"><summary>More details: dates, roles and the audit history</summary><div class="path-more-body">` +
+      `<dl data-ministry-grievance-detail="${e(c.number)}:${c.status}:${c.overdue ? 'overdue' : 'late'}"><dt>Reference</dt><dd>${e(c.number)}</dd><dt>Category</dt><dd>${e(categoryLabel(c.category))}</dd><dt>Priority</dt><dd>${priorityChip(c.priority)}</dd>` +
+      `<dt>Received</dt><dd>${e(ist(c.receivedAt))} · ${e(channelLabel(c.channel))} · ${lang(c.language)}</dd><dt>Answer deadline</dt><dd>${e(ist(c.responseDueAt))} · ${due(c)}</dd>` +
+      `<dt>With</dt><dd>${c.assigneeRole ? `${e(roleLabel(c.assigneeRole))} (sent by the ${e(roleLabel(c.assignedByRole ?? '').toLowerCase())})` : 'Nobody yet'}</dd><dt>Status</dt><dd>${statusChip(c.status)}</dd></dl>` +
       '<p class="note">Restricted view: no complaint text, devotee details, notes or responses.</p>' +
       section('Audit history', table({ caption: 'Audit history', head: ['#', 'When', 'Action', 'Role', 'Outcome'], numeric: [0], attrs: 'data-ministry-grievance-history',
-        rows: m.history.map(h => [String(h.seq), e(ist(h.at)), e(h.action), e(h.role ?? ''), h.outcome === 'allowed' ? chip('allowed', 'ok') : chip('refused: ' + (h.reason ?? ''), 'danger')]), empty: 'No events.' })) });
+        rows: m.history.map(h => [String(h.seq), e(ist(h.at)), e(h.action), e(h.role ?? ''), h.outcome === 'allowed' ? chip('allowed', 'ok') : chip('refused: ' + (h.reason ?? ''), 'danger')]), empty: 'No events.' })) + '</div></details>' });
 }
-export async function grievanceMinistryPage(g: Grievances, session: string, [b, c]: (string | undefined)[], onlyTemple?: string): Promise<Routed> {
+export async function grievanceMinistryPage(g: Grievances, session: string, [b, c]: (string | undefined)[], onlyTemple?: string,
+  lookup: (temple: string) => Promise<People> = async () => ({})): Promise<Routed> {
   const all = await g.ministryView(session);
   const v = onlyTemple ? { ...all, rows: all.rows.filter(r=>r.temple.id===onlyTemple) } : all;
   if (onlyTemple && !v.rows.length) return null;
-  const main = ministryPage(v);
+  const people: Record<string, People> = Object.fromEntries(await Promise.all(v.rows.map(async x => [x.temple.id, await lookup(x.temple.id).catch(() => ({}))] as const)));
+  const main = ministryPage(v, people);
   if (!b) return { main };
-  if (b === 'cases' && c) return { main, drawer: ministryCaseDrawer(await g.ministryCase(session, c)) };
+  if (b === 'cases' && c) { const m = await g.ministryCase(session, c); return { main, drawer: ministryCaseDrawer(m, people[m.temple.id] ?? await lookup(m.temple.id).catch(() => ({}))) }; }
   return null;
 }

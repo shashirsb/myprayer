@@ -2474,3 +2474,12 @@ body.app .grv-job .path-who{margin-top:12px}
 .drawer-body:has(> .grv-lead) > :is(section.journey,.task-tip,[data-live-progress],.approval-next){display:none}
 body.app .grv-job :is([data-release-blocked],[data-reunite-blocked],[data-export-blocked],[data-block-blocked]){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 body.app details.grv-later{max-width:880px;margin-top:10px}
+/* Ministry: one card per temple, with the EO to call. */
+body.app .grv-temples{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;max-width:1100px}
+body.app .grv-temple{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid #dfe4dc;border-radius:12px;background:#fff}
+body.app .grv-temple b{font-size:16px}
+body.app .grv-temple small{font-size:13px;color:#5f6a64}
+body.app .grv-temple .grv-bad{color:#8a2f1f;font-weight:600}
+body.app .grv-temple-eo{font-size:14px}
+/* Complaint screens name the people to call (person cards, "Need help?"), so the generic role-only help panels are left out there, in both views. */
+body.app:has([data-grv-lead],.grv-path) :is(details.approval-help,details.work-help){display:none}
