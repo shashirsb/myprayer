@@ -185,7 +185,7 @@ export async function grievanceTemplePage(h: { grievances: Grievances; support: 
   if (!b) return { main };
   if (b === 'new' && !c) return { main, drawer: render(() => newCaseDrawer(v)) };
   if (b === 'support' && !c) { const s = await optional(() => h.support.overview(session)); return s ? { main, drawer: supportDrawer(s, lang) } : null; }
-  if (b === 'support' && c) { const r = await optional(() => h.support.record(session, c)); return r ? { main, drawer: supportRecordDrawer(r) } : null; }
+  if (b === 'support' && c) { const r = await optional(() => h.support.record(session, c)); return r ? { main, drawer: supportRecordDrawer(r, people) } : null; }
   if (b === 'cases' && c) {
     const contact = query.get('contact') === '1';
     const d = await optional(() => g.caseDetail(session, c, { contact, issued: query.get('issued') === '1' }));

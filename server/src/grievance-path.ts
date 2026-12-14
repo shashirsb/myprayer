@@ -20,7 +20,7 @@ type Can = { assign: boolean; respond: boolean; resolve: boolean };
 
 export const helpdeskRoles = ['helpdesk-operator'];
 export const officerRoles = ['grievance-officer'];
-export const grievanceRoles = [...helpdeskRoles, ...officerRoles, 'executive-officer'];
+export const grievanceRoles = [...helpdeskRoles, ...officerRoles, 'executive-officer', 'auditor'];
 
 // Dates as people say them: "Fri 18 Dec, 12:09 am".
 export const dayTime = (iso?: string | null) => iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)).replace(/ at /, ', ') : '';

@@ -8,6 +8,9 @@ import type { GrievanceSupport } from './grievance-support.ts';
 import { callbackOutcomes, identityKinds, itemCategories, personKinds } from './grievance-support.ts';
 import { form, hidden, historyList, input, ist, key, select } from './hospitality-view.ts';
 import { chip, section, table } from './layout.ts';
+import { personCard, phoneText, roleEmptyCard } from './eticket-path.ts';
+import type { People } from './eticket-path.ts';
+import { personOf } from './grievance-path.ts';
 
 const e = escapeHtml;
 export const supportUrl = '/temple/grievances/support';
@@ -62,26 +65,55 @@ export function supportDrawer(v: Overview, lang: StaffLang = 'en') {
   const f = v.feedback;
   const feedback = `<p data-feedback-summary="${f.count}|${f.average ?? ''}">${f.count} rating${f.count === 1 ? '' : 's'}${f.average !== null ? ', average ' + f.average + ' of 5' : ''} · ${f.byRating.map((n, i) => `${i + 1}★ ${n}`).join(' · ')}</p>` +
     (f.comments.length ? table({ caption: 'Comments (help desk only)', head: ['Case', 'Rating', 'Comment'], rows: f.comments.map(c => [e(c.caseNumber), String(c.rating), e(c.comment)]), attrs: 'data-feedback-comments', empty: '' }) : '');
-  const forms = v.can.desk ? section('Record', `<h3>A found item</h3>` + form('/v1/grievances/support/found-items', 'found-record', hidden('requestKey', key('fnd')) +
-      textarea('description', 'Description', 'required minlength="5" maxlength="300"') + select('category', 'Category', itemCategories.map(([k, en, knl]) => [k, `${en} · ${knl}`] as [string, string])) +
-      input('foundAt', 'Where it was found', 'required minlength="3" maxlength="120"') + input('foundOn', 'Found on', 'type="date"') + input('storage', 'Kept at', 'required minlength="3" maxlength="120"') +
-      input('estimatedRupees', `Estimated value in rupees (valuable from ${v.settings.valuableThresholdRupees}, GR-9)`, 'inputmode="numeric" pattern="\\d{1,7}"') + input('finderName', 'Finder (optional)', 'maxlength="80"'), 'Record found item') +
-    `<h3>A lost-item report</h3>` + form('/v1/grievances/support/lost-reports', 'lost-record', hidden('requestKey', key('lst')) +
-      textarea('description', 'Description', 'required minlength="5" maxlength="300"') + select('category', 'Category', itemCategories.map(([k, en]) => [k, en] as [string, string])) +
-      input('lostAt', 'Where it was lost', 'required minlength="3" maxlength="120"') + input('lostOn', 'Lost on', 'required type="date"') + input('reporterName', 'Devotee name', 'required minlength="2" maxlength="80"') +
-      input('reporterPhone', 'Mobile (optional)', 'inputmode="numeric" pattern="[6-9]\\d{9}"') + check('consent', 'The devotee agrees that the name and number are used only for this report.'), 'Record report', true) +
-    `<h3>A missing person</h3>` + form('/v1/grievances/support/missing', 'missing-record', hidden('requestKey', key('msp')) +
-      select('kind', 'Who is missing', personKinds.map(([k, l]) => [k, l] as [string, string])) + input('name', 'Name', 'required maxlength="80"') + input('ageYears', 'Age (years, optional)', 'inputmode="numeric" pattern="\\d{1,3}"') +
-      textarea('description', 'Clothing and appearance', 'required minlength="5" maxlength="400"') + input('lastSeenAt', 'Last seen at', 'required minlength="3" maxlength="120"') +
-      input('reporterName', 'Reported by', 'required minlength="2" maxlength="80"') + input('reporterPhone', 'Reporter mobile', 'required inputmode="numeric" pattern="[6-9]\\d{9}"') +
+  // Each record form on its own, same endpoint and fields as before; offered one at a time as "What happened?" choices.
+  const foundForm = form('/v1/grievances/support/found-items', 'found-record', hidden('requestKey', key('fnd')) +
+      textarea('description', 'What is the item?', 'required minlength="5" maxlength="300" placeholder="For example: black leather purse with a temple receipt inside"') + select('category', 'Kind of item', itemCategories.map(([k, en, knl]) => [k, `${en} · ${knl}`] as [string, string])) +
+      input('foundAt', 'Where it was found', 'required minlength="3" maxlength="120"') + input('foundOn', 'Found on', 'type="date"') + input('storage', 'Where you are keeping it', 'required minlength="3" maxlength="120"') +
+      input('estimatedRupees', `Rough value in rupees (${v.settings.valuableThresholdRupees} or more counts as valuable)`, 'inputmode="numeric" pattern="\\d{1,7}"') + input('finderName', 'Who found it (optional)', 'maxlength="80"') +
+      '<p class="consequence">A valuable item needs a second help-desk person to hand it over later.</p>', 'Save the found item');
+  const lostForm = form('/v1/grievances/support/lost-reports', 'lost-record', hidden('requestKey', key('lst')) +
+      textarea('description', 'What did they lose?', 'required minlength="5" maxlength="300"') + select('category', 'Kind of item', itemCategories.map(([k, en]) => [k, en] as [string, string])) +
+      input('lostAt', 'Where they lost it', 'required minlength="3" maxlength="120"') + input('lostOn', 'Lost on', 'required type="date"') + input('reporterName', 'Devotee name', 'required minlength="2" maxlength="80"') +
+      input('reporterPhone', 'Mobile (optional)', 'inputmode="numeric" pattern="[6-9]\\d{9}"') + check('consent', 'The devotee agrees that the name and number are used only for this report.'), 'Save the lost-item report');
+  const missingForm = form('/v1/grievances/support/missing', 'missing-record', hidden('requestKey', key('msp')) +
+      select('kind', 'Who is missing', personKinds.map(([k, l]) => [k, l] as [string, string])) + input('name', 'Their name', 'required maxlength="80"') + input('ageYears', 'Age in years (optional)', 'inputmode="numeric" pattern="\\d{1,3}"') +
+      textarea('description', 'Clothes and how they look', 'required minlength="5" maxlength="400" placeholder="For example: girl, about 7, yellow frock, two plaits"') + input('lastSeenAt', 'Where they were last seen', 'required minlength="3" maxlength="120"') +
+      input('reporterName', 'Who is reporting', 'required minlength="2" maxlength="80"') + input('reporterPhone', 'Reporter’s mobile', 'required inputmode="numeric" pattern="[6-9]\\d{9}"') +
       check('consent', 'The reporter agrees that these details are used only to find the person.') +
-      `<p class="consequence">Details of children, elderly and disabled people are shown to the help desk only. Unresolved reports escalate after ${v.settings.missingEscalateMinutes} minutes (GR-10, provisional).</p>`, 'Report missing person') +
-    `<h3>An export of case metadata</h3>` + form('/v1/grievances/support/exports', 'export-request', hidden('requestKey', key('exp')) + input('from', 'From', 'required type="date"') + input('to', 'To', 'required type="date"') +
-      `<p class="consequence">${v.settings.exportApproval ? 'A different person with oversight approves it before it can be downloaded (GR-14).' : 'No approval needed under GR-14.'} Complaint text and contacts are ${v.settings.exportIncludesText ? 'included' : 'never included'}.</p>`, 'Request export', true)) : '';
-  return drawer({ id: 'support-title', title: label(lang, 'Lost property, persons and helpline'), subtitle: `${v.temple.name} · ${ist(v.now)}`, close: '/temple/grievances',
-    body: knNote(lang) + `<p class="note" data-support-rules="${v.productionReady ? 'ready' : 'provisional'}">Rules GR-9 to GR-18 are provisional engineering values (${Object.values(v.sources).filter(s => s.state === 'demo-default').length} demo defaults); none is departmental policy.</p>` +
-      section(label(lang, 'Missing persons'), missing) + section(label(lang, 'Found items'), found) + (lost ? section(label(lang, 'Lost-item reports'), lost) : '') + (callbacks ? section(label(lang, 'Helpline callbacks'), callbacks) : '') +
-      section(label(lang, 'Exports'), exports) + section(label(lang, 'Blocked sources'), blocks) + section(label(lang, 'Feedback'), feedback) + forms });
+      `<p class="consequence">Details of children, elderly and disabled people are seen by the help desk only. If not found in ${v.settings.missingEscalateMinutes} minutes, it goes to the control room.</p>`, 'Report the missing person now');
+  const exportForm = form('/v1/grievances/support/exports', 'export-request', hidden('requestKey', key('exp')) + input('from', 'From', 'required type="date"') + input('to', 'To', 'required type="date"') +
+      `<p class="consequence">${v.settings.exportApproval ? 'The EO or the auditor approves it before it can be downloaded.' : 'No approval needed.'} Complaint text and contacts are ${v.settings.exportIncludesText ? 'included' : 'never included'}.</p>`, 'Ask for the list', true);
+  const choice = (id: string, title: string, hint: string, body: string, open = false) => `<details class="grv-choice" name="support-new" data-choice="${id}"${open ? ' open' : ''}><summary><b>${e(title)}</b><small>${e(hint)}</small></summary><div class="path-act">${body}</div></details>`;
+  const choices = v.can.desk ? `<h3 class="grv-h">What happened?</h3><div class="grv-choices">` +
+    choice('missing', 'A person is missing', 'A child, an elderly person or anyone separated from their group. Do this first.', missingForm) +
+    choice('found', 'Someone handed in an item', 'Write down what it is and where you are keeping it.', foundForm) +
+    choice('lost', 'A devotee lost an item', 'Take their details so a found item can be matched later.', lostForm) +
+    choice('export', 'A list of complaints for the office', 'Dates, categories and status only, for a period.', exportForm) + '</div>' : '';
+  // Open work, plain words, one card per record: what needs the help desk (or a second person) now.
+  const words: Record<string, string> = { stored: 'Kept safely', release_pending: 'Needs a second person to hand over', open: 'Still open', matched: 'Matched to a found item', found: 'Found: waiting for family',
+    reunited: 'Back with family', requested: 'Waiting', approved: 'Approved', proposed: 'Needs a second person', active: 'In force', handed_over: 'Handed over', disposed: 'Disposed', closed: 'Closed', rejected: 'Rejected', lifted: 'Lifted' };
+  type Card = { r: Rec; title: string; tone: 'late' | 'new' | 'ok'; note: string };
+  const cardsOf: Card[] = [
+    ...(v.missing as (Rec & { escalated: boolean; minutesOpen: number })[]).filter(r => r.status === 'open' || r.status === 'found').map(r => ({ r, title: 'Missing: ' + personLabel(r.data.kind) + (r.data.name ? ' · ' + r.data.name : ''),
+      tone: r.escalated ? 'late' as const : 'new' as const, note: r.status === 'open' ? `${words.open} for ${r.minutesOpen} min${r.escalated ? ' · sent to the control room' : ''}` : words.found })),
+    ...(v.found as Rec[]).filter(r => r.status === 'release_pending').map(r => ({ r, title: 'Found item: ' + itemLabel(r.data.category), tone: 'new' as const, note: words.release_pending })),
+    ...(v.found as Rec[]).filter(r => r.status === 'stored').map(r => ({ r, title: 'Found item: ' + itemLabel(r.data.category), tone: 'ok' as const, note: `Kept at ${r.data.storage ?? 'the help desk'}${r.data.valuable ? ' · valuable' : ''}` })),
+    ...(v.callbacks as Rec[]).filter(r => r.status === 'requested').map(r => ({ r, title: 'Call back: ' + (r.data.caller ?? 'a devotee'), tone: 'new' as const, note: 'Asked for a call ' + ist(r.at) })),
+    ...(v.exports as Rec[]).filter(r => r.status === 'requested').map(r => ({ r, title: `Complaint list ${r.data.from} to ${r.data.to}`, tone: 'new' as const, note: 'Waiting for the EO or auditor to approve' })),
+    ...(v.blocks as Rec[]).filter(r => r.status === 'proposed').map(r => ({ r, title: 'Block a public source · ' + (r.data.caseNumber ?? ''), tone: 'new' as const, note: words.proposed })),
+    ...(v.lost as Rec[]).filter(r => r.status === 'open').map(r => ({ r, title: 'Lost: ' + itemLabel(r.data.category), tone: 'ok' as const, note: `Lost ${r.data.lostOn ?? ''} at ${r.data.lostAt ?? ''}` })),
+  ];
+  const work = cardsOf.length ? `<h3 class="grv-h">Still open</h3><div class="grv-cards">${cardsOf.map(x => `<a class="grv-card" data-opens-drawer data-grv-card="${e(x.r.number ?? x.r.id)}:${e(x.r.status)}:${x.tone}" href="${e(supportRecordUrl(x.r.id))}">` +
+      `<span class="grv-card-main"><b>${e(x.title)}</b><small>${e(x.r.number ?? '')} · ${e(ist(x.r.at))}</small></span><span class="grv-card-who">${e(words[x.r.status] ?? x.r.status)}</span>` +
+      `<span class="grv-card-due" data-tone="${x.tone}">${e(x.note)}</span><span class="grv-card-go" aria-hidden="true">›</span></a>`).join('')}</div>`
+    : '<p class="grv-empty" data-grv-empty>Nothing open: no missing person, no item waiting to be handed over, no call to return.</p>';
+  const all = section(label(lang, 'Missing persons'), missing) + section(label(lang, 'Found items'), found) + (lost ? section(label(lang, 'Lost-item reports'), lost) : '') + (callbacks ? section(label(lang, 'Helpline callbacks'), callbacks) : '') +
+      section(label(lang, 'Exports'), exports) + section(label(lang, 'Blocked sources'), blocks) + section(label(lang, 'Feedback'), feedback);
+  return drawer({ id: 'support-title', title: lang === 'kn' ? label(lang, 'Lost property, persons and helpline') : 'Lost item or missing person', subtitle: `${v.temple.name} · ${ist(v.now)}`, close: '/temple/grievances',
+    body: knNote(lang) + `<p class="grv-lead">${v.can.desk ? 'Help a devotee who has lost someone or something. Start with what happened.' : 'Missing persons, found items and lists asked for at the help desk.'}</p>` +
+      choices + work +
+      `<details class="path-more grv-all"><summary>All records (tables), helpline calls, feedback</summary><div class="path-more-body">${all}</div></details>` +
+      `<details class="path-more grv-about"><summary>About these rules</summary><div class="path-more-body"><p class="note" data-support-rules="${v.productionReady ? 'ready' : 'provisional'}">Rules GR-9 to GR-18 are provisional engineering values (${Object.values(v.sources).filter(s => s.state === 'demo-default').length} demo defaults); none is departmental policy.</p></div></details>` });
 }
 
 // Field names to plain labels: "foundAt" → "Found at" (Kannada labels for staff stay on the main screens, GR-18 draft).
@@ -90,38 +122,108 @@ const factLabel = (k: string) => { const t = k.replace(/([a-z])([A-Z])/g, '$1 $2
 const recordTrail = (events: RecordView['events']) => !events ? '' : section('Audit trail (allowed and refused)', table({ caption: 'Evidence events', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-grievance-events',
   rows: events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(x.actorType === 'anonymous' ? 'devotee (public page)' : x.actor)}${x.role ? ' · ' + e(x.role) : ''} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`,
     x.outcome === 'allowed' ? `<span data-event-outcome="${e(x.action)}:allowed">${chip('allowed', 'ok')}</span>` : `<span data-event-outcome="${e(x.action)}:refused:${e(x.reason ?? '')}">${chip('refused: ' + (x.reason ?? ''), 'danger')}</span>`]), empty: 'No events.' }));
-export function supportRecordDrawer(v: RecordView) {
+// Plain title of one support record, for the drawer heading and the "Still open" cards.
+const recordTitle = (r: Rec & { type: string }) => r.type === 'missing' ? `Missing: ${personLabel(r.data.kind)}${r.data.name ? ' · ' + r.data.name : ''}`
+  : r.type === 'found-item' ? `Found item: ${itemLabel(r.data.category)}` : r.type === 'lost-report' ? `Lost item: ${itemLabel(r.data.category)}`
+  : r.type === 'callback' ? 'Call back a devotee' : r.type === 'export' ? `Complaint list ${r.data.from ?? ''} to ${r.data.to ?? ''}` : r.type === 'block' ? 'Block a public source' : r.type.replace(/-/g, ' ');
+const recordWords: Record<string, string> = { stored: 'Kept safely, waiting for the owner', release_pending: 'Checked, a second person hands it over', handed_over: 'Handed over', disposed: 'Disposed as unclaimed',
+  open: 'Still open', matched: 'Matched to a found item', found: 'Found, waiting for family', reunited: 'Back with family', closed: 'Closed', requested: 'Waiting for a decision',
+  approved: 'Approved', rejected: 'Rejected', proposed: 'Waiting for a second person', active: 'In force', lifted: 'Lifted', lodged: 'Lodged', given: 'Given' };
+// Second-person cards: help-desk people other than the one who did the first step (and other than you); when there is nobody else, the EO to call.
+function secondPerson(people: People, notLogins: (string | undefined)[], heading: string) {
+  const others = (people['helpdesk-operator'] ?? []).filter(p => !p.you && !notLogins.includes(p.login));
+  if (others.length) return `<div class="path-who"><b>${e(heading)}</b><div class="person-grid">${others.slice(0, 3).map(p => personCard(p, 'helpdesk-operator')).join('')}</div></div>`;
+  const eo = people['executive-officer'] ?? [];
+  return `<div class="path-who" data-no-second-person><b>Nobody else is on the help desk</b><p>A second help-desk person must do this step. Ask the EO to give the help-desk role to one more person.</p>` +
+    `<div class="person-grid">${eo.length ? eo.slice(0, 1).map(p => personCard(p, 'executive-officer')).join('') : roleEmptyCard('executive-officer')}</div></div>`;
+}
+const roleCards = (people: People, roles: string[], heading: string) => {
+  const cards = roles.flatMap(role => (people[role] ?? []).filter(p => !p.you).slice(0, 2).map(p => personCard(p, role)));
+  return cards.length ? `<div class="path-who"><b>${e(heading)}</b><div class="person-grid">${cards.join('')}</div></div>` : '';
+};
+const quiet = (title: string, body: string) => `<details class="path-more grv-later"><summary>${e(title)}</summary><div class="path-more-body">${body}</div></details>`;
+export function supportRecordDrawer(v: RecordView, people: People = {}) {
   const r = v.record as Rec & { type: string }, d = r.data, c = v.can, id = r.id;
-  const actions: string[] = [];
+  // One job on top ("now"), anything secondary (dispose, close, lift) below it, facts and trails under More details. Same forms and fields as before.
+  let job = '', jobTitle = '', lead = '', wait = '';
+  const later: string[] = [];
   const reason = () => input('reason', 'Reason', 'required minlength="5" maxlength="250"');
+  const named = (login?: string) => login ? (personOf(people, login)?.name ?? login) : '';
   if (r.type === 'found-item' && c.desk && r.status === 'stored') {
-    actions.push(section('Hand over to a claimant', form('/v1/grievances/support/found-items/claim', 'found-claim', hidden('item', id) + input('claimantName', 'Claimant name', 'required minlength="2" maxlength="80"') +
-      input('claimantPhone', 'Claimant mobile (optional)', 'inputmode="numeric" pattern="[6-9]\\d{9}"') + check('descriptionMatched', 'The claimant described the item correctly') +
-      select('identityKind', 'Proof seen (the document number is never recorded)', identityKinds) + check('identityChecked', 'I checked the claimant\'s identity') +
-      `<p class="consequence">${d.valuable ? 'A valuable: a second help-desk person must release it after your check.' : 'Hands the item over now.'}</p>`, 'Record claim')));
-    actions.push(form('/v1/grievances/support/found-items/dispose', 'found-dispose', hidden('item', id) + reason() + `<p class="consequence">Allowed from ${e(d.unclaimedAfter)} (GR-9).</p>`, 'Dispose as unclaimed', true));
+    jobTitle = 'Hand it over to the owner';
+    lead = 'When someone comes for this item, ask them to describe it first, then check their identity.';
+    job = form('/v1/grievances/support/found-items/claim', 'found-claim', hidden('item', id) + input('claimantName', 'Owner’s name', 'required minlength="2" maxlength="80"') +
+      input('claimantPhone', 'Owner’s mobile (optional)', 'inputmode="numeric" pattern="[6-9]\\d{9}"') + check('descriptionMatched', 'They described the item correctly') +
+      select('identityKind', 'Proof you saw (the document number is never recorded)', identityKinds) + check('identityChecked', 'I checked their identity') +
+      `<p class="consequence">${d.valuable ? 'This is a valuable item: after your check, a second help-desk person hands it over.' : 'Hands the item over now.'}</p>`, d.valuable ? 'Save the check' : 'Hand it over');
+    later.push(quiet('Nobody came for it', form('/v1/grievances/support/found-items/dispose', 'found-dispose', hidden('item', id) + reason() + `<p class="consequence">Allowed from ${e(d.unclaimedAfter)} (GR-9).</p>`, 'Dispose as unclaimed', true)));
   }
-  if (r.type === 'found-item' && r.status === 'release_pending') actions.push(c.release ? section('Release', form('/v1/grievances/support/found-items/release', 'found-release', hidden('item', id) +
-    `<p class="consequence">Checked by ${e(d.claim?.by ?? '')}. You are the second person.</p>`, 'Release to the claimant')) : '<p data-release-blocked>A second help-desk person must release this valuable.</p>');
-  if (r.type === 'lost-report' && c.desk && r.status === 'open') actions.push(section('Match to a found item', form('/v1/grievances/support/lost-reports/match', 'lost-match', hidden('report', id) +
-    input('item', 'Found item record (from the found-items list)', 'required maxlength="40" spellcheck="false"'), 'Match', true)));
-  if (r.type === 'missing' && c.desk && r.status === 'open') actions.push(section('Found', form('/v1/grievances/support/missing/found', 'missing-found', hidden('record', id) + input('foundAt', 'Found at', 'required minlength="3" maxlength="120"'), 'Mark found')));
-  if (r.type === 'missing' && r.status === 'found') actions.push(c.reunite ? section('Reunite', form('/v1/grievances/support/missing/reunite', 'missing-reunite', hidden('record', id) +
-    input('guardianName', 'Guardian or relative', 'required minlength="2" maxlength="80"') + input('relation', 'Relation', 'required minlength="2" maxlength="40"') +
-    select('identityKind', 'Proof seen (number never recorded)', identityKinds) + check('identityChecked', 'I checked the guardian\'s identity'), 'Record reunion')) : '<p data-reunite-blocked>A second help-desk person hands over a child or vulnerable person.</p>');
-  if (r.type === 'missing' && c.desk && (r.status === 'open' || r.status === 'found')) actions.push(form('/v1/grievances/support/missing/close', 'missing-close', hidden('record', id) + reason(), 'Close report', true));
-  if (r.type === 'callback' && c.desk && r.status === 'requested') actions.push(section('Call back', `<p><a data-callback-number href="/v1/grievances/support/callback-number?id=${e(id)}">Show the number (recorded in the audit trail)</a></p>` +
-    form('/v1/grievances/support/callbacks/close', 'callback-close', hidden('callback', id) + select('outcome', 'Outcome', callbackOutcomes) + input('case', 'Complaint recorded (case id, when one was)', 'maxlength="40" spellcheck="false"'), 'Close callback')));
-  if (r.type === 'export' && r.status === 'requested') actions.push(c.decideExport ? section('Decision', form('/v1/grievances/support/exports/decide', 'export-approve', hidden('export', id) + hidden('decision', 'approve') + reason(), 'Approve export') +
-    form('/v1/grievances/support/exports/decide', 'export-reject', hidden('export', id) + hidden('decision', 'reject') + reason(), 'Reject', true)) : '<p data-export-blocked>A different person with oversight (executive officer or auditor) approves exports.</p>');
-  if (r.type === 'export' && r.status === 'approved') actions.push(`<p><a class="button" data-export-download href="/v1/grievances/support/export?id=${e(id)}" download>Download CSV</a></p>`);
-  if (r.type === 'block' && r.status === 'proposed') actions.push(c.decideBlock ? section('Decision', form('/v1/grievances/support/blocks/decide', 'block-approve', hidden('block', id) + hidden('decision', 'approve') + reason(), 'Approve block') +
-    form('/v1/grievances/support/blocks/decide', 'block-reject', hidden('block', id) + hidden('decision', 'reject') + reason(), 'Reject', true)) : '<p data-block-blocked>A second help-desk person approves a block.</p>');
-  if (r.type === 'block' && r.status === 'active' && c.desk) actions.push(form('/v1/grievances/support/blocks/decide', 'block-lift', hidden('block', id) + hidden('decision', 'lift') + reason(), 'Lift block', true));
+  if (r.type === 'found-item' && r.status === 'release_pending') {
+    jobTitle = 'Hand the valuable to its owner';
+    if (c.release) { lead = `${named(d.claim?.by)} checked the owner. You are the second person: look at the owner once more and hand it over.`;
+      job = form('/v1/grievances/support/found-items/release', 'found-release', hidden('item', id) + `<p class="consequence">Checked by ${e(named(d.claim?.by))}. You are the second person.</p>`, 'Hand it over to the owner'); }
+    else { lead = 'For safety, the person who checked the owner does not hand over a valuable. Call a second help-desk person.';
+      job = '<p data-release-blocked>A second help-desk person must release this valuable.</p>' + secondPerson(people, [d.claim?.by], 'Ask one of them to hand it over');
+      wait = 'Keep the item locked away and ask the owner to wait at the help desk.'; }
+  }
+  if (r.type === 'lost-report' && c.desk && r.status === 'open') {
+    jobTitle = 'Match it to a found item';
+    lead = 'Look in the found items for something like this. When you find it, enter that item’s number here.';
+    job = form('/v1/grievances/support/lost-reports/match', 'lost-match', hidden('report', id) + input('item', 'Found item number (from the found items list)', 'required maxlength="40" spellcheck="false"'), 'Match', true);
+  }
+  if (r.type === 'missing' && c.desk && r.status === 'open') {
+    jobTitle = 'Mark the person found';
+    lead = 'Keep looking and tell the volunteers. As soon as the person is found, write where.';
+    job = form('/v1/grievances/support/missing/found', 'missing-found', hidden('record', id) + input('foundAt', 'Where they were found', 'required minlength="3" maxlength="120"'), 'Mark found');
+  }
+  if (r.type === 'missing' && r.status === 'found') {
+    jobTitle = 'Hand them back to family';
+    if (c.reunite) { lead = 'Check who the guardian or relative is before you hand the person over.';
+      job = form('/v1/grievances/support/missing/reunite', 'missing-reunite', hidden('record', id) +
+        input('guardianName', 'Guardian or relative', 'required minlength="2" maxlength="80"') + input('relation', 'Relation', 'required minlength="2" maxlength="40"') +
+        select('identityKind', 'Proof you saw (number never recorded)', identityKinds) + check('identityChecked', 'I checked the guardian’s identity'), 'Hand them back'); }
+    else { lead = 'For safety, the person who found them does not hand them over. Call a second help-desk person.';
+      job = '<p data-reunite-blocked>A second help-desk person hands over a child or vulnerable person.</p>' + secondPerson(people, [d.found?.by], 'Ask one of them to do the handover');
+      wait = 'Stay with the person at the help desk until the handover.'; }
+  }
+  if (r.type === 'missing' && c.desk && (r.status === 'open' || r.status === 'found')) later.push(quiet('Close without a handover', form('/v1/grievances/support/missing/close', 'missing-close', hidden('record', id) + reason(), 'Close report', true)));
+  if (r.type === 'callback' && c.desk && r.status === 'requested') {
+    jobTitle = 'Call the devotee back';
+    lead = 'Open the number, call, then write what happened. Opening the number is noted in the record.';
+    job = `<p><a class="button" data-callback-number href="/v1/grievances/support/callback-number?id=${e(id)}">Show the number (recorded in the audit trail)</a></p>` +
+      form('/v1/grievances/support/callbacks/close', 'callback-close', hidden('callback', id) + select('outcome', 'What happened on the call', callbackOutcomes) + input('case', 'Complaint number, if you recorded one', 'maxlength="40" spellcheck="false"'), 'Close the call');
+  }
+  if (r.type === 'export' && r.status === 'requested') {
+    jobTitle = 'Approve the complaint list';
+    if (c.decideExport) { lead = `${named(r.by)} asked for this list. It has dates, categories and status only.`;
+      job = form('/v1/grievances/support/exports/decide', 'export-approve', hidden('export', id) + hidden('decision', 'approve') + reason(), 'Approve export') +
+        form('/v1/grievances/support/exports/decide', 'export-reject', hidden('export', id) + hidden('decision', 'reject') + reason(), 'Reject', true); }
+    else { lead = 'The EO or the auditor approves this list before anyone can download it.';
+      job = '<p data-export-blocked>A different person with oversight (executive officer or auditor) approves exports.</p>' + roleCards(people, ['executive-officer', 'auditor'], 'Who approves it');
+      wait = 'Nothing to do: this page shows the download button once it is approved.'; }
+  }
+  if (r.type === 'export' && r.status === 'approved') { jobTitle = 'Download the list'; lead = 'Approved. The file has no complaint text or contacts.';
+    job = `<p><a class="button" data-export-download href="/v1/grievances/support/export?id=${e(id)}" download>Download CSV</a></p>`; }
+  if (r.type === 'block' && r.status === 'proposed') {
+    jobTitle = 'Decide on the block';
+    if (c.decideBlock) { lead = `${named(r.by)} asked to block this public source. Approve only if it is abuse.`;
+      job = form('/v1/grievances/support/blocks/decide', 'block-approve', hidden('block', id) + hidden('decision', 'approve') + reason(), 'Approve block') +
+        form('/v1/grievances/support/blocks/decide', 'block-reject', hidden('block', id) + hidden('decision', 'reject') + reason(), 'Reject', true); }
+    else { lead = 'A second help-desk person approves a block.'; job = '<p data-block-blocked>A second help-desk person approves a block.</p>' + secondPerson(people, [r.by], 'Ask one of them to decide'); }
+  }
+  if (r.type === 'block' && r.status === 'active' && c.desk) later.push(quiet('Lift the block', form('/v1/grievances/support/blocks/decide', 'block-lift', hidden('block', id) + hidden('decision', 'lift') + reason(), 'Lift block', true)));
+  if (!job) lead = r.restricted && !c.desk ? 'Details are restricted to the help desk.' : `${recordWords[r.status] ?? r.status}. Nothing more to do here.`;
   const facts = Object.entries(d).filter(([, x]) => x !== null && x !== undefined && typeof x !== 'object').map(([k, x]) => `<dt>${e(factLabel(k))}</dt><dd>${e(typeof x === 'boolean' ? (x ? 'Yes' : 'No') : String(x))}</dd>`).join('');
-  return drawer({ id: 'support-record-title', title: `${r.number ?? r.type}`, subtitle: `${r.type.replace(/-/g, ' ')} · ${r.status.replace(/_/g, ' ')}`, close: supportUrl, back: supportUrl,
-    body: `<dl data-support-record="${e(r.number ?? r.id)}:${e(r.type)}:${e(r.status)}"><dt>Status</dt><dd>${status('en', r.status)}</dd><dt>Recorded</dt><dd>${e(r.by ?? '')} · ${e(ist(r.at))}</dd>${facts}</dl>` +
-      (r.restricted && !c.desk ? '<p class="note" data-restricted>Details are restricted to the help desk.</p>' : '') + actions.join('') + recordTrail(v.events) + `<h3>History</h3>${historyList((r as unknown as { history: never[] }).history ?? [])}` });
+  const desk = people['helpdesk-operator']?.filter(p => !p.you) ?? [], eo = people['executive-officer'] ?? [];
+  const help = [...desk.slice(0, 1).map(p => `Call ${e(p.name)} (help desk) on ${e(phoneText(p.phone))}`), ...eo.slice(0, 1).map(p => `Call ${e(p.name)} (EO) on ${e(phoneText(p.phone))}`)].filter(x => !x.endsWith(' on '));
+  return drawer({ id: 'support-record-title', title: recordTitle(r), subtitle: `${r.number ?? ''} · ${recordWords[r.status] ?? r.status.replace(/_/g, ' ')}`, close: supportUrl, back: supportUrl, backLabel: 'Lost item or missing person',
+    body: `<p class="grv-lead" data-grv-lead>${e(lead)}</p>` +
+      (r.restricted && !c.desk ? '<p class="note" data-restricted>Details are restricted to the help desk.</p>' : '') +
+      (job ? `<div class="grv-job"><h3 class="grv-h">${e(jobTitle)}</h3><div class="path-act">${job}</div>${wait ? `<p class="path-wait"><b>While you wait</b> ${e(wait)}</p>` : ''}</div>` : '') +
+      (help.length ? `<p class="path-help"><b>Need help?</b> ${help.join(' · ')}</p>` : '') + later.join('') +
+      `<details class="path-more"><summary>More details: what was written, who did what</summary><div class="path-more-body">` +
+      `<dl class="grv-facts" data-support-record="${e(r.number ?? r.id)}:${e(r.type)}:${e(r.status)}"><dt>Status</dt><dd>${status('en', r.status)}</dd><dt>Recorded</dt><dd>${e(named(r.by))} · ${e(ist(r.at))}</dd>${facts}</dl>` +
+      recordTrail(v.events) + `<h3>History</h3>${historyList((r as unknown as { history: never[] }).history ?? [])}</div></details>` });
 }
 
 // Support section of the case drawer: attachments (list and download for those who may open them), appeals, feedback, recovery, block.

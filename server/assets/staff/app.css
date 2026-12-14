@@ -2456,3 +2456,21 @@ body.app .grv-path .path-stops>li>.path-open,body.app .grv-path .path-stops>li>.
 body.app .drawer-body:has(.grv-path) :is(.journey,[data-journey],[data-live-progress],.approval-next){display:none}
 body.app .grv-path .path-stops>li{max-width:880px}
 body.app .drawer-body:has(> .grv-lead,.grv-path) > :is(section.journey,.task-tip,[data-live-progress]){display:none}
+/* Lost item or missing person: one "What happened?" choice at a time, the open records as cards, one job per record. */
+body.app .grv-h{margin:22px 0 10px;font:600 17px/1.3 var(--sans,system-ui,sans-serif)}
+body.app .grv-choices{display:grid;gap:10px;max-width:880px}
+body.app details.grv-choice{border:1px solid #dfe4dc;border-radius:12px;background:#fff}
+body.app details.grv-choice>summary{display:flex;flex-direction:column;gap:2px;padding:14px 44px 14px 16px;cursor:pointer;list-style:none;position:relative}
+body.app details.grv-choice>summary::-webkit-details-marker{display:none}
+body.app details.grv-choice>summary::after{content:"›";position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:22px;color:#5f6a64;transition:transform .15s}
+body.app details.grv-choice[open]>summary::after{transform:translateY(-50%) rotate(90deg)}
+body.app details.grv-choice>summary b{font-size:16px}
+body.app details.grv-choice>summary small{font-size:14px;color:#5f6a64}
+body.app details.grv-choice[data-choice=missing]{border-color:#e2b8a6;background:#fffaf7}
+body.app details.grv-choice[open]{border-color:#9db8a6}
+body.app details.grv-choice>.path-act{margin:0 12px 12px}
+body.app .grv-job{max-width:880px}
+body.app .grv-job .path-who{margin-top:12px}
+.drawer-body:has(> .grv-lead) > :is(section.journey,.task-tip,[data-live-progress],.approval-next){display:none}
+body.app .grv-job :is([data-release-blocked],[data-reunite-blocked],[data-export-blocked],[data-block-blocked]){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body.app details.grv-later{max-width:880px;margin-top:10px}
