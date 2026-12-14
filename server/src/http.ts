@@ -80,6 +80,7 @@ import { assetsMinistryPage, assetsTemplePage, assetUrl, workOrderUrl } from './
 import { estatePolicy } from './estate-policy.ts';
 import { estateMinistryPage, estateTemplePage } from './estate-pages.ts';
 import { grievancePolicy } from './grievance-policy.ts';
+import { grievanceRoles } from './grievance-path.ts';
 import { grievanceMinistryPage, grievanceTemplePage, ministryGrievancesUrl } from './grievance-pages.ts';
 import { grievancePublicPage, publicCsp } from './grievance-public.ts';
 import { estateReads } from './estate-http.ts';
@@ -1380,7 +1381,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         // ---- Accommodation and prasada pages (the services authorize; the caps only decide whether the page exists for this assignment). ----
         if (hospitality && a === 'grievances' && caps.grievances && !d) {
-          const routed = await grievanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          const routed = await grievanceTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query,
+            institution => access.roleHolders(session, institution, grievanceRoles));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }

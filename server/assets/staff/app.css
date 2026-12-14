@@ -2394,3 +2394,65 @@ body.app .decide-act form[data-form$="-approve"] button[type=submit],body.app .d
 body.app .decide-back form[data-form$="-decline"] button[type=submit]{background:#fff;color:#8a2f1f;border:1px solid #d9a99c}
 body.app .module-path .path-rules{margin:16px 0 0;font-size:14px;color:#5f6a64}
 body.app .module-path .path-rules b{color:#20211f;font-weight:600;margin-right:4px}
+/* Answer a complaint (src/grievance-path.ts, src/grievance-pages.ts): the grievances worklist, the code card and the case path. Reuses the
+   e-ticketing path stepper and person cards above; everything here is scoped to .grv-* so other modules are untouched. */
+body.app .grv-lead{font-size:17px;line-height:1.45;color:#2b302c;max-width:64ch;margin:0 0 6px}
+body.app .grv-team{font-size:14px;color:#5f6a64;margin:0 0 16px}
+body.app .page-body:has(> .grv-lead) > .task-intro{display:none}
+body.app .grv-counts{margin:0 0 20px}
+body.app .grv-work{display:grid;gap:22px;margin:0 0 22px}
+body.app .grv-group h3{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:600;margin:0 0 2px;color:#20211f}
+body.app .grv-group-count{display:inline-flex;min-width:24px;height:24px;padding:0 7px;align-items:center;justify-content:center;border-radius:999px;background:#eef1ec;font-size:13px;font-weight:600;color:#2f3b35}
+body.app .grv-group[data-grv-group^="late:"] .grv-group-count{background:#fbe3de;color:#8a2f1f}
+body.app .grv-group[data-grv-group^="needs-officer:"] .grv-group-count,body.app .grv-group[data-grv-group^="to-answer:"] .grv-group-count{background:#fff3dc;color:#8a5a12}
+body.app .grv-hint{margin:0 0 10px;font-size:14px;color:#5f6a64}
+body.app .grv-cards{display:grid;gap:8px}
+body.app a.grv-card{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.3fr) 16px;gap:14px;align-items:center;padding:14px 16px;border:1px solid #dfe4dc;border-radius:12px;background:#fff;color:inherit;text-decoration:none}
+body.app a.grv-card:hover,body.app a.grv-card:focus-visible{border-color:#b4741c;box-shadow:0 6px 18px -12px rgba(60,45,10,.4)}
+body.app .grv-card-main b{display:block;font-size:16px;font-weight:600;color:#20211f}
+body.app .grv-card-main small{display:block;font-size:13px;color:#5f6a64;margin-top:2px}
+body.app .grv-card-who{font-size:14px;color:#2b302c}
+body.app .grv-card-due{justify-self:start;font-size:13px;padding:4px 10px;border-radius:999px;background:#e3f3ea;color:#1f6b4a}
+body.app .grv-card-due[data-tone=late]{background:#fbe3de;color:#8a2f1f;font-weight:600}
+body.app .grv-card-due[data-tone=new]{background:#fff3dc;color:#8a5a12}
+body.app .grv-card-go{font-size:22px;color:#9aa39d}
+body.app .grv-empty{padding:22px;border:1px dashed #cfd6cc;border-radius:12px;text-align:center;color:#5f6a64}
+body.app details.grv-all,body.app details.grv-about{margin:0 0 12px}
+body.app details.grv-all>summary,body.app details.grv-about>summary{cursor:pointer;font-weight:550;color:#2f5f4a}
+/* Case drawer */
+body.app .grv-facts-line{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:#3b3f38;margin:0 0 14px}
+body.app .grv-said{margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#f7f8f5;border-left:4px solid #b4741c}
+body.app .grv-said>small,body.app .grv-answered>small{display:block;font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#5f6a64;margin-bottom:6px}
+body.app .grv-said blockquote{margin:0 0 10px;font:normal 19px/1.4 Georgia,serif;color:#20211f}
+body.app .grv-said dl,body.app .grv-answered dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0;font-size:14px}
+body.app .grv-said dt,body.app .grv-answered dt{color:#5f6a64}
+body.app .grv-said dd,body.app .grv-answered dd{margin:0}
+body.app .grv-answered{margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#e9f5ee;border-left:4px solid #1f6b4a}
+body.app .grv-code{margin:0 0 18px;padding:18px 20px;border-radius:14px;background:#fff8ea;border:1px solid #e4d2a8;max-width:none}
+body.app .grv-code p{margin:0 0 10px}
+body.app .grv-code-title{font-size:17px}
+body.app .grv-code-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 10px}
+body.app .grv-code-pair>div{display:grid;gap:6px;justify-items:start;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid #ecdcb7}
+body.app .grv-code-pair small{font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8a5a12}
+body.app .grv-code-pair code{font-size:18px;font-weight:600;background:none;padding:0;color:#20211f}
+body.app .grv-code-pair code.grv-code-big{font-size:28px;letter-spacing:.08em}
+body.app .grv-next{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 0!important}
+body.app .grv-path{max-width:none}
+body.app .grv-due{display:inline-block;margin:-6px 0 14px!important;padding:4px 12px;border-radius:999px;background:#e3f3ea;color:#1f6b4a;font-size:14px;font-weight:550}
+body.app .grv-due[data-grv-due=late]{background:#fbe3de;color:#8a2f1f}
+body.app .grv-path .path-act form select,body.app .grv-path .path-act form textarea{background:#fff}
+body.app .grv-notes{margin:22px 0 0;padding-top:14px;border-top:1px solid #e4e8e1}
+body.app .grv-notes h3{font-size:16px;margin:0 0 8px}
+body.app .grv-notes h3 small{font-weight:400;color:#5f6a64}
+body.app .grv-notes ol{margin:0 0 10px}
+body.app .grv-facts{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:14px}
+body.app .grv-facts dd{margin:0}
+/* Record a complaint: two short groups instead of eight fields in a row. */
+body.app form[data-form=grievance-record] fieldset.grv-step{border:1px solid #e4e8e1;border-radius:12px;padding:14px 16px 6px;margin:0 0 14px;display:grid;gap:12px}
+body.app form[data-form=grievance-record] fieldset.grv-step legend{font-weight:600;font-size:16px;padding:0 6px}
+body.app .grv-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:700px){body.app a.grv-card{grid-template-columns:1fr 16px;gap:6px}body.app a.grv-card .grv-card-go{grid-row:1/span 3;grid-column:2}body.app .grv-code-pair,body.app .grv-pair{grid-template-columns:1fr}}
+body.app .grv-path .path-stops>li>.path-open,body.app .grv-path .path-stops>li>.path-row{max-width:none;min-width:0}
+body.app .drawer-body:has(.grv-path) :is(.journey,[data-journey],[data-live-progress],.approval-next){display:none}
+body.app .grv-path .path-stops>li{max-width:880px}
+body.app .drawer-body:has(> .grv-lead,.grv-path) > :is(section.journey,.task-tip,[data-live-progress]){display:none}

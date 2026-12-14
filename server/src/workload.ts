@@ -211,11 +211,19 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     add(v.demands.filter(d => d.overdue).length, 'Overdue rent demands', 'urgent', 'Review demands', '/temple/estate#demands');
     add(v.demands.filter(d => !d.overdue && d.outstandingMinor > 0).length, 'Other unpaid demands', 'due', 'Review demands', '/temple/estate#demands');
   }, has('estate.lease.approve'));
+  // Plain words per role (src/grievance-path.ts): the officer sees their own complaints to answer or close, the help desk those that need
+  // an officer, everyone the late ones. Same counts as before, read from the same overview.
   read('/temple/grievances', async add => {
-    const { counts } = await h.grievances.overview(session);
-    add(counts.overdue, 'Overdue grievances', 'urgent', 'Review cases', '/temple/grievances#open-cases');
-    add(counts.new, 'New grievances', 'due', 'Review cases', '/temple/grievances#open-cases');
-    add(counts.open, 'Open grievances', 'info', 'Review cases', '/temple/grievances#open-cases');
+    const { counts, cases, can } = await h.grievances.overview(session);
+    const mine = cases.filter(c => c.mine);
+    if (can.officer) {
+      add(mine.filter(c => c.status === 'assigned' && c.overdue).length, 'Late complaints for you to answer', 'urgent', 'Answer now', '/temple/grievances#grv-to-answer');
+      add(mine.filter(c => c.status === 'assigned' && !c.overdue).length, 'Complaints for you to answer', 'due', 'Answer now', '/temple/grievances#grv-to-answer');
+      add(mine.filter(c => c.status === 'responded').length, 'Answered complaints for you to close', 'due', 'Close them', '/temple/grievances#grv-to-close');
+    }
+    if (can.route || can.oversee) add(counts.overdue, 'Late complaints', 'urgent', 'See who has them', '/temple/grievances#grv-late');
+    if (can.route) add(counts.new, 'Complaints that need an officer', 'due', 'Send to an officer', '/temple/grievances#grv-needs-officer');
+    add(counts.open, 'Open complaints', 'info', 'Open the list', '/temple/grievances#grv-work');
   });
   read('/temple/rituals', async add => {
     const v = await h.rituals.overview(session);
