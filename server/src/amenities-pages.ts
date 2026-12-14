@@ -17,6 +17,7 @@ import type { RuleSource } from './rituals-policy.ts';
 import { amenityDefaults, amenityKindLabels, amenityRules, audienceLabels, disposalLabels, facilityLabels, paymentModeLabels, routeKindLabels, vehicleClassLabels } from './amenities-policy.ts';
 import type { AmenitySettings } from './amenities-policy.ts';
 import type { AmenityDeposit, AmenityHandover, AmenityRoute, AmenityService } from './hospitality-store.ts';
+import { personCard } from './eticket-path.ts';
 import { chairHome, counterCards, counterHome, hoursText, nameOf, needHelp, setupBlock, setupStops, waitingBlock, waitingItems } from './amenities-desk.ts';
 import type { AmenityView } from './amenities-desk.ts';
 import type { People } from './eticket-path.ts';
@@ -471,7 +472,7 @@ export async function amenityTemplePage(h: H, session: string, name: string, [b,
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Ministry
-function ministryPage(v: MinistryView) {
+function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
   const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministryAmenityTempleUrl(x.temple.id))}" data-ministry-amenity="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(x.temple.jurisdiction),
     `<span data-ministry-amenity-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Active', 'ok') : chip(x.module.replace('_', ' '), 'neutral')}</span>`,
     `${x.open} open of ${x.points}`, `<span data-ministry-amenity-deposits="${e(x.temple.id)}:${x.held}:${x.unclaimed}">${x.held} held · ${x.unclaimed} unclaimed</span>${x.locked ? ' · ' + chip(x.locked + ' locked', 'danger') : ''}${x.lostPending ? ' · ' + x.lostPending + ' lost-token' : ''}`,
@@ -488,11 +489,25 @@ function ministryPage(v: MinistryView) {
     }), empty: 'No temples in your scope.' })) : '';
   const missing = [...new Set(v.rows.flatMap(x => x.rulesMissing))].sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
   const w = v.rows[0]?.window ?? amenityDefaults.ministryWindowDays;
+  // Redesigned view: one card per temple with what needs a look first, the Executive Officer to call; the full table and enablement below.
+  const cards = v.rows.map(x => {
+    const flags: [number, string][] = [[x.locked, 'deposits locked after wrong check codes'], [x.handoverDisputes, 'handover counts that did not match'], [x.sealsBroken, 'phone pouches returned with a broken seal'],
+      [x.unclaimed, 'items not collected'], [x.lostPending, 'lost-token claims waiting'], [x.visitOverstays, 'groups over time in bathing or rest halls'], [x.parkingOverstays, 'vehicles parked over time']];
+    const shown = flags.filter(([n]) => n > 0);
+    const eo = (people[x.temple.id]?.['executive-officer'] ?? [])[0];
+    return `<article class="amen-card" data-ministry-temple-card="${e(x.temple.id)}:${shown.length}"><header><span class="amen-kind">${e(x.temple.jurisdiction)} · ${x.module === 'active' ? 'Open' : e(x.module.replace('_', ' '))}</span>` +
+      `<h3><a data-opens-drawer href="${e(ministryAmenityTempleUrl(x.temple.id))}">${e(x.temple.name)}</a></h3><p class="amen-where">${x.open} of ${x.points} counters open · ${x.held} items held · ${x.tonsureToday} tonsures today · ${x.parked} vehicles parked</p></header>` +
+      (shown.length ? `<p class="amen-line" data-tone="wait">Needs a look: ${shown.map(([n, t]) => `${n} ${e(t)}`).join(' · ')}</p>` : '<p class="amen-line" data-tone="go">Nothing unusual in the last ' + w + ' days.</p>') +
+      (eo ? personCard(eo, 'executive-officer', 'Temple contact') : '') + '</article>';
+  }).join('');
+  const lead = `<section class="counter-home" data-ministry-amenity-cards="${v.rows.length}"><p class="amen-kicker">Read only · last ${w} days</p><p class="amen-lead">${v.rows.filter(x => x.locked || x.handoverDisputes || x.sealsBroken || x.unclaimed || x.lostPending).length} of ${v.rows.length} temples need a look.</p>` +
+    `<p class="amen-line" data-tone="${missing.length ? 'wait' : 'go'}">${missing.length ? `Rules ${e(missing[0]!)} to ${e(missing.at(-1)!)}: ${missing.length} still need a departmental decision. Temples can only use demo values until then.` : 'All amenity rules are decided by the department.'} <a data-opens-drawer href="${ministryAmenityRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}">See the rules</a></p>` +
+    `<div class="amen-cards">${cards || '<p>No temples in your scope.</p>'}</div></section>`;
   return drawer({ id: 'page-title', title: 'Temple pilgrim amenities', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${v.today} (IST)`, close: '/ministry',
     actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryAmenityRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-amenity-rules>Rules AM-1 to AM-12</a>`,
-    body: `<p class="note">Read only. Counts per temple in your scope (${w} days back where a period applies). Claim tokens, check codes, registration numbers, devotee names, phone numbers and staff names stay with each temple; nothing can be changed from here.</p>` +
+    body: lead + `<details class="path-more amen-classic"><summary>More details: every count, by temple, and module changes</summary><div class="path-more-body"><p class="note">Read only. Counts per temple in your scope (${w} days back where a period applies). Claim tokens, check codes, registration numbers, devotee names, phone numbers and staff names stay with each temple; nothing can be changed from here.</p>` +
       `<p class="note" data-amenity-rules-pending="${missing.length}">Rules without a departmental decision in your scope: ${e(missing.join(', ')) || 'none'}. Production use stays blocked until all are decided.</p>` +
-      section('Temples', table({ caption: 'Pilgrim amenities by temple', head: ['Temple', 'District', 'Module', 'Points', 'Deposits', 'Exceptions', 'Bathing and rest', 'Tonsure', 'Parking and vehicles'], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-amenity-table' })) + modules });
+      section('Temples', table({ caption: 'Pilgrim amenities by temple', head: ['Temple', 'District', 'Module', 'Points', 'Deposits', 'Exceptions', 'Bathing and rest', 'Tonsure', 'Parking and vehicles'], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-amenity-table' })) + modules + '</div></details>' });
 }
 function ministryTempleDrawer(t: MinistryTemple) {
   const rows = t.points.map(p => [`${e(p.name)}<br><small>${e(p.number)} · ${e(p.code)}</small>`, e(label(amenityKindLabels, p.kind)), `<span data-ministry-point="${e(p.code)}:${p.status}">${e(p.status)}</span>`,
@@ -502,6 +517,8 @@ function ministryTempleDrawer(t: MinistryTemple) {
     body: table({ caption: 'Amenity points', head: ['Point', 'Kind', 'Status', 'Occupancy', 'Today', 'Fees'], attrs: 'data-ministry-amenity-points', rows, empty: 'No amenity points.' }) });
 }
 type Spec = { label: string; type: string; min?: number; max?: number; options?: [string, string][] };
+// A rule parameter in plain words ("Yes", "6", "Cash, UPI") instead of JSON.
+const plainValue = (v: unknown, spec: Spec) => typeof v === 'boolean' ? (v ? 'Yes' : 'No') : Array.isArray(v) ? v.map(x => spec.options?.find(([k]) => k === x)?.[1] ?? String(x)).join(', ') || 'None' : String(v ?? '—');
 const checks = (name: string, legend: string, options: [string, string][], chosen: string[] = []) => `<fieldset><legend>${e(legend)}</legend>${options.map(([v, l]) => `<label class="inline"><input type="checkbox" name="${e(name)}[]" value="${e(v)}"${chosen.includes(v) ? ' checked' : ''}> ${e(l)}</label>`).join(' ')}</fieldset>`;
 function paramFields(ruleId: string, current: Record<string, unknown>) {
   const rule = amenityRules.find(r => r.id === ruleId)!;
@@ -515,7 +532,7 @@ function paramFields(ruleId: string, current: Record<string, unknown>) {
 function ministryRulesDrawer(v: RulesView, settings: AmenitySettings) {
   const rows = v.rules.map(r => {
     const def = amenityRules.find(x => x.id === r.id)!;
-    const proposed = Object.keys(def.parameters).map(k => `${k}: ${JSON.stringify((settings as unknown as Record<string, unknown>)[k])}`).join('; ');
+    const proposed = Object.entries(def.parameters as Record<string, Spec>).map(([k, spec]) => `${spec.label}: ${plainValue((settings as unknown as Record<string, unknown>)[k], spec)}`).join('; ');
     return [`<a data-opens-drawer href="${e(ministryAmenityRuleUrl(r.id, v.scope.jurisdiction))}" data-rule="${e(r.id)}">${e(r.id)}</a><br><small>${e(def.title)}</small>`, `<small>${e(proposed)}</small>`, `<small>${e(def.rationale)}</small>`, `<small>${e(def.approver)}</small>`,
       `<span data-rule-status="${e(r.id)}:${r.approved ? (r.approved.synthetic ? 'synthetic' : 'approved') : 'pending'}">${r.approved ? (r.approved.synthetic ? chip(`Synthetic fixture v${r.approved.version}`, 'neutral') : chip(`Approved v${r.approved.version}`, 'ok')) : chip('Pending departmental decision', 'warn')}</span>`,
       r.open ? `v${r.open.version} ${e(r.open.status)}` : '—'];
@@ -547,10 +564,11 @@ function ministryRuleDrawer(v: RulesView, ruleId: string, settings: AmenitySetti
   return drawer({ id: 'rule-title', title: `${ruleId} ${def.title}`, subtitle: r.approved ? `Approved version ${r.approved.version}${r.approved.synthetic ? ' (synthetic fixture, local only)' : ''}` : 'Pending departmental decision', close: ministryAmenityRulesUrl + '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction),
     body: `<p><strong>Proposed rule:</strong> ${e(def.rule)}</p><p><strong>Rationale:</strong> ${e(def.rationale)}</p><p><strong>Required approver:</strong> ${e(def.approver)}</p>` + versions + propose + review + decide });
 }
-export async function amenityMinistryPage(h: H & { rules: PilotRules }, session: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams()): Promise<Routed> {
+export async function amenityMinistryPage(h: H & { rules: PilotRules }, session: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(),
+  contacts?: (templeIds: string[]) => Promise<Record<string, People>>): Promise<Routed> {
   // Registry operators and approvers without oversight permission reach the rules only.
   const v = await h.amenityOps.ministryView(session).catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; });
-  const main = v ? ministryPage(v) : drawer({ id: 'page-title', title: 'Temple pilgrim amenities', subtitle: 'Pilgrim amenity rules', close: '/ministry',
+  const main = v ? ministryPage(v, contacts ? await contacts(v.rows.map(x => x.temple.id)).catch(() => ({})) : {}) : drawer({ id: 'page-title', title: 'Temple pilgrim amenities', subtitle: 'Pilgrim amenity rules', close: '/ministry',
     actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryAmenityRulesUrl}" data-ministry-amenity-rules>Rules AM-1 to AM-12</a>`,
     body: '<p class="note">Your assignment does not include oversight of temple amenities; you can work on the amenity rules.</p>' });
   if (!v && b === 'temples') return null;

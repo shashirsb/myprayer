@@ -1881,7 +1881,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'amenities' && !d) {
           if (!hospitality || !caps.amenities) return notFound();
-          const routed = await amenityMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          // Each temple's Executive Officer, by name and work mobile, for the redesigned cards (read-only roster lookups).
+          const contacts = async (ids: string[]) => Object.fromEntries(await Promise.all(ids.slice(0, 60).map(async id => [id, await access.roleHolders(session, id, ['executive-officer']).catch(() => ({}))] as const)));
+          const routed = await amenityMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, contacts);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
