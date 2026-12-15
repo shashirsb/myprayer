@@ -26,6 +26,8 @@ MONGODB_DB=ci_staff
 PORTAL_ORIGIN=https://localhost:9443
 STAFF_CREDENTIAL_HMAC_KEY=$(openssl rand -hex 32)
 MYPRAYER_DEV_SHARED_LOGIN=enabled
+# The stack checks exercise multi-officer Ministry flows (auditor, registry operator and approver): cascading approval on (ML-1 default is DC-only).
+MYPRAYER_MINISTRY_APPROVALS=cascade
 CLICKHOUSE_URL=http://myp-ci-ch:8123
 CLICKHOUSE_USER=ci
 CLICKHOUSE_PASSWORD=$chpw
