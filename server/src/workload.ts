@@ -321,9 +321,31 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     const v = await h.tenders.overview(session);
     const eligible = new Set(v.pendingSanctions);
     for (const t of v.tenders) if (eligible.has(t.id) && decisionReady(t,v.personId))
-      notify('Tender sanction · ' + t.number, '/temple/tenders/' + encodeURIComponent(t.id));
-    add(v.tenders.filter(t => t.status === 'routed').length, 'Tenders awaiting sanction', 'due', 'Review tenders', '/temple/tenders#tenders');
-    add(v.tenders.filter(t => ['opened','evaluated'].includes(t.status)).length, 'Tenders under evaluation', 'due', 'Review tenders', '/temple/tenders#tenders');
+      notify('Sanction the estimate for ' + t.title, '/temple/tenders/' + encodeURIComponent(t.id) + '/lifecycle', 1,
+        { status: 'Needs your decision', action: 'Sanction the estimate', detail: 'Check the estimate, then sanction it or send it back to draft. The procurement officer publishes it after you.' });
+    // The viewer's own next steps first, each opening the drawer where the step is done when there is exactly one (src/tender-path.ts names the same steps).
+    const now = Date.now(), at = (status: string) => v.tenders.filter(t => t.status === status);
+    const one = (list: { id: string }[], panel: string, many = '/temple/tenders') => list.length === 1 ? '/temple/tenders/' + encodeURIComponent(list[0]!.id) + '/' + panel : many;
+    if (v.can.draft) {
+      add(at('draft').length, 'Tender drafts to finish and send for sanction', 'due', 'Open the draft', one(at('draft'), 'lifecycle'));
+      const award = at('awarded').filter(t => !t.contractId);
+      add(award.length, 'Awarded tenders waiting for a works contract', 'due', 'Draft the contract', one(award, 'award'));
+    }
+    if (v.can.route) {
+      add(at('sanctioned').length, 'Sanctioned tenders to publish', 'due', 'Publish the notice', one(at('sanctioned'), 'lifecycle'));
+      const ready = at('published').filter(t => Date.parse(t.bidDueAt) <= now);
+      add(ready.length, 'Tenders whose bids can be opened now', 'due', 'Open the bids', one(ready, 'lifecycle'));
+    }
+    if (v.mode === 'case') {
+      add(at('opened').length, 'Bids for you to check', 'due', 'Check the bids', one(at('opened'), 'evaluation'));
+      add(at('evaluated').length, 'Awards waiting for a signature', 'due', 'Sign the award', one(at('evaluated'), 'award'));
+    }
+    if (v.mode === 'contractor' || v.can.engineer || v.can.certify || v.can.billRecord) {
+      const live = v.contracts.filter(c => c.status === 'active' || c.status === 'draft');
+      add(live.length, 'Works contracts in progress', 'info', 'Open the contract', live.length === 1 ? '/temple/tenders/contracts/' + encodeURIComponent(live[0]!.id) : '/temple/tenders');
+    }
+    add(v.tenders.filter(t => t.status === 'routed').length, 'Tenders awaiting sanction', 'due', 'Review tenders', one(at('routed'), 'lifecycle', '/temple/tenders#tenders'));
+    if (v.mode !== 'case') add(v.tenders.filter(t => ['opened','evaluated'].includes(t.status)).length, 'Tenders under evaluation', 'due', 'Review tenders', '/temple/tenders#tenders');
     add(v.tenders.filter(t => t.status === 'published').length, 'Published tenders', 'info', 'Review tenders', '/temple/tenders#tenders');
   }, has('purchase.request.approve'));
   read('/temple/heritage', async (add, notify) => {
