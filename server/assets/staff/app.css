@@ -2661,6 +2661,42 @@ body.app .hx-fold{margin:6px 0}
 /* Jewellery & Heritage, classic and focused: tabs show only counts that need attention; each register row opens its own path, so the generic row "Progress" link is dropped. */
 body.app :is(.page-body,main):has(.hx-today,.hx-work) :is(.tab-legend,.tab-total.tab-green,.tab-total[data-zero]){display:none}
 body.app :is(.page-body,main):has(.hx-today,.hx-work) table [data-live-progress]{display:none}
+/* Assets and maintenance (module 8, src/assets-path.ts): the repair path and asset card reuse the e-ticketing path styles; these rules only
+   add the scannable repair rows, the lead sentence and the in-card photos, and hide the generic journey trail where the card already shows it. */
+body.app :is(dialog,.page-body):has(.assets-path) :is([data-journey],[data-live-progress],.approval-next):not(.assets-path *){display:none}
+body.app .assets-path{max-width:none}
+body.app .assets-path .path-lead{font-size:20px}
+body.app .assets-path .path-act form{display:grid;gap:12px}
+body.app .assets-path .path-act .receipt-image{margin:0 0 12px}
+body.app .assets-path .path-act .decide-back{margin-top:14px}
+body.app .assets-path .path-act .decide-back>summary{cursor:pointer;color:#2f5f4a;font-weight:550}
+body.app .assets-task>.path-open{margin-top:8px}
+body.app .asset-custodian{display:grid}
+body.app .assets-lead{font-size:17px;color:#2b2f2a;margin:0 0 16px;max-width:70ch}
+body.app .asset-status{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px;font-size:14px;color:#5f6a64}
+body.app .asset-order-state{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px;font-size:15px;color:#3b3f38}
+body.app .asset-yours{margin:0 0 20px}
+body.app .asset-yours h3{font-size:15px;font-weight:650;letter-spacing:.02em;margin:0 0 8px;display:flex;gap:8px;align-items:center}
+body.app .asset-count{display:inline-flex;min-width:24px;height:24px;padding:0 7px;align-items:center;justify-content:center;border-radius:999px;background:#b4741c;color:#fff;font-size:13px}
+body.app ul.asset-rows{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+body.app ul.asset-rows>li{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:14px 16px;border:1px solid #d9ded7;border-radius:12px;background:#fff}
+body.app ul.asset-rows strong{display:block;font-size:16px;color:#20211f}
+body.app ul.asset-rows small{display:block;font-size:13px;color:#5f6a64;margin:2px 0 4px}
+body.app ul.asset-rows span{font-size:14px;color:#3b3f38}
+body.app .asset-late{color:#a3261d;font-weight:650}
+body.app .asset-repair-note{margin:0 0 10px}
+body.app .asset-optional{margin:4px 0}
+body.app .asset-optional>summary{cursor:pointer;color:#2f5f4a;font-weight:550;margin-bottom:8px}
+body.app .asset-people{margin:0 0 20px}
+@media (max-width:600px){body.app ul.asset-rows>li{flex-direction:column;align-items:stretch}}
+body.app .assets-path :is(.task-tip,[data-live-progress],.approval-next){display:none}
+body.app .page-body:has(> .assets-lead) > .task-intro{display:none}
+body.app ul.asset-follow>li{align-items:flex-start}
+body.app ul.asset-follow>li .person-grid{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+/* Module 8 clutter cut (both views): the cards name the people and the help line, so the generic review-contacts pill, the in-drawer help pill
+   and the green/red tab counters with their legend are not shown on these pages. "How it works" stays. */
+body.app main:has(.assets-lead) :is(.approval-help,.tab-legend,.tab-total),
+body.app dialog:has(.assets-path) :is(.approval-help,.work-help,.tab-legend,.tab-total){display:none}
 /* E-ticketing guides on every page (src/eticket-pages.ts): the same open card as the path, without the stepper list; the page's own content under More details or in place. */
 body.app .guide-card{margin-bottom:22px}
 body.app .guide-card .path-top{margin-bottom:6px}

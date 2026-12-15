@@ -64,7 +64,9 @@ async function attachPhoto(page, boxAttr, file, expected) {
   const input = await page.waitForSelector(`${D} [data-image-capture] input[data-image-file]`);
   await input.uploadFile(file);
   await page.waitForSelector(`${D} [data-image-preview]:not([hidden]) [data-image-attach]`, { visible: true });
-  await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click(`${D} [data-image-attach]`)]);
+  // Repair photos refresh in place (receipt-image.js keeps the worker's draft); the other photo boxes reload the drawer.
+  if (boxAttr === 'data-repair-photos') await page.click(`${D} [data-image-attach]`);
+  else await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click(`${D} [data-image-attach]`)]);
   await page.waitForSelector(`${D} [${boxAttr}="${expected}"]`, { visible: true });
 }
 const state = {};
@@ -88,6 +90,8 @@ try {
     await shot(clerk, '01-register-seeded-temple-a', true);
     await clerk.click('[data-new-asset]');
     await clerk.waitForSelector(`${D} form[data-form="asset-register"]`, { visible: true });
+    // Make and serial number are optional and sit under a closed "More about it" section: open it as a person would.
+    await clerk.click(`${D} form[data-form="asset-register"] details.asset-optional summary`);
     await fill(clerk, 'asset-register', { name: 'Kitchen refrigerator (double door)', location: 'Main kitchen, east wall', make: 'Synthetic Cool 450L', serialNumber: 'SYN-FR-UI-0001' });
     await clerk.select(`${D} form[data-form="asset-register"] [name=category]`, 'kitchen-equipment');
     await shot(clerk, '02-register-drawer-filled');
@@ -211,6 +215,9 @@ try {
 
   await check('Audit trail in the asset drawer: every step linked, refusals included', async () => {
     await open(clerk, state.assetUrl);
+    // The trail sits under "More details" in its own tab.
+    await clerk.$$eval(`${D} details.path-more`, ds => ds.forEach(d => { d.open = true; }));
+    await clerk.evaluate(sel => { const t = [...document.querySelectorAll(sel + ' [role="tab"]')].find(b => /Audit trail/.test(b.textContent)); t?.click(); }, D);
     await clerk.waitForSelector(`${D} [data-asset-events]`, { visible: true });
     const outcomes = await clerk.$$eval(`${D} [data-event-outcome]`, els => els.map(e => e.dataset.eventOutcome));
     for (const want of ['assets.asset.register:allowed', 'assets.custody.assign:allowed', 'assets.verification.record:allowed', 'assets.evidence.attach:allowed', 'assets.fault.report:allowed',

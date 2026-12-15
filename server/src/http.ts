@@ -88,6 +88,8 @@ import { procurementRoles } from './procurement-path.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { assetsPolicy } from './assets-policy.ts';
 import { assetsMinistryPage, assetsTemplePage, assetUrl, workOrderUrl } from './assets-pages.ts';
+import { assetRoles } from './assets-path.ts';
+import { assetLifecyclePage } from './assets-lifecycle-pages.ts';
 import { estatePolicy } from './estate-policy.ts';
 import { estateMinistryPage, estateTemplePage } from './estate-pages.ts';
 import { grievancePolicy } from './grievance-policy.ts';
@@ -1631,11 +1633,19 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         if (hospitality) {
           const file = await extraTempleFile(hospitality, session, path, query);
           if (file) { res.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff', 'content-disposition': file.disposition ?? (file.filename ? `attachment; filename="${file.filename.replace(/[^A-Za-z0-9._-]/g, '-')}"` : 'inline'), 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }); return res.end(file.body); }
+          // Module 8 lifecycle pages name people (src/assets-path.ts); same page and checks as through extraTemplePage, with the roster lookup.
+          if (a === 'assets' && b === 'lifecycle' && !(c === 'tags' && d?.endsWith('.svg'))) {
+            const people = await access.roleHolders(session, active.institution, assetRoles).catch(() => ({}));
+            const life = await assetLifecyclePage(hospitality.assetLifecycle, session, name, [c, d].map(x => x === undefined ? x : decodeURIComponent(x)), people);
+            if (!life) return notFound();
+            return page(life.main, life.drawer);
+          }
           const routed = await extraTemplePage(hospitality, session, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query);
           if (routed !== undefined) { if (!routed) return notFound(); return page(routed.main, routed.drawer, routed.scripts); }
         }
         if (hospitality && a === 'assets' && caps.assets && !d) {
-          const routed = await assetsTemplePage(hospitality.assets, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          const people = await access.roleHolders(session, active.institution, assetRoles).catch(() => ({}));
+          const routed = await assetsTemplePage(hospitality.assets, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), people);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer, routed.scripts);
         }
@@ -2099,7 +2109,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'assets' && !d) {
           if (!hospitality || !caps.assets) return notFound();
-          const routed = await assetsMinistryPage(hospitality.assets, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          const routed = await assetsMinistryPage(hospitality.assets, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), id => access.roleHolders(session, id, ['executive-officer']));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }

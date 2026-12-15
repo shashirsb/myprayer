@@ -198,10 +198,36 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
       for (const item of v.approvals)
         notify(item.label, approvalLink('/temple/procurement/' + item.page, item.id));
     }, true);
+  // Module 8: each role sees its own part of a repair first (give it out, do it, sign it off, check an asset); one item opens directly.
   read('/temple/assets', async add => {
     const v = await h.assets.overview(session);
-    add(v.workOrders.filter(x => x.open && x.overdue).length, 'Overdue work orders', 'urgent', 'Review work orders', '/temple/assets#orders');
-    add(v.workOrders.filter(x => x.open && !x.overdue).length, 'Other open work orders', 'due', 'Review work orders', '/temple/assets#orders');
+    const me = v.personId;
+    const open = v.workOrders.filter(x => x.status !== 'closed');
+    const at = (list: { id: string }[], fallback: string) => list.length === 1 ? '/temple/assets/work-orders/' + encodeURIComponent(list[0]!.id) : fallback;
+    const counted = new Set<string>();
+    const put = (list: typeof open, label: string, priority: 'urgent' | 'due' | 'info', action: string, fallback = '/temple/assets') => {
+      for (const w of list) counted.add(w.id);
+      add(list.length, label, priority, action, at(list, fallback));
+    };
+    if (v.mode === 'assigned') {
+      const mine = open.filter(w => w.status === 'assigned');
+      put(mine.filter(w => w.overdue), 'Overdue repairs given to you', 'urgent', 'Open the repair');
+      put(mine.filter(w => !w.overdue), mine.length === 1 ? 'A repair is given to you' : 'Repairs given to you', 'due', 'Open the repair');
+      put(open.filter(w => w.status === 'repaired'), 'Your repairs waiting for sign-off', 'info', 'See repairs');
+      return;
+    }
+    if (v.can.assign) put(open.filter(w => w.status === 'reported'), 'Faults to give to a worker', open.some(w => w.status === 'reported' && w.overdue) ? 'urgent' : 'due', 'Give out the repair');
+    if (v.can.signOff) put(open.filter(w => w.status === 'repaired' && w.assignee?.personId !== me && w.repair?.by !== me), 'Repairs to check and sign off', 'due', 'Check the repair');
+    if (v.can.verify) {
+      const due = v.assets.filter(a => a.custodian && a.custodian.personId !== me && a.registeredBy !== me && a.custodian.assignedBy !== me && a.verificationState.state !== 'verified');
+      add(due.length, 'Assets to check', 'due', 'Check an asset', due.length === 1 ? '/temple/assets/items/' + encodeURIComponent(due[0]!.id) : '/temple/assets#assets');
+    }
+    if (v.can.custody) {
+      const none = v.assets.filter(a => !a.custodian);
+      add(none.length, 'Assets with nobody looking after them', 'due', 'Choose a custodian', none.length === 1 ? '/temple/assets/items/' + encodeURIComponent(none[0]!.id) : '/temple/assets#assets');
+    }
+    put(open.filter(w => w.overdue && !counted.has(w.id)), 'Overdue repairs', 'urgent', 'See overdue repairs', '/temple/assets#orders');
+    put(open.filter(w => !w.overdue && !counted.has(w.id)), 'Repairs in progress', 'info', 'See repairs', '/temple/assets#orders');
   });
   read('/temple/estate', async (add, notify) => {
     const v = await h.estate.overview(session);
