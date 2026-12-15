@@ -410,9 +410,8 @@ body.app .inst-money b{font-variant-numeric:tabular-nums}
 .overview-module[data-card="housekeeping"] .overview-scene{background-position:100.000% 99.730%;background-size:400% 603.401%}
 
 
-/* =======================================================================================================================   Modern shell (2026-12 modernisation; docs/design/LAYOUT.md §10): rail sidebar, breadcrumbs, command palette, slide-over tiers,
-=======
-/* ==============================================================================================================================   Modern shell (2026-12 modernisation; docs/design/LAYOUT.md §10): rail sidebar, breadcrumbs, command palette, slide-over tiers,
+/* =====================================================================================================================================
+   Modern shell (2026-12 modernisation; docs/design/LAYOUT.md §10): rail sidebar, breadcrumbs, command palette, slide-over tiers,
    confirm modal, toasts, skeletons, data tables, illustrated empty states. Illustration is the main pillar: every page carries its
    own pencil sketch in its head, and no sketch repeats on a page.
    ===================================================================================================================================== */
@@ -3124,6 +3123,37 @@ body.app.app .gov-card .gov-att-row form[data-drawer-form]{grid-template-columns
 /* Inside a card the heading and text already say what the form does, so the generic form tip is left out. */
 body.app :is(.gov-card,.gov-path) .task-tip{display:none}
 .gov-other-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}
+
+/* Festival Control role cards (src/festival-ux.ts). Additive; builds on the .eticket-path card. */
+body.app .fx-card .fx-now{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+body.app .fx-level{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:3px 10px;font-weight:650;font-size:13px;background:var(--stone);color:var(--ink-2)}
+body.app .fx-level::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+body.app .fx-level[data-level=green]{background:var(--ok-bg);color:var(--ok)}
+body.app .fx-level[data-level=amber]{background:var(--warn-bg);color:var(--gold-ink)}
+body.app .fx-level[data-level=red]{background:var(--danger-bg);color:var(--red)}
+body.app .fx-zones{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:14px 0 4px}
+body.app .fx-zone{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--radius-s);padding:10px 12px;background:var(--panel);border-left:5px solid var(--line-strong)}
+body.app .fx-zone[data-level=green]{border-left-color:var(--ok)}body.app .fx-zone[data-level=amber]{border-left-color:var(--gold)}body.app .fx-zone[data-level=red]{border-left-color:var(--red);background:#fff8f7}
+body.app .fx-zone small,body.app .fx-zone span{color:var(--ink-2);font-size:13px}
+body.app .fx-list{list-style:none;margin:10px 0;padding:0;display:grid;gap:10px}
+body.app .fx-item{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:var(--radius-s);padding:12px 14px;background:var(--panel)}
+body.app .fx-item[data-need=incident]{border-left:5px solid var(--red)}body.app .fx-item[data-need=zone]{border-left:5px solid var(--gold)}
+body.app .fx-item>div:first-child{flex:1 1 280px;min-width:0}
+body.app .fx-item small{display:block;color:var(--ink-2)}body.app .fx-item p{margin:6px 0 0}
+body.app .fx-item-act{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+body.app .fx-item-act form,body.app .fx-attend form{margin:0}
+body.app .fx-checks{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+body.app .fx-checks li{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:var(--radius-s);padding:10px 12px;background:var(--panel)}
+body.app .fx-checks li>div{flex:1;min-width:0}body.app .fx-checks small{display:block;color:var(--ink-2)}
+body.app .fx-checks li[data-check$=":done"]{background:#f7fbf8}
+body.app .fx-optional{color:var(--ink-2);font-size:14px}
+body.app .fx-desks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:8px 0}
+body.app .fx-desk{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius-s);padding:8px 12px;text-decoration:none;color:var(--ink);background:var(--panel)}
+body.app .fx-desk span{color:var(--ok);font-weight:600}body.app .fx-desk small{color:var(--ink-2)}
+body.app .fx-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}body.app .fx-row small{color:var(--ink-2);flex:1 1 220px}
+body.app .fx-card .path-hint{color:var(--ink-2);font-size:13px;margin:4px 0}
+body.app .fx-more{margin-top:18px}
+body.app .fx-owners{margin:8px 0;font-size:14px}body.app .fx-owners code{font-size:12px}
 /* E-ticketing guides on every page (src/eticket-pages.ts): the same open card as the path, without the stepper list; the page's own content under More details or in place. */
 body.app .guide-card{margin-bottom:22px}
 body.app .guide-card .path-top{margin-bottom:6px}

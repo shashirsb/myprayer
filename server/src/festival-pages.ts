@@ -16,6 +16,9 @@ import type { PilotRules } from './pilot-rules.ts';
 import type { RuleSource } from './rituals-policy.ts';
 import { channelLabels, counterKindLabels, festivalDefaults, festivalRules, incidentCategoryLabels, languageLabels, notifyEventLabels, queueActionLabels, severityLabels, staffKindLabels, zoneKindLabels } from './festival-policy.ts';
 import type { FestivalSettings } from './festival-policy.ts';
+import { approvedCard, closedCard, datesLabel, emptyDirectory, liveSummaryCard, myShiftCard, needsYouNowCard, pendingCard, planReadyCard } from './festival-ux.ts';
+import type { Directory } from './festival-ux.ts';
+import { roleLabel } from './module-milestones.ts';
 
 const e = escapeHtml;
 type Routed = { main: Panel; drawer?: Panel; scripts?: string[] } | null;
@@ -100,42 +103,70 @@ function inboxDrawer(v: Inbox) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Temple: the festival page
-const lifecycleButtons = (d: Detail) => {
-  const f = d.festival, id = f.id;
-  const b = (panel: string, text: string, attr: string, secondary = true) => `<a class="button${secondary ? ' btn-secondary' : ''}" data-opens-drawer href="${e(festivalPanelUrl(id, panel))}" ${attr}>${e(text)}</a> `;
-  if (d.mode !== 'temple') return b('shifts', 'My shifts', 'data-festival-shifts', false) + (f.status === 'live' ? b('crowd', 'Record a count', 'data-festival-crowd') : '') + (d.can.report ? b('incidents', 'Report an incident', 'data-festival-incidents') : '');
-  return b('lifecycle', 'Lifecycle', 'data-festival-lifecycle', false) + (d.can.configure || f.status !== 'closed' ? b('plan', 'Plan sections', 'data-festival-plan') : '') + b('shifts', 'Shifts', 'data-festival-shifts') +
-    b('crowd', 'Crowd and queue', 'data-festival-crowd') + b('incidents', 'Incidents', 'data-festival-incidents') + b('notices', 'Notices', 'data-festival-notices') + b('sanitation', 'Sanitation', 'data-festival-sanitation') +
-    b('departures', 'Shuttles', 'data-festival-departures') + b('operations', 'Counters and processions', 'data-festival-operations') + (f.status === 'closed' ? b('review', 'After-action review', 'data-festival-review') : '');
+// The page's tools, plainest first. Only the tools that can do something in the plan's present state show; every drawer stays reachable by its URL.
+const lifecycleButtons = (d: Detail): { head: string; rest: string } => {
+  const f = d.festival, id = f.id, st = f.status;
+  const b = (panel: string, text: string, attr: string) => `<a class="button btn-secondary" data-opens-drawer href="${e(festivalPanelUrl(id, panel))}" ${attr}>${e(text)}</a> `;
+  if (d.mode !== 'temple') return { head: b('shifts', 'All my shifts', 'data-festival-shifts'), rest: '' }; // check in, count and report sit on the shift card
+  const steps = st === 'draft' ? 'Send or cancel' : st === 'pending' ? 'Decide or cancel' : st === 'approved' ? 'Go live or cancel' : st === 'live' ? 'Close or cancel' : 'Status';
+  const t: Record<string, string> = {
+    plan: d.can.configure || st !== 'closed' ? b('plan', st === 'draft' ? 'Edit the plan' : 'The plan', 'data-festival-plan') : '', lifecycle: b('lifecycle', steps, 'data-festival-lifecycle'),
+    shifts: st === 'approved' || st === 'live' || st === 'closed' ? b('shifts', 'Shifts', 'data-festival-shifts') : '', crowd: st === 'live' ? b('crowd', 'Crowd and queues', 'data-festival-crowd') : '',
+    incidents: st === 'live' || st === 'closed' ? b('incidents', 'Incidents', 'data-festival-incidents') : '',
+    notices: st !== 'draft' && st !== 'pending' && st !== 'cancelled' ? b('notices', 'Notices', 'data-festival-notices') : '', sanitation: st !== 'draft' && st !== 'pending' && st !== 'cancelled' ? b('sanitation', 'Cleaning requests', 'data-festival-sanitation') : '',
+    departures: f.shuttles.length && (st === 'live' || st === 'closed') ? b('departures', 'Shuttles', 'data-festival-departures') : '',
+    operations: (f.counters.length || f.processions.length) && (st === 'live' || st === 'closed') ? b('operations', 'Counters and processions', 'data-festival-operations') : '',
+    review: st === 'closed' ? b('review', 'After-action review', 'data-festival-review') : '' };
+  // At most three in the header, by what the plan's state calls for; the rest sit under "More details".
+  const first = st === 'live' ? ['crowd', 'incidents', 'shifts'] : st === 'approved' ? ['shifts', 'plan', 'lifecycle'] : st === 'closed' ? ['review', 'plan'] : ['plan', 'lifecycle'];
+  return { head: first.map(k => t[k]).join(''), rest: Object.keys(t).filter(k => !first.includes(k)).map(k => t[k]).join('') };
 };
+// The one job the viewer has on this festival now (src/festival-ux.ts).
+function roleCard(d: Detail, dir: Directory, review: { status: string } | null) {
+  const f = d.festival;
+  const onShift = d.shifts.some(s => s.status !== 'cancelled' && s.assignees.some(a => a.personId === d.personId));
+  if (d.mode !== 'temple') return myShiftCard(d, dir);
+  if (f.status === 'draft') return planReadyCard(d, dir);
+  if (f.status === 'pending') return pendingCard(d, dir);
+  if (f.status === 'approved') return approvedCard(d, dir);
+  if (f.status === 'live') return d.can.control ? needsYouNowCard(d, dir) : onShift ? myShiftCard(d, dir) : liveSummaryCard(d, dir);
+  if (f.status === 'closed') return closedCard(d, dir, review);
+  return '';
+}
+const postLabel = (f: Festival, post: { kind: string; ref: string }) => post.kind === 'zone' ? f.zones.find(z => z.code === post.ref)?.name ?? post.ref : post.kind === 'counter' ? f.counters.find(c => c.code === post.ref)?.name ?? post.ref : post.kind === 'procession' ? f.processions.find(p => p.id === post.ref)?.name ?? 'Procession' : f.shuttles.find(x => x.code === post.ref)?.name ?? post.ref;
+const who = (dir: Directory, id: string) => dir.byId.get(id)?.name ?? id;
 const board = (d: Detail) => table({ caption: 'Zones', head: ['Zone', 'Kind', 'Capacity', 'Latest count', 'Level', 'Entry'], numeric: [2, 3], attrs: 'data-festival-board',
   rows: d.board.map(z => [`<span data-zone="${e(z.zone.code)}">${e(z.zone.code)}</span><br><small>${e(z.zone.name)}${z.zone.accessible ? ' · accessible' : ''}</small>`, e(label(zoneKindLabels, z.zone.kind)), String(z.zone.capacity),
     z.last ? `${z.last.count} (${z.last.percent}%)${z.last.waitMinutes !== undefined ? ' · wait ' + z.last.waitMinutes + ' min' : ''}<br><small>${e(ist(z.last.at))}</small>` : '—',
     `<span data-zone-level="${e(z.zone.code)}:${z.last ? z.last.level : 'none'}${z.stale ? ':stale' : ''}">${z.last ? levelChip(z.last.level, z.stale) : chip('No count', 'neutral')}</span>`,
     z.held ? `<span data-zone-held="${e(z.zone.code)}">${chip('Held', 'danger')}</span><br><small>${e(z.held.reason)}</small>` : 'Open']), empty: 'No zones in the plan yet.' });
-const shiftRows = (list: FestivalShift[], me: string) => list.map(s => [`${e(s.day)} ${e(s.start)}–${e(s.end)}<br><small>${e(s.number)}</small>`, `${e(label([['zone', 'Zone'], ['counter', 'Counter'], ['procession', 'Procession'], ['shuttle', 'Shuttle']], s.post.kind))} ${e(s.post.ref)}`,
+const shiftRows = (list: FestivalShift[], me: string, dir: Directory, f: Festival) => list.map(s => [`${e(s.day)} ${e(s.start)}–${e(s.end)}`, e(postLabel(f, s.post)),
   e(label(staffKindLabels, s.staffKind)), `<span data-shift="${e(s.number)}:${s.assignees.length}/${s.headcount}${s.status === 'cancelled' ? ':cancelled' : ''}">${s.assignees.length} of ${s.headcount}</span>`,
-  s.assignees.map(a => `${e(a.personId)}${a.checkedInAt ? ' ' + chip(a.checkedOutAt ? 'Out' : a.late ? 'In (late)' : 'In', a.checkedOutAt ? 'neutral' : 'ok') : a.noShow ? ' ' + chip('No show', 'danger') : ''}`).join('<br>') || '<span class="muted">Nobody</span>',
+  s.assignees.map(a => `${e(who(dir, a.personId))}${a.checkedInAt ? ' ' + chip(a.checkedOutAt ? 'Out' : a.late ? 'In (late)' : 'In', a.checkedOutAt ? 'neutral' : 'ok') : a.noShow ? ' ' + chip('No show', 'danger') : ''}`).join('<br>') || '<span class="muted">Nobody</span>',
   s.assignees.some(a => a.personId === me) ? `<a data-opens-drawer href="${e(festivalPanelUrl(s.festivalId, 'shifts', { shift: s.id }))}" data-my-shift="${e(s.number)}">Check in or out</a>` : '']);
-function festivalPage(d: Detail, name: string) {
+function festivalPage(d: Detail, name: string, dir: Directory = emptyDirectory(), review: { status: string } | null = null, withCard = true) {
   const f = d.festival, full = d.mode === 'temple';
   const plan = full ? [
-    section('Processions', table({ caption: 'Processions', head: ['Day', 'Procession', 'Time', 'Marshal', 'Status'], attrs: 'data-festival-processions', rows: f.processions.map(p => [e(p.day), `${e(p.name)}<br><small>${e(p.route.join(' → '))}</small>`, `${e(p.start)}–${e(p.end)}`, e(p.marshal) || '—', `<span data-procession="${e(p.name)}:${p.status}">${e(p.status)}</span>`]), empty: 'None planned.' })),
+    section('Processions', table({ caption: 'Processions', head: ['Day', 'Procession', 'Time', 'Marshal', 'Status'], attrs: 'data-festival-processions', rows: f.processions.map(p => [e(p.day), `${e(p.name)}<br><small>${e(p.route.join(' → '))}</small>`, `${e(p.start)}–${e(p.end)}`, p.marshal ? e(who(dir, p.marshal)) : '—', `<span data-procession="${e(p.name)}:${p.status}">${e(p.status)}</span>`]), empty: 'None planned.' })),
     section('Gate and meal capacity', table({ caption: 'Gates', head: ['Day', 'Gate', 'Planned entries per hour'], numeric: [2], attrs: 'data-festival-gates', rows: f.gates.map(g => [e(g.day), e(g.zone), String(g.perHour)]), empty: 'No gate rates.' }) +
       table({ caption: 'Meals', head: ['Day', 'Offering', 'Planned'], numeric: [2], attrs: 'data-festival-meals', rows: f.meals.map(m => [e(m.day), e(m.offeringName), String(m.planned)]), empty: 'No meal plan.' })),
     section('Temporary counters', table({ caption: 'Counters', head: ['Code', 'Counter', 'Hours', 'Sessions'], attrs: 'data-festival-counters', rows: f.counters.map(c => [e(c.code), `${e(c.name)}<br><small>${e(label(counterKindLabels, c.kind))} · ${e(c.location)}</small>`, `${e(c.from)}–${e(c.to)}`, String(c.sessions.length)]), empty: 'None.' })),
     section('Shuttles and accessible routes', table({ caption: 'Shuttles', head: ['Code', 'Shuttle', 'Stops', 'Departures', 'Seats'], numeric: [4], attrs: 'data-festival-shuttles', rows: f.shuttles.map(s => [e(s.code), `${e(s.name)}${s.accessible ? ' ' + chip('Accessible', 'ok') : ''}`, e(s.stops.join(' → ')), e(s.departures.join(', ')), String(s.capacity)]), empty: 'None.' }) +
       table({ caption: 'Accessible routes', head: ['Code', 'Route', 'Step free', 'Wheelchairs', 'Assistance point'], numeric: [3], attrs: 'data-festival-routes', rows: f.routes.map(r => [e(r.code), `${e(r.name)}<br><small>${e(r.from)} → ${e(r.to)}</small>`, r.stepFree ? chip('Step free', 'ok') : chip('Not step free', 'warn'), String(r.wheelchairs), e(r.assistancePoint)]), empty: 'None.' })),
     section('Control-room contacts', table({ caption: 'Contacts', head: ['Desk', 'Name', 'Phone', 'Hours'], attrs: 'data-festival-contacts', rows: f.contacts.map(c => [e(c.desk), e(c.name), e(c.phone), e(c.hours)]), empty: 'None.' }))].join('') : '';
-  const incidents = table({ caption: 'Incidents', head: ['Incident', 'Category', 'Severity', 'Status'], attrs: 'data-festival-incident-list', rows: d.incidents.map(i => [`<a data-opens-drawer href="${e(festivalPanelUrl(f.id, 'incidents', { incident: i.id }))}" data-incident="${e(i.number)}">${e(i.number)}</a><br><small>${e(ist(i.reportedAt))}</small>`,
-    e(label(incidentCategoryLabels, i.category)) + (i.zone ? ' · ' + e(i.zone) : ''), severityChip(i.severity), incidentChip(i)]), empty: 'No incidents.' });
-  const readiness = f.status === 'draft' ? `<p class="note" data-festival-draft>This plan is a draft. Complete the plan sections and submit it for approval.</p>` : f.status === 'pending' ? `<p class="note" data-festival-pending-approval>Awaiting approval by a different person with policy approval power.</p>` : '';
-  return drawer({ id: 'page-title', title: f.name, subtitle: `${name} · ${f.number} · ${f.startDay} to ${f.endDay}`, close: festivalsUrl, back: festivalsUrl, backLabel: 'Festivals', actions: lifecycleButtons(d),
-    body: `<p data-festival-state="${e(f.code)}:${f.status}">${statusChip(f.status)} ${f.decision ? `<small>${e(f.decision.outcome)} by ${e(f.decision.by)} · ${e(ist(f.decision.at))}</small>` : ''}</p>` + readiness + rulesNote(d.sources, d.productionReady) +
-      // Pre-GCP batch 9: devotee updates, public address, counter sales, feeds, calendar review, forecast and referrals (src/festival-extensions-pages.ts).
-      `<p><a class="button btn-secondary" href="/temple/festival-extensions/${e(encodeURIComponent(f.id))}" data-festival-extensions>${full ? 'Devotee updates, announcements, sales, feeds, calendar, forecast and referrals' : 'Counter sales and devotee consent'}</a></p>` +
-      section('Zone board', board(d)) + section(full ? 'Shifts' : 'Your shifts', table({ caption: 'Shifts', head: ['When', 'Post', 'Who', 'Filled', 'Assigned', ''], attrs: 'data-festival-shift-list', rows: shiftRows(d.shifts, d.personId), empty: 'No shifts.' })) +
-      section(full ? 'Incidents' : 'Incidents you reported', incidents) + plan + trail(d.events) + `<h3>History</h3>${historyList(f.history)}` });
+  const incidents = table({ caption: 'Incidents', head: ['Incident', 'Category', 'Severity', 'Status'], attrs: 'data-festival-incident-list', rows: d.incidents.map(i => [`<a data-opens-drawer href="${e(festivalPanelUrl(f.id, 'incidents', { incident: i.id }))}" data-incident="${e(i.number)}">${e(ist(i.reportedAt))}</a><br><small>reported by ${e(who(dir, i.reportedBy))}</small>`,
+    e(label(incidentCategoryLabels, i.category)) + (i.zone ? ' · ' + e(f.zones.find(z => z.code === i.zone)?.name ?? i.zone) : ''), severityChip(i.severity), incidentChip(i)]), empty: 'No incidents.' });
+  const decided = f.decision ? `<small>${e(f.decision.outcome === 'approved' ? 'Approved' : f.decision.outcome === 'returned' ? 'Sent back' : f.decision.outcome)} by ${e(who(dir, f.decision.by))} · ${e(ist(f.decision.at))}</small>` : '';
+  // With a drawer open (a direct link to a panel) the page behind shows its details only, so the drawer is the one job on screen.
+  const card = withCard ? roleCard(d, dir, review) : '';
+  // Everything else stays one click away under "More details": the zone board, shifts, incidents, the plan's tables, the rules, extras, the audit trail and history.
+  const tools = lifecycleButtons(d);
+  const more = (tools.rest ? `<p class="fx-row fx-tools">${tools.rest}</p>` : '') + `<p data-festival-state="${e(f.code)}:${f.status}">${statusChip(f.status)} ${decided}</p>` + rulesNote(d.sources, d.productionReady) +
+    `<p><a class="button btn-secondary" href="/temple/festival-extensions/${e(encodeURIComponent(f.id))}" data-festival-extensions>${full ? 'Devotee messages, announcements, sales, feeds, calendar, forecast and referrals' : 'Counter sales and devotee consent'}</a></p>` +
+    section('Zones now', board(d)) + section(full ? 'Shifts' : 'Your shifts', table({ caption: 'Shifts', head: ['When', 'Post', 'Who', 'Filled', 'Assigned', ''], attrs: 'data-festival-shift-list', rows: shiftRows(d.shifts, d.personId, dir, f), empty: 'No shifts.' })) +
+    section(full ? 'Incidents' : 'Problems you reported', incidents) + plan + trail(d.events) + `<h3>History</h3>${historyList(f.history)}`;
+  return drawer({ id: 'page-title', title: f.name, subtitle: `${name} · ${datesLabel(f)} · ${statusLabels[f.status]}`, close: festivalsUrl, back: festivalsUrl, backLabel: 'Festivals', actions: tools.head,
+    body: card + `<details class="path-more fx-more"${withCard && !card ? ' open' : ''}><summary>More details</summary><div class="path-more-body">${more}</div></details>` });
 }
 function incidentChip(i: Pick<FestivalIncident, 'status' | 'escalation' | 'ack'>) {
   if (i.status === 'resolved') return chip('Resolved', 'ok');
@@ -159,16 +190,16 @@ function lifecycleDrawer(d: Detail) {
   return drawer({ id: 'festival-lifecycle-title', title: 'Festival lifecycle', subtitle: `${f.number} · ${statusLabels[f.status]}`, close: close(f.id), body: `<p data-festival-state="${e(f.code)}:${f.status}">${statusChip(f.status)}</p>` + submit + decide + live + closeForm + cancel });
 }
 
-type Sec = { id: string; title: string; fields: (d: Detail, c: Choices) => string; rows: (f: Festival) => { key: string; cells: string[] }[]; head: string[] };
+type Sec = { id: string; title: string; fields: (d: Detail, c: Choices, dir: Directory) => string; rows: (f: Festival) => { key: string; cells: string[] }[]; head: string[] };
 const lineHint = 'one per line';
 const planSections: Sec[] = [
   { id: 'zones', title: 'Zones', head: ['Code', 'Zone', 'Kind', 'Capacity', 'Sanitation area'], rows: f => f.zones.map(z => ({ key: z.code, cells: [e(z.code), e(z.name), e(label(zoneKindLabels, z.kind)), String(z.capacity), e(z.areaCode ?? '—')] })),
     fields: (_d, c) => input('code', 'Zone code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', zoneKindLabels) +
       input('capacity', 'Capacity (people at once)', 'required inputmode="numeric" pattern="\\d{2,6}"') + `<label>Linked sanitation area <select name="areaCode"><option value="">None</option>${c.areas.map(a => `<option value="${e(a.code)}">${e(a.code)} ${e(a.name)}</option>`).join('')}</select></label>` + checkbox('accessible', 'Accessible zone') },
-  { id: 'processions', title: 'Processions', head: ['Day', 'Procession', 'Time', 'Marshal'], rows: f => f.processions.map(p => ({ key: p.id, cells: [e(p.day), e(p.name), `${e(p.start)}–${e(p.end)}`, e(p.marshal) || '—'] })),
-    fields: (d, c) => select('day', 'Day', dayOptions(d.festival)) + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('start', 'Start (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d"') + input('end', 'End (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d"') +
+  { id: 'processions', title: 'Processions', head: ['Day', 'Procession', 'Time', 'Marshal'], rows: f => f.processions.map(p => ({ key: p.id, cells: [e(p.day), e(p.name), `${e(p.start)}–${e(p.end)}`, p.marshal ? 'Assigned' : '—'] })),
+    fields: (d, c, dir) => select('day', 'Day', dayOptions(d.festival)) + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('start', 'Start (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d"') + input('end', 'End (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d"') +
       textarea('route', `Route waypoints, ${lineHint} (at least 2)`, 'data-rows="route" required rows="4"') + textarea('diversion', `Accessible diversion waypoints, ${lineHint}`, 'data-rows="diversion" rows="3"') +
-      `<label>Marshal <select name="marshal"><option value="">None</option>${[...new Set(c.staff.map(x => x.personId))].map(p => `<option value="${e(p)}">${e(p)}</option>`).join('')}</select></label>` +
+      `<label>Marshal <select name="marshal"><option value="">None</option>${[...new Set(c.staff.map(x => x.personId))].map(p => `<option value="${e(p)}">${e(who(dir, p))}</option>`).join('')}</select></label>` +
       `<label>Calendar occurrence (optional) <select name="occurrence"><option value="">None</option>${c.occurrences.map(o => `<option value="${e(o.number)}">${e(o.number)} ${e(o.itemName)} ${e(o.day)}</option>`).join('')}</select></label>` },
   { id: 'gates', title: 'Gate capacity', head: ['Day', 'Gate zone', 'Entries per hour'], rows: f => f.gates.map(g => ({ key: g.zone + '|' + g.day, cells: [e(g.day), e(g.zone), String(g.perHour)] })),
     fields: d => select('day', 'Day', dayOptions(d.festival)) + select('zone', 'Gate zone', d.festival.zones.filter(z => z.kind === 'gate').map(z => [z.code, `${z.code} ${z.name}`] as [string, string])) + input('perHour', `Planned entries per hour (up to ${Math.floor(d.settings.maxGatePerHour * (100 - d.settings.headroomPercent) / 100)})`, 'required inputmode="numeric" pattern="\\d{1,6}"') },
@@ -185,18 +216,18 @@ const planSections: Sec[] = [
       input('assistancePoint', 'Assistance point', 'required minlength="3" maxlength="100"') + input('wheelchairs', 'Wheelchairs available', 'inputmode="numeric" pattern="\\d{1,3}" value="0"') + checkbox('stepFree', 'Step free all the way') },
   { id: 'contacts', title: 'Control-room contacts', head: ['Desk', 'Name', 'Phone', 'Hours'], rows: f => f.contacts.map(c => ({ key: c.desk.toLowerCase() + '|' + c.name.toLowerCase(), cells: [e(c.desk), e(c.name), e(c.phone), e(c.hours)] })),
     fields: () => input('desk', 'Desk', 'required minlength="3" maxlength="60"') + input('name', 'Name', 'required minlength="3" maxlength="80"') + input('phone', 'Phone (10 digits)', 'required pattern="[6-9]\\d{9}" inputmode="numeric"') + input('hours', 'Hours', 'required minlength="3" maxlength="60"') }];
-async function planDrawer(d: Detail, c: Choices, sectionId: string) {
+async function planDrawer(d: Detail, c: Choices, sectionId: string, dir: Directory = emptyDirectory()) {
   const f = d.festival;
   const chosen = planSections.find(x => x.id === sectionId) ?? planSections[0];
   const tabs = `<p class="calendar-nav">${planSections.map(x => x.id === chosen.id ? `<strong data-plan-current="${e(x.id)}">${e(x.title)}</strong>` : `<a data-opens-drawer href="${e(festivalPanelUrl(f.id, 'plan', { section: x.id }))}" data-plan-section="${e(x.id)}">${e(x.title)}</a>`).join(' · ')}</p>`;
   const editable = (f.status === 'draft' || f.status === 'approved' || f.status === 'pending' || (f.status === 'live' && chosen.id === 'contacts')) && (d.can.configure || (chosen.id === 'contacts' && d.can.control));
   const items = chosen.rows(f);
   const list = table({ caption: chosen.title, head: [...chosen.head, ...(editable ? [''] : [])], attrs: `data-plan-items="${chosen.id}"`, rows: items.map(r => [...r.cells, ...(editable ? [form('/v1/festival/plans/amend', 'festival-remove', hidden('festival', f.id) + hidden('section', chosen.id) + hidden('action', 'remove') + hidden('key', r.key) + hidden('version', String(f.version)), 'Remove', true)] : [])]), empty: 'Nothing added yet.' });
-  const add = editable ? section('Add or replace an item', form('/v1/festival/plans/amend', 'festival-' + chosen.id, hidden('festival', f.id) + hidden('section', chosen.id) + hidden('version', String(f.version)) + chosen.fields(d, c) +
+  const add = editable ? section('Add or replace an item', form('/v1/festival/plans/amend', 'festival-' + chosen.id, hidden('festival', f.id) + hidden('section', chosen.id) + hidden('version', String(f.version)) + chosen.fields(d, c, dir) +
     (f.status === 'approved' && chosen.id !== 'contacts' ? '<p class="consequence">An approved plan goes back to draft when it changes and needs approval again (FE-1).</p>' : ''), 'Save item')) : '<p class="note">This section cannot be changed in the plan\'s present state.</p>';
   return drawer({ id: 'festival-plan-title', title: 'Plan sections', subtitle: `${f.number} · ${statusLabels[f.status]} · version ${f.version}`, close: close(f.id), body: tabs + list + add });
 }
-function shiftsDrawer(d: Detail, c: Choices, shiftId: string | null) {
+function shiftsDrawer(d: Detail, c: Choices, shiftId: string | null, dir: Directory = emptyDirectory()) {
   const f = d.festival;
   const mine = d.shifts.filter(s => s.assignees.some(a => a.personId === d.personId));
   const create = d.can.control && (f.status === 'approved' || f.status === 'live') ? section('Create a shift', form('/v1/festival/shifts', 'festival-shift-create', hidden('festival', f.id) + hidden('requestKey', key('shf')) + select('day', 'Day', dayOptions(f)) +
@@ -206,9 +237,9 @@ function shiftsDrawer(d: Detail, c: Choices, shiftId: string | null) {
       .map(([k, v]) => `<option value="${e(v.split('|')[0])}">${e(k)} ${e(v.split('|').pop()!)}</option>`).join('')}</select></label>` +
     select('staffKind', 'Who may be assigned', staffKindLabels) + input('headcount', 'People needed', 'required inputmode="numeric" pattern="\\d{1,3}"') +
     '<p class="consequence">A person cannot hold overlapping or too-close shifts at this or any other temple (FE-5).</p>', 'Create shift')) : '';
-  const people = [...new Map(c.staff.map(x => [x.personId + '|' + x.assignmentId, `${x.personId} (${x.role})`])).entries()] as [string, string][];
-  const rows = (shiftId ? d.shifts.filter(s => s.id === shiftId) : d.shifts).map(s => [`${e(s.day)} ${e(s.start)}–${e(s.end)}<br><small>${e(s.number)} · ${e(s.post.kind)} ${e(s.post.ref)}</small>`, `${s.assignees.length} of ${s.headcount}`,
-    s.assignees.map(a => `${e(a.personId)} ${a.checkedInAt ? chip(a.checkedOutAt ? 'Out' : 'In', 'ok') : ''}` + (d.can.control && !a.checkedInAt && s.status === 'open' ? form('/v1/festival/shifts/unassign', 'festival-unassign', hidden('shift', s.id) + hidden('person', a.personId) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Remove', true) : '')).join('<br>') || '—',
+  const people = [...new Map(c.staff.map(x => [x.personId + '|' + x.assignmentId, `${who(dir, x.personId)} · ${roleLabel(x.role)}`])).entries()] as [string, string][];
+  const rows = (shiftId ? d.shifts.filter(s => s.id === shiftId) : d.shifts).map(s => [`${e(s.day)} ${e(s.start)}–${e(s.end)}<br><small>${e(postLabel(f, s.post))}</small>`, `${s.assignees.length} of ${s.headcount}`,
+    s.assignees.map(a => `${e(who(dir, a.personId))} ${a.checkedInAt ? chip(a.checkedOutAt ? 'Out' : 'In', 'ok') : ''}` + (d.can.control && !a.checkedInAt && s.status === 'open' ? form('/v1/festival/shifts/unassign', 'festival-unassign', hidden('shift', s.id) + hidden('person', a.personId) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Remove', true) : '')).join('<br>') || '—',
     [d.can.control && s.status === 'open' && s.assignees.length < s.headcount && people.length ? form('/v1/festival/shifts/assign', 'festival-assign', hidden('shift', s.id) + select('person', 'Assign', people), 'Assign') : '',
       s.assignees.some(a => a.personId === d.personId && !a.checkedOutAt) ? form('/v1/festival/shifts/attend', 'festival-attend', hidden('shift', s.id) + select('direction', 'Record', [['in', 'Check in'], ['out', 'Check out']]), 'Record') : '',
       d.can.control && s.status === 'open' ? form('/v1/festival/shifts/cancel', 'festival-shift-cancel', hidden('shift', s.id) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Cancel shift', true) : ''].join('')]);
@@ -227,14 +258,14 @@ function crowdDrawer(d: Detail) {
     table({ caption: 'Queue actions', head: ['When', 'Action', 'Zone', 'Reason', 'By'], attrs: 'data-festival-actions', rows: d.actions.map(a => [e(ist(a.at)), `<span data-queue-action="${e(a.action)}:${e(a.zone ?? '')}">${e(label(queueActionLabels, a.action))}</span>`, e(a.zone ?? '—'), e(a.reason), e(a.by)]), empty: 'None.' })) : '';
   return drawer({ id: 'festival-crowd-title', title: 'Crowd and queue', subtitle: f.number, close: close(f.id), body: section('Zone board', board(d)) + count + act + history });
 }
-function incidentsDrawer(d: Detail, incidentId: string | null) {
+function incidentsDrawer(d: Detail, incidentId: string | null, dir: Directory = emptyDirectory()) {
   const f = d.festival, s = d.settings;
   const chosen = incidentId ? d.incidents.find(i => i.id === incidentId) : null;
   const report = f.status === 'live' && d.can.report ? section('Report an incident', form('/v1/festival/incidents', 'festival-incident-report', hidden('festival', f.id) + hidden('requestKey', key('inc')) +
     select('category', 'Category', incidentCategoryLabels.filter(([k]) => s.incidentCategories.includes(k))) + select('severity', 'Severity', severityLabels) +
     `<label>Zone <select name="zone"><option value="">Not at a zone</option>${f.zones.map(z => `<option value="${e(z.code)}">${e(z.code)} ${e(z.name)}</option>`).join('')}</select></label>` + textarea('description', 'What happened (no names or contact details)', 'required minlength="10" maxlength="500" rows="4"') +
     `<p class="consequence">The control room is told at once. Acknowledgement is due in ${s.ackCriticalMinutes} (critical), ${s.ackHighMinutes} (high) or ${s.ackNormalMinutes} minutes; otherwise it escalates.</p>`, 'Report incident')) : '';
-  const detail = chosen ? section(chosen.number, `<dl data-incident-detail="${e(chosen.number)}:${chosen.status}"><dt>Category</dt><dd>${e(label(incidentCategoryLabels, chosen.category))} · ${severityChip(chosen.severity)}</dd><dt>Status</dt><dd>${incidentChip(chosen)}</dd><dt>Reported</dt><dd>${e(chosen.reportedBy)} · ${e(ist(chosen.reportedAt))}</dd>` +
+  const detail = chosen ? section(chosen.number, `<dl data-incident-detail="${e(chosen.number)}:${chosen.status}"><dt>Category</dt><dd>${e(label(incidentCategoryLabels, chosen.category))} · ${severityChip(chosen.severity)}</dd><dt>Status</dt><dd>${incidentChip(chosen)}</dd><dt>Reported</dt><dd>${e(who(dir, chosen.reportedBy))} · ${e(ist(chosen.reportedAt))}</dd>` +
     `<dt>Acknowledge by</dt><dd>${e(ist(chosen.ackDueAt))}</dd><dt>What happened</dt><dd>${e(chosen.description)}</dd></dl>` +
     (d.can.control && chosen.status !== 'resolved' ? (chosen.status === 'open' ? form('/v1/festival/incidents/acknowledge', 'festival-incident-ack', hidden('incident', chosen.id) + hidden('version', String(chosen.version)) + input('note', 'Note (optional)', 'maxlength="300"'), 'Acknowledge') : '') +
       form('/v1/festival/incidents/escalate', 'festival-incident-escalate', hidden('incident', chosen.id) + hidden('version', String(chosen.version)) + input('note', 'Reason', 'required minlength="5" maxlength="300"'), 'Escalate', true) +
@@ -284,25 +315,29 @@ function operationsDrawer(d: Detail) {
       p.status === 'started' && (live || p.marshal === d.personId) ? form('/v1/festival/processions', 'festival-procession-complete', hidden('festival', f.id) + hidden('procession', p.id) + hidden('version', String(f.version)) + hidden('action', 'complete') + input('note', 'Note (optional)', 'maxlength="250"'), 'Complete') : '']), empty: 'No processions in the plan.' });
   return drawer({ id: 'festival-operations-title', title: 'Counters and processions', subtitle: f.number, close: close(f.id), body: (f.status === 'live' ? '' : '<p class="note">Counters and processions are run while the festival is live.</p>') + counters + procs });
 }
-function reviewDrawer(d: Detail, r: ReviewView) {
+const ownerList = (dir: Directory) => dir.byId.size ? `<details class="fx-owners"><summary>Staff IDs to use for "who fixes it"</summary><ul>${[...dir.byId.values()].map(p => `<li>${e(p.name)} (${e(p.roles.map(roleLabel).join(', '))}): <code>${e(p.personId)}</code></li>`).join('')}</ul></details>` : '';
+function reviewDrawer(d: Detail, r: ReviewView, dir: Directory = emptyDirectory()) {
   const f = d.festival, rv = r.review, fig = (rv?.figures ?? r.live ?? {}) as Record<string, number | string>;
   const figures = table({ caption: rv?.figures ? 'Figures fixed at submission' : 'Figures as they stand now', head: ['Measure', 'Value'], numeric: [1], attrs: 'data-festival-figures', rows: Object.entries(fig).map(([k, v]) => [e(k.replace(/([A-Z])/g, ' $1').toLowerCase()), `<span data-figure="${e(k)}:${e(String(v))}">${e(String(v))}</span>`]), empty: '' });
   const edit = r.can.save ? section(rv ? 'Revise the review' : 'Write the review', form('/v1/festival/reviews', 'festival-review-save', hidden('festival', f.id) + hidden('requestKey', key('rev')) + (rv ? hidden('version', String(rv.version)) : '') +
-    textarea('summary', 'Summary (what went well, what did not)', 'required minlength="20" maxlength="2000" rows="5"', rv?.summary ?? '') + textarea('findings', 'Findings: "finding | owner person id | due date (YYYY-MM-DD)", one per line', 'data-rows="review" rows="5"', (rv?.findings ?? []).map(x => `${x.text} | ${x.owner} | ${x.dueDay}`).join('\n')), 'Save draft')) : '';
+    textarea('summary', 'Summary (what went well, what did not)', 'required minlength="20" maxlength="2000" rows="5"', rv?.summary ?? '') + textarea('findings', 'Findings, one per line: what to fix | who fixes it (their staff ID from the list below) | due date (YYYY-MM-DD)', 'data-rows="review" rows="5" placeholder="Add a second marshal at the east gate | ' + e([...dir.byId.values()][0]?.personId ?? 'staff ID') + ' | 2027-02-01"', (rv?.findings ?? []).map(x => `${x.text} | ${x.owner} | ${x.dueDay}`).join('\n')) + ownerList(dir), 'Save draft')) : '';
   const submit = r.can.submit && rv ? section('Submit', form('/v1/festival/reviews/submit', 'festival-review-submit', hidden('review', rv.id), 'Submit for approval') + '<p class="consequence">The figures and the text are fixed at submission and checksummed.</p>') : '';
   const decide = rv?.status === 'pending' ? section('Decision', r.can.decide ? form('/v1/festival/reviews/decide', 'festival-review-decide', hidden('review', rv.id) + select('decision', 'Decision', [['approve', 'Approve'], ['return', 'Return']]) + input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record decision')
     : r.can.decideHeld ? '<p class="note" data-review-self>You submitted this review; a different approver decides.</p>' : '<p class="note">Awaiting an approver.</p>') : '';
-  const findings = rv ? table({ caption: 'Findings', head: ['Finding', 'Owner', 'Due', 'Status'], attrs: 'data-festival-findings', rows: rv.findings.map(x => [e(x.text), e(x.owner), e(x.dueDay), `<span data-finding="${e(x.ref)}:${x.status}">${x.status === 'done' ? chip('Done', 'ok') : chip('Open', 'warn')}</span>` +
+  const findings = rv ? table({ caption: 'Findings', head: ['Finding', 'Owner', 'Due', 'Status'], attrs: 'data-festival-findings', rows: rv.findings.map(x => [e(x.text), e(who(dir, x.owner)), e(x.dueDay), `<span data-finding="${e(x.ref)}:${x.status}">${x.status === 'done' ? chip('Done', 'ok') : chip('Open', 'warn')}</span>` +
     (x.status === 'open' && x.owner === r.personId && rv.status === 'approved' ? form('/v1/festival/reviews/findings', 'festival-finding-done', hidden('review', rv.id) + hidden('finding', x.ref) + input('note', 'What was done', 'required minlength="5" maxlength="250"'), 'Mark done', true) : '')]), empty: 'No findings.' }) : '';
-  return drawer({ id: 'festival-review-title', title: 'After-action review', subtitle: `${f.number} · ${rv ? rv.status : 'not started'}`, close: close(f.id),
-    body: (rv ? `<p data-review-state="${e(rv.status)}">${chip(rv.status, rv.status === 'approved' ? 'ok' : 'warn')}</p><p>${e(rv.summary)}</p>` : '<p class="note">No review written yet. It is due within the period set by FE-12 after closing.</p>') + figures + findings + edit + submit + decide });
+  // The one job first (write, send or decide), then the findings; the figures stay one click away.
+  const reviewState: Record<string, string> = { draft: 'Draft', pending: 'With the approver', approved: 'Approved', returned: 'Sent back for changes' };
+  return drawer({ id: 'festival-review-title', title: 'After-action review', subtitle: `${f.name} · ${rv ? reviewState[rv.status] ?? rv.status : 'not written yet'}`, close: close(f.id),
+    body: (rv ? `<p data-review-state="${e(rv.status)}">${chip(reviewState[rv.status] ?? rv.status, rv.status === 'approved' ? 'ok' : 'warn')}</p><p>${e(rv.summary)}</p>` : '<p class="note">No review written yet. Write what went well, what did not, and who fixes each finding.</p>') +
+      decide + edit + submit + findings + `<details class="path-more"><summary>Figures from the festival</summary><div class="path-more-body">${figures}</div></details>` });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
-export async function festivalTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams()): Promise<Routed> {
+export async function festivalTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), dir: Directory = emptyDirectory()): Promise<Routed> {
   const v = await h.festival.overview(session);
   const main = boardPage(v, name);
   if (!b) return { main };
@@ -310,24 +345,41 @@ export async function festivalTemplePage(h: H, session: string, name: string, [b
   if (b === 'notifications' && !c) return { main, drawer: inboxDrawer(await h.festivalOps.notifications(session)) };
   const d = await optional(() => h.festivalOps.detail(session, b));
   if (!d) return null;
-  const page = festivalPage(d, name);
+  const review = d.mode === 'temple' && d.festival.status === 'closed' ? (await optional(() => h.festivalReview.review(session, d.festival.id)))?.review ?? null : null;
+  const page = festivalPage(d, name, dir, review, !c);
   if (!c) return { main: page };
   const choices = () => h.festival.choices(session);
   if (c === 'lifecycle') return { main: page, drawer: lifecycleDrawer(d) };
-  if (c === 'plan') return { main: page, drawer: await planDrawer(d, await choices(), query.get('section') ?? 'zones') };
-  if (c === 'shifts') return { main: page, drawer: shiftsDrawer(d, await choices(), query.get('shift')) };
+  if (c === 'plan') return { main: page, drawer: await planDrawer(d, await choices(), query.get('section') ?? 'zones', dir) };
+  if (c === 'shifts') return { main: page, drawer: shiftsDrawer(d, await choices(), query.get('shift'), dir) };
   if (c === 'crowd') return { main: page, drawer: crowdDrawer(d) };
-  if (c === 'incidents') return { main: page, drawer: incidentsDrawer(d, query.get('incident')) };
+  if (c === 'incidents') return { main: page, drawer: incidentsDrawer(d, query.get('incident'), dir) };
   if (c === 'notices') return { main: page, drawer: noticesDrawer(d) };
   if (c === 'sanitation') return { main: page, drawer: sanitationDrawer(d, await choices()) };
   if (c === 'departures') return { main: page, drawer: departuresDrawer(d) };
   if (c === 'operations') return { main: page, drawer: operationsDrawer(d) };
-  if (c === 'review' && d.mode === 'temple' && d.festival.status === 'closed') { const r = await optional(() => h.festivalReview.review(session, d.festival.id)); return r ? { main: page, drawer: reviewDrawer(d, r) } : null; }
+  if (c === 'review' && d.mode === 'temple' && d.festival.status === 'closed') { const r = await optional(() => h.festivalReview.review(session, d.festival.id)); return r ? { main: page, drawer: reviewDrawer(d, r, dir) } : null; }
   return null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Ministry
+// Ministry: what needs attention across the temples in scope, first; one line per temple, worst first. Read only, like the table below it.
+function ministryAttention(v: MinistryView) {
+  const items = v.rows.map(x => {
+    const why = [x.zonesRed ? `${x.zonesRed} red zone${x.zonesRed === 1 ? '' : 's'}` : '', x.incidentsCritical ? `${x.incidentsCritical} critical problem${x.incidentsCritical === 1 ? '' : 's'}` : '',
+      x.incidentsEscalated ? `${x.incidentsEscalated} escalated` : '', x.incidentsLateAck ? `${x.incidentsLateAck} answered late` : '', x.sanitationRequestsOverdue ? `${x.sanitationRequestsOverdue} cleaning overdue` : '',
+      x.reviewsOverdue ? `${x.reviewsOverdue} review${x.reviewsOverdue === 1 ? '' : 's'} overdue` : ''].filter(Boolean);
+    const weight = x.zonesRed * 4 + x.incidentsCritical * 5 + x.incidentsEscalated * 3 + x.incidentsLateAck * 2 + x.sanitationRequestsOverdue + x.reviewsOverdue;
+    return { x, why, weight };
+  }).filter(i => i.why.length).sort((a, b) => b.weight - a.weight);
+  const live = v.rows.reduce((n, x) => n + x.live, 0);
+  const body = items.length ? `<ol class="fx-list">${items.map(({ x, why }) => `<li class="fx-item" data-need="temple"><div><b>${e(x.temple.name)}</b><small>${e(why.join(' · '))}</small></div>` +
+    `<div class="fx-item-act"><a class="button btn-secondary" data-opens-drawer href="${e(ministryFestivalTempleUrl(x.temple.id))}">See the temple</a></div></li>`).join('')}</ol>`
+    : `<p>No red zones, serious problems or overdue work across ${v.rows.length} temple${v.rows.length === 1 ? '' : 's'}.</p>`;
+  return `<section class="eticket-path ministry-card fx-card" data-festival-card="ministry"><span class="path-kicker">${live ? `${live} festival${live === 1 ? '' : 's'} live now` : 'No festival live now'} · read only</span>` +
+    `<h2>${items.length ? `${items.length} temple${items.length === 1 ? ' needs' : 's need'} attention` : 'All calm'}</h2>${body}<p class="path-hint">Temples run their own festivals. Call the temple's Executive Officer if something here worries you.</p></section>`;
+}
 function ministryPage(v: MinistryView) {
   const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministryFestivalTempleUrl(x.temple.id))}" data-ministry-festival="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(x.temple.jurisdiction),
     `<span data-ministry-festival-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Active', 'ok') : chip(x.module.replace('_', ' '), 'neutral')}</span>`,
@@ -347,9 +399,9 @@ function ministryPage(v: MinistryView) {
   const w = v.rows[0]?.window ?? festivalDefaults.ministryWindowDays;
   return drawer({ id: 'page-title', title: 'Temple festival control', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${v.today} (IST)`, close: '/ministry',
     actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryFestivalRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-festival-rules>Rules FE-1 to FE-13</a> <a class="button btn-secondary" href="/ministry/festival-extensions${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-festival-extensions>Festival operations and rules FV-1 to FV-7</a>`,
-    body: `<p class="note">Read only. Festivals, crowd levels, incidents, sanitation requests and after-action reviews for the temples in your scope (${w} days back and ahead). Notice text, contact numbers, staff names and incident descriptions stay with each temple; nothing can be planned or changed from here.</p>` +
-      `<p class="note" data-festival-rules-pending="${missing.length}">Rules without a departmental decision in your scope: ${e(missing.join(', ')) || 'none'}. Production use stays blocked until all are decided.</p>` +
-      section('Temples', table({ caption: 'Festivals by temple', head: ['Temple', 'District', 'Module', 'Festivals', 'Zones red · held', 'Incidents', 'Sanitation requests', 'Reviews'], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-festival-table' })) + modules });
+    body: ministryAttention(v) + `<details class="path-more fx-more"><summary>More details: rules, how this page works, opening the module</summary><div class="path-more-body"><p class="note">Read only. Festivals, crowd levels, incidents, sanitation requests and after-action reviews for the temples in your scope (${w} days back and ahead). Notice text, contact numbers, staff names and incident descriptions stay with each temple; nothing can be planned or changed from here.</p>` +
+      `<p class="note" data-festival-rules-pending="${missing.length}">Rules without a departmental decision in your scope: ${e(missing.join(', ')) || 'none'}. Production use stays blocked until all are decided.</p>` + modules + '</div></details>' +
+      section('Temples', table({ caption: 'Festivals by temple', head: ['Temple', 'District', 'Module', 'Festivals', 'Red · held zones', 'Problems reported', 'Cleaning requests', 'Reviews'], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-festival-table' })) });
 }
 function ministryTempleDrawer(t: MinistryTemple) {
   const rows = t.festivals.map(f => [`${e(f.name)}<br><small>${e(f.number)} · ${e(f.startDay)} to ${e(f.endDay)}</small>`, `<span data-ministry-festival-status="${e(f.code)}:${f.status}">${statusChip(f.status)}</span>`, `${f.zones} (${f.zonesRed} red, ${f.zonesHeld} held)`,

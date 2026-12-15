@@ -16,6 +16,7 @@ import { accessPanel, areaPanel, cardModules, groupsOf, permissionPanel, staffIm
 import { activityByModule, orderThreads, roleHome, threadModule, threadsFromNav, withReadiness } from './role-view.ts';
 import type { Step } from './role-view.ts';
 import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, templeRolesWith, ticketingReadiness } from './module-milestones.ts';
+import { directoryOf } from './festival-ux.ts';
 import { pathCard, pathStep, phoneText, ticketingStops } from './eticket-path.ts';
 import { sanitationDeskStep, sanitationPeople } from './sanitation-guide.ts';
 import type { SanitationPeople } from './sanitation-guide.ts';
@@ -1686,7 +1687,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'festivals' && caps.festivals && !d) {
-          const routed = await festivalTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          // Festival Control UX: the temple's people by name and work mobile for the role cards (read-only roster lookup; none on failure).
+          const fRoles = { approve: templeRolesWith('policy.approve', active.eoFinal), control: templeRolesWith('module.tasks.assign', active.eoFinal), configure: templeRolesWith('slot.configure', active.eoFinal) };
+          const fPeople = b ? await access.roleHolders(session, active.institution, [...new Set(['executive-officer', 'module-supervisor', 'crowd-worker', 'volunteer', ...fRoles.approve, ...fRoles.control, ...fRoles.configure])]).catch(() => ({})) : {};
+          const routed = await festivalTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, directoryOf(fPeople, fRoles));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
