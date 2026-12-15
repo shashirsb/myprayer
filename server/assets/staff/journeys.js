@@ -923,8 +923,8 @@ export const roleDesks = {
   // Wave 2: floor roles.
   'ritual-lead': { name: 'Ritual lead', art: 'scene-rituals', ready: ['Run today’s rituals', 'Check who performs each ritual today, then make sure each one is recorded when it is done.', 'Open ritual calendar'],
     tasks: [['/temple/rituals','Ritual calendar','Today’s rituals and who performs them.'],['/temple/heritage','Jewellery for rituals','Jewellery issued for rituals and its return.']] },
-  'ritual-worker': { name: 'Ritual worker', art: 'scene-rituals', ready: ['Perform today’s rituals', 'Open the rituals given to you and record each one when it is done.', 'Open my rituals'],
-    tasks: [['/temple/rituals','Ritual calendar','Today’s rituals and who performs them.'],['/temple/heritage','Jewellery for rituals','Jewellery issued for rituals and its return.']] },
+  'ritual-worker': { name: 'Ritual worker', art: 'scene-rituals', core: 2, ready: ['Perform today’s rituals', 'Open the rituals given to you and record each one when it is done.', 'Open my rituals'],
+    tasks: [['/temple/rituals','Ritual calendar','Today’s rituals and who performs them.'],['/temple/amenities','Tonsure chair','People checked in to your chair.'],['/temple/heritage','Jewellery for rituals','Jewellery issued for rituals and its return.']] },
   'helpdesk-operator': { name: 'Helpdesk', art: 'scene-grievances', ready: ['Help devotees', 'Record each devotee’s request or complaint and send it to the right officer.', 'Open grievances'],
     tasks: [['/temple/grievances','Devotee grievances','Complaints and requests from devotees.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
   'grievance-officer': { name: 'Grievance officer', art: 'scene-grievances', ready: ['Resolve grievances', 'Open each complaint given to you, act on it and record the outcome.', 'Open grievances'],

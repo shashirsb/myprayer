@@ -56,6 +56,9 @@ export function recommend(nav: NavGroup[], queues: Map<string, Step[]>, ready: M
         if (!step.action || !step.href || (step.id === 'request' && !permissions.includes('registry.module.request'))) continue;
         return { label: r.label, detail: step.title, href, action: 'Continue setup' };
       }
+      // A cashier bound to an open amenity counter works there while ticket sales are not open (src/amenities-desk.ts "My counter").
+      const amenity = issue && key === 'ticketing' ? queues.get('amenities')?.find(s => s.href === '/temple/amenities' && canOpen('/temple/amenities')) : undefined;
+      if (amenity) return { label: amenity.title, detail: amenity.detail ?? '', href: '/temple/amenities', action: 'Open my counter' };
       const blocker = { label: issue && key === 'ticketing' ? 'Ticket sales are not open yet' : r.label + ' is not open yet', detail: handoff(r, role), href, action: 'View setup status' };
       if (issue && key === 'ticketing') return blocker;
       dependency ??= blocker;

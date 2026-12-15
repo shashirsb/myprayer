@@ -321,11 +321,30 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
       notify('Festival plan · ' + f.name, '/temple/festivals/' + encodeURIComponent(f.id), undefined, { status: 'Draft', action: 'Get the plan ready', detail: 'Add zones and phone numbers, then send it for approval.' });
     add(v.festivals.filter(f => f.status === 'pending').length, 'Festival plans awaiting approval', 'due', 'Open festival plans', '/temple/festivals#plans');
   }, has('policy.approve'));
-  read('/temple/amenities', async add => {
+  read('/temple/amenities', async (add, notify) => {
     const v = await h.amenityOps.overview(session);
-    add(v.work?.tonsure.length ?? 0, 'Tonsure service records', 'info');
-    add(v.work?.vehicle.length ?? 0, 'Vehicle service records', 'info');
-    add(v.points.filter(p => p.openNow).length, 'Service points open now', 'info');
+    // Barbers and priests: people checked in to them come first on their desk (src/amenities-desk.ts chairHome).
+    add(v.work?.tonsure.length ?? 0, 'People in your chair', 'urgent', 'Open my chair', '/temple/amenities');
+    add(v.work?.vehicle.length ?? 0, 'Vehicle services booked for today', 'due', 'Open my chair', '/temple/amenities');
+    // Counter attendants: their counters (the "My counter" page).
+    if (v.mode === 'counter') add(v.points.filter(p => p.status === 'open').length, 'Your amenity counters open', 'due', 'Open my counter', '/temple/amenities');
+    else add(v.points.filter(p => p.openNow).length, 'Service points open now', 'info');
+    // Supervisor and approver: what waits for them at the counters (the same items as the board's "Waiting for you").
+    const pts = v.points as (typeof v.points[number] & { lostPending?: number; locked?: number; handover?: { status: string } | null })[];
+    if (v.can.supervise) {
+      for (const p of pts) {
+        if (p.lostPending) notify('Lost-token claim at ' + p.name, '/temple/amenities/' + p.id + '/lost', p.lostPending,
+          { status: 'A pilgrim is waiting', action: 'Decide the claim', detail: 'Check what the pilgrim describes, then release the items or reject the claim.' });
+        if (p.handover?.status === 'disputed') notify('Handover counts do not match at ' + p.name, '/temple/amenities/' + p.id + '/custody', 1,
+          { status: 'Needs your decision', action: 'Resolve the count', detail: 'Recount the racks with both attendants, then record what you found.' });
+      }
+      add(pts.filter(p => p.kind === 'tonsure' && p.status === 'open' && !p.barbersToday.length).length, 'Tonsure halls with no barber on duty', 'due', 'Put barbers on duty', '/temple/amenities');
+      add(pts.filter(p => p.status === 'closed').length, 'Amenity counters closed', 'due', 'Open counters', '/temple/amenities');
+    }
+    if (v.can.fee) for (const p of pts) if (p.feeProposal && p.feeProposal.proposedBy !== v.personId)
+      notify('Price for ' + p.name, '/temple/amenities/' + p.id + '/fees', 1, { status: 'Needs your decision', action: 'Approve or reject', detail: 'Nothing is charged until you approve. Check the amount and the reason.' });
+    if (v.can.approve) for (const x of v.services) if (x.status === 'pending' && x.proposedBy !== v.personId)
+      notify('Vehicle service · ' + x.name, '/temple/amenities/services', 1, { status: 'Needs your decision', action: 'Approve or return', detail: 'It is offered at the counter only after you approve.' });
   });
   read('/temple/tenders', async (add, notify) => {
     const v = await h.tenders.overview(session);

@@ -17,6 +17,12 @@ import type { RuleSource } from './rituals-policy.ts';
 import { amenityDefaults, amenityKindLabels, amenityRules, audienceLabels, disposalLabels, facilityLabels, paymentModeLabels, routeKindLabels, vehicleClassLabels } from './amenities-policy.ts';
 import type { AmenitySettings } from './amenities-policy.ts';
 import type { AmenityDeposit, AmenityHandover, AmenityRoute, AmenityService } from './hospitality-store.ts';
+import { personCard } from './eticket-path.ts';
+import { chairHome, counterCards, counterHome, hoursText, nameOf, needHelp, setupBlock, setupStops, waitingBlock, waitingItems } from './amenities-desk.ts';
+import type { AmenityView } from './amenities-desk.ts';
+import type { People } from './eticket-path.ts';
+// "Tuesday 15 December" from an IST day (YYYY-MM-DD).
+const dayText = (day: string) => new Date(day + 'T12:00:00Z').toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 
 export const amenitiesUrl = '/temple/amenities';
 export const newAmenityPointUrl = amenitiesUrl + '/new';
@@ -43,6 +49,9 @@ type RulesView = Awaited<ReturnType<PilotRules['overview']>>;
 type Sum = Overview['points'][number] & { [k: string]: any };
 
 const label = (pairs: [string, string][], v: string) => pairs.find(([x]) => x === v)?.[1] ?? v;
+// A person's name for a person id on these pages (the roster names the page was given, src/http.ts); the id when nobody matches.
+type Named = { people?: People };
+const who = (x: Named, id?: string | null) => (id && nameOf(x.people ?? {}, id)) || id || '';
 const rupees = (minor: number) => '₹' + (minor / 100).toFixed(minor % 100 ? 2 : 0);
 const isDeposit = (k: string) => k === 'footwear' || k === 'baggage' || k === 'phone';
 const isVisit = (k: string) => k === 'bathing' || k === 'rest';
@@ -52,7 +61,7 @@ const fullness = (occupancy: number, capacity: number) => { const pc = capacity 
 const ruleChip = (s?: RuleSource) => !s || s.state === 'demo-default' ? chip('Demo default (not approved)', 'warn')
   : s.state === 'approved-synthetic-fixture' ? chip(`Approved synthetic fixture v${s.version} (local only)`, 'neutral') : chip(`Approved v${s.version} · ${s.orderReference ?? ''}`, 'ok');
 function rulesNote(rules: Record<string, RuleSource>, productionReady: boolean) {
-  return `<details class="note" data-amenity-pending><summary>Rules in effect (AM-1 to AM-12): ${productionReady ? 'all decided by the department' : 'not all decided by the department; production use is blocked'}</summary><ul>${
+  return `<details class="note" data-amenity-pending><summary>${productionReady ? 'Rules: decided by the department' : 'Rules: demo values for now, not yet decided by the department'}</summary><ul>${
     amenityRules.map(r => `<li data-rule-state="${e(r.id)}:${e(rules[r.id]?.state ?? 'demo-default')}"><strong>${e(r.id)} ${e(r.title)}</strong> ${ruleChip(rules[r.id])}<br>${e(r.rule)}</li>`).join('')}</ul></details>`;
 }
 const textarea = (name: string, text: string, attrs = '', value = '') => `<label>${e(text)} <textarea name="${e(name)}" ${attrs}>${e(value)}</textarea></label>`;
@@ -81,26 +90,39 @@ function where(p: Sum) {
   if (p.kind === 'parking') return `<span data-point-parked="${e(p.code)}:${p.occupancy}">${Object.entries(p.classes ?? {}).map(([k, n]) => `${e(label(vehicleClassLabels, k))} ${p.classOccupancy?.[k] ?? 0}/${n}`).join(' · ')}</span>${p.overstays ? ' ' + chip(p.overstays + ' over time', 'warn') : ''}`;
   return `${p.offered ?? 0} service(s) offered`;
 }
-function boardPage(v: Overview, templeName: string) {
+function boardPage(v: Overview, templeName: string, people: People = {}, stations: Record<string, number> | null = null, showSetup = false) {
   const full = v.mode === 'temple';
   const rows = (v.points as Sum[]).map(p => [`<a data-opens-drawer href="${e(amenityPointUrl(p.id))}" data-point="${e(p.code)}">${e(p.name)}</a><br><small>${e(p.number)} · ${e(p.code)} · ${e(p.location)}</small>`,
     e(label(amenityKindLabels, p.kind)) + (p.accessible ? ' ' + chip('Accessible', 'ok') : '') + (p.audience !== 'all' ? '<br><small>' + e(label(audienceLabels, p.audience)) + '</small>' : ''),
     `<span data-point-status="${e(p.code)}:${p.status}">${statusChip(p.status, p.openNow)}</span><br><small>${e(p.opens)}–${e(p.closes)} · ${e(p.station)}</small>`, where(p),
-    isDeposit(p.kind) ? (p.custodian ? `<span data-point-custodian="${e(p.code)}">${e(p.custodian.personId)}</span>` : chip('No custodian', 'warn')) + (p.handover ? '<br>' + chip('Handover ' + p.handover.status, 'warn') : '') : '—']);
+    isDeposit(p.kind) ? (p.custodian ? `<span data-point-custodian="${e(p.code)}">${e(nameOf(people, p.custodian.personId) || p.custodian.personId)}</span>` : chip('No custodian', 'warn')) + (p.handover ? '<br>' + chip('Handover ' + p.handover.status, 'warn') : '') : '—']);
   const b = (href: string, text: string, attr: string, secondary = true) => `<a class="button${secondary ? ' btn-secondary' : ''}" data-opens-drawer href="${e(href)}" ${attr}>${e(text)}</a> `;
-  const buttons = (v.can.configure ? b(newAmenityPointUrl, 'Register a point', 'data-new-point', false) : '') + (full ? b(amenityServicesUrl, 'Vehicle services', 'data-amenity-services') + b(amenityRoutesUrl, 'Routes and shuttles', 'data-amenity-routes') : '') +
-    (v.can.perform ? b(amenityWorkUrl, 'My work today', 'data-amenity-work', !v.can.configure) : '');
-  const intro = full ? 'Amenity points of this temple. The executive officer registers points and proposes fees; a different approver approves fees, vehicle services and disposals; the supervisor opens points, rosters barbers and decides lost tokens and handover disputes; attendants work only at their own counter.'
+  const buttons = (v.can.configure ? b(newAmenityPointUrl, 'Add a counter', 'data-new-point', false) : '') + (full ? b(amenityServicesUrl, 'Vehicle services', 'data-amenity-services') + b(amenityRoutesUrl, 'Routes and shuttles', 'data-amenity-routes') : '') +
+    (v.can.perform ? b(amenityWorkUrl, 'People in my chair', 'data-amenity-work', !v.can.configure) : '');
+  const intro = full ? 'Every counter of this temple. The module supervisor adds and opens counters, rosters barbers and decides lost tokens and handover disputes; prices, vehicle services and disposals need a second person to approve; attendants work only at their own counter.'
     : v.mode === 'counter' ? 'Your counters. Take custody before the first deposit; return items only on the token and check code; hand custody over with a count before you leave.'
     : 'Your work today: people checked in to you at the tonsure hall and vehicle services booked for today.';
-  return drawer({ id: 'page-title', title: 'Pilgrim amenities', subtitle: `${templeName} · today ${v.today} · Asia/Kolkata (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
-    body: moduleNote(v.moduleState) + (full ? countLinks('Amenity services', [
+  const classic = boardBody(v, full, intro, rows);
+  const view = v as unknown as AmenityView;
+  // Counter attendants and barbers get one page for their own job; the classic board stays whole under "More details".
+  if (v.mode === 'counter') return drawer({ id: 'page-title', title: 'My counter', subtitle: `${templeName} · ${dayText(v.today)}`, close: '/temple', back: '/temple', backLabel: 'Home',
+    actions: v.can.perform ? b(amenityWorkUrl, 'People in my chair', 'data-amenity-work') : '', body: counterHome(view, people, classic) });
+  if (v.mode === 'performer') return drawer({ id: 'page-title', title: 'People in your chair', subtitle: `${templeName} · ${dayText(v.today)}`, close: '/temple', back: '/temple', backLabel: 'Home',
+    body: chairHome(view, people, v.points.length ? classic : '') });
+  // Readers (officer, supervisor, approver): what waits for them, the setup stops while any is open, the counters as cards; the classic board below.
+  const waits = v.can.supervise || v.can.fee || v.can.approve || v.can.publish ? waitingBlock(waitingItems(view, people)) : '';
+  const setup = showSetup ? setupBlock(setupStops(view, stations), people) : '';
+  return drawer({ id: 'page-title', title: 'Pilgrim amenities', subtitle: `${templeName} · ${dayText(v.today)}`, close: '/temple', back: '/temple', backLabel: 'Overview', actions: buttons,
+    body: `<div class="amen-board" data-amenity-board>${setup}${waits}${counterCards(view, people)}<details class="path-more amen-classic"><summary>More details: the full table, rules, routes and shuttles</summary><div class="path-more-body">${classic}</div></details></div>` });
+}
+function boardBody(v: Overview, full: boolean, intro: string, rows: string[][]) {
+  return (moduleNote(v.moduleState) + (full ? countLinks('Amenity services', [
       [rows.length, 'Amenity points', 'points'], [v.points.filter(p => p.openNow).length, 'Open now', 'points'],
       [v.routes.filter(r => r.current && r.status === 'published').length, 'Current published routes', 'routes']]) +
       `<details class="note"><summary>Responsibilities and approvals</summary><p>${e(intro)}</p></details>` : `<p class="note">${e(intro)}</p>`) + rulesNote(v.sources, v.productionReady) +
       (v.points.length || v.mode !== 'performer' ? section('Amenity points', table({ caption: 'Points', head: ['Point', 'Kind', 'Status and hours', 'Now', 'Custody'], attrs: 'data-amenity-points', rows, empty: 'No amenity points registered yet.' }), { id: 'points' }) : '') +
       (full ? section('Routes and shuttles', table({ caption: 'Routes', head: ['Route', 'Kind', 'Status'], attrs: 'data-amenity-route-list', rows: v.routes.map(r => [`${e(r.code)} r${r.revision}<br><small>${e(r.name)}</small>`, e(label(routeKindLabels, r.kind)), routeChip(r)]), empty: 'No routes yet.' })
-        + festivalTransport(v.festivalTransport), { id: 'routes' }) : '') });
+        + festivalTransport(v.festivalTransport), { id: 'routes' }) : ''));
 }
 const routeChip = (r: Pick<AmenityRoute, 'code' | 'revision' | 'status' | 'current'>) => `<span data-route="${e(r.code)}:${r.revision}:${r.status}${r.current ? ':current' : ''}">${r.status === 'published' ? chip('Published', 'ok') : r.status === 'draft' ? chip('Draft', 'warn') : chip(r.status, 'neutral')}</span>`;
 function festivalTransport(list: Overview['festivalTransport']) {
@@ -109,18 +131,19 @@ function festivalTransport(list: Overview['festivalTransport']) {
     table({ caption: 'Festival shuttles', head: ['Code', 'Shuttle', 'Stops', 'Departures'], attrs: 'data-festival-shuttles', rows: f.shuttles.map(s => [e(s.code), `${e(s.name)}${s.accessible ? ' ' + chip('Accessible', 'ok') : ''}`, e(s.stops.join(' → ')), e(s.departures.join(', '))]), empty: 'None.' }) +
     table({ caption: 'Festival accessible routes', head: ['Code', 'Route', 'Step free', 'Assistance point'], attrs: 'data-festival-routes', rows: f.routes.map(r => [e(r.code), `${e(r.name)}: ${e(r.from)} → ${e(r.to)}`, r.stepFree ? chip('Step free', 'ok') : chip('Not step free', 'warn'), e(r.assistancePoint)]), empty: 'None.' })).join('');
 }
-function newPointDrawer(v: Overview) {
+function newPointDrawer(v: Overview, stations: { station: string; people: string[] }[] = []) {
   const s = v.settings;
-  const body = !v.can.configure ? '<p>Amenity points are registered by the executive officer.</p>' : form('/v1/amenities/points', 'amenity-point-create', hidden('requestKey', key('amp')) +
-    input('code', 'Point code (letters, digits, dashes)', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,11}" maxlength="12"') + select('kind', 'Kind', amenityKindLabels.filter(([k]) => k !== 'phone' || s.phonesAccepted)) +
-    input('name', 'Name', 'required minlength="3" maxlength="80"') + input('location', 'Location', 'required minlength="3" maxlength="120"') +
-    input('station', 'Counter station (staff are bound to it, e.g. syn-amenity-01)', 'required pattern="[a-z0-9][a-z0-9-]{2,39}"') +
-    input('capacity', 'Capacity (racks, persons at once or chairs; not for parking)', 'inputmode="numeric" pattern="\\d{1,5}"') +
-    input('classes', `Parking places per class (e.g. car:40, bus:6; classes: ${s.vehicleClasses.join(', ')})`, 'maxlength="200"') +
-    input('opens', 'Opens (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d" value="06:00"') + input('closes', 'Closes (HH:MM)', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d" value="21:00"') +
-    select('audience', 'For', audienceLabels, 'all') + checkbox('accessible', 'Accessible (step free, assistance available)') + input('reason', 'Reason', 'required minlength="5" maxlength="250"') +
-    '<p class="consequence">The point is registered closed. A supervisor opens it once the module is active. Fees are proposed separately and approved by a different person (AM-1).</p>', 'Register point');
-  return drawer({ id: 'amenity-new-title', title: 'Register an amenity point', subtitle: 'Temple-unique code', close: amenitiesUrl, body });
+  const body = !v.can.configure ? '<p>Counters are added by the module supervisor.</p>' : form('/v1/amenities/points', 'amenity-point-create', hidden('requestKey', key('amp')) +
+    input('code', 'Short code for the counter, e.g. FW-1', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,11}" maxlength="12"') + select('kind', 'What it is', amenityKindLabels.filter(([k]) => k !== 'phone' || s.phonesAccepted)) +
+    input('name', 'Name pilgrims see, e.g. North gate footwear', 'required minlength="3" maxlength="80"') + input('location', 'Where it is', 'required minlength="3" maxlength="120"') +
+    input('station', 'Which counter desk staffs it (choose from the list)', 'required list="amenity-stations" pattern="[a-z0-9][a-z0-9-]{2,39}"' + (stations.length === 1 ? ` value="${e(stations[0].station)}"` : '')) +
+    (stations.length ? `<datalist id="amenity-stations">${stations.map(x => `<option value="${e(x.station)}">${e(x.people.join(', '))}</option>`).join('')}</datalist>` : '') +
+    input('capacity', 'How many at once (racks, people or chairs; leave empty for parking)', 'inputmode="numeric" pattern="\\d{1,5}"') +
+    input('classes', `Parking only: places per vehicle, e.g. car:40, bus:6 (${s.vehicleClasses.join(', ')})`, 'maxlength="200"') +
+    input('opens', 'Opens at', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d" value="06:00"') + input('closes', 'Closes at', 'required pattern="([01]\\d|2[0-3]):[0-5]\\d" value="21:00"') +
+    select('audience', 'For', audienceLabels, 'all') + checkbox('accessible', 'Step free, with help available') + input('reason', 'Why you are adding it', 'required minlength="5" maxlength="250"') +
+    '<p class="consequence">The counter is added closed. Next: set its price (a second person approves it), then open it.</p>', 'Add counter');
+  return drawer({ id: 'amenity-new-title', title: 'Add a counter', subtitle: 'Step 1 of setting up pilgrim amenities', close: amenitiesUrl, body });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -130,32 +153,36 @@ function pointButtons(d: View) {
   const b = (panel: string, text: string, attr: string, secondary = true) => `<a class="button${secondary ? ' btn-secondary' : ''}" data-opens-drawer href="${e(amenityPanelUrl(p.id, panel))}" ${attr}>${e(text)}</a> `;
   const out: string[] = [];
   if (isDeposit(k)) {
-    if (counter) out.push(b('deposit', 'New deposit', 'data-amenity-deposit', false), b('return', 'Return', 'data-amenity-return'), b('lost', 'Lost token', 'data-amenity-lost'));
-    out.push(b('custody', 'Custody and handover', 'data-amenity-custody'));
-    if (full) out.push(b('lost', 'Lost-token claims', 'data-amenity-lost'), b('unclaimed', 'Unclaimed items', 'data-amenity-unclaimed'));
+    if (counter) out.push(b('deposit', 'New deposit', 'data-amenity-deposit', false), b('return', 'Return items', 'data-amenity-return'), b('lost', 'Pilgrim lost the token', 'data-amenity-lost'));
+    out.push(b('custody', counter ? 'Take charge or hand over' : 'Who is in charge', 'data-amenity-custody'));
+    if (full) out.push(b('lost', 'Lost-token claims', 'data-amenity-lost'), b('unclaimed', 'Not collected', 'data-amenity-unclaimed'));
   }
-  if (isVisit(k)) out.push(b('visits', counter ? 'Entries and exits' : 'Inside now', 'data-amenity-visits', !counter));
-  if (k === 'tonsure') { out.push(b('tonsure', 'Appointments', 'data-amenity-tonsure', !counter)); if (d.can.supervise) out.push(b('barbers', 'Barbers on duty', 'data-amenity-barbers')); }
+  if (isVisit(k)) out.push(b('visits', counter ? 'Let people in or out' : 'Inside now', 'data-amenity-visits', !counter));
+  if (k === 'tonsure') { out.push(b('tonsure', counter ? 'Walk-ins and check-in' : 'Appointments', 'data-amenity-tonsure', !counter)); if (d.can.supervise) out.push(b('barbers', 'Barbers on duty', 'data-amenity-barbers')); }
   if (k === 'parking') out.push(b('parking', counter ? 'Vehicles in and out' : 'Vehicles', 'data-amenity-parking', !counter));
   if (k === 'vehicle') out.push(b('vehicle', 'Service bookings', 'data-amenity-vehicle', !counter));
-  if (full || d.can.fee) out.push(b('fees', 'Fees', 'data-amenity-fees'));
-  if (d.can.configure || d.can.supervise) out.push(b('settings', 'Details and opening', 'data-amenity-settings'));
+  if (full || d.can.fee) out.push(b('fees', 'Prices', 'data-amenity-fees'));
+  if (d.can.configure || d.can.supervise) out.push(b('settings', 'Open, close or edit', 'data-amenity-settings'));
   return out.join('');
 }
 function pointPage(d: View, name: string) {
   const p = d.point as Sum, raw = d.raw;
   const units = Object.keys(raw.classes ?? {}).length ? Object.keys(raw.classes ?? {}) : raw.kind === 'footwear' ? ['token'] : isDeposit(raw.kind) ? ['item'] : raw.kind === 'vehicle' ? [] : ['person'];
-  const summary = `<dl data-point-summary="${e(p.code)}:${p.status}"><dt>Status</dt><dd>${statusChip(p.status, p.openNow)} · ${e(p.opens)}–${e(p.closes)}</dd><dt>Counter station</dt><dd>${e(p.station)}</dd><dt>Now</dt><dd>${where(p)}</dd>` +
-    (units.length ? `<dt>Fees</dt><dd data-point-fees="${e(p.code)}">${units.map(u => e(feeText(p, u))).join(' · ')}${p.feeProposal ? ' ' + chip('Fee proposal awaiting approval', 'warn') : ''}</dd>` : '') +
-    (isDeposit(p.kind) ? `<dt>Custodian</dt><dd data-custodian="${e(p.custodian?.personId ?? 'none')}">${p.custodian ? e(p.custodian.personId) + ' since ' + e(ist(p.custodian.since)) + ' (' + e(p.custodian.via) + ')' : 'Nobody has taken custody'}${d.custodian ? ' ' + chip('You', 'ok') : ''}</dd>` : '') + '</dl>';
+  const n = d as unknown as Named;
+  const summary = `<dl class="amen-facts" data-point-summary="${e(p.code)}:${p.status}"><dt>Status</dt><dd>${statusChip(p.status, p.openNow)} · ${e(hoursText(p))}</dd><dt>Now</dt><dd>${where(p)}</dd>` +
+    (units.length ? `<dt>Price</dt><dd data-point-fees="${e(p.code)}">${units.map(u => e(feeText(p, u))).join(' · ')}${p.feeProposal ? ' ' + chip('New price waiting for approval', 'warn') : ''}</dd>` : '') +
+    (isDeposit(p.kind) ? `<dt>In charge</dt><dd data-custodian="${e(p.custodian?.personId ?? 'none')}">${p.custodian ? e(who(n, p.custodian.personId)) + ' since ' + e(ist(p.custodian.since)) : 'Nobody is in charge'}${d.custodian ? ' ' + chip('You', 'ok') : ''}</dd>` : '') + '</dl>';
   const collections = Object.entries(d.collections);
   const coll = collections.length ? section('Collected today', table({ caption: 'Collections by mode', head: ['Mode', 'Count', 'Amount'], numeric: [1, 2], attrs: 'data-amenity-collections',
     rows: collections.map(([m, c]) => [e(label(paymentModeLabels, m)), String(c.count), rupees(c.amountMinor)]), empty: '' })) : '';
-  const records = isDeposit(p.kind) ? (d.blind ? '<p class="note" data-amenity-blind>The deposit list is hidden until you accept custody (blind count, AM-6).</p>'
+  const records = isDeposit(p.kind) ? (d.blind ? '<p class="note" data-amenity-blind>The list of deposits stays hidden until you take charge: count the racks yourself first.</p>'
     : section('Deposits', depositTable(d.deposits, 'data-amenity-deposits'))) : isVisit(p.kind) ? section('Inside now and recent', visitTable(d)) : p.kind === 'tonsure' ? section('Today\'s slots', slotTable(d))
     : p.kind === 'parking' ? section('Vehicles', vehicleTable(d)) : section('Services and bookings', serviceTable(d.services) + bookingTable(d));
-  return drawer({ id: 'page-title', title: p.name, subtitle: `${name} · ${p.number} · ${label(amenityKindLabels, p.kind)}`, close: amenitiesUrl, back: amenitiesUrl, backLabel: 'Amenities', actions: pointButtons(d),
-    body: summary + rulesNote(d.sources, false) + records + coll + trail(d.events) + (d.mode === 'temple' ? `<h3>History</h3>${historyList(raw.history)}` : '') });
+  // Counter code, station, rules, the day's collections, the audit trail and the history: kept whole, one click away.
+  const facts = `<dl><dt>Counter code</dt><dd>${e(p.code)} · ${e(p.number)}</dd><dt>Counter station</dt><dd>${e(p.station)}</dd></dl>`;
+  const extra = facts + rulesNote(d.sources, false) + coll + trail(d.events) + (d.mode === 'temple' ? `<h3>History</h3>${historyList(raw.history)}` : '');
+  return drawer({ id: 'page-title', title: p.name, subtitle: `${label(amenityKindLabels, p.kind)} · ${p.location} · ${name}`, close: amenitiesUrl, back: amenitiesUrl, backLabel: d.mode === 'counter' ? 'My counter' : 'Amenities', actions: pointButtons(d),
+    body: summary + records + needHelp(n.people ?? {}, 'if something here looks wrong or a pilgrim disputes a record.') + `<details class="path-more amen-classic"><summary>More details: codes, rules, collections and the audit trail</summary><div class="path-more-body">${extra}</div></details>` });
 }
 const depositChip = (x: Pick<AmenityDeposit, 'status' | 'locked' | 'lostClaim' | 'disposal' | 'sealBroken'>) => x.locked ? chip('Locked (wrong codes)', 'danger')
   : x.lostClaim?.status === 'pending' ? chip('Lost-token claim', 'warn') : x.disposal?.status === 'proposed' ? chip('Disposal proposed', 'warn')
@@ -187,13 +214,13 @@ const close = (id: string) => amenityPointUrl(id);
 function depositDrawer(d: View) {
   const p = d.point as Sum, s = d.settings, unit = p.kind === 'footwear' ? 'token' : 'item';
   const can = d.mode === 'counter' && (d.custodian || !s.custodyRequired);
-  const body = !can ? `<p class="note" data-amenity-need-custody>Take custody of this counter first (Custody and handover).</p>`
+  const body = !can ? `<p class="note" data-amenity-need-custody>Take charge of this counter first: go back to My counter and press “Take charge of this counter”.</p>`
     : form('/v1/amenities/deposits', 'amenity-deposit', hidden('point', p.id) + hidden('requestKey', key('adp')) +
-      input('items', `Items (1 to ${s.maxItemsPerToken}; ${p.kind === 'footwear' ? 'pairs of footwear' : 'pieces'})`, 'required inputmode="numeric" pattern="\\d{1,2}" value="1"') +
-      input('description', 'Description (no names or phone numbers)', 'required minlength="3" maxlength="160"') +
+      input('items', `How many ${p.kind === 'footwear' ? 'pairs' : 'pieces'}? (1 to ${s.maxItemsPerToken})`, 'required inputmode="numeric" pattern="\\d{1,2}" value="1"') +
+      input('description', 'What is it? Never write names or phone numbers', 'required minlength="3" maxlength="160" placeholder="' + (p.kind === 'footwear' ? 'Two pairs, brown sandals' : p.kind === 'phone' ? 'Black phone in a red cover' : 'Blue cloth bag') + '"') +
       (p.kind === 'phone' ? input('seal', 'Seal number on the pouch', (s.phoneSealRequired ? 'required ' : '') + 'pattern="[A-Za-z0-9-]{4,24}"') : '') +
       (p.fees.some(f => f.unit === unit && f.amountMinor) ? payment(s.paymentModes, feeText(p, unit)) : '') +
-      `<p class="consequence">A token and a ${s.checkCodeDigits}-digit check code are issued. Give both to the pilgrim; the check code is shown only for ${s.issuedViewMinutes} minutes and is never stored.</p>`, 'Take deposit');
+      `<p class="consequence">Next you see a token and a ${s.checkCodeDigits}-digit check code. Write both on the pilgrim’s slip. The code is shown only once.</p>`, 'Take deposit and show the code');
   return drawer({ id: 'amenity-deposit-title', title: 'New deposit', subtitle: `${p.code} · ${fullness(p.occupancy, p.capacity).replace(/<[^>]+>/g, '')}`, close: close(p.id), body });
 }
 function issuedDrawer(d: View) {
@@ -201,57 +228,57 @@ function issuedDrawer(d: View) {
   const body = !x ? '<p class="note" data-amenity-issued="expired">The check code is shown only to the attendant who issued it, for a few minutes. Use the token and the code written on the slip.</p>'
     : `<div class="claim-slip" data-claim-slip="${e(x.token)}"><p>Token</p><p class="claim-token" data-claim-token>${e(x.token)}</p><p>Check code</p><p class="claim-code" data-claim-code>${e(x.checkCode)}</p>` +
       `<p><small>${e(p.name)} · ${e(p.location)} · open ${e(p.opens)}–${e(p.closes)}. Items not collected within ${d.settings.unclaimedAfterHours} hours move to the unclaimed store.</small></p></div>` +
-      '<p class="consequence">Write the check code on the pilgrim\'s slip now. It cannot be shown again.</p>';
-  return drawer({ id: 'amenity-issued-title', title: 'Claim slip', subtitle: p.code, close: close(p.id), actions: `<a class="button" data-opens-drawer href="${e(amenityPanelUrl(p.id, 'deposit'))}" data-amenity-deposit>Next deposit</a>`, body });
+      '<p class="consequence amen-warn"><strong>Write the check code on the pilgrim’s slip now.</strong> It cannot be shown again. Without it the items come back only through a lost-token claim.</p>';
+  return drawer({ id: 'amenity-issued-title', title: 'Claim slip', subtitle: p.code, close: close(p.id), actions: `<a class="button" data-opens-drawer href="${e(amenityPanelUrl(p.id, 'deposit'))}" data-amenity-deposit>Next deposit</a> <a class="button btn-secondary" href="${amenitiesUrl}">Back to my counter</a>`, body });
 }
 function returnDrawer(d: View) {
   const p = d.point as Sum;
   const can = d.mode === 'counter' && (d.custodian || !d.settings.custodyRequired);
   const body = !can ? '<p class="note" data-amenity-need-custody>Only the attendant holding custody of this counter returns items.</p>'
-    : form('/v1/amenities/deposits/return', 'amenity-return', input('token', 'Token', 'required pattern="[A-Za-z0-9-]{3,24}" spellcheck="false"') + input('checkCode', 'Check code', 'required inputmode="numeric" pattern="\\d{4,8}" autocomplete="off"') +
+    : form('/v1/amenities/deposits/return', 'amenity-return', input('token', 'Token number on the slip', 'required pattern="[A-Za-z0-9-]{3,24}" spellcheck="false" placeholder="' + e(p.code) + '-0001"') + input('checkCode', 'Check code on the slip', 'required inputmode="numeric" pattern="\\d{4,8}" autocomplete="off"') +
       (p.kind === 'phone' ? select('sealIntact', 'Seal on the pouch', [['yes', 'Intact'], ['no', 'Broken or tampered']]) + input('note', 'Note (required when the seal is broken)', 'maxlength="250"') : '') +
-      `<p class="consequence">After ${d.settings.maxCheckFailures} wrong check codes the deposit locks; only a supervisor can then release it as a lost token.</p>`, 'Return items') +
-      section('Held now', depositTable(d.deposits.filter(x => x.status === 'held' || x.status === 'unclaimed'), 'data-amenity-held'));
-  return drawer({ id: 'amenity-return-title', title: 'Return on token and check code', subtitle: p.code, close: close(p.id), body });
+      `<p class="consequence">Hand the items back only when this says they are returned. After ${d.settings.maxCheckFailures} wrong codes the deposit locks and only the supervisor can release it.</p>`, 'Check and return items') +
+      `<details class="path-more"><summary>Everything held now</summary>${depositTable(d.deposits.filter(x => x.status === 'held' || x.status === 'unclaimed'), 'data-amenity-held')}</details>`;
+  return drawer({ id: 'amenity-return-title', title: 'Return items', subtitle: p.name + ' · match the token and the check code', close: close(p.id), body });
 }
 function lostDrawer(d: View, depositId: string | null) {
   const p = d.point as Sum, s = d.settings;
   const pending = d.deposits.filter(x => x.lostClaim?.status === 'pending');
   const chosen = depositId ? d.deposits.find(x => x.id === depositId) : undefined;
-  const claim = d.mode === 'counter' ? section('Record a lost-token claim', form('/v1/amenities/deposits/lost', 'amenity-lost-claim', select('deposit', 'Deposit (as described by the pilgrim)',
+  const claim = d.mode === 'counter' ? section('Record a lost-token claim', form('/v1/amenities/deposits/lost', 'amenity-lost-claim', select('deposit', 'Which deposit is it? Match what the pilgrim describes',
     d.deposits.filter(x => (x.status === 'held' || x.status === 'unclaimed') && x.lostClaim?.status !== 'pending').map(x => [x.id, `${x.token} · rack ${x.held ? x.rack : '—'} · ${x.description}`] as [string, string])) +
-    input('description', 'What the pilgrim describes', 'required minlength="5" maxlength="200"') + input('idNote', 'Identity seen (type only, never the number)', (s.lostTokenIdNoteRequired ? 'required ' : '') + 'minlength="5" maxlength="200"') +
-    `<p class="consequence">${s.lostTokenApproval ? 'A supervisor who did not record the claim releases the items.' : 'AM-4 allows release at once; the claim is recorded.'}</p>`, 'Record claim')) : '';
-  const decide = d.can.supervise ? section('Claims awaiting a decision', pending.length ? pending.map(x => `<div data-lost-claim="${e(x.token)}"><p><strong>${e(x.token)}</strong> · ${e(x.description)}<br><small>Claim: ${e(x.lostClaim!.description)} · recorded by ${e(x.lostClaim!.by)} · ${e(ist(x.lostClaim!.at))}</small></p>` +
+    input('description', 'What the pilgrim says they left', 'required minlength="5" maxlength="200" placeholder="Brown sandals, size 8, left at 7 am"') + input('idNote', 'Identity card seen: its type only, never its number', (s.lostTokenIdNoteRequired ? 'required ' : '') + 'minlength="5" maxlength="200" placeholder="Aadhaar card seen"') +
+    `<p class="consequence">${s.lostTokenApproval ? 'Ask the pilgrim to wait. The supervisor checks the claim and releases the items; you do not hand anything over yet.' : 'The items can be released at once; the claim is recorded.'}</p>`, 'Send the claim to the supervisor')) : '';
+  const decide = d.can.supervise ? section('Claims awaiting a decision', pending.length ? pending.map(x => `<div data-lost-claim="${e(x.token)}"><p><strong>${e(x.token)}</strong> · ${e(x.description)}<br><small>Claim: ${e(x.lostClaim!.description)} · recorded by ${e(who(d as unknown as Named, x.lostClaim!.by))} · ${e(ist(x.lostClaim!.at))}</small></p>` +
     (x.lostClaim!.by === d.personId ? '<p class="note">You recorded this claim; another supervisor decides.</p>' : form('/v1/amenities/deposits/lost/decide', 'amenity-lost-decide', hidden('deposit', x.id) + select('decision', 'Decision', [['approve', 'Release the items'], ['reject', 'Reject the claim']]) +
       input('note', 'Note', 'required minlength="5" maxlength="250"'), 'Record decision')) + '</div>').join('') : '<p>No pending claims.</p>') : '';
   const shown = chosen ? `<p data-lost-result="${e(chosen.token)}:${chosen.status}:${chosen.lostClaim?.status ?? ''}">${e(chosen.token)}: ${depositChip(chosen)}${chosen.lostClaim ? ' · claim ' + e(chosen.lostClaim.status) : ''}</p>` : '';
-  return drawer({ id: 'amenity-lost-title', title: 'Lost tokens', subtitle: p.code, close: close(p.id), body: shown + claim + decide });
+  return drawer({ id: 'amenity-lost-title', title: 'Pilgrim lost the token', subtitle: p.name, close: close(p.id), body: shown + claim + decide });
 }
 function custodyDrawer(d: View, c: Choices) {
   const p = d.point as Sum, raw = d.raw;
   const pending = d.handovers.find(h => h.status === 'pending'), disputed = d.handovers.filter(h => h.status === 'disputed');
-  const parts: string[] = [`<p data-custody="${e(raw.custodian?.personId ?? 'none')}">${raw.custodian ? `Custodian: <strong>${e(raw.custodian.personId)}</strong> since ${e(ist(raw.custodian.since))}` : 'Nobody holds custody.'}</p>`];
-  if (d.mode === 'counter' && !raw.custodian && !pending) parts.push(section('Take custody', form('/v1/amenities/custody', 'amenity-take-custody', hidden('point', p.id), 'Take custody') + '<p class="consequence">Only an empty counter can be taken without a handover.</p>'));
-  if (d.custodian && !pending) parts.push(section('Hand over custody', form('/v1/amenities/handovers', 'amenity-handover', hidden('point', p.id) + hidden('requestKey', key('aho')) +
-    input('count', 'Deposits on the racks now (your count)', 'required inputmode="numeric" pattern="\\d{1,5}"') + '<p class="consequence">Deposits and returns stop until the incoming attendant counts and accepts.</p>', 'Offer handover')));
+  const parts: string[] = [`<p data-custody="${e(raw.custodian?.personId ?? 'none')}">${raw.custodian ? `In charge: <strong>${e(who(d as unknown as Named, raw.custodian.personId))}</strong> since ${e(ist(raw.custodian.since))}` : 'Nobody is in charge of this counter.'}</p>`];
+  if (d.mode === 'counter' && !raw.custodian && !pending) parts.push(section('Take charge', form('/v1/amenities/custody', 'amenity-take-custody', hidden('point', p.id), 'Take charge of this counter') + '<p class="consequence">Only an empty counter can be taken over this way. A counter with deposits is handed over with a count.</p>'));
+  if (d.custodian && !pending) parts.push(section('Hand over at the end of your shift', form('/v1/amenities/handovers', 'amenity-handover', hidden('point', p.id) + hidden('requestKey', key('aho')) +
+    input('count', 'Count the deposits on the racks yourself. How many?', 'required inputmode="numeric" pattern="\\d{1,5}"') + '<p class="consequence">Deposits and returns stop until the next attendant counts the racks and accepts.</p>', 'Hand over with this count')));
   if (pending && pending.from.personId === d.personId) parts.push(section('Your handover', `<p data-handover="${e(pending.number)}:pending">${e(pending.number)} awaiting the incoming attendant.</p>` + form('/v1/amenities/handovers/cancel', 'amenity-handover-cancel', hidden('handover', pending.id), 'Withdraw handover', true)));
-  if (pending && pending.from.personId !== d.personId && d.mode === 'counter') parts.push(section('Accept custody', `<p data-handover="${e(pending.number)}:pending">${e(pending.number)} offered by ${e(pending.from.personId)}.</p>` +
-    form('/v1/amenities/handovers/accept', 'amenity-handover-accept', hidden('handover', pending.id) + input('count', 'Your own count of deposits on the racks', 'required inputmode="numeric" pattern="\\d{1,5}"') +
-      '<p class="consequence">Count the racks yourself before you look at any list (blind count). A mismatch is recorded as disputed and a supervisor resolves it.</p>', 'Accept custody')));
+  if (pending && pending.from.personId !== d.personId && d.mode === 'counter') parts.push(section('Accept custody', `<p data-handover="${e(pending.number)}:pending">${e(who(d as unknown as Named, pending.from.personId))} is handing this counter over to you.</p>` +
+    form('/v1/amenities/handovers/accept', 'amenity-handover-accept', hidden('handover', pending.id) + input('count', 'Count the deposits on the racks yourself. How many?', 'required inputmode="numeric" pattern="\\d{1,5}"') +
+      '<p class="consequence">Do not ask for the number; count the racks. If the counts differ, the supervisor recounts with you both.</p>', 'Accept with my count')));
   if (d.can.supervise) {
     const here = c.attendants.filter(a => a.station === raw.station);
-    parts.push(section('Supervisor takeover (custodian absent)', here.length ? form('/v1/amenities/handovers/takeover', 'amenity-takeover', hidden('point', p.id) + hidden('requestKey', key('aho')) +
-      select('person', 'Give custody to', here.map(a => [a.personId + '|' + a.assignmentId, `${a.personId} (${a.station})`] as [string, string])) + input('count', 'Your count of deposits on the racks', 'required inputmode="numeric" pattern="\\d{1,5}"') +
-      input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Take over', true) : '<p>No attendant is assigned to this counter\'s station.</p>'));
-    parts.push(...disputed.map(h => section('Disputed ' + h.number, `<p data-handover="${e(h.number)}:disputed">Expected ${h.expected} · outgoing ${h.outgoingCount} · incoming ${h.incomingCount ?? '—'} · ${e(h.from.personId)} → ${e(h.to?.personId ?? '')}</p>` +
+    parts.push(section('Put someone else in charge (the person in charge is away)', here.length ? form('/v1/amenities/handovers/takeover', 'amenity-takeover', hidden('point', p.id) + hidden('requestKey', key('aho')) +
+      select('person', 'Give custody to', here.map(a => [a.personId + '|' + a.assignmentId, who(d as unknown as Named, a.personId)] as [string, string])) + input('count', 'Your count of deposits on the racks', 'required inputmode="numeric" pattern="\\d{1,5}"') +
+      input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Take over', true) : '<p>No one works at this counter\'s desk yet. Ask the access administrator to give a cashier this desk.</p>'));
+    parts.push(...disputed.map(h => section('Disputed ' + h.number, `<p data-handover="${e(h.number)}:disputed">Expected ${h.expected} · outgoing ${h.outgoingCount} · incoming ${h.incomingCount ?? '—'} · ${e(who(d as unknown as Named, h.from.personId))} → ${e(who(d as unknown as Named, h.to?.personId ?? ''))}</p>` +
       (h.from.personId === d.personId || h.to?.personId === d.personId ? '<p class="note">You were part of this handover; another supervisor resolves it.</p>'
         : form('/v1/amenities/handovers/resolve', 'amenity-handover-resolve', hidden('handover', h.id) + input('note', 'Resolution (what the recount found)', 'required minlength="5" maxlength="300"'), 'Resolve')))));
   }
-  const rows = d.handovers.map((h: AmenityHandover) => [`<span data-handover-row="${e(h.number)}:${h.status}">${e(h.number)}</span><br><small>${e(h.kind)}</small>`, `${e(h.from.personId)} → ${e(h.to?.personId ?? '…')}`,
+  const rows = d.handovers.map((h: AmenityHandover) => [`<span data-handover-row="${e(h.number)}:${h.status}">${e(h.number)}</span><br><small>${e(h.kind)}</small>`, `${e(who(d as unknown as Named, h.from.personId))} → ${e(h.to ? who(d as unknown as Named, h.to.personId) : '…')}`,
     h.expected < 0 ? 'hidden' : `${h.expected} / ${h.outgoingCount} / ${h.incomingCount ?? '—'}`, e(h.status) + (h.resolution ? '<br><small>' + e(h.resolution.note) + '</small>' : '')]);
   parts.push(section('Handovers', table({ caption: 'Custody handovers', head: ['Handover', 'From → to', 'Expected / out / in', 'Status'], attrs: 'data-amenity-handovers', rows, empty: 'No handovers yet.' })));
-  return drawer({ id: 'amenity-custody-title', title: 'Custody and handover', subtitle: p.code, close: close(p.id), body: parts.join('') });
+  return drawer({ id: 'amenity-custody-title', title: 'Who is in charge', subtitle: p.name, close: close(p.id), body: parts.join('') });
 }
 function unclaimedDrawer(d: View) {
   const p = d.point as Sum, s = d.settings;
@@ -261,7 +288,7 @@ function unclaimedDrawer(d: View) {
     const propose = d.can.supervise && (!x.disposal || x.disposal.status === 'rejected') ? (form('/v1/amenities/deposits/disposal', 'amenity-disposal-propose', hidden('deposit', x.id) + select('method', 'Disposal', disposalLabels.filter(([k]) => s.disposalMethods.includes(k))) +
       input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Propose disposal', true)) : '';
     const decide = x.disposal?.status === 'proposed' ? (d.can.approve && x.disposal.proposedBy !== d.personId ? form('/v1/amenities/deposits/disposal/decide', 'amenity-disposal-decide', hidden('deposit', x.id) +
-      select('decision', 'Decision', [['approve', 'Approve disposal'], ['reject', 'Keep holding']]) + input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record decision') : `<small>${e(label(disposalLabels, x.disposal.method))} proposed by ${e(x.disposal.proposedBy)}; a different approver decides.</small>`) : '';
+      select('decision', 'Decision', [['approve', 'Approve disposal'], ['reject', 'Keep holding']]) + input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record decision') : `<small>${e(label(disposalLabels, x.disposal.method))} proposed by ${e(who(d as unknown as Named, x.disposal.proposedBy))}; a different approver decides.</small>`) : '';
     return [`<span data-unclaimed="${e(x.token)}">${e(x.token)}</span><br><small>${e(x.description)}</small>`, e(ist(x.unclaimedAt)), e(ist(due)), depositChip(x), propose + decide];
   });
   return drawer({ id: 'amenity-unclaimed-title', title: 'Unclaimed items', subtitle: `${p.code} · kept ${s.retentionDays} days`, close: close(p.id),
@@ -279,22 +306,25 @@ function tonsureDrawer(d: View) {
   const p = d.point as Sum, s = d.settings, raw = d.raw;
   const barbers = raw.barbers?.[d.day] ?? [];
   const counter = d.mode === 'counter';
-  const book = counter ? section('Book an appointment', form('/v1/amenities/tonsure', 'amenity-tonsure-book', hidden('point', p.id) + hidden('requestKey', key('atn')) +
+  const book = counter ? `<details class="path-more"${d.day !== d.today ? ' open' : ''}><summary>Book for a later time or day</summary>` + form('/v1/amenities/tonsure', 'amenity-tonsure-book', hidden('point', p.id) + hidden('requestKey', key('atn')) +
     input('day', `Day (up to ${s.bookingWindowDays} days ahead)`, `required type="date" value="${e(d.day)}"`) + select('start', 'Slot', d.slots.map(x => [x.start, `${x.start} (${x.booked}/${x.appointments} booked)`] as [string, string])) +
     input('persons', `Persons (up to ${s.maxPersonsPerAppointment})`, 'required inputmode="numeric" pattern="\\d{1,2}" value="1"') + input('devoteeName', 'Name for the call-out', 'required minlength="2" maxlength="80"') +
-    input('phone', 'Mobile (optional, erased after ' + s.contactRetentionDays + ' days)', 'pattern="[6-9]\\d{9}" inputmode="numeric"'), 'Book') +
-    form('/v1/amenities/tonsure', 'amenity-tonsure-walkin', hidden('point', p.id) + hidden('requestKey', key('atn')) + hidden('walkIn', 'true') +
-      input('persons', 'Walk-in persons', 'required inputmode="numeric" pattern="\\d{1,2}" value="1"') + input('devoteeName', 'Name for the call-out', 'required minlength="2" maxlength="80"'), 'Add walk-in to the current slot', true)) : '';
+    input('phone', 'Mobile (optional, erased after ' + s.contactRetentionDays + ' days)', 'pattern="[6-9]\\d{9}" inputmode="numeric"'), 'Book') + '</details>' : '';
+  const walkIn = counter ? section('Someone is here now', form('/v1/amenities/tonsure', 'amenity-tonsure-walkin', hidden('point', p.id) + hidden('requestKey', key('atn')) + hidden('walkIn', 'true') +
+      input('devoteeName', 'Name to call out', 'required minlength="2" maxlength="80"') + input('persons', 'How many people', 'required inputmode="numeric" pattern="\\d{1,2}" value="1"'), 'Add to the queue now') +
+      '<p class="consequence">They join the current half-hour slot. Then check them in to a barber below.</p>') : '';
   const rows = d.appointments.map(a => [`<span data-appointment="${e(a.number)}:${a.status}">${e(a.start)}</span><br><small>${e(a.number)}${a.walkIn ? ' · walk-in' : ''}</small>`, `${e(a.devoteeName)} · ${a.persons}${a.phoneMasked ? '<br><small>' + e(a.phoneMasked) + '</small>' : ''}`,
-    apptChip(a.status) + (a.barber ? '<br><small>' + e(a.barber) + '</small>' : ''),
-    (counter && a.status === 'booked' ? form('/v1/amenities/tonsure/check-in', 'amenity-tonsure-checkin', hidden('appointment', a.id) + select('barber', 'Barber', barbers.map(b => [b, b] as [string, string])) +
+    apptChip(a.status) + (a.barber ? '<br><small>' + e(who(d as unknown as Named, a.barber)) + '</small>' : ''),
+    (counter && a.status === 'booked' ? form('/v1/amenities/tonsure/check-in', 'amenity-tonsure-checkin', hidden('appointment', a.id) + select('barber', 'Barber', barbers.map(b => [b, who(d as unknown as Named, b)] as [string, string])) +
       (p.fees.some(f => f.unit === 'person' && f.amountMinor) ? payment(s.paymentModes, feeText(p, 'person') + ' × ' + a.persons) : ''), 'Check in') : '') +
     ((counter || d.can.supervise) && a.status === 'booked' ? form('/v1/amenities/tonsure/cancel', 'amenity-tonsure-cancel', hidden('appointment', a.id) + input('reason', 'Reason', 'required minlength="5" maxlength="200"'), 'Cancel', true) : '')]);
   const days = [0, 1, 2].map(n => new Date(Date.parse(d.today + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10));
-  return drawer({ id: 'amenity-tonsure-title', title: 'Tonsure appointments', subtitle: `${p.code} · ${d.day} · ${barbers.length} barber(s) on duty`, close: close(p.id),
+  const onDuty = barbers.length ? barbers.map(b => who(d as unknown as Named, b)).join(', ') : 'no barber on duty';
+  return drawer({ id: 'amenity-tonsure-title', title: 'Tonsure', subtitle: `${p.name} · ${d.day} · ${onDuty}`, close: close(p.id),
     body: `<p class="calendar-nav">${days.map(x => x === d.day ? `<strong>${e(x)}</strong>` : `<a data-opens-drawer href="${e(amenityPanelUrl(p.id, 'tonsure', { day: x }))}" data-tonsure-day="${e(x)}">${e(x)}</a>`).join(' · ')}</p>` +
-      `<p class="note">One place per barber on duty and slot; ${s.walkInPercent}% kept for walk-ins (AM-8). Check-in from 30 minutes before the slot to ${s.noShowGraceMinutes} minutes after; later it becomes a no-show.</p>` +
-      section('Slots', slotTable(d)) + book + section('Appointments', table({ caption: 'Appointments', head: ['Slot', 'Devotee', 'Status', ''], attrs: 'data-amenity-appointments', rows, empty: 'No appointments.' })) });
+      walkIn + section('Check in to a barber', table({ caption: 'Appointments', head: ['Time', 'Pilgrim', 'Status', ''], attrs: 'data-amenity-appointments', rows, empty: 'Nobody is booked for this day yet.' })) + book +
+      `<details class="path-more"><summary>More details: every slot and the booking rules</summary><p class="note">One place per barber on duty in each half-hour slot; ${s.walkInPercent}% of places are kept for walk-ins. Check in from 30 minutes before the slot until ${s.noShowGraceMinutes} minutes after; after that the booking is marked as not come.</p>` +
+      section('Slots', slotTable(d)) + '</details>' });
 }
 function barbersDrawer(d: View, c: Choices, day: string) {
   const p = d.point as Sum, raw = d.raw;
@@ -315,7 +345,7 @@ function parkingDrawer(d: View) {
     '<p class="consequence">The pass and the registration must match.</p>', 'Let out', true) +
     form('/v1/amenities/parking/lost', 'amenity-lost-pass', hidden('point', p.id) + input('plate', 'Registration number (lost pass)', 'required minlength="6" maxlength="14"') + input('note', 'What was checked (papers, keys; no numbers)', 'required minlength="5" maxlength="200"'), 'Record lost pass', true)) : '';
   const pending = d.vehicles.filter(v => v.lostPass?.status === 'pending');
-  const decide = d.can.supervise && pending.length ? section('Lost passes awaiting release', pending.map(v => `<div data-lost-pass="${e(v.number)}"><p>${e(v.number)} · ${e(v.plateMasked)} · recorded by ${e(v.lostPass!.by)}: ${e(v.lostPass!.note)}</p>` +
+  const decide = d.can.supervise && pending.length ? section('Lost passes awaiting release', pending.map(v => `<div data-lost-pass="${e(v.number)}"><p>${e(v.number)} · ${e(v.plateMasked)} · recorded by ${e(who(d as unknown as Named, v.lostPass!.by))}: ${e(v.lostPass!.note)}</p>` +
     (v.lostPass!.by === d.personId ? '<p class="note">You recorded this; another supervisor decides.</p>' : form('/v1/amenities/parking/lost/decide', 'amenity-lost-pass-decide', hidden('pass', v.id) + select('decision', 'Decision', [['approve', 'Release the vehicle'], ['reject', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="250"'), 'Record decision')) + '</div>').join('')) : '';
   return drawer({ id: 'amenity-parking-title', title: 'Parking', subtitle: `${p.code} · stay up to ${s.maxStayHours} hours`, close: close(p.id), body: park + out + decide + section('Vehicles', vehicleTable(d)) });
 }
@@ -332,11 +362,11 @@ function feesDrawer(d: View) {
   const p = d.point as Sum, raw = d.raw, s = d.settings;
   const units = raw.kind === 'parking' ? Object.keys(raw.classes ?? {}) : raw.kind === 'footwear' ? ['token'] : isDeposit(raw.kind) ? ['item'] : raw.kind === 'vehicle' ? [] : ['person'];
   const fp = raw.feeProposal;
-  const rows = raw.fees.slice().sort((a, b) => b.version - a.version).map(f => [`v${f.version}`, e(unitLabel(f.unit)), f.amountMinor ? rupees(f.amountMinor) : 'Free', `${e(f.proposedBy)} → ${e(f.approvedBy)}<br><small>${e(ist(f.approvedAt))} · ${e(f.approval)}${f.authorityReference ? ' · ' + e(f.authorityReference) : ''}</small>`]);
+  const rows = raw.fees.slice().sort((a, b) => b.version - a.version).map(f => [`v${f.version}`, e(unitLabel(f.unit)), f.amountMinor ? rupees(f.amountMinor) : 'Free', `${e(who(d as unknown as Named, f.proposedBy))} → ${e(who(d as unknown as Named, f.approvedBy))}<br><small>${e(ist(f.approvedAt))} · ${e(f.approval)}${f.authorityReference ? ' · ' + e(f.authorityReference) : ''}</small>`]);
   const propose = d.can.configure && units.length && !fp ? section('Propose a fee', form('/v1/amenities/fees', 'amenity-fee-propose', hidden('point', p.id) + select('unit', 'Charged', units.map(u => [u, unitLabel(u)] as [string, string])) +
     input('amount', `Amount in ₹ (0 for free; at most ₹${s.maxFeeRupees})`, 'required inputmode="decimal" pattern="\\d{1,5}(\\.\\d{1,2})?"') + input('reason', 'Reason', 'required minlength="5" maxlength="250"') +
     `<p class="consequence">${s.independentFeeApproval ? 'A different person with tariff approval power approves it before it is charged (AM-1).' : 'AM-1 applies it at once (no approval required).'}</p>`, 'Propose fee')) : '';
-  const decide = fp ? section('Awaiting approval', `<p data-fee-proposal="${e(fp.unit)}:${fp.amountMinor}">${e(unitLabel(fp.unit))}: ${rupees(fp.amountMinor)} proposed by ${e(fp.proposedBy)} · ${e(fp.reason)}</p>` +
+  const decide = fp ? section('Awaiting approval', `<p data-fee-proposal="${e(fp.unit)}:${fp.amountMinor}">${e(unitLabel(fp.unit))}: ${rupees(fp.amountMinor)} proposed by ${e(who(d as unknown as Named, fp.proposedBy))} · ${e(fp.reason)}</p>` +
     (d.can.fee && fp.proposedBy !== d.personId ? form('/v1/amenities/fees/decide', 'amenity-fee-decide', hidden('point', p.id) + select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]) + input('note', 'Note', 'required minlength="5" maxlength="300"') +
       '<p class="consequence">Your current authority instrument is recorded with the decision.</p>', 'Record decision') : '<p class="note">A different person with tariff approval power decides.</p>')) : '';
   return drawer({ id: 'amenity-fees-title', title: 'Fees', subtitle: p.code, close: close(p.id), body: table({ caption: 'Approved fees', head: ['Version', 'Unit', 'Amount', 'Proposed → approved'], attrs: 'data-amenity-fee-list', rows, empty: 'No fee: the amenity is free.' }) + decide + propose });
@@ -367,7 +397,7 @@ function servicesDrawer(v: Overview) {
     input('amount', `Fee in ₹ (0 or empty for free; at most ₹${s.maxFeeRupees})`, 'inputmode="decimal" pattern="\\d{1,5}(\\.\\d{1,2})?"') + input('reason', 'Reason', 'required minlength="5" maxlength="250"') +
     `<p class="consequence">${s.serviceApproval ? 'Offered only once a different person with policy approval power approves it (AM-10).' : 'AM-10 offers it at once.'}</p>`, 'Propose service'))
     : v.can.configure ? '<p class="note">Register a vehicle-service desk (kind: Vehicle services) first.</p>' : '';
-  const rows = v.services.map(x => [`${e(x.code)} ${e(x.name)}<br><small>${e(x.number)} · ${x.durationMinutes} min · ${x.dailyCapacity}/day · ${x.amountMinor ? rupees(x.amountMinor) : 'free'}</small>`, `<span data-service="${e(x.code)}:${x.status}">${serviceChip(x)}</span>` + (x.decision ? `<br><small>${e(x.decision.outcome)} by ${e(x.decision.by)}</small>` : ''),
+  const rows = v.services.map(x => [`${e(x.code)} ${e(x.name)}<br><small>${e(x.number)} · ${x.durationMinutes} min · ${x.dailyCapacity}/day · ${x.amountMinor ? rupees(x.amountMinor) : 'free'}</small>`, `<span data-service="${e(x.code)}:${x.status}">${serviceChip(x)}</span>` + (x.decision ? `<br><small>${e(x.decision.outcome)} by ${e(who(v as unknown as Named, x.decision.by))}</small>` : ''),
     (x.status === 'pending' && v.can.approve && x.proposedBy !== v.personId ? form('/v1/amenities/services/decide', 'amenity-service-decide', hidden('service', x.id) + select('decision', 'Decision', [['approve', 'Approve'], ['return', 'Return']]) + input('note', 'Note', 'required minlength="5" maxlength="300"'), 'Record decision') : '') +
     (v.can.configure && x.status !== 'withdrawn' ? form('/v1/amenities/services/withdraw', 'amenity-service-withdraw', hidden('service', x.id) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Withdraw', true) : '')]);
   return drawer({ id: 'amenity-services-title', title: 'Vehicle services', subtitle: 'Configured locally by this temple', close: amenitiesUrl, body: table({ caption: 'Services', head: ['Service', 'Status', ''], attrs: 'data-amenity-services-list', rows, empty: 'No vehicle services.' }) + propose });
@@ -399,17 +429,23 @@ async function optionalRead<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export async function amenityTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams()): Promise<Routed> {
+export async function amenityTemplePage(h: H, session: string, name: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), people: People = {}): Promise<Routed> {
   const v = await h.amenityOps.overview(session).catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; });
   if (!v) {
     // A counter cashier without an amenity point at their station (the board is refused by the service).
     if (b) return null;
     return { main: drawer({ id: 'page-title', title: 'Pilgrim amenities', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview',
-      body: '<p class="note" data-amenity-no-counter>No amenity point is assigned to your counter station. Ask the executive officer to register one for your station.</p>' }) };
+      body: '<p class="note" data-amenity-no-counter>No amenity counter uses your desk yet. Ask the module supervisor to add one for your desk.</p>' }) };
   }
-  const main = boardPage(v, name);
+  // Attendants bound to each station (setup stop "Give each counter a person"); only the officer and the supervisor may read them.
+  const stations = v.mode === 'temple' && (v.can.configure || v.can.supervise) ? (await h.amenityOps.choices(session)).attendants.reduce<Record<string, number>>((m, a) => (m[a.station] = (m[a.station] ?? 0) + 1, m), {})
+    : null;
+  const stationList = v.mode === 'temple' && v.can.configure ? Object.values((await h.amenityOps.choices(session)).attendants.reduce<Record<string, { station: string; people: string[] }>>((m, a) => {
+    const x = m[a.station] ??= { station: a.station, people: [] }; const n = who({ people }, a.personId); if (!x.people.includes(n)) x.people.push(n); return m; }, {})) : [];
+  const main = boardPage(v, name, people, stations, v.mode === 'temple' && (v.can.configure || v.can.fee));
+  Object.assign(v, { people });
   if (!b) return { main };
-  if (b === 'new' && !c) return { main, drawer: newPointDrawer(v) };
+  if (b === 'new' && !c) return { main, drawer: newPointDrawer(v, stationList) };
   if (b === 'services' && !c && v.mode === 'temple') return { main, drawer: servicesDrawer(v) };
   if (b === 'routes' && !c && v.mode === 'temple') return { main, drawer: routesDrawer(v) };
   if (b === 'work' && !c) return { main, drawer: workDrawer(v) };
@@ -417,6 +453,7 @@ export async function amenityTemplePage(h: H, session: string, name: string, [b,
   const panelDay = query.get('day');
   const d = await optionalRead(() => h.amenityOps.point(session, b, { issued: c === 'issued' ? query.get('deposit') : null, day: c === 'tonsure' ? panelDay : null }));
   if (!d) return null;
+  Object.assign(d, { people });
   const page = pointPage(d, name);
   if (!c) return { main: page };
   const k = d.raw.kind;
@@ -441,7 +478,7 @@ export async function amenityTemplePage(h: H, session: string, name: string, [b,
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Ministry
-function ministryPage(v: MinistryView) {
+function ministryPage(v: MinistryView, people: Record<string, People> = {}) {
   const rows = v.rows.map(x => [`<a data-opens-drawer href="${e(ministryAmenityTempleUrl(x.temple.id))}" data-ministry-amenity="${e(x.temple.id)}">${e(x.temple.name)}</a>`, e(x.temple.jurisdiction),
     `<span data-ministry-amenity-module="${e(x.temple.id)}:${e(x.module)}">${x.module === 'active' ? chip('Active', 'ok') : chip(x.module.replace('_', ' '), 'neutral')}</span>`,
     `${x.open} open of ${x.points}`, `<span data-ministry-amenity-deposits="${e(x.temple.id)}:${x.held}:${x.unclaimed}">${x.held} held · ${x.unclaimed} unclaimed</span>${x.locked ? ' · ' + chip(x.locked + ' locked', 'danger') : ''}${x.lostPending ? ' · ' + x.lostPending + ' lost-token' : ''}`,
@@ -458,11 +495,25 @@ function ministryPage(v: MinistryView) {
     }), empty: 'No temples in your scope.' })) : '';
   const missing = [...new Set(v.rows.flatMap(x => x.rulesMissing))].sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
   const w = v.rows[0]?.window ?? amenityDefaults.ministryWindowDays;
+  // Redesigned view: one card per temple with what needs a look first, the Executive Officer to call; the full table and enablement below.
+  const cards = v.rows.map(x => {
+    const flags: [number, string][] = [[x.locked, 'deposits locked after wrong check codes'], [x.handoverDisputes, 'handover counts that did not match'], [x.sealsBroken, 'phone pouches returned with a broken seal'],
+      [x.unclaimed, 'items not collected'], [x.lostPending, 'lost-token claims waiting'], [x.visitOverstays, 'groups over time in bathing or rest halls'], [x.parkingOverstays, 'vehicles parked over time']];
+    const shown = flags.filter(([n]) => n > 0);
+    const eo = (people[x.temple.id]?.['executive-officer'] ?? [])[0];
+    return `<article class="amen-card" data-ministry-temple-card="${e(x.temple.id)}:${shown.length}"><header><span class="amen-kind">${e(x.temple.jurisdiction)} · ${x.module === 'active' ? 'Open' : e(x.module.replace('_', ' '))}</span>` +
+      `<h3><a data-opens-drawer href="${e(ministryAmenityTempleUrl(x.temple.id))}">${e(x.temple.name)}</a></h3><p class="amen-where">${x.open} of ${x.points} counters open · ${x.held} items held · ${x.tonsureToday} tonsures today · ${x.parked} vehicles parked</p></header>` +
+      (shown.length ? `<p class="amen-line" data-tone="wait">Needs a look: ${shown.map(([n, t]) => `${n} ${e(t)}`).join(' · ')}</p>` : '<p class="amen-line" data-tone="go">Nothing unusual in the last ' + w + ' days.</p>') +
+      (eo ? personCard(eo, 'executive-officer', 'Temple contact') : '') + '</article>';
+  }).join('');
+  const lead = `<section class="counter-home" data-ministry-amenity-cards="${v.rows.length}"><p class="amen-kicker">Read only · last ${w} days</p><p class="amen-lead">${v.rows.filter(x => x.locked || x.handoverDisputes || x.sealsBroken || x.unclaimed || x.lostPending).length} of ${v.rows.length} temples need a look.</p>` +
+    `<p class="amen-line" data-tone="${missing.length ? 'wait' : 'go'}">${missing.length ? `Rules ${e(missing[0]!)} to ${e(missing.at(-1)!)}: ${missing.length} still need a departmental decision. Temples can only use demo values until then.` : 'All amenity rules are decided by the department.'} <a data-opens-drawer href="${ministryAmenityRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}">See the rules</a></p>` +
+    `<div class="amen-cards">${cards || '<p>No temples in your scope.</p>'}</div></section>`;
   return drawer({ id: 'page-title', title: 'Temple pilgrim amenities', subtitle: `${v.scope.stateScope}${v.scope.jurisdiction ? ' · ' + v.scope.jurisdiction : ''} · ${v.today} (IST)`, close: '/ministry',
     actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryAmenityRulesUrl}${v.scope.jurisdiction ? '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction) : ''}" data-ministry-amenity-rules>Rules AM-1 to AM-12</a>`,
-    body: `<p class="note">Read only. Counts per temple in your scope (${w} days back where a period applies). Claim tokens, check codes, registration numbers, devotee names, phone numbers and staff names stay with each temple; nothing can be changed from here.</p>` +
+    body: lead + `<details class="path-more amen-classic"><summary>More details: every count, by temple, and module changes</summary><div class="path-more-body"><p class="note">Read only. Counts per temple in your scope (${w} days back where a period applies). Claim tokens, check codes, registration numbers, devotee names, phone numbers and staff names stay with each temple; nothing can be changed from here.</p>` +
       `<p class="note" data-amenity-rules-pending="${missing.length}">Rules without a departmental decision in your scope: ${e(missing.join(', ')) || 'none'}. Production use stays blocked until all are decided.</p>` +
-      section('Temples', table({ caption: 'Pilgrim amenities by temple', head: ['Temple', 'District', 'Module', 'Points', 'Deposits', 'Exceptions', 'Bathing and rest', 'Tonsure', 'Parking and vehicles'], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-amenity-table' })) + modules });
+      section('Temples', table({ caption: 'Pilgrim amenities by temple', head: ['Temple', 'District', 'Module', 'Points', 'Deposits', 'Exceptions', 'Bathing and rest', 'Tonsure', 'Parking and vehicles'], rows, empty: 'No temples in your scope.', attrs: 'data-ministry-amenity-table' })) + modules + '</div></details>' });
 }
 function ministryTempleDrawer(t: MinistryTemple) {
   const rows = t.points.map(p => [`${e(p.name)}<br><small>${e(p.number)} · ${e(p.code)}</small>`, e(label(amenityKindLabels, p.kind)), `<span data-ministry-point="${e(p.code)}:${p.status}">${e(p.status)}</span>`,
@@ -472,6 +523,8 @@ function ministryTempleDrawer(t: MinistryTemple) {
     body: table({ caption: 'Amenity points', head: ['Point', 'Kind', 'Status', 'Occupancy', 'Today', 'Fees'], attrs: 'data-ministry-amenity-points', rows, empty: 'No amenity points.' }) });
 }
 type Spec = { label: string; type: string; min?: number; max?: number; options?: [string, string][] };
+// A rule parameter in plain words ("Yes", "6", "Cash, UPI") instead of JSON.
+const plainValue = (v: unknown, spec: Spec) => typeof v === 'boolean' ? (v ? 'Yes' : 'No') : Array.isArray(v) ? v.map(x => spec.options?.find(([k]) => k === x)?.[1] ?? String(x)).join(', ') || 'None' : String(v ?? '—');
 const checks = (name: string, legend: string, options: [string, string][], chosen: string[] = []) => `<fieldset><legend>${e(legend)}</legend>${options.map(([v, l]) => `<label class="inline"><input type="checkbox" name="${e(name)}[]" value="${e(v)}"${chosen.includes(v) ? ' checked' : ''}> ${e(l)}</label>`).join(' ')}</fieldset>`;
 function paramFields(ruleId: string, current: Record<string, unknown>) {
   const rule = amenityRules.find(r => r.id === ruleId)!;
@@ -485,7 +538,7 @@ function paramFields(ruleId: string, current: Record<string, unknown>) {
 function ministryRulesDrawer(v: RulesView, settings: AmenitySettings) {
   const rows = v.rules.map(r => {
     const def = amenityRules.find(x => x.id === r.id)!;
-    const proposed = Object.keys(def.parameters).map(k => `${k}: ${JSON.stringify((settings as unknown as Record<string, unknown>)[k])}`).join('; ');
+    const proposed = Object.entries(def.parameters as Record<string, Spec>).map(([k, spec]) => `${spec.label}: ${plainValue((settings as unknown as Record<string, unknown>)[k], spec)}`).join('; ');
     return [`<a data-opens-drawer href="${e(ministryAmenityRuleUrl(r.id, v.scope.jurisdiction))}" data-rule="${e(r.id)}">${e(r.id)}</a><br><small>${e(def.title)}</small>`, `<small>${e(proposed)}</small>`, `<small>${e(def.rationale)}</small>`, `<small>${e(def.approver)}</small>`,
       `<span data-rule-status="${e(r.id)}:${r.approved ? (r.approved.synthetic ? 'synthetic' : 'approved') : 'pending'}">${r.approved ? (r.approved.synthetic ? chip(`Synthetic fixture v${r.approved.version}`, 'neutral') : chip(`Approved v${r.approved.version}`, 'ok')) : chip('Pending departmental decision', 'warn')}</span>`,
       r.open ? `v${r.open.version} ${e(r.open.status)}` : '—'];
@@ -517,10 +570,11 @@ function ministryRuleDrawer(v: RulesView, ruleId: string, settings: AmenitySetti
   return drawer({ id: 'rule-title', title: `${ruleId} ${def.title}`, subtitle: r.approved ? `Approved version ${r.approved.version}${r.approved.synthetic ? ' (synthetic fixture, local only)' : ''}` : 'Pending departmental decision', close: ministryAmenityRulesUrl + '?jurisdiction=' + encodeURIComponent(v.scope.jurisdiction),
     body: `<p><strong>Proposed rule:</strong> ${e(def.rule)}</p><p><strong>Rationale:</strong> ${e(def.rationale)}</p><p><strong>Required approver:</strong> ${e(def.approver)}</p>` + versions + propose + review + decide });
 }
-export async function amenityMinistryPage(h: H & { rules: PilotRules }, session: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams()): Promise<Routed> {
+export async function amenityMinistryPage(h: H & { rules: PilotRules }, session: string, [b, c]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(),
+  contacts?: (templeIds: string[]) => Promise<Record<string, People>>): Promise<Routed> {
   // Registry operators and approvers without oversight permission reach the rules only.
   const v = await h.amenityOps.ministryView(session).catch(error => { if (error instanceof AccessError && error.status === 403) return null; throw error; });
-  const main = v ? ministryPage(v) : drawer({ id: 'page-title', title: 'Temple pilgrim amenities', subtitle: 'Pilgrim amenity rules', close: '/ministry',
+  const main = v ? ministryPage(v, contacts ? await contacts(v.rows.map(x => x.temple.id)).catch(() => ({})) : {}) : drawer({ id: 'page-title', title: 'Temple pilgrim amenities', subtitle: 'Pilgrim amenity rules', close: '/ministry',
     actions: `<a class="button btn-secondary" data-opens-drawer href="${ministryAmenityRulesUrl}" data-ministry-amenity-rules>Rules AM-1 to AM-12</a>`,
     body: '<p class="note">Your assignment does not include oversight of temple amenities; you can work on the amenity rules.</p>' });
   if (!v && b === 'temples') return null;
