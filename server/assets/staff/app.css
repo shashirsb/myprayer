@@ -2799,6 +2799,56 @@ body.app .drawer-body:has(.tender-signpost) :is(.approval-help,.approval-next,.a
 body.app .page-body:has(.board-guide)>.task-intro{display:none}
 body.app .page-body>.board-more{max-width:780px;margin:8px auto 0}
 body.app .ministry-lead{max-width:780px;font-size:16px;color:#3b3f38;margin:0 0 12px}
+
+/* Government oversight (src/oversight-path.ts): red flags as cards and one path per flag, reusing the e-ticketing path styles above. Additive only. */
+body.app .oversight-lead{max-width:780px;margin:0 auto 18px}
+body.app .oversight-lead-what{font:normal 20px/1.35 Georgia,serif;color:#20211f;margin:0 0 6px;max-width:none}
+body.app .oversight-lead-next{margin:0;color:#3b3f38;font-size:15px}
+body.app .oversight-group{max-width:780px;margin:0 auto 22px}
+body.app .page-body:has(.oversight-lead)>.task-intro{display:none}
+body.app .oversight-group>h3{font-size:13px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:#5f6a64;margin:0 0 10px}
+body.app .flag-cards{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+body.app .flag-card{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border:1px solid #e1e5df;border-left:4px solid #b4741c;border-radius:12px;background:#fff}
+body.app .flag-card.is-overdue{border-left-color:#a33a24;background:#fffaf8}
+body.app .flag-card-main{display:grid;gap:3px;min-width:0}
+body.app .flag-card-main b{font-size:17px;font-weight:600;color:#20211f}
+body.app .flag-card-main small{font-size:14px;color:#5f6a64}
+body.app .flag-card-status{color:#3b3f38!important;font-weight:500}
+body.app .flag-card-who a{color:#1f6b4a;font-weight:600}
+body.app .flag-card-tag{justify-self:start;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:#fff3dc;color:#8a5a12}
+body.app .flag-card-tag[data-severity=high]{background:#fbe5df;color:#8a2f1f}
+body.app .flag-card-count{justify-self:start;font:600 28px/1 Georgia,serif;color:#20211f}
+body.app .flag-card .button.flag-card-go{flex:none;min-height:44px;padding:0 18px;border-radius:10px;font-size:15px;display:inline-flex;align-items:center}
+body.app .flag-empty{max-width:780px;margin:0 auto;padding:14px 16px;border:1px dashed #d9ded7;border-radius:12px;color:#5f6a64}
+body.app .oversight-path .flag-summary{margin:6px 0 0;font-size:15px;color:#3b3f38}
+body.app .oversight-path .flag-stop-status{margin:-2px 0 8px;font-weight:600;color:#8a5a12}
+body.app .field-hint{margin:0;font-size:13px;color:#5f6a64}
+body.app .flag-step-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+body.app .flag-step-list>li{display:grid;gap:6px;padding:12px 14px;border:1px solid #e1e5df;border-radius:10px;background:#fff}
+body.app .flag-step-list>li>b{font-weight:600;color:#20211f}
+body.app .flag-step-list>li>small{color:#5f6a64}
+body.app .oversight-tool{padding:10px 0 0;border-top:1px solid #e6e9e3}
+body.app .oversight-tool>summary{color:#2f5f4a}
+body.app .oversight-tool .field-hint{margin:8px 0}
+body.app .oversight-tool-link{margin:4px 0 0}
+body.app .oversight-scope{max-width:780px;margin:0 auto 8px;color:#5f6a64;font-size:14px}
+body.app .oversight-more{max-width:980px;margin:24px auto 0}
+body.app .oversight-sub{font-size:15px;margin:16px 0 8px}
+body.app [data-oversight-scan]{max-width:780px;margin:12px auto}
+@media (max-width:640px){body.app .flag-card{flex-direction:column;align-items:stretch}body.app .flag-card .button.flag-card-go{justify-content:center}}
+body.app [data-oversight-totals]{max-width:780px;margin:6px auto 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+body.app [data-oversight-totals] .tile{display:flex;flex-direction:column-reverse;gap:2px;padding:10px 12px;border:1px solid #e1e5df;border-radius:10px;background:#fff;font-size:13px;color:#5f6a64}
+body.app [data-oversight-totals] .tile a[data-count]{font:600 22px/1.1 Georgia,serif;color:#20211f}
+body.app .oversight-path .path-act form fieldset.staff-rows{display:block}
+body.app .oversight-path .path-act .staff-row{display:grid;grid-template-columns:1fr 120px auto;gap:10px;align-items:end}
+body.app .oversight-path .path-act .path-who{margin:16px 0 0}
+/* Government oversight, classic view clean-up: the flag path card already says who acts next, what to do and who to call, so the
+   generic help pills, step breadcrumb, progress links and "next required field" tips repeat it. They stay in the page for screen readers
+   of other modules; here they are hidden. Every action they pointed at is still a form in the path card or under More details. */
+body.app .drawer-body:has(> .oversight-path)>:is(.approval-help,.journey,.work-help,.page-help),
+body.app .page-body:has(.oversight-lead) .page-help>:is(.approval-help,.journey,.work-help),
+body.app :is(.oversight-path,.oversight-lead~*) [data-live-progress],
+body.app .oversight-path .task-tip{display:none}
 /* E-ticketing guides on every page (src/eticket-pages.ts): the same open card as the path, without the stepper list; the page's own content under More details or in place. */
 body.app .guide-card{margin-bottom:22px}
 body.app .guide-card .path-top{margin-bottom:6px}

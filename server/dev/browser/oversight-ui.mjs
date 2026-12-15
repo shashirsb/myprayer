@@ -56,7 +56,8 @@ const fillForm = async (page, formName, values) => {
     else await page.$eval(sel, (el, value) => { el.value = value; }, v);
   }
 };
-const submitIn = async (page, formName) => { await page.click(`${D} form[data-form="${formName}"] button[type=submit]`); await wait(1200); };
+// Forms now sit inside the flag's path card; secondary ones are folded in named disclosures, so open those before clicking.
+const submitIn = async (page, formName) => { await page.$eval(`${D} form[data-form="${formName}"]`, f => { for (let d = f.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; }); await page.click(`${D} form[data-form="${formName}"] button[type=submit]`); await wait(1200); };
 const formError = (page, formName) => page.$eval(`${D} form[data-form="${formName}"] [data-form-error]`, el => el.textContent.trim()).catch(() => '');
 const getJson = (page, path) => page.evaluate(async p => { const r = await fetch(p); return { status: r.status, body: await r.json().catch(() => ({})) }; }, path);
 const getText = (page, path) => page.evaluate(async p => { const r = await fetch(p); return { status: r.status, text: await r.text() }; }, path);
@@ -90,6 +91,8 @@ try {
     const rows = await deputy.$$eval('[data-oversight-flags] tbody tr', r => r.length);
     assert.equal(rows, 5);
     await shot(deputy, '02-ministry-drilldown');
+    // The filters now sit under "Filter, or see them as a table" (closed by default): open it first, as a person would.
+    await deputy.$eval('[data-oversight-filters]', f => { const d = f.closest('details'); if (d) d.open = true; });
     await deputy.select('[data-oversight-filters] [name=severity]', 'high'); await Promise.all([deputy.waitForNavigation({ waitUntil: 'load' }), deputy.click('[data-oversight-filters] button')]);
     const high = await deputy.$$eval('[data-oversight-flags] tbody tr', r => r.length);
     assert.ok(high >= 1 && high <= 5);
@@ -163,9 +166,11 @@ try {
     const link = await inspector.waitForSelector('[data-oversight-my-visits] a[data-visit]');
     await Promise.all([inspector.waitForNavigation({ waitUntil: 'load' }), link.click()]);
     await inspector.waitForSelector(D);
-    const prefilled = await inspector.$eval(`${D} form[data-form="oversight-visit-record"] [name=results]`, el => el.placeholder);
-    await fillForm(inspector, 'oversight-visit-record', { outcome: 'satisfactory', note: 'Synthetic visit note: both steps seen on site.',
-      results: prefilled.split('\n').filter(Boolean).map(l => l.trim() + ' Seen on site').join('\n') });
+    await fillForm(inspector, 'oversight-visit-record', { outcome: 'satisfactory', note: 'Synthetic visit note: both steps seen on site.' });
+    // The step rows arrive filled (step number, "verified"); the inspector types a note on each, as a person would.
+    const notes = await inspector.$$(`${D} form[data-form="oversight-visit-record"] .staff-row label:nth-child(3) input`);
+    assert.ok(notes.length >= 1, 'one row per step');
+    for (const n of notes) await n.type('Seen on site');
     await submitIn(inspector, 'oversight-visit-record');
     const visits = (await getJson(inspector, '/v1/oversight/visits')).body.visits;
     assert.ok(visits.some(v => v.status === 'done'), 'the visit is recorded');

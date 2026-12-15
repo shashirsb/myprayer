@@ -117,6 +117,7 @@ import { institutionalPublicPage } from './institutional-public.ts';
 import { institutionalPolicy, isCapability } from './institutional-policy.ts';
 import { oversightPolicy } from './oversight-policy.ts';
 import { oversightMinistryPage, oversightTemplePage } from './oversight-pages.ts';
+import type { OversightPeople } from './oversight-pages.ts';
 import { flagQueryKeys } from './oversight-views.ts';
 import { tendersPolicy } from './tenders-policy.ts';
 import { tendersMinistryPage, tendersTemplePage } from './tenders-pages.ts';
@@ -653,6 +654,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const byRole = await access.roleHolders(session, active.institution, all).catch(() => ({}));
     return sanitationPeople(byRole, roles);
   }
+
+  // The people the oversight screens name (src/oversight-pages.ts): read-only roster lookups; a failure leaves role titles instead of names.
+  const oversightPeople = (session: string, stateScope?: string): OversightPeople => ({ stateScope,
+    holders: (institution, roles, jurisdiction) => roles.length ? access.roleHolders(session, institution, roles, jurisdiction).catch(() => ({})) : Promise.resolve({}) });
   // Temples in the Ministry viewer's scope that asked to open e-ticketing and are not forwarded yet (for the modules page and the desk).
   async function eticketRequests(session: string) {
     if (!registry) return [];
@@ -1604,7 +1609,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer, routed.scripts ?? ['/staff/media-upload.js']);
         }
         if (hospitality && a === 'oversight' && caps.oversight && !d) {
-          const routed = await oversightTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          // Names and work mobiles on the oversight path (src/oversight-path.ts): read-only roster lookups, as on the e-ticketing path.
+          const stateScope = registry ? (await registry.temple(session, active.institution).catch(() => null))?.temple.stateScope : undefined;
+          const routed = await oversightTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), oversightPeople(session, stateScope));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
@@ -2102,7 +2109,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         if (a === 'oversight' && !d) {
           if (!hospitality || !caps.oversight) return notFound();
-          const routed = await oversightMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          const routed = await oversightMinistryPage(hospitality, session, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, oversightPeople(session, active.institution));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
