@@ -6,6 +6,7 @@ import { AccessError } from './access.ts';
 import type { NavGroup } from './layout.ts';
 import type { HospitalityServices } from './hospitality-services.ts';
 import { handoff, moduleForPath, nextMilestone } from './module-milestones.ts';
+import { moduleMeta } from './module-catalogue.ts';
 import type { Readiness } from './module-milestones.ts';
 import { newBookingUrl } from './hospitality-view.ts';
 
@@ -372,7 +373,7 @@ function sum<T>(rows: T[], count: (row: T) => number) {
   return rows.reduce((n, row) => n + count(row), 0);
 }
 
-export function ministryWork(read: Read, h: HospitalityServices, session: string, active: {permissions: string[]; jurisdiction?: string | null}) {
+export function ministryWork(read: Read, h: HospitalityServices, session: string, active: {permissions: string[]; jurisdiction?: string | null}, templeNames?: () => Promise<Map<string, string>>) {
   const has = (p: string) => active.permissions.includes(p);
   const oversight = has('oversight.state.read') || has('oversight.jurisdiction.read');
   const registry = has('registry.propose') || has('registry.approve');
@@ -540,11 +541,18 @@ export function ministryWork(read: Read, h: HospitalityServices, session: string
       notify('Offering revision · ' + r.number, approvalLink('/ministry/devotee/revisions', r.id));
     add(v.revisions.filter(r => r.open && r.proposedBy !== v.personId).length, 'Offering revisions for review');
   }, has('catalogue.offering.review'));
+  // Module requests and changes in plain words (who acts, what it does), as the cards on /ministry/modules say them (src/module-path.ts).
   read('/ministry/modules', async (add, notify) => {
     const v = await changes();
-    add(v.requests.filter(r => r.status === 'requested').length, 'Module requests');
+    const names = templeNames ? await templeNames().catch(() => new Map<string, string>()) : new Map<string, string>();
+    const label = (m: string) => moduleMeta[m as keyof typeof moduleMeta]?.label ?? m;
+    const open = v.requests.filter(r => r.status === 'requested');
+    add(open.length, 'Module requests');
+    if (has('registry.propose')) for (const r of open) notify(`${names.get(r.institution) ?? r.institution} asks to open ${label(r.module)}`, '/ministry/modules', 1,
+      { status: 'Needs you to forward', action: 'Forward for approval', detail: 'Check the temple and forward its request. A different registry approver decides.' });
     if (has('registry.approve')) for (const c of v.changes) if (c.status === 'pending' && c.proposedBy !== v.personId)
-      notify('Module change · ' + c.module, approvalLink('/ministry/modules', c.id));
+      notify(`${c.to === 'active' ? (c.from === 'not_requested' ? 'Open' : 'Reopen') : c.to === 'suspended' ? 'Pause' : 'Close'} ${label(c.module)} at ${names.get(c.templeId) ?? c.templeId}`, approvalLink('/ministry/modules', c.id), 1,
+        { status: 'Needs your decision', action: 'Review and approve', detail: c.to === 'active' ? 'A registry operator forwarded the temple’s request. Approving opens the module from that moment.' : 'Check the dated commitments before you decide.' });
     add(v.changes.filter(r => r.status === 'pending' && r.proposedBy !== v.personId).length, 'Module changes awaiting review');
-  }, has('registry.approve'));
+  }, has('registry.approve') || has('registry.propose'));
 }

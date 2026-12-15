@@ -1964,7 +1964,8 @@ document.addEventListener('submit', async event => {
         location.assign('/temple/counter/work');
         return;
       }
-      const target = new URL(stayAtTemple ? location.href : result.drawerUrl ?? location.href, location.href);
+      // A guided path's form (data-stay-here, src/module-path.ts) refreshes the page it is on, so the person sees the next step there.
+      const target = new URL(stayAtTemple || form.hasAttribute('data-stay-here') ? location.href : result.drawerUrl ?? location.href, location.href);
       if (form.dataset.form === 'roster-propose' && result.requestId && target.pathname === '/temple/staff') {
         target.hash = 'roster-requests';
       }

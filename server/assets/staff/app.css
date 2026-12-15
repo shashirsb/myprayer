@@ -2406,6 +2406,12 @@ body.app .cw-desk:has(.cw-person) .cw-help>summary{background:#fff;color:#2f5f4a
 body.app .cw-desk:has(.cw-person) .cw-help>summary:hover{background:#f3f6f2}
 body.app .cw-desk .cw-help .person-card{text-align:left}
 @media (max-width:600px){body.app .path-stops>li{grid-template-columns:32px 1fr;gap:10px}body.app .path-mark{width:32px;height:32px;font-size:14px}body.app .path-stops>li::before{left:15px;top:34px}body.app .path-open{padding:16px 14px}body.app .path-open h3{font-size:22px}body.app .path-top{flex-direction:column;align-items:flex-start;gap:4px}body.app .ministry-card{padding:16px 14px}}
+
+/* Open a module (src/module-path.ts): the same card as Open e-ticketing; approve buttons are green, the rules line is quiet. */
+body.app .decide-act form[data-form$="-approve"] button[type=submit],body.app .decide-act form[data-form$="-forward"] button[type=submit]{background:#1f6b4a;border-color:#1f6b4a}
+body.app .decide-back form[data-form$="-decline"] button[type=submit]{background:#fff;color:#8a2f1f;border:1px solid #d9a99c}
+body.app .module-path .path-rules{margin:16px 0 0;font-size:14px;color:#5f6a64}
+body.app .module-path .path-rules b{color:#20211f;font-weight:600;margin-right:4px}
 /* E-ticketing guides on every page (src/eticket-pages.ts): the same open card as the path, without the stepper list; the page's own content under More details or in place. */
 body.app .guide-card{margin-bottom:22px}
 body.app .guide-card .path-top{margin-bottom:6px}

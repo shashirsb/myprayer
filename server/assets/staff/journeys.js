@@ -946,7 +946,7 @@ export const roleDesks = {
     tasks: [['/temple/assets','Assets and custody','Temple property and who holds it.'],['/temple/stores','Stores','Goods received and issued.'],['/temple/heritage','Jewellery and heritage','Jewellery, valuations and insurance.'],
       ['/temple/hundi/valuables','Valuables register','Valuables found in the hundi.'],['/temple/estate','Property and leases','Leases and rent due.'],['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.']] },
   // Wave 3: temple office.
-  accountant: { name: 'Accountant', art: 'scene-funds', ready: ['Reconcile today’s money', 'Match counter, donation and hundi cash with what reached the bank.', 'Open reconciliation'],
+  accountant: { name: 'Accountant', art: 'scene-funds', core: 4, ready: ['Reconcile today’s money', 'Match counter, donation and hundi cash with what reached the bank.', 'Open reconciliation'],
     tasks: [['/temple/donations/reconcile','Donation reconciliation','Donations not yet sent to the bank.'],['/temple/counter/tills','Cash tills','Counter cash handed over today.'],
       ['/temple/finance','Finance','Accounts and bank statements.'],['/temple/refunds','Refunds','Refunds you asked for.'],['/temple/estate','Rent and leases','Rent due from temple property.'],
       ['/temple/hospitality-accounts','Room accounts','Room charges and payments.'],['/temple/donations/corrections','Corrections','Receipts that need fixing.']] },
@@ -971,7 +971,7 @@ export const roleDesks = {
     tasks: [['/temple/staff','Photo enrolment','Staff waiting for a photo.']] },
   'device-support': { name: 'Device support', art: 'print-counter', ready: ['Keep devices working', 'Register new counters, printers and gate devices, and fix reported problems.', 'Open devices'],
     tasks: [['/temple/devices','Devices','Counters, printers and gate devices.']] },
-  'module-supervisor': { name: 'Module supervisor', art: 'scene-staffing', quiet: /^(Published shifts today|Live festivals)$/, ready: ['Plan today’s shifts', 'Put people on today’s shifts and check that everyone has arrived.', 'Open staffing'],
+  'module-supervisor': { name: 'Module supervisor', art: 'scene-staffing', core: 5, quiet: /^(Published shifts today|Live festivals)$/, ready: ['Plan today’s shifts', 'Put people on today’s shifts and check that everyone has arrived.', 'Open staffing'],
     tasks: [['/temple/staffing','Staffing','Today’s shifts and attendance.'],['/temple/festivals','Festival control','Festival posts and queues.'],['/temple/amenities','Pilgrim amenities','Service points open now.'],
       ['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.'],['/temple/institutions','Temple institutions','Programmes, goshala and schemes.']] },
   'vendor-roster-sponsor': { name: 'Vendor roster', art: 'scene-staffing', ready: ['Propose contract staff', 'Propose your vendor’s workers for the temple roster.', 'Open staff'],
@@ -1089,12 +1089,14 @@ export function rolePlan(data, routes) {
   // Only the role's core jobs can become the main step. A side page (devotee services, corrections) never
   // stands in for a job that cannot start, so a blocked core job is shown as blocked.
   const core = tasks.filter(t => desk.tasks.slice(0, desk.core ?? 1).some(([href]) => href === t.href));
-  const main = core.find(t => !t.blocked);
+  // A closed module never stands ahead of real work in an open one: when every core job is closed, an open task with work waiting
+  // becomes the day's job, and the closed module stays a "Not open yet" shortcut. A side page with nothing waiting still never stands in.
+  const main = core.find(t => !t.blocked) ?? tasks.find(t => !t.blocked && / waiting$/.test(t.note ?? ''));
   const greeting = name => name ? 'Welcome, ' + name.split(/\s+/)[0] : desk.name;
   const decision = approvals.find(a => taskOf(a.href));
   // Reading notices is never the day's job; it stays a count on the shortcut.
   const work = rows.filter(r => !/notices/i.test(r.label) && !desk.quiet?.test(r.label));
-  const urgent = work.find(r => r.priority === 'urgent' && core.includes(taskOf(r.href))) ?? work.find(r => r.priority === 'urgent' && taskOf(r.href));
+  const urgent = work.find(r => r.priority === 'urgent' && core.includes(taskOf(r.href)) && !taskOf(r.href).blocked) ?? work.find(r => r.priority === 'urgent' && taskOf(r.href) && !taskOf(r.href).blocked);
   const due = work.find(r => r.priority === 'due' && taskOf(r.href) && taskOf(r.href) === main);
   let step;
   if (decision) step = {status:'Needs your decision', title:decision.label, detail:'Check the request and its details before you decide.', href:decision.href, action:'Review request'};
