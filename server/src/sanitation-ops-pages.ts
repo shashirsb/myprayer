@@ -9,6 +9,8 @@ import { form, hidden, historyList, input, ist, key, select } from './hospitalit
 import { chip, section, table } from './layout.ts';
 import { rupees } from './sanitation-ops-util.ts';
 import { breachActionLabels, severityLabels } from './sanitation-policy.ts';
+import { holders, moreDetails, nameOf, noPeople, peopleCards } from './sanitation-guide.ts';
+import type { SanitationPeople } from './sanitation-guide.ts';
 
 const e = escapeHtml;
 export const sanitationBase = '/temple/sanitation';
@@ -34,7 +36,7 @@ const trail = (events: { seq: number; action: string; actor: string; outcome: st
     rows: events.map(x => [String(x.seq), `${e(x.action)}<br><small>${e(x.actor)}</small>`, x.outcome === 'allowed' ? chip('allowed', 'ok') : chip('refused: ' + (x.reason ?? ''), 'danger')]), empty: 'No events.' })) : '';
 
 // ---- Contracts, invoices and payouts ----
-function contractsDrawer(v: Contracts) {
+function contractsDrawer(v: Contracts, P: SanitationPeople = noPeople) {
   const rows = v.contracts.map(c => [`<span data-contract="${e(c.code)}:${c.status}">${e(c.number)}</span><br><small>${e(c.code)} · ${e(c.vendorName)} (${e(c.vendorRef)})</small>`,
     `${e(c.areaCodes.join(', '))}<br><small>${e(c.validFrom)} to ${e(c.validTo)} · ${rupees(c.ratePerRoundMinor)} per verified round</small>`,
     statusChip(c.status) + (c.synthetic ? ' ' + chip('Synthetic fixture', 'neutral') : ''), `${c.crew.length} crew · ${c.unbilled} unbilled round(s) (${rupees(c.unbilledMinor)})`,
@@ -59,25 +61,30 @@ function contractsDrawer(v: Contracts) {
   const recon = section('Reconciliation: verified, invoiced, approved, paid', table({ caption: 'By engagement', head: ['Engagement', 'Verified rounds', 'Verified', 'Invoiced', 'Approved', 'Paid'], numeric: [1, 2, 3, 4, 5], attrs: 'data-sanitation-reconciliation',
     rows: r.contracts.map(c => [`${e(c.contract)}<br><small>${e(c.vendor)}</small>`, String(c.verifiedRounds), rupees(c.verifiedMinor), rupees(c.invoicedMinor), rupees(c.approvedMinor), rupees(c.paidMinor)]), empty: 'No engagements.' }) +
     `<p data-reconciliation-ok="${r.ok}">${r.ok ? chip('Reconciled', 'ok') : chip('Not reconciled', 'danger')} ${Object.entries(r.checks).map(([k, ok]) => `<span data-recon-check="${e(k)}:${ok}">${e(k)}: ${ok ? 'ok' : 'FAIL'}</span>`).join(' · ')}</p>`);
-  return drawer({ id: 'sanitation-contracts-title', title: 'Contractor crews and payments', subtitle: `Engagements, invoices and simulated payouts · ${v.temple.name}`, close: sanitationBase,
-    body: `<p class="note">Synthetic local payments only: no live financial rail is connected, and payment references are fake. Rules SN-13 and SN-14 are proposals until the department decides them.</p>` +
+  const decide = v.invoices.filter(i => i.can.decide).length, release = v.invoices.filter(i => i.can.release).length;
+  const yours = decide ? `<p class="san-lead" data-ops-yours="decide">${decide} bill(s) wait for your approval below.</p>` : release ? `<p class="san-lead" data-ops-yours="release">${release} approved bill(s) are ready for you to pay below.</p>` : '';
+  const steps = `<ol class="san-steps"><li>The crew cleans and the supervisor passes the round.</li><li>Accounts records the contractor's bill. It must match the passed rounds.</li><li>The approver checks and approves it.</li><li>Accounts releases the payment.</li></ol>`;
+  return drawer({ id: 'sanitation-contracts-title', title: 'Cleaning contractors and payments', subtitle: v.temple.name, close: sanitationBase,
+    body: yours + `<p class="san-lead">Contract crews are paid a fixed rate for each round that passed inspection.</p>` + steps +
+      peopleCards(holders(P, P.roles.accounts), 'Who records bills and pays', 'Accountant') + peopleCards(holders(P, P.roles.payment), 'Who approves payments', 'Finance approver') +
+      moreDetails(`<p class="note">Synthetic local payments only: no live financial rail is connected, and payment references are fake. Rules SN-13 and SN-14 are proposals until the department decides them.</p>`, 'About these payments and the rules') +
       table({ caption: 'Engagements', head: ['Engagement', 'Areas and rate', 'Status', 'Crew and unbilled work', 'Actions'], attrs: 'data-contract-list', rows, empty: 'No engagements.' }) + draft +
       section('Invoices', table({ caption: 'Invoices', head: ['Invoice', 'Amount', 'Status', 'Actions'], numeric: [], attrs: 'data-invoice-list', rows: invRows, empty: 'No invoices.' })) + recon });
 }
-function invoiceDrawer(d: InvoiceDetail) {
+function invoiceDrawer(d: InvoiceDetail, P: SanitationPeople = noPeople) {
   const i = d.invoice;
   return drawer({ id: 'sanitation-invoice-title', title: i.number, subtitle: `${i.vendorName} · ${i.vendorInvoiceRef}`, close: contractsUrl,
     body: `<dl data-invoice-detail="${e(i.vendorInvoiceRef)}:${i.status}"><dt>Status</dt><dd>${statusChip(i.status)}</dd><dt>Amount</dt><dd>${rupees(i.amountMinor)} INR (expected ${rupees(i.expectedMinor)})</dd>` +
-      `<dt>Recorded</dt><dd>${e(i.recordedBy)} (${e(i.recordedRole)}) · ${e(ist(i.recordedAt))}</dd>` +
-      (i.decision ? `<dt>Decision</dt><dd>${e(i.decision.outcome)} · ${e(i.decision.by)} (${e(i.decision.role)}) · ${e(ist(i.decision.at))}${i.decision.authorityReference ? ' · instrument ' + e(i.decision.authorityReference) : ''}</dd>` : '') +
+      `<dt>Recorded</dt><dd>${e(nameOf(P, i.recordedBy))} (${e(i.recordedRole)}) · ${e(ist(i.recordedAt))}</dd>` +
+      (i.decision ? `<dt>Decision</dt><dd>${e(i.decision.outcome)} · ${e(nameOf(P, i.decision.by))} (${e(i.decision.role)}) · ${e(ist(i.decision.at))}${i.decision.authorityReference ? ' · instrument ' + e(i.decision.authorityReference) : ''}</dd>` : '') +
       (i.payout ? `<dt>Payout</dt><dd>${e(i.payout.state)} · attempt ${i.payout.attempts} of ${i.payout.maxAttempts}${i.payout.reference ? ' · ' + e(i.payout.reference) : ''}</dd>` : '') + '</dl>' +
       section('Verified rounds', table({ caption: 'Invoice lines', head: ['Round', 'Area', 'Day', 'Verified', 'Amount'], numeric: [4], attrs: 'data-invoice-lines', rows: i.lines.map(l => [e(l.roundNumber), e(l.areaCode), e(l.day), e(ist(l.verifiedAt)), rupees(l.amountMinor)]), empty: '' })) +
       (i.payout?.log.length ? section('Payout attempts', table({ caption: 'Simulated provider calls', head: ['#', 'When', 'Outcome', 'Detail'], numeric: [0], attrs: 'data-payout-log', rows: i.payout.log.map(a => [String(a.n), e(ist(a.at)), e(a.outcome), e(a.reference ?? a.error ?? '') + (a.permanent ? ' (permanent)' : '')]), empty: '' })) : '') +
-      trail(d.lineage) + `<h3>History</h3>${historyList(i.history)}` });
+      moreDetails(trail(d.lineage) + `<h3>History</h3>${historyList(i.history)}`) });
 }
 
 // ---- Consumables ----
-function stockDrawer(v: Stock) {
+function stockDrawer(v: Stock, P: SanitationPeople = noPeople) {
   const rows = v.items.map(i => [`<a data-opens-drawer href="${e(itemUrl(i.id))}" data-item="${e(i.code)}">${e(i.code)}</a><br><small>${e(i.name)}</small>`, `<span data-item-onhand="${e(i.code)}:${i.onHand}">${i.onHand}</span> ${e(i.unit)}`,
     String(i.lowStockAt), i.low ? `<span data-item-low="${e(i.code)}">${chip('Low stock', 'danger')}</span>` : chip('OK', 'ok'), i.reconcile.ok ? chip('Reconciled', 'ok') : chip('Mismatch', 'danger')]);
   const receive = v.can.receive && v.items.length ? section('Receive stock', form('/v1/sanitation/stock/receive', 'sanitation-stock-receive', hidden('requestKey', key('rcv')) +
@@ -89,11 +96,12 @@ function stockDrawer(v: Stock) {
     select('item', 'Item', v.items.map(i => [i.id, `${i.code} ${i.name}`] as [string, string])) + input('delta', `Change (negative to reduce, up to ${v.settings.maxAdjustmentQuantity})`, 'required inputmode="numeric" pattern="-?[0-9]{1,6}"') + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Record correction', true)) : '';
   const create = v.can.create ? section('New item', form('/v1/sanitation/stock/items', 'sanitation-stock-item', hidden('requestKey', key('itm')) + input('code', 'Item code', 'required pattern="[A-Za-z0-9][A-Za-z0-9-]{1,23}" maxlength="24"') + input('name', 'Name', 'required minlength="3" maxlength="80"') +
     select('unit', 'Unit', v.units.map(u => [u, u] as [string, string])) + input('lowStockAt', 'Low-stock level', 'required inputmode="numeric" pattern="[0-9]{1,6}"'), 'Create item', true)) : '';
-  return drawer({ id: 'sanitation-stock-title', title: 'Cleaning consumables', subtitle: `${v.temple.name} · on hand, issued to rounds, low stock`, close: sanitationBase,
-    body: (v.low.length ? `<p class="note" data-low-stock="${v.low.length}">${chip('Low stock', 'danger')} ${v.low.map(l => `${e(l.code)} ${l.onHand} ${e(l.unit)} (level ${l.lowStockAt})`).join(' · ')}</p>` : '') +
+  const keeper = v.can.receive || v.can.issue ? '' : peopleCards(holders(P, P.roles.stock), 'Who keeps the supplies', 'Asset custodian');
+  return drawer({ id: 'sanitation-stock-title', title: 'Cleaning supplies', subtitle: `${v.temple.name} · what is in the store and what each round used`, close: sanitationBase,
+    body: `<p class="san-lead">Brooms, phenyl, bags and the like. The store keeper receives supplies and hands them out for a round; the cleaner says what was used and returns the rest.</p>` + keeper + (v.low.length ? `<p class="note" data-low-stock="${v.low.length}">${chip('Low stock', 'danger')} ${v.low.map(l => `${e(l.code)} ${l.onHand} ${e(l.unit)} (level ${l.lowStockAt})`).join(' · ')}</p>` : '') +
       table({ caption: 'Items', head: ['Item', 'On hand', 'Low at', 'Level', 'Counters'], numeric: [2], attrs: 'data-stock-items', rows, empty: 'No items yet.' }) + receive + issue + adjust + create +
-      section('Recent moves', table({ caption: 'Stock moves', head: ['Move', 'Item', 'Type', 'Quantity', 'Round', 'On hand after'], numeric: [3, 5], attrs: 'data-stock-moves',
-        rows: v.moves.slice(0, 30).map(m => [e(m.number), e(m.itemCode), e(m.type), String(m.quantity), e(m.roundNumber ?? '—'), String(m.onHandAfter)]), empty: 'No moves yet.' })) });
+      moreDetails(section('Recent moves', table({ caption: 'Stock moves', head: ['Move', 'Item', 'Type', 'Quantity', 'Round', 'On hand after'], numeric: [3, 5], attrs: 'data-stock-moves',
+        rows: v.moves.slice(0, 30).map(m => [e(m.number), e(m.itemCode), e(m.type), String(m.quantity), e(m.roundNumber ?? '—'), String(m.onHandAfter)]), empty: 'No moves yet.' })), 'Every stock move') });
 }
 function itemDrawer(d: ItemDetail) {
   const i = d.item, r = d.reconcile;
@@ -102,7 +110,7 @@ function itemDrawer(d: ItemDetail) {
       `<dt>Outstanding with rounds</dt><dd>${r.outstanding}</dd><dt>Reconciliation</dt><dd data-item-reconcile="${r.ok}">${r.ok ? chip('Counters match the moves', 'ok') : chip('Mismatch', 'danger')}</dd></dl>` +
       section('Issued to rounds', table({ caption: 'Per round', head: ['Round', 'Issued', 'Consumed', 'Returned', 'Outstanding'], numeric: [1, 2, 3, 4], attrs: 'data-item-lineage', rows: d.lineage.map(l => [e(l.roundNumber), String(l.issued), String(l.consumed), String(l.returned), String(l.outstanding)]), empty: '' })) +
       section('Moves', table({ caption: 'Moves in order', head: ['Move', 'When', 'Type', 'Qty', 'By', 'After'], numeric: [3, 5], attrs: 'data-item-moves', rows: d.moves.map(m => [e(m.number), e(ist(m.at)), e(m.type) + (m.supplierLot ? '<br><small>lot ' + e(m.supplierLot) + '</small>' : '') + (m.reason ? '<br><small>' + e(m.reason) + '</small>' : ''), String(m.quantity), e(m.by), String(m.onHandAfter)]), empty: '' })) +
-      trail(d.events) });
+      moreDetails(trail(d.events)) });
 }
 // The consumables section of a round drawer.
 export function roundStockSection(rs: RoundStock) {
@@ -117,7 +125,7 @@ export function roundStockSection(rs: RoundStock) {
 }
 
 // ---- Sensors ----
-function sensorsDrawer(v: Sensors) {
+function sensorsDrawer(v: Sensors, P: SanitationPeople = noPeople) {
   const rows = v.sensors.map(s => [`<a data-opens-drawer href="${e(sensorUrl(s.id))}" data-sensor="${e(s.code)}">${e(s.code)}</a><br><small>${e(s.name)}</small>`, `${e(s.areaCode)} · ${e(s.kind)}`,
     `${s.op === 'gt' ? '>' : '<'} ${s.threshold} ${e(s.unit)}<br><small>${e(s.severity)} · ${e(s.action)}</small>`, s.lastValue === undefined ? '—' : `${s.lastValue} ${e(s.unit)}<br><small>#${s.lastSeq} · streak ${s.streak}</small>`,
     statusChip(s.status) + (s.openRound ? `<br><small data-sensor-round="${e(s.code)}:${e(s.openRound.status)}">${e(s.openRound.number)}</small>` : '')]);
@@ -125,10 +133,11 @@ function sensorsDrawer(v: Sensors) {
     input('name', 'Name', 'required minlength="3" maxlength="80"') + select('kind', 'Kind', v.kinds.map(([k, l]) => [k, l] as [string, string])) + select('area', 'Area', v.areas.map(a => [a.id, `${a.code} ${a.name}`] as [string, string])) +
     select('op', 'Breach when the reading is', [['gt', 'above the threshold'], ['lt', 'below the threshold']]) + input('threshold', 'Threshold', 'required inputmode="decimal"') + select('severity', 'Severity', severityLabels) +
     select('action', 'On a breach', breachActionLabels.filter(([k]) => v.settings.breachActions.includes(k))) +
-    `<label>Owner of a corrective action <select name="owner"><option value="">—</option>${v.owners.map(o => `<option value="${e(o.personId + '|' + o.assignmentId)}">${e(o.personId)} (${e(o.role)})</option>`).join('')}</select></label>` +
+    `<label>Owner of a corrective action <select name="owner"><option value="">—</option>${v.owners.map(o => `<option value="${e(o.personId + '|' + o.assignmentId)}">${e(nameOf(P, o.personId))} (${e(o.role)})</option>`).join('')}</select></label>` +
     `<p class="consequence">A device key is shown once. ${v.settings.breachSamples} consecutive readings past the threshold open the round; a person always closes it by independent inspection.</p>`, 'Register sensor')) : '';
   return drawer({ id: 'sanitation-sensors-title', title: 'Sensors', subtitle: `${v.temple.name} · synthetic local device feed`, close: sanitationBase,
-    body: `<p class="note">Synthetic devices only. A breach opens an inspection or corrective action; closure always needs a human inspection or reinspection.</p>` +
+    body: `<p class="san-lead">A sensor watches one place, for example a smell or water level. When it reads too high or too low a few times in a row, a cleaning round or a fix opens on its own. A person always checks and closes it.</p>` +
+      moreDetails(`<p class="note">Synthetic devices only. A breach opens an inspection or corrective action; closure always needs a human inspection or reinspection.</p>`, 'About these sensors') +
       table({ caption: 'Sensors', head: ['Sensor', 'Area', 'Threshold', 'Latest', 'Status'], attrs: 'data-sensor-list', rows, empty: 'No sensors registered.' }) + register });
 }
 function sensorDrawer(d: SensorDetail) {
@@ -139,19 +148,19 @@ function sensorDrawer(d: SensorDetail) {
       section('Readings', table({ caption: 'Latest readings', head: ['#', 'Measured', 'Value', 'Result'], numeric: [0, 2], attrs: 'data-sensor-readings', rows: d.readings.map(r => [String(r.seq), e(ist(r.measuredAt)), String(r.value),
         (r.breach ? chip('Breach', 'danger') : chip('Normal', 'ok')) + (r.outOfOrder ? ' ' + chip('Late arrival', 'warn') : '') + (r.routed ? ` <small data-reading-routed="${e(r.routed.roundNumber)}">${e(r.routed.action)} ${e(r.routed.roundNumber)}</small>` : '')]), empty: 'No readings yet.' })) +
       section('Rounds opened by this sensor', table({ caption: 'Breach rounds', head: ['Round', 'Action', 'Value', 'Status'], attrs: 'data-sensor-rounds', rows: d.rounds.map(r => [`<a data-opens-drawer href="${e(sanitationBase + '/rounds/' + encodeURIComponent(r.id))}">${e(r.number)}</a>`, e(r.action), String(r.value), e(r.status)]), empty: 'None.' })) +
-      section('Change status', toggle) + trail(d.events) + `<h3>History</h3>${historyList(s.history)}` });
+      section('Change status', toggle) + moreDetails(trail(d.events) + `<h3>History</h3>${historyList(s.history)}`) });
 }
 
 async function optional<T>(run: () => Promise<T>): Promise<T | null> {
   try { return await run(); } catch (error) { if (error instanceof AccessError && (error.status === 404 || error.status === 400)) return null; throw error; }
 }
 // The drawer for /temple/sanitation/{contracts|invoices|stock|sensors}[/id]; null when the address is not one of these or the record is not visible.
-export async function sanitationOpsDrawer(h: Hs, session: string, [b, c]: (string | undefined)[]): Promise<Panel | null | undefined> {
-  if (b === 'contracts' && !c) return contractsDrawer(await h.sanitationContracts.overview(session));
-  if (b === 'invoices' && c) { const d = await optional(() => h.sanitationContracts.invoiceDetail(session, c)); return d ? invoiceDrawer(d) : null; }
-  if (b === 'stock' && !c) return stockDrawer(await h.sanitationStock.overview(session));
+export async function sanitationOpsDrawer(h: Hs, session: string, [b, c]: (string | undefined)[], P: SanitationPeople = noPeople): Promise<Panel | null | undefined> {
+  if (b === 'contracts' && !c) return contractsDrawer(await h.sanitationContracts.overview(session), P);
+  if (b === 'invoices' && c) { const d = await optional(() => h.sanitationContracts.invoiceDetail(session, c)); return d ? invoiceDrawer(d, P) : null; }
+  if (b === 'stock' && !c) return stockDrawer(await h.sanitationStock.overview(session), P);
   if (b === 'stock' && c) { const d = await optional(() => h.sanitationStock.item(session, c)); return d ? itemDrawer(d) : null; }
-  if (b === 'sensors' && !c) return sensorsDrawer(await h.sanitationSensors.overview(session));
+  if (b === 'sensors' && !c) return sensorsDrawer(await h.sanitationSensors.overview(session), P);
   if (b === 'sensors' && c) { const d = await optional(() => h.sanitationSensors.detail(session, c)); return d ? sensorDrawer(d) : null; }
   return undefined;
 }

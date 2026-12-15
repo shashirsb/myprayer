@@ -13,8 +13,10 @@ import { procurementPermissions } from './procurement.ts';
 import { accessPanel, areaPanel, cardModules, groupsOf, permissionPanel, staffImage, templeNav, templeOverview, templeShell, title as roleTitle } from './temple.ts';
 import { activityByModule, orderThreads, roleHome, threadModule, threadsFromNav, withReadiness } from './role-view.ts';
 import type { Step } from './role-view.ts';
-import { fundsReadiness, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, ticketingReadiness } from './module-milestones.ts';
+import { fundsReadiness, templeRolesWith, milestonesBody, milestonesPanel, moduleForPath, moduleHome, readinessLine, ticketingReadiness } from './module-milestones.ts';
 import { pathCard, pathStep, phoneText, ticketingStops } from './eticket-path.ts';
+import { sanitationDeskStep, sanitationPeople } from './sanitation-guide.ts';
+import type { SanitationPeople } from './sanitation-guide.ts';
 import type { People } from './eticket-path.ts';
 import { ministryChangeCard, ministryRequestCard, modulePrerequisites, moduleRequestForm, modulePathCard, prerequisiteMilestone, readinessStops, rulesLine } from './module-path.ts';
 import { moduleMeta } from './module-catalogue.ts';
@@ -638,6 +640,17 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const [people, eoFinal] = await Promise.all([access.roleHolders(session, templeId, heritageRoles), access.profile(session).then(p => p.active?.eoFinal).catch(() => undefined)]);
     return heritageDirectory(people, me, eoFinal);
   }
+  // The people of the cleaning module at the viewer's temple, by what they do (src/sanitation-guide.ts): names and phones in place of ids on
+  // the sanitation screens and desk. Read-only roster lookups; an unavailable directory leaves the screens with ids, as before.
+  async function sanitationPeopleFor(session: string, active: { institution: string; eoFinal?: boolean }): Promise<SanitationPeople> {
+    const sp = sanitationPolicy.permissions, eo = !!active.eoFinal;
+    const by = (...permissions: string[]) => [...new Set(permissions.flatMap(p => templeRolesWith(p, eo)))];
+    const roles = { configure: by(sp.configure), approve: by(sp.approveChecklist), schedule: by(sp.schedule), inspect: by(...[sp.inspect].flat()), clean: by(sp.perform),
+      repair: by('work.order.assign'), accounts: by(sp.invoiceRecord), payment: by(sp.paymentApprove), stock: by(sp.stockIssue), officer: ['executive-officer'] };
+    const all = [...new Set([...Object.values(roles).flat(), ...by(sp.crewPerform)])];
+    const byRole = await access.roleHolders(session, active.institution, all).catch(() => ({}));
+    return sanitationPeople(byRole, roles);
+  }
   // Temples in the Ministry viewer's scope that asked to open e-ticketing and are not forwarded yet (for the modules page and the desk).
   async function eticketRequests(session: string) {
     if (!registry) return [];
@@ -1150,6 +1163,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
               }
             } catch { /* the desk falls back to the module's setup entry */ }
           }
+          // Cleaning staff, crews and the sanitation supervisor: the desk leads with their own next cleaning step (a fix, a round to clean,
+          // an inspection, a late round, or getting started), with the person who acts next (src/sanitation-guide.ts). Leaders keep their plan.
+          if (hospitality && caps.sanitation && !extra.path && !query.has('approvals') && ['housekeeper', 'module-supervisor', 'accommodation-supervisor', 'works-contractor'].includes(active.role)) {
+            try {
+              const [v, people] = await Promise.all([hospitality.sanitation.overview(session), sanitationPeopleFor(session, active)]);
+              const step = sanitationDeskStep(v, people, { round: sanitationRoundUrl, action: sanitationActionUrl, home: '/temple/sanitation' });
+              if (step) extra = { ...extra, path: step };
+            } catch { /* the desk shows the role's usual plan */ }
+          }
           return sendWork(res, session, active.id, board, query.has('approvals'), extra);
         }
         // Module readiness: until a module is open its pages show only its milestones (setup mode, ?setup=1, shows the page for setup work);
@@ -1619,7 +1641,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const holds = (p: string) => active.permissions.includes(p);
           const destination = b || ([...sp.read, ...sp.assigned].some(holds) ? undefined :
             [sp.stockReceive, sp.stockIssue].some(holds) ? 'stock' : 'contracts');
-          const routed = await sanitationTemplePage(hospitality.sanitation, session, name, [destination, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, hospitality);
+          const people = await sanitationPeopleFor(session, active);
+          const routed = await sanitationTemplePage(hospitality.sanitation, session, name, [destination, c].map(x => x === undefined ? x : decodeURIComponent(x)), query, hospitality, people);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer, routed.scripts);
         }

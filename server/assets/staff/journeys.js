@@ -1102,6 +1102,8 @@ export function rolePlan(data, routes) {
     ?? (desk.dueFrom ? work.find(r => r.priority === 'due' && desk.dueFrom.includes(taskOf(r.href)?.href) && !taskOf(r.href).blocked) : undefined);
   let step;
   if (decision) step = {status:'Needs your decision', title:decision.label, detail:'Check the request and its details before you decide.', href:decision.href, action:'Review request'};
+  // A module's own next step for this person, worked out by the server (for example the cleaning round to do now, src/sanitation-guide.ts).
+  else if (data.path) step = {...data.path, help:data.path.title + '. ' + data.path.detail};
   else if (urgent) step = {status:'Do this first', title:urgent.label, detail:urgent.module + ' · ' + urgent.count + ' waiting', href:urgent.href, action:urgent.action};
   else if (!main && (core[0] ?? tasks[0]).blocked) {
     const block = (core[0] ?? tasks[0]).blocked;

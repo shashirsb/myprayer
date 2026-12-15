@@ -949,9 +949,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     // people the roster and review contacts already show, with the optional work mobile from Account.contact. A temple viewer can look up
     // its own temple and the Ministry roles at its state scope (its own registry operators and approvers); a Ministry viewer any institution
     // in its workspace. Holders are listed by role, never with logins the viewer could not see on the roster.
-    async roleHolders(raw: string, institution: string, roles: string[], jurisdiction?: string): Promise<Record<string, { name: string; phone?: string; login?: string; personId?: string; you?: boolean }[]>> {
+    async roleHolders(raw: string, institution: string, roles: string[], jurisdiction?: string): Promise<Record<string, { name: string; phone?: string; login?: string; personId?: string; you?: boolean; id?: string }[]>> {
       const { account, assignment: a } = await context(raw);
-      const out: Record<string, { name: string; phone?: string; login?: string; personId?: string; you?: boolean }[]> = {};
+      const out: Record<string, { name: string; phone?: string; login?: string; personId?: string; you?: boolean; id?: string }[]> = {};
       if (!a || !store.staffAt || a.contract || !roles.length) return out;
       const ownWorkspace = assignmentWorkspace(a.role);
       const now = clock();
@@ -961,7 +961,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         if (ownWorkspace === 'temple' && !ministry && institution !== a.institution) continue;
         const holders = people.filter(p => openAssignments(p, now).some(x => x.role === role && x.institution === institution && !x.contract &&
           (!ministry || !jurisdiction || !x.jurisdiction || x.jurisdiction === jurisdiction)));
-        const rows = holders.map(p => ({ name: p.displayName ?? p.personId, phone: p.contact?.mobile, login: p.staffLogin, personId: p.personId, you: p.personId === account.personId }));
+        // `id`: the person id the module records carry (assignee, owner), so a screen can show the name in place of the id.
+        const rows = holders.map(p => ({ name: p.displayName ?? p.personId, phone: p.contact?.mobile, login: p.staffLogin, personId: p.personId, you: p.personId === account.personId, id: p.personId }));
         if (rows.length) out[role] = rows;
       }
       return out;
