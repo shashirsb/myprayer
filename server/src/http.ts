@@ -1523,9 +1523,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           if (sales && (await access.profile(session)).active?.id !== active.id) throw new AccessError(409,'assignment_changed');
           const openRefunds = queue.refunds.filter(r => r.status === 'pending');
           return page(guided(refundsDrawer(queue, sales), queueGuide({ id: 'refunds', kicker: 'E-ticketing · Refunds', pending: openRefunds.length, canDecide: queue.canApprove && (openRefunds.some(r => r.requestedBy !== queue.personId && !r.waitingFor) || !openRefunds.length),
-            what: 'refund request', whats: 'refund requests', decider: active.eoFinal ? 'executive-officer' : 'finance-approver', asker: ['cashier', 'ticketing-supervisor'], emptyAction: sales ? { href: '/temple/counter#find-sale', label: 'Find a sale to refund' } : undefined,
-            checker: active.eoFinal ? ['finance-approver', 'appointed-administrator'] : undefined,
-            note: active.eoFinal ? 'Two steps: the finance approver or appointed administrator checks it first, then the Executive Officer approves. With nobody else to check, it goes straight to the Executive Officer.' : undefined }), await ticketPeople()));
+            // Two levels at every temple (roles cleanup, PR 77): the finance approver or appointed administrator checks, the Executive Officer approves.
+            what: 'refund request', whats: 'refund requests', decider: 'executive-officer', asker: ['cashier', 'ticketing-supervisor'], emptyAction: sales ? { href: '/temple/counter#find-sale', label: 'Find a sale to refund' } : undefined,
+            checker: ['finance-approver', 'appointed-administrator'],
+            note: 'Two steps: the finance approver or appointed administrator checks it first, then the Executive Officer approves. With nobody else to check, it goes straight to the Executive Officer.' }), await ticketPeople()));
         }
         if (a === 'finance' && !b) {
           if (!refunds || !caps.finance) return notFound();
