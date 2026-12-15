@@ -91,12 +91,12 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   ] });
   if (caps.donations || caps.reconcile || caps.hundi || caps.valuables) nav.push({ id: 'funds', label: 'Donations and hundi', icon: 'finance', match: ['/temple/donations', '/temple/hundi'], links: [
     ...(caps.donations ? [{ label: 'Donations', href: '/temple/donations', match: ['/temple/donations/new', '/temple/donations/receipts'] }] : []),
-    ...(caps.reconcile ? [{ label: 'Donation reconciliation', href: '/temple/donations/reconcile', match: ['/temple/donations/remittances'] }] : []),
+    ...(caps.reconcile ? [{ label: 'Bank deposits', href: '/temple/donations/reconcile', match: ['/temple/donations/remittances'] }] : []),
     ...(caps.corrections ? [{ label: 'Corrections', href: '/temple/donations/corrections' }] : []),
-    ...(caps.certificates ? [{ label: 'Certificates (sample)', href: '/temple/donations/certificates' }] : []),
-    ...(caps.ledger ? [{ label: 'Fund journal', href: '/temple/donations/ledger' }] : []),
-    ...(caps.hundi ? [{ label: 'Hundi', href: '/temple/hundi', match: ['/temple/hundi/boxes', '/temple/hundi/openings'] }] : []),
-    ...(caps.valuables ? [{ label: 'Valuables register', href: '/temple/hundi/valuables' }] : []),
+    ...(caps.certificates ? [{ label: 'Donor certificates', href: '/temple/donations/certificates' }] : []),
+    ...(caps.ledger ? [{ label: 'Journal', href: '/temple/donations/ledger' }] : []),
+    ...(caps.hundi ? [{ label: 'Hundi counting', href: '/temple/hundi', match: ['/temple/hundi/boxes', '/temple/hundi/openings'] }] : []),
+    ...(caps.valuables ? [{ label: 'Valuables', href: '/temple/hundi/valuables' }] : []),
   ] });
   if (caps.accommodation || caps.housekeeping) nav.push({ id: 'accommodation', label: 'Accommodation', icon: 'bed', match: ['/temple/accommodation'], links: [
     ...(caps.accommodation ? [{ label: 'Front desk', href: '/temple/accommodation', match: ['/temple/accommodation/bookings', '/temple/accommodation/lookup'] },

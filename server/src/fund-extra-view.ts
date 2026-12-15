@@ -13,6 +13,8 @@ import type { FundCorrections } from './fund-corrections.ts';
 import type { FundValuables } from './fund-valuables.ts';
 import type { makeFundBooks } from './fund-books.ts';
 import { chip, section, table } from './layout.ts';
+import { deciders, jobCard, moreDetails, nameOf, needHelp, peopleCards } from './fund-ux.ts';
+import type { People } from './fund-ux.ts';
 
 const e = escapeHtml;
 const ist = (iso?: string) => iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) + ' IST' : '';
@@ -39,16 +41,21 @@ export const correctionsUrl = '/temple/donations/corrections';
 // ---------------- Module not active: role-aware guidance ----------------
 // Who does what before fund collection can be used here, what this assignment will be able to do once it is active, and (local demo only)
 // how to start the demo with sample data. The two-person Ministry activation itself is unchanged.
-export function moduleGuidance(state: string, role: string, abilities: string[], demoSeedHint = false) {
+export function moduleGuidance(state: string, role: string, abilities: string[], demoSeedHint = false, people: People = {}) {
   if (state === 'active') return '';
-  const next = state === 'not_requested' ? 'It has not been requested yet.' : state === 'suspended' ? 'It is suspended.' : 'It is retired.';
-  return `<section class="notice" data-funds-module="${e(state)}" data-funds-guidance><h3>Fund collection is ${e(words(state))} for this temple</h3>` +
-    `<p>${e(next)} Records already made stay readable, but new receipts, counts and remittances are refused until it is active.</p>` +
-    `<ol><li>A Ministry registry operator proposes activation (Ministry → Fund collection).</li><li>A different Ministry registry approver with jurisdiction over this temple approves it.</li>` +
-    `<li>Temple staff can then use it according to their role.</li></ol>` +
-    `<p>Your role here: <strong>${e(role.replace(/[._-]/g, ' ').replace(/^./, c => c.toUpperCase()))}</strong>. ${abilities.length ? 'Once active you can: ' + abilities.map(e).join('; ') + '.' : 'This role has no fund collection actions; you can read records only.'}</p>` +
-    (demoSeedHint ? `<p class="note" data-demo-seed-hint>Local demo only: start the demo with <code>MYPRAYER_DEMO_FUNDS_SEED=local</code> to have temple A activated (by the synthetic registry operator and approver) with sample donations and a hundi box.</p>` : '') +
-    `</section>`;
+  const eo = role === 'executive-officer';
+  const title = state === 'not_requested' ? 'Donations and hundi are not switched on yet' : state === 'suspended' ? 'Donations and hundi are paused' : 'Donations and hundi are closed';
+  const lead = state === 'not_requested'
+    ? (eo ? 'The Ministry switches this on for the temple. There is no request button: call the registry operator below and ask them to propose it.' : 'The Ministry switches this on. Until then you can look at records but not issue receipts or count the hundi.')
+    : 'Records stay readable. New receipts, counts and bank deposits wait until the Ministry switches it back on.';
+  const you = abilities.length ? 'Once it is on you can: ' + abilities.map(e).join('; ') + '.' : 'Your role only reads fund records.';
+  return `<section class="eticket-path fund-job" data-funds-module="${e(state)}" data-funds-guidance><span class="path-kicker">Donations and hundi</span><div class="path-open">` +
+    `<span class="path-eyebrow">${eo ? 'Your turn: make a call' : 'Waiting on the Ministry'}</span><h3>${e(title)}</h3><p class="fund-lead">${e(lead)}</p>` +
+    `<ol class="fund-steps"><li><b>Registry operator proposes</b> it for this temple.</li><li><b>A different registry approver</b> switches it on.</li><li><b>Staff start</b>: the counter records donations, the hundi is counted with a witness.</li></ol>` +
+    peopleCards(people, ['registry-operator', 'registry-approver'], 'Who switches it on', [], 2) +
+    (eo ? '' : peopleCards(people, ['executive-officer'], 'Who to ask at the temple', [], 1)) +
+    `<p class="path-wait"><b>While you wait</b> ${e(you)}</p>` + needHelp(people, eo ? ['registry-operator', 'registry-approver'] : ['executive-officer'], 'if nothing has changed after a working day.') +
+    (demoSeedHint ? `<p class="note" data-demo-seed-hint>Local demo only: start the demo with <code>MYPRAYER_DEMO_FUNDS_SEED=local</code> to have temple A switched on with sample records.</p>` : '') + `</div></section>`;
 }
 export function abilitiesFor(permissions: string[]) {
   const has = (p: string) => permissions.includes(p);
@@ -90,24 +97,30 @@ export function imageSection(o: { kind: 'donation' | 'hundi'; id: string; number
 const correctionLabel: Record<Correction['kind'], string> = { donation_void: 'Void receipt', donation_reissue: 'Void and reissue', hundi_adjustment: 'Count adjustment' };
 const correctionChip = (c: Correction) => c.status === 'pending' ? chip('Awaiting decision', 'warn') : c.status === 'approved' ? chip('Approved', 'ok') : chip('Rejected', 'neutral');
 function decideForms(c: Correction) {
-  return form('/v1/funds/corrections/decide', 'correction-approve', hidden('correction', c.id) + hidden('decision', 'approve') + '<label>Reason <input name="reason" minlength="5" maxlength="300" required></label>', 'Approve correction') +
-    form('/v1/funds/corrections/decide', 'correction-reject', hidden('correction', c.id) + hidden('decision', 'reject') + '<label>Reason <input name="reason" minlength="5" maxlength="300" required></label>', 'Reject correction', true);
+  return `<div class="decide-act">` + form('/v1/funds/corrections/decide', 'correction-approve', hidden('correction', c.id) + hidden('decision', 'approve') + '<label>Why it is right <input name="reason" minlength="5" maxlength="300" required placeholder="e.g. Checked the cash register, amount was wrong"></label>', 'Approve correction') +
+    `<details class="decide-back"><summary>Reject instead</summary>${form('/v1/funds/corrections/decide', 'correction-reject', hidden('correction', c.id) + hidden('decision', 'reject') + '<label>Why not <input name="reason" minlength="5" maxlength="300" required placeholder="Tell the person who asked what is wrong"></label>', 'Reject correction', true)}</details></div>`;
 }
-export function correctionItem(c: Correction & { canDecide?: boolean }, personId: string) {
+export function correctionItem(c: Correction & { canDecide?: boolean }, personId: string, people: People = {}) {
   const detail = c.donation ? ` · proposed ${e(c.donation.fund.name)} · ${rupees(c.donation.amountMinor)} · ${e(modeLabel[c.donation.mode])} · donor ${e(c.donation.donorDisplay)}`
     : c.hundi ? ` · adjusted total ${rupees(c.hundi.totalMinor)} (${c.hundi.deltaMinor > 0 ? '+' : ''}${rupees(c.hundi.deltaMinor)})${c.hundi.evidenceRefs.length ? ' · evidence ' + c.hundi.evidenceRefs.map(e).join(', ') : ''}` : '';
-  const own = c.status === 'pending' && c.requestedBy === personId ? '<p data-own-correction>You requested this; a different authorized approver decides it.</p>' : '';
-  return `<li data-correction="${e(c.id)}" data-correction-kind="${c.kind}" data-correction-status="${c.status}"><strong>${e(correctionLabel[c.kind])}</strong> of ${e(c.targetNumber)} · ${correctionChip(c)} · requested by ${e(c.requestedBy)} ${e(ist(c.requestedAt))}` +
+  const own = c.status === 'pending' && c.requestedBy === personId ? '<p data-own-correction>You asked for this, so someone else decides it.</p>' + peopleCards(people, deciders(people), 'Waiting for', [personId], 2) : '';
+  return `<li data-correction="${e(c.id)}" data-correction-kind="${c.kind}" data-correction-status="${c.status}"><strong>${e(correctionLabel[c.kind])}</strong> of ${e(c.targetNumber)} · ${correctionChip(c)} · asked by ${e(nameOf(people, c.requestedBy))} ${e(ist(c.requestedAt))}` +
     ` · changed: ${e(c.changedFields.join(', '))} · reason: ${e(c.reason)}${detail}` +
-    (c.status !== 'pending' ? ` · decided by ${e(c.decidedBy ?? '')}: ${e(c.decisionReason ?? '')}${c.result && c.kind !== 'hundi_adjustment' ? ' · new receipt ' + e(c.result.number) : ''}` : '') +
+    (c.status !== 'pending' ? ` · decided by ${e(nameOf(people, c.decidedBy ?? ''))}: ${e(c.decisionReason ?? '')}${c.result && c.kind !== 'hundi_adjustment' ? ' · new receipt ' + e(c.result.number) : ''}` : '') +
     own + (c.status === 'pending' && c.canDecide ? decideForms(c) : '') + '</li>';
 }
-export function correctionsPage(view: Awaited<ReturnType<FundCorrections['list']>>, templeName: string) {
+export function correctionsPage(view: Awaited<ReturnType<FundCorrections['list']>>, templeName: string, people: People = {}) {
   const pending = view.corrections.filter(c => c.status === 'pending'), done = view.corrections.filter(c => c.status !== 'pending').slice(0, 30);
-  return drawer({ id: 'page-title', title: 'Corrections', subtitle: templeName + ' · voids, reissues and count adjustments', close: '/temple', back: '/temple', backLabel: 'Overview',
-    body: `<p class="note">Issued receipts and finalized counts are never edited. A correction is requested with a reason and decided by an independent approver; the original stays on record with its replacement or adjustment, and the journal posts reversals.</p>` +
-      section('Awaiting decision', pending.length ? `<ul class="links" data-corrections-pending>${pending.map(c => correctionItem(c, view.personId)).join('')}</ul>` : '<p class="empty">None.</p>') +
-      section('Decided', done.length ? `<ul class="links" data-corrections-decided>${done.map(c => correctionItem(c, view.personId)).join('')}</ul>` : '<p class="empty">None.</p>') });
+  const mine = pending.filter(c => c.canDecide && c.requestedBy !== view.personId);
+  const card = jobCard({ kicker: 'Corrections', eyebrow: mine.length ? 'Needs your decision' : pending.length ? 'Waiting on the approver' : 'Nothing waiting',
+    title: mine.length ? `${mine.length} correction${mine.length === 1 ? '' : 's'} to decide` : pending.length ? `${pending.length} correction${pending.length === 1 ? ' is' : 's are'} waiting` : 'No correction is waiting',
+    lead: mine.length ? 'Check each one against the receipt or count, then approve or reject it with a reason.' : 'A wrong receipt or count is never edited. Open the receipt or count, ask for a correction with a reason, and the finance approver decides.',
+    people: mine.length ? '' : peopleCards(people, deciders(people), 'Who decides corrections', [view.personId], 2),
+    help: needHelp(people, ['finance-approver', 'executive-officer'], 'if a correction has waited more than a working day.') });
+  return drawer({ id: 'page-title', title: 'Corrections', subtitle: templeName + ' · cancelled receipts, reissues and count changes', close: '/temple', back: '/temple', backLabel: 'Overview',
+    body: card + `<div class="fund-list"><h3>Waiting for a decision</h3>${pending.length ? `<ul class="links" data-corrections-pending>${pending.map(c => correctionItem(c, view.personId, people)).join('')}</ul>` : '<p class="empty">None.</p>'}</div>` +
+      moreDetails(`<p class="note">Issued receipts and finished counts are never edited. The original stays on record with its replacement or change, and the journal records the reversal.</p><h4>Decided</h4>` +
+        (done.length ? `<ul class="links" data-corrections-decided>${done.map(c => correctionItem(c, view.personId, people)).join('')}</ul>` : '<p class="empty">None.</p>'), 'More details: decided corrections') });
 }
 // The "Modify" part of the donation receipt drawer: request a void, or a corrected receipt (void and reissue).
 export function donationCorrectionSection(r: DonationReceipt, policy: FundPolicy, corrections: Correction[], canRequest: boolean, personId: string, donor?: DonorDetail | null) {
@@ -182,15 +195,18 @@ export function acknowledgementPage(o: HundiOpening, templeName: string, registr
 
 // ---------------- Sample certificates ----------------
 const certChip = (c: TaxCertificate) => c.status === 'issued' ? chip('Issued (sample)', 'ok') : c.status === 'requested' ? chip('Awaiting decision', 'warn') : chip(c.status === 'revoked' ? 'Revoked' : 'Declined', 'neutral');
-export function certificatesPage(view: Awaited<ReturnType<FundCertificates['list']>>, templeName: string) {
+export function certificatesPage(view: Awaited<ReturnType<FundCertificates['list']>>, templeName: string, people: People = {}) {
   const t = view.policy.taxCertificate;
   const rows = view.certificates.map(c => [e(c.number ?? '—'), e(c.receiptNumber), rupees(c.amountMinor), e(c.financialYear), certChip(c) + `<span data-certificate-status="${c.status}" hidden></span>`,
     (c.status === 'requested' && c.canDecide ? form('/v1/funds/certificates/decide', 'certificate-issue', hidden('certificate', c.id) + hidden('decision', 'issue') + '<label>Reason <input name="reason" minlength="5" maxlength="300" required></label>', 'Issue sample certificate')
       + form('/v1/funds/certificates/decide', 'certificate-decline', hidden('certificate', c.id) + hidden('decision', 'decline') + '<label>Reason <input name="reason" minlength="5" maxlength="300" required></label>', 'Decline', true) : '')
     + (c.status === 'requested' && c.requestedBy === view.personId ? '<span>You requested it; an independent approver decides.</span>' : '')
     + (c.status === 'issued' ? `<a href="${e(certificatePrintUrl(c.id))}" data-certificate-print>Print sample</a>` + (c.canDecide ? form('/v1/funds/certificates/revoke', 'certificate-revoke', hidden('certificate', c.id) + '<label>Reason <input name="reason" minlength="10" maxlength="300" required></label>', 'Revoke', true) : '') : '')]);
-  return drawer({ id: 'page-title', title: 'Donation certificates (sample)', subtitle: templeName, close: '/temple', back: '/temple', backLabel: 'Overview',
-    body: `<p class="notice" data-certificate-sample>Local sample output pending departmental confirmation (FC-6). These are not tax-exemption certificates and claim no tax eligibility. Scheme: ${e(t.scheme)}; registration ${e(t.registrationReference)}.</p>` +
+  return drawer({ id: 'page-title', title: 'Donor certificates', subtitle: templeName, close: '/temple', back: '/temple', backLabel: 'Overview',
+    body: jobCard({ kicker: 'Donation certificates (sample)', eyebrow: view.certificates.some(c => c.status === 'requested' && c.canDecide && c.requestedBy !== view.personId) ? 'Needs your decision' : undefined,
+        title: 'Certificates for donors', lead: 'Ask for one from the donation receipt. The people below issue or decline it. These are samples only until the department confirms the format.',
+        people: peopleCards(people, deciders(people), 'Who issues them', [view.personId], 2), help: needHelp(people, ['accountant', 'finance-approver'], 'if a donor is waiting for a certificate.') }) +
+      `<p class="notice" data-certificate-sample>Local sample output pending departmental confirmation (FC-6). These are not tax-exemption certificates and claim no tax eligibility. Scheme: ${e(t.scheme)}; registration ${e(t.registrationReference)}.</p>` +
       `<p class="note">Request a certificate from a reconciled, named donation receipt (receipt drawer). A different approver issues or declines it. One active certificate per receipt.</p>` +
       section('Certificates', table({ caption: 'Certificates', head: ['Certificate', 'Receipt', 'Amount', 'Financial year', 'Status', ''], rows, numeric: [2], empty: 'No certificates yet.', attrs: 'data-certificates' })) });
 }
@@ -216,12 +232,15 @@ export function certificatePrintPage(v: Awaited<ReturnType<FundCertificates['pri
 
 // ---------------- Valuables register ----------------
 const valuableChip = (s: Valuable['status']) => s === 'in_custody' ? chip('In custody', 'ok') : s === 'disposed' ? chip('Disposed', 'neutral') : chip(words(s), 'warn');
-export function valuablesPage(view: Awaited<ReturnType<FundValuables['register']>>, templeName: string) {
+export function valuablesPage(view: Awaited<ReturnType<FundValuables['register']>>, templeName: string, people: People = {}) {
   const rows = view.items.map(v => [`<a data-opens-drawer href="${e(valuableUrl(v.id))}" data-valuable-register="${e(v.registerNumber ?? v.id)}">${e(v.registerNumber ?? '(unnumbered)')}</a>`,
     e(words(v.category)) + ' · ' + e(v.description), String(v.quantity), v.weightMilligrams !== undefined ? (v.weightMilligrams / 1000).toFixed(3) + ' g' : '—', e(v.openingNumber),
     `<span data-valuable-status="${v.status}">${valuableChip(v.status)}</span>`, e(v.custodian ?? '—'), e(v.location ?? '—'), v.valuation ? rupees(v.valuation.valueMinor) : '—', v.verificationDue ? chip('Verification due', 'warn') : '']);
-  return drawer({ id: 'page-title', title: 'Valuables register', subtitle: templeName + ' · non-cash hundi finds', close: '/temple', back: '/temple/hundi', backLabel: 'Hundi',
-    body: `<p class="note">Every non-cash find gets a register number at finalization. Custody, transfers, valuations, physical verifications and disposals are recorded in each item's history; nothing is edited or removed. Verification is due every ${view.policy.valuables.verificationIntervalDays} days (pilot, FC-8).</p>` +
+  return drawer({ id: 'page-title', title: 'Valuables', subtitle: templeName + ' · non-cash hundi finds', close: '/temple', back: '/temple/hundi', backLabel: 'Hundi',
+    body: jobCard({ kicker: 'Valuables register', title: 'Gold, silver and other finds from the hundi',
+        lead: `${view.items.filter(v => v.status === 'awaiting_custody').length} waiting to be taken into custody · ${view.items.filter(v => v.verificationDue).length} due for a check. Open an item to take it in, move it, value it or check it.`,
+        people: peopleCards(people, ['asset-custodian', 'asset-valuer'], 'Who keeps and values them', [], 3), help: needHelp(people, ['asset-custodian', 'executive-officer'], 'if an item is missing or its seal or bag is damaged.') }) +
+      `<p class="note">Every non-cash find gets a register number at finalization. Custody, transfers, valuations, physical verifications and disposals are recorded in each item's history; nothing is edited or removed. Verification is due every ${view.policy.valuables.verificationIntervalDays} days (pilot, FC-8).</p>` +
       section('Register', table({ caption: 'Valuables register', head: ['Register no.', 'Item', 'Qty', 'Weight', 'Hundi opening', 'Status', 'Custodian', 'Location', 'Valuation', ''], rows, numeric: [2, 8], empty: 'No valuables recorded.', attrs: 'data-valuables-register' })) });
 }
 export function valuableDrawer(view: Awaited<ReturnType<FundValuables['item']>>) {
@@ -270,7 +289,7 @@ export function ledgerPage(report: Awaited<ReturnType<ReturnType<typeof makeFund
     numeric: [3, 4, 5], empty: 'No postings.', attrs });
   const entries = report.entries.slice(-200).reverse().map(x => [e(ist(x.postedAt)), `<code>${e(x.kind)}</code>`, e(x.memo) + (x.reversalOf ? ' ' + chip('Reversal', 'neutral') : '') + (x.migrated ? ' ' + chip('Migrated', 'neutral') : ''),
     x.lines.map(l => `${e(l.account)} ${l.debitMinor ? 'Dr ' + rupees(l.debitMinor) : 'Cr ' + rupees(l.creditMinor)}`).join('<br>'), rupees(x.totalMinor)]);
-  return drawer({ id: 'page-title', title: 'Fund journal', subtitle: `${templeName} · ${report.from} to ${report.to} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
+  return drawer({ id: 'page-title', title: 'Journal', subtitle: `${templeName} · ${report.from} to ${report.to} (IST)`, close: '/temple', back: '/temple', backLabel: 'Overview',
     body: range + `<p data-ledger-check="${report.period.balanced && report.cumulative.balanced ? 'balanced' : 'unbalanced'}">${report.period.balanced && report.cumulative.balanced ? 'Balanced: every entry and both trial balances have equal debits and credits.' : 'Unbalanced: report this to the finance approver.'}</p>` +
       `<p class="note">Double-entry postings in integer paise; corrections appear as reversals, never edits. Account codes are pilot codes pending the departmental chart of accounts (FC-1, FX-1).</p>` +
       section('Trial balance for the period', tb(report.period, 'Trial balance (period)', 'data-trial-balance')) + section('Cumulative trial balance to ' + report.to, tb(report.cumulative, 'Trial balance (cumulative)', 'data-trial-balance-cumulative')) +
