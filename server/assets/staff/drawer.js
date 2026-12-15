@@ -481,7 +481,7 @@ const taskHints = new Map(Object.entries({
 }));
 
 function explainTasks(root) {
-  if (!root || root.querySelector('[data-module-milestones]')) return;
+  if (!root || root.querySelector('[data-module-milestones], .acc-page')) return;
   for (const form of root.querySelectorAll('form[data-drawer-form]')) {
     if (form.dataset.taskHelp || form.closest('tr, [hidden]') || !form.querySelector('button[type="submit"]:not(:disabled)')) continue;
     const hint = taskHints.get(form.dataset.form) ?? taskHints.get(form.getAttribute('action'));
@@ -1103,6 +1103,17 @@ const formErrors = {
   corrigendum_must_extend: 'A corrigendum must move the due time later by at least the minimum notice.',
   declaration_required: 'Declare any conflict of interest before evaluating.',
   defect_liability_period_running: 'The defect liability period is still running.',
+  // Accommodation stay (src/housekeeping.ts stayRequest, assign; src/accommodation-pages.ts).
+  choose_who: 'Choose who goes to the room.',
+  choose_a_person: 'Choose who goes to the room.',
+  not_a_housekeeper: 'That person is not on the housekeeping or maintenance crew. Choose someone from the list.',
+  cleaning_already_sent: 'A cleaner is already on the way to this room. Mark that done first.',
+  repair_already_sent: 'A repair is already on the way to this room. Mark that done first.',
+  guest_not_staying: 'The guest is not checked in, so nobody can be sent to the room.',
+  room_not_in_this_stay: 'That room is not part of this booking.',
+  not_stay_work: 'This is not work sent during a stay.',
+  choose_a_room: 'Choose the room.',
+  room_not_ready: 'Choose a room that is clean and ready.',
   emd_below_required: 'The earnest money is below the amount required for this tender.',
   emd_reference_required: 'Enter the earnest money reference (for example the demand draft number).',
   evaluations_incomplete: 'Every bid needs the minimum number of independent evaluations first.',

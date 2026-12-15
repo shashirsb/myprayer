@@ -170,6 +170,8 @@ export function guideWork(root) {
   if (!root) return;
   const body = root.querySelector('.drawer-body,[data-page-body]');
   if (!body) return;
+  // Accommodation pages (src/accommodation-pages.ts) name each step and person themselves; no generic journey help is added.
+  if (body.querySelector('.acc-page')) return;
   void approvalHelp(body);
   if (root.querySelector('[data-module-milestones]')) return;
   if (!body.dataset.journeyBound) {
@@ -882,14 +884,15 @@ export function focusRecordAction(form) {
 }
 
 // Layout is presentation only. Never remount the sale, re-request payment or restart printing.
-export function workLayout(desk, bar, toggle, scope, storage) {
+// Classic view is the default for every workspace page (Shashi, 2026-12-15); the cashier's sale desk keeps opening focused (focusedFirst).
+export function workLayout(desk, bar, toggle, scope, storage, focusedFirst = false) {
   const key = 'myprayer:sales-layout:' + scope;
   function apply(focused) {
     desk.toggleAttribute('data-focused', focused);
     toggle.textContent = focused ? 'Classic view' : 'Focused view';
   }
-  let focused = true;
-  try { if (scope) focused = storage()?.getItem(key) !== 'classic'; } catch {}
+  let focused = focusedFirst;
+  try { if (scope) { const saved = storage()?.getItem(key); if (saved) focused = saved === 'focused'; } } catch {}
   apply(focused);
   bar.hidden = false;
   toggle.addEventListener('click', () => {

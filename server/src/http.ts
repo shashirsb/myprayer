@@ -137,8 +137,9 @@ import { amenityPolicy } from './amenities-policy.ts';
 import { amenityMinistryPage, amenityTemplePage } from './amenities-pages.ts';
 import { actionUrl as sanitationActionUrl, roundUrl as sanitationRoundUrl, sanitationMinistryPage, sanitationTemplePage } from './sanitation-pages.ts';
 import { hospitalityPolicy } from './hospitality-policy.ts';
-import { accommodationPage, accommodationSetupDrawer, accommodationUrl, bookingDrawer, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
-  lookupPage, ministryHospitalityPage, ministryHospitalityUrl, newBookingDrawer, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
+import { frontDeskPage, roomsSetupPage, bookRoomPage, stayPage } from './accommodation-pages.ts';
+import { accommodationUrl, bookingUrl, couponDrawer, couponUrl, hospitalityLineagePage, issueCouponDrawer,
+  lookupPage, ministryHospitalityPage, ministryHospitalityUrl, prasadaPage, prasadaSetupDrawer, prasadaUrl } from './hospitality-view.ts';
 import { slotDrawer, slotUrl, slotsDrawer, slotsUrl } from './slots-drawer.ts';
 import { legacyStates, ticketingRefusal } from './registry.ts';
 import { definitionUrl, ministryCatalogueDrawer, ministryCatalogueUrl, offeringUrl, reviewLabel } from './catalogue-drawer.ts';
@@ -696,7 +697,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   async function hospitalityCrew(session: string, active: { institution: string; eoFinal?: boolean }, accounts = false): Promise<Crew> {
     const eoFinal = !!active.eoFinal;
     const extra = accounts ? Object.values(accountsRoles(eoFinal)).flat() : [];
-    const people = await access.roleHolders(session, active.institution, [...new Set([...hospitalityRoleList(eoFinal), ...extra, 'executive-officer'])]).catch(() => ({}));
+    const people = await access.roleHolders(session, active.institution, [...new Set([...hospitalityRoleList(eoFinal), ...extra, 'executive-officer', 'maintenance-worker', 'maintenance-supervisor'])]).catch(() => ({}));
     return { people, eoFinal };
   }
   // Temples in the Ministry viewer's scope that asked to open e-ticketing and are not forwarded yet (for the modules page and the desk).
@@ -1784,16 +1785,26 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const found = await acc.lookup(session, query.get('q') ?? '');
             return page(lookupPage(found.results, found.query, name));
           }
+          // Classic accommodation (src/accommodation-pages.ts): front desk, Rooms and prices, Book a room, and one page per booking for the whole stay.
           const [view, crew] = await Promise.all([acc.overview(session, query.get('day')), hospitalityCrew(session, active)]);
-          const main = accommodationPage(view, name, crew);
-          if (!b) return page(main, undefined, ['/staff/hospitality.js']);
-          if (b === 'setup' && !c) return page(main, accommodationSetupDrawer(view, crew));
-          if (b === 'bookings' && c === 'new' && !d) return page(main, newBookingDrawer(view, query.get('roomType'), [...hospitalityPolicy.accommodation.paymentModes, ...(hospitality.online ? ['online'] : [])], crew));
+          const hk = caps.housekeeping ? await hospitality.housekeeping.overview(session).catch(() => null) : null;
+          const scripts = ['/staff/hospitality.js'];
+          if (!b) return page(frontDeskPage(view, hk, crew, name, { canSetup: view.can.configure || view.can.proposeRate || !!(await setupSeat()) }), undefined, scripts);
+          if (b === 'setup' && !c) return page(roomsSetupPage(view, hk, crew, name, { switchTo: view.can.configure || view.can.proposeRate ? null : await setupSeat() }), undefined, scripts);
+          if (b === 'bookings' && c === 'new' && !d) return page(bookRoomPage(view, crew, name, query.get('roomType'), [...hospitalityPolicy.accommodation.paymentModes, ...(hospitality.online ? ['online'] : [])]), undefined, scripts);
           if (b === 'bookings' && c && !d) {
             const detail = await acc.booking(session, decodeURIComponent(c));
-            return page(main, bookingDrawer(detail, await bookingExtras(hospitality, session, detail.booking), crew), ['/staff/hospitality.js']);
+            const [work, gid, extras] = await Promise.all([hospitality.housekeeping.forBooking(session, detail.booking).catch(() => null),
+              hospitality.guestIds.status(session, detail.booking.id).catch(() => null), bookingExtras(hospitality, session, detail.booking, { revealOnly: true })]);
+            return page(stayPage(detail, work, gid, extras, crew, name), undefined, scripts);
           }
           return notFound();
+          // The viewer's other seat at this temple that sets up rooms (module supervisor), offered as a one-click switch on Rooms and prices.
+          async function setupSeat() {
+            const { assignments } = await access.profile(session).catch(() => ({ assignments: [] as { id: string; role: string; institution: string }[] }));
+            const seat = assignments.find(x => x.institution === active.institution && x.role === 'module-supervisor' && x.id !== active.id);
+            return seat ? { id: seat.id, role: seat.role } : null;
+          }
         }
         if (a === 'prasada' && hospitality && caps.prasada) {
           const pr = hospitality.prasada;
@@ -2834,7 +2845,10 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           const next = await access.select(session, field(body.assignment, 120));
           const profile = await access.profile(next);
-          return respond(res, 200, { ...profile, drawerUrl: '/' + (profile.active?.workspace ?? 'temple') + '?switched=1' }, [cookie(staffCookie, next, sessionSeconds)]);
+          // `next`: a page of the new seat's workspace to open after the switch (e.g. Rooms and prices); anything else opens the workspace home.
+          const home = '/' + (profile.active?.workspace ?? 'temple');
+          const back = typeof body.next === 'string' && body.next.length < 200 && /^\/(temple|ministry)(\/[A-Za-z0-9/_-]*)?$/.test(body.next) && body.next.startsWith(home) ? body.next : home + '?switched=1';
+          return respond(res, 200, { ...profile, drawerUrl: back }, [cookie(staffCookie, next, sessionSeconds)]);
         }
         // Identity & Access lifecycle (server-side scope and approval rules apply; each action is evidenced).
         case '/v1/lifecycle/end-sessions': {

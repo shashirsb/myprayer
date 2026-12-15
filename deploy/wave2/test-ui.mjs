@@ -113,8 +113,11 @@ async function signIn(page, assignment, username = login) {
     await page.waitForSelector('.cw-desk h1', {visible:true});
     return;
   }
-  await page.waitForSelector('[data-task-layout][data-focused]', {visible:true});
+  // Classic view is the default; Focused view is one click away.
+  await page.waitForSelector('[data-task-layout]:not([data-focused])', {visible:true});
   assert.equal(await page.$('[data-view-toggle]'), null);
+  await page.click('[data-toggle-task]');
+  await page.waitForSelector('[data-task-layout][data-focused]', {visible:true});
   if (assignment === 'temple-executive' || assignment === 'ministry-district') {
     await page.click('.assignment-trigger');
     await page.waitForSelector('#assignment-card:popover-open [data-assignment-list] button', {visible:true});
