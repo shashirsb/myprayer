@@ -59,7 +59,7 @@ test('a module that is not open shows only its milestones until two Ministry off
   // Setup mode shows the page for setup work, with the reminder that the module is not open.
   const setup = await w.h.request('/temple/accommodation?setup=1', w.officer.a);
   assert.match(setup.text, /data-module-readiness="accommodation:setup"/);
-  assert.match(setup.text, /Availability/, 'setup mode shows the module page');
+  assert.match(setup.text, /class="acc-page"/, 'setup mode shows the module page');
   // Setup and a rate move their milestones; a paid room type without a rate in force keeps the rates milestone open.
   const { paid } = await w.rooms('a');
   page = await w.h.request('/temple/accommodation', w.desk.a);

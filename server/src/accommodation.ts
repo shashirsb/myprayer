@@ -49,6 +49,8 @@ export type AccommodationHooks = {
   // Inside the check-in transaction: a guest identity record is required (approved HX-3 says so).
   requireGuestId?: (tx: HospitalityTx, booking: RoomBooking) => Promise<void>;
 };
+// A short code made from the name when none is given (the Rooms and prices page does not ask for one): initials and four random characters.
+const autoCode = (name: unknown) => ((typeof name === 'string' ? name.toUpperCase().match(/[A-Z0-9]+/g)?.map(w => w[0]).join('').slice(0, 6) : '') || 'R') + '-' + randomUUID().replace(/-/g, '').slice(0, 4).toUpperCase();
 export function makeAccommodation(store: HospitalityStore, access: FundAccess, options: HospitalityOptions, hooks: AccommodationHooks = {}) {
   const core = hospitalityCore(store, access, options);
   const { operation, event, refuse, require, ownTemple, guarded, can, readAs, activeIn, placeOf, synthetic, policy } = core;
@@ -102,7 +104,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
     async createFacility(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'accommodation.facility.create');
       const { temple, place } = await ownTemple(op, [P.configure]);
-      const code = typeof body.code === 'string' && codePattern.test(body.code.trim().toUpperCase()) ? body.code.trim().toUpperCase() : null;
+      const code = typeof body.code === 'string' && body.code.trim() ? (codePattern.test(body.code.trim().toUpperCase()) ? body.code.trim().toUpperCase() : null) : autoCode(body.name);
       const name = text(body.name, 3, 80), location = text(body.location, 3, 120);
       const invalid = !code ? 'invalid_code' : !name ? 'invalid_name' : !location ? 'invalid_location' : null;
       if (invalid) return refuse(op, invalid, 400, place, undefined, { field: invalid });
@@ -119,7 +121,7 @@ export function makeAccommodation(store: HospitalityStore, access: FundAccess, o
       const op = await operation(session, 'accommodation.roomtype.create');
       const { temple, place } = await ownTemple(op, [P.configure]);
       const facility = typeof body.facility === 'string' && uuidPattern.test(body.facility) ? await store.get('facilities', body.facility) : null;
-      const code = typeof body.code === 'string' && codePattern.test(body.code.trim().toUpperCase()) ? body.code.trim().toUpperCase() : null;
+      const code = typeof body.code === 'string' && body.code.trim() ? (codePattern.test(body.code.trim().toUpperCase()) ? body.code.trim().toUpperCase() : null) : autoCode(body.name);
       const name = text(body.name, 3, 80);
       const units = Number(body.units), maxGuests = Number(body.maxGuests);
       const charge = body.charge === 'free' || body.charge === 'paid' ? body.charge : null;

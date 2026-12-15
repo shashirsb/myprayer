@@ -1,0 +1,381 @@
+// Accommodation, classic view (Shashi, 2026-12-15, from the approved mockups): the front desk with a live room board, the Rooms and prices
+// page (guest houses, kinds of room, room numbers, nightly prices in one place), the Book a room page, and ONE booking page that runs the whole
+// stay: check in once the guest's ID is recorded and a ready room is chosen; during the stay send a named person to clean or repair the room;
+// check out; send the room to cleaning, check it and put it back for the next guest. Presentation only: every button posts an existing
+// server-checked endpoint (src/hospitality-http.ts, src/http.ts); a refusal is shown beside the button.
+import type { Accommodation } from './accommodation.ts';
+import { drawer, escapeHtml } from './drawer.ts';
+import { rupees } from './fund-policy.ts';
+import type { Housekeeping } from './housekeeping.ts';
+import type { HousekeepingTask, Room, RoomBooking } from './hospitality-store.ts';
+import { decisionsBoard, hospitalityRoles, waitingOnOthers } from './hospitality-boards.ts';
+import type { Crew } from './hospitality-boards.ts';
+import { blockDecisionForms, historyBlock, key, money, rateDecisionForms } from './hospitality-view.ts';
+import { dayWords, nameOf, peopleCards, plural } from './work-board.ts';
+
+const e = escapeHtml;
+// Every accommodation page sits in one .acc-page wrapper: the page keeps its stacked cards (no section tabs, src/section-tabs.js) and the
+// generic page furniture (picture, help pills, journey trail) is hidden for it in app.css, as on the e-ticket guide pages.
+const accPage = (o: Parameters<typeof drawer>[0]) => drawer({ ...o, body: `<div class="acc-page">${o.body ?? ''}</div>` });
+type View = Awaited<ReturnType<Accommodation['overview']>>;
+type BookingRead = Awaited<ReturnType<Accommodation['booking']>>;
+type HkView = Awaited<ReturnType<Housekeeping['overview']>>;
+type StayWork = NonNullable<Awaited<ReturnType<Housekeeping['forBooking']>>>;
+type GuestId = { record: { masked: string; status: string; retainUntil: string; docType?: string } | null; policy: { docTypes: string[]; purpose: string; retentionDays: number; fixture?: boolean } | null;
+  can: { capture: boolean; reveal: boolean } } | null;
+export type Seat = { id: string; role: string };
+
+export const frontDeskUrl = '/temple/accommodation';
+export const roomsSetupUrl = '/temple/accommodation/setup';
+export const bookRoomUrl = (roomType?: string) => '/temple/accommodation/bookings/new' + (roomType ? '?roomType=' + encodeURIComponent(roomType) : '');
+export const stayUrl = (id: string) => '/temple/accommodation/bookings/' + encodeURIComponent(id);
+const housekeepingPageUrl = '/temple/accommodation/housekeeping';
+const taskPageUrl = (id: string) => housekeepingPageUrl + '/tasks/' + encodeURIComponent(id);
+
+const longDay = (day: string) => new Date(day + 'T00:00:00Z').toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+const shortDay = (day: string) => new Date(day + 'T00:00:00Z').toLocaleDateString('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+const time = (iso?: string) => iso ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : '';
+const button = (label: string, href: string, kind: 'primary' | 'secondary' = 'primary', attr = '') => `<a class="acc-btn acc-btn-${kind}" href="${e(href)}"${attr ? ' ' + attr : ''}>${e(label)}</a>`;
+// A form that posts JSON (drawer.js) and refreshes this same page, so the next step shows where the person is.
+// `leave`: the server's answer names the next page (e.g. switching seats, which changes the session).
+const post = (action: string, name: string, fields: string, label: string, o: { secondary?: boolean; attr?: string; cls?: string; buttonAttr?: string; leave?: boolean } = {}) =>
+  `<form class="acc-form${o.cls ? ' ' + o.cls : ''}" data-drawer-form${o.leave ? '' : ' data-stay-here'} data-form="${e(name)}" action="${e(action)}" method="post"${o.attr ? ' ' + o.attr : ''}>${fields}` +
+  `<div class="acc-form-actions"><button type="submit"${o.secondary ? ' class="btn-secondary"' : ''}${o.buttonAttr ? ' ' + o.buttonAttr : ''}>${e(label)}</button></div><p role="alert" data-form-error></p></form>`;
+const hidden = (name: string, value: string) => `<input type="hidden" name="${e(name)}" value="${e(value)}">`;
+const field = (name: string, label: string, attrs = '', hint = '') => `<label class="acc-field"><span>${e(label)}</span><input name="${e(name)}" ${attrs} autocomplete="off">${hint ? `<small>${e(hint)}</small>` : ''}</label>`;
+const choose = (name: string, label: string, options: [string, string][], chosen?: string, attrs = 'required') =>
+  `<label class="acc-field"><span>${e(label)}</span><select name="${e(name)}" ${attrs}>${options.map(([v, l]) => `<option value="${e(v)}"${v === chosen ? ' selected' : ''}>${e(l)}</option>`).join('')}</select></label>`;
+const tag = (label: string, tone: 'ok' | 'warn' | 'info' | 'wait' | 'danger' | 'neutral') => `<span class="acc-tag" data-tone="${tone}">${e(label)}</span>`;
+const card = (title: string, body: string, attr = '', lead = '') => `<section class="acc-card"${attr ? ' ' + attr : ''}>${title ? `<h2>${e(title)}</h2>` : ''}${lead ? `<p class="acc-lead">${e(lead)}</p>` : ''}${body}</section>`;
+const person = (crew: Crew, id?: string) => id ? nameOf(crew.people, id) : '';
+const roomOrder = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, undefined, { numeric: true });
+
+// ---------------- Room states in plain words (front desk board, booking page) ----------------
+type RoomWord = { label: string; tone: 'ok' | 'warn' | 'info' | 'wait' | 'danger' | 'neutral'; who?: string };
+function roomWord(r: Room, tasks: HousekeepingTask[], crew: Crew, guest?: string): RoomWord {
+  const open = tasks.filter(t => t.roomId === r.id && !['passed', 'resolved', 'cancelled'].includes(t.status));
+  const repair = open.find(t => t.kind === 'maintenance');
+  const turn = open.find(t => t.kind === 'turnover');
+  if (r.status === 'occupied') return { label: guest ? guest + ' staying' : 'Guest staying', tone: 'info', who: repair ? 'Repair: ' + (repair.note ?? '') : open.find(t => t.kind === 'service') ? 'Cleaning asked' : undefined };
+  if (r.sanitationHold) return { label: 'On a sanitation hold', tone: 'danger' };
+  if (repair) return { label: 'Repair: ' + (repair.note ?? 'see the task'), tone: 'danger', who: person(crew, repair.assignedTo) || 'Nobody sent yet' };
+  if (r.status === 'out_of_service') return { label: 'Out of use', tone: 'neutral', who: r.outOfService ? 'Until ' + shortDay(r.outOfService.to) : undefined };
+  if (r.status === 'ready') return { label: 'Ready', tone: 'ok' };
+  if (turn?.status === 'cleaned') return { label: 'Cleaned, check it', tone: 'wait', who: 'Then put it back' };
+  if (turn?.status === 'in_progress') return { label: 'Being cleaned', tone: 'warn', who: person(crew, turn.assignedTo) };
+  if (turn?.status === 'assigned' && turn.assignedTo) return { label: 'Sent to cleaning', tone: 'warn', who: person(crew, turn.assignedTo) };
+  if (turn) return { label: 'Needs cleaning', tone: 'warn', who: 'Nobody sent yet' };
+  if (r.status === 'inspection') return { label: 'Checked, put it back', tone: 'wait' };
+  return { label: 'Needs cleaning', tone: 'warn' };
+}
+
+// ---------------- Front desk ----------------
+export function frontDeskPage(v: View, hk: HkView | null, crew: Crew, templeName: string, o: { canSetup: boolean }) {
+  const active = v.module.state === 'active';
+  const types = v.roomTypes.filter(t => t.status === 'active');
+  const priced = (id: string) => v.currentRates.some(r => r.roomType === id && r.rate);
+  const actions = [v.can.book && active && types.length ? button('+ Book a room', bookRoomUrl(), 'primary', 'data-book-room') : '',
+    o.canSetup ? button('Rooms and prices', roomsSetupUrl, 'secondary') : '', hk ? button('Housekeeping', housekeepingPageUrl, 'secondary') : ''].join('');
+  const decide = decisionsBoard({ rates: v.rates, blocks: v.blocks, canRate: v.can.decideRate, canBlock: v.can.approveBlock, personId: v.personId, crew, today: v.today,
+    rateForms: rateDecisionForms, blockForms: blockDecisionForms, module: 'accommodation' });
+  const waiting = waitingOnOthers({ rates: v.rates, blocks: v.blocks, personId: v.personId, crew, today: v.today, module: 'accommodation' });
+  const banner = active ? '' : `<p class="acc-banner" data-hospitality-module="${e(v.module.state)}">Accommodation is ${v.module.state === 'suspended' ? 'paused for this temple: guests already staying can still check out, nothing new is booked' : 'not open yet for this temple: rooms can be set up, but nothing is booked until the Ministry opens it'}.</p>`;
+  if (!types.length) {
+    const r = hospitalityRoles(crew.eoFinal);
+    const body = o.canSetup ? `<p>Add the guest house, the kinds of room, the room numbers and the prices. It takes a few minutes.</p>${button('Set up rooms and prices', roomsSetupUrl)}`
+      : `<p>Rooms, kinds of room and prices are set up by the person below. Call them if guests are already asking.</p>${peopleCards('Who sets up the rooms', r.setup, crew.people, { skipYou: true })}`;
+    return accPage({ id: 'page-title', title: 'Front desk', subtitle: `${templeName} · ${longDay(v.today)}`, close: '/temple', back: '/temple', backLabel: 'Today', actions,
+      body: banner + decide + waiting + card('No rooms are set up yet', body, 'data-acc-empty id="availability"') });
+  }
+  const rooms = (hk?.rooms ?? []).filter(r => types.some(t => t.id === r.roomTypeId)).sort(roomOrder);
+  const tasks = hk?.tasks ?? [];
+  const guestOf = (r: Room) => v.inHouse.find(b => b.id === r.bookingId)?.guestDisplay.split(' · ')[0];
+  const readyNow = rooms.filter(r => r.status === 'ready' && !r.sanitationHold).length;
+  const arriving = v.arrivals.filter(b => b.checkIn === v.today && (b.status === 'confirmed' || b.status === 'awaiting_payment'));
+  const leaving = v.inHouse.filter(b => b.checkOut <= v.today);
+  const staying = v.inHouse.filter(b => b.checkOut > v.today);
+  const counts = `<div class="acc-counts" data-acc-counts>` + [[arriving.length, 'Arriving today'], [staying.length, 'Staying tonight'], [leaving.length, 'Leaving today']]
+    .map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('') +
+    (rooms.length ? `<div><b>${readyNow} <small>of ${rooms.length}</small></b><span>Rooms ready for a guest now</span></div>` : '') + '</div>';
+  const find = v.can.guestDetails ? `<form class="acc-find" method="get" action="${frontDeskUrl}/lookup" role="search"><label><span class="sr-only">Find a booking</span>` +
+    `<input name="q" maxlength="40" required spellcheck="false" placeholder="Booking number or last 4 digits of phone"></label><button type="submit" class="btn-secondary">Find</button></form>` : '';
+  const tileHref = (r: Room) => {
+    if (r.status === 'occupied' && r.bookingId) return stayUrl(r.bookingId);
+    const t = tasks.find(x => x.roomId === r.id && !['passed', 'resolved', 'cancelled'].includes(x.status));
+    if (t?.bookingId) return stayUrl(t.bookingId);
+    if (t) return taskPageUrl(t.id);
+    return r.status === 'ready' && v.can.book && active ? bookRoomUrl(r.roomTypeId) : housekeepingPageUrl + '/rooms/' + encodeURIComponent(r.id);
+  };
+  const board = rooms.length ? card('Rooms right now', `<div class="acc-rooms" data-room-board>${rooms.map(r => {
+    const w = roomWord(r, tasks, crew, guestOf(r));
+    return `<a class="acc-room" data-tone="${w.tone}" href="${e(tileHref(r))}" data-room-tile="${e(r.label)}:${e(r.status)}"><b>${e(r.label)}</b><small>${e(r.roomTypeName)}</small>` +
+      `<strong>${e(w.label)}</strong>${w.who ? `<small>${e(w.who)}</small>` : ''}</a>`;
+  }).join('')}</div>`, '', 'Click a room to open its booking or its cleaning.') : '';
+  const unnumbered = types.filter(t => !rooms.some(r => r.roomTypeId === t.id));
+  const numberNote = unnumbered.length ? `<p class="acc-note">${e(unnumbered.map(t => t.name).join(', '))} ${unnumbered.length === 1 ? 'has' : 'have'} no room numbers yet. ` +
+    (o.canSetup ? `<a href="${roomsSetupUrl}#room-numbers">Add room numbers</a> so the front desk gives a room at check-in and cleaning is tracked room by room.` : 'Ask the administrator to add them in Rooms and prices.') + '</p>' : '';
+  const stayItem = (b: RoomBooking, action: string, primary: boolean) => `<a class="acc-item" href="${e(stayUrl(b.id))}" data-desk-booking="${e(b.number)}">` +
+    `<b>${e(b.guestDisplay.split(' · ')[0])}${b.checkedIn?.roomLabels.length ? ' · room ' + e(b.checkedIn.roomLabels.join(', ')) : ''}</b>` +
+    `<small>${e(b.roomTypeName)} · ${plural(b.guests, 'guest')} · ${plural(b.nights.length, 'night')} · ${b.amountMinor ? rupees(b.amountMinor) + (b.payment ? ' paid' : '') : 'free'}` +
+    `${b.status === 'checked_in' && b.checkOut > v.today ? ' · leaves ' + e(dayWords(b.checkOut, v.today)) : ''}</small>` +
+    `<span class="acc-btn acc-btn-${primary ? 'primary' : 'secondary'}">${e(action)}</span></a>`;
+  const column = (title: string, items: string[], empty: string, attr: string, foot = '') => `<section class="acc-card acc-col" ${attr}><h2>${e(title)}</h2>${items.join('') || `<p class="acc-empty">${e(empty)}</p>`}${foot}</section>`;
+  const lists = `<div class="acc-cols">` +
+    column('Arriving today', arriving.map(b => stayItem(b, b.status === 'awaiting_payment' ? 'Waiting for payment' : v.can.checkIn ? 'Check in' : 'Open booking', b.status === 'confirmed' && v.can.checkIn)), 'No more arrivals today.', 'data-desk-group="arrivals"') +
+    column('Staying tonight', staying.map(b => stayItem(b, 'Open booking', false)), 'No guests are staying tonight.', 'data-desk-group="staying"') +
+    column('Leaving today', leaving.map(b => stayItem(b, v.can.checkOut ? 'Check out' : 'Open booking', v.can.checkOut)), 'Nobody else leaves today.', 'data-desk-group="leaving"',
+      '<p class="acc-note">After check-out the room goes to cleaning. You choose who cleans it on the booking page.</p>') + '</div>';
+  const dates = v.grid[0]?.nights.map(n => n.date) ?? [];
+  const rate = (id: string) => v.currentRates.find(r => r.roomType === id)?.rate;
+  const week = `<div class="acc-scroll"><table class="acc-table" data-availability><caption class="sr-only">Free rooms on the next 7 nights</caption><thead><tr><th>Kind of room</th><th>Price</th>${dates.map(d => `<th>${e(shortDay(d))}</th>`).join('')}</tr></thead><tbody>` +
+    v.grid.map(g => `<tr><th scope="row">${e(g.roomType.name)}</th><td>${g.roomType.charge === 'free' ? 'Free' : rate(g.roomType.id) ? rupees(rate(g.roomType.id)!.amountMinor) : 'No approved price'}</td>` +
+      g.nights.map(n => `<td><span data-night="${e(g.roomType.code)}|${n.date}" data-available="${n.available}">${n.available}</span>/${g.roomType.units}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>';
+  const recent = v.recent.slice(0, 12).map(b => `<li><a href="${e(stayUrl(b.id))}" data-booking="${e(b.number)}">${e(b.guestDisplay.split(' · ')[0])}</a> · ${e(b.roomTypeName)} · ${e(shortDay(b.checkIn))} to ${e(shortDay(b.checkOut))} · ${e(statusWords(b))}</li>`).join('');
+  const notPriced = types.filter(t => t.charge === 'paid' && !priced(t.id));
+  const priceNote = notPriced.length ? `<p class="acc-note">${e(notPriced.map(t => t.name).join(', '))} cannot be booked yet: ${notPriced.length === 1 ? 'its price is' : 'their prices are'} waiting for the EO's approval.</p>` : '';
+  return accPage({ id: 'page-title', title: 'Front desk', subtitle: `${templeName} · ${longDay(v.today)}`, close: '/temple', back: '/temple', backLabel: 'Today', actions,
+    body: banner + decide + waiting + `<div class="acc-toolbar">${counts}${find}</div>` + priceNote + numberNote + board + lists +
+      `<details class="acc-more" id="availability"><summary>Rooms free on the next 7 nights</summary>${week}</details>` +
+      (recent ? `<details class="acc-more"><summary>Recent bookings</summary><ul class="acc-recent" data-recent-bookings>${recent}</ul></details>` : '') });
+}
+const statusWords = (b: RoomBooking) => b.status === 'confirmed' ? 'booked' : b.status === 'checked_in' ? 'staying' : b.status === 'checked_out' ? 'left' : b.status === 'awaiting_payment' ? 'waiting for online payment'
+  : b.status === 'expired' ? 'payment did not arrive' : b.cancelled?.kind === 'no_show' ? 'no-show' : 'cancelled';
+
+// ---------------- Rooms and prices ----------------
+export function roomsSetupPage(v: View, hk: HkView | null, crew: Crew, templeName: string, o: { switchTo?: Seat | null }) {
+  const facilities = v.facilities.filter(f => f.status === 'active');
+  const types = v.roomTypes.filter(t => t.status === 'active');
+  const rooms = hk?.rooms ?? [];
+  const r = hospitalityRoles(crew.eoFinal);
+  const head = { id: 'page-title', title: 'Rooms and prices', subtitle: `${templeName} · set up once, change any time`, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk' };
+  if (!v.can.configure && !v.can.proposeRate) {
+    const body = o.switchTo ? card('You set up rooms from your module supervisor role', `<p>You hold that role too. Switch to it to add guest houses, rooms and prices; switch back from My assignment when you are done.</p>` +
+      post('/v1/assignment', 'assignment-switch', hidden('assignment', o.switchTo.id) + hidden('next', roomsSetupUrl), 'Switch and set up rooms', { leave: true }), 'data-acc-switch')
+      : card('Rooms are set up by someone else', `<p>Call them if a room, a kind of room or a price needs to change.</p>${peopleCards('Who sets up the rooms', r.setup, crew.people, { skipYou: true })}`);
+    return accPage({ ...head, body });
+  }
+  const step = (n: number, title: string, done: boolean, now: boolean, body: string, id = '') => `<section class="acc-card acc-step" data-done="${done}" data-now="${now}"${id ? ` id="${id}"` : ''}>` +
+    `<h2><span class="acc-step-n" aria-hidden="true">${done ? '✓' : n}</span>${n}. ${e(title)}${done ? '<span class="sr-only"> (done)</span>' : ''}</h2>${body}</section>`;
+  const facilityName = (id: string) => facilities.find(f => f.id === id)?.name ?? '';
+  const numbered = (id: string) => rooms.filter(x => x.roomTypeId === id).sort(roomOrder);
+  const roomsDone = types.length > 0 && types.every(t => numbered(t.id).length >= t.units);
+  const paid = types.filter(t => t.charge === 'paid');
+  const rateOf = (id: string) => v.currentRates.find(x => x.roomType === id)?.rate;
+  const pendingOf = (id: string) => v.rates.find(x => x.target === id && x.status === 'pending');
+  const pricesDone = paid.every(t => rateOf(t.id));
+  const nowStep = !facilities.length ? 1 : !types.length ? 2 : !roomsDone ? 3 : !pricesDone ? 4 : 0;
+  const s1 = step(1, 'Guest house', facilities.length > 0, nowStep === 1,
+    (facilities.length ? `<ul class="acc-list">${facilities.map(f => `<li><b>${e(f.name)}</b> · ${e(f.location)}</li>`).join('')}</ul>` : '<p class="acc-lead">Where guests stay, for example Yatri Nivas.</p>') +
+    (v.can.configure ? (facilities.length ? '<details class="acc-inline"><summary>Add another guest house</summary>' : '') +
+      post('/v1/accommodation/facilities', 'facility-create', `<div class="acc-row">${field('name', 'Name', 'required minlength="3" maxlength="80" placeholder="e.g. Yatri Nivas"')}${field('location', 'Where it is', 'required minlength="3" maxlength="120" placeholder="e.g. Near the north gate"')}</div>`, 'Add guest house') +
+      (facilities.length ? '</details>' : '') : ''));
+  const typeRows = types.length ? `<table class="acc-table"><thead><tr><th>Kind of room</th><th>Guest house</th><th>Rooms</th><th>Guests each</th><th>Guests pay?</th></tr></thead><tbody>${types.map(t =>
+    `<tr><td>${e(t.name)}</td><td>${e(facilityName(t.facilityId))}</td><td>${t.units}</td><td>${t.maxGuests}</td><td>${t.charge === 'free' ? 'Free' : 'Yes'}</td></tr>`).join('')}</tbody></table>` : '';
+  const s2 = step(2, 'Kinds of room', types.length > 0, nowStep === 2, typeRows + (v.can.configure ? facilities.length ? (types.length ? '<details class="acc-inline"><summary>+ Add a kind of room</summary>' : '') +
+    post('/v1/accommodation/room-types', 'roomtype-create', `<div class="acc-row">${facilities.length > 1 ? choose('facility', 'Guest house', facilities.map(f => [f.id, f.name])) : hidden('facility', facilities[0].id)}` +
+      field('name', 'Kind of room', 'required minlength="3" maxlength="80" placeholder="e.g. Double room"') + field('units', 'How many rooms', 'type="number" min="1" max="500" required') +
+      field('maxGuests', 'Guests in each room', 'type="number" min="1" max="20" required') + choose('charge', 'Do guests pay?', [['paid', 'Yes, a nightly price'], ['free', 'No, free']]) + '</div>', 'Add kind of room') +
+    (types.length ? '</details>' : '') : '<p class="acc-lead">Add the guest house first.</p>' : ''));
+  const s3 = step(3, 'Room numbers', roomsDone, nowStep === 3, `<p class="acc-lead">The front desk gives guests these rooms at check-in, and cleaning is tracked room by room.</p>` +
+    (types.length ? `<ul class="acc-list" data-room-numbers>${types.map(t => { const list = numbered(t.id); const missing = t.units - list.length;
+      return `<li><b>${e(t.name)}</b> ${list.length ? e(list.map(x => x.label).join(', ')) : ''} ${missing > 0 ? tag(plural(missing, 'room') + ' still without a number', 'warn') : tag('All ' + t.units + ' numbered', 'ok')}</li>`; }).join('')}</ul>` : '<p class="acc-lead">Add a kind of room first.</p>') +
+    (v.can.configure && types.some(t => numbered(t.id).length < t.units) ? post('/v1/accommodation/rooms/bulk', 'rooms-add', `<div class="acc-row">` +
+      choose('roomType', 'Kind of room', types.filter(t => numbered(t.id).length < t.units).map(t => [t.id, `${t.name} (${t.units - numbered(t.id).length} to number)`])) +
+      field('labels', 'Room numbers, separated by commas', 'required maxlength="400" placeholder="e.g. 101, 102, 103"') + '</div>', 'Add rooms') : ''), 'room-numbers');
+  const priceLine = (t: typeof types[number]) => { const rate = rateOf(t.id), pending = pendingOf(t.id);
+    return `<li data-price="${e(t.name)}"><b>${e(t.name)}</b> ${rate ? rupees(rate.amountMinor) + ' a night ' + tag('Approved', 'ok') : ''}` +
+      (pending ? ` ${rupees(pending.amountMinor)} from ${e(dayWords(pending.effectiveFrom, v.today))} ${tag('Waiting for approval', 'warn')}` : rate ? '' : ' ' + tag('No price yet', 'danger')) + '</li>'; };
+  const proposable = paid.filter(t => !pendingOf(t.id));
+  const s4 = step(4, 'Nightly prices', paid.length > 0 && pricesDone, nowStep === 4, paid.length ? `<ul class="acc-list">${paid.map(priceLine).join('')}</ul>` +
+    `<p class="acc-lead">A price is used only after it is approved. Until then that kind of room cannot be booked.</p>` + peopleCards('Who approves prices', r.rateApprover, crew.people, { skipYou: true }) +
+    (v.can.proposeRate && proposable.length ? (pricesDone ? '<details class="acc-inline"><summary>Change a price</summary>' : '') + post('/v1/hospitality/rates', 'rate-propose', hidden('module', 'accommodation') + `<div class="acc-row">` +
+      choose('target', 'Kind of room', proposable.map(t => [t.id, t.name]), proposable.find(t => !rateOf(t.id))?.id) + field('amount', 'Price per room per night (₹)', 'inputmode="decimal" required pattern="\\d{1,7}(\\.\\d{1,2})?"') +
+      field('effectiveFrom', 'From', `type="date" required value="${e(v.today)}"`) + field('reason', 'Why this price', 'minlength="5" maxlength="250" required value="Price for the rooms."') + '</div>', 'Send price for approval') +
+      (pricesDone ? '</details>' : '') : '') : '<p class="acc-lead">Free rooms need no price. Kinds of room that guests pay for show here.</p>');
+  // Less often: room counts, holds for a festival or repairs (approved by someone else), holds in force.
+  const holds = v.blocks.filter(b => b.status === 'pending' || b.status === 'active');
+  const less = types.length && v.can.configure ? `<details class="acc-more"><summary>Less often: change the number of rooms, hold rooms back</summary><div class="acc-two">` +
+    card('Change the number of rooms', post('/v1/accommodation/room-types/update', 'roomtype-update', choose('roomType', 'Kind of room', types.map(t => [t.id, `${t.name} (${t.units} rooms, ${t.maxGuests} guests)`])) +
+      field('units', 'Rooms of this kind (leave empty: no change)', 'type="number" min="0" max="500"') + field('maxGuests', 'Guests in each room (leave empty: no change)', 'type="number" min="1" max="20"') +
+      field('reason', 'Why', 'minlength="5" maxlength="250" required'), 'Save change')) +
+    card('Hold rooms back for a festival or repairs', post('/v1/accommodation/blocks', 'block-request', choose('roomType', 'Kind of room', types.map(t => [t.id, t.name])) +
+      `<div class="acc-row">${field('from', 'From', 'type="date" required')}${field('to', 'Until (this day not included)', 'type="date" required')}</div>` + field('units', 'How many rooms', 'type="number" min="1" required') +
+      field('reason', 'Why', 'minlength="5" maxlength="250" required'), 'Ask to hold rooms', { secondary: true }) + peopleCards('Who approves a hold', r.blockApprover, crew.people, { skipYou: true }) +
+      (holds.length ? `<ul class="acc-list" data-blocks>${holds.map(b => `<li>${e(b.roomTypeName)} · ${plural(b.units, 'room')} · ${e(shortDay(b.from))} to ${e(shortDay(b.to))} · ${b.status === 'pending' ? tag('Waiting for approval', 'warn') : tag('In force', 'ok')}` +
+        (b.status === 'active' ? post('/v1/accommodation/blocks/release', 'block-release', hidden('block', b.id), 'Release', { secondary: true, cls: 'acc-inline-form' }) : '') + '</li>').join('')}</ul>` : '')) +
+    '</div></details>' : '';
+  return accPage({ ...head, body: `<p class="acc-lead">Four steps. Each one shows what is already there.</p><div class="acc-two">${s1}${s2}${s3}${s4}</div>${less}` });
+}
+
+// ---------------- Book a room ----------------
+export function bookRoomPage(v: View, crew: Crew, templeName: string, roomType: string | null, modes: string[]) {
+  const types = v.roomTypes.filter(t => t.status === 'active');
+  const head = { id: 'page-title', title: 'Book a room', subtitle: `${templeName} · front desk`, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk' };
+  if (!v.can.book || v.module.state !== 'active' || !types.length) return accPage({ ...head,
+    body: card('Booking is not possible here', `<p data-cannot-book>${!v.can.book ? 'Bookings are made by the front desk.' : v.module.state !== 'active' ? 'Accommodation is not open for this temple yet.' : 'No rooms are set up yet.'}</p>`) });
+  const rateOf = (id: string) => v.currentRates.find(x => x.roomType === id)?.rate;
+  const tonight = (id: string) => { const g = v.grid.find(x => x.roomType.id === id); return g?.nights.find(n => n.date === v.today)?.available ?? g?.nights[0]?.available ?? 0; };
+  const bookable = (t: typeof types[number]) => t.charge === 'free' || !!rateOf(t.id);
+  const chosen = types.find(t => t.id === roomType && bookable(t)) ?? types.find(bookable);
+  const next = new Date(Date.parse(v.today + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
+  const typeCards = types.map(t => { const ok = bookable(t);
+    return `<label class="acc-choice${ok ? '' : ' acc-choice-off'}"><input type="radio" name="roomType" value="${e(t.id)}" data-charge="${t.charge}" required${t.id === chosen?.id ? ' checked' : ''}${ok ? '' : ' disabled'}>` +
+      `<span class="acc-choice-main"><b>${e(t.name)}</b> · up to ${plural(t.maxGuests, 'guest')}</span><span>${t.charge === 'free' ? 'Free' : ok ? rupees(rateOf(t.id)!.amountMinor) + ' a night' : 'Price waiting for approval'}</span>` +
+      (ok ? tag(tonight(t.id) + ' free tonight', tonight(t.id) ? 'ok' : 'neutral') : tag('Not bookable', 'neutral')) + '</label>'; }).join('');
+  const pay = `<div class="acc-pay" data-pay-modes><label class="acc-choice acc-choice-small"><input type="radio" name="payment.mode" value=""${chosen?.charge === 'free' ? ' checked' : ''}> Nothing to pay (free room)</label>` +
+    modes.map(m => `<label class="acc-choice acc-choice-small"><input type="radio" name="payment.mode" value="${e(m)}"${chosen?.charge === 'paid' && m === 'cash' ? ' checked' : ''}> ${e(m === 'upi' ? 'UPI' : m === 'online' ? 'Online (guest pays through the test payment provider)' : m[0].toUpperCase() + m.slice(1))}</label>`).join('') + '</div>' +
+    `<div class="acc-row" data-pay-ref>${field('payment.reference', 'UPI or card transaction reference', 'maxlength="64" spellcheck="false"', 'Not needed for cash.')}${field('payment.amount', 'Amount you told the guest (₹, optional check)', 'inputmode="decimal" pattern="\\d{1,10}(\\.\\d{1,2})?"')}</div>`;
+  const form = `<form class="acc-form acc-card acc-book" data-drawer-form data-form="booking-create" action="/v1/accommodation/bookings" method="post">${hidden('requestKey', key('acm'))}` +
+    `<fieldset><legend>1. Who is staying</legend><div class="acc-row">${field('guest.name', 'Guest name (as on their ID)', 'required minlength="2" maxlength="80"')}` +
+    `${field('guest.phone', 'Mobile number', 'required inputmode="tel" maxlength="16" placeholder="10 digits"')}${field('guests', 'People', 'type="number" min="1" max="20" value="1" required')}</div></fieldset>` +
+    `<fieldset><legend>2. When</legend><div class="acc-row">${field('checkIn', 'Arrives', `type="date" required value="${e(v.today)}" min="${e(v.today)}"`)}${field('checkOut', 'Leaves', `type="date" required value="${e(next)}" min="${e(next)}"`)}</div></fieldset>` +
+    `<fieldset><legend>3. Which room</legend><div class="acc-choices">${typeCards}</div><div class="acc-row">${field('rooms', 'How many rooms', 'type="number" min="1" max="4" value="1" required')}</div></fieldset>` +
+    `<fieldset><legend>4. Payment</legend>${pay}</fieldset>` +
+    `<p class="acc-note">All nights are held at once, or none. If the network fails, press again: it never books twice. The booking page opens next, where you check the guest in.</p>` +
+    `<div class="acc-form-actions"><button type="submit">Confirm booking</button></div><p role="alert" data-form-error></p></form>`;
+  return accPage({ ...head, body: form });
+}
+
+// ---------------- The booking page: the whole stay ----------------
+const stages = ['Booked', 'Checked in', 'Checked out', 'Room cleaned', 'Back for the next guest'];
+function stepper(at: number) {
+  return `<ol class="acc-stepper" aria-label="Stay progress" data-stay-stage="${at}">${stages.map((s, i) => `<li data-state="${i < at ? 'done' : i === at ? 'now' : 'later'}"><span aria-hidden="true">${i < at ? '✓' : i + 1}</span>${e(s)}${i < at ? '<span class="sr-only"> (done)</span>' : i === at ? '<span class="sr-only"> (now)</span>' : ''}</li>`).join('')}</ol>`;
+}
+const taskWords = (t: HousekeepingTask, crew: Crew) => {
+  const who = person(crew, t.assignedTo);
+  if (t.status === 'cancelled') return { label: 'Not needed any more', tone: 'neutral' as const };
+  if (t.status === 'resolved' || t.status === 'passed') return { label: 'Done', tone: 'ok' as const };
+  if (t.status === 'in_progress') return { label: (who || 'Someone') + (t.kind === 'maintenance' ? ' is repairing' : ' is cleaning'), tone: 'warn' as const };
+  if (t.status === 'cleaned') return { label: 'Cleaned, check it', tone: 'wait' as const };
+  if (t.status === 'assigned' && who) return { label: 'Sent to ' + who + ', not started', tone: 'warn' as const };
+  return { label: 'Nobody sent yet', tone: 'danger' as const };
+};
+export function stayPage(d: BookingRead, hk: StayWork | null, gid: GuestId, extras: string, crew: Crew, templeName: string) {
+  const b = d.booking;
+  const today = d.today;
+  const guest = b.guest.name;
+  const roomLabels = b.checkedIn?.roomLabels ?? [];
+  const tasks = hk?.tasks ?? [];
+  const workerList = (ids: string[]) => ids.map((id): [string, string] => [id, nameOf(crew.people, id) + (hk?.busy[id] ? ` (${plural(hk.busy[id], 'job')} now)` : ' (free now)')]);
+  const stage = b.status === 'checked_in' ? 1 : b.status === 'checked_out' ? (hk && hk.rooms.length && hk.rooms.every(r => r.status === 'ready' || r.status === 'occupied') ? 5
+    : tasks.some(t => t.kind === 'turnover' && ['cleaned', 'passed'].includes(t.status)) ? 4 : 3) : 0;
+  const status = b.status === 'confirmed' ? (b.checkIn <= today ? tag('Booked, arrives today', 'info') : tag('Booked', 'info')) : b.status === 'checked_in' ? tag('Staying', 'info')
+    : b.status === 'checked_out' ? tag('Checked out', 'neutral') : b.status === 'awaiting_payment' ? tag('Waiting for online payment', 'wait') : b.status === 'expired' ? tag('Payment did not arrive', 'neutral')
+    : tag(b.cancelled?.kind === 'no_show' ? 'No-show' : 'Cancelled', 'danger');
+  const title = b.status === 'confirmed' ? (b.checkIn <= today ? `${guest} arrives today` : `${guest} arrives ${dayWords(b.checkIn, today)}`)
+    : b.status === 'checked_in' ? `${guest} is staying${roomLabels.length ? ' in room ' + roomLabels.join(', ') : ''}`
+    : b.status === 'checked_out' ? (stage === 5 ? `${guest} has left. The room is ready again` : `${guest} has left${roomLabels.length ? '. Room ' + roomLabels.join(', ') + (stage === 4 ? ' is cleaned: check it' : ' needs cleaning') : ''}`)
+    : b.status === 'awaiting_payment' ? `Waiting for ${guest}'s online payment` : b.status === 'expired' ? 'The online payment did not arrive in time' : `Booking ${b.cancelled?.kind === 'no_show' ? 'marked as a no-show' : 'cancelled'}`;
+  const main: string[] = [];
+  // 1. Check in: ID recorded (or seen, where ID capture is not switched on) and a ready room chosen; the button unlocks when both are done.
+  if (b.status === 'confirmed') {
+    if (!d.can.checkIn) main.push(card(b.checkIn > today ? 'Check in opens on the day of arrival' : 'Check in', `<p class="acc-lead">${b.checkIn > today ? `${e(guest)} arrives on ${e(longDay(b.checkIn))}. Nothing to do until then.` : 'The front desk checks the guest in.'}</p>`));
+    else {
+      const idDone = !!gid?.record && gid.record.status === 'held';
+      const idStep = idDone ? `<div class="acc-check" data-done="true" data-id-done><span aria-hidden="true">✓</span><div><b>1. Guest's ID checked</b><small>${e(gid!.record!.masked)} · kept until ${e(shortDay(gid!.record!.retainUntil))}</small></div></div>`
+        : gid?.can.capture && gid.policy ? `<div class="acc-check" data-done="false"><span aria-hidden="true">1</span><div><b>1. Record the guest's ID</b>` +
+          post('/v1/accommodation/guest-id', 'guest-id-capture', hidden('booking', b.id) + (gid.policy.fixture ? '<p class="acc-note">Test setup: only test ID numbers starting with SYN are accepted.</p>' : '') + `<div class="acc-row">` +
+            choose('docType', 'ID card', gid.policy.docTypes.map(x => [x, x.replace(/^synthetic-/, 'Test ').replaceAll('-', ' ')])) + field('number', 'ID number', 'required maxlength="24" spellcheck="false" placeholder="As printed on the card"') + '</div>' +
+            `<label class="acc-tick"><input type="checkbox" name="purposeAcknowledged" value="yes" required> I told the guest why we keep it and that it is kept until ${gid.policy.retentionDays} days after check-out.</label>`, 'Save ID') + '</div></div>'
+        : `<div class="acc-check" data-done="false"><span aria-hidden="true">1</span><div><b>1. Check the guest's ID card</b><small>Keeping ID numbers is not switched on for this temple yet. Look at the card and match the name.</small>` +
+          `<label class="acc-tick"><input type="checkbox" data-id-seen> I have seen the guest's ID card and the name matches</label></div></div>`;
+      const ready = hk?.readyRooms ?? [];
+      const roomStep = hk && hk.registered ? `<div class="acc-check" data-done="false" data-room-step><span aria-hidden="true">2</span><div><b>2. Give ${b.rooms === 1 ? 'a room' : b.rooms + ' rooms'}</b>` +
+        (ready.length ? `<small>Only rooms that are clean and ready are shown. Choose ${b.rooms}.</small><div class="acc-pick" data-room-pick="${b.rooms}">${ready.map(r =>
+          `<label class="acc-choice acc-choice-small"><input type="checkbox" value="${e(r.label)}"> Room ${e(r.label)}</label>`).join('')}</div>`
+          : `<small class="acc-warn" data-no-ready-room>No ${e(b.roomTypeName.toLowerCase())} is clean and ready right now. Open the front desk to see which rooms are being cleaned.</small>`) + '</div></div>'
+        : `<div class="acc-check" data-done="true"><span aria-hidden="true">2</span><div><b>2. Room numbers (optional)</b><small>Room numbers are not set up for this kind of room. You can write the room you give.</small></div></div>`;
+      const checkin = post('/v1/accommodation/bookings/check-in', 'booking-checkin', hidden('booking', b.id) +
+        (hk && hk.registered ? hidden('roomLabels', '') : field('roomLabels', 'Room numbers you give (optional)', 'maxlength="80" placeholder="e.g. 12"')) +
+        `<p class="acc-gate" data-checkin-why aria-live="polite"></p>`, 'Check in', { attr: `data-checkin-gate data-needs-id="${idDone ? 'done' : gid?.can.capture && gid.policy ? 'record' : 'seen'}" data-rooms="${hk && hk.registered ? b.rooms : 0}"`, cls: 'acc-checkin' });
+      main.push(card('Check in', idStep + roomStep + checkin, 'data-stay-step="checkin"', 'Do these two things. Check in unlocks when both are done.'));
+    }
+  }
+  // 2. During the stay: cleaning the guest asked for, a repair, each sent to a named person; then check out.
+  if (b.status === 'checked_in') {
+    const stay = tasks.filter(t => t.stay);
+    if (hk?.can.dispatch) {
+      const roomField = hk.rooms.length > 1 ? choose('room', 'Room', hk.rooms.map(r => [r.id, 'Room ' + r.label])) : hk.rooms.length ? hidden('room', hk.rooms[0].id) : '';
+      const openKind = (k: string) => stay.some(t => t.kind === k && !['resolved', 'cancelled'].includes(t.status)) && hk.rooms.length === 1;
+      const clean = hk.rooms.length ? (openKind('service') ? '<p class="acc-lead">A cleaner is already on the way (below).</p>' : hk.workers.length
+        ? post('/v1/accommodation/stay/requests', 'stay-cleaning', hidden('booking', b.id) + hidden('kind', 'cleaning') + hidden('requestKey', key('stay')) + roomField +
+          choose('to', 'Send', workerList(hk.workers)) + field('note', 'Anything to tell them (optional)', 'maxlength="200"'), 'Send cleaner')
+        : '<p class="acc-warn">Nobody on the housekeeping crew yet. Ask the administrator to add housekeeping staff.</p>') : '<p class="acc-lead">No room numbers were given at check-in, so nobody can be sent to a room.</p>';
+      const repair = hk.rooms.length ? (openKind('maintenance') ? '<p class="acc-lead">A repair is already on the way (below).</p>' : hk.repairers.length
+        ? post('/v1/accommodation/stay/requests', 'stay-repair', hidden('booking', b.id) + hidden('kind', 'repair') + hidden('requestKey', key('stay')) + roomField +
+          field('note', 'What is wrong', 'required minlength="5" maxlength="200" placeholder="e.g. Bathroom tap leaking"') + choose('to', 'Send', workerList(hk.repairers)), 'Send for repair', { secondary: true })
+        : '<p class="acc-warn">Nobody on the maintenance or housekeeping crew yet.</p>') : '';
+      main.push(card('During the stay', `<div class="acc-two"><div class="acc-sub" data-stay-send="cleaning"><h3>Guest asked for cleaning</h3>${clean}</div><div class="acc-sub" data-stay-send="repair"><h3>Something needs repair</h3>${repair}</div></div>` +
+        stayRequests(stay, hk, crew), 'data-stay-step="during"'));
+    } else if (stay.length) main.push(card('During the stay', stayRequests(stay, hk, crew)));
+    if (d.can.checkOut) {
+      const leavingToday = b.checkOut <= today;
+      main.push(card('Check out', `<p class="acc-lead">${leavingToday ? 'Leaves today.' : `Leaves ${e(dayWords(b.checkOut, today))}, ${e(shortDay(b.checkOut))}.`} Press when the guest hands back the key. ${roomLabels.length ? 'Room ' + e(roomLabels.join(', ')) + ' then goes to cleaning.' : ''}</p>` +
+        post('/v1/accommodation/bookings/check-out', 'booking-checkout', hidden('booking', b.id) + `<p class="consequence">${leavingToday ? 'The room goes to cleaning.' : 'Leaving early: the unused nights are freed for other guests; nothing is refunded (temple rule).'}</p>`,
+          leavingToday ? 'Check out' : 'Check out now (leaving early)', { secondary: !leavingToday }), 'data-stay-step="checkout"'));
+    }
+  }
+  // 3. After check-out: send the room to cleaning, see who is cleaning it, check it and put it back for the next guest.
+  if (b.status === 'checked_out' && hk) {
+    const turn = (roomId: string) => tasks.filter(t => t.kind === 'turnover' && t.roomId === roomId && t.bookingId === b.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
+    const blocks = hk.rooms.map(r => {
+      const t = turn(r.id);
+      const repairs = tasks.filter(x => x.roomId === r.id && x.kind === 'maintenance' && !['resolved', 'cancelled'].includes(x.status));
+      const done = (label: string, text: string) => `<div class="acc-check" data-done="true"><span aria-hidden="true">✓</span><div><b>${e(label)}</b><small>${e(text)}</small></div></div>`;
+      const now = (label: string, body: string) => `<div class="acc-check acc-check-now" data-done="false"><span aria-hidden="true">●</span><div><b>${e(label)}</b>${body}</div></div>`;
+      const steps: string[] = [];
+      if (r.status === 'ready') steps.push(done(`Room ${r.label} is back for the next guest`, 'It shows as Ready on the front desk.'));
+      else if (!t) steps.push(now(`Room ${r.label}`, `<small>${e(roomWord(r, tasks, crew).label)}</small>`));
+      else {
+        if (t.status === 'open' || (t.status === 'assigned' && !t.assignedTo)) steps.push(now(`Send room ${r.label} to cleaning`, hk.can.dispatch && hk.workers.length
+          ? post('/v1/housekeeping/tasks/assign', 'task-send', hidden('task', t.id) + choose('to', 'Who cleans it', workerList(hk.workers)), 'Send to cleaning') : `<small>Waiting for someone to take it.</small>`));
+        else steps.push(done('Sent to cleaning', `${person(crew, t.assignedTo) || 'A housekeeper'}${t.history.find(h => h.action === 'assigned') ? ', at ' + time(t.history.find(h => h.action === 'assigned')!.at) : ''}`));
+        if (t.status === 'assigned' && t.assignedTo) steps.push(now(`${person(crew, t.assignedTo)} has not started yet`, hk.can.dispatch && hk.workers.length ? '<details class="acc-inline"><summary>Send someone else</summary>' +
+          post('/v1/housekeeping/tasks/assign', 'task-send', hidden('task', t.id) + choose('to', 'Who cleans it', workerList(hk.workers.filter(w => w !== t.assignedTo))), 'Send', { secondary: true }) + '</details>' : ''));
+        if (t.status === 'in_progress') steps.push(now(`${person(crew, t.assignedTo)} is cleaning room ${r.label}`, '<small>You can check it when they press Done.</small>'));
+        if (['cleaned', 'passed'].includes(t.status)) steps.push(done('Cleaned', `${person(crew, t.cleanedBy)}${t.note ? ': “' + t.note + '”' : ''}`));
+        if (t.status === 'cleaned') steps.push(now('Look at the room, then put it back for the next guest', t.cleanedBy === hk.personId ? '<small>You cleaned this room, so someone else checks it.</small>'
+          : hk.can.inspect ? post('/v1/housekeeping/tasks/check-and-release', 'task-check-release', hidden('task', t.id) + hidden('result', 'pass') + field('note', 'What you saw', 'required minlength="3" maxlength="200" value="Clean and ready"'), 'Room is clean: put it back') +
+            `<details class="acc-inline"><summary>Not clean: send it back to ${e(person(crew, t.cleanedBy) || 'the cleaner')}</summary>` + post('/v1/housekeeping/tasks/inspect', 'task-fail', hidden('task', t.id) + hidden('result', 'fail') +
+              field('note', 'What must be redone', 'required minlength="3" maxlength="200"'), 'Send back to clean again', { secondary: true }) + '</details>' + '<small>The person who cleaned the room cannot check it.</small>' : '<small>The supervisor checks it next.</small>'));
+        if (t.status === 'passed' && r.status === 'inspection') steps.push(now('Checked. Put the room back for the next guest', hk.can.release && !repairs.length
+          ? post('/v1/housekeeping/rooms/release', 'room-release', hidden('room', r.id), 'Put it back') : `<small>${repairs.length ? 'A repair is still open on this room.' : 'The supervisor puts it back.'}</small>`));
+      }
+      for (const x of repairs) steps.push(now(`Repair: ${x.note ?? ''}`, `<small>${e(taskWords(x, crew).label)}. The room stays off sale until the repair is done.</small>` + (hk.can.dispatch && x.stay && ['assigned', 'in_progress'].includes(x.status)
+        ? post('/v1/accommodation/stay/done', 'stay-done', hidden('task', x.id), 'Repair is done', { secondary: true }) : '')));
+      return `<div class="acc-flow" data-room-flow="${e(r.label)}">${steps.join('')}</div>`;
+    });
+    main.push(card(hk.rooms.length > 1 ? 'The rooms: clean, check, put back' : `Room ${hk.rooms[0]?.label ?? ''}: clean it, check it, put it back`,
+      blocks.join('') || '<p class="acc-lead">No room numbers were recorded for this stay, so there is nothing to track here.</p>', 'data-stay-step="after"'));
+  }
+  if (b.status === 'awaiting_payment') main.push(card('Waiting for the online payment', '<p class="acc-lead">The rooms are held until the payment window ends. The payment details are on the right.</p>'));
+  if (b.status === 'cancelled') main.push(card(b.cancelled?.kind === 'no_show' ? 'Marked as a no-show' : 'Cancelled', `<p class="acc-lead">${b.cancelled?.refundDueMinor ? `${rupees(b.cancelled.refundDueMinor)} is due back to the guest. It goes through the temple's refund approval before it is paid.` : 'Nothing is due back to the guest.'}</p>`));
+  // The stay at a glance, with less used actions (ID reveal, payment, slip, cancel, history) folded away.
+  const cancel = d.can.cancel ? `<details class="acc-inline"><summary>Cancel or no-show</summary>` + post('/v1/accommodation/bookings/cancel', 'booking-cancel', hidden('booking', b.id) +
+    `<p class="consequence">${today < b.checkIn ? (b.payment ? `Before arrival: ${rupees(b.amountMinor)} becomes refundable.` : 'Before arrival.') : 'On or after the arrival date this is recorded as a no-show; nothing is refunded.'}</p>` +
+    field('reason', 'Reason', 'minlength="5" maxlength="250" required'), 'Cancel booking', { secondary: true }) + '</details>' : '';
+  const aside = `<aside class="acc-card acc-facts" data-booking-number="${e(b.number)}" data-booking-status="${e(b.status)}"><h2>Stay details</h2><dl>` +
+    `<dt>Guest</dt><dd><b>${e(guest)}</b>${d.guestDetails && b.guest.phone ? ' · ' + e(b.guest.phone) : ''}</dd>` +
+    `<dt>Room</dt><dd>${e(b.roomTypeName)} · ${e(b.facilityName)}${roomLabels.length ? ' · <b>' + e(roomLabels.join(', ')) + '</b>' : ''}</dd>` +
+    `<dt>Dates</dt><dd>${e(shortDay(b.checkIn))} to ${e(shortDay(b.checkOut))} · ${plural(b.nights.length, 'night')} · ${plural(b.guests, 'person', 'people')}${b.rooms > 1 ? ' · ' + b.rooms + ' rooms' : ''}</dd>` +
+    `<dt>Amount</dt><dd><b>${money(b.amountMinor)}</b>${b.payment ? ' · ' + e(b.payment.mode === 'online' ? 'online' : b.payment.mode) + (b.payment.reference ? ' ref ' + e(b.payment.reference) : '') : ''}</dd>` +
+    `<dt>Booked</dt><dd>${e(nameOf(crew.people, b.bookedBy))}, ${e(shortDay(b.bookedAt.slice(0, 10)))} ${e(time(b.bookedAt))}</dd>` +
+    (gid?.record ? `<dt>ID</dt><dd data-guest-id="${e(gid.record.status)}">${e(gid.record.masked)}</dd>` : '') + '</dl>' +
+    cancel + (extras ? `<details class="acc-inline"><summary>ID, payment and printed slip</summary>${extras}</details>` : '') + historyBlock(b.history, crew) + '</aside>';
+  return accPage({ id: 'page-title', title, subtitle: `Booking ${b.number} · ${templeName}`, status, close: frontDeskUrl, back: frontDeskUrl, backLabel: 'Front desk',
+    body: stepper(stage) + `<div class="acc-split"><div class="acc-main">${main.join('')}</div>${aside}</div>` });
+}
+function stayRequests(stay: HousekeepingTask[], hk: StayWork | null, crew: Crew) {
+  if (!stay.length) return '';
+  return `<h3 class="acc-h3">Sent for this stay</h3><ul class="acc-requests" data-stay-requests>${stay.slice().reverse().map(t => {
+    const w = taskWords(t, crew);
+    const what = t.kind === 'service' ? 'Cleaning' : 'Repair: ' + (t.note ?? '');
+    const sent = t.history[0];
+    const finished = ['resolved', 'cancelled'].includes(t.status) ? t.history.at(-1) : undefined;
+    const phone = Object.values(crew.people).flat().find(p => p.login === t.assignedTo)?.phone;
+    return `<li data-stay-request="${e(t.kind)}:${e(t.status)}"><div><b>${e(what)}</b><small>Room ${e(t.roomLabel)} · sent to ${e(person(crew, t.assignedTo) || 'nobody')} at ${e(time(sent?.at))}${finished ? ' · ' + (t.status === 'cancelled' ? 'closed' : 'done') + ' at ' + e(time(finished.at)) : ''}</small></div>` +
+      (phone && !finished ? `<a class="acc-call" href="tel:${e(phone.startsWith('+') ? phone : '+91' + phone.replace(/\D/g, ''))}">Call ${e(person(crew, t.assignedTo).split(' ')[0])}</a>` : '') + tag(w.label, w.tone) +
+      (hk?.can.dispatch && ['assigned', 'in_progress'].includes(t.status) ? post('/v1/accommodation/stay/done', 'stay-done', hidden('task', t.id), 'Mark done', { secondary: true, cls: 'acc-inline-form' }) : '') + '</li>';
+  }).join('')}</ul>`;
+}
+// Points a task drawer at the booking page when the work belongs to a stay.

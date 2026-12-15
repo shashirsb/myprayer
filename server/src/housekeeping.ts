@@ -80,6 +80,10 @@ export async function turnover(tx: HospitalityTx, booking: RoomBooking, by: stri
       history: [entry(by, at, 'created', { booking: booking.number })], ...(room.synthetic ? { synthetic: true } : {}) };
     if (await tx.insert('tasks', task) === 'saved') created++;
   }
+  // Cleaning the guest asked for during the stay is no longer needed: the turnover cleaning replaces it. A repair stays open.
+  for (const t of (await tx.find('tasks', { bookingId: booking.id })).filter(t => t.stay && t.kind === 'service' && !['resolved', 'cancelled'].includes(t.status)))
+    if (!await tx.update('tasks', t.id, { version: t.version }, { status: 'cancelled', version: t.version + 1, updatedAt: at,
+      history: [...t.history, entry(by, at, 'cancelled', { reason: 'checked_out' })] })) throw new Retry();
   return created;
 }
 
@@ -88,6 +92,8 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
   const { operation, event, refuse, require, ownTemple, guarded, can, placeOf, synthetic, activeIn } = core;
   const P = core.policy.permissions;
   const H = P.housekeeping;
+  // The supervisor, or the front desk running the stay from the booking page (dispatch).
+  const dispatchers = [H.supervise, H.dispatch];
   async function taskIn(op: Operation, id: unknown, permissions: string[]) {
     const task = typeof id === 'string' && uuidPattern.test(id) ? await store.get('tasks', id) : null;
     await require(op, permissions, task ? placeOf(task) : null, typeof id === 'string' ? id.slice(0, 64) : undefined);
@@ -166,16 +172,21 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
     // A housekeeper claims an open task, or a supervisor assigns it to a named person.
     async assign(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'housekeeping.task.assign');
-      const { task, place } = await taskIn(op, body.task, [H.supervise, H.work]);
-      const supervisor = can(op, H.supervise, place);
+      const { task, place } = await taskIn(op, body.task, [...dispatchers, H.work]);
+      const supervisor = dispatchers.some(p => can(op, p, place));
       const to = supervisor && typeof body.to === 'string' && personPattern.test(body.to) ? body.to : op.actor.personId;
+      // The front desk sends a room to a named housekeeper; it cannot take the room for itself (it does not clean).
+      if (!body.to && !can(op, H.work, place)) return refuse(op, 'choose_who', 400, place, task.id);
       if (!supervisor && body.to && body.to !== op.actor.personId) return refuse(op, 'permission_denied', 403, place, task.id);
+      if (supervisor && to !== op.actor.personId && access.housekeepingWorkers && !(await access.housekeepingWorkers(session, task.institution)).includes(to))
+        return refuse(op, 'not_a_housekeeper', 409, place, task.id);
       return step(op, task, place, supervisor ? ['open', 'assigned'] : ['open'], 'assigned', null, null, { assignedTo: to }, { assignedTo: to, claimed: !supervisor });
     },
     async start(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'housekeeping.task.start');
       const { task, place } = await taskIn(op, body.task, [H.work]);
       if (task.assignedTo !== op.actor.personId) return refuse(op, 'task_not_assigned_to_you', 409, place, task.id);
+      if (task.stay) return step(op, task, place, ['assigned'], 'in_progress', null, null);
       return step(op, task, place, ['assigned'], 'in_progress', task.kind === 'turnover' ? ['dirty'] : ['maintenance'], task.kind === 'turnover' ? 'cleaning' : null);
     },
     async complete(session: string, body: Record<string, unknown>) {
@@ -184,6 +195,8 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
       if (task.assignedTo !== op.actor.personId) return refuse(op, 'task_not_assigned_to_you', 409, place, task.id);
       const note = typeof body.note === 'string' && body.note.trim() ? text(body.note, 2, 250) : '';
       if (note === null) return refuse(op, 'invalid_note', 400, place, task.id);
+      // Work during a stay ends when the person who did it marks it done; the guest is in the room.
+      if (task.stay) return step(op, task, place, ['in_progress'], 'resolved', null, null, { cleanedBy: op.actor.personId, ...(note ? { note } : {}) }, note ? { note: redactText(note) } : {});
       return step(op, task, place, ['in_progress'], 'cleaned', task.kind === 'turnover' ? ['cleaning'] : ['maintenance'], 'inspection', { cleanedBy: op.actor.personId, ...(note ? { note } : {}) },
         { ...(note ? { note: redactText(note) } : {}), ...(task.workOrder ? { workOrder: task.workOrder.number } : {}) }, async (tx, fresh) => {
           // A fault raised against an asset is repaired through its asset work order (M06-04 / M08-03): the room's maintenance task can be
@@ -196,7 +209,7 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
     // Inspection by a supervisor who did not do the work. Fail sends it back to the same person.
     async inspect(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'housekeeping.task.inspect');
-      const { task, place } = await taskIn(op, body.task, [H.supervise]);
+      const { task, place } = await taskIn(op, body.task, dispatchers);
       if (task.cleanedBy === op.actor.personId) return refuse(op, 'self_review_refused', 403, place, task.id);
       const result = body.result === 'pass' || body.result === 'fail' ? body.result : null;
       const note = text(body.note, 3, 250);
@@ -208,7 +221,7 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
     // Readiness release: an inspected room whose latest work passed becomes sellable at check-in again.
     async release(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'housekeeping.room.release');
-      const { room, place } = await roomIn(op, body.room, [H.release]);
+      const { room, place } = await roomIn(op, body.room, [H.release, H.dispatch]);
       return guarded(op, place, room.id, async tx => {
         const fresh = (await tx.get('rooms', room.id))!;
         if (fresh.status === 'ready') throw new Refusal('room_already_ready', 409);
@@ -280,6 +293,84 @@ export function makeHousekeeping(store: HospitalityStore, access: FundAccess, op
           ...(workOrder ? { workOrder: workOrder.id, workOrderNumber: workOrder.number, asset: workOrder.assetId, workOrderOpened: workOrder.opened } : {}) }));
         return task;
       });
+    },
+    // Work during a stay (booking page): cleaning the guest asked for, or a repair, sent to a named person on the housekeeping crew.
+    async stayRequest(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'housekeeping.stay.request');
+      const booking = typeof body.booking === 'string' && uuidPattern.test(body.booking) ? await store.get('bookings', body.booking) : null;
+      const place = booking ? placeOf(booking) : null;
+      await require(op, dispatchers, place, typeof body.booking === 'string' ? body.booking.slice(0, 64) : undefined);
+      const kind = body.kind === 'cleaning' ? 'service' as const : body.kind === 'repair' ? 'maintenance' as const : null;
+      const note = typeof body.note === 'string' && body.note.trim() ? text(body.note, kind === 'maintenance' ? 5 : 2, 250) : '';
+      const to = typeof body.to === 'string' && personPattern.test(body.to) ? body.to : null;
+      const requestKey = typeof body.requestKey === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(body.requestKey) ? body.requestKey : null;
+      const invalid = !kind ? 'invalid_kind' : note === null || (kind === 'maintenance' && !note) ? 'reason_required' : !to ? 'choose_a_person' : !requestKey ? 'invalid_request_key' : null;
+      if (invalid) return refuse(op, invalid, 400, place!, booking!.id, { field: invalid === 'reason_required' ? 'note' : invalid === 'choose_a_person' ? 'to' : invalid });
+      if (access.housekeepingWorkers && !(await access.housekeepingWorkers(session, booking!.institution, { repair: kind === 'maintenance' })).includes(to!))
+        return refuse(op, 'not_a_housekeeper', 409, place!, booking!.id, { field: 'to' });
+      if (booking!.status !== 'checked_in') return refuse(op, 'guest_not_staying', 409, place!, booking!.id);
+      const roomId = typeof body.room === 'string' && booking!.roomIds?.includes(body.room) ? body.room : booking!.roomIds?.length === 1 ? booking!.roomIds[0] : null;
+      if (!roomId) return refuse(op, 'choose_a_room', 400, place!, booking!.id, { field: 'room' });
+      return guarded(op, place!, booking!.id, async tx => {
+        await activeIn(tx, booking!.institution, 'accommodation', ['suspended']);
+        const b = (await tx.get('bookings', booking!.id))!;
+        if (b.status !== 'checked_in') throw new Refusal('guest_not_staying', 409, { status: b.status });
+        const room = await tx.get('rooms', roomId);
+        if (!room || room.status !== 'occupied' || room.bookingId !== b.id) throw new Refusal('room_not_in_this_stay', 409);
+        const existing = await tx.find('tasks', { sourceKey: 'stay|' + b.id + '|' + requestKey });
+        if (existing.length) return existing[0];
+        if ((await tx.find('tasks', { roomId })).some(t => t.stay && t.kind === kind && !['resolved', 'cancelled'].includes(t.status)))
+          throw new Refusal(kind === 'service' ? 'cleaning_already_sent' : 'repair_already_sent', 409);
+        const at = tx.now().toISOString();
+        const task: HousekeepingTask = { id: randomUUID(), institution: room.institution, ...(room.jurisdiction ? { jurisdiction: room.jurisdiction } : {}), roomId: room.id, roomLabel: room.label,
+          kind: kind!, stay: true, sourceKey: 'stay|' + b.id + '|' + requestKey, bookingId: b.id, status: 'assigned', assignedTo: to!, ...(note ? { note } : {}), version: 1,
+          createdBy: op.actor.personId, createdAt: at, updatedAt: at, history: [entry(op.actor.personId, at, 'created', { booking: b.number, assignedTo: to!, ...(note ? { note: redactText(note) } : {}) })], ...synthetic(op) };
+        if (await tx.insert('tasks', task) === 'duplicate') throw new Retry();
+        await tx.append(event(op, 'allowed', place!, task.id, { booking: b.number, room: room.id, roomLabel: room.label, kind: kind!, assignedTo: to!, ...(note ? { note: redactText(note) } : {}) }));
+        return task;
+      });
+    },
+    // The front desk records that work it sent during a stay is done (for someone who does not use the system, such as maintenance staff).
+    async stayDone(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'housekeeping.stay.done');
+      const { task, place } = await taskIn(op, body.task, dispatchers);
+      if (!task.stay) return refuse(op, 'not_stay_work', 409, place, task.id);
+      const note = typeof body.note === 'string' && body.note.trim() ? text(body.note, 2, 250) : '';
+      if (note === null) return refuse(op, 'invalid_note', 400, place, task.id);
+      return step(op, task, place, ['assigned', 'in_progress'], 'resolved', null, null, { cleanedBy: task.assignedTo, ...(note ? { note } : {}) },
+        { recordedBy: op.actor.personId, doneBy: task.assignedTo ?? '', ...(note ? { note: redactText(note) } : {}) });
+    },
+    // Check a cleaned room and, when it passes, put it straight back for the next guest (booking page): the inspection and the release in turn,
+    // each with its own checks (never by the person who cleaned it; refused while other work on the room is open).
+    async checkAndRelease(session: string, body: Record<string, unknown>) {
+      const task = await this.inspect(session, body);
+      if (task.status !== 'passed' && task.status !== 'resolved') return { task, room: null };
+      const room = await this.release(session, { room: task.roomId });
+      return { task, room };
+    },
+    // The booking page's view of its rooms: each room's state, the work on it for this stay (cleaning, repairs, the turnover after
+    // check-out) and the people work can be sent to. Read with the booking-page permissions; no guest details.
+    async forBooking(session: string, booking: RoomBooking) {
+      const op = await operation(session, 'housekeeping.booking.read');
+      const place = placeOf(booking);
+      if (![...H.read, H.dispatch].some(p => can(op, p, place))) return null;
+      const roomType = await store.get('roomTypes', booking.roomTypeId);
+      const typeRooms = (await store.find('rooms', { roomTypeId: booking.roomTypeId }, 1000)).sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+      const mine = typeRooms.filter(r => booking.roomIds?.includes(r.id));
+      const tasks = (await Promise.all(mine.map(r => store.find('tasks', { roomId: r.id }, 500)))).flat()
+        .filter(t => t.bookingId === booking.id || (t.kind === 'maintenance' && !['resolved', 'cancelled'].includes(t.status)))
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      const dispatch = dispatchers.some(p => can(op, p, place));
+      const list = async (repair: boolean) => dispatch && access.housekeepingWorkers ? (await access.housekeepingWorkers(session, booking.institution, { repair })).filter(id => personPattern.test(id)) : [];
+      const [workers, repairers, open] = await Promise.all([list(false), list(true), dispatch ? store.find('tasks', { institution: booking.institution }, 20000) : Promise.resolve([])]);
+      // How much each person has on hand now, so the front desk can send someone who is free.
+      const busy: Record<string, number> = {};
+      for (const t of open) if (t.assignedTo && ['assigned', 'in_progress'].includes(t.status)) busy[t.assignedTo] = (busy[t.assignedTo] ?? 0) + 1;
+      return { personId: op.actor.personId, roomType: roomType ? { units: roomType.units } : null, rooms: mine, tasks, workers, repairers, busy,
+        // Rooms a guest can be checked into now (ready, no sanitation hold).
+        readyRooms: typeRooms.filter(r => r.status === 'ready' && !r.sanitationHold).map(r => ({ id: r.id, label: r.label })),
+        registered: typeRooms.length,
+        can: { dispatch, inspect: dispatch, release: [H.release, H.dispatch].some(p => can(op, p, place)) } };
     },
     // Out of service for dated nights [today or from, until): blocks one unit of the room type's inventory on each night (never if booked full).
     async outOfService(session: string, body: Record<string, unknown>) {

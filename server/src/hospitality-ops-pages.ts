@@ -15,7 +15,7 @@ import { hospitalityPolicy } from './hospitality-policy.ts';
 import { storesPolicy } from './stores-policy.ts';
 import { chip, section, table } from './layout.ts';
 import { workOrderUrl } from './assets-pages.ts';
-import { accountsBoard, housekeepingBoard, kitchenBoard, planSignpost, taskSignpost } from './hospitality-boards.ts';
+import { accountsBoard, housekeepingBoard, kitchenBoard, planSignpost, taskSignpost, taskWords } from './hospitality-boards.ts';
 import type { Crew } from './hospitality-boards.ts';
 import { moreDetails, nameOf } from './work-board.ts';
 import { assetsPolicy } from './assets-policy.ts';
@@ -42,7 +42,7 @@ function housekeepingPage(v: HousekeepingView, templeName: string, crew?: Crew) 
     rows: v.rooms.map(r => [`<a data-opens-drawer href="${e(roomUrl(r.id))}" data-room="${e(r.label)}">${e(r.label)}</a>`, e(r.roomTypeName), `<span data-room-status="${e(r.label)}:${r.status}">${roomChip(r.status)}</span>`,
       r.outOfService ? `Out of service ${e(r.outOfService.from)} → ${e(r.outOfService.to)}` : r.fault ? 'Fault reported' : '']), empty: 'No rooms registered yet. The executive officer registers each room of a room type.' });
   const queue = table({ caption: 'Task queue', head: ['Room', 'Task', 'Status', 'Assigned', 'Raised'], attrs: 'data-task-queue',
-    rows: v.tasks.map(t => [`<a data-opens-drawer href="${e(taskUrl(t.id))}" data-task="${e(t.roomLabel)}:${t.kind}">${e(t.roomLabel)}</a>`, t.kind === 'turnover' ? 'Turnover cleaning' : 'Maintenance',
+    rows: v.tasks.map(t => [`<a data-opens-drawer href="${e(taskUrl(t.id))}" data-task="${e(t.roomLabel)}:${t.kind}">${e(t.roomLabel)}</a>`, t.kind === 'turnover' ? 'Turnover cleaning' : t.kind === 'service' ? 'Cleaning during stay' : 'Maintenance',
       taskChip(t), e(t.assignedTo === v.personId ? 'you' : t.assignedTo ?? '—'), e(ist(t.createdAt))]), empty: 'No open tasks.' });
   const register = v.can.register && v.roomTypes.length ? section('Register a room', form('/v1/accommodation/rooms', 'room-register', select('roomType', 'Room type', v.roomTypes.map(t => [t.id, `${t.name} (${t.units} rooms)`])) +
     input('label', 'Room number or label', 'required maxlength="16" pattern="[A-Za-z0-9 ./-]{1,16}"'), 'Register room', true)) : '';
@@ -52,13 +52,14 @@ function housekeepingPage(v: HousekeepingView, templeName: string, crew?: Crew) 
       claim: (t: HousekeepingTask) => form('/v1/housekeeping/tasks/assign', 'task-claim', hidden('task', t.id), 'Take this room'),
       start: (t: HousekeepingTask) => form('/v1/housekeeping/tasks/start', 'task-start', hidden('task', t.id), 'Start cleaning'),
       done: (t: HousekeepingTask) => form('/v1/housekeeping/tasks/complete', 'task-complete', hidden('task', t.id), 'Cleaning done'),
+      stayDone: (t: HousekeepingTask) => form('/v1/housekeeping/tasks/complete', 'task-complete', hidden('task', t.id), t.kind === 'service' ? 'Cleaning done' : 'Repair done'),
       pass: (t: HousekeepingTask) => form('/v1/housekeeping/tasks/inspect', 'task-pass', hidden('task', t.id) + hidden('result', 'pass') +
         '<label>What you saw <input name="note" minlength="3" maxlength="200" required value="Clean and ready"></label>', 'Passed'),
       release: (r: Room) => form('/v1/housekeeping/rooms/release', 'room-release', hidden('room', r.id), 'Give back to guests'),
     };
     const people = (id?: string) => id ? (id === v.personId ? 'you' : nameOf(crew.people, id)) : '—';
     const queueNamed = table({ caption: 'Task queue', head: ['Room', 'Task', 'Status', 'Assigned', 'Raised'], attrs: 'data-task-queue',
-      rows: v.tasks.map(t => [`<a data-opens-drawer href="${e(taskUrl(t.id))}" data-task="${e(t.roomLabel)}:${t.kind}">${e(t.roomLabel)}</a>`, t.kind === 'turnover' ? 'Clean after the guest left' : 'Repair',
+      rows: v.tasks.map(t => [`<a data-opens-drawer href="${e(taskUrl(t.id))}" data-task="${e(t.roomLabel)}:${t.kind}">${e(t.roomLabel)}</a>`, e(taskWords(t)),
         taskChip(t), e(people(t.assignedTo)), e(ist(t.createdAt))]), empty: 'No open tasks.' });
     return drawer({ id: 'page-title', title: 'Housekeeping', subtitle: `${templeName} · ${v.today} (IST)`, close: '/temple', back: '/temple/accommodation', backLabel: 'Accommodation',
       body: housekeepingBoard(v, crew, { taskUrl, roomUrl, forms }) + moreDetails('More details: every room, every task, register a room', `<p class="note">A check-out creates one cleaning task per room. One housekeeper takes and cleans it; a supervisor who did not clean it checks it; the room goes back on sale only after it passes the check and has no open task.</p>` +
@@ -80,14 +81,14 @@ function taskDrawer(v: HousekeepingView, t: HousekeepingTask, crew?: Crew) {
         : '<p class="notice">No housekeeper is available for this temple. Ask the temple administrator to check active housekeeping assignments, then refresh this task.</p>'
       : '',
     t.status === 'assigned' && mine && v.can.work ? form('/v1/housekeeping/tasks/start', 'task-start', hidden('task', t.id), 'Start cleaning') : '',
-    t.status === 'in_progress' && mine && v.can.work ? form('/v1/housekeeping/tasks/complete', 'task-complete', hidden('task', t.id) + input('note', crew ? 'Anything the checker should know (optional)' : 'Note (optional)', 'maxlength="200"'), crew ? 'Cleaning done' : 'Mark cleaned') : '',
+    t.status === 'in_progress' && mine && v.can.work ? form('/v1/housekeeping/tasks/complete', 'task-complete', hidden('task', t.id) + input('note', crew ? 'Anything the checker should know (optional)' : 'Note (optional)', 'maxlength="200"'), crew ? (t.kind === 'maintenance' ? 'Repair done' : 'Cleaning done') : 'Mark cleaned') : '',
     t.status === 'cleaned' && v.can.supervise ? (t.cleanedBy === v.personId ? (crew ? '<p data-own-cleaning>You cleaned this room, so someone else checks it.</p>' : '<p data-own-cleaning>You cleaned this room; another supervisor inspects it.</p>')
       : form('/v1/housekeeping/tasks/inspect', 'task-pass', hidden('task', t.id) + hidden('result', 'pass') + input('note', crew ? 'What you saw' : 'Inspection note', 'minlength="3" maxlength="200" required'), crew ? 'Passed' : 'Pass inspection')
         + form('/v1/housekeeping/tasks/inspect', 'task-fail', hidden('task', t.id) + hidden('result', 'fail') + input('note', 'What must be redone', 'minlength="3" maxlength="200" required'), crew ? 'Clean it again' : 'Fail inspection', true)) : '',
     t.kind === 'maintenance' && t.status !== 'resolved' && t.status !== 'cancelled' && v.can.supervise && t.status === 'cleaned' ? '' : '',
   ].join('');
   const who = (id?: string) => crew && id ? (id === v.personId ? 'You' : nameOf(crew.people, id)) : id;
-  return drawer({ id: 'task-title', title: crew ? (t.kind === 'turnover' ? 'Clean room ' + t.roomLabel : 'Repair room ' + t.roomLabel) : t.kind === 'turnover' ? 'Turnover task' : 'Maintenance task', subtitle: 'Room ' + t.roomLabel, close: housekeepingUrl,
+  return drawer({ id: 'task-title', title: crew ? (t.kind === 'maintenance' ? 'Repair room ' + t.roomLabel : 'Clean room ' + t.roomLabel) : t.kind === 'turnover' ? 'Turnover task' : 'Maintenance task', subtitle: 'Room ' + t.roomLabel, close: housekeepingUrl,
     body: (crew ? taskSignpost(t, v.personId, crew) : '') + `<dl data-task-status="${e(t.status)}"><dt>Status</dt><dd>${taskChip(t)}</dd><dt>${crew ? 'With' : 'Assigned'}</dt><dd>${e(who(t.assignedTo) ?? '—')}</dd>` +
       (t.cleanedBy ? `<dt>Cleaned by</dt><dd>${e(who(t.cleanedBy) ?? '')}</dd>` : '') + (t.note ? `<dt>Note</dt><dd>${e(t.note)}</dd>` : '') +
       (t.workOrder ? `<dt>Asset work order</dt><dd data-task-work-order="${e(t.workOrder.number)}"><a href="${e(workOrderUrl(t.workOrder.id))}">${e(t.workOrder.number)}</a> · asset ${e(t.workOrder.assetNumber)}<br><small>Completing this task needs the work order signed off in Assets.</small></dd>` : '') + `</dl>${actions}${historyBlock(t.history, crew)}` });
@@ -277,9 +278,11 @@ async function slipSection(h: HospitalityServices, session: string, kind: 'booki
     (open && s.can.printReprint ? form('/v1/hospitality/slips/reprints/print', 'slip-reprint-print', hidden('reprint', open.id) + hidden('requestKey', key('rps')) + where, 'Print approved duplicate') : '');
   return section('Printed slip', jobs + actions);
 }
-export async function bookingExtras(h: HospitalityServices, session: string, booking: RoomBooking) {
+export async function bookingExtras(h: HospitalityServices, session: string, booking: RoomBooking, o: { revealOnly?: boolean } = {}) {
   const id = await optional(() => h.guestIds.status(session, booking.id));
-  const guestId = !id ? '' : section('Guest ID', (id.record ? `<p data-guest-id="${e(id.record.status)}">${e(id.record.masked)} · purpose ${e(id.record.purpose)} · kept until ${e(id.record.retainUntil)} · rule ${e(id.record.ruleVersion)}</p>` : '') +
+  // The booking page records the ID in its check-in step; here it keeps only the reveal (supervisor, with a recorded reason).
+  const guestId = !id ? '' : o.revealOnly ? (id.can.reveal ? section('Guest ID', form('/v1/accommodation/guest-id/reveal', 'guest-id-reveal', hidden('booking', booking.id) +
+    input('reason', 'Reason to see the full number (recorded)', 'minlength="10" maxlength="200" required') + '<output data-revealed-id></output>', 'Reveal number', true)) : '') : section('Guest ID', (id.record ? `<p data-guest-id="${e(id.record.status)}">${e(id.record.masked)} · purpose ${e(id.record.purpose)} · kept until ${e(id.record.retainUntil)} · rule ${e(id.record.ruleVersion)}</p>` : '') +
     (!id.policy ? '<p class="note" data-guest-id-gated>ID capture is off: pilot rule HX-3 (document types, fields, purpose and retention) has no recorded departmental approval.</p>'
       : id.can.capture ? form('/v1/accommodation/guest-id', 'guest-id-capture', hidden('booking', booking.id) + (id.policy.fixture ? '<p class="note">Development fixture policy: synthetic numbers only (they start with SYN).</p>' : '') +
         select('docType', 'Document type', id.policy.docTypes.map(d => [d, d])) + input('number', 'Document number', 'required maxlength="24" spellcheck="false" autocomplete="off"') +

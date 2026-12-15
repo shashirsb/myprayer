@@ -344,6 +344,7 @@ function mountProgress() {
   const id=nav?.dataset.navGroup;
   if (!body || !topics[id]) return;
   body.querySelectorAll('[data-live-progress]').forEach(el=>el.remove());
+  if (body.querySelector('.acc-page')) return;
   const saved=takeSavedStage(topics[id]);
   if(saved && !body.querySelector('[data-offering-step]')) {
     const notice=node('div',null,'approval-next');

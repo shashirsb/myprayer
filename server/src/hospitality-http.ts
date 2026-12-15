@@ -81,6 +81,20 @@ export const hospitalityRoutes: Record<string, Handler> = {
   ...extraRoutes,
   // Housekeeping
   '/v1/accommodation/rooms': async (h, s, b) => ok(201, { room: await h.housekeeping.registerRoom(s, b), drawerUrl: housekeepingUrl }),
+  // Rooms and prices page: several room numbers of one kind at once ("101, 102, 103"). Each is registered on its own, with its own checks;
+  // the first refusal stops the rest (the rooms before it are kept and shown on the page).
+  '/v1/accommodation/rooms/bulk': async (h, s, b) => {
+    const labels = typeof b.labels === 'string' ? [...new Set(b.labels.split(/[,\n]/).map(x => x.trim()).filter(Boolean))] : [];
+    if (!labels.length || labels.length > 100) throw new AccessError(400, 'invalid_room_label');
+    const rooms = [];
+    for (const label of labels) rooms.push(await h.housekeeping.registerRoom(s, { roomType: b.roomType, label }));
+    return ok(201, { rooms, drawerUrl: '/temple/accommodation/setup' });
+  },
+  // The booking page (one page for the whole stay): cleaning or a repair sent to a named person during the stay, recording that it is done,
+  // and checking a cleaned room and putting it back for the next guest.
+  '/v1/accommodation/stay/requests': async (h, s, b) => { const task = await h.housekeeping.stayRequest(s, b); return ok(201, { task, drawerUrl: bookingUrl(task.bookingId!) }); },
+  '/v1/accommodation/stay/done': async (h, s, b) => { const task = await h.housekeeping.stayDone(s, b); return ok(200, { task, drawerUrl: task.bookingId ? bookingUrl(task.bookingId) : taskUrl(task.id) }); },
+  '/v1/housekeeping/tasks/check-and-release': async (h, s, b) => { const r = await h.housekeeping.checkAndRelease(s, b); return ok(200, { ...r, drawerUrl: r.task.bookingId ? bookingUrl(r.task.bookingId) : taskUrl(r.task.id) }); },
   '/v1/housekeeping/tasks/assign': async (h, s, b) => { const task = await h.housekeeping.assign(s, b); return ok(200, { task, drawerUrl: taskUrl(task.id) }); },
   '/v1/housekeeping/tasks/start': async (h, s, b) => { const task = await h.housekeeping.start(s, b); return ok(200, { task, drawerUrl: taskUrl(task.id) }); },
   '/v1/housekeeping/tasks/complete': async (h, s, b) => { const task = await h.housekeeping.complete(s, b); return ok(200, { task, drawerUrl: taskUrl(task.id) }); },
