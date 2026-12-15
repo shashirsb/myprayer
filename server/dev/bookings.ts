@@ -101,6 +101,7 @@ export function memoryBookings(evidence: EvidenceLog, serial: <T>(run: () => Pro
     async receipt(id) { const r = receipts.get(id); return r ? copy(r) : null; },
     async receiptForBooking(bookingId) { const r = [...receipts.values()].find(x => x.bookingId === bookingId); return r ? copy(r) : null; },
     async receipts(institution) { return [...receipts.values()].filter(r => r.institution === institution).sort((a, b) => a.seq - b.seq).map(copy); },
+    async receiptsBetween(institution, from, to, limit) { return [...receipts.values()].filter(r => r.institution === institution && r.issuedAt >= from && r.issuedAt <= to).sort((a, b) => a.issuedAt.localeCompare(b.issuedAt) || a.seq - b.seq).slice(0, limit).map(copy); },
     async paymentEvents(orderId) { return [...events.values()].filter(e => e.orderId === orderId).map(copy); },
     async record(event) { await evidence.append(event); },
   };

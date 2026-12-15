@@ -3510,3 +3510,23 @@ body.app .acc-main>.acc-card:last-child{margin-bottom:0}
 body.app .acc-toolbar{display:grid;gap:12px;align-items:start}
 body.app .acc-toolbar>.acc-counts{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin:0}
 body.app .acc-toolbar>.acc-find{max-width:460px;flex:none}
+/* Reports & Analytics (src/reports-pages.ts) */
+.report-filters{max-width:none}
+.report-filters fieldset{border:1px solid var(--line);border-radius:var(--radius-s);padding:10px 12px;margin:0}
+.report-filters legend{font-weight:600;padding:0 4px}
+.report-kind{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+.report-kind label{align-items:flex-start!important;padding:10px;border:1px solid var(--line);border-radius:var(--radius-s);background:var(--panel)}
+.report-kind label:has(input:checked){border-color:var(--ink)}
+.report-types>div{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:4px 0}
+.report-types>div[hidden]{display:none}
+.report-types>div>p{flex-basis:100%;margin:6px 0 0}
+.report-period{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.report-quick{display:flex;gap:8px;margin:0}
+.report-downloads{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.report-table td small{color:var(--ink-2)}
+.report-table tr.report-group th{text-align:left;background:var(--stone);padding:8px 10px}
+.report-table tr.report-subtotal td{font-weight:600;background:var(--surface)}
+.report-table tr.report-total td{font-weight:700;border-top:2px solid var(--line-strong)}
+.report-table tr.report-grand td{background:var(--gold-soft)}
+body.app .report-table td,body.app .report-table th{white-space:nowrap;word-break:normal;overflow-wrap:normal;hyphens:none}
+body.app .report-table td.report-wrap{white-space:normal;min-width:160px}
