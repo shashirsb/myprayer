@@ -34,7 +34,7 @@ function button(label, action, selected) {
 
 export function salesLayout(desk, scope, storage) {
   const bar = desk.querySelector('[data-sale-layout]');
-  if (bar) workLayout(desk, bar, bar.querySelector('[data-toggle-sales]'), scope, storage);
+  if (bar) workLayout(desk, bar, bar.querySelector('[data-toggle-sales]'), scope, storage, true);
 }
 
 export function mountSales(desk) {

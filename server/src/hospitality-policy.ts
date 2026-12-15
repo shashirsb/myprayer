@@ -46,7 +46,7 @@ export type HospitalityPolicy = {
     configure: string; stock: string; rates: { propose: string; approve: string };
     booking: { read: string[]; write: string; checkIn: string; checkOut: string; blockApprove: string };
     coupon: { issue: string[]; fulfil: string; cancel: string[] };
-    housekeeping: { read: string[]; work: string; supervise: string; release: string };
+    housekeeping: { read: string[]; work: string; supervise: string; release: string; dispatch: string };
     kitchen: { read: string[]; stock: string; plan: string[]; wastage: string };
     accounts: { read: string[]; record: string; approve: string };
     guestId: { capture: string; reveal: string };
@@ -69,7 +69,10 @@ export const hospitalityPolicy: HospitalityPolicy = {
     configure: 'slot.configure', stock: 'meal.stock.record', rates: { propose: 'tariff.propose', approve: 'tariff.approve' },
     booking: { read: ['room.booking.read', 'room.booking.write', 'room.checkin', 'room.checkout'], write: 'room.booking.write', checkIn: 'room.checkin', checkOut: 'room.checkout', blockApprove: 'room.block.approve' },
     coupon: { issue: ['meal.fulfil', 'ticket.issue'], fulfil: 'meal.fulfil', cancel: ['meal.fulfil', 'ticket.issue'] },
-    housekeeping: { read: ['room.task.read', 'room.task.assign', 'room.ready.release', 'room.booking.read', 'slot.configure'], work: 'room.task.complete', supervise: 'room.task.assign', release: 'room.ready.release' },
+    housekeeping: { read: ['room.task.read', 'room.task.assign', 'room.ready.release', 'room.booking.read', 'slot.configure'], work: 'room.task.complete', supervise: 'room.task.assign', release: 'room.ready.release',
+      // The front desk runs the stay from the booking page (Shashi, 2026-12-15): it sends a named person to clean or repair a room, sends a
+      // vacated room to cleaning, and checks a cleaned room and puts it back for the next guest (never a room it cleaned itself).
+      dispatch: 'room.checkin' },
     kitchen: { read: ['meal.shift.read', 'meal.stock.record', 'slot.configure'], stock: 'meal.stock.record', plan: ['meal.stock.record', 'slot.configure'], wastage: 'meal.hygiene.record' },
     accounts: { read: ['finance.reconcile', 'adjustment.approve', 'audit.read', 'verify.refunds', 'refund.approve'], record: 'finance.reconcile', approve: 'adjustment.approve' },
     guestId: { capture: 'room.checkin', reveal: 'room.guest.id.reveal' },

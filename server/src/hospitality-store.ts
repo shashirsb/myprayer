@@ -108,7 +108,10 @@ export type Room = {
 };
 export type TaskStatus = 'open' | 'assigned' | 'in_progress' | 'cleaned' | 'passed' | 'failed' | 'resolved' | 'cancelled';
 export type HousekeepingTask = {
-  id: string; institution: string; jurisdiction?: string; roomId: string; roomLabel: string; kind: 'turnover' | 'maintenance'; sourceKey: string; bookingId?: string;
+  id: string; institution: string; jurisdiction?: string; roomId: string; roomLabel: string; kind: 'turnover' | 'maintenance' | 'service'; sourceKey: string; bookingId?: string;
+  // Work asked for while a guest is staying (cleaning the guest asked for, or a repair): the room stays occupied, the front desk names who does it,
+  // and the task ends when that person marks it done. A repair still open at check-out keeps the room off sale until it is done.
+  stay?: true;
   status: TaskStatus; assignedTo?: string; cleanedBy?: string; note?: string; version: number; createdBy: string; createdAt: string; updatedAt: string;
   // A maintenance task raised against a registered asset (M06-04 / M08-03): the asset work order that carries the repair. The task cannot be
   // completed until that order is signed off (closed) through the asset module's independent sign-off.

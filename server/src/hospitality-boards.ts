@@ -98,18 +98,18 @@ export function waitingOnOthers(o: { rates: RateRevision[]; blocks: RoomBlock[];
 type HkView = { personId: string; rooms: Room[]; tasks: HousekeepingTask[]; counts: Record<string, number>; can: { work: boolean; supervise: boolean; release: boolean; register: boolean } };
 const roomWords: Record<string, string> = { ready: 'ready for guests', occupied: 'guest staying', dirty: 'needs cleaning', cleaning: 'being cleaned', inspection: 'waiting for a check',
   maintenance: 'under repair', out_of_service: 'out of use' };
-export function housekeepingBoard(v: HkView, crew: Crew, o: { taskUrl: (id: string) => string; roomUrl: (id: string) => string; forms: { claim: (t: HousekeepingTask) => string; start: (t: HousekeepingTask) => string; done: (t: HousekeepingTask) => string; pass: (t: HousekeepingTask) => string; release: (r: Room) => string } }) {
+export function housekeepingBoard(v: HkView, crew: Crew, o: { taskUrl: (id: string) => string; roomUrl: (id: string) => string; forms: { claim: (t: HousekeepingTask) => string; start: (t: HousekeepingTask) => string; done: (t: HousekeepingTask) => string; stayDone?: (t: HousekeepingTask) => string; pass: (t: HousekeepingTask) => string; release: (r: Room) => string } }) {
   const r = hospitalityRoles(crew.eoFinal);
   const facts = `<ul class="work-facts" data-room-words>${Object.entries(v.counts).filter(([, n]) => n).map(([k, n]) => `<li data-tone="${k === 'ready' ? 'ok' : k === 'occupied' ? 'neutral' : 'warn'}"><b>${n}</b> ${e(roomWords[k] ?? k)}</li>`).join('') || '<li>No rooms registered yet</li>'}</ul>`;
   const who = (t: HousekeepingTask) => t.assignedTo ? (t.assignedTo === v.personId ? 'You' : nameOf(crew.people, t.assignedTo)) : 'Nobody yet';
-  const kind = (t: HousekeepingTask) => t.kind === 'turnover' ? 'Clean after the guest left' : 'Repair: ' + (t.note ?? 'see the task');
+  const kind = (t: HousekeepingTask) => taskWords(t);
   const groups = [];
   if (v.can.work) {
     const mine = v.tasks.filter(t => t.assignedTo === v.personId && (t.status === 'assigned' || t.status === 'in_progress'));
     const open = v.tasks.filter(t => (t.status === 'open' || t.status === 'failed' || (t.status === 'assigned' && !t.assignedTo)) && t.kind === 'turnover');
     groups.push({ title: 'Your rooms', hint: 'Start cleaning when you go in; press Cleaning done when the room is ready to be checked.', attr: 'data-hk-group="mine"',
       items: mine.map(t => ({ title: 'Room ' + t.roomLabel, meta: kind(t), attr: `data-hk-task="${e(t.roomLabel)}:${t.status}"`, status: t.status === 'in_progress' ? { label: 'Cleaning', tone: 'warn' as const } : { label: 'Yours, not started', tone: 'neutral' as const },
-        actions: (t.status === 'assigned' ? o.forms.start(t) : o.forms.done(t)) + workButton('Details', o.taskUrl(t.id), { secondary: true }) })), empty: 'No rooms are with you right now.' });
+        actions: (t.status === 'assigned' ? o.forms.start(t) : t.stay ? o.forms.stayDone?.(t) ?? o.forms.done(t) : o.forms.done(t)) + workButton('Details', o.taskUrl(t.id), { secondary: true }) })), empty: 'No rooms are with you right now.' });
     groups.push({ title: 'Rooms that need cleaning', hint: 'Take a room to make it yours. Each room is cleaned by one person.', attr: 'data-hk-group="open"',
       items: open.map(t => ({ title: 'Room ' + t.roomLabel, meta: kind(t) + (t.status === 'failed' ? ' · the check found something to redo' : ''), attr: `data-hk-task="${e(t.roomLabel)}:${t.status}"`,
         status: t.status === 'failed' ? { label: 'Clean again', tone: 'danger' as const } : { label: 'Waiting', tone: 'warn' as const }, actions: o.forms.claim(t) })), empty: 'All rooms are taken or clean.' });
@@ -135,8 +135,18 @@ export function housekeepingBoard(v: HkView, crew: Crew, o: { taskUrl: (id: stri
     help: needHelp(v.can.supervise ? ['executive-officer'] : r.supervisor, crew.people, 'If a room is damaged, something is missing, or nobody has checked a room you cleaned:') });
 }
 // Signposts for the task and room drawers: what just happened, who has it now, what to do next.
+// What a housekeeping task asks for, in plain words. Stay tasks (src/housekeeping.ts stayRequest) are sent from the booking page while the
+// guest is in the room.
+export const taskWords = (t: HousekeepingTask) => t.kind === 'turnover' ? 'Clean after the guest left' : t.kind === 'service' ? 'Clean now, the guest is staying' + (t.note ? ' · “' + t.note + '”' : '')
+  : 'Repair: ' + (t.note ?? 'see the task') + (t.stay ? ' (guest is staying)' : '');
 export function taskSignpost(t: HousekeepingTask, personId: string, crew: Crew) {
   const r = hospitalityRoles(crew.eoFinal);
+  if (t.stay) {
+    if (t.status === 'assigned') return t.assignedTo === personId ? signpost('next', 'Sent to you by the front desk', 'Knock, tell the guest who you are, then press Start.') : signpost('wait', `Sent to ${nameOf(crew.people, t.assignedTo)}`);
+    if (t.status === 'in_progress') return t.assignedTo === personId ? signpost('next', 'You are in the room', 'Press Done when you finish. The front desk sees it at once.') : signpost('wait', `${nameOf(crew.people, t.assignedTo)} is in the room`);
+    if (t.status === 'resolved') return signpost('done', 'Done', 'The front desk sees it on the booking page.');
+    return '';
+  }
   const sup = crew.people[r.supervisor[0] ?? '']?.find(p => !p.you)?.name;
   if (t.status === 'open') return signpost('next', 'Waiting for someone to clean it', 'Take this room to make it yours.');
   if (t.status === 'assigned') return t.assignedTo === personId ? signpost('next', 'This room is yours', 'Press Start cleaning when you go in.') : signpost('wait', `With ${nameOf(crew.people, t.assignedTo)}`, 'They start cleaning next.');
