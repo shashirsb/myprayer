@@ -858,6 +858,19 @@ export type StaffBudget = StaffBase & {
   actuals: { code: string; amountMinor: number; source: string; reference: string; by: string; at: string }[];
 };
 
+// Contract labour (src/staffing.ts, rule CL-1): the temple's budget for contract workers engaged by the day, with the approved daily rate per
+// trade. `committedMinor` is the running total of live engagements (completed ones at their actual days); it can never pass amountMinor.
+export type LabourBudget = StaffBase & {
+  id: string; number: string; seq: number; period: string; periodFrom: string; periodTo: string; amountMinor: number; committedMinor: number;
+  rates: { trade: string; label: string; dailyMinor: number }[]; status: 'proposed' | 'approved' | 'rejected' | 'superseded'; reason: string;
+  proposedBy: string; proposedAt: string; parentId?: string; decision?: { by: string; at: string; outcome: 'approve' | 'reject'; authorityReference?: string; note: string };
+};
+// One contract worker engaged for one day or several days at the budget's daily rate for the trade.
+export type LabourEngagement = StaffBase & {
+  id: string; number: string; seq: number; budgetId: string; firm: string; worker: { name: string; personId?: string }; trade: string; from: string; to: string;
+  days: number; dailyMinor: number; totalMinor: number; status: 'engaged' | 'completed' | 'cancelled'; actualDays?: number; engagedBy: string; engagedAt: string; note?: string;
+};
+
 // ---------------- Government oversight (src/oversight-flags.ts, src/oversight-exports.ts, module 18) ----------------
 // A red flag raised by a configured rule (OV-1) from existing records about one temple. `dedupeKey` (rule kind and subject) is unique among live flags,
 // so a repeated scan or a concurrent one updates the live flag instead of raising another. Escalation moves the flag from the temple's executive
@@ -1287,7 +1300,7 @@ export type Kinds = {
   sanitationSensors: SanitationSensor; sanitationReadings: SanitationReading;
   govCases: GovCase; govCourtOrders: GovCourtOrder; govDirections: GovDirection; govCommittees: GovCommittee; govAppointments: GovAppointment;
   govResolutions: GovResolution; govMeetings: GovMeeting; govInspections: GovInspection; govFindings: GovFinding;
-  staffOrg: StaffOrg; staffDelegations: StaffDelegation; staffWorkers: StaffWorker; staffShifts: StaffShift; staffAttendance: StaffAttendance; staffPayroll: StaffPayrollExport; staffBudgets: StaffBudget;
+  staffOrg: StaffOrg; staffDelegations: StaffDelegation; staffWorkers: StaffWorker; staffShifts: StaffShift; staffAttendance: StaffAttendance; staffPayroll: StaffPayrollExport; staffBudgets: StaffBudget; labourBudgets: LabourBudget; labourEngagements: LabourEngagement;
   festivals: Festival; festivalShifts: FestivalShift; festivalStaffDays: FestivalStaffDay; festivalCounts: FestivalCount; festivalActions: FestivalAction; festivalIncidents: FestivalIncident;
   festivalNotices: FestivalNotice; festivalRequests: FestivalRequest; festivalDepartures: FestivalDeparture; festivalReviews: FestivalReview;
   ovFlags: OvFlag; ovRemediations: OvRemediation; ovVisits: OvVisit; ovExports: OvExport;
@@ -1335,7 +1348,7 @@ export const keyField: { [K in Kind]: keyof Kinds[K] & string } = {
   sanitationAreas: 'id', sanitationChecklists: 'id', sanitationRounds: 'id', sanitationSeries: 'id', sanitationActions: 'id', sanitationEvidence: 'id',
   sanitationContracts: 'id', sanitationInvoices: 'id', sanitationItems: 'id', sanitationMoves: 'id', sanitationSensors: 'id', sanitationReadings: 'id',
   govCases: 'id', govCourtOrders: 'id', govDirections: 'id', govCommittees: 'id', govAppointments: 'id', govResolutions: 'id', govMeetings: 'id', govInspections: 'id', govFindings: 'id',
-  staffOrg: 'id', staffDelegations: 'id', staffWorkers: 'id', staffShifts: 'id', staffAttendance: 'id', staffPayroll: 'id', staffBudgets: 'id',
+  staffOrg: 'id', staffDelegations: 'id', staffWorkers: 'id', staffShifts: 'id', staffAttendance: 'id', staffPayroll: 'id', staffBudgets: 'id', labourBudgets: 'id', labourEngagements: 'id',
   festivals: 'id', festivalShifts: 'id', festivalStaffDays: 'key', festivalCounts: 'id', festivalActions: 'id', festivalIncidents: 'id', festivalNotices: 'id', festivalRequests: 'id',
   festivalDepartures: 'key', festivalReviews: 'id',
   ovFlags: 'id', ovRemediations: 'id', ovVisits: 'id', ovExports: 'id',
@@ -1457,7 +1470,7 @@ export const uniqueSets: { [K in Kind]: string[][] } = {
   govMeetings: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   staffOrg: [['id'], ['institution', 'code'], ['institution', 'requestKey']], staffDelegations: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   staffWorkers: [['id'], ['institution', 'code'], ['institution', 'requestKey']], staffShifts: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
-  staffAttendance: [['id'], ['institution', 'key']], staffPayroll: [['id'], ['institution', 'number'], ['institution', 'requestKey']], staffBudgets: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
+  staffAttendance: [['id'], ['institution', 'key']], staffPayroll: [['id'], ['institution', 'number'], ['institution', 'requestKey']], staffBudgets: [['id'], ['institution', 'number'], ['institution', 'requestKey']], labourBudgets: [['id'], ['institution', 'number'], ['institution', 'requestKey']], labourEngagements: [['id'], ['institution', 'number'], ['institution', 'requestKey']],
   // Module 13: temple-unique festival code and number; request keys per temple; one current published notice per festival and topic; one review per festival;
   // one departure record per shuttle, day and time; the person-day fence is keyed by person and IST day.
   festivals: [['id'], ['institution', 'code'], ['institution', 'number'], ['institution', 'requestKey']],

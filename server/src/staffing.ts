@@ -14,7 +14,7 @@ import type { GovernanceContext } from './governance.ts';
 import { governancePolicy, workerCategoryLabels } from './governance-policy.ts';
 import { Refusal, addDays, daysBetween, text, uuidPattern, validDay } from './hospitality-core.ts';
 import type { TempleRecord } from './registry.ts';
-import type { HospitalityStore, HospitalityTx, StaffAttendance, StaffBudget, StaffDelegation, StaffOrg, StaffPayrollExport, StaffShift, StaffWorker } from './hospitality-store.ts';
+import type { HospitalityStore, HospitalityTx, LabourBudget, LabourEngagement, StaffAttendance, StaffBudget, StaffDelegation, StaffOrg, StaffPayrollExport, StaffShift, StaffWorker } from './hospitality-store.ts';
 import { assignmentWorkspace, grantedPermissions } from './roles.ts';
 import { istDay } from './settlement.ts';
 import { toPaise } from './fund-policy.ts';
@@ -737,6 +737,146 @@ export function makeStaffing(ctx: GovernanceContext) {
         await tx.append(event(op, 'allowed', place, b.id, { budget: b.id, number: b.number, line: code, source: source!, amountMinor: amount! }));
         return { budget: next, replayed: false };
       });
+    },
+
+    // ---- Contract labour (rule CL-1, owner's decision 2026-12-15) ----
+    // Contract workers are engaged by the day at the approved daily rate of their trade, and the temple's contract-labour budget for the
+    // period can never be passed: an engagement that would take the committed total over the budget is refused. Regular staff pay is the
+    // government's and is not shown here. The administrator proposes the budget and its rates and engages workers; the EO approves the budget.
+    async proposeLabourBudget(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'contract-labour.budget.propose');
+      const { temple, place } = await templeOp(op);
+      await need(op, SP.budgetPropose, place, temple.id);
+      await gate(op, temple, place);
+      const requestKey = requestKeyOf(body), period = text(body.period, 4, 20), from = validDay(body.from) ? body.from : null, to = validDay(body.to) ? body.to : null;
+      const reason = text(body.reason, 5, 500), amount = toPaise(body.amount);
+      const rates: LabourBudget['rates'] = [];
+      let bad = false;
+      for (const r of linesOf(body.rates)) {
+        const [trade, label, daily] = typeof r.line === 'string' ? r.line.split(/\s*\|\s*/) : [r.trade, r.label, r.daily];
+        const paise = toPaise(daily), l = text(label, 2, 60), code = typeof trade === 'string' ? trade.trim().toUpperCase() : '';
+        if (!codePattern.test(code) || !l || paise === null || paise <= 0 || paise > 10_000_000 || rates.some(x => x.trade === code)) { bad = true; break; }
+        rates.push({ trade: code, label: l, dailyMinor: paise });
+      }
+      const invalid = !requestKey ? 'request_key_required' : !period ? 'period_required' : !from || !to || to < from || daysBetween(from, to) > 400 ? 'invalid_period'
+        : amount === null || amount <= 0 || amount > 99_999_999_999 ? 'invalid_amount' : bad || !rates.length || rates.length > 30 ? 'invalid_rates' : !reason ? 'reason_required' : null;
+      if (invalid) return refuse(op, invalid, 400, place, temple.id, { field: invalid });
+      const print = fingerprint({ period, from, to, amount, rates });
+      return guarded(op, place, temple.id, async tx => {
+        const [seen] = await tx.find('labourBudgets', { institution: temple.id, requestKey });
+        if (seen) { if (seen.proposedBy !== op.actor.personId || seen.history[0]?.detail?.fingerprint !== print) throw new Refusal('request_key_reused', 409); return { budget: seen, replayed: true }; }
+        await activeIn(tx, temple.id);
+        const all = (await tx.find('labourBudgets', { institution: temple.id })).filter(b => b.period === period);
+        if (all.some(b => b.status === 'proposed')) throw new Refusal('budget_pending', 409);
+        const approved = all.find(b => b.status === 'approved');
+        if (approved && (approved.periodFrom !== from || approved.periodTo !== to)) throw new Refusal('period_mismatch', 409);
+        const at = tx.now().toISOString();
+        const { seq, number } = await numberFor(tx, temple.id, 'CLB', temple.registryCode);
+        const b: LabourBudget = { id: randomUUID(), number, seq, period: period!, periodFrom: from!, periodTo: to!, amountMinor: amount!, committedMinor: 0, rates, status: 'proposed', reason: reason!,
+          proposedBy: op.actor.personId, proposedAt: at, ...(approved ? { parentId: approved.id } : {}), institution: temple.id, jurisdiction: temple.jurisdiction, stateScope: temple.stateScope,
+          requestKey: requestKey!, version: 1, history: [entry(op.actor.personId, at, 'proposed', { fingerprint: print })], ...synthetic(op) };
+        if (await tx.insert('labourBudgets', b) === 'duplicate') throw new Refusal('request_key_reused', 409);
+        await tx.append(event(op, 'allowed', place, b.id, { budget: b.id, number, period: period!, amountMinor: amount!, trades: rates.length }));
+        await tell(tx, temple, 'labour_budget_due', (await templeHolders(temple, SP.payrollApprove, tx.now())).map(x => x.personId).filter(x => x !== op.actor.personId), b.id + ':due', b, `Contract labour budget ${number} awaits approval`, `For ${period} to be approved.`);
+        return { budget: b, replayed: false };
+      });
+    },
+    async decideLabourBudget(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'contract-labour.budget.decide');
+      const { temple, place } = await templeOp(op);
+      const b0 = typeof body.budget === 'string' && uuidPattern.test(body.budget) ? await store.get('labourBudgets', body.budget) : null;
+      if (!b0 || b0.institution !== temple.id) return refuse(op, 'budget_not_found', 404, place);
+      // The proposer never approves; the approver's instrument must cover the budget amount.
+      const authority = await need(op, SP.payrollApprove, place, b0.id, { initiatorPersonId: b0.proposedBy, amountMinor: 0 });
+      await gate(op, temple, place);
+      const outcome = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null, note = text(body.note, 5, 500);
+      if (!outcome || !note) return refuse(op, !outcome ? 'invalid_decision' : 'note_required', 400, place, b0.id);
+      return guarded(op, place, temple.id, async tx => {
+        const b = (await tx.get('labourBudgets', b0.id))!;
+        if (b.status !== 'proposed') { if (b.decision?.by === op.actor.personId && b.decision.outcome === outcome) return { budget: b, replayed: true }; throw new Refusal('budget_not_proposed', 409, { status: b.status }); }
+        const at = tx.now().toISOString();
+        let committed = 0;
+        if (outcome === 'approve') {
+          // A revision carries the engagements already made under the budget it replaces, and may not go below them.
+          for (const old of (await tx.find('labourBudgets', { institution: temple.id })).filter(x => x.period === b.period && x.status === 'approved')) {
+            committed += old.committedMinor;
+            for (const e of (await tx.find('labourEngagements', { institution: temple.id, budgetId: old.id }))) await bump(tx, 'labourEngagements', e, { budgetId: b.id }, null);
+            await bump(tx, 'labourBudgets', old, { status: 'superseded' }, entry(op.actor.personId, at, 'superseded', { by: b.number }));
+          }
+          if (committed > b.amountMinor) throw new Refusal('budget_below_committed', 409, { committedMinor: committed });
+        }
+        const next = await bump(tx, 'labourBudgets', b, { status: outcome === 'approve' ? 'approved' : 'rejected', committedMinor: committed,
+          decision: { by: op.actor.personId, at, outcome, note: note!, ...(authority.authorityReference ? { authorityReference: authority.authorityReference } : {}) } }, entry(op.actor.personId, at, outcome === 'approve' ? 'approved' : 'rejected'));
+        await tx.append(event(op, 'allowed', place, b.id, { budget: b.id, number: b.number, outcome, amountMinor: b.amountMinor, committedMinor: committed, authorityReference: authority.authorityReference ?? '' }));
+        return { budget: next, replayed: false };
+      });
+    },
+    async engageLabour(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'contract-labour.engage');
+      const { temple, place } = await templeOp(op);
+      await need(op, SP.org, place, temple.id);
+      await gate(op, temple, place);
+      const requestKey = requestKeyOf(body), firm = text(body.firm, 2, 80), name = text(body.worker, 2, 80), trade = typeof body.trade === 'string' ? body.trade.trim().toUpperCase() : '';
+      const from = validDay(body.from) ? body.from : null, to = validDay(body.to) ? body.to : from, person = typeof body.person === 'string' && personPattern.test(body.person) ? body.person : undefined;
+      const invalid = !requestKey ? 'request_key_required' : !firm ? 'firm_required' : !name ? 'worker_required' : !codePattern.test(trade) ? 'trade_required' : !from || !to || to < from ? 'invalid_dates' : null;
+      if (invalid) return refuse(op, invalid, 400, place, temple.id, { field: invalid });
+      const days = daysBetween(from!, to!) + 1;
+      if (days > 366) return refuse(op, 'invalid_dates', 400, place, temple.id, { field: 'to' });
+      const print = fingerprint({ firm, name, trade, from, to, person: person ?? '' });
+      return guarded(op, place, temple.id, async tx => {
+        const [seen] = await tx.find('labourEngagements', { institution: temple.id, requestKey });
+        if (seen) { if (seen.engagedBy !== op.actor.personId || seen.history[0]?.detail?.fingerprint !== print) throw new Refusal('request_key_reused', 409); return { engagement: seen, replayed: true }; }
+        await activeIn(tx, temple.id);
+        const b = (await tx.find('labourBudgets', { institution: temple.id })).find(x => x.status === 'approved' && x.periodFrom <= from! && x.periodTo >= to!);
+        if (!b) throw new Refusal('no_labour_budget', 409, { from: from!, to: to! });
+        const rate = b.rates.find(r => r.trade === trade);
+        if (!rate) throw new Refusal('no_rate_for_trade', 409, { trade });
+        const total = rate.dailyMinor * days;
+        // The cap: committed plus this engagement may never pass the approved budget. Bumping the budget's version makes two engagements
+        // made at the same moment conflict, so one of them is retried against the new total.
+        if (b.committedMinor + total > b.amountMinor) throw new Refusal('contract_labour_budget_exceeded', 409, { remainingMinor: b.amountMinor - b.committedMinor, neededMinor: total });
+        const at = tx.now().toISOString();
+        const { seq, number } = await numberFor(tx, temple.id, 'CLE', temple.registryCode);
+        const e: LabourEngagement = { id: randomUUID(), number, seq, budgetId: b.id, firm: firm!, worker: { name: name!, ...(person ? { personId: person } : {}) }, trade, from: from!, to: to!, days,
+          dailyMinor: rate.dailyMinor, totalMinor: total, status: 'engaged', engagedBy: op.actor.personId, engagedAt: at, institution: temple.id, jurisdiction: temple.jurisdiction, stateScope: temple.stateScope,
+          requestKey: requestKey!, version: 1, history: [entry(op.actor.personId, at, 'engaged', { fingerprint: print })], ...synthetic(op) };
+        await bump(tx, 'labourBudgets', b, { committedMinor: b.committedMinor + total }, null);
+        if (await tx.insert('labourEngagements', e) === 'duplicate') throw new Refusal('request_key_reused', 409);
+        await tx.append(event(op, 'allowed', place, e.id, { engagement: e.id, number, budget: b.number, trade, days, dailyMinor: rate.dailyMinor, totalMinor: total, remainingMinor: b.amountMinor - b.committedMinor - total }));
+        return { engagement: e, replayed: false };
+      });
+    },
+    // Closes an engagement at the days actually worked (never more than engaged), or cancels it; the unused amount returns to the budget.
+    async closeLabour(session: string, body: Record<string, unknown>) {
+      const op = await operation(session, 'contract-labour.close');
+      const { temple, place } = await templeOp(op);
+      await need(op, SP.org, place, temple.id);
+      const e0 = typeof body.engagement === 'string' && uuidPattern.test(body.engagement) ? await store.get('labourEngagements', body.engagement) : null;
+      if (!e0 || e0.institution !== temple.id) return refuse(op, 'engagement_not_found', 404, place);
+      const cancel = body.outcome === 'cancel', actual = cancel ? 0 : intOf(body.actualDays);
+      if (!cancel && (actual === null || actual < 0 || actual > e0.days)) return refuse(op, 'invalid_days', 400, place, e0.id, { field: 'actualDays' });
+      return guarded(op, place, temple.id, async tx => {
+        const e = (await tx.get('labourEngagements', e0.id))!;
+        if (e.status !== 'engaged') throw new Refusal('engagement_closed', 409, { status: e.status });
+        const b = (await tx.get('labourBudgets', e.budgetId))!;
+        const used = e.dailyMinor * actual!, release = e.totalMinor - used, at = tx.now().toISOString();
+        await bump(tx, 'labourBudgets', b, { committedMinor: b.committedMinor - release }, null);
+        const next = await bump(tx, 'labourEngagements', e, { status: cancel ? 'cancelled' : 'completed', actualDays: actual!, totalMinor: used }, entry(op.actor.personId, at, cancel ? 'cancelled' : 'completed', { actualDays: actual! }));
+        await tx.append(event(op, 'allowed', place, e.id, { engagement: e.id, number: e.number, outcome: cancel ? 'cancelled' : 'completed', actualDays: actual!, releasedMinor: release }));
+        return { engagement: next };
+      });
+    },
+    async labourView(session: string) {
+      const op = await operation(session, 'contract-labour.read');
+      const { temple, place } = await templeOp(op);
+      const can = (p: string) => holds(op, p);
+      if (!(can(SP.org) || can(SP.budgetPropose) || can(SP.payrollApprove) || can(SP.payroll))) return refuse(op, reasonFor(op, [SP.org, SP.budgetPropose, SP.payrollApprove], place), 403, place, temple.id);
+      const [budgets, engagements] = await Promise.all([store.find('labourBudgets', { institution: temple.id }, 500), store.find('labourEngagements', { institution: temple.id }, 5000)]);
+      const current = budgets.find(b => b.status === 'approved' && b.periodFrom <= today(op) && b.periodTo >= today(op)) ?? budgets.find(b => b.status === 'approved') ?? null;
+      await store.record(event(op, 'allowed', place, temple.id, { budgets: budgets.length, engagements: engagements.length }, 'contract-labour.read'));
+      return { temple, today: today(op), personId: op.actor.personId, current, budgets: budgets.sort((x, y) => y.seq - x.seq),
+        engagements: engagements.sort((x, y) => y.seq - x.seq),
+        can: { propose: can(SP.budgetPropose), approve: can(SP.payrollApprove), engage: can(SP.org) } };
     },
 
     // ======================== Views ========================

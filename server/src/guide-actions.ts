@@ -284,6 +284,12 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Decision', kind: 'Review', anyOf: ['policy.approve'] },
     { label: 'Actuals', kind: 'Modify', anyOf: ['finance.reconcile'] },
   ],
+  'Contract labour': [
+    { label: 'Propose budget', kind: 'Create', anyOf: ['policy.propose'] },
+    { label: 'Decision', kind: 'Review', anyOf: ['policy.approve'] },
+    { label: 'Engage', kind: 'Modify', anyOf: ['staff.assignment.propose'] },
+    { label: 'Close', kind: 'Modify', anyOf: ['staff.assignment.propose'] },
+  ],
   'Oversight': [
     { label: 'Acknowledge', kind: 'Modify', anyOf: ['oversight.flag.act'] },
     { label: 'Respond', kind: 'Modify', anyOf: ['oversight.flag.respond'] },
@@ -600,6 +606,10 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Review', kind: 'Review', anyOf: ['staff.assignment.approve'] },
     { label: 'Activate', kind: 'Modify', anyOf: ['staff.assignment.propose'] },
     { label: 'Revoke if needed', kind: 'Modify', anyOf: ['staff.assignment.propose', 'staff.assignment.approve'] },
+  ],
+  'Module approver': [
+    { label: 'Hand over', kind: 'Create', anyOf: ['staff.assignment.approve'] },
+    { label: 'Take back', kind: 'Modify', anyOf: ['staff.offboard', 'staff.assignment.approve'] },
   ],
   'Worker induction': [
     { label: 'Register', kind: 'Create', anyOf: ['staff.assignment.propose'] },

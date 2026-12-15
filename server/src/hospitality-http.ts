@@ -254,6 +254,10 @@ export const hospitalityRoutes: Record<string, Handler> = {
   '/v1/staffing/budgets': async (h, s, b) => { const r = await h.staffing.proposeBudget(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
   '/v1/staffing/budgets/decide': async (h, s, b) => { const r = await h.staffing.decideBudget(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
   '/v1/staffing/budgets/actuals': async (h, s, b) => { const r = await h.staffing.recordActual(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/contract-labour/budgets': async (h, s, b) => { const r = await h.staffing.proposeLabourBudget(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
+  '/v1/contract-labour/budgets/decide': async (h, s, b) => { const r = await h.staffing.decideLabourBudget(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
+  '/v1/contract-labour/engage': async (h, s, b) => { const r = await h.staffing.engageLabour(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: staffUrl }); },
+  '/v1/contract-labour/close': async (h, s, b) => { const r = await h.staffing.closeLabour(s, b); return ok(200, { ...r, drawerUrl: staffUrl }); },
   // Staff & Governance (module 17)
   '/v1/governance/cases': async (h, s, b) => { const r = await h.governance.cases.draft(s, b); return ok((r as { replayed?: boolean }).replayed ? 200 : 201, { ...r, drawerUrl: '@governance/cases/' + (r as any).case.id }); },
   '/v1/governance/cases/route': async (h, s, b) => { const r = await h.governance.cases.route(s, b); return ok(200, { ...r, drawerUrl: '@governance/cases/' + (r as any).case.id }); },

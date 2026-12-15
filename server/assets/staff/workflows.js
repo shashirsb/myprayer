@@ -247,6 +247,10 @@ export function registerWorkflows(path) {
     ['Approve departure','offboarding-approve'], ['End sessions','end-sessions'], ['Revoke access','revoke-assignment roster-withdraw']);
   path('Temporary access', 'Check the delegate, permitted responsibilities and end date.',
     ['Delegate','delegate'], ['Revoke','revoke-delegation']);
+  path('Module approver', 'Check the module, the person and the end date. The Executive Officer still decides when that person is away.',
+    ['Hand over','module-approver'], ['Take back']);
+  path('Contract labour', 'Check the period, the budget and each trade\'s daily rate. An engagement that would pass the budget is refused.',
+    ['Propose budget','labour-budget-new'], ['Decision','labour-budget-decide'], ['Engage','labour-engage'], ['Close','labour-close']);
   path('New temple', 'Check the temple identifier and jurisdiction for duplicates before nominating officers.',
     ['Register','/v1/registry/temples'], ['Nominate officer','/v1/registry/officer'], ['Administrator','/v1/registry/administrator']);
   path('Ticketing activation', 'Check the temple and service types. Submit the completed setup for Ministry review.',
@@ -296,7 +300,7 @@ function assign(names, instruction) {
   for (const name of names.split('|')) handoffs.set(name, instruction);
 }
 assign('Module activation|Module change|Registry change|Temple profile|New temple|Ticketing activation', 'Ask the Executive Officer for the request reference. The Ministry registry team can check pending changes and the independent decision.');
-assign('Workflow verification|Staff access|Access review|Organisation structure|Delegation|Worker induction|Officer succession|Staff departure|Temporary access|Workspace', 'Ask the access administrator to check the assignment, its effective dates and any pending approval.');
+assign('Workflow verification|Staff access|Access review|Organisation structure|Delegation|Worker induction|Officer succession|Staff departure|Temporary access|Module approver|Workspace', 'Ask the access administrator to check the assignment, its effective dates and any pending approval.');
 assign('UPI payment set-up', 'Ask the Executive Officer to check the temple’s own Razorpay test account, its keys and webhook. A different authorised person approves the set-up.');
 assign('Department rules|Temple policy', 'Ask the policy reviewer to confirm which approved version and effective date apply.');
 assign('Offering|Offering revision|Offering settings|Statewide catalogue|Ticket slot', 'Ask the Executive Officer to check the approved offering, effective tariff and available slot times for the selected day.');
@@ -321,7 +325,7 @@ assign('Heritage custody|Heritage register|Heritage inspection|Heritage discrepa
 assign('Tender|Contract|Sealed bids|Tender clarification|Reverse auction|Tender challenge|Tender security|Rate contract|Concession|Tender changes|Bid evaluation', 'Ask the tender officer to verify the current stage, deadline and outstanding decisions. Keep sealed bid details confidential.');
 assign('Works amendment|Works milestone|Works measurement|Defect repair|Works bill', 'Ask the assigned engineer to check the work order, measurements and inspection status before certification.');
 assign('Decision|Government case|Committee meeting|Governance follow-up|Inspection findings|Direction compliance|Court order', 'Ask the responsible case or committee officer to confirm the current direction and required sign-off. Do not proceed while a restriction applies.');
-assign('Shift|Payroll|Budget|Payroll exception', 'Ask the staffing or accounts team to check the period, unresolved entries and required approvals before processing.');
+assign('Shift|Payroll|Budget|Contract labour|Payroll exception', 'Ask the staffing or accounts team to check the period, unresolved entries and required approvals before processing.');
 assign('Oversight|Visit|Evidence export|Evidence pack|Evidence disclosure|Oversight escalation', 'Give the reference to the assigned oversight officer. Confirm the scope, outstanding evidence and review status before closing or sharing.');
 assign('Scholarship|Programme|Course|Publication|Hall setup|Programme changes|Course certificate|Animal register|Goshala records|Scholarship scheme|Affiliate listing|Public card|Publication media', 'Ask the institution coordinator to verify the programme or register entry and the outstanding review for this record.');
 assign('Service closure|Notifications', 'Ask the service owner to check affected bookings and the last recorded response before repeating an action.');

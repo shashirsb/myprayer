@@ -16,6 +16,7 @@
 // Rules BK-1 … BK-3 (src/bank-settlement-policy.ts) are proposed values on the pilot-rule path. Every allowed and refused action writes an
 // evidence event (identifiers, amounts, statuses; never narrations). No bank, aggregator or accounts system is contacted: statements are
 // synthetic files typed or pasted by the accountant. The departmental chart of accounts (FX-1) and a live statement feed are out of scope.
+import { forLine } from './approval-line.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { bankFamily } from './bank-settlement-policy.ts';
 import type { BankSettings } from './bank-settlement-policy.ts';
@@ -47,7 +48,7 @@ export function makeBankSettlement(store: HospitalityStore, access: FundAccess, 
   const production = !!options.production;
   const settingsOf = async (institution: string) => {
     const t = await options.registry.temple(institution);
-    return bankFamily.forDistrict(store as never, t?.stateScope ?? '', t?.jurisdiction ?? '', production);
+    return forLine(await bankFamily.forDistrict(store as never, t?.stateScope ?? '', t?.jurisdiction ?? '', production), t);
   };
   async function gate(op: Operation, place: Place, record?: string) {
     const s = await settingsOf(place.id);

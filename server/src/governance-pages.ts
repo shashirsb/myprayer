@@ -288,9 +288,12 @@ export async function staffingTemplePage(h: HospitalityServices, session: string
     body = (setup.done ? '' : setup.body) + staffCards(v, ui, setup.done ? [] : ['budget-new']) +
       `<details class="gov-more" data-gov-records><summary>More details: all staff records and other actions</summary>${sb.actions ? `<div class="gov-other-actions">${sb.actions}</div>` : ''}${sb.body}</details>`;
   }
+  const labour = await h.staffing.labourView(session).catch(() => null);
+  if (labour) body = labourSection(labour, ui) + body;
   const main = drawer({ id: 'page-title', title: 'Staff and budgets', subtitle: name, close: '/temple', back: '/temple', backLabel: 'Overview', actions: ui.dir ? '' : sb.actions, body });
   if (!b) return { main };
   const close = staffingUrl;
+  if (b === 'labour' && labour) { const d = labourDrawer(labour, c, name, ui); return d ? { main, drawer: d } : null; }
   if (b === 'org' && c === 'new') return { main, drawer: panel('drawer-title', 'Add a unit or position', name, close,
     form('/v1/staffing/org/units', 'staffing-unit-new', k('unit') + input('code', 'Code', 'required maxlength="32"') + input('name', 'Unit name', 'required maxlength="80"') + select('parent', 'Parent unit (optional)', [['', 'None'], ...v.org.filter(o => o.kind === 'unit').map(o => [o.id, o.name] as [string, string])]).replace(' required', ''), 'Add unit') +
     section('Position', form('/v1/staffing/org/positions', 'staffing-position-new', k('pos') + input('code', 'Code', 'required maxlength="32"') + input('name', 'Title', 'required maxlength="80"') + select('parent', 'Unit', v.org.filter(o => o.kind === 'unit').map(o => [o.id, o.name] as [string, string])) +
@@ -328,6 +331,52 @@ export async function staffingTemplePage(h: HospitalityServices, session: string
       (x.status === 'proposed' && v.can.budgetApprove ? section('Decide', form('/v1/staffing/budgets/decide', 'staffing-budget-decide', hidden('budget', x.id) + select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]) + input('resolution', 'Committee resolution id (when needed)', '') + input('note', 'Note', 'required minlength="5"'), 'Record decision')) : '') +
       (x.status === 'approved' && v.can.actuals ? section('Record actual spending', form('/v1/staffing/budgets/actuals', 'staffing-budget-actual', hidden('budget', x.id) + select('line', 'Line', x.lines.map(l => [l.code, l.head] as [string, string])) + select('source', 'Source', [['accounting', 'Accounting entry'], ['procurement', 'Procurement request']]) +
         input('reference', 'Record reference', 'required') + input('amount', 'Amount (₹)', 'required inputmode="decimal"'), 'Record')) : '') + history(x.history)) }; }
+  return null;
+}
+// ---- Contract labour (rule CL-1): budget, daily rates per trade, engagements by the day; the budget can never be passed. ----
+type LabourView = Awaited<ReturnType<HospitalityServices['staffing']['labourView']>>;
+function labourSection(v: LabourView, ui: Ui) {
+  const b = v.current;
+  const live = v.engagements.filter(x => x.status === 'engaged');
+  const pending = v.budgets.find(x => x.status === 'proposed');
+  const head = b ? kvs([['Budget', `${rupees(b.amountMinor)} for ${e(b.period)} (${e(b.periodFrom)} to ${e(b.periodTo)})`], ['Committed', rupees(b.committedMinor)],
+      ['Left', `<b data-labour-left="${b.amountMinor - b.committedMinor}">${rupees(b.amountMinor - b.committedMinor)}</b>`],
+      ['Daily rates', b.rates.map(r => `${e(r.label)} ${rupees(r.dailyMinor)}`).join(' · ')]])
+    : '<p class="empty">No contract-labour budget is approved yet. Contract workers can be engaged once the Executive Officer approves one.</p>';
+  const actions = [v.can.propose && !pending ? link(`${staffingUrl}/labour/budget-new`, b ? 'Propose a revision' : 'Propose the contract-labour budget', 'class="button" data-labour-propose') : '',
+    pending ? link(`${staffingUrl}/labour/${pending.id}`, pending && v.can.approve ? `Decide budget ${pending.number}` : `Budget ${pending.number} waits for the Executive Officer`, 'class="button" data-labour-pending') : '',
+    v.can.engage && b ? link(`${staffingUrl}/labour/engage`, 'Engage a contract worker', 'class="button" data-labour-engage') : ''].filter(Boolean).join(' ');
+  const rows = v.engagements.slice(0, 60).map(x => [link(`${staffingUrl}/labour/${x.id}`, x.number, `data-engagement="${e(x.number)}"`), e(x.worker.name), e(x.firm), e(x.trade),
+    `${e(x.from)} to ${e(x.to)} (${x.status === 'engaged' ? x.days : x.actualDays} days)`, rupees(x.totalMinor), status(x.status)]);
+  void ui;
+  return `<section class="gov-labour" data-contract-labour><h3 id="contract-labour">Contract labour</h3><p class="ap-intro">Contract workers are engaged by the day at the approved daily rate. ` +
+    `The temple can never spend more than the approved budget: an engagement that would pass it is refused. Regular staff pay is not shown here.</p>${head}` +
+    (actions ? `<p class="gov-actions">${actions}</p>` : '') +
+    table({ caption: `Engagements (${live.length} working now)`, head: ['Number', 'Worker', 'Firm', 'Trade', 'Days', 'Amount', 'Status'], rows, empty: 'No contract workers engaged yet.' }) + '</section>';
+}
+function labourDrawer(v: LabourView, c: string | undefined, name: string, ui: Ui) {
+  const close = staffingUrl + '#contract-labour';
+  if (c === 'budget-new') return panel('drawer-title', 'Propose the contract-labour budget', name, close, form('/v1/contract-labour/budgets', 'labour-budget-new', k('clb') +
+    input('period', 'Period label (e.g. FY2026-27)', 'required maxlength="20"') + dateField('from', 'From') + dateField('to', 'To') +
+    input('amount', 'Budget for contract workers (₹)', 'required inputmode="decimal" placeholder="2400000"') +
+    `<label>Daily rate per trade (one per line: code | trade | ₹ per day) <textarea name="rates" rows="4" required placeholder="CLEAN | Cleaner | 750\nMASON | Mason | 1100"></textarea></label>` +
+    input('reason', 'Reason', 'required minlength="5"'), 'Send to the Executive Officer'));
+  if (c === 'engage' && v.current) { const b = v.current; return panel('drawer-title', 'Engage a contract worker', name, close,
+    `<p class="ap-intro">${rupees(b.amountMinor - b.committedMinor)} left in ${e(b.period)}. The amount is days × the trade's daily rate.</p>` +
+    form('/v1/contract-labour/engage', 'labour-engage', k('cle') + input('firm', 'Contractor firm', 'required maxlength="80"') + input('worker', 'Worker name', 'required maxlength="80"') +
+      input('person', 'Sign-in name, if the worker has one (optional)', 'maxlength="80"') + select('trade', 'Trade', b.rates.map(r => [r.trade, `${r.label} (${rupees(r.dailyMinor)} a day)`] as [string, string])) +
+      dateField('from', 'First day', v.today) + dateField('to', 'Last day', v.today), 'Engage')); }
+  const x = v.budgets.find(y => y.id === c);
+  if (x) return panel('drawer-title', `Contract-labour budget ${x.number}`, name, close, kvs([['Period', `${e(x.period)}: ${e(x.periodFrom)} to ${e(x.periodTo)}`], ['Status', status(x.status)],
+      ['Budget', rupees(x.amountMinor)], ['Committed', rupees(x.committedMinor)], ['Proposed by', personInline(ui.dir, x.proposedBy)], ['Reason', e(x.reason)]]) +
+    table({ caption: 'Daily rates', head: ['Code', 'Trade', 'Per day'], rows: x.rates.map(r => [e(r.trade), e(r.label), rupees(r.dailyMinor)]), empty: '' }) +
+    (x.status === 'proposed' && v.can.approve && x.proposedBy !== v.personId ? section('Decide', form('/v1/contract-labour/budgets/decide', 'labour-budget-decide', hidden('budget', x.id) +
+      select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]) + input('note', 'Note', 'required minlength="5"'), 'Record decision')) : '') + history(x.history, ui));
+  const g = v.engagements.find(y => y.id === c);
+  if (g) return panel('drawer-title', `Engagement ${g.number}`, name, close, kvs([['Worker', e(g.worker.name)], ['Firm', e(g.firm)], ['Trade', e(g.trade)], ['Days', `${e(g.from)} to ${e(g.to)} (${g.days})`],
+      ['Daily rate', rupees(g.dailyMinor)], ['Amount', rupees(g.totalMinor)], ['Status', status(g.status)]]) +
+    (g.status === 'engaged' && v.can.engage ? section('Close', form('/v1/contract-labour/close', 'labour-close', hidden('engagement', g.id) + input('actualDays', 'Days actually worked', `required inputmode="numeric" value="${g.days}"`) +
+      select('outcome', 'Outcome', [['complete', 'Work done'], ['cancel', 'Cancelled (nothing to pay)']]), 'Close engagement')) : '') + history(g.history, ui));
   return null;
 }
 type StaffView = Omit<Awaited<ReturnType<HospitalityServices['staffing']['overview']>>, 'place'>;

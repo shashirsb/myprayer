@@ -13,6 +13,8 @@ import { itmsIdentity } from './temple-profile.ts';
 // Reused: Identity & Access roles and case bindings (tender.evaluate and tender.award are case actions, bound to the tender code), authority
 // instruments with amount limits, the procurement approval power of Module 7 (purchase.request.approve) for the sanction, the module gate,
 // the pilot-rule path, the evidence chain and lineage.
+import { singleLineActor } from './approval-line.ts';
+import { forLine } from './approval-line.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Account } from './access.ts';
 import type { EvidenceEvent, EvidenceInput } from './evidence.ts';
@@ -87,9 +89,9 @@ export function makeTenderContext(store: HospitalityStore, access: FundAccess, o
   const { refuse, readAs, reasonFor, can } = core;
   const production = !!options.production;
   const portal = options.portal ?? simulatedPortal();
-  const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'>) => {
+  const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'> & { approvalLine?: string }) => {
     const approved = await store.find('rules', { scopeKey: t.stateScope + '|' + t.jurisdiction, status: 'approved' }, 500);
-    return tenderSettings(approved.filter(v => v.rule.startsWith('TW-')), production);
+    return forLine(tenderSettings(approved.filter(v => v.rule.startsWith('TW-')), production), t);
   };
   type Effective = Awaited<ReturnType<typeof settingsOf>>;
   const policyRef = (s: Effective) => ({ version: s.policy.version, source: s.policy.source });
@@ -563,7 +565,8 @@ function makeTenderFlow(ctx: TenderCtx) {
     async evaluateBid(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'tender.evaluate');
       const { t, place, s } = await tenderFor(op, body.tender, [P.evaluate]);
-      if (preparers(t).has(op.actor.personId)) return refuse(op, 'preparer_may_not_evaluate', 403, place, t.id);
+      // One approval line (AL-1): the administrator who prepared the tender also evaluates; the EO awards.
+      if (preparers(t).has(op.actor.personId) && !singleLineActor(op.actor)) return refuse(op, 'preparer_may_not_evaluate', 403, place, t.id);
       const bidId = typeof body.bid === 'string' && uuidPattern.test(body.bid) ? body.bid : null;
       const qualified = body.qualified === undefined ? null : flag(body.qualified);
       const reason = reasonOf(body);
@@ -619,8 +622,12 @@ function makeTenderFlow(ctx: TenderCtx) {
       const decision = body.decision === 'approve' || body.decision === 'reject' ? body.decision : null;
       const reason = reasonOf(body), justification = body.justification === undefined || body.justification === '' ? null : text(body.justification, 10, 500);
       if (!decision || !reason) return refuse(op, 'invalid_decision', 400, place, t.id);
-      if (preparers(t).has(op.actor.personId) || t.opening?.by === op.actor.personId) return refuse(op, 'preparer_may_not_sign', 403, place, t.id);
-      if (s.signerNotEvaluator && (t.evaluations.some(e => e.personId === op.actor.personId) || t.report?.by === op.actor.personId)) return refuse(op, 'evaluator_may_not_sign', 403, place, t.id);
+      // One approval line (AL-1): the EO signs the award even though the EO sanctioned the estimate; the people who drafted, routed,
+      // published, opened or evaluated still never sign.
+      const line = singleLineActor(op.actor);
+      const barred = line ? new Set([t.draftedBy, t.routedBy, t.publication?.by].filter(Boolean) as string[]) : preparers(t);
+      if (barred.has(op.actor.personId) || t.opening?.by === op.actor.personId) return refuse(op, 'preparer_may_not_sign', 403, place, t.id);
+      if ((s.signerNotEvaluator || line) && (t.evaluations.some(e => e.personId === op.actor.personId) || t.report?.by === op.actor.personId)) return refuse(op, 'evaluator_may_not_sign', 403, place, t.id);
       const authority = decide(op, P.award, place, { caseId: t.code, initiatorPersonId: t.draftedBy, amountMinor: t.report?.recommended?.totalMinor ?? 0 });
       return guarded(op, place, t.id, async tx => {
         await activeIn(tx, t.institution, 'tenders');
@@ -631,7 +638,7 @@ function makeTenderFlow(ctx: TenderCtx) {
         if (decision === 'approve' && rec.totalMinor * 100 > f.estimateMinor * (100 + s.maxAboveEstimatePercent)) throw new Refusal('award_above_estimate_limit', 409, { limitPercent: s.maxAboveEstimatePercent });
         if (decision === 'approve' && f.report.lowCompetition && s.lowCompetition === 'retender') throw new Refusal('retender_required', 409, { minBids: s.minBids });
         const award = f.award ?? { status: 'pending' as const, bidId: rec.bidId, vendorId: rec.vendorId, vendorName: rec.vendorName, valueMinor: rec.totalMinor,
-          required: rec.totalMinor > s.twoSignersAboveMinor ? 2 : 1, signatures: [] };
+          required: rec.totalMinor > s.twoSignersAboveMinor && !line ? 2 : 1, signatures: [] };
         if (award.status !== 'pending') throw new Refusal('award_decided', 409);
         if (award.signatures.some(x => x.by === op.actor.personId)) throw new Refusal('already_signed', 409);
         const lowNeedsNote = decision === 'approve' && f.report.lowCompetition && !award.justification;

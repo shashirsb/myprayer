@@ -5,6 +5,7 @@
 //   - anonymous public actions: evidence under the actor `public:online` (actorType anonymous) on the temple's own chain, refusals evidenced
 //     the same way, and transactions with the same bounded retry;
 //   - a keyed digest for devotee mobile numbers (never stored in clear outside the consent record of src/devotee-notices.ts).
+import { forLine } from './approval-line.ts';
 import { createHmac, randomUUID } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { EvidenceInput } from './evidence.ts';
@@ -32,7 +33,7 @@ export function devoteeCore(store: HospitalityStore, access: FundAccess, options
   async function templeSettings(templeId: string) {
     const temple = await options.registry.temple(templeId);
     const approved = temple ? await store.find('rules', { scopeKey: temple.stateScope + '|' + temple.jurisdiction }, 2000) : [];
-    return { temple, ...devoteeSettings(approved, !!options.production) };
+    return { temple, ...forLine(devoteeSettings(approved, !!options.production), temple) };
   }
   const byCode = async (code: string) => registryCodePattern.test(code) && options.registry.byCode ? options.registry.byCode(code) : null;
 

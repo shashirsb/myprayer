@@ -12,6 +12,7 @@
 // the pilot-rule path and module enablement live. Every allowed and refused action is an evidence event on the shared chain, keyed by the
 // record id; an item's lineage collects its own events and those of every issue, inspection, discrepancy, cover and incident touching it,
 // back to its intake or hundi opening.
+import { forLine } from './approval-line.ts';
 import { randomUUID } from 'node:crypto';
 import type { Account } from './access.ts';
 import type { EvidenceEvent, EvidenceInput } from './evidence.ts';
@@ -66,9 +67,9 @@ export function makeHeritageContext(store: FundStore, access: FundAccess, option
   const { operation, event, refuse, guarded, can, require, readAs, activeIn } = core;
   const hosp = options.hospitality;
   const production = !!options.production;
-  const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'>) => {
+  const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'> & { approvalLine?: string }) => {
     const approved = await hosp.find('rules', { scopeKey: t.stateScope + '|' + t.jurisdiction, status: 'approved' }, 500);
-    return heritageSettings(approved.filter(v => v.rule.startsWith('JH-')), production);
+    return forLine(heritageSettings(approved.filter(v => v.rule.startsWith('JH-')), production), t);
   };
   type Effective = Awaited<ReturnType<typeof settingsOf>>;
   const templeOf = async (institution: string) => (await options.registry.temple(institution))!;

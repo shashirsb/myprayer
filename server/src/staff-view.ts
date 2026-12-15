@@ -8,6 +8,7 @@ import { byKind, counterChecks } from './verification-rules.ts';
 import { assignableRoles, isAuthorityPermission, isMinistryRole, isPrivilegedPermission, needsCase, needsStation, needsWorkOrder, roleTemplate } from './roles.ts';
 import { roleLabel } from './module-milestones.ts';
 import { orderFieldset } from './authority-order.ts';
+import { approvalModules } from './module-approvers.ts';
 import { directory, helpLine, nameOf, requestCard, stopsStrip } from './access-path.ts';
 import type { People } from './eticket-path.ts';
 
@@ -17,9 +18,9 @@ type View = {
   recruits?: Recruit[];
   requests: { id: string; state: string; subjectAccountId: string; subject: string; role: string; permissions: string[]; station?: string; validUntil: Date;
     ministryReview?:boolean; eoApprovedBy?:string; correction?:string; returnedBy?:string; proposedBy: string; firstHire?: boolean; verificationSkipped?: string; confirmedBy?: string; approvedBy?: string; rejectedBy?: string; exceptionOwner?: string; createdAt: Date; contract?: { rosterRef: string; duties: string[]; endsOn: Date } }[];
-  staff: { accountId: string; person: string; assignmentId: string; role: string; station?: string; validUntil?: Date; self: boolean; delegatedBy?: string; contract?: { vendor: string; rosterRef: string; endsOn: Date } }[];
-  delegable: string[]; maxDelegationDays?: number;
-  self: { eoFinal?:boolean; accountId: string; person: string; assignmentId: string; delegated: boolean; validUntil?: Date };
+  staff: { accountId: string; person: string; assignmentId: string; role: string; station?: string; validUntil?: Date; self: boolean; delegatedBy?: string; modules?: string[]; contract?: { vendor: string; rosterRef: string; endsOn: Date } }[];
+  delegable: string[]; maxDelegationDays?: number; handover?: string[];
+  self: { eoFinal?:boolean; singleLine?: boolean; accountId: string; person: string; assignmentId: string; delegated: boolean; validUntil?: Date };
 };
 export const staffUrl = '/temple/staff';
 // Counter and gate roles offered in the propose form (the roster this page manages). Vendors may only propose non-privileged roles.
@@ -162,6 +163,34 @@ function staffActions(view: View, s: View['staff'][number], institution: string)
   return out.join('');
 }
 
+// Module approvers (AL-2): who approves each module. The EO approves everything unless a module is handed to a named administrator; the
+// EO can still decide it when that person is away. Shown to the EO (who can change it) and to everyone who reads the roster.
+function moduleApproversSection(view: View, dir: ReturnType<typeof directory>) {
+  const handed = view.staff.filter(s => s.modules?.length);
+  const eoCan = !!view.handover?.length && !view.self.delegated;
+  if (!eoCan && !handed.length) return '';
+  const who = (person: string) => escapeHtml(dir.get(person)?.name ?? person);
+  const rows = approvalModules.map(m => {
+    const by = handed.filter(s => s.modules!.includes(m.key));
+    const cell = by.length ? by.map(s => `${who(s.person)} until ${day(s.validUntil)}` + (eoCan || s.delegatedBy === view.self.person
+      ? ' ' + form('revoke-delegation', '/v1/lifecycle/revoke-delegation', hidden('account', s.accountId) + hidden('assignment', s.assignmentId), 'Take back') : '')).join('<br>')
+      : 'Executive Officer';
+    return `<tr><td>${escapeHtml(m.label)}</td><td>${cell}</td></tr>`;
+  }).join('');
+  const people = [...new Map(view.staff.filter(s => !s.self && !s.delegatedBy && s.role !== 'executive-officer').map(s => [s.accountId, s.person])).entries()];
+  const until = view.self.validUntil ? day(view.self.validUntil) : new Date(Date.now() + 365 * 86400_000).toISOString().slice(0, 10);
+  const formHtml = eoCan ? `<form data-drawer-form data-form="module-approver" action="/v1/lifecycle/module-approver" method="post">` +
+    `<label>Module <select name="module" required>${approvalModules.map(m => `<option value="${m.key}">${escapeHtml(m.label)}</option>`).join('')}</select></label>` +
+    `<label>Approver <select name="account" required>${people.map(([id, person]) => `<option value="${escapeHtml(id)}">${who(person)}</option>`).join('')}</select></label>` +
+    `<label>Until <input type="date" name="validUntil" required max="${until}"></label>` +
+    `<label>Your order or letter reference <input name="instrument" required minlength="3" maxlength="120" autocomplete="off"></label>` +
+    `<button type="submit">Hand over approvals</button><p role="alert" data-form-error></p></form>` : '';
+  return `<h3 id="module-approvers">Who approves each module</h3><p class="ap-intro">The Executive Officer approves every module unless it is handed to a named person. ` +
+    `That person approves the module's requests from their acting role; the Executive Officer can still decide them when they are away. Nobody approves the same request twice.</p>` +
+    `<table class="data"><thead><tr><th>Module</th><th>Approved by</th></tr></thead><tbody>${rows}</tbody></table>` +
+    (formHtml ? `<details class="ap-more"><summary>Hand a module's approvals to someone</summary>${formHtml}</details>` : '');
+}
+
 function delegateForm(view: View) {
   if (view.self.delegated) return '<p class="note">You are acting under a delegation, which cannot be delegated again.</p>';
   const accounts = [...new Map(view.staff.filter(s => !s.self).map(s => [s.accountId, s.person])).entries()];
@@ -231,6 +260,7 @@ export function staffPage(templeName: string, institution: string, view: View | 
   return panel({ id: 'page-title', title: 'Staff and roster', subtitle: templeName, close: '/temple',
     body: stopsStrip(people, viewerRole) + sections.join('') +
       `<h3 id="staff-list">People at this temple</h3><p class="ap-intro">${view.caps.read ? 'Everyone with a role here, one line per person.' : 'The people in your view.'} Open a person to see each role${view.caps.offboard || view.caps.endSessions ? ', end a session or end a role' : ''}.</p>${peopleList(view, institution, dir)}` +
+      moduleApproversSection(view, dir) +
       `<details class="ap-more ap-delegate"><summary>Away? Hand your duties to someone for a while</summary>${delegateForm(view)}</details>` + helpLine(people, viewerRole) });
 }
 // Cashiers and other counter roles need a registered counter; say so before the form, not after submit.
