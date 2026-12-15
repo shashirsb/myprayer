@@ -2434,6 +2434,8 @@ body.app .path-more[open]>summary{margin-bottom:12px}
 body.app .path-more-body{padding:16px 18px;border:1px solid var(--path-line);border-radius:12px;background:#fff}
 /* The path names the next reviewer itself; the generic journey trail and "next review" hint under these forms would repeat it without the name. */
 body.app :is(.path-now,.ministry-card) :is(.approval-next,.journey,[data-journey],[data-live-progress]){display:none}
+/* Staff and governance cards name the next person themselves (src/governance-path.ts). */
+body.app :is(.gov-card,.gov-path) :is(.approval-next,.journey,[data-journey],[data-live-progress],.approval-route,[data-approval-route]){display:none}
 body.app .page-body:has(> .ministry-card)>:is(details.path-more,p,h3,section,form){max-width:780px;margin-inline:auto}
 body.app .page-body:has(> .eticket-path) > .task-intro{display:none}
 /* Ministry: the request as one card. */
@@ -3077,6 +3079,51 @@ body.app .drawer-body:has(>.work-setup)>:is(.approval-help,.journey,.work-help){
 body.app .work-board input[name=reason],body.app .work-board input[name=note]{min-width:min(340px,100%)}
 body.app .work-status,body.app .work-status *{text-decoration:none}
 body.app .drawer-body:has(>.work-signpost) .journey-help{display:none}
+/* Staff and governance (src/governance-path.ts): the set-up path reuses the e-ticketing stepper; work shows as cards, one job each. */
+body.app .gov-cards{max-width:780px;margin:0 auto 24px;display:grid;gap:16px}
+body.app .gov-cards>header h2{font:normal 26px/1.2 Georgia,serif;letter-spacing:-.02em;margin:0;color:#20211f}
+body.app .gov-cards>header p{margin:4px 0 0;color:#5f6a64}
+body.app .gov-card{background:#fff;border:1px solid #e4d2a8;border-radius:16px;padding:20px 22px 18px;box-shadow:0 8px 24px -16px rgba(60,45,10,.35);display:grid;gap:12px}
+body.app .gov-card[data-tone=wait]{border-color:#d9ded7;box-shadow:none}
+body.app .gov-card[data-tone=done]{border-color:#bfe0cc;background:#f6fbf8;box-shadow:none}
+body.app .gov-card .path-eyebrow{justify-self:start;margin:0}
+body.app .gov-card h3{font:normal 22px/1.2 Georgia,serif;letter-spacing:-.015em;margin:0;color:#20211f}
+body.app .gov-card .gov-text{margin:0;color:#3b3f38}
+body.app .gov-card .path-act{margin:0}
+body.app .gov-card .path-wait{margin:0}
+body.app .gov-card .gov-card-more{margin:0}
+body.app .gov-empty{padding:18px 20px;border:1px dashed #d9ded7;border-radius:12px;color:#5f6a64;background:#fbfcfa;margin:0}
+body.app .gov-more{max-width:780px;margin:8px auto 0}
+body.app .gp-person b{font-weight:600}
+body.app .gp-person a{margin-left:4px;font-variant-numeric:tabular-nums}
+body.app .gp-hint{display:block;font-weight:400;color:#5f6a64;font-size:13px}
+body.app .gov-path .path-act .button.path-action{color:#fff}
+body.app.app .gov-card .path-act form[data-drawer-form]{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+body.app.app .gov-card .path-act form[data-drawer-form]>*{grid-column:1/-1;min-width:0}
+body.app.app .gov-card .path-act form[data-drawer-form]>button[type=submit]{justify-self:start;min-height:44px;padding:0 22px;font-size:16px;border-radius:10px}
+body.app .gov-card fieldset.staff-rows{border:1px solid #e4e7e1;border-radius:12px;padding:12px 14px;margin:0;background:#fff}
+body.app .gov-card fieldset.staff-rows .staff-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr)) auto;gap:10px;align-items:end;padding:6px 0;border:0}
+body.app .gov-card fieldset.staff-rows>button{justify-self:start;min-height:36px;height:auto;padding:0 14px;margin-top:6px}
+body.app .gov-card fieldset.staff-rows .staff-row>button{min-height:40px;height:auto}
+body.app.app .gov-card fieldset.staff-rows{display:block}
+body.app.app .gov-card fieldset.staff-rows .staff-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr)) auto;gap:10px;align-items:end}
+body.app.app .gov-card fieldset.staff-rows .staff-row>label{margin:0}
+body.app.app .gov-card fieldset.staff-rows>button{display:inline-flex;align-items:center;min-height:36px;height:auto;margin-top:8px}
+/* Staff and governance, classic view clean-up: the cards name the people, so the role-list help pills, the route boxes and the tab
+   counters (green/red numbers and their legend) are left out on these pages. "How it works" stays. */
+body.app:has(.gov-path,.gov-cards,.gov-page) .page-help > :is(.approval-help,.work-help),
+body.app:has(.gov-path,.gov-cards,.gov-page) #main :is(.approval-next,.tab-total,.tab-legend,.page-body > .journey){display:none}
+body.app .gov-more{margin-top:24px}
+body.app .gov-more>summary{cursor:pointer;color:var(--green,#1f5e45);font-weight:600;padding:8px 0}
+.gov-att-row{display:grid;grid-template-columns:minmax(140px,200px) 1fr;gap:12px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
+.gov-att-row:first-child{border-top:0}
+body.app.app .gov-card .gov-att-row form[data-drawer-form]{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}
+.gp-check{display:flex;gap:8px;align-items:center;font-weight:400}
+.gp-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 16px;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+@media (max-width:640px){.gov-att-row{grid-template-columns:1fr}}
+/* Inside a card the heading and text already say what the form does, so the generic form tip is left out. */
+body.app :is(.gov-card,.gov-path) .task-tip{display:none}
+.gov-other-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}
 /* E-ticketing guides on every page (src/eticket-pages.ts): the same open card as the path, without the stepper list; the page's own content under More details or in place. */
 body.app .guide-card{margin-bottom:22px}
 body.app .guide-card .path-top{margin-bottom:6px}

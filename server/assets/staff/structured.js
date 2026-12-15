@@ -104,7 +104,8 @@ function rowEditor(source) {
     const row = element('div');
     row.className = 'staff-row';
     columns.forEach((name,i) => {
-      const options = name === 'Item' ? items : choices[name];
+      // A column named Person takes its choices from data-options too (committee members picked by name and phone).
+      const options = name === 'Item' || (name === 'Person' && items) ? items : choices[name];
       const c = element(options ? 'select' : 'input');
       const value = data[i] ?? '';
       if (options) {
