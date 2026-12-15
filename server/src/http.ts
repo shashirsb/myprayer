@@ -3,6 +3,8 @@ import { taskWords, matchesTask } from './workflow.ts';
 import { administration, templeTasks, templeNavigation, adminUrl } from './ministry-admin.ts';
 import type { AdminTemple } from './ministry-admin.ts';
 import { ministryModulesPage } from './module-catalogue-pages.ts';
+import { accountsRoles, hospitalityRoleList } from './hospitality-boards.ts';
+import type { Crew } from './hospitality-boards.ts';
 import { recommend } from './home-action.ts';
 import { orientation } from './task-guidance.ts';
 import { readFile } from 'node:fs/promises';
@@ -673,6 +675,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   async function estatePeople(session: string, institution: string, eoFinal?: boolean): Promise<People> {
     const approvers = ['executive-officer', 'appointed-administrator'].filter(r => templeRolesWith('estate.lease.approve', eoFinal).includes(r));
     return access.roleHolders(session, institution, ['asset-custodian', 'accountant', ...approvers]).catch(() => ({}));
+  }
+  // The people of the accommodation and prasada boards (src/hospitality-boards.ts): who holds each working role at the viewer's temple, by
+  // name and work mobile. Read-only; an unavailable directory leaves the boards without names (roles show as "Nobody yet").
+  async function hospitalityCrew(session: string, active: { institution: string; eoFinal?: boolean }, accounts = false): Promise<Crew> {
+    const eoFinal = !!active.eoFinal;
+    const extra = accounts ? Object.values(accountsRoles(eoFinal)).flat() : [];
+    const people = await access.roleHolders(session, active.institution, [...new Set([...hospitalityRoleList(eoFinal), ...extra, 'executive-officer'])]).catch(() => ({}));
+    return { people, eoFinal };
   }
   // Temples in the Ministry viewer's scope that asked to open e-ticketing and are not forwarded yet (for the modules page and the desk).
   async function eticketRequests(session: string) {
@@ -1712,7 +1722,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && (a === 'kitchen' || a === 'hospitality-accounts' || (a === 'accommodation' && b === 'housekeeping'))) {
-          const routed = await hospitalityTemplePage(hospitality, session, caps, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query);
+          const crew = await hospitalityCrew(session, active, a === 'hospitality-accounts');
+          const routed = await hospitalityTemplePage(hospitality, session, caps, name, [a, b, c, d].map(x => x === undefined ? x : decodeURIComponent(x)), query, crew);
           if (!routed) return notFound();
           return page(routed.main, routed.drawer, routed.scripts);
         }
@@ -1722,23 +1733,23 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
             const found = await acc.lookup(session, query.get('q') ?? '');
             return page(lookupPage(found.results, found.query, name));
           }
-          const view = await acc.overview(session, query.get('day'));
-          const main = accommodationPage(view, name);
+          const [view, crew] = await Promise.all([acc.overview(session, query.get('day')), hospitalityCrew(session, active)]);
+          const main = accommodationPage(view, name, crew);
           if (!b) return page(main, undefined, ['/staff/hospitality.js']);
-          if (b === 'setup' && !c) return page(main, accommodationSetupDrawer(view));
-          if (b === 'bookings' && c === 'new' && !d) return page(main, newBookingDrawer(view, query.get('roomType'), [...hospitalityPolicy.accommodation.paymentModes, ...(hospitality.online ? ['online'] : [])]));
+          if (b === 'setup' && !c) return page(main, accommodationSetupDrawer(view, crew));
+          if (b === 'bookings' && c === 'new' && !d) return page(main, newBookingDrawer(view, query.get('roomType'), [...hospitalityPolicy.accommodation.paymentModes, ...(hospitality.online ? ['online'] : [])], crew));
           if (b === 'bookings' && c && !d) {
             const detail = await acc.booking(session, decodeURIComponent(c));
-            return page(main, bookingDrawer(detail, await bookingExtras(hospitality, session, detail.booking)), ['/staff/hospitality.js']);
+            return page(main, bookingDrawer(detail, await bookingExtras(hospitality, session, detail.booking), crew), ['/staff/hospitality.js']);
           }
           return notFound();
         }
         if (a === 'prasada' && hospitality && caps.prasada) {
           const pr = hospitality.prasada;
-          const view = await pr.overview(session, query.get('day'));
-          const main = prasadaPage(view, name);
+          const [view, crew] = await Promise.all([pr.overview(session, query.get('day')), hospitalityCrew(session, active)]);
+          const main = prasadaPage(view, name, crew);
           if (!b) return page(main);
-          if (b === 'setup' && !c) return page(main, prasadaSetupDrawer(view));
+          if (b === 'setup' && !c) return page(main, prasadaSetupDrawer(view, crew));
           if (b === 'issue' && !c) {
             const slot = query.get('slot') ?? '';
             if (!view.slots.some(s => s.id === slot)) return notFound();
@@ -1746,7 +1757,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           }
           if (b === 'coupons' && c && !d) {
             const detail = await pr.coupon(session, decodeURIComponent(c));
-            return page(detail.coupon.date === view.date ? main : prasadaPage(await pr.overview(session, detail.coupon.date), name), couponDrawer(detail, await couponExtras(hospitality, session, detail.coupon)));
+            return page(detail.coupon.date === view.date ? main : prasadaPage(await pr.overview(session, detail.coupon.date), name, crew), couponDrawer(detail, await couponExtras(hospitality, session, detail.coupon), crew));
           }
           return notFound();
         }
