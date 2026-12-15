@@ -131,7 +131,7 @@ try {
   await check('3 batch 6 donation print from the page: original, duplicate needs a reason, temple B refused', async () => {
     const fundOp = await person('demo-registry-operator', 'registry-operator@syn-state');
     await open(fundOp, '/ministry/funds');
-    const scope = 'tr:has([data-funds-temple="syn-temple-a"])';
+    const scope = 'section:has([data-funds-temple="syn-temple-a"])';
     await fill(fundOp, `${scope} form[data-form="funds-module-propose"] [name=reason]`, 'Pilot activation for temple A');
     await submit(fundOp, 'funds-module-propose', scope);
     await open(approver, '/ministry/funds');
