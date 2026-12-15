@@ -9,6 +9,7 @@ import { counterWait, counterReview, type Stamp, type ReviewStore } from './work
 // retries and concurrent requests never pay out or record twice. Every refused action is evidenced.
 // Policy defaults (flagged, not settled by the blueprint): full refunds only; no refund once any ticket of the order was admitted; no
 // refund window; places return to sale; a refund counts on the IST day it is paid out, against the original counter, cashier and shift.
+import { moduleFor } from './module-approvers.ts';
 import { randomUUID } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
@@ -92,7 +93,7 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
   const scope = (op: Operation, permission: string, record: { institution: string; jurisdiction?: string }, extra: Record<string, unknown> = {}) => {
     const { assignment, personId } = op.actor;
     return assignment ? roleDecision(assignment, permission, { institution: record.institution, jurisdiction: record.jurisdiction,
-      ...(assignment.station ? { station: assignment.station } : {}), ...extra }, personId, op.at) : null;
+      ...(assignment.station ? { station: assignment.station } : {}), module: moduleFor(op.action, assignment), ...extra }, personId, op.at) : null;
   };
   async function own<T extends { institution: string; jurisdiction?: string }>(op: Operation, permission: string, record: T | null, ref?: string, extra: Record<string, unknown> = {}) {
     if (record && scope(op, permission, record, extra)) return record;

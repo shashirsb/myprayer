@@ -12,6 +12,7 @@
 // (src/roles.ts), hold the temple's jurisdiction when it is jurisdiction-bound, and decisions need a current authority instrument. Rules are
 // GV-1 … GV-12 (src/governance-policy.ts) for the temple's district; in production every write is refused until the department has decided
 // all of them. Every allowed and refused action writes an evidence event on the shared chain (forwarded through the outbox to the mart).
+import { forLine } from './approval-line.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Account } from './access.ts';
 import type { EvidenceEvent, EvidenceInput } from './evidence.ts';
@@ -29,7 +30,7 @@ import { istDay } from './settlement.ts';
 
 export type GovernanceWorkforce = (institution: string) => Promise<(Pick<Account, 'personId' | 'enabled' | 'assignments'> & { id?: string })[]>;
 export type GovernanceOptions = HospitalityOptions & { evidenceLog?: { all(): Promise<EvidenceEvent[]> }; workforce?: GovernanceWorkforce; delivery?: unknown };
-type GovKind = 'staffOrg' | 'staffDelegations' | 'staffWorkers' | 'staffShifts' | 'staffAttendance' | 'staffPayroll' | 'staffBudgets' | 'govCases' | 'govCourtOrders' | 'govDirections' | 'govCommittees' | 'govAppointments' | 'govResolutions' | 'govMeetings' | 'govInspections' | 'govFindings';
+type GovKind = 'staffOrg' | 'staffDelegations' | 'staffWorkers' | 'staffShifts' | 'staffAttendance' | 'staffPayroll' | 'staffBudgets' | 'labourBudgets' | 'labourEngagements' | 'govCases' | 'govCourtOrders' | 'govDirections' | 'govCommittees' | 'govAppointments' | 'govResolutions' | 'govMeetings' | 'govInspections' | 'govFindings';
 
 const P = governancePolicy.permissions;
 export const fingerprint = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
@@ -67,9 +68,9 @@ export function makeGovernanceContext(store: HospitalityStore, access: FundAcces
   const core = hospitalityCore(store, access, options);
   const { operation, event, refuse, guarded, readAs, reasonFor } = core;
   const production = !!options.production;
-  const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'>) => {
+  const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'> & { approvalLine?: string }) => {
     const approved = await store.find('rules', { scopeKey: t.stateScope + '|' + t.jurisdiction, status: 'approved' }, 500);
-    return governanceSettings(approved.filter(v => v.rule.startsWith('GV-')), production);
+    return forLine(governanceSettings(approved.filter(v => v.rule.startsWith('GV-')), production), t);
   };
   type Effective = Awaited<ReturnType<typeof settingsOf>>;
   const policyRef = (s: Effective) => ({ version: s.policy.version, source: s.policy.source });

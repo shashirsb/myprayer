@@ -13,6 +13,7 @@ import { itmsIdentity } from './temple-profile.ts';
 //   - Staff-to-public publishing goes only through public cards (IN-12): the public page never reads a working record.
 //   - Clinical records stay in the designated health system (IN-11): requests carrying clinical fields are refused and evidenced.
 //   - Defaults are provisional and synthetic; production writes are refused until every IN rule has a departmental decision.
+import { forLine } from './approval-line.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { DevoteeNotices } from './devotee-notices.ts';
 import type { EvidenceEvent, EvidenceInput } from './evidence.ts';
@@ -64,9 +65,9 @@ export function makeContext(store: HospitalityStore, access: FundAccess, options
   const core = hospitalityCore(store, access, options);
   const { operation, event, refuse, guarded, decide, placeOf, synthetic, readAs, reasonFor, activeIn, can, require } = core;
   const production = !!options.production;
-  const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'>) => {
+  const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'> & { approvalLine?: string }) => {
     const approved = await store.find('rules', { scopeKey: t.stateScope + '|' + t.jurisdiction, status: 'approved' }, 500);
-    return institutionalSettings(approved.filter(v => v.rule.startsWith('IN-')), production);
+    return forLine(institutionalSettings(approved.filter(v => v.rule.startsWith('IN-')), production), t);
   };
   type Effective = Awaited<ReturnType<typeof settingsOf>>;
   const policyRef = (e: Effective) => ({ version: e.policy.version, source: e.policy.source });

@@ -5,6 +5,7 @@
 // keys for idempotent retries, version fences, the shared notification store and SH-03 devotee consent (src/devotee-notices.ts). Outside systems
 // (SMS provider, public address, payments) are simulators in development and absent in production. Nothing here claims departmental approval:
 // FV-1 … FV-7 (src/festival-extensions-policy.ts) are proposed defaults until the department decides them.
+import { forLine } from './approval-line.ts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { redactText } from './evidence.ts';
 import type { Operation, Place } from './fund-core.ts';
@@ -91,7 +92,7 @@ export type ExtensionDeps = { notices?: DevoteeNotices; publicAddress?: PublicAd
 export function makeExtensionContext(ctx: FestivalCtx, deps: ExtensionDeps) {
   const { store, core, gate, loadFestival, templeOf, production } = ctx;
   const { refuse, require, placeOf } = core;
-  const extSettings = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'>) => festivalExtensionFamily.forTemple(store, t, production);
+  const extSettings = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'> & { approvalLine?: string }) => forLine(await festivalExtensionFamily.forTemple(store, t, production), t);
   // FE gate (Module 13) and the FV gate: production refuses until every FV rule has a departmental approved version.
   async function gates(op: Operation, temple: TempleRecord, place: Place) {
     const fe = await gate(op, temple, place);

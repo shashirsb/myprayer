@@ -30,6 +30,8 @@ export type TempleRecord = Partial<TempleProfile> & {
   // Incremented inside every catalogue/tariff write transaction: makes those writes conflict with any concurrent registry change.
   tariffAdministrator?: string;
   firstOfficer?: string;
+  // One approval line (src/approval-line.ts): the administrator prepares and checks, the EO approves.
+  approvalLine?: 'single';
   writeFence?: number;
   synthetic?: boolean; fixtureId?: string;
 };

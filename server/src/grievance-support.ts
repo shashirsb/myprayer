@@ -10,6 +10,7 @@
 //   M10-04  assisted access-code recovery at the help desk: the code goes again by SMS to the number on the case, never to the staff screen.
 // Rules GR-9 … GR-18 (src/grievance-rules.ts) are PROPOSED values read per temple from the Ministry rule path; none is departmental policy.
 // Evidence carries identifiers, counts and flags only: never complaint text, names, phone numbers, addresses, file content or codes.
+import { forLine } from './approval-line.ts';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { DevoteeNotices } from './devotee-notices.ts';
@@ -63,7 +64,7 @@ export function makeGrievanceSupport(store: HospitalityStore, access: FundAccess
   const codeDigestOf = (id: string, code: string) => createHmac('sha256', key).update('challenge|' + id + '|' + code).digest('hex');
   const settingsOf = async (institution: string) => {
     const t = await options.registry.temple(institution);
-    return supportFamily.forTemple(store as never, { stateScope: t?.stateScope ?? '', jurisdiction: t?.jurisdiction ?? '' }, !!options.production);
+    return forLine(await supportFamily.forTemple(store as never, { stateScope: t?.stateScope ?? '', jurisdiction: t?.jurisdiction ?? '' }, !!options.production), t);
   };
   const S = async (institution: string): Promise<SupportSettings> => (await settingsOf(institution)).settings;
   const facts = (r: SupportRecord) => ({ record: r.id, type: r.type, ...(r.number ? { number: r.number } : {}), status: r.status });

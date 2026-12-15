@@ -242,3 +242,37 @@ test('a blocked housekeeper sees the reporting contact only for the selected tem
   await w.ok(g.post('org/hold', g.officer.a, { position: boss.id, person: '' }), 200);
   assert.doesNotMatch((await h.request(url, session)).text, /Synthetic LEAD01/);
 });
+
+test('contract labour: budget with daily rates, independent approval, engagements by the day that can never pass the budget', async () => {
+  const g = await world(), { w, h } = g;
+  const post = (path: string, who: string, body: Record<string, unknown> = {}) => h.request('/v1/contract-labour/' + path, who, { requestKey: w.next('cl'), ...body });
+  const propose = (fields: Record<string, unknown> = {}) => post('budgets', g.officer.a, { period: 'FY2026-27', from: '2027-01-01', to: '2027-03-31', amount: '10000',
+    rates: 'CLEAN | Cleaner | 750\nMASON | Mason | 1100', reason: 'Synthetic contract labour budget', ...fields });
+  assert.equal((await propose({ rates: 'CLEAN | Cleaner | 0' })).status, 400, 'a daily rate is needed for each trade');
+  const b = (await w.ok(propose())).budget;
+  assert.equal(b.status, 'proposed');
+  assert.deepEqual(b.rates.map((r: { trade: string; dailyMinor: number }) => [r.trade, r.dailyMinor]), [['CLEAN', 75000], ['MASON', 110000]]);
+  const engage = (fields: Record<string, unknown> = {}) => post('engage', g.officer.a, { firm: 'Synthetic Facility Services', worker: 'Synthetic cleaner', trade: 'CLEAN', from: '2027-01-11', to: '2027-01-14', ...fields });
+  assert.equal((await engage()).status, 409, 'nothing can be engaged before the budget is approved');
+  assert.equal((await post('budgets/decide', g.officer.a, { budget: b.id, decision: 'approve', note: 'Self approval' })).status, 403, 'the proposer never approves');
+  assert.equal((await post('budgets/decide', g.admin.b, { budget: b.id, decision: 'approve', note: 'Another temple' })).status, 404);
+  await w.ok(post('budgets/decide', g.admin.a, { budget: b.id, decision: 'approve', note: 'Within the temple limit' }), 200);
+  const four = (await w.ok(engage())).engagement;
+  assert.equal(four.days, 4);
+  assert.equal(four.totalMinor, 4 * 75000, 'days times the approved daily rate');
+  assert.equal((await engage({ trade: 'PAINT' })).status, 409, 'a trade without an approved rate');
+  assert.equal((await engage({ from: '2027-04-01', to: '2027-04-02' })).status, 409, 'outside the budget period');
+  // ₹10,000 budget: ₹3,000 committed; a mason for 7 days (₹7,700) would pass it.
+  const over = await engage({ trade: 'MASON', worker: 'Synthetic mason', from: '2027-01-11', to: '2027-01-17' });
+  assert.equal(over.status, 409);
+  assert.match(over.text, /contract_labour_budget_exceeded/);
+  const six = (await w.ok(engage({ trade: 'MASON', worker: 'Synthetic mason', from: '2027-01-11', to: '2027-01-16' }))).engagement;
+  assert.equal(six.totalMinor, 660000);
+  assert.equal((await engage({ worker: 'One more cleaner', from: '2027-01-20', to: '2027-01-20' })).status, 409, '₹400 left is less than one cleaner day');
+  // Closing at fewer days than engaged returns the unused amount to the budget.
+  const closed = (await w.ok(post('close', g.officer.a, { engagement: four.id, actualDays: '2', outcome: 'complete' }), 200)).engagement;
+  assert.equal(closed.totalMinor, 150000);
+  assert.equal((await post('close', g.officer.a, { engagement: six.id, actualDays: '9', outcome: 'complete' })).status, 400, 'never more days than engaged');
+  assert.equal((await w.ok(engage({ worker: 'One more cleaner', from: '2027-01-20', to: '2027-01-20' }))).engagement.totalMinor, 75000);
+  assert.equal((await post('engage', g.supervisor.a, { firm: 'X Firm', worker: 'Someone', trade: 'CLEAN', from: '2027-01-20' })).status, 403, 'the roster office engages, not the shift supervisor');
+});

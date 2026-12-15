@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { moduleFor } from './module-approvers.ts';
 import { tariffCheck } from './verification-rules.ts';
 import { routeCheck, eligible, evidence as verificationEvent, type Stamp } from './workflow-verification.ts';
 import { AccessError } from './access.ts';
@@ -113,7 +114,7 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
   async function permit<T extends Resource>(op: Operation, permission: string, resource: T | null | undefined, record?: string, proposalEventId?: string) {
     const { assignment, personId } = op.actor;
     if (assignment && resource) {
-      const decision = roleDecision(assignment, permission, resource, personId, op.at);
+      const decision = roleDecision(assignment, permission, { module: moduleFor(op.action, assignment), ...resource }, personId, op.at);
       if (decision) return { resource, decision };
     }
     const reason = !assignment ? 'assignment_required'

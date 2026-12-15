@@ -11,6 +11,7 @@
 //           reason or asks for it to end. Ending goes through offboarding: requested by an access administrator, applied after the configured
 //           number of approvals by other people (IA-4), ending the person's sessions.
 // Rules IA-1 … IA-4 (src/identity-lifecycle-policy.ts) are proposed values; production refuses these writes until the department decides.
+import { forLine } from './approval-line.ts';
 import { randomUUID } from 'node:crypto';
 import type { Account } from './access.ts';
 import { redactText } from './evidence.ts';
@@ -51,7 +52,7 @@ export function makeIdentityLifecycle(store: HospitalityStore, access: FundAcces
   };
   const settingsOf = async (institution: string) => {
     const t = await options.registry.temple(institution);
-    return identityLifecycleFamily.forDistrict(store, t?.stateScope ?? '', t?.jurisdiction ?? '', production);
+    return forLine(await identityLifecycleFamily.forDistrict(store, t?.stateScope ?? '', t?.jurisdiction ?? '', production), t);
   };
   async function gate(op: Operation, place: Place, record?: string) {
     const s = await settingsOf(place.id);

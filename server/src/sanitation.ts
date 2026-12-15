@@ -12,6 +12,7 @@
 // until the department has decided all of them. Every allowed and refused action writes an evidence event on the shared chain (forwarded
 // through the outbox to the reporting mart). Rounds, actions, areas and rooms carry version fences so racing writes are serialized and
 // re-checked; request keys make retries idempotent.
+import { forLine } from './approval-line.ts';
 import type { PayoutSeam } from './sanitation-simulators.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Account } from './access.ts';
@@ -109,9 +110,9 @@ export function makeSanitation(store: HospitalityStore, access: FundAccess, opti
     return (r.assignee?.personId === me && (!code || r.assignee.engagementCode === code)) || r.submission?.by === me;
   };
   const production = !!options.production;
-  const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'>) => {
+  const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'> & { approvalLine?: string }) => {
     const approved = await store.find('rules', { scopeKey: t.stateScope + '|' + t.jurisdiction, status: 'approved' }, 500);
-    return sanitationSettings(approved.filter(v => v.rule.startsWith('SN-')), production);
+    return forLine(sanitationSettings(approved.filter(v => v.rule.startsWith('SN-')), production), t);
   };
   type Effective = Awaited<ReturnType<typeof settingsOf>>;
   const policyRef = (s: Effective) => ({ version: s.policy.version, source: s.policy.source });

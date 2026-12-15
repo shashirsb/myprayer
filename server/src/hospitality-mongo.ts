@@ -52,7 +52,7 @@ export const hospitalityCollections: Record<Kind, string> = {
   sanitationSensors: 'sanitation_sensors', sanitationReadings: 'sanitation_sensor_readings',
   govCases: 'governance_cases', govCourtOrders: 'governance_court_orders', govDirections: 'governance_directions', govCommittees: 'governance_committees',
   govAppointments: 'governance_appointments', govResolutions: 'governance_resolutions', govMeetings: 'governance_meetings', govInspections: 'governance_inspections', govFindings: 'governance_findings',
-  staffOrg: 'staff_org', staffDelegations: 'staff_delegations', staffWorkers: 'staff_workers', staffShifts: 'staff_shifts', staffAttendance: 'staff_attendance', staffPayroll: 'staff_payroll', staffBudgets: 'staff_budgets',
+  staffOrg: 'staff_org', staffDelegations: 'staff_delegations', staffWorkers: 'staff_workers', staffShifts: 'staff_shifts', staffAttendance: 'staff_attendance', staffPayroll: 'staff_payroll', staffBudgets: 'staff_budgets', labourBudgets: 'contract_labour_budgets', labourEngagements: 'contract_labour_engagements',
   festivals: 'festival_plans', festivalShifts: 'festival_shifts', festivalStaffDays: 'festival_staff_days', festivalCounts: 'festival_counts', festivalActions: 'festival_queue_actions',
   instHalls: 'institutional_halls', instHallDays: 'institutional_hall_days', instProgrammes: 'institutional_programmes', instPublications: 'institutional_publications', instCourses: 'institutional_courses',
   instEnrolments: 'institutional_enrolments', instSessions: 'institutional_sessions', instAnimals: 'institutional_animals', instFeed: 'institutional_feed', instProduce: 'institutional_produce',
