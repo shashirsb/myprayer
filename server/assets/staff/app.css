@@ -2632,6 +2632,35 @@ body.app main:has([data-fund-job]) .page-help>:is(details.work-help,details.appr
 body.app main:has([data-fund-job]) section.journey,
 body.app dialog.drawer:has(.fund-result,.fund-who,.decide-act,.fund-remit,[data-fund-job]) .drawer-body>:is(details.work-help,details.approval-help,section.journey),
 body.app [data-corrections-pending] details.approval-inline{display:none}
+/* Jewellery & Heritage (src/heritage-path.ts): "Your work today", ornaments out, item essentials. Reuses the e-ticket path tokens. */
+body.app :is(.hx-today,.hx-out){--path-ink:#20211f;--path-muted:#5f6a64;--path-line:#d9ded7;--path-gold:#b4741c;max-width:980px;margin:0 auto 22px;padding:18px 22px;border:1px solid #e4d2a8;border-radius:16px;background:#fff;box-shadow:0 8px 24px -16px rgba(60,45,10,.35)}
+body.app .hx-out{border-color:var(--path-line);box-shadow:none}
+body.app .hx-out h3{font:normal 20px/1.2 Georgia,serif;margin:0 0 6px}
+body.app .hx-work{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+body.app .hx-work>li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 14px;border:1px solid var(--path-line);border-radius:12px;background:#fbfcfa}
+body.app .hx-work>li[data-urgent]{border-color:#e7b4a8;background:#fff6f3}
+body.app .hx-work strong{display:block;font-size:17px;font-weight:600;color:var(--path-ink)}
+body.app .hx-work small{display:block;font-size:14px;color:var(--path-muted);margin-top:2px}
+body.app .hx-work small.hx-who a{color:#1f6b4a;font-weight:600;text-decoration:none;white-space:nowrap}
+body.app .hx-work .button{flex:none;min-height:44px;padding:0 20px;border-radius:10px;display:inline-flex;align-items:center}
+body.app .hx-empty{margin:8px 0 0;color:#3b3f38;font-size:16px}
+body.app .hx-hint{max-width:980px;margin:0 auto 18px}
+body.app .heritage-path.hx-item{max-width:none}
+body.app .hx-essentials{display:grid;grid-template-columns:1fr minmax(240px,320px);gap:16px;align-items:start;margin:0 0 16px}
+body.app .hx-big{font:normal 24px/1.2 Georgia,serif;margin:4px 0 2px;color:var(--path-ink)}
+body.app .hx-essentials small{color:var(--path-muted);font-size:14px}
+body.app .hx-turn{margin:0 0 14px}
+body.app .hx-report{margin-top:8px}
+@media (max-width:640px){body.app .hx-work>li{flex-direction:column;align-items:stretch}body.app .hx-essentials{grid-template-columns:1fr}}
+/* The heritage path names the people and the next step itself; the generic journey trail above it would repeat it without names. */
+body.app :is(.drawer-body,.page-body):has(.heritage-path,.hx-today) > :is(section.journey[data-journey],.task-intro){display:none}
+body.app .heritage-path :is(.approval-next,.journey,[data-journey],[data-live-progress],.task-tip){display:none}
+body.app .hx-lead{margin:0 0 14px;color:#3b3f38;font-size:16px;max-width:64ch}
+body.app .hx-wait .person-grid{margin-top:4px}
+body.app .hx-fold{margin:6px 0}
+/* Jewellery & Heritage, classic and focused: tabs show only counts that need attention; each register row opens its own path, so the generic row "Progress" link is dropped. */
+body.app :is(.page-body,main):has(.hx-today,.hx-work) :is(.tab-legend,.tab-total.tab-green,.tab-total[data-zero]){display:none}
+body.app :is(.page-body,main):has(.hx-today,.hx-work) table [data-live-progress]{display:none}
 /* E-ticketing guides on every page (src/eticket-pages.ts): the same open card as the path, without the stepper list; the page's own content under More details or in place. */
 body.app .guide-card{margin-bottom:22px}
 body.app .guide-card .path-top{margin-bottom:6px}

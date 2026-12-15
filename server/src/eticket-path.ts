@@ -7,7 +7,7 @@ import { legacyStates, serviceKinds } from './registry.ts';
 import type { RegistryChange, TempleRecord } from './registry.ts';
 import { roleLabel } from './module-milestones.ts';
 
-export type Person = { name: string; phone?: string; login?: string; you?: boolean };
+export type Person = { name: string; phone?: string; login?: string; personId?: string; you?: boolean };
 export type People = Record<string, Person[]>;
 export type StopState = 'done' | 'now' | 'waiting' | 'later';
 export type Stop = {

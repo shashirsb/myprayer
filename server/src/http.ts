@@ -118,6 +118,7 @@ import { tendersMinistryPage, tendersTemplePage } from './tenders-pages.ts';
 import { procurementTemplePage, tenderMarketTemplePage } from './procurement-pages.ts';
 import { heritagePolicy } from './heritage-policy.ts';
 import { heritageMinistryPage, heritageTemplePage } from './heritage-pages.ts';
+import { directory as heritageDirectory, heritageRoles } from './heritage-path.ts';
 import { festivalMinistryPage, festivalTemplePage, ministryFestivalsUrl } from './festival-pages.ts';
 import { amenityPolicy } from './amenities-policy.ts';
 import { amenityMinistryPage, amenityTemplePage } from './amenities-pages.ts';
@@ -628,6 +629,12 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const people: People = { ...ministry, ...local };
     if (eoFinal) delete people['finance-approver'];
     return people;
+  }
+  // The people on Jewellery & Heritage screens (src/heritage-path.ts): the temple's own custodians, valuers, approvers and priests by name and
+  // work mobile. Read-only roster lookup; an unavailable directory leaves the screens with sign-in names, as before.
+  async function heritagePeople(session: string, templeId: string, me: string) {
+    const [people, eoFinal] = await Promise.all([access.roleHolders(session, templeId, heritageRoles), access.profile(session).then(p => p.active?.eoFinal).catch(() => undefined)]);
+    return heritageDirectory(people, me, eoFinal);
   }
   // Temples in the Ministry viewer's scope that asked to open e-ticketing and are not forwarded yet (for the modules page and the desk).
   async function eticketRequests(session: string) {
@@ -1595,7 +1602,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           return page(routed.main, routed.drawer);
         }
         if (hospitality && a === 'heritage' && caps.heritage && !d) {
-          const routed = await heritageTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)));
+          const routed = await heritageTemplePage(hospitality, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), (id, me) => heritagePeople(session, id, me));
           if (!routed) return notFound();
           return page(routed.main, routed.drawer);
         }
