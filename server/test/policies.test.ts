@@ -8,6 +8,7 @@ import { memoryPolicies } from '../dev/policies.ts';
 import { makePolicies, pilotDefaults } from '../src/policy.ts';
 import { localDay } from '../src/ticketing.ts';
 import { bookingWorld } from './booking-world.ts';
+import { checkTicketRefund } from './refund-steps.ts';
 
 let n = 0;
 const key = () => 'policy-key-' + String(++n).padStart(4, '0');
@@ -108,7 +109,7 @@ test('refund policy: the version in effect at the request decides the window (bo
   assert.deepEqual([denied.detail?.policyVersion, denied.detail?.policySource], [1, 'temple_version']);
   // The request made under v0 is approved after v1 started: it keeps v0 and is decided (an in-flight request is not re-judged).
   h.resetSessions();
-  const approver = await h.signIn(demoFinanceApprover, 'finance-approver@temple-a');
+  const approver = await checkTicketRefund(h, before.json().refund.id, 'syn-temple-a', { fresh: true });   // finance check, then the EO decides
   const decided = await h.request('/v1/refunds/decide', approver, { refund: before.json().refund.id, decision: 'approve' });
   assert.equal(decided.status, 200, decided.text);
   assert.equal(h.refundStore.refundsById.get(before.json().refund.id)!.policy!.version, 0);
@@ -132,7 +133,9 @@ test('refund policy: refunds paused during suspension when the approved version 
   // Suspend ticketing at the temple: new requests and approvals under this version are paused.
   h.registryStore.temples.get('syn-temple-a')!.ticketing.state = 'suspended';
   assert.equal((await h.request('/v1/refunds/request', w.cashier.a, { order: o2.id, reason: 'While suspended' })).json().error, 'refunds_suspended_by_policy');
-  const approver = await h.signIn(demoFinanceApprover, 'finance-approver@temple-a');
+  h.registryStore.temples.get('syn-temple-a')!.ticketing.state = 'active';
+  const approver = await checkTicketRefund(h, first.json().refund.id);   // finance check, then the EO decides
+  h.registryStore.temples.get('syn-temple-a')!.ticketing.state = 'suspended';
   assert.equal((await h.request('/v1/refunds/decide', approver, { refund: first.json().refund.id, decision: 'approve' })).json().error, 'refunds_suspended_by_policy');
   h.registryStore.temples.get('syn-temple-a')!.ticketing.state = 'active';
   assert.equal((await h.request('/v1/refunds/decide', approver, { refund: first.json().refund.id, decision: 'approve' })).status, 200);

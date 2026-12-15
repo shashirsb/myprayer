@@ -10,6 +10,7 @@ import { makeAdmission } from '../src/admission.ts';
 import { assignmentFor } from '../dev/roster.ts';
 import { bookingWorld } from './booking-world.ts';
 import type { T } from './booking-world.ts';
+import { checkTicketRefund, refundEo } from './refund-steps.ts';
 
 async function world() {
   const w = await bookingWorld({ capacity: 60, gate: true });
@@ -163,11 +164,12 @@ test('races: approval vs a normal scan at the window opening, vs refund approval
   }
   assert.deepEqual([...orders].sort(), ['approval-first', 'scan-first']);
   // 2. Refund approval vs exception approval: never both.
-  const finance = await w.h.signIn(demoFinanceApprover, 'finance-approver@temple-a');
+  const finance = await refundEo(w.h);   // the EO approves refunds once the finance approver has checked them
   orders.clear();
   for (let i = 0; i < refundRace.length; i++) {
     const { order, list: [t] } = refundRace[i];
     const refund = (await w.h.request('/v1/refunds/request', w.cashier.a, { order: order.id, reason: 'Devotee cannot stay' })).json().refund;
+    await checkTicketRefund(w.h, refund.id);
     const [approved, refunded] = await Promise.all([i % 2 ? late(15).then(() => w.decide(refundIds[i], w.approver.a)) : w.decide(refundIds[i], w.approver.a),
       i % 2 ? w.h.request('/v1/refunds/decide', finance, { refund: refund.id, decision: 'approve' }) : late(15).then(() => w.h.request('/v1/refunds/decide', finance, { refund: refund.id, decision: 'approve' }))]);
     const state = w.ticket(t.id);

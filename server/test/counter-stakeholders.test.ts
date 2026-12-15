@@ -101,14 +101,14 @@ test('Nanjungudu EO-final roster: each ticketing route is focused or denied for 
   const allow:Record<string,string>={
     // Reprints and gate exceptions: the ticketing supervisor decides; the EO only those escalated by the same-person rule.
     'executive-officer':'catalogue catalogue/statewide settings policies counter counter/tills reprints gate gate/exceptions refunds verification staff',
-    // First-level refund check (verify.refunds) under the EO-final template.
-    'appointed-administrator':'catalogue catalogue/statewide settings policies verification',
+    // First-level refund check (verify.refunds): sees the refunds it checks, never the approve button.
+    'appointed-administrator':'catalogue catalogue/statewide settings policies refunds verification',
     'ticketing-supervisor':'catalogue catalogue/new catalogue/statewide settings policies counter counter/tickets counter/tills reprints devices gate gate/exceptions refunds staff',
     cashier:'policies counter counter/work counter/tills refunds',
     'print-operator':'counter',accountant:'policies counter/tills refunds finance',
-    'device-support':'devices','gate-verifier':'gate gate/exceptions','workflow-verifier':'verification',
+    'device-support':'devices','gate-verifier':'gate gate/exceptions','workflow-verifier':'refunds verification',
     // First-level refund check (two approvals, the EO final; owner's decision 2026-12-14).
-    'finance-approver':'verification',
+    'finance-approver':'refunds verification',
     'access-administrator':'counter/tills staff','photo-enrollment-operator':'staff',
     'grant-approver':'staff','temple-sponsor':'staff','vendor-roster-sponsor':'staff',
     'deputy-commissioner':'registry first-hires','registry-operator':'registry','registry-approver':'registry',

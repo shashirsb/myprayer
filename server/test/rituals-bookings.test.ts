@@ -8,6 +8,7 @@ import { demoFinanceApprover, demoLogin, demoPriest, demoRegistryApprover, demoR
 import { fixtureSevas } from '../dev/rituals-demo.ts';
 import { bookingWorld } from './booking-world.ts';
 import { startAt } from './hospitality-world.ts';
+import { checkTicketRefund } from './refund-steps.ts';
 
 async function world() {
   const w = await bookingWorld({ capacity: 10, startAt });
@@ -103,7 +104,8 @@ test('cancellation → seva slot closed → refund requests for paid bookings �
   // The independent approver approves each refund in the existing refund workflow (synthetic provider); the ritual lead cannot.
   assert.equal((await h.request('/v1/refunds/decide', w.lead.a, { refund: requested.id, decision: 'approve', note: '' })).status, 403);
   for (const x of [one, two, early]) {
-    const r = await h.request('/v1/refunds/decide', w.finance, { refund: w.refundsOf(x.id)[0].id, decision: 'approve', note: 'Temple cancellation (synthetic)' });
+    const eo = await checkTicketRefund(h, w.refundsOf(x.id)[0].id);   // the finance approver checks; the EO decides
+    const r = await h.request('/v1/refunds/decide', eo, { refund: w.refundsOf(x.id)[0].id, decision: 'approve', note: 'Temple cancellation (synthetic)' });
     assert.equal(r.status, 200, r.text);
     assert.equal(r.json().refund.status, 'refunded');
   }

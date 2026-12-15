@@ -4,7 +4,7 @@
 // Every refused action is in the audit trail. Synthetic data only.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { demoFinanceApprover, demoLogin, demoSecondCounter } from '../dev/demo.ts';
+import { demoFinanceApprover, demoGrantApprover, demoLogin, demoSecondCounter } from '../dev/demo.ts';
 import { bookingWorld } from './booking-world.ts';
 import type { T } from './booking-world.ts';
 
@@ -12,11 +12,13 @@ async function refundWorld(options: { startAt?: number; gate?: boolean } = {}) {
   const w = await bookingWorld({ capacity: 60, ...options });
   const { h } = w;
   h.advance(61_000);   // sign-in is throttled to 5 per login per minute; the booking world used 4
-  const approver = { a: await h.signIn(demoFinanceApprover, 'finance-approver@temple-a'), b: await h.signIn(demoFinanceApprover, 'finance-approver@temple-b') };
+  // Every refund ends with the Executive Officer (two levels): the finance approver checks, then the EO (a different person) decides.
+  const checker = { a: await h.signIn(demoFinanceApprover, 'finance-approver@temple-a'), b: await h.signIn(demoFinanceApprover, 'finance-approver@temple-b') };
+  const approver = { a: await h.signIn(demoGrantApprover, 'executive-officer@temple-a'), b: await h.signIn(demoGrantApprover, 'executive-officer@temple-b') };
   const gate = await h.signIn(demoLogin, 'gate-verifier@temple-a');
   h.advance(61_000);
   const accountant = { a: await h.signIn(demoLogin, 'accountant@temple-a'), b: await h.signIn(demoLogin, 'accountant@temple-b') };
-  const selfApprover = await h.signIn(demoLogin, 'finance-approver@temple-a');   // the same person as the requesting cashier
+  const selfApprover = await h.signIn(demoLogin, 'executive-officer@temple-a');   // the same person as the requesting cashier
   let k = 0, s = 0;
   const paid = async (t: T, quantity = 1, who = w.cashier[t], slot?: string) => {
     const held = await h.request('/v1/ticketing/holds', who, { slot: slot ?? w.slot[t], quantity, requestKey: 'rk-' + (++k) + '-' + t + '-hold' });
@@ -32,7 +34,19 @@ async function refundWorld(options: { startAt?: number; gate?: boolean } = {}) {
     assert.equal(r.status, 201, r.text);
     return [...h.printStore.ticketsById.values()].filter(x => x.receiptId === receiptId).sort((a, b) => a.index - b.index);
   };
-  const request = (orderId: string, reason = 'Devotee cannot attend', who = w.cashier.a) => h.request('/v1/refunds/request', who, { order: orderId, reason });
+  // A request is checked straight away by the temple's finance approver (level 1) unless told not to; the tests below exercise level 2.
+  const check = (refund: string, who = checker.a) => h.request('/v1/workflow/verify', who, { kind: 'refunds', id: refund, check: h.refundStore.refundsById.get(refund)?.workflowCheck?.id });
+  const request = async (orderId: string, reason = 'Devotee cannot attend', who = w.cashier.a, checked = true) => {
+    const r = await h.request('/v1/refunds/request', who, { order: orderId, reason });
+    if (checked && r.status === 201) {
+      const id = r.json().refund.id;
+      if (h.refundStore.refundsById.get(id)?.workflowCheck?.state === 'waiting') {
+        const c = (await check(id, checker.a)).status === 200 ? null : await check(id, checker.b);
+        assert.ok(!c || c.status === 200, c?.text ?? '');
+      }
+    }
+    return r;
+  };
   const decide = (refund: string, who = approver.a, decision = 'approve', note = '') => h.request('/v1/refunds/decide', who, { refund, decision, note });
   const retry = (refund: string, who = approver.a) => h.request('/v1/refunds/retry', who, { refund });
   const scan = (qr: string) => h.request('/v1/admission/scan', gate, { qr, scanId: 'rscan-' + String(++s).padStart(8, '0'), deviceId: 'refund-gate' });
@@ -42,7 +56,7 @@ async function refundWorld(options: { startAt?: number; gate?: boolean } = {}) {
   };
   const ledger = (orderId: string) => [...h.bookingStore.ledger.values()].filter(e => e.orderId === orderId);
   const events = async (prefix = 'refund.') => (await h.events()).filter(e => e.action.startsWith(prefix));
-  return { ...w, approver, gate, accountant, selfApprover, paid, print, request, decide, retry, scan, settle, ledger, events };
+  return { ...w, approver, checker, check, gate, accountant, selfApprover, paid, print, request, decide, retry, scan, settle, ledger, events };
 }
 
 test('end to end: a paid booking is refunded by an independent approver; its tickets are refused at the gate; printing and reprints stop; places return; the ledger balances', async () => {
@@ -182,7 +196,7 @@ test('reconciliation: gross, refunds and net by temple, counter, shift and IST b
     w.h.resetSessions();
     const s = { cashierA: await w.h.signIn(demoLogin, 'cashier@temple-a'), cashierB: await w.h.signIn(demoLogin, 'cashier@temple-b'),
       officerA: await w.h.signIn(demoLogin, 'executive-officer@temple-a'), counter2: await w.h.signIn(demoSecondCounter, 'cashier@temple-a@counter-02'),
-      approver: await w.h.signIn(demoFinanceApprover, 'finance-approver@temple-a') };
+      checker: await w.h.signIn(demoFinanceApprover, 'finance-approver@temple-a'), approver: await w.h.signIn(demoGrantApprover, 'executive-officer@temple-a') };
     w.h.advance(61_000);
     Object.assign(w.accountant, { a: await w.h.signIn(demoLogin, 'accountant@temple-a'), b: await w.h.signIn(demoLogin, 'accountant@temple-b') });
     return s;
@@ -201,7 +215,8 @@ test('reconciliation: gross, refunds and net by temple, counter, shift and IST b
   const b1 = await w.paid('b', 1, s.cashierB);                       // temple B, day 1
   s = await at('2026-12-11T10:00:00+05:30');
   const m2 = await w.paid('a', 1, s.cashierA, slotA);                // day 2, counter 01, morning
-  const refund = (await w.request(m1.order.id, 'Devotee cannot attend', s.cashierA)).json().refund;
+  const refund = (await w.request(m1.order.id, 'Devotee cannot attend', s.cashierA, false)).json().refund;
+  assert.equal((await w.check(refund.id, s.checker)).status, 200);
   assert.equal((await w.decide(refund.id, s.approver)).json().refund.status, 'refunded');   // paid out on day 2, attributed to m1's counter/shift
   const day1 = await w.settle('a', '2026-12-10');
   const rows = Object.fromEntries(day1.byDayCounterShift.map(r => [r.key, [r.gross, r.refunds, r.net]]));

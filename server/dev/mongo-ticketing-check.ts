@@ -1202,9 +1202,10 @@ await check('admission window on MongoDB: exact booked slot (IST) on the server 
 });
 
 await check('refund on MongoDB end to end: independent approval revokes receipt and tickets atomically; the gate refuses them; places return; one collection and one payout', async () => {
-  actors.financeA = { personId: 'syn-finance-a', assignment: assignmentFor('finance-approver', templeA), synthetic: true };
-  actors.financeM = { personId: 'syn-finance-m', assignment: assignmentFor('finance-approver', { institution: 'syn-temple-m', jurisdiction: 'syn-dist-1' }), synthetic: true };
-  actors.selfFinanceA = { personId: 'syn-cashier-a', assignment: assignmentFor('finance-approver', templeA), synthetic: true };
+  // Every refund ends with the Executive Officer (refund.approve); the check service is not wired here, so the EO decides directly.
+  actors.financeA = { personId: 'syn-finance-a', assignment: assignmentFor('executive-officer', templeA), synthetic: true };
+  actors.financeM = { personId: 'syn-finance-m', assignment: assignmentFor('executive-officer', { institution: 'syn-temple-m', jurisdiction: 'syn-dist-1' }), synthetic: true };
+  actors.selfFinanceA = { personId: 'syn-cashier-a', assignment: assignmentFor('executive-officer', templeA), synthetic: true };
   actors.accountantA = { personId: 'syn-accountant-a', assignment: assignmentFor('accountant', templeA), synthetic: true };
   const { receipt, list, order } = await printedOrder(2);
   const bookedBefore = (await db.collection('ticketing_slots').findOne({ id: refundSlot }))?.booked;

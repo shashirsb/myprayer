@@ -286,14 +286,15 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
     const groups = groupsOf(active);
     const has = (...permissions: string[]) => permissions.some(p => active.permissions.includes(p));
     const caps: TempleCaps = {
-      verification: !!hospitality && !!active.eoFinal && (active.role==='executive-officer'||active.permissions.some(p=>p.startsWith('verify.'))),
+      // Refund checks run at every temple (every refund ends with the EO); other checks only where the EO decides.
+      verification: !!hospitality && (!!active.eoFinal && (active.role==='executive-officer'||active.permissions.some(p=>p.startsWith('verify.'))) || active.permissions.includes('verify.refunds')),
       catalogue: !!ticketing && groups.has('tariff'), addItem: has('tariff.propose'), statewide: !!offerings && !!ticketing && groups.has('tariff'),
       // Pre-GCP batch 6: devotee services hub (ticketing, accommodation, prasada, amenities and fund roles; each page's service decides).
       devotee: !!hospitality && has('ticket.issue', 'ticket.lookup', 'slot.configure', 'tariff.read', 'tariff.approve', 'policy.approve', 'room.booking.read', 'meal.shift.read', 'donation.receipt.issue', 'finance.reconcile', 'catalogue.offering.submit', 'temple.operations.read', 'support.request.read'),
       registry: !!registry && groups.has('tariff'), counter: !!bookings && groups.has('ticket'), tills: !!hospitality && has('ticket.issue', 'staff.session.end', 'finance.reconcile', 'adjustment.approve'), reprints: !!printing && has('ticket.reprint.approve'),
       gate: !!admission && groups.has('admission') && has('admission.redeem'),
       exceptions: !!admission && has('admission.exception.approve', 'admission.exception.record'),
-      refunds: !!refunds && has('refund.approve', 'refund.request'), finance: !!refunds && has('finance.reconcile'),
+      refunds: !!refunds && has('refund.approve', 'refund.request', 'verify.refunds'), finance: !!refunds && has('finance.reconcile'),
       selling: has('ticket.issue'), assignTickets: !!deviceAdmin && !!ticketing && has('device.manage'), devices: !!deviceAdmin && has('device.register', 'device.manage'), audit: !!evidence && has('audit.read'),
       // Staff and roster page: any roster or staff-lifecycle permission (the service scopes what each one sees).
       users: has('staff.roster.read') || (active.role === 'executive-officer' && has('staff.assignment.propose')),
@@ -404,7 +405,9 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
   // for full role templates. No accounts, sessions or temple data are cached.
   const checksByService=[printing?.workflowReview,refunds?.workflowReview,admission?.workflowReview,policies?.workflowReview];
   async function verificationRows(session:string) {
-    const lists=await Promise.all([hospitality?.verification.list(session),ticketing?.verificationQueue(session),...checksByService.map(s=>s?.list(session))]);
+    // The hospitality desk covers EO-final temples only; refund checks (checksByService) run at every temple.
+    const eoFinal=!!(await access.activeActor(session)).assignment?.eoFinal;
+    const lists=await Promise.all([eoFinal?hospitality?.verification.list(session):[],ticketing?.verificationQueue(session),...checksByService.map(s=>s?.list(session))]);
     return lists.flatMap(list=>list??[]).sort((a,b)=>a.at.localeCompare(b.at));
   }
   const guideMenus: Partial<Record<string,Promise<MenuRoles>>> = {};
@@ -1522,7 +1525,7 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
         }
         // Refund approvers reach only the ritual notifications (refunds to review after a cancellation); staff-assignment proposers and approvers
         // reach the priest qualifications.
-        if (hospitality && a === 'rituals' && (caps.rituals || (b === 'notifications' && !c && active.permissions.includes(ritualsPolicy.permissions.refundApprove))
+        if (hospitality && a === 'rituals' && (caps.rituals || (b === 'notifications' && !c && (active.permissions.includes(ritualsPolicy.permissions.refundApprove) || active.permissions.includes(ritualsPolicy.permissions.refundCheck)))
           || (b === 'qualifications' && !c && [ritualsPolicy.permissions.qualifyRecord, ritualsPolicy.permissions.qualifyVerify].some(p => active.permissions.includes(p)))) && !d) {
           const routed = await ritualsTemplePage(hospitality.rituals, session, name, [b, c].map(x => x === undefined ? x : decodeURIComponent(x)), query);
           if (!routed) return notFound();

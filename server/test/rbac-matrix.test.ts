@@ -473,7 +473,7 @@ test('development-only: the tester account and role switch do not exist outside 
   // Separation of duties still binds the tester: it cannot approve something it initiated.
   const w = build();
   const t = w.roster.superUser;
-  const approver = t.assignments.find(a => a.role === 'finance-approver')!;
+  const approver = t.assignments.find(a => a.role === 'executive-officer')!;
   const s = await w.signIn(t.id, approver.id);
   assert.equal(await status(() => w.access.authorize(s, 'refund.approve', place(approver, 'refund.approve', { initiatorPersonId: t.personId }) as never)), 403);
   assert.equal(await status(() => w.access.authorize(s, 'refund.approve', place(approver, 'refund.approve', { initiatorPersonId: 'syn-accountant-requester' }) as never)), 200);
