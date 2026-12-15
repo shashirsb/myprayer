@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
+import { handoverExcluded, isApprovalModule } from './module-approvers.ts';
 import { assignmentWorkspace, isRetiredRole, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, needsCase, needsWorkOrder, policyVersion, roleDecision } from './roles.ts';
 import { redactText } from './evidence.ts';
 import { orderInstruments, readAuthorityOrder } from './authority-order.ts';
@@ -48,7 +49,7 @@ export type RosterRequest = {
   id: string; key: string; institution: string; jurisdiction?: string; station?: string;
   subjectAccountId: string; subjectPersonId: string; role: string; permissions: string[]; validUntil: Date;
   contract?: { vendor: string; rosterRef: string; duties: string[]; endsOn: Date };
-  workOrderId?: string; caseId?: string; eoFinal?: boolean; verificationSkipped?: string; renews?: string; proposedBy: string; state: RosterState; confirmedBy?: string; approvedBy?: string; rejectedBy?: string;
+  workOrderId?: string; caseId?: string; eoFinal?: boolean; singleLine?: boolean; verificationSkipped?: string; renews?: string; proposedBy: string; state: RosterState; confirmedBy?: string; approvedBy?: string; rejectedBy?: string;
   exceptionOwner?: string; assignmentId?: string; createdAt: Date;
   ministryReview?: boolean; eoApprovedBy?: string; eoApprovedAt?: Date; returnedBy?: string; correction?: string;
   // Historical records only.
@@ -349,7 +350,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const now = clock();
       if (!/^[\w.:-]{8,80}$/.test(input.key)) return refuse(400, 'request_key_required');
       const permissions = [...new Set(input.permissions)];
-      if (!permissions.length || grantedPermissions({ role: input.role, eoFinal:assignment.eoFinal, permissions } as Assignment).length !== permissions.length) return refuse(400, 'invalid_role_or_permissions');
+      if (!permissions.length || grantedPermissions({ role: input.role, eoFinal:assignment.eoFinal, singleLine:assignment.singleLine, permissions } as Assignment).length !== permissions.length) return refuse(400, 'invalid_role_or_permissions');
       if (!(input.validUntil instanceof Date) || !(input.validUntil > now)) return refuse(400, 'invalid_end_date');
       if (vendorSide) {
         const mine = assignment.contract;
@@ -363,7 +364,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const reference = input.workReference?.trim();
       if (reference && !/^[A-Za-z0-9][A-Za-z0-9/._-]{2,39}$/.test(reference)) return refuse(400, 'invalid_work_reference');
       if (workBound && !reference) return refuse(400, 'work_reference_required');
-      if (caseBound && !reference) return refuse(400, 'case_reference_required');
+      // One approval line (AL-1): case work is not bound to one case at hiring.
+      if (caseBound && !reference && !assignment.singleLine) return refuse(400, 'case_reference_required');
       const target = creation?.target ?? await store.account(input.subjectAccountId);
       if (!target?.enabled || target.personId === account.personId || (target.homeInstitution && target.homeInstitution !== assignment.institution)) return refuse(403, 'invalid_subject');
       // A contractor added by the temple never holds decisions, verification, staff administration or roster powers.
@@ -374,6 +376,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         ...(input.renews ? { renews: input.renews } : {}), ...(workBound && reference ? { workOrderId: reference } : {}), ...(caseBound && reference ? { caseId: reference } : {}),
         proposedBy: account.personId, state: 'proposed', createdAt: now };
       if (assignment.eoFinal) proposed.eoFinal = true;
+      if (assignment.eoFinal && assignment.singleLine) proposed.singleLine = true;
       if (input.ministryReview) proposed.ministryReview = true;
       // Only an internal invitation can combine duties. A vendor cannot sponsor its own contract.
       const combined = !vendorSide && !assignment.contract && !account.developmentTester &&
@@ -436,7 +439,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const decisions = request.permissions.filter(isAuthorityPermission);
       const read = decisions.length ? readAuthorityOrder(orderFields, now) : {};
       if (read.error) return deny(session.attemptId, 'roster_approved', 400, read.error, actor.actor, snapshot(actor.assignment));
-      const granted: Assignment = { id: 'granted:' + requestId, ...(request.eoFinal ? {eoFinal:true} : {}), role: request.role, institution: request.institution, ...(request.jurisdiction ? { jurisdiction: request.jurisdiction } : {}),
+      const granted: Assignment = { id: 'granted:' + requestId, ...(request.eoFinal ? {eoFinal:true} : {}), ...(request.singleLine ? {singleLine:true} : {}), role: request.role, institution: request.institution, ...(request.jurisdiction ? { jurisdiction: request.jurisdiction } : {}),
         ...(request.station ? { station: request.station } : {}), ...(request.workOrderId ? { workOrderId: request.workOrderId } : {}), ...(request.caseId ? { caseId: request.caseId } : {}),
         permissions: request.permissions, ...(read.order ? { authority: orderInstruments(read.order, decisions, now) } : {}), validFrom: now, validUntil: request.contract && request.contract.endsOn < request.validUntil ? request.contract.endsOn : request.validUntil,
         ...(request.contract ? { contract: { ...request.contract, sponsorInstitution: request.institution, rosterActive: true } } : {}) };
@@ -583,7 +586,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       .filter(x => x.institution === assignment.institution && !x.revoked && x.validFrom <= now && (!x.validUntil || x.validUntil > now))
       .filter(x => caps.read || caps.offboard || (caps.endSessions && !!x.station) || (caps.vendor && x.contract?.vendor === vendor))
       .map(x => ({ accountId: a.id, person: a.personId, assignmentId: x.id, role: x.role, station: x.station, validUntil: x.validUntil, self: a.id === account.id,
-        ...(x.delegation ? { delegatedBy: x.delegation.fromPersonId } : {}),
+        ...(x.delegation ? { delegatedBy: x.delegation.fromPersonId } : {}), ...(x.modules ? { modules: x.modules } : {}),
         ...(x.contract && (caps.read || x.contract.vendor === vendor) ? { contract: { vendor: x.contract.vendor, rosterRef: x.contract.rosterRef, endsOn: x.contract.endsOn } } : {}) })))
       .sort((a, b) => (a.station ?? '~').localeCompare(b.station ?? '~') || a.person.localeCompare(b.person) || a.role.localeCompare(b.role));
     const recruits = (caps.propose || caps.approve) && !caps.vendor && store.recruitsAt ? (await store.recruitsAt(assignment.institution)).filter(a => a.enabled && a.id !== account.id).map(a => ({
@@ -593,7 +596,10 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const canAdd = assignment.role!=='executive-officer' && !!roleDecision(assignment, 'staff.account.create', place, account.personId, now) && !!store.createAccount;
     await record({ attemptId: session.attemptId, actor: account.personId, event: 'roster_read', outcome: 'allowed', ...snapshot(assignment), requestedInstitution: assignment.institution });
     return { institution: assignment.institution, caps: { ...caps, add: canAdd }, recruits, requests: requests.map(r => ({ ...r, firstHire: !!(r as { firstHire?: boolean }).firstHire })), staff, delegable: own, maxDelegationDays: options.maxDelegationDays,
-      self: { ...(assignment.eoFinal ? {eoFinal:true} : {}), accountId: account.id, person: account.personId, assignmentId: assignment.id, delegated: !!assignment.delegation, validUntil: assignment.validUntil } };
+      // Module approvers (src/module-approvers.ts): the EO's decision powers this EO may hand over (current, delegable instruments).
+      handover: assignment.role === 'executive-officer' && !assignment.delegation ? own.filter(p => isAuthorityPermission(p) && !handoverExcluded.has(p) &&
+        !!assignment.authority?.some(g => g.permission === p && g.delegable === true && g.validFrom <= now && g.validUntil > now)) : [],
+      self: { ...(assignment.eoFinal ? {eoFinal:true} : {}), ...(assignment.singleLine ? {singleLine:true} : {}), accountId: account.id, person: account.personId, assignmentId: assignment.id, delegated: !!assignment.delegation, validUntil: assignment.validUntil } };
   }
   // Add a staff member. The temple's executive officer or access administrator adds a person to their own temple; a Ministry registry
   // operator adds the person it will nominate as a new temple's first executive officer (the caller checks that temple is in scope).
@@ -709,7 +715,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     },
     // Acting/delegated assignment: a strict subset of the delegator's own granted permissions, same scope, explicit end date, no re-delegation.
     // Decision powers also need a delegable authority instrument; the independent-approval rule still applies to the delegate.
-    async delegate(raw: string, request: { toAccountId: string; permissions: string[]; validUntil: Date; instrument: string }) {
+    // `modules` (module approvers, src/module-approvers.ts): the EO hands one module's decisions to an administrator; the acting assignment
+    // decides only operations of those modules, and the EO keeps deciding them too.
+    async delegate(raw: string, request: { toAccountId: string; permissions: string[]; validUntil: Date; instrument: string; modules?: string[] }) {
       const { account, session, assignment } = await context(raw);
       const refuse = (status: number, reason: string) => deny(session.attemptId, 'delegation', status, reason, account.personId, assignment ? snapshot(assignment) : {});
       if (!assignment) return refuse(403, 'assignment_required');
@@ -717,8 +725,11 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const now = clock();
       const instrument = request.instrument.trim();
       if (instrument.length < 3 || instrument.length > 120) return refuse(400, 'instrument_required');
+      const modules = request.modules ? [...new Set(request.modules)] : undefined;
+      if (modules && (!modules.length || !modules.every(isApprovalModule) || assignment.role !== 'executive-officer')) return refuse(400, 'invalid_module');
       const permissions = [...new Set(request.permissions)];
       const own = grantedPermissions(assignment);
+      if (modules && permissions.some(p => !isAuthorityPermission(p) || handoverExcluded.has(p))) return refuse(403, 'permission_not_handed_over');
       if (!permissions.length || !permissions.every(p => own.includes(p))) return refuse(403, 'permission_not_held');
       const ends = request.validUntil;
       if (!(ends instanceof Date) || !(ends.getTime() > now.getTime()) || (maxDelegationDays !== undefined && ends.getTime() > now.getTime() + maxDelegationDays * 86400000) ||
@@ -734,7 +745,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       if (!store.addAssignment) return refuse(503, 'lifecycle_unavailable');
       const { id: _id, permissions: _p, validFrom: _f, validUntil: _u, authority: _a, revoked: _r, delegation: _d, ...scope } = assignment;
       const delegated: Assignment = { ...scope, id: 'delegated:' + newId(), permissions, validFrom: now, validUntil: ends, ...(authority.length ? { authority } : {}),
-        delegation: { fromPersonId: account.personId, fromAssignmentId: assignment.id, instrument: redactText(instrument) } };
+        ...(modules ? { modules } : {}), delegation: { fromPersonId: account.personId, fromAssignmentId: assignment.id, instrument: redactText(instrument) } };
       if (!await store.addAssignment(target.id, delegated)) return refuse(503, 'lifecycle_unavailable');
       await record({ attemptId: session.attemptId, actor: account.personId, event: 'delegation_granted', outcome: 'allowed', subject: target.personId, ...snapshot(delegated), authorityReference: instrument });
       return { assignmentId: delegated.id };

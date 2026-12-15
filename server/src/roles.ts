@@ -25,6 +25,10 @@ export type Authority = {
 };
 export type Assignment = Scope & {
   eoFinal?: boolean;
+  // One approval line (src/approval-line.ts, AL-1): the temple's administrator prepares and checks, the EO approves. Only with eoFinal.
+  singleLine?: boolean;
+  // Module approver (src/module-approvers.ts): an acting assignment from the EO limited to these modules' decisions.
+  modules?: string[];
   id: string;
   role: string;
   permissions: string[];
@@ -43,6 +47,8 @@ export type Assignment = Scope & {
 // Pass resource data loaded by the business handler, including the underlying person ID.
 export type Resource = Scope & {
   initiatorPersonId?: string;
+  // The module an operation belongs to (src/module-approvers.ts moduleOfAction); only module-limited assignments look at it.
+  module?: string;
   amountMinor?: number;
 };
 
@@ -185,7 +191,14 @@ const preparation: Record<string,string[]> = {
   'finance-approver': ['finance.review','verify.refunds'],
   'procurement-sanctioner': ['procurement.review'],
 };
-function template(role: string, eoFinal = false): readonly string[] {
+// One approval line (AL-1): decisions that otherwise need a third person at a temple of two (the tender award signed by someone who
+// neither prepared nor evaluated, an audit finding closed by someone other than its recorder) are the EO's.
+const lineDecisions = ['tender.award', 'audit.finding.close'];
+function template(role: string, eoFinal = false, singleLine = false): readonly string[] {
+  if (eoFinal && singleLine && Object.hasOwn(roles, role) && !isMinistryRole(role)) {
+    const base = template(role, true);
+    return role === 'executive-officer' ? [...base, ...lineDecisions] : base.filter(p => !lineDecisions.includes(p));
+  }
   if (eoFinal && role==='workflow-verifier') return [...checks,tariffCheck,...counterChecks].map(rule=>rule.permission);
   if (eoFinal && Object.hasOwn(roles,role) && !isMinistryRole(role)) {
     // The supervisor decisions are the EO's only for requests escalated by the same-person rule (src/escalation.ts checks the record).
@@ -199,7 +212,7 @@ function template(role: string, eoFinal = false): readonly string[] {
 // Powers a vendor-side proposer may never request for a worker: decisions, staff administration and roster powers.
 export const isPrivilegedPermission = (permission: string) => authorityActions.has(permission) || permission.startsWith('verify.') || permission.startsWith('staff.') || permission.startsWith('roster.');
 export function grantedPermissions(assignment: Assignment): string[] {
-  return template(assignment.role,assignment.eoFinal).filter(permission => assignment.permissions.includes(permission));
+  return template(assignment.role,assignment.eoFinal,assignment.singleLine).filter(permission => assignment.permissions.includes(permission));
 }
 
 // A remote approver (e.g. a small temple with no on-site independent approver) is covered only by an explicit instrument naming the
@@ -211,7 +224,9 @@ const districtCover = (grant: Authority, resource: Resource) => grant.permission
 
 export type Decision = { authorityReference?: string; remote?: boolean; district?: boolean };
 export function roleDecision(assignment: Assignment, permission: string, resource: Resource, personId: string, now: Date): Decision | null {
-  if (!template(assignment.role,assignment.eoFinal).includes(permission) || !assignment.permissions.includes(permission)) return null;
+  if (!template(assignment.role,assignment.eoFinal,assignment.singleLine).includes(permission) || !assignment.permissions.includes(permission)) return null;
+  // A module approver's acting assignment decides only for its modules; an operation that names no module is outside it.
+  if (assignment.modules && !(resource.module && assignment.modules.includes(resource.module))) return null;
 
   // Jurisdiction-wide grants cover only the explicitly assigned jurisdiction. Case decisions and
   // operating permissions remain institution-scoped even for an officer with multiple assignments.
@@ -226,7 +241,9 @@ export function roleDecision(assignment: Assignment, permission: string, resourc
   if (assignment.shift !== undefined && assignment.shift !== resource.shift) return null;
   // A case binding limits case actions only. A standing permission held next to case permissions (e.g. a state dashboard read) has no case dimension.
   if (assignment.caseId !== undefined && caseActions.has(permission) && assignment.caseId !== resource.caseId) return null;
-  if (caseActions.has(permission) && !assignment.caseId) return null;
+  // One approval line (AL-1): at a temple where one administrator does the work, case work (tender evaluation and award, audit findings,
+  // grievance resolution) is not bound to one case at hiring; a grant that names a case still acts only on it.
+  if (caseActions.has(permission) && !assignment.caseId && !(assignment.singleLine && assignment.institution === resource.institution)) return null;
   if (assignment.workOrderId !== undefined && assignment.workOrderId !== resource.workOrderId) return null;
   if (assignedWorkRoles.has(assignment.role) && !assignment.workOrderId) return null;
 
@@ -266,7 +283,7 @@ export function permissionConditions(permission: string): string[] {
 export const allRoles = (): string[] => Object.keys(roles).filter(role => roles[role].length > 0);
 // Roles offered when adding or proposing staff: every role except the retired ones.
 export const assignableRoles = (): string[] => allRoles().filter(role => !isRetiredRole(role));
-export const roleTemplate = (role: string, eoFinal = false): readonly string[] => template(role,eoFinal);
+export const roleTemplate = (role: string, eoFinal = false, singleLine = false): readonly string[] => template(role,eoFinal,singleLine);
 export const isAuthorityPermission = (permission: string) => authorityActions.has(permission);
 // The decisions an EO-final executive officer holds (PR 48). Those that are authority actions need the department's order on the appointment.
 export const eoDecisions = (): string[] => [...templeDecisions, ...escalatedDecisions];

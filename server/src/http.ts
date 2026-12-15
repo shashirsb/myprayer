@@ -2836,6 +2836,14 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const result = await access.delegate(session, { toAccountId: field(body.account, 160), permissions: body.permissions.map(item => field(item, 120)), validUntil: new Date(field(body.validUntil, 40)), instrument: field(body.instrument, 200) });
           return respond(res, 200, result);
         }
+        // Module approver (src/module-approvers.ts): the EO names an administrator to approve one module, with the EO's handed-over powers.
+        case '/v1/lifecycle/module-approver': {
+          const body = await json(req);
+          const view = await access.rosterView(session);
+          const result = await access.delegate(session, { toAccountId: field(body.account, 160), permissions: (view as { handover?: string[] }).handover ?? [],
+            validUntil: new Date(field(body.validUntil, 40) + 'T23:59:59+05:30'), instrument: field(body.instrument, 200), modules: [field(body.module, 40)] });
+          return respond(res, 200, result);
+        }
         case '/v1/lifecycle/revoke-delegation': {
           const body = await json(req);
           await access.revokeDelegation(session, field(body.account, 160), field(body.assignment, 160));

@@ -1,6 +1,7 @@
 // Shared service core for fund collection (donations, reconciliation, hundi): server-side temple scoping through the Identity & Access role
 // policy, evidence for every allowed and refused action (same tenant rule as every other module), the fund-module gate and transactions with
 // bounded retry on optimistic-concurrency conflicts.
+import { moduleFor } from './module-approvers.ts';
 import { randomUUID } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
@@ -73,7 +74,7 @@ export function fundCore(store: FundStore, access: FundAccess, options: FundOpti
   const decide = (op: Operation, permission: string, place: Place, extra: Record<string, unknown> = {}) => {
     const { assignment, personId } = op.actor;
     return assignment ? roleDecision(assignment, permission, { institution: place.id, jurisdiction: place.jurisdiction,
-      ...(assignment.station ? { station: assignment.station } : {}), ...extra }, personId, op.at) : null;
+      ...(assignment.station ? { station: assignment.station } : {}), module: moduleFor(op.action, assignment), ...extra }, personId, op.at) : null;
   };
   const can = (op: Operation, permission: string, place: Place, extra?: Record<string, unknown>) => !!decide(op, permission, place, extra);
   const reasonFor = (op: Operation, permissions: string[], place?: Place) => {

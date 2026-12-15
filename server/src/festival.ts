@@ -10,6 +10,7 @@
 // and requests carry version fences so racing writes are serialized and re-checked; request keys make retries idempotent.
 // Reused: calendar and rituals (utsava entries, scheduled occurrences, priest-day fence), prasada slots and coupons, sanitation areas and rounds,
 // counter station codes (Identity & Access assignments), the shared notification store and delivery adapter, the evidence chain and lineage.
+import { forLine } from './approval-line.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Account } from './access.ts';
 import type { EvidenceEvent, EvidenceInput } from './evidence.ts';
@@ -66,9 +67,9 @@ export function makeContext(store: HospitalityStore, access: FundAccess, options
   const core = hospitalityCore(store, access, options);
   const { operation, event, refuse, guarded, decide, placeOf, synthetic, readAs, reasonFor, activeIn, can, require } = core;
   const production = !!options.production;
-  const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'>) => {
+  const settingsOf = async (t: Pick<TempleRecord, 'stateScope' | 'jurisdiction'> & { approvalLine?: string }) => {
     const approved = await store.find('rules', { scopeKey: t.stateScope + '|' + t.jurisdiction, status: 'approved' }, 500);
-    return festivalSettings(approved.filter(v => v.rule.startsWith('FE-')), production);
+    return forLine(festivalSettings(approved.filter(v => v.rule.startsWith('FE-')), production), t);
   };
   type Effective = Awaited<ReturnType<typeof settingsOf>>;
   const policyRef = (s: Effective) => ({ version: s.policy.version, source: s.policy.source });
