@@ -99,6 +99,8 @@ export interface BookingStore {
   receipt(id: string): Promise<Receipt | null>;
   receiptForBooking(bookingId: string): Promise<Receipt | null>;
   receipts(institution: string): Promise<Receipt[]>;
+  // Reports & Analytics (src/reports.ts): receipts issued between two instants (UTC ISO, inclusive), oldest first, at most `limit`.
+  receiptsBetween?(institution: string, from: string, to: string, limit: number): Promise<Receipt[]>;
   paymentEvents(orderId: string): Promise<PaymentEvent[]>;
   record(event: EvidenceInput): Promise<void>;
 }

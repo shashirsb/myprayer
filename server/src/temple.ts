@@ -33,7 +33,7 @@ export async function staffImage(name: string): Promise<{ body: Buffer; type: st
 export const title = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
 
 // What this assignment can reach (each flag mirrors the server-side check of its route in http.ts).
-export type TempleCaps = { verification?:boolean; catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
+export type TempleCaps = { reports?: boolean; verification?:boolean; catalogue: boolean; addItem: boolean; statewide: boolean; registry: boolean; counter: boolean; reprints: boolean; gate: boolean; tills?: boolean;
   exceptions: boolean; refunds: boolean; finance: boolean; selling?: boolean; assignTickets?: boolean; devices: boolean; audit: boolean; users?: boolean; staff?: boolean; policies?: boolean; upi?: boolean;
   // Fund collection (donations counter, reconciliation, hundi).
   donations?: boolean; reconcile?: boolean; hundi?: boolean; fundsAudit?: boolean; valuables?: boolean; certificates?: boolean; ledger?: boolean; corrections?: boolean;
@@ -127,6 +127,7 @@ export function templeNav(caps: TempleCaps): NavGroup[] {
   if (caps.estate) nav.push({ id: 'estate', label: 'Property and leases', icon: 'land', href: '/temple/estate', match: ['/temple/estate'] });
   if (caps.grievances) nav.push({ id: 'grievances', label: 'Devotee grievances', icon: 'chat', href: '/temple/grievances', match: ['/temple/grievances'] });
   if (caps.devotee) nav.push({ id: 'devotee', label: 'Devotee services', icon: 'hands', href: '/temple/devotee', match: ['/temple/devotee'] });
+  if (caps.reports) nav.push({ id: 'reports', label: 'Reports and analytics', icon: 'chart', href: '/temple/reports', match: ['/temple/reports'] });
   if (caps.hospitalityAccounts) nav.push({ id: 'hospitality-accounts', label: 'Hospitality accounts', icon: 'finance', href: '/temple/hospitality-accounts' });
   if (caps.devices) nav.push({ id: 'devices', label: 'Devices', icon: 'devices', href: '/temple/devices' });
   if (caps.policies) nav.push({ id: 'policies', label: 'Policies', icon: 'policy', href: '/temple/policies' });

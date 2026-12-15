@@ -37,6 +37,11 @@ export const guideActions: Record<string, GuideAction[]> = {
     { label: 'Review', kind: 'Review', anyOf: ['registry.approve'] },
     { label: 'Decision', kind: 'Review', anyOf: ['registry.approve'] },
   ],
+  'Collection report': [
+    { label: 'Choose module and dates', kind: 'View', anyOf: ['temple.operations.read', 'finance.reconcile', 'adjustment.approve', 'finance.oversight.read', 'oversight.state.read', 'oversight.jurisdiction.read'] },
+    { label: 'Check the totals', kind: 'View', anyOf: ['temple.operations.read', 'finance.reconcile', 'adjustment.approve', 'finance.oversight.read', 'oversight.state.read', 'oversight.jurisdiction.read'] },
+    { label: 'Download PDF or CSV', kind: 'View', anyOf: ['temple.operations.read', 'finance.reconcile', 'adjustment.approve', 'finance.oversight.read', 'oversight.state.read', 'oversight.jurisdiction.read'] },
+  ],
   'UPI payment set-up': [
     { label: 'Propose', kind: 'Create', anyOf: ['policy.propose'] },
     { label: 'Test connection', kind: 'Review', anyOf: ['policy.propose', 'policy.approve'] },

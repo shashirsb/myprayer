@@ -35,6 +35,7 @@ export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof 
     receipts.createIndex({ bookingId: 1 }, { unique: true, name: 'one_receipt_per_booking' }),
     receipts.createIndex({ institution: 1, series: 1, seq: 1 }, { unique: true, name: 'receipt_number_per_series' }),
     receipts.createIndex({ institution: 1, number: 1 }, { unique: true, name: 'receipt_number' }),
+    receipts.createIndex({ institution: 1, issuedAt: 1 }, { name: 'receipts_by_time' }),
     ledger.createIndex({ id: 1 }, { unique: true }),
     // A payment is collected once and a refund paid out once, whatever the retries.
     ledger.createIndex({ orderId: 1 }, { unique: true, name: 'one_collection_per_order', partialFilterExpression: { kind: 'collection' } }),
@@ -107,6 +108,7 @@ export async function mongoBookings(db: Db, evidence: Awaited<ReturnType<typeof 
     receipt: id => receipts.findOne({ id }, hidden),
     receiptForBooking: bookingId => receipts.findOne({ bookingId }, hidden),
     receipts: institution => receipts.find({ institution }, hidden).sort({ series: 1, seq: 1 }).limit(500).toArray(),
+    receiptsBetween: (institution, from, to, limit) => receipts.find({ institution, issuedAt: { $gte: from, $lte: to } }, hidden).sort({ issuedAt: 1, seq: 1 }).limit(limit).toArray(),
     paymentEvents: orderId => events.find({ orderId }, hidden).sort({ receivedAt: 1 }).toArray(),
     async record(event) { await evidence.append(event); },
   };

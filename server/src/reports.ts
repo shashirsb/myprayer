@@ -1,0 +1,399 @@
+// Reports & Analytics: every money transaction of every module of a temple in one place, for a start and end date (IST days).
+//
+// Two reports (Shashi, 2026-12-15):
+//   1. Transactions: choose a module, then one or more of its transaction types; every individual transaction is listed (receipt or ticket
+//      number, date and time, item, quantity, amount, payment mode, counter, recorded by, status).
+//   2. Collection summary: choose a module (or all modules); one line per transaction type and item with the first and last ticket or receipt
+//      number of the period, the number of receipts and tickets, gross collection, cancelled or refunded amount and net collection, with a
+//      subtotal per transaction type and a module total. This is the Karnataka temple register format ("Seva X, tickets 101 to 480,
+//      380 tickets, total ₹38,000").
+//
+// The module only reads: it never writes a business record, needs no Ministry activation and is never gated by a module's state (a closed or
+// suspended module still reports its past transactions). Each read is evidenced (counts and totals only). Temple staff with an operations,
+// finance or approval power read their own temple. Ministry officers see the collection summary of temples in their scope only, never
+// individual transactions (the same aggregate-only rule as every other Ministry oversight view).
+import { hospitalityCore } from './hospitality-core.ts';
+import type { HospitalityOptions } from './hospitality-core.ts';
+import type { FundAccess, Operation } from './fund-core.ts';
+import type { HospitalityStore } from './hospitality-store.ts';
+import type { FundStore } from './funds-store.ts';
+import { effectiveTotal } from './funds-store.ts';
+import type { BookingStore, Receipt } from './bookings.ts';
+import { admissionTicketNumber } from './bookings.ts';
+import type { LedgerEntry } from './settlement.ts';
+import { istDay } from './settlement.ts';
+import { amenityKindLabels } from './amenities-policy.ts';
+import { assignmentWorkspace, grantedPermissions } from './roles.ts';
+import type { TempleRecord } from './registry.ts';
+
+// Temple-side read powers: EO and administrator (operations), accountant (reconcile), finance approver (approval, read rule). Audit powers are
+// case-bound in the role policy, so auditors read through their audit case, not here.
+export const reportReadPermissions = ['temple.operations.read', 'finance.reconcile', 'adjustment.approve'];
+const ministryReadPermissions = ['oversight.state.read', 'oversight.jurisdiction.read', 'finance.oversight.read'];
+// One report reads at most this many records per source; beyond it the report says it is incomplete and asks for a shorter period.
+export const sourceLimit = 50_000;
+export const maxDays = 366;
+
+export type ReportStatus = 'completed' | 'cancelled' | 'refunded' | 'voided' | 'pending';
+// One transaction, the same shape for every module. Amounts in paise. `serialFrom`/`serialTo` are the numeric ticket serials (decimal strings)
+// used to find the first and last ticket of a period; `firstNumber`/`lastNumber` are the printed numbers.
+export type ReportRow = {
+  module: string; type: string; typeLabel: string; item: string;
+  number: string; firstNumber: string; lastNumber: string; serialFrom: string; serialTo: string;
+  day: string; at: string; quantity: number; amountMinor: number; refundMinor: number; netMinor: number;
+  mode: string; counter: string; by: string; status: ReportStatus; channel: string; note: string;
+};
+export type TransactionType = { id: string; label: string };
+export type ReportModule = { id: string; label: string; types: TransactionType[]; numbering: string };
+
+const amenityTypes: TransactionType[] = amenityKindLabels.map(([id, label]) => ({ id, label }));
+export const reportModules: ReportModule[] = [
+  { id: 'eticket', label: 'E-tickets', numbering: 'Ticket number', types: [{ id: 'seva', label: 'Seva' }, { id: 'darshan', label: 'Darshan' }] },
+  { id: 'donations', label: 'Donations and hundi', numbering: 'Receipt number', types: [{ id: 'donation', label: 'Donation receipts' }, { id: 'hundi', label: 'Hundi collection' }] },
+  { id: 'accommodation', label: 'Accommodation', numbering: 'Booking number', types: [{ id: 'room', label: 'Room bookings' }, { id: 'caution', label: 'Caution deposits' }] },
+  { id: 'prasada', label: 'Prasada and meals', numbering: 'Coupon number', types: [{ id: 'prasada', label: 'Prasada coupons' }, { id: 'meal', label: 'Meal coupons' }] },
+  { id: 'amenities', label: 'Pilgrim amenities', numbering: 'Token or booking number', types: amenityTypes },
+  { id: 'estate', label: 'Property and leases', numbering: 'Rent receipt number', types: [{ id: 'rent', label: 'Rent receipts' }] },
+  { id: 'festivals', label: 'Festival control', numbering: 'Sale number', types: [{ id: 'festival-sale', label: 'Festival counter sales' }] },
+  { id: 'institutions', label: 'Temple institutions', numbering: 'Payment number', types: [{ id: 'hall', label: 'Hall (mantapa) payments' }, { id: 'goshala', label: 'Goshala sponsorships' }] },
+];
+export const allModules = 'all';
+export const moduleById = (id: string) => reportModules.find(m => m.id === id);
+
+const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
+const realDay = (v: unknown): v is string => typeof v === 'string' && dayPattern.test(v) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
+// IST day bounds as UTC ISO strings (IST is UTC+05:30 all year).
+export const istStart = (day: string) => new Date(Date.parse(day + 'T00:00:00+05:30')).toISOString();
+export const istEnd = (day: string) => new Date(Date.parse(day + 'T23:59:59.999+05:30')).toISOString();
+const dayOfIso = (iso: string) => istDay(new Date(iso));
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+const firstOfMonth = (day: string) => day.slice(0, 8) + '01';
+
+export type ReportQuery = { module?: string | null; types?: string[]; from?: string | null; to?: string | null; temple?: string | null };
+type Parsed = { module: string; modules: ReportModule[]; types: string[]; from: string; to: string };
+
+// Builds one row with defaults. The net is gross less refunds; a cancelled or voided transaction that never collected money nets zero.
+function row(r: Partial<ReportRow> & Pick<ReportRow, 'module' | 'type' | 'typeLabel' | 'item' | 'number' | 'at' | 'amountMinor'>): ReportRow {
+  const refund = r.refundMinor ?? 0;
+  const serial = (r.number.match(/(\d+)$/)?.[1] ?? '0').replace(/^0+(?=\d)/, '');
+  return { firstNumber: r.number, lastNumber: r.number, serialFrom: serial, serialTo: serial, day: dayOfIso(r.at), quantity: 1, mode: '', counter: '', by: '', status: 'completed',
+    channel: '', note: '', ...r, refundMinor: refund, netMinor: r.netMinor ?? (r.status === 'voided' || r.status === 'cancelled' ? 0 : r.amountMinor - refund) };
+}
+const cmpSerial = (a: string, b: string) => a.length === b.length ? a.localeCompare(b) : a.length - b.length;
+const modeLabel = (m?: string) => !m ? '' : m === 'upi' || m === 'upi-sim' ? 'UPI' : m.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
+
+export type ReportDeps = {
+  funds?: FundStore;
+  bookings?: Partial<Pick<BookingStore, 'receipts' | 'receiptsBetween'>>;
+  ticketLedger?: (institution: string, fromDay: string, toDay: string) => Promise<LedgerEntry[]>;
+};
+
+export function makeReports(store: HospitalityStore, access: FundAccess, options: HospitalityOptions & ReportDeps) {
+  const core = hospitalityCore(store, access, options);
+  const { operation, refuse } = core;
+
+  function parse(op: Operation, q: ReportQuery, place?: { id: string; jurisdiction?: string }): Parsed | Promise<never> {
+    const today = istDay(op.at);
+    const from = q.from ? q.from : firstOfMonth(today), to = q.to ? q.to : today;
+    if (!realDay(from) || !realDay(to)) return refuse(op, 'invalid_date', 400, place);
+    if (from > to) return refuse(op, 'start_after_end', 400, place);
+    if (daysBetween(from, to) >= maxDays) return refuse(op, 'period_too_long', 400, place, undefined, { maxDays });
+    const module = q.module || allModules;
+    const modules = module === allModules ? reportModules : reportModules.filter(m => m.id === module);
+    if (!modules.length) return refuse(op, 'unknown_module', 400, place);
+    // A type of another module (a box ticked before the module changed) is left out; a type no module has is refused.
+    const everyType = new Set(reportModules.flatMap(m => m.types.map(t => t.id)));
+    const known = new Set(modules.flatMap(m => m.types.map(t => t.id)));
+    const asked = [...new Set((q.types ?? []).filter(t => t))];
+    if (asked.some(t => !everyType.has(t))) return refuse(op, 'unknown_transaction_type', 400, place);
+    const wanted = asked.filter(t => known.has(t));
+    return { module, modules, types: wanted.length ? wanted : [...known], from, to };
+  }
+
+  // ---- Sources: each module's transactions of one temple between two IST days, as report rows. ----
+  async function eticket(institution: string, p: Parsed): Promise<{ rows: ReportRow[]; truncated: boolean }> {
+    const b = options.bookings;
+    if (!b?.receiptsBetween && !b?.receipts) return { rows: [], truncated: false };
+    const all = b.receiptsBetween
+      ? await b.receiptsBetween(institution, istStart(p.from), istEnd(p.to), sourceLimit)
+      : (await b.receipts!(institution)).filter(r => r.issuedAt >= istStart(p.from) && r.issuedAt <= istEnd(p.to));
+    const ledger = options.ticketLedger ? await options.ticketLedger(institution, p.from, p.to).catch(() => []) : [];
+    const tender = new Map(ledger.filter(l => l.kind === 'collection' && l.receiptNumber).map(l => [l.receiptNumber!, l]));
+    const rows = all.filter(r => p.types.includes(r.kind)).map((r: Receipt) => {
+      const first = admissionTicketNumber(r, 1), last = admissionTicketNumber(r, Math.max(1, r.quantity));
+      const from = r.ticketRange ? BigInt(r.ticketRange.first).toString() : String(r.seq), to = r.ticketRange ? (BigInt(r.ticketRange.first) + BigInt(Math.max(1, r.quantity) - 1)).toString() : String(r.seq);
+      const l = tender.get(r.number);
+      const free = (r.free ?? []).reduce((n, f) => n + f.count, 0);
+      return row({ module: 'eticket', type: r.kind, typeLabel: r.kind === 'seva' ? 'Seva' : 'Darshan', item: r.offeringName, number: r.number, firstNumber: first, lastNumber: last,
+        serialFrom: from, serialTo: to, at: r.issuedAt, quantity: r.quantity, amountMinor: r.totalMinor, refundMinor: r.status === 'refunded' ? r.totalMinor : 0,
+        status: r.status === 'refunded' ? 'refunded' : 'completed', mode: r.channel === 'online' ? 'Online' : modeLabel(l?.tender), counter: l?.counter && l.counter !== 'unassigned' ? l.counter : '',
+        by: l?.cashier ?? '', channel: r.channel ?? 'counter', note: [r.slot?.date ? 'Slot ' + r.slot.date + ' ' + (r.slot.start ?? '') : '', free ? free + ' free' : ''].filter(Boolean).join(' · ') });
+    });
+    return { rows, truncated: all.length >= sourceLimit };
+  }
+
+  async function donations(institution: string, p: Parsed) {
+    const rows: ReportRow[] = [];
+    let truncated = false;
+    if (!options.funds) return { rows, truncated };
+    if (p.types.includes('donation')) {
+      const list = await options.funds.find('donations', { institution, businessDay: { $gte: p.from, $lte: p.to } }, sourceLimit);
+      truncated ||= list.length >= sourceLimit;
+      for (const d of list) rows.push(row({ module: 'donations', type: 'donation', typeLabel: 'Donation receipts', item: d.fund.name, number: d.number, at: d.issuedAt, day: d.businessDay, amountMinor: d.amountMinor,
+        status: d.status === 'voided' ? 'voided' : 'completed', mode: modeLabel(d.mode), counter: d.counter, by: d.cashier, channel: d.paymentSource === 'gateway' ? 'online' : 'counter',
+        note: [d.donorKind === 'anonymous' ? 'Anonymous' : '', d.voided ? 'Voided: ' + d.voided.reason : '', d.replaces ? 'Replaces ' + d.replaces.number : ''].filter(Boolean).join(' · ') }));
+    }
+    if (p.types.includes('hundi')) {
+      const list = await options.funds.find('openings', { institution, openedAt: { $gte: istStart(p.from), $lte: istEnd(p.to) } }, sourceLimit);
+      truncated ||= list.length >= sourceLimit;
+      for (const o of list.filter(o => o.count)) rows.push(row({ module: 'donations', type: 'hundi', typeLabel: 'Hundi collection', item: 'Box ' + o.boxCode, number: o.number, at: o.openedAt,
+        amountMinor: effectiveTotal(o), status: o.status === 'counting' || o.status === 'awaiting_witness' ? 'pending' : 'completed', mode: 'Cash', by: o.count?.countedBy ?? o.preparedBy,
+        note: [o.status === 'remitted' && o.remittance ? 'Remitted ' + o.remittance.reference : o.status.replace('_', ' '), o.sealIntact ? '' : 'Seal not intact', o.adjustments?.length ? 'Adjusted after count' : ''].filter(Boolean).join(' · ') }));
+    }
+    return { rows, truncated };
+  }
+
+  async function accommodation(institution: string, p: Parsed) {
+    const rows: ReportRow[] = [];
+    let truncated = false;
+    if (p.types.includes('room')) {
+      const list = await store.find('bookings', { institution, businessDay: { $gte: p.from, $lte: p.to } }, sourceLimit);
+      truncated ||= list.length >= sourceLimit;
+      for (const b of list.filter(b => b.status !== 'expired' && b.status !== 'awaiting_payment')) rows.push(row({ module: 'accommodation', type: 'room', typeLabel: 'Room bookings', item: b.roomTypeName,
+        number: b.number, at: b.bookedAt, day: b.businessDay, quantity: b.rooms * Math.max(1, b.nights.length), amountMinor: b.charge === 'paid' ? b.payment?.amountMinor ?? b.amountMinor : 0,
+        refundMinor: b.cancelled?.refundDueMinor ?? 0, status: b.status === 'cancelled' ? (b.cancelled?.refundDueMinor ? 'refunded' : 'cancelled') : 'completed',
+        netMinor: b.status === 'cancelled' ? (b.charge === 'paid' ? (b.payment?.amountMinor ?? b.amountMinor) - (b.cancelled?.refundDueMinor ?? 0) : 0) : undefined,
+        mode: b.charge === 'free' ? 'Free' : modeLabel(b.payment?.mode), counter: b.counter ?? '', by: b.bookedBy,
+        note: `${b.rooms} room(s) × ${b.nights.length} night(s), ${b.checkIn} to ${b.checkOut}${b.cancelled ? ' · ' + b.cancelled.kind.replace('_', '-') : ''}` }));
+    }
+    if (p.types.includes('caution')) {
+      const list = await store.find('roomDeposits', { institution, collectedAt: { $gte: istStart(p.from), $lte: istEnd(p.to) } }, sourceLimit);
+      truncated ||= list.length >= sourceLimit;
+      for (const d of list) rows.push(row({ module: 'accommodation', type: 'caution', typeLabel: 'Caution deposits', item: 'Caution deposit', number: d.bookingNumber, at: d.collectedAt, amountMinor: d.amountMinor,
+        refundMinor: d.refundMinor ?? 0, status: d.status === 'refunded' ? 'refunded' : 'completed', mode: modeLabel(d.mode), by: d.collectedBy,
+        note: d.status === 'settled' ? `Settled: ${((d.retainedMinor ?? 0) / 100).toFixed(2)} kept` : d.status.replace('_', ' ') }));
+    }
+    return { rows, truncated };
+  }
+
+  async function prasada(institution: string, p: Parsed) {
+    const list = await store.find('coupons', { institution, businessDay: { $gte: p.from, $lte: p.to } }, sourceLimit);
+    const rows = list.filter(c => p.types.includes(c.kind) && c.status !== 'expired' && c.status !== 'awaiting_payment').map(c => row({ module: 'prasada', type: c.kind,
+      typeLabel: c.kind === 'meal' ? 'Meal coupons' : 'Prasada coupons', item: c.offeringName, number: c.number, at: c.issuedAt, day: c.businessDay, quantity: c.quantity,
+      amountMinor: c.charge === 'paid' ? c.payment?.amountMinor ?? c.amountMinor : 0, refundMinor: c.cancelled?.refundDueMinor ?? 0,
+      status: c.status === 'cancelled' ? (c.cancelled?.refundDueMinor ? 'refunded' : 'cancelled') : 'completed',
+      netMinor: c.status === 'cancelled' ? (c.charge === 'paid' ? (c.payment?.amountMinor ?? c.amountMinor) - (c.cancelled?.refundDueMinor ?? 0) : 0) : undefined,
+      mode: c.charge === 'free' ? 'Free' : modeLabel(c.payment?.mode), counter: c.counter ?? '', by: c.issuedBy, note: `${c.date} ${c.window}` }));
+    return { rows, truncated: list.length >= sourceLimit };
+  }
+
+  async function amenities(institution: string, p: Parsed) {
+    const rows: ReportRow[] = [];
+    let truncated = false;
+    const label = new Map(amenityKindLabels);
+    const span = { $gte: istStart(p.from), $lte: istEnd(p.to) };
+    const kinds = new Set(p.types);
+    if (['footwear', 'baggage', 'phone'].some(k => kinds.has(k))) {
+      const list = await store.find('amenityDeposits', { institution, depositedAt: span }, sourceLimit);
+      truncated ||= list.length >= sourceLimit;
+      for (const d of list.filter(d => kinds.has(d.kind))) rows.push(row({ module: 'amenities', type: d.kind, typeLabel: label.get(d.kind) ?? d.kind, item: d.pointCode, number: d.number,
+        at: d.depositedAt, quantity: d.items, amountMinor: d.fee?.amountMinor ?? 0, mode: d.fee ? modeLabel(d.fee.mode) || 'Cash' : 'Free', by: d.depositedBy, note: 'Token ' + d.token + ' · ' + d.status }));
+    }
+    if (['bathing', 'rest', 'parking'].some(k => kinds.has(k))) {
+      const list = await store.find('amenityVisits', { institution, enteredAt: span }, sourceLimit);
+      truncated ||= list.length >= sourceLimit;
+      for (const v of list.filter(v => kinds.has(v.kind))) rows.push(row({ module: 'amenities', type: v.kind, typeLabel: label.get(v.kind) ?? v.kind, item: v.pointCode, number: v.number,
+        at: v.enteredAt, quantity: v.persons, amountMinor: v.fee?.amountMinor ?? 0, mode: v.fee ? modeLabel(v.fee.mode) || 'Cash' : 'Free', by: v.enteredBy, note: v.overstay ? 'Overstay' : '' }));
+    }
+    if (kinds.has('tonsure')) {
+      const list = await store.find('amenityAppointments', { institution, bookedAt: span }, sourceLimit);
+      truncated ||= list.length >= sourceLimit;
+      for (const a of list) rows.push(row({ module: 'amenities', type: 'tonsure', typeLabel: label.get('tonsure')!, item: a.pointCode, number: a.number, at: a.bookedAt, quantity: a.persons,
+        amountMinor: a.fee?.amountMinor ?? 0, status: a.status === 'cancelled' ? 'cancelled' : a.status === 'booked' || a.status === 'checked-in' ? 'pending' : 'completed',
+        mode: a.fee ? modeLabel(a.fee.mode) || 'Cash' : 'Free', by: a.bookedBy, note: (a.walkIn ? 'Walk-in · ' : '') + a.day + ' ' + a.start + ' · ' + a.status }));
+    }
+    if (kinds.has('vehicle')) {
+      const list = await store.find('amenityServiceBookings', { institution, bookedAt: span }, sourceLimit);
+      truncated ||= list.length >= sourceLimit;
+      for (const s of list) {
+        const refund = s.refund?.status === 'paid' ? s.refund.amountMinor : 0;
+        rows.push(row({ module: 'amenities', type: 'vehicle', typeLabel: label.get('vehicle')!, item: s.serviceName, number: s.number, at: s.bookedAt, amountMinor: s.fee?.amountMinor ?? 0,
+          refundMinor: refund, status: refund ? 'refunded' : s.status === 'cancelled' ? 'cancelled' : s.status === 'booked' ? 'pending' : 'completed',
+          netMinor: s.status === 'cancelled' ? (s.fee?.amountMinor ?? 0) - refund : undefined,
+          mode: s.fee ? modeLabel(s.fee.mode) || 'Cash' : s.payAtCounter ? 'Pay at counter' : 'Free', by: s.bookedBy, note: s.vehicleClass + ' · ' + s.day }));
+      }
+    }
+    return { rows, truncated };
+  }
+
+  async function estate(institution: string, p: Parsed) {
+    const list = await store.find('rentReceipts', { institution, receivedOn: { $gte: p.from, $lte: p.to } }, sourceLimit);
+    const leases = new Map((await store.find('leases', { institution }, 5000)).map(l => [l.id, l]));
+    const rows = list.map(r => row({ module: 'estate', type: 'rent', typeLabel: 'Rent receipts', item: leases.get(r.leaseId)?.number ?? r.leaseNumber, number: r.number,
+      at: r.recordedAt, day: r.receivedOn, amountMinor: r.amountMinor, mode: modeLabel(r.mode), by: r.recordedBy, note: `Lease ${r.leaseNumber} · period ${r.period} · demand ${r.demandNumber}` }));
+    return { rows, truncated: list.length >= sourceLimit };
+  }
+
+  async function festivals(institution: string, p: Parsed) {
+    const list = await store.find('festivalSales', { institution, day: { $gte: p.from, $lte: p.to } }, sourceLimit);
+    const rows = list.map(s => row({ module: 'festivals', type: 'festival-sale', typeLabel: 'Festival counter sales', item: s.counterKind, number: s.number, at: s.at, day: s.day,
+      quantity: s.lines.reduce((n, l) => n + l.quantity, 0), amountMinor: s.totalMinor, status: s.status === 'voided' ? 'voided' : 'completed', mode: modeLabel(s.mode), counter: s.counter, by: s.by,
+      note: s.lines.map(l => `${l.name} × ${l.quantity}`).join(', ') + (s.status === 'void-requested' ? ' · void requested' : '') }));
+    return { rows, truncated: list.length >= sourceLimit };
+  }
+
+  async function institutions(institution: string, p: Parsed) {
+    const rows: ReportRow[] = [];
+    let truncated = false;
+    if (p.types.includes('hall')) {
+      const list = await store.find('instProgrammes', { institution }, sourceLimit);
+      truncated ||= list.length >= sourceLimit;
+      for (const prog of list) for (const pay of prog.payments) {
+        if (pay.at < istStart(p.from) || pay.at > istEnd(p.to)) continue;
+        const refund = pay.kind === 'refund';
+        rows.push(row({ module: 'institutions', type: 'hall', typeLabel: 'Hall (mantapa) payments', item: prog.hallName, number: pay.number, at: pay.at,
+          amountMinor: refund ? 0 : pay.amountMinor, refundMinor: refund ? pay.amountMinor : 0, netMinor: refund ? -pay.amountMinor : pay.amountMinor, status: refund ? 'refunded' : 'completed',
+          mode: modeLabel(pay.mode), by: pay.by, note: `${pay.kind} · ${prog.number} ${prog.title} on ${prog.day}` }));
+      }
+    }
+    if (p.types.includes('goshala')) {
+      const list = await store.find('instSponsorships', { institution, recordedAt: { $gte: istStart(p.from), $lte: istEnd(p.to) } }, sourceLimit);
+      truncated ||= list.length >= sourceLimit;
+      for (const s of list) rows.push(row({ module: 'institutions', type: 'goshala', typeLabel: 'Goshala sponsorships', item: s.animalTag ? 'Animal ' + s.animalTag : 'General', number: s.number,
+        at: s.recordedAt, quantity: s.months, amountMinor: s.amountMinor, mode: modeLabel(s.mode), by: s.recordedBy, note: `${s.months} month(s), ${s.from} to ${s.to}` }));
+    }
+    return { rows, truncated };
+  }
+
+  const sources: Record<string, (institution: string, p: Parsed) => Promise<{ rows: ReportRow[]; truncated: boolean }>> = {
+    eticket, donations, accommodation, prasada, amenities, estate, festivals, institutions };
+
+  async function collect(institution: string, p: Parsed) {
+    const parts = await Promise.all(p.modules.map(async m => {
+      const mine = { ...p, types: p.types.filter(t => m.types.some(x => x.id === t)) };
+      return mine.types.length ? sources[m.id](institution, mine) : { rows: [], truncated: false };
+    }));
+    const rows = parts.flatMap(x => x.rows).filter(r => r.day >= p.from && r.day <= p.to);
+    rows.sort((a, b) => a.at === b.at ? cmpSerial(a.serialFrom, b.serialFrom) : a.at.localeCompare(b.at));
+    return { rows, truncated: parts.some(x => x.truncated) };
+  }
+
+  async function temple(op: Operation, q: ReportQuery) {
+    const a = op.actor.assignment;
+    if (a && assignmentWorkspace(a.role) === 'ministry') {
+      if (!grantedPermissions(a).some(x => ministryReadPermissions.includes(x))) return refuse(op, 'permission_denied', 403);
+      const t = q.temple ? await options.registry.temple(q.temple) : null;
+      if (!t || t.stateScope !== a.institution || (a.jurisdiction && a.jurisdiction !== t.jurisdiction)) return refuse(op, 'temple_scope_mismatch', 403);
+      return { temple: t, place: { id: t.id, jurisdiction: t.jurisdiction }, ministry: true };
+    }
+    const own = await core.ownTemple(op, reportReadPermissions, true);
+    return { temple: own.temple, place: own.place, ministry: false };
+  }
+
+  // Temples a Ministry officer may report on (their state, or their district).
+  async function templesInScope(op: Operation): Promise<TempleRecord[]> {
+    const a = op.actor.assignment;
+    if (!a || assignmentWorkspace(a.role) !== 'ministry' || !options.registry.list) return [];
+    const scope = { stateScope: a.institution, ...(a.jurisdiction ? { jurisdiction: a.jurisdiction } : {}) };
+    return (await options.registry.list(scope)).filter(t => t.stateScope === a.institution && (!a.jurisdiction || a.jurisdiction === t.jurisdiction));
+  }
+
+  return {
+    modules: reportModules,
+    // The transaction list (report 1). Refused for Ministry officers: they read aggregates only.
+    async transactions(session: string, q: ReportQuery) {
+      const op = await operation(session, 'reports.transactions.read');
+      const { temple: t, place, ministry } = await temple(op, q);
+      if (ministry) return refuse(op, 'aggregates_only', 403, place, t.id);
+      const p = await parse(op, q, place);
+      const { rows, truncated } = await collect(t.id, p);
+      const totals = totalsOf(rows);
+      await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, rows: rows.length, netMinor: totals.netMinor, truncated }));
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, generatedAt: op.at.toISOString(), by: op.actor.personId, ...p, modules: p.modules.map(m => m.id), rows, totals, truncated };
+    },
+    // The collection summary (report 2): one line per transaction type and item, subtotals per type and module, grand total.
+    async summary(session: string, q: ReportQuery) {
+      const op = await operation(session, 'reports.summary.read');
+      const { temple: t, place, ministry } = await temple(op, q);
+      const p = await parse(op, q, place);
+      const { rows, truncated } = await collect(t.id, p);
+      const groups = summarize(rows, p.modules, p.types);
+      const totals = totalsOf(rows);
+      await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, lines: groups.lines.length, netMinor: totals.netMinor, truncated, ministry }));
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, generatedAt: op.at.toISOString(), by: op.actor.personId, ministry, ...p, modules: p.modules.map(m => m.id), ...groups, totals, truncated };
+    },
+    // What the page needs before a report runs: the viewer's temple or the Ministry temple list, and the defaults.
+    async start(session: string) {
+      const op = await operation(session, 'reports.read');
+      const a = op.actor.assignment;
+      const today = istDay(op.at);
+      if (a && assignmentWorkspace(a.role) === 'ministry') {
+        if (!grantedPermissions(a).some(x => ministryReadPermissions.includes(x))) return refuse(op, 'permission_denied', 403);
+        const temples = await templesInScope(op);
+        return { ministry: true, temples: temples.map(t => ({ id: t.id, name: t.name, registryCode: t.registryCode, jurisdiction: t.jurisdiction })), today, from: firstOfMonth(today) };
+      }
+      const own = await core.ownTemple(op, reportReadPermissions, true);
+      return { ministry: false, temples: [{ id: own.temple.id, name: own.temple.name, registryCode: own.temple.registryCode, jurisdiction: own.temple.jurisdiction }], today, from: firstOfMonth(today) };
+    },
+  };
+}
+export type Reports = ReturnType<typeof makeReports>;
+
+export type Totals = { receipts: number; quantity: number; grossMinor: number; refundMinor: number; netMinor: number; cancelled: number };
+export function totalsOf(rows: ReportRow[]): Totals {
+  return rows.reduce((t, r) => ({ receipts: t.receipts + 1, quantity: t.quantity + r.quantity, grossMinor: t.grossMinor + (r.status === 'voided' ? 0 : r.amountMinor),
+    refundMinor: t.refundMinor + r.refundMinor, netMinor: t.netMinor + r.netMinor, cancelled: t.cancelled + (r.status === 'cancelled' || r.status === 'voided' || r.status === 'refunded' ? 1 : 0) }),
+  { receipts: 0, quantity: 0, grossMinor: 0, refundMinor: 0, netMinor: 0, cancelled: 0 });
+}
+export type SummaryLine = Totals & { module: string; type: string; typeLabel: string; item: string; firstNumber: string; lastNumber: string; firstDay: string; lastDay: string };
+export type SummaryType = Totals & { module: string; type: string; typeLabel: string; lines: SummaryLine[] };
+export type SummaryModule = Totals & { module: string; label: string; types: SummaryType[] };
+// Groups rows by module, transaction type and item. Every selected type appears, with zeros when nothing happened in the period.
+export function summarize(rows: ReportRow[], modules: ReportModule[], types: string[]) {
+  const out: SummaryModule[] = [];
+  const lines: SummaryLine[] = [];
+  for (const m of modules) {
+    const mine = rows.filter(r => r.module === m.id);
+    const ts: SummaryType[] = [];
+    for (const t of m.types.filter(t => types.includes(t.id))) {
+      const ofType = mine.filter(r => r.type === t.id);
+      const items = [...new Set(ofType.map(r => r.item))].sort((a, b) => a.localeCompare(b));
+      const ls = items.map(item => {
+        const list = ofType.filter(r => r.item === item);
+        const first = list.reduce((a, b) => cmpSerial(b.serialFrom, a.serialFrom) < 0 ? b : a), last = list.reduce((a, b) => cmpSerial(b.serialTo, a.serialTo) > 0 ? b : a);
+        return { module: m.id, type: t.id, typeLabel: t.label, item, firstNumber: first.firstNumber, lastNumber: last.lastNumber,
+          firstDay: list.reduce((d, r) => r.day < d ? r.day : d, list[0].day), lastDay: list.reduce((d, r) => r.day > d ? r.day : d, list[0].day), ...totalsOf(list) };
+      });
+      lines.push(...ls);
+      ts.push({ module: m.id, type: t.id, typeLabel: t.label, lines: ls, ...totalsOf(ofType) });
+    }
+    out.push({ module: m.id, label: m.label, types: ts, ...totalsOf(mine) });
+  }
+  return { groups: out, lines };
+}
+
+const csvCell = (v: string | number) => { const s = String(v); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? '"' + (/^[=+\-@]/.test(s) ? "'" : '') + s.replaceAll('"', '""') + '"' : s; };
+const amount = (m: number) => (m / 100).toFixed(2);
+const statusLabel: Record<ReportStatus, string> = { completed: 'Completed', cancelled: 'Cancelled', refunded: 'Refunded', voided: 'Voided', pending: 'Pending' };
+export const statusText = (s: ReportStatus) => statusLabel[s];
+const moduleLabel = (id: string) => moduleById(id)?.label ?? id;
+export function transactionsCsv(r: { temple: { name: string; registryCode: string }; from: string; to: string; rows: ReportRow[]; totals: Totals }) {
+  const head = ['Date', 'Time (IST)', 'Module', 'Transaction type', 'Item', 'Receipt number', 'First ticket', 'Last ticket', 'Quantity', 'Amount (INR)', 'Refund (INR)', 'Net (INR)', 'Payment mode', 'Counter', 'Recorded by', 'Status', 'Notes'];
+  const time = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
+  const lines = r.rows.map(x => [x.day, time(x.at), moduleLabel(x.module), x.typeLabel, x.item, x.number, x.firstNumber, x.lastNumber, x.quantity, amount(x.amountMinor), amount(x.refundMinor), amount(x.netMinor), x.mode, x.counter, x.by, statusText(x.status), x.note]);
+  lines.push(['Total', '', '', '', '', String(r.totals.receipts) + ' transactions', '', '', r.totals.quantity, amount(r.totals.grossMinor), amount(r.totals.refundMinor), amount(r.totals.netMinor), '', '', '', '', '']);
+  return [`${r.temple.name} (${r.temple.registryCode}) transactions ${r.from} to ${r.to}`, head.join(','), ...lines.map(l => l.map(csvCell).join(','))].join('\n') + '\n';
+}
+export function summaryCsv(r: { temple: { name: string; registryCode: string }; from: string; to: string; groups: SummaryModule[]; totals: Totals }) {
+  const head = ['Module', 'Transaction type', 'Item', 'First number', 'Last number', 'First day', 'Last day', 'Transactions', 'Quantity', 'Gross (INR)', 'Cancelled or refunded', 'Refund (INR)', 'Net collection (INR)'];
+  const out: (string | number)[][] = [];
+  for (const m of r.groups) {
+    for (const t of m.types) {
+      for (const l of t.lines) out.push([m.label, t.typeLabel, l.item, l.firstNumber, l.lastNumber, l.firstDay, l.lastDay, l.receipts, l.quantity, amount(l.grossMinor), l.cancelled, amount(l.refundMinor), amount(l.netMinor)]);
+      out.push([m.label, t.typeLabel + ' subtotal', '', '', '', '', '', t.receipts, t.quantity, amount(t.grossMinor), t.cancelled, amount(t.refundMinor), amount(t.netMinor)]);
+    }
+    out.push([m.label + ' total', '', '', '', '', '', '', m.receipts, m.quantity, amount(m.grossMinor), m.cancelled, amount(m.refundMinor), amount(m.netMinor)]);
+  }
+  if (r.groups.length > 1) out.push(['All modules total', '', '', '', '', '', '', r.totals.receipts, r.totals.quantity, amount(r.totals.grossMinor), r.totals.cancelled, amount(r.totals.refundMinor), amount(r.totals.netMinor)]);
+  return [`${r.temple.name} (${r.temple.registryCode}) collection summary ${r.from} to ${r.to}`, head.join(','), ...out.map(l => l.map(csvCell).join(','))].join('\n') + '\n';
+}

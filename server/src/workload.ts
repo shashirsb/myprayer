@@ -170,6 +170,8 @@ export function templeWork(read: Read, h: HospitalityServices, session: string, 
     add(v.plans.filter(x => x.plan.status === 'planned').length, 'Open production plans', 'due', 'View kitchen');
     add(v.plans.reduce((n, x) => n + x.batches.length, 0), 'Kitchen batches', 'info');
   });
+  // Reports & Analytics has no queue; reading the start view confirms access (a refusal shows as limited, not unavailable).
+  read('/temple/reports', async () => { await h.reports.start(session); });
   read('/temple/hospitality-accounts', async (add, notify) => {
     const v = await h.accounts.overview(session);
     const map = v.maps.find(x => x.status === 'proposed');
