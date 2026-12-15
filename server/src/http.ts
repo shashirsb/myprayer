@@ -1816,7 +1816,8 @@ export function accessServer(access: ReturnType<typeof makeAccess>, portalOrigin
           const counterLabel = (x: string) => x.replace(/^syn-counter-0*(\d+)$/i, 'Counter $1');
           const dg = devicesGuide({ counters: ov.counters.length, activePrinters: ov.counters.flatMap(c => c.printers).filter(p => p.status === 'active').length,
             unassignedActive: ov.unassigned.filter(p => p.status === 'active').length, countersWithoutPrinter: ov.counters.filter(c => c.status === 'active' && !c.printers.some(p => p.status === 'active')).map(c => counterLabel(c.name)),
-            canRegister: ov.canRegister, canManage: ov.canManage });
+            canRegister: ov.canRegister, canManage: ov.canManage, role: active.role,
+            registrars: (['ticketing-supervisor', 'device-support'] as const).flatMap((role, i) => (support[0][i]?.contacts ?? []).map(p => ({ ...p, name: p.name || p.login || 'Staff member', role }))) });
           return page(guided(devicesDrawer(ov, gateDevices ? await gateDevices.overview(session) : null,
             printAgents ? await printAgents.status(active.institution) : null,
             support.map(stage=>stage[0].contacts.map(p=>[p.name,p.login].filter(Boolean).join(' · ')).join(', '))), dg, await ticketPeople()), undefined, ['/staff/gate.js']);

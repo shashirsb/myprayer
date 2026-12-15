@@ -115,3 +115,19 @@ test('the assign-tickets page with no counter: the registrar registers one, anyo
   assert.equal(other.who?.[0].roles[0], 'ticketing-supervisor');
   assert.equal(assignTicketsGuide(null, null, 2, true).title, 'Choose a counter');
 });
+
+// Shashi's laptop (2026-12-15): Vidya Rao's ticketing supervisor grant was issued before device registration moved to that role, so the
+// devices page told her that the ticketing supervisor (herself) registers counters. It now says why and names who can act.
+test('a ticketing supervisor whose older grant cannot register counters is told why and who can act', () => {
+  const base = { counters: 0, activePrinters: 0, unassignedActive: 0, countersWithoutPrinter: [], canRegister: false, canManage: true };
+  const registrars = [{ name: 'Vidya Rao', you: true, role: 'ticketing-supervisor' }, { name: 'Naveen Kamath', phone: '9000020009', role: 'device-support' }];
+  const own = devicesGuide({ ...base, role: 'ticketing-supervisor', registrars });
+  assert.equal(own.title, 'Your grant cannot register counters yet');
+  assert.match(own.lead, /reissue/);
+  assert.equal(own.who?.[0].people?.[0].name, 'Naveen Kamath');
+  assert.equal(own.who?.at(-1)?.roles[0], 'access-administrator');
+  const cashier = devicesGuide({ ...base, canManage: false, role: 'cashier', registrars });
+  assert.equal(cashier.title, 'No counter registered yet');
+  assert.equal(cashier.who?.[0].roles[0], 'device-support');
+  assert.equal(devicesGuide({ ...base, canRegister: true, role: 'ticketing-supervisor' }).title, 'Register the first counter');
+});

@@ -285,10 +285,21 @@ export function tillsGuide(view: { canIssue: boolean; canDecide: boolean; ownSta
   if (view.canIssue) return { ...base, state: 'done', title: view.openCount ? `${view.openCount} till${view.openCount === 1 ? '' : 's'} open` : 'No cashier to give cash to yet', lead: view.openCount ? 'Every assigned cashier has a till. Receive the cash when a shift closes.' : 'A cashier needs a counter assignment first.', who: view.openCount ? [] : [{ heading: 'Who assigns cashiers', roles: ['access-administrator'] }] };
   return { ...base, state: 'done', title: 'Cash tills of the day', lead: 'Floats, counts and variances for each counter.', who: [{ heading: 'Who runs the tills', roles: ['ticketing-supervisor'] }] };
 }
-export function devicesGuide(o: { counters: number; activePrinters: number; unassignedActive: number; countersWithoutPrinter: string[]; canRegister: boolean; canManage: boolean }): Guide {
+// registrars: the people who hold device.register now, each with the role that gives it (a grant issued before the roles were simplified
+// may still carry it on device support, and a ticketing supervisor's older grant may lack it). role: the viewer's active role.
+export function devicesGuide(o: { counters: number; activePrinters: number; unassignedActive: number; countersWithoutPrinter: string[]; canRegister: boolean; canManage: boolean;
+  registrars?: (Person & { role: string })[]; role?: string }): Guide {
   const base = { id: 'devices', kicker: 'E-ticketing · Counters and printers', moreLabel: 'All counters, printers, gate devices and registration' };
-  if (!o.counters) return o.canRegister ? { ...base, state: 'now', title: 'Register the first counter', lead: 'A counter is where a cashier sells. Give it a short ID and a name.', forms: ['counter-register'], strip: [/<section data-device-register><h3>Register<\/h3><\/section>/], who: [{ heading: 'Who sells there', roles: ['cashier'] }] }
-    : { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The ticketing supervisor registers counters and printers.', who: [{ heading: 'Who registers them', roles: ['ticketing-supervisor'] }] };
+  if (!o.counters && o.canRegister) return { ...base, state: 'now', title: 'Register the first counter', lead: 'A counter is where a cashier sells. Give it a short ID and a name.', forms: ['counter-register'], strip: [/<section data-device-register><h3>Register<\/h3><\/section>/], who: [{ heading: 'Who sells there', roles: ['cashier'] }] };
+  if (!o.counters) {
+    const others = (o.registrars ?? []).filter(p => !p.you);
+    const who: Who[] = others.length ? [{ heading: 'Who can register them now', roles: others.map(p => p.role), people: others }] : [];
+    // A supervisor whose grant predates device registration moving to their role: say so, and who can reissue it.
+    if (o.role === 'ticketing-supervisor') return { ...base, state: 'blocked', title: 'Your grant cannot register counters yet',
+      lead: 'Registering counters and printers is part of the ticketing supervisor role now, but your assignment was issued before that change. Ask the access administrator to reissue it' + (others.length ? ', or ask the person below to register the counter.' : '.'),
+      who: [...who, { heading: 'Who reissues your assignment', roles: ['access-administrator'] }] };
+    return { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The ticketing supervisor registers counters and printers.', who: who.length ? who : [{ heading: 'Who registers them', roles: ['ticketing-supervisor'] }] };
+  }
   if (!o.activePrinters && !o.unassignedActive) return o.canRegister ? { ...base, state: 'now', title: 'Register a printer', lead: 'Cashiers cannot print tickets until a printer is registered and assigned to their counter.', forms: ['printer-register'], who: [{ heading: 'Who prints there', roles: ['cashier'] }] }
     : { ...base, state: 'waiting', title: 'No printer registered yet', lead: 'The ticketing supervisor registers the printer and assigns it to a counter.', who: [{ heading: 'Who registers it', roles: ['ticketing-supervisor'] }] };
   // The assign form stays beside its printer in the list below (several printers can wait at once), so the list is shown open.
