@@ -28,6 +28,12 @@ export function counts(panel) {
   }
   const rows = [...panel.querySelectorAll('table > tbody > tr')].filter(r =>
     !r.closest('tr[hidden],tbody[hidden],table[hidden]') && !r.parentElement.closest('td'));
+  // Device tabs mark each counter, printer and gate device; data-attention says whether it needs someone.
+  const items = panel.querySelectorAll('[data-device-item]:not([data-enrollment-code])');
+  if (items.length && !rows.length) {
+    const red = [...items].filter(d => d.dataset.attention === 'true').length;
+    return {green: items.length - red, red};
+  }
   if (!rows.length && !panel.querySelector('table, p.empty')) {
     const devices = [...panel.querySelectorAll('[data-counter-status], [data-gate-device-status], [data-unassigned] [data-printer-status]')];
     if (!devices.length) return null;
@@ -109,7 +115,8 @@ function build(body, drawer = false) {
   if (!body) return;
   let entries = panelsFor(body, drawer);
   if (!drawer && entries.length < 2) {
-    for (const wrapper of body.querySelectorAll(':scope > div:not(.work-guide,.policy-grid,.cards,.steps)')) {
+    // Counters and printers (src/device-view.ts) sits one level down when a guide card leads the page (.guide-rest).
+    for (const wrapper of body.querySelectorAll(':scope > div:not(.work-guide,.policy-grid,.cards,.steps), :scope > .guide-rest > [data-devices]')) {
       entries = panelsFor(wrapper);
       if (entries.length >= 2) break;
     }

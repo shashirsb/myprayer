@@ -3,7 +3,7 @@
 // officers, departmental rules (synthetic approvals and demo values never count), setup, approved rates and staff. Role view shows the same.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activationMilestones, moduleForPath, staffMilestone } from '../src/module-milestones.ts';
+import { activationMilestones, moduleForPath, staffMilestone, ticketingReadiness } from '../src/module-milestones.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
 
 const milestone = (html: string, id: string) => html.match(new RegExp(`data-milestone="${id}:(\\w+)"`))?.[1];
@@ -105,4 +105,18 @@ test('role view: a module that is not open shows its milestones as the thread, w
   assert.match(thread, /Not open yet · \d+ of \d+ milestones met/);
   assert.match(thread, /data-step="waiting"[^]*Ask the Ministry to activate/);
   assert.match(thread, /data-step="others"[^]*Ministry registry operator/);
+});
+
+test('e-ticketing names the counter and printer step, done once a counter has an assigned printer', () => {
+  const none = ticketingReadiness('configuring', null, true, { counters: 0, printers: 0 });
+  const devices = none.milestones.find(m => m.id === 'devices')!;
+  assert.deepEqual(none.milestones.map(m => m.id), ['forward', 'setup', 'devices', 'approve']);
+  assert.equal(devices.state, 'todo');
+  assert.equal(devices.status, 'No counter yet');
+  assert.deepEqual([devices.href, devices.action, devices.roles[0], devices.block], ['/temple/devices', 'Register a counter', 'ticketing-supervisor', false]);
+  const counterOnly = ticketingReadiness('configuring', null, true, { counters: 1, printers: 0 }).milestones.find(m => m.id === 'devices')!;
+  assert.deepEqual([counterOnly.state, counterOnly.status, counterOnly.action], ['todo', '1 counter · 0 printers assigned', 'Add a printer']);
+  const ready = ticketingReadiness('configuring', null, true, { counters: 2, printers: 2 }).milestones.find(m => m.id === 'devices')!;
+  assert.deepEqual([ready.state, ready.action], ['done', undefined]);
+  assert.equal(ticketingReadiness('configuring', null).milestones.some(m => m.id === 'devices'), false);
 });

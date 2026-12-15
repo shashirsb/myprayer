@@ -77,6 +77,13 @@ export function makeDeviceAdmin(store: DeviceAdminStore, access: Pick<ReturnType
     return items?.map(({ id, name, kind }) => ({ id, name, kind }));
   }
   return {
+    // How many active counters, and active printers assigned to one, a temple has: two numbers for the e-ticketing milestones (src/module-milestones.ts),
+    // which every role at the temple sees. Names, ids and staff stay behind overview().
+    async counts(institution: string) {
+      const [counters, printers] = await Promise.all([store.listCounters(institution), store.listPrinters(institution)]);
+      const active = new Set(counters.filter(c => c.status === 'active').map(c => c.id));
+      return { counters: active.size, printers: printers.filter(p => p.status === 'active' && !!p.counterId && active.has(p.counterId)).length };
+    },
     async assignOfferings(session: string, body: Record<string, unknown>) {
       const op = await operation(session, 'ticketing.device.counter.offerings');
       const institution = await place(op, 'device.manage');

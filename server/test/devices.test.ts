@@ -173,6 +173,30 @@ test('drawer: device support and the supervisor see the counters drawer; a cashi
   assert.equal((await h.request('/v1/devices', w.cashier.a)).status, 403);
 });
 
+test('devices page: Counters and Printers tabs, a Register disclosure in each, one collapsed row per device', async () => {
+  const { h, supervisor } = await world();
+  const page = (await h.request('/temple/devices', supervisor.a)).text;
+  assert.match(page, /<section class="section device-tab" id="counters"[^>]*><div class="section-head"><h2>Counters \(3\)<\/h2>/);
+  assert.match(page, /<section class="section device-tab" id="printers"[^>]*><div class="section-head"><h2>Printers \(\d+\)<\/h2>/);
+  assert.match(page, /<details class="device-new"[^>]*><summary>\+ Register a counter<\/summary><form data-drawer-form data-form="counter-register"/);
+  // Counter 3 has no printer: the guide card leads with Register printer, and the emptied disclosure in the Printers tab is dropped.
+  assert.match(page, /<div class="path-act"><form data-drawer-form data-form="printer-register"/);
+  assert.doesNotMatch(page, /<summary>\+ Register a printer<\/summary><\/details>/);
+  // Each counter is a closed row with its name, state and printer; counter 3 has no printer and is flagged.
+  assert.match(page, /<details class="device-item" data-device-item data-attention="false" id="station-syn-counter-01" data-counter="syn-counter-01" data-counter-status="active"><summary>/);
+  assert.match(page, /<details class="device-item" data-device-item data-attention="true" id="station-syn-counter-03"[^>]*><summary>[^]*?No active printer/);
+  // Printer forms live once, in the Printers tab; a counter only lists its printers and links there.
+  const counters = page.slice(page.indexOf('id="counters"'), page.indexOf('id="printers"'));
+  assert.doesNotMatch(counters, /data-form="printer-assign"/);
+  assert.match(counters, /href="#printers"/);
+  assert.match(page.slice(page.indexOf('id="printers"')), /data-form="printer-assign"/);
+  // Shown in place under the guide card, not folded under "More details"; the row script is loaded.
+  assert.doesNotMatch(page, /All counters, printers, gate devices and registration/);
+  assert.match(page, /<div class="guide-rest"><div data-devices /);
+  assert.match(page, /src="\/staff\/devices.js"/);
+  assert.equal((await h.request('/staff/devices.js', supervisor.a)).status, 200);
+});
+
 test('counter ticket assignments are scoped, versioned and checked again before payment', async () => {
   const w = await bookingWorld({ gate: true });
   const { h, cashier, item, slot } = w;

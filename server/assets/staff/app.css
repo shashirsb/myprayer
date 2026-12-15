@@ -3343,3 +3343,34 @@ body.app .estate-steps>li.done strong::after{content:" ✓";color:#2f7a4a}
 .cw-desk details.cw-checklist{margin:14px auto}
 .cw-desk .cw-checklist summary::after{content:' ＋'}
 .cw-desk .cw-checklist[open] summary::after{content:' −'}
+
+/* Counters and printers (src/device-view.ts): one tab per kind, a "+ Register" disclosure, then one collapsed row per device. */
+body.app .guide-rest>[data-devices]{display:block}
+body.app [data-devices] .device-tab>.section-head h2{margin:0}
+body.app [data-devices] .device-tab>.section-head p{margin:4px 0 0;color:var(--muted,#55605b)}
+body.app [data-devices] .device-tools{display:flex;justify-content:flex-end;gap:12px;margin:8px 0 6px}
+body.app [data-devices] .link-button{background:none;border:0;padding:4px 2px;color:#2f5f4a;font:600 13px/1.4 var(--font);text-decoration:underline;cursor:pointer;box-shadow:none;min-height:0}
+body.app [data-devices] .device-new{margin:14px 0;border:1px dashed #9cc5b4;border-radius:12px;background:#f6fbf8}
+body.app [data-devices] .device-new>summary{cursor:pointer;padding:12px 16px;font-weight:650;color:#126654;list-style:none}
+body.app [data-devices] .device-new>summary::-webkit-details-marker{display:none}
+body.app [data-devices] .device-new[open]>summary{border-bottom:1px dashed #9cc5b4}
+body.app [data-devices] .device-new>:not(summary){margin:12px 16px}
+body.app [data-devices] .device-list{display:flex;flex-direction:column;gap:8px;margin:10px 0 18px;padding:0}
+body.app [data-devices] .device-item{border:1px solid var(--line);border-radius:12px;background:var(--panel,#fff)}
+body.app [data-devices] .device-item[data-attention=true]{border-left:4px solid #d4a22b}
+body.app [data-devices] .device-item>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:12px 14px;cursor:pointer;list-style:none}
+body.app [data-devices] .device-item>summary::-webkit-details-marker{display:none}
+body.app [data-devices] .device-item>summary::before{content:'';flex:none;width:8px;height:8px;border-right:2px solid #55605b;border-bottom:2px solid #55605b;transform:rotate(-45deg);transition:transform var(--fast,.12s)}
+body.app [data-devices] .device-item[open]>summary::before{transform:rotate(45deg)}
+body.app [data-devices] .device-item[open]>summary{border-bottom:1px solid var(--line)}
+body.app [data-devices] .device-name small{color:var(--muted,#55605b);font-weight:400}
+body.app [data-devices] .device-meta{flex:1 1 100%;margin-left:18px;color:var(--muted,#55605b);font-size:13px}
+body.app [data-devices] .device-item-body{padding:4px 16px 14px}
+body.app [data-devices] .device-item-body h4{margin:14px 0 6px}
+body.app [data-devices] .device-empty{padding:14px;border:1px solid var(--line);border-radius:12px;color:var(--muted,#55605b)}
+body.app [data-devices] [data-unassigned]>h3,body.app [data-devices] .device-tab>h3{margin:18px 0 0;font-size:15px}
+body.app [data-devices] .device-tab[role=tabpanel]>.section-head h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+body.app [data-devices] .device-tab>.section-head{display:block;margin-top:4px}
+body.app [data-devices] .device-disable{margin-top:14px}
+body.app [data-devices] .device-disable>summary{cursor:pointer;color:#9f2027;font-weight:600;font-size:13px}
+body.app [data-devices] .device-disable[open]>summary{margin-bottom:8px}

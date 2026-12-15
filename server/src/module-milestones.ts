@@ -207,7 +207,7 @@ export function fundsReadiness(state: string, pending: { proposedAt: string } | 
 
 // E-ticketing: the Ministry opens setup (configuring), the temple sets up its catalogue, tariffs and slots, and the Ministry switches it on
 // (src/registry.ts proposeTicketing and decide; the temple's sales are refused until the state is active).
-export function ticketingReadiness(state: string, staff: Record<string, number> | null, eoFinal=false): Readiness {
+export function ticketingReadiness(state: string, staff: Record<string, number> | null, eoFinal=false, devices?: { counters: number; printers: number } | null): Readiness {
   const open = state === 'active', past = (states: string[]) => open || states.includes(state);
   const milestones: Milestone[] = [
     { id: 'forward', title: 'Open e-ticketing setup for this temple', who: 'Ministry registry operator proposes, Ministry registry approver approves', roles: ['registry-operator', 'registry-approver'],
@@ -218,6 +218,15 @@ export function ticketingReadiness(state: string, staff: Record<string, number> 
     { id: 'approve', title: 'Switch e-ticketing on', who: 'Ministry registry operator proposes, Ministry registry approver approves', roles: ['registry-operator', 'registry-approver'], block: true,
       state: open ? 'done' : state === 'configuring' || state === 'awaiting_approval' ? 'waiting' : 'todo', status: open ? 'Active' : state === 'suspended' || state === 'retired' ? `Module ${state}` : 'After setup' },
   ];
+  // Counters and printers (src/device-admin.ts counts): the ticketing supervisor registers them during setup; a cashier is assigned to a
+  // registered counter, so the staff milestone depends on it. Nothing refuses on it at switch-on, so it is not a block.
+  if (devices) {
+    const ready = devices.counters > 0 && devices.printers > 0;
+    const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    milestones.splice(2, 0, { id: 'devices', title: 'Register counters and printers', who: 'Ticketing Supervisor', roles: ['ticketing-supervisor'], block: false,
+      state: ready ? 'done' : 'todo', status: !devices.counters ? 'No counter yet' : `${plural(devices.counters, 'counter')} · ${plural(devices.printers, 'printer')} assigned`,
+      note: 'Needed before a cashier can be given a counter', href: '/temple/devices', action: ready ? undefined : devices.counters ? 'Add a printer' : 'Register a counter' });
+  }
   const people = staffMilestone('ticketing', staff,eoFinal);
   if (people) milestones.push(people);
   return { module: 'ticketing', label: 'E-ticketing counter and gate', state, open, milestones };

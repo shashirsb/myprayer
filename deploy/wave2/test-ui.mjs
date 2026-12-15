@@ -14,8 +14,9 @@ async function showSection(page, selector) {
     await page.click('#' + tab);
     await page.waitForSelector(selector, {visible:true});
   }
-  // E-ticketing guide cards keep the rest of the page under a closed "More details"; open it as a person would.
-  const more = await page.$eval(selector, el => { const d = el.closest('details:not([open])'); if (d) d.open = true; return !!d; });
+  // E-ticketing guide cards keep the rest of the page under a closed "More details", and device rows nest a closed "Disable this …"
+  // inside a closed row; open each one as a person would.
+  const more = await page.$eval(selector, el => { let n = 0; for (let d = el.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) { d.open = true; n++; } return n > 0; });
   if (more) await page.waitForSelector(selector, {visible:true});
 }
 async function clickControl(page, selector, ...args) {
@@ -1363,7 +1364,7 @@ await check('devices: support registers a counter and printer; the supervisor as
     await supervisor.goto(base + '/temple?area=device', { waitUntil: 'load' });
     await supervisor.waitForSelector(dialog + ' [data-devices][data-can-manage="true"]');
     await submit(supervisor, `${dialog} [data-printer="printer-demo-09"] form[data-form="printer-assign"]`, { counter: 'counter-demo-01', reason: 'Spare printer for counter 1' });
-    await supervisor.waitForSelector(`${dialog} [data-counter="counter-demo-01"] [data-printer="printer-demo-09"]`);
+    await supervisor.waitForSelector(`${dialog} [data-printer="printer-demo-09"][data-printer-counter="counter-demo-01"]`);   // printers are listed in their own tab
     await submit(supervisor, `${dialog} [data-printer="printer-demo-01"] form[data-form="printer-disable"]`, { reason: 'Paper feed jammed' });
     await supervisor.waitForSelector(`${dialog} [data-printer="printer-demo-01"][data-printer-status="disabled"]`);
     await supervisor.$eval(`${dialog} [data-counter="counter-demo-01"]`, el => el.scrollIntoView({ block: 'start' }));
@@ -1402,7 +1403,7 @@ await check('devices: support registers a counter and printer; the supervisor as
     await printTab.close();
     // 4. The supervisor disables Counter 1: nothing prints there; re-enabling restores printing.
     await supervisor.reload({ waitUntil: 'load' });
-    await submit(supervisor, `${dialog} [data-counter="counter-demo-01"] > form[data-form="counter-disable"]`, { reason: 'Cash audit at counter 1' });
+    await submit(supervisor, `${dialog} [data-counter="counter-demo-01"] form[data-form="counter-disable"]`, { reason: 'Cash audit at counter 1' });
     await supervisor.waitForSelector(`${dialog} [data-counter="counter-demo-01"][data-counter-status="disabled"]`);
     const blocked = await post(counter, '/v1/ticketing/prints', { receipt, count: 1, requestKey: 'browser-device-print-03', printer: 'printer-demo-09' });
     assert.deepEqual([blocked.status, blocked.body.error], [403, 'counter_not_assigned']);
@@ -1411,7 +1412,7 @@ await check('devices: support registers a counter and printer; the supervisor as
     assert.match(await counter.$eval(dialog + ' [data-print-blocked]', el => el.dataset.printBlocked + ': ' + el.textContent), /^counter-disabled: Counter 1 is disabled\./);
     await counter.$eval(dialog + ' [data-printing]', el => el.scrollIntoView({ block: 'start' }));
     await shot(counter, 'd5-counter-disabled', 'Devices step 5: Counter 1 disabled by the supervisor — the cashier sees "Counter 1 is disabled", is offered no printer, and the server refuses printing');
-    await submit(supervisor, `${dialog} [data-counter="counter-demo-01"] > form[data-form="counter-enable"]`, { reason: 'Cash audit complete' });
+    await submit(supervisor, `${dialog} [data-counter="counter-demo-01"] form[data-form="counter-enable"]`, { reason: 'Cash audit complete' });
     await submit(supervisor, `${dialog} [data-printer="printer-demo-01"] form[data-form="printer-enable"]`, { reason: 'Paper feed fixed' });
     await supervisor.waitForSelector(`${dialog} [data-counter="counter-demo-01"][data-counter-status="active"]`);
     const again = await post(counter, '/v1/ticketing/prints', { receipt, count: 1, requestKey: 'browser-device-print-04', printer: 'printer-demo-01' });

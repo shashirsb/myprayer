@@ -1893,7 +1893,7 @@ document.addEventListener('input', event => {
 });
 
 document.addEventListener('change', event => {
-  if (event.target.matches('[data-ticket-assign] select[name=mode]')) event.target.form.querySelector('fieldset').hidden = event.target.value !== 'selected';
+  if (event.target.matches('form[data-form="counter-offerings"] select[name=mode]')) event.target.form.querySelector('fieldset').hidden = event.target.value !== 'selected';
 });
 document.addEventListener('submit', async event => {
   const form = event.target;
