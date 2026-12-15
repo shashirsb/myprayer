@@ -587,7 +587,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         ...(x.contract && (caps.read || x.contract.vendor === vendor) ? { contract: { vendor: x.contract.vendor, rosterRef: x.contract.rosterRef, endsOn: x.contract.endsOn } } : {}) })))
       .sort((a, b) => (a.station ?? '~').localeCompare(b.station ?? '~') || a.person.localeCompare(b.person) || a.role.localeCompare(b.role));
     const recruits = (caps.propose || caps.approve) && !caps.vendor && store.recruitsAt ? (await store.recruitsAt(assignment.institution)).filter(a => a.enabled && a.id !== account.id).map(a => ({
-      accountId: a.id, person: a.personId, name: a.displayName ?? a.personId, contractor: a.contractor, addedBy: a.addedBy, addedAt: a.addedAt, enrolled: !!a.enrollment,
+      accountId: a.id, person: a.personId, name: a.displayName ?? a.personId, ...(a.contact?.mobile ? { phone: a.contact.mobile } : {}), contractor: a.contractor, addedBy: a.addedBy, addedAt: a.addedAt, enrolled: !!a.enrollment,
       roles: a.assignments.filter(x => x.institution === assignment.institution && !x.revoked && (!x.validUntil || x.validUntil > now)).map(x => x.role) }))
       .sort((a, b) => a.name.localeCompare(b.name)) : [];
     const canAdd = assignment.role!=='executive-officer' && !!roleDecision(assignment, 'staff.account.create', place, account.personId, now) && !!store.createAccount;
@@ -599,7 +599,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   // operator adds the person it will nominate as a new temple's first executive officer (the caller checks that temple is in scope).
   // The account starts with no role, so it opens nothing until a role is proposed and approved. setPassword stores the first-factor
   // credential; when it fails the account is disabled again so no half-made person can sign in.
-  async function addStaffMember(raw: string, input: { name: string; login: string; contractor?: { firm: string; duties: string[] }; temple?: string; enrollment?: string },
+  async function addStaffMember(raw: string, input: { name: string; login: string; contractor?: { firm: string; duties: string[] }; temple?: string; enrollment?: string; mobile?: string },
       setPassword: (accountId: string, login: string) => Promise<boolean>, initial?:Omit<Proposal,'subjectAccountId'>) {
     const { account, session, assignment } = await context(raw);
     const refuse = (status: number, reason: string, field?: string) => deny(session.attemptId, 'staff_account_added', status, reason, account.personId,
@@ -619,8 +619,11 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const institution = input.temple ?? assignment.institution;
     const enrollment = input.enrollment?.trim() || null;
     if (enrollment && !/^[a-zA-Z0-9_-]{6,120}$/.test(enrollment)) return refuse(400, 'invalid_enrollment', 'enrollment');
+    // Optional work mobile (helper tweak: shown to colleagues on the people cards so they can call). Indian mobile, 10 digits.
+    const mobile = input.mobile?.replace(/[\s-]/g, '').replace(/^\+91/, '') || '';
+    if (mobile && !/^[6-9][0-9]{9}$/.test(mobile)) return refuse(400, 'invalid_mobile', 'mobile');
     const added: Account = { id: login, personId: login, staffLogin: login, displayName: name, enabled: true, enrollment, assignments: [],
-      homeInstitution: institution, ...(contractor ? { contractor } : {}), addedBy: account.personId, addedAt: now,
+      homeInstitution: institution, ...(contractor ? { contractor } : {}), ...(mobile ? { contact: { mobile } } : {}), addedBy: account.personId, addedAt: now,
       // Isolated development only: people added there can use the development test login (no camera over plain HTTP). Never elsewhere.
       ...(development ? { synthetic: true } : {}) };
     const create = store.createAccount;

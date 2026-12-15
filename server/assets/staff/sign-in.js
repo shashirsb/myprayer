@@ -47,7 +47,7 @@ function stage(section, message) {
     if (index === current) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
   });
   document.body.classList.toggle('choosing', section === assignment);
-  signinTitle.textContent = section === assignment ? 'Choose your assignment' : section === photo ? 'Photo check' : 'Staff sign-in';
+  signinTitle.textContent = section === assignment ? 'What are you working as today?' : section === photo ? 'Photo check' : 'Staff sign-in';
   status.textContent = message;
 }
 
@@ -106,6 +106,9 @@ function renderRoleCards(select, activeId) {
     grid.setAttribute('aria-label', label || 'Assignments');
     for (const option of options) {
       const [roleLabel, ...rest] = option.textContent.split(' · ');
+      const plain = option.dataset.roleName ? [option.dataset.placeName, option.dataset.station].filter(Boolean).join(' · ') : '';
+      const twin = plain && options.some(other => other !== option && other.dataset.roleName === option.dataset.roleName &&
+        [other.dataset.placeName, other.dataset.station].filter(Boolean).join(' · ') === plain);
       const card = document.createElement('label');
       card.className = 'role-card';
       card.dataset.initials = roleLabel.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
@@ -117,9 +120,10 @@ function renderRoleCards(select, activeId) {
       card.dataset.role = option.value.split('@')[0] + ' ' + roleLabel.toLowerCase();
       card.append(radio);
       const name = Object.assign(document.createElement('span'), { className: 'role-name', textContent: roleLabel });
-      const place = Object.assign(document.createElement('span'), { className: 'role-place', textContent: rest[0] ?? '' });
-      const scope = Object.assign(document.createElement('span'), { className: 'role-scope', textContent: rest.slice(1).join(' · ') });
+      const place = Object.assign(document.createElement('span'), { className: 'role-place', textContent: plain ? option.dataset.placeName : rest[0] ?? '' });
+      const scope = Object.assign(document.createElement('span'), { className: 'role-scope', textContent: plain ? [option.dataset.station, twin ? option.dataset.codes : ''].filter(Boolean).join(' · ') : rest.slice(1).join(' · ') });
       card.append(name, place, scope);
+      if (plain && option.dataset.codes) card.title = 'Details: ' + option.dataset.codes;
       if (option.value === activeId) card.append(Object.assign(document.createElement('span'), { className: 'current-role', textContent: 'Current assignment' }));
       grid.append(card);
     }
@@ -172,7 +176,7 @@ function applyRoleFilters() {
     group.hidden = shown === 0;
   });
   const total = roleSelect.options.length;
-  document.querySelector('[data-role-count]').textContent = visible.length + ' of ' + total + ' assignments';
+  document.querySelector('[data-role-count]').textContent = visible.length === total ? total + ' jobs' : visible.length + ' of ' + total + ' jobs shown';
   document.querySelector('[data-role-empty]').hidden = visible.length > 0;
   clearFilters.hidden = !(temple || workspace || words.length);
   // The form posts the native select. Never leave an invisible role selected.
@@ -187,8 +191,10 @@ function syncRoleCards(select) {
     card.classList.toggle('selected', radio.checked);
   });
   roleSelected.replaceChildren();
-  if (option) roleSelected.append(Object.assign(document.createElement('strong'), { textContent: option.textContent }));
-  else roleSelected.textContent = 'Select a visible assignment to continue.';
+  if (option && option.dataset.roleName) roleSelected.append('You will work as ', Object.assign(document.createElement('strong'), { textContent: option.dataset.roleName }),
+    ' at ' + [option.dataset.placeName, option.dataset.station].filter(Boolean).join(', ') + '.');
+  else if (option) roleSelected.append(Object.assign(document.createElement('strong'), { textContent: option.textContent }));
+  else roleSelected.textContent = 'Tap the job you are doing today.';
   const button = document.querySelector('#assignment-form button');
   button.disabled = !option;
   button.textContent = 'Open workspace';
@@ -287,6 +293,11 @@ function openWorkspace(profile, choose = false) {
       const place = item.displayName && item.displayName !== item.institution ? `${item.displayName} (${item.institution})` : item.institution;
       const label = [roleName(item.role), place, item.jurisdiction, item.station, item.shift, item.caseId, item.workOrderId].filter(Boolean).join(' · ');
       const option = new Option(label, item.id);
+      // Plain words for the card: the role and the temple's name. Codes (temple id, district, case, work order) stay on the option, which
+      // is what the form posts, and show on the card only when two cards would otherwise read the same.
+      const ministry = workspace === 'ministry';
+      Object.assign(option.dataset, { roleName: roleName(item.role), placeName: ministry ? 'Ministry (HRI&CE)' : item.displayName || item.institution,
+        station: ministry ? (item.jurisdiction ? 'District ' + item.jurisdiction : 'All districts') : item.station ? 'Counter or gate ' + item.station : '', codes: [item.displayName && item.displayName !== item.institution ? item.institution : '', item.jurisdiction, item.shift, item.caseId, item.workOrderId].filter(Boolean).join(' · ') });
       if (workspace === 'temple') Object.assign(option.dataset, { temple: item.institution, templeName: place });
       group.append(option);
     }
@@ -297,8 +308,8 @@ function openWorkspace(profile, choose = false) {
   native.setAttribute('aria-hidden', 'true');
   select.tabIndex = -1;
   renderRoleCards(select, profile.active?.id);
-  stage(assignment, select.options.length === 1 ? 'Check your role and location before continuing.'
-    : 'Select the role and location for this session. You can switch from My assignment.');
+  stage(assignment, select.options.length === 1 ? 'This is the job you are approved for. Open it to start work.'
+    : 'You are approved for ' + select.options.length + ' jobs. Pick the one you are doing now; you can switch later from My assignment.');
 }
 
 const password = document.querySelector('#password-form');

@@ -9,15 +9,20 @@
 <ol class="signin-steps" aria-label="Sign-in steps"><li data-step="identity" aria-current="step">1 · Identity</li><li data-step="photo">2 · Photo check</li><li data-step="role">3 · Your role</li></ol>
 <p class="eyebrow">Karnataka · HRI&amp;CE</p>
 <h1 id="signin-title">Staff sign-in</h1>
-<p id="status" role="status">Verify who you are, pass the photo check, then choose the role you are working in today.</p></div>
+<p id="status" role="status">Enter your sign-in name and password. Next, look at the camera once. Then pick the job you are doing today.</p></div>
 <section id="first-factor">
   <form id="password-form">
-    <label>Staff ID or email<input name="login" autocomplete="username" maxlength="160" required></label>
+    <label>Sign-in name or email<input name="login" autocomplete="username" maxlength="160" required></label>
+    <p class="hint">The sign-in name you were given, for example <code>ravi.kumar</code>.</p>
     <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
     <label class="reveal-toggle"><input type="checkbox" data-reveal> Show password</label>
     <button type="submit">Continue with password <kbd>Enter</kbd></button>
   </form>
   <p class="signin-notice">Next you will be asked to look at the camera and turn your head once.</p>
+  <details class="signin-help" data-signin-help><summary>Need help signing in?</summary>
+    <p><b>New, or forgot your password?</b> Call your temple's access administrator. They gave you your sign-in name and can set a new temporary password.</p>
+    <p><b>Ministry staff:</b> call the Ministry office for your district.</p>
+    <p><b>Photo check keeps failing?</b> Stand in good light, face the camera, and ask the access administrator to check your photo enrollment.</p></details>
   <section id="otp-options" hidden>
     <h2>Sign in with a one-time code</h2>
     <form id="otp-send"><p>Use either your staff ID or your registered phone number. The code is sent to the phone registered for your account.</p>
@@ -26,7 +31,7 @@
       <button>Send code</button></form>
   </section>
   <section id="dev-options" hidden>
-    <h2>Development test login</h2>
+    <h2>Development test login <small class="signin-test-tag">For testing only</small></h2>
     <p>Test accounts only. No code or camera required. Choose an approved role after signing in.</p>
     <form id="dev-form"><label>Test username<input name="login" autocomplete="username" maxlength="160" required></label>
       <label>Test password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
@@ -51,7 +56,7 @@
 <section id="assignment-step" hidden>
   <h2 class="sr-only">Choose an assignment</h2>
   <div class="role-tools" data-role-tools hidden>
-    <label class="role-filter"><span class="sr-only">Filter roles</span><input type="search" data-role-filter placeholder="Filter by role or temple…" autocomplete="off"></label>
+    <label class="role-filter"><span class="sr-only">Filter roles</span><input type="search" data-role-filter placeholder="Find a job or temple…" autocomplete="off"></label>
     <label data-role-workspace-wrap hidden><span class="sr-only">Workspace</span><select data-role-workspace aria-label="Filter by workspace"></select></label>
     <label class="role-temple" data-role-temple-wrap hidden><span class="sr-only">Temple</span><select data-role-temple aria-label="Filter by temple"><option value="">All temples</option></select></label>
     <button type="button" class="btn-secondary" data-role-reset hidden>Clear filters</button>
@@ -61,6 +66,7 @@
   <div class="role-groups" data-role-groups></div>
   <form id="assignment-form"><label class="role-native">Role and scope<select name="assignment" required></select></label>
     <div class="role-bar"><span class="role-selected" data-role-selected aria-live="polite"></span><button>Open workspace</button></div></form>
+  <p class="hint role-missing">A job is missing? At a temple, call your access administrator: they ask for the role and the Executive Officer approves it. At the Ministry, call your office.</p>
 </section>
 <button id="restart" type="button" hidden>Start over</button>
 <button id="logout" type="button" hidden>Sign out</button>

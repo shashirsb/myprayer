@@ -276,6 +276,8 @@ await check('registry: operator onboards and proposes activation on the registry
     // Onboarding: a taken identifier is refused by the server and explained in the form; a new one waits for approval.
     await go(operator, dialog + ' .page-actions a[href="/ministry/registry/onboard"]');
     await operator.waitForSelector(dialog + ' form[data-form="onboard"] [name=id]');
+    // The internal ID sits in the optional third step, folded until opened.
+    await operator.$eval(dialog + ' form[data-form="onboard"] details.onboard-optional', d => { d.open = true; });
     await typeControl(operator, dialog + ' form[data-form="onboard"] [name=id]', 'kabbalamma-demo');
     await typeControl(operator, dialog + ' form[data-form="onboard"] [name=name]', 'Duplicate probe');
     for (const [field, value] of Object.entries({ itms: 'TM900001', internal_tid: '900001', muzrai_grade: 'A', source_url: 'https://itms.kar.nic.in/hrcehome/index_temple.php?tid=900001',

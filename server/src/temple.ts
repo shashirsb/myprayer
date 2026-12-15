@@ -2,6 +2,8 @@ import { homeAction } from './home-action.ts';
 import type { HomeAction } from './home-action.ts';
 import { matchesTask, taskWords } from './workflow.ts';
 import { moduleForPath, nextMilestone } from './module-milestones.ts';
+import { personCard, roleEmptyCard } from './eticket-path.ts';
+import type { Person } from './eticket-path.ts';
 import type { Readiness } from './module-milestones.ts';
 import { readFile } from 'node:fs/promises';
 import { drawer, escapeHtml } from './drawer.ts';
@@ -379,16 +381,25 @@ function shiftPlan(action?: HomeAction) {
 }
 
 // Identity & Access → Your access: every permission area of this assignment (built modules and areas without screens yet).
-export function accessPanel(active: Active, displayName: string, workspace: 'temple' | 'ministry' = 'temple') {
+// Your access: what job you are doing and where, who to call to change it (named with a phone when the roster has one), and the areas
+// of the app you can open. The full permission list by area is kept under "More details"; area and permission pages are unchanged.
+export function accessPanel(active: Active, displayName: string, workspace: 'temple' | 'ministry' = 'temple', admins: Person[] = []) {
   const groups = groupsOf(active);
   const base = '/' + workspace + '/access';
   const rows = Array.from(groups, ([area, permissions]) => [`<a href="${escapeHtml(base + '/' + encodeURIComponent(area))}">${escapeHtml(title(area))}</a>`,
     permissions.map(p => escapeHtml(title(p))).join(', ')]);
   const scope = [['Institution', displayName], ['Jurisdiction', active.jurisdiction], ['Station', active.station], ['Shift', active.shift], ['Case', active.caseId], ['Work order', active.workOrderId]]
     .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v!)}</dd>`).join('');
+  const where = [active.station ? 'counter or gate ' + active.station : '', active.shift ? 'shift ' + active.shift : ''].filter(Boolean).join(', ');
+  const areas = `<ul class="links access-areas">${Array.from(groups.keys(), area => `<li><a href="${escapeHtml(base + '/' + encodeURIComponent(area))}">${escapeHtml(title(area))} ›</a></li>`).join('') || '<li>Nothing yet.</li>'}</ul>`;
+  const change = workspace === 'temple'
+    ? `<div class="access-change"><p class="ap-intro"><b>To change your job,</b> call the access administrator. They ask for the change and the Executive Officer approves it.</p><div class="path-people">${admins.length ? admins.slice(0, 2).map(p => personCard(p, 'access-administrator')).join('') : roleEmptyCard('access-administrator')}</div></div>`
+    : '<p class="note">For role changes, ask the Ministry office that appointed you.</p>';
   return drawer({ id: 'page-title', title: 'Your access', subtitle: title(active.role), close: '/' + workspace, back: '/' + workspace, backLabel: 'Overview',
-    body: section('Assigned scope', `<dl>${scope}</dl>`) + section('Permissions by area', table({ caption: 'Permissions by area', head: ['Area', 'Permissions'], rows, empty: 'No permissions.' })) +
-      '<p class="note">For role changes, ask the Access Administrator to open Identity &amp; Access → Staff and roster.</p>' });
+    body: `<div class="access-you"><p class="task-start">You work as <strong>${escapeHtml(title(active.role))}</strong> at ${escapeHtml(displayName)}${where ? ', ' + escapeHtml(where) : ''}.</p>` +
+      change + `<p class="ap-intro"><b>Parts of the app you can open</b></p>${areas}` +
+      `<details class="path-more"><summary>More details: your scope and every permission</summary><dl>${scope}</dl>` +
+      table({ caption: 'Permissions by area', head: ['Area', 'Permissions'], rows, empty: 'No permissions.' }) + '</details></div>' });
 }
 export function areaPanel(active: Active, area: string, displayName: string, workspace: 'temple' | 'ministry' = 'temple'): Panel | null {
   const permissions = groupsOf(active).get(area);

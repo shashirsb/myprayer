@@ -2849,6 +2849,95 @@ body.app .drawer-body:has(> .oversight-path)>:is(.approval-help,.journey,.work-h
 body.app .page-body:has(.oversight-lead) .page-help>:is(.approval-help,.journey,.work-help),
 body.app :is(.oversight-path,.oversight-lead~*) [data-live-progress],
 body.app .oversight-path .task-tip{display:none}
+/* Identity and Access, Phase 1 (sign-in): a help panel under the password form and a quieter test login. Additive. */
+.signin .signin-help{margin:12px 0 0;padding:10px 14px;border:1px solid var(--line,#dfe3dc);border-radius:10px;background:#fff}
+.signin .signin-help summary{cursor:pointer;font-weight:600;color:var(--green-ink,#1f5f45)}
+.signin .signin-help p{margin:8px 0 0;font-size:var(--t-sm)}
+.signin #dev-options{margin-top:20px;padding-top:16px;border-top:1px dashed #c9cfc6}
+.signin .signin-test-tag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#eef0ec;color:#57615a;font:600 12px/1.6 var(--font);vertical-align:middle}
+.signin .role-missing{margin-top:12px}
+
+/* Identity and Access, Phase 2 (src/access-path.ts): "Give a person a role". Builds on the e-ticket path parts; additive, ap- prefixed. */
+body.app .access-path{--path-ink:#20211f;--path-muted:#5f6a64;--path-line:#d9ded7;--path-gold:#b4741c;--path-gold-soft:#fff3dc;--path-green:#1f6b4a;max-width:1080px;margin:0 auto 20px;padding:16px 20px;border:1px solid var(--path-line);border-radius:14px;background:#fff}
+body.app .access-path .ap-top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+body.app .access-path .ap-lead{margin:0;color:var(--path-muted);font-size:14px}
+body.app .ap-stops{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+body.app .ap-stops>li{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px}
+body.app .ap-stops>li[data-ap-mine]{background:#fff8ea;box-shadow:inset 0 0 0 1px #ecd29b}
+body.app .ap-stops .path-mark{width:30px;height:30px;font-size:13px;flex:none}
+body.app .ap-stops b{display:block;font-size:14px;color:var(--path-ink)}
+body.app .ap-stops .ap-role{display:block;font-size:12px;color:var(--path-muted)}
+body.app .ap-stops small{display:block;font-size:13px;margin-top:2px;color:#2f3b35}
+body.app .ap-stops small a{font-variant-numeric:tabular-nums}
+body.app .ap-stops .ap-nobody{color:#9a5b14}
+body.app .ap-intro{margin:0 0 12px;color:#3b3f38;max-width:72ch}
+body.app .ap-requests{display:grid;gap:14px}
+body.app .ap-card.eticket-path{max-width:none;margin:0;padding:16px 18px;border:1px solid #d9ded7;border-radius:14px;background:#fff}
+body.app .ap-card[data-ap-mine]{border-color:#e4d2a8;box-shadow:0 8px 24px -18px rgba(60,45,10,.4)}
+body.app .ap-card-head{display:flex;gap:12px;align-items:flex-start}
+body.app .ap-card-head h4,body.app .ap-card-head h3{margin:0;font:normal 22px/1.2 Georgia,serif;color:#20211f}
+body.app .ap-as{font:500 15px/1.4 var(--font);color:#3b3f38}
+body.app .ap-by{margin:2px 0 0;font-size:13px;color:#5f6a64}
+body.app .ap-status{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0}
+body.app .ap-eyebrow{font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:999px;background:#eef0ec;color:#3b3f38;margin-right:6px}
+body.app .ap-eyebrow[data-tone=now]{background:#fff3dc;color:#8a5a12}
+body.app .ap-eyebrow[data-tone=waiting]{background:#fff8ea;color:#8a5a12}
+body.app .ap-eyebrow[data-tone=done]{background:#e3f3ea;color:#1f6b4a}
+body.app .ap-eyebrow[data-tone=stop]{background:#fbe9e5;color:#8a2f1f}
+body.app .ap-mini{font-size:13px;padding:2px 8px;border-radius:6px;border:1px solid #d9ded7;color:#7b847e}
+body.app .ap-mini[data-mark=done]{border-color:#bfe0cd;color:#1f6b4a;background:#f1f9f4}
+body.app .ap-mini[data-mark=now],body.app .ap-mini[data-mark=waiting]{border-color:#e4c27f;color:#8a5a12;background:#fffaf0;font-weight:600}
+body.app .ap-correction{padding:10px 12px;border-left:3px solid #c0533a;background:#fdf3f0;border-radius:0 8px 8px 0}
+body.app .ap-act{display:grid;gap:12px}
+body.app .ap-act form[data-form=roster-approve] button[type=submit],body.app .ap-act form[data-form=roster-confirm] button[type=submit]{background:#1f6b4a;border-color:#1f6b4a;color:#fff}
+body.app .ap-more{margin-top:8px}
+body.app .ap-more>summary{cursor:pointer;color:#2f5f4a;font-weight:550}
+body.app .ap-more p{font-size:14px;color:#3b3f38}
+body.app .ap-people{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+body.app .ap-people>li{display:flex;gap:12px;align-items:center;padding:10px 14px;border:1px solid #d9ded7;border-radius:12px;background:#fff}
+body.app .ap-people>li>span:nth-child(2){flex:1}
+body.app .ap-people strong{display:block}
+body.app .ap-people small{display:block;color:#5f6a64;font-size:13px}
+body.app .ap-people .ap-person{align-items:flex-start}
+body.app .ap-person-body{flex:1;min-width:0}
+body.app .ap-person-body>a{font-size:14px;margin-left:8px;font-variant-numeric:tabular-nums}
+body.app .ap-roles{width:100%;margin-top:8px;font-size:14px}
+body.app .ap-roles td,body.app .ap-roles th{padding:6px 8px;text-align:left;vertical-align:top;border-bottom:1px solid #eef0ec}
+body.app .ap-counter-note{margin:0 0 12px}
+body.app .ap-delegate,body.app .ap-help{margin-top:18px}
+@media (max-width:900px){body.app .ap-stops{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){body.app .ap-stops{grid-template-columns:1fr}body.app .access-path{padding:14px}body.app .ap-people>li{flex-wrap:wrap}}
+body.app .page-body:has(> .access-path) > .task-intro{display:none}
+body.app .ap-roles{list-style:none;padding:0;display:grid;gap:8px}
+body.app .ap-roles>li{padding:8px 0;border-bottom:1px solid #eef0ec}
+body.app .ap-roles [data-staff-actions]:not(:empty){margin-top:6px;display:flex;flex-wrap:wrap;gap:8px}
+/* Identity and Access Phase 3: onboard a temple in three steps (additive). */
+body.app .onboard-step{border:1px solid #d9ded7;border-radius:12px;padding:14px 16px 6px;margin:0 0 14px;background:#fff;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 16px}
+body.app .onboard-step>legend,body.app .onboard-step>summary{font:600 16px/1.3 var(--font);color:#20211f;padding:0 6px;display:flex;align-items:center;gap:8px}
+body.app details.onboard-step{display:block}
+body.app details.onboard-step>summary{cursor:pointer;padding:4px 0 10px}
+body.app details.onboard-step[open]>label{display:block;margin-bottom:8px}
+body.app .ap-num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#20211f;color:#fff;font-size:13px;font-weight:600}
+body.app .field-hint{display:block;margin-top:3px;font-size:12px;color:#5f6a64;font-weight:400}
+body.app .task-start{margin:0 0 14px;padding:10px 14px;border-radius:10px;background:#eef4ef;color:#24402f}
+body.app .onboard-next{margin-top:18px;border-top:1px solid #e3e6e1;padding-top:12px}
+body.app .onboard-next .path-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+/* Identity and Access classic pass: on the redesigned pages the step headings and the start note already say what to do, so the
+   generic tip button and the repeated intro line are dropped there only. */
+body.app .page-body:has(.onboard-step) > .task-intro,body.app .page-body:has(.onboard-step) .task-tip,
+body.app .page-body:has(.access-path) .task-tip,body.app .page-body:has([data-first-hires-waiting]) > .task-intro{display:none}
+/* Identity and Access classic pass: inside a person-first request card the card already says whose turn it is, so the generic
+   progress link and the tab colour legend are not repeated on these pages. */
+body.app .ap-card .live-link,body.app .page-body:has(.ap-card) .tab-legend,body.app .page-body:has(.ap-card) .tab-total,
+body.app .page-body:has(.onboard-step) > .live-link{display:none}
+body.app .page-body:has(.access-you) > .task-intro,body.app .page-body:has([data-users-roles]) > .task-intro,
+body.app .page-body:has([data-first-hires-waiting]) .tab-legend{display:none}
+body.app .access-change{margin:0 0 18px}
+body.app .access-change .path-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,340px));gap:10px}
+body.app .access-areas{columns:3 180px;max-width:760px}
+/* Identity and Access classic pass, lifecycle and registry list: one intro, no generic tip button, no colour legend. */
+body.app .page-body:has([data-lifecycle-start]) > .task-intro,body.app .page-body:has([data-lifecycle-start]) .task-tip,
+body.app .page-body:has([data-lifecycle-start]) .tab-legend,body.app .page-body:has([data-registry-temples]) .tab-legend{display:none}
 /* E-ticketing guides on every page (src/eticket-pages.ts): the same open card as the path, without the stepper list; the page's own content under More details or in place. */
 body.app .guide-card{margin-bottom:22px}
 body.app .guide-card .path-top{margin-bottom:6px}

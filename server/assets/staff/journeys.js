@@ -264,7 +264,7 @@ export function guideWork(root) {
 
 const results = {
   'staff-enrollment': 'Photo enrollment recorded. The person can now sign in once a role is approved.',
-  'staff-add': 'Account created without access. Choose Propose a role under People added when ready.',
+  'staff-add': 'Person added. They cannot open anything yet. Next: choose their role.',
   'officer-person-add': 'Person added. Next: enter their sign-in name as the nominee and submit the nomination.',
   'first-hire-approve': 'Ministry approved. The role is active for that person now.',
   'first-hire-reject': 'Ministry declined. The temple can propose again.',
@@ -309,8 +309,8 @@ export function outcome(name, action, result) {
     if (ack.matches === false) return 'Discrepancy — Review required. Check the shortage with Stores.';
   }
   if (['roster-propose', 'roster-confirm', 'roster-reroute'].includes(name)) {
-    if (result.state === 'proposed') return 'Assignment proposed. A Temple Sponsor verifies it in Roster requests.';
-    if (result.state === 'confirmed') return 'Ready for the Executive Officer. Open Roster requests to track the decision.';
+    if (result.state === 'proposed') return 'Sent for a check. Another access administrator checks it next; the request card names them.';
+    if (result.state === 'confirmed') return 'Checked. It now waits for the Executive Officer; the request card names them.';
     if (result.state === 'exception') return 'No eligible Executive Officer is available. Check the approval assignment before re-routing.';
   }
   if (name === 'roster-approve' && result.state === 'ministry') return 'Executive Officer approved. Access is pending the district Deputy Commissioner’s decision.';

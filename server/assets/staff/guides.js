@@ -509,7 +509,7 @@ export const stageButtons = {
   "Missing person": {"Report": ["Report missing person"], "Locate": ["Mark found"], "Reunite": ["Record reunion"], "Close": ["Close report"]},
   "Module activation": {"Request or withdraw": ["Request", "Withdraw"], "Decision": ["Record decision", "Decide"], "Ministry review": ["Record"]},
   "Module change": {"Proposal": ["Propose"], "Independent decision": ["Approve", "Reject"]},
-  "New temple": {"Nominate officer": ["Submit nomination"], "Administrator": ["Submit administrator nomination"], "Register": ["Submit onboarding"]},
+  "New temple": {"Nominate officer": ["Submit nomination"], "Administrator": ["Submit administrator nomination"], "Register": ["Send for approval"]},
   "Notifications": {"Read": ["Mark read"], "Retry failed delivery": ["Retry"]},
   "Offering": {"Time slots": ["Add slot"], "Item": ["Create item"], "Rate review": ["Approve tariff"], "Price": ["Submit proposal"], "Submit offering": ["Submit for Ministry review"]},
   "Offering revision": {"Decide": ["Record decision"], "Request review": ["Request re-review"], "Submit revision": ["Submit revision"]},
