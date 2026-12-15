@@ -13,6 +13,7 @@ import { agencyLabels, ageBandLabels, festivalExtensionRules, paLanguageLabels, 
 import { ministryExtensionFigures } from './festival-planning.ts';
 import { festivalUrl } from './festival-pages.ts';
 
+import { datesLabel } from './festival-ux.ts';
 const e = escapeHtml;
 type H = Pick<HospitalityServices, 'festivalExtensions' | 'festivalPlanning' | 'festivalOps' | 'rules'> & { festival: { ctx: { store: Parameters<typeof ministryExtensionFigures>[0] } } };
 type Ext = Awaited<ReturnType<HospitalityServices['festivalExtensions']['overview']>>;
@@ -129,7 +130,7 @@ function referralSection(v: Ext, p: Plan) {
 }
 function trail(events: Ext['events']) {
   if (!events) return '';
-  return section('Audit trail (allowed and refused; page reads omitted)', table({ caption: 'Evidence events', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-extension-events',
+  return section('Audit trail', table({ caption: 'Evidence events', head: ['#', 'Action', 'Outcome'], numeric: [0], attrs: 'data-extension-events',
     rows: events.filter(x => !x.action.endsWith('.read')).slice(-80).map(x => [String(x.seq), `${e(x.action)}<br><small>${e(x.actor)} · ${e(ist(typeof x.at === 'string' ? x.at : new Date(x.at).toISOString()))}</small>`, `${e(x.outcome)}${x.reason ? ' · ' + e(x.reason) : ''}`]), empty: 'No events.' }));
 }
 export async function festivalExtensionsPage(h: H, session: string, id: string): Promise<{ main: Panel; scripts?: string[] } | null> {
@@ -137,9 +138,9 @@ export async function festivalExtensionsPage(h: H, session: string, id: string):
   try { v = await h.festivalExtensions.overview(session, id); } catch (error) { if (error instanceof AccessError && error.status === 404) return null; throw error; }
   const p = v.mode === 'reader' ? await h.festivalPlanning.overview(session, id) : null;
   const f = v.festival;
-  const body = `<p class="note">Devotee updates, public address, counter sales and attendance feeds for ${e(f.name)} (${e(f.number)}, ${e(f.startDay)} to ${e(f.endDay)}, <span data-festival-status="${e(f.status)}">${e(f.status)}</span>). Outside systems are simulators in development; nothing reaches a live SMS, speaker, payment or agency system.</p>` +
+  const body = `<p class="note">Messages to devotees, announcements, counter sales and outside feeds for this festival (<span data-festival-status="${e(f.status)}">${e(({ draft: 'draft', pending: 'awaiting approval', approved: 'approved', live: 'live now', closed: 'closed', cancelled: 'cancelled' } as Record<string, string>)[f.status] ?? f.status)}</span>). In this test setup nothing reaches a real SMS, speaker, payment or agency system.</p>` +
     ruleNote(v) + noticesSection(v) + paSection(v) + salesSection(v) + feedsSection(v) + (p ? calendarSection(v, p) + forecastSection(v, p) + referralSection(v, p) : '') + trail(p ? [...(v.events ?? []), ...(p.events ?? [])].sort((a, b) => a.seq - b.seq).filter((x, i, all) => i === 0 || all[i - 1].seq !== x.seq) : v.events);
-  return { main: drawer({ id: 'page-title', title: 'Festival operations: ' + f.name, subtitle: `${v.temple.name} · ${v.today} (IST)`, close: festivalUrl(f.id), back: festivalUrl(f.id), backLabel: 'Festival', body }), scripts: ['/staff/festival-feed.js'] };
+  return { main: drawer({ id: 'page-title', title: 'Festival extras: ' + f.name, subtitle: `${v.temple.name} · ${datesLabel(f)}`, close: festivalUrl(f.id), back: festivalUrl(f.id), backLabel: 'Festival', body }), scripts: ['/staff/festival-feed.js'] };
 }
 
 // ---- Ministry: counts per temple in scope (no text, names or numbers) and the FV rules. ----

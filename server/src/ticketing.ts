@@ -186,7 +186,7 @@ export function makeTicketing(store: TicketingStore, access: Pick<ReturnType<typ
       const eligible = pending.filter(t => t.workflowCheck?.state!=='waiting' && t.workflowCheck?.by!==personId && assignment && roleDecision(assignment, 'tariff.approve', { ...t, initiatorPersonId: t.proposedBy }, personId, op.at));
       await store.record(event(op, 'allowed', resource, undefined, { count: items.length, pending: pending.length }));
       return { items: items.length, review: eligible.length, other: pending.length - eligible.length,
-        decisions: eligible.map(t => ({ id:t.id, itemId:t.itemId, amountMinor:t.amountMinor })) };
+        decisions: eligible.map(t => ({ id:t.id, itemId:t.itemId, amountMinor:t.amountMinor, itemName: items.find(i => i.id === t.itemId)?.name })) };
     },
     async catalogue(session: string, itemId?: string): Promise<CatalogueEntry[]> {
       const op = await operation(session, 'ticketing.catalogue.read');

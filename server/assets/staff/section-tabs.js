@@ -88,6 +88,7 @@ function refreshCount(entry) {
     const value = totals[tone];
     const badge = node('span','tab-total tab-' + tone, value.toLocaleString('en-IN'));
     badge.title = value + ' ' + meaning;
+    if (!value) badge.dataset.zero = '';
     badge.append(node('span','sr-only',' ' + meaning));
     entry.button.append(badge);
   }
@@ -271,6 +272,14 @@ function moduleDesk(board) {
   home.href = '/temple';
   header.before(home);
   const path = location.pathname;
+  if (path === '/temple/counter/tills') {
+    const table = body.querySelector('table[data-tills]');
+    if (table) for (const row of table.tBodies[0].rows) {
+      for (const cell of row.cells) cell.dataset.tillLabel = table.tHead.rows[0].cells[cell.cellIndex].textContent.trim();
+    }
+  }
+  // A page with an e-ticketing guide card (src/eticket-pages.ts) already leads with the one thing to do; no launcher desk over it.
+  if (body.querySelector('.guide-card')) return;
   if (path === '/temple/devices') counterPicker(body);
   if (body.querySelector('.offering-progress') && body.querySelector('.tariff-grid')) {
     const details = node('button','offering-details');
@@ -286,9 +295,6 @@ function moduleDesk(board) {
   }
   if (path === '/temple/counter/tills') {
     const table = body.querySelector('table[data-tills]');
-    if (table) for (const row of table.tBodies[0].rows) {
-      for (const cell of row.cells) cell.dataset.tillLabel = table.tHead.rows[0].cells[cell.cellIndex].textContent.trim();
-    }
     const issue = body.querySelector('[data-form=till-issue]');
     if (issue && !table) {
       const help = node('p','supervisor-instruction','Give the cashier the amount you enter. They must count and accept it before taking cash payments.');

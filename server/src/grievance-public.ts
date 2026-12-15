@@ -19,6 +19,9 @@ const strings = {
     feedbackHead: 'How was your complaint handled?', rating: 'Rating', ratings: ['1 — very poor', '2 — poor', '3 — fair', '4 — good', '5 — very good'], comment: 'Comment (optional)', feedbackSubmit: 'Send feedback', thanks: 'Thank you for your feedback.',
     codeSent: 'If this complaint has a mobile number, a one-time code has been sent to it.',
     title: 'Devotee help and complaints', switchTo: 'ಕನ್ನಡ', switchLang: 'kn',
+    choose: 'What do you want to do?', chooseSubmit: 'Tell the temple about a problem', chooseStatus: 'See the answer to my complaint',
+    nextHead: 'What happens next', next: ['You get a reference and a private access code. Write both down.', 'The temple help desk sends your complaint to a grievance officer, who answers by the date shown.', 'Come back here with the reference and the code to read the answer.'],
+    noCode: 'No access code with you, or lost it?',
     intro: 'Tell the temple about a problem with its services. You will receive a reference and a private access code; with both you can check the status and read the temple\'s answer here.',
     demo: 'Pilot version: the categories and response times are demo defaults awaiting departmental confirmation. The Kannada wording is a draft.',
     closed: 'Online complaints are not open at this temple right now. Please contact the temple help desk.',
@@ -52,6 +55,9 @@ const strings = {
     feedbackHead: 'ನಿಮ್ಮ ದೂರನ್ನು ಹೇಗೆ ನಿರ್ವಹಿಸಲಾಯಿತು?', rating: 'ಅಂಕ', ratings: ['1 — ತುಂಬಾ ಕಳಪೆ', '2 — ಕಳಪೆ', '3 — ಸಾಧಾರಣ', '4 — ಉತ್ತಮ', '5 — ತುಂಬಾ ಉತ್ತಮ'], comment: 'ಅಭಿಪ್ರಾಯ (ಐಚ್ಛಿಕ)', feedbackSubmit: 'ಪ್ರತಿಕ್ರಿಯೆ ಕಳುಹಿಸಿ', thanks: 'ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆಗೆ ಧನ್ಯವಾದಗಳು.',
     codeSent: 'ಈ ದೂರಿಗೆ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಇದ್ದರೆ, ಅದಕ್ಕೆ ಒಂದು ಬಾರಿಯ ಸಂಕೇತ ಕಳುಹಿಸಲಾಗಿದೆ.',
     title: 'ಭಕ್ತರ ಸಹಾಯ ಮತ್ತು ದೂರುಗಳು', switchTo: 'English', switchLang: 'en',
+    choose: 'ನೀವು ಏನು ಮಾಡಬೇಕು?', chooseSubmit: 'ದೇವಸ್ಥಾನಕ್ಕೆ ಸಮಸ್ಯೆಯನ್ನು ತಿಳಿಸಿ', chooseStatus: 'ನನ್ನ ದೂರಿನ ಉತ್ತರ ನೋಡಿ',
+    nextHead: 'ಮುಂದೇನು ಆಗುತ್ತದೆ', next: ['ನಿಮಗೆ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ಮತ್ತು ಖಾಸಗಿ ಪ್ರವೇಶ ಸಂಕೇತ ಸಿಗುತ್ತದೆ. ಎರಡನ್ನೂ ಬರೆದಿಟ್ಟುಕೊಳ್ಳಿ.', 'ದೇವಸ್ಥಾನದ ಸಹಾಯ ಕೇಂದ್ರ ನಿಮ್ಮ ದೂರನ್ನು ದೂರು ಅಧಿಕಾರಿಗೆ ಕಳುಹಿಸುತ್ತದೆ; ಅವರು ತೋರಿಸಿದ ದಿನಾಂಕದೊಳಗೆ ಉತ್ತರಿಸುತ್ತಾರೆ.', 'ಉತ್ತರ ನೋಡಲು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ಮತ್ತು ಸಂಕೇತದೊಂದಿಗೆ ಇಲ್ಲಿಗೆ ಮತ್ತೆ ಬನ್ನಿ.'],
+    noCode: 'ಪ್ರವೇಶ ಸಂಕೇತ ಜೊತೆಗಿಲ್ಲವೇ ಅಥವಾ ಕಳೆದುಹೋಯಿತೇ?',
     intro: 'ದೇವಸ್ಥಾನದ ಸೇವೆಗಳ ಬಗ್ಗೆ ನಿಮ್ಮ ದೂರು ಅಥವಾ ಸಮಸ್ಯೆಯನ್ನು ಇಲ್ಲಿ ತಿಳಿಸಿ. ನಿಮಗೆ ಒಂದು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ಮತ್ತು ಖಾಸಗಿ ಪ್ರವೇಶ ಸಂಕೇತ ಸಿಗುತ್ತದೆ; ಇವೆರಡನ್ನೂ ಬಳಸಿ ದೂರಿನ ಸ್ಥಿತಿ ಮತ್ತು ದೇವಸ್ಥಾನದ ಉತ್ತರವನ್ನು ಇಲ್ಲಿ ನೋಡಬಹುದು.',
     demo: 'ಪ್ರಾಯೋಗಿಕ ಆವೃತ್ತಿ: ವಿಷಯಗಳು ಮತ್ತು ಉತ್ತರದ ಗಡುವುಗಳು ಇಲಾಖೆಯ ದೃಢೀಕರಣಕ್ಕೆ ಕಾಯುತ್ತಿರುವ ಡೆಮೊ ಮೌಲ್ಯಗಳು. ಕನ್ನಡ ಪಠ್ಯ ಕರಡು ರೂಪದಲ್ಲಿದೆ.',
     closed: 'ಈ ದೇವಸ್ಥಾನದಲ್ಲಿ ಆನ್‌ಲೈನ್ ದೂರು ಸೇವೆ ಸದ್ಯಕ್ಕೆ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ದೇವಸ್ಥಾನದ ಸಹಾಯ ಕೇಂದ್ರವನ್ನು ಸಂಪರ್ಕಿಸಿ.',
@@ -100,7 +106,7 @@ export async function grievancePublicPage(g: Grievances, code: string, langParam
     </form><div data-result role="status" tabindex="-1"></div>` : `<p class="note" data-closed>${e(s.closed)}</p>`;
   const codeBase = `/v1/public/temples/${e(encodeURIComponent(view.temple.registryCode))}/grievances`;
   // M10-03/04 (pre-GCP batch 5): status by a one-time SMS code, access-code recovery, and (after a status check) attachments, appeal and feedback.
-  const support = `<section aria-labelledby="code-head"><h2 id="code-head" tabindex="-1">${e(s.codeHead)}</h2><p>${e(s.codeIntro)}</p>
+  const support = `<details class="public-more" id="no-code" data-no-code><summary>${e(s.noCode)}</summary><section aria-labelledby="code-head"><h2 id="code-head" tabindex="-1">${e(s.codeHead)}</h2><p>${e(s.codeIntro)}</p>
 <form id="support-code-form" data-support-code action="${codeBase}/code" data-verify="${codeBase}/code/verify" data-purpose="status" novalidate>
 ${label('code-reference', s.reference, `<input id="code-reference" name="reference" required maxlength="60" autocomplete="off" spellcheck="false" placeholder="${e(view.temple.registryCode)}/GRV/000001">`)}
 <button type="submit" data-step="send">${e(s.sendCode)}</button>
@@ -111,7 +117,7 @@ ${label('code-reference', s.reference, `<input id="code-reference" name="referen
 ${label('recover-reference', s.reference, `<input id="recover-reference" name="reference" required maxlength="60" autocomplete="off" spellcheck="false" placeholder="${e(view.temple.registryCode)}/GRV/000001">`)}
 <button type="submit" data-step="send">${e(s.sendCode)}</button>
 <div data-code-step hidden>${label('recover-code', s.codeLabel, '<input id="recover-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="\\d{4,8}">')}<button type="button" data-step="verify">${e(s.recover)}</button></div>
-<p role="alert" id="recover-error" data-error></p></form><div data-support-result role="status" tabindex="-1"></div></section>
+<p role="alert" id="recover-error" data-error></p></form><div data-support-result role="status" tabindex="-1"></div></section></details>
 <section id="case-actions" aria-labelledby="actions-head" hidden><h2 id="actions-head">${e(s.actionsHead)}</h2>
 <form id="support-attach-form" action="${codeBase}/attachments" novalidate>${label('attach-file', s.attach, '<input id="attach-file" name="file" type="file" accept="image/jpeg,image/png,application/pdf">')}
 <button type="submit">${e(s.attachSubmit)}</button><p role="alert" id="attach-error" data-error></p></form>
@@ -125,16 +131,15 @@ ${label('feedback-comment', s.comment, '<textarea id="feedback-comment" name="co
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${e(s.title)} · ${e(view.temple.name)}</title><link rel="stylesheet" href="/public/grievance.css"></head>
 <body class="public-help"><a class="public-skip" href="#service-content">${lang === 'kn' ? 'ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ' : 'Skip to content'}</a><header><p class="temple">${e(view.temple.name)}</p><h1>${e(s.title)}</h1><a class="lang" href="${e(base)}?lang=${s.switchLang}" lang="${s.switchLang}" data-switch-lang="${s.switchLang}">${e(s.switchTo)}</a>${serviceNav(view.temple.registryCode, 'grievances', lang)}</header>
-<main id="service-content" tabindex="-1"><nav class="public-jumps" aria-label="${e(s.title)}">
-${view.open ? `<a href="#submit-head">${e(s.submitHead)}</a>` : ''}<a href="#status-head">${e(s.statusHead)}</a>
-<a href="#code-head">${e(s.codeHead)}</a><a href="#recover-head">${e(s.recoverHead)}</a></nav>
-<p>${e(s.intro)}</p><p class="note" data-demo-note>${e(s.demo)}</p>
+<main id="service-content" tabindex="-1"><p class="public-lead">${e(s.intro)}</p>
+<nav class="public-choose" aria-label="${e(s.choose)}"><h2>${e(s.choose)}</h2>${view.open ? `<a href="#submit-head" data-choose="submit"><b>${e(s.chooseSubmit)}</b><span aria-hidden="true">›</span></a>` : ''}<a href="#status-head" data-choose="status"><b>${e(s.chooseStatus)}</b><span aria-hidden="true">›</span></a></nav>
+${view.open ? `<div class="public-next"><h2>${e(s.nextHead)}</h2><ol>${s.next.map(x => `<li>${e(x)}</li>`).join('')}</ol></div>` : ''}
 <section aria-labelledby="submit-head"><h2 id="submit-head" tabindex="-1">${e(s.submitHead)}</h2>${submit}</section>
 <section aria-labelledby="status-head"><h2 id="status-head" tabindex="-1">${e(s.statusHead)}</h2>
 <form id="status-form" data-public-status action="/v1/public/temples/${e(encodeURIComponent(view.temple.registryCode))}/grievances/status" method="post" novalidate>
 ${label('reference', s.reference, `<input id="reference" name="reference" required maxlength="60" autocomplete="off" spellcheck="false" placeholder="${e(view.temple.registryCode)}/GRV/000001">`)}
 ${label('accessCode', s.accessCode, '<input id="accessCode" name="accessCode" required maxlength="20" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX">')}
-<button type="submit">${e(s.check)}</button><p role="alert" id="status-error" data-error></p></form><div data-status-result role="status" tabindex="-1"></div></section>${support}</main>
+<button type="submit">${e(s.check)}</button><p role="alert" id="status-error" data-error></p></form><div data-status-result role="status" tabindex="-1"></div></section>${support}<p class="note" data-demo-note>${e(s.demo)}</p></main>
 <script type="application/json" id="grievance-strings">${JSON.stringify({ ...s, lang, categories: Object.fromEntries(view.categories.map(([id, en, kn]) => [id, lang === 'kn' ? kn : en])) }).replaceAll('<', '\\u003c')}</script>
 <script src="/public/grievance.js"></script></body></html>`;
   return html;

@@ -9,6 +9,7 @@ import { verifyChain } from '../src/evidence.ts';
 import { trialBalance } from '../src/hospitality-accounts.ts';
 import { amenitiesWorld } from './amenities-world.ts';
 import { upiPaid } from './upi-helper.ts';
+import { payApproved } from './refund-steps.ts';
 
 async function world() {
   const x = await amenitiesWorld();
@@ -22,7 +23,8 @@ async function world() {
     plate: 'KA0' + (++n) + 'AB12' + (10 + n), devoteeName: 'Synthetic Devotee', payment: mode === 'cash' ? { mode: 'cash' } : { mode: 'upi', reference: await upiPaid(h, p.parking.a, '101') } }))).booking;
   const cancel = (id: string, who = p.parking.a) => ok(req('/v1/amenities/services/bookings/cancel', who, { booking: id, reason: 'Devotee could not come' }), 200);
   const accountant = await h.signIn(demoLogin, 'accountant@temple-a');
-  const pay = (booking: string, via: string, who = accountant, extra: Record<string, unknown> = {}) => req('/v1/amenities/services/bookings/refund', who, { booking, via, ...extra });
+  // Every refund ends with the EO: a first attempt records the request, the finance approver and the EO approve, then it is paid.
+  const pay = (booking: string, via: string, who = accountant, extra: Record<string, unknown> = {}) => payApproved(h, () => req('/v1/amenities/services/bookings/refund', who, { booking, via, ...extra }));
   const journal = () => h.hospitalityStore.find('amenityJournal', { institution: 'syn-temple-a' }, 1000);
   const ledger = () => h.hospitality.amenityOps.refunds.ledger('syn-temple-a');
   const refundOf = async (id: string) => (await h.hospitalityStore.get('amenityServiceBookings', id))!.refund;

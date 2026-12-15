@@ -1740,7 +1740,8 @@ const formErrors = {
   offering_not_eligible: 'This offering cannot be sold for that date (tariff, review or module state).',
   invalid_release: 'Give a reason for releasing the hold.',
   request_not_found: 'This request no longer exists. Reload the page.',
-  request_not_confirmed: 'The temple sponsor must confirm this request first.',
+  role_retired: 'This role was merged into another. Choose cashier, ticketing supervisor or access administrator instead.',
+  request_not_confirmed: 'The access administrator must confirm this request first.',
   request_expired: 'The requested end date has passed. Propose a new request.',
   independent_confirmer_required: 'A different person from the proposer must confirm.',
   independent_approver_required: 'A different person from the proposer and the confirmer must approve.',
@@ -1754,7 +1755,7 @@ const formErrors = {
   invalid_name: 'Enter the full name (3 to 80 characters).',
   invalid_contractor: 'For a contractor, enter the firm and tick at least one duty.',
   invalid_temporary_password: 'The temporary password needs at least 15 characters.',
-  counter_required: 'Choose an active counter at this temple. Ask Device Support to register one if it is missing.',
+  counter_required: 'Choose an active counter at this temple. Ask the Ticketing Supervisor to register one if it is missing.',
   district_required: 'Ministry review needs the temple district. Ask the Access Administrator to check your assignment.',
   independent_proposer_required: 'Ask an Access Administrator to submit this request for the Executive Officer.',
   contractor_privileged_grant: 'A contractor cannot hold approval, verification, staff or roster permissions. Untick those permissions or choose another role.',
@@ -1964,7 +1965,8 @@ document.addEventListener('submit', async event => {
         location.assign('/temple/counter/work');
         return;
       }
-      const target = new URL(stayAtTemple ? location.href : result.drawerUrl ?? location.href, location.href);
+      // A guided path's form (data-stay-here, src/module-path.ts) refreshes the page it is on, so the person sees the next step there.
+      const target = new URL(stayAtTemple || form.hasAttribute('data-stay-here') ? location.href : result.drawerUrl ?? location.href, location.href);
       if (form.dataset.form === 'roster-propose' && result.requestId && target.pathname === '/temple/staff') {
         target.hash = 'roster-requests';
       }
@@ -1985,7 +1987,11 @@ document.addEventListener('submit', async event => {
           panel.append(status);
           status.textContent = message;
         }
-      } else if (target.pathname + target.search === location.pathname + location.search) await refreshMain(target.href, message);
+      } else if (target.pathname + target.search === location.pathname + location.search) {
+        await refreshMain(target.href, message);
+        // Staff and roster: after adding a person or choosing a role, open the section that holds the next step (its tab).
+        if (['staff-add', 'roster-propose'].includes(form.dataset.form) && target.hash && target.hash !== location.hash) location.hash = target.hash;
+      }
       else { rememberOutcome(target, message); location.assign(target.href); }
       return;
     }
@@ -2269,6 +2275,25 @@ async function upiChange(select) {
   };
 }
 document.addEventListener('change', event => { if (event.target.matches?.(upiModeSelector)) upiChange(event.target); });
+// Hundi count: a running total while pieces are typed (browser only; the server computes the count it records).
+function syncCountTotals() {
+  document.querySelectorAll('form[data-form="hundi-count"]').forEach(form => {
+    const out = form.querySelector('[data-count-running] strong');
+    if (!out || form.dataset.countReady) return;
+    form.dataset.countReady = '1';
+    const update = () => {
+      let paise = 0;
+      form.querySelectorAll('input[data-paise]').forEach(input => { const n = Number(input.value); if (Number.isInteger(n) && n > 0) paise += n * Number(input.dataset.paise); });
+      out.textContent = (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
+    };
+    form.addEventListener('input', update);
+    update();
+  });
+}
+document.addEventListener('myp:record-open', syncCountTotals);
+document.addEventListener('myp:main-updated', syncCountTotals);
+window.addEventListener('pageshow', syncCountTotals);
+syncCountTotals();
 
 // Sharing a counter request is explicit. Never claim delivery on clipboard copy.
 document.addEventListener('click', async event => {
@@ -2292,6 +2317,27 @@ document.addEventListener('click', async event => {
   } catch {
     status.textContent = 'Select the message above and share it directly.';
   }
+});
+// Copy a phone number from a person card. Never claims more than "Copied".
+document.addEventListener('click', async event => {
+  const button = event.target.closest?.('[data-copy-text]');
+  if (!button) return;
+  const label = button.textContent;
+  try { await navigator.clipboard.writeText(button.dataset.copyText); button.textContent = 'Copied'; }
+  catch { button.textContent = 'Select and copy: ' + button.dataset.copyText; }
+  setTimeout(() => { button.textContent = label; }, 2500);
+});
+// Delivery form: show "accepted + rejected = received" as the storekeeper types (a hint only; the server still checks it).
+document.addEventListener('input', event => {
+  const group = event.target.closest?.('[data-receipt-sum]');
+  if (!group) return;
+  const value = name => Number(group.querySelector(`[name="${name}"]`)?.value || 0);
+  const out = group.querySelector('[data-sum-check]');
+  if (!out) return;
+  const received = value('receivedQty'), accepted = value('acceptedQty'), rejected = value('rejectedQty');
+  const ok = accepted + rejected === received;
+  out.textContent = ok ? `${accepted} accepted + ${rejected} rejected = ${received} received. Adds up.` : `${accepted} accepted + ${rejected} rejected = ${accepted + rejected}, but received is ${received}. Change one of them.`;
+  out.toggleAttribute('data-off', !ok);
 });
 if (location.hash === '#find-sale') {
   const lookup = document.querySelector('details[data-find-sale]');

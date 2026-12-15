@@ -160,9 +160,10 @@ test('a contractor added by the temple can hold work roles but never approval, v
   const s = await w.signIn('admin', 'admin@new');
   await w.access.addStaffMember(s, { name: 'Clean Crew One', login: 'crew.one', contractor: { firm: 'Shubha Cleaning', duties: ['Cleaning and sanitation'] } }, w.setPassword);
   assert.equal(w.byId.get('crew.one')?.contractor?.firm, 'Shubha Cleaning');
-  await assert.rejects(w.access.roster.propose(s, proposal('crew.one', 'temple-sponsor', ['roster.confirm'])), { status: 403, message: 'contractor_privileged_grant' });
+  await assert.rejects(w.access.roster.propose(s, proposal('crew.one', 'access-administrator', ['roster.confirm'])), { status: 403, message: 'contractor_privileged_grant' });
   const ok = await w.access.roster.propose(s, proposal('crew.one', 'housekeeper', [...roleTemplate('housekeeper')]));
-  assert.equal(ok.state, 'proposed');
+  // The access administrator confirms what they propose (roles-simplify RS-5): the request goes straight to the approver.
+  assert.equal(ok.state, 'confirmed');
 });
 
 test('a decision-making role gets authority only from the department order its approver records', async () => {
@@ -225,4 +226,15 @@ test('photo enrollment is one-time and temple scoped and cannot give access',asy
   await assert.rejects(w.access.recordEnrollment(photo,accountId,'replacement'),{status:409});
   assert.equal(w.byId.get(accountId)?.enrollment,'test-ref');
   assert.deepEqual(w.byId.get(accountId)?.assignments,[]);
+});
+
+test('retired roles are not granted again; the access administrator proposes and confirms, so a hire needs two people', async () => {
+  const w = world([maker(), officer(), verifier(), dc('dc-one', 'dist-1'), person('worker')]);
+  const s = await w.signIn('admin', 'admin@new');
+  for (const role of ['device-support', 'print-operator', 'donation-counter-worker', 'photo-enrollment-operator', 'temple-sponsor'])
+    await assert.rejects(w.access.roster.propose(s, proposal('worker', role, [...roleTemplate(role)])), { status: 400, message: 'role_retired' }, role);
+  // Their duties are proposed under the role they moved to: the counter clerk issues donation receipts.
+  const r = await w.access.roster.propose(s, proposal('worker', 'cashier', [...roleTemplate('cashier')], { station: 'syn-counter-01' }));
+  assert.ok(roleTemplate('cashier').includes('donation.receipt.issue'));
+  assert.notEqual(r.state, 'proposed', 'no separate confirmation step for an internal hire');
 });

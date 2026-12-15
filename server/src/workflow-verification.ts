@@ -8,13 +8,29 @@ import type { HospitalityStore, HospitalityTx, Kind, Kinds } from './hospitality
 import { byKind, checks, fundKinds, type Check } from './verification-rules.ts';
 import { drawer, escapeHtml as e } from './drawer.ts';
 
-export type Stamp = { id:string; state:'waiting'|'combined'|'verified'; maker:string; by?:string; at:string };
+// reason (combined only): 'checker_is_eo' when every possible checker is the Executive Officer who decides anyway, 'no_independent_checker'
+// when nobody but the requester or the EO could check. Both pass the request straight to the EO (same-person rule, src/escalation.ts).
+export type Stamp = { id:string; state:'waiting'|'combined'|'verified'; maker:string; by?:string; at:string; reason?:'checker_is_eo'|'no_independent_checker' };
 type Row = Record<string,unknown> & {id:string; institution:string; jurisdiction?:string; status:string; workflowCheck?:Stamp};
 const row = (r:object) => r as Row;
+// Refunds end with the Executive Officer at every temple that has one (Shashi, 2026-12-14), so their first-level check is given
+// under either template; every other check belongs to temples where the EO decides.
+const everyTemple = (rule:Check) => rule.kind==='refunds';
 export function eligible(a:Assignment,rule:Check,r:Row,person:string,now:Date) {
-  return !!a.eoFinal && !a.contract && !a.delegation && !a.revoked && a.validFrom<=now && (!a.validUntil || a.validUntil>now)
-    && !a.caseId && !a.workOrderId && !a.station && !a.shift &&
+  return (!!a.eoFinal || everyTemple(rule)) && !a.contract && !a.delegation && !a.revoked && a.validFrom<=now && (!a.validUntil || a.validUntil>now)
+    // A case binding (an appointed administrator's governance cases) limits case actions only; checks are not case actions.
+    && !a.workOrderId && !a.station && !a.shift &&
     !!roleDecision(a,rule.permission,{institution:r.institution,jurisdiction:r.jurisdiction},person,now);
+}
+
+type Person = Awaited<ReturnType<Workforce>>[number];
+const isEo = (p:Person,institution:string) => p.assignments.some(a=>a.institution===institution && a.role==='executive-officer' && !a.revoked);
+const checkersOf = (rule:Check,r:Row,people:Person[],at:Date) => people.filter(p=>p.enabled && !('developmentTester' in p && p.developmentTester) &&
+  p.assignments.some(a=>eligible(a,rule,r,p.personId,at)));
+// People who can give the check on a request by `maker`: not the maker and not the Executive Officer (who makes the final decision).
+export async function independentCheckers(rule:Check,institution:string,jurisdiction:string|undefined,maker:string,staff:Workforce,at:Date) {
+  const r={id:'',institution,jurisdiction,status:String(rule.status)} as Row;
+  return checkersOf(rule,r,await staff(institution),at).filter(p=>p.personId!==maker && !isEo(p,institution)).map(p=>p.personId);
 }
 
 // Routing is fixed at submission. Losing an assignment later cannot waive an outstanding check.
@@ -22,9 +38,10 @@ export async function routeCheck(rule:Check,r:Row,staff:Workforce,at:Date):Promi
   const maker=r[rule.maker];
   if (typeof maker !== 'string' || !maker || r.status!==rule.status) return;
   const people=await staff(r.institution);
-  const holders=people.filter(p=>p.enabled && !('developmentTester' in p && p.developmentTester) &&
-    p.assignments.some(a=>eligible(a,rule,r,p.personId,at)));
-  if (!holders.length) return;
+  const all=checkersOf(rule,r,people,at);
+  // Same-person rule: a checker who is also the temple's Executive Officer decides anyway, so the check is not theirs to give.
+  const holders=all.filter(p=>!isEo(p,r.institution));
+  if (!holders.length) return all.length ? {id:randomUUID(),state:'combined',maker,at:at.toISOString(),reason:'checker_is_eo'} : undefined;
   const state=holders.some(p=>p.personId===maker)?'combined':'waiting';
   return {id:randomUUID(),state,maker,at:at.toISOString()};
 }
@@ -32,7 +49,7 @@ export async function routeCheck(rule:Check,r:Row,staff:Workforce,at:Date):Promi
 export function evidence(rule:Check,r:Row,check:Stamp) {
   return {institution:r.institution,jurisdiction:r.jurisdiction,actor:check.by ?? check.maker,
     action:'workflow.verification.'+check.state,record:r.id,correlation:check.id,at:new Date(check.at),
-    outcome:'allowed' as const,policyVersion,detail:{workflow:rule.kind,reason:check.state==='combined'?'maker_is_verifier':check.state}};
+    outcome:'allowed' as const,policyVersion,detail:{workflow:rule.kind,reason:check.state==='combined'?check.reason ?? 'maker_is_verifier':check.state}};
 }
 
 // Keep the check on the same document as the request. The original conditional writes,
@@ -210,9 +227,16 @@ export function counterWait(r: {requestedBy:string;workflowCheck?:Stamp}, person
 // appointed-administrator temple keeps its single independent approval until the owner decides otherwise).
 export function eoFinalTemple(people:{assignments:{eoFinal?:boolean;institution:string;role:string;revoked?:string|boolean;validUntil?:string}[]}[],institution:string) {
   const here=people.flatMap(p=>p.assignments).filter(a=>a.institution===institution && !a.revoked);
-  return here.some(a=>a.eoFinal) && !here.some(a=>a.role==='appointed-administrator');
+  // An appointed administrator under the EO-final template prepares and checks (first-level refund check) and leaves the decision to the
+  // EO, so only a non-EO-final appointed administrator makes the temple one where the administrator decides.
+  return here.some(a=>a.eoFinal) && !here.some(a=>a.role==='appointed-administrator' && !a.eoFinal);
 }
-// mandatory: at a temple where the Executive Officer decides (eoFinalTemple), the check is always required and is
+// Refunds: two levels ending with the Executive Officer wherever the temple has a current EO, whichever template it uses.
+export function refundsEndWithEo(people:{assignments:{institution:string;role:string;revoked?:string|boolean;validUntil?:string}[]}[],institution:string,at=new Date()) {
+  return people.flatMap(p=>p.assignments).some(a=>a.institution===institution && a.role==='executive-officer' && !a.revoked &&
+    (!a.validUntil || a.validUntil>at.toISOString()));
+}
+// mandatory (refunds): at a temple with an Executive Officer (refundsEndWithEo), the check is always required and is
 // never combined with the request, even when no verifier is assigned yet (the record then waits until one is).
 export function counterReview(kind:string,store:ReviewStore,access:FundAccess & {verificationStaff?:Workforce},clock:()=>Date,opts:{mandatory?:boolean}={}) {
   const rule=counterChecks.find(x=>x.kind===kind)!;
@@ -224,8 +248,12 @@ export function counterReview(kind:string,store:ReviewStore,access:FundAccess & 
         const maker=row(r)[rule.maker];
         if (typeof maker!=='string' || !maker || r.status!==rule.status) return;
         const people=await access.verificationStaff(r.institution);
-        if (eoFinalTemple(people as never,r.institution)) {
-          r.workflowCheck={id:randomUUID(),state:'waiting',maker,at:clock().toISOString()};
+        if (refundsEndWithEo(people as never,r.institution,clock())) {
+          // Two levels when someone other than the requester and the EO can check (a finance approver or an appointed administrator);
+          // otherwise (a small temple, or the EO also holds the checking role) it passes straight to the EO, recorded as such.
+          const others=await independentCheckers(rule as Check,r.institution,r.jurisdiction,maker,access.verificationStaff,clock());
+          r.workflowCheck=others.length ? {id:randomUUID(),state:'waiting',maker,at:clock().toISOString()}
+            : {id:randomUUID(),state:'combined',maker,at:clock().toISOString(),reason:'no_independent_checker'};
           return;
         }
       }
@@ -239,7 +267,7 @@ export function counterReview(kind:string,store:ReviewStore,access:FundAccess & 
     },
     async list(session:string) {
       const {assignment:a,personId}=await access.activeActor(session);
-      if(!a?.eoFinal || !store.pendingChecks || a.contract || a.delegation ||
+      if(!(a?.eoFinal || a && everyTemple(rule)) || !store.pendingChecks || a.contract || a.delegation ||
         !(a.permissions.includes(rule.permission) || a.role==='executive-officer' && a.permissions.includes(rule.decision))) return [];
       const records=await store.pendingChecks(a.institution,rule.status);
       return records.flatMap(r=>{

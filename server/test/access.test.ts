@@ -420,7 +420,7 @@ test('separation of duties: a refund cannot be approved by its initiator or with
   const {session} = await access.complete(attempt);
   const authority = (validUntil: Date) => [{reference: 'DEMO-REFUND', permission: 'refund.approve', validFrom: new Date(now.getTime() - 1000), validUntil, maximumAmountMinor: 5000}];
   const grant = (authorityList: ReturnType<typeof authority> | undefined) => {
-    account.assignments[0] = {id: 'counter', role: 'finance-approver', institution: 'kabbalamma', permissions: ['refund.approve'],
+    account.assignments[0] = {id: 'counter', role: 'executive-officer', institution: 'kabbalamma', permissions: ['refund.approve'],
       validFrom: new Date(now.getTime() - 1000), authority: authorityList};
   };
   const refund = {institution: 'kabbalamma', amountMinor: 4000};

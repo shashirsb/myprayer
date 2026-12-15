@@ -319,7 +319,8 @@ export function makeRefunds(store: RefundStore, access: Pick<ReturnType<typeof m
       const op = await operation(session, 'refund.queue');
       const assignment = op.actor.assignment;
       const permissions = assignment ? grantedPermissions(assignment) : [];
-      if (!assignment || !permissions.some(p => p === 'refund.approve' || p === 'refund.request')) return refuse(op, 'permission_denied', 403);
+      // verify.refunds: the first-level checker (finance approver or appointed administrator) sees the queue it checks.
+      if (!assignment || !permissions.some(p => p === 'refund.approve' || p === 'refund.request' || p === 'verify.refunds')) return refuse(op, 'permission_denied', 403);
       const list = await store.refunds({ institution: assignment.institution });
       const refunds = list.map(r => ({ ...r, waitingFor:counterWait(r,op.actor.personId,
         !!scope(op,'refund.approve',r,{initiatorPersonId:r.requestedBy,amountMinor:r.amountMinor})) }));

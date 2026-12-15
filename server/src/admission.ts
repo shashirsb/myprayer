@@ -14,6 +14,7 @@ import { counterWait, counterReview, type Stamp, type ReviewStore } from './work
 // Offline: a gate that loses its connection records scans as pending verification and admits nobody; when it reconnects it replays
 // them in device order and the server decides each one at that moment (so revocation in the meantime is honoured). Replays are
 // idempotent by scan ID and carry audit flags for scrutiny.
+import { decidesHere, escalationRefusal, withEscalation, type Escalation } from './escalation.ts';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { makeAccess } from './access.ts';
@@ -39,6 +40,8 @@ export type Admission = { admittedAt: string; admittedCopy: number; admittedBy: 
 // of the same temple and gate decides. Approval rechecks the ticket and consumes the admission in the same transaction.
 export type GateException = {
   workflowCheck?:Stamp;
+  // Same-person rule: the requester also approves gate exceptions, so the EO decides (src/escalation.ts).
+  escalation?: Escalation;
   id: string; institution: string; jurisdiction?: string; gate: string; ticketId: string; ticketNumber: string; copy: number; copyId: string; amountMinor: number;
   windowState: 'too_early' | 'too_late'; opensAt: string; closesAt: string; reason: string; requestedBy: string; requestedAt: string; expiresAt: string;
   status: 'pending' | 'approved' | 'rejected' | 'void' | 'expired';
@@ -259,11 +262,13 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
         const e: GateException = { id: randomUUID(), institution: place.institution, jurisdiction: place.jurisdiction, gate: place.station, ticketId: t.id, ticketNumber: t.number,
           copy: parsed.copy, copyId: parsed.copyId, amountMinor: t.unitAmountMinor, windowState: windowState(t.slot, at) as 'too_early' | 'too_late', ...admissionWindow(t.slot),
           reason, requestedBy: op.actor.personId, requestedAt: at, expiresAt: new Date(now.getTime() + expiryMinutes * 60_000).toISOString(), status: 'pending',
+          ...withEscalation(op.actor, 'admission.exception.approve', at),
           ...(policy ? { policy: { ...policy.applied, bookedDayOnly: policy.parameters.bookedDayOnly, expiryMinutes } } : {}) };
         await workflowReview.prepare(e);
         await tx.insertException(e);
         await tx.append(tenantEvent(op.actor, { action: op.action, outcome: 'allowed', record: e.id, correlation: op.correlation, at: now, policyVersion,
           detail: { ticketId: t.id, ticketNumber: t.number, gate: e.gate, windowState: e.windowState, opensAt: e.opensAt, closesAt: e.closesAt, reason, expiresAt: e.expiresAt,
+            ...(e.escalation ? { escalatedTo: e.escalation.to, escalation: e.escalation.reason } : {}),
             ...(e.policy ? { policyKind: 'gate_exception', policyVersion: e.policy.version, policySource: e.policy.source, bookedDayOnly: e.policy.bookedDayOnly } : {}) } }, placeRef));
         return { exception: e };
       }).then(r => 'refused' in r ? deny(String(r.refused), 409) : r.exception!, async error => {
@@ -295,6 +300,8 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
         const why = found.requestedBy === personId ? 'self_approval_refused' : assignment.station !== undefined && assignment.station !== found.gate ? 'gate_scope_mismatch' : 'permission_denied';
         return deny(why, 403, found.id, place, { gate: found.gate });
       }
+      const escalated = escalationRefusal(assignment, found);
+      if (escalated) return deny(escalated, 403, found.id, place, { gate: found.gate });
       workflowReview.guard(found,personId);
       for (let attempt = 0; ; attempt++) {
         try {
@@ -357,7 +364,9 @@ export function makeAdmission(store: AdmissionStore, registry: Pick<RegistryStor
         throw new AccessError(403, 'permission_denied');
       }
       const now = op.at.toISOString();
-      const list = (await store.exceptions(assignment.institution, 50)).map(e => e.status === 'pending' && e.expiresAt <= now ? { ...e, status: 'expired' as const } : e);
+      // An approver sees the requests that are theirs to decide: escalated ones for the EO, the rest for the supervisor (src/escalation.ts).
+      const list = (await store.exceptions(assignment.institution, 50)).map(e => e.status === 'pending' && e.expiresAt <= now ? { ...e, status: 'expired' as const } : e)
+        .filter(e => !assignment.eoFinal || !perms.includes('admission.exception.approve') || e.requestedBy === op.actor.personId || decidesHere(assignment, e));
       return { personId: op.actor.personId, canApprove: perms.includes('admission.exception.approve'), canRequest: perms.includes('admission.exception.record'), station: assignment.station, exceptions: list.map(e => ({
         ...e, waitingFor:counterWait(e,op.actor.personId,!!roleDecision(assignment,'admission.exception.approve',{
           institution:e.institution,jurisdiction:e.jurisdiction,station:e.gate,initiatorPersonId:e.requestedBy,amountMinor:e.amountMinor

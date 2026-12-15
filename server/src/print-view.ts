@@ -1,4 +1,5 @@
 // Printing views: the printing section of the counter's hold drawer, the reprint approval drawer, and the one-time printable ticket page.
+import { escalationNote } from './escalation.ts';
 import { drawer, escapeHtml } from './drawer.ts';
 import type { Receipt, ReceiptImage } from './bookings.ts';
 import { a4Url, imageUrl } from './receipt-a4-view.ts';
@@ -80,7 +81,7 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
   const help = !remaining || !printing.can.print || printing.printers.length || !station ? '' :
     '<div class="approval-next"><b>Payment received. Keep this receipt and do not charge again.</b>' +
     '<p>An open till lets you take cash. Printing also needs a registered counter and an active printer.</p>' +
-    (!printing.counter || printing.counter.status==='active' ? '<p>'+role('Device Support',0)+' · Services › Devices › Register. Check counter <b>'+escapeHtml(station)+'</b> and its printer. Register only missing devices.</p>' : '') +
+    (!printing.counter || printing.counter.status==='active' ? '<p>'+role('Ticketing Supervisor',0)+' · Services › Devices › Register. Check counter <b>'+escapeHtml(station)+'</b> and its printer. Register only missing devices.</p>' : '') +
     '<p>'+role('Ticketing Supervisor',1)+' · Services › Devices. Check that the counter and printer are enabled and select Assign printer if needed.</p>' +
     '<p>Cashier · Refresh this receipt, complete any required checks and select Print tickets once.</p></div>';
   const place = !printing.counter ? '<p data-print-blocked="counter">'+(station ? 'Counter '+escapeHtml(station)+' is missing from the temple device register.' : 'No counter on this assignment. Check My assignment or ask the access administrator to assign a station.')+'</p>'
@@ -133,7 +134,8 @@ export function printingSection(receipt: Receipt, printing: Printing, requestKey
 export function reprintsDrawer(queue: { pending: (ReprintRequest & {waitingFor?:string})[]; decided: ReprintRequest[]; personId: string }) {
   const pending = queue.pending.map(r => `<li data-reprint-request="${escapeHtml(r.id)}"><dl><dt>Ticket</dt><dd>${escapeHtml(r.ticketNumber)} (copy ${r.fromCopy} now valid)</dd>` +
     `<dt>Reason</dt><dd>${escapeHtml(r.reason)}</dd><dt>Requested</dt><dd>${escapeHtml(ist(r.requestedAt))}</dd></dl>` +
-    (r.waitingFor || r.requestedBy === queue.personId ? '<p data-own-request>'+escapeHtml(r.waitingFor || 'Another authorized person must decide your reprint.')+'</p>' :
+    (r.escalation ? '<p data-escalated>'+escapeHtml(escalationNote)+'</p>' : '') +
+    (r.waitingFor || r.requestedBy === queue.personId ? '<p data-own-request>'+escapeHtml(r.waitingFor || (r.escalation ? 'The Executive Officer decides your reprint.' : 'Another authorized person must decide your reprint.'))+'</p>' :
     form('/v1/ticketing/reprints/decide', 'reprint-approve', hidden('request', r.id) + hidden('decision', 'approve') +
       '<label>Note (optional) <input type="text" name="note" maxlength="300"></label>', 'Approve reprint (invalidates earlier QRs)') +
     form('/v1/ticketing/reprints/decide', 'reprint-reject', hidden('request', r.id) + hidden('decision', 'reject') +

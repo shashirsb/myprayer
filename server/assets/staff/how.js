@@ -140,7 +140,7 @@ export function walkthrough(id, name, links, contact) {
     if (name==='Staff access') {
       const [problem,why,fix]=[
         ['Already registered?', 'An account can hold more than one role.', 'Check People added or Staff before creating another account.'],
-        ['Counter missing?', 'Cashiers can only use active counters at this temple.', 'Ask Device Support to register or enable the counter.'],
+        ['Counter missing?', 'Cashiers can only use active counters at this temple.', 'Ask the Ticketing Supervisor to register or enable the counter.'],
         ['No Confirm button?', 'The person requesting access cannot confirm their own request.', 'Check the status. If it is already awaiting the Executive Officer, no further confirmation is needed.'],
         ['Which approval is final?', 'Every assignment needs an independent Executive Officer.', 'If district review is required, wait for the Deputy Commissioner before asking the person to sign in.'],
         ['Request missing?', 'Only requests sent by the Executive Officer appear in the selected district.', 'Check My assignment and the temple district. Check Decided for completed requests.'],

@@ -23,13 +23,36 @@ test('finance approvers check refunds; only the Executive Officer can approve th
   assert.ok(roleTemplate('executive-officer',true).includes('refund.approve'));
 });
 
-test('at an EO-final temple a refund always waits for a first-level check, even with no checker assigned yet', async () => {
+// Same-person rule (Shashi, 2026-12-14): with nobody but the requester or the EO able to check (a small temple, or the EO also holds the
+// appointed-administrator role), the first level passes straight to the EO, recorded as such; the requester still never decides.
+test('at an EO-final temple with no independent checker a refund passes straight to the EO, recorded as such', async () => {
+  for (const people of [
+    [{personId:'eo',enabled:true,assignments:[seat('executive-officer')]}],
+    [{personId:'eo',enabled:true,assignments:[seat('executive-officer'),seat('appointed-administrator')]}],
+    [{personId:'eo',enabled:true,assignments:[seat('executive-officer')]},{personId:'cashier',enabled:true,assignments:[seat('finance-approver')]}],
+  ]) {
+    const {review,refund}=world(people);
+    const r=refund();
+    await review.prepare(r);
+    assert.equal(r.workflowCheck?.state,'combined');
+    assert.equal(r.workflowCheck?.reason,'no_independent_checker');
+    review.guard(r,'eo');
+    assert.throws(()=>review.guard(r,'cashier'),/independent_approver_required/);
+  }
+});
+
+test('an appointed administrator under the EO-final template gives the first-level check, then the EO decides', async () => {
+  assert.ok(roleTemplate('appointed-administrator',true).includes('verify.refunds'));
+  assert.ok(!roleTemplate('appointed-administrator',true).includes('refund.approve'));
   const eo={personId:'eo',enabled:true,assignments:[seat('executive-officer')]};
-  const {review,refund}=world([eo]);
+  const admin={personId:'sunil',enabled:true,assignments:[seat('appointed-administrator')]};
+  const {review,refund}=world([eo,admin]);
   const r=refund();
   await review.prepare(r);
   assert.equal(r.workflowCheck?.state,'waiting');
   assert.throws(()=>review.guard(r,'eo'),/workflow_verification_required/);
+  assert.deepEqual(await review.verify('sunil',{id:r.id,check:r.workflowCheck!.id}),{verified:true});
+  review.guard(r,'eo');
 });
 
 test('the requester cannot be the checker; a different finance approver checks, then the EO decides', async () => {
@@ -46,12 +69,25 @@ test('the requester cannot be the checker; a different finance approver checks, 
   review.guard(r,'eo');
 });
 
-test('a temple without an EO-final assignment keeps its existing single independent approval', async () => {
-  const fin={personId:'fin',enabled:true,assignments:[seat('finance-approver',false)]};
-  const {review,refund}=world([fin]);
+// Every refund ends with the EO at every temple (Shashi, 2026-12-14): an older-style temple (an appointed administrator who decides,
+// no EO-final grants) also checks first and leaves the approval to the EO.
+test('a temple without EO-final grants: the finance approver checks, only the EO approves', async () => {
+  assert.ok(roleTemplate('finance-approver').includes('verify.refunds') && !roleTemplate('finance-approver').includes('refund.approve'));
+  assert.ok(roleTemplate('executive-officer').includes('refund.approve'));
+  assert.ok(roleTemplate('appointed-administrator').includes('verify.refunds') && !roleTemplate('appointed-administrator').includes('refund.approve'));
+  const people=[{personId:'eo',enabled:true,assignments:[seat('executive-officer',false)]},{personId:'fin',enabled:true,assignments:[seat('finance-approver',false)]},
+    {personId:'admin',enabled:true,assignments:[seat('appointed-administrator',false)]}];
+  const {review,refund}=world(people);
   const r=refund();
   await review.prepare(r);
-  assert.equal(r.workflowCheck,undefined);
+  assert.equal(r.workflowCheck?.state,'waiting');
+  assert.throws(()=>review.guard(r,'eo'),/workflow_verification_required/);
+  assert.deepEqual(await review.verify('fin',{id:r.id,check:r.workflowCheck!.id}),{verified:true});
+  assert.doesNotThrow(()=>review.guard(r,'eo'));
+  // With only the EO there, the refund passes straight to the EO, recorded as such.
+  const alone=world([people[0]]), r2=alone.refund();
+  await alone.review.prepare(r2);
+  assert.deepEqual([r2.workflowCheck?.state,r2.workflowCheck?.reason],['combined','no_independent_checker']);
 });
 
 test('online room and meal refunds at an EO-final temple are held until a finance check and the EO approve; nothing is sent before', async () => {

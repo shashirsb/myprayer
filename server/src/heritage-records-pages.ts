@@ -6,6 +6,8 @@ import type { HeritageRecords } from './heritage-records.ts';
 import { importColumns } from './heritage-records.ts';
 import { form, hidden, input, ist, key, select } from './hospitality-view.ts';
 import { chip, section, table } from './layout.ts';
+import { workCard } from './heritage-path.ts';
+import type { WorkRow } from './heritage-path.ts';
 
 const e = escapeHtml;
 type Overview = Awaited<ReturnType<HeritageRecords['overview']>>;
@@ -25,7 +27,7 @@ const rules = (v: Overview) => `<details class="note" data-records-rules="${v.pr
 
 function mainPage(v: Overview) {
   const items = table({ caption: 'Register items', head: ['Item', 'Value in force', 'Appraisals'], numeric: [1], attrs: 'data-records-items',
-    rows: v.valuables.slice(0, 200).map(x => [`<a data-opens-drawer href="${e(recordsItemUrl(x.id))}" data-records-item="${e(x.registerNumber)}">${e(x.registerNumber)}</a><br><small>${e(x.description)}</small>`, rupees(x.valueMinor),
+    rows: v.valuables.slice(0, 200).map(x => [`<a data-opens-drawer href="${e(recordsItemUrl(x.id))}" data-records-item="${e(x.registerNumber)}"><strong>${e(x.description)}</strong></a><br><small>${e(x.registerNumber)}</small>`, rupees(x.valueMinor),
       String(v.appraisals.filter(a => a.valuableId === x.id && a.status === 'attached').length)]), empty: 'No heritage intake items are available for appraisal. Hundi finds are listed in the Jewellery and heritage register.' });
   const imports = table({ caption: 'Inventory imports', head: ['Batch', 'Rows', 'Status'], attrs: 'data-imports',
     rows: v.imports.map(b => [`<a data-opens-drawer href="${e(recordsImportUrl(b.id))}" data-import="${e(b.number)}">${e(b.number)}</a><br><small>${e(b.reference)} · ${e(b.stagedBy)}</small>`, `${b.validRows} valid · ${b.invalidRows} with errors`,
@@ -44,9 +46,17 @@ function mainPage(v: Overview) {
   const seal = !v.can.seal ? '' : v.archivable === 0
     ? `<p data-archivable="0">No records are eligible to seal. Only closed records finished on or before ${e(v.cutoffDay)} qualify.</p>`
     : form('/v1/heritage/archives', 'archive-seal', hidden('requestKey', key('arc')) + `<p class="consequence" data-archivable="${v.archivable}">${v.archivable} closed record(s) finished on or before ${e(v.cutoffDay)} will be sealed with a SHA-256 hash each and a chained root. The live records stay; the bundle proves and restores them.</p>`, 'Seal archive bundle', true);
-  return drawer({ id: 'page-title', title: 'Heritage records', subtitle: `${v.temple.name} · ${v.today} (IST) · notice channel: ${v.channel === 'simulator' ? 'local simulator' : 'none configured'}`, close: '/temple/heritage', back: '/temple/heritage', backLabel: 'Jewellery and heritage',
-    body: '<p class="note">Appraisal documents, staged inventory imports, write-off and claim postings, notices to the police, insurer and Ministry, and sealed archives. Every action and refusal is recorded.</p>' +
-      rules(v) + section('Items and appraisals', items) + section('Inventory import', imports + stage) + section('Journal', journal) + section('Notices', notices) + section('Archives', archives + seal) });
+  // What waits on this person here: appraisal photos for valuable items, imports staged by someone else to review, failed notices to retry.
+  const attached = new Set(v.appraisals.filter(a => a.status === 'attached').map(a => a.valuableId));
+  const work: WorkRow[] = [
+    ...(v.can.appraise ? v.valuables.filter(x => (x.valueMinor ?? 0) > v.settings.appraisalAboveRupees * 100 && !attached.has(x.id)).map(x => ({ title: x.description, sub: `Worth ${rupees(x.valueMinor)}: needs a photo of its appraisal report`, href: recordsItemUrl(x.id), action: 'Add appraisal photo', attr: 'appraisal:' + x.registerNumber })) : []),
+    ...(v.can.review ? v.imports.filter(b => b.status === 'staged' && b.stagedBy !== v.me).map(b => ({ title: 'Inventory import ' + b.number, sub: `${b.validRows} rows ready, ${b.invalidRows} with errors · from ${b.reference}`, href: recordsImportUrl(b.id), action: 'Review', attr: 'import-review:' + b.number })) : []),
+    ...v.imports.filter(b => b.status === 'approved' && b.stagedBy === v.me).map(b => ({ title: 'Inventory import ' + b.number, sub: 'Approved. Apply it to add the rows to the register.', href: recordsImportUrl(b.id), action: 'Apply', attr: 'import-apply:' + b.number })),
+    ...v.notices.filter(n => n.status === 'failed').map(n => ({ title: `Notice to ${n.recipient} not delivered`, sub: `About incident ${n.incidentNumber} · ${n.attempts} attempt(s)`, href: '#notices', action: 'See notices', attr: 'notice:' + n.id, tone: 'urgent' as const })),
+  ];
+  return drawer({ id: 'page-title', title: 'Appraisals, imports and archives', subtitle: `${v.temple.name} · ${v.today}`, close: '/temple/heritage', back: '/temple/heritage', backLabel: 'Jewellery and heritage',
+    body: workCard(work, 'Your work here', 'Nothing waits on you here. Appraisal photos, old-register imports and sealed archives are kept on this page.') +
+      `<details class="path-more hx-about"><summary>About this page and its rules</summary><div class="path-more-body"><p>Appraisal documents, staged inventory imports, write-off and claim postings, notices to the police, insurer and Ministry (channel: ${v.channel === 'simulator' ? 'local simulator' : 'none configured'}), and sealed archives. Every action and refusal is recorded.</p>${rules(v)}</div></details>` + section('Items and appraisals', items) + section('Inventory import', imports + stage) + section('Journal', journal) + section('Notices', notices) + section('Archives', archives + seal) });
 }
 function itemDrawer(v: Overview, id: string) {
   const item = v.valuables.find(x => x.id === id);

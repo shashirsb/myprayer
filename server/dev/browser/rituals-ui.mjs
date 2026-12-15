@@ -235,9 +235,13 @@ try {
     await operator.waitForSelector(`${D} [data-ritual-rules]`, { visible: true });
     const status = await operator.$$eval(`${D} [data-rule-status]`, els => els.map(e => e.dataset.ruleStatus));
     assert.equal(status.length, 12); assert.ok(status.every(x => x.endsWith(':synthetic')), status.join(' '));
-    const head = await operator.$$eval(`${D} [data-ritual-rules] thead th`, els => els.map(e => e.textContent));
-    for (const h of ['Proposed value', 'Rationale', 'Required approver']) assert.ok(head.some(x => x.includes(h)), h);
+    // The list says what each rule does (values in effect one tap away); rationale and required approver sit on the rule's own page.
+    assert.ok(await operator.$(`${D} [data-ritual-rules] details.ritual-values`), 'values in effect');
     await shot(operator, '21-ministry-rules-cr', true);
+    await open(operator, '/ministry/rituals/rules/CR-1?jurisdiction=syn-dist-1');
+    await operator.waitForSelector(`${D} #rule-title`, { visible: true });
+    const rule = await operator.$eval(`${D} .drawer-body`, el => el.textContent);
+    for (const h of ['Rationale', 'Required approver']) assert.ok(rule.includes(h), h);
     await open(operator, '/ministry/rituals/sources');
     await operator.waitForSelector(`${D} form[data-form="panchanga-propose"]`, { visible: true });
     const from = day(200), to = day(229);

@@ -1,5 +1,5 @@
 // Gate device registry and signed offline scan batches (docs/modules/gate-devices.md). Temple-scoped, using the existing roles:
-//   device-support       device.register   issues a one-time enrollment code for one gate of their temple
+//   ticketing-supervisor device.register   (also the retired device-support role) issues a one-time enrollment code for one gate of their temple
 //   gate-verifier        admission.redeem  enrolls their gate's browser with the code (the device generates its own ECDSA P-256 key pair;
 //                                          the private key never leaves the device) and uploads signed batches of offline scans
 //   ticketing-supervisor device.manage     revokes a device with a reason

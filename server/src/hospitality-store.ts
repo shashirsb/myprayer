@@ -69,6 +69,8 @@ export type RoomBooking = {
 export type RoomBlock = {
   id: string; institution: string; jurisdiction?: string; roomTypeId: string; roomTypeName: string; from: string; to: string; nights: string[]; units: number; reason: string;
   status: 'pending' | 'active' | 'rejected' | 'released'; requestedBy: string; requestedAt: string; decidedBy?: string; decidedAt?: string; decisionReason?: string;
+  // Same-person rule: the requester also approves room blocks, so the EO decides (src/escalation.ts).
+  escalation?: import('./escalation.ts').Escalation;
   authorityReference?: string; releasedBy?: string; releasedAt?: string; synthetic?: boolean;
 };
 

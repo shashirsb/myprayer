@@ -264,7 +264,7 @@ export function guideWork(root) {
 
 const results = {
   'staff-enrollment': 'Photo enrollment recorded. The person can now sign in once a role is approved.',
-  'staff-add': 'Account created without access. Choose Propose a role under People added when ready.',
+  'staff-add': 'Person added. They cannot open anything yet. Next: choose their role.',
   'officer-person-add': 'Person added. Next: enter their sign-in name as the nominee and submit the nomination.',
   'first-hire-approve': 'Ministry approved. The role is active for that person now.',
   'first-hire-reject': 'Ministry declined. The temple can propose again.',
@@ -309,8 +309,8 @@ export function outcome(name, action, result) {
     if (ack.matches === false) return 'Discrepancy — Review required. Check the shortage with Stores.';
   }
   if (['roster-propose', 'roster-confirm', 'roster-reroute'].includes(name)) {
-    if (result.state === 'proposed') return 'Assignment proposed. A Temple Sponsor verifies it in Roster requests.';
-    if (result.state === 'confirmed') return 'Ready for the Executive Officer. Open Roster requests to track the decision.';
+    if (result.state === 'proposed') return 'Sent for a check. Another access administrator checks it next; the request card names them.';
+    if (result.state === 'confirmed') return 'Checked. It now waits for the Executive Officer; the request card names them.';
     if (result.state === 'exception') return 'No eligible Executive Officer is available. Check the approval assignment before re-routing.';
   }
   if (name === 'roster-approve' && result.state === 'ministry') return 'Executive Officer approved. Access is pending the district Deputy Commissioner’s decision.';
@@ -911,9 +911,9 @@ export const roleDesks = {
   'accommodation-worker': { name: 'Accommodation desk', art: 'scene-accommodation', ready: ['Check guests in and out', 'Find the booking, check the guest’s identity, then check them in or out.', 'Open front desk'],
     tasks: [['/temple/accommodation','Front desk','Bookings, check-in and check-out.'],['/temple/accommodation/housekeeping','Room status','Which rooms are clean and ready.'],
       ['/temple/accommodation/setup','Rooms and rates','Rooms and prices set up for this temple.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
-  'kitchen-lead': { name: 'Kitchen lead', art: 'scene-kitchen', core: 2, ready: ['Prepare today’s meals', 'Check the planned meals and stock, then record what the kitchen makes.', 'Open kitchen'],
+  'kitchen-lead': { name: 'Kitchen lead', art: 'scene-kitchen', core: 2, dueFrom: ['/temple/stores'], ready: ['Prepare today’s meals', 'Check the planned meals and stock, then record what the kitchen makes.', 'Open kitchen'],
     tasks: [['/temple/kitchen','Kitchen production','Today’s meals and what was made.'],['/temple/prasada','Serving counter','Serving times and portions.'],
-      ['/temple/prasada/setup','Stock','Ingredients and stock levels.'],['/temple/stores','Stores requests','Items you asked for from stores.'],['/temple/assets','Equipment repairs','Kitchen equipment that needs work.']] },
+      ['/temple/prasada/setup','Stock','Ingredients and stock levels.'],['/temple/stores','Kitchen stores','Ask for ingredients and confirm deliveries.'],['/temple/assets','Equipment repairs','Kitchen equipment that needs work.']] },
   'meal-worker': { name: 'Meal worker', art: 'scene-prasada', core: 2, ready: ['Serve prasada and meals', 'Check the serving time, then record each portion you hand out.', 'Open serving counter'],
     tasks: [['/temple/prasada','Serving counter','Serving times and portions.'],['/temple/kitchen','Kitchen production','What the kitchen is making today.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
   'donation-counter-worker': { name: 'Donation counter', art: 'scene-funds', ready: ['Record donations', 'Give a receipt for every donation you accept. Check the fund before you record it.', 'Record a donation'],
@@ -923,8 +923,8 @@ export const roleDesks = {
   // Wave 2: floor roles.
   'ritual-lead': { name: 'Ritual lead', art: 'scene-rituals', ready: ['Run today’s rituals', 'Check who performs each ritual today, then make sure each one is recorded when it is done.', 'Open ritual calendar'],
     tasks: [['/temple/rituals','Ritual calendar','Today’s rituals and who performs them.'],['/temple/heritage','Jewellery for rituals','Jewellery issued for rituals and its return.']] },
-  'ritual-worker': { name: 'Ritual worker', art: 'scene-rituals', ready: ['Perform today’s rituals', 'Open the rituals given to you and record each one when it is done.', 'Open my rituals'],
-    tasks: [['/temple/rituals','Ritual calendar','Today’s rituals and who performs them.'],['/temple/heritage','Jewellery for rituals','Jewellery issued for rituals and its return.']] },
+  'ritual-worker': { name: 'Ritual worker', art: 'scene-rituals', core: 2, ready: ['Perform today’s rituals', 'Open the rituals given to you and record each one when it is done.', 'Open my rituals'],
+    tasks: [['/temple/rituals','Ritual calendar','Today’s rituals and who performs them.'],['/temple/amenities','Tonsure chair','People checked in to your chair.'],['/temple/heritage','Jewellery for rituals','Jewellery issued for rituals and its return.']] },
   'helpdesk-operator': { name: 'Helpdesk', art: 'scene-grievances', ready: ['Help devotees', 'Record each devotee’s request or complaint and send it to the right officer.', 'Open grievances'],
     tasks: [['/temple/grievances','Devotee grievances','Complaints and requests from devotees.'],['/temple/devotee','Devotee services','Visitor bookings and changes.']] },
   'grievance-officer': { name: 'Grievance officer', art: 'scene-grievances', ready: ['Resolve grievances', 'Open each complaint given to you, act on it and record the outcome.', 'Open grievances'],
@@ -942,17 +942,17 @@ export const roleDesks = {
   'accommodation-supervisor': { name: 'Accommodation supervisor', art: 'scene-accommodation', core: 2, ready: ['Run the rooms today', 'Approve room blocks, assign cleaning and release clean rooms for guests.', 'Open front desk'],
     tasks: [['/temple/accommodation','Front desk','Bookings, check-in and check-out.'],['/temple/accommodation/housekeeping','Housekeeping','Assign cleaning and release clean rooms.'],
       ['/temple/accommodation/setup','Rooms and rates','Rooms and prices set up for this temple.'],['/temple/assets','Room repairs','Repairs open at this temple.'],['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.']] },
-  'asset-custodian': { name: 'Asset custodian', art: 'scene-stores', ready: ['Look after temple property', 'Record what comes into and goes out of stores, and keep custody records up to date.', 'Open assets'],
-    tasks: [['/temple/assets','Assets and custody','Temple property and who holds it.'],['/temple/stores','Stores','Goods received and issued.'],['/temple/heritage','Jewellery and heritage','Jewellery, valuations and insurance.'],
+  'asset-custodian': { name: 'Asset custodian', art: 'scene-stores', dueFrom: ['/temple/stores'], ready: ['Look after temple property', 'Record what comes into and goes out of stores, and keep custody records up to date.', 'Open assets'],
+    tasks: [['/temple/assets','Assets and custody','Temple property and who holds it.'],['/temple/stores','Kitchen stores','Receive deliveries and send stock to the kitchen.'],['/temple/heritage','Jewellery and heritage','Jewellery, valuations and insurance.'],
       ['/temple/hundi/valuables','Valuables register','Valuables found in the hundi.'],['/temple/estate','Property and leases','Leases and rent due.'],['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.']] },
   // Wave 3: temple office.
-  accountant: { name: 'Accountant', art: 'scene-funds', ready: ['Reconcile today’s money', 'Match counter, donation and hundi cash with what reached the bank.', 'Open reconciliation'],
-    tasks: [['/temple/donations/reconcile','Donation reconciliation','Donations not yet sent to the bank.'],['/temple/counter/tills','Cash tills','Counter cash handed over today.'],
+  accountant: { name: 'Accountant', art: 'scene-funds', core: 4, ready: ['Reconcile today’s money', 'Match counter, donation and hundi cash with what reached the bank.', 'Open reconciliation'],
+    tasks: [['/temple/donations/reconcile','Bank deposits','Donations not yet put in the bank.'],['/temple/counter/tills','Cash tills','Counter cash handed over today.'],
       ['/temple/finance','Finance','Accounts and bank statements.'],['/temple/refunds','Refunds','Refunds you asked for.'],['/temple/estate','Rent and leases','Rent due from temple property.'],
       ['/temple/hospitality-accounts','Room accounts','Room charges and payments.'],['/temple/donations/corrections','Corrections','Receipts that need fixing.']] },
   'finance-approver': { name: 'Finance approver', art: 'scene-funds', ready: ['Decide money requests', 'Check each refund, correction and payment waiting for an independent decision.', 'Open refunds'],
     tasks: [['/temple/refunds','Refunds','Refunds waiting for a decision.'],['/temple/donations/corrections','Corrections','Corrections waiting for a decision.'],
-      ['/temple/donations/reconcile','Donation reconciliation','Donations not yet sent to the bank.'],['/temple/counter/tills','Cash tills','Disputed till counts.'],['/temple/hospitality-accounts','Room accounts','Disputed room charges.']] },
+      ['/temple/donations/reconcile','Bank deposits','Donations not yet put in the bank.'],['/temple/counter/tills','Cash tills','Disputed till counts.'],['/temple/hospitality-accounts','Room accounts','Disputed room charges.']] },
   'procurement-officer': { name: 'Procurement officer', art: 'scene-tenders', ready: ['Run tenders', 'Draft each tender, send it for approval and follow it to award.', 'Open tenders'],
     tasks: [['/temple/tenders','Tenders and works','Tenders and their current stage.']] },
   'evaluation-panel-member': { name: 'Tender panel', art: 'scene-tenders', ready: ['Evaluate bids', 'Score each bid given to your panel. Keep scores within the panel.', 'Open tenders'],
@@ -971,7 +971,7 @@ export const roleDesks = {
     tasks: [['/temple/staff','Photo enrolment','Staff waiting for a photo.']] },
   'device-support': { name: 'Device support', art: 'print-counter', ready: ['Keep devices working', 'Register new counters, printers and gate devices, and fix reported problems.', 'Open devices'],
     tasks: [['/temple/devices','Devices','Counters, printers and gate devices.']] },
-  'module-supervisor': { name: 'Module supervisor', art: 'scene-staffing', quiet: /^(Published shifts today|Live festivals)$/, ready: ['Plan today’s shifts', 'Put people on today’s shifts and check that everyone has arrived.', 'Open staffing'],
+  'module-supervisor': { name: 'Module supervisor', art: 'scene-staffing', core: 5, quiet: /^(Published shifts today|Live festivals)$/, ready: ['Plan today’s shifts', 'Put people on today’s shifts and check that everyone has arrived.', 'Open staffing'],
     tasks: [['/temple/staffing','Staffing','Today’s shifts and attendance.'],['/temple/festivals','Festival control','Festival posts and queues.'],['/temple/amenities','Pilgrim amenities','Service points open now.'],
       ['/temple/sanitation','Cleaning rounds','Cleaning areas and missed rounds.'],['/temple/institutions','Temple institutions','Programmes, goshala and schemes.']] },
   'vendor-roster-sponsor': { name: 'Vendor roster', art: 'scene-staffing', ready: ['Propose contract staff', 'Propose your vendor’s workers for the temple roster.', 'Open staff'],
@@ -992,7 +992,7 @@ export const roleDesks = {
   trustee: { name: 'Trustee', art: 'scene-governance', ready: ['Review trust decisions', 'Read each case waiting for the trustees, then vote or sign.', 'Open governance'],
     tasks: [['/temple/governance','Governance','Cases waiting for the trustees.']] },
   auditor: { name: 'Auditor', art: 'scene-oversight', ready: ['Check the records in your scope', 'Look through the records you are auditing and record any finding.', 'Open audit trail'],
-    tasks: [['/audit','Audit trail','Records and findings in your scope.',true],['/temple/stores','Stores','Goods received and issued.'],['/temple/assets','Assets','Temple property and repairs.'],
+    tasks: [['/audit','Audit trail','Records and findings in your scope.',true],['/temple/stores','Kitchen stores','Receive deliveries and send stock to the kitchen.'],['/temple/assets','Assets','Temple property and repairs.'],
       ['/temple/grievances','Devotee grievances','Complaints and how they were handled.'],['/temple/governance','Governance','Committee cases and decisions.']] },
   // Wave 5: Ministry. District and state officers are leaders over many temples; `scope` keeps a role to the
   // queues that are its own job, and `watch` marks read-only roles (they follow up, they do not act).
@@ -1055,8 +1055,11 @@ function leaderPlan(desk, data, allowed, fixed) {
   let step, used;
   const decision = approvals.find(a => inScope(a.href));
   const urgent = items.find(i => i.row.priority === 'urgent');
-  if (decision) step = {status:'Needs your decision', title:decision.label, detail:'Check the request and its details before you decide.', href:decision.href, action:'Review request'};
+  // A decision carries its own plain words when the server gives them (status, action, detail); otherwise the generic ones.
+  if (decision) step = {status:decision.status ?? 'Needs your decision', title:decision.label, detail:decision.detail ?? 'Check the request and its details before you decide.', href:decision.href, action:decision.action ?? 'Review request'};
   else if (urgent) { used = urgent; step = {status:desk.watch ? 'To follow up' : 'Do this first', title:urgent.label, detail:urgent.detail + ' · ' + urgent.note, href:urgent.href, action:desk.watch ? 'View' : urgent.row.action ?? 'Open'}; }
+  // The "Open e-ticketing" path (data.path, from the server) replaces the module's generic "not open yet" entry: one stop, one person.
+  else if (data.path) { used = starts.find(s => s.setup.label === data.path.module); step = {...data.path, help:data.path.title + '. ' + data.path.detail}; }
   else if (starts.length) { used = starts[0]; step = {status:'Needs you to start', title:starts[0].setup.label + ' is not open yet', detail:starts[0].setup.next, href:starts[0].href, action:'Open setup steps'}; }
   else if (items.length) { used = items[0]; step = {status:'Work waiting', title:items[0].label, detail:items[0].detail + ' · ' + items[0].note, href:items[0].href, action:items[0].row.action ?? 'Open'}; }
   else { const [title, detail, action] = desk.ready; step = {status:greeting, ready:true, title, detail, href:desk.readyHref ?? '/temple?desk=services', action}; }
@@ -1086,21 +1089,27 @@ export function rolePlan(data, routes) {
   // Only the role's core jobs can become the main step. A side page (devotee services, corrections) never
   // stands in for a job that cannot start, so a blocked core job is shown as blocked.
   const core = tasks.filter(t => desk.tasks.slice(0, desk.core ?? 1).some(([href]) => href === t.href));
-  const main = core.find(t => !t.blocked);
+  // A closed module never stands ahead of real work in an open one: when every core job is closed, an open task with work waiting
+  // becomes the day's job, and the closed module stays a "Not open yet" shortcut. A side page with nothing waiting still never stands in.
+  const main = core.find(t => !t.blocked) ?? tasks.find(t => !t.blocked && / waiting$/.test(t.note ?? ''));
   const greeting = name => name ? 'Welcome, ' + name.split(/\s+/)[0] : desk.name;
   const decision = approvals.find(a => taskOf(a.href));
   // Reading notices is never the day's job; it stays a count on the shortcut.
   const work = rows.filter(r => !/notices/i.test(r.label) && !desk.quiet?.test(r.label));
-  const urgent = work.find(r => r.priority === 'urgent' && core.includes(taskOf(r.href))) ?? work.find(r => r.priority === 'urgent' && taskOf(r.href));
-  const due = work.find(r => r.priority === 'due' && taskOf(r.href) && taskOf(r.href) === main);
+  const urgent = work.find(r => r.priority === 'urgent' && core.includes(taskOf(r.href)) && !taskOf(r.href).blocked) ?? work.find(r => r.priority === 'urgent' && taskOf(r.href) && !taskOf(r.href).blocked);
+  // dueFrom: side pages whose waiting work may lead the desk (the storekeeper's deliveries before the asset register).
+  const due = work.find(r => r.priority === 'due' && taskOf(r.href) && taskOf(r.href) === main)
+    ?? (desk.dueFrom ? work.find(r => r.priority === 'due' && desk.dueFrom.includes(taskOf(r.href)?.href) && !taskOf(r.href).blocked) : undefined);
   let step;
   if (decision) step = {status:'Needs your decision', title:decision.label, detail:'Check the request and its details before you decide.', href:decision.href, action:'Review request'};
+  // A module's own next step for this person, worked out by the server (for example the cleaning round to do now, src/sanitation-guide.ts).
+  else if (data.path) step = {...data.path, help:data.path.title + '. ' + data.path.detail};
   else if (urgent) step = {status:'Do this first', title:urgent.label, detail:urgent.module + ' · ' + urgent.count + ' waiting', href:urgent.href, action:urgent.action};
   else if (!main && (core[0] ?? tasks[0]).blocked) {
     const block = (core[0] ?? tasks[0]).blocked;
     step = {status:'You cannot start yet', title:block.label + ' is not open yet', detail:block.next, href:block.href, action:'View setup status',
       owner:block.owners?.[0], waiting:true, help:block.label + ' is not open yet. ' + block.next};
-  } else if (due) step = {status:'Work waiting', title:due.label, detail:main.label + ' · ' + due.count + ' waiting', href:due.href, action:due.action};
+  } else if (due) step = {status:'Work waiting', title:due.label, detail:(taskOf(due.href) ?? main).label + ' · ' + due.count + ' waiting', href:due.href, action:due.action};
   else if (!main) return null;
   else {
     const [title, detail, action] = desk.ready;
@@ -1148,6 +1157,8 @@ export function supervisorPlan(data, routes) {
   if (decision) step = {title:decision.label,detail:'Check the request and supporting details before you decide.',href:decision.href,action:'Review request'};
   else if (pending) step = {title:pending.label,detail:pending.href===tills && pending.priority!=='urgent' ? 'Count the returned cash yourself before confirming the handover.' : pending.module+' · '+pending.count+' pending',
     action:pending.action,href:pending.href};
+  // The "Open e-ticketing" path (data.path, from the server): the supervisor's own stop, with the person who acts next (src/eticket-path.ts).
+  else if (data.path && data.path.status !== 'E-ticketing is on') step = {...data.path, help:data.path.title + '. ' + data.path.detail};
   else if (blocked) step = {title:blocked.label,detail:blocked.next,href:blocked.href,action:'Check setup',owner:blocked.owners?.[0]};
   else if (opening && allowed.has(opening.href)) step = {...opening,action:'Check cash handover'};
   else if (first) step = {title:first.label,detail:first.detail,href:first.href,action:'Open '+first.label.toLowerCase()};

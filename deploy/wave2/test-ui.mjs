@@ -14,6 +14,9 @@ async function showSection(page, selector) {
     await page.click('#' + tab);
     await page.waitForSelector(selector, {visible:true});
   }
+  // E-ticketing guide cards keep the rest of the page under a closed "More details"; open it as a person would.
+  const more = await page.$eval(selector, el => { const d = el.closest('details:not([open])'); if (d) d.open = true; return !!d; });
+  if (more) await page.waitForSelector(selector, {visible:true});
 }
 async function clickControl(page, selector, ...args) {
   await showSection(page, selector);
@@ -59,10 +62,16 @@ async function enrollGate(support, gate, gateId) {
 }
 const waitUntil = async ms => { const d = ms - Date.now(); if (d > 0) await wait(d + 1500); };
 // Full-page navigation by clicking a link (primary workflows are pages; see docs/design/LAYOUT.md).
+// The first match of a selector can be a link kept for Classic view or inside a closed "More details" (e-ticketing guide cards); click the
+// first one a person can see.
+async function visible(page, selector) {
+  for (const handle of await page.$$(selector)) if (await handle.evaluate(el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))) return handle;
+  return page.$(selector);
+}
 async function go(page, selector) {
   // A section switch changes the hash. Wait for the destination only after that.
   await showSection(page, selector);
-  return Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click(selector)]);
+  return Promise.all([page.waitForNavigation({ waitUntil: 'load' }), (await visible(page, selector)).click()]);
 }
 const main = '#main';
 
@@ -120,9 +129,10 @@ async function signIn(page, assignment, username = login) {
 }
 // Amount, state and effective date must belong to the same rendered tariff card.
 async function expectRate(page, amount, status, date) {
+  // textContent: on the e-ticketing item page the tariff cards sit under a closed "More details" (not rendered, so innerText is empty).
   await page.waitForFunction((amount, status, date) => [...document.querySelectorAll('#main .rate-summary')].some(card =>
-    card.querySelector('.chip')?.innerText.trim() === status &&
-    [...card.querySelectorAll('.rate')].some(rate => rate.querySelector('strong')?.innerText.trim() === '₹' + amount &&
+    card.querySelector('.chip')?.textContent.trim() === status &&
+    [...card.querySelectorAll('.rate')].some(rate => rate.querySelector('strong')?.textContent.trim() === '₹' + amount &&
       rate.querySelector('time')?.dateTime === date)), {}, amount, status, date);
 }
 for (const [label, viewport] of [['desktop', { width: 1280, height: 800 }], ['mobile', { width: 390, height: 780, isMobile: true }]]) {
@@ -240,7 +250,7 @@ await check('ticketing: temple officer proposes on the item page and an independ
     await clickControl(approver, dialog + ' form[action$="tariffs/approve"] button[type=submit]');
     await expectRate(approver, '125.50', 'Scheduled', effectiveOn);
     await approver.waitForSelector('#main .rate-decision .eyebrow');
-    assert.ok((await approver.$eval('#main .rate-decision', el => el.innerText)).includes('Approved for ' + effectiveOn));
+    assert.ok((await approver.$eval('#main .rate-decision', el => el.textContent)).includes('Approved for ' + effectiveOn));
     const approved = await approver.$eval(dialog, panel => panel.textContent);
     assert.match(approved, /Synthetic browser decision/);
     assert.ok(approved.includes(effectiveOn));
@@ -266,6 +276,8 @@ await check('registry: operator onboards and proposes activation on the registry
     // Onboarding: a taken identifier is refused by the server and explained in the form; a new one waits for approval.
     await go(operator, dialog + ' .page-actions a[href="/ministry/registry/onboard"]');
     await operator.waitForSelector(dialog + ' form[data-form="onboard"] [name=id]');
+    // The internal ID sits in the optional third step, folded until opened.
+    await operator.$eval(dialog + ' form[data-form="onboard"] details.onboard-optional', d => { d.open = true; });
     await typeControl(operator, dialog + ' form[data-form="onboard"] [name=id]', 'kabbalamma-demo');
     await typeControl(operator, dialog + ' form[data-form="onboard"] [name=name]', 'Duplicate probe');
     for (const [field, value] of Object.entries({ itms: 'TM900001', internal_tid: '900001', muzrai_grade: 'A', source_url: 'https://itms.kar.nic.in/hrcehome/index_temple.php?tid=900001',
@@ -304,7 +316,7 @@ await check('registry: operator onboards and proposes activation on the registry
 
     // In-district approver: approves both; the drawer shows before/after and the new state.
     await signIn(approver, 'registry-approver@ka-state-demo@ka-dist-demo', apLogin);
-    for (const [url, after] of [[entryUrl, 'Configuring (staff drafts only) · seva'], [onboardingUrl, 'Approved']]) {
+    for (const [url, after] of [[entryUrl, 'Setup open (not selling yet)'], [onboardingUrl, 'Approved']]) {
       await approver.goto(url, { waitUntil: 'load' });
       await approver.waitForSelector(dialog + ' form[action$="changes/approve"] [name=reason]');
       await typeControl(approver, dialog + ' form[action$="changes/approve"] [name=reason]', 'Synthetic decision');
@@ -317,15 +329,16 @@ await check('registry: operator onboards and proposes activation on the registry
     assert.match(approved, /Approved by\s*demo-registry-approver/);
     await approver.goto(entryUrl, { waitUntil: 'load' });
     const entry = await textOf(approver);
-    assert.match(entry, /E-ticketing\s*Configuring \(staff drafts only\) · seva/);
-    assert.match(entry, /Before\s*Not requested\s*After\s*Configuring/);
+    assert.match(entry, /E-ticketing:?\s*Setup open \(not selling yet\)/);
+    assert.match(entry, /seva/);
+    assert.match(entry, /Before\s*Not requested\s*After\s*Setup open/);
 
     // Temple staff: settings drawer for their own temple only; ministry registry and registry API refused server-side.
     // The product throttles password sign-in to 5 per login per minute; earlier checks used the shared 'demo' login, so wait out the window once.
     await signIn(officer, 'temple-executive').catch(async () => { await wait(61000); await signIn(officer, 'temple-executive'); });
     await go(officer, 'a[data-card="eticketing"]');
     await go(officer, dialog + ' a[href="/temple/settings"]');
-    await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('Temple registry and modules'), {}, dialog);
+    await officer.waitForFunction(s => document.querySelector(s)?.textContent.includes('Open e-ticketing'), {}, dialog);   // the settings page leads with the "Open e-ticketing" path
     const own = await textOf(officer);
     assert.ok(own.includes('kabbalamma-demo') && !own.includes('sample-b-demo'));
     assert.equal((await officer.goto(base + '/ministry?module=registry&entry=sample-b-demo', { waitUntil: 'load' })).status(), 403);
@@ -848,14 +861,21 @@ await check('gate: one admission per ticket; reused, receipt, superseded and inv
   }
 });
 await check('refunds: a paid booking refunded by an independent approver is refused at the gate; a declined payout is retried once; a captured payment without a booking is refunded; the settlement statement balances; an auditor traces it through the mart', async () => {
-  const contexts = await Promise.all([1, 2, 3, 4].map(() => browser.createBrowserContext()));
-  const [counter, approver, gate, accounts] = await Promise.all(contexts.map(c => c.newPage()));
-  for (const p of [counter, approver, gate, accounts]) await p.setViewport({ width: 1280, height: 900 });
+  const contexts = await Promise.all([1, 2, 3, 4, 5].map(() => browser.createBrowserContext()));
+  const [counter, approver, gate, accounts, checker] = await Promise.all(contexts.map(c => c.newPage()));
+  for (const p of [counter, approver, gate, accounts, checker]) await p.setViewport({ width: 1280, height: 900 });
   const dialog = main;
   const patient = async (page, assignment, who) => signIn(page, assignment, who).catch(async () => { await wait(61000); await signIn(page, assignment, who); });
   const ist = offset => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86400_000));
   const post = (page, url, body) => page.evaluate(async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; }, url, body);
   const focus = async (page, selector) => page.$eval(selector, el => el.scrollIntoView({ block: 'start' }));
+  // Every refund ends with the Executive Officer: the finance approver checks it first in the verification queue.
+  const refundCheck = id => `${dialog} form[data-form="workflow-verify"]:has(input[name=kind][value="refunds"])` + (id ? `:has(input[name=id][value="${id}"])` : '');
+  const checkRefund = async id => {
+    await checker.goto(base + '/temple/verification', { waitUntil: 'load' });
+    const check = await checker.$eval(refundCheck(id) + ' input[name=check]', el => [el.form.querySelector('input[name=id]').value, el.value]);
+    assert.equal((await post(checker, '/v1/workflow/verify', { kind: 'refunds', id: check[0], check: check[1] })).status, 200);
+  };
   try {
     await patient(counter, 'counter');
     const officerCtx = await browser.createBrowserContext(); const officer = await officerCtx.newPage();
@@ -890,11 +910,17 @@ await check('refunds: a paid booking refunded by an independent approver is refu
     await shot(counter, 'r1-refund-request', 'Refund step 1: cashier requests a full refund of a paid booking (2 tickets) with a reason');
     await clickControl(counter, dialog + ' form[data-form="refund-request"] button[type=submit]');
     await counter.waitForSelector(dialog + ' [data-refund-status="pending"]');
-    // Independent approval by the finance approver (a different person) in the refund queue.
-    await patient(approver, 'finance-approver@kabbalamma-demo', 'demo-finance-approver');
+    // Level 1: the finance approver (a different person) checks it in the verification queue.
+    await patient(checker, 'finance-approver@kabbalamma-demo', 'demo-finance-approver');
+    await checker.goto(base + '/temple/verification', { waitUntil: 'load' });
+    await checker.waitForSelector(refundCheck());
+    await shot(checker, 'r2a-finance-check', 'Refund step 2a: the finance approver checks the request against the payment');
+    await Promise.all([checker.waitForNavigation({ waitUntil: 'load' }).catch(() => {}), clickControl(checker, refundCheck() + ' button[type=submit]')]);
+    // Level 2: the Executive Officer approves in the refund queue.
+    await patient(approver, 'executive-officer@kabbalamma-demo', 'demo-grant-approver');
     await approver.goto(base + '/temple?area=refund', { waitUntil: 'load' });
     await approver.waitForSelector(dialog + ' [data-refund-status="pending"] form[data-form="refund-approve"]');
-    await shot(approver, 'r2-approver-queue', 'Refund step 2: finance approver (independent) sees the request, amount and reason');
+    await shot(approver, 'r2-approver-queue', 'Refund step 2: the Executive Officer sees the checked request, amount and reason');
     await clickControl(approver, dialog + ' [data-refund-status="pending"] form[data-form="refund-approve"] button[type=submit]');
     await approver.waitForSelector(dialog + ' [data-refund-status="refunded"]');
     await shot(approver, 'r3-refunded', 'Refund step 3: approved; tickets cancelled in the same step and the synthetic payout completed');
@@ -910,6 +936,7 @@ await check('refunds: a paid booking refunded by an independent approver is refu
     const two = await paidHold(1, 'browser-refund-hold-02');
     await post(counter, '/v1/dev/payment-simulator', { order: two.order.id, outcome: 'captured' });
     const req2 = await post(counter, '/v1/refunds/request', { order: two.order.id, reason: 'Booked twice by mistake' });
+    await checkRefund(req2.body.refund.id);
     await post(approver, '/v1/dev/refund-provider/next', { outcome: 'decline' });
     await approver.goto(base + '/temple?area=refund', { waitUntil: 'load' });
     await clickControl(approver, `${dialog} [data-refund-item="${req2.body.refund.id}"] form[data-form="refund-approve"] button[type=submit]`);
@@ -936,6 +963,7 @@ await check('refunds: a paid booking refunded by an independent approver is refu
     await accounts.goto(base + '/temple?area=finance', { waitUntil: 'load' });
     await accounts.waitForSelector(dialog + ' [data-settlement-totals]');
     assert.ok((await accounts.$$eval(dialog + ' [data-exceptions="unfulfilled"] li', els => els.length)) >= 1);
+    await checkRefund();
     await approver.reload({ waitUntil: 'load' });
     await clickControl(approver, `${dialog} [data-refund-status="pending"] form[data-form="refund-approve"] button[type=submit]`);
     await approver.waitForFunction(s => !document.querySelector(s), {}, `${dialog} [data-refund-status="pending"]`);

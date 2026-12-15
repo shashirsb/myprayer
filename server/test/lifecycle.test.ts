@@ -70,12 +70,12 @@ test('counter handover: the supervisor ends the outgoing cashier\'s sessions; th
 
 test('delegation: an acting officer gets a strict, time-boxed subset; decision powers need a delegable instrument; no re-delegation; expiry and revocation take effect immediately', async () => {
   const instrument = (extra = {}) => ({ reference: 'ORDER-1', permission: 'refund.approve', validFrom: new Date(t0.getTime() - day), validUntil: new Date(t0.getTime() + 30 * day), maximumAmountMinor: 5000, delegable: true, ...extra });
-  const boss = person('boss', asg('fin@a', 'finance-approver', 'temple-a', ['refund.approve', 'adjustment.approve'], { validUntil: new Date(t0.getTime() + 300 * day), authority: [instrument(), { ...instrument({ permission: 'adjustment.approve', reference: 'ORDER-2', delegable: false }) }] }));
+  const boss = person('boss', asg('eo@a', 'executive-officer', 'temple-a', ['refund.approve', 'adjustment.approve'], { validUntil: new Date(t0.getTime() + 300 * day), authority: [instrument(), { ...instrument({ permission: 'adjustment.approve', reference: 'ORDER-2', delegable: false }) }] }));
   const acting = person('acting', asg('desk@a', 'ticketing-supervisor', 'temple-a', ['ticket.lookup']));
   const other = person('other', asg('x@a', 'cashier', 'temple-a', ['ticket.lookup']));
   const admin = person('admin', asg('acc@a', 'access-administrator', 'temple-a', ['staff.offboard']));
   const w = world([boss, acting, other, admin]);
-  const bossSession = await w.signIn('boss', 'fin@a');
+  const bossSession = await w.signIn('boss', 'eo@a');
   const ends = new Date(t0.getTime() + 7 * day);
   const refund = (initiator: string, amount = 1000) => ({ institution: 'temple-a', initiatorPersonId: initiator, amountMinor: amount });
   const req = (extra = {}) => ({ toAccountId: 'acting', permissions: ['refund.approve'], validUntil: ends, instrument: 'Order 14/2026 acting duties', ...extra });
@@ -120,10 +120,10 @@ test('delegation: an acting officer gets a strict, time-boxed subset; decision p
 });
 
 test('small-temple remote approval: an explicit instrument covers named temples for decisions only, never operations, never one\'s own request', async () => {
-  const remote = person('remote', asg('fin@a', 'finance-approver', 'temple-a', ['refund.approve'], { authority: [{ reference: 'ORDER-9', permission: 'refund.approve', validFrom: new Date(t0.getTime() - day), validUntil: new Date(t0.getTime() + day), maximumAmountMinor: 5000, institutions: ['temple-small'] }] }));
-  const local = person('local', asg('fin@a', 'finance-approver', 'temple-a', ['refund.approve'], { authority: [{ reference: 'ORDER-10', permission: 'refund.approve', validFrom: new Date(t0.getTime() - day), validUntil: new Date(t0.getTime() + day) }] }));
+  const remote = person('remote', asg('eo@a', 'executive-officer', 'temple-a', ['refund.approve'], { authority: [{ reference: 'ORDER-9', permission: 'refund.approve', validFrom: new Date(t0.getTime() - day), validUntil: new Date(t0.getTime() + day), maximumAmountMinor: 5000, institutions: ['temple-small'] }] }));
+  const local = person('local', asg('eo@a', 'executive-officer', 'temple-a', ['refund.approve'], { authority: [{ reference: 'ORDER-10', permission: 'refund.approve', validFrom: new Date(t0.getTime() - day), validUntil: new Date(t0.getTime() + day) }] }));
   const w = world([remote, local]);
-  const session = await w.signIn('remote', 'fin@a');
+  const session = await w.signIn('remote', 'eo@a');
   const refund = (institution: string, initiator = 'clerk', amountMinor = 1000) => ({ institution, initiatorPersonId: initiator, amountMinor });
   await w.access.authorize(session, 'refund.approve', refund('temple-a'));                       // home temple still works
   await w.access.authorize(session, 'refund.approve', refund('temple-small'));                   // the named small temple
@@ -132,10 +132,10 @@ test('small-temple remote approval: an explicit instrument covers named temples 
   await assert.rejects(w.access.authorize(session, 'refund.approve', refund('temple-b')), { status: 403 });               // an unnamed temple
   await assert.rejects(w.access.authorize(session, 'ticket.lookup', { institution: 'temple-small' }), { status: 403 });     // no operations there
   // A holder of an ordinary same-temple instrument gains no remote reach; an expired remote instrument grants nothing.
-  const localSession = await w.signIn('local', 'fin@a');
+  const localSession = await w.signIn('local', 'eo@a');
   await assert.rejects(w.access.authorize(localSession, 'refund.approve', refund('temple-small')), { status: 403 });
   w.advance(2 * day);
-  const late = await w.signIn('remote', 'fin@a');
+  const late = await w.signIn('remote', 'eo@a');
   await assert.rejects(w.access.authorize(late, 'refund.approve', refund('temple-small')), { status: 403 });
 
   const log = await w.evidence.all();

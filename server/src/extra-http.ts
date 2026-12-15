@@ -14,6 +14,7 @@ import { ministryModulesPage, publicIdentityPage, templeModulesPage, ministryMod
 import { batch10Json, batch10MinistryPage, batch10PublicRead, batch10Routes, batch10TemplePage, batch10TempleFile, batch10Uploads } from './batch10-http.ts';
 import { festivalExtraJson, festivalExtraMinistryPage, festivalExtraRoutes, festivalExtraTemplePage } from './festival-extra-http.ts';
 import { heritageRecordsPage, recordsArchiveUrl, recordsImportUrl, recordsItemUrl, recordsUrl } from './heritage-records-pages.ts';
+import type { RitualPeople } from './rituals-ux.ts';
 import { batch8Json, batch8MinistryPage, batch8Routes, batch8TempleFile, batch8TemplePage } from './batch8-http.ts';
 import { batch11Json, batch11Routes, batch11TemplePage } from './batch11-http.ts';
 
@@ -124,12 +125,12 @@ export async function extraJson(h: HospitalityServices, session: string, path: s
   return batch10Json(h, session, path);
 }
 // Temple pages under /temple/<a>/<b>/<c>/<d>. Undefined: not one of these pages; null: not found.
-export async function extraTemplePage(h: HospitalityServices, session: string, name: string, [a, b, c, d]: (string | undefined)[], query: URLSearchParams = new URLSearchParams()): Promise<Routed | undefined> {
-  { const routed = await batch8TemplePage(h, session, [a, b, c, d], query); if (routed !== undefined) return routed; }
+export async function extraTemplePage(h: HospitalityServices, session: string, name: string, [a, b, c, d]: (string | undefined)[], query: URLSearchParams = new URLSearchParams(), people?: RitualPeople, staff?: import('./eticket-path.ts').People): Promise<Routed | undefined> {
+  { const routed = await batch8TemplePage(h, session, [a, b, c, d], query, people); if (routed !== undefined) return routed; }
   { const fx = await festivalExtraTemplePage(h, session, [a, b, c]); if (fx !== undefined) return fx; }
   if (a === 'modules' && !b) return templeModulesPage(h.moduleCatalogue, h.templeIdentity, session);
   if (a === 'governance-automation' && !b) return governanceAutomationPage(h.governanceAutomation, session);
-  if (a === 'identity-lifecycle' && !b) return identityLifecyclePage(h.identity, session);
+  if (a === 'identity-lifecycle' && !b) return identityLifecyclePage(h.identity, session, staff);
   if (a === 'heritage-records' && !d) { if (!h.heritageRecords) return null; if (c && b === 'appraisals') return undefined; return heritageRecordsPage(h.heritageRecords, session, [b, c]); }
   if (a === 'assets' && b === 'lifecycle') {
     if (c === 'tags' && d && d.endsWith('.svg')) return undefined;

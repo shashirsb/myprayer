@@ -9,6 +9,7 @@ import type { UpiMerchant } from '../src/upi-gateway.ts';
 import { makeUpiPayments, memoryUpiLinks, staticMerchants } from '../src/upi-payments.ts';
 import { bookingWorld } from './booking-world.ts';
 import { hospitalityWorld } from './hospitality-world.ts';
+import { approveRefunds, checkTicketRefund } from './refund-steps.ts';
 
 type H = Awaited<ReturnType<typeof bookingWorld>>['h'];
 const merchantA = async (h: H) => (await h.upiMerchants.byCode(h.registryStore.temples.get('syn-temple-a')!.registryCode))!;
@@ -107,12 +108,12 @@ test('a webhook that never arrives: the poll finds the captured payment and book
 test('ticketing refund of a UPI-paid order goes back through the temple\'s gateway, once, with our refund id as the gateway receipt', async () => {
   const w = await ticketWorld();
   const { h } = w;
-  const approver = await h.signIn(demoFinanceApprover, 'finance-approver@temple-a');
   const order = await w.counterOrder('a', 2);
   const qr = (await w.qr(w.cashier.a, order.id)).json().qr;
   const paid = h.fakeGateway.pay(await merchantA(h), qr.id);
   await hook(h, w.code('a'), paid);
   const refund = (await h.request('/v1/refunds/request', w.cashier.a, { order: order.id, reason: 'Devotee cannot attend' })).json().refund;
+  const approver = await checkTicketRefund(h, refund.id);   // the finance approver checks; the EO decides
   h.fakeGateway.fault('refund_lost');   // the gateway refunds but the answer is lost
   const first = await h.request('/v1/refunds/decide', approver, { refund: refund.id, decision: 'approve', note: 'Synthetic approval' });
   assert.equal(first.status, 200, first.text);
@@ -143,6 +144,8 @@ test('accommodation online booking paid by UPI QR; cancellation refunds through 
   assert.deepEqual([order.status, order.providerRef], ['captured', paid.payment.id]);
   assert.equal((await w.h.hospitalityStore.get('bookings', b.id))!.status, 'confirmed');
   await w.ok(w.h.request('/v1/accommodation/bookings/cancel', w.desk.a, { booking: b.id, reason: 'Guest changed plans' }), 200);
+  assert.equal(h.fakeGateway.refunds.size, 0, 'held until the finance approver checks and the EO approves');
+  assert.equal(await approveRefunds(w.h, 'syn-temple-a'), 1);
   const after = (await w.h.hospitalityStore.get('payments', b.payment.orderId))!;
   assert.deepEqual([after.status, after.refund?.status], ['refunded', 'refunded']);
   assert.equal(h.fakeGateway.refunds.size, 1);

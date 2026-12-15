@@ -1,10 +1,11 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
-import { assignmentWorkspace, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, needsCase, needsWorkOrder, policyVersion, roleDecision } from './roles.ts';
+import { assignmentWorkspace, isRetiredRole, roleTemplate, grantedPermissions, isAuthorityPermission, isPrivilegedPermission, needsCase, needsWorkOrder, policyVersion, roleDecision } from './roles.ts';
 import { redactText } from './evidence.ts';
 import { orderInstruments, readAuthorityOrder } from './authority-order.ts';
 import type { EvidenceLog } from './evidence.ts';
 import type { Assignment, Resource } from './roles.ts';
+import { selfApprovals } from './escalation.ts';
 export type { Assignment, Scope } from './roles.ts';
 
 export type Account = {
@@ -24,6 +25,8 @@ export type Account = {
   // no access until a role is proposed and approved; homeInstitution only lists them on that temple's staff page.
   homeInstitution?: string;
   contractor?: { firm: string; duties: string[] };
+  // How colleagues reach this person (the desks' "call the next person" need). Fixture data only so far; nothing sends to it.
+  contact?: { mobile?: string; email?: string };
   addedBy?: string;
   addedAt?: Date;
 };
@@ -39,7 +42,8 @@ export type Attempt = {
   expiresAt: Date;
 };
 export type RosterState = 'proposed' | 'confirmed' | 'exception' | 'ministry' | 'returned' | 'approved' | 'rejected';
-// Blueprint s.2/s.3: vendor sponsor or clerk proposes, temple sponsor confirms duties, designated grant approver authorises.
+// Blueprint s.2/s.3: vendor sponsor or clerk proposes, the access administrator confirms duties (an internal hire by the access
+// administrator needs no separate confirmation), designated grant approver authorises.
 export type RosterRequest = {
   id: string; key: string; institution: string; jurisdiction?: string; station?: string;
   subjectAccountId: string; subjectPersonId: string; role: string; permissions: string[]; validUntil: Date;
@@ -336,6 +340,8 @@ export function makeAccess(store: Store, providers: Providers, development: bool
       const refuse = (status: number, reason: string) => deny(session.attemptId, 'roster_proposed', status, reason, account.personId, assignment ? snapshot(assignment) : {});
       if (!assignment) return refuse(403, 'assignment_required');
       if (input.ministryReview && !assignment.jurisdiction) return refuse(400,'district_required');
+      // Retired roles are not granted again (roles-simplify): propose the role their powers moved to instead.
+      if (isRetiredRole(input.role)) return refuse(400, 'role_retired');
       if (input.role==='workflow-verifier' && (!assignment.eoFinal || input.station || assignment.contract || assignment.delegation)) return refuse(403,'permission_denied');
       const own = grantedPermissions(assignment);
       const vendorSide = own.includes('roster.propose');
@@ -581,7 +587,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
         ...(x.contract && (caps.read || x.contract.vendor === vendor) ? { contract: { vendor: x.contract.vendor, rosterRef: x.contract.rosterRef, endsOn: x.contract.endsOn } } : {}) })))
       .sort((a, b) => (a.station ?? '~').localeCompare(b.station ?? '~') || a.person.localeCompare(b.person) || a.role.localeCompare(b.role));
     const recruits = (caps.propose || caps.approve) && !caps.vendor && store.recruitsAt ? (await store.recruitsAt(assignment.institution)).filter(a => a.enabled && a.id !== account.id).map(a => ({
-      accountId: a.id, person: a.personId, name: a.displayName ?? a.personId, contractor: a.contractor, addedBy: a.addedBy, addedAt: a.addedAt, enrolled: !!a.enrollment,
+      accountId: a.id, person: a.personId, name: a.displayName ?? a.personId, ...(a.contact?.mobile ? { phone: a.contact.mobile } : {}), contractor: a.contractor, addedBy: a.addedBy, addedAt: a.addedAt, enrolled: !!a.enrollment,
       roles: a.assignments.filter(x => x.institution === assignment.institution && !x.revoked && (!x.validUntil || x.validUntil > now)).map(x => x.role) }))
       .sort((a, b) => a.name.localeCompare(b.name)) : [];
     const canAdd = assignment.role!=='executive-officer' && !!roleDecision(assignment, 'staff.account.create', place, account.personId, now) && !!store.createAccount;
@@ -593,7 +599,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
   // operator adds the person it will nominate as a new temple's first executive officer (the caller checks that temple is in scope).
   // The account starts with no role, so it opens nothing until a role is proposed and approved. setPassword stores the first-factor
   // credential; when it fails the account is disabled again so no half-made person can sign in.
-  async function addStaffMember(raw: string, input: { name: string; login: string; contractor?: { firm: string; duties: string[] }; temple?: string; enrollment?: string },
+  async function addStaffMember(raw: string, input: { name: string; login: string; contractor?: { firm: string; duties: string[] }; temple?: string; enrollment?: string; mobile?: string },
       setPassword: (accountId: string, login: string) => Promise<boolean>, initial?:Omit<Proposal,'subjectAccountId'>) {
     const { account, session, assignment } = await context(raw);
     const refuse = (status: number, reason: string, field?: string) => deny(session.attemptId, 'staff_account_added', status, reason, account.personId,
@@ -613,8 +619,11 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     const institution = input.temple ?? assignment.institution;
     const enrollment = input.enrollment?.trim() || null;
     if (enrollment && !/^[a-zA-Z0-9_-]{6,120}$/.test(enrollment)) return refuse(400, 'invalid_enrollment', 'enrollment');
+    // Optional work mobile (helper tweak: shown to colleagues on the people cards so they can call). Indian mobile, 10 digits.
+    const mobile = input.mobile?.replace(/[\s-]/g, '').replace(/^\+91/, '') || '';
+    if (mobile && !/^[6-9][0-9]{9}$/.test(mobile)) return refuse(400, 'invalid_mobile', 'mobile');
     const added: Account = { id: login, personId: login, staffLogin: login, displayName: name, enabled: true, enrollment, assignments: [],
-      homeInstitution: institution, ...(contractor ? { contractor } : {}), addedBy: account.personId, addedAt: now,
+      homeInstitution: institution, ...(contractor ? { contractor } : {}), ...(mobile ? { contact: { mobile } } : {}), addedBy: account.personId, addedAt: now,
       // Isolated development only: people added there can use the development test login (no camera over plain HTTP). Never elsewhere.
       ...(development ? { synthetic: true } : {}) };
     const create = store.createAccount;
@@ -920,7 +929,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
           stage.permissions.some(permission => grantedPermissions(x).includes(permission) &&
             (!isAuthorityPermission(permission) || x.authority?.some(g => g.permission === permission &&
               g.reference && g.validFrom <= now && now < g.validUntil)))))
-          .map(({p}) => ({name:p.displayName, login:p.staffLogin, you:p.personId === account.personId}))
+          .map(({p}) => ({name:p.displayName, login:p.staffLogin, phone:p.contact?.mobile, you:p.personId === account.personId}))
           .filter(p => p.name || p.login);
         return {role, ministry, contacts};
       }));
@@ -938,6 +947,52 @@ export function makeAccess(store: Store, providers: Providers, development: bool
           .map(p => ({name:p.displayName, login:p.staffLogin})).filter(p => p.name || p.login);
         return [t.id, {canApprove:eligible(a,account.personId), contacts}] as const;
       }));
+    },
+    // Who holds a role right now, by name and work mobile, for the "Open e-ticketing" path (src/eticket-path.ts). Read-only: the same
+    // people the roster and review contacts already show, with the optional work mobile from Account.contact. A temple viewer can look up
+    // its own temple and the Ministry roles at its state scope (its own registry operators and approvers); a Ministry viewer any institution
+    // in its workspace. Holders are listed by role, never with logins the viewer could not see on the roster.
+    async roleHolders(raw: string, institution: string, roles: string[], jurisdiction?: string): Promise<Record<string, { name: string; phone?: string; login?: string; personId?: string; you?: boolean; id?: string }[]>> {
+      const { account, assignment: a } = await context(raw);
+      const out: Record<string, { name: string; phone?: string; login?: string; personId?: string; you?: boolean; id?: string }[]> = {};
+      if (!a || !store.staffAt || a.contract || !roles.length) return out;
+      const ownWorkspace = assignmentWorkspace(a.role);
+      const now = clock();
+      const people = (await store.staffAt(institution).catch(() => [])).filter(p => p.enabled && !p.developmentTester);
+      for (const role of new Set(roles)) {
+        const ministry = assignmentWorkspace(role) === 'ministry';
+        if (ownWorkspace === 'temple' && !ministry && institution !== a.institution) continue;
+        const holders = people.filter(p => openAssignments(p, now).some(x => x.role === role && x.institution === institution && !x.contract &&
+          (!ministry || !jurisdiction || !x.jurisdiction || x.jurisdiction === jurisdiction)));
+        // `id`: the person id the module records carry (assignee, owner), so a screen can show the name in place of the id.
+        const rows = holders.map(p => ({ name: p.displayName ?? p.personId, phone: p.contact?.mobile, login: p.staffLogin, personId: p.personId, you: p.personId === account.personId, id: p.personId }));
+        if (rows.length) out[role] = rows;
+      }
+      return out;
+    },
+    // The temple's own staff by name and work mobile, and who holds each of the given permissions there (an approval permission only with a
+    // current authority instrument), for the guided tender and works screens (src/tender-path.ts). Read-only: the same people the roster and
+    // review contacts already show. A temple viewer sees only its own temple; contract staff and outside teams are never listed, and a contract
+    // viewer gets nothing. Holders say which role seat gives them the permission; case and work-order bindings are not checked here (the service's
+    // own panel and sanctioner lists do that).
+    async staffDirectory(raw: string, institution: string, permissions: string[]): Promise<{ people: Record<string, { name: string; phone?: string; you?: boolean }>;
+      holders: Record<string, { personId: string; role: string }[]> }> {
+      const { account, assignment: a } = await context(raw);
+      const out = { people: {} as Record<string, { name: string; phone?: string; you?: boolean }>, holders: {} as Record<string, { personId: string; role: string }[]> };
+      if (!a || !store.staffAt || a.contract || assignmentWorkspace(a.role) !== 'temple' || a.institution !== institution) return out;
+      const now = clock();
+      const staff = (await store.staffAt(institution).catch(() => [])).filter(p => p.enabled && !p.developmentTester);
+      for (const p of staff) {
+        const seats = openAssignments(p, now).filter(x => x.institution === institution && !x.contract);
+        if (!seats.length) continue;
+        out.people[p.personId] = { name: p.displayName ?? p.staffLogin ?? p.personId, ...(p.contact?.mobile ? { phone: p.contact.mobile } : {}), ...(p.personId === account.personId ? { you: true } : {}) };
+        for (const permission of new Set(permissions)) {
+          const seat = seats.find(x => grantedPermissions(x).includes(permission) &&
+            (!isAuthorityPermission(permission) || x.authority?.some(g => g.permission === permission && g.reference && g.validFrom <= now && now < g.validUntil)));
+          if (seat) (out.holders[permission] ??= []).push({ personId: p.personId, role: seat.role });
+        }
+      }
+      return out;
     },
     // A role label can have a name only within the current local scope.
     // Multiple holders, restricted grants and outside teams stay role-only.
@@ -1030,7 +1085,9 @@ export function makeAccess(store: Store, providers: Providers, development: bool
     async activeActor(raw: string) {
       const { account, assignment, assignments } = await context(raw);
       const verifier = assignment && !account.developmentTester && verifierSeat(assignments,assignment,'module.tasks.assign',account.personId,clock());
-      return { personId: account.personId, assignment, ...(verifier ? {scholarshipVerifier: verifier.id} : {}), synthetic: !!(account.synthetic || account.developmentTester) };
+      // Supervisor decisions this person also holds: their own requests escalate to the EO (src/escalation.ts).
+      const own = account.developmentTester ? [] : selfApprovals(assignments, assignment, clock());
+      return { personId: account.personId, assignment, ...(verifier ? {scholarshipVerifier: verifier.id} : {}), ...(own.length ? { selfApprovals: own } : {}), synthetic: !!(account.synthetic || account.developmentTester) };
     },
     ...lifecycle,
     sweepExpired,
