@@ -47,7 +47,7 @@ const ministryCheck = '<label class="check"><input type="checkbox" name="ministr
 const ministryCheckFor = (people: People) => {
   const dc = people['deputy-commissioner']?.[0];
   return !dc ? ministryCheck : '<label class="check"><input type="checkbox" name="ministryReview" value="yes"> Require Ministry approval after the Executive Officer</label>' +
-    `<p class="hint">Leave unchecked for EO approval only. If ticked, the district Deputy Commissioner, ${escapeHtml(dc.name)}, must also approve.</p>`;
+    `<p class="hint">Leave unchecked for EO approval only. If ticked, the District Commissioner, ${escapeHtml(dc.name)}, must also approve.</p>`;
 };
 function addForm() {
   return `<form data-drawer-form data-form="staff-add" action="/v1/staff/accounts" method="post">` +

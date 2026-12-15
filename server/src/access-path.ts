@@ -51,7 +51,7 @@ type Request = {
 export function requestStep(r: Request): { n: number; role: string; label: string; open: boolean } {
   if (r.state === 'proposed') return { n: 3, role: 'access-administrator', label: 'Waiting for a check', open: true };
   if (r.state === 'confirmed' || r.state === 'exception') return { n: 4, role: 'executive-officer', label: r.state === 'exception' ? 'Needs the Executive Officer (no other approver)' : 'Waiting for the Executive Officer', open: true };
-  if (r.state === 'ministry') return { n: 5, role: 'deputy-commissioner', label: 'Waiting for the district Deputy Commissioner', open: true };
+  if (r.state === 'ministry') return { n: 5, role: 'deputy-commissioner', label: 'Waiting for the District Commissioner', open: true };
   if (r.state === 'approved') return { n: 6, role: '', label: 'Approved. They can sign in with this role', open: false };
   if (r.state === 'returned') return { n: 2, role: 'access-administrator', label: 'Sent back for a correction', open: false };
   return { n: 6, role: '', label: r.state === 'rejected' ? 'Rejected' : r.state, open: false };

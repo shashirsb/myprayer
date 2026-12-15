@@ -184,3 +184,34 @@ The last column is a design proposal. Validate mixed-purpose steps against their
 | tenders | Works measurement | Check | works certifier | Keep independent check. EO owns any final temple approval. |
 | tenders | Works milestone | Certify | works certifier | Keep independent check. EO owns any final temple approval. |
 | users, identity | Staff access | Decision | grant approver | EO decides. Retain required specialist checks. |
+
+## ML-1 One Ministry officer (Shashi, 2026-12-15)
+
+While only a few temples use MyPrayer, the Ministry has one officer: the
+District Commissioner (the `deputy-commissioner` seat, shown as "District
+Commissioner"). There is no cascading Ministry approval. This is the
+default behaviour: no script, setting or data change is needed.
+
+- The DC's seat holds every Ministry permission except committee case votes
+  and signatures (`src/ministry-line.ts`, `roles.ts` template).
+- Every other Ministry seat holds nothing while DC-only applies. Its account
+  and stored grant are kept untouched.
+- Everything that needed a Ministry proposer, reviewer or approver goes to the
+  DC, who approves alone. The "a different officer must approve" and case
+  binding checks are waived for the sole officer only. He still decides only
+  under a current authority instrument of his own.
+- The DC has one page, "Waiting for my approval" (`/ministry/approvals`):
+  module requests and changes, e-ticketing requests and registry changes,
+  donations switch-on, first hires and offering reviews.
+- Cascading approval comes back only when someone switches it on:
+  `MYPRAYER_MINISTRY_APPROVALS=cascade`. Every stored grant then works as
+  before. The test suite and CI journeys run in cascade mode, since they
+  exercise the multi-officer flows; `test/ministry-line.test.ts` covers the
+  default.
+
+## CM-1 Closed modules show no sub-menus
+
+A temple module that is not open shows one sidebar line with a "Not open" tag
+and no sub-menus (`temple.ts` closeModules). The line opens the module's own
+page, which says how to open it. E-ticketing keeps its setup pages while it is
+being set up; Counter and Gate show "Not open" until ticketing is live.

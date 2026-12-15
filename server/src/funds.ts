@@ -10,6 +10,7 @@ import { itmsIdentity } from './temple-profile.ts';
 // Reconciliation: a finance user (finance.reconcile) links issued receipts to one remittance (bank deposit for cash and instruments,
 // settlement for UPI, card and transfers) by its reference; each receipt joins at most one active remittance. A variance goes to a reviewer
 // holding the policy's authority permission who is not the preparer; a rejected remittance releases its receipts.
+import { soleOfficerActor } from './ministry-line.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { AccessError } from './access.ts';
 import type { EvidenceEvent, EvidenceInput } from './evidence.ts';
@@ -419,7 +420,7 @@ export function makeFunds(store: FundStore, access: FundAccess, options: FundOpt
       }));
       await store.record(event(op, 'allowed', undefined, op.actor.assignment!.institution, { stateScope: scope.stateScope, ...(scope.jurisdiction ? { scopeJurisdiction: scope.jurisdiction } : {}), temples: rows.length }));
       const a = op.actor.assignment!;
-      return { scope, rows, canPropose: grantedPermissions(a).includes('registry.propose'), canDecide: grantedPermissions(a).includes('registry.approve'), personId: op.actor.personId,
+      return { scope, rows, canPropose: grantedPermissions(a).includes('registry.propose'), canDecide: grantedPermissions(a).includes('registry.approve'), sole: soleOfficerActor(op.actor), personId: op.actor.personId,
         pendingConfirmation, pendingExternal };
     },
   };

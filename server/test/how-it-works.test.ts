@@ -149,7 +149,7 @@ test('staff walkthrough separates account, counter, verification, EO and optiona
   const district = walkthrough('first-hires','Staff access',[ministry]);
   assert.equal(district[3].link,undefined);
   assert.equal(district[4].link,ministry);
-  assert.equal(district[4].actor,'Deputy Commissioner');
+  assert.equal(district[4].actor,'District Commissioner');
   const {liveStages}=await load('journeys');
   for(const [status,index] of [['proposed',2],['confirmed',3],['ministry',4],['approved',undefined],['ministry_approved',undefined]]) {
     const plan=liveStages('Staff access',status);

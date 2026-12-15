@@ -26,6 +26,8 @@ MONGODB_DB=ci_staff
 PORTAL_ORIGIN=https://localhost:9443
 STAFF_CREDENTIAL_HMAC_KEY=$(openssl rand -hex 32)
 MYPRAYER_DEV_SHARED_LOGIN=enabled
+# The stack checks exercise multi-officer Ministry flows (auditor, registry operator and approver): cascading approval on (ML-1 default is DC-only).
+MYPRAYER_MINISTRY_APPROVALS=cascade
 CLICKHOUSE_URL=http://myp-ci-ch:8123
 CLICKHOUSE_USER=ci
 CLICKHOUSE_PASSWORD=$chpw
@@ -46,7 +48,7 @@ done
 "${compose[@]}" up -d --no-build
 # Development tooling is deliberately not in the production image; copy it into the disposable test container only.
 "${compose[@]}" cp server/dev staff:/app/dev
-"${compose[@]}" exec -T -e NODE_ENV=test -e MYPRAYER_ENVIRONMENT=development staff node dev/mongo-ticketing-check.ts
+"${compose[@]}" exec -T -e NODE_ENV=test -e MYPRAYER_ENVIRONMENT=development -e MYPRAYER_MINISTRY_APPROVALS=cascade staff node dev/mongo-ticketing-check.ts
 for i in {1..30}; do
   if curl -fsS http://127.0.0.1:8080/healthz >/dev/null; then break; fi
   sleep 1

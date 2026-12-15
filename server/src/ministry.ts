@@ -27,13 +27,15 @@ export async function ministryImage(id: string) {
 }
 
 export type MinistryAssignment = { station?: string; shift?: string; caseId?: string; workOrderId?: string; role: string; institution: string; jurisdiction?: string; permissions: string[] };
-const roleTitle = (value: string) => value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
+const roleTitle = (value: string) => value === 'deputy-commissioner' ? 'District Commissioner' : value.replace(/[._-]/g, ' ').replace(/^./, first => first.toUpperCase());
 export const allowedModules = (a: MinistryAssignment) => modules.filter(m => a.permissions.some(p => m.permission.test(p)));
 export const scopeOf = (a: MinistryAssignment) => a.jurisdiction ?? a.institution;
 
-export function ministryNav(a: MinistryAssignment, caps: { reports?: boolean; upiReadiness?: boolean; firstHires?: boolean; institutions?: boolean; oversight?: boolean; heritage?: boolean; tenders?: boolean; amenities?: boolean; festivals?: boolean; governance?: boolean; districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean; stores?: boolean; assets?: boolean; estate?: boolean; grievances?: boolean; rituals?: boolean; sanitation?: boolean; devotee?: boolean }): NavGroup[] {
+export function ministryNav(a: MinistryAssignment, caps: { approvals?: boolean; reports?: boolean; upiReadiness?: boolean; firstHires?: boolean; institutions?: boolean; oversight?: boolean; heritage?: boolean; tenders?: boolean; amenities?: boolean; festivals?: boolean; governance?: boolean; districts: boolean; registry: boolean; onboard: boolean; catalogue: boolean; publish: boolean; review: boolean; funds?: boolean; hospitality?: boolean; stores?: boolean; assets?: boolean; estate?: boolean; grievances?: boolean; rituals?: boolean; sanitation?: boolean; devotee?: boolean }): NavGroup[] {
   const allowed = allowedModules(a);
   const nav: NavGroup[] = [{ id: 'overview', label: 'Overview', icon: 'overview', href: '/ministry', exact: true }];
+  // ML-1: the sole Ministry officer's one list of decisions (src/ministry-approvals.ts).
+  if (caps.approvals) nav.push({ id: 'approvals', label: 'Waiting for my approval', icon: 'bell', href: '/ministry/approvals' });
   if (caps.districts) nav.push({ id: 'districts', label: 'Districts', icon: 'districts', href: '/ministry/districts' });
   if (caps.firstHires) nav.push({ id: 'first-hires', label: 'Staff approvals', icon: 'people', href: '/ministry/first-hires' });
   if (caps.reports) nav.push({ id: 'reports', label: 'Reports and analytics', icon: 'chart', href: '/ministry/reports', match: ['/ministry/reports'] });

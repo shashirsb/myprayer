@@ -9,8 +9,8 @@
   "scripts": {
     "start": "node src/main.ts",
     "check": "tsc --noEmit",
-    "test": "node --test test/*.test.ts",
-    "test:tap": "node --test --test-reporter=tap test/*.test.ts",
+    "test": "MYPRAYER_MINISTRY_APPROVALS=cascade node --test test/*.test.ts",
+    "test:tap": "MYPRAYER_MINISTRY_APPROVALS=cascade node --test --test-reporter=tap test/*.test.ts",
     "demo": "node dev/demo.ts"
   },
   "dependencies": {

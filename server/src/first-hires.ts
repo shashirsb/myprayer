@@ -36,7 +36,7 @@ function waitingCard(view: View, r: View['requests'][number], temple: string, pe
   const decide = ![r.subject, r.proposedBy, r.confirmedBy, r.eoApprovedBy].includes(view.me)
     ? `<div class="path-act ap-act">${button('approve', r.id, 'Approve', `Gives ${r.name} the ${roleLabel(r.role)} role at ${temple}.`, roleOrderFields(r.role, r.permissions))}` +
       `<details class="decide-back"><summary>Reject instead</summary>${button('reject', r.id, 'Reject', `${r.name} does not get this role. The temple can propose again.`)}</details></div>`
-    : '<p class="note">You took part in this request, so another Deputy Commissioner decides it.</p>';
+    : '<p class="note">You took part in this request, so another District Commissioner decides it.</p>';
   return `<article class="ap-card eticket-path" data-ap-mine data-first-hire-card="${e(r.id)}">` +
     `<span hidden data-staff-person="${e(r.subject)}" data-first-hire="${e(r.id)}:${e(r.state)}"></span>` +
     `<header class="ap-card-head"><span class="person-avatar" aria-hidden="true">${e(r.name.split(/\s+/).slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase())}</span>` +
