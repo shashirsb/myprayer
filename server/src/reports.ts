@@ -44,7 +44,10 @@ export type ReportRow = {
   mode: string; counter: string; by: string; status: ReportStatus; channel: string; note: string;
 };
 export type TransactionType = { id: string; label: string };
-export type ReportModule = { id: string; label: string; types: TransactionType[]; numbering: string };
+// 'in': money collected (receipts, tickets, fees). 'out': money paid (supplier, contractor and works bills, scholarship payouts). A report never
+// mixes the two: 'All money in' and 'All money out' are separate choices.
+export type Direction = 'in' | 'out';
+export type ReportModule = { id: string; label: string; types: TransactionType[]; numbering: string; direction?: Direction };
 
 const amenityTypes: TransactionType[] = amenityKindLabels.map(([id, label]) => ({ id, label }));
 export const reportModules: ReportModule[] = [
@@ -56,8 +59,16 @@ export const reportModules: ReportModule[] = [
   { id: 'estate', label: 'Property and leases', numbering: 'Rent receipt number', types: [{ id: 'rent', label: 'Rent receipts' }] },
   { id: 'festivals', label: 'Festival control', numbering: 'Sale number', types: [{ id: 'festival-sale', label: 'Festival counter sales' }] },
   { id: 'institutions', label: 'Temple institutions', numbering: 'Payment number', types: [{ id: 'hall', label: 'Hall (mantapa) payments' }, { id: 'goshala', label: 'Goshala sponsorships' }] },
+  // Money out: bills and payouts on the day they were paid.
+  { id: 'procurement-paid', label: 'Procurement: supplier payments', numbering: 'Invoice number', direction: 'out', types: [{ id: 'supplier-invoice', label: 'Supplier invoices paid' }] },
+  { id: 'works-paid', label: 'Works and maintenance: contractor payments', numbering: 'Bill number', direction: 'out',
+    types: [{ id: 'works-bill', label: 'Works bills paid' }, { id: 'maintenance-bill', label: 'Maintenance bills paid' }] },
+  { id: 'sanitation-paid', label: 'Cleanliness: contractor payments', numbering: 'Invoice number', direction: 'out', types: [{ id: 'cleaning-invoice', label: 'Cleaning invoices paid' }] },
+  { id: 'scholarships-paid', label: 'Temple institutions: scholarship payouts', numbering: 'Payout number', direction: 'out', types: [{ id: 'scholarship', label: 'Scholarship payouts' }] },
 ];
+export const directionOf = (m: ReportModule): Direction => m.direction ?? 'in';
 export const allModules = 'all';
+export const allOut = 'all-out';
 export const moduleById = (id: string) => reportModules.find(m => m.id === id);
 
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -71,6 +82,7 @@ const firstOfMonth = (day: string) => day.slice(0, 8) + '01';
 
 export type ReportQuery = { module?: string | null; types?: string[]; from?: string | null; to?: string | null; temple?: string | null };
 type Parsed = { module: string; modules: ReportModule[]; types: string[]; from: string; to: string };
+export const directionOfQuery = (module: string): Direction => module === allOut || moduleById(module)?.direction === 'out' ? 'out' : 'in';
 
 // Builds one row with defaults. The net is gross less refunds; a cancelled or voided transaction that never collected money nets zero.
 function row(r: Partial<ReportRow> & Pick<ReportRow, 'module' | 'type' | 'typeLabel' | 'item' | 'number' | 'at' | 'amountMinor'>): ReportRow {
@@ -99,7 +111,8 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     if (from > to) return refuse(op, 'start_after_end', 400, place);
     if (daysBetween(from, to) >= maxDays) return refuse(op, 'period_too_long', 400, place, undefined, { maxDays });
     const module = q.module || allModules;
-    const modules = module === allModules ? reportModules : reportModules.filter(m => m.id === module);
+    const modules = module === allModules ? reportModules.filter(m => directionOf(m) === 'in') : module === allOut ? reportModules.filter(m => directionOf(m) === 'out')
+      : reportModules.filter(m => m.id === module);
     if (!modules.length) return refuse(op, 'unknown_module', 400, place);
     // A type of another module (a box ticked before the module changed) is left out; a type no module has is refused.
     const everyType = new Set(reportModules.flatMap(m => m.types.map(t => t.id)));
@@ -265,8 +278,54 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
     return { rows, truncated };
   }
 
+  // ---- Money out: amount = the bill, refund column = deductions kept back (TDS, retention), net = what was paid. Dated by the payment. ----
+  const paidIn = (p: Parsed, at?: string) => !!at && at >= istStart(p.from) && at <= istEnd(p.to);
+  async function procurementPaid(institution: string, p: Parsed) {
+    const list = await store.find('procInvoices', { institution, status: 'paid' }, sourceLimit);
+    const rows = list.filter(i => paidIn(p, i.payout?.paidAt)).map(i => row({ module: 'procurement-paid', type: 'supplier-invoice', typeLabel: 'Supplier invoices paid', item: i.vendorName,
+      number: i.number, at: i.payout!.paidAt!, amountMinor: i.grossMinor, refundMinor: i.tdsMinor, netMinor: i.payableMinor, mode: 'Bank transfer', by: i.payout!.releasedBy,
+      note: `Order ${i.orderNumber} · vendor invoice ${i.vendorInvoiceRef}${i.payout?.reference ? ' · payment ' + i.payout.reference : ''}` }));
+    return { rows, truncated: list.length >= sourceLimit };
+  }
+  async function worksPaid(institution: string, p: Parsed) {
+    const rows: ReportRow[] = [];
+    let truncated = false;
+    if (p.types.includes('works-bill')) {
+      const list = await store.find('worksBills', { institution, status: 'paid' }, sourceLimit);
+      truncated ||= list.length >= sourceLimit;
+      for (const b of list.filter(b => paidIn(p, b.payout?.paidAt))) {
+        const net = b.tax?.payableMinor ?? b.netMinor;
+        rows.push(row({ module: 'works-paid', type: 'works-bill', typeLabel: 'Works bills paid', item: b.vendorName, number: b.number, at: b.payout!.paidAt!, amountMinor: b.grossMinor + (b.tax?.gstMinor ?? 0),
+          refundMinor: b.grossMinor + (b.tax?.gstMinor ?? 0) - net, netMinor: net, mode: 'Bank transfer', by: b.payout!.releasedBy,
+          note: `Contract ${b.contractNumber} · ${b.kind} bill${b.retentionMinor ? ' · retention kept' : ''}${b.payout?.reference ? ' · payment ' + b.payout.reference : ''}` }));
+      }
+    }
+    if (p.types.includes('maintenance-bill')) {
+      const list = await store.find('maintBills', { institution, status: 'paid' }, sourceLimit);
+      truncated ||= list.length >= sourceLimit;
+      for (const b of list.filter(b => paidIn(p, b.payout?.paidAt))) rows.push(row({ module: 'works-paid', type: 'maintenance-bill', typeLabel: 'Maintenance bills paid', item: b.vendor, number: b.number,
+        at: b.payout!.paidAt!, amountMinor: b.netMinor + b.taxMinor, refundMinor: b.tdsMinor, netMinor: b.payableMinor, mode: 'Bank transfer', by: b.payout!.releasedBy,
+        note: `Work order ${b.workOrderNumber} · asset ${b.assetNumber} · invoice ${b.vendorInvoiceRef}` }));
+    }
+    return { rows, truncated };
+  }
+  async function sanitationPaid(institution: string, p: Parsed) {
+    const list = await store.find('sanitationInvoices', { institution, status: 'paid' }, sourceLimit);
+    const rows = list.filter(i => paidIn(p, i.payout?.paidAt)).map(i => row({ module: 'sanitation-paid', type: 'cleaning-invoice', typeLabel: 'Cleaning invoices paid', item: i.vendorName,
+      number: i.number, at: i.payout!.paidAt!, amountMinor: i.amountMinor, netMinor: i.amountMinor, mode: 'Bank transfer', by: i.payout!.releasedBy,
+      note: `Contract ${i.contractNumber} · invoice ${i.vendorInvoiceRef}${i.payout?.reference ? ' · payment ' + i.payout.reference : ''}` }));
+    return { rows, truncated: list.length >= sourceLimit };
+  }
+  async function scholarshipsPaid(institution: string, p: Parsed) {
+    const list = await store.find('instApplications', { institution }, sourceLimit);
+    const rows = list.flatMap(a => a.disbursements.filter(d => paidIn(p, d.at)).map(d => row({ module: 'scholarships-paid', type: 'scholarship', typeLabel: 'Scholarship payouts',
+      item: a.schemeCode, number: d.number, at: d.at, amountMinor: d.amountMinor, netMinor: d.amountMinor, mode: modeLabel(d.mode), by: d.by, note: `Application ${a.number}` })));
+    return { rows, truncated: list.length >= sourceLimit };
+  }
+
   const sources: Record<string, (institution: string, p: Parsed) => Promise<{ rows: ReportRow[]; truncated: boolean }>> = {
-    eticket, donations, accommodation, prasada, amenities, estate, festivals, institutions };
+    eticket, donations, accommodation, prasada, amenities, estate, festivals, institutions,
+    'procurement-paid': procurementPaid, 'works-paid': worksPaid, 'sanitation-paid': sanitationPaid, 'scholarships-paid': scholarshipsPaid };
 
   async function collect(institution: string, p: Parsed) {
     const parts = await Promise.all(p.modules.map(async m => {
@@ -309,7 +368,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const { rows, truncated } = await collect(t.id, p);
       const totals = totalsOf(rows);
       await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, rows: rows.length, netMinor: totals.netMinor, truncated }));
-      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, generatedAt: op.at.toISOString(), by: op.actor.personId, ...p, modules: p.modules.map(m => m.id), rows, totals, truncated };
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, generatedAt: op.at.toISOString(), by: op.actor.personId, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), rows, totals, truncated };
     },
     // The collection summary (report 2): one line per transaction type and item, subtotals per type and module, grand total.
     async summary(session: string, q: ReportQuery) {
@@ -320,7 +379,7 @@ export function makeReports(store: HospitalityStore, access: FundAccess, options
       const groups = summarize(rows, p.modules, p.types);
       const totals = totalsOf(rows);
       await store.record(core.event(op, 'allowed', place, t.id, { module: p.module, types: p.types.join(','), from: p.from, to: p.to, lines: groups.lines.length, netMinor: totals.netMinor, truncated, ministry }));
-      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, generatedAt: op.at.toISOString(), by: op.actor.personId, ministry, ...p, modules: p.modules.map(m => m.id), ...groups, totals, truncated };
+      return { temple: { id: t.id, name: t.name, registryCode: t.registryCode }, generatedAt: op.at.toISOString(), by: op.actor.personId, ministry, ...p, direction: directionOfQuery(p.module), modules: p.modules.map(m => m.id), ...groups, totals, truncated };
     },
     // What the page needs before a report runs: the viewer's temple or the Ministry temple list, and the defaults.
     async start(session: string) {
@@ -377,23 +436,25 @@ const amount = (m: number) => (m / 100).toFixed(2);
 const statusLabel: Record<ReportStatus, string> = { completed: 'Completed', cancelled: 'Cancelled', refunded: 'Refunded', voided: 'Voided', pending: 'Pending' };
 export const statusText = (s: ReportStatus) => statusLabel[s];
 const moduleLabel = (id: string) => moduleById(id)?.label ?? id;
-export function transactionsCsv(r: { temple: { name: string; registryCode: string }; from: string; to: string; rows: ReportRow[]; totals: Totals }) {
-  const head = ['Date', 'Time (IST)', 'Module', 'Transaction type', 'Item', 'Receipt number', 'First ticket', 'Last ticket', 'Quantity', 'Amount (INR)', 'Refund (INR)', 'Net (INR)', 'Payment mode', 'Counter', 'Recorded by', 'Status', 'Notes'];
+export function transactionsCsv(r: { temple: { name: string; registryCode: string }; from: string; to: string; rows: ReportRow[]; totals: Totals; direction?: Direction }) {
+  const out = r.direction === 'out';
+  const head = ['Date', 'Time (IST)', 'Module', 'Transaction type', out ? 'Payee' : 'Item', out ? 'Bill number' : 'Receipt number', 'First ticket', 'Last ticket', 'Quantity', out ? 'Bill amount (INR)' : 'Amount (INR)', out ? 'Deductions (INR)' : 'Refund (INR)', out ? 'Paid (INR)' : 'Net (INR)', 'Payment mode', 'Counter', out ? 'Released by' : 'Recorded by', 'Status', 'Notes'];
   const time = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
   const lines = r.rows.map(x => [x.day, time(x.at), moduleLabel(x.module), x.typeLabel, x.item, x.number, x.firstNumber, x.lastNumber, x.quantity, amount(x.amountMinor), amount(x.refundMinor), amount(x.netMinor), x.mode, x.counter, x.by, statusText(x.status), x.note]);
   lines.push(['Total', '', '', '', '', String(r.totals.receipts) + ' transactions', '', '', r.totals.quantity, amount(r.totals.grossMinor), amount(r.totals.refundMinor), amount(r.totals.netMinor), '', '', '', '', '']);
-  return [`${r.temple.name} (${r.temple.registryCode}) transactions ${r.from} to ${r.to}`, head.join(','), ...lines.map(l => l.map(csvCell).join(','))].join('\n') + '\n';
+  return [`${r.temple.name} (${r.temple.registryCode}) ${out ? 'payments' : 'transactions'} ${r.from} to ${r.to}`, head.join(','), ...lines.map(l => l.map(csvCell).join(','))].join('\n') + '\n';
 }
-export function summaryCsv(r: { temple: { name: string; registryCode: string }; from: string; to: string; groups: SummaryModule[]; totals: Totals }) {
-  const head = ['Module', 'Transaction type', 'Item', 'First number', 'Last number', 'First day', 'Last day', 'Transactions', 'Quantity', 'Gross (INR)', 'Cancelled or refunded', 'Refund (INR)', 'Net collection (INR)'];
-  const out: (string | number)[][] = [];
+export function summaryCsv(r: { temple: { name: string; registryCode: string }; from: string; to: string; groups: SummaryModule[]; totals: Totals; direction?: Direction }) {
+  const out = r.direction === 'out';
+  const head = ['Module', 'Transaction type', out ? 'Payee' : 'Item', 'First number', 'Last number', 'First day', 'Last day', 'Transactions', 'Quantity', out ? 'Bill amount (INR)' : 'Gross (INR)', 'Cancelled or refunded', out ? 'Deductions (INR)' : 'Refund (INR)', out ? 'Paid (INR)' : 'Net collection (INR)'];
+  const lines: (string | number)[][] = [];
   for (const m of r.groups) {
     for (const t of m.types) {
-      for (const l of t.lines) out.push([m.label, t.typeLabel, l.item, l.firstNumber, l.lastNumber, l.firstDay, l.lastDay, l.receipts, l.quantity, amount(l.grossMinor), l.cancelled, amount(l.refundMinor), amount(l.netMinor)]);
-      out.push([m.label, t.typeLabel + ' subtotal', '', '', '', '', '', t.receipts, t.quantity, amount(t.grossMinor), t.cancelled, amount(t.refundMinor), amount(t.netMinor)]);
+      for (const l of t.lines) lines.push([m.label, t.typeLabel, l.item, l.firstNumber, l.lastNumber, l.firstDay, l.lastDay, l.receipts, l.quantity, amount(l.grossMinor), l.cancelled, amount(l.refundMinor), amount(l.netMinor)]);
+      lines.push([m.label, t.typeLabel + ' subtotal', '', '', '', '', '', t.receipts, t.quantity, amount(t.grossMinor), t.cancelled, amount(t.refundMinor), amount(t.netMinor)]);
     }
-    out.push([m.label + ' total', '', '', '', '', '', '', m.receipts, m.quantity, amount(m.grossMinor), m.cancelled, amount(m.refundMinor), amount(m.netMinor)]);
+    lines.push([m.label + ' total', '', '', '', '', '', '', m.receipts, m.quantity, amount(m.grossMinor), m.cancelled, amount(m.refundMinor), amount(m.netMinor)]);
   }
-  if (r.groups.length > 1) out.push(['All modules total', '', '', '', '', '', '', r.totals.receipts, r.totals.quantity, amount(r.totals.grossMinor), r.totals.cancelled, amount(r.totals.refundMinor), amount(r.totals.netMinor)]);
-  return [`${r.temple.name} (${r.temple.registryCode}) collection summary ${r.from} to ${r.to}`, head.join(','), ...out.map(l => l.map(csvCell).join(','))].join('\n') + '\n';
+  if (r.groups.length > 1) lines.push([out ? 'All money out total' : 'All money in total', '', '', '', '', '', '', r.totals.receipts, r.totals.quantity, amount(r.totals.grossMinor), r.totals.cancelled, amount(r.totals.refundMinor), amount(r.totals.netMinor)]);
+  return [`${r.temple.name} (${r.temple.registryCode}) ${out ? 'payments summary' : 'collection summary'} ${r.from} to ${r.to}`, head.join(','), ...lines.map(l => l.map(csvCell).join(','))].join('\n') + '\n';
 }

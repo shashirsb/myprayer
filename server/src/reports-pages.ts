@@ -3,7 +3,8 @@
 // shows totals, the table, and PDF (print-ready) and CSV downloads of exactly the same report. src/reports.ts authorizes every read.
 import { escapeHtml as e, drawer } from './drawer.ts';
 import type { Panel } from './drawer.ts';
-import { reportModules, allModules, moduleById, statusText, summaryCsv, transactionsCsv } from './reports.ts';
+import { reportModules, allModules, allOut, directionOf, directionOfQuery, moduleById, statusText, summaryCsv, transactionsCsv } from './reports.ts';
+import type { Direction } from './reports.ts';
 import type { ReportQuery, Reports, ReportRow, SummaryModule, Totals } from './reports.ts';
 import { reportPdf } from './reports-pdf.ts';
 import type { PdfRow } from './reports-pdf.ts';
@@ -30,7 +31,11 @@ const shortRange = (first: string, last: string) => {
   const cut = first.lastIndexOf('/') + 1;
   return cut > 0 && last.slice(0, cut) === first.slice(0, cut) ? `${first} to ${last.slice(cut)}` : `${first} to ${last}`;
 };
-const moduleName = (id: string) => id === allModules ? 'All modules' : moduleById(id)?.label ?? id;
+const moduleName = (id: string) => id === allModules ? 'All money in (every module)' : id === allOut ? 'All money out (every module)' : moduleById(id)?.label ?? id;
+// Words that change with the direction of the money: collections (in) or payments (out).
+export const words = (d: Direction) => d === 'out'
+  ? { collected: 'Bill amount', refunded: 'Deductions', net: 'Paid', netLong: 'paid out', item: 'Payee', number: 'Bill number', by: 'Released by', summary: 'Payments summary', list: 'Payments', unit: 'bills or payouts', qty: 'Quantity' }
+  : { collected: 'Collected', refunded: 'Refunded', net: 'Net collection', netLong: 'net collection', item: 'Item', number: 'Receipt number', by: 'Recorded by', summary: 'Collection summary', list: 'Transactions', unit: 'transactions', qty: 'Tickets or items' };
 
 export function queryOf(q: URLSearchParams): ReportQuery & { report: Kind } {
   return { report: q.get('report') === 'transactions' ? 'transactions' : 'summary', module: q.get('module'), types: q.getAll('type'), from: q.get('from'), to: q.get('to'), temple: q.get('temple') };
@@ -42,10 +47,11 @@ const queryString = (k: Kind, r: { module: string; types: string[]; from: string
   return p.toString();
 };
 
-function totalsStrip(t: Totals, label: string) {
-  return `<div class="count-links report-totals" data-report-totals="${t.receipts}:${t.netMinor}"><div><strong>${t.receipts.toLocaleString('en-IN')}</strong> ${e(label)}</div>` +
-    `<div><strong>${t.quantity.toLocaleString('en-IN')}</strong> tickets or items</div><div><strong>${rupees(t.grossMinor)}</strong> collected</div>` +
-    `<div><strong>${rupees(t.refundMinor)}</strong> refunded</div><div><strong>${rupees(t.netMinor)}</strong> net collection</div></div>`;
+function totalsStrip(t: Totals, d: Direction) {
+  const w = words(d);
+  return `<div class="count-links report-totals" data-report-totals="${t.receipts}:${t.netMinor}"><div><strong>${t.receipts.toLocaleString('en-IN')}</strong> ${e(w.unit)}</div>` +
+    `<div><strong>${t.quantity.toLocaleString('en-IN')}</strong> ${e(w.qty.toLowerCase())}</div><div><strong>${rupees(t.grossMinor)}</strong> ${e(w.collected.toLowerCase())}</div>` +
+    `<div><strong>${rupees(t.refundMinor)}</strong> ${e(w.refunded.toLowerCase())}</div><div><strong>${rupees(t.netMinor)}</strong> ${e(w.netLong)}</div></div>`;
 }
 
 // The form: report, module, transaction types (grouped by module; reports.js shows only the chosen module's), period.
@@ -56,10 +62,12 @@ function filters(action: string, v: { report: Kind; module: string; types: strin
     `<label><input type="radio" name="report" value="summary"${v.report === 'summary' ? ' checked' : ''}> <span><strong>Collection summary</strong><br><small>One line per transaction type: first and last number, count and total</small></span></label>` +
     `<label><input type="radio" name="report" value="transactions"${v.report === 'transactions' ? ' checked' : ''}> <span><strong>Every transaction</strong><br><small>Each receipt or ticket on its own line</small></span></label></fieldset>`;
   const templeChoice = temples ? `<label>Temple <select name="temple" required>${temples.map(t => `<option value="${e(t.id)}"${t.id === temple ? ' selected' : ''}>${e(t.name)} (${e(t.registryCode)})</option>`).join('')}</select></label>` : '';
-  const moduleChoice = `<label>Module <select name="module" data-report-module><option value="${allModules}"${v.module === allModules ? ' selected' : ''}>All modules</option>${
-    reportModules.map(m => `<option value="${m.id}"${m.id === v.module ? ' selected' : ''}>${e(m.label)}</option>`).join('')}</select></label>`;
+  const option = (id: string, label: string) => `<option value="${e(id)}"${id === v.module ? ' selected' : ''}>${e(label)}</option>`;
+  const moduleChoice = `<label>Module <select name="module" data-report-module><optgroup label="Money in">${option(allModules, 'All money in (every module)')}${
+    reportModules.filter(m => directionOf(m) === 'in').map(m => option(m.id, m.label)).join('')}</optgroup><optgroup label="Money out">${option(allOut, 'All money out (every module)')}${
+    reportModules.filter(m => directionOf(m) === 'out').map(m => option(m.id, m.label)).join('')}</optgroup></select></label>`;
   const types = `<fieldset class="report-types"><legend>Transaction types <small>(none ticked means all types of the module)</small></legend>${reportModules.map(m =>
-    `<div data-report-types="${m.id}"${v.module !== allModules && v.module !== m.id ? ' hidden' : ''}><p><strong>${e(m.label)}</strong></p>${m.types.map(t =>
+    `<div data-report-types="${m.id}" data-direction="${directionOf(m)}"${!((v.module === allModules && directionOf(m) === 'in') || (v.module === allOut && directionOf(m) === 'out') || v.module === m.id) ? ' hidden' : ''}><p><strong>${e(m.label)}</strong></p>${m.types.map(t =>
       `<label><input type="checkbox" name="type" value="${e(t.id)}"${!all && chosen.has(t.id) ? ' checked' : ''}> ${e(t.label)}</label>`).join('')}</div>`).join('')}</fieldset>`;
   const month = v.today.slice(0, 8) + '01';
   const prev = new Date(month + 'T00:00:00Z'); prev.setUTCMonth(prev.getUTCMonth() - 1);
@@ -72,8 +80,9 @@ function filters(action: string, v: { report: Kind; module: string; types: strin
     `<button type="submit">Show report</button></form>`;
 }
 
-function summaryTable(groups: SummaryModule[], numbering: string, all: Totals | null) {
-  const head = ['Transaction type', 'Item', 'First ' + numbering.toLowerCase(), 'Last ' + numbering.toLowerCase(), 'Transactions', 'Tickets or items', 'Collected', 'Refunded', 'Net collection'];
+function summaryTable(groups: SummaryModule[], numbering: string, all: Totals | null, d: Direction) {
+  const w = words(d);
+  const head = ['Transaction type', w.item, 'First ' + numbering.toLowerCase(), 'Last ' + numbering.toLowerCase(), 'Transactions', w.qty, w.collected, w.refunded, w.net];
   const num = new Set([4, 5, 6, 7, 8]);
   const td = (cells: string[]) => cells.map((c, i) => `<td${num.has(i) ? ' class="num"' : ''}>${c}</td>`).join('');
   const body: string[] = [];
@@ -87,12 +96,13 @@ function summaryTable(groups: SummaryModule[], numbering: string, all: Totals | 
     }
     body.push(`<tr class="report-total" data-summary-module="${e(m.module)}:${m.netMinor}">${td([e(m.label) + ' total', '', '', '', String(m.receipts), String(m.quantity), rupees(m.grossMinor), rupees(m.refundMinor), rupees(m.netMinor)])}</tr>`);
   }
-  if (all && groups.length > 1) body.push(`<tr class="report-total report-grand" data-summary-all="${all.netMinor}">${td(['All modules total', '', '', '', String(all.receipts), String(all.quantity), rupees(all.grossMinor), rupees(all.refundMinor), rupees(all.netMinor)])}</tr>`);
-  return `<div class="table-wrap"><table class="report-table" data-report-summary><caption class="sr-only">Collection summary</caption><thead><tr>${head.map((h, i) => `<th scope="col"${num.has(i) ? ' class="num"' : ''}>${e(h)}</th>`).join('')}</tr></thead><tbody>${body.join('')}</tbody></table></div>`;
+  if (all && groups.length > 1) body.push(`<tr class="report-total report-grand" data-summary-all="${all.netMinor}">${td([d === 'out' ? 'All money out total' : 'All money in total', '', '', '', String(all.receipts), String(all.quantity), rupees(all.grossMinor), rupees(all.refundMinor), rupees(all.netMinor)])}</tr>`);
+  return `<div class="table-wrap"><table class="report-table" data-report-summary><caption class="sr-only">${e(w.summary)}</caption><thead><tr>${head.map((h, i) => `<th scope="col"${num.has(i) ? ' class="num"' : ''}>${e(h)}</th>`).join('')}</tr></thead><tbody>${body.join('')}</tbody></table></div>`;
 }
 
-function transactionTable(rows: ReportRow[], showModule: boolean) {
-  const head = ['Date', 'Time', ...(showModule ? ['Module'] : []), 'Type', 'Item', 'Receipt number', 'Ticket numbers', 'Qty', 'Amount', 'Net', 'Mode', 'Counter', 'Recorded by', 'Status'];
+function transactionTable(rows: ReportRow[], showModule: boolean, d: Direction) {
+  const w = words(d);
+  const head = ['Date', 'Time', ...(showModule ? ['Module'] : []), 'Type', w.item, w.number, 'Ticket numbers', 'Qty', d === 'out' ? 'Bill' : 'Amount', d === 'out' ? 'Paid' : 'Net', 'Mode', 'Counter', w.by, 'Status'];
   const numeric = new Set(showModule ? [7, 8, 9] : [6, 7, 8]);
   const body = rows.slice(0, screenRows).map(r => {
     const cells = [e(r.day), e(time(r.at)), ...(showModule ? [e(moduleById(r.module)?.label ?? r.module)] : []), e(r.typeLabel), e(r.item) + (r.note ? `<br><small>${e(r.note)}</small>` : ''),
@@ -126,16 +136,17 @@ export async function reportsPage(svc: Reports, session: string, q: URLSearchPar
   const qs = queryString(kind, result, allTypes, temple);
   const form = filters(base, { report: kind, module: result.module, types: allTypes ? [] : result.types, from: result.from, to: result.to, today: start.today }, ministry ? start.temples : undefined, temple, ministry);
   const label = moduleName(result.module);
-  const heading = `${kind === 'summary' ? 'Collection summary' : 'Transactions'}: ${label}, ${period(result.from, result.to)}`;
+  const dir = directionOfQuery(result.module), w = words(dir);
+  const heading = `${kind === 'summary' ? w.summary : w.list}: ${label}, ${period(result.from, result.to)}`;
   const cut = result.truncated ? '<p class="note" data-report-truncated>This period has more records than one report reads. Choose a shorter period for a complete report.</p>' : '';
   if (kind === 'summary') {
     const s = result as Summary;
-    const numbering = s.module === allModules ? 'Number' : (moduleById(s.module)?.numbering ?? 'Number');
-    body = intro + form + section(heading, totalsStrip(s.totals, 'transactions') + downloads(base, qs) + cut + summaryTable(s.groups, numbering, s.totals), { id: 'report-result' });
+    const numbering = s.module === allModules || s.module === allOut ? 'Number' : (moduleById(s.module)?.numbering ?? 'Number');
+    body = intro + form + section(heading, totalsStrip(s.totals, dir) + downloads(base, qs) + cut + summaryTable(s.groups, numbering, s.totals, dir), { id: 'report-result' });
   } else {
     const t = result as Transactions;
-    body = intro + form + section(heading, totalsStrip(t.totals, 'transactions') + downloads(base, qs) + cut +
-      (t.rows.length ? transactionTable(t.rows, t.module === allModules) : '<p class="empty">No transaction in this period for the types chosen.</p>'), { id: 'report-result' });
+    body = intro + form + section(heading, totalsStrip(t.totals, dir) + downloads(base, qs) + cut +
+      (t.rows.length ? transactionTable(t.rows, t.module === allModules || t.module === allOut, dir) : '<p class="empty">No transaction in this period for the types chosen.</p>'), { id: 'report-result' });
   }
   return { main: drawer({ id: 'page-title', title: 'Reports and analytics', subtitle: `${result.temple.name} · ${period(result.from, result.to)}`, close: ministry ? '/ministry' : '/temple', back: ministry ? '/ministry' : '/temple',
     backLabel: ministry ? 'Ministry' : 'Temple', body }), scripts: ['/staff/reports.js'] };
@@ -148,9 +159,10 @@ export async function reportFile(svc: Reports, session: string, q: URLSearchPara
   const kind: Kind = ministry ? 'summary' : query.report;
   if (kind === 'summary') {
     const s = await svc.summary(session, query);
-    const name = `collection-summary-${s.module}-${s.from}-${s.to}`;
+    const dir = directionOfQuery(s.module), w = words(dir);
+    const name = `${dir === 'out' ? 'payments-summary' : 'collection-summary'}-${s.module}-${s.from}-${s.to}`;
     if (format === 'csv') return { type: 'text/csv; charset=utf-8', body: '﻿' + summaryCsv(s), filename: name + '.csv' };
-    const numbering = s.module === allModules ? 'number' : (moduleById(s.module)?.numbering ?? 'Number').toLowerCase();
+    const numbering = s.module === allModules || s.module === allOut ? 'number' : (moduleById(s.module)?.numbering ?? 'Number').toLowerCase();
     const sh = shortNo(s.temple.registryCode);
     const tables = s.groups.map(m => {
       const rows: PdfRow[] = [];
@@ -160,32 +172,33 @@ export async function reportFile(svc: Reports, session: string, q: URLSearchPara
         if (t.lines.length > 1) rows.push({ style: 'subtotal', cells: [t.typeLabel + ' subtotal', '', '', '', String(t.receipts), String(t.quantity), rs(t.grossMinor), rs(t.refundMinor), rs(t.netMinor)] });
       }
       rows.push({ style: 'total', cells: [m.label + ' total', '', '', '', String(m.receipts), String(m.quantity), rs(m.grossMinor), rs(m.refundMinor), rs(m.netMinor)] });
-      return { heading: m.label, rows, columns: [{ label: 'Transaction type', width: 92 }, { label: 'Item', width: 150 }, { label: 'First ' + numbering, width: 140 }, { label: 'Last ' + numbering, width: 140 },
-        { label: 'Txns', width: 40, align: 'right' as const }, { label: 'Qty', width: 44, align: 'right' as const }, { label: 'Collected', width: 62, align: 'right' as const },
-        { label: 'Refunded', width: 52, align: 'right' as const }, { label: 'Net', width: 62, align: 'right' as const }] };
+      return { heading: m.label, rows, columns: [{ label: 'Transaction type', width: 92 }, { label: w.item, width: 150 }, { label: 'First ' + numbering, width: 140 }, { label: 'Last ' + numbering, width: 140 },
+        { label: 'Txns', width: 40, align: 'right' as const }, { label: 'Qty', width: 44, align: 'right' as const }, { label: w.collected, width: 62, align: 'right' as const },
+        { label: w.refunded, width: 52, align: 'right' as const }, { label: w.net, width: 62, align: 'right' as const }] };
     });
-    const grand = s.groups.length > 1 ? [{ heading: 'All modules', columns: [{ label: '', width: 562 }, { label: 'Txns', width: 40, align: 'right' as const }, { label: 'Qty', width: 44, align: 'right' as const },
-      { label: 'Collected', width: 62, align: 'right' as const }, { label: 'Refunded', width: 52, align: 'right' as const }, { label: 'Net', width: 62, align: 'right' as const }],
-      rows: [{ style: 'total' as const, cells: ['All modules total', String(s.totals.receipts), String(s.totals.quantity), rs(s.totals.grossMinor), rs(s.totals.refundMinor), rs(s.totals.netMinor)] }] }] : [];
-    const body = reportPdf({ title: `${s.temple.name}: collection summary`, lines: [`Registry code ${s.temple.registryCode} (numbers below are shown without this prefix)`, `Module: ${moduleName(s.module)}`, `Period: ${period(s.from, s.to)} (IST). Amounts in rupees.`,
+    const grand = s.groups.length > 1 ? [{ heading: dir === 'out' ? 'All money out' : 'All money in', columns: [{ label: '', width: 562 }, { label: 'Txns', width: 40, align: 'right' as const }, { label: 'Qty', width: 44, align: 'right' as const },
+      { label: w.collected, width: 62, align: 'right' as const }, { label: w.refunded, width: 52, align: 'right' as const }, { label: w.net, width: 62, align: 'right' as const }],
+      rows: [{ style: 'total' as const, cells: [dir === 'out' ? 'All money out total' : 'All money in total', String(s.totals.receipts), String(s.totals.quantity), rs(s.totals.grossMinor), rs(s.totals.refundMinor), rs(s.totals.netMinor)] }] }] : [];
+    const body = reportPdf({ title: `${s.temple.name}: ${w.summary.toLowerCase()}`, lines: [`Registry code ${s.temple.registryCode} (numbers below are shown without this prefix)`, `Module: ${moduleName(s.module)}`, `Period: ${period(s.from, s.to)} (IST). Amounts in rupees.`,
       `Generated ${new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s.generatedAt))} IST by ${s.by}`],
-      tables: [...tables, ...grand], notes: ['Net collection = collected less refunds. Cancelled and voided receipts are counted but collect nothing.', ...(s.truncated ? ['This period has more records than one report reads; choose a shorter period for a complete report.'] : [])],
-      signatures, footer: `${s.temple.name} (${s.temple.registryCode}) - collection summary ${s.from} to ${s.to}` });
+      tables: [...tables, ...grand], notes: [dir === 'out' ? 'Paid = bill amount less deductions kept back (TDS, retention). Bills are dated by the day they were paid.' : 'Net collection = collected less refunds. Cancelled and voided receipts are counted but collect nothing.', ...(s.truncated ? ['This period has more records than one report reads; choose a shorter period for a complete report.'] : [])],
+      signatures, footer: `${s.temple.name} (${s.temple.registryCode}) - ${w.summary.toLowerCase()} ${s.from} to ${s.to}` });
     return { type: 'application/pdf', body, filename: name + '.pdf' };
   }
   const t = await svc.transactions(session, query);
-  const name = `transactions-${t.module}-${t.from}-${t.to}`;
+  const tdir = directionOfQuery(t.module), tw = words(tdir);
+  const name = `${tdir === 'out' ? 'payments' : 'transactions'}-${t.module}-${t.from}-${t.to}`;
   if (format === 'csv') return { type: 'text/csv; charset=utf-8', body: '﻿' + transactionsCsv(t), filename: name + '.csv' };
   const sh = shortNo(t.temple.registryCode);
   const rows: PdfRow[] = t.rows.map(r => ({ cells: [r.day, time(r.at), r.typeLabel, r.item, sh(r.number), r.firstNumber !== r.number || r.lastNumber !== r.number ? shortRange(sh(r.firstNumber), sh(r.lastNumber)) : '', String(r.quantity),
     rs(r.amountMinor), rs(r.netMinor), r.mode, statusText(r.status)] }));
-  rows.push({ style: 'total', cells: ['Total', '', `${t.totals.receipts} transactions`, '', '', '', String(t.totals.quantity), rs(t.totals.grossMinor), rs(t.totals.netMinor), '', ''] });
-  const body = reportPdf({ title: `${t.temple.name}: transactions`, lines: [`Registry code ${t.temple.registryCode} (numbers below are shown without this prefix)`, `Module: ${moduleName(t.module)}; types: ${t.types.map(x => reportModules.flatMap(m => m.types).find(y => y.id === x)?.label ?? x).join(', ')}`,
+  rows.push({ style: 'total', cells: ['Total', '', `${t.totals.receipts} ${tw.unit}`, '', '', '', String(t.totals.quantity), rs(t.totals.grossMinor), rs(t.totals.netMinor), '', ''] });
+  const body = reportPdf({ title: `${t.temple.name}: ${tw.list.toLowerCase()}`, lines: [`Registry code ${t.temple.registryCode} (numbers below are shown without this prefix)`, `Module: ${moduleName(t.module)}; types: ${t.types.map(x => reportModules.flatMap(m => m.types).find(y => y.id === x)?.label ?? x).join(', ')}`,
     `Period: ${period(t.from, t.to)} (IST). Amounts in rupees.`, `Generated ${new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(t.generatedAt))} IST by ${t.by}`],
-    tables: [{ columns: [{ label: 'Date', width: 50 }, { label: 'Time', width: 28 }, { label: 'Type', width: 60 }, { label: 'Item', width: 104 }, { label: 'Receipt number', width: 104 },
-      { label: 'Ticket numbers', width: 182 }, { label: 'Qty', width: 28, align: 'right' }, { label: 'Amount', width: 56, align: 'right' }, { label: 'Net', width: 56, align: 'right' },
+    tables: [{ columns: [{ label: 'Date', width: 50 }, { label: 'Time', width: 28 }, { label: 'Type', width: 60 }, { label: tw.item, width: 104 }, { label: tw.number, width: 104 },
+      { label: 'Ticket numbers', width: 182 }, { label: 'Qty', width: 28, align: 'right' }, { label: tdir === 'out' ? 'Bill' : 'Amount', width: 56, align: 'right' }, { label: tdir === 'out' ? 'Paid' : 'Net', width: 56, align: 'right' },
       { label: 'Mode', width: 44 }, { label: 'Status', width: 50 }], rows }],
-    notes: [`Refunded: Rs. ${rs(t.totals.refundMinor)}. Net = amount less refunds; cancelled and voided receipts collect nothing.`, ...(t.truncated ? ['This period has more records than one report reads; choose a shorter period for a complete report.'] : [])],
-    signatures, footer: `${t.temple.name} (${t.temple.registryCode}) - transactions ${t.from} to ${t.to}` });
+    notes: [tdir === 'out' ? `Deductions kept back (TDS, retention): Rs. ${rs(t.totals.refundMinor)}. Paid = bill less deductions.` : `Refunded: Rs. ${rs(t.totals.refundMinor)}. Net = amount less refunds; cancelled and voided receipts collect nothing.`, ...(t.truncated ? ['This period has more records than one report reads; choose a shorter period for a complete report.'] : [])],
+    signatures, footer: `${t.temple.name} (${t.temple.registryCode}) - ${tw.list.toLowerCase()} ${t.from} to ${t.to}` });
   return { type: 'application/pdf', body, filename: name + '.pdf' };
 }

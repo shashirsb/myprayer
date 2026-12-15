@@ -171,5 +171,35 @@ test('all modules: accommodation, prasada, amenities, rent, festival sales and i
   assert.match(list.text, new RegExp(`data-transaction="${code}/ACC/000002:refunded"`));
   const pdf = await f.h.raw(`/temple/reports/report.pdf?report=summary&module=all&from=${day}&to=${day}`, f.officer);
   assert.equal(pdf.status, 200);
-  assert.ok(pdf.body.toString('latin1').includes('All modules total'));
+  assert.ok(pdf.body.toString('latin1').includes('All money in total'));
+});
+
+test('money out: supplier, works, maintenance and cleaning bills paid in the period, and scholarship payouts, never mixed with collections', async () => {
+  const f = await fundWorld({ activate: ['a'] });
+  const data = f.h.hospitalityStore.data as unknown as Record<string, Map<string, Record<string, unknown>>>;
+  const inst = 'syn-temple-a', day = f.today, at = f.h.clock().toISOString(), code = f.code('a');
+  const put = (kind: string, doc: Record<string, unknown>) => data[kind].set(doc.id as string, { institution: inst, ...doc });
+  const paid = { releasedBy: 'p2', releasedAt: at, attempts: 1, reference: 'NEFT-1', paidAt: at };
+  put('procInvoices', { id: 'i1', number: code + '/PIN/000001', status: 'paid', vendorName: 'Sri Rice Traders', orderNumber: 'PO-1', vendorInvoiceRef: 'V-9', grossMinor: 118000, tdsMinor: 2000, payableMinor: 116000, payout: paid });
+  put('procInvoices', { id: 'i2', number: code + '/PIN/000002', status: 'approved', vendorName: 'Sri Rice Traders', orderNumber: 'PO-2', vendorInvoiceRef: 'V-10', grossMinor: 50000, tdsMinor: 0, payableMinor: 50000 });
+  put('worksBills', { id: 'w1', number: code + '/WBL/000001', status: 'paid', vendorName: 'Kaveri Builders', contractNumber: 'WC-1', kind: 'running', grossMinor: 1000000, retentionMinor: 50000, netMinor: 950000, payout: paid });
+  put('maintBills', { id: 'm1', number: code + '/MBL/000001', status: 'paid', vendor: 'Fixit', workOrderNumber: 'WO-1', assetNumber: 'A-1', vendorInvoiceRef: 'F-1', netMinor: 10000, taxMinor: 1800, tdsMinor: 200, payableMinor: 11600, payout: paid });
+  put('sanitationInvoices', { id: 's1', number: code + '/SIN/000001', status: 'paid', vendorName: 'Clean Co', contractNumber: 'SC-1', vendorInvoiceRef: 'C-1', amountMinor: 75000, payout: { ...paid, state: 'paid' } });
+  put('instApplications', { id: 'a1', number: 'APP-1', schemeCode: 'VIDYA', disbursements: [{ id: 'd', number: code + '/SPY/000001', amountMinor: 20000, mode: 'bank_transfer', payee: 'x', reference: 'r', by: 'p2', at, simulated: true }] });
+  const r = await f.h.raw(`/temple/reports?report=summary&module=all-out&from=${day}&to=${day}`, f.officer);
+  assert.equal(r.status, 200, r.text.slice(0, 400));
+  assert.match(r.text, /Payments summary/);
+  assert.match(r.text, /data-summary-line="supplier-invoice:Sri Rice Traders:1:116000"/, 'only the paid invoice');
+  assert.match(r.text, /data-summary-line="works-bill:Kaveri Builders:1:950000"/, 'retention kept back');
+  assert.match(r.text, /data-summary-line="maintenance-bill:Fixit:1:11600"/);
+  assert.match(r.text, /data-summary-line="cleaning-invoice:Clean Co:1:75000"/);
+  assert.match(r.text, /data-summary-line="scholarship:VIDYA:1:20000"/);
+  assert.match(r.text, /data-summary-all="1172600"/);
+  assert.doesNotMatch(r.text, /data-summary-module="donations/, 'collections are not in a money-out report');
+  const incoming = await f.h.raw(`/temple/reports?report=summary&module=all&from=${day}&to=${day}`, f.officer);
+  assert.doesNotMatch(incoming.text, /data-summary-module="procurement-paid/, 'payments are not in a money-in report');
+  const csv = await f.h.raw(`/temple/reports/report.csv?report=transactions&module=works-paid&from=${day}&to=${day}`, f.officer);
+  assert.match(csv.text, /Bill amount \(INR\),Deductions \(INR\),Paid \(INR\)/);
+  const pdf = await f.h.raw(`/temple/reports/report.pdf?report=summary&module=all-out&from=${day}&to=${day}`, f.officer);
+  assert.ok(pdf.body.toString('latin1').includes('All money out total'));
 });

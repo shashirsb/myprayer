@@ -5,7 +5,7 @@ if (form) {
   const select = form.querySelector('[data-report-module]');
   const sync = () => {
     for (const group of form.querySelectorAll('[data-report-types]')) {
-      const show = select.value === 'all' || group.dataset.reportTypes === select.value;
+      const show = (select.value === 'all' && group.dataset.direction === 'in') || (select.value === 'all-out' && group.dataset.direction === 'out') || group.dataset.reportTypes === select.value;
       group.hidden = !show;
       if (!show) for (const box of group.querySelectorAll('input[type=checkbox]')) box.checked = false;
     }

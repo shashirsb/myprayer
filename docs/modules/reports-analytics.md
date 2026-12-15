@@ -28,6 +28,21 @@ Both download as a print-ready A4 landscape PDF (with signature lines for the pr
 | Festival control | Festival counter sales | festival sales (day) |
 | Temple institutions | Hall (mantapa) payments, Goshala sponsorships | programme payments (advance, balance, refund), sponsorships |
 
+### Money out
+
+Chosen as "All money out" or one of the money-out modules; a report never mixes money in and money out. Bills and payouts are dated by
+the day they were paid; unpaid or approved-but-unpaid bills are left out. Columns read Bill amount, Deductions (TDS, retention kept back)
+and Paid.
+
+| Module | Types | Source |
+|---|---|---|
+| Procurement: supplier payments | Supplier invoices paid (payee = vendor) | procurement invoices with status paid |
+| Works and maintenance: contractor payments | Works bills paid, Maintenance bills paid | works bills (GST added, payable after TDS and retention), maintenance bills |
+| Cleanliness: contractor payments | Cleaning invoices paid | sanitation invoices paid |
+| Temple institutions: scholarship payouts | Scholarship payouts (item = scheme) | disbursements of scholarship applications |
+
+Regular staff pay is paid by the government and is not reported here.
+
 Rules: net = collected less refunds. Cancelled and voided transactions are counted (shown with their status) but a voided receipt collects
 nothing; a cancelled booking keeps what was not refunded. Awaiting-payment and expired bookings or coupons are left out. Pending hundi
 counts and booked-but-not-done appointments show as Pending.
@@ -45,4 +60,3 @@ counts and booked-but-not-done appointments show as Pending.
 - At most 366 days per report and 50,000 records per source; beyond that the report says it is incomplete.
 - The PDF uses the standard Helvetica font: Kannada text prints as "?", and the registry code prefix is left off numbers (printed once in
   the header). Embedding a Kannada font is a follow-up.
-- Expenditure (procurement, works bills, payroll, payouts) is not yet included; collections only.
