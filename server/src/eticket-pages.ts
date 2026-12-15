@@ -232,19 +232,25 @@ export function reviewQueueGuide(queue: { id: string; name: string; temple: stri
 }
 
 // ---- Queues: reprints, refunds, gate exceptions, verification, policies. ----
-type QueueGuideInput = { id: string; kicker: string; pending: number; canDecide: boolean; ownPending?: number; what: string; whats: string; decider: string; asker: string[]; emptyAction?: { href: string; label: string }; more?: Guide['more']; moreLabel?: string };
+type QueueGuideInput = { id: string; kicker: string; pending: number; canDecide: boolean; ownPending?: number; what: string; whats: string; decider: string; asker: string[]; emptyAction?: { href: string; label: string }; more?: Guide['more']; moreLabel?: string; note?: string; checker?: string[] };
+// Same-person rule (src/escalation.ts): a request raised by someone who also approves it goes straight to the Executive Officer.
+export function escalatedNote(pending: { escalation?: unknown }[]): string | undefined {
+  const n = pending.filter(r => r.escalation).length;
+  return n ? (n === 1 ? 'One request' : `${n} requests`) + ' raised by someone who also approves them went straight to the Executive Officer.' : undefined;
+}
 export function queueGuide(q: QueueGuideInput): Guide {
   const base = { id: q.id, kicker: q.kicker, more: q.more ?? 'plain' as const, moreLabel: q.moreLabel };
   if (q.canDecide && q.pending) return { ...base, state: 'now', eyebrow: 'Your decision', title: q.pending === 1 ? `Decide one ${q.what}` : `Decide ${q.pending} ${q.whats}`,
-    lead: 'Check each request and its reason below, then approve or reject it. The person who asked cannot decide it.', who: [{ heading: 'Who asked', roles: q.asker }] };
-  if (q.pending) return { ...base, state: 'waiting', title: q.pending === 1 ? `One ${q.what} waits for a decision` : `${q.pending} ${q.whats} wait for a decision`, lead: `${roleLabel(q.decider)} decides. You will see the result below.`, who: [{ heading: 'Who decides', roles: [q.decider] }] };
-  return { ...base, state: 'done', title: `No ${q.whats} waiting`, lead: q.canDecide ? 'New requests appear here as soon as someone asks.' : `Requests go to the ${roleLabel(q.decider)}.`, action: q.emptyAction, who: q.canDecide ? [] : [{ heading: 'Who decides', roles: [q.decider] }] };
+    lead: 'Check each request and its reason below, then approve or reject it. The person who asked cannot decide it.' + (q.note ? ' ' + q.note : ''), who: [{ heading: 'Who asked', roles: q.asker }] };
+  const check = q.checker?.length ? [{ heading: 'Who checks first', roles: q.checker }] : [];
+  if (q.pending) return { ...base, state: 'waiting', title: q.pending === 1 ? `One ${q.what} waits for a decision` : `${q.pending} ${q.whats} wait for a decision`, lead: `${roleLabel(q.decider)} decides. You will see the result below.` + (q.note ? ' ' + q.note : ''), who: [...check, { heading: 'Who decides', roles: [q.decider] }] };
+  return { ...base, state: 'done', title: `No ${q.whats} waiting`, lead: (q.canDecide ? 'New requests appear here as soon as someone asks.' : `Requests go to the ${roleLabel(q.decider)}.`) + (q.note ? ' ' + q.note : ''), action: q.emptyAction, who: q.canDecide ? [] : [...check, { heading: 'Who decides', roles: [q.decider] }] };
 }
 
 // ---- Gate, tills, devices, counter assignments, settlement. ----
 export function gateGuide(station: string, scans: number): Guide {
   return { id: 'gate', kicker: 'E-ticketing · Gate', state: 'now', title: `Check tickets at gate ${station}`, lead: 'Scan each visitor’s ticket. Admit only on a green result; a refused ticket outside its slot can be sent for a supervised exception.',
-    who: [{ heading: 'Who decides exceptions', roles: ['ticketing-supervisor'] }, { heading: 'Device problems', roles: ['device-support'] }], more: 'plain', help: scans ? undefined : 'Nothing scanned yet today. If the scanner does not read, type the code under the QR.' };
+    who: [{ heading: 'Who decides exceptions', roles: ['ticketing-supervisor'] }, { heading: 'Scanner or device problems', roles: ['ticketing-supervisor'] }], more: 'plain', help: scans ? undefined : 'Nothing scanned yet today. If the scanner does not read, type the code under the QR.' };
 }
 export function tillsGuide(view: { canIssue: boolean; canDecide: boolean; ownStatus?: string; openCount: number; issueAvailable: boolean; waitingReceive: number; waitingReview: number }, station?: string): Guide {
   const base = { id: 'tills', kicker: 'E-ticketing · Cash tills', more: 'plain' as const };
@@ -265,19 +271,19 @@ export function tillsGuide(view: { canIssue: boolean; canDecide: boolean; ownSta
 }
 export function devicesGuide(o: { counters: number; activePrinters: number; unassignedActive: number; countersWithoutPrinter: string[]; canRegister: boolean; canManage: boolean }): Guide {
   const base = { id: 'devices', kicker: 'E-ticketing · Counters and printers', moreLabel: 'All counters, printers, gate devices and registration' };
-  if (!o.counters) return o.canRegister ? { ...base, state: 'now', title: 'Register the first counter', lead: 'A counter is where a cashier sells. Give it a short ID and a name.', forms: ['counter-register'], strip: [/<section data-device-register><h3>Register<\/h3><\/section>/], who: [{ heading: 'Who assigns printers next', roles: ['ticketing-supervisor'] }] }
-    : { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'Device support registers counters and printers.', who: [{ heading: 'Who registers them', roles: ['device-support'] }] };
-  if (!o.activePrinters && !o.unassignedActive) return o.canRegister ? { ...base, state: 'now', title: 'Register a printer', lead: 'Cashiers cannot print tickets until a printer is registered and assigned to their counter.', forms: ['printer-register'], who: [{ heading: 'Who assigns it to a counter', roles: ['ticketing-supervisor'] }] }
-    : { ...base, state: 'waiting', title: 'No printer registered yet', lead: 'Device support registers the printer; you assign it to a counter.', who: [{ heading: 'Who registers it', roles: ['device-support'] }] };
+  if (!o.counters) return o.canRegister ? { ...base, state: 'now', title: 'Register the first counter', lead: 'A counter is where a cashier sells. Give it a short ID and a name.', forms: ['counter-register'], strip: [/<section data-device-register><h3>Register<\/h3><\/section>/], who: [{ heading: 'Who sells there', roles: ['cashier'] }] }
+    : { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The ticketing supervisor registers counters and printers.', who: [{ heading: 'Who registers them', roles: ['ticketing-supervisor'] }] };
+  if (!o.activePrinters && !o.unassignedActive) return o.canRegister ? { ...base, state: 'now', title: 'Register a printer', lead: 'Cashiers cannot print tickets until a printer is registered and assigned to their counter.', forms: ['printer-register'], who: [{ heading: 'Who prints there', roles: ['cashier'] }] }
+    : { ...base, state: 'waiting', title: 'No printer registered yet', lead: 'The ticketing supervisor registers the printer and assigns it to a counter.', who: [{ heading: 'Who registers it', roles: ['ticketing-supervisor'] }] };
   // The assign form stays beside its printer in the list below (several printers can wait at once), so the list is shown open.
-  if (o.unassignedActive) return o.canManage ? { ...base, state: 'now', title: o.unassignedActive === 1 ? 'Assign the printer to a counter' : `Assign ${o.unassignedActive} printers to counters`, lead: 'Under "Unassigned printers" below, choose the counter and give a reason. Cashiers there can print right after.', more: 'open', who: [{ heading: 'Device problems', roles: ['device-support'] }] }
+  if (o.unassignedActive) return o.canManage ? { ...base, state: 'now', title: o.unassignedActive === 1 ? 'Assign the printer to a counter' : `Assign ${o.unassignedActive} printers to counters`, lead: 'Under "Unassigned printers" below, choose the counter and give a reason. Cashiers there can print right after.', more: 'open', who: [{ heading: 'Who prints there', roles: ['cashier'] }] }
     : { ...base, state: 'waiting', title: 'A printer waits to be assigned', lead: 'The ticketing supervisor assigns printers to counters.', who: [{ heading: 'Who assigns it', roles: ['ticketing-supervisor'] }] };
-  if (o.countersWithoutPrinter.length) return { ...base, state: o.canRegister ? 'now' : 'waiting', title: `${o.countersWithoutPrinter.join(', ')} ${o.countersWithoutPrinter.length === 1 ? 'has' : 'have'} no printer`, lead: 'Register another printer or move one, so that counter can print tickets.', forms: o.canRegister ? ['printer-register'] : [], who: [{ heading: o.canRegister ? 'Who assigns it' : 'Who registers it', roles: [o.canRegister ? 'ticketing-supervisor' : 'device-support'] }] };
-  return { ...base, state: 'done', title: 'Counters and printers are ready', lead: `${o.counters} counter${o.counters === 1 ? '' : 's'}, each with an active printer.`, action: o.canManage ? { href: '/temple/counter/tickets', label: 'Choose what each counter sells' } : undefined, who: [{ heading: 'Device problems', roles: ['device-support'] }] };
+  if (o.countersWithoutPrinter.length) return { ...base, state: o.canRegister ? 'now' : 'waiting', title: `${o.countersWithoutPrinter.join(', ')} ${o.countersWithoutPrinter.length === 1 ? 'has' : 'have'} no printer`, lead: 'Register another printer or move one, so that counter can print tickets.', forms: o.canRegister ? ['printer-register'] : [], who: [{ heading: o.canRegister ? 'Who prints there' : 'Who registers it', roles: [o.canRegister ? 'cashier' : 'ticketing-supervisor'] }] };
+  return { ...base, state: 'done', title: 'Counters and printers are ready', lead: `${o.counters} counter${o.counters === 1 ? '' : 's'}, each with an active printer.`, action: o.canManage ? { href: '/temple/counter/tickets', label: 'Choose what each counter sells' } : undefined, who: [{ heading: 'Device problems', roles: ['ticketing-supervisor'] }] };
 }
 export function assignTicketsGuide(counter: string | null, summary: string | null, counters: number): Guide {
   const base = { id: 'assign-tickets', kicker: 'E-ticketing · Counters', more: 'plain' as const };
-  if (!counters) return { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'Device support registers the counters first.', who: [{ heading: 'Who registers them', roles: ['device-support'] }] };
+  if (!counters) return { ...base, state: 'waiting', title: 'No counter registered yet', lead: 'The ticketing supervisor registers the counters first.', who: [{ heading: 'Who registers them', roles: ['ticketing-supervisor'] }] };
   if (!counter) return { ...base, state: 'now', title: 'Choose a counter', lead: 'Pick the counter below to see and change which tickets it sells.' };
   return { ...base, state: 'now', title: `Choose what ${counter} sells`, lead: `Now: ${summary ?? 'all tickets'}. All tickets, selected ones, or pause sales; give a reason and save.`, forms: ['counter-offerings'], who: [{ heading: 'Who sells here', roles: ['cashier'] }] };
 }
