@@ -2317,3 +2317,129 @@ body.app:has([data-role-desk][data-focused]):has(#main > .role-desk){background:
 .cw-desk details.cw-checklist{margin:14px auto}
 .cw-desk .cw-checklist summary::after{content:' ＋'}
 .cw-desk .cw-checklist[open] summary::after{content:' −'}
+/* Open e-ticketing path (src/eticket-path.ts): a stepper with lineage connectors, one stop open at a time, people as cards with Call and Copy. */
+body.app .eticket-path{max-width:780px;margin:0 auto;--path-ink:#20211f;--path-muted:#5f6a64;--path-line:#d9ded7;--path-gold:#b4741c;--path-gold-soft:#fff3dc;--path-green:#1f6b4a;--path-green-soft:#e3f3ea}
+body.app .path-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:0 0 10px}
+body.app .path-kicker{display:block;font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--path-gold)}
+body.app .eticket-path .path-lead{font:normal 22px/1.25 Georgia,serif;letter-spacing:-.015em;color:var(--path-ink);margin:4px 0 0;max-width:none}
+body.app .path-count{flex:none;font-size:14px;color:var(--path-muted)}
+body.app .path-count strong{font-size:26px;font-weight:600;color:var(--path-ink);line-height:1}
+body.app .path-bar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;height:8px;margin:0 0 22px}
+body.app .path-bar span{border-radius:4px;background:#e6e9e3}
+body.app .path-bar span[data-mark=done]{background:var(--path-green)}
+body.app .path-bar span[data-mark=now]{background:var(--path-gold)}
+body.app .path-bar span[data-mark=waiting]{background:repeating-linear-gradient(90deg,var(--path-gold) 0 6px,#f1d9a8 6px 10px)}
+body.app .path-stops{list-style:none;margin:0;padding:0;position:relative}
+body.app .path-stops>li{position:relative;display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:start;padding:10px 0 10px}
+body.app .path-stops>li::before{content:"";position:absolute;left:19px;top:38px;bottom:-12px;border-left:2px solid var(--path-line)}
+body.app .path-stops>li:last-child::before{display:none}
+body.app .path-stops>li[data-stop$=":done"]::before{border-color:var(--path-green)}
+body.app .path-row{padding:6px 0;border-bottom:1px solid transparent}
+body.app .path-stops>li b{display:block;font-weight:550;color:var(--path-ink);font-size:16px}
+body.app .path-stops>li small{display:block;color:var(--path-muted);font-size:13px;margin-top:1px}
+body.app .path-stops>li[data-stop$=":done"] b{color:#4c5a53;text-decoration:line-through;text-decoration-color:#b9c3bd;text-decoration-thickness:1px}
+body.app .path-stops>li[data-stop$=":later"] b{color:#7b847e}
+body.app .path-mark{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#fff;border:2px solid var(--path-line);color:#7b847e;font-weight:600;position:relative;z-index:1}
+body.app .path-mark[data-mark=done]{background:var(--path-green);border-color:var(--path-green);color:#fff}
+body.app .path-mark[data-mark=now]{background:var(--path-gold);border-color:var(--path-gold);color:#fff;box-shadow:0 0 0 6px var(--path-gold-soft)}
+body.app .path-mark[data-mark=waiting]{background:var(--path-gold-soft);border-color:var(--path-gold);color:#8a5a12;box-shadow:0 0 0 6px #fff8ea}
+body.app .path-open{background:#fff;border:1px solid #e4d2a8;border-radius:16px;padding:22px 24px 20px;box-shadow:0 8px 24px -16px rgba(60,45,10,.35)}
+body.app .path-eyebrow{display:inline-block;font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8a5a12;background:var(--path-gold-soft);padding:3px 10px;border-radius:999px;margin-bottom:10px}
+body.app .eticket-path .path-open h3{font:normal 26px/1.15 Georgia,serif;letter-spacing:-.02em;margin:0 0 8px;color:var(--path-ink)}
+body.app .path-head>p{margin:0 0 16px;color:#3b3f38;font-size:16px;max-width:60ch}
+body.app .path-who{margin:0 0 16px}
+body.app .path-who>b,body.app .person-heading{display:block;font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;color:var(--path-muted);margin-bottom:8px}
+body.app .person-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+body.app .person-card{border:1px solid var(--path-line);border-radius:12px;padding:12px 14px;background:#fbfcfa;display:grid;gap:10px;align-content:start}
+body.app .person-card .person-heading{margin-bottom:0}
+body.app .person-row{display:flex;align-items:center;gap:12px}
+body.app .person-avatar{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#e8eee9;color:#2f5f4a;font-weight:650;font-size:15px;letter-spacing:.02em}
+body.app .person-empty .person-avatar{background:#f0f0ee;color:#8c938f}
+body.app .person-row strong{display:block;font-size:16px;font-weight:600;color:var(--path-ink);line-height:1.2}
+body.app .person-row small{display:block;font-size:13px;color:var(--path-muted);margin-top:2px}
+body.app .person-actions{display:flex;flex-wrap:wrap;gap:8px}
+body.app .person-call{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:#1f6b4a;color:#fff;font-weight:600;text-decoration:none;font-variant-numeric:tabular-nums}
+body.app .person-call:hover{background:#17553a}
+body.app button.person-copy{min-height:36px;padding:0 12px;border-radius:999px;background:#fff;border:1px solid var(--path-line);color:#2f3b35;font-weight:500;font-size:14px}
+body.app .person-nophone{margin:0;font-size:13px;color:var(--path-muted)}
+body.app .path-act{margin:4px 0 12px;padding:16px 18px;background:#f7f8f5;border-radius:12px}
+body.app .path-act form{margin:0;display:grid;gap:12px}
+body.app .path-act form fieldset{display:flex;gap:18px;flex-wrap:wrap;border:0;padding:0;margin:0}
+body.app .path-act form legend,body.app .path-act form>label{font-weight:550;color:var(--path-ink)}
+body.app .path-act form textarea{min-height:64px;background:#fff}
+body.app .path-act form button[type=submit]{justify-self:start;min-height:44px;padding:0 22px;font-size:16px;border-radius:10px}
+body.app .path-act .button.path-action{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;font-size:16px;border-radius:10px}
+body.app .path-wait{font-size:14px;color:#3b3f38;margin:0 0 8px;padding:10px 12px;border-left:3px solid var(--path-gold);background:#fffaf0;border-radius:0 8px 8px 0}
+body.app .path-wait b{font-weight:650;margin-right:4px}
+body.app .path-help{margin-top:4px}
+body.app .path-help summary,body.app .path-more summary{cursor:pointer;font-weight:550;color:#2f5f4a}
+body.app .path-help p{margin:8px 0 0;font-size:14px;color:#3b3f38}
+body.app .eticket-path>.path-more{margin-top:24px;padding-top:14px;border-top:1px solid var(--path-line)}
+body.app .path-more[open]>summary{margin-bottom:12px}
+body.app .path-more-body{padding:16px 18px;border:1px solid var(--path-line);border-radius:12px;background:#fff}
+/* The path names the next reviewer itself; the generic journey trail and "next review" hint under these forms would repeat it without the name. */
+body.app :is(.path-now,.ministry-card) :is(.approval-next,.journey,[data-journey],[data-live-progress]){display:none}
+body.app .page-body:has(> .ministry-card)>:is(details.path-more,p,h3,section,form){max-width:780px;margin-inline:auto}
+body.app .page-body:has(> .eticket-path) > .task-intro{display:none}
+/* Ministry: the request as one card. */
+body.app .ministry-card{margin:0 auto 22px;padding:22px 24px 20px;border:1px solid #e4d2a8;border-radius:16px;background:#fff;box-shadow:0 8px 24px -16px rgba(60,45,10,.35)}
+body.app .ministry-card h2{font:normal 28px/1.15 Georgia,serif;letter-spacing:-.02em;margin:4px 0 14px;color:var(--path-ink)}
+body.app .ministry-card>p{margin:12px 0;color:#3b3f38;max-width:64ch}
+body.app .ministry-facts{font-size:14px;color:var(--path-muted)}
+body.app .decide-act{display:grid;gap:12px}
+body.app .decide-act form[data-form=approve] button[type=submit]{background:#1f6b4a;border-color:#1f6b4a}
+body.app .decide-back summary{cursor:pointer;color:#8a2f1f;font-weight:550}
+body.app .decide-back form{margin-top:10px}
+body.app .decide-back form button[type=submit]{background:#fff;color:#8a2f1f;border:1px solid #d9a99c}
+/* Desk: the same person card and progress bar, centred. */
+.cw-desk .cw-progress{display:grid;gap:6px;max-width:360px;margin:-6px auto 18px}
+.cw-desk .cw-progress .path-bar{margin:0;height:8px}
+body.app .cw-desk .cw-progress .path-bar span{display:block;background:#e6e9e3;border-radius:4px}
+body.app .cw-desk .cw-progress .path-bar span[data-mark=done]{background:#1f6b4a}
+body.app .cw-desk .cw-progress .path-bar span[data-mark=now]{background:#b4741c}
+body.app .cw-desk .cw-progress .path-bar span[data-mark=waiting]{background:repeating-linear-gradient(90deg,#b4741c 0 6px,#f1d9a8 6px 10px)}
+body.app .cw-desk .person-card button.person-copy{min-width:0;width:auto;min-height:36px;padding:0 12px;border-radius:999px;background:#fff;border:1px solid #d9ded7;color:#2f3b35;font-weight:500;font-size:14px}
+body.app .cw-desk .person-card button.person-copy:hover{background:#f3f6f2}
+.cw-desk .cw-progress small{font-size:13px;color:#6b746f}
+.cw-desk .person-card.cw-person{max-width:360px;margin:0 auto 18px;text-align:left}
+body.app .cw-desk:has(.cw-person) .cw-help>summary{background:#fff;color:#2f5f4a;border:1px solid #d9ded7;font-weight:550;padding:10px 18px;min-width:0;font-size:15px}
+body.app .cw-desk:has(.cw-person) .cw-help>summary:hover{background:#f3f6f2}
+body.app .cw-desk .cw-help .person-card{text-align:left}
+@media (max-width:600px){body.app .path-stops>li{grid-template-columns:32px 1fr;gap:10px}body.app .path-mark{width:32px;height:32px;font-size:14px}body.app .path-stops>li::before{left:15px;top:34px}body.app .path-open{padding:16px 14px}body.app .path-open h3{font-size:22px}body.app .path-top{flex-direction:column;align-items:flex-start;gap:4px}body.app .ministry-card{padding:16px 14px}}
+/* E-ticketing guides on every page (src/eticket-pages.ts): the same open card as the path, without the stepper list; the page's own content under More details or in place. */
+body.app .guide-card{margin-bottom:22px}
+body.app .guide-card .path-top{margin-bottom:6px}
+body.app .guide-card .path-bar{margin-bottom:6px}
+body.app .guide-steps{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;list-style:none;margin:0 0 18px;padding:0;font-size:12px;color:#7b847e}
+body.app .guide-steps li[data-mark=done]{color:#1f6b4a}
+body.app .guide-steps li[data-mark=now]{color:#8a5a12;font-weight:650}
+body.app .guide-steps li[data-mark=waiting]{color:#8a5a12}
+body.app .guide-card .path-eyebrow[data-state=waiting]{background:#eef3f0;color:#2f5f4a}
+body.app .guide-card .path-eyebrow[data-state=done]{background:#e3f3ea;color:#1f6b4a}
+body.app .guide-card .path-eyebrow[data-state=blocked]{background:#f3e9e7;color:#8a2f1f}
+body.app .guide-card .path-act .tariff-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+body.app .guide-card .path-act form .page-actions{margin:0;display:flex;gap:10px}
+body.app .guide-card .path-act form .yes-no{display:grid;gap:6px}
+body.app .guide-card .decide-back{margin:0 0 12px}
+body.app .guide-more{max-width:780px;margin:0 auto 22px}
+body.app .guide-rest{max-width:780px;margin:0 auto}
+body.app .guide-rest>h2:first-child,body.app .guide-rest>h3:first-child{margin-top:0}
+body.app .page-body:has(> .guide-card)>:is(p,h2,h3,section,form,nav,div.table-wrap){max-width:780px;margin-inline:auto}
+body.app .guide-card :is(.approval-next,.journey,[data-journey],[data-live-progress],.approval-contact){display:none}
+body.app .page-body:has(> .guide-card) > .task-intro,body.app .page-body:has(> .guide-card) > .work-help{display:none}
+body.app .page-body:has(> .guide-card) .guide-more .offering-progress,body.app .page-body:has(> .guide-card) .guide-more [data-setup-progress]{margin-top:0}
+@media (max-width:600px){body.app .guide-steps{display:none}}
+/* Classic view on e-ticketing screens: the guide card already names the step, the people and the help, so the duplicate chrome goes
+   (module tab bar, breadcrumb trail, hero art, help pill row, journey trail, sidebar "How it works" links, keyboard footer). The sidebar, search and account stay. */
+body.app:has(#main :is(.guide-card,.eticket-path)) :is(.page-art,.topbar .crumbs,.page-help,.page-body>.journey,.page-body>[data-journey],.page-body>.journey-help,.footer-keys,.nav-list a[data-how]){display:none!important}
+body.app:has(#main :is(.guide-card,.eticket-path)) .page-head.has-art{min-height:0;background:none;border-bottom:0;padding-top:12px;margin-bottom:16px}
+body.app:has(#main :is(.guide-card,.eticket-path)) .page-head.has-art .page-title>div:first-child{max-width:none}
+body.app:has(#main .guide-card[data-guide^="item:"]) .page-status .chip-warn:first-child{display:none}
+body.app:has(#main :is(.guide-card,.eticket-path)) .admin-return{display:none}
+body.app .page-body:has(> :is(.guide-card,.eticket-path)) > :is(.approval-next,.journey,.journey-help){display:none}
+body.app .guide-card .path-act :is(.task-tip,.supervisor-instruction){display:none}
+body.app .guide-rest :is([data-live-progress],.journey-help,[data-journey]),body.app .guide-more :is([data-setup-progress],h2.sr-only+ol){display:none}
+body.app .guide-more .path-more-body>p.note:first-child{display:none}
+/* Secondary links under a guide card's action (e.g. add another item). */
+body.app .guide-card .path-links{margin:4px 0 0;font-size:15px}
+body.app .guide-card .path-links a{margin-right:16px}

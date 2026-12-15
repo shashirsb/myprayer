@@ -922,7 +922,7 @@ export function makeAccess(store: Store, providers: Providers, development: bool
           stage.permissions.some(permission => grantedPermissions(x).includes(permission) &&
             (!isAuthorityPermission(permission) || x.authority?.some(g => g.permission === permission &&
               g.reference && g.validFrom <= now && now < g.validUntil)))))
-          .map(({p}) => ({name:p.displayName, login:p.staffLogin, you:p.personId === account.personId}))
+          .map(({p}) => ({name:p.displayName, login:p.staffLogin, phone:p.contact?.mobile, you:p.personId === account.personId}))
           .filter(p => p.name || p.login);
         return {role, ministry, contacts};
       }));
@@ -940,6 +940,27 @@ export function makeAccess(store: Store, providers: Providers, development: bool
           .map(p => ({name:p.displayName, login:p.staffLogin})).filter(p => p.name || p.login);
         return [t.id, {canApprove:eligible(a,account.personId), contacts}] as const;
       }));
+    },
+    // Who holds a role right now, by name and work mobile, for the "Open e-ticketing" path (src/eticket-path.ts). Read-only: the same
+    // people the roster and review contacts already show, with the optional work mobile from Account.contact. A temple viewer can look up
+    // its own temple and the Ministry roles at its state scope (its own registry operators and approvers); a Ministry viewer any institution
+    // in its workspace. Holders are listed by role, never with logins the viewer could not see on the roster.
+    async roleHolders(raw: string, institution: string, roles: string[], jurisdiction?: string): Promise<Record<string, { name: string; phone?: string; login?: string; you?: boolean }[]>> {
+      const { account, assignment: a } = await context(raw);
+      const out: Record<string, { name: string; phone?: string; login?: string; you?: boolean }[]> = {};
+      if (!a || !store.staffAt || a.contract || !roles.length) return out;
+      const ownWorkspace = assignmentWorkspace(a.role);
+      const now = clock();
+      const people = (await store.staffAt(institution).catch(() => [])).filter(p => p.enabled && !p.developmentTester);
+      for (const role of new Set(roles)) {
+        const ministry = assignmentWorkspace(role) === 'ministry';
+        if (ownWorkspace === 'temple' && !ministry && institution !== a.institution) continue;
+        const holders = people.filter(p => openAssignments(p, now).some(x => x.role === role && x.institution === institution && !x.contract &&
+          (!ministry || !jurisdiction || !x.jurisdiction || x.jurisdiction === jurisdiction)));
+        const rows = holders.map(p => ({ name: p.displayName ?? p.personId, phone: p.contact?.mobile, login: p.staffLogin, you: p.personId === account.personId }));
+        if (rows.length) out[role] = rows;
+      }
+      return out;
     },
     // A role label can have a name only within the current local scope.
     // Multiple holders, restricted grants and outside teams stay role-only.

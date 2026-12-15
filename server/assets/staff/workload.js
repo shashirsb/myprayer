@@ -80,7 +80,38 @@ function renderDesk(hero, data) {
     a.href = href;
     return a;
   }
-  if (step.waiting) {
+  // Who has the step now, as a person card: initials, name, role, Call and Copy (from the server's path, src/eticket-path.ts).
+  if (step.total) {
+    const bar = element('div','','path-bar');
+    bar.setAttribute('role','progressbar'); bar.setAttribute('aria-valuemin','0'); bar.setAttribute('aria-valuemax',String(step.total)); bar.setAttribute('aria-valuenow',String(Math.min(step.done,step.total)));
+    bar.setAttribute('aria-label',step.done + ' of ' + step.total + ' steps done');
+    for (let i = 0; i < step.total; i++) { const seg = element('span'); seg.dataset.mark = i < step.done ? 'done' : i === step.done ? (step.waiting ? 'waiting' : 'now') : 'later'; bar.append(seg); }
+    const wrap = element('div','','cw-progress');
+    wrap.append(bar, element('small','Step ' + Math.min(step.done + 1, step.total) + ' of ' + step.total));
+    desk.append(wrap);
+  }
+  if (step.person) {
+    const card = element('div','','person-card cw-person');
+    card.append(element('b', step.waiting ? 'Who has this now' : 'Who acts next','person-heading'));
+    const row = element('div','','person-row');
+    const avatar = element('span', step.person.name.split(/\s+/).filter(Boolean).slice(0,2).map(w => w[0].toUpperCase()).join(''),'person-avatar');
+    avatar.setAttribute('aria-hidden','true');
+    const who = element('div'); who.append(element('strong', step.person.name), element('small', step.person.role));
+    row.append(avatar, who); card.append(row);
+    if (step.person.phone) {
+      const actions = element('div','','person-actions');
+      const call = link('☎ Call ' + (step.person.phoneText || step.person.phone), 'tel:' + (step.person.phone.startsWith('+') ? step.person.phone : '+91' + step.person.phone.replace(/\D/g,'')), 'person-call');
+      const copy = element('button','Copy number','person-copy'); copy.type = 'button'; copy.dataset.copyText = step.person.phone;
+      actions.append(call, copy); card.append(actions);
+    } else card.append(element('p','No work mobile on the roster','person-nophone'));
+    desk.append(card);
+  }
+  if (step.waiting && step.person) {
+    const help = element('details','','cw-help');
+    help.append(element('summary','Need help?'),
+      element('p','Call ' + step.person.name + (step.person.phone ? ' (' + (step.person.phoneText || step.person.phone) + ')' : '') + ' if nothing has changed after a working day. Say which temple you are calling about and which step you are on.'));
+    desk.append(help, link('Check again',location.pathname,'cw-check'), link(step.action,step.href,'cw-check'));
+  } else if (step.waiting) {
     // Blocked: name who acts next and give a message to send them, as the cashier desk does.
     const who = data.names?.[step.owner] ?? ('your ' + (step.owner ?? '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '));
     const help = element('details','','cw-help');

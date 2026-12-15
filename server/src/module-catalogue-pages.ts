@@ -68,7 +68,10 @@ export async function templeModulesPage(cat: ModuleCatalogue, id: TempleIdentity
   const i = await id.versions(session).catch(() => null);
   return { main: drawer({ id: 'page-title', title: 'Modules and identity', subtitle: `${v.temple.name} · ${v.today} (IST)`, close: '/temple', body: catalogueBody(v) + (i ? identityBody(i, templeModulesUrl) : '') }) };
 }
-export async function ministryModulesPage(cat: ModuleCatalogue, id: TempleIdentity, session: string, query: URLSearchParams): Promise<{ main: Panel; drawer?: Panel }> {
+// `ticketing`: temples that asked to open e-ticketing (the registry path, src/registry.ts), listed with the other requests so the Ministry
+// operator finds them where the desk sends them. Each row links to the temple's registry page, where the forward form is.
+export async function ministryModulesPage(cat: ModuleCatalogue, id: TempleIdentity, session: string, query: URLSearchParams,
+  ticketing: { templeId: string; name: string; href: string; state: string; kinds: string[]; since: string }[] = []): Promise<{ main: Panel; drawer?: Panel }> {
   const all = await cat.ministryQueue(session);
   const focus = query.get('temple');
   const q = focus ? { ...all, changes: all.changes.filter(c=>c.templeId===focus), requests: all.requests.filter(r=>r.institution===focus) } : all;
@@ -76,7 +79,8 @@ export async function ministryModulesPage(cat: ModuleCatalogue, id: TempleIdenti
     c.needsImpact ? (c.impact ? `<span data-change-impact="${e(c.id)}:${c.impact.count}">${c.impact.count} commitment(s), acknowledged</span>` : '<span data-change-impact="none">not assessed</span>') : '—',
     (c.needsImpact ? form('/v1/modules/impact', 'module-impact', hidden('change', c.id) + input('note', 'Acknowledgement', 'required minlength="10" maxlength="500"'), c.impact ? 'Reassess' : 'Assess and acknowledge', true) : '') +
     (c.proposedBy !== q.personId ? form('/v1/hospitality/module/decide', 'module-decide', hidden('change', c.id) + select('decision', 'Decision', [['approve', 'Approve'], ['reject', 'Reject']]) + input('reason', 'Reason', 'required minlength="5" maxlength="250"'), 'Decide', true) : '')]), empty: 'No pending changes.' });
-  const requests = table({ caption: 'Executive officer requests', attrs: 'data-ministry-requests', head: ['Number', 'Temple', 'Module', 'Asked for', 'Reason'], rows: q.requests.map(r => [`<a href="${ministryModulesUrl}?temple=${e(r.institution)}">${e(r.number)}</a>`, e(r.institution), e(r.module), e(r.to), e(r.reason)]), empty: 'No open requests.' });
+  const eticket = ticketing.filter(t => !focus || t.templeId === focus).map(t => [`<a href="${e(t.href)}">E-ticketing</a>`, e(t.name), 'E-ticketing', e(t.state), e(`${t.kinds.join(', ') || 'darshan, seva'} · asked ${t.since}`)]);
+  const requests = table({ caption: 'Executive officer requests', attrs: 'data-ministry-requests', head: ['Number', 'Temple', 'Module', 'Asked for', 'Reason'], rows: [...eticket, ...q.requests.map(r => [`<a href="${ministryModulesUrl}?temple=${e(r.institution)}">${e(r.number)}</a>`, e(r.institution), e(r.module), e(r.to), e(r.reason)])], empty: 'No open requests.' });
   const main = drawer({ id: 'page-title', title: 'Temple modules', subtitle: 'Requests, pending changes and their impact', close: '/ministry', body: section('Requests', requests) + section('Pending changes', queue) });
   const temple = query.get('temple');
   if (!temple) return { main };

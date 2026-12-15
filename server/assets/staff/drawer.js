@@ -2293,6 +2293,15 @@ document.addEventListener('click', async event => {
     status.textContent = 'Select the message above and share it directly.';
   }
 });
+// Copy a phone number from a person card. Never claims more than "Copied".
+document.addEventListener('click', async event => {
+  const button = event.target.closest?.('[data-copy-text]');
+  if (!button) return;
+  const label = button.textContent;
+  try { await navigator.clipboard.writeText(button.dataset.copyText); button.textContent = 'Copied'; }
+  catch { button.textContent = 'Select and copy: ' + button.dataset.copyText; }
+  setTimeout(() => { button.textContent = label; }, 2500);
+});
 if (location.hash === '#find-sale') {
   const lookup = document.querySelector('details[data-find-sale]');
   if (lookup) {
